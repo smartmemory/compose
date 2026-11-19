@@ -11,7 +11,7 @@ import { test } from 'node:test';
 
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -28,6 +28,7 @@ import {
 // server re-checks, stored here (never ~/.compose). The receipt is a fresh log
 // file holding the claimed line.
 const _EV_DIR = mkdtempSync(join(tmpdir(), 'mcp-http-ev-'));
+process.on('exit', () => rmSync(_EV_DIR, { recursive: true, force: true }));
 process.env.COMPOSE_EVIDENCE_STORE = join(_EV_DIR, 'evidence.jsonl');
 function receipt() {
   const p = join(_EV_DIR, 'receipt.log');
@@ -36,7 +37,7 @@ function receipt() {
 }
 
 // Helper: spin up an http server that captures every request and replies 200 JSON.
-function startCaptureServer(reply = { status: 200, body: { ok: true } }) {
+function startCaptureServer(reply = { status: 200, body: { ok: true, session: null } }) {
   const captured = [];
   const server = http.createServer((req, res) => {
     let buf = '';
@@ -150,18 +151,17 @@ test('T5 _httpRequest: header injected when _binding.id is set, on all 4 callsit
   });
   process.env.COMPOSE_PORT = String(port);
 
-  // Set a binding by directly mutating module state via toolSetWorkspace.
-  // toolSetWorkspace calls resolveWorkspace + switchProject, which we want to
-  // avoid in a unit test. Instead, monkey-patch by importing the module and
-  // poking _binding via a test hook. Since none exists, we use toolSetWorkspace
-  // with the current cwd (a real workspace exists at the repo root).
-  try {
-    toolSetWorkspace({});
-  } catch {
-    // If no workspace can be resolved here, skip the with-binding subset.
-    t.skip('No workspace available to set _binding for header-injection assertion');
-    return;
-  }
+  const root = mkdtempSync(join(tmpdir(), 'compose-mcp-http-workspace-'));
+  const previousTarget = process.env.COMPOSE_TARGET;
+  process.env.COMPOSE_TARGET = root;
+  t.after(() => {
+    if (previousTarget === undefined) delete process.env.COMPOSE_TARGET;
+    else process.env.COMPOSE_TARGET = previousTarget;
+    rmSync(root, { recursive: true, force: true });
+  });
+  mkdirSync(join(root, '.compose'));
+  writeFileSync(join(root, '.compose', 'compose.json'), '{}');
+  toolSetWorkspace({});
 
   await toolGetCurrentSession({ featureCode: 'F-A' });
   await toolKillFeature({ id: 'ITEM-A', reason: 'r' });

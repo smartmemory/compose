@@ -14,6 +14,7 @@ import { loadFeaturesDir } from '../lib/project-paths.js';
 import { getStartupRoot, getTargetRoot, getDataDir, resolveProjectPath, switchProject, setCurrentWorkspaceId, getCurrentWorkspaceId, loadProjectConfig, isLifecycleEnabled } from './project-root.js';
 import { resolveProfile, isToolAllowed, ownerOrderWriterDenial } from './mcp-tool-policy.js';
 import { getRoadmap } from '../lib/get-roadmap.js';
+import { readSessionHistory } from './session-store.js';
 
 /**
  * COMP-MCP-ENFORCE Slice 3 — kill the `force` escape hatch at the MCP tool
@@ -215,7 +216,7 @@ export function getSessionsFile() { return path.join(getDataDir(), 'sessions.jso
 // Data access
 // ---------------------------------------------------------------------------
 
-export function loadVisionState() {
+export function loadVisionState({ strict = false } = {}) {
   // FORGE-ROADMAP-RETIRE-STORE: when the bound workspace disables the lifecycle
   // capability (capabilities.lifecycle:false — e.g. a narrative-owned forge-top),
   // the vision store is RETIRED. Every MCP vision read funnels through here, so
@@ -224,28 +225,27 @@ export function loadVisionState() {
   // second, drift-prone answer beside the prose ROADMAP. Reads stay inert even if
   // a stray write later recreates the file. get_roadmap (narrative) is unaffected.
   if (!isLifecycleEnabled()) return { items: [], connections: [], gates: [] };
+  const file = getVisionFile();
   try {
-    const raw = fs.readFileSync(getVisionFile(), 'utf-8');
-    const state = JSON.parse(raw);
+    const state = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    if (strict && (!Array.isArray(state?.items) ||
+      !Array.isArray(state.connections) || (state.gates !== undefined && !Array.isArray(state.gates)))) {
+      throw new Error('expected items and connections arrays and an optional gates array');
+    }
     if (Array.isArray(state.gates)) {
       const seen = new Map();
       for (const g of state.gates) seen.set(g.id, g);
       state.gates = Array.from(seen.values());
     }
     return state;
-  } catch {
+  } catch (err) {
+    if (strict) throw new Error(`Cannot read vision store at ${file}: ${err.message}`);
     return { items: [], connections: [], gates: [] };
   }
 }
 
 export function loadSessions() {
-  try {
-    const raw = fs.readFileSync(getSessionsFile(), 'utf-8');
-    const sessions = JSON.parse(raw);
-    return Array.isArray(sessions) ? sessions : [];
-  } catch {
-    return [];
-  }
+  return readSessionHistory(getSessionsFile());
 }
 
 // ---------------------------------------------------------------------------
@@ -259,7 +259,7 @@ export function toolGetRoadmap(args = {}) {
 }
 
 export function toolGetVisionItems({ phase, status, type, keyword, limit = 30 }) {
-  const { items } = loadVisionState();
+  const { items } = loadVisionState({ strict: true });
 
   let results = items;
   if (phase) results = results.filter(i => i.phase === phase);
@@ -315,7 +315,7 @@ export function toolGetItemDetail({ id }) {
 }
 
 export function toolGetPhasesSummary({ phase }) {
-  const { items } = loadVisionState();
+  const { items } = loadVisionState({ strict: true });
 
   const scoped = phase ? items.filter(i => i.phase === phase) : items;
   const byStatus = {};
@@ -336,7 +336,7 @@ export function toolGetPhasesSummary({ phase }) {
 }
 
 export function toolGetBlockedItems() {
-  const { items, connections } = loadVisionState();
+  const { items, connections } = loadVisionState({ strict: true });
   const itemMap = new Map(items.map(i => [i.id, i]));
 
   const blocked = [];
@@ -371,15 +371,22 @@ export async function toolGetCurrentSession({ featureCode } = {}) {
 async function _sessionPart(featureCode) {
   if (featureCode) {
     // Delegate to REST API for live session + lifecycle context
+    let response;
     try {
-      const { body } = await _httpRequest('GET',
-        `/api/session/current?featureCode=${encodeURIComponent(featureCode)}`);
-      return typeof body === 'object' && body !== null ? body : { session: null };
-    } catch {
-      return { session: null };
+      response = await _httpRequest('GET', `/api/session/current?featureCode=${encodeURIComponent(featureCode)}`);
+    } catch (err) {
+      throw new Error(`Cannot reach Compose session API for ${featureCode}: ${err.message}`);
     }
+    const { status, body } = response;
+    if (status < 200 || status >= 300) {
+      const detail = typeof body?.error === 'string' ? `: ${body.error}` : '';
+      throw new Error(`Compose session API for ${featureCode} failed (HTTP ${status})${detail}`);
+    }
+    if (!body || typeof body !== 'object' || !Object.hasOwn(body, 'session')) {
+      throw new Error(`Invalid response from Compose session API for ${featureCode}: missing session field`);
+    }
+    return body;
   }
-  // Existing disk-read path (keep as-is)
   const sessions = loadSessions();
   if (sessions.length === 0) return { session: null };
 
@@ -1049,7 +1056,7 @@ async function _answerOwnerGate(args) {
 export function toolGetPendingGates({ itemId } = {}) {
   const now = Date.now();
   const timeoutMs = resolveGateTimeoutMs();
-  const { gates } = loadVisionState();
+  const { gates } = loadVisionState({ strict: true });
   const pending = (gates || []).filter((g) => g.status === 'pending' && !isComposeGateExpired(g, now, timeoutMs) && (!itemId || g.itemId === itemId));
   if (itemId) return { count: pending.length, gates: pending };
   const owner = readOwnerGates({ now });

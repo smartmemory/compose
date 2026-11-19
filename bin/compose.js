@@ -129,6 +129,11 @@ if (cmd === 'pipeline' && PIPELINE_RUNNERS.includes(args[0])) {
   }
 }
 
+if ((cmd === 'fix' || cmd === 'plan') && args.includes('--dry-run')) {
+  console.error('Error: --dry-run is available only for batch builds (--all, multiple codes, or a prefix match)')
+  process.exit(1)
+}
+
 // ---------------------------------------------------------------------------
 // Help
 // ---------------------------------------------------------------------------
@@ -2728,6 +2733,7 @@ if (cmd === 'build') {
     agentWorkDir = resolve(cwdValue)
   }
   let filteredArgs = args.filter((a, i) => i !== cwdIdx && (cwdIdx === -1 || i !== cwdIdx + 1))
+  getWorkspaceFlag(filteredArgs)
 
   // Extract value-taking build flags before --team counts positional features.
   // --cwd is already removed; leave --template for the explicit team conflict.
@@ -2921,9 +2927,14 @@ if (cmd === 'build') {
     console.error('  --fresh        Start a fresh build, discarding stale failed/resumable state')
     console.error('  --cost-ceiling-usd <amount>  Override a configured ceiling (single build; holds still require a human)')
     console.error('  --all          Build all PLANNED features in dependency order')
-    console.error('  --dry-run      Print build order without executing')
+    console.error('  --dry-run      Print build order without executing (batch builds only)')
     console.error('  --cwd <path>   Agent working directory (for cross-repo features)')
     console.error('  --route-mode <off|shadow>  Override routing observation for this run')
+    process.exit(1)
+  }
+
+  if (dryRun && !isBatch) {
+    console.error('Error: --dry-run is available only for batch builds (--all, multiple codes, or a prefix match)')
     process.exit(1)
   }
 
@@ -2936,7 +2947,7 @@ if (cmd === 'build') {
     !existsSync(join(buildCwd, '.compose', 'compose.json')) ||
     !existsSync(join(buildCwd, 'pipelines', 'build.stratum.yaml')) ||
     (quick && !existsSync(join(buildCwd, 'pipelines', 'build-quick.stratum.yaml')))
-  if (needsInit) {
+  if (needsInit && !dryRun) {
     console.log('Running compose init...\n')
     // Thread the RESOLVED workspace root into runInit. Without it runInit seeds
     // process.cwd(), which differs from buildCwd when invoked from a subdirectory
@@ -2988,7 +2999,7 @@ if (cmd === 'build') {
     }
 
     import('../lib/build.js').then(({ runBuild }) => {
-      const singleOpts = { abort }
+      const singleOpts = { abort, cwd: buildCwd }
       if (agentWorkDir) singleOpts.workingDirectory = agentWorkDir
       if (skipTriage) singleOpts.skipTriage = true
       if (templateName) singleOpts.template = templateName
@@ -3040,6 +3051,7 @@ if (cmd === 'build') {
     agentWorkDir = resolve(cwdValue)
   }
   const filteredArgs = args.filter((a, i) => i !== cwdIdx && (cwdIdx === -1 || i !== cwdIdx + 1))
+  getWorkspaceFlag(filteredArgs)
   const bugCodes = filteredArgs.filter(a => !a.startsWith('-'))
   const bugCode = bugCodes[0]
   const abort = filteredArgs.includes('--abort')
@@ -3129,7 +3141,7 @@ if (cmd === 'build') {
   }
 
   import('../lib/build.js').then(({ runBuild }) => {
-    const opts = { abort, template: 'bug-fix', mode: 'bug' }
+    const opts = { abort, cwd: fixCwd, template: 'bug-fix', mode: 'bug' }
     if (agentWorkDir) opts.workingDirectory = agentWorkDir
     if (bugDescription) opts.description = bugDescription
     if (resumeFlowId) opts.resumeFlowId = resumeFlowId
@@ -3192,7 +3204,7 @@ if (cmd === 'build') {
   const { root: planCwd } = resolveCwdWithWorkspace(args)
   if (!existsSync(join(planCwd, '.compose', 'compose.json')) || !existsSync(join(planCwd, 'pipelines', 'plan.stratum.yaml'))) {
     console.log('Running compose init...\n')
-    await runInit(args.filter(a => a.startsWith('--')))
+    await runInit(args.filter(a => a.startsWith('--')), planCwd)
     console.log('')
   }
 
@@ -3243,7 +3255,7 @@ if (cmd === 'build') {
   }
 
   import('../lib/build.js').then(({ runBuild }) => {
-    const opts = { abort, template: 'plan', mode: 'plan', description: intent }
+    const opts = { abort, cwd: planCwd, template: 'plan', mode: 'plan', description: intent }
     if (agentWorkDir) opts.workingDirectory = agentWorkDir
     if (resumeFlowId) opts.resumeFlowId = resumeFlowId
     runBuild(planCode, opts).then(async (result) => {
@@ -3590,51 +3602,46 @@ if (cmd === 'build') {
 
   const { root: qsCwd } = resolveCwdWithWorkspace(args)
 
-  import('../lib/feature-json.js').then(({ readFeature }) => {
-    import('../lib/qa-scoping.js').then(({ mapFilesToRoutes, classifyRoutes }) => {
-      const feature = readFeature(qsCwd, qsCode)
-      if (!feature) {
-        console.error(`Feature not found: ${qsCode}`)
-        process.exit(1)
-      }
+  import('../lib/feature-json.js').then(async ({ readFeature }) => {
+    const { mapFilesToRoutes } = await import('../lib/qa-scoping.js')
+    const feature = readFeature(qsCwd, qsCode)
+    if (!feature) {
+      console.error(`Feature not found: ${qsCode}`)
+      process.exit(1)
+    }
 
-      const filesChanged = feature.filesChanged ?? []
-      if (filesChanged.length === 0) {
-        console.log(`No filesChanged recorded for ${qsCode}.`)
-        console.log('Run a build first so the pipeline tracks touched files.')
-        process.exit(0)
-      }
-
-      const result = mapFilesToRoutes(filesChanged, { cwd: qsCwd })
-      const allKnown = []  // v1: no known-routes registry
-      const { affected, adjacent } = classifyRoutes(result.affectedRoutes, allKnown)
-
-      console.log(`\nQA Scope for ${qsCode}`)
-      console.log(`Framework:  ${result.framework}`)
-      console.log(`Docs-only:  ${result.docsOnly}`)
-      console.log(`\nAffected routes (${affected.length}):`)
-      if (affected.length === 0) {
-        console.log('  (none — no code files mapped to known routes)')
-      } else {
-        for (const r of affected) console.log(`  ${r}`)
-      }
-
-      console.log(`\nAdjacent routes (${adjacent.length}):`)
-      if (adjacent.length === 0) {
-        console.log('  (none)')
-      } else {
-        for (const r of adjacent) console.log(`  ${r}`)
-      }
-
-      console.log(`\nUnmapped files (${result.unmappedFiles.length}):`)
-      if (result.unmappedFiles.length === 0) {
-        console.log('  (none)')
-      } else {
-        for (const f of result.unmappedFiles) console.log(`  ${f}`)
-      }
-
+    const filesChanged = feature.filesChanged ?? []
+    if (filesChanged.length === 0) {
+      console.log(`No filesChanged recorded for ${qsCode}.`)
+      console.log('Run a build first so the pipeline tracks touched files.')
       process.exit(0)
-    })
+    }
+
+    const result = mapFilesToRoutes(filesChanged, { cwd: qsCwd })
+    const affected = result.affectedRoutes
+
+    console.log(`\nQA Scope for ${qsCode}`)
+    console.log(`Framework:  ${result.framework}`)
+    console.log(`Docs-only:  ${result.docsOnly}`)
+    console.log(`\nAffected routes (${affected.length}):`)
+    if (affected.length === 0) {
+      console.log('  (none — no code files mapped to known routes)')
+    } else {
+      for (const r of affected) console.log(`  ${r}`)
+    }
+
+    console.log(`\nUnmapped files (${result.unmappedFiles.length}):`)
+    if (result.unmappedFiles.length === 0) {
+      console.log('  (none)')
+    } else {
+      for (const f of result.unmappedFiles) console.log(`  ${f}`)
+    }
+
+    if (affected.length > 0) {
+      console.error('Adjacent routes unavailable: no route inventory for this workspace')
+      process.exit(1)
+    }
+    process.exit(0)
   }).catch((err) => {
     console.error(`qa-scope failed: ${err.message}`)
     process.exit(1)
@@ -4018,7 +4025,23 @@ if (cmd === 'build') {
         console.error(`gate resolve failed (HTTP ${resp.status}): ${resp.body?.error || JSON.stringify(resp.body)}`)
         process.exit(1)
       }
-      console.log(`Gate ${gateId} resolved: ${outcome}${comment ? ` — ${comment}` : ''}`)
+      const storedOutcome = resp.body?.gateOutcome
+      if (!storedOutcome) {
+        console.error(`gate resolve failed: server response did not include the outcome for ${gateId}`)
+        process.exit(1)
+      }
+      if (resp.body.alreadyResolved) {
+        if (storedOutcome !== outcome) {
+          console.error(`Gate ${gateId} already resolved as ${storedOutcome} (requested ${outcome})`)
+          process.exit(1)
+        }
+        console.log(`Gate ${gateId} already resolved as ${storedOutcome}`)
+      } else if (storedOutcome !== outcome) {
+        console.error(`gate resolve failed: server reported ${storedOutcome} for ${gateId} (requested ${outcome})`)
+        process.exit(1)
+      } else {
+        console.log(`Gate ${gateId} resolved: ${storedOutcome}${comment ? ` — ${comment}` : ''}`)
+      }
       process.exit(0)
     }
   }
@@ -4404,12 +4427,19 @@ if (cmd === 'build') {
       process.exit(1)
     }
 
-    console.log(
-      `smartmemory sync: ingested=${result.ingested} unchanged=${result.unchanged} ` +
-      `skipped=${result.skipped} failed=${result.failed}` +
-      (result.stoppedOnQuota ? ' (stopped: workspace quota reached)' : '')
-    )
+    if (dryRun) {
+      console.log(`smartmemory sync dry run: candidates=${result.ingested} skipped=${result.skipped} failed=${result.failed}`)
+      process.exit(0)
+    }
+
+    const counts = `ingested=${result.ingested} unchanged=${result.unchanged} skipped=${result.skipped} failed=${result.failed}`
     await flushPending()
+    if (result.failed > 0 || result.stoppedOnQuota) {
+      const reason = result.stoppedOnQuota ? 'workspace quota reached' : 'item ingestion failed'
+      console.error(`smartmemory sync failed: ${reason} (${counts})`)
+      process.exit(1)
+    }
+    console.log(`smartmemory sync: ${counts}`)
     process.exit(0)
   }
 

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+## [Unreleased]
+
+- **OPS-CLI-WIRING-AUDIT-1**: `pipeline add` writes validated Stratum v1 steps. Single builds, fixes, and plans use the selected workspace. Build previews skip initialization and reject single-build requests. QA scope reports when adjacent-route data is unavailable, conflicting gate resolutions name the stored decision, and partial SmartMemory syncs exit nonzero. Completion hooks forward only explicit test claims and surface refusals. MCP vision and session reads report store and API failures.
+
 ## [0.7.3] - 2026-11-24
 
 - **Release summary.** First npm release since 0.7.2. It needs `@smartmemory/stratum` `^0.7.4` and `@smartmemory/stratum-ui` `^0.1.1`, which bring the `models` command (`compose build` reads its model catalog from it) and the Stratum tab. Everything listed below this line ships in it.
