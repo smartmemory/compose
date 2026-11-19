@@ -24,7 +24,7 @@ import PaneSwitcher from '../cockpit/PaneSwitcher.jsx';
  * Note: visionState WS payload does not yet include sessions. This component
  * renders an empty state gracefully until server-side broadcast is extended.
  */
-export default function SessionsView({ sessions = [], items = [], onSelectItem, featureCode, focusActive, pane, onPaneChange }) {
+export default function SessionsView({ sessions = [], items = [], onSelectItem, featureCode, focusActive, pane, onPaneChange, focusedSessionId, onClearSessionFocus }) {
   // COMP-COCKPIT-12: Fleet pane. Hidden when every Fleet reader is down (the route logs the outage once).
   const fleet = useFleet();
   const fleetShown = fleet.loading && !fleet.data ? true : anyReaderUp(fleet.data);
@@ -42,6 +42,7 @@ export default function SessionsView({ sessions = [], items = [], onSelectItem, 
   );
 
   const filtered = useMemo(() => {
+    if (focusedSessionId) return sessions.filter(s => s.id === focusedSessionId);
     let result = filterSessions(sessions, { search, agentFilter, statusFilter });
     // COMP-UX-2a: Feature focus filter
     if (focusActive && featureCode) {
@@ -50,7 +51,7 @@ export default function SessionsView({ sessions = [], items = [], onSelectItem, 
       );
     }
     return result;
-  }, [sessions, search, agentFilter, statusFilter, focusActive, featureCode]);
+  }, [sessions, search, agentFilter, statusFilter, focusActive, featureCode, focusedSessionId]);
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -76,41 +77,50 @@ export default function SessionsView({ sessions = [], items = [], onSelectItem, 
 
         <div className="h-4 w-px bg-border" />
 
-        {/* Search */}
-        <div className="relative">
-          <Search className="absolute left-1.5 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
-          <input
-            type="text"
-            placeholder="Search…"
-            value={search}
-            onChange={e => setSearch(e.target.value)}
-            className="text-xs pl-5 pr-2 py-0.5 h-6 rounded bg-muted text-foreground border border-border w-32"
-          />
-        </div>
+        {focusedSessionId ? (
+          <button type="button" onClick={onClearSessionFocus} className="text-xs text-accent hover:underline">
+            Clear session selection
+          </button>
+        ) : (
+          <>
+            {/* Search */}
+            <div className="relative">
+              <Search className="absolute left-1.5 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
+              <input
+                type="text"
+                placeholder="Search…"
+                value={search}
+                onChange={e => setSearch(e.target.value)}
+                className="text-xs pl-5 pr-2 py-0.5 h-6 rounded bg-muted text-foreground border border-border w-32"
+              />
+            </div>
 
-        {/* Agent filter */}
-        <select
-          value={agentFilter}
-          onChange={e => setAgentFilter(e.target.value)}
-          className="text-xs px-1.5 py-0.5 h-6 rounded bg-muted text-foreground border border-border cursor-pointer"
-        >
-          <option value="all">All agents</option>
-          {AGENTS.filter(a => a !== 'unassigned').map(a => (
-            <option key={a} value={a}>{a}</option>
-          ))}
-        </select>
+            {/* Agent filter */}
+            <select
+              value={agentFilter}
+              onChange={e => setAgentFilter(e.target.value)}
+              className="text-xs px-1.5 py-0.5 h-6 rounded bg-muted text-foreground border border-border cursor-pointer"
+            >
+              <option value="all">All agents</option>
+              {AGENTS.filter(a => a !== 'unassigned').map(a => (
+                <option key={a} value={a}>{a}</option>
+              ))}
+            </select>
 
-        {/* Status filter */}
-        <select
-          value={statusFilter}
-          onChange={e => setStatusFilter(e.target.value)}
-          className="text-xs px-1.5 py-0.5 h-6 rounded bg-muted text-foreground border border-border cursor-pointer"
-        >
-          <option value="all">All status</option>
-          {['active', 'completed', 'failed', 'paused'].map(s => (
-            <option key={s} value={s}>{s}</option>
-          ))}
-        </select>
+            {/* Status filter */}
+            <select
+              value={statusFilter}
+              onChange={e => setStatusFilter(e.target.value)}
+              className="text-xs px-1.5 py-0.5 h-6 rounded bg-muted text-foreground border border-border cursor-pointer"
+            >
+              <option value="all">All status</option>
+              {['active', 'completed', 'failed', 'paused'].map(s => (
+                <option key={s} value={s}>{s}</option>
+              ))}
+            </select>
+
+          </>
+        )}
 
         <span className="ml-auto text-[10px] text-muted-foreground">
           {filtered.length}/{sessions.length}
@@ -122,8 +132,8 @@ export default function SessionsView({ sessions = [], items = [], onSelectItem, 
         {filtered.length === 0 && (
           <EmptyState
             icon={Activity}
-            title="No sessions"
-            description="Sessions appear when agents start working"
+            title={focusedSessionId ? "Session is no longer available" : "No sessions"}
+            description={focusedSessionId ? undefined : "Sessions appear when agents start working"}
             className="py-8"
           />
         )}

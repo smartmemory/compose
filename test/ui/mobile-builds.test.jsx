@@ -13,9 +13,6 @@ class FakeEventSource {
   constructor(url) { this.url = url; this.readyState = 0; FakeEventSource.instances.push(this); }
   addEventListener() {}
   close() { this.readyState = 2; }
-  set onopen(_) {}
-  set onmessage(_) {}
-  set onerror(_) {}
 }
 FakeEventSource.instances = [];
 
@@ -359,15 +356,34 @@ describe('<BuildDetailView> Steps/Log toggle', () => {
     expect(screen.getByTestId('mobile-build-steps')).toBeTruthy();
   });
 
-  it('switches to Log tab on click', async () => {
+  it('shows only matching live build events after connecting to the Log tab', () => {
     render(<BuildDetailView active={activeBase} onClose={() => {}} onAbort={() => {}} />);
     const logTab = screen.getByTestId('mobile-build-detail-tab-log');
     fireEvent.click(logTab);
     expect(logTab.getAttribute('aria-pressed')).toBe('true');
     // Log content area should be visible; steps list gone
     expect(screen.queryByTestId('mobile-build-steps')).toBeFalsy();
-    // "No live events yet" message appears when stream is empty
+    expect(screen.getByText('Connecting to build log…')).toBeTruthy();
+    const stream = FakeEventSource.instances[0];
+    act(() => stream.onopen());
     expect(screen.getByText('No live events yet.')).toBeTruthy();
+    const emit = (payload) => stream.onmessage({ data: JSON.stringify(payload) });
+    act(() => {
+      emit({ type: 'system', _source: 'build', flowId: 'other-build', message: 'Other build event' });
+      emit({ type: 'assistant', agentId: 'flow-abc', message: 'Agent event' });
+      emit({ type: 'system', _source: 'build', flowId: 'flow-abc', message: 'Matching build event' });
+      emit({ type: 'system', _source: 'build', flowId: 'child', parentFlowId: 'flow-abc', message: 'Child flow event' });
+      emit({ type: 'assistant', _source: 'build', lane: { flowId: 'flow-abc' }, message: 'Build lane event' });
+      emit({ type: 'buildStreamEvent', _source: 'build', event: { flow_id: 'flow-abc', kind: 'agent_relay' } });
+    });
+    expect(screen.getByText('[system] Matching build event')).toBeTruthy();
+    expect(screen.getByText('[system] Child flow event')).toBeTruthy();
+    expect(screen.getByText('[assistant] Build lane event')).toBeTruthy();
+    expect(screen.getByText(/^\[buildStreamEvent\]/)).toBeTruthy();
+    expect(screen.queryByText(/Other build event|Agent event/)).toBeNull();
+    act(() => stream.onerror(new Error('Disconnected')));
+    expect(screen.getByRole('alert').textContent).toContain('Disconnected');
+    expect(screen.getByText('[system] Matching build event')).toBeTruthy();
   });
 
   it('preserves existing testids', () => {

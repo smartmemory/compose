@@ -6,6 +6,8 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, act, cleanup } from '@testing-library/react';
 import ViewTabs, { ViewSubTabs, ProjectSubTabs, RoomPaneSwitcher } from '../../src/components/cockpit/ViewTabs.jsx';
+import { DialogProvider } from '../../src/components/ui/DialogProvider.jsx';
+import SettingsPanel from '../../src/components/vision/SettingsPanel.jsx';
 import { ROOMS } from '../../lib/view-keys.js';
 
 const ALL_YES = { ops: 'yes', stratum: 'yes', cadence: 'yes', wiki: 'yes' };
@@ -25,6 +27,13 @@ describe('<ViewTabs> top row', () => {
     render(<ViewTabs activeView="settings" availability={ALL_YES} onViewChange={() => {}} />);
     const selected = screen.getAllByRole('tab').filter((t) => t.getAttribute('aria-selected') === 'true');
     expect(selected.map((t) => t.getAttribute('data-testid'))).toEqual(['room-tab-settings']);
+  });
+
+  it('keeps Settings open while its initial data arrives', () => {
+    const { rerender } = render(<SettingsPanel settings={null} />, { wrapper: DialogProvider });
+    expect(screen.getByText('Loading settings...')).toBeTruthy();
+    rerender(<SettingsPanel settings={{ policies: {} }} />);
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
   });
 
   it('click rows: a room opens its last view, else its first shown view', () => {
@@ -198,7 +207,7 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     window.history.pushState({}, '', '/');
     const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
     // RIBBON-TOP-1: settings reset too. A row below sets defaultView 'dashboard', which used to equal the default and now overrides Day.
-    useVisionStore.setState({ items: [], uiCommand: null, settings: {} });
+    useVisionStore.setState({ items: [], sessions: [], uiCommand: null, settings: {} });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
   afterEach(() => { vi.restoreAllMocks(); window.history.pushState({}, '', '/'); });
@@ -270,6 +279,26 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     await screen.findByTestId('home');
     fireEvent.click(screen.getByTestId('sub-tab-review'));
     await waitFor(() => expect(screen.getByTestId('sub-tab-validate').getAttribute('aria-selected')).toBe('true'));
+  }, 30000);
+
+  it.each(['click', 'Enter'])('opens the matching Compose session from palette %s', async (method) => {
+    mockFetch();
+    const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
+    useVisionStore.setState({ sessions: [
+      { id: 's1', status: 'active', featureCode: 'TEST-SESSION', summary: 'Palette audit target' },
+      { id: 's2', status: 'completed', featureCode: 'TEST-OTHER', summary: 'Another session' },
+    ] });
+    await renderApp();
+    await screen.findByTestId('day-view');
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const search = screen.getByPlaceholderText('Search items, gates, sessions…');
+    fireEvent.change(search, { target: { value: 'Palette audit target' } });
+    if (method === 'click') fireEvent.click(screen.getByRole('button', { name: /Palette audit target/ }));
+    else fireEvent.keyDown(search, { key: 'Enter' });
+    expect(await screen.findByText('Palette audit target')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Clear session selection' })).toBeTruthy();
+    expect(screen.queryByText('Another session')).toBeNull();
+    expect(selectedIds()).toEqual(['room-tab-fleet']);
   }, 30000);
 
   it('a uiCommand with an unknown view is ignored with one warning (no jump to Home, no "not found")', async () => {

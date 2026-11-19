@@ -139,9 +139,13 @@ describe('WikiView resolves a repo path to a wiki note', () => {
     expect([c.featureHub.mock.calls.length, c.docByPath.mock.calls.length]).toEqual([0, 0]);
   });
 
-  it.skipIf(!linked)('the ledger path opens as its note in the frame; the frame URL carries only the doc id', async () => {
+  it.skipIf(!linked)('shows the cited ledger source line alongside the resolved note frame', async () => {
     const c = client({ byPath: async () => ({ workspace: 'wiki-eng', id: 'eng-mac-ops:coordination/ledger.md' }) });
-    render(<WikiView client={c} workspace="wiki-eng" frameBase={FRAME} docOpen={{ path: `${LEDGER}#L22710` }} />);
+    c.note.mockResolvedValue({ note: { text: '# Ledger\nFirst entry\nCited entry\nLast entry' } });
+    render(<WikiView client={c} workspace="wiki-eng" frameBase={FRAME} docOpen={{ path: `${LEDGER}#L3` }} />);
+    expect(await screen.findByText('Cited entry')).toBeTruthy();
+    expect(screen.getByText('Source line 3')).toBeTruthy();
+    expect(c.note).toHaveBeenCalledWith({ workspace: 'wiki-eng', id: 'eng-mac-ops:coordination/ledger.md' });
     await waitFor(() => expect(screen.getByTitle('wiki').getAttribute('src')).toBe(`${FRAME}/ui/embed/w/wiki-eng/note?id=${encodeURIComponent('eng-mac-ops:coordination/ledger.md')}&theme=light`));
   });
 

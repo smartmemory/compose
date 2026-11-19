@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { runVisionMutation } from '../vision/shared/visionMutation.js';
 import { useVisionStore } from '../vision/useVisionStore.js';
 import { useShallow } from 'zustand/react/shallow';
 import OpsStripEntry from './OpsStripEntry.jsx';
@@ -179,7 +180,7 @@ export default function OpsStrip({ onSelectFeature, onOpenFleet, onOpenHome }) {
 
   const handleApprove = useCallback((gateId) => {
     if (resolveGate) {
-      resolveGate(gateId, 'approve', 'Approved from ops strip');
+      return runVisionMutation('Approve gate', () => resolveGate(gateId, 'approve', 'Approved from ops strip'));
     }
   }, [resolveGate]);
 

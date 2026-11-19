@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useCallback } from 'react';
+import { runVisionMutation } from './shared/visionMutation.js';
 import { cn } from '@/lib/utils.js';
 import { Badge } from '@/components/ui/badge.jsx';
 import { Button } from '@/components/ui/button.jsx';
@@ -157,14 +158,14 @@ function PendingGates({ gates, allGates, items, onResolveGate }) {
                 <Button
                   variant="outline" size="sm"
                   className="h-6 text-[10px] gap-1 text-success border-success/30 hover:bg-success/10"
-                  onClick={() => onResolveGate(gate.id, 'approved')}
+                  onClick={() => runVisionMutation('Resolve gate', () => onResolveGate(gate.id, 'approved'))}
                 >
                   Approve
                 </Button>
                 <Button
                   variant="outline" size="sm"
                   className="h-6 text-[10px] gap-1 text-amber-400 border-amber-400/30 hover:bg-amber-400/10"
-                  onClick={() => onResolveGate(gate.id, 'revised')}
+                  onClick={() => runVisionMutation('Resolve gate', () => onResolveGate(gate.id, 'revised'))}
                 >
                   Revise
                 </Button>
@@ -177,7 +178,7 @@ function PendingGates({ gates, allGates, items, onResolveGate }) {
                       label: 'Reason (required)',
                       destructive: true,
                     });
-                    if (reason) onResolveGate(gate.id, 'killed', reason);
+                    if (reason) await runVisionMutation('Resolve gate', () => onResolveGate(gate.id, 'killed', reason));
                   }}
                 >
                   Kill
@@ -252,6 +253,8 @@ export default function DashboardView({
   allGates,
   agentErrors = [],
   buildHistory = [],
+  buildHistoryLoading,
+  buildHistoryError,
   untriagedIdeas = 0,
   cadenceAvailable = false,
   onJumpToGate,
@@ -493,6 +496,8 @@ export default function DashboardView({
 
       <HomeSections
         sections={sections}
+        buildHistoryLoading={buildHistoryLoading}
+        buildHistoryError={buildHistoryError}
         untriagedIdeas={untriagedIdeas}
         showFleet
         onSelect={onSelect}

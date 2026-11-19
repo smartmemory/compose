@@ -162,6 +162,8 @@ const EMPTY_CHANGES = { newIds: new Set(), changedIds: new Set() };
 // ─── Zustand store ───────────────────────────────────────────────────────────
 
 export const useVisionStore = create((set, get) => {
+  let buildHistoryRequest = 0;
+
   // ── REST helpers ─────────────────────────────────────────────────────────
 
   // COMP-APICALL-ERRORS-1: every failure (HTTP error, network error, unreadable body) is shown
@@ -376,6 +378,8 @@ export const useVisionStore = create((set, get) => {
     sessions: [],
     // COMP-COCKPIT-3: past-builds history (fetched on demand when the view opens)
     buildHistory: [],
+    buildHistoryLoading: true,
+    buildHistoryError: null,
     featureTimeline: [],
     selectedPhase: (() => {
       try { return localStorage.getItem('compose:selectedPhase') || null; } catch { return null; }
@@ -448,14 +452,25 @@ export const useVisionStore = create((set, get) => {
     setActiveBuild: (v) => set({ activeBuild: v }),
 
     // COMP-COCKPIT-3: fetch past-builds history (read-only GET /api/builds).
-    setBuildHistory: (v) => set({ buildHistory: Array.isArray(v) ? v : [] }),
+    setBuildHistory: (v) => {
+      buildHistoryRequest++;
+      set({ buildHistory: Array.isArray(v) ? v : [], buildHistoryLoading: false, buildHistoryError: null });
+    },
     fetchBuildHistory: async () => {
+      const request = ++buildHistoryRequest;
+      set({ buildHistoryLoading: true, buildHistoryError: null });
       try {
         const res = await wsFetch('/api/builds');
-        const data = await res.json();
-        set({ buildHistory: Array.isArray(data.builds) ? data.builds : [] });
-      } catch {
-        set({ buildHistory: [] });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+        if (!Array.isArray(data?.builds)) throw new Error('Invalid build history response');
+        if (request === buildHistoryRequest) {
+          set({ buildHistory: data.builds, buildHistoryLoading: false });
+        }
+      } catch (error) {
+        if (request === buildHistoryRequest) {
+          set({ buildHistory: [], buildHistoryLoading: false, buildHistoryError: error.message });
+        }
       }
     },
 

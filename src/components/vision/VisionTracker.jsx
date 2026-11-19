@@ -19,6 +19,7 @@ import SessionsView from './SessionsView.jsx';
 import CommandPalette      from './shared/CommandPalette.jsx';
 import ItemFormDialog      from './shared/ItemFormDialog.jsx';
 import SettingsModal       from './shared/SettingsModal.jsx';
+import NotificationBar from '../cockpit/NotificationBar.jsx';
 import GateNotificationBar from './shared/GateNotificationBar.jsx';
 import DecisionTimelineStrip from './DecisionTimelineStrip.jsx';
 import StatusBand from './StatusBand.jsx';
@@ -47,6 +48,11 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
   const [selectedItemId, setSelectedItemId] = useState(() => sessionStorage.getItem('vision-selectedItemId') || null);
   const hadSessionView = useRef(!!sessionStorage.getItem('vision-activeView'));
   const [activeView, setActiveView] = useState(() => popoutView(sessionStorage.getItem('vision-activeView')));
+  const [sessionsPane, setSessionsPane] = useState('sessions');
+  const [focusedSessionId, setFocusedSessionId] = useState(null);
+  useEffect(() => {
+    if (activeView !== 'sessions' || sessionsPane !== 'sessions') setFocusedSessionId(null);
+  }, [activeView, sessionsPane]);
   // selectedPhase is now global in useVisionStore — persisted there automatically
   const [searchQuery, setSearchQuery] = useState('');
   const [challengeItemId, setChallengeItemId] = useState(null);
@@ -320,6 +326,10 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
             sessions={sessions}
             items={items}
             onSelectItem={handleSelect}
+            pane={sessionsPane}
+            onPaneChange={setSessionsPane}
+            focusedSessionId={focusedSessionId}
+            onClearSessionFocus={() => setFocusedSessionId(null)}
           />
         )}
         {activeView === 'gates' && (
@@ -337,6 +347,7 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
             onReset={resetSettings}
           />
         )}
+        <NotificationBar />
       </div>
 
       {/* COMP-UI-5: Gate notification bar — persistent bottom bar above detail panel */}
@@ -369,6 +380,12 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
         onClose={() => setPaletteOpen(false)}
         onSelectItem={(id) => { handleSelect(id); setPaletteOpen(false); }}
         onSelectGate={(gateId) => { handleOpenGate(gateId); setPaletteOpen(false); }}
+        onSelectSession={(id) => {
+          setFocusedSessionId(id);
+          setSessionsPane('sessions');
+          setActiveView('sessions');
+          setPaletteOpen(false);
+        }}
       />
       <ItemFormDialog
         open={createOpen}

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { runVisionMutation } from './shared/visionMutation.js';
 import { ChevronRight, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import { Badge } from '@/components/ui/badge.jsx';
@@ -116,26 +117,28 @@ function Section({ title, count, color, children }) {
   );
 }
 
-function PendingGateRow({ gate, item, priorRevision, isExpanded, expandedAction, onExpand, onResolve, onSelect, onOpenFile }) {
+function PendingGateRow({ gate, item, priorRevision, isExpanded, expandedAction, onExpand, onResolved, onResolve, onSelect, onOpenFile }) {
   const [comment, setComment] = useState('');
+  const [submitting, setSubmitting] = useState(false);
   // COMP-COCKPIT-4: inline artifact body so a reviewer can read design.md/etc.
   // without leaving the gate. Renders the gate's immutable artifactSnapshot
   // (captured at gate creation) — never a live file fetch, preserving gate
   // immutability. Collapsed by default.
   const [showArtifact, setShowArtifact] = useState(false);
 
-  const handleSubmitRevise = () => {
-    onResolve(gate.id, 'revised', comment || undefined);
-    onExpand(null, null);
-    setComment('');
+  const submit = async (outcome, reason) => {
+    if (submitting || (outcome === 'killed' && !reason.trim())) return;
+    setSubmitting(true);
+    const resolved = await runVisionMutation('Resolve gate', () => onResolve(gate.id, outcome, reason));
+    setSubmitting(false);
+    if (resolved) {
+      onResolved();
+      setComment('');
+    }
   };
 
-  const handleSubmitKill = () => {
-    if (!comment.trim()) return;
-    onResolve(gate.id, 'killed', comment);
-    onExpand(null, null);
-    setComment('');
-  };
+  const handleSubmitRevise = () => submit('revised', comment || undefined);
+  const handleSubmitKill = () => submit('killed', comment);
 
   return (
     <div className="px-3 py-2 border-l-2 border-l-transparent hover:bg-muted/50 transition-colors">
@@ -196,7 +199,8 @@ function PendingGateRow({ gate, item, priorRevision, isExpanded, expandedAction,
         <Button
           variant="outline" size="sm"
           className="h-6 text-[10px] gap-1 text-success border-success/30 hover:bg-success/10"
-          onClick={() => onResolve(gate.id, 'approved')}
+          disabled={submitting}
+          onClick={() => submit('approved')}
         >
           Approve
         </Button>
@@ -206,6 +210,7 @@ function PendingGateRow({ gate, item, priorRevision, isExpanded, expandedAction,
             'h-6 text-[10px] gap-1 text-amber-400 border-amber-400/30 hover:bg-amber-400/10',
             isExpanded && expandedAction === 'revise' && 'bg-amber-400/10',
           )}
+          disabled={submitting}
           onClick={() => {
             if (isExpanded && expandedAction === 'revise') {
               onExpand(null, null);
@@ -223,6 +228,7 @@ function PendingGateRow({ gate, item, priorRevision, isExpanded, expandedAction,
             'h-6 text-[10px] gap-1 text-destructive border-destructive/30 hover:bg-destructive/10',
             isExpanded && expandedAction === 'kill' && 'bg-destructive/10',
           )}
+          disabled={submitting}
           onClick={() => {
             if (isExpanded && expandedAction === 'kill') {
               onExpand(null, null);
@@ -242,6 +248,7 @@ function PendingGateRow({ gate, item, priorRevision, isExpanded, expandedAction,
           <input
             className="flex-1 text-xs bg-muted text-foreground px-2 py-1 rounded border border-border outline-none"
             placeholder={expandedAction === 'revise' ? 'Feedback (optional)...' : 'Kill reason (required)...'}
+            disabled={submitting}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             onKeyDown={(e) => {
@@ -256,7 +263,7 @@ function PendingGateRow({ gate, item, priorRevision, isExpanded, expandedAction,
           <Button
             variant="outline" size="sm"
             className="h-6 text-[10px]"
-            disabled={expandedAction === 'kill' && !comment.trim()}
+            disabled={submitting || (expandedAction === 'kill' && !comment.trim())}
             onClick={expandedAction === 'revise' ? handleSubmitRevise : handleSubmitKill}
           >
             {expandedAction === 'revise' ? 'Submit' : 'Confirm Kill'}
@@ -435,6 +442,7 @@ export default function GateView({ gates, items, onResolve, onSelect, featureCod
                   isExpanded={expandedGateId === gate.id}
                   expandedAction={expandedGateId === gate.id ? expandedAction : null}
                   onExpand={handleExpand}
+                  onResolved={() => setExpandedGateId(current => current === gate.id ? null : current)}
                   onResolve={onResolve}
                   onSelect={onSelect}
                   onOpenFile={onOpenFile}

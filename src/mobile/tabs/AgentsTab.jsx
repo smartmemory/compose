@@ -8,11 +8,11 @@ import GateCard from '../components/GateCard.jsx';
 import GatePromptSheet from '../components/GatePromptSheet.jsx';
 
 /**
- * AgentsTab — receives gates/gatesLoading/resolveGate from the shell (MobileApp).
+ * AgentsTab — receives gate state and resolveGate from the shell (MobileApp).
  * useLiveAgents and useInteractiveSession remain local.
  */
-export default function AgentsTab({ gates = [], gatesLoading = false, resolveGate }) {
-  const { agents, loading: agentsLoading, refetch: refetchAgents } = useLiveAgents();
+export default function AgentsTab({ gates = [], gatesLoading = false, gatesError, resolveGate }) {
+  const { agents, loading: agentsLoading, error: agentsError, refetch: refetchAgents } = useLiveAgents();
   const session = useInteractiveSession();
 
   const [activeAgent, setActiveAgent] = useState(null);
@@ -29,6 +29,8 @@ export default function AgentsTab({ gates = [], gatesLoading = false, resolveGat
         <h2 className="m-section-title">Spawned agents</h2>
         {agentsLoading ? (
           <div className="m-empty">Loading agents…</div>
+        ) : agentsError ? (
+          <div role="alert" className="m-agent-card-error">Could not load spawned agents. {agentsError}</div>
         ) : agents.length === 0 ? (
           <div className="m-empty">No spawned agents.</div>
         ) : (
@@ -54,6 +56,8 @@ export default function AgentsTab({ gates = [], gatesLoading = false, resolveGat
         <h2 className="m-section-title">Pending gates</h2>
         {gatesLoading ? (
           <div className="m-empty">Loading gates…</div>
+        ) : gatesError ? (
+          <div role="alert" className="m-agent-card-error">Could not load pending gates. {gatesError}</div>
         ) : gates.length === 0 ? (
           <div className="m-empty">No pending gates.</div>
         ) : (

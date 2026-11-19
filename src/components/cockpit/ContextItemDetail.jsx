@@ -146,15 +146,13 @@ export default function ContextItemDetail({ itemId, onSelect, onClose, onOpenFil
             ) : (
             <>
             <ItemDetailPanel
+              key={item.id}
               item={item}
               items={items}
               connections={connections}
               gates={gates}
               onUpdate={(id, data) => updateItem(id, data)}
-              onDelete={async (id) => {
-                const result = await deleteItem(id);
-                if (!result?.error) onClose();
-              }}
+              onDelete={deleteItem}
               onCreateConnection={createConnection}
               onDeleteConnection={deleteConnection}
               onSelect={onSelect}

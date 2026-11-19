@@ -43,7 +43,7 @@ function formatDuration(ms) {
 // COMP-COST-OWNER S2: one shared formatter; null keeps the row's cost chip unrendered.
 const formatCost = (usd) => (usd === 0 ? null : sharedFormatCost(usd, { unknown: null }));
 
-export default function PastBuildsView({ builds = [], items = [], onSelectItem, featureFilter = null }) {
+export default function PastBuildsView({ builds = [], loading = false, error, items = [], onSelectItem, featureFilter = null }) {
   // COMP-AUDIT-17: the focus chip pre-fills the feature search box; the user can still edit it.
   const [search, setSearch] = useState(featureFilter || '');
   useEffect(() => { setSearch(featureFilter || ''); }, [featureFilter]);
@@ -103,7 +103,9 @@ export default function PastBuildsView({ builds = [], items = [], onSelectItem, 
 
       {/* Build list */}
       <div className="flex-1 overflow-auto">
-        {filtered.length === 0 && (
+        {loading && <p role="status" className="p-4 text-sm text-muted-foreground">Loading build history…</p>}
+        {!loading && error && <p role="alert" className="p-4 text-sm text-destructive">Could not load build history. {error}</p>}
+        {!loading && !error && filtered.length === 0 && (
           <EmptyState
             icon={History}
             title="No past builds yet"
@@ -111,7 +113,7 @@ export default function PastBuildsView({ builds = [], items = [], onSelectItem, 
             className="py-8"
           />
         )}
-        {filtered.map((build, i) => (
+        {!loading && !error && filtered.map((build, i) => (
           <BuildRow
             key={`${build.featureCode}-${build.completedAt}-${i}`}
             build={build}

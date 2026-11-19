@@ -87,6 +87,7 @@ export default function ItemFormDialog({ open, onClose, parentItem, initialType 
   };
 
   const handleCreate = async () => {
+    if (submitting) return;
     if (!form.title.trim()) { setError('Title is required'); return; }
     setSubmitting(true);
     setError('');
@@ -110,7 +111,7 @@ export default function ItemFormDialog({ open, onClose, parentItem, initialType 
       }
       onClose();
     } catch (err) {
-      setError('Failed to create item');
+      setError(err.message || 'Failed to create item');
     } finally {
       setSubmitting(false);
     }
@@ -264,7 +265,7 @@ export default function ItemFormDialog({ open, onClose, parentItem, initialType 
             </div>
           )}
 
-          {error && <p className="text-xs text-destructive">{error}</p>}
+          {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         </div>
 
         <DialogFooter>

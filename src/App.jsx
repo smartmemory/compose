@@ -90,6 +90,7 @@ import { closeProjectGraph, useProjectFocus, useProjectModel } from './lib/fleet
 import { projectsModeFor, selectProjectRow } from './lib/fleetProjects.js';
 import OpenLoopsPanel from './components/vision/OpenLoopsPanel.jsx';
 import { useDesignStore } from './components/vision/useDesignStore.js';
+import { runVisionMutation } from './components/vision/shared/visionMutation.js';
 import CommandPalette from './components/vision/shared/CommandPalette.jsx';
 import ItemFormDialog from './components/vision/shared/ItemFormDialog.jsx';
 import SettingsModal from './components/vision/shared/SettingsModal.jsx';
@@ -255,7 +256,7 @@ function CockpitView({
   // data
   items, filteredItems, phaseFilteredItems, phaseFilteredGates,
   connections, filteredConnections, sessions, activeBuild, pipelineDraft,
-  buildHistory,
+  buildHistory, buildHistoryLoading, buildHistoryError,
   gates, settings, selectedPhase, selectedItemId,
   buildStateMap, agentOverlay, spawnedAgents, agentRelays,
   // graph filtering
@@ -276,7 +277,7 @@ function CockpitView({
   // COMP-WIKI-GATEVIEW-DOC-LINK-1: the one open-doc function (navigateToWiki), for a gate's artifact name
   onOpenFile,
   // COMP-COCKPIT-12: Sessions tab pane (agent sessions | fleet)
-  sessionsPane, onSessionsPaneChange,
+  sessionsPane, onSessionsPaneChange, focusedSessionId, onClearSessionFocus,
   // COMPOSE-WIKI-TAB-1: {workspace, frameBase} from useWikiTab
   wikiTab,
   // COMP-ROADMAP-DOC-LINKS-1: the doc the wiki opens on ({path}) and the double-click handler for tree rows and graph nodes
@@ -315,6 +316,8 @@ function CockpitView({
           agentActivity={agentActivity}
           iterationStates={iterationStates}
           buildHistory={buildHistory}
+          buildHistoryLoading={buildHistoryLoading}
+          buildHistoryError={buildHistoryError}
           agentErrors={agentErrors}
           untriagedIdeas={untriagedIdeas}
           cadenceAvailable={cadenceAvailable}
@@ -390,12 +393,16 @@ function CockpitView({
           focusActive={!!filterCode}
           pane={sessionsPane}
           onPaneChange={onSessionsPaneChange}
+          focusedSessionId={focusedSessionId}
+          onClearSessionFocus={onClearSessionFocus}
         />
       );
     case 'build-history':
       return (
         <PastBuildsView
           builds={buildHistory}
+          loading={buildHistoryLoading}
+          error={buildHistoryError}
           items={items}
           onSelectItem={onSelect}
           featureFilter={filterCode}
@@ -555,7 +562,7 @@ function AppInner() {
     settings, updateSettings, resetSettings,
     activeBuild, setActiveBuild, pipelineDraft,
     sessions, iterationStates,
-    buildHistory, fetchBuildHistory,
+    buildHistory, buildHistoryLoading, buildHistoryError, fetchBuildHistory,
     selectedPhase, setSelectedPhase,
     statusSnapshots, setStatusSnapshot,
   } = useVisionStore(useShallow(s => ({
@@ -569,7 +576,8 @@ function AppInner() {
     settings: s.settings, updateSettings: s.updateSettings, resetSettings: s.resetSettings,
     activeBuild: s.activeBuild, setActiveBuild: s.setActiveBuild, pipelineDraft: s.pipelineDraft,
     sessions: s.sessions, iterationStates: s.iterationStates,
-    buildHistory: s.buildHistory, fetchBuildHistory: s.fetchBuildHistory,
+    buildHistory: s.buildHistory, buildHistoryLoading: s.buildHistoryLoading,
+    buildHistoryError: s.buildHistoryError, fetchBuildHistory: s.fetchBuildHistory,
     selectedPhase: s.selectedPhase, setSelectedPhase: s.setSelectedPhase,
     statusSnapshots: s.statusSnapshots, setStatusSnapshot: s.setStatusSnapshot,
   })));
@@ -996,6 +1004,10 @@ function AppInner() {
   // COMP-COCKPIT-12: a Fleet pill opens the Sessions tab on its Fleet pane.
   // COMP-COCKPIT-URL-SYNC-1: a `?pane=` on a sessions link opens that pane.
   const [sessionsPane, setSessionsPane] = useState(() => { const u = parseUrl(window.location.search, '', null); return u.view === 'sessions' ? (u.pane ?? 'fleet') : 'fleet'; }); // COMP-COCKPIT-RULE-DEFAULT-1: open on the populated pane
+  const [focusedSessionId, setFocusedSessionId] = useState(null);
+  useEffect(() => {
+    if (activeView !== 'sessions' || sessionsPane !== 'sessions') setFocusedSessionId(null);
+  }, [activeView, sessionsPane]);
   const handleOpenFleet = useCallback(() => {
     setSessionsPane('fleet');
     handleViewChange('sessions');
@@ -1126,7 +1138,7 @@ function AppInner() {
     if (activeView === 'build-history' || activeView === 'dashboard') {
       fetchBuildHistory();
     }
-  }, [activeView, fetchBuildHistory]);
+  }, [activeView, projectRoot, fetchBuildHistory]);
 
   // ── Callbacks ───────────────────────────────────────────────────────────
   const toggleTheme = useCallback(() => {
@@ -1180,15 +1192,15 @@ function AppInner() {
 
   const handleCreate = useCallback(async () => {
     const phase = selectedPhase || 'vision';
-    const result = await createItem({
+    const result = await runVisionMutation('Create item', () => createItem({
       type: 'task',
       title: 'New item',
       description: '',
       status: 'planned',
       confidence: 0,
       phase,
-    });
-    if (result && result.id) {
+    }));
+    if (result?.id) {
       handleSelect(result.id);
     }
   }, [createItem, selectedPhase]);
@@ -1611,6 +1623,8 @@ function AppInner() {
                       filteredConnections={filteredConnections}
                       sessions={sessions}
                       buildHistory={buildHistory}
+                      buildHistoryLoading={buildHistoryLoading}
+                      buildHistoryError={buildHistoryError}
                       activeBuild={activeBuild}
                       pipelineDraft={pipelineDraft}
                       gates={gates}
@@ -1643,6 +1657,8 @@ function AppInner() {
                       filterCode={filterCode}
                       sessionsPane={sessionsPane}
                       onSessionsPaneChange={setSessionsPane}
+                      focusedSessionId={focusedSessionId}
+                      onClearSessionFocus={() => setFocusedSessionId(null)}
                       sessionState={sessionState}
                       agentActivity={agentActivity}
                       iterationStates={iterationStates}
@@ -1692,7 +1708,10 @@ function AppInner() {
                         if (related) { handleProjectItemSelect({ item: related, items: ext.items, connections: ext.connections }); return; }
                         setContextSelection({ type: 'item', id }); setSelectedItemId(id);
                       }}
-                      onClose={() => { setContextSelection(null); setSelectedItemId(null); }}
+                      onClose={(deletedId) => {
+                        setContextSelection(current => !deletedId || (current?.type === 'item' && current.id === deletedId) ? null : current);
+                        setSelectedItemId(current => !deletedId || current === deletedId ? null : current);
+                      }}
                       onOpenFile={navigateToWiki}
                       onViewInGraph={handleViewInGraph}
                       onViewInTree={handleViewInTree}
@@ -1797,6 +1816,12 @@ function AppInner() {
           onClose={() => setPaletteOpen(false)}
           onSelectItem={(id) => { handleSelect(id); setPaletteOpen(false); }}
           onSelectGate={(gateId) => { handleOpenGate(gateId); setPaletteOpen(false); }}
+          onSelectSession={(id) => {
+            setFocusedSessionId(id);
+            setSessionsPane('sessions');
+            handleViewChange('sessions');
+            setPaletteOpen(false);
+          }}
           backTo={backTo}
           onBackTo={() => { handleViewChange(backTo.view); setPaletteOpen(false); }}
         />

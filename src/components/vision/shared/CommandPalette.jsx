@@ -24,7 +24,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { LIFECYCLE_PHASE_LABELS, GATE_STEP_LABELS, gateLabel } from '../constants.js';
 import StatusBadge from './StatusBadge.jsx';
 
-export default function CommandPalette({ open, onClose, onSelectItem, onSelectGate, backTo = null, onBackTo }) {
+export default function CommandPalette({ open, onClose, onSelectItem, onSelectGate, onSelectSession, backTo = null, onBackTo }) {
   const { items, gates, sessions } = useVisionStore(useShallow(s => ({ items: s.items, gates: s.gates, sessions: s.sessions })));
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -144,6 +144,16 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
   // Selectable results (filter out section headers)
   const selectables = results.filter(r => r.type !== 'section');
 
+  const selectResult = useCallback((result) => {
+    if (result.type === 'gate') onSelectGate?.(result.id);
+    else if (result.type === 'item') onSelectItem?.(result.id);
+    else if (result.type === 'session') {
+      if (onSelectSession) onSelectSession(result.id);
+      else onClose();
+    }
+    else if (result.type === 'back') onBackTo?.();
+  }, [onSelectGate, onSelectItem, onSelectSession, onBackTo, onClose]);
+
   const handleKeyDown = useCallback((e) => {
     if (e.key === 'Escape') { onClose(); return; }
     if (e.key === 'ArrowDown') { e.preventDefault(); setCursor(c => (c + 1) % Math.max(1, selectables.length)); return; }
@@ -151,14 +161,12 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
     if (e.key === 'Enter') {
       const item = selectables[cursor];
       if (!item) return;
-      if (item.type === 'gate') onSelectGate?.(item.id);
-      else if (item.type === 'item') onSelectItem?.(item.id);
-      else if (item.type === 'back') onBackTo?.();
-      else onClose();
+      e.preventDefault();
+      selectResult(item);
       return;
     }
     if (e.key === 'Backspace' && query === '') { onClose(); return; }
-  }, [selectables, cursor, query, onClose, onSelectGate, onSelectItem]);
+  }, [selectables, cursor, query, onClose, selectResult]);
 
   // Map flat results to cursor index for selectables
   let selectableIdx = 0;
@@ -214,12 +222,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
                   isActive ? 'bg-accent/10' : 'hover:bg-muted/50',
                 )}
                 onMouseEnter={() => setCursor(selIdx)}
-                onClick={() => {
-                  if (result.type === 'gate') onSelectGate?.(result.id);
-                  else if (result.type === 'item') onSelectItem?.(result.id);
-                  else if (result.type === 'back') onBackTo?.();
-                  else onClose();
-                }}
+                onClick={() => selectResult(result)}
               >
                 {/* Icon */}
                 {result.type === 'gate' && <ShieldCheck className="h-4 w-4 text-amber-400 shrink-0" />}
