@@ -18,20 +18,23 @@ function fixture(t) {
   t.after(() => rmSync(root, { recursive: true, force: true }))
   const dataDir = join(root, '.compose/data')
   mkdirSync(dataDir, { recursive: true })
-  const previousPort = process.env.COMPOSE_PORT
-  process.env.COMPOSE_PORT = '1'
-  t.after(() => {
-    if (previousPort === undefined) delete process.env.COMPOSE_PORT
-    else process.env.COMPOSE_PORT = previousPort
-  })
-  return { root, dataDir, inProject: fn => withProjectContext(prepareProject(root), fn) }
+  const ownerQueue = join(root, 'owner-queue.jsonl')
+  writeFileSync(ownerQueue, '')
+  for (const [name, value] of Object.entries({ COMPOSE_PORT: '1', COMPOSE_OWNER_QUEUE_FILE: ownerQueue })) {
+    const previous = process.env[name]
+    process.env[name] = value
+    t.after(() => {
+      if (previous === undefined) delete process.env[name]
+      else process.env[name] = previous
+    })
+  }
+  return { root, dataDir, ownerQueue, inProject: fn => withProjectContext(prepareProject(root), fn) }
 }
 
 for (const [name, handler] of [
   ['get_vision_items', toolGetVisionItems],
   ['get_phase_summary', toolGetPhasesSummary],
   ['get_blocked_items', toolGetBlockedItems],
-  ['get_pending_gates', () => toolGetPendingGates({ itemId: 'fixture' })],
 ]) {
   test(`${name} raises when the vision store contains invalid JSON`, t => {
     const { dataDir, inProject } = fixture(t)
@@ -40,9 +43,38 @@ for (const [name, handler] of [
   })
 }
 
-test('an absent enabled vision store raises instead of reporting no items', t => {
-  const { inProject } = fixture(t)
-  assert.throws(() => inProject(() => toolGetVisionItems({})), /vision-state\.json.*ENOENT/)
+test('an absent enabled vision store is empty for all four tools', t => {
+  const { inProject, ownerQueue } = fixture(t)
+  assert.deepEqual(inProject(() => toolGetVisionItems({})), { count: 0, returned: 0, items: [] })
+  assert.deepEqual(inProject(() => toolGetPhasesSummary({})),
+    { phase: 'all', total: 0, byStatus: {}, byType: {}, avgConfidence: null })
+  assert.deepEqual(inProject(() => toolGetBlockedItems()), { count: 0, blocked: [] })
+  assert.deepEqual(inProject(() => toolGetPendingGates()),
+    { count: 0, gates: [], owner_gates: { count: 0, file: ownerQueue } })
+})
+
+test('get_pending_gates still lists owner gates when the vision store fails', t => {
+  const { dataDir, inProject, ownerQueue } = fixture(t)
+  const visionFile = join(dataDir, 'vision-state.json')
+  writeFileSync(ownerQueue, JSON.stringify({
+    id: 'WIRE-ASK', status: 'open', text: 'Choose a fixture option', ts: Date.now() / 1000,
+  }) + '\n')
+  writeFileSync(visionFile, '{')
+
+  for (const args of [{}, { itemId: 'fixture' }]) {
+    const result = inProject(() => toolGetPendingGates(args))
+    assert.equal(result.count, 1)
+    assert.deepEqual(result.gates.map(g => g.id), ['owner:WIRE-ASK'])
+    assert.deepEqual(result.owner_gates, { count: 1, file: ownerQueue })
+    assert.equal(result.vision_store.unreadable, true)
+    assert.ok(result.vision_store.error.startsWith(`Cannot read vision store at ${visionFile}:`))
+  }
+})
+
+test('a non-ENOENT vision file read failure names the file', t => {
+  const { dataDir, inProject } = fixture(t)
+  mkdirSync(join(dataDir, 'vision-state.json'))
+  assert.throws(() => inProject(() => toolGetVisionItems({})), /vision-state\.json.*EISDIR/)
 })
 
 test('a readable empty vision store reports zero items', t => {

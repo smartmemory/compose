@@ -239,7 +239,7 @@ export function loadVisionState({ strict = false } = {}) {
     }
     return state;
   } catch (err) {
-    if (strict) throw new Error(`Cannot read vision store at ${file}: ${err.message}`);
+    if (strict && err.code !== 'ENOENT') throw new Error(`Cannot read vision store at ${file}: ${err.message}`);
     return { items: [], connections: [], gates: [] };
   }
 }
@@ -1052,21 +1052,28 @@ async function _answerOwnerGate(args) {
  * COMP-DOGFOOD-OWNER-QUEUE-1: the Compose policy gates still pending (the HTTP routes' lazy expiry applied, read only here:
  * the server marks them), plus, unfiltered by item, every open owner question (lib/owner-gates.js, never expires).
  * `owner_gates` says how the owner list was read: `{count}`, or `{unreadable: true, error}` (unknown, never zero).
+ * `vision_store` reports an unreadable policy-gate source without discarding the owner list.
  */
 export function toolGetPendingGates({ itemId } = {}) {
   const now = Date.now();
   const timeoutMs = resolveGateTimeoutMs();
-  const { gates } = loadVisionState({ strict: true });
-  const pending = (gates || []).filter((g) => g.status === 'pending' && !isComposeGateExpired(g, now, timeoutMs) && (!itemId || g.itemId === itemId));
-  if (itemId) return { count: pending.length, gates: pending };
+  let gates;
+  let visionStatus = {};
+  try {
+    ({ gates } = loadVisionState({ strict: true }));
+  } catch (err) {
+    visionStatus = { vision_store: { unreadable: true, error: err.message } };
+  }
+  const pending = (gates ?? []).filter((g) => g.status === 'pending' && !isComposeGateExpired(g, now, timeoutMs) && (!itemId || g.itemId === itemId));
   const owner = readOwnerGates({ now });
   if (owner.unreadable) {
-    return { count: pending.length, gates: pending, owner_gates: { unreadable: true, error: owner.error, file: owner.file } };
+    return { count: pending.length, gates: pending, owner_gates: { unreadable: true, error: owner.error, file: owner.file }, ...visionStatus };
   }
   return {
     count: pending.length + owner.count,
     gates: [...pending, ...owner.gates],
     owner_gates: { count: owner.count, file: owner.file, ...(owner.warnings ? { warnings: owner.warnings } : {}) },
+    ...visionStatus,
   };
 }
 
