@@ -13,7 +13,7 @@
  *
  * Props:
  *   projectRoot {string}  the cockpit's bound root (App's `projectRoot`)
- *   onOpenFile  {(path: string) => void}  opens a repo doc path in the wiki (App's `navigateToWiki`); optional
+ *   onOpenFile  {(path: string, options?: {ledgerCitation: boolean}) => void}  opens a repo doc path in the wiki; optional
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useProjectModel } from '../../lib/fleetProjects.js';
@@ -133,7 +133,7 @@ export default function DecisionsPane({ projectRoot, onOpenFile }) {
   const reqId = useRef(0);
   // COMP-WIKI-DOC-PATH-LINKS-1: ledger lines and the owner queue open in the wiki at the paths the route reports.
   const ledgerDoc = data?.ledgerDoc;
-  const openLine = onOpenFile && ledgerDoc ? (line) => onOpenFile(`${ledgerDoc}#L${line}`) : null;
+  const openLine = onOpenFile && ledgerDoc ? (line) => onOpenFile(`${ledgerDoc}#L${line}`, { ledgerCitation: true }) : null;
   const openQueue = onOpenFile && data?.queueDoc ? () => onOpenFile(data.queueDoc) : null;
 
   const load = useCallback(async (cursor = null) => {

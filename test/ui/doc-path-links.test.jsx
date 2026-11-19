@@ -64,7 +64,7 @@ describe('Decisions: every ledger reference opens the ledger doc', () => {
     const el = find(r);
     expect(el.tagName).toBe('BUTTON');
     fireEvent.click(el);
-    expect(onOpenFile.mock.calls).toEqual([[want]]);
+    expect(onOpenFile.mock.calls).toEqual(want === QUEUE ? [[want]] : [[want, { ledgerCitation: true }]]);
   });
 
   it('a non-line ref stays text, and a click on a link does not toggle the row', async () => {
@@ -147,6 +147,21 @@ describe('WikiView resolves a repo path to a wiki note', () => {
     expect(screen.getByText('Source line 3')).toBeTruthy();
     expect(c.note).toHaveBeenCalledWith({ workspace: 'wiki-eng', id: 'eng-mac-ops:coordination/ledger.md' });
     await waitFor(() => expect(screen.getByTitle('wiki').getAttribute('src')).toBe(`${FRAME}/ui/embed/w/wiki-eng/note?id=${encodeURIComponent('eng-mac-ops:coordination/ledger.md')}&theme=light`));
+  });
+
+  it.skipIf(!linked)('reads a deep Decisions citation independently of the wiki preview', async () => {
+    const c = client({ byPath: async () => ({ workspace: 'wiki-eng', id: 'eng-mac-ops:coordination/ledger.md' }) });
+    c.note.mockResolvedValue({ note: { text: 'Earlier entry\n'.repeat(907), text_truncated: true } });
+    const requests = [];
+    vi.stubGlobal('fetch', async (url) => {
+      requests.push(String(url));
+      return { ok: true, json: async () => ({ line: 22710, text: 'Cited entry after the preview' }) };
+    });
+    render(<WikiView client={c} workspace="wiki-eng" frameBase={FRAME} docOpen={{ path: `${LEDGER}#L22710`, ledgerCitation: true }} />);
+    expect(await screen.findByText('Cited entry after the preview')).toBeTruthy();
+    expect(screen.getByText('Source line 22710')).toBeTruthy();
+    expect(screen.getByTitle('wiki')).toBeTruthy();
+    expect(requests).toEqual(['/api/decisions/ledger-line?path=coordination%2Fledger.md&line=22710']);
   });
 
   it.skipIf(!linked)('a miss keeps today\'s feature hub and warns with the path', async () => {

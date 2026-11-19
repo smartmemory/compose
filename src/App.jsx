@@ -1289,12 +1289,12 @@ function AppInner() {
   const [wikiDoc, setWikiDoc] = useState(null);
   // COMP-UI-LINKS-3: every caller (roadmap file buttons, gate artifacts, row and node double-clicks) goes through `canNavigate('file')`:
   // with no Wiki tab the click does nothing here (the controls render as text with the reason) rather than switching to a room that bounces to Day.
-  const navigateToWiki = useCallback((path) => {
+  const navigateToWiki = useCallback((path, options) => {
     if (!canNavigate('file', typeof path === 'string' && path ? path : 'wiki')) {
       notify(wikiUnavailableMessage(typeof path === 'string' ? path : null), 'warn'); // COMP-UI-LINKS-4: a refused doc request always says why
       return;
     }
-    setWikiDoc(typeof path === 'string' && path ? { path } : null);
+    setWikiDoc(typeof path === 'string' && path ? { path, ledgerCitation: options?.ledgerCitation === true } : null);
     handleViewChange('wiki');
   }, [handleViewChange, canNavigate]);
   // COMP-UI-LINKS-4: a doc asked for while the Wiki was still being checked, abandoned because the check came back `no` (the view

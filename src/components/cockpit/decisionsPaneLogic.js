@@ -7,6 +7,16 @@
  */
 
 export const DECISIONS_URL = '/api/decisions';
+
+export async function readDecisionsLedgerLine({ path, line }) {
+  const response = await fetch(`${DECISIONS_URL}/ledger-line?${new URLSearchParams({ path, line })}`);
+  const result = await response.json().catch(() => null);
+  if (!response.ok || result?.line !== line || typeof result.text !== 'string') {
+    throw new Error(result?.message || 'The cited ledger line could not be read.');
+  }
+  return result.text;
+}
+
 export const DECIDER_LABELS = { owner: 'Owner', absent: 'Owner-absent', lane: 'Lane', queue: 'Owner queue' };
 export const DECIDER_KEYS = Object.keys(DECIDER_LABELS);
 export const SCOPES = ['this', 'fleet', 'all'];

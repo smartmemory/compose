@@ -2,6 +2,7 @@
  * decisions-routes.js — `GET /api/decisions` (COMP-COCKPIT-DECISIONS-1): the Decisions pane in Projects › Review.
  *
  *   ?project=<name|fleet|all>&decider=owner,absent,lane,queue&status=standing|all&q=&cursor=&size=50
+ *   GET /api/decisions/ledger-line?path=&line= returns one complete line from the ledger cited by the feed.
  *
  * Reads the ops ledger and the owner queue directly (no Python, no wiki), parsed by `lib/decisions-ledger.js` and paged by
  * `lib/decisions-feed.js`. Projects come from COMP-COCKPIT-PROJECT-MODEL-1 (`readProjects` laneIndex + store prefixes).
@@ -14,6 +15,7 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join, relative, isAbsolute, sep } from 'node:path';
 import { createSourceCache } from './fleet-routes.js';
+import { isLoopbackRequest } from './loopback-guard.js';
 import { resolveProcessSources } from './process-routes.js';
 import { getDataDir, getTargetRoot } from './project-root.js';
 import { readComposeConfig, readProjects } from './project-model.js';
@@ -122,6 +124,30 @@ export function attachDecisionsRoutes(app, { remote = false, env = process.env, 
   const ledgerDoc = opsDoc(ledgerFile);
   const queueDoc = opsDoc(ownerQueueFile);
   const blame = deps.blame ?? (inRepo ? createLedgerBlame({ repo: opsRoot, relPath: rel, cacheFile: join((deps.dataDir ?? getDataDir)(), 'ledger-blame.json'), now, warn, info }) : null);
+
+  app.get(`${DECISIONS_ROUTE}/ledger-line`, async (req, res) => {
+    res.set('cache-control', 'no-store');
+    if (!isLoopbackRequest(req)) return res.status(403).json({ message: 'Host not allowed.' });
+    const { path, line: rawLine } = req.query;
+    const line = typeof rawLine === 'string' && /^[1-9]\d*$/.test(rawLine) ? Number(rawLine) : NaN;
+    if (!Number.isSafeInteger(line)) return res.status(400).json({ message: 'A positive ledger line number is required.' });
+    // The path identifies the citation. Only the feed's configured ledger can be opened.
+    if (!ledgerDoc || path !== ledgerDoc) return res.status(404).json({ message: 'The cited ledger is unavailable.' });
+    try {
+      const body = await readFile(ledgerFile, 'utf8');
+      let start = 0;
+      for (let n = 1; n < line && start < body.length; n++) {
+        const newline = body.indexOf('\n', start);
+        start = newline === -1 ? body.length : newline + 1;
+      }
+      if (start === body.length) return res.status(404).json({ message: 'The ledger does not contain that line.' });
+      const end = body.indexOf('\n', start);
+      const text = end === -1 ? body.slice(start) : body.slice(start, end).replace(/\r$/, '');
+      return res.json({ line, text });
+    } catch {
+      return res.status(503).json({ message: 'The cited ledger could not be read.' });
+    }
+  });
 
   // No boot warm: the first request starts the blame build in the background (a cold full build is ~90 s, and a git
   // child started at boot would outlive a test server). Until it finishes, rows say "commit pending".

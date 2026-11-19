@@ -17,6 +17,18 @@ describe('BuildStreamWriter', () => {
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
+  it('stamps lane-less events with the writer flow and preserves explicit event ownership', () => {
+    const writer = new BuildStreamWriter(tmpDir, 'TEST-1', { flowId: 'root' });
+    writer.write({ type: 'assistant', content: 'Sequential output' });
+    writer.write({ type: 'build_step_done', flowId: null });
+    writer.write({ type: 'assistant', lane: { flowId: 'lane' } });
+    writer.write({ type: 'assistant', flowId: 'explicit' });
+    writer.write({ type: 'build_stream_event', event: { kind: 'agent_relay', flow_id: 'typed' } });
+    writer.close();
+    const events = readFileSync(writer.filePath, 'utf8').trim().split('\n').map(JSON.parse);
+    assert.deepEqual(events.map((event) => event.flowId), ['root', 'root', 'lane', 'explicit', 'typed', 'root']);
+  });
+
   it('creates build-stream.jsonl in the compose directory', () => {
     const composeDir = join(tmpDir, '.compose');
     const writer = new BuildStreamWriter(composeDir, 'TEST-1');

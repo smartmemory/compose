@@ -5,6 +5,7 @@ import { createWikiDataClient } from '../../lib/clients/wiki.js';
 import PaneSwitcher, { usePaneMemory } from './PaneSwitcher.jsx';
 import { useHostScope } from './HostScopeChip.jsx';
 import { useNavigation } from '../../lib/navigation.jsx';
+import { readDecisionsLedgerLine } from './decisionsPaneLogic.js';
 
 // COMP-COCKPIT-TAB-DEPTH-1: the eight panes sit in a pane switcher, not a tab row. WIKI-UI-LINKS-1: the `full` pane is "Document": the last clicked doc, framed alone.
 const PANES = [
@@ -124,12 +125,17 @@ function useSuggestions(client, workspace) {
 // The Graph keeps its whole view state in URL params; Compose has no router, so they live in this view's state (the window URL is never written).
 const GRAPH_ASPECT_HINT = 'grouping by feature aspect is not built yet';
 
-function WikiSourceLine({ client, workspace, docId, line }) {
+function WikiSourceLine({ client, workspace, docId, line, ledgerPath }) {
   const [result, setResult] = useState(null);
   useEffect(() => {
     let live = true;
     async function loadLine() {
       try {
+        if (ledgerPath) {
+          const text = await readDecisionsLedgerLine({ path: ledgerPath, line });
+          if (live) setResult({ text });
+          return;
+        }
         const { note } = await client.note({ workspace, id: docId });
         const lines = typeof note?.text === 'string' ? note.text.split(/\r?\n/) : [];
         if (line > lines.length || (note?.text_truncated && line === lines.length)) {
@@ -142,7 +148,7 @@ function WikiSourceLine({ client, workspace, docId, line }) {
     }
     loadLine();
     return () => { live = false; };
-  }, [client, workspace, docId, line]);
+  }, [client, workspace, docId, line, ledgerPath]);
 
   return (
     <div className="shrink-0 border-b border-border px-3 py-2 text-xs">
@@ -212,11 +218,12 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
     let live = true;
     const done = (fn) => { if (!live) return; handledDoc.current = docOpen; fn(); };
     const line = sourceLineOf(docPath);
+    const ledgerPath = line && docOpen.ledgerCitation ? docFileOf(docPath) : null;
     if (line) setLineLookup({ request: docOpen, loading: true });
     function finish(target) {
       done(() => {
-        if (line) setLineLookup({ request: docOpen, error: target ? null : `Could not open source line ${line} in ${docFileOf(docPath)}.` });
-        if (target) onNavigate({ ...target, line });
+        if (line) setLineLookup({ request: docOpen, error: target || ledgerPath ? null : `Could not open source line ${line} in ${docFileOf(docPath)}.` });
+        if (target || ledgerPath) onNavigate({ kind: 'note', workspace, ...target, line, ledgerPath });
         else setPane('feature');
       });
     }
@@ -236,7 +243,7 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
     else if (target.kind === 'feature') {
       if (nav?.canNavigate?.('feature', target.featureId)) nav.openFeature(target.featureId); else showHub(target.featureId);
     } else if (target.kind === 'features') { setCode(''); setDraft(''); setPane('feature'); }
-    else if (target.kind === 'note') { setDoc({ workspace: target.workspace, docId: target.docId, line: target.line }); setPane('full'); }
+    else if (target.kind === 'note') { setDoc({ workspace: target.workspace, docId: target.docId, line: target.line, ledgerPath: target.ledgerPath }); setPane('full'); }
     else window.open(hrefFor(target), '_blank', 'noopener'); // a source's folder view: the wiki app, in its own tab
   };
   // A row of the Features list sets the code and opens its hub, here (not the Compose item): the list is the wiki's.
@@ -388,18 +395,16 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
                   The wiki can be framed only by Compose opened at http://127.0.0.1:5195 or :4001. <a className="underline" href={appUrl} target="_blank" rel="noopener">Open it in a new tab</a>.
                 </p>
               )}
-              {doc
+              {doc?.line && (
+                <WikiSourceLine key={JSON.stringify([doc.workspace, doc.docId, doc.line, doc.ledgerPath])} client={dataClient} workspace={doc.workspace} docId={doc.docId} line={doc.line} ledgerPath={doc.ledgerPath} />
+              )}
+              {doc?.docId
                 ? (
-                  <>
-                    {doc.line && (
-                      <WikiSourceLine key={JSON.stringify([doc.workspace, doc.docId, doc.line])} client={dataClient} workspace={doc.workspace} docId={doc.docId} line={doc.line} />
-                    )}
-                    <iframe ref={frameRef} title="wiki" src={documentSrc(frameBase, doc, colorMode.resolved)} referrerPolicy="origin" className="flex-1 w-full border-0 bg-background" />
-                  </>
+                  <iframe ref={frameRef} title="wiki" src={documentSrc(frameBase, doc, colorMode.resolved)} referrerPolicy="origin" className="flex-1 w-full border-0 bg-background" />
                 )
                 : (
                   <div className="p-4 text-sm text-muted-foreground" data-testid="document-empty">
-                    <p>Click a document in Search, Decisions, Ledger or the Graph to read it here.</p>
+                    <p>{doc?.ledgerPath ? 'The full ledger is unavailable in the wiki.' : 'Click a document in Search, Decisions, Ledger or the Graph to read it here.'}</p>
                     <p className="mt-2"><a className="underline" href={appUrl} target="_blank" rel="noopener">Open the wiki app in a new tab</a></p>
                   </div>
                 )}
