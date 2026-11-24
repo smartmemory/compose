@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **COMP-UI-AUDIT-FIXES-1:** fixes the UI audit's blockers, dead code and broken contracts. Tab rows show a focus ring for keyboard users. The desktop Ideas view has a New idea button (the same route as the phone). Settings no longer crashes when its data arrives after the first render. The unused file Canvas view and three websocket handlers nothing sends (`visionUI`, `gatePending`/`gateUpdated`, standalone `decisionEventsSnapshot`) are removed. The context panel's Pipeline dots and the event timeline read the recorded `lifecycle.phaseHistory` (they read a field the server never writes, so every step showed pending). The Sessions tab asks the server for the feature's sessions instead of guessing. The track filter reads the item's stored group, not a `Track:` line in the description. Feature focus and graph build colours match the stored feature code only, so `COMP-UI-1` no longer pulls in `COMP-UI-12`. The phone merges the item a save returns. The dev proxy follows `PORT`. The vision-state contract now describes `lifecycle.phaseHistory` and `group`. Tests: `test/ui/ui-audit-fixes.test.jsx`.
+
 ## [0.7.3] - 2026-11-24
 
 - **Release summary.** First npm release since 0.7.2. It needs `@smartmemory/stratum` `^0.7.4` and `@smartmemory/stratum-ui` `^0.1.1`, which bring the `models` command (`compose build` reads its model catalog from it) and the Stratum tab. Everything listed below this line ships in it.

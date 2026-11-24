@@ -46,10 +46,6 @@ function ModelInput({ value: propValue, className, onCommit }) {
 export default function SettingsPanel({ settings, onSettingsChange, onReset, views }) {
   const viewOptions = views || VIEW_KEYS;
   const confirm = useConfirm(); // COMP-COCKPIT-1: in-app confirm (was window.confirm)
-  if (!settings) {
-    return <div className="p-6 text-sm text-muted-foreground">Loading settings...</div>;
-  }
-
   const handlePolicy = useCallback((phase, value) => {
     const mode = value === 'null' ? null : value;
     onSettingsChange({ policies: { [phase]: mode } });
@@ -94,6 +90,13 @@ export default function SettingsPanel({ settings, onSettingsChange, onReset, vie
       onReset();
     }
   }, [onReset, confirm]);
+
+  // COMP-UI-AUDIT-FIXES-1 (F12): the early return sits after every hook. It used to sit above
+  // the useCallbacks, so a first render with settings=null and a later one with settings
+  // ran a different number of hooks and React threw ("Rendered more hooks than during the previous render").
+  if (!settings) {
+    return <div className="p-6 text-sm text-muted-foreground">Loading settings...</div>;
+  }
 
   const selectClass = "h-7 text-xs rounded-md border border-input bg-background px-2 py-1";
   const inputClass = "h-7 text-xs rounded-md border border-input bg-background px-2 py-1 w-24";

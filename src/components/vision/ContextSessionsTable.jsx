@@ -2,11 +2,10 @@
  * ContextSessionsTable — sessions table filtered to a specific feature.
  *
  * Props:
- *   featureCode {string}  feature code to filter sessions by
- *   sessions    {array}   all sessions from useVisionStore
- *   items       {array}   all items (to match feature code to item ids)
+ *   featureCode {string}  feature code; sessions come from GET /api/session/history
  */
-import React, { useState, useMemo } from 'react';
+import React, { useState, useEffect } from 'react';
+import { wsFetch } from '../../lib/wsFetch.js';
 import EntityLink from '../shared/EntityLink.jsx';
 
 function relativeTime(ts) {
@@ -25,29 +24,55 @@ function formatDuration(ms) {
   return `${(ms / 60000).toFixed(1)}m`;
 }
 
-export default function ContextSessionsTable({ featureCode, sessions = [], items = [] }) {
+export default function ContextSessionsTable({ featureCode }) {
   const [expandedId, setExpandedId] = useState(null);
+  // COMP-UI-AUDIT-FIXES-1 (row 22): the stored relation is session.featureCode, served by
+  // GET /api/session/history?featureCode= (server/session-routes.js readSessionsByFeature).
+  // It replaces a browser-side guess that showed the 20 latest sessions of any feature
+  // when no item carried the code, and counted sessions whose summary mentioned the code.
+  const [filtered, setFiltered] = useState([]);
+  const [loading, setLoading] = useState(Boolean(featureCode));
+  const [error, setError] = useState(null);
 
-  // Find item IDs belonging to this feature
-  const featureItemIds = useMemo(() => {
-    if (!featureCode) return new Set();
-    return new Set(
-      items
-        .filter(i => i.lifecycle?.featureCode === featureCode || i.featureCode === featureCode || i.feature_code === featureCode)
-        .map(i => i.id)
+  useEffect(() => {
+    if (!featureCode) { setFiltered([]); setLoading(false); setError(null); return undefined; }
+    const controller = new AbortController();
+    setLoading(true);
+    setError(null);
+    wsFetch(`/api/session/history?featureCode=${encodeURIComponent(featureCode)}&limit=20`, { signal: controller.signal })
+      .then(async (r) => {
+        const data = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(data?.error || `HTTP ${r.status}`);
+        return data;
+      })
+      .then((data) => { if (!controller.signal.aborted) setFiltered(Array.isArray(data.sessions) ? data.sessions : []); })
+      .catch((e) => {
+        if (controller.signal.aborted) return;
+        console.warn('[ContextSessionsTable] session history unreadable:', e?.message);
+        setFiltered([]);
+        setError(e?.message || 'unreadable');
+      })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, [featureCode]);
+
+  if (!featureCode) {
+    return (
+      <div className="p-3 text-[11px] text-muted-foreground italic">
+        This item has no feature code, so no sessions are linked to it.
+      </div>
     );
-  }, [featureCode, items]);
-
-  // Filter sessions that touch any of this feature's items
-  const filtered = useMemo(() => {
-    if (featureItemIds.size === 0) return sessions.slice(0, 20); // fallback: show recent
-    return sessions.filter(s => {
-      if (s.featureCode === featureCode) return true;
-      if (s.itemsWorked && s.itemsWorked.some(id => featureItemIds.has(id))) return true;
-      if (s.summary && s.summary.includes(featureCode)) return true;
-      return false;
-    });
-  }, [sessions, featureCode, featureItemIds]);
+  }
+  if (loading) {
+    return <div className="p-3 text-[11px] text-muted-foreground">Loading sessions…</div>;
+  }
+  if (error) {
+    return (
+      <div role="alert" className="p-3 text-[11px] text-destructive">
+        Could not load sessions: {error}
+      </div>
+    );
+  }
 
   if (filtered.length === 0) {
     return (

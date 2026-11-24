@@ -34,7 +34,10 @@
           "type": ["string", "null"],
           "description": "Top-level feature code. Current baseline for 41/42 items. lifecycle.featureCode is preferred where present; both are legal. Migration tracked as COMP-VISION-STATE-LIFECYCLE-MIGRATE."
         },
-        "group": { "type": ["string", "null"] },
+        "group": {
+          "type": ["string", "null"],
+          "description": "The item's track. The graph export reads it as the track (lib/roadmap-graph/vision-adapter.js) and the cockpit track filter reads it (src/lib/itemTrack.js). A 'Track: x' line in the description carries no meaning."
+        },
         "slug": { "type": ["string", "null"] },
         "position": {
           "type": ["object", "null"],
@@ -55,6 +58,27 @@
           "properties": {
             "featureCode": { "type": ["string", "null"] },
             "currentPhase": { "type": ["string", "null"] },
+            "phaseHistory": {
+              "type": "array",
+              "description": "Every lifecycle transition, oldest first. Sole writer: server/lifecycle-phase-history.js appendPhaseHistory. The only place phase history is stored: there is no top-level item.phaseHistory.",
+              "items": {
+                "type": "object",
+                "additionalProperties": true,
+                "properties": {
+                  "from": { "type": ["string", "null"] },
+                  "to": { "type": "string" },
+                  "outcome": { "type": ["string", "null"] },
+                  "timestamp": { "type": "string" },
+                  "phase": { "type": "string", "description": "Legacy alias of to." },
+                  "step": { "type": "string", "description": "Legacy alias of to." },
+                  "enteredAt": { "type": "string" },
+                  "exitedAt": { "type": ["string", "null"] },
+                  "recordedAt": { "type": "string" },
+                  "origin": { "type": "string", "enum": ["live", "backfill"] },
+                  "confidence": { "type": "number" }
+                }
+              }
+            },
             "lifecycle_ext": { "type": "object", "additionalProperties": true }
           }
         }

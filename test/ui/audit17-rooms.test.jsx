@@ -198,7 +198,7 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     window.history.pushState({}, '', '/');
     const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
     // RIBBON-TOP-1: settings reset too. A row below sets defaultView 'dashboard', which used to equal the default and now overrides Day.
-    useVisionStore.setState({ items: [], uiCommand: null, settings: {} });
+    useVisionStore.setState({ items: [], settings: {} });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
   afterEach(() => { vi.restoreAllMocks(); window.history.pushState({}, '', '/'); });
@@ -272,29 +272,8 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     await waitFor(() => expect(screen.getByTestId('sub-tab-validate').getAttribute('aria-selected')).toBe('true'));
   }, 30000);
 
-  it('a uiCommand with an unknown view is ignored with one warning (no jump to Home, no "not found")', async () => {
-    sessionStorage.setItem('compose:activeView', 'usage');
-    mockFetch();
-    await renderApp();
-    await waitFor(() => expect(selectedIds()).toEqual(['room-tab-fleet']));
-    const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
-    await act(async () => { useVisionStore.setState({ uiCommand: { view: 'bogus-view' } }); });
-    await waitFor(() => expect(useVisionStore.getState().uiCommand).toBeNull());
-    expect(selectedIds()).toEqual(['room-tab-fleet']);
-    const warns = console.warn.mock.calls.filter((c) => String(c[0]).includes('bogus-view'));
-    expect(warns.length).toBe(1);
-    expect(screen.queryByText(/View not found/i)).toBeNull();
-  }, 30000);
-
-  it('a uiCommand with a valid view navigates (Review > Gates)', async () => {
-    mockFetch();
-    await renderApp();
-    await screen.findByTestId('day-view');
-    const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
-    await act(async () => { useVisionStore.setState({ uiCommand: { view: 'gates' } }); });
-    await waitFor(() => expect(selectedIds()).toEqual(['room-tab-projects']));
-    expect(screen.getByTestId('sub-tab-review').getAttribute('aria-selected')).toBe('true');
-  }, 30000);
+  // The two uiCommand tests went with the visionUI handler (COMP-UI-AUDIT-FIXES-1 row 14):
+  // nothing has sent visionUI since cc07cd7b deleted POST /api/vision/ui.
 
   it('focus: a stored code that resolves shows the chip; x clears it and the storage key', async () => {
     localStorage.setItem('compose:focusedFeature', 'FEAT-1');
