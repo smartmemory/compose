@@ -4,7 +4,7 @@
 
 - **OPS-CLI-WIRING-AUDIT-1**: Vision MCP reads treat a missing vision file as empty. Pending gates include the owner queue even when the vision file cannot be read, with the failure reported separately. The item filter applies only to policy gates.
 
-- **OPS-CLI-WIRING-AUDIT-1**: `pipeline add` writes validated Stratum v1 steps. Single builds, fixes, and plans use the selected workspace. Build previews skip initialization and reject single-build requests. QA scope reports when adjacent-route data is unavailable, conflicting gate resolutions name the stored decision, and partial SmartMemory syncs exit nonzero. Completion hooks forward only explicit test claims and surface refusals. MCP vision and session reads report store and API failures.
+- **OPS-CLI-WIRING-AUDIT-1**: `pipeline add` writes validated Stratum v1 steps. Single builds, fixes, and plans use the selected workspace. Build previews skip initialization and reject single-build requests. QA scope reports when adjacent-route data is unavailable, conflicting gate resolutions name the stored decision, and partial SmartMemory syncs exit nonzero. MCP vision and session reads report store and API failures.
 
 ## [0.7.3] - 2026-11-24
 

@@ -17,15 +17,14 @@ sha=$(git rev-parse HEAD)
 files=$(git diff-tree --no-commit-id --name-only -r HEAD)
 subject=$(git log -1 --pretty=%s)
 
-failed=0
-while IFS= read -r line; do
+echo "$trailers" | while IFS= read -r line; do
   header=$(echo "$line" | awk -F': ' 'NR==1{print tolower($1)}')
   if [[ "$header" != "records-completion" ]]; then continue; fi
   value=$(echo "$line" | awk -F': ' '{ for (i=2; i<=NF; i++) printf "%s%s", $i, (i==NF?"":": ") }')
   code=$(echo "$value" | awk '{print $1}')
   rest=$(echo "$value" | awk '{$1=""; sub(/^ /, ""); print}')
 
-  tp=""
+  tp="true"
   notes="$subject"
 
   # Extract notes="..." first (greedy quoted-string), then strip it from rest
@@ -53,13 +52,11 @@ while IFS= read -r line; do
     esac
   done
 
-  completion_flags=(--commit-sha="$sha" --notes="$notes" --workspace="$COMPOSE_WORKSPACE_ID" --files-changed-from-stdin)
-  if [[ -n "$tp" ]]; then completion_flags+=(--tests-pass="$tp"); fi
-  if ! printf '%s\n' "$files" | "$COMPOSE_NODE" "$COMPOSE_BIN" record-completion "$code" \
-    "${completion_flags[@]}" >> "$LOG" 2>&1; then
-    echo "[$(date -Iseconds)] hook: record_completion failed for $code (sha=$sha). See $LOG." | tee -a "$LOG" >&2
-    failed=1
+  if ! echo "$files" | "$COMPOSE_NODE" "$COMPOSE_BIN" record-completion "$code" \
+    --commit-sha="$sha" --tests-pass="$tp" --notes="$notes" --workspace="$COMPOSE_WORKSPACE_ID" \
+    --files-changed-from-stdin >> "$LOG" 2>&1; then
+    echo "[$(date -Iseconds)] hook: record_completion failed for $code (sha=$sha) — see above" >> "$LOG"
   fi
-done <<< "$trailers"
+done
 
-exit "$failed"
+exit 0

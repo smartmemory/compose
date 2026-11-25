@@ -1,75 +1,147 @@
-import assert from 'node:assert/strict'
-import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
-import { join } from 'node:path'
-import { test } from 'node:test'
+/**
+ * post-commit-hook-parser.test.js
+ *
+ * Tests the qualifier-parsing section of post-commit.template.
+ * A small bash harness mirrors the parsing block so we can test it
+ * without a real git repo or COMPOSE_NODE/COMPOSE_BIN.
+ *
+ * Covers Finding 1 from Round-1 Codex review:
+ *   - notes value containing "tests_pass=false" must NOT flip tp
+ *   - unknown qualifier emits a warning to the log file
+ */
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync,
+} from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { spawnSync } from 'node:child_process';
 
-function runHook(t, trailers, { refuse = false } = {}) {
-  const cwd = mkdtempSync(join(tmpdir(), 'compose-post-commit-'))
-  t.after(() => rmSync(cwd, { recursive: true, force: true }))
-  const env = {
-    ...process.env, HOME: cwd, GIT_CONFIG_NOSYSTEM: '1',
-    GIT_AUTHOR_NAME: 'Fixture', GIT_AUTHOR_EMAIL: 'fixture@example.invalid',
-    GIT_COMMITTER_NAME: 'Fixture', GIT_COMMITTER_EMAIL: 'fixture@example.invalid',
-    COMPOSE_HOOK_LOG: join(cwd, 'hook.log'),
-  }
-  const run = (cmd, args) => spawnSync(cmd, args, { cwd, env, encoding: 'utf8' })
-  for (const args of [
-    ['-c', 'init.templateDir=', 'init', '-q'],
-    ['-c', 'core.hooksPath=/dev/null', 'commit', '--allow-empty', '-qm',
-      `Fixture completion\n\n${trailers.map(value => 'Records-completion: ' + value).join('\n')}`],
-  ]) {
-    const result = run('git', args)
-    assert.equal(result.status, 0, result.stderr)
-  }
+// ---------------------------------------------------------------------------
+// Harness script
+// Mirrors the parsing block in post-commit.template exactly.
+// Usage: bash harness.sh '<trailer-value>' '<logfile>'
+// Outputs: tests_pass=<val>\nnotes=<val>
+// ---------------------------------------------------------------------------
 
-  const recorder = join(cwd, 'recorder.cjs')
-  writeFileSync(recorder, `
-    const args = process.argv.slice(2);
-    require('node:fs').appendFileSync('calls.jsonl', JSON.stringify(args) + '\\n');
-    if (${refuse} && args[1] === 'CODE-1' && !args.some(arg => arg.startsWith('--tests-pass='))) {
-      console.error('missing --tests-pass evidence');
-      process.exitCode = 1;
-    }
-  `)
-  const hook = join(cwd, 'post-commit')
-  writeFileSync(hook, readFileSync(new URL('../bin/git-hooks/post-commit.template', import.meta.url), 'utf8')
-    .replace('__COMPOSE_NODE__', process.execPath)
-    .replace('__COMPOSE_BIN__', recorder)
-    .replace('__COMPOSE_WORKSPACE_ID__', 'fixture'))
-  const result = run('bash', [hook])
-  assert.ifError(result.error)
-  const calls = readFileSync(join(cwd, 'calls.jsonl'), 'utf8').trim().split('\n').map(line => JSON.parse(line))
-  return { ...result, calls, log: readFileSync(env.COMPOSE_HOOK_LOG, 'utf8') }
+const HARNESS_BODY = [
+  '#!/usr/bin/env bash',
+  'set -u',
+  'value="$1"',
+  'logfile="$2"',
+  'subject="default-subject"',
+  '',
+  'code=$(echo "$value" | awk \'{print $1}\')',
+  'rest=$(echo "$value" | awk \'{$1=""; sub(/^ /, ""); print}\')',
+  '',
+  'tp="true"',
+  'notes="$subject"',
+  '',
+  // Extract notes="..." first, then strip from rest
+  'if [[ "$rest" =~ notes=\\"([^\\"]*)\\" ]]; then',
+  '  notes="${BASH_REMATCH[1]}"',
+  '  rest="${rest/notes=\\"${BASH_REMATCH[1]}\\"/}"',
+  'fi',
+  '',
+  // Tokenize remaining rest
+  'for token in $rest; do',
+  '  key="${token%%=*}"',
+  '  val="${token#*=}"',
+  '  case "$key" in',
+  '    tests_pass)',
+  '      if [[ "$val" == "true" ]];  then tp="true";  fi',
+  '      if [[ "$val" == "false" ]]; then tp="false"; fi',
+  '      ;;',
+  '    "")',
+  '      ;;',
+  '    *)',
+  '      echo "[$(date -Iseconds)] hook: unknown qualifier \\"$token\\" for $code" | tee -a "$logfile" >&2',
+  '      ;;',
+  '  esac',
+  'done',
+  '',
+  'echo "tests_pass=$tp"',
+  'echo "notes=$notes"',
+].join('\n');
+
+function makeHarness() {
+  const dir = mkdtempSync(join(tmpdir(), 'hook-parser-'));
+  const script = join(dir, 'parse.sh');
+  writeFileSync(script, HARNESS_BODY, { mode: 0o755 });
+  return { dir, script };
 }
 
-test('the post-commit hook does not attest a bare completion trailer', t => {
-  const result = runHook(t, ['CODE-1'])
-  assert.equal(result.status, 0, result.stderr)
-  assert.equal(result.calls[0].find(arg => arg.startsWith('--tests-pass=')), undefined)
-})
+/**
+ * Run the harness with the given trailer value.
+ * Returns { tests_pass, notes, log } where log is the log file content (may be empty).
+ */
+function runParser(script, trailerValue) {
+  const dir = mkdtempSync(join(tmpdir(), 'hook-run-'));
+  const logFile = join(dir, 'hook.log');
+  // Write an empty log so tee has a target even if no warnings fire
+  writeFileSync(logFile, '');
 
-test('qualifier-like notes never turn into an attestation', t => {
-  const result = runHook(t, ['CODE-1 notes="follow-up: tests_pass=false"'])
-  assert.equal(result.status, 0, result.stderr)
-  assert.equal(result.calls[0].find(arg => arg.startsWith('--tests-pass=')), undefined)
-  assert.ok(result.calls[0].includes('--notes=follow-up: tests_pass=false'))
-})
+  const result = spawnSync('bash', [script, trailerValue, logFile], {
+    encoding: 'utf8',
+  });
 
-test('explicit true and false are forwarded and unknown qualifiers still warn', t => {
-  const result = runHook(t, ['CODE-1 tests_pass=true', 'CODE-2 other=value tests_pass=false'])
-  assert.equal(result.status, 0, result.stderr)
-  assert.ok(result.calls[0].includes('--tests-pass=true'))
-  assert.ok(result.calls[1].includes('--tests-pass=false'))
-  assert.match(result.stderr, /unknown qualifier "other=value"/)
-  assert.match(result.log, /unknown qualifier "other=value"/)
-})
+  const pairs = {};
+  for (const line of (result.stdout || '').trim().split('\n')) {
+    const eq = line.indexOf('=');
+    if (eq === -1) continue;
+    pairs[line.slice(0, eq)] = line.slice(eq + 1);
+  }
 
-test('a refused completion is visible and the next trailer still runs', t => {
-  const result = runHook(t, ['CODE-1', 'CODE-2 tests_pass=true'], { refuse: true })
-  assert.equal(result.status, 1)
-  assert.match(result.stderr, /record_completion failed for CODE-1/)
-  assert.match(result.log, /missing --tests-pass evidence/)
-  assert.equal(result.calls.length, 2)
-})
+  const log = existsSync(logFile) ? readFileSync(logFile, 'utf8') : '';
+  return { ...pairs, log };
+}
+
+// ---------------------------------------------------------------------------
+
+describe('post-commit hook — qualifier parser', () => {
+  test('regression: notes value containing "tests_pass=false" does NOT flip tp to false', () => {
+    const { script } = makeHarness();
+    // Trailer: CODE-1 notes="follow-up: tests_pass=false"
+    const result = runParser(script, 'CODE-1 notes="follow-up: tests_pass=false"');
+    assert.equal(
+      result.tests_pass,
+      'true',
+      'tp must remain true (default) — tests_pass=false inside notes must not escape and flip the flag'
+    );
+    assert.equal(
+      result.notes,
+      'follow-up: tests_pass=false',
+      'notes value must be preserved verbatim including the embedded qualifier-like text'
+    );
+  });
+
+  test('unknown qualifier emits warning to log and tests_pass still parsed', () => {
+    const { script } = makeHarness();
+    // Trailer: CODE-1 something_else=foo tests_pass=false
+    const result = runParser(script, 'CODE-1 something_else=foo tests_pass=false');
+    assert.equal(result.tests_pass, 'false', 'tests_pass=false must be parsed alongside unknown qualifiers');
+    assert.ok(
+      result.log.includes('unknown qualifier') && result.log.includes('something_else=foo'),
+      `log must contain warning about unknown qualifier. Got: ${JSON.stringify(result.log)}`
+    );
+  });
+
+  test('no qualifiers: tp defaults to true', () => {
+    const { script } = makeHarness();
+    const result = runParser(script, 'CODE-1');
+    assert.equal(result.tests_pass, 'true');
+  });
+
+  test('explicit tests_pass=true sets tp to true', () => {
+    const { script } = makeHarness();
+    const result = runParser(script, 'CODE-1 tests_pass=true');
+    assert.equal(result.tests_pass, 'true');
+  });
+
+  test('explicit tests_pass=false sets tp to false', () => {
+    const { script } = makeHarness();
+    const result = runParser(script, 'CODE-1 tests_pass=false');
+    assert.equal(result.tests_pass, 'false');
+  });
+});

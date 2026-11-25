@@ -228,10 +228,13 @@ export function loadVisionState({ strict = false } = {}) {
   const file = getVisionFile();
   try {
     const state = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    // Matches VisionStore.load: connections and gates may be absent (read as empty), never a non-array.
     if (strict && (!Array.isArray(state?.items) ||
-      !Array.isArray(state.connections) || (state.gates !== undefined && !Array.isArray(state.gates)))) {
-      throw new Error('expected items and connections arrays and an optional gates array');
+      (state.connections !== undefined && !Array.isArray(state.connections)) ||
+      (state.gates !== undefined && !Array.isArray(state.gates)))) {
+      throw new Error('expected an items array and optional connections and gates arrays');
     }
+    if (state && typeof state === 'object' && state.connections === undefined) state.connections = [];
     if (Array.isArray(state.gates)) {
       const seen = new Map();
       for (const g of state.gates) seen.set(g.id, g);
