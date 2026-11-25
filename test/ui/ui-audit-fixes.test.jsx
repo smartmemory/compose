@@ -30,7 +30,9 @@ describe('F12: Settings renders after settings arrive late', () => {
     expect(screen.getByText('Loading settings...')).toBeTruthy();
     rerender(<DialogProvider><SettingsPanel settings={SETTINGS} onSettingsChange={() => {}} onReset={() => {}} /></DialogProvider>);
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
-    expect(errors.mock.calls.flat().join(' ')).not.toMatch(/Rendered more hooks/);
+    // React 19.3 logs "change in the order of Hooks" for this case instead of throwing
+    // "Rendered more hooks"; the old /Rendered more hooks/ alone passed on the unfixed file.
+    expect(errors.mock.calls.flat().join(' ')).not.toMatch(/Rendered more hooks|change in the order of Hooks/);
     errors.mockRestore();
   });
 });
