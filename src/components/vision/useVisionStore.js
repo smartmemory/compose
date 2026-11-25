@@ -173,7 +173,8 @@ export const useVisionStore = create((set, get) => {
     const fail = (message) => {
       console.error(`[vision] API error ${url}:`, message);
       if (!silent) notify(`Request failed: ${message}`, 'error');
-      return { error: message };
+      // `notified` tells runVisionMutation the user already saw this failure (one toast per failure).
+      return { error: message, notified: !silent };
     };
     let res;
     try {
