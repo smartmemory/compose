@@ -1,0 +1,25 @@
+{
+  "code": "COMP-LIVE-PLAN-EDIT-1",
+  "description": "Change a running work plan: the plan (a DAG of steps) lives in Compose, and every change to it while it runs is a logged record: add a step, remove a step not yet started, reorder, re-point a step (brief, model, seat, environment), hold and release, stop a running step. Cadence picks the next ready step from the plan; Stratum or the land tool runs it (earlier shape decision: Compose plans, Cadence picks, Stratum runs). Today the ops coordinator chains lands and launches as shell waiters that cannot be reordered once started (ops ledger.md from line 40440, 2026-11-29). Compose already has a build DAG and ready pump (`lib/build.js`) for one feature's steps; what is new is an editable, logged plan across lands and launches. Owner 2026-11-29 (to s1-chat, verbatim, in order): \"we should also be able to dynamically modify the process DAG as it runs if needed\" / \"should this be a cadence job in the end?  file a DAG and mods etc\" / \"or compose?\" / \"ok so compose, no need to do more research\". Default by s1-chat, not owner-set: a change never lets two lands run at once, never drops a security review, never loses a step silently (a removed step stays in the log with who and why). An owner order to stop or reorder passes with his quoted words, once, logged (owner 2026-11-29, verbatim: \"nothing should be able to override my kill command through you as a proxy\"). Start HELD until the owner lifts the Compose hold (build work waits for the demo, bug fixes and hardening). Filing only, nothing built. Unit: smart-memory-ops units/OPS-LIVE-EDITABLE-WORK-DAG-1. Plan: docs/features/COMP-LIVE-PLAN-EDIT-1/plan.md Owner 2026-11-29 (verbatim): \"this ties into dynamic workflows too though, compose should be able to create them on the fly (stratum outputs I imagine)\". Compose may create a workflow on the fly and hand it to Stratum to run.",
+  "status": "PLANNED",
+  "phase": "COMP-LIVE-PLAN: Change a running work plan (owner 2026-11-29)",
+  "created": "2026-11-29",
+  "updated": "2026-11-29",
+  "complexity": "L",
+  "position": 1,
+  "tags": [
+    "plan",
+    "dag",
+    "live-edit",
+    "cadence"
+  ],
+  "impact": "high",
+  "class": "code",
+  "links": [
+    {
+      "kind": "relates_to",
+      "to_code": "COMP-RESUME-FAILED-PHASE-1",
+      "note": "recovering a failed step is a plan change here"
+    }
+  ]
+}
