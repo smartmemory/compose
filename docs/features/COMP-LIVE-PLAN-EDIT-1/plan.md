@@ -34,10 +34,25 @@ Owner 2026-11-29 (verbatim): "this ties into dynamic workflows too though, compo
 - [ ] 5. Two changes arrive at once that would start two lands together. The second is refused with the reason.
 - [ ] 6. Mid-run, a new three-step workflow is asked for in plain words. Compose creates it, Stratum runs it, and it shows in the same plan and log as the filed steps.
 
+## What can change, by state (owner 2026-11-29)
+
+Owner (verbatim): "how a flow takes a changed plan is the bits which are done are immutable and the bits which are queued are mutable.  the nuance is what happens to running bits, are they immutable or mutable?" then "so we break it down into more granular bits with rules around each part"
+
+- Done bits are immutable. Queued bits are mutable.
+- A running step is not one block: it is broken into smaller bits, and each bit carries its own rules. Inside a running step the finished bits are immutable and the bits not yet started are mutable.
+
+Reading by s1-chat, not owner-set:
+- Each kind of step (agent job, land, deploy, release) declares its bits and, per bit: may it be stopped mid-way, may it be changed while queued, is it all-or-nothing (a push).
+- The one bit executing right now is the smallest unit: it finishes or is stopped, never changed in place. A stop on an all-or-nothing bit waits for its end and says so.
+- Every change and every stop is a logged record against the bit.
+
 ## Open design question (reading by s1-chat, not owner-set)
 
 "Stratum outputs" is read as: Compose emits a Stratum flow for each plan or plan change. How a Stratum flow that is already running takes a changed plan is open.
 
+- [ ] 7. A land is running its tests (bit 2 of 4). Its "which box" setting for the later record bit is changed: accepted. A change to the tests bit is refused as running. A stop during the push bit waits for the push to end and says so.
+
 ## Out of scope
 
 No code in this filing. CHANGELOG untouched (nothing shipped).
+
