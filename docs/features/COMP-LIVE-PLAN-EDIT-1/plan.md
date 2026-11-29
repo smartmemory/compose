@@ -32,6 +32,11 @@ Owner 2026-11-29 (verbatim): "this ties into dynamic workflows too though, compo
 - [ ] 3. All non-release steps are held. Only release steps start; held steps show as held, none lost.
 - [ ] 4. The running step is stopped with the owner's quoted order. It stops, nothing refuses, the next ready step starts only if the plan says so.
 - [ ] 5. Two changes arrive at once that would start two lands together. The second is refused with the reason.
+- [ ] 6. Mid-run, a new three-step workflow is asked for in plain words. Compose creates it, Stratum runs it, and it shows in the same plan and log as the filed steps.
+
+## Open design question (reading by s1-chat, not owner-set)
+
+"Stratum outputs" is read as: Compose emits a Stratum flow for each plan or plan change. How a Stratum flow that is already running takes a changed plan is open.
 
 ## Out of scope
 
