@@ -1551,6 +1551,32 @@ if (cmd === 'roadmap') {
     process.exit(0)
   }
 
+  // compose roadmap convert --dry-run --out <file> — parse a section-style
+  // ROADMAP.md into records + a plain report. Changes no roadmap/feature file.
+  if (subcmd === 'convert') {
+    if (!args.includes('--dry-run')) {
+      console.error('compose roadmap convert: only --dry-run is supported (no roadmap file is changed)')
+      process.exit(1)
+    }
+    const oi = args.indexOf('--out')
+    const out = oi >= 0 ? args[oi + 1] : null
+    if (!out) {
+      console.error('usage: compose roadmap convert --dry-run --out <file.json> [--roadmap <ROADMAP.md>]')
+      process.exit(1)
+    }
+    const ri = args.indexOf('--roadmap')
+    const { convertDryRun } = await import('../lib/roadmap-convert.js')
+    const { resolveRoadmapPath } = await import('../lib/project-paths.js')
+    const { root: cwd } = resolveCwdWithWorkspace(args)
+    const rp = ri >= 0 ? args[ri + 1] : resolveRoadmapPath(cwd)
+    const { json, report } = convertDryRun(rp)
+    const reportPath = out.replace(/\.json$/, '') + '.report.md'
+    writeFileSync(out, JSON.stringify(json, null, 2) + '\n')
+    writeFileSync(reportPath, report)
+    console.log(`parsed=${json.parsed} rejected=${json.rejected}\njson: ${out}\nreport: ${reportPath}`)
+    process.exit(0)
+  }
+
   // compose roadmap migrate — extract ROADMAP.md entries into feature.json files
   if (subcmd === 'migrate') {
     const { migrateRoadmap } = await import('../lib/migrate-roadmap.js')

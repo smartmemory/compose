@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **COMP-ROADMAP-BLOCKS-1:** `get_roadmap` reads narrative roadmaps written as `## ID` / `### ID — title` sections with a `**Status:**` line (it read them as zero before). Entries it cannot place are listed as rejects, not guessed. New `compose roadmap convert --dry-run --out <file.json>` writes the parsed records and a plain report without changing any roadmap or feature file.
+
 - COMP-DOGFOOD-LAUNCH-GATE-1. Concurrent launch and replay writers now store a refusal key only once.
 - **COMP-DOGFOOD-BATCH-1** fixes completion branch lookup and verifies guarded completion in the selected Git repo. A repeated HIGH or MEDIUM review finding now requires redesign even when the report says it is clean, and legacy reviews respect the current standard round cap. Existing receipt IDs remain readable when their stored subjects include legacy metadata.
 
