@@ -8,6 +8,7 @@ import { TYPE_COLORS, STATUS_COLORS } from './constants.js';
 import ConfidenceDots from './ConfidenceDots.jsx';
 import { VisionChangesContext } from './VisionChangesContext.js';
 import EmptyState from './shared/EmptyState.jsx';
+import RecordsTreeView from './RecordsTreeView.jsx';
 
 // ─── Filter presets ──────────────────────────────────────────────────────────
 
@@ -47,8 +48,11 @@ function FilterBtn({ active, onClick, children }) {
   );
 }
 
-function TreeItem({ item, children, depth, selectedItemId, onSelect, onOpenDoc, onToggle, expandedIds }) {
-  const hasChildren = children.length > 0;
+// COMP-ROADMAP-SCREEN-TWO-WAYS-1: exported so the records mode (RecordsTreeView.jsx) draws the same row. Three
+// optional item fields, unset in tracker mode: `_canExpand` (children load on open, so none are known yet),
+// `_meta` (extra cells after the title) and `_loadMore` (the row is a load-more button).
+export function TreeItem({ item, children, depth, selectedItemId, onSelect, onOpenDoc, onToggle, expandedIds }) {
+  const hasChildren = item._canExpand ?? children.length > 0;
   const isExpanded = expandedIds.has(item.id);
   const isSelected = selectedItemId === item.id;
   const typeColor = TYPE_COLORS[item.type] || TYPE_COLORS.task;
@@ -56,6 +60,15 @@ function TreeItem({ item, children, depth, selectedItemId, onSelect, onOpenDoc, 
   const { newIds, changedIds } = useContext(VisionChangesContext);
   const isNew = newIds.has(item.id);
   const isChanged = changedIds.has(item.id);
+
+  if (item._loadMore) {
+    return (
+      <button type="button" onClick={item._loadMore} data-load-more={item.id}
+        className="text-[11px] text-muted-foreground hover:text-foreground py-1" style={{ paddingLeft: `${depth * 20 + 32}px` }}>
+        {item.title}
+      </button>
+    );
+  }
 
   return (
     <div>
@@ -107,13 +120,16 @@ function TreeItem({ item, children, depth, selectedItemId, onSelect, onOpenDoc, 
         {/* Title */}
         <span className={cn(
           'text-sm text-foreground truncate flex-1',
+          item._meta && 'min-w-0',
           item.status === 'killed' && 'line-through opacity-50'
         )}>
           {item.title}
         </span>
 
+        {item._meta}
+
         {/* Confidence */}
-        <ConfidenceDots level={item.confidence || 0} />
+        {!item._meta && <ConfidenceDots level={item.confidence || 0} />}
 
         {/* Phase badge */}
         {item.phase && (
@@ -124,7 +140,7 @@ function TreeItem({ item, children, depth, selectedItemId, onSelect, onOpenDoc, 
       </div>
 
       {/* Children */}
-      {hasChildren && isExpanded && (
+      {children.length > 0 && isExpanded && (
         <div>
           {children.map(child => (
             <TreeItem
@@ -145,7 +161,13 @@ function TreeItem({ item, children, depth, selectedItemId, onSelect, onOpenDoc, 
   );
 }
 
-export default function TreeView({ items, connections, selectedItemId, onSelect, onOpenDoc, onCreate, onCreateFeature, isEmptyProject, featureCode, focusActive }) {
+export default function TreeView(props) {
+  // COMP-ROADMAP-SCREEN-TWO-WAYS-1: `source="records"` shows the roadmap records (GET /api/roadmap/map), one level
+  // per open row; every other caller gets the tracker list exactly as before.
+  return props.source === 'records' ? <RecordsTreeView /> : <TrackerTreeView {...props} />;
+}
+
+function TrackerTreeView({ items, connections, selectedItemId, onSelect, onOpenDoc, onCreate, onCreateFeature, isEmptyProject, featureCode, focusActive }) {
   const [expandedIds, setExpandedIds] = useState(() => new Set());
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('all');

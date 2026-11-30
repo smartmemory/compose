@@ -25,6 +25,7 @@ import { attachStratumUiRoutes, stratumUiAvailable } from './stratum-ui-routes.j
 import { attachStratumSpecRoutes } from './stratum-spec-routes.js';
 import { attachCadenceUiRoutes } from './cadence-ui-routes.js';
 import { attachWikiRoutes } from './wiki-routes.js';
+import { attachRoadmapMapRoutes } from './roadmap-map-routes.js';
 import { loopbackGuard, guardUpgrade } from './loopback-guard.js';
 
 // Re-export for Boundary Map (S02) and tests
@@ -252,6 +253,8 @@ attachRibbonRoutes(app, { remote: remoteMode });
 attachDecisionsRoutes(app, { remote: remoteMode });
 // COMPOSE-WIKI-TAB-1: /api/wiki/* proxies the wiki DataClient's calls (wiki-eng only; absent in remote mode).
 attachWikiRoutes(app, { remote: remoteMode });
+// COMP-ROADMAP-SCREEN-TWO-WAYS-1: GET /api/roadmap/map (+ /ideas), the roadmap records a level and a page at a time (loopback only).
+attachRoadmapMapRoutes(app, { remote: remoteMode, getRoot: getTargetRoot });
 
 const _distDir = path.join(COMPOSE_HOME, 'dist');
 const _distExists = () => {

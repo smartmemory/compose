@@ -1,0 +1,1521 @@
+{
+ "_method": "COMP-ROADMAP-SCREEN-TWO-WAYS-1: built by scripts/roadmap-idea-clusters-build.mjs from the \"Ideabox clusters\" table of the named report. One row per ideabox cluster with the block its ideas would become features in. Rows whose block is \"mixed\" or \"none\" are in `skipped`. Default by roadmap-screen-two-ways-opus, not owner-set.",
+ "source": {
+  "report": "smart-memory-ops/units/OPS-WORK-MAP-BACKFILL-1/report.md",
+  "ideabox": "smart-memory-docs/docs/product/ideabox.md"
+ },
+ "clusters": [
+  {
+   "line": 384,
+   "cluster": "Graph reasoning — where else it helps (2026-11-28, owner brainstorm with s1-chat)",
+   "ideas": 29,
+   "new": 24,
+   "promoted": 5,
+   "killed": 0,
+   "other": 0,
+   "block": "R"
+  },
+  {
+   "line": 578,
+   "cluster": "Paper — Google \"Sleep\" framework for continual learning (2026-11-27, owner request via s1-",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 586,
+   "cluster": "Source — Volland/rdf-lean \"find fast, check small\" (2026-11-24, owner request via s1-chat)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 594,
+   "cluster": "Storage — Relate by Neo4j as the Lite graph engine (2026-11-21, owner request via s1-chat)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "P"
+  },
+  {
+   "line": 610,
+   "cluster": "Source — chuanqisun/spaceship \"Focus monitor\" (2026-11-18, owner request via s1-chat)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 618,
+   "cluster": "Paper — Self-Improvement Memory, arXiv:2611.18856 (2026-11-18, owner request via s1-chat)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 626,
+   "cluster": "Competitive — Zep Agent Skills research (2026-11-19, owner request via s1-chat)",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 634,
+   "cluster": "Competitive — Capacities add (2026-10-21)",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 662,
+   "cluster": "Owner notes — 2026-10-19",
+   "ideas": 2,
+   "new": 0,
+   "promoted": 2,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 679,
+   "cluster": "Platform — MCP Apps (owner, 2026-10-23)",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 703,
+   "cluster": "Competitive — scan 2026-10-23",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 726,
+   "cluster": "Competitive — scan 2026-10-18",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 735,
+   "cluster": "Competitive — Polign Recall add (2026-10-17)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 755,
+   "cluster": "Competitive — Zep v4 launch (2026-10-15)",
+   "ideas": 5,
+   "new": 1,
+   "promoted": 4,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 799,
+   "cluster": "Competitor read — neuraforge.com (2026-10-14, owner request via s1-chat)",
+   "ideas": 6,
+   "new": 6,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 851,
+   "cluster": "Session — 2026-10-14 (competitor scan #167)",
+   "ideas": 3,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 1,
+   "block": "3"
+  },
+  {
+   "line": 877,
+   "cluster": "Competitive — armap (Armannss) session-start repo map (2026-11-06)",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 0,
+   "killed": 0,
+   "other": 1,
+   "block": "3"
+  },
+  {
+   "line": 885,
+   "cluster": "Session — 2026-10-08 (CODE-INDEXER-HARDEN-1)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 895,
+   "cluster": "Session — 2026-10-08 (forge-d0 code-graph replays S1-S3)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 905,
+   "cluster": "Session — 2026-10-07 (DIST-LITE-SYNC-1 rework P0 baseline)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "P"
+  },
+  {
+   "line": 925,
+   "cluster": "Source — GraphCon 2026 / GraphGeeks talks, batch of 7 (2026-10-07)",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 964,
+   "cluster": "Source — GraphCon 2026, Dave Bechberger (Stitch Fix): \"From Goldfish to Elephant — Graphs",
+   "ideas": 3,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 1,
+   "block": "3"
+  },
+  {
+   "line": 989,
+   "cluster": "Paper gap analysis — MOOSEDev, arXiv:2608.13662 (2026-10-06)",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1021,
+   "cluster": "Competitive scan #171 (2026-10-06)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1030,
+   "cluster": "Competitive scan #170 (2026-10-05)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1039,
+   "cluster": "Directed Review — \"What If an AI Could Build Its Own Index?\" (2026-10-04)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1049,
+   "cluster": "Competitive scan #167 (2026-10-02)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1066,
+   "cluster": "Directed Review — HarsH-1877/Dev-Mem (2026-09-30)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1082,
+   "cluster": "Competitive scan #164 (2026-09-29)",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1112,
+   "cluster": "Competitive scan #155 (2026-09-18)",
+   "ideas": 3,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 1,
+   "block": "3"
+  },
+  {
+   "line": 1132,
+   "cluster": "Sub-second Recall — graph-algorithm ideas (2026-09-16)",
+   "ideas": 6,
+   "new": 4,
+   "promoted": 2,
+   "killed": 0,
+   "other": 0,
+   "block": "2"
+  },
+  {
+   "line": 1172,
+   "cluster": "Sub-second Recall — Rust rewrite candidates (2026-09-16)",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "2"
+  },
+  {
+   "line": 1206,
+   "cluster": "Session — 2026-09-12 (Directed review — Daily-Nerd/daimon)",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1242,
+   "cluster": "Session — 2026-09-12 (Competitor scan #149)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1258,
+   "cluster": "Session — 2026-09-11 (Competitor scan #148)",
+   "ideas": 3,
+   "new": 2,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1282,
+   "cluster": "Session — 2026-09-10 (Competitor scan #147)",
+   "ideas": 17,
+   "new": 14,
+   "promoted": 0,
+   "killed": 0,
+   "other": 3,
+   "block": "3"
+  },
+  {
+   "line": 1405,
+   "cluster": "Session — 2026-09-08 (Live relevance investigation, Maya Sanctuary channel)",
+   "ideas": 4,
+   "new": 0,
+   "promoted": 1,
+   "killed": 1,
+   "other": 2,
+   "block": "4"
+  },
+  {
+   "line": 1596,
+   "cluster": "Session — 2026-09-06 (Competitor scan #143)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1625,
+   "cluster": "Compose / Stratum Orchestration",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "5"
+  },
+  {
+   "line": 2117,
+   "cluster": "Source — GraphCon 2026, Prashanth Rao (LanceDB): \"Associative Search & Vector-Graph Integr",
+   "ideas": 3,
+   "new": 2,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2141,
+   "cluster": "Source — Memory-commitment boundary (arXiv 2608.19564, 2026-08-22)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2159,
+   "cluster": "Session Insight — JEPA & predictive memory (2026-08-21)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2179,
+   "cluster": "Competitive — Scan #128 Signal Responses (2026-08-21)",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2247,
+   "cluster": "Competitive — Scan #127 Signal Responses (2026-08-20)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2271,
+   "cluster": "Competitive — Scan #126 Signal Responses (2026-08-19)",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2338,
+   "cluster": "Competitive — Scan #125 Signal Responses (2026-08-18)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2374,
+   "cluster": "Competitive — Scan #124 Signal Responses (2026-08-17)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2395,
+   "cluster": "Competitive — Scan #121 Signal Responses (2026-08-14)",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2446,
+   "cluster": "Competitive — Scan #120 Signal Responses (2026-08-13)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2467,
+   "cluster": "Competitive — Scan #119 Signal Responses (2026-08-12)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2499,
+   "cluster": "Competitive — Scan #118 Signal Responses (2026-08-11)",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2562,
+   "cluster": "Competitive — Scan #117 Signal Responses (2026-08-10)",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2626,
+   "cluster": "Competitive — Scan #115 Signal Responses (2026-08-08)",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2681,
+   "cluster": "Directed Review — Escepine landing page, 2026-08-06",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2702,
+   "cluster": "Directed Review — PrimeIntellect prime-agent, 2026-08-06",
+   "ideas": 5,
+   "new": 1,
+   "promoted": 4,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2832,
+   "cluster": "Maya Voice Audit (memory-first amendments) — 2026-07-28",
+   "ideas": 3,
+   "new": 0,
+   "promoted": 0,
+   "killed": 0,
+   "other": 3,
+   "block": "4"
+  },
+  {
+   "line": 2887,
+   "cluster": "Maya Weekly Feedback Review — 2026-07-28",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 0,
+   "killed": 1,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 2903,
+   "cluster": "Maya Weekly Feedback Review — 2026-08-03",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 2917,
+   "cluster": "Maya Weekly Feedback Review — 2026-08-10",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 2931,
+   "cluster": "Maya Weekly Feedback Review — 2026-08-31",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 2939,
+   "cluster": "Maya Weekly Feedback Review — 2026-09-07",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 2953,
+   "cluster": "Maya Weekly Feedback Review — 2026-09-14",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 2967,
+   "cluster": "Maya Weekly Feedback Review — 2026-09-21",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 2983,
+   "cluster": "Maya Weekly Feedback Review — 2026-10-12",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 3001,
+   "cluster": "Maya Weekly Feedback Review — 2026-09-28",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 3017,
+   "cluster": "Competitive Review — Glean (2026-09-23)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3026,
+   "cluster": "Competitive Scan — 2026-07-24 (scan #106)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3034,
+   "cluster": "Competitive Scan — 2026-08-03 (scan #110)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3042,
+   "cluster": "Competitive Scan — 2026-07-22 (scan #105)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3057,
+   "cluster": "Session Insight — the transplantable persona, 2026-07-22",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3082,
+   "cluster": "Session Insight — LLM mirror-behavior suppression, 2026-07-22",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3090,
+   "cluster": "Maya Empirical Instruments — research sweep, 2026-07-23",
+   "ideas": 14,
+   "new": 10,
+   "promoted": 4,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 3263,
+   "cluster": "Maya vs MindFlow (AnthroDial paper eval), 2026-10-01",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 3302,
+   "cluster": "Session Insight — Maya's Big Five as writable state, 2026-07-22",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 3337,
+   "cluster": "Session Insight — Maya etiquette signals into the graph, 2026-07-22",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 3363,
+   "cluster": "Directed Review — AgentDB / RuVector, 2026-07-21",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3385,
+   "cluster": "Competitive Scan — 2026-07-21 (scan #104)",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3411,
+   "cluster": "Competitive Scan — 2026-07-20 (scan #103)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3425,
+   "cluster": "Source — Citadel Nexus \"SmartMemory\" research dossier (2026-07-20)",
+   "ideas": 2,
+   "new": 1,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3439,
+   "cluster": "Competitive Scan — 2026-07-19 (scan #102)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3447,
+   "cluster": "Competitive Comparison — 2026-07-18 (Fluree ad-hoc add)",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3455,
+   "cluster": "Session — 2026-07-17 (Maya Discord capabilities)",
+   "ideas": 4,
+   "new": 2,
+   "promoted": 2,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 3482,
+   "cluster": "Session — 2026-07-16 (Claude Code harness parity research)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3490,
+   "cluster": "Competitive Scan — 2026-07-16 (scan #99)",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3516,
+   "cluster": "Competitive Scan — 2026-07-15 (scan #98)",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3536,
+   "cluster": "Session — 2026-07-14 (arXiv 2607.11523 *Vinci2* read + proactivity substrate audit)",
+   "ideas": 4,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 2,
+   "block": "3"
+  },
+  {
+   "line": 3575,
+   "cluster": "Competitive Scan — 2026-07-14 (scan #97)",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3595,
+   "cluster": "Session Insight — Reasoning layer & graph-only QA (2026-07-13)",
+   "ideas": 9,
+   "new": 5,
+   "promoted": 4,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3680,
+   "cluster": "Competitive — Scan #94 Signal Responses (2026-07-11)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3696,
+   "cluster": "DEMO-WALKTHROUGH-4 Phase 0 spike findings (2026-07-10)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3704,
+   "cluster": "Standards & Interop (2026-07-10)",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3712,
+   "cluster": "Competitive — Scan #92 Signal Responses (2026-07-09)",
+   "ideas": 6,
+   "new": 6,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3754,
+   "cluster": "Competitive — Scan #91 Signal Responses (2026-07-08)",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3778,
+   "cluster": "Competitive — Scan #88 Signal Responses (2026-07-04)",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3802,
+   "cluster": "Competitive — Scan #87 Signal Responses (2026-07-03)",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3826,
+   "cluster": "Source — AutoMem paper: memory as a learnable, trajectory-optimized skill (arXiv 2607.0122",
+   "ideas": 2,
+   "new": 0,
+   "promoted": 2,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3844,
+   "cluster": "Competitive — Omnigraph (ModernRelay/omnigraph) lakehouse graph engine analysis (2026-07-0",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3873,
+   "cluster": "Source — Slite \"self-maintaining knowledge base\" guide (2026-07-01)",
+   "ideas": 3,
+   "new": 0,
+   "promoted": 3,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3898,
+   "cluster": "Competitive — Calyx (chrisroyse/calyx) \"association-native database\" analysis (2026-07-01)",
+   "ideas": 5,
+   "new": 4,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3934,
+   "cluster": "Competitive — ChrisRoyse portfolio: Self-Conceptualizing-KG + CodeGraph + Neuro-Symbolic (",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3959,
+   "cluster": "Competitive — LLM Wiki (lucasastorian/llmwiki) analysis (2026-06-28)",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4003,
+   "cluster": "Competitive — scan #83 signals (2026-06-29)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4021,
+   "cluster": "Competitive — scan #84 signals (2026-06-30)",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4053,
+   "cluster": "Competitive — scan #85 signals (2026-07-01)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4064,
+   "cluster": "Competitive — scan #86 signals (2026-07-02)",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4094,
+   "cluster": "Competitive — Hebbian (hebbianvault.com) architecture + GTM twin (2026-06-25)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4112,
+   "cluster": "Competitive — scan #81 signals (2026-06-27)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4129,
+   "cluster": "Competitive — scan #80 signals (2026-06-26)",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4164,
+   "cluster": "Competitive — scan #79 signals (2026-06-25)",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4186,
+   "cluster": "Competitive — scan #78 signals (2026-06-24)",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4208,
+   "cluster": "Competitive — codebase-memory-mcp (DeusData) analysis (2026-06-23)",
+   "ideas": 7,
+   "new": 7,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4281,
+   "cluster": "Competitive — crispy-recall (TheSylvester) local transcript memory (2026-06-21)",
+   "ideas": 5,
+   "new": 3,
+   "promoted": 2,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4328,
+   "cluster": "Competitive — Scan #77 Signal Responses (2026-06-22)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4342,
+   "cluster": "Competitive — Scan #76 Signal Responses (2026-06-21)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4356,
+   "cluster": "Competitive — Zep/Graphiti object-model & API deep dive (2026-06-18)",
+   "ideas": 7,
+   "new": 5,
+   "promoted": 2,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4411,
+   "cluster": "Session Insight — XCHUNK necessity spike (2026-06-17)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4419,
+   "cluster": "Competitive — Cortex (cdeust) targeted add (2026-06-20)",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4439,
+   "cluster": "Competitive — Scan #74 Signal Responses (2026-06-19)",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4459,
+   "cluster": "Competitive — Scan #73 Signal Responses (2026-06-18)",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4485,
+   "cluster": "Competitive — Scan #72 Signal Responses (2026-06-17)",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4505,
+   "cluster": "Competitive — Scan #71 Signal Responses (2026-06-16)",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4525,
+   "cluster": "Competitive — Scan #70 Signal Responses (2026-06-15)",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4533,
+   "cluster": "Competitive — TencentDB Agent Memory (2026-06-14)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4547,
+   "cluster": "Competitive — Scan #69 Signal Responses (2026-06-14)",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4567,
+   "cluster": "Competitive — Coding-Agent Harnesses (MiMo Code)",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4581,
+   "cluster": "Graph Viewer & Transparency",
+   "ideas": 8,
+   "new": 2,
+   "promoted": 6,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4749,
+   "cluster": "Core Retrieval & Intelligence",
+   "ideas": 89,
+   "new": 58,
+   "promoted": 28,
+   "killed": 0,
+   "other": 2,
+   "block": "3"
+  },
+  {
+   "line": 5332,
+   "cluster": "Extraction & Knowledge Modeling (Hyper-Extract scan, 2026-06-17)",
+   "ideas": 4,
+   "new": 3,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 5359,
+   "cluster": "Competitive Responses (scan #52, 2026-05-22)",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 5391,
+   "cluster": "Memory Versioning & Safety",
+   "ideas": 5,
+   "new": 4,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 5423,
+   "cluster": "Summaries & Consolidation",
+   "ideas": 34,
+   "new": 29,
+   "promoted": 5,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 5630,
+   "cluster": "Infrastructure & Backend",
+   "ideas": 20,
+   "new": 10,
+   "promoted": 9,
+   "killed": 1,
+   "other": 0,
+   "block": "2"
+  },
+  {
+   "line": 5765,
+   "cluster": "Distribution & Integrations",
+   "ideas": 32,
+   "new": 22,
+   "promoted": 9,
+   "killed": 0,
+   "other": 1,
+   "block": "3"
+  },
+  {
+   "line": 6246,
+   "cluster": "Daemon & UX",
+   "ideas": 52,
+   "new": 30,
+   "promoted": 19,
+   "killed": 3,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 6650,
+   "cluster": "Learning-Science-Inspired UX (from DrCatHicks/learning-opportunities, 2026-05-14)",
+   "ideas": 12,
+   "new": 12,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 6811,
+   "cluster": "Competitive Intelligence — April 2026",
+   "ideas": 14,
+   "new": 12,
+   "promoted": 1,
+   "killed": 0,
+   "other": 1,
+   "block": "3"
+  },
+  {
+   "line": 6902,
+   "cluster": "Workspace Data Lifecycle (clear / replace)",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 6910,
+   "cluster": "Memory Governance (from Memex / Cumberland Labs)",
+   "ideas": 28,
+   "new": 26,
+   "promoted": 2,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 7096,
+   "cluster": "Lessons from Engraph (2026-05-06 competitive scan)",
+   "ideas": 16,
+   "new": 12,
+   "promoted": 4,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 7224,
+   "cluster": "Lessons from Hermes / Honcho (2026-05-12 competitive scan)",
+   "ideas": 8,
+   "new": 6,
+   "promoted": 1,
+   "killed": 0,
+   "other": 1,
+   "block": "3"
+  }
+ ],
+ "skipped": [
+  {
+   "line": null,
+   "cluster": "(no cluster: ideas before the first cluster heading)",
+   "ideas": 113,
+   "new": 60,
+   "promoted": 0,
+   "killed": 2,
+   "other": 0,
+   "block": "mixed"
+  },
+  {
+   "line": 602,
+   "cluster": "Tooling — promptfoo for model comparison and attack tests (2026-11-20, owner request via s",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "none"
+  },
+  {
+   "line": 1633,
+   "cluster": "Session — 2026-09-05 (Base44 demo apps, first live SmartMemory wiring)",
+   "ideas": 30,
+   "new": 30,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "none"
+  },
+  {
+   "line": 2765,
+   "cluster": "Longitudinal Measurement — 2026-08-04 (arXiv:2608.02491)",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "none"
+  },
+  {
+   "line": 4261,
+   "cluster": "Benchmark-surfaced — block-before-fake prerequisite (2026-06-22)",
+   "ideas": 2,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 1,
+   "block": "none"
+  },
+  {
+   "line": 4315,
+   "cluster": "Benchmark & Measurement (2026-06-21)",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "none"
+  },
+  {
+   "line": 4402,
+   "cluster": "Session Insight — GTM content cadence (2026-06-17)",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 0,
+   "killed": 0,
+   "other": 1,
+   "block": "none"
+  },
+  {
+   "line": 4631,
+   "cluster": "Marketing Creative & Content",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "none"
+  },
+  {
+   "line": 4671,
+   "cluster": "Positioning & Market Entry",
+   "ideas": 12,
+   "new": 9,
+   "promoted": 1,
+   "killed": 2,
+   "other": 0,
+   "block": "none"
+  },
+  {
+   "line": 5963,
+   "cluster": "Research & Publication",
+   "ideas": 45,
+   "new": 37,
+   "promoted": 5,
+   "killed": 1,
+   "other": 2,
+   "block": "none"
+  },
+  {
+   "line": 6578,
+   "cluster": "Consumer Apps on SmartMemory",
+   "ideas": 11,
+   "new": 7,
+   "promoted": 4,
+   "killed": 0,
+   "other": 0,
+   "block": "none"
+  }
+ ]
+}
