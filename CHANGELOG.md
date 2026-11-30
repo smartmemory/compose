@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **COMP-ROADMAP-TEST-SLICE-1:** one record shape for block, feature and task (`contracts/roadmap-record.schema.json`), a loader that validates every record and the tree (`lib/roadmap-records.js`), and a test roadmap in that shape built from the latest slice of the SmartMemory roadmap (`test/fixtures/roadmap-test-slice/roadmap.json`, made by `scripts/roadmap-test-slice-build.mjs`; read-only on its inputs). The text roadmap stays the source.
 - **COMP-ROADMAP-BLOCKS-1 (clean-archive):** `compose roadmap archive` cuts COMPLETE, SUPERSEDED and KILLED entries (and old one-line pointer stubs) out of a section-style `ROADMAP.md` into a dated `archive/ROADMAP_ARCHIVE_<date>_closed-entries.md`, text unchanged, keeps a closed entry that has an open `**Parent:**` child, prints a no-loss proof, and regenerates `archive/ROADMAP_ARCHIVE_RECORDS.json`. `compose roadmap archive-check` refuses a heading with no id, an id heading with no status line, an unknown status, and an id duplicated inside the roadmap or across roadmap and archive (`--baseline`/`--write-baseline` to accept known findings). No hook is wired.
 - **COMP-ROADMAP-BLOCKS-1:** `get_roadmap` reads narrative roadmaps written as `## ID` / `### ID — title` sections with a `**Status:**` line (it read them as zero before). Entries it cannot place are listed as rejects, not guessed. New `compose roadmap convert --dry-run --out <file.json>` writes the parsed records and a plain report without changing any roadmap or feature file.
 
