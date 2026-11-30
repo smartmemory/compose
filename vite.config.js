@@ -14,6 +14,8 @@ const wikiComponents = resolveWikiComponentsDir()
 // COMPOSE-CADENCE-TAB-1: `@cadence/ui` is the Cadence checkout's ui package, same rule (`__CADENCE_UI__`).
 const cadenceUi = resolveCadenceUiDir()
 
+const API_PORT = Number(process.env.VITE_API_PORT) || 4001
+
 export default defineConfig({
   plugins: [react()],
   define: { __STRATUM_UI__: JSON.stringify(Boolean(stratumUi)), __CADENCE_UI__: JSON.stringify(Boolean(cadenceUi)), __WIKI_COMPONENTS__: JSON.stringify(Boolean(wikiComponents)) },
@@ -52,11 +54,12 @@ export default defineConfig({
     // sources. test/vite-watch.test.js pins the list.
     watch: { ignored: ['**/node_modules/**', '**/dist/**', '**/.compose/**', '**/docs/**', `${__dirname}/.worktrees/**`] },
     proxy: {
-      '/api': 'http://127.0.0.1:4001',
-      '/ops-status': 'http://127.0.0.1:4001',
+      // COMP-ROADMAP-SCREEN-TWO-WAYS-1: VITE_API_PORT points a second dev UI at a second server (default 4001).
+      '/api': `http://127.0.0.1:${API_PORT}`,
+      '/ops-status': `http://127.0.0.1:${API_PORT}`,
       // Only proxy file-watcher and vision WS — agent connects directly to port 4002
-      '/ws/files': { target: 'ws://127.0.0.1:4001', ws: true },
-      '/ws/vision': { target: 'ws://127.0.0.1:4001', ws: true },
+      '/ws/files': { target: `ws://127.0.0.1:${API_PORT}`, ws: true },
+      '/ws/vision': { target: `ws://127.0.0.1:${API_PORT}`, ws: true },
     },
   },
   build: {
