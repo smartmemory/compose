@@ -1621,6 +1621,22 @@ if (cmd === 'roadmap') {
     process.exit(fresh.length ? 1 : 0)
   }
 
+  // compose roadmap map [--records f] [--block id | --feature id] [--flag name] [--limit n] [--json]
+  // COMP-ROADMAP-MAP-READ-1: read the roadmap records as a map. No args: the block-level print.
+  // --block: one block and its features; --feature: one feature and its tasks (same node shape). Read-only.
+  if (subcmd === 'map') {
+    const val = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : null }
+    const { loadMap, mapLevel, printBlocks, TEST_RECORDS_FILE } = await import('../lib/roadmap-map.js')
+    const file = val('--records') ?? TEST_RECORDS_FILE
+    if (!val('--records')) console.error(`roadmap map: no --records given; reading the test roadmap ${file}`)
+    const map = loadMap(file)
+    const block = val('--block'), feature = val('--feature')
+    if (!block && !feature && !val('--flag') && !args.includes('--json')) { process.stdout.write(printBlocks(map)); process.exit(0) }
+    const limit = val('--limit') != null ? Number(val('--limit')) : undefined
+    console.log(JSON.stringify(mapLevel(map, { block, feature, flag: val('--flag'), limit }), null, 1))
+    process.exit(0)
+  }
+
   // compose roadmap migrate — extract ROADMAP.md entries into feature.json files
   if (subcmd === 'migrate') {
     const { migrateRoadmap } = await import('../lib/migrate-roadmap.js')

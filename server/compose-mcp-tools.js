@@ -696,6 +696,16 @@ export async function toolValidateProject(args = {}) {
 // COMP-ROADMAP-GRAPH-1: generate / verify the roadmap dependency graph HTML.
 // Returns small summaries only (counts + warning/dangling lists) — never the
 // HTML body, which would blow the MCP response token cap.
+// COMP-ROADMAP-MAP-READ-1 — read the roadmap records as a map; never writes.
+export async function toolRoadmapMap({ records, block, feature, flag, limit = 50 } = {}) {
+  const { loadMap, mapLevel, printBlocks, TEST_RECORDS_FILE } = await import('../lib/roadmap-map.js');
+  const file = records ? (path.isAbsolute(records) ? records : path.join(getTargetRoot(), records)) : TEST_RECORDS_FILE;
+  const map = loadMap(file);
+  const out = { records_file: file, test_roadmap: !records, ...mapLevel(map, { block, feature, flag, limit }) };
+  if (block == null && feature == null) out.print = printBlocks(map);
+  return out;
+}
+
 export async function toolRoadmapGraph({ project, out } = {}) {
   const { generateRoadmapGraph } = await import('./roadmap-graph-vision.js');
   const cwd = project || getTargetRoot();

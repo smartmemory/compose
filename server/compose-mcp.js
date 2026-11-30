@@ -68,6 +68,7 @@ import {
   toolValidateFeature,
   toolValidateProject,
   toolRoadmapGraph,
+  toolRoadmapMap,
   toolRoadmapGraphCheck,
   toolRoadmapXrefPush,
   toolSetWorkspace,
@@ -197,6 +198,7 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         case 'validate_feature':         result = await toolValidateFeature(args); break;
         case 'validate_project':         result = await toolValidateProject(args); break;
         case 'roadmap_graph':            result = await toolRoadmapGraph(args); break;
+        case 'roadmap_map':              result = await toolRoadmapMap(args); break;
         case 'roadmap_graph_check':      result = await toolRoadmapGraphCheck(args); break;
         case 'roadmap_xref_push':        result = await toolRoadmapXrefPush(args); break;
         case 'propose_followup':         result = await toolProposeFollowup(args); break;

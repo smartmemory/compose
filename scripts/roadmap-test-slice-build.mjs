@@ -28,6 +28,8 @@ const ROADMAP_FILE = 'smart-memory-docs/docs/ROADMAP.md';
 const WORK_MAP_FILE = 'smart-memory-ops/status/work-map.md';
 const BLOCKS_FILE = 'smart-memory-ops/status/work-map.blocks.json';
 const UNPLACED = 'U';
+// Block field overlay (COMP-ROADMAP-MAP-READ-1): stands in for a `**Block:**` line on the entry until the text carries one.
+const BLOCK_ASSIGNMENT_FILE = 'test/fixtures/roadmap-test-slice/block-assignment.json';
 // Follow-on unit folders of one task: <ID>-LAND, <ID>-LAND2, <ID>-FIX-R1, <ID>-R2 ...
 const FOLLOW_ON_RE = /^(?:LAND\d*|FIX(?:-R\d+)?\d*|R\d+)(?:-(?:LAND\d*|FIX(?:-R\d+)?\d*|R\d+))*$/;
 const PRIORITY_RE = /^`?(P[0-3]|HIGH|MEDIUM|LOW)\b/;
@@ -230,7 +232,8 @@ function main() {
     const raw = body.match(/^\*\*Status:\*\*\s*`?([A-Za-z_]+)/m)?.[1]?.toUpperCase();
     if (raw && STATUS_ALIASES[raw]) notes.alias[raw] = (notes.alias[raw] ?? 0) + 1;
     features.push({ id: e.code, level: 'feature', title, status: e.status, parent: null, priority: pr ? pr[1] : null, depends_on: known,
-      source: { file: ROADMAP_FILE, line: e.line }, last_changed: day(rangeTime(e.line, end)), _form: 'section' });
+      source: { file: ROADMAP_FILE, line: e.line }, last_changed: day(rangeTime(e.line, end)), _form: 'section',
+      _blockField: (readField(body, 'Block').match(/^`?([0-9]+|[A-Z])\b/) ?? [])[1] ?? null });
   }
 
   // 5b. Section rejects in the slice
@@ -280,7 +283,22 @@ function main() {
   // 5d. Blocks: a feature goes under the block whose roadmap prefix it starts with (longest wins), else U
   const prefixToBlock = Object.entries(spec).filter(([k, v]) => !k.startsWith('_') && v && typeof v === 'object')
     .flatMap(([k, v]) => (v.roadmap ?? []).map((p) => [p, k])).sort((a, b) => b[0].length - a[0].length);
-  for (const f of features) f.parent = prefixToBlock.find(([p]) => f.id.startsWith(p))?.[1] ?? UNPLACED;
+  // Order: the entry's own Block field, then the assignment overlay, then the prefix rule as a first guess, else U.
+  const overlayPath = arg('block-assignment', BLOCK_ASSIGNMENT_FILE);
+  const overlay = existsSync(overlayPath) ? JSON.parse(readFileSync(overlayPath, 'utf8')) : { blocks: {}, unplaced: {} };
+  if (!existsSync(overlayPath)) console.warn(`WARNING: no block assignment at ${overlayPath}; features fall back to the prefix rule`);
+  const knownBlocks = new Set(blockRows.map((r) => r.id));
+  for (const f of features) {
+    const text = f._blockField && knownBlocks.has(f._blockField) ? f._blockField : null;
+    const assigned = overlay.blocks?.[f.id]?.block;
+    const guess = prefixToBlock.find(([p]) => f.id.startsWith(p))?.[1];
+    if (text) { f.parent = text; f.placed_by = 'text'; }
+    else if (assigned && knownBlocks.has(assigned)) { f.parent = assigned; f.placed_by = 'assigned'; }
+    else if (guess) { f.parent = guess; f.placed_by = 'prefix'; }
+    else { f.parent = UNPLACED; f.placed_by = 'unplaced'; }
+    if (assigned && !knownBlocks.has(assigned)) console.warn(`WARNING: ${f.id} assigned to unknown block ${assigned}; ignored`);
+    delete f._blockField;
+  }
   const usedBlocks = new Set([...SLICE_BLOCKS, ...features.map((f) => f.parent)]);
   const opsBlame = blameTimes(opsRepo, null, WORK_MAP_FILE.replace(/^smart-memory-ops\//, '')); // working file, as read
   const blocks = [];
@@ -290,7 +308,7 @@ function main() {
       source: { file: WORK_MAP_FILE, line: row.line }, last_changed: day(opsBlame[row.line] ?? 0) });
   }
   if (usedBlocks.has(UNPLACED)) {
-    blocks.push({ id: UNPLACED, level: 'block', title: 'Not placed: no work-map block names this prefix', status: 'PLANNED', parent: null, priority: null, depends_on: [],
+    blocks.push({ id: UNPLACED, level: 'block', title: 'Not placed: no work-map block fits (listed in block-assignment.json unplaced)', status: 'PLANNED', parent: null, priority: null, depends_on: [],
       source: { file: BLOCKS_FILE, line: null }, last_changed: day(Number(git(opsRepo, ['log', '-1', '--format=%at', '--', 'status/work-map.blocks.json']).trim())) });
   }
 
@@ -342,7 +360,8 @@ function main() {
   const counts = { blocks: blocks.length, features: features.length, tasks: tasks.length, unit_folders: tasks.reduce((n, t) => n + t.units.length, 0), hand_fixes: fixes.length, rejects: rejects.length,
     features_by_form: forms, features_by_block: Object.fromEntries(blocks.map((b) => [b.id, features.filter((f) => f.parent === b.id).length])),
     features_with_tasks: new Set(tasks.map((t) => t.parent)).size, features_with_priority: features.filter((f) => f.priority).length,
-    features_with_depends: features.filter((f) => f.depends_on.length).length, ...notes };
+    features_with_depends: features.filter((f) => f.depends_on.length).length,
+    placed_by: features.reduce((m, f) => ({ ...m, [f.placed_by]: (m[f.placed_by] ?? 0) + 1 }), {}), ...notes };
   const doc = {
     _method: 'COMP-ROADMAP-TEST-SLICE-1 test roadmap, built by scripts/roadmap-test-slice-build.mjs; a snapshot for building against, never the live roadmap. The text roadmap stays the source.',
     source: { roadmap: ROADMAP_FILE, docs_sha: docsSha, baseline_sha: baseSha, since, ops_sha: git(opsRepo, ['rev-parse', 'HEAD']).trim(), built: new Date().toISOString() },

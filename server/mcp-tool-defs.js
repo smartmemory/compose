@@ -481,6 +481,21 @@ export const TOOLS = [
     },
   },
   {
+    name: 'roadmap_map',
+    effect: 'read',
+    description: 'COMP-ROADMAP-MAP-READ-1: read the roadmap records (blocks -> features -> tasks) as a map. No block/feature: the block level, with `print` (plain text under 2,000 bytes): per block its state, features by status, open task count, oldest untouched open feature, drift count. block: that block and its features. feature: that feature and its tasks. Every node has the same shape at every level. Drift flags (all-tasks-landed-but-open, landed-stamp-but-verdict-not-landed, open-with-no-task, task-with-no-verdict) are computed on read and never written. Read-only.',
+    inputSchema: {
+      type: 'object',
+      properties: {
+        records: { type: 'string', description: 'Records file (contracts/roadmap-record.schema.json). Default: the test roadmap fixture shipped with Compose.' },
+        block: { type: 'string', description: 'Block id: return that block and its features.' },
+        feature: { type: 'string', description: 'Feature code: return that feature and its tasks.' },
+        flag: { type: 'string', description: 'Keep only children carrying this drift flag.' },
+        limit: { type: 'integer', minimum: 0, description: 'Cap on children (default 50). total/truncated say what was cut.' },
+      },
+    },
+  },
+  {
     name: 'roadmap_graph_check',
     effect: 'read',
     description: 'COMP-ROADMAP-GRAPH-1: render the roadmap graph in-memory and diff against the on-disk HTML without writing. Returns { matches, exists, diffSummary, counts, warnings }. matches:false means the file is stale/missing — run roadmap_graph. Raises DANGLING_EDGE on a bad edge.',
