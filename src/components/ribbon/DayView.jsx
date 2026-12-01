@@ -25,6 +25,7 @@ import DayPhone from './now/DayPhone.jsx';
 import { usePhoneLayout } from './now/usePhoneLayout.js';
 import RibbonMeterLayer from './meter/RibbonMeterLayer.jsx';
 import { SplitHandle, useUpperHeight } from './DaySplit.jsx';
+import LiveWorkView from '../cockpit/ops/LiveWorkView.jsx';
 
 /**
  * DayView — the front page (COMP-COCKPIT-RIBBON-TOP-1): the WHAT line, the range bar, the ribbon and the cost meter on one
@@ -43,6 +44,13 @@ export const EVT = {
 export const IDLE_OPEN_KEY = 'compose:ribbonIdleOpen';
 /** RESETS-COMPACT-1: the viewer's choice to hide the AHEAD resets row, kept per browser. */
 export const RESETS_HIDDEN_KEY = 'compose:ribbonResetsHidden';
+/**
+ * COMP-PLAN-LOOK-DAY-1: what the upper panel shows, kept per browser: `look` (the Live work look, the same component as
+ * Fleet > Ops > Live work; the default) or `lanes` (the old lanes timeline with its range bar, kept whole until the owner rules
+ * on each drop, units/COMP-PLAN-LOOK-DAY-1/inventory.md).
+ */
+export const UPPER_KEY = 'compose:dayUpper';
+export const UPPERS = [['look', 'Live work'], ['lanes', 'Lanes timeline']];
 const FLASH_CLEAR_MS = 1700;
 const NO_ALERTS = [];
 
@@ -52,6 +60,7 @@ export function dispatchRibbon(type, detail) {
 }
 
 const readResetsHidden = () => { try { return localStorage.getItem(RESETS_HIDDEN_KEY) === '1'; } catch { return false; } };
+const readUpper = () => { try { return localStorage.getItem(UPPER_KEY) === 'lanes' ? 'lanes' : 'look'; } catch { return 'look'; } };
 const readIdleOpen = () => { try { return sessionStorage.getItem(IDLE_OPEN_KEY) === '1'; } catch { return false; } };
 
 /** U2 M4: the missing-source lines live in ribbonLayout.js now (the phone shows them too); re-exported for old callers. */
@@ -112,6 +121,11 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
   // "Until reset" on a seat wall reads the seat rows this page already polls (never a second read).
   useEffect(() => { publishSeats(meter.seats); }, [meter.seats]);
 
+  const [upper, setUpperRaw] = useState(readUpper);
+  const setUpper = useCallback((v) => {
+    setUpperRaw(v);
+    try { localStorage.setItem(UPPER_KEY, v); } catch { /* storage denied */ }
+  }, []);
   const [idleOpen, setIdleOpen] = useState(readIdleOpen);
   const setIdle = useCallback((open) => {
     setIdleOpen(open);
@@ -192,15 +206,17 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
         // SPLIT-2: the meter is always full size since COMP-DAYVIEW-SPLIT-1, so there is no box to open first (8ae79420 removed
         // its state and left this call, which threw on every tray "Show <seat>").
         flash(setFlashSeat, seat);
-      } else if (lane && lanesRef.current.some((l) => l.lane === lane) && document.querySelector('[data-testid="day-ribbon"]')) {
+      } else if (lane && lanesRef.current.some((l) => l.lane === lane)) {
+        // COMP-PLAN-LOOK-DAY-1: the lane rows live on the timeline side; "Show <lane>" switches to it, then flashes the row.
         e.preventDefault();
+        setUpper('lanes');
         if (lanesRef.current.some((l) => l.lane === lane && l.idle && !l.paused)) setIdle(true); // a paused lane is never folded
         flash(setFlashLane, lane);
       }
     };
     window.addEventListener(EVT.focus, onFocus);
     return () => { window.removeEventListener(EVT.focus, onFocus); clearTimeout(flashTimer.current); };
-  }, [setIdle]);
+  }, [setIdle, setUpper]);
 
   const openLane = useCallback((lane) => {
     const name = typeof lane === 'string' ? lane : lane?.lane;
@@ -236,7 +252,23 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
       <div className="sticky top-0 z-10 bg-background" data-testid="day-what">
         <WhatLine onOpenFleet={onOpenFleet} onNavigate={onNavigate} onCountOpen={setNowKind} paused={paused} />
       </div>
-      <RangeBar
+      <div className="flex flex-wrap items-center gap-2 shrink-0" data-testid="day-upper-switch">
+        <div role="group" aria-label="Day view" className="flex gap-1">
+          {UPPERS.map(([k, text]) => (
+            <button key={k} type="button" aria-pressed={upper === k} data-testid={`day-upper-${k}`} onClick={() => setUpper(k)}
+              className={`rounded-md border px-2.5 py-0.5 text-xs outline-none focus-visible:ring-2 focus-visible:ring-sky-400 ${upper === k ? 'border-sky-500 bg-sky-500/20 font-semibold' : 'border-border hover:bg-muted'}`}>
+              {text}
+            </button>
+          ))}
+        </div>
+        {upper === 'look' && alertChip && (
+          <button type="button" data-testid="ribbon-alert-chip" title={alertChip.tip} aria-label={alertChip.tip.replace(/\n/g, '. ')} onClick={openAlertTray}
+            className={`rounded-md border border-border px-2 py-0.5 text-xs hover:bg-muted ${alertChip.open ? 'text-[hsl(var(--warning-ink))]' : 'text-muted-foreground'}`}>
+            {alertChip.open ? `⚠ ${alertChip.open}${alertChip.cleared ? ` (+${alertChip.cleared} cleared)` : ''}` : `✓ ${alertChip.cleared} cleared`}
+          </button>
+        )}
+      </div>
+      {upper === 'lanes' && <RangeBar
         window={win.window}
         following={win.following}
         clampedBecause={win.clampedBecause}
@@ -247,13 +279,18 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
         pickersOpen={pickersOpen}
         alertChip={alertChip}
         onAlertChip={openAlertTray}
-      />
+      />}
       {/* COMP-DAYVIEW-SPLIT-1: a fixed, dragged height (never flex-1), so a tall meter below pushes the page, not the ribbon. */}
       <div ref={upperRef} className="shrink-0 min-h-0 flex flex-col gap-1 relative" style={{ height: split.height }} data-testid="day-upper">
         {/* TOP M1 + U3: a failed read says whether it is read again; a failed refresh over kept data says so (the ribbon
             stays, marked old); the Now feed and the unit index say the same here as on the phone and in the drawer. */}
         <DaySourceNotes sources={sources} />
-        {(feed.data || feed.loading) && (
+        {upper === 'look' && (
+          <div className="flex-1 min-h-0" data-testid="day-look">
+            <LiveWorkView />
+          </div>
+        )}
+        {upper === 'lanes' && (feed.data || feed.loading) && (
           // M15: while a window loads, the axis and the lane names stay on screen with "updating…", never a blank panel.
           <div className="flex-1 min-h-0" data-testid={feed.loading ? 'day-skeleton' : undefined} aria-busy={feed.loading || undefined}>
             <DayRibbon

@@ -7,6 +7,10 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+// COMP-PLAN-LOOK-DAY-1: the Day page opens on the Live work look (tested in day-look.test.jsx); these tests read the
+// lanes timeline side, so it is picked here and the look is stubbed.
+vi.mock('../../src/components/cockpit/ops/LiveWorkView.jsx', () => ({ default: () => null }));
+beforeEach(() => { try { localStorage.setItem('compose:dayUpper', 'lanes'); } catch { /* a test's own throwing storage */ } });
 import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react';
 
 vi.mock('../../src/lib/wsFetch.js', async (orig) => ({ ...(await orig()), wsFetch: vi.fn() }));
@@ -50,7 +54,7 @@ const press = async (el) => { await act(async () => { fireEvent.click(el); }); }
 const dayAndChip = (onNavigate = () => {}, dayActive = true) => render(<><NotifyChip onNavigate={onNavigate} onOpenFleet={() => {}} dayActive={dayActive} /><DayView onNavigate={onNavigate} /></>);
 
 describe('Day meter cards and tray jump (COMP-COCKPIT-RIBBON-METER-1)', () => {
-  beforeEach(() => { localStorage.clear(); sessionStorage.clear(); window.history.pushState({}, '', '/'); wsFetch.mockReset(); resetFleetPoller(); vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+  beforeEach(() => { localStorage.clear(); localStorage.setItem('compose:dayUpper', 'lanes'); sessionStorage.clear(); window.history.pushState({}, '', '/'); wsFetch.mockReset(); resetFleetPoller(); vi.spyOn(console, 'warn').mockImplementation(() => {}); });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
   const ROW_TABLE = [

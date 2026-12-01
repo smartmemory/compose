@@ -8,6 +8,10 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+// COMP-PLAN-LOOK-DAY-1: the Day page opens on the Live work look (tested in day-look.test.jsx); these tests read the
+// lanes timeline side, so it is picked here and the look is stubbed.
+vi.mock('../../src/components/cockpit/ops/LiveWorkView.jsx', () => ({ default: () => null }));
+beforeEach(() => { try { localStorage.setItem('compose:dayUpper', 'lanes'); } catch { /* a test's own throwing storage */ } });
 import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react';
 
 vi.mock('../../src/lib/wsFetch.js', async (orig) => ({ ...(await orig()), wsFetch: vi.fn() }));
@@ -25,7 +29,7 @@ function stubFetch(ribbon = FIXTURE) {
 
 describe('Day front page (COMP-COCKPIT-RIBBON-TOP-1)', () => {
   beforeEach(() => {
-    localStorage.clear(); sessionStorage.clear(); window.history.pushState({}, '', '/');
+    localStorage.clear(); localStorage.setItem('compose:dayUpper', 'lanes'); sessionStorage.clear(); window.history.pushState({}, '', '/');
     wsFetch.mockReset();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
@@ -43,7 +47,7 @@ describe('Day front page (COMP-COCKPIT-RIBBON-TOP-1)', () => {
       { name: 'a broken ribbon hash does not open Day over the stored view', url: '/#ribbon.from=nope&to=nope', session: 'graph', want: 'sub-tab-graph', selected: true },
     ];
     for (const r of rows) {
-      cleanup(); localStorage.clear(); sessionStorage.clear();
+      cleanup(); localStorage.clear(); localStorage.setItem('compose:dayUpper', 'lanes'); sessionStorage.clear();
       window.history.pushState({}, '', r.url);
       if (r.session) sessionStorage.setItem('compose:activeView', r.session);
       stubFetch();

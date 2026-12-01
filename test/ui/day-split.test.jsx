@@ -9,6 +9,10 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+// COMP-PLAN-LOOK-DAY-1: the Day page opens on the Live work look (tested in day-look.test.jsx); these tests read the
+// lanes timeline side, so it is picked here and the look is stubbed.
+vi.mock('../../src/components/cockpit/ops/LiveWorkView.jsx', () => ({ default: () => null }));
+beforeEach(() => { try { localStorage.setItem('compose:dayUpper', 'lanes'); } catch { /* a test's own throwing storage */ } });
 import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 
 vi.mock('../../src/lib/wsFetch.js', async (orig) => ({ ...(await orig()), wsFetch: vi.fn() }));
@@ -44,7 +48,7 @@ const mount = async () => { render(<DayView onNavigate={() => {}} />); await scr
 
 describe('Day split: resizable upper panel, full-size meter (COMP-DAYVIEW-SPLIT-1)', () => {
   beforeEach(() => {
-    localStorage.clear(); sessionStorage.clear(); window.history.pushState({}, '', '/');
+    localStorage.clear(); localStorage.setItem('compose:dayUpper', 'lanes'); sessionStorage.clear(); window.history.pushState({}, '', '/');
     wsFetch.mockReset(); resetFleetPoller(); setHeight(WIN_H);
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     stub();
@@ -116,7 +120,7 @@ describe('Day split: resizable upper panel, full-size meter (COMP-DAYVIEW-SPLIT-
     }
     // Storage that throws on read and on write: the default stands and a key step still moves the panel.
     cleanup();
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
+    vi.spyOn(Storage.prototype, 'getItem').mockImplementation((k) => { if (k === 'compose:dayUpper') return 'lanes'; throw new Error('denied'); });
     vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied'); });
     await mount();
     expect(now()).toBe(UPPER_DEFAULT_PX);

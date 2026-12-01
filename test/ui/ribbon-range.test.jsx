@@ -9,6 +9,10 @@ import React from 'react';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+// COMP-PLAN-LOOK-DAY-1: the Day page opens on the Live work look (tested in day-look.test.jsx); these tests read the
+// lanes timeline side, so it is picked here and the look is stubbed.
+vi.mock('../../src/components/cockpit/ops/LiveWorkView.jsx', () => ({ default: () => null }));
+beforeEach(() => { try { localStorage.setItem('compose:dayUpper', 'lanes'); } catch { /* a test's own throwing storage */ } });
 import { render, fireEvent, waitFor, act } from '@testing-library/react';
 
 vi.mock('../../src/lib/wsFetch.js', () => ({ wsFetch: vi.fn() }));
