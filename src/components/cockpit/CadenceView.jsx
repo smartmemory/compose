@@ -19,11 +19,12 @@ const FLEET_TARGETS = new Set(['session', 'job', 'seat', 'ask', 'attention']);
 
 /**
  * The room state a Cadence nav target asks for (the same mapping as Cadence's shell `routeFor`), or null for a Fleet target.
- * `prev` keeps the lane filter when a unit opens on the Board.
+ * `prev` keeps the lane filter when a unit opens on the Board. A unit target's own lane goes to the Board as `unitLane`
+ * (COMP-PLAN-LOOK-1 fix r2), so the Board opens that lane's row or says it is not on the board, never another lane's row.
  */
 export function cadenceRouteFor(target, prev = {}) {
   switch (target?.kind) {
-    case 'unit': return { view: 'belt', unit: target.id, lane: prev.view === 'belt' ? prev.lane : null };
+    case 'unit': return { view: 'belt', unit: target.id, unitLane: target.lane ?? null, lane: prev.view === 'belt' ? prev.lane : null };
     case 'lane': return { view: 'belt', unit: null, lane: target.lane };
     case 'chain': return { view: 'chains', chain: target.id };
     case 'diary': return { view: 'diary', unit: target.unit ?? null, family: null };
@@ -47,7 +48,7 @@ function CadenceRoom({ client, host }) {
   const navigation = useNavigation();
   const scoped = useHostScope(host, 'cadence');
   const [view, setView] = usePaneMemory('cadence', 'belt', SCREENS.map((s) => s.key));
-  const [route, setRoute] = useState({ unit: null, lane: null, chain: null, family: null });
+  const [route, setRoute] = useState({ unit: null, unitLane: null, lane: null, chain: null, family: null });
 
   const go = useCallback((next) => {
     if (next.view) setView(next.view);
@@ -66,14 +67,15 @@ function CadenceRoom({ client, host }) {
     <DataClientProvider client={dataClient} host={scoped.host}>
       <NavProvider nav={nav}>
         <div className="h-full flex flex-col min-h-0" data-testid="cadence-view">
-          <PaneSwitcher panes={SCREENS} active={view} onChange={(v) => go({ view: v, unit: null })} label="Cadence panes" trailing={view === 'belt' ? scoped.chip : null} />
+          <PaneSwitcher panes={SCREENS} active={view} onChange={(v) => go({ view: v, unit: null, unitLane: null })} label="Cadence panes" trailing={view === 'belt' ? scoped.chip : null} />
           <div className="flex-1 min-h-0 overflow-auto">
             <SeatStrip />
             {view === 'belt' && (
               <UnitBelt
                 focusUnit={route.unit}
+                focusLane={route.unitLane ?? null}
                 onOpenUnit={openUnit}
-                onCloseUnit={() => go({ unit: null })}
+                onCloseUnit={() => go({ unit: null, unitLane: null })}
                 lane={route.lane ?? 'all'}
                 onLaneChange={(lane) => go({ lane: lane === 'all' ? null : lane })}
               />
