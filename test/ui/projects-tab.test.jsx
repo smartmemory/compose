@@ -37,7 +37,7 @@ describe('Projects tab (COMP-COCKPIT-PROJECTS-TAB-1)', () => {
     const rows = [
       { view: 'dashboard', room: 'home', crumb: ['Day', 'Projects', 'compose', 'Project home'] },
       { view: 'ideabox', room: 'ideas', crumb: ['Day', 'Projects', 'compose', 'Ideas'] },
-      { view: 'tree', room: 'roadmap', crumb: ['Day', 'Projects', 'compose', 'Roadmap', 'List'], views: ['graph', 'tree'] },
+      { view: 'tree', room: 'roadmap', crumb: ['Day', 'Projects', 'compose', 'Roadmap', 'List'], views: ['graph', 'tree', 'roadmap-map'] },
       { view: 'pipeline', room: 'build', crumb: ['Day', 'Projects', 'compose', 'Build', 'Live build'], views: ['design', 'pipeline', 'pipeline-editor', 'build-history'] },
       { view: 'validate', room: 'review', crumb: ['Day', 'Projects', 'compose', 'Review', 'Validate'], views: ['gates', 'validate', 'qa-scope', 'decisions'] },
     ];
