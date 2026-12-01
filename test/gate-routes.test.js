@@ -195,3 +195,26 @@ describe('gate object shape in getState', () => {
     assert.ok(gate.createdAt, 'gate.createdAt');
   });
 });
+
+// COMP-UI-GATES-IN-DRAWER-1 fix r1 (H1): a decision names its workspace; another project's id is refused before the store moves.
+describe('gate resolve names its workspace (fix r1 H1)', () => {
+  let ctx;
+  beforeEach(async () => { ctx = await setupServer(); });
+  afterEach(() => { ctx.server.close(); rmSync(ctx.tmpDir, { recursive: true, force: true }); });
+
+  test('another workspace id: 409 WorkspaceMismatch and the gate stays pending; own id or none: resolved', async () => {
+    const { deriveId } = await import(`${REPO_ROOT}/lib/discover-workspaces.js`);
+    const own = deriveId({ root: ctx.tmpDir }).id;
+    const a = startAndCreateGate(ctx);
+    const res = await request(ctx.port, 'POST', `/api/vision/gates/${a}/resolve`, { outcome: 'approved', workspaceId: `${own}-other` });
+    assert.equal(res.status, 409);
+    assert.equal(res.body.code, 'WorkspaceMismatch');
+    assert.equal(ctx.store.gates.get(a).status, 'pending');
+    const ok = await request(ctx.port, 'POST', `/api/vision/gates/${a}/resolve`, { outcome: 'approved', workspaceId: own });
+    assert.equal(ok.status, 200);
+    assert.equal(ctx.store.gates.get(a).status, 'resolved');
+    const again = await request(ctx.port, 'POST', `/api/vision/gates/${a}/resolve`, { outcome: 'killed', comment: 'x' });
+    assert.equal(again.body.alreadyResolved, true);
+    assert.equal(again.body.status, 'resolved');
+  });
+});

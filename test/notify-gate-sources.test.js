@@ -336,8 +336,9 @@ describe('COMP-SUBAPP-ATTENTION-FU-1: a dismissed gate row is released when its 
 describe('COMP-UI-GATES-IN-DRAWER-1 (#13): Compose gate rows older than the last build are left out', () => {
   test('lastBuildStart: the newer of the active build record and the newest history row; null with neither', () => {
     assert.equal(lastBuildStart(null, []), null);
-    assert.deepEqual(lastBuildStart({ startedAt: ago(500), flowId: 'fa' }, [{ startedAt: ago(9000), flowId: 'fh' }]), { at: ago(500), flowId: 'fa' });
-    assert.deepEqual(lastBuildStart(null, [{ startedAt: ago(9000), flowId: 'old' }, { startedAt: ago(700), flowId: 'new' }, { startedAt: 'x' }]), { at: ago(700), flowId: 'new' });
+    assert.deepEqual(lastBuildStart({ startedAt: ago(500), flowId: 'fa' }, [{ startedAt: ago(9000), flowId: 'fh' }]), { at: ago(500), flowId: 'fa', live: false });
+    assert.equal(lastBuildStart({ startedAt: ago(500), flowId: 'fa', status: 'running' }, []).live, true, 'fix r1 (M6): a running build is live');
+    assert.deepEqual(lastBuildStart(null, [{ startedAt: ago(9000), flowId: 'old' }, { startedAt: ago(700), flowId: 'new' }, { startedAt: 'x' }]), { at: ago(700), flowId: 'new', live: false });
   });
 
   test('one row table: which pending gates reach the drawer given the last build', () => {
@@ -345,7 +346,9 @@ describe('COMP-UI-GATES-IN-DRAWER-1 (#13): Compose gate rows older than the last
     const rows = [
       { name: 'created before the last build: left out', g: cg('old', 's', { createdAt: ago(9_300_000) }), lastBuild: last, kept: false },
       { name: 'created after the last build started: kept', g: cg('later', 's', { createdAt: ago(100) }), lastBuild: last, kept: true },
-      { name: "the last build's own gate, even if stamped earlier: kept", g: cg('cur', 's', { createdAt: ago(5000) }), lastBuild: last, kept: true },
+      // Fix r1 (M6): the same flow keeps an older gate only while that build is live (a resumed build waits on it).
+      { name: "the last build's own older gate, build ended: left out (G3)", g: cg('cur', 's', { createdAt: ago(5000) }), lastBuild: last, kept: false },
+      { name: "the last build's own older gate, build live: kept", g: cg('cur', 's', { createdAt: ago(5000) }), lastBuild: { ...last, live: true }, kept: true },
       { name: 'no readable time: kept (cannot be judged)', g: cg('nt', 's', { createdAt: undefined }), lastBuild: last, kept: true },
       { name: 'no build known: kept', g: cg('old', 's', { createdAt: ago(9_300_000) }), lastBuild: null, kept: true },
     ];

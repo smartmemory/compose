@@ -50,13 +50,20 @@ export function stratumGateRows(gates, now = Date.now()) {
       action: 'stratum',
       runId,
       stepId,
+      round: Number.isInteger(g.round) && g.round >= 0 ? g.round : 0,
     });
   }
   return { rows, dropped: list.length - rows.length };
 }
 
-/** The pending rule `PendingGates` already draws (DashboardView.jsx:290): pending, or never resolved. */
-export const isPendingGate = (g) => !!g && (g.status === 'pending' || !g.resolvedAt);
+/**
+ * A gate that can still be decided. Fix r1 (M1): `status` decides when it is present: an `expired` gate (the server's lazy
+ * expiry sets only the status, server/vision-routes.js) has no `resolvedAt` and is NOT pending; a resolve of it is refused.
+ * Only a gate with no status at all falls back to "never resolved".
+ */
+export const isPendingGate = (g) => !!g && (g.status === 'pending' || (g.status == null && !g.resolvedAt));
+const LIVE_BUILD = new Set(['running', 'waiting_gate']);
+const gateRound = (g) => (Number.isInteger(g?.round) && g.round >= 0 ? g.round : 0);
 
 /**
  * FU-2: a Compose gate's key, `compose-gate:<workspaceId>:<gateId>`. The gate id is the store's own identity, already
@@ -91,23 +98,38 @@ export function gateKeyOf(key) {
  */
 export function lastBuildStart(activeBuild, buildHistory) {
   let best = null;
-  const consider = (b) => {
+  const consider = (b, live) => {
     const t = Date.parse(b?.startedAt ?? '');
-    if (Number.isFinite(t) && (!best || t > best.t)) best = { t, at: b.startedAt, flowId: str(b.flowId) };
+    if (Number.isFinite(t) && (!best || t > best.t)) best = { t, at: b.startedAt, flowId: str(b.flowId), live };
   };
-  consider(activeBuild);
-  for (const b of Array.isArray(buildHistory) ? buildHistory : []) consider(b);
-  return best ? { at: best.at, flowId: best.flowId } : null;
+  consider(activeBuild, LIVE_BUILD.has(activeBuild?.status));
+  for (const b of Array.isArray(buildHistory) ? buildHistory : []) consider(b, false);
+  return best ? { at: best.at, flowId: best.flowId, live: best.live } : null;
 }
 
 /**
- * #13: a pending gate created before the last build started is stale (an abandoned run's gate, 100+ days old on the audit's
- * project); it is left out of the drawer, so the chip count leaves it too. The last build's own gates always stay, and a
- * gate with no readable time stays (it cannot be judged). Such a gate is still resolvable from its item's detail panel.
+ * Fix r1 (H2): the last build start of the workspace `scope` only. The store tags `activeBuild` and `buildHistory` with the
+ * workspace each was read for (`activeBuildWorkspace`, `buildHistoryWorkspace`); a list read for another project, or one with
+ * no tag, is not this project's history and never cuts this project's gates.
+ */
+export function scopedLastBuild(state, scope) {
+  if (!state || typeof scope !== 'string' || scope === '') return null;
+  const active = state.activeBuildWorkspace === scope ? state.activeBuild : null;
+  const history = state.buildHistoryWorkspace === scope ? state.buildHistory : [];
+  return lastBuildStart(active, history);
+}
+
+/**
+ * #13 (G3): a pending gate created before the last build started is stale (an abandoned run's gate, 100+ days old on the
+ * audit's project); it is left out of the drawer, so the chip count leaves it too. A gate with no readable time stays (it
+ * cannot be judged). Such a gate is still resolvable from its item's detail panel.
+ * Fix r1 (M6): a same-flow gate is no longer kept by its flow id alone. It stays only while that build is LIVE (`running` or
+ * `waiting_gate`): a resumed build waits on the gate it already had, whose `createdAt` predates the resume (the create route
+ * answers the existing gate, server/vision-routes.js). Once that build has ended, its older gates are stale like any other.
  */
 export function isStaleGate(g, lastBuild) {
   if (!lastBuild) return false;
-  if (lastBuild.flowId && g?.flowId === lastBuild.flowId) return false;
+  if (lastBuild.live && lastBuild.flowId && g?.flowId === lastBuild.flowId) return false;
   const t = Date.parse(g?.createdAt ?? '');
   const cut = Date.parse(lastBuild.at ?? '');
   return Number.isFinite(t) && Number.isFinite(cut) && t < cut;
@@ -134,10 +156,50 @@ export function composeGateRows(gates, { items = [], now = Date.now(), scope, la
       sourceLabel: COMPOSE_LABEL,
       action: 'gate',
       gateId: g.id,
+      round: gateRound(g),
       ...(str(g.flowId) ? { flowId: g.flowId } : {}),
       ...(str(g.stepId) ? { stepId: g.stepId } : {}),
     };
   });
+}
+
+/**
+ * Fix r1 (M3): one marker row per DECIDED Compose gate of a Stratum flow (`flowId`, `stepId`). `mergeGateRows` consumes the
+ * markers (never shown, never counted): a Stratum row for the same run, step and round is the gate Compose already decided,
+ * left in Stratum's last snapshot until its next poll. A new revision round has a new round, so it still shows.
+ */
+export const DECIDED_KIND = 'compose-gate-decided';
+export function decidedGateMarks(gates) {
+  return (Array.isArray(gates) ? gates : []).filter((g) => g && !isPendingGate(g) && str(g.flowId) && str(g.stepId)).map((g) => ({
+    key: `${DECIDED_KIND}:${g.flowId}:${g.stepId}:${gateRound(g)}`, kind: DECIDED_KIND, severity: 'warn', title: 'decided',
+    sourceLabel: COMPOSE_LABEL, flowId: g.flowId, stepId: g.stepId, round: gateRound(g),
+  }));
+}
+
+/**
+ * Fix r1 (H1, M1, M4, M7): what the drawer may do with the Compose gate `gateId` of the row's workspace `scope`.
+ * `{gate, prior, actionable, why}`: actionable only when the open workspace (`workspaceId`, the one every request carries) is
+ * the row's, the vision socket is connected, and the gate is pending in the store right now. `why` says in plain words why
+ * not. `prior` is the last revise decision on the same item and step with its comment (GateView's rule), for the next round.
+ */
+export function gateStateFor({ gates, gateId, scope, workspaceId, connected }) {
+  const list = Array.isArray(gates) ? gates : [];
+  const gate = list.find((g) => g?.id === gateId) ?? null;
+  let why = null;
+  if (typeof scope !== 'string' || scope === '' || scope !== workspaceId) why = 'This gate belongs to another project. Switch to it to decide.';
+  else if (!connected) why = 'Not connected to Compose. Decisions wait for the connection.';
+  else if (!gate) why = 'This gate is no longer in this project.';
+  else if (gate.status === 'expired') why = 'This gate expired. It can no longer be decided.';
+  else if (!isPendingGate(gate)) why = `Already decided${gate.outcome ? ` (${gate.outcome})` : ''}.`;
+  return { gate: why && why.startsWith('This gate belongs') ? null : gate, prior: gate ? priorRevisionOf(list, gate) : null, actionable: !why, why };
+}
+
+export function priorRevisionOf(gates, pending) {
+  const prior = (Array.isArray(gates) ? gates : [])
+    .filter((g) => g && g.id !== pending.id && g.stepId === pending.stepId && g.itemId === pending.itemId && g.resolvedAt
+      && (g.outcome === 'revise' || g.outcome === 'revised') && g.comment)
+    .sort((a, b) => Date.parse(b.resolvedAt) - Date.parse(a.resolvedAt))[0];
+  return prior ? { comment: prior.comment, priorSnapshot: prior.artifactSnapshot || null, currentSnapshot: pending.artifactSnapshot || null } : null;
 }
 
 const flowStep = (a, b) => `${a}\u0000${b}`;
@@ -148,7 +210,10 @@ const flowStep = (a, b) => `${a}\u0000${b}`;
  * Every other row passes through untouched, in order.
  */
 export function mergeGateRows(rows) {
-  const list = Array.isArray(rows) ? rows : [];
+  const all = Array.isArray(rows) ? rows : [];
+  const decided = new Set(all.filter((r) => r.kind === DECIDED_KIND).map((r) => `${flowStep(r.flowId, r.stepId)}\u0000${r.round}`));
+  const list = all.filter((r) => r.kind !== DECIDED_KIND
+    && !(r.kind === 'stratum-gate' && decided.has(`${flowStep(r.runId, r.stepId)}\u0000${r.round ?? 0}`)));
   const stratum = new Set(list.filter((r) => r.kind === 'stratum-gate').map((r) => flowStep(r.runId, r.stepId)));
   const composed = new Set(list.filter((r) => r.kind === 'compose-gate' && r.flowId && r.stepId).map((r) => flowStep(r.flowId, r.stepId)));
   const out = [];
@@ -168,7 +233,7 @@ export function mergeGateRows(rows) {
  */
 export function publishComposeGates(sink, { gates, connected, items, now = Date.now(), scope, lastBuild = null }) {
   if (!connected || typeof scope !== 'string' || scope === '') sink.publish(COMPOSE_SOURCE, null, { unavailable: COMPOSE_LABEL });
-  else sink.publish(COMPOSE_SOURCE, composeGateRows(gates, { items, now, scope, lastBuild }), { scope });
+  else sink.publish(COMPOSE_SOURCE, [...composeGateRows(gates, { items, now, scope, lastBuild }), ...decidedGateMarks(gates)], { scope });
 }
 
 /**
@@ -183,6 +248,7 @@ export function publishComposeGates(sink, { gates, connected, items, now = Date.
  * to React renders, sees every transition in order, so a close-open-hydrate inside one render batch is not missed.
  * Returns `stop()`, which retires the source.
  */
+export const RETRY_MS = [2_000, 5_000, 15_000, 30_000];
 export function trackComposeGates({ store, sink, readWorkspaceId, warn = console.warn, now = () => Date.now() }) {
   let stopped = false;
   let epoch = 0; // one per socket connection
@@ -191,26 +257,38 @@ export function trackComposeGates({ store, sink, readWorkspaceId, warn = console
   const publish = () => {
     if (stopped) return;
     const s = store.getState();
-    const lastBuild = lastBuildStart(s.activeBuild, s.buildHistory);
+    const lastBuild = scopedLastBuild(s, scope);
     if (s.connected && hydrated && scope) publishComposeGates(sink, { gates: s.gates, items: s.items, connected: true, scope, now: now(), lastBuild });
     else sink.publish(COMPOSE_SOURCE, null, { unavailable: COMPOSE_LABEL });
   };
+  // Fix r1 (M7): a failed workspace read is retried while the socket stays open (RETRY_MS, then every last step), with ONE
+  // WARNING per connection; the source stays unknown (its label shows in the tray's unknown line) until a read answers.
+  let retryTimer = null;
   const opened = () => {
     const mine = ++epoch;
     scope = null;
-    const lost = (why) => {
-      if (!stopped && mine === epoch) warn(`[notify] compose gates: ${why}; the source stays unknown until the vision socket reconnects`);
+    clearTimeout(retryTimer);
+    let tries = 0;
+    let warned = false;
+    const read = () => {
+      Promise.resolve().then(readWorkspaceId).then((id) => {
+        if (stopped || mine !== epoch) return;
+        if (typeof id === 'string' && id !== '') { scope = id; publish(); } else lost('the workspace read answered no id');
+      }, (e) => lost(`the workspace is unreadable (${String(e?.message ?? e)})`));
     };
-    Promise.resolve().then(readWorkspaceId).then((id) => {
+    const lost = (why) => {
       if (stopped || mine !== epoch) return;
-      if (typeof id === 'string' && id !== '') { scope = id; publish(); } else lost('the workspace read answered no id');
-    }, (e) => lost(`the workspace is unreadable (${String(e?.message ?? e)})`));
+      if (!warned) { warned = true; warn(`[notify] compose gates: ${why}; the source stays unknown and the read is retried while connected`); }
+      retryTimer = setTimeout(read, RETRY_MS[Math.min(tries++, RETRY_MS.length - 1)]);
+    };
+    read();
   };
   const onChange = (s, prev) => {
     if (s.connected && !prev.connected) { hydrated = false; opened(); }
-    else if (!s.connected && prev.connected) { epoch += 1; scope = null; hydrated = false; }
+    else if (!s.connected && prev.connected) { epoch += 1; scope = null; hydrated = false; clearTimeout(retryTimer); }
     if (s.connected && s.gates !== prev.gates) hydrated = true;
-    const buildMoved = lastBuildStart(s.activeBuild, s.buildHistory)?.at !== lastBuildStart(prev.activeBuild, prev.buildHistory)?.at;
+    const a = scopedLastBuild(s, scope); const b = scopedLastBuild(prev, scope);
+    const buildMoved = a?.at !== b?.at || a?.live !== b?.live;
     if (s.connected !== prev.connected || s.gates !== prev.gates || s.items !== prev.items || buildMoved) publish();
   };
   const s0 = store.getState();
@@ -224,6 +302,7 @@ export function trackComposeGates({ store, sink, readWorkspaceId, warn = console
   return () => {
     stopped = true;
     epoch += 1;
+    clearTimeout(retryTimer);
     unsubscribe();
     sink.retire?.(COMPOSE_SOURCE);
   };

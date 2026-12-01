@@ -38,6 +38,7 @@ import { resolveGateTimeoutMs } from '../lib/gate-timeout.js';
 import { isComposeGateExpired } from '../lib/owner-gates.js';
 import { attachEvidenceRoutes } from './evidence-routes.js';
 import { gitRepositoryRoot } from '../lib/land-sha.js';
+import { deriveId } from '../lib/discover-workspaces.js';
 
 let _schemaValidator = null;
 function getSchemaValidator() {
@@ -1174,6 +1175,16 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       if (!VALID_RESOLVE_OUTCOMES.has(outcome)) {
         return res.status(400).json({ error: `outcome must be one of: approve, revise, kill (got '${rawOutcome}')` });
       }
+      // COMP-UI-GATES-IN-DRAWER-1 fix r1 (H1): a decision names the workspace it was made in. Gate ids are `<flow>:<step>:
+      // <round>`, so the same id can exist in two projects; a decision made on project A's row never resolves project B's
+      // gate after a switch. A body without `workspaceId` (older callers, the CLI) is unchanged.
+      const wantWs = req.body?.workspaceId;
+      if (typeof wantWs === 'string' && wantWs !== '') {
+        const ownWs = deriveId({ root: projectRoot }).id;
+        if (wantWs !== ownWs) {
+          return res.status(409).json({ error: 'This gate belongs to another project; switch to it to decide', code: 'WorkspaceMismatch' });
+        }
+      }
       const gate = store.gates.get(req.params.id);
       if (!gate) return res.status(404).json({ error: `Gate not found: ${req.params.id}` });
       // Lazy expiry parity with GET — expired gates can't be resolved or audited.
@@ -1189,6 +1200,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       if (gate.status !== 'pending') {
         return res.status(200).json({
           gateId: req.params.id, gateOutcome: gate.outcome, alreadyResolved: true, resolvedBy: gate.resolvedBy ?? null,
+          status: gate.status ?? null, // fix r1 (M1): `expired` is not a decision; the caller says which it was
         });
       }
 

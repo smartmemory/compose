@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import YAML from 'yaml';
 import { handleVisionMessage } from './visionMessageHandler.js';
-import { wsFetch } from '../../lib/wsFetch.js';
+import { wsFetch, getWorkspaceId } from '../../lib/wsFetch.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import { createReconnectingWS } from '../../lib/wsReconnect.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
@@ -152,6 +152,7 @@ const refs = {
   sessionEndTimer: null,
   gates: [],
   pendingResolveIds: new Set(),
+  resolvingIds: new Set(), // fix r1 (M2): gates with a resolve request in flight
   buildPollInterval: null,
   recentErrorsInterval: null,
   connected: false,
@@ -191,12 +192,19 @@ export const useVisionStore = create((set, get) => {
 
   // ── WebSocket connection ─────────────────────────────────────────────────
 
+  // Fix r1 (H2): a build-state reply is this project's only if the workspace has not moved since it was asked for.
+  function setActiveBuildFor(ws, data) {
+    if (getWorkspaceId() !== ws) return;
+    set({ activeBuild: data?.state ?? null, activeBuildWorkspace: ws });
+  }
+
   function handleOpen() {
     set({ connected: true });
     // Hydrate build state on connect
+    const ws = getWorkspaceId();
     wsFetch('/api/build/state')
       .then(r => r.json())
-      .then(data => set({ activeBuild: data.state ?? null }))
+      .then(data => setActiveBuildFor(ws, data))
       .catch(() => {});
     // COMP-PIPE-1-3: Hydrate pipeline draft on connect
     wsFetch('/api/pipeline/draft')
@@ -273,7 +281,7 @@ export const useVisionStore = create((set, get) => {
           setAgentRelays: (updater) => set(s => ({ agentRelays: typeof updater === 'function' ? updater(s.agentRelays) : updater })),
           setSettings: (v) => set({ settings: v }),
           setPipelineDraft: (v) => set({ pipelineDraft: v }),
-          setActiveBuild: (updater) => set(s => ({ activeBuild: typeof updater === 'function' ? updater(s.activeBuild) : updater })),
+          setActiveBuild: (updater) => set(s => ({ activeBuild: typeof updater === 'function' ? updater(s.activeBuild) : updater, activeBuildWorkspace: getWorkspaceId() })),
           setSessions: (updater) => set(s => ({ sessions: typeof updater === 'function' ? updater(s.sessions) : updater })),
           setFeatureTimeline: (updater) => set(s => ({ featureTimeline: typeof updater === 'function' ? updater(s.featureTimeline) : updater })),
           setIterationStates: (updater) => set(s => ({ iterationStates: typeof updater === 'function' ? updater(s.iterationStates) : updater })),
@@ -333,9 +341,10 @@ export const useVisionStore = create((set, get) => {
 
   // Build state polling (5s fallback)
   refs.buildPollInterval = setInterval(() => {
+    const ws = getWorkspaceId();
     wsFetch('/api/build/state')
       .then(r => r.json())
-      .then(data => set({ activeBuild: data.state ?? null }))
+      .then(data => setActiveBuildFor(ws, data))
       .catch(() => {});
   }, 5_000);
 
@@ -376,6 +385,8 @@ export const useVisionStore = create((set, get) => {
     sessions: [],
     // COMP-COCKPIT-3: past-builds history (fetched on demand when the view opens)
     buildHistory: [],
+    buildHistoryWorkspace: null,
+    activeBuildWorkspace: null,
     featureTimeline: [],
     selectedPhase: (() => {
       try { return localStorage.getItem('compose:selectedPhase') || null; } catch { return null; }
@@ -445,18 +456,22 @@ export const useVisionStore = create((set, get) => {
 
     registerSnapshotProvider: (provider) => { refs.snapshotProvider = provider; },
 
-    setActiveBuild: (v) => set({ activeBuild: v }),
+    setActiveBuild: (v) => set({ activeBuild: v, activeBuildWorkspace: getWorkspaceId() }),
 
     // COMP-COCKPIT-3: fetch past-builds history (read-only GET /api/builds).
     setBuildHistory: (v) => set({ buildHistory: Array.isArray(v) ? v : [] }),
+    // Fix r1 (H2): the list is tagged with the workspace it was read for, and a reply that lands after a project switch is
+    // dropped with one WARNING (it is the previous project's history), so it never cuts the new project's gates.
     fetchBuildHistory: async () => {
+      const ws = getWorkspaceId();
+      let builds = [];
       try {
         const res = await wsFetch('/api/builds');
         const data = await res.json();
-        set({ buildHistory: Array.isArray(data.builds) ? data.builds : [] });
-      } catch {
-        set({ buildHistory: [] });
-      }
+        builds = Array.isArray(data.builds) ? data.builds : [];
+      } catch { builds = []; }
+      if (getWorkspaceId() !== ws) { console.warn('[vision] build history reply from the previous project dropped'); return; }
+      set({ buildHistory: builds, buildHistoryWorkspace: ws });
     },
 
     setPipelineDraft: (v) => set({ pipelineDraft: v }),
@@ -1155,18 +1170,25 @@ export const useVisionStore = create((set, get) => {
 
     deleteConnection: (id) => apiCall(`/api/vision/connections/${id}`, { method: 'DELETE' }),
 
-    resolveGate: async (gateId, outcome, comment) => {
+    // Fix r1 (M2, H1): ONE decision per gate in flight, for every surface (drawer, ops strip, item panel): a second call while
+    // the first is pending sends nothing and answers `{error, inFlight}`. `workspaceId` (the drawer row's workspace) goes in
+    // the body; the server refuses it when its store is another workspace's.
+    resolveGate: async (gateId, outcome, comment, { workspaceId } = {}) => {
+      if (refs.resolvingIds.has(gateId)) return { error: 'A decision for this gate is already being sent', inFlight: true };
+      refs.resolvingIds.add(gateId);
       refs.pendingResolveIds.add(gateId);
       try {
         const data = await apiCall(`/api/vision/gates/${gateId}/resolve`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ outcome, comment }),
+          body: JSON.stringify(workspaceId ? { outcome, comment, workspaceId } : { outcome, comment }),
         });
-        if (data.error) refs.pendingResolveIds.delete(gateId);
+        if (data.error || data.alreadyResolved) refs.pendingResolveIds.delete(gateId);
         return data;
       } catch {
         refs.pendingResolveIds.delete(gateId);
         return { error: 'Network error' };
+      } finally {
+        refs.resolvingIds.delete(gateId);
       }
     },
 

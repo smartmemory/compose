@@ -183,7 +183,10 @@ describe('trackComposeGates: the store connection is the unit of scope', () => {
     store.set({ gates: [cg('old', 'design', { createdAt: new Date(NOW - 9_000_000_000).toISOString() }), cg('new', 'design', { createdAt: new Date(NOW - 60_000).toISOString() })] });
     await tick();
     assert.equal(sink.read().length, 2, 'no build known: both gates');
-    store.set({ buildHistory: [{ startedAt: new Date(NOW - 3_600_000).toISOString(), flowId: 'other' }] });
+    // Fix r1 (H2): history counts only when it was read for this workspace.
+    store.set({ buildHistory: [{ startedAt: new Date(NOW - 3_600_000).toISOString(), flowId: 'other' }], buildHistoryWorkspace: 'ws-elsewhere' });
+    assert.equal(sink.read().length, 2, "another project's history cuts nothing");
+    store.set({ buildHistoryWorkspace: 'ws-a' });
     assert.deepEqual(sink.read().map((r) => r.gateId), ['new:design:1'], 'the history arriving re-publishes without the stale gate');
   });
 
