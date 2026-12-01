@@ -9,7 +9,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
-import { attachRoadmapMapRoutes, resolveRecordsPath } from '../server/roadmap-map-routes.js';
+import { attachRoadmapMapRoutes, resolveRecordsPath, roadmapUnitLinks } from '../server/roadmap-map-routes.js';
 import { TEST_RECORDS_FILE } from '../lib/roadmap-map.js';
 
 const NODE_KEYS = ['id', 'level', 'title', 'status', 'parent', 'children', 'by_status', 'open_tasks', 'oldest_open', 'flags', 'drift', 'open', 'last_changed'];
@@ -204,6 +204,62 @@ describe('roadmap map route: filter, search, source (COMP-ROADMAP-SCREEN-MAP-FIN
     assert.deepEqual(t.units, fixture.records.find((r) => r.id === t.id && r.level === 'task').units);
     assert.equal(t.source.line, null);
     assert.match(t.source.file, /units\/BUG-DECISIONS-LINKER-SEES-1000-ONLY-1$/);
+  });
+});
+
+describe('roadmap map route: unit -> record lookup (COMP-PLAN-LOOK-1 fix r1)', () => {
+  test('a unit named by a feature id, and one named only in a task units[] list, both resolve with their feature', async () => {
+    const { status, body } = await get('/api/roadmap/map/units');
+    assert.equal(status, 200);
+    assert.equal(body.records_file, TEST_RECORDS_FILE);
+    assert.equal(body.count, Object.keys(body.units).length);
+    const f = body.units['IMPORT-TIER-USER-RULES-1'];
+    assert.equal(f.level, 'feature');
+    assert.equal(f.feature, 'IMPORT-TIER-USER-RULES-1');
+    assert.equal(f.source, 'smart-memory-docs/docs/ROADMAP.md:498');
+    const t = body.units['BUG-IMPORT-DUMP-OVERLAY-DECISION-HISTORY-1-FIX-R1'];
+    assert.equal(t.level, 'task');
+    assert.equal(t.via, 'task units');
+    assert.equal(t.id, 'BUG-IMPORT-DUMP-OVERLAY-DECISION-HISTORY-1');
+    assert.equal(t.feature, 'BUG-IMPORT-DUMP-OVERLAY-DECISION-HISTORY-1');
+    assert.equal(body.units['NO-SUCH-UNIT-1'], undefined);
+  });
+
+  test('fix r2: the body maps record ids too (for a stamp row\'s declared roadmap_id); a task id resolves to its own record', async () => {
+    const { body } = await get('/api/roadmap/map/units');
+    assert.equal(body.records['IMPORT-TIER-USER-RULES-1'].level, 'feature');
+    const t = body.records['BUG-IMPORT-DUMP-OVERLAY-DECISION-HISTORY-1'];
+    assert.ok(t, 'a record id is in records');
+    assert.equal(body.records['BUG-IMPORT-DUMP-OVERLAY-DECISION-HISTORY-1-FIX-R1'], undefined, 'a unit listed in units[] is not a record id');
+  });
+});
+
+describe('roadmapUnitLinks ambiguity (COMP-PLAN-LOOK-1 fix r2)', () => {
+  const src = (features, tasks) => ({
+    workspaceRoot: null,
+    map: { features, featureById: new Map(features.map((f) => [f.id, f])), tasksOf: new Map([['all', tasks]]) },
+  });
+  test('an id named under two features is ambiguous with every record listed; one feature named twice is not', () => {
+    const F = [{ id: 'F-A', level: 'feature', parent: '1' }, { id: 'F-B', level: 'feature', parent: '2' }];
+    const T = [
+      { id: 'T-1', level: 'task', parent: 'F-A', units: ['U-SHARED', 'U-ONE'] },
+      { id: 'T-2', level: 'task', parent: 'F-B', units: ['U-SHARED'] },
+      { id: 'T-3', level: 'task', parent: 'F-A', units: ['U-ONE'] },
+    ];
+    const { units, records } = roadmapUnitLinks(src(F, T));
+    assert.deepEqual(units['U-SHARED'].ambiguous.map((r) => `${r.id}:${r.feature}`), ['T-1:F-A', 'T-2:F-B']);
+    assert.equal(units['U-ONE'].ambiguous, undefined);
+    assert.equal(units['U-ONE'].id, 'T-1');
+    assert.equal(records['T-2'].feature, 'F-B');
+    assert.equal(records['U-SHARED'], undefined);
+  });
+  test('a feature id that is also listed in another feature\'s task is ambiguous; listed in its own task it is not', () => {
+    const F = [{ id: 'F-A', level: 'feature' }, { id: 'F-B', level: 'feature' }];
+    const T = [{ id: 'T-1', level: 'task', parent: 'F-B', units: ['F-A', 'F-B'] }];
+    const { units } = roadmapUnitLinks(src(F, T));
+    assert.equal(units['F-A'].ambiguous.length, 2);
+    assert.equal(units['F-B'].ambiguous, undefined);
+    assert.equal(units['F-B'].level, 'feature');
   });
 });
 

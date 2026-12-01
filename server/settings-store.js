@@ -135,6 +135,13 @@ export class SettingsStore {
             ...this._userSettings.governance.phases,
             ...patch.governance.phases,
           };
+        } else if (section === 'ui') {
+          // COMP-PLAN-LOOK-1 fix r1: a nested ui object (e.g. `liveWork`) merges by key, so a patch of one key never drops a sibling.
+          const cur = this._userSettings.ui;
+          for (const [key, val] of Object.entries(patch.ui)) {
+            const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
+            cur[key] = plain(val) && plain(cur[key]) ? { ...cur[key], ...val } : val;
+          }
         } else {
           Object.assign(this._userSettings[section], patch[section]);
         }

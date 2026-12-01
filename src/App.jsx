@@ -89,6 +89,7 @@ import { computeBuildStateMap, computeAgentOverlay } from './components/vision/g
 import { withComposeToken } from './lib/compose-api.js';
 import { wsFetch, getAuthMode } from './lib/wsFetch.js';
 import { openLocalFile } from './lib/openLocalFile.js';
+import { isSafeLocalPath } from './lib/entityParts.js';
 import { buildSubappHost, attentionSink, opsLaneOf } from './components/cockpit/subappHost.js';
 import { useGatePublishers } from './components/cockpit/notify/useNotifySources.js';
 import { createStratumDataClient } from './lib/clients/stratum.js';
@@ -1011,11 +1012,14 @@ function AppInner() {
   useEffect(() => {
     const handler = (e) => {
       const { featureCode } = e.detail || {};
-      if (featureCode) handleOpsSelectFeature(featureCode);
+      if (!featureCode) return;
+      // COMP-PLAN-LOOK-1 fix r1: an event asks to OPEN the entry, so it selects idempotently (handleSelect toggles off).
+      const item = items.find((i) => itemFeatureCode(i) === featureCode);
+      if (item) { setSelectedItemId(item.id); onContextSelect({ type: 'item', id: item.id }); }
     };
     window.addEventListener('compose:select-feature', handler);
     return () => window.removeEventListener('compose:select-feature', handler);
-  }, [handleOpsSelectFeature]);
+  }, [items, onContextSelect]);
 
   // COMP-OBS-LOOPS — REST callbacks for the right panel.
   // The panel calls these; server broadcasts `openLoopsUpdate` which the WS
@@ -1232,6 +1236,9 @@ function AppInner() {
       case 'session': return typeof id === 'string' && id.length > 0;
       // a repo doc opens in the Wiki tab: with no Wiki tab (no wiki package built in, or its server off) the path stays text
       case 'file': return typeof id === 'string' && id.length > 0 && wikiTab.availability !== 'no';
+      // COMP-PLAN-LOOK-1 fix r2: an absolute home-dir path opens on the Mac through `openLocalFile` (no room needed); without this
+      // case every localfile link (inbox, roadmap map, Live work records) fell to `default` and rendered as text.
+      case 'localfile': return isSafeLocalPath(id);
       default: return false;
     }
   }, [gates, items, wikiTab.availability, cadenceAvail, stratumAvail]);

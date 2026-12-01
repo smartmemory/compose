@@ -1,0 +1,257 @@
+/**
+ * LiveWorkView.jsx — Fleet > Ops > Live work (COMP-PLAN-LOOK-1): the one live-work view. One data block (lookData.js, from
+ * GET /api/units/index) drawn three ways, Flow | Skyline | Board, for one day or the week. Every block opens its issue
+ * (fix r1: the unit in the Cadence room when the board shows that lane's row, else its own record in the panel; the
+ * roadmap record that names it, from the roadmap screen's records). The look is saved with the server's UI
+ * settings (`ui.liveWork.look` in /api/settings). Read-only.
+ *
+ * Slice 2 (COMP-PLAN-PROJECT-FOCUS-1) fills the reserved Projects column. Step states (COMP-PLAN-STEP-STATE-1) arrive
+ * through each item's `stepState`, `unknown` until then.
+ */
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useUnitIndex, refreshUnitIndex } from '../../../lib/useUnitIndex.js';
+import { useVisionStore } from '../../vision/useVisionStore.js';
+import { useNavigation } from '../../../lib/navigation.jsx';
+import { itemFeatureCode } from '../focusedFeature.js';
+import { buildLookData, itemsFor, zoneCounts, savedLook, lookPatch, LOOKS, hhmm } from './lookData.js';
+import { LookState, FOCUS } from './looks/lookUi.jsx';
+import { LookPanel, LookTip } from './looks/LookDetail.jsx';
+import FlowLook from './looks/FlowLook.jsx';
+import SkylineLook from './looks/SkylineLook.jsx';
+import BoardLook from './looks/BoardLook.jsx';
+import { useRoadmapUnits, useCadenceBelt } from './looks/useLookSources.js';
+
+const NO_CODES = Object.freeze([]);
+const LOOK_COMPONENT = { flow: FlowLook, sky: SkylineLook, board: BoardLook };
+
+const prefersReducedMotion = () => {
+  try { return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
+};
+
+// 1. Small parts --------------------------------------------------------------------------------------------------------
+
+function Toggle({ value, options, onChange, label, testPrefix }) {
+  return (
+    <div role="group" aria-label={label} className="flex gap-1">
+      {options.map(([k, text, sub]) => (
+        <button key={k} type="button" aria-pressed={value === k} data-testid={`${testPrefix}-${k}`} onClick={() => onChange(k)}
+          className={`rounded-md border px-2.5 py-0.5 text-xs ${value === k ? 'border-sky-500 bg-sky-500/20 font-semibold' : 'border-border hover:bg-muted'} ${FOCUS}`}>
+          {text}{sub && <span className="ml-1 text-[10px] text-muted-foreground">{sub}</span>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+function Header({ items, data }) {
+  const z = zoneCounts(items);
+  const unlinked = items.filter((i) => i.linkState === 'unlinked').length;
+  const unknown = items.filter((i) => i.linkState === 'unknown').length;
+  const ambiguous = items.filter((i) => i.linkState === 'ambiguous').length;
+  const atLeast = data.incomplete ? 'at least ' : '';
+  return (
+    <div className="text-xs text-muted-foreground shrink-0" data-testid="look-head">
+      <b className="text-foreground">{atLeast}{items.length}</b> items · <span className="text-red-500">stuck {z.stuck}</span> · moving {z.moving} · <span className="text-green-600">landed {z.landed}</span>
+      {' · '}<span data-testid="look-unlinked-count">{unlinked} unlinked</span>
+      {ambiguous > 0 && <span data-testid="look-ambiguous-count"> · {ambiguous} ambiguous (several roadmap records)</span>}
+      {unknown > 0 && <span data-testid="look-unknown-count"> · {unknown} not checked (roadmap lookup unavailable)</span>}
+      {' · '}hover or focus a block for detail, Enter or click opens it
+    </div>
+  );
+}
+
+/** Failed refresh, incomplete index, unreadable roadmap lookup: the picture stays, the counts are qualified, Retry is here. */
+function Notices({ data, source, onRetry, onRetryRoadmap }) {
+  const out = [];
+  if (source?.error && data) out.push(['stale', `Last read failed: ${source.error}. Showing the last good read${data.asOf ? ` from ${hhmm(Date.parse(data.asOf), data.offsetMin)}` : ''}.`, onRetry]);
+  if (data?.incomplete) out.push(['partial', `Not every lane was read, counts are a lower bound: ${data.warnings.join(' · ')}.`, onRetry]);
+  if (data && data.roadmapStatus === 'error') out.push(['roadmap', `The roadmap lookup could not be read (${data.roadmapError}); blocks say "not checked", not "unlinked".`, onRetryRoadmap]);
+  if (!out.length) return null;
+  return (
+    <div className="shrink-0 space-y-0.5" data-testid="look-notices">
+      {out.map(([k, text, retry]) => (
+        <div key={k} role="alert" data-testid={`look-notice-${k}`} className="flex items-center gap-2 rounded border border-amber-500/60 bg-amber-500/10 px-2 py-0.5 text-[11px]">
+          <span className="min-w-0 truncate" title={text}>{text}</span>
+          {retry && <button type="button" onClick={retry} className={`shrink-0 rounded border px-2 text-[11px] hover:bg-muted ${FOCUS}`}>Retry</button>}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/** The selected day's notes (fix r1, LOW 10): what this day can and cannot show. Today's note first; past days as one line. */
+export function dayNotes(data, current) {
+  if (!data) return [];
+  const days = current === 'week' ? data.days : data.days.filter((d) => d.date === current);
+  const out = [];
+  const t = days.find((d) => d.isToday);
+  const carried = t ? t.items.filter((i) => i.carried).length : 0;
+  if (carried) out.push(`${t.label}: ${carried} still open with no stamp today, shown with their last stamp and no hour`);
+  const past = days.filter((d) => !d.isToday);
+  if (past.length) {
+    const which = past.length === 1 ? past[0].label : `${past[0].label} to ${past.at(-1).label}`;
+    out.push(`${which}: live steps (queued, author, review) are only known for today; units that moved without landing are "worked, not landed"`);
+  }
+  return out;
+}
+
+function Footnote({ data, current }) {
+  if (!data) return null;
+  const at = data.asOf ? hhmm(Date.parse(data.asOf), data.offsetMin) : 'unknown';
+  const notes = dayNotes(data, current);
+  const all = [...notes, ...(data.warnings.length ? [`Not read: ${data.warnings.join(' · ')}`] : [])];
+  return (
+    <div className="text-[11px] text-muted-foreground shrink-0 truncate" data-testid="look-foot" title={all.join(' · ')}>
+      From the lane stamp files, as of {at}. One block = one unit on one day (a stamp that day, or still open today).
+      {all.length > 0 && <span data-testid="look-day-notes"> {all.join('. ')}.</span>}
+    </div>
+  );
+}
+
+// 2. Interaction state --------------------------------------------------------------------------------------------------
+
+/** `#look=board&day=week` (the sketch's fragment): the initial look and day when the page opens with one. */
+export function fragmentView(hash) {
+  const out = {};
+  if (typeof hash !== 'string' || !hash.startsWith('#')) return out;
+  for (const kv of hash.slice(1).split('&')) {
+    const [k, v] = kv.split('=');
+    if (k === 'look' && LOOKS.some(([key]) => key === v)) out.look = v;
+    if (k === 'day' && v) out.day = decodeURIComponent(v) === 'today' ? null : decodeURIComponent(v);
+  }
+  return out;
+}
+const initialFragment = () => { try { return fragmentView(globalThis.location?.hash); } catch { return {}; } };
+
+function useLook(settings, onSaveLook, fromUrl) {
+  const [look, setLook] = useState(() => fromUrl.look ?? savedLook(settings));
+  const picked = useRef(!!fromUrl.look);
+  useEffect(() => { if (!picked.current) setLook(savedLook(settings)); }, [settings]);
+  const choose = useCallback((k) => { picked.current = true; setLook(k); onSaveLook?.(k); }, [onSaveLook]);
+  return [look, choose];
+}
+
+function useFade(look, reducedMotion) {
+  const reduced = reducedMotion ?? prefersReducedMotion();
+  const [shown, setShown] = useState(true);
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) { first.current = false; return undefined; }
+    if (reduced) return undefined;
+    setShown(false);
+    const raf = globalThis.requestAnimationFrame ?? ((f) => setTimeout(f, 16));
+    const id = raf(() => setShown(true));
+    return () => (globalThis.cancelAnimationFrame ?? clearTimeout)(id);
+  }, [look, reduced]);
+  return { reduced, shown };
+}
+
+/**
+ * The opened panel and the hover tip. `dismiss` (look or day change) drops both and leaves focus where the user is;
+ * `close` returns focus to the block that opened the panel while it is still on the page, else to the pressed look button.
+ */
+function useBlockUi(rootRef) {
+  const [panel, setPanel] = useState(null);
+  const [tip, setTip] = useState(null);
+  const back = useRef(null);
+  const ui = useMemo(() => ({
+    open: (item, el) => { back.current = el; setTip(null); setPanel(item); },
+    hover: (item, el) => setTip({ item, rect: el.getBoundingClientRect() }),
+    unhover: () => setTip(null),
+  }), []);
+  const dismiss = useCallback(() => { setPanel(null); setTip(null); back.current = null; }, []);
+  const close = useCallback(() => {
+    setPanel(null);
+    const el = back.current;
+    back.current = null;
+    const target = el?.isConnected ? el : rootRef.current?.querySelector('[data-testid^="look-btn-"][aria-pressed="true"]');
+    target?.focus?.();
+  }, [rootRef]);
+  return { ui, panel, tip, close, dismiss };
+}
+
+// 3. The view -----------------------------------------------------------------------------------------------------------
+
+/**
+ * The view on plain props (tests drive this). `source` is a sourceState (data = the unit index body); `roadmap` the records
+ * lookup (useRoadmapUnits); `belt` the Cadence board rows (useCadenceBelt).
+ */
+export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = NO_CODES, settings, onSaveLook, onRetry, onRetryRoadmap, onOpenUnit, onOpenRoadmap, now, reducedMotion, initialView }) {
+  const roadmapIn = useMemo(() => (roadmap ? { status: roadmap.status, units: roadmap.units, error: roadmap.error } : null),
+    [roadmap?.status, roadmap?.units, roadmap?.error]); // eslint-disable-line react-hooks/exhaustive-deps -- fields, not the reload fn
+  const data = useMemo(
+    () => (source?.data ? buildLookData(source.data, { roadmap: roadmapIn, roadmapCodes, now }) : null),
+    [source?.data, roadmapIn, roadmapCodes, now],
+  );
+  const fromUrl = useMemo(() => initialView ?? initialFragment(), []); // eslint-disable-line react-hooks/exhaustive-deps -- first render only
+  const rootRef = useRef(null);
+  const [look, setLookRaw] = useLook(settings, onSaveLook, fromUrl);
+  const [day, setDayRaw] = useState(fromUrl.day ?? null);
+  const { reduced, shown } = useFade(look, reducedMotion);
+  const { ui, panel, tip, close, dismiss } = useBlockUi(rootRef);
+  const setLook = useCallback((k) => { dismiss(); setLookRaw(k); }, [dismiss, setLookRaw]);
+  const setDay = useCallback((k) => { dismiss(); setDayRaw(k); }, [dismiss]);
+  const today = data?.days.at(-1)?.date;
+  const current = day && (day === 'week' || data?.days.some((d) => d.date === day)) ? day : today;
+  const items = itemsFor(data, current);
+  const Look = LOOK_COMPONENT[look];
+  const dayOptions = data ? [...data.days.map((d) => [d.date, d.label]), ['week', 'Week', `${data.days[0].date.slice(5)} to ${today.slice(5)}`]] : [];
+  const dayName = current === 'week' ? 'this week' : (data?.days.find((d) => d.date === current)?.label ?? '');
+  const onKeyDown = (e) => { if (e.key === 'Escape' && panel) { e.stopPropagation(); close(); } };
+
+  let body;
+  if (!data && source?.error) body = <LookState kind="error" look={look} message={source.error} onRetry={onRetry} />;
+  else if (!data) body = <LookState kind="loading" look={look} />;
+  else if (!items.length) body = <LookState kind="empty" look={look} message={`Nothing touched on ${dayName === 'Today' ? 'today' : dayName}${data.incomplete ? ' in the lanes that were read' : ''}.`} />;
+  else body = <Look data={data} day={current} items={items} ui={ui} />;
+
+  return (
+    <div ref={rootRef} onKeyDown={onKeyDown} className="h-full min-h-0 flex flex-col gap-1.5" data-testid="live-work" data-look={look} data-day={current ?? ''}>
+      <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <Toggle value={look} options={LOOKS} onChange={setLook} label="Look" testPrefix="look-btn" />
+        {data && <Toggle value={current} options={dayOptions} onChange={setDay} label="Day" testPrefix="look-day" />}
+      </div>
+      {data && <Header items={items} data={data} />}
+      <Notices data={data} source={source} onRetry={onRetry} onRetryRoadmap={onRetryRoadmap} />
+      <div className="flex-1 min-h-0 flex gap-2">
+        <aside data-testid="look-projects-slot" aria-label="Projects" className="w-[150px] shrink-0 rounded-md border border-dashed border-border p-2 text-[11px] text-muted-foreground">
+          <div className="font-semibold text-foreground text-xs mb-1">Projects</div>
+          project focus comes next
+        </aside>
+        <div className="relative flex-1 min-w-0 min-h-0">
+          <div data-testid="look-stage" data-motion={reduced ? 'reduced' : 'fade'}
+            className={`h-full min-h-0 transition-opacity duration-150 ease-out motion-reduce:transition-none ${shown ? 'opacity-100' : 'opacity-0'}`}>
+            {body}
+          </div>
+          <LookPanel item={panel} data={data} belt={belt} onClose={close} onOpenUnit={onOpenUnit} onOpenRoadmap={onOpenRoadmap} />
+        </div>
+      </div>
+      <Footnote data={data} current={current} />
+      <LookTip tip={tip} offsetMin={data?.offsetMin ?? 0} />
+    </div>
+  );
+}
+
+/** Wired to the shared unit index, the roadmap records, the Cadence board, the user's settings and navigation. */
+export default function LiveWorkView() {
+  const source = useUnitIndex();
+  const roadmap = useRoadmapUnits();
+  const belt = useCadenceBelt();
+  const items = useVisionStore((s) => s.items);
+  const settings = useVisionStore((s) => s.settings);
+  const updateSettings = useVisionStore((s) => s.updateSettings);
+  const navigation = useNavigation();
+  const roadmapCodes = useMemo(() => (items ?? []).map(itemFeatureCode).filter(Boolean), [items]);
+  const onSaveLook = useCallback((look) => { Promise.resolve(updateSettings?.(lookPatch(look)))
+    .catch((e) => console.warn(`[live-work] WARNING the look was not saved to settings: ${e?.message ?? e}`)); }, [updateSettings]);
+  const openRoom = navigation?.openRoom;
+  const onOpenUnit = useMemo(() => (openRoom ? ({ id, lane }) => openRoom('cadence', { kind: 'unit', id, lane }) : null), [openRoom]);
+  const onOpenRoadmap = useCallback((featureCode) => {
+    globalThis.dispatchEvent?.(new CustomEvent('compose:select-feature', { detail: { featureCode } }));
+  }, []);
+  const onRetry = useCallback(() => { refreshUnitIndex(); belt.reload(); }, [belt.reload]); // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <LiveWork source={source} roadmap={roadmap} belt={belt} roadmapCodes={roadmapCodes} settings={settings} onSaveLook={onSaveLook}
+      onRetry={onRetry} onRetryRoadmap={roadmap.reload} onOpenUnit={onOpenUnit} onOpenRoadmap={onOpenRoadmap} />
+  );
+}

@@ -6,8 +6,11 @@ import OpsDag from './ops/OpsDag.jsx';
 import LandedList from './ops/LandedList.jsx';
 import OpsNotices from './ops/OpsNotices.jsx';
 import PaneSwitcher from './PaneSwitcher.jsx';
+import LiveWorkView from './ops/LiveWorkView.jsx';
 
 const KEY = 'compose:opsPage';
+/** COMP-PLAN-LOOK-1: the Live work pane, first and the default when no lane page was picked before. */
+export const LIVE_PANE = 'live-work';
 
 function Skeleton() {
   return <div className="space-y-3 animate-pulse" data-testid="ops-skeleton"><div className="h-24 rounded-md bg-muted" /><div className="h-64 rounded-md bg-muted" /></div>;
@@ -19,11 +22,10 @@ export default function OpsView() {
   const [page, setPage] = useState(() => {
     try { return globalThis.localStorage?.getItem(KEY) || ''; } catch { return ''; }
   });
-  const current = pages.includes(page) ? page : pages[0];
-  const ops = useOpsData(current);
-  if (pages.length === 0) {
-    return <div className="p-6 text-sm text-muted-foreground">No Ops status pages available.</div>;
-  }
+  // A stored lane waits for the index (null = nothing drawn yet) instead of flashing Live work first.
+  const live = !page || page === LIVE_PANE;
+  const current = live ? LIVE_PANE : (pages.includes(page) ? page : (pages[0] ?? null));
+  const ops = useOpsData(live ? null : current);
   const pick = (name) => {
     setPage(name);
     try { globalThis.localStorage?.setItem(KEY, name); } catch { /* ignore */ }
@@ -32,13 +34,15 @@ export default function OpsView() {
   return (
     <div className="flex flex-col h-full min-h-0">
       <PaneSwitcher
-        panes={pages.map((n) => ({ key: n, label: n, testId: `ops-pane-${n}` }))}
+        panes={[{ key: LIVE_PANE, label: 'Live work', testId: `ops-pane-${LIVE_PANE}` }, ...pages.map((n) => ({ key: n, label: n, testId: `ops-pane-${n}` }))]}
         active={current}
         onChange={pick}
         label="Ops status pages"
-        trailing={<a className="ml-auto text-xs underline" href={`/ops-status/${encodeURIComponent(current)}/status.html`} target="_blank" rel="noopener noreferrer">Builder page ↗</a>}
+        trailing={!live && current && <a className="ml-auto text-xs underline" href={`/ops-status/${encodeURIComponent(current)}/status.html`} target="_blank" rel="noopener noreferrer">Builder page ↗</a>}
       />
-      <div className="flex-1 min-h-0 overflow-auto p-3 space-y-4">
+      {live && <div className="flex-1 min-h-0 overflow-hidden p-3"><LiveWorkView /></div>}
+      {!live && current === null && pages.length === 0 && <div className="p-6 text-sm text-muted-foreground">No Ops status pages available.</div>}
+      {!live && current && <div className="flex-1 min-h-0 overflow-auto p-3 space-y-4">
         {ops.status === 'loading' && <Skeleton />}
         {ops.status === 'missing' && <div className="text-sm text-muted-foreground">{ops.message}. Use the Builder page link meanwhile.</div>}
         {ops.status === 'error' && <div className="text-sm text-muted-foreground">The data route failed: {ops.message}. Use the Builder page link meanwhile.</div>}
@@ -50,7 +54,7 @@ export default function OpsView() {
             <OpsNotices count={ops.data.notices} lane={current} />
           </>
         )}
-      </div>
+      </div>}
     </div>
   );
 }
