@@ -1,0 +1,195 @@
+/**
+ * lib/work-plan-job.js through the one door (COMP-PLAN-JOB-WRITE-1): link on READY, link on DONE refused with nothing written,
+ * relaunch replaces only with the old label in reason, end marks job.ended (DONE, FAILED, back to the state before the launch),
+ * replays are unchanged, a stale base_version is refused, an import keeps the link, `list --full` shape.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { applyChange, listPlans, planFile, readPlan, tableSha } from '../lib/work-plan.js';
+import { main } from '../lib/work-plan-cli.js';
+
+const P = 'U-9/chain';
+const T0 = '2026-12-01T10:00:00+08:00';
+const T1 = '2026-12-01T10:05:00+08:00';
+const STEPS = [
+  { step: 'author', depends_on: [], state: 'READY' },
+  { step: 'review', depends_on: ['author'], state: 'WAITING ON author' },
+  { step: 'done-one', depends_on: [], state: 'DONE abc1234' },
+  { step: 'parked', depends_on: [], state: 'HELD owner hold until monday' },
+];
+
+function root(t) {
+  const r = mkdtempSync(join(tmpdir(), 'wp-job-'));
+  t.after(() => rmSync(r, { recursive: true, force: true }));
+  // An import, as plan_dag.py sends it: free state text (`DONE abc1234`) is read as written, a strict create refuses it.
+  const src = { file: 'units/U-9/chain.md', line: 1, sha256: 'a'.repeat(64) };
+  assert.equal(applyChange(r, { op: 'import', plan_id: P, unit: 'U-9', by: 't', reason: 'test', steps: STEPS, source: src }).status, 'accepted');
+  return r;
+}
+const bytes = (r) => statSync(planFile(r, P)).size;
+const step = (r, name) => readPlan(r, P).steps.find((s) => s.step === name);
+const job = (label, extra = {}) => ({ id: label, label, session: 's1', mark: `${label}:m1`, engine: 'codex', launched_at: T0, ...extra });
+const link = (r, name, j, extra = {}) => applyChange(r, {
+  op: 'link_job', plan_id: P, base_version: readPlan(r, P).version, by: 'detach_job', reason: `launch ${j.label}`, step: name, job: j, ...extra,
+});
+const end = (r, name, label, state, extra = {}) => applyChange(r, {
+  op: 'link_job', plan_id: P, base_version: readPlan(r, P).version, by: 'detach_job', reason: `end ${label}`, step: name,
+  end: { label, state, at: T1, ...extra },
+});
+
+test('link on READY: RUNNING, job written with from, one change record, version +1', (t) => {
+  const r = root(t);
+  const v0 = readPlan(r, P).version;
+  const res = link(r, 'author', job('a-1', { work_kind: 'author' }));
+  assert.equal(res.status, 'accepted');
+  const plan = readPlan(r, P);
+  assert.equal(plan.version, v0 + 1);
+  const s = plan.steps.find((x) => x.step === 'author');
+  assert.equal(s.state, 'RUNNING');
+  assert.equal(s.state_kind, 'running');
+  assert.deepEqual(s.job, { ...job('a-1', { work_kind: 'author' }), from: 'READY' });
+  const rec = plan.log.at(-1);
+  assert.equal(rec.op, 'link_job');
+  assert.deepEqual(rec.effect, { step: 'author', from: 'READY', to: 'RUNNING', job: 'a-1' });
+  assert.ok(plan.blocked.some((b) => b.step === 'review'));
+});
+
+test('link on a DONE or HELD step is refused and writes nothing', (t) => {
+  const r = root(t);
+  const before = bytes(r);
+  const done = link(r, 'done-one', job('d-1'));
+  assert.equal(done.status, 'refused');
+  assert.match(done.reason, /done-one is done; a done step stays/);
+  const held = link(r, 'parked', job('h-1'));
+  assert.equal(held.status, 'refused');
+  assert.match(held.reason, /held; release it first/);
+  assert.equal(bytes(r), before);
+  assert.equal(step(r, 'done-one').job, undefined);
+});
+
+test('the same launch again is unchanged; a relaunch needs the old label in reason and keeps from', (t) => {
+  const r = root(t);
+  link(r, 'author', job('a-1'));
+  const before = bytes(r);
+  assert.equal(link(r, 'author', job('a-1')).status, 'unchanged');
+  const no = link(r, 'author', job('a-1-W1'), { reason: 'relaunch' });
+  assert.equal(no.status, 'refused');
+  assert.match(no.reason, /runs job a-1 \(not ended\); a relaunch names it in reason/);
+  assert.equal(bytes(r), before);
+  const yes = link(r, 'author', job('a-1-W1'), { reason: 'reroute of a-1 to seat 3' });
+  assert.equal(yes.status, 'accepted');
+  const s = step(r, 'author');
+  assert.equal(s.job.label, 'a-1-W1');
+  assert.equal(s.job.from, 'READY');
+  assert.equal(readPlan(r, P).log.at(-1).effect.replaced, 'a-1');
+});
+
+test('end DONE marks job.ended, frees the next step; the same end again is unchanged', (t) => {
+  const r = root(t);
+  link(r, 'author', job('a-1'));
+  const res = end(r, 'author', 'a-1', 'DONE VERDICT: READY x=1', { outcome: 'VERDICT: READY x=1' });
+  assert.equal(res.status, 'accepted');
+  const plan = readPlan(r, P);
+  const s = plan.steps.find((x) => x.step === 'author');
+  assert.equal(s.state_kind, 'done');
+  assert.equal(s.job.ended, true);
+  assert.equal(s.job.ended_at, T1);
+  assert.deepEqual(plan.ready.includes('review'), true);
+  const v = plan.version;
+  assert.equal(end(r, 'author', 'a-1', 'DONE VERDICT: READY x=1').status, 'unchanged');
+  assert.equal(readPlan(r, P).version, v);
+});
+
+test('end FAILED leaves running (the job\'s own end only); another label or a non-end state is refused', (t) => {
+  const r = root(t);
+  link(r, 'author', job('a-1'));
+  const before = bytes(r);
+  assert.match(end(r, 'author', 'other', 'FAILED exit 3').reason, /runs job a-1, not other/);
+  assert.match(end(r, 'author', 'a-1', 'WAITING ON review').reason, /ends as DONE, FAILED or the state before its launch/);
+  assert.equal(bytes(r), before);
+  assert.equal(end(r, 'author', 'a-1', 'FAILED exit 3: no report').status, 'accepted');
+  const s = step(r, 'author');
+  assert.equal(s.state_kind, 'failed');
+  assert.ok(readPlan(r, P).blocked.some((b) => b.step === 'review'));
+  // A hand set_state of a running step to FAILED is still refused: only the job's end is exempt.
+  link(r, 'author', job('a-2'), { reason: 'retry' });
+  const hand = applyChange(r, { op: 'set_state', plan_id: P, base_version: readPlan(r, P).version, by: 't', reason: 'r', step: 'author', state: 'FAILED' });
+  assert.equal(hand.status, 'refused');
+});
+
+test('a refused launch ends back to the state before it', (t) => {
+  const r = root(t);
+  link(r, 'author', job('a-1'));
+  const res = end(r, 'author', 'a-1', 'READY', { outcome: 'WORK MODEL GATE (claude shim): seat refused' });
+  assert.equal(res.status, 'accepted');
+  const s = step(r, 'author');
+  assert.equal(s.state, 'READY');
+  assert.equal(s.job.ended, true);
+  assert.equal(s.job.outcome, 'WORK MODEL GATE (claude shim): seat refused');
+  assert.ok(readPlan(r, P).ready.includes('author'));
+});
+
+test('ending a step with no job, or a job that ended with another state, is refused', (t) => {
+  const r = root(t);
+  assert.match(end(r, 'author', 'a-1', 'DONE').reason, /has no job/);
+  link(r, 'author', job('a-1'));
+  end(r, 'author', 'a-1', 'FAILED exit 1');
+  assert.match(end(r, 'author', 'a-1', 'READY').reason, /already ended as `FAILED exit 1`/);
+});
+
+test('a stale base_version is refused and nothing is written', (t) => {
+  const r = root(t);
+  const v = readPlan(r, P).version;
+  link(r, 'author', job('a-1'));
+  const before = bytes(r);
+  const res = applyChange(r, { op: 'link_job', plan_id: P, base_version: v, by: 'd', reason: 'end a-1', step: 'author', end: { label: 'a-1', state: 'DONE', at: T1 } });
+  assert.equal(res.status, 'refused');
+  assert.match(res.reason, /plan is at version/);
+  assert.equal(bytes(r), before);
+});
+
+test('request shape: job and end together, or a job carrying from, is invalid', (t) => {
+  const r = root(t);
+  const base = { op: 'link_job', plan_id: P, base_version: 1, by: 'd', reason: 'x', step: 'author' };
+  assert.equal(applyChange(r, { ...base, job: job('a'), end: { label: 'a', state: 'DONE', at: T1 } }).status, 'invalid');
+  assert.equal(applyChange(r, { ...base, job: { ...job('a'), from: 'READY' } }).status, 'invalid');
+  assert.equal(applyChange(r, { ...base }).status, 'invalid');
+});
+
+test('a table import keeps the link and the table identity ignores it', (t) => {
+  const r = rootWith2(t);
+  link2(r);
+  const v = readPlan(r, P).version;
+  const table = STEPS.map((s) => (s.step === 'author' ? { ...s, state: 'RUNNING' } : s));
+  assert.equal(tableSha(readPlan(r, P).steps), tableSha(table));
+  const res = applyChange(r, { op: 'import', plan_id: P, base_version: v, by: 'importer', reason: 'reimport', steps: table, source: { file: 'u.md', line: 1, sha256: 'b'.repeat(64) } });
+  // The plan was edited by link_job since its import: piece 1's rule refuses a replacing import (never rebased).
+  assert.equal(res.status, 'refused');
+  assert.equal(step(r, 'author').job.label, 'a-1');
+});
+
+function rootWith2(t) {
+  const r = mkdtempSync(join(tmpdir(), 'wp-job-'));
+  t.after(() => rmSync(r, { recursive: true, force: true }));
+  applyChange(r, { op: 'import', plan_id: P, by: 'importer', reason: 'table', steps: STEPS, source: { file: 'u.md', line: 1, sha256: 'a'.repeat(64) } });
+  return r;
+}
+function link2(r) { assert.equal(link(r, 'author', job('a-1')).status, 'accepted'); }
+
+test('list --full: every plan view without its log, job included; plain list unchanged', (t) => {
+  const r = root(t);
+  link(r, 'author', job('a-1'));
+  const [row] = listPlans(r, { full: true });
+  assert.equal(row.plan_id, P);
+  assert.equal(row.log, undefined);
+  assert.equal(row.log_length, 2);
+  assert.equal(row.steps.find((s) => s.step === 'author').job.label, 'a-1');
+  assert.deepEqual(listPlans(r)[0], { plan_id: P, version: 2, steps: 4, ready: 0 });
+  let out = '';
+  const io = { out: { write: (x) => { out += x; } }, err: { write: () => {} } };
+  assert.equal(main(['list', '--root', r, '--json', '--full'], io), 0);
+  assert.equal(JSON.parse(out)[0].steps.length, 4);
+});

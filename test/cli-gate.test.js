@@ -47,7 +47,9 @@ before(async () => {
     const gate = GATES.find(g => g.id === req.params.id);
     if (!gate) return res.status(404).json({ error: `Gate not found: ${req.params.id}` });
     lastResolve = { id: req.params.id, outcome, comment: comment ?? null, resolvedBy: resolvedBy ?? null };
-    res.json({ ok: true, gate: { ...gate, status: 'resolved' } });
+    // Same shape as the real route (server/vision-routes.js `res.json({ gateId, gateOutcome: outcome })`); the CLI
+    // refuses a reply without the stored outcome (OPS-CLI-WIRING-AUDIT-1 row 101).
+    res.json({ gateId: req.params.id, gateOutcome: outcome });
   });
   await new Promise((r) => { server = app.listen(0, '127.0.0.1', r); });
   baseUrl = `http://127.0.0.1:${server.address().port}`;

@@ -159,10 +159,12 @@ describe('Journal, Context panel, Agent stream', () => {
     expect(container.textContent).toBe('see COMP-GONE-1 now');
     expect(container.querySelector('button, span[data-no-target]')).toBeNull();
   });
-  it('a context-panel session opens Sessions; an error opens its file and Sessions', () => {
+  it('a context-panel session opens Sessions; an error opens its file and Sessions', async () => {
     const nav = makeNav();
-    withNav(<ContextSessionsTable featureCode="F-1" sessions={[{ id: 's1', featureCode: 'F-1', source: 'claude', summary: 'did it' }]} items={[]} />, nav);
-    fireEvent.click(screen.getByText('claude'));
+    // COMP-UI-AUDIT-FIXES-1 (row 22): the table reads the server's feature relation.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ sessions: [{ id: 's1', featureCode: 'F-1', source: 'claude', summary: 'did it' }] }), { status: 200 })));
+    withNav(<ContextSessionsTable featureCode="F-1" />, nav);
+    fireEvent.click(await screen.findByText('claude'));
     fireEvent.click(screen.getByRole('button', { name: 'Open in Sessions' }));
     expect(nav.openView).toHaveBeenCalledWith('sessions');
     cleanup();

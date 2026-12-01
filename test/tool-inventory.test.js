@@ -92,9 +92,10 @@ test('CONTRACT: the live partition matches the authored classification', () => {
   // 2026-11-04 COMP-DOGFOOD-LIVE-STATE-1 (+4): live_state_get is read; live_order_add,
   // live_order_supersede and live_state_configure mutate .compose/data/live-state.json
   // (no canon id) and sit in IMPLEMENTER_DENY.
-  assert.equal(TOOLS.length, 56, 'tool count changed — re-review the classification');
+  // 2026-11-30 COMP-ROADMAP-MAP-READ-1 (+1): roadmap_map is read (loads a records file, writes nothing).
+  assert.equal(TOOLS.length, 57, 'tool count changed — re-review the classification');
   assert.equal(inv.setup.length, 4);
-  assert.equal(inv.read.length, 22);
+  assert.equal(inv.read.length, 23);
   assert.equal(inv.mutating.length, 30);
 });
 

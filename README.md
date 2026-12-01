@@ -394,6 +394,8 @@ compose smartmemory sync --dry-run       # preview counts without ingesting
 compose smartmemory sync --feature CODE  # scope the sync to one feature
 ```
 
+Dry runs report candidate counts. A sync exits nonzero if an ingest fails or the workspace quota stops it early.
+
 ### Maya colleague panel (opt-in, requires the SmartMemory service stack)
 
 With the SmartMemory fluid provider configured, a `maya` block summons Maya (the SmartMemory

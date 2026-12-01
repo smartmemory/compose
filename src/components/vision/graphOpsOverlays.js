@@ -5,6 +5,7 @@
  */
 
 import { GRAPH_AGENT_COLORS } from './constants.js';
+import { itemFeatureCode } from '../cockpit/focusedFeature.js';
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -19,23 +20,14 @@ export const BUILD_STATES = {
 const BLOCKING_EDGE_TYPES = new Set(['blocks', 'informs']);
 
 /**
- * Find an item by featureCode. Checks item.featureCode first, then falls back
- * to checking if item.title starts with the code (for items where featureCode is null).
+ * Find an item by its stored feature code.
+ * COMP-UI-AUDIT-FIXES-1 (row 25): itemFeatureCode reads lifecycle.featureCode too, where
+ * seeded and migrated items keep it (lib/state-migrations.js). The old lookup read only
+ * item.featureCode and then guessed from the title, so a feature whose title was not
+ * exactly its code got no build or gate colour.
  */
 function findItemByFeatureCode(items, code) {
-  return items.find(i => i.featureCode === code)
-    || items.find(i => i.title === code)
-    || items.find(i => i.title && i.title.startsWith(code + ':'));
-}
-
-/**
- * Get the featureCode identifier for an item.
- * Prefers item.featureCode, falls back to title prefix before ':'.
- */
-function getItemFeatureCode(item) {
-  if (item.featureCode) return item.featureCode;
-  if (item.title && item.title.includes(':')) return item.title.split(':')[0].trim();
-  return item.title || item.id;
+  return items.find(i => itemFeatureCode(i) === code);
 }
 
 // ─── Functions ──────────────────────────────────────────────────────────────
@@ -88,7 +80,7 @@ export function computeBuildStateMap(activeBuild, items, connections, gates) {
     const downstreamIds = getDownstreamBlockedIds(blockerIds, connections);
 
     // Build a reverse lookup: itemId → featureCode
-    const idToCode = new Map(items.map(i => [i.id, getItemFeatureCode(i)]));
+    const idToCode = new Map(items.map(i => [i.id, itemFeatureCode(i)]));
 
     for (const id of downstreamIds) {
       const code = idToCode.get(id);

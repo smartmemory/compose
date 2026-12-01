@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://regression.io/compose/work-plan.schema.json",
-  "title": "Work plan record (COMP-LIVE-PLAN-EDIT-1, piece 1: COMP-PLAN-RECORD-BUILD-1)",
-  "description": "One plan = one chain of steps, stored as an append-only change log at <root>/.compose/data/work-plans/<slug>.jsonl and folded into the plan on every read (no cache). The step model is smart-memory-ops claude/scripts/plan_dag.py's `## DAG` row: step | depends_on | state | artifact | repo. Slug rule: the plan id with every `/` replaced by `__` (a plan id never contains `__`). Every write goes through lib/work-plan.js (CLI: lib/work-plan-cli.js). A writer sends the version it read (`base_version`); a stale one is refused and nothing is written. Every change carries a nonblank `reason`. A plan holds at most 1000 steps (lib/work-plan-graph.js MAX_STEPS) and unique step names. A table import is held to the same rules as the edits it stands for: an expected version once the plan exists, no removed or rewritten done step, no removed or re-pointed running step, and no replacement of a plan another writer has edited since its last import. Started steps (every door, one check in lib/work-plan.js startedProblems): a done step is never removed or changed; a running step is never removed or held, its state only goes to DONE (another running-kind state text keeps it running), and its structural fields `step`, `depends_on`, `depends_on_notes` and `repo` are fixed; `artifact` is an annotation and may change.",
+  "title": "Work plan record (COMP-LIVE-PLAN-EDIT-1, piece 1: COMP-PLAN-RECORD-BUILD-1; piece 2, link_job: COMP-PLAN-JOB-WRITE-1)",
+  "description": "One plan = one chain of steps, stored as an append-only change log at <root>/.compose/data/work-plans/<slug>.jsonl and folded into the plan on every read (no cache). The step model is smart-memory-ops claude/scripts/plan_dag.py's `## DAG` row: step | depends_on | state | artifact | repo. Slug rule: the plan id with every `/` replaced by `__` (a plan id never contains `__`). Every write goes through lib/work-plan.js (CLI: lib/work-plan-cli.js). A writer sends the version it read (`base_version`); a stale one is refused and nothing is written. Every change carries a nonblank `reason`. A plan holds at most 1000 steps (lib/work-plan-graph.js MAX_STEPS) and unique step names. A table import is held to the same rules as the edits it stands for: an expected version once the plan exists, no removed or rewritten done step, no removed or re-pointed running step, and no replacement of a plan another writer has edited since its last import. Started steps (every door, one check in lib/work-plan.js startedProblems): a done step is never removed or changed; a running step is never removed or held, its state only goes to DONE (another running-kind state text keeps it running), and its structural fields `step`, `depends_on`, `depends_on_notes` and `repo` are fixed; `artifact` is an annotation and may change. A launched job is written into its step by op link_job (lib/work-plan-job.js): the launch sets step.job and a running state; the job's end marks job.ended and sets DONE, FAILED or the state before the launch (a refused launch). That end is the one way a running step leaves running for something other than DONE, and only the step's own job (same label) can send it. step.job is set by link_job only (never by create, import or add_step); a table import keeps each step's job by name and leaves it out of the table identity (tableSha).",
   "definitions": {
     "planId": {
       "type": "string",
@@ -45,7 +45,7 @@
       }
     },
     "stepView": {
-      "description": "A step as the reader returns it: the written fields plus the derived state_kind, and held_from while a `hold` change holds it (the state text `release` brings back).",
+      "description": "A step as the reader returns it: the written fields plus the derived state_kind, held_from while a `hold` change holds it (the state text `release` brings back), and job while a launcher has linked one (link_job).",
       "allOf": [{ "$ref": "#/definitions/stepFields" }],
       "required": ["step", "depends_on", "state", "state_kind"]
     },
@@ -59,7 +59,28 @@
         "state_kind": { "$ref": "#/definitions/stateKind" },
         "artifact": { "type": "string" },
         "repo": { "type": "string" },
-        "held_from": { "$ref": "#/definitions/stateText" }
+        "held_from": { "$ref": "#/definitions/stateText" },
+        "job": { "$ref": "#/definitions/jobLink" }
+      }
+    },
+    "jobLink": {
+      "type": "object",
+      "description": "The job a launcher bound to a step. Written by link_job only. `id` is the jobs registry id (detach_job: the label); `mark` the run's mark; `from` the step's state before the first launch (kept across relaunches; a refused launch ends back to it); `ended`, `ended_at` and `outcome` are set by the end form. Readers join `id` to the jobs registry for liveness: the plan never claims a job is alive.",
+      "additionalProperties": false,
+      "required": ["id", "label", "session", "mark", "engine", "launched_at"],
+      "properties": {
+        "id": { "type": "string", "minLength": 1 },
+        "label": { "type": "string", "minLength": 1 },
+        "session": { "type": "string", "minLength": 1 },
+        "mark": { "type": "string", "minLength": 1 },
+        "engine": { "type": "string", "minLength": 1 },
+        "host": { "type": "string", "minLength": 1 },
+        "work_kind": { "type": "string", "minLength": 1 },
+        "launched_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T", "description": "ISO 8601 date-time" },
+        "from": { "$ref": "#/definitions/stateText" },
+        "ended": { "type": "boolean" },
+        "ended_at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T", "description": "ISO 8601 date-time" },
+        "outcome": { "type": "string", "description": "What the end was read from (the report's last line, the exit, the gate line)." }
       }
     },
     "source": {
@@ -77,7 +98,7 @@
       "type": "object",
       "required": ["op", "plan_id", "by", "reason"],
       "properties": {
-        "op": { "enum": ["create", "import", "add_step", "remove_step", "set_depends_on", "set_state", "hold", "release"] },
+        "op": { "enum": ["create", "import", "add_step", "remove_step", "set_depends_on", "set_state", "hold", "release", "link_job"] },
         "plan_id": { "$ref": "#/definitions/planId" },
         "base_version": { "type": "integer", "minimum": 0, "description": "The plan version the writer read. Required for every op but create (absent or 0). An import may leave it out only when there is no plan yet; an import onto an existing plan without it, or with a stale one, is refused and nothing is written (never rebased)." },
         "by": { "type": "string", "minLength": 1, "description": "Who makes the change (session or tool name; `s1-chat for owner`)." },
@@ -176,8 +197,38 @@
         "steps": { "type": "array", "minItems": 1, "maxItems": 1000, "items": { "$ref": "#/definitions/stepName" }, "uniqueItems": true }
       }
     },
+    "op_link_job": {
+      "type": "object",
+      "description": "Write a launched job into one step (launch form: `job`, optional running-kind `state`, default RUNNING) or end it (end form: `end`). Refused on a done or held step; a step whose job has not ended is relinked only when `reason` names the old label (a relaunch); the same label and mark again, or the same end again, is `unchanged` (a replayed spool writes once).",
+      "additionalProperties": false,
+      "required": ["op", "plan_id", "base_version", "by", "reason", "step"],
+      "oneOf": [
+        { "required": ["job"], "not": { "required": ["end"] } },
+        { "required": ["end"], "not": { "anyOf": [{ "required": ["job"] }, { "required": ["state"] }] } }
+      ],
+      "properties": {
+        "op": { "const": "link_job" }, "plan_id": {}, "base_version": {}, "by": {}, "reason": {}, "owner_quote": {},
+        "step": { "$ref": "#/definitions/stepName" },
+        "job": {
+          "allOf": [{ "$ref": "#/definitions/jobLink" }],
+          "not": { "anyOf": [{ "required": ["from"] }, { "required": ["ended"] }, { "required": ["ended_at"] }, { "required": ["outcome"] }] }
+        },
+        "state": { "$ref": "#/definitions/stateText" },
+        "end": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["label", "state", "at"],
+          "properties": {
+            "label": { "type": "string", "minLength": 1 },
+            "state": { "$ref": "#/definitions/stateText" },
+            "at": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}T", "description": "ISO 8601 date-time" },
+            "outcome": { "type": "string" }
+          }
+        }
+      }
+    },
     "changeRecord": {
-      "description": "One stored line: the accepted request plus what the store stamped. base_version is the version the change was applied on (always present in storage), version = base_version + 1, effect holds the before/after of what moved (set_state: {step, from, to}; set_depends_on: {changes: [{step, before, after}]}; remove_step: {removed: <the step as it was>}; hold: {held: [{step, from}]}; release: {released: [{step, from, to}]}; add_step: {added: <step>}; create/import: {steps: n, added, removed, changed, warnings}).",
+      "description": "One stored line: the accepted request plus what the store stamped. base_version is the version the change was applied on (always present in storage), version = base_version + 1, effect holds the before/after of what moved (set_state: {step, from, to}; set_depends_on: {changes: [{step, before, after}]}; remove_step: {removed: <the step as it was>}; hold: {held: [{step, from}]}; release: {released: [{step, from, to}]}; add_step: {added: <step>}; create/import: {steps: n, added, removed, changed, warnings}; link_job: {step, from, to, job, replaced?, ended?}).",
       "type": "object",
       "required": ["op", "plan_id", "base_version", "version", "by", "ts", "summary", "effect"],
       "properties": {
@@ -209,6 +260,28 @@
         },
         "log": { "type": "array", "items": { "$ref": "#/definitions/changeRecord" } }
       }
+    },
+    "listFullItem": {
+      "description": "One row of `work-plan-cli.js list --full --json`: the plan view without its change log (log_length = the log's count), or {file, error} for a plan that does not read.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["plan_id", "version", "steps", "order", "ready", "blocked", "log_length"],
+          "not": { "required": ["log"] },
+          "properties": {
+            "plan_id": { "$ref": "#/definitions/planId" },
+            "unit": { "type": "string" },
+            "version": { "type": "integer", "minimum": 1 },
+            "source": { "$ref": "#/definitions/source" },
+            "steps": { "type": "array", "items": { "$ref": "#/definitions/stepView" } },
+            "order": { "type": "array", "items": { "$ref": "#/definitions/stepName" } },
+            "ready": { "type": "array", "items": { "$ref": "#/definitions/stepName" } },
+            "blocked": { "type": "array" },
+            "log_length": { "type": "integer", "minimum": 1 }
+          }
+        },
+        { "type": "object", "required": ["file", "error"], "properties": { "file": { "type": "string" }, "error": { "type": "string" } } }
+      ]
     },
     "result": {
       "type": "object",

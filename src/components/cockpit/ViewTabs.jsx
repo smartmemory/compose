@@ -41,6 +41,8 @@ const PROJECTS_META = { icon: FolderKanban, tip: 'Project home, Ideas, Roadmap, 
 const tabClass = (isActive) => [
   'flex items-center gap-1.5 px-3 max-[479px]:px-1.5 h-full shrink-0 whitespace-nowrap text-[11px] uppercase tracking-wider font-medium transition-colors',
   'border-b-2 -mb-px',
+  // COMP-UI-AUDIT-FIXES-1 (X1): keyboard focus is visible. Inset, so the scrolling tab row never clips it.
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
   isActive
     ? 'border-blue-600 text-blue-600 dark:border-accent dark:text-accent'
     : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',

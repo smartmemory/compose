@@ -21,6 +21,15 @@ describe('PastBuildsView (COCKPIT-3)', () => {
     expect(screen.getByText('No past builds yet')).toBeTruthy();
   });
 
+  it('distinguishes a pending or failed history read from empty history', () => {
+    const { rerender } = render(<PastBuildsView loading />);
+    expect(screen.getByRole('status').textContent).toContain('Loading build history');
+    expect(screen.queryByText('No past builds yet')).toBeNull();
+    rerender(<PastBuildsView error="HTTP 503" />);
+    expect(screen.getByRole('alert').textContent).toContain('HTTP 503');
+    expect(screen.queryByText('No past builds yet')).toBeNull();
+  });
+
   it('renders each build with status, duration, and failure reason', () => {
     render(<PastBuildsView builds={builds} items={items} />);
     expect(screen.getByText('FEAT-A')).toBeTruthy();

@@ -8,6 +8,7 @@ import ViewTabs, { ViewSubTabs, ProjectSubTabs, RoomBreadcrumb, RoomPaneSwitcher
 import DayView from './components/ribbon/DayView.jsx';
 import { parseHash as parseRibbonHash, isRibbonHash } from './components/ribbon/rangeLogic.js';
 import { parseUrl, buildUrl, sameUrlState } from '../lib/url-state.js';
+import { itemTrack } from './lib/itemTrack.js';
 import { itemFeatureCode, featureCodeResolves, resolveFeatureContext, filterFeatureCode, focusReducer, parseStoredFocus, FOCUS_STORAGE_KEY } from './components/cockpit/focusedFeature.js';
 import StratumView from './components/cockpit/StratumView.jsx';
 import CadenceView from './components/cockpit/CadenceView.jsx';
@@ -57,6 +58,7 @@ import { useShallow } from 'zustand/react/shallow';
 import AttentionQueueSidebar from './components/vision/AttentionQueueSidebar.jsx';
 import StatusBand from './components/vision/StatusBand.jsx';
 import TreeView from './components/vision/TreeView.jsx';
+import RoadmapMapView from './components/roadmap/RoadmapMapView.jsx';
 import { primaryDocPath } from './components/vision/ContextFilesTab.jsx';
 import GraphView from './components/vision/GraphView.jsx';
 import SettingsPanel from './components/vision/SettingsPanel.jsx';
@@ -80,6 +82,7 @@ import { closeProjectGraph, useProjectFocus, useProjectModel } from './lib/fleet
 import { projectsModeFor, selectProjectRow } from './lib/fleetProjects.js';
 import OpenLoopsPanel from './components/vision/OpenLoopsPanel.jsx';
 import { useDesignStore } from './components/vision/useDesignStore.js';
+import { runVisionMutation } from './components/vision/shared/visionMutation.js';
 import CommandPalette from './components/vision/shared/CommandPalette.jsx';
 import ItemFormDialog from './components/vision/shared/ItemFormDialog.jsx';
 import { computeBuildStateMap, computeAgentOverlay } from './components/vision/graphOpsOverlays.js';
@@ -243,7 +246,7 @@ function CockpitView({
   // data
   items, filteredItems, phaseFilteredItems, phaseFilteredGates,
   connections, filteredConnections, sessions, activeBuild, pipelineDraft,
-  buildHistory,
+  buildHistory, buildHistoryLoading, buildHistoryError,
   gates, settings, selectedPhase, selectedItemId,
   buildStateMap, agentOverlay, spawnedAgents, agentRelays,
   // graph filtering
@@ -262,7 +265,7 @@ function CockpitView({
   // COMP-WIKI-GATEVIEW-DOC-LINK-1: the one open-doc function (navigateToWiki), for a gate's artifact name
   onOpenFile,
   // COMP-COCKPIT-12: Sessions tab pane (agent sessions | fleet)
-  sessionsPane, onSessionsPaneChange,
+  sessionsPane, onSessionsPaneChange, focusedSessionId, onClearSessionFocus,
   // COMPOSE-WIKI-TAB-1: {workspace, frameBase} from useWikiTab
   wikiTab,
   // COMP-ROADMAP-DOC-LINKS-1: the doc the wiki opens on ({path}) and the double-click handler for tree rows and graph nodes
@@ -301,6 +304,8 @@ function CockpitView({
           agentActivity={agentActivity}
           iterationStates={iterationStates}
           buildHistory={buildHistory}
+          buildHistoryLoading={buildHistoryLoading}
+          buildHistoryError={buildHistoryError}
           agentErrors={agentErrors}
           untriagedIdeas={untriagedIdeas}
           cadenceAvailable={cadenceAvailable}
@@ -331,6 +336,9 @@ function CockpitView({
           focusActive={!!filterCode}
         />
       );
+    // COMP-ROADMAP-SCREEN-MAP-FINISH-1: the roadmap records map; the tracker List above is unchanged.
+    case 'roadmap-map':
+      return <RoadmapMapView />;
     case 'graph':
       if (projectFocus?.project) return <ProjectGraphView project={projectFocus.project} lane={projectFocus.lane} model={projectModel} onSelectItem={onProjectItemSelect} />;
       return (
@@ -376,12 +384,16 @@ function CockpitView({
           focusActive={!!filterCode}
           pane={sessionsPane}
           onPaneChange={onSessionsPaneChange}
+          focusedSessionId={focusedSessionId}
+          onClearSessionFocus={onClearSessionFocus}
         />
       );
     case 'build-history':
       return (
         <PastBuildsView
           builds={buildHistory}
+          loading={buildHistoryLoading}
+          error={buildHistoryError}
           items={items}
           onSelectItem={onSelect}
           featureFilter={filterCode}
@@ -517,19 +529,19 @@ function AppInner() {
 
   // ── Vision store (absorbed from VisionTracker) ──────────────────────────
   const {
-    items, connections, connected, uiCommand, clearUICommand, recentChanges,
+    items, connections, connected, recentChanges,
     createItem, updateItem, deleteItem, createConnection, deleteConnection,
     agentActivity, agentErrors, spawnedAgents, agentRelays, sessionState, registerSnapshotProvider,
     gates, resolveGate,
     settings, updateSettings, resetSettings,
     activeBuild, setActiveBuild, pipelineDraft,
     sessions, iterationStates,
-    buildHistory, fetchBuildHistory,
+    buildHistory, buildHistoryLoading, buildHistoryError, fetchBuildHistory,
     selectedPhase, setSelectedPhase,
     statusSnapshots, setStatusSnapshot,
   } = useVisionStore(useShallow(s => ({
     items: s.items, connections: s.connections, connected: s.connected,
-    uiCommand: s.uiCommand, clearUICommand: s.clearUICommand, recentChanges: s.recentChanges,
+    recentChanges: s.recentChanges,
     createItem: s.createItem, updateItem: s.updateItem, deleteItem: s.deleteItem,
     createConnection: s.createConnection, deleteConnection: s.deleteConnection,
     agentActivity: s.agentActivity, agentErrors: s.agentErrors, spawnedAgents: s.spawnedAgents, agentRelays: s.agentRelays,
@@ -538,7 +550,8 @@ function AppInner() {
     settings: s.settings, updateSettings: s.updateSettings, resetSettings: s.resetSettings,
     activeBuild: s.activeBuild, setActiveBuild: s.setActiveBuild, pipelineDraft: s.pipelineDraft,
     sessions: s.sessions, iterationStates: s.iterationStates,
-    buildHistory: s.buildHistory, fetchBuildHistory: s.fetchBuildHistory,
+    buildHistory: s.buildHistory, buildHistoryLoading: s.buildHistoryLoading,
+    buildHistoryError: s.buildHistoryError, fetchBuildHistory: s.fetchBuildHistory,
     selectedPhase: s.selectedPhase, setSelectedPhase: s.setSelectedPhase,
     statusSnapshots: s.statusSnapshots, setStatusSnapshot: s.setStatusSnapshot,
   })));
@@ -730,7 +743,7 @@ function AppInner() {
 
   // ── Navigation ──────────────────────────────────────────────────────────
   // activeView is the flat leaf view key; the rooms and sub-tabs are derived from it
-  // (`locateView`). An unknown key is ignored with one WARNING (server `visionUI` commands,
+  // (`locateView`). An unknown key is ignored with one WARNING (stored navigation, deep links,
   // EntityLink), never a "View not found" page.
   const handleViewChange = useCallback((requested) => {
     const view = canonicalView(requested); // a retired key (`docs`) goes to its replacement
@@ -835,15 +848,6 @@ function AppInner() {
     }
   }, [activeView, availability, handleViewChange]);
 
-  // ── UI commands from server ─────────────────────────────────────────────
-  useEffect(() => {
-    if (!uiCommand) return;
-    if (uiCommand.view) handleViewChange(uiCommand.view);
-    if (uiCommand.phase !== undefined) setSelectedPhase(uiCommand.phase);
-    if (uiCommand.select !== undefined) handleSelect(uiCommand.select);
-    clearUICommand();
-  }, [uiCommand, clearUICommand]); // eslint-disable-line react-hooks/exhaustive-deps
-
   // ── Keyboard shortcuts ──────────────────────────────────────────────────
   useEffect(() => {
     const handler = (e) => {
@@ -859,10 +863,7 @@ function AppInner() {
     let result = items;
     if (selectedPhase) result = result.filter(i => i.phase === selectedPhase);
     if (selectedTrack) {
-      result = result.filter(i => {
-        const match = (i.description || '').match(/Track:\s*(\w+)/i);
-        return match && match[1].toLowerCase() === selectedTrack;
-      });
+      result = result.filter(i => itemTrack(i) === selectedTrack);
     }
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
@@ -959,6 +960,10 @@ function AppInner() {
   // COMP-COCKPIT-12: a Fleet pill opens the Sessions tab on its Fleet pane.
   // COMP-COCKPIT-URL-SYNC-1: a `?pane=` on a sessions link opens that pane.
   const [sessionsPane, setSessionsPane] = useState(() => { const u = parseUrl(window.location.search, '', null); return u.view === 'sessions' ? (u.pane ?? 'fleet') : 'fleet'; }); // COMP-COCKPIT-RULE-DEFAULT-1: open on the populated pane
+  const [focusedSessionId, setFocusedSessionId] = useState(null);
+  useEffect(() => {
+    if (activeView !== 'sessions' || sessionsPane !== 'sessions') setFocusedSessionId(null);
+  }, [activeView, sessionsPane]);
   const handleOpenFleet = useCallback(() => {
     setSessionsPane('fleet');
     handleViewChange('sessions');
@@ -996,10 +1001,8 @@ function AppInner() {
   const handleOpsSelectFeature = useCallback((featureCode) => {
     if (!featureCode) return;
     const item = items.find(i =>
-      i.lifecycle?.featureCode === featureCode ||
-      i.featureCode === featureCode ||
-      i.feature_code === featureCode ||
-      i.title?.includes(featureCode)
+      // COMP-UI-AUDIT-FIXES-1 (row 24): stored code only, no title substring match.
+      itemFeatureCode(i) === featureCode
     );
     if (item) handleSelect(item.id);
   }, [items, handleSelect]);
@@ -1093,7 +1096,7 @@ function AppInner() {
     if (activeView === 'build-history' || activeView === 'dashboard') {
       fetchBuildHistory();
     }
-  }, [activeView, fetchBuildHistory]);
+  }, [activeView, projectRoot, fetchBuildHistory]);
 
   // ── Callbacks ───────────────────────────────────────────────────────────
   const toggleTheme = useCallback(() => {
@@ -1142,15 +1145,15 @@ function AppInner() {
 
   const handleCreate = useCallback(async () => {
     const phase = selectedPhase || 'vision';
-    const result = await createItem({
+    const result = await runVisionMutation('Create item', () => createItem({
       type: 'task',
       title: 'New item',
       description: '',
       status: 'planned',
       confidence: 0,
       phase,
-    });
-    if (result && result.id) {
+    }));
+    if (result?.id) {
       handleSelect(result.id);
     }
   }, [createItem, selectedPhase]);
@@ -1229,12 +1232,12 @@ function AppInner() {
   const [wikiDoc, setWikiDoc] = useState(null);
   // COMP-UI-LINKS-3: every caller (roadmap file buttons, gate artifacts, row and node double-clicks) goes through `canNavigate('file')`:
   // with no Wiki tab the click does nothing here (the controls render as text with the reason) rather than switching to a room that bounces to Day.
-  const navigateToWiki = useCallback((path) => {
+  const navigateToWiki = useCallback((path, options) => {
     if (!canNavigate('file', typeof path === 'string' && path ? path : 'wiki')) {
       notify(wikiUnavailableMessage(typeof path === 'string' ? path : null), 'warn'); // COMP-UI-LINKS-4: a refused doc request always says why
       return;
     }
-    setWikiDoc(typeof path === 'string' && path ? { path } : null);
+    setWikiDoc(typeof path === 'string' && path ? { path, ledgerCitation: options?.ledgerCitation === true } : null);
     handleViewChange('wiki');
   }, [handleViewChange, canNavigate]);
   // COMP-UI-LINKS-4: a doc asked for while the Wiki was still being checked, abandoned because the check came back `no` (the view
@@ -1307,17 +1310,16 @@ function AppInner() {
   const ensureItemVisible = useCallback((itemId) => {
     const item = items.find(i => i.id === itemId);
     if (!item) return;
-    const trackMatch = (item.description || '').match(/Track:\s*(\w+)/i);
-    const itemTrack = trackMatch ? trackMatch[1].toLowerCase() : null;
+    const trackOfItem = itemTrack(item);
     // If selectedTrack is filtering out this item, clear it
-    if (selectedTrack && itemTrack && selectedTrack !== itemTrack) {
+    if (selectedTrack && trackOfItem && selectedTrack !== trackOfItem) {
       setSelectedTrack(null);
     }
     // If visibleTracks is set and doesn't include this item's track, add it
-    if (itemTrack && visibleTracks && !visibleTracks.has(itemTrack)) {
+    if (trackOfItem && visibleTracks && !visibleTracks.has(trackOfItem)) {
       setVisibleTracks(prev => {
         const next = new Set(prev);
-        next.add(itemTrack);
+        next.add(trackOfItem);
         return next;
       });
     }
@@ -1563,6 +1565,8 @@ function AppInner() {
                       filteredConnections={filteredConnections}
                       sessions={sessions}
                       buildHistory={buildHistory}
+                      buildHistoryLoading={buildHistoryLoading}
+                      buildHistoryError={buildHistoryError}
                       activeBuild={activeBuild}
                       pipelineDraft={pipelineDraft}
                       gates={gates}
@@ -1595,6 +1599,8 @@ function AppInner() {
                       filterCode={filterCode}
                       sessionsPane={sessionsPane}
                       onSessionsPaneChange={setSessionsPane}
+                      focusedSessionId={focusedSessionId}
+                      onClearSessionFocus={() => setFocusedSessionId(null)}
                       sessionState={sessionState}
                       agentActivity={agentActivity}
                       iterationStates={iterationStates}
@@ -1643,7 +1649,10 @@ function AppInner() {
                         if (related) { handleProjectItemSelect({ item: related, items: ext.items, connections: ext.connections }); return; }
                         setContextSelection({ type: 'item', id }); setSelectedItemId(id);
                       }}
-                      onClose={() => { setContextSelection(null); setSelectedItemId(null); }}
+                      onClose={(deletedId) => {
+                        setContextSelection(current => !deletedId || (current?.type === 'item' && current.id === deletedId) ? null : current);
+                        setSelectedItemId(current => !deletedId || current === deletedId ? null : current);
+                      }}
                       onOpenFile={navigateToWiki}
                       onViewInGraph={handleViewInGraph}
                       onViewInTree={handleViewInTree}
@@ -1709,6 +1718,12 @@ function AppInner() {
           onClose={() => setPaletteOpen(false)}
           onSelectItem={(id) => { handleSelect(id); setPaletteOpen(false); }}
           onSelectGate={(gateId) => { handleOpenGate(gateId); setPaletteOpen(false); }}
+          onSelectSession={(id) => {
+            setFocusedSessionId(id);
+            setSessionsPane('sessions');
+            handleViewChange('sessions');
+            setPaletteOpen(false);
+          }}
           backTo={backTo}
           onBackTo={() => { handleViewChange(backTo.view); setPaletteOpen(false); }}
         />

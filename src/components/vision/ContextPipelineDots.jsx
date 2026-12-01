@@ -5,11 +5,13 @@
  * Click a dot to show inline step detail below.
  *
  * Props:
- *   item        {object}  vision item with phaseHistory
+ *   item        {object}  vision item; history from item.lifecycle.phaseHistory
  *   activeBuild {object}  current build state (or null)
  */
 import React, { useState } from 'react';
 import { PIPELINE_STATUS_COLORS } from './constants.js';
+import { PIPELINE_STEPS } from '../../lib/pipeline-steps.js';
+import { itemFeatureCode } from '../cockpit/focusedFeature.js';
 
 const LIFECYCLE_STEPS = [
   { id: 'design', label: 'Design' },
@@ -19,35 +21,84 @@ const LIFECYCLE_STEPS = [
   { id: 'coverage', label: 'Coverage' },
   { id: 'ship', label: 'Ship' },
 ];
+const DOT_INDEX = Object.fromEntries(LIFECYCLE_STEPS.map((s, i) => [s.id, i]));
+const DONE_INDEX = LIFECYCLE_STEPS.length; // past Ship: the feature is complete
+// The build step's `phase` group names the dot. review and coverage are their own dots.
+const GROUP_TO_DOT = { design: 'design', blueprint: 'blueprint', implementation: 'execute', ship: 'ship' };
+const STEP_TO_DOT = Object.fromEntries(PIPELINE_STEPS.map(s => [
+  s.id, s.id === 'review' || s.id === 'coverage' ? s.id : GROUP_TO_DOT[s.phase],
+]));
 
-function getStepStatus(stepId, phaseHistory, activeBuild, featureCode) {
-  // Check if this step is the active build step
-  if (activeBuild && activeBuild.featureCode === featureCode && activeBuild.currentStep === stepId) {
-    return 'active';
+/**
+ * The dot index a lifecycle phase or a build step id sits on, DONE_INDEX for a
+ * completed terminal, null for `killed` or an unknown id.
+ * COMP-UI-AUDIT-FIXES-1 (row 19): the server records lifecycle phases
+ * (explore_design, prd, blueprint, plan, execute, report, docs, ship, complete) and the
+ * build reports step ids (design_gate, plan_review, ...). Both are placed through
+ * PIPELINE_STEPS, the one map from a step to its group.
+ */
+export function dotIndexOf(id) {
+  if (!id) return null;
+  if (id === 'complete' || id === 'complete_backfilled') return DONE_INDEX;
+  const dot = STEP_TO_DOT[id] ?? (DOT_INDEX[id] !== undefined ? id : null);
+  return dot ? DOT_INDEX[dot] : null;
+}
+
+/** The recorded history: `item.lifecycle.phaseHistory`, the only place the server writes it. */
+export function itemPhaseHistory(item) {
+  const h = item?.lifecycle?.phaseHistory;
+  return Array.isArray(h) ? h : [];
+}
+
+const entryPhase = (e) => e?.to ?? e?.phase ?? e?.step ?? null;
+
+/**
+ * Status of one dot: active | complete | backfilled | failed | skipped | pending.
+ * - active: the running build for this feature is on a step of this dot, or (with no
+ *   build) the feature's current recorded phase is on it.
+ * - complete: the history moved past this dot; backfilled when every recorded entry on
+ *   the dot came from a backfill.
+ * - skipped: the history moved past a dot that has its own lifecycle phases but recorded
+ *   none of them (review and coverage have no lifecycle phase, so they read complete).
+ * - failed: the feature was killed while on this dot.
+ */
+export function getStepStatus(stepId, phaseHistory, activeBuild, featureCode) {
+  const idx = DOT_INDEX[stepId];
+  const buildRunsHere = Boolean(activeBuild && featureCode && activeBuild.featureCode === featureCode
+      && (activeBuild.status === 'running' || activeBuild.status === 'waiting_gate'));
+  if (buildRunsHere && dotIndexOf(activeBuild.currentStepId) === idx) return 'active';
+  const history = Array.isArray(phaseHistory) ? phaseHistory : [];
+  const last = history[history.length - 1];
+  if (entryPhase(last) === 'killed') {
+    const killedOn = dotIndexOf(last.from) ?? dotIndexOf(entryPhase(history[history.length - 2]));
+    if (killedOn === idx) return 'failed';
   }
-  // Check phase history for completion
-  if (phaseHistory && Array.isArray(phaseHistory)) {
-    const entry = phaseHistory.find(p => p.phase === stepId || p.step === stepId);
-    if (entry) {
-      if (entry.status === 'failed') return 'failed';
-      if ((entry.origin ?? 'live') === 'backfill') return 'backfilled';
-      return 'complete';
-    }
+  const placed = history.map(e => ({ e, dot: dotIndexOf(entryPhase(e)) })).filter(p => p.dot !== null);
+  if (placed.length === 0) return 'pending';
+  const reached = Math.max(...placed.map(p => p.dot));
+  const onDot = placed.filter(p => p.dot === idx).map(p => p.e);
+  if (reached > idx) {
+    if (onDot.length > 0) return onDot.every(e => e.origin === 'backfill') ? 'backfilled' : 'complete';
+    return stepId === 'review' || stepId === 'coverage' ? 'complete' : 'skipped';
   }
+  if (reached === idx && !buildRunsHere) return 'active';
   return 'pending';
 }
 
+/** A skipped dot is drawn like a pending one; only its detail line says skipped. */
+const visualStatus = (status) => (status === 'skipped' ? 'pending' : status);
+
 export default function ContextPipelineDots({ item, activeBuild }) {
   const [selectedStep, setSelectedStep] = useState(null);
-  const phaseHistory = item?.phaseHistory || [];
-  const featureCode = item?.featureCode || item?.text || '';
+  const phaseHistory = itemPhaseHistory(item);
+  const featureCode = itemFeatureCode(item);
 
   return (
     <div className="p-3">
       {/* Dot line */}
       <div className="flex items-center gap-0 mb-3">
         {LIFECYCLE_STEPS.map((step, i) => {
-          const status = getStepStatus(step.id, phaseHistory, activeBuild, featureCode);
+          const status = visualStatus(getStepStatus(step.id, phaseHistory, activeBuild, featureCode));
           const color = status === 'backfilled'
             ? 'hsl(var(--muted-foreground) / 0.45)'
             : PIPELINE_STATUS_COLORS[status];
@@ -94,7 +145,7 @@ export default function ContextPipelineDots({ item, activeBuild }) {
       {/* Labels row (always visible) */}
       <div className="flex justify-between px-0.5">
         {LIFECYCLE_STEPS.map(step => {
-          const status = getStepStatus(step.id, phaseHistory, activeBuild, featureCode);
+          const status = visualStatus(getStepStatus(step.id, phaseHistory, activeBuild, featureCode));
           return (
             <span
               key={step.id}
@@ -119,13 +170,15 @@ export default function ContextPipelineDots({ item, activeBuild }) {
 
 function StepDetail({ stepId, phaseHistory, activeBuild, featureCode }) {
   const status = getStepStatus(stepId, phaseHistory, activeBuild, featureCode);
-  const entry = phaseHistory?.find(p => p.phase === stepId || p.step === stepId);
+  const idx = DOT_INDEX[stepId];
+  const entry = phaseHistory?.find(p => dotIndexOf(entryPhase(p)) === idx);
 
   const statusColors = {
     complete: 'text-success',
     active: 'text-accent',
     failed: 'text-destructive',
     backfilled: 'text-muted-foreground',
+    skipped: 'text-muted-foreground',
     pending: 'text-muted-foreground',
   };
 

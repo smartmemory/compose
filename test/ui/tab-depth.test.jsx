@@ -40,6 +40,8 @@ function stubFetch() {
       return ok({ generated: at, sources: { sm_status: up({ queue: up([]), sessions: up([]), df: up({ free_gb: 500 }) }) } });
     }
     if (String(url) === '/api/project') return ok({ name: 'compose', targetRoot: '/p/forge' });
+    // Roadmap › Map pages its records here (COMP-ROADMAP-SCREEN-TWO-WAYS-1): a valid empty level, as `{}` crashes it.
+    if (String(url).startsWith('/api/roadmap/map')) return ok({ level: 'block', node: null, children: [], total: 0, offset: 0, limit: 50, next_offset: null, sort: 'file' });
     // Valid empty bodies: `{}` crashes CadenceView and StratumView into their error boundary (review L1).
     if (/^\/api\/cadence-ui\/(belt|chains|seats|attention|live|review|outage|diary|sessions|jobs|gates|vitals)/.test(String(url))) return ok(CADENCE_EMPTY[String(url).split('/')[3].split('?')[0]]);
     if (String(url).startsWith('/api/stratum-ui/')) return ok([]);

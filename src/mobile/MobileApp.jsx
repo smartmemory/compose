@@ -105,7 +105,7 @@ export default function MobileApp() {
   // ── Lifted monitoring hooks ───────────────────────────────────────────────
   // Single source of truth for shell-level badge/alert state.
   // Each tab receives hook values as props so it doesn't open duplicate WS connections.
-  const { gates, loading: gatesLoading, resolve: resolveGate } = usePendingGates();
+  const { gates, loading: gatesLoading, error: gatesError, resolve: resolveGate } = usePendingGates();
   const { active, loading: buildLoading, error: buildError, startBuild, abortBuild } = useActiveBuild();
   const {
     items,
@@ -144,6 +144,7 @@ export default function MobileApp() {
       <AgentsTab
         gates={gates}
         gatesLoading={gatesLoading}
+        gatesError={gatesError}
         resolveGate={resolveGate}
       />
     );

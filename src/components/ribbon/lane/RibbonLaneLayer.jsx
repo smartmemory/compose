@@ -1,6 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useFleet } from '../../../lib/fleetPoller.js';
-import { useNavigation } from '../../../lib/navigation.jsx';
 import LaneDrawer from './LaneDrawer.jsx';
 import LanePage from './LanePage.jsx';
 import { sessionsSource } from './laneLogic.js';
@@ -18,8 +17,6 @@ export default function RibbonLaneLayer({ data, from, to, now }) {
   const dataRef = useRef(data);
   dataRef.current = data;
   const fleet = useFleet();
-  const navigation = useNavigation();
-  const openFleet = navigation?.openRoom ? () => navigation.openRoom('fleet') : undefined; // the host's Fleet pane, where the Cadence cards live
   const lane = open && (data?.lanes || []).find((l) => l.lane === open.lane);
 
   const returnTo = useRef(null);
@@ -57,6 +54,6 @@ export default function RibbonLaneLayer({ data, from, to, now }) {
   const live = data?.live !== false;
   const at = data?.now || now;
   return open.mode === 'page'
-    ? <LanePage lane={lane} from={from} to={to} now={at} onBack={close} onOpenFleet={openFleet} />
+    ? <LanePage lane={lane} from={from} to={to} now={at} onBack={close} />
     : <LaneDrawer lane={lane} live={live} now={at} sessions={sessions} onClose={close} onOpenPage={() => setOpen({ lane: open.lane, mode: 'page' })} />;
 }

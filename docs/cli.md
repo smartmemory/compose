@@ -195,7 +195,7 @@ compose build FEAT-1 --abort            # abort a specific feature's build
 - `--quick` — trimmed lifecycle (design → implement → ship, single design gate) for small-but-real additive work; selects the `build-quick` pipeline. Single-feature only; mutually exclusive with `--template` and batch builds. Phase-7 enforcement (review loop, coverage sweep, generated-test review, TDD) is preserved — only phase ceremony shrinks. See COMP-BUILD-QUICK.
 - `--abort` — abort the active build (cannot combine with batch flags). Since 0.5.0 this is a real cancel: it asks the stratum engine to cancel the flow first (which kills every flow-tagged agent's process group, including agents dispatched by another process), waits a bounded time for the build driver to write its own terminal record, and only then falls back to local cleanup. It exits 0 only when the build is durably stopped; a refusal (no active build, feature mismatch, already terminal, flow not found, run lock held, engine dispatch active, transport failure, ownership lost) exits 1 and prints the reason. No patch captured after the cancel is merged: an applied merge is reversed and journaled with `rollbackReason: cancelled`. Ctrl+C / SIGTERM on the build process runs the same teardown and exits 130 / 143. Knobs: `COMPOSE_ABORT_RETRIES` (default 2), `COMPOSE_ABORT_LOCK_WAIT_MS` (10000), `COMPOSE_ABORT_DRIVER_WAIT_MS` (20000), `COMPOSE_CANCEL_TIMEOUT_MS` (15000), `COMPOSE_TEARDOWN_DRAIN_MS` (10000); `COMPOSE_FLOW_TAGGING=0` is the kill switch that drops flow tagging (agents then fall back to the pre-0.5 behaviour and cannot be cancelled cross-process).
 - `--all` — build every `PLANNED` roadmap entry in dependency order
-- `--dry-run` — print the build order; valid only with `--all`, multiple codes, or a prefix match (batch mode)
+- `--dry-run` prints the order with `--all`, multiple codes, or a prefix match. The preview runs without initialization.
 - `--skip-triage` — skip the triage step (single build only)
 - `--cwd <path>` — agent working directory, for cross-repo features
 - `--team <name>` — bundled team preset: `feature`, `research`, `review`, or `fable-astra` (single build only; mutually exclusive with batch builds and `--template`). `fable-astra` loops through independent implementation/repair waves and ships one base-parent commit on completion; see [the loop and limits](pipelines.md#fable-astra-wave-loop).
@@ -253,13 +253,13 @@ Reports: tier, rationale, profile (per-axis scores), and signals (file paths fou
 
 ### `compose qa-scope`
 
-Map a feature's `filesChanged` set to affected and adjacent routes.
+Map a feature's `filesChanged` set to affected routes.
 
 ```bash
 compose qa-scope FEAT-1
 ```
 
-Reads `feature.json`, runs `mapFilesToRoutes` and `classifyRoutes` from `lib/qa-scoping.js`, and prints framework, docs-only flag, affected routes, adjacent routes, and unmapped files. If `filesChanged` is empty, suggests running a build first.
+Reads `feature.json` and prints the framework, docs-only flag, affected routes, and unmapped files. When it finds affected routes, the command also reports that adjacent routes require a route inventory and exits with status 1. If `filesChanged` is empty, it suggests running a build first.
 
 ## Tracking
 
@@ -383,7 +383,7 @@ Records-completion: COMP-FOO-1 tests_pass=false
 Records-completion: COMP-FOO-1 notes="partial — backfill deferred"
 ```
 
-Multiple trailers fire multiple `record_completion` calls in order. Unknown qualifiers warn (logged to `.compose/data/post-commit.log`) but do not fail the hook. The hook always exits 0 — post-commit hooks must not influence the just-committed state.
+Multiple trailers call `record_completion` in order. A bare trailer leaves the test result to the completion gate. Use `tests_pass=true` or `tests_pass=false` to supply an explicit result. Unknown qualifiers produce a warning. A refused completion is reported on stderr and in `.compose/data/post-commit.log`. The hook attempts the remaining trailers and exits nonzero if any recording failed. Git keeps the commit.
 
 **Path independence:** the installed hook calls the absolute `node` and `bin/compose.js` paths baked in at install time. It does not require `compose` or `node` on PATH. Re-run `compose hooks install` after a compose upgrade to refresh the paths.
 

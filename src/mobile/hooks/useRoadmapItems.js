@@ -144,7 +144,9 @@ export function useRoadmapItems() {
       }
       // Settle: clear pending, merge server response if provided
       pendingOpsRef.current.delete(id);
-      const serverItem = data?.item || data?.updated || null;
+      // COMP-UI-AUDIT-FIXES-1 (row 29): PATCH /api/vision/items/:id answers the bare item
+      // (server/vision-routes.js res.json(item)); the old read of data.item / data.updated never matched.
+      const serverItem = data && typeof data === 'object' && data.id ? data : null;
       if (serverItem && serverItem.id === id) {
         setItems((cur) => cur.map((it) => it.id === id ? { ...it, ...serverItem } : it));
       }

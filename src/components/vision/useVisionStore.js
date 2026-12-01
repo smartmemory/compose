@@ -163,6 +163,8 @@ const EMPTY_CHANGES = { newIds: new Set(), changedIds: new Set() };
 // ─── Zustand store ───────────────────────────────────────────────────────────
 
 export const useVisionStore = create((set, get) => {
+  let buildHistoryRequest = 0;
+
   // ── REST helpers ─────────────────────────────────────────────────────────
 
   // COMP-APICALL-ERRORS-1: every failure (HTTP error, network error, unreadable body) is shown
@@ -172,7 +174,8 @@ export const useVisionStore = create((set, get) => {
     const fail = (message) => {
       console.error(`[vision] API error ${url}:`, message);
       if (!silent) notify(`Request failed: ${message}`, 'error');
-      return { error: message };
+      // `notified` tells runVisionMutation the user already saw this failure (one toast per failure).
+      return { error: message, notified: !silent };
     };
     let res;
     try {
@@ -265,7 +268,6 @@ export const useVisionStore = create((set, get) => {
           },
           setGateEvent: (v) => set({ gateEvent: v }),
           setRecentChanges: (updater) => set(s => ({ recentChanges: typeof updater === 'function' ? updater(s.recentChanges) : updater })),
-          setUICommand: (v) => set({ uiCommand: v }),
           setAgentActivity: (updater) => set(s => ({ agentActivity: typeof updater === 'function' ? updater(s.agentActivity) : updater })),
           setAgentErrors: (updater) => {
             set(s => {
@@ -368,7 +370,6 @@ export const useVisionStore = create((set, get) => {
     items: [],
     connections: [],
     connected: false,
-    uiCommand: null,
     recentChanges: EMPTY_CHANGES,
     agentActivity: [],
     agentErrors: [],
@@ -387,6 +388,8 @@ export const useVisionStore = create((set, get) => {
     buildHistory: [],
     buildHistoryWorkspace: null,
     activeBuildWorkspace: null,
+    buildHistoryLoading: true,
+    buildHistoryError: null,
     featureTimeline: [],
     selectedPhase: (() => {
       try { return localStorage.getItem('compose:selectedPhase') || null; } catch { return null; }
@@ -429,7 +432,6 @@ export const useVisionStore = create((set, get) => {
     chatUndo: null,            // one level: { file, index, yaml, appliedYaml, dirty, scope } captured by Apply
 
     // Actions
-    clearUICommand: () => set({ uiCommand: null }),
 
     setSelectedBranches: (featureCode, pair) => set(s => ({
       selectedBranches: { ...s.selectedBranches, [featureCode]: pair },
@@ -459,19 +461,31 @@ export const useVisionStore = create((set, get) => {
     setActiveBuild: (v) => set({ activeBuild: v, activeBuildWorkspace: getWorkspaceId() }),
 
     // COMP-COCKPIT-3: fetch past-builds history (read-only GET /api/builds).
-    setBuildHistory: (v) => set({ buildHistory: Array.isArray(v) ? v : [] }),
+    setBuildHistory: (v) => {
+      buildHistoryRequest++;
+      set({ buildHistory: Array.isArray(v) ? v : [], buildHistoryLoading: false, buildHistoryError: null });
+    },
     // Fix r1 (H2): the list is tagged with the workspace it was read for, and a reply that lands after a project switch is
     // dropped with one WARNING (it is the previous project's history), so it never cuts the new project's gates.
     fetchBuildHistory: async () => {
+      const request = ++buildHistoryRequest;
       const ws = getWorkspaceId();
-      let builds = [];
+      set({ buildHistoryLoading: true, buildHistoryError: null });
       try {
         const res = await wsFetch('/api/builds');
-        const data = await res.json();
-        builds = Array.isArray(data.builds) ? data.builds : [];
-      } catch { builds = []; }
-      if (getWorkspaceId() !== ws) { console.warn('[vision] build history reply from the previous project dropped'); return; }
-      set({ buildHistory: builds, buildHistoryWorkspace: ws });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+        if (!Array.isArray(data?.builds)) throw new Error('Invalid build history response');
+        if (getWorkspaceId() !== ws) { console.warn('[vision] build history reply from the previous project dropped'); return; }
+        if (request === buildHistoryRequest) {
+          set({ buildHistory: data.builds, buildHistoryLoading: false, buildHistoryWorkspace: ws });
+        }
+      } catch (error) {
+        if (getWorkspaceId() !== ws) { console.warn('[vision] build history reply from the previous project dropped'); return; }
+        if (request === buildHistoryRequest) {
+          set({ buildHistory: [], buildHistoryLoading: false, buildHistoryError: error.message, buildHistoryWorkspace: ws });
+        }
+      }
     },
 
     setPipelineDraft: (v) => set({ pipelineDraft: v }),

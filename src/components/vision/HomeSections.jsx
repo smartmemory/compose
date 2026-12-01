@@ -48,7 +48,7 @@ function Row({ icon, children, onClick, testId, trailing, title }) {
 }
 
 export default function HomeSections({
-  sections, untriagedIdeas = 0,
+  sections, buildHistoryLoading, buildHistoryError, untriagedIdeas = 0,
   onSelect, onJumpToGate, onStopAgent, onNavigate,
 }) {
   const { running, recentBuilds } = sections;
@@ -110,10 +110,12 @@ export default function HomeSections({
         </Section>
       )}
 
-      {recentBuilds.length > 0 && (
+      {(buildHistoryLoading || buildHistoryError || recentBuilds.length > 0) && (
         <Section id="recent-builds" title="Recent builds">
+          {buildHistoryLoading && <p role="status" className="text-xs text-muted-foreground">Loading recent builds…</p>}
+          {buildHistoryError && <p role="alert" className="text-xs text-destructive">Could not load recent builds. {buildHistoryError}</p>}
           <div className="space-y-0.5">
-            {recentBuilds.map((b, i) => (
+            {!buildHistoryLoading && !buildHistoryError && recentBuilds.map((b, i) => (
               <Row
                 key={`${b.featureCode}-${b.completedAt || i}`}
                 testId="home-build-history-row"

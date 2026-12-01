@@ -1,3 +1,5 @@
+import { itemTrack } from '../../lib/itemTrack.js';
+import { itemFeatureCode } from '../cockpit/focusedFeature.js';
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import cytoscape from 'cytoscape';
 import cytoscapeDagre from 'cytoscape-dagre';
@@ -128,11 +130,8 @@ function buildElements(items, connections, grouped, focusActive, featureCode) {
   let focusItemIds = null;
   if (focusActive && featureCode) {
     focusItemIds = new Set(
-      items.filter(i =>
-        i.featureCode === featureCode ||
-        i.lifecycle?.featureCode === featureCode ||
-        (i.title || '').startsWith(featureCode)
-      ).map(i => i.id)
+      // COMP-UI-AUDIT-FIXES-1 (row 24): stored code only. A title prefix pulled COMP-UI-12 into COMP-UI-1.
+      items.filter(i => itemFeatureCode(i) === featureCode).map(i => i.id)
     );
     // Include 1-hop neighbors (items connected to focused items)
     for (const conn of connections) {
@@ -715,10 +714,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
       result = result.filter(i => preset.statuses.includes(i.status || 'planned'));
     }
     if (visibleTracks) {
-      const getTrack = (item) => {
-        const match = (item.description || '').match(/Track:\s*(\w+)/i);
-        return match ? match[1].toLowerCase() : item.type || 'other';
-      };
+      const getTrack = (item) => itemTrack(item) || item.type || 'other';
       result = result.filter(i => visibleTracks.has(getTrack(i)));
     }
     if (hiddenGroups?.size > 0) {
@@ -760,12 +756,8 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
       // Connect to mapsTo references (may be comma-separated)
       const refs = idea.mapsTo.split(',').map(r => r.trim()).filter(Boolean);
       for (const ref of refs) {
-        // Find matching item by featureCode or title prefix
-        const target = filteredItems.find(i =>
-          i.lifecycle?.featureCode === ref ||
-          i.featureCode === ref ||
-          (i.title || '').startsWith(ref)
-        );
+        // Find the item that carries this code (stored code only, row 24)
+        const target = filteredItems.find(i => itemFeatureCode(i) === ref);
         if (target) {
           result.push({
             data: {
@@ -950,7 +942,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
       const className = `build-${state.replace(/_/g, '-')}`;
       const node = cy.nodes().filter(n => {
         const d = n.data();
-        return d.slug === featureCode || d.title === featureCode || d.featureCode === featureCode;
+        return d.slug === featureCode || d.featureCode === featureCode;
       });
       if (node.length) node.addClass(className);
     }
@@ -1027,7 +1019,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
       if (state !== 'gate_pending' && state !== 'error' && state !== 'building') continue;
       const node = cy.nodes().filter(n => {
         const d = n.data();
-        return d.slug === featureCode || d.title === featureCode || d.featureCode === featureCode;
+        return d.slug === featureCode || d.featureCode === featureCode;
       });
       if (!node.length) continue;
       const pos = node.renderedPosition();

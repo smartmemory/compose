@@ -6,6 +6,8 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, act, cleanup } from '@testing-library/react';
 import ViewTabs, { ViewSubTabs, ProjectSubTabs, RoomPaneSwitcher } from '../../src/components/cockpit/ViewTabs.jsx';
+import { DialogProvider } from '../../src/components/ui/DialogProvider.jsx';
+import SettingsPanel from '../../src/components/vision/SettingsPanel.jsx';
 import { ROOMS } from '../../lib/view-keys.js';
 
 const ALL_YES = { ops: 'yes', stratum: 'yes', cadence: 'yes', wiki: 'yes' };
@@ -25,6 +27,13 @@ describe('<ViewTabs> top row', () => {
     render(<ViewTabs activeView="settings" availability={ALL_YES} onViewChange={() => {}} />);
     const selected = screen.getAllByRole('tab').filter((t) => t.getAttribute('aria-selected') === 'true');
     expect(selected.map((t) => t.getAttribute('data-testid'))).toEqual(['room-tab-settings']);
+  });
+
+  it('keeps Settings open while its initial data arrives', () => {
+    const { rerender } = render(<SettingsPanel settings={null} />, { wrapper: DialogProvider });
+    expect(screen.getByText('Loading settings...')).toBeTruthy();
+    rerender(<SettingsPanel settings={{ policies: {} }} />);
+    expect(screen.getByRole('heading', { name: 'Settings' })).toBeTruthy();
   });
 
   it('click rows: a room opens its last view, else its first shown view', () => {
@@ -137,7 +146,7 @@ describe('<ViewSubTabs> second row (one row table)', () => {
 
   it('Roadmap shows Graph and List; Build names its four screens in plain words', () => {
     render(<RoomPaneSwitcher activeView="graph" availability={ALL_YES} onViewChange={() => {}} />);
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Graph', 'List']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Graph', 'List', 'Map']);
     cleanup();
     render(<RoomPaneSwitcher activeView="pipeline" availability={ALL_YES} onViewChange={() => {}} />);
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Design', 'Live build', 'Flow editor', 'Builds']);
@@ -147,8 +156,9 @@ describe('<ViewSubTabs> second row (one row table)', () => {
 describe('<RoomPaneSwitcher> project room views (one row table)', () => {
   const rows = [
     { view: 'dashboard', panes: null }, { view: 'ideabox', panes: null }, { view: 'process', panes: null },
-    { view: 'graph', panes: ['graph', 'tree'] },
-    { view: 'tree', panes: ['graph', 'tree'] },
+    { view: 'graph', panes: ['graph', 'tree', 'roadmap-map'] },
+    { view: 'tree', panes: ['graph', 'tree', 'roadmap-map'] },
+    { view: 'roadmap-map', panes: ['graph', 'tree', 'roadmap-map'] },
     { view: 'qa-scope', panes: ['validate', 'qa-scope', 'decisions'] },
     { view: 'decisions', panes: ['validate', 'qa-scope', 'decisions'] },
     { view: 'design', panes: ['design', 'pipeline', 'pipeline-editor', 'build-history'] },
@@ -198,7 +208,7 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     window.history.pushState({}, '', '/');
     const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
     // RIBBON-TOP-1: settings reset too. A row below sets defaultView 'dashboard', which used to equal the default and now overrides Day.
-    useVisionStore.setState({ items: [], uiCommand: null, settings: {} });
+    useVisionStore.setState({ items: [], sessions: [], settings: {} });
     vi.spyOn(console, 'warn').mockImplementation(() => {});
   });
   afterEach(() => { vi.restoreAllMocks(); window.history.pushState({}, '', '/'); });
@@ -272,47 +282,41 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     await waitFor(() => expect(screen.getByTestId('sub-tab-validate').getAttribute('aria-selected')).toBe('true'));
   }, 30000);
 
-  it('a uiCommand with an unknown view is ignored with one warning (no jump to Home, no "not found")', async () => {
-    sessionStorage.setItem('compose:activeView', 'usage');
+  it.each(['click', 'Enter'])('opens the matching Compose session from palette %s', async (method) => {
     mockFetch();
-    await renderApp();
-    await waitFor(() => expect(selectedIds()).toEqual(['room-tab-fleet']));
     const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
-    await act(async () => { useVisionStore.setState({ uiCommand: { view: 'bogus-view' } }); });
-    await waitFor(() => expect(useVisionStore.getState().uiCommand).toBeNull());
-    expect(selectedIds()).toEqual(['room-tab-fleet']);
-    const warns = console.warn.mock.calls.filter((c) => String(c[0]).includes('bogus-view'));
-    expect(warns.length).toBe(1);
-    expect(screen.queryByText(/View not found/i)).toBeNull();
-  }, 30000);
-
-  it('a uiCommand with a valid view navigates (Review > Validate)', async () => {
-    mockFetch();
+    useVisionStore.setState({ sessions: [
+      { id: 's1', status: 'active', featureCode: 'TEST-SESSION', summary: 'Palette audit target' },
+      { id: 's2', status: 'completed', featureCode: 'TEST-OTHER', summary: 'Another session' },
+    ] });
     await renderApp();
     await screen.findByTestId('day-view');
-    const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
-    await act(async () => { useVisionStore.setState({ uiCommand: { view: 'validate' } }); });
-    await waitFor(() => expect(selectedIds()).toEqual(['room-tab-projects']));
-    expect(screen.getByTestId('sub-tab-review').getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByTestId('sub-tab-validate').getAttribute('aria-selected')).toBe('true');
+    fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
+    const search = screen.getByPlaceholderText('Search items, gates, sessions…');
+    fireEvent.change(search, { target: { value: 'Palette audit target' } });
+    if (method === 'click') fireEvent.click(screen.getByRole('button', { name: /Palette audit target/ }));
+    else fireEvent.keyDown(search, { key: 'Enter' });
+    expect(await screen.findByText('Palette audit target')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Clear session selection' })).toBeTruthy();
+    expect(screen.queryByText('Another session')).toBeNull();
+    expect(selectedIds()).toEqual(['room-tab-fleet']);
   }, 30000);
 
-  // COMP-UI-GATES-IN-DRAWER-1 (#62, note G2): Review > Gates is gone. A stored or commanded `gates` lands on Day (gates are
-  // resolved in the alert drawer there), and the Review room shows no Gates sub-tab.
-  it('the retired gates view: a stored activeView and a uiCommand both land on Day; Review has no Gates sub-tab', async () => {
+  // COMP-UI-GATES-IN-DRAWER-1 (#62, note G2): Review > Gates is gone. A stored `gates` lands on Day (gates are resolved in
+  // the alert drawer there), and the Review room shows no Gates sub-tab. (The uiCommand half went with the visionUI
+  // handler on main, COMP-UI-AUDIT-FIXES-1 row 14.)
+  it('the retired gates view: a stored activeView lands on Day; Review has no Gates sub-tab', async () => {
     sessionStorage.setItem('compose:activeView', 'gates');
     mockFetch();
     await renderApp();
     await screen.findByTestId('day-view');
     expect(selectedIds()).toEqual(['room-tab-day']);
-    const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
-    await act(async () => { useVisionStore.setState({ uiCommand: { view: 'validate' } }); });
-    await waitFor(() => expect(selectedIds()).toEqual(['room-tab-projects']));
     expect(screen.queryByTestId('sub-tab-gates')).toBeNull();
-    await act(async () => { useVisionStore.setState({ uiCommand: { view: 'gates' } }); });
-    await waitFor(() => expect(selectedIds()).toEqual(['room-tab-day']));
     expect(screen.queryByText(/View not found/i)).toBeNull();
   }, 30000);
+
+  // The two uiCommand tests went with the visionUI handler (COMP-UI-AUDIT-FIXES-1 row 14):
+  // nothing has sent visionUI since cc07cd7b deleted POST /api/vision/ui.
 
   it('focus: a stored code that resolves shows the chip; x clears it and the storage key', async () => {
     localStorage.setItem('compose:focusedFeature', 'FEAT-1');

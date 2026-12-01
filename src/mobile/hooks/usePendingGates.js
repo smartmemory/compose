@@ -53,7 +53,7 @@ export function usePendingGates() {
         try {
           const msg = JSON.parse(ev.data);
           if (!msg || !msg.type) return;
-          if (msg.type === 'gateCreated' || msg.type === 'gateResolved' || msg.type === 'gateUpdated') {
+          if (msg.type === 'gateCreated' || msg.type === 'gateResolved') {
             refetch();
           }
         } catch { /* */ }
