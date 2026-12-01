@@ -131,7 +131,7 @@ Insert a new step after an existing one:
 compose pipeline add --id lint --after execute --agent claude --intent "Run linter and fix issues"
 ```
 
-Creates a step with default `PhaseResult` output contract, 2 retries, and `depends_on: [<after>]`. Rewires the next step's dependencies.
+Creates an agent step with a `PhaseResult` output contract, two attempts, and `after: [<after>]`. If the next step depended on the named predecessor, it now depends on the inserted step.
 
 ### `remove`
 

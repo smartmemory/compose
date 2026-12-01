@@ -17,7 +17,7 @@
  * level, in-process, by the golden-flow test in test/smartmemory-sync.test.js
  * and the hook integration tests in test/smartmemory-hooks.test.js. What's
  * covered here instead: the CLI wires flags/cwd into runSync correctly,
- * fails open (exit 0, reported failed count) when the configured service is
+ * reports failure with a nonzero exit and a failed count when the configured service is
  * unreachable, honors --dry-run and --feature, and rejects unknown
  * subcommands with exit 1 + usage.
  */
@@ -52,14 +52,14 @@ function runCLI(args, env = {}) {
 }
 
 describe('compose smartmemory sync', () => {
-  test('fails open against an unreachable service: exit 0, reports failed count', () => {
+  test('an unreachable sync service exits nonzero and reports failed items on stderr', () => {
     const dir = mkdtempSync(join(tmpdir(), 'smartmemory-cli-unreachable-'));
     seedProject(dir); // baseUrl defaults to a refusing port (127.0.0.1:1)
     try {
       const r = runCLI(['sync'], { COMPOSE_TARGET: dir });
-      assert.equal(r.status, 0, `CLI should fail open (exit 0), got: ${r.stderr}`);
-      assert.match(r.stdout, /ingested=0/);
-      assert.match(r.stdout, /failed=1/);
+      assert.equal(r.status, 1, r.stdout + r.stderr);
+      assert.match(r.stderr, /smartmemory sync failed:.*ingested=0.*failed=1/);
+      assert.equal(r.stdout, '');
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
@@ -71,7 +71,7 @@ describe('compose smartmemory sync', () => {
     try {
       const r = runCLI(['sync', '--dry-run'], { COMPOSE_TARGET: dir });
       assert.equal(r.status, 0, `CLI exited non-zero: ${r.stderr}`);
-      assert.match(r.stdout, /ingested=1/);
+      assert.match(r.stdout, /candidates=1/, r.stdout);
       assert.match(r.stdout, /failed=0/);
     } finally {
       rmSync(dir, { recursive: true, force: true });
@@ -87,7 +87,7 @@ describe('compose smartmemory sync', () => {
     try {
       const r = runCLI(['sync', '--dry-run', '--feature', 'FOO-1'], { COMPOSE_TARGET: dir });
       assert.equal(r.status, 0, `CLI exited non-zero: ${r.stderr}`);
-      assert.match(r.stdout, /ingested=1/); // only the FOO-1 event, not BAR-1
+      assert.match(r.stdout, /candidates=1/, r.stdout); // only the FOO-1 event, not BAR-1
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }

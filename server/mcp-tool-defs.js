@@ -350,11 +350,11 @@ export const TOOLS = [
   {
     name: 'get_pending_gates',
     effect: 'read',
-    description: 'List pending gates: the policy gates (a gate past the server\'s lazy-expiry timeout is not listed) plus, when no itemId is given, the owner\'s open questions as owner gates (id owner:<qid>, options with plain-English labels, recommended, version; they never expire; contracts/owner-gate.schema.json). owner_gates says how that list was read: {count} or {unreadable: true, error}, which means unknown, never zero.',
+    description: 'List pending policy gates within the server\'s expiry timeout and all open owner gates (id owner:<qid>, options with plain-English labels, recommended, version). Owner gates never expire. If the owner queue cannot be read, owner_gates reports {unreadable: true, error}. If the vision store cannot be read, vision_store reports {unreadable: true, error}. count is the number of gates returned.',
     inputSchema: {
       type: 'object',
       properties: {
-        itemId: { type: 'string', description: 'Filter to policy gates for a specific item (optional; owner gates are then left out)' },
+        itemId: { type: 'string', description: 'Filter policy gates to a specific item. Owner gates are global.' },
       },
     },
   },
