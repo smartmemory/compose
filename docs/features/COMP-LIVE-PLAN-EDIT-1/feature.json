@@ -17,7 +17,7 @@
   "class": "code",
   "links": [
     {
-      "kind": "relates_to",
+      "kind": "related",
       "to_code": "COMP-RESUME-FAILED-PHASE-1",
       "note": "recovering a failed step is a plan change here"
     }
