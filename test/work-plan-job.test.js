@@ -5,10 +5,10 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, statSync } from 'node:fs';
+import { appendFileSync, mkdtempSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { applyChange, listPlans, planFile, readPlan, tableSha } from '../lib/work-plan.js';
+import { applyChange, foldRecords, listPlans, planFile, readPlan, readPlanRecords, tableSha } from '../lib/work-plan.js';
 import { main } from '../lib/work-plan-cli.js';
 
 const P = 'U-9/chain';
@@ -50,7 +50,7 @@ test('link on READY: RUNNING, job written with from, one change record, version 
   const s = plan.steps.find((x) => x.step === 'author');
   assert.equal(s.state, 'RUNNING');
   assert.equal(s.state_kind, 'running');
-  assert.deepEqual(s.job, { ...job('a-1', { work_kind: 'author' }), from: 'READY' });
+  assert.deepEqual(s.job, { ...job('a-1', { work_kind: 'author' }), from: 'READY', launches: 1 }); // r5: the launch count
   const rec = plan.log.at(-1);
   assert.equal(rec.op, 'link_job');
   assert.deepEqual(rec.effect, { step: 'author', from: 'READY', to: 'RUNNING', job: 'a-1' });
@@ -250,4 +250,52 @@ test('COMP-PLAN-STEP-STATE-1 r4 (M3 replay): a whitespace-only mark names no lau
   const e = end(r, 'author', 'w-2', 'DONE abc', { mark: '  ' });
   assert.notEqual(e.status, 'accepted');
   assert.equal(step(r, 'author').state, 'RUNNING');
+});
+
+test('COMP-PLAN-STEP-STATE-1 r5: every launch on a step is counted (fresh, relaunch, after an end); an end records its state', (t) => {
+  const r = root(t);
+  assert.equal(link(r, 'author', job('a-1')).status, 'accepted');
+  assert.equal(step(r, 'author').job.launches, 1);
+  assert.equal(end(r, 'author', 'a-1', 'FAILED exit 1').status, 'accepted');
+  assert.equal(step(r, 'author').job.ended_state, 'FAILED exit 1');
+  assert.equal(step(r, 'author').job.launches, 1);
+  // a fresh launch after the end (no replaces) is still a second launch in this step's history (notes U-r5-4)
+  assert.equal(link(r, 'author', job('b-1')).status, 'accepted');
+  assert.equal(step(r, 'author').job.launches, 2);
+  assert.equal(link(r, 'author', job('c-1'), { replaces: 'b-1:m1' }).status, 'accepted');
+  assert.equal(step(r, 'author').job.launches, 3);
+  // the same launch again is unchanged and counts nothing
+  assert.equal(link(r, 'author', job('c-1'), { replaces: 'b-1:m1' }).status, 'unchanged');
+  assert.equal(step(r, 'author').job.launches, 3);
+  assert.equal(end(r, 'author', 'c-1', 'DONE abc').status, 'accepted');
+  assert.deepEqual([step(r, 'author').job.launches, step(r, 'author').job.ended_state], [3, 'DONE abc']);
+  // a request may not set the count or the end state itself
+  assert.notEqual(link(r, 'review', job('d-1', { launches: 1 })).status, 'accepted');
+});
+
+test('COMP-PLAN-STEP-STATE-1 r5 (review-r4 H3): stored pre-r4 H4 history replays with every event kept and the count at 3', (t) => {
+  const r = root(t);
+  assert.equal(link(r, 'author', job('a-1')).status, 'accepted');
+  assert.equal(link(r, 'author', job('b-1'), { replaces: 'a-1:m1' }).status, 'accepted');
+  assert.equal(end(r, 'author', 'b-1', 'FAILED exit 1').status, 'accepted');
+  // the record r3 accepted: C with a stale replaces=A, appended as stored history (r4+ refuses it on a fresh write)
+  const recs = readPlanRecords(r, P);
+  const lastRec = recs.at(-1);
+  const c = { ...lastRec, version: lastRec.version + 1, base_version: lastRec.version, reason: 'launch c-1', step: 'author', job: job('c-1'), replaces: 'a-1:m1' };
+  delete c.end; delete c.effect;
+  appendFileSync(planFile(r, P), `${JSON.stringify(c)}\n`);
+  const s = step(r, 'author');
+  assert.equal(s.job.mark, 'c-1:m1');
+  assert.equal(s.job.replaces, 'a-1:m1');
+  assert.equal(s.job.from, 'FAILED exit 1');
+  assert.equal(s.job.launches, 3, 'the reader sees three launches and says unknown (Cadence U-r5-3)');
+  // stored records carry ops, not the count: the fold computes it from the launches it replays (A, B here)
+  const old = foldRecords(recs.map((x) => (x.job ? { ...x } : x)), P);
+  assert.equal(old.steps.find((x) => x.step === 'author').job.launches, 2);
+});
+
+test('COMP-PLAN-STEP-STATE-1 r5 (review-r4 M6): a U+0085 or U+001C-only mark names no launch, as Python str.strip', (t) => {
+  const r = root(t);
+  for (const m of ['\u0085', '\u001c', ' \u0085\u001f ']) assert.notEqual(link(r, 'author', job('n-1', { mark: m })).status, 'accepted', JSON.stringify(m));
+  assert.equal(step(r, 'author').state, 'READY');
 });
