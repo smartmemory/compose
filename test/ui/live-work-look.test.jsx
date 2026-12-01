@@ -73,6 +73,54 @@ describe('lookData join', () => {
     expect(all.filter((i) => !i.linked).every((i) => i.linkState === 'unlinked')).toBe(true);
   });
 
+  describe('fix r2 (H1): the stamp row\'s declared link resolves before the id match', () => {
+    const LOOKUP = {
+      status: 'ok',
+      units: {
+        'U-INFER-1': { id: 'F-INFER', level: 'feature', via: 'feature', feature: 'F-INFER' },
+        'U-TWO-1': { id: 'T-1', level: 'task', via: 'task units', feature: 'F-A', ambiguous: [{ id: 'T-1', level: 'task', feature: 'F-A', source: null }, { id: 'T-2', level: 'task', feature: 'F-B', source: null }] },
+      },
+      records: {
+        'R-DECL': { id: 'R-DECL', level: 'feature', via: 'feature', feature: 'R-DECL', source: 'docs/ROADMAP.md:7', source_path: null },
+        'T-9': { id: 'T-9', level: 'task', via: 'task', feature: 'F-NINE' },
+      },
+    };
+    const VISION = new Set(['COMP-MODEL-AB-DECISION']);
+    const ROWS = [
+      // [name, unit id, declared, expected linkState, expected link.id, expected via]
+      ['declared roadmap_id names a record', 'U-NONE-1', { roadmapId: 'R-DECL' }, 'linked', 'R-DECL', 'declared roadmap_id'],
+      ['declared roadmap_id names a task: linked to its feature', 'U-NONE-1', { roadmapId: 'T-9' }, 'linked', 'T-9', 'declared roadmap_id'],
+      ['real example forge:COMP-STAGE-GRADING-2: declared feature is a Vision code', 'COMP-STAGE-GRADING-2', { features: ['COMP-MODEL-AB-DECISION'] }, 'linked', 'COMP-MODEL-AB-DECISION', 'declared feature'],
+      ['declared beats the inferred id match', 'U-INFER-1', { roadmapId: 'R-DECL' }, 'linked', 'R-DECL', 'declared roadmap_id'],
+      ['an unresolved declaration falls through to the inferred id match', 'U-INFER-1', { roadmapId: 'NOPE', features: ['NOPE-2'] }, 'linked', 'F-INFER', 'feature'],
+      ['records of two features name the id: ambiguous', 'U-TWO-1', {}, 'ambiguous', 'U-TWO-1', 'task units'],
+      ['negative control: nothing declared, nothing matches', 'U-NONE-1', {}, 'unlinked', undefined, undefined],
+    ];
+    for (const [name, id, declared, state, linkId, via] of ROWS) {
+      it(name, () => {
+        const r = resolveLink(id, LOOKUP, VISION, declared);
+        expect(r.linkState).toBe(state);
+        expect(r.link?.id).toBe(linkId);
+        expect(r.link?.via).toBe(via);
+      });
+    }
+    it('an unresolved declaration is kept on the unlinked result, and a Vision declaration links with the lookup unreadable', () => {
+      expect(resolveLink('U-NONE-1', LOOKUP, VISION, { roadmapId: 'NOPE' }).declared).toEqual({ roadmapId: 'NOPE', features: [] });
+      expect(resolveLink('X', { status: 'error' }, VISION, { features: ['COMP-MODEL-AB-DECISION'] }).linkState).toBe('linked');
+    });
+    it('the join reads the index row\'s roadmapId and features, and counts ambiguous apart from unlinked', () => {
+      const index = { asOf: null, units: [
+        { id: 'U-NONE-1', lane: 'forge', title: 'Declared', state: 'review', roadmapId: 'R-DECL', dispatchedAt: '2026-12-01T09:00:00+08:00' },
+        { id: 'U-TWO-1', lane: 'main', title: 'Two features', state: 'review', dispatchedAt: '2026-12-01T09:00:00+08:00' },
+        { id: 'U-BARE-1', lane: 'main', title: 'Bare', state: 'review', dispatchedAt: '2026-12-01T09:00:00+08:00' },
+      ] };
+      const d = buildLookData(index, { roadmap: LOOKUP, roadmapCodes: [], now: NOW, offsetMin: OFF });
+      const today = itemsFor(d, '2026-12-01');
+      expect(today.find((i) => i.id === 'U-NONE-1').link.via).toBe('declared roadmap_id');
+      expect([d.unlinked, d.ambiguous]).toEqual([1, 1]);
+    });
+  });
+
   it('fix r1 (H1): an unreadable roadmap lookup marks blocks "unknown", never "unlinked"; Vision codes still resolve', () => {
     const d = data({ status: 'error', error: 'roadmap 500' });
     expect(d.unlinked).toBe(0);
@@ -124,9 +172,10 @@ describe('lookData join', () => {
     expect(carried.lastStamp.what).toBe('dispatched');
   });
 
-  it('fix r1 (H2): Open unit only when the board has exactly that lane row; otherwise the reason', () => {
+  it('fix r2 (H2, H3): Open unit when the board has that lane row, an id shared with other lanes included; otherwise the reason', () => {
     expect(beltTarget(BELT, 'forge', 'COMP-OPEN-1')).toEqual({ open: true });
-    expect(beltTarget(BELT, 'main', 'A-LANDED-1').why).toMatch(/in 2 lanes \(main, hub\)/);
+    expect(beltTarget(BELT, 'main', 'A-LANDED-1')).toEqual({ open: true });
+    expect(beltTarget(BELT, 'hub', 'A-LANDED-1')).toEqual({ open: true });
     expect(beltTarget(BELT, 'main', 'F-STALE-1').why).toMatch(/^not on the Cadence board/);
     expect(beltTarget(BELT, 'ops', 'COMP-OPEN-1').why).toMatch(/only in lane forge/);
     expect(beltTarget({ status: 'error', error: 'belt 404' }, 'forge', 'COMP-OPEN-1').why).toMatch(/could not be read \(belt 404\)/);
@@ -224,12 +273,13 @@ describe('LiveWork view', () => {
     expect(onRetryRoadmap).toHaveBeenCalledTimes(1);
   });
 
-  it('fix r1 (H2): a shared id and an off-board unit get no Open unit; the panel is their record, with the folder', () => {
+  it('fix r2 (H2, H3): a shared id opens its own lane; an off-board unit gets no Open unit, the panel is its record, with the folder', () => {
     const onOpenUnit = vi.fn();
     mount({ onOpenUnit });
     fireEvent.click(screen.getByLabelText(/^Landed today, landed, A-LANDED-1/));
-    expect(screen.queryByTestId('look-open-unit')).toBeNull();
-    expect(screen.getByTestId('look-unit-record').textContent).toContain('in 2 lanes (main, hub)');
+    fireEvent.click(screen.getByTestId('look-open-unit'));
+    expect(onOpenUnit).toHaveBeenCalledWith({ id: 'A-LANDED-1', lane: 'main' });
+    onOpenUnit.mockClear();
     fireEvent.click(screen.getByLabelText(/^Old review backlog, review, F-STALE-1/));
     const rec = screen.getByTestId('look-unit-record');
     expect(rec.textContent).toContain('not on the Cadence board');
@@ -238,6 +288,21 @@ describe('LiveWork view', () => {
     expect(screen.getByTestId('look-unit-folder').textContent).toBe('unit folder: ~/u/F-STALE-1');
     expect(screen.getByTestId('look-panel').textContent).toContain('time: no stamp this day; last stamp author done 2026-10-01 10:00');
     expect(onOpenUnit).not.toHaveBeenCalled();
+  });
+
+  it('fix r2 (N33, N34): a declared link shows its entry and says it was declared; an ambiguous id lists its records and is counted apart', () => {
+    const index = { ...INDEX, units: INDEX.units.map((u) => (u.id === 'B-OWNER-1' ? { ...u, features: ['COMP-OPEN-1'] } : u)) };
+    const roadmap = { ...ROADMAP, records: {}, units: { ...ROADMAP.units,
+      'D-FILED-1': { id: 'T-1', level: 'task', via: 'task units', feature: 'F-A', ambiguous: [{ id: 'T-1', level: 'task', feature: 'F-A', source: 'docs/ROADMAP.md:3' }, { id: 'T-2', level: 'task', feature: 'F-B', source: null }] } } };
+    mount({ source: { ...ok, data: index }, roadmap });
+    expect(screen.getByTestId('look-ambiguous-count').textContent).toBe(' · 1 ambiguous (several roadmap records)');
+    fireEvent.click(screen.getByLabelText(/B-OWNER-1$/));
+    expect(screen.getByTestId('look-roadmap-declared').textContent).toBe('declared on the stamp row (feature)');
+    expect(screen.getByTestId('look-roadmap-record').textContent).toContain('Roadmap entry COMP-OPEN-1');
+    fireEvent.click(screen.getByLabelText(/D-FILED-1, roadmap ambiguous$/));
+    const amb = screen.getByTestId('look-roadmap-ambiguous').textContent;
+    expect(amb).toContain('ambiguous: 2 roadmap records name D-FILED-1');
+    expect(amb).toContain('task T-2 of feature F-B');
   });
 
   it('fix r1 (M6): changing look or day closes the panel and the tip; Escape from the toggle closes it', () => {

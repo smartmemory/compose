@@ -99,3 +99,29 @@ describe('buildUnitIndex waiting (COMP-COCKPIT-FIXES-1 B)', () => {
     assert.equal('DEAD_STATES' in (await import('../lib/ribbon-feed.js')), false);
   });
 });
+
+describe('buildUnitIndex declared roadmap link (COMP-PLAN-LOOK-1 fix r2)', () => {
+  // Census: one row per documented link field of the stamp writer (unit_stamps.py: `feature` COMP-FEATURE-LINK-1, `roadmap_id`
+  // OPS-LAUNCH-ROADMAP-ID-STAMP-1), plus a negative control. [name, row fields, expected {roadmapId, features}]
+  const ROWS = [
+    ['roadmap_id only', { roadmap_id: 'IMPORT-TIER-USER-RULES-1', roadmap_id_source: 'sources' }, { roadmapId: 'IMPORT-TIER-USER-RULES-1' }],
+    ['feature as one code (string)', { feature: 'COMP-MODEL-AB-DECISION' }, { features: ['COMP-MODEL-AB-DECISION'] }],
+    ['feature as a comma string', { feature: 'A-1, B-2' }, { features: ['A-1', 'B-2'] }],
+    ['feature as a list, duplicates and blanks dropped', { feature: ['A-1', 'A-1', ' ', 7, 'B-2'] }, { features: ['A-1', 'B-2'] }],
+    ['both', { feature: 'A-1', roadmap_id: 'R-1' }, { roadmapId: 'R-1', features: ['A-1'] }],
+    ['negative control: neither declared', { roadmap_id: '  ', feature: [] }, {}],
+  ];
+  for (const [name, fields, want] of ROWS) {
+    it(name, async () => {
+      const root = mkdtempSync(join(tmpdir(), 'unit-index-link-'));
+      try {
+        mkdirSync(join(root, 'queues'));
+        writeFileSync(join(root, 'queues', 'x-units.json'), JSON.stringify({ units: { U1: { state: 'review', ...fields } } }));
+        const u = (await buildUnitIndex({ queuesDir: join(root, 'queues'), now: NOW })).units[0];
+        assert.deepEqual({ roadmapId: u.roadmapId, features: u.features }, { roadmapId: want.roadmapId, features: want.features });
+        assert.equal('roadmapId' in u, 'roadmapId' in want);
+        assert.equal('features' in u, 'features' in want);
+      } finally { rmSync(root, { recursive: true, force: true }); }
+    });
+  }
+});

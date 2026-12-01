@@ -9,7 +9,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
-import { attachRoadmapMapRoutes, resolveRecordsPath } from '../server/roadmap-map-routes.js';
+import { attachRoadmapMapRoutes, resolveRecordsPath, roadmapUnitLinks } from '../server/roadmap-map-routes.js';
 import { TEST_RECORDS_FILE } from '../lib/roadmap-map.js';
 
 const NODE_KEYS = ['id', 'level', 'title', 'status', 'parent', 'children', 'by_status', 'open_tasks', 'oldest_open', 'flags', 'drift', 'open', 'last_changed'];
@@ -223,6 +223,43 @@ describe('roadmap map route: unit -> record lookup (COMP-PLAN-LOOK-1 fix r1)', (
     assert.equal(t.id, 'BUG-IMPORT-DUMP-OVERLAY-DECISION-HISTORY-1');
     assert.equal(t.feature, 'BUG-IMPORT-DUMP-OVERLAY-DECISION-HISTORY-1');
     assert.equal(body.units['NO-SUCH-UNIT-1'], undefined);
+  });
+
+  test('fix r2: the body maps record ids too (for a stamp row\'s declared roadmap_id); a task id resolves to its own record', async () => {
+    const { body } = await get('/api/roadmap/map/units');
+    assert.equal(body.records['IMPORT-TIER-USER-RULES-1'].level, 'feature');
+    const t = body.records['BUG-IMPORT-DUMP-OVERLAY-DECISION-HISTORY-1'];
+    assert.ok(t, 'a record id is in records');
+    assert.equal(body.records['BUG-IMPORT-DUMP-OVERLAY-DECISION-HISTORY-1-FIX-R1'], undefined, 'a unit listed in units[] is not a record id');
+  });
+});
+
+describe('roadmapUnitLinks ambiguity (COMP-PLAN-LOOK-1 fix r2)', () => {
+  const src = (features, tasks) => ({
+    workspaceRoot: null,
+    map: { features, featureById: new Map(features.map((f) => [f.id, f])), tasksOf: new Map([['all', tasks]]) },
+  });
+  test('an id named under two features is ambiguous with every record listed; one feature named twice is not', () => {
+    const F = [{ id: 'F-A', level: 'feature', parent: '1' }, { id: 'F-B', level: 'feature', parent: '2' }];
+    const T = [
+      { id: 'T-1', level: 'task', parent: 'F-A', units: ['U-SHARED', 'U-ONE'] },
+      { id: 'T-2', level: 'task', parent: 'F-B', units: ['U-SHARED'] },
+      { id: 'T-3', level: 'task', parent: 'F-A', units: ['U-ONE'] },
+    ];
+    const { units, records } = roadmapUnitLinks(src(F, T));
+    assert.deepEqual(units['U-SHARED'].ambiguous.map((r) => `${r.id}:${r.feature}`), ['T-1:F-A', 'T-2:F-B']);
+    assert.equal(units['U-ONE'].ambiguous, undefined);
+    assert.equal(units['U-ONE'].id, 'T-1');
+    assert.equal(records['T-2'].feature, 'F-B');
+    assert.equal(records['U-SHARED'], undefined);
+  });
+  test('a feature id that is also listed in another feature\'s task is ambiguous; listed in its own task it is not', () => {
+    const F = [{ id: 'F-A', level: 'feature' }, { id: 'F-B', level: 'feature' }];
+    const T = [{ id: 'T-1', level: 'task', parent: 'F-B', units: ['F-A', 'F-B'] }];
+    const { units } = roadmapUnitLinks(src(F, T));
+    assert.equal(units['F-A'].ambiguous.length, 2);
+    assert.equal(units['F-B'].ambiguous, undefined);
+    assert.equal(units['F-B'].level, 'feature');
   });
 });
 

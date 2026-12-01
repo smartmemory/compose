@@ -12,10 +12,10 @@
  * - Its state is the unit's lane step for today, `landed` on the day it landed, and `worked` (moved, did not land) on past
  *   days, because past steps are not recorded in the stamp files. Nothing is guessed: an unknown lane state is `unknown`.
  * - `stepState` is the seam for COMP-PLAN-STEP-STATE-1 (live step states). It is always `unknown` here.
- * - The roadmap link (fix r1) resolves the unit against the roadmap records the roadmap screen reads (GET
+ * - The roadmap link: first the stamp row's declared `roadmap_id` and `feature` (fix r2), then (fix r1) the unit against the roadmap records the roadmap screen reads (GET
  *   /api/roadmap/map/units: a feature with the id, a task with the id, or a task listing the unit in `units[]`), then
- *   against the current project's Vision feature codes. `linkState` is `linked`, `unlinked` (the lookup was read and
- *   names nothing) or `unknown` (the lookup could not be read: never counted as missing). Never dropped.
+ *   against the current project's Vision feature codes. `linkState` is `linked`, `ambiguous` (records of several features name
+ *   the id), `unlinked` (the lookup was read and names nothing) or `unknown` (the lookup could not be read: never counted as missing). Never dropped.
  */
 
 // 1. Constants ----------------------------------------------------------------------------------------------------------
@@ -101,18 +101,40 @@ export function projectOf(unit) {
 }
 
 /**
- * The roadmap record of a unit id: `{link, linkState}`. `roadmap` = `{status, units}` from the records lookup;
- * `codes` = Set of Vision feature codes. A Vision code is a feature the tracker can select (`vision: true`).
+ * The roadmap record of a unit: `{link, linkState}`. `roadmap` = `{status, units, records}` from the records lookup;
+ * `codes` = Set of Vision feature codes (a Vision code is a feature the tracker can select, `vision: true`);
+ * `declared` = the stamp row's own link, `{roadmapId, features}` from the unit index (fix r2).
+ * Order: the declared `roadmap_id` (a record id), then each declared `feature` code, then the inferred id match, then the
+ * Vision codes. The stamp row is the one declared source; inference only fills in where it declares nothing that resolves.
+ * `linkState`: `linked`; `ambiguous` (the records name the id under more than one feature: never counted linked or unlinked);
+ * `unlinked` (the lookup was read and nothing resolves); `unknown` (the lookup could not be read).
  */
-export function resolveLink(id, roadmap, codes) {
+export function resolveLink(id, roadmap, codes, declared = {}) {
+  const read = roadmap?.status === 'ok';
+  const fromRecord = (rec, via, key = id) => (rec.ambiguous
+    ? { link: { id: key, via: via ?? rec.via, ambiguous: rec.ambiguous }, linkState: 'ambiguous' }
+    : { link: { ...rec, via: via ?? rec.via, vision: codes.has(rec.feature) }, linkState: 'linked' });
+  const vision = (code, via) => ({ link: { id: code, level: 'feature', via, feature: code, vision: true }, linkState: 'linked' });
+  const rid = declared?.roadmapId;
+  if (rid) {
+    const rec = roadmap?.records?.[rid];
+    if (rec) return fromRecord(rec, 'declared roadmap_id', rid);
+    if (codes.has(rid)) return vision(rid, 'declared roadmap_id');
+  }
+  for (const code of declared?.features ?? []) {
+    const rec = roadmap?.records?.[code];
+    if (rec && (rec.level === 'feature' || rec.ambiguous)) return fromRecord(rec, 'declared feature', code);
+    if (codes.has(code)) return vision(code, 'declared feature');
+  }
   const rec = roadmap?.units?.[id] ?? null;
-  if (rec) return { link: { ...rec, vision: codes.has(rec.feature) }, linkState: 'linked' };
-  if (codes.has(id)) return { link: { id, level: 'feature', via: 'vision', feature: id, vision: true }, linkState: 'linked' };
-  return { link: null, linkState: roadmap?.status === 'ok' ? 'unlinked' : 'unknown' };
+  if (rec) return fromRecord(rec);
+  if (codes.has(id)) return vision(id, 'vision');
+  const said = rid || declared?.features?.length ? { declared: { roadmapId: rid ?? null, features: declared?.features ?? [] } } : {};
+  return { link: null, linkState: read ? 'unlinked' : 'unknown', ...said };
 }
 
 function itemOf(unit, day, state, since, dayStamps, resolved, allStamps) {
-  const { link, linkState } = resolved;
+  const { link, linkState, declared = null } = resolved;
   const linked = linkState === 'linked';
   const carried = dayStamps.length === 0 && since == null;
   return {
@@ -121,7 +143,7 @@ function itemOf(unit, day, state, since, dayStamps, resolved, allStamps) {
     zone: LOOK_STATES[state].zone, laneState: unit.state ?? null, since, stamps: dayStamps,
     carried, lastStamp: carried ? (allStamps.at(-1) ?? null) : null, allStamps, folder: unit.folder ?? null,
     ownerWaitSince: ms(unit.ownerWaitSince), stepState: STEP_STATE_UNKNOWN,
-    roadmap: link?.feature ?? null, link, linkState, linked, project: projectOf(unit), date: day.date, isToday: day.isToday,
+    roadmap: link?.feature ?? null, link, linkState, linked, declared, project: projectOf(unit), date: day.date, isToday: day.isToday,
   };
 }
 
@@ -158,7 +180,7 @@ export function buildLookData(index, { roadmap = null, roadmapCodes = [], now = 
   const days = windowDays(now, off, dayCount);
   for (const unit of Array.isArray(index.units) ? index.units : []) {
     if (!unit || unit.id == null) continue;
-    for (const item of unitItems(unit, days, off, resolveLink(String(unit.id), roadmap, codes))) days.find((d) => d.date === item.date).items.push(item);
+    for (const item of unitItems(unit, days, off, resolveLink(String(unit.id), roadmap, codes, { roadmapId: unit.roadmapId, features: unit.features }))) days.find((d) => d.date === item.date).items.push(item);
   }
   const at = (i) => i.since ?? i.lastStamp?.at ?? 0;
   for (const d of days) d.items.sort((a, b) => at(a) - at(b) || a.id.localeCompare(b.id));
@@ -166,6 +188,7 @@ export function buildLookData(index, { roadmap = null, roadmapCodes = [], now = 
   return {
     asOf: index.asOf ?? null, now, offsetMin: off, days,
     unlinked: all.filter((i) => i.linkState === 'unlinked').length,
+    ambiguous: all.filter((i) => i.linkState === 'ambiguous').length,
     roadmapStatus: roadmap?.status ?? 'unknown', roadmapError: roadmap?.error ?? null,
     warnings: laneWarnings(index),
     // fix r1: the index did not read every lane (or skipped rows): counts are a lower bound, said where they are shown

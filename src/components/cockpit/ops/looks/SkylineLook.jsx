@@ -16,7 +16,7 @@ function Bar({ item, x, y, w, h, ui, opacity = 1, extra = '' }) {
       data-testid="look-block" data-key={item.key} data-linked={linkAttr(item)}
       role="button" tabIndex={0} aria-label={`${blockLabel(item)}${extra}`}
       x={x} y={y} width={w} height={h} rx={1} fill={LOOK_STATES[item.state].color} fillOpacity={opacity}
-      stroke={item.linked ? 'none' : 'currentColor'} strokeDasharray={item.linked ? undefined : (item.linkState === 'unknown' ? '0.6 1' : '2 1')} strokeWidth={item.linked ? 0 : 0.8}
+      stroke={item.linked ? 'none' : 'currentColor'} strokeDasharray={item.linked ? undefined : (item.linkState === 'unknown' ? '0.6 1' : item.linkState === 'ambiguous' ? '3 1 0.6 1' : '2 1')} strokeWidth={item.linked ? 0 : 0.8}
       className="cursor-pointer hover:stroke-foreground focus:outline-none focus-visible:stroke-sky-400 focus-visible:[stroke-width:2]"
       onClick={(e) => ui.open(item, e.currentTarget)} onKeyDown={onKey}
       onMouseEnter={(e) => ui.hover(item, e.currentTarget)} onMouseLeave={ui.unhover}

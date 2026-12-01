@@ -47,11 +47,13 @@ function Header({ items, data }) {
   const z = zoneCounts(items);
   const unlinked = items.filter((i) => i.linkState === 'unlinked').length;
   const unknown = items.filter((i) => i.linkState === 'unknown').length;
+  const ambiguous = items.filter((i) => i.linkState === 'ambiguous').length;
   const atLeast = data.incomplete ? 'at least ' : '';
   return (
     <div className="text-xs text-muted-foreground shrink-0" data-testid="look-head">
       <b className="text-foreground">{atLeast}{items.length}</b> items · <span className="text-red-500">stuck {z.stuck}</span> · moving {z.moving} · <span className="text-green-600">landed {z.landed}</span>
       {' · '}<span data-testid="look-unlinked-count">{unlinked} unlinked</span>
+      {ambiguous > 0 && <span data-testid="look-ambiguous-count"> · {ambiguous} ambiguous (several roadmap records)</span>}
       {unknown > 0 && <span data-testid="look-unknown-count"> · {unknown} not checked (roadmap lookup unavailable)</span>}
       {' · '}hover or focus a block for detail, Enter or click opens it
     </div>

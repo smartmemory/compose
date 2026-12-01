@@ -19,6 +19,7 @@ function Card({ item, ui }) {
       <span className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle`} style={{ background: LOOK_STATES[item.state].color }} />
       {item.name}{item.linkState === 'unlinked' && <span className="text-muted-foreground"> · unlinked</span>}
       {item.linkState === 'unknown' && <span className="text-muted-foreground"> · roadmap not checked</span>}
+      {item.linkState === 'ambiguous' && <span className="text-muted-foreground"> · roadmap ambiguous</span>}
     </button>
   );
 }

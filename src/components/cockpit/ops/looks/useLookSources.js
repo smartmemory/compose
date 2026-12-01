@@ -31,22 +31,22 @@ function useJson(url, pick) {
   return { ...state, reload };
 }
 
-const pickRoadmap = (b) => ({ units: b?.units ?? {}, recordsFile: b?.records_file ?? null });
+const pickRoadmap = (b) => ({ units: b?.units ?? {}, records: b?.records ?? {}, recordsFile: b?.records_file ?? null });
 const pickBelt = (b) => ({ rows: Array.isArray(b?.units) ? b.units.map((u) => ({ id: String(u.id), lane: String(u.lane) })) : [] });
 
 export const useRoadmapUnits = () => useJson('/api/roadmap/map/units', pickRoadmap);
 export const useCadenceBelt = () => useJson('/api/cadence-ui/belt', pickBelt);
 
 /**
- * Where "Open unit" can go for (lane, id): `{open: true}` only when the board has exactly one row with that id and it is in
- * that lane (the board indexes by id alone, so a shared id would open another lane's row). Otherwise `{open: false, why}`.
+ * Where "Open unit" can go for (lane, id), as a hint from Ops' own belt read: `{open: true}` when the board has a row with that
+ * id in that lane (fix r2: the Board selects by lane and id and says "not on the board" itself when its own later read has no
+ * such row, so an id shared with other lanes no longer blocks it). Otherwise `{open: false, why}` and the panel shows the unit's record.
  */
 export function beltTarget(belt, lane, id) {
   if (!belt || belt.status === 'loading') return { open: false, why: 'checking the Cadence board...' };
   if (belt.status !== 'ok') return { open: false, why: `the Cadence board could not be read (${belt.error ?? 'no reason given'})` };
   const lanes = belt.rows.filter((r) => r.id === id).map((r) => r.lane);
-  if (lanes.length === 1 && lanes[0] === lane) return { open: true };
+  if (lanes.includes(lane)) return { open: true };
   if (lanes.length === 0) return { open: false, why: 'not on the Cadence board (landed before its window, or a state the board does not show)' };
-  if (!lanes.includes(lane)) return { open: false, why: `on the Cadence board only in lane ${lanes.join(', ')}, not ${lane}` };
-  return { open: false, why: `the id is on the Cadence board in ${lanes.length} lanes (${lanes.join(', ')}), so it cannot open this lane's row` };
+  return { open: false, why: `on the Cadence board only in lane ${lanes.join(', ')}, not ${lane}` };
 }

@@ -49,6 +49,7 @@ export function LookTip({ tip, offsetMin }) {
       <div className="text-muted-foreground">{stepStateText(item)}</div>
       {item.linkState === 'unlinked' && <div>unlinked</div>}
       {item.linkState === 'unknown' && <div>roadmap not checked</div>}
+      {item.linkState === 'ambiguous' && <div>roadmap ambiguous</div>}
     </div>
   );
 }
@@ -84,12 +85,26 @@ function UnitPart({ item, belt, offsetMin, onOpenUnit }) {
 
 function RoadmapPart({ item, onOpenRoadmap }) {
   if (item.linkState === 'unknown') return <span data-testid="look-roadmap-unknown">roadmap not checked: the roadmap lookup could not be read</span>;
-  if (!item.linked) return <span data-testid="look-unlinked">unlinked: no roadmap entry for {item.id}</span>;
+  if (item.linkState === 'ambiguous') {
+    const c = item.link.ambiguous;
+    return (
+      <div className="w-full space-y-0.5" data-testid="look-roadmap-ambiguous">
+        <div>ambiguous: {c.length} roadmap records name {item.link.id}{item.link.via?.startsWith('declared') ? ` (${item.link.via} on the stamp row)` : ''}</div>
+        {c.map((r) => <div key={`${r.level}:${r.id}:${r.source}`} className="text-muted-foreground">{r.level} {r.id} of feature {r.feature}{r.source ? ` · ${r.source}` : ''}</div>)}
+      </div>
+    );
+  }
+  if (!item.linked) {
+    const d = item.declared;
+    const said = d ? [d.roadmapId && `roadmap_id ${d.roadmapId}`, d.features?.length && `feature ${d.features.join(', ')}`].filter(Boolean).join(' and ') : '';
+    return <span data-testid="look-unlinked">unlinked: no roadmap entry for {item.id}{said ? ` (the stamp row declares ${said}, not in the roadmap records)` : ''}</span>;
+  }
   const l = item.link;
   const where = l.level === 'task' ? `task ${l.id} of feature ${l.feature}` : `feature ${l.feature}`;
   return (
     <div className="w-full space-y-0.5" data-testid="look-roadmap-record">
       <div>roadmap: {where}{l.status ? ` · ${l.status}` : ''}{l.block ? ` · block ${l.block}` : ''}{l.via === 'vision' ? ' · tracker item' : ''}</div>
+      {l.via?.startsWith('declared') && <div className="text-muted-foreground" data-testid="look-roadmap-declared">declared on the stamp row ({l.via.replace('declared ', '')})</div>}
       {(l.featureTitle || l.title) && <div className="text-muted-foreground truncate" title={l.featureTitle || l.title}>{l.featureTitle || l.title}</div>}
       <div className="flex flex-wrap gap-2 items-center">
         {l.vision

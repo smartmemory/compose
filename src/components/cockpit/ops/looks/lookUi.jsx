@@ -9,15 +9,17 @@ export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visi
 
 /** Accessible name of a block: what a screen reader and the hover tip lead with. */
 export function blockLabel(item) {
-  const link = item.linkState === 'unlinked' ? ', unlinked' : item.linkState === 'unknown' ? ', roadmap not checked' : '';
+  const link = item.linkState === 'unlinked' ? ', unlinked' : item.linkState === 'unknown' ? ', roadmap not checked'
+    : item.linkState === 'ambiguous' ? ', roadmap ambiguous' : '';
   return `${item.name}, ${LOOK_STATES[item.state].label}, ${item.id}${link}`;
 }
 
-/** `data-linked`: 1 linked, 0 unlinked (dashed outline), ? lookup unavailable (dotted outline). */
-export const linkAttr = (item) => (item.linkState === 'unknown' ? '?' : item.linked ? '1' : '0');
+/** `data-linked`: 1 linked, 0 unlinked (dashed outline), ? lookup unavailable (dotted outline), a ambiguous (double outline). */
+export const linkAttr = (item) => (item.linkState === 'unknown' ? '?' : item.linkState === 'ambiguous' ? 'a' : item.linked ? '1' : '0');
 /** The outline class of a block's link state (fix r1: Board cards carry it too). */
 export const linkOutline = (item) => (item.linkState === 'unlinked' ? 'border border-dashed border-foreground/80'
-  : item.linkState === 'unknown' ? 'border border-dotted border-foreground/60' : '');
+  : item.linkState === 'unknown' ? 'border border-dotted border-foreground/60'
+  : item.linkState === 'ambiguous' ? 'border-[3px] border-double border-foreground/70' : '');
 
 /** One unit-day as a square button. Enter or click opens it; hover or focus shows its tip. */
 export function Block({ item, size, ui }) {
