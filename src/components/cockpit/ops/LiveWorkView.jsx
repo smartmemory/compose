@@ -13,8 +13,8 @@ import { useUnitIndex, refreshUnitIndex } from '../../../lib/useUnitIndex.js';
 import { useVisionStore } from '../../vision/useVisionStore.js';
 import { useNavigation } from '../../../lib/navigation.jsx';
 import { itemFeatureCode } from '../focusedFeature.js';
-import { buildLookData, itemsFor, zoneCounts, savedLook, lookPatch, LOOKS, hhmm } from './lookData.js';
-import { LookState, FOCUS } from './looks/lookUi.jsx';
+import { buildLookData, itemsFor, quietFor, stateBreakdown, zoneCounts, savedLook, lookPatch, LOOKS, LOOK_STATES, hhmm } from './lookData.js';
+import { LookState, FOCUS, Block } from './looks/lookUi.jsx';
 import { LookPanel, LookTip } from './looks/LookDetail.jsx';
 import FlowLook from './looks/FlowLook.jsx';
 import SkylineLook from './looks/SkylineLook.jsx';
@@ -43,21 +43,73 @@ function Toggle({ value, options, onChange, label, testPrefix }) {
   );
 }
 
-function Header({ items, data }) {
+function Header({ items, quiet, data }) {
   const z = zoneCounts(items);
-  const unlinked = items.filter((i) => i.linkState === 'unlinked').length;
-  const unknown = items.filter((i) => i.linkState === 'unknown').length;
-  const ambiguous = items.filter((i) => i.linkState === 'ambiguous').length;
+  const every = [...items, ...quiet]; // link counts cover the quiet group too (its blocks carry the same marks)
+  const unlinked = every.filter((i) => i.linkState === 'unlinked').length;
+  const unknown = every.filter((i) => i.linkState === 'unknown').length;
+  const ambiguous = every.filter((i) => i.linkState === 'ambiguous').length;
   const atLeast = data.incomplete ? 'at least ' : '';
   return (
     <div className="text-xs text-muted-foreground shrink-0" data-testid="look-head">
       <b className="text-foreground">{atLeast}{items.length}</b> items · <span className="text-red-500">stuck {z.stuck}</span> · moving {z.moving} · <span className="text-green-600">landed {z.landed}</span>
+      {quiet.length > 0 && <span data-testid="look-quiet-count"> · open, no stamp today {quiet.length}</span>}
       {' · '}<span data-testid="look-unlinked-count">{unlinked} unlinked</span>
       {ambiguous > 0 && <span data-testid="look-ambiguous-count"> · {ambiguous} ambiguous (several roadmap records)</span>}
       {unknown > 0 && <span data-testid="look-unknown-count"> · {unknown} not checked (roadmap lookup unavailable)</span>}
       {' · '}hover or focus a block for detail, Enter or click opens it
     </div>
   );
+}
+
+/**
+ * COMP-PLAN-LOOK-DAY-1: every open unit with no stamp today that did not move in the window, in ONE group under the looks,
+ * closed by default, with a per-state breakdown in its title (fix r1 09597f6a: hiding them was a silent drop).
+ */
+export function QuietGroup({ items, ui }) {
+  const [open, setOpen] = useState(false);
+  if (!items.length) return null;
+  const parts = stateBreakdown(items).map(([s, n]) => `${LOOK_STATES[s].label} ${n}`).join(', ');
+  return (
+    <div className="shrink-0 rounded-md border border-border bg-card/40 px-1.5 py-1" data-testid="look-quiet">
+      <button type="button" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="look-quiet-toggle"
+        className={`w-full text-left text-[11px] text-muted-foreground truncate ${FOCUS}`} title={parts}>
+        <span aria-hidden="true">{open ? '▾' : '▸'}</span> open, no stamp today (<b className="text-foreground">{items.length}</b>)
+        <span className="ml-1">· not moved in the last seven days · {parts}</span>
+      </button>
+      {open && (
+        <div className="mt-1 max-h-[160px] overflow-auto flex flex-wrap gap-0.5" data-testid="look-quiet-blocks">
+          {items.map((i) => <Block key={i.key} item={i} size={8} ui={ui} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** Lane filter chips (the lane is a filter, never a sub-grouping): All plus each lane of the view with its count. */
+function LaneChips({ items, quiet, lane, onLane }) {
+  const n = {};
+  for (const i of [...items, ...quiet]) n[i.lane] = (n[i.lane] ?? 0) + 1;
+  const lanes = Object.keys(n).sort((a, b) => n[b] - n[a] || a.localeCompare(b));
+  if (lanes.length < 2 && !lane) return null;
+  const chip = (k, text, count) => (
+    <button key={k ?? '*'} type="button" aria-pressed={lane === k} data-testid={`look-lane-${k ?? 'all'}`} onClick={() => onLane(k)}
+      className={`rounded-full border px-2 py-px text-[11px] ${lane === k ? 'border-sky-500 bg-sky-500/20' : 'border-border hover:bg-muted'} ${FOCUS}`}>
+      {text} <span className="text-muted-foreground">{count}</span>
+    </button>
+  );
+  return (
+    <div role="group" aria-label="Lane" className="flex flex-wrap gap-1 shrink-0" data-testid="look-lanes">
+      {chip(null, 'All lanes', items.length + quiet.length)}
+      {lanes.map((k) => chip(k, k, n[k]))}
+    </div>
+  );
+}
+
+/** The data block narrowed to one lane (null = every lane). */
+export function laneView(data, lane) {
+  if (!data || !lane) return data;
+  return { ...data, days: data.days.map((d) => ({ ...d, items: d.items.filter((i) => i.lane === lane), quiet: d.quiet.filter((i) => i.lane === lane) })) };
 }
 
 /** Failed refresh, incomplete index, unreadable roadmap lookup: the picture stays, the counts are qualified, Retry is here. */
@@ -86,11 +138,12 @@ export function dayNotes(data, current) {
   const out = [];
   const t = days.find((d) => d.isToday);
   const carried = t ? t.items.filter((i) => i.carried).length : 0;
-  if (carried) out.push(`${t.label}: ${carried} still open with no stamp today, shown with their last stamp and no hour`);
+  if (carried) out.push(`${t.label}: ${carried} still open with no stamp today but moved this week, shown with their last stamp and no hour`);
+  if (t?.quiet.length) out.push(`${t.label}: ${t.quiet.length} more open units did not move this week, in the folded group below`);
   const past = days.filter((d) => !d.isToday);
   if (past.length) {
     const which = past.length === 1 ? past[0].label : `${past[0].label} to ${past.at(-1).label}`;
-    out.push(`${which}: live steps (queued, author, review) are only known for today; units that moved without landing are "worked, not landed"`);
+    out.push(`${which}: running, queued and waits are only known for today; units that moved without landing are "worked, not landed"`);
   }
   return out;
 }
@@ -179,10 +232,12 @@ function useBlockUi(rootRef) {
 export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = NO_CODES, settings, onSaveLook, onRetry, onRetryRoadmap, onOpenUnit, onOpenRoadmap, now, reducedMotion, initialView }) {
   const roadmapIn = useMemo(() => (roadmap ? { status: roadmap.status, units: roadmap.units, error: roadmap.error } : null),
     [roadmap?.status, roadmap?.units, roadmap?.error]); // eslint-disable-line react-hooks/exhaustive-deps -- fields, not the reload fn
-  const data = useMemo(
+  const all = useMemo(
     () => (source?.data ? buildLookData(source.data, { roadmap: roadmapIn, roadmapCodes, now }) : null),
     [source?.data, roadmapIn, roadmapCodes, now],
   );
+  const [lane, setLaneRaw] = useState(null);
+  const data = useMemo(() => laneView(all, lane), [all, lane]);
   const fromUrl = useMemo(() => initialView ?? initialFragment(), []); // eslint-disable-line react-hooks/exhaustive-deps -- first render only
   const rootRef = useRef(null);
   const [look, setLookRaw] = useLook(settings, onSaveLook, fromUrl);
@@ -191,9 +246,13 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
   const { ui, panel, tip, close, dismiss } = useBlockUi(rootRef);
   const setLook = useCallback((k) => { dismiss(); setLookRaw(k); }, [dismiss, setLookRaw]);
   const setDay = useCallback((k) => { dismiss(); setDayRaw(k); }, [dismiss]);
+  const setLane = useCallback((k) => { dismiss(); setLaneRaw(k); }, [dismiss]);
   const today = data?.days.at(-1)?.date;
   const current = day && (day === 'week' || data?.days.some((d) => d.date === day)) ? day : today;
   const items = itemsFor(data, current);
+  const quiet = quietFor(data, current);
+  const allItems = itemsFor(all, current);
+  const allQuiet = quietFor(all, current);
   const Look = LOOK_COMPONENT[look];
   const dayOptions = data ? [...data.days.map((d) => [d.date, d.label]), ['week', 'Week', `${data.days[0].date.slice(5)} to ${today.slice(5)}`]] : [];
   const dayName = current === 'week' ? 'this week' : (data?.days.find((d) => d.date === current)?.label ?? '');
@@ -202,7 +261,8 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
   let body;
   if (!data && source?.error) body = <LookState kind="error" look={look} message={source.error} onRetry={onRetry} />;
   else if (!data) body = <LookState kind="loading" look={look} />;
-  else if (!items.length) body = <LookState kind="empty" look={look} message={`Nothing touched on ${dayName === 'Today' ? 'today' : dayName}${data.incomplete ? ' in the lanes that were read' : ''}.`} />;
+  else if (!items.length && !quiet.length) body = <LookState kind="empty" look={look} message={`Nothing touched on ${dayName === 'Today' ? 'today' : dayName}${data.incomplete ? ' in the lanes that were read' : ''}.`} />;
+  else if (!items.length) body = <LookState kind="empty" look={look} message={`Nothing moved on ${dayName === 'Today' ? 'today' : dayName}; the open units with no stamp are in the group below.`} />;
   else body = <Look data={data} day={current} items={items} ui={ui} />;
 
   return (
@@ -211,7 +271,8 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
         <Toggle value={look} options={LOOKS} onChange={setLook} label="Look" testPrefix="look-btn" />
         {data && <Toggle value={current} options={dayOptions} onChange={setDay} label="Day" testPrefix="look-day" />}
       </div>
-      {data && <Header items={items} data={data} />}
+      {data && <LaneChips items={allItems} quiet={allQuiet} lane={lane} onLane={setLane} />}
+      {data && <Header items={items} quiet={quiet} data={data} />}
       <Notices data={data} source={source} onRetry={onRetry} onRetryRoadmap={onRetryRoadmap} />
       <div className="flex-1 min-h-0 flex gap-2">
         <aside data-testid="look-projects-slot" aria-label="Projects" className="w-[150px] shrink-0 rounded-md border border-dashed border-border p-2 text-[11px] text-muted-foreground">
@@ -226,6 +287,7 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
           <LookPanel item={panel} data={data} belt={belt} onClose={close} onOpenUnit={onOpenUnit} onOpenRoadmap={onOpenRoadmap} />
         </div>
       </div>
+      {data && <QuietGroup key={`${current}|${lane ?? ''}`} items={quiet} ui={ui} />}
       <Footnote data={data} current={current} />
       <LookTip tip={tip} offsetMin={data?.offsetMin ?? 0} />
     </div>

@@ -5,7 +5,7 @@
 import React from 'react';
 import { LOOK_STATES, MOVE_STEPS, LIVE_ONLY_STEPS } from '../lookData.js';
 import { groupItems } from './lookParts.js';
-import { Zone, FOCUS, blockLabel, linkAttr, linkOutline } from './lookUi.jsx';
+import { Zone, FOCUS, blockLabel, linkAttr, linkOutline, UNLINKED_OPACITY } from './lookUi.jsx';
 
 function Card({ item, ui }) {
   return (
@@ -16,7 +16,7 @@ function Card({ item, ui }) {
       onFocus={(e) => ui.hover(item, e.currentTarget)} onBlur={ui.unhover}
       className={`block w-full text-left text-[11px] truncate rounded px-1 py-px hover:bg-muted ${FOCUS} ${linkOutline(item)}`}
     >
-      <span className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle`} style={{ background: LOOK_STATES[item.state].color }} />
+      <span className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle`} style={{ background: LOOK_STATES[item.state].color, opacity: item.linkState === 'unlinked' ? UNLINKED_OPACITY : 1 }} />
       {item.name}{item.linkState === 'unlinked' && <span className="text-muted-foreground"> · unlinked</span>}
       {item.linkState === 'unknown' && <span className="text-muted-foreground"> · roadmap not checked</span>}
       {item.linkState === 'ambiguous' && <span className="text-muted-foreground"> · roadmap ambiguous</span>}
@@ -25,22 +25,23 @@ function Card({ item, ui }) {
 }
 
 /**
- * Every group is labelled (its lane, or its day in the week; fix r1: a group of one keeps its label too) and open: the
- * column scrolls inside itself, so every name is readable without hovering. A group can still be folded by its label.
+ * COMP-PLAN-LOOK-DAY-1: one day is a flat list of names per step (no per-lane groups; the lane is in the tip, the panel and
+ * the lane chips). The week is labelled by day, each day's names under a plain heading. Each column scrolls inside itself.
  */
 function Groups({ items, keyOf, ui }) {
+  if (!keyOf) return items.map((i) => <Card key={i.key} item={i} ui={ui} />);
   return groupItems(items, keyOf).map(([k, list]) => (
-    <details key={k} open className="my-px">
-      <summary className={`text-[11px] cursor-pointer truncate rounded ${FOCUS}`}>{k} <b>{list.length}</b></summary>
-      <div className="pl-3">{list.map((i) => <Card key={i.key} item={i} ui={ui} />)}</div>
-    </details>
+    <div key={k} className="my-px" data-testid="board-day-group">
+      <div className="text-[11px] text-muted-foreground truncate">{k} <b className="text-foreground">{list.length}</b></div>
+      <div className="pl-2">{list.map((i) => <Card key={i.key} item={i} ui={ui} />)}</div>
+    </div>
   ));
 }
 
 export default function BoardLook({ data, day, items, ui }) {
   const week = day === 'week';
   const label = Object.fromEntries(data.days.map((d) => [d.date, d.label]));
-  const keyOf = week ? (i) => label[i.date] : (i) => i.lane;
+  const keyOf = week ? (i) => label[i.date] : null;
   const isToday = !week && data.days.find((d) => d.date === day)?.isToday;
   const stuck = items.filter((i) => i.zone === 'stuck');
   const moving = items.filter((i) => i.zone === 'moving');

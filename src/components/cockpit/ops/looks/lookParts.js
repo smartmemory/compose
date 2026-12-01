@@ -16,8 +16,8 @@ export function landBands(items, offsetMin) {
   return bands;
 }
 
-/** Up = landed or moving with a time; down = stuck-free waits (queued, filed, unknown). */
-const UP = new Set(['landed', 'author', 'review', 'fix', 'gate', 'worked']);
+/** Up = landed, running, worked (the sketch's `primaryUp`); down = queued, waits, unknown. */
+const UP = new Set(['landed', 'running', 'worked']);
 export const isUp = (i) => UP.has(i.state);
 
 /**

@@ -9,7 +9,7 @@
 import React, { useEffect, useRef } from 'react';
 import EntityLink from '../../../shared/EntityLink.jsx';
 import { LOOK_STATES, hhmm, dayKey } from '../lookData.js';
-import { FOCUS } from './lookUi.jsx';
+import { FOCUS, stateText } from './lookUi.jsx';
 import { beltTarget } from './useLookSources.js';
 
 // 1. Facts --------------------------------------------------------------------------------------------------------------
@@ -30,7 +30,7 @@ function timeFact(item, off) {
 
 function facts(item, off) {
   return [
-    ['state', `${LOOK_STATES[item.state].label} on ${item.date}`],
+    ['state', `${stateText(item)} on ${item.date}`],
     ['lane', `${item.lane} · lane state ${item.laneState ?? 'none recorded'}`],
     ['time', timeFact(item, off)],
   ];

@@ -25,28 +25,35 @@ const MIN = 60_000;
 const DAY = 24 * 60 * MIN;
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-/** One home for every state: label, colour, zone. Colours are mid-tones readable on the light and the dark theme. */
+/**
+ * One home for every state: label, colour, zone. Colours and groups are the accepted sketch's (COMP-PLAN-LOOK-DAY-1, sketch
+ * `real-compare.html` `COL`): STUCK = held on the owner, held / land refused; MOVING = running, queued at launch gate, waits on
+ * another step, worked not landed, unknown; LANDED. The Cadence step (author, review, fix, gate, filed...) is kept on the item
+ * as `kind` and named in the tip and the panel; it is never a group of its own.
+ */
 export const LOOK_STATES = {
-  owner:   { label: 'waits on the owner', color: '#f85149', zone: 'stuck' },
-  held:    { label: 'held', color: '#d29922', zone: 'stuck' },
-  queued:  { label: 'queued', color: '#79c0ff', zone: 'moving' },
-  author:  { label: 'author', color: '#58a6ff', zone: 'moving' },
-  review:  { label: 'review', color: '#bc8cff', zone: 'moving' },
-  fix:     { label: 'fix', color: '#db6d28', zone: 'moving' },
-  gate:    { label: 'gate', color: '#39c5cf', zone: 'moving' },
-  filed:   { label: 'filed, not started', color: '#8b949e', zone: 'moving' },
+  owner:   { label: 'held on the owner', color: '#f85149', zone: 'stuck' },
+  held:    { label: 'held / land refused', color: '#d29922', zone: 'stuck' },
+  running: { label: 'running', color: '#58a6ff', zone: 'moving' },
+  queued:  { label: 'queued at launch gate', color: '#79c0ff', zone: 'moving' },
+  waiting: { label: 'waits on another step', color: '#8b949e', zone: 'moving' },
   worked:  { label: 'worked, not landed', color: '#a371f7', zone: 'moving' },
   unknown: { label: 'unknown', color: '#6e7681', zone: 'moving' },
   landed:  { label: 'landed', color: '#3fb950', zone: 'landed' },
 };
 export const STUCK_STEPS = ['owner', 'held'];
-export const MOVE_STEPS = ['queued', 'author', 'review', 'fix', 'gate', 'filed', 'worked', 'unknown'];
+export const MOVE_STEPS = ['running', 'queued', 'waiting', 'worked', 'unknown'];
 /** Steps only known live (today); on a past day they read "not recorded", never zero. */
-export const LIVE_ONLY_STEPS = ['queued', 'author', 'review', 'fix', 'gate', 'filed'];
+export const LIVE_ONLY_STEPS = ['running', 'queued', 'waiting'];
+/** Cadence step kind -> drawn state (default by COMP-PLAN-LOOK-DAY-1, not owner-set). */
+export const KIND_STATE = { owner: 'owner', held: 'held', queued: 'queued', author: 'running', review: 'running', fix: 'running',
+  gate: 'running', filed: 'waiting', blocked: 'waiting', unknown: 'unknown' };
+export const stateOfKind = (kind) => KIND_STATE[kind] ?? 'unknown';
 export const STEP_STATE_UNKNOWN = 'unknown';
 
 const LANE_STEP = { queue: 'queued', queued: 'queued', ready: 'queued', dispatched: 'author', author: 'author',
-  authoring: 'author', review: 'review', fix: 'fix', gate: 'gate', land: 'gate', held: 'held', filed: 'filed', planned: 'filed' };
+  authoring: 'author', review: 'review', fix: 'fix', fixing: 'fix', gate: 'gate', land: 'gate', held: 'held', filed: 'filed',
+  planned: 'filed', blocked: 'blocked' };
 /** Lane states that close a unit without a landing (unit-index DEAD_STATES minus `held`, which is open and stuck). */
 export const CLOSED_STATES = new Set(['retired', 'superseded', 'folded', 'parked', 'closed', 'done', 'cancelled', 'killed', 'landed', 'deployed']);
 const STAMPS = [['readyAt', 'ready'], ['dispatchedAt', 'dispatched'], ['authorDoneAt', 'author done'],
@@ -70,14 +77,14 @@ function windowDays(now, offsetMin, count) {
   for (let k = count - 1; k >= 0; k -= 1) {
     const date = dayKey(dayStart(today, offsetMin) - k * DAY + 12 * 60 * MIN, offsetMin);
     const wd = WEEKDAYS[new Date(`${date}T12:00:00Z`).getUTCDay()];
-    out.push({ date, weekday: wd, label: k === 0 ? 'Today' : `${wd} ${date.slice(5)}`, isToday: k === 0, items: [] });
+    out.push({ date, weekday: wd, label: k === 0 ? 'Today' : `${wd} ${date.slice(5)}`, isToday: k === 0, items: [], quiet: [] });
   }
   return out;
 }
 
 // 3. Per-unit facts -----------------------------------------------------------------------------------------------------
 
-/** The unit's step right now, from its lane state and its open waits. */
+/** The unit's Cadence step kind right now, from its lane state and its open waits (`stateOfKind` folds it to a state). */
 export function currentStep(unit) {
   if (unit.waiting === 'owner') return 'owner';
   if (unit.waiting === 'review') return 'review';
@@ -133,14 +140,14 @@ export function resolveLink(id, roadmap, codes, declared = {}) {
   return { link: null, linkState: read ? 'unlinked' : 'unknown', ...said };
 }
 
-function itemOf(unit, day, state, since, dayStamps, resolved, allStamps) {
+function itemOf(unit, day, state, since, dayStamps, resolved, allStamps, kind = null, quiet = false) {
   const { link, linkState, declared = null } = resolved;
   const linked = linkState === 'linked';
   const carried = dayStamps.length === 0 && since == null;
   return {
     key: `${unit.lane}:${unit.id}:${day.date}`, id: String(unit.id), lane: String(unit.lane ?? '?'),
     name: unit.title || String(unit.id), titleSource: unit.titleSource ?? 'none', state,
-    zone: LOOK_STATES[state].zone, laneState: unit.state ?? null, since, stamps: dayStamps,
+    zone: LOOK_STATES[state].zone, kind, quiet, laneState: unit.state ?? null, since, stamps: dayStamps,
     carried, lastStamp: carried ? (allStamps.at(-1) ?? null) : null, allStamps, folder: unit.folder ?? null,
     ownerWaitSince: ms(unit.ownerWaitSince), stepState: STEP_STATE_UNKNOWN,
     roadmap: link?.feature ?? null, link, linkState, linked, declared, project: projectOf(unit), date: day.date, isToday: day.isToday,
@@ -151,17 +158,22 @@ function itemOf(unit, day, state, since, dayStamps, resolved, allStamps) {
 function unitItems(unit, days, offsetMin, resolved) {
   const stamps = stampsOf(unit);
   const landed = ms(unit.landedAt);
-  const step = currentStep(unit);
+  const kind = currentStep(unit);
   const open = landed === null && !CLOSED_STATES.has(String(unit.state ?? '').toLowerCase());
+  // COMP-PLAN-LOOK-DAY-1 (the rule of 62fccecc, kept visible): an open unit with no stamp today is drawn in the columns only
+  // when it moved inside the window or waits on the owner; every other open unit is `quiet`, counted and drawn in one folded
+  // group under the columns, never dropped.
+  const recent = kind === 'owner' || (stamps.length > 0 && stamps.at(-1).at >= dayStart(days[0].date, offsetMin));
   const out = [];
   for (const day of days) {
     const own = stamps.filter((s) => dayKey(s.at, offsetMin) === day.date);
     const landedHere = landed !== null && dayKey(landed, offsetMin) === day.date;
     if (!own.length && !(day.isToday && open)) continue;
-    let state = landedHere ? 'landed' : (day.isToday ? (landed === null ? step : 'worked') : 'worked');
+    let state = landedHere ? 'landed' : (day.isToday ? (landed === null ? stateOfKind(kind) : 'worked') : 'worked');
     if (!landedHere && landed !== null && landed < dayStart(day.date, offsetMin)) state = 'worked';
     const since = landedHere ? landed : (own.length ? own[own.length - 1].at : null);
-    out.push(itemOf(unit, day, state, since, own, resolved, stamps));
+    const quiet = day.isToday && !own.length && !recent;
+    out.push(itemOf(unit, day, state, since, own, resolved, stamps, day.isToday ? kind : null, quiet));
   }
   return out;
 }
@@ -180,11 +192,14 @@ export function buildLookData(index, { roadmap = null, roadmapCodes = [], now = 
   const days = windowDays(now, off, dayCount);
   for (const unit of Array.isArray(index.units) ? index.units : []) {
     if (!unit || unit.id == null) continue;
-    for (const item of unitItems(unit, days, off, resolveLink(String(unit.id), roadmap, codes, { roadmapId: unit.roadmapId, features: unit.features }))) days.find((d) => d.date === item.date).items.push(item);
+    for (const item of unitItems(unit, days, off, resolveLink(String(unit.id), roadmap, codes, { roadmapId: unit.roadmapId, features: unit.features }))) {
+      const d = days.find((x) => x.date === item.date);
+      (item.quiet ? d.quiet : d.items).push(item);
+    }
   }
   const at = (i) => i.since ?? i.lastStamp?.at ?? 0;
-  for (const d of days) d.items.sort((a, b) => at(a) - at(b) || a.id.localeCompare(b.id));
-  const all = days.flatMap((d) => d.items);
+  for (const d of days) for (const list of [d.items, d.quiet]) list.sort((a, b) => at(a) - at(b) || a.id.localeCompare(b.id));
+  const all = days.flatMap((d) => [...d.items, ...d.quiet]);
   return {
     asOf: index.asOf ?? null, now, offsetMin: off, days,
     unlinked: all.filter((i) => i.linkState === 'unlinked').length,
@@ -215,6 +230,21 @@ export function itemsFor(data, day) {
   if (!data) return [];
   if (day === 'week') return data.days.flatMap((d) => d.items);
   return data.days.find((d) => d.date === day)?.items ?? [];
+}
+
+/** The quiet open units (open, no stamp today, not moved in the window) of the view: today's, when the view holds today. */
+export function quietFor(data, day) {
+  if (!data) return [];
+  const t = data.days.find((d) => d.isToday);
+  if (!t) return [];
+  return day === 'week' || day === t.date ? t.quiet : [];
+}
+
+/** `[[state, n]]` of a list, in LOOK_STATES order (the quiet group's title). */
+export function stateBreakdown(items) {
+  const n = {};
+  for (const i of items) n[i.state] = (n[i.state] ?? 0) + 1;
+  return Object.keys(LOOK_STATES).filter((s) => n[s]).map((s) => [s, n[s]]);
 }
 
 export function zoneCounts(items) {

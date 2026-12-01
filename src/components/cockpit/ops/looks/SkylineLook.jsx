@@ -5,24 +5,35 @@
 import React, { useRef } from 'react';
 import { LOOK_STATES, fmtAge } from '../lookData.js';
 import { skyBins, stuckSorted } from './lookParts.js';
-import { Group, Zone, useBox, blockLabel, linkAttr } from './lookUi.jsx';
+import { Group, Zone, useBox, blockLabel, linkAttr, UNLINKED_OPACITY, NOTCH_PX } from './lookUi.jsx';
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-function Bar({ item, x, y, w, h, ui, opacity = 1, extra = '' }) {
+/** The notched outline of an unlinked bar: a rectangle with its top-right corner cut (COMP-PLAN-LOOK-DAY-1). */
+export function notchPath(x, y, w, h) {
+  const n = Math.max(0, Math.min(NOTCH_PX, w / 2, h / 2));
+  return `M${x} ${y}H${x + w - n}L${x + w} ${y + n}V${y + h}H${x}Z`;
+}
+
+/**
+ * One block on the axis. COMP-PLAN-LOOK-DAY-1: crisp, square, solid; an unlinked block is faded with a cut corner (no dashed
+ * stroke); a lookup-unavailable block keeps a dotted stroke and an ambiguous one a dash-dot stroke.
+ */
+function Bar({ item, x, y, w, h, ui, opacity = 1, extra = '', rx = 0 }) {
   const onKey = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ui.open(item, e.currentTarget); } };
-  return (
-    <rect
-      data-testid="look-block" data-key={item.key} data-linked={linkAttr(item)}
-      role="button" tabIndex={0} aria-label={`${blockLabel(item)}${extra}`}
-      x={x} y={y} width={w} height={h} rx={1} fill={LOOK_STATES[item.state].color} fillOpacity={opacity}
-      stroke={item.linked ? 'none' : 'currentColor'} strokeDasharray={item.linked ? undefined : (item.linkState === 'unknown' ? '0.6 1' : item.linkState === 'ambiguous' ? '3 1 0.6 1' : '2 1')} strokeWidth={item.linked ? 0 : 0.8}
-      className="cursor-pointer hover:stroke-foreground focus:outline-none focus-visible:stroke-sky-400 focus-visible:[stroke-width:2]"
-      onClick={(e) => ui.open(item, e.currentTarget)} onKeyDown={onKey}
-      onMouseEnter={(e) => ui.hover(item, e.currentTarget)} onMouseLeave={ui.unhover}
-      onFocus={(e) => ui.hover(item, e.currentTarget)} onBlur={ui.unhover}
-    />
-  );
+  const unlinked = item.linkState === 'unlinked';
+  const dash = item.linkState === 'unknown' ? '0.6 1' : item.linkState === 'ambiguous' ? '3 1 0.6 1' : null;
+  const common = {
+    'data-testid': 'look-block', 'data-key': item.key, 'data-linked': linkAttr(item),
+    role: 'button', tabIndex: 0, 'aria-label': `${blockLabel(item)}${extra}`,
+    fill: LOOK_STATES[item.state].color, fillOpacity: unlinked ? opacity * UNLINKED_OPACITY : opacity,
+    stroke: dash ? 'currentColor' : 'none', strokeDasharray: dash ?? undefined, strokeWidth: dash ? 0.8 : 0,
+    className: 'cursor-pointer hover:stroke-foreground hover:[stroke-width:1] focus:outline-none focus-visible:stroke-sky-400 focus-visible:[stroke-width:2]',
+    onClick: (e) => ui.open(item, e.currentTarget), onKeyDown: onKey,
+    onMouseEnter: (e) => ui.hover(item, e.currentTarget), onMouseLeave: ui.unhover,
+    onFocus: (e) => ui.hover(item, e.currentTarget), onBlur: ui.unhover,
+  };
+  return unlinked ? <path d={notchPath(x, y, w, h)} {...common} /> : <rect x={x} y={y} width={w} height={h} rx={rx} {...common} />;
 }
 
 function axisLabel(k, hours, startDate) {
@@ -43,7 +54,7 @@ function Sky({ bins, startDate, width, height, ui }) {
   const base = 4 + mu * (bh + 1) + 2;
   const H = base + md * (bh + 1) + 16;
   return (
-    <svg width={width} height={H} className="text-foreground" data-testid="skyline-svg" aria-label="Skyline, one block per unit at its hour">
+    <svg width={width} height={H} className="text-foreground" shapeRendering="crispEdges" data-testid="skyline-svg" aria-label="Skyline, one block per unit at its hour">
       {up.map((col, k) => col.map((i, n) => <Bar key={i.key} item={i} ui={ui} x={30 + k * cw} y={base - (n + 1) * (bh + 1)} w={bw} h={bh} />))}
       {down.map((col, k) => col.map((i, n) => <Bar key={i.key} item={i} ui={ui} x={30 + k * cw} y={base + 2 + n * (bh + 1)} w={bw} h={bh} opacity={0.85} />))}
       {Array.from({ length: hours }, (_, k) => {
@@ -64,9 +75,9 @@ function StuckStrip({ items, data, height, ui, label }) {
   const bh = Math.max(4, Math.min(12, Math.floor((height - 30) / Math.max(st.length, 1)) - 2));
   return (
     <Zone title={label} count={st.length} sub="bar = time stuck" testId="skyline-stuck" className="w-[230px] shrink-0">
-      <svg width={210} height={st.length * (bh + 2) + 4} className="text-foreground">
+      <svg width={210} height={st.length * (bh + 2) + 4} className="text-foreground" shapeRendering="crispEdges">
         {st.map(({ item, age }, n) => (
-          <Bar key={item.key} item={item} ui={ui} x={0} y={n * (bh + 2)} w={age == null ? 210 : Math.max(4, Math.round((210 * age) / mx))} h={bh} opacity={age == null ? 0.35 : 0.8} extra={`, stuck ${fmtAge(age)}`} />
+          <Bar key={item.key} item={item} ui={ui} x={0} y={n * (bh + 2)} w={age == null ? 210 : Math.max(4, Math.round((210 * age) / mx))} h={bh} rx={2} opacity={age == null ? 0.35 : 0.8} extra={`, stuck ${fmtAge(age)}`} />
         ))}
       </svg>
       {!st.length && <div className="text-[11px] text-muted-foreground">nothing stuck</div>}
@@ -74,7 +85,7 @@ function StuckStrip({ items, data, height, ui, label }) {
   );
 }
 
-const LEGEND = [['landed', 'up'], ['author', 'up'], ['review', 'up'], ['fix', 'up'], ['gate', 'up'], ['worked', 'up'], ['queued', 'down'], ['filed', 'down'], ['unknown', 'down']];
+const LEGEND = [['landed', 'up'], ['running', 'up'], ['worked', 'up'], ['queued', 'down'], ['waiting', 'down'], ['unknown', 'down']];
 
 export default function SkylineLook({ data, day, items, ui }) {
   const ref = useRef(null);

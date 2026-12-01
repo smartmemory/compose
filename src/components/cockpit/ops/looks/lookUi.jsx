@@ -11,15 +11,31 @@ export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visi
 export function blockLabel(item) {
   const link = item.linkState === 'unlinked' ? ', unlinked' : item.linkState === 'unknown' ? ', roadmap not checked'
     : item.linkState === 'ambiguous' ? ', roadmap ambiguous' : '';
-  return `${item.name}, ${LOOK_STATES[item.state].label}, ${item.id}${link}`;
+  return `${item.name}, ${stateText(item)}, ${item.id}, lane ${item.lane}${link}`;
 }
 
-/** `data-linked`: 1 linked, 0 unlinked (dashed outline), ? lookup unavailable (dotted outline), a ambiguous (double outline). */
+/** The drawn state plus the Cadence step it folds (`running (review)`), so the step is never lost by the grouping. */
+export function stateText(item) {
+  const label = LOOK_STATES[item.state].label;
+  return item.kind && item.kind !== item.state && LOOK_STATES[item.state] && !['owner', 'held', 'unknown', 'queued'].includes(item.kind)
+    ? `${label} (${item.kind})` : label;
+}
+
+/** `data-linked`: 1 linked, 0 unlinked (faded, cut corner), ? lookup unavailable (dotted outline), a ambiguous (double outline). */
 export const linkAttr = (item) => (item.linkState === 'unknown' ? '?' : item.linkState === 'ambiguous' ? 'a' : item.linked ? '1' : '0');
-/** The outline class of a block's link state (fix r1: Board cards carry it too). */
-export const linkOutline = (item) => (item.linkState === 'unlinked' ? 'border border-dashed border-foreground/80'
-  : item.linkState === 'unknown' ? 'border border-dotted border-foreground/60'
+/**
+ * The outline class of a block's link state. COMP-PLAN-LOOK-DAY-1: an unlinked block draws no outline (a dashed one on 779 of
+ * 792 blocks read as aliased noise next to the sketch); it is faded and has a cut corner instead (`linkMark`). The dotted
+ * (lookup unavailable) and double (ambiguous) outlines stay for those two rare states.
+ */
+export const linkOutline = (item) => (item.linkState === 'unknown' ? 'border border-dotted border-foreground/60'
   : item.linkState === 'ambiguous' ? 'border-[3px] border-double border-foreground/70' : '');
+
+/** Unlinked marker, default by COMP-PLAN-LOOK-DAY-1 (s1-chat approved 2026-12-02): opacity 0.55 and a 3px cut top-right corner. */
+export const UNLINKED_OPACITY = 0.55;
+export const NOTCH_PX = 3;
+export const NOTCH_CLIP = `polygon(0 0, calc(100% - ${NOTCH_PX}px) 0, 100% ${NOTCH_PX}px, 100% 100%, 0 100%)`;
+export const linkMark = (item) => (item.linkState === 'unlinked' ? { opacity: UNLINKED_OPACITY, clipPath: NOTCH_CLIP } : {});
 
 /** One unit-day as a square button. Enter or click opens it; hover or focus shows its tip. */
 export function Block({ item, size, ui }) {
@@ -36,8 +52,8 @@ export function Block({ item, size, ui }) {
       onMouseLeave={ui.unhover}
       onFocus={(e) => ui.hover(item, e.currentTarget)}
       onBlur={ui.unhover}
-      className={`inline-block rounded-[2px] p-0 hover:outline hover:outline-1 hover:outline-foreground ${FOCUS} ${linkOutline(item)}`}
-      style={{ width: size, height: size, background: st.color }}
+      className={`inline-block shrink-0 rounded-[2px] border-0 p-0 m-0 hover:outline hover:outline-1 hover:outline-foreground ${FOCUS} ${linkOutline(item)}`}
+      style={{ width: size, height: size, background: st.color, ...linkMark(item) }}
     />
   );
 }

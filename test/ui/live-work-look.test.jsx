@@ -4,7 +4,7 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
 import {
-  buildLookData, itemsFor, zoneCounts, currentStep, savedLook, lookPatch, stuckAge, dayKey, resolveLink,
+  buildLookData, itemsFor, quietFor, stateBreakdown, LOOK_STATES, zoneCounts, currentStep, stateOfKind, savedLook, lookPatch, stuckAge, dayKey, resolveLink,
 } from '../../src/components/cockpit/ops/lookData.js';
 import { landBands, skyBins, stuckSorted } from '../../src/components/cockpit/ops/looks/lookParts.js';
 import { LiveWork, fragmentView } from '../../src/components/cockpit/ops/LiveWorkView.jsx';
@@ -43,19 +43,23 @@ describe('lookData join', () => {
     expect(d.days[5].label).toBe('Mon 11-30');
   });
 
-  it('one item per unit per touched day; every still-open unit is on today (held and old open rows too); closed ones are not', () => {
+  it('one item per unit per touched day; every still-open unit is on today, drawn or quiet (COMP-PLAN-LOOK-DAY-1); closed ones are not', () => {
     const d = data();
     const today = itemsFor(d, '2026-12-01').map((i) => `${i.id}:${i.state}`).sort();
-    expect(today).toEqual(['A-LANDED-1:landed', 'B-OWNER-1:owner', 'COMP-OPEN-1:review', 'D-FILED-1:filed', 'E-ODD-1:unknown',
-      'F-STALE-1:review', 'G-HELD-1:held', 'H-TASK-1:author']);
+    expect(today).toEqual(['A-LANDED-1:landed', 'B-OWNER-1:owner', 'COMP-OPEN-1:running', 'E-ODD-1:unknown',
+      'G-HELD-1:held', 'H-TASK-1:running']);
+    // open, no stamp in the window, not on the owner: quiet (counted and drawn in the folded group, never dropped)
+    expect(quietFor(d, '2026-12-01').map((i) => `${i.id}:${i.state}:${i.kind}`)).toEqual(['D-FILED-1:waiting:filed', 'F-STALE-1:running:review']);
+    expect(quietFor(d, 'week')).toHaveLength(2);
+    expect(quietFor(d, '2026-11-30')).toHaveLength(0);
     expect(itemsFor(d, '2026-11-30').map((i) => `${i.id}:${i.state}`)).toEqual(['G-HELD-1:worked', 'A-LANDED-1:worked']);
     expect(itemsFor(d, '2026-11-29').map((i) => `${i.id}:${i.state}`)).toEqual(['COMP-OPEN-1:worked']);
-    expect(itemsFor(d, 'week')).toHaveLength(11);
+    expect(itemsFor(d, 'week')).toHaveLength(9);
     expect(itemsFor(d, 'week').some((i) => i.id === 'C-OLD-1' || i.id === 'I-RETIRED-1')).toBe(false);
   });
 
   it('fix r1 (M4): a held unit stamped yesterday stays on today and is counted stuck', () => {
-    expect(zoneCounts(itemsFor(data(), '2026-12-01'))).toEqual({ stuck: 2, moving: 5, landed: 1 });
+    expect(zoneCounts(itemsFor(data(), '2026-12-01'))).toEqual({ stuck: 2, moving: 3, landed: 1 });
     const g = itemsFor(data(), '2026-12-01').find((i) => i.id === 'G-HELD-1');
     expect(g.carried).toBe(true);
     expect(g.lastStamp.what).toBe('ready');
@@ -125,7 +129,7 @@ describe('lookData join', () => {
     const d = data({ status: 'error', error: 'roadmap 500' });
     expect(d.unlinked).toBe(0);
     expect(d.roadmapStatus).toBe('error');
-    expect(itemsFor(d, 'week').filter((i) => i.linkState === 'unknown')).toHaveLength(9);
+    expect([...itemsFor(d, 'week'), ...quietFor(d, 'week')].filter((i) => i.linkState === 'unknown')).toHaveLength(9);
     expect(resolveLink('COMP-OPEN-1', null, new Set(['COMP-OPEN-1'])).linkState).toBe('linked');
   });
 
@@ -157,7 +161,7 @@ describe('lookData join', () => {
     expect(bins.up[10].map((i) => i.id)).toEqual(['A-LANDED-1']);
     expect(bins.up[9].map((i) => i.id)).toEqual(['H-TASK-1']);
     expect(bins.down[12].map((i) => i.id)).toEqual(['E-ODD-1']);
-    expect(bins.noTime.map((i) => i.id)).toEqual(['D-FILED-1', 'F-STALE-1', 'COMP-OPEN-1']);
+    expect(bins.noTime.map((i) => i.id)).toEqual(['COMP-OPEN-1']);
     expect(dayKey(NOW, OFF)).toBe('2026-12-01');
   });
 
@@ -241,21 +245,21 @@ describe('LiveWork view', () => {
     const onOpenUnit = vi.fn();
     const onOpenRoadmap = vi.fn();
     mount({ onOpenUnit, onOpenRoadmap });
-    fireEvent.click(screen.getByLabelText(/^In review, review, COMP-OPEN-1$/));
+    fireEvent.click(screen.getByLabelText(/^In review, running \(review\), COMP-OPEN-1, lane forge$/));
     const panel = screen.getByTestId('look-panel');
     fireEvent.click(within(panel).getByText('Open unit'));
     expect(onOpenUnit).toHaveBeenCalledWith({ id: 'COMP-OPEN-1', lane: 'forge' });
     fireEvent.click(within(panel).getByText('Roadmap entry COMP-OPEN-1'));
     expect(onOpenRoadmap).toHaveBeenCalledWith('COMP-OPEN-1');
     expect(within(panel).getByText('step state: unknown (live step states come later)')).toBeTruthy();
-    fireEvent.click(screen.getByLabelText(/B-OWNER-1, unlinked$/));
+    fireEvent.click(screen.getByLabelText(/B-OWNER-1, lane main, unlinked$/));
     expect(screen.getByTestId('look-unlinked').textContent).toBe('unlinked: no roadmap entry for B-OWNER-1');
     expect(screen.getByTestId('look-unlinked-count').textContent).toBe('6 unlinked');
   });
 
   it('fix r1 (H1): a block named by a roadmap task shows that record; no tracker button when the feature is not a tracker item', () => {
     mount();
-    fireEvent.click(screen.getByLabelText(/^Named by a task, author, H-TASK-1$/));
+    fireEvent.click(screen.getByLabelText(/^Named by a task, running \(author\), H-TASK-1, lane main$/));
     const rec = screen.getByTestId('look-roadmap-record');
     expect(rec.textContent).toContain('roadmap: task FEAT-H of feature FEAT-H · PLANNED · block 2');
     expect(rec.textContent).toContain('docs/ROADMAP.md:10');
@@ -267,7 +271,7 @@ describe('LiveWork view', () => {
     mount({ roadmap: { status: 'error', error: 'roadmap 500' }, onRetryRoadmap });
     expect(screen.getByTestId('look-unlinked-count').textContent).toBe('0 unlinked');
     expect(screen.getByTestId('look-unknown-count').textContent).toContain('7 not checked');
-    fireEvent.click(screen.getByLabelText(/B-OWNER-1, roadmap not checked$/));
+    fireEvent.click(screen.getByLabelText(/B-OWNER-1, lane main, roadmap not checked$/));
     expect(screen.getByTestId('look-roadmap-unknown')).toBeTruthy();
     fireEvent.click(within(screen.getByTestId('look-notice-roadmap')).getByText('Retry'));
     expect(onRetryRoadmap).toHaveBeenCalledTimes(1);
@@ -280,7 +284,8 @@ describe('LiveWork view', () => {
     fireEvent.click(screen.getByTestId('look-open-unit'));
     expect(onOpenUnit).toHaveBeenCalledWith({ id: 'A-LANDED-1', lane: 'main' });
     onOpenUnit.mockClear();
-    fireEvent.click(screen.getByLabelText(/^Old review backlog, review, F-STALE-1/));
+    fireEvent.click(screen.getByTestId('look-quiet-toggle'));
+    fireEvent.click(screen.getByLabelText(/^Old review backlog, running \(review\), F-STALE-1/));
     const rec = screen.getByTestId('look-unit-record');
     expect(rec.textContent).toContain('not on the Cadence board');
     expect(rec.textContent).toContain('lane main · lane state review');
@@ -296,10 +301,11 @@ describe('LiveWork view', () => {
       'D-FILED-1': { id: 'T-1', level: 'task', via: 'task units', feature: 'F-A', ambiguous: [{ id: 'T-1', level: 'task', feature: 'F-A', source: 'docs/ROADMAP.md:3' }, { id: 'T-2', level: 'task', feature: 'F-B', source: null }] } } };
     mount({ source: { ...ok, data: index }, roadmap });
     expect(screen.getByTestId('look-ambiguous-count').textContent).toBe(' · 1 ambiguous (several roadmap records)');
-    fireEvent.click(screen.getByLabelText(/B-OWNER-1$/));
+    fireEvent.click(screen.getByLabelText(/B-OWNER-1, lane main$/));
     expect(screen.getByTestId('look-roadmap-declared').textContent).toBe('declared on the stamp row (feature)');
     expect(screen.getByTestId('look-roadmap-record').textContent).toContain('Roadmap entry COMP-OPEN-1');
-    fireEvent.click(screen.getByLabelText(/D-FILED-1, roadmap ambiguous$/));
+    fireEvent.click(screen.getByTestId('look-quiet-toggle'));
+    fireEvent.click(screen.getByLabelText(/D-FILED-1, lane ops, roadmap ambiguous$/));
     const amb = screen.getByTestId('look-roadmap-ambiguous').textContent;
     expect(amb).toContain('ambiguous: 2 roadmap records name D-FILED-1');
     expect(amb).toContain('task T-2 of feature F-B');
@@ -307,16 +313,16 @@ describe('LiveWork view', () => {
 
   it('fix r1 (M6): changing look or day closes the panel and the tip; Escape from the toggle closes it', () => {
     mount();
-    const block = screen.getByLabelText(/^In review, review, COMP-OPEN-1$/);
+    const block = screen.getByLabelText(/^In review, running \(review\), COMP-OPEN-1, lane forge$/);
     fireEvent.focus(block);
     fireEvent.click(block);
     fireEvent.click(screen.getByTestId('look-btn-board'));
     expect(screen.queryByTestId('look-panel')).toBeNull();
     expect(screen.queryByTestId('look-tip')).toBeNull();
-    fireEvent.click(screen.getByLabelText(/^In review, review, COMP-OPEN-1$/));
+    fireEvent.click(screen.getByLabelText(/^In review, running \(review\), COMP-OPEN-1, lane forge$/));
     fireEvent.click(screen.getByTestId('look-day-week'));
     expect(screen.queryByTestId('look-panel')).toBeNull();
-    fireEvent.click(screen.getAllByLabelText(/^In review, worked, not landed, COMP-OPEN-1$/)[0]);
+    fireEvent.click(screen.getAllByLabelText(/^In review, worked, not landed, COMP-OPEN-1, lane forge$/)[0]);
     const toggle = screen.getByTestId('look-btn-flow');
     toggle.focus();
     fireEvent.keyDown(toggle, { key: 'Escape' });
@@ -325,7 +331,8 @@ describe('LiveWork view', () => {
 
   it('fix r1 (M6): when the opening block is gone, Close returns focus to the pressed look button', () => {
     const { rerender } = mount();
-    fireEvent.click(screen.getByLabelText(/^Old review backlog, review, F-STALE-1/));
+    fireEvent.click(screen.getByTestId('look-quiet-toggle'));
+    fireEvent.click(screen.getByLabelText(/^Old review backlog, running \(review\), F-STALE-1/));
     const less = { ...ok, data: { ...INDEX, units: INDEX.units.filter((u) => u.id !== 'F-STALE-1') } };
     rerender(<LiveWork source={less} roadmap={ROADMAP} belt={BELT} roadmapCodes={['COMP-OPEN-1']} now={NOW} reducedMotion settings={null} />);
     fireEvent.click(screen.getByLabelText('Close'));
@@ -342,17 +349,18 @@ describe('LiveWork view', () => {
     expect(screen.getByTestId('look-notice-partial').textContent).toContain('counts are a lower bound');
     fireEvent.click(within(screen.getByTestId('look-notice-partial')).getByText('Retry'));
     expect(onRetry).toHaveBeenCalledTimes(2);
-    expect(screen.getByTestId('look-head').textContent).toMatch(/^at least 8 items/);
+    expect(screen.getByTestId('look-head').textContent).toMatch(/^at least 6 items/);
     cleanup();
     render(<LiveWork source={{ data: { units: [], coverage: { x: { error: 'x: not JSON' } } }, loading: false }} now={NOW} reducedMotion settings={null} onRetry={onRetry} />);
     expect(screen.getByTestId('look-empty-flow').textContent).toBe('Nothing touched on today in the lanes that were read.');
     expect(within(screen.getByTestId('look-notice-partial')).getByText('Retry')).toBeTruthy();
   });
 
-  it('fix r1 (L9): Board marks unlinked cards with a dashed outline and labels a group of one with its day in the week', () => {
+  it('COMP-PLAN-LOOK-DAY-1: Board marks unlinked cards with a faded dot (no dashed outline) and labels a group of one with its day in the week', () => {
     mount({ settings: { ui: { liveWork: { look: 'board' } } } });
-    const card = screen.getByLabelText(/B-OWNER-1, unlinked$/);
-    expect(card.className).toContain('border-dashed');
+    const card = screen.getByLabelText(/B-OWNER-1, lane main, unlinked$/);
+    expect(card.className).not.toContain('border-dashed');
+    expect(card.querySelector('span').style.opacity).toBe('0.55');
     fireEvent.click(screen.getByTestId('look-day-week'));
     expect(screen.getByTestId('board-col-moving').textContent).toContain('Sun 11-29');
   });
@@ -408,13 +416,81 @@ describe('LiveWork view', () => {
     expect(screen.getByTestId('look-projects-slot').textContent).toContain('project focus comes next');
     const foot = screen.getByTestId('look-foot').textContent;
     expect(foot).toContain('From the lane stamp files, as of 17:20.');
-    expect(foot).toContain('Today: 4 still open with no stamp today');
+    expect(foot).toContain('Today: 2 still open with no stamp today but moved this week');
     expect(foot).toContain('Not read: main: 2 rows skipped (not an object) · broken: stamp file not found');
     fireEvent.click(screen.getByTestId('look-day-2026-11-30'));
-    expect(screen.getByTestId('look-foot').textContent).toContain('Mon 11-30: live steps (queued, author, review) are only known for today');
+    expect(screen.getByTestId('look-foot').textContent).toContain('Mon 11-30: running, queued and waits are only known for today');
     fireEvent.click(screen.getByTestId('look-day-week'));
     const week = screen.getByTestId('look-foot').textContent;
-    expect(week).toContain('Today: 4 still open with no stamp today');
-    expect(week).toContain('Wed 11-25 to Mon 11-30: live steps');
+    expect(week).toContain('Today: 2 still open with no stamp today but moved this week');
+    expect(week).toContain('Wed 11-25 to Mon 11-30: running, queued and waits');
+  });
+
+  // COMP-PLAN-LOOK-DAY-1 --------------------------------------------------------------------------------------------------
+  it('DAY-1 N8/N9: the quiet open units are one folded group under the looks, counted in the header, never dropped', () => {
+    mount();
+    expect(screen.getByTestId('look-quiet-count').textContent).toBe(' · open, no stamp today 2');
+    const toggle = screen.getByTestId('look-quiet-toggle');
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.textContent).toContain('open, no stamp today (2)');
+    expect(toggle.textContent).toContain('running 1, waits on another step 1');
+    expect(screen.queryByTestId('look-quiet-blocks')).toBeNull();
+    expect(screen.queryByLabelText(/F-STALE-1/)).toBeNull();
+    fireEvent.click(toggle);
+    expect(within(screen.getByTestId('look-quiet-blocks')).getAllByTestId('look-block')).toHaveLength(2);
+    // the columns hold the drawn items only: 6 drawn + 2 quiet = every open or touched unit of today
+    expect(within(screen.getByTestId('look-stage')).getAllByTestId('look-block')).toHaveLength(6);
+    // on a past day there is no quiet group
+    fireEvent.click(screen.getByTestId('look-day-2026-11-30'));
+    expect(screen.queryByTestId('look-quiet')).toBeNull();
+    expect(screen.queryByTestId('look-quiet-count')).toBeNull();
+  });
+
+  it('DAY-1 N3/N10: blocks use the sketch colours and groups; no Cadence-step or lane sub-groups', () => {
+    const sketch = { owner: '#f85149', held: '#d29922', running: '#58a6ff', queued: '#79c0ff', waiting: '#8b949e', worked: '#a371f7', unknown: '#6e7681', landed: '#3fb950' };
+    expect(Object.fromEntries(Object.entries(LOOK_STATES).map(([k, v]) => [k, v.color]))).toEqual(sketch);
+    expect(['author', 'review', 'fix', 'gate'].map(stateOfKind)).toEqual(['running', 'running', 'running', 'running']);
+    expect(['filed', 'blocked', 'queued', 'held', 'owner', 'zzz'].map(stateOfKind)).toEqual(['waiting', 'waiting', 'queued', 'held', 'owner', 'unknown']);
+    mount();
+    const moving = screen.getByTestId('flow-zone-moving').textContent;
+    expect(moving).toContain('running');
+    expect(moving).not.toMatch(/author|review|fix|gate|filed/);
+    expect(screen.getByTestId('flow-zone-stuck').textContent).toContain('held on the owner');
+    cleanup();
+    mount({ settings: { ui: { liveWork: { look: 'board' } } } });
+    expect(screen.getByTestId('look-board').textContent).not.toMatch(/\bmain\b|\bforge\b|\bops\b/);
+  });
+
+  it('DAY-1 N4/N5: no block has a dashed edge; unlinked is faded with a cut corner, linked is solid and square', () => {
+    mount();
+    const blocks = within(screen.getByTestId('look-stage')).getAllByTestId('look-block');
+    expect(blocks.some((b) => /dashed/.test(b.className))).toBe(false);
+    const un = screen.getByLabelText(/B-OWNER-1, lane main, unlinked$/);
+    expect(un.style.opacity).toBe('0.55');
+    expect(un.style.clipPath).toContain('calc(100% - 3px) 0');
+    const linked = screen.getByLabelText(/COMP-OPEN-1, lane forge$/);
+    expect(linked.style.opacity).toBe('');
+    expect(linked.style.clipPath).toBe('');
+    cleanup();
+    mount({ settings: { ui: { liveWork: { look: 'sky' } } } });
+    const bar = screen.getByLabelText(/^Landed today, landed, A-LANDED-1, lane main, unlinked$/);
+    expect(bar.tagName.toLowerCase()).toBe('path');
+    expect(bar.getAttribute('stroke-dasharray')).toBeNull();
+    expect(screen.getByTestId('skyline-svg').getAttribute('shape-rendering')).toBe('crispEdges');
+  });
+
+  it('DAY-1 N11: lane chips filter the view to one lane and back; the tip names the step and the lane', () => {
+    mount();
+    expect(screen.getByTestId('look-lane-all').textContent).toBe('All lanes 8');
+    fireEvent.click(screen.getByTestId('look-lane-main'));
+    const stage = screen.getByTestId('look-stage');
+    expect(within(stage).getAllByTestId('look-block').every((b) => /lane main/.test(b.getAttribute('aria-label')))).toBe(true);
+    expect(screen.getByTestId('look-quiet-toggle').textContent).toContain('(1)');
+    fireEvent.click(screen.getByTestId('look-lane-all'));
+    expect(within(screen.getByTestId('look-stage')).getAllByTestId('look-block')).toHaveLength(6);
+    const h = screen.getByLabelText(/^Named by a task, running \(author\)/);
+    fireEvent.mouseEnter(h);
+    expect(screen.getByTestId('look-tip').textContent).toContain('running (author)');
+    expect(screen.getByTestId('look-tip').textContent).toContain('main');
   });
 });

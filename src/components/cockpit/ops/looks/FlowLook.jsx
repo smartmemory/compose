@@ -24,11 +24,18 @@ function FlowDay({ items, data, isToday, size, ui }) {
         <div className="flex flex-wrap gap-x-3">
           {MOVE_STEPS.map((s) => {
             const g = items.filter((i) => i.state === s);
-            if (!g.length && !isToday && LIVE_ONLY_STEPS.includes(s)) return null;
+            if (!g.length && !isToday && LIVE_ONLY_STEPS.includes(s)) {
+              return (
+                <div key={s} className="min-w-[120px] flex-1 mb-1.5" data-testid="flow-not-recorded">
+                  <div className="text-[11px] text-muted-foreground">{LOOK_STATES[s].label} <b className="text-foreground">?</b></div>
+                  <div className="text-[10px] text-muted-foreground">not recorded for past days</div>
+                </div>
+              );
+            }
             return g.length ? <div key={s} className="min-w-[120px] flex-1"><Group label={LOOK_STATES[s].label} items={g} size={size} ui={ui} /></div> : null;
           })}
         </div>
-        {!isToday && <div className="text-[11px] text-muted-foreground">Live steps (queued, author, review, fix, gate) are only known for today; on a past day a unit that moved without landing is &quot;worked, not landed&quot;.</div>}
+        {!isToday && <div className="text-[11px] text-muted-foreground">Running, queued and waits are only known for today; on a past day a unit that moved without landing is &quot;worked, not landed&quot;.</div>}
       </Zone>
       <Zone title="LANDED" sub="by time of day" count={items.filter((i) => i.zone === 'landed').length} testId="flow-zone-landed">
         {landBands(items.filter((i) => i.state === 'landed'), data.offsetMin).map(([label, g]) => (
