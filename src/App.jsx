@@ -1027,11 +1027,14 @@ function AppInner() {
   useEffect(() => {
     const handler = (e) => {
       const { featureCode } = e.detail || {};
-      if (featureCode) handleOpsSelectFeature(featureCode);
+      if (!featureCode) return;
+      // COMP-PLAN-LOOK-1 fix r1: an event asks to OPEN the entry, so it selects idempotently (handleSelect toggles off).
+      const item = items.find((i) => itemFeatureCode(i) === featureCode);
+      if (item) { setSelectedItemId(item.id); onContextSelect({ type: 'item', id: item.id }); }
     };
     window.addEventListener('compose:select-feature', handler);
     return () => window.removeEventListener('compose:select-feature', handler);
-  }, [handleOpsSelectFeature]);
+  }, [items, onContextSelect]);
 
   // COMP-OBS-LOOPS — REST callbacks for the right panel.
   // The panel calls these; server broadcasts `openLoopsUpdate` which the WS
