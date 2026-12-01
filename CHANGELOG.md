@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **COMP-PLAN-RECORD-BUILD-1 (COMP-LIVE-PLAN-EDIT-1 piece 1): the plan record.** A plan (one chain of steps, the smart-memory-ops `## DAG` step model: step, depends_on, state, artifact, repo) is an append-only change log at `.compose/data/work-plans/<slug>.jsonl`, folded on every read (contract `contracts/work-plan.schema.json`; `lib/work-plan.js`; CLI `lib/work-plan-cli.js create|change|show|list --root <workspace>`). Ops: create, import, add_step, remove_step, set_depends_on, set_state, hold, release. A writer sends the version it read and a stale one is refused; a cycle (named), an unknown step, removing a running or done step, and a corrupt plan file are refused and write nothing. Settings `work_plan.table_import` (`reimport` default, `frozen`) and `work_plan.state_aliases` (default LANDED done, DISPATCHED running, PARKED held) in `.compose/compose.json`.
+
 ## [0.7.3] - 2026-11-24
 
 - **Release summary.** First npm release since 0.7.2. It needs `@smartmemory/stratum` `^0.7.4` and `@smartmemory/stratum-ui` `^0.1.1`, which bring the `models` command (`compose build` reads its model catalog from it) and the Stratum tab. Everything listed below this line ships in it.

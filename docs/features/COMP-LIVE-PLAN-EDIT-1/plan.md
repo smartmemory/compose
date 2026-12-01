@@ -24,6 +24,7 @@ Owner 2026-11-29 (verbatim): "this ties into dynamic workflows too though, compo
 
 - (existing) `lib/build.js` build DAG and ready pump; `ROADMAP.md`; `docs/features/<ID>/`.
 - (new) plan store, change-record log and its contract file under `contracts/` (no data shapes in prose here).
+- (new, 2026-12-01, COMP-PLAN-RECORD-BUILD-1, piece 1) `contracts/work-plan.schema.json` (plan, step, change record), `lib/work-plan.js` (store, fold, rules: the one door) and `lib/work-plan-cli.js` (create, change, show, list). Importer for the hand `## DAG` tables: smart-memory-ops `claude/scripts/plan_dag.py import`.
 
 ## Acceptance criteria (frozen real-use notes; build is done when these pass)
 

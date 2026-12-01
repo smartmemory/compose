@@ -1,0 +1,227 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://regression.io/compose/work-plan.schema.json",
+  "title": "Work plan record (COMP-LIVE-PLAN-EDIT-1, piece 1: COMP-PLAN-RECORD-BUILD-1)",
+  "description": "One plan = one chain of steps, stored as an append-only change log at <root>/.compose/data/work-plans/<slug>.jsonl and folded into the plan on every read (no cache). The step model is smart-memory-ops claude/scripts/plan_dag.py's `## DAG` row: step | depends_on | state | artifact | repo. Slug rule: the plan id with every `/` replaced by `__` (a plan id never contains `__`). Every write goes through lib/work-plan.js (CLI: lib/work-plan-cli.js). A writer sends the version it read (`base_version`); a stale one is refused and nothing is written.",
+  "definitions": {
+    "planId": {
+      "type": "string",
+      "description": "`<unit>/<name>`, e.g. DEMO-PLAN-1/chain or HITL-COMPONENT-1/cut. Segments start with a letter or digit; `__` is not allowed (it is the slug separator).",
+      "pattern": "^(?!.*__)[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$",
+      "maxLength": 200
+    },
+    "stepName": {
+      "type": "string",
+      "description": "plan_dag step name: no `|`, `,` or line break, no surrounding spaces.",
+      "pattern": "^[^\\s|,](?:[^|,\\n\\r]*[^\\s|,])?$",
+      "maxLength": 200
+    },
+    "stateText": {
+      "type": "string",
+      "description": "The state cell as written. plan_dag words: RUNNING | READY | WAITING ON <step>[,<step>] | DONE | HELD <reason of 10+ chars> (FAILED as plan_dag_run writes it). Imported tables may carry free text; its kind comes from the leading word and work_plan.state_aliases.",
+      "minLength": 1,
+      "pattern": "^[^|\\n\\r]+$"
+    },
+    "stateKind": {
+      "type": "string",
+      "enum": ["done", "running", "ready", "waiting", "held", "failed", "other"]
+    },
+    "step": {
+      "type": "object",
+      "description": "A step as written by a tool: plan_dag's five fields plus an optional note per dependency.",
+      "additionalProperties": false,
+      "required": ["step", "depends_on", "state"],
+      "properties": {
+        "step": { "$ref": "#/definitions/stepName" },
+        "depends_on": { "type": "array", "items": { "$ref": "#/definitions/stepName" }, "uniqueItems": true },
+        "depends_on_notes": {
+          "type": "object",
+          "description": "Per-dependency note, keyed by the dependency's step name (the `(met)` in `OPS-NOTIFY-SPOOL-1 (met)`). Every key is in depends_on.",
+          "additionalProperties": { "type": "string", "minLength": 1 }
+        },
+        "state": { "$ref": "#/definitions/stateText" },
+        "artifact": { "type": "string" },
+        "repo": { "type": "string" }
+      }
+    },
+    "stepView": {
+      "description": "A step as the reader returns it: the written fields plus the derived state_kind, and held_from while a `hold` change holds it (the state text `release` brings back).",
+      "allOf": [{ "$ref": "#/definitions/stepFields" }],
+      "required": ["step", "depends_on", "state", "state_kind"]
+    },
+    "stepFields": {
+      "type": "object",
+      "properties": {
+        "step": { "$ref": "#/definitions/stepName" },
+        "depends_on": { "type": "array", "items": { "$ref": "#/definitions/stepName" } },
+        "depends_on_notes": { "type": "object", "additionalProperties": { "type": "string" } },
+        "state": { "$ref": "#/definitions/stateText" },
+        "state_kind": { "$ref": "#/definitions/stateKind" },
+        "artifact": { "type": "string" },
+        "repo": { "type": "string" },
+        "held_from": { "$ref": "#/definitions/stateText" }
+      }
+    },
+    "source": {
+      "type": "object",
+      "description": "Where an imported plan came from: the file (relative to the workspace root), the 1-based line of the table's header row, and the sha256 of the file bytes.",
+      "additionalProperties": false,
+      "required": ["file", "line", "sha256"],
+      "properties": {
+        "file": { "type": "string", "minLength": 1 },
+        "line": { "type": "integer", "minimum": 1 },
+        "sha256": { "type": "string", "pattern": "^[0-9a-f]{64}$" }
+      }
+    },
+    "requestBase": {
+      "type": "object",
+      "required": ["op", "plan_id", "by"],
+      "properties": {
+        "op": { "enum": ["create", "import", "add_step", "remove_step", "set_depends_on", "set_state", "hold", "release"] },
+        "plan_id": { "$ref": "#/definitions/planId" },
+        "base_version": { "type": "integer", "minimum": 0, "description": "The plan version the writer read. Required for every op but create (absent or 0) and import (optional: an import is a whole-table replacement whose base is the table's sha256)." },
+        "by": { "type": "string", "minLength": 1, "description": "Who makes the change (session or tool name; `s1-chat for owner`)." },
+        "reason": { "type": "string", "minLength": 1 },
+        "owner_quote": { "type": "string", "minLength": 1, "description": "The owner's words, verbatim, when the change is his." }
+      }
+    },
+    "op_create": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "plan_id", "by", "steps"],
+      "properties": {
+        "op": { "const": "create" }, "plan_id": {}, "base_version": { "const": 0 }, "by": {}, "reason": {}, "owner_quote": {},
+        "unit": { "type": "string", "minLength": 1 },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/step" } }
+      }
+    },
+    "op_import": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "plan_id", "by", "steps", "source"],
+      "properties": {
+        "op": { "const": "import" }, "plan_id": {}, "base_version": {}, "by": {}, "reason": {}, "owner_quote": {},
+        "unit": { "type": "string", "minLength": 1 },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/step" } },
+        "source": { "$ref": "#/definitions/source" }
+      }
+    },
+    "op_add_step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "plan_id", "base_version", "by", "step"],
+      "properties": {
+        "op": { "const": "add_step" }, "plan_id": {}, "base_version": {}, "by": {}, "reason": {}, "owner_quote": {},
+        "step": { "$ref": "#/definitions/step" }
+      }
+    },
+    "op_remove_step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "plan_id", "base_version", "by", "reason", "step"],
+      "properties": {
+        "op": { "const": "remove_step" }, "plan_id": {}, "base_version": {}, "by": {}, "reason": {}, "owner_quote": {},
+        "step": { "$ref": "#/definitions/stepName" }
+      }
+    },
+    "op_set_depends_on": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "plan_id", "base_version", "by", "reason", "changes"],
+      "properties": {
+        "op": { "const": "set_depends_on" }, "plan_id": {}, "base_version": {}, "by": {}, "reason": {}, "owner_quote": {},
+        "changes": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["step", "depends_on"],
+            "properties": {
+              "step": { "$ref": "#/definitions/stepName" },
+              "depends_on": { "type": "array", "items": { "$ref": "#/definitions/stepName" }, "uniqueItems": true },
+              "depends_on_notes": { "type": "object", "additionalProperties": { "type": "string", "minLength": 1 } }
+            }
+          }
+        }
+      }
+    },
+    "op_set_state": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "plan_id", "base_version", "by", "step", "state"],
+      "properties": {
+        "op": { "const": "set_state" }, "plan_id": {}, "base_version": {}, "by": {}, "reason": {}, "owner_quote": {},
+        "step": { "$ref": "#/definitions/stepName" },
+        "state": { "$ref": "#/definitions/stateText" }
+      }
+    },
+    "op_hold": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "plan_id", "base_version", "by", "reason", "steps"],
+      "properties": {
+        "op": { "const": "hold" }, "plan_id": {}, "base_version": {}, "by": {}, "owner_quote": {},
+        "reason": { "type": "string", "minLength": 10, "description": "Becomes the state text `HELD <reason>` (plan_dag: 10+ chars)." },
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/stepName" }, "uniqueItems": true }
+      }
+    },
+    "op_release": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "plan_id", "base_version", "by", "steps"],
+      "properties": {
+        "op": { "const": "release" }, "plan_id": {}, "base_version": {}, "by": {}, "reason": {}, "owner_quote": {},
+        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/stepName" }, "uniqueItems": true }
+      }
+    },
+    "changeRecord": {
+      "description": "One stored line: the accepted request plus what the store stamped. base_version is the version the change was applied on (always present in storage), version = base_version + 1, effect holds the before/after of what moved (set_state: {step, from, to}; set_depends_on: {changes: [{step, before, after}]}; remove_step: {removed: <the step as it was>}; hold: {held: [{step, from}]}; release: {released: [{step, from, to}]}; add_step: {added: <step>}; create/import: {steps: n, added, removed, changed, warnings}).",
+      "type": "object",
+      "required": ["op", "plan_id", "base_version", "version", "by", "ts", "summary", "effect"],
+      "properties": {
+        "version": { "type": "integer", "minimum": 1 },
+        "ts": { "type": "string", "format": "date-time" },
+        "summary": { "type": "string" },
+        "effect": { "type": "object" }
+      }
+    },
+    "planView": {
+      "type": "object",
+      "description": "What the reader returns: the plan now plus its change log. order = dependency order (level, then table order); ready = steps whose dependencies are all done and whose kind is ready or waiting; blocked = steps of kind ready or waiting with a dependency not done.",
+      "required": ["plan_id", "version", "steps", "order", "ready", "blocked", "log"],
+      "properties": {
+        "plan_id": { "$ref": "#/definitions/planId" },
+        "unit": { "type": "string" },
+        "version": { "type": "integer", "minimum": 1 },
+        "source": { "$ref": "#/definitions/source" },
+        "steps": { "type": "array", "items": { "$ref": "#/definitions/stepView" } },
+        "order": { "type": "array", "items": { "$ref": "#/definitions/stepName" } },
+        "ready": { "type": "array", "items": { "$ref": "#/definitions/stepName" } },
+        "blocked": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["step", "waiting_on"],
+            "properties": { "step": { "$ref": "#/definitions/stepName" }, "waiting_on": { "type": "array", "items": { "$ref": "#/definitions/stepName" } } }
+          }
+        },
+        "log": { "type": "array", "items": { "$ref": "#/definitions/changeRecord" } }
+      }
+    },
+    "result": {
+      "type": "object",
+      "description": "One CLI result line per request. accepted = written; unchanged = nothing to write; refused = a rule said no, nothing written; invalid = the request does not match the contract.",
+      "required": ["status"],
+      "properties": {
+        "status": { "enum": ["accepted", "unchanged", "refused", "invalid"] },
+        "plan_id": { "type": "string" },
+        "version": { "type": "integer", "minimum": 0 },
+        "summary": { "type": "string" },
+        "reason": { "type": "string" },
+        "errors": { "type": "array", "items": { "type": "string" } },
+        "warnings": { "type": "array", "items": { "type": "string" } }
+      }
+    }
+  }
+}
