@@ -27,24 +27,27 @@ const rev = { value: { inReview: [], reviewMaxH: 24 }, error: null };
 const src = (over = {}) => ({ fleet: fleetOf(over), outage: OK, attention: over.attention ?? att([]), review: rev, ...(over.fleetError !== undefined ? { fleetError: over.fleetError } : {}) });
 
 describe('COUNT-ONE-1 M1: one owner count', () => {
-  it('the chip number equals WHAT and the drawer at 150 GB and at 80 GB free, the disk alert shown as its own marker', () => {
-    for (const [free, label, others] of [[150, '3 alerts', []], [80, '3 alerts · disk', ['disk']]]) {
+  // COMP-UI-DROP-FIRST-1 item 4: the chip's number is its tray's rows (`count`); the owner-ask number is `asks`, equal to WHAT and the drawer.
+  it('the owner-ask number equals WHAT and the drawer at 150 GB and at 80 GB free; the chip counts every row, disk included', () => {
+    for (const [free, label, others] of [[150, '3 alerts', []], [80, '4 alerts · disk', ['disk']]]) {
       const c = collect(src({ free }), NOW);
       const chip = chipState(c);
       const drawer = ownerAsks(QUEUE, null, NOW).n;
       const what = whatInputs({ fleet: fleetOf({ free }), now: NOW }).ownerCount;
-      assert.deepEqual([chip.count, what, drawer], [3, 3, 3], `${free} GB`);
+      assert.deepEqual([chip.asks, what, drawer], [3, 3, 3], `${free} GB`);
+      assert.equal(chip.count, c.rows.length, `${free} GB: the chip number is its rows`);
       assert.deepEqual(chip.others, others);
       assert.equal(chipLabel(chip), label);
     }
   });
-  it('critical tone still follows any critical row, and with no owner ask the label names the others', () => {
+  it('critical tone still follows any critical row, and with no owner ask the chip still counts its one row', () => {
     const c = collect(src({ queue: [], free: 80 }), NOW);
     const chip = chipState(c);
     assert.equal(chip.state, 'alerts');
-    assert.equal(chip.count, 0);
+    assert.equal(chip.asks, 0);
+    assert.equal(chip.count, 1);
     assert.equal(chip.critical, 1);
-    assert.equal(chipLabel(chip), 'Alerts: disk');
+    assert.equal(chipLabel(chip), '1 alert · disk');
   });
 });
 

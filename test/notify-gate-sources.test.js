@@ -219,8 +219,10 @@ describe('into the inbox', () => {
     const fleet = { sources: { sm_status: up({ queue: up([{ id: 'q1', by: 'ops-main', text: 'QUESTION: ship? (a) yes (b) no', age: 60 }]), sessions: up([]), df: up({ free_gb: 500 }) }) } };
     const without = chipState(collect({ ...ALL, fleet, attention: CADENCE }, NOW));
     const withGates = chipState(collect({ ...ALL, fleet, attention: CADENCE, sink: mixed().readState() }, NOW));
-    assert.equal(without.count, 1);
-    assert.equal(withGates.count, without.count);
+    // COMP-UI-DROP-FIRST-1 item 4: the owner number is `asks`; the chip's `count` is every row, so gate rows add to it.
+    assert.equal(without.asks, 1);
+    assert.equal(withGates.asks, without.asks);
+    assert.ok(withGates.count > without.count);
     assert.deepEqual(withGates.others, ['gates', 'Cadence']); // rank order: the aged gate rows sort above the ageless Cadence row
     assert.deepEqual(without.others, ['Cadence']);
   });

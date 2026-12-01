@@ -66,10 +66,14 @@ describe('<MobileApp> shell', () => {
     expect(screen.getByTestId('mobile-nav-ideas')).toBeTruthy();
   });
 
-  it('defaults to the agents tab', () => {
+  // COMP-UI-DROP-FIRST-1 item 3 (audit #76): the phone opens on Status, not the empty Agents tab.
+  it('defaults to the status tab, with Agents last in the nav', () => {
     render(<MobileApp />);
-    expect(screen.getByTestId('mobile-tab-agents')).toBeTruthy();
-    expect(screen.getByTestId('mobile-nav-agents').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('mobile-tab-status')).toBeTruthy();
+    expect(screen.getByTestId('mobile-nav-status').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.queryByTestId('mobile-tab-agents')).toBeNull();
+    const nav = screen.getAllByTestId(/^mobile-nav-/).map((b) => b.getAttribute('data-testid'));
+    expect([nav[0], nav[nav.length - 1]]).toEqual(['mobile-nav-status', 'mobile-nav-agents']);
   });
 
   it('switches to roadmap tab on nav click and updates URL', () => {

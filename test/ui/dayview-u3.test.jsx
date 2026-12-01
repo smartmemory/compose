@@ -20,7 +20,7 @@ import DayRibbon, { ASOF_LAG_MS, hitBounds } from '../../src/components/ribbon/D
 import { useRibbonFeed, RIBBON_POLL_MS } from '../../src/components/ribbon/useRibbonFeed.js';
 import { HourBars } from '../../src/components/ribbon/meter/MeterPopover.jsx';
 import InboxDrawer from '../../src/components/cockpit/notify/InboxDrawer.jsx';
-import { HeaderCounters, AgentStatusPill } from '../../src/components/cockpit/HeaderStatus.jsx';
+import { AgentStatusPill } from '../../src/components/cockpit/HeaderStatus.jsx';
 import WhatLine from '../../src/components/cockpit/what/WhatLine.jsx';
 import { formatHash } from '../../src/components/ribbon/rangeLogic.js';
 import { textWidth } from '../../src/components/ribbon/textFit.js';
@@ -284,16 +284,11 @@ describe('U3 polish (merged.md U3)', () => {
     const fills = [...document.querySelectorAll('[data-testid="day-phone-strip"] rect')].map((x) => x.style.fill).filter(Boolean);
     expect(fills.some((f) => f.includes('--rb-'))).toBe(true);
   });
-  it('M14: at 400 px the header strip shrinks and truncates (full words in the title), it never spills off the left', () => {
+  // COMP-UI-DROP-FIRST-1 item 1: the counters chip is gone; the pill keeps the shrink rule.
+  it('M14: at 400 px the header pill shrinks and truncates, it never spills off the left', () => {
     setWidth(400);
     stub();
-    const items = [{ id: 'a', status: 'in_progress' }, { id: 'b', status: 'blocked' }];
-    render(<div data-testid="strip" className="flex justify-end"><HeaderCounters items={items} gates={[]} /><AgentStatusPill /></div>);
-    const counters = screen.getByTestId('header-counters');
-    expect(counters.className).toContain('min-w-0');
-    expect(counters.className).toContain('truncate');
-    expect(counters.className).not.toContain('shrink-0');
-    expect(counters.getAttribute('title')).toMatch(/^Compose: 2 items/);
+    render(<div data-testid="strip" className="flex justify-end"><AgentStatusPill /></div>);
     const pill = screen.getByTestId('header-agent-pill');
     expect(pill.className).toContain('min-w-0');
     expect(pill.className).not.toContain('shrink-0');

@@ -33,7 +33,9 @@ describe('Home sections', () => {
     }
   });
 
-  it('Needs you shows a pending gate; click jumps via onJumpToGate, Stop agent calls onStopAgent, no fetch', () => {
+  // COMP-UI-DROP-FIRST-1 item 1: "Needs you", "In progress" and "Recently edited" are gone (Compose's own roadmap items;
+  // the Roadmap filters list them). A pending gate and an in-progress item render no Home row; Running now stays.
+  it('no Compose roadmap rows (gate, in-progress card); Stop agent calls onStopAgent, no fetch', () => {
     const onJumpToGate = vi.fn();
     const onStopAgent = vi.fn();
     const sections = deriveHomeSections({
@@ -42,11 +44,11 @@ describe('Home sections', () => {
       spawnedAgents: [{ agentId: 'ag1', status: 'running', task: 'x' }],
     });
     render(<HomeSections sections={sections} onJumpToGate={onJumpToGate} onStopAgent={onStopAgent} />);
-    fireEvent.click(screen.getByTestId('home-gate-row'));
-    expect(onJumpToGate).toHaveBeenCalledWith('g1');
+    expect(screen.queryByTestId('home-gate-row')).toBeNull();
+    expect(screen.queryByTestId('home-in-progress-card')).toBeNull();
+    expect(screen.queryByText('Needs you')).toBeNull();
     fireEvent.click(screen.getByTestId('home-agent-stop'));
     expect(onStopAgent).toHaveBeenCalledWith('ag1');
-    expect(screen.getAllByTestId('home-in-progress-card').length).toBe(1);
     expect(global.fetch).not.toHaveBeenCalled();
   });
 });

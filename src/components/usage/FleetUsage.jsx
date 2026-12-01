@@ -14,8 +14,7 @@ import { useFleet } from '../../lib/fleetPoller.js';
 import { smPanel } from '../cockpit/fleetLogic.js';
 import SourceNote from '../cockpit/SourceNote.jsx';
 
-import { fmtPct, resetIn as resetText, RETIRED_NOTE } from '../cockpit/cost/costLogic.js';
-import CostMeter from '../cockpit/cost/CostMeter.jsx';
+import { fmtPct, resetIn as resetText, RETIRED_NOTE, apiCreditText } from '../cockpit/cost/costLogic.js';
 import useApiCredit from '../cockpit/cost/useApiCredit.js';
 
 /** The seats re-read while this scope is open, as Home's glance does (HOME_SEATS_POLL_MS). */
@@ -91,16 +90,9 @@ export default function FleetUsage({ client, now }) {
   return (
     <div className="flex flex-col gap-4" data-testid="usage-fleet">
       <SourceNote source="Fleet" state={fleet} />
-      <CostMeter
-        seats={Array.isArray(src?.value?.seats) ? allRows : null}
-        seatsError={seatError}
-        loading={seats.loading}
-        spend={fleet.loading && !fleet.data ? null : { ceiling, spend }}
-        spendLoading={fleet.loading}
-        asOf={src?.value?.generated_at ?? null}
-        credit={credit}
-        now={now}
-      />
+      {/* COMP-UI-DROP-FIRST-1 item 2: the seats-and-money meter card that sat here repeated the seat table and the two
+          spend panels below word for word (audit #71). One copy stays; the meter's one extra line, API credit, moves here. */}
+      <span className="text-[11px] text-muted-foreground" data-testid="usage-fleet-api-credit">{apiCreditText(credit)}</span>
       <div className="grid gap-2 md:grid-cols-2">
         <Panel title="Fleet spend today" testId="usage-fleet-ceiling">
           {ceiling.down

@@ -54,8 +54,6 @@ describe('Project home', () => {
     expect(onNavigate).toHaveBeenLastCalledWith('pipeline');
     fireEvent.click(screen.getByTestId('home-agent-link'));
     expect(onNavigate).toHaveBeenLastCalledWith('sessions');
-    fireEvent.click(screen.getByTestId('home-error-row'));
-    expect(onNavigate).toHaveBeenLastCalledWith('sessions');
   });
   it('a recent build opens its feature when Compose holds it, else the Past builds view', () => {
     const onNavigate = vi.fn();
@@ -68,11 +66,11 @@ describe('Project home', () => {
     fireEvent.click(screen.getByTestId('home-build-history-row'));
     expect(onNavigate).toHaveBeenLastCalledWith('build-history');
   });
-  it('degrade: a gate row with no jump handler is text with a reason, never a dead button', () => {
+  // COMP-UI-DROP-FIRST-1 item 1: Home has no gate or error rows any more ("Needs you" listed Compose's own roadmap).
+  it('Home renders no gate row and no Needs you section', () => {
     render(<HomeSections sections={sections} />);
-    const row = screen.getByTestId('home-gate-row');
-    expect(row.tagName).toBe('DIV');
-    expect(row.getAttribute('title')).toMatch(/No gate view/);
+    expect(screen.queryByTestId('home-gate-row')).toBeNull();
+    expect(screen.queryByText('Needs you')).toBeNull();
   });
 });
 

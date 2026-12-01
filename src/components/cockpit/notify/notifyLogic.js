@@ -291,17 +291,19 @@ export function attentionList(collected) {
 
 /**
  * `all-clear` (every source answered, no rows) | `alerts` | `unknown` (no rows, a source is down).
- * COUNT-ONE-1 review M1: `count` is the owner-ask rows only, the same n WHAT and the NOW drawer show; the other alert kinds
- * (context, disk, outage, attention, review) are `others` (their words), shown beside the number and in the tone, never added to it.
+ * COMP-UI-DROP-FIRST-1 item 4 (audit #13, notes N1/N5): `count` is every open row, the rows the chip's own tray lists, so the
+ * chip says "23 alerts" when its tray has 23 rows (it said "1 alert" over 23 rows). The owner-ask number (COUNT-ONE-1) is
+ * `asks`, shown in ONE place: Day's WHAT line and the NOW drawer. `others` names the non-ask kinds beside the number.
  */
 export function chipState(collected) {
   const critical = collected.rows.filter((r) => r.severity === 'critical').length;
-  const count = collected.rows.filter((r) => OWNER_KINDS.has(r.kind)).length;
+  const count = collected.rows.length;
+  const asks = collected.rows.filter((r) => OWNER_KINDS.has(r.kind)).length;
   const others = [...new Set(collected.rows.filter((r) => !OWNER_KINDS.has(r.kind)).map((r) => OTHER_WORD[r.kind] ?? r.kind))];
   const unavailable = collected.unknown.length;
-  if (collected.rows.length > 0) return { state: 'alerts', count, critical, unavailable, others };
-  if (unavailable > 0) return { state: 'unknown', count: 0, critical: 0, unavailable, others: [] };
-  return { state: 'all-clear', count: 0, critical: 0, unavailable: 0, others: [] };
+  if (collected.rows.length > 0) return { state: 'alerts', count, asks, critical, unavailable, others };
+  if (unavailable > 0) return { state: 'unknown', count: 0, asks: 0, critical: 0, unavailable, others: [] };
+  return { state: 'all-clear', count: 0, asks: 0, critical: 0, unavailable: 0, others: [] };
 }
 
 export function chipLabel(cs) {
