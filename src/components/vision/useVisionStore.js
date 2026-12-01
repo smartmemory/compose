@@ -260,7 +260,6 @@ export const useVisionStore = create((set, get) => {
           },
           setGateEvent: (v) => set({ gateEvent: v }),
           setRecentChanges: (updater) => set(s => ({ recentChanges: typeof updater === 'function' ? updater(s.recentChanges) : updater })),
-          setUICommand: (v) => set({ uiCommand: v }),
           setAgentActivity: (updater) => set(s => ({ agentActivity: typeof updater === 'function' ? updater(s.agentActivity) : updater })),
           setAgentErrors: (updater) => {
             set(s => {
@@ -362,7 +361,6 @@ export const useVisionStore = create((set, get) => {
     items: [],
     connections: [],
     connected: false,
-    uiCommand: null,
     recentChanges: EMPTY_CHANGES,
     agentActivity: [],
     agentErrors: [],
@@ -423,7 +421,6 @@ export const useVisionStore = create((set, get) => {
     chatUndo: null,            // one level: { file, index, yaml, appliedYaml, dirty, scope } captured by Apply
 
     // Actions
-    clearUICommand: () => set({ uiCommand: null }),
 
     setSelectedBranches: (featureCode, pair) => set(s => ({
       selectedBranches: { ...s.selectedBranches, [featureCode]: pair },

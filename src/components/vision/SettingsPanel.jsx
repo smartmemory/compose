@@ -91,6 +91,9 @@ export default function SettingsPanel({ settings, onSettingsChange, onReset, vie
     }
   }, [onReset, confirm]);
 
+  // COMP-UI-AUDIT-FIXES-1 (F12): the early return sits after every hook. It used to sit above
+  // the useCallbacks, so a first render with settings=null and a later one with settings
+  // ran a different number of hooks and React threw ("Rendered more hooks than during the previous render").
   if (!settings) {
     return <div className="p-6 text-sm text-muted-foreground">Loading settings...</div>;
   }

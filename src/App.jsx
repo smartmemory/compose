@@ -8,6 +8,7 @@ import ViewTabs, { ViewSubTabs, ProjectSubTabs, RoomBreadcrumb, RoomPaneSwitcher
 import DayView from './components/ribbon/DayView.jsx';
 import { parseHash as parseRibbonHash, isRibbonHash } from './components/ribbon/rangeLogic.js';
 import { parseUrl, buildUrl, sameUrlState } from '../lib/url-state.js';
+import { itemTrack } from './lib/itemTrack.js';
 import { itemFeatureCode, featureCodeResolves, resolveFeatureContext, filterFeatureCode, focusReducer, parseStoredFocus, FOCUS_STORAGE_KEY } from './components/cockpit/focusedFeature.js';
 import StratumView from './components/cockpit/StratumView.jsx';
 import CadenceView from './components/cockpit/CadenceView.jsx';
@@ -555,7 +556,7 @@ function AppInner() {
 
   // ── Vision store (absorbed from VisionTracker) ──────────────────────────
   const {
-    items, connections, connected, uiCommand, clearUICommand, recentChanges,
+    items, connections, connected, recentChanges,
     createItem, updateItem, deleteItem, createConnection, deleteConnection,
     agentActivity, agentErrors, spawnedAgents, agentRelays, sessionState, registerSnapshotProvider,
     gates, gateEvent, resolveGate,
@@ -567,7 +568,7 @@ function AppInner() {
     statusSnapshots, setStatusSnapshot,
   } = useVisionStore(useShallow(s => ({
     items: s.items, connections: s.connections, connected: s.connected,
-    uiCommand: s.uiCommand, clearUICommand: s.clearUICommand, recentChanges: s.recentChanges,
+    recentChanges: s.recentChanges,
     createItem: s.createItem, updateItem: s.updateItem, deleteItem: s.deleteItem,
     createConnection: s.createConnection, deleteConnection: s.deleteConnection,
     agentActivity: s.agentActivity, agentErrors: s.agentErrors, spawnedAgents: s.spawnedAgents, agentRelays: s.agentRelays,
@@ -772,7 +773,7 @@ function AppInner() {
 
   // ── Navigation ──────────────────────────────────────────────────────────
   // activeView is the flat leaf view key; the rooms and sub-tabs are derived from it
-  // (`locateView`). An unknown key is ignored with one WARNING (server `visionUI` commands,
+  // (`locateView`). An unknown key is ignored with one WARNING (stored navigation, deep links,
   // EntityLink), never a "View not found" page.
   const handleViewChange = useCallback((requested) => {
     const view = canonicalView(requested); // a retired key (`docs`) goes to its replacement
@@ -877,15 +878,6 @@ function AppInner() {
     }
   }, [activeView, availability, handleViewChange]);
 
-  // ── UI commands from server ─────────────────────────────────────────────
-  useEffect(() => {
-    if (!uiCommand) return;
-    if (uiCommand.view) handleViewChange(uiCommand.view);
-    if (uiCommand.phase !== undefined) setSelectedPhase(uiCommand.phase);
-    if (uiCommand.select !== undefined) handleSelect(uiCommand.select);
-    clearUICommand();
-  }, [uiCommand, clearUICommand]); // eslint-disable-line react-hooks/exhaustive-deps
-
   // ── Keyboard shortcuts ──────────────────────────────────────────────────
   useEffect(() => {
     const isInputFocused = () =>
@@ -904,10 +896,7 @@ function AppInner() {
     let result = items;
     if (selectedPhase) result = result.filter(i => i.phase === selectedPhase);
     if (selectedTrack) {
-      result = result.filter(i => {
-        const match = (i.description || '').match(/Track:\s*(\w+)/i);
-        return match && match[1].toLowerCase() === selectedTrack;
-      });
+      result = result.filter(i => itemTrack(i) === selectedTrack);
     }
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
@@ -1045,10 +1034,8 @@ function AppInner() {
   const handleOpsSelectFeature = useCallback((featureCode) => {
     if (!featureCode) return;
     const item = items.find(i =>
-      i.lifecycle?.featureCode === featureCode ||
-      i.featureCode === featureCode ||
-      i.feature_code === featureCode ||
-      i.title?.includes(featureCode)
+      // COMP-UI-AUDIT-FIXES-1 (row 24): stored code only, no title substring match.
+      itemFeatureCode(i) === featureCode
     );
     if (item) handleSelect(item.id);
   }, [items, handleSelect]);
@@ -1361,17 +1348,16 @@ function AppInner() {
   const ensureItemVisible = useCallback((itemId) => {
     const item = items.find(i => i.id === itemId);
     if (!item) return;
-    const trackMatch = (item.description || '').match(/Track:\s*(\w+)/i);
-    const itemTrack = trackMatch ? trackMatch[1].toLowerCase() : null;
+    const trackOfItem = itemTrack(item);
     // If selectedTrack is filtering out this item, clear it
-    if (selectedTrack && itemTrack && selectedTrack !== itemTrack) {
+    if (selectedTrack && trackOfItem && selectedTrack !== trackOfItem) {
       setSelectedTrack(null);
     }
     // If visibleTracks is set and doesn't include this item's track, add it
-    if (itemTrack && visibleTracks && !visibleTracks.has(itemTrack)) {
+    if (trackOfItem && visibleTracks && !visibleTracks.has(trackOfItem)) {
       setVisibleTracks(prev => {
         const next = new Set(prev);
-        next.add(itemTrack);
+        next.add(trackOfItem);
         return next;
       });
     }

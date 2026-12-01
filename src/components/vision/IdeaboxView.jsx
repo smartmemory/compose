@@ -12,7 +12,7 @@
  */
 
 import React, { useState, useMemo, useCallback } from 'react';
-import { Lightbulb, Filter, Search, ChevronDown, ChevronRight, RefreshCw, LayoutGrid, Grid2X2, MessageSquare, Send } from 'lucide-react';
+import { Lightbulb, Filter, Search, ChevronDown, ChevronRight, RefreshCw, LayoutGrid, Grid2X2, MessageSquare, Send, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import { Badge } from '@/components/ui/badge.jsx';
 import { Button } from '@/components/ui/button.jsx';
@@ -430,6 +430,70 @@ function GraveyardSection({ killed, onResurrect, onSelect }) {
 }
 
 // ---------------------------------------------------------------------------
+// NewIdeaForm (COMP-UI-AUDIT-FIXES-1, F6): the desktop way to capture an idea.
+// Same route as the phone's Capture sheet: POST /api/ideabox/ideas via the store's addIdea.
+// addIdea throws on a refused request, so the error stays on screen and the text is kept.
+// ---------------------------------------------------------------------------
+
+function NewIdeaForm({ onAdd, onClose }) {
+  const [title, setTitle] = useState('');
+  const [description, setDescription] = useState('');
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+
+  const submit = async (e) => {
+    e.preventDefault();
+    const t = title.trim();
+    if (!t || saving) return;
+    setSaving(true);
+    setError(null);
+    try {
+      await onAdd({ title: t, description: description.trim(), source: 'ui' });
+      onClose();
+    } catch (err) {
+      setError(err?.message || 'Could not save the idea.');
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  return (
+    <form
+      onSubmit={submit}
+      onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}
+      className="mt-2 flex flex-col gap-1.5 rounded border border-border p-2"
+      data-testid="new-idea-form"
+      aria-label="New idea"
+    >
+      <input
+        autoFocus
+        type="text"
+        value={title}
+        onChange={(e) => setTitle(e.target.value)}
+        placeholder="Idea title"
+        aria-label="Idea title"
+        className="text-xs bg-background text-foreground px-2 py-1 rounded border border-input"
+      />
+      <textarea
+        value={description}
+        onChange={(e) => setDescription(e.target.value)}
+        placeholder="Why it matters (optional)"
+        aria-label="Idea description"
+        rows={2}
+        className="text-xs bg-background text-foreground px-2 py-1 rounded border border-input resize-y"
+      />
+      {error && <p role="alert" className="text-[11px] text-destructive">{error}</p>}
+      <div className="flex items-center gap-2 justify-end">
+        <Button type="button" size="sm" variant="ghost" className="h-6 text-[11px]" onClick={onClose}>Cancel</Button>
+        <Button type="submit" size="sm" className="h-6 text-[11px]" disabled={!title.trim() || saving}>
+          {saving ? 'Saving…' : 'Add idea'}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
+// ---------------------------------------------------------------------------
 // IdeaboxView
 // ---------------------------------------------------------------------------
 
@@ -437,8 +501,9 @@ export default function IdeaboxView() {
   const {
     ideas, killed, loading, error, selectedIdeaId, filters,
     hydrate, setPriority, killIdea, resurrectIdea,
-    setSelectedIdea, updateFilters, addDiscussion, updateIdea,
+    setSelectedIdea, updateFilters, addDiscussion, updateIdea, addIdea,
   } = useIdeaboxStore();
+  const [newIdeaOpen, setNewIdeaOpen] = useState(false);
 
   const [triageOpen, setTriageOpen] = useState(false);
   const [promoteIdea, setPromoteIdea] = useState(null); // idea to promote
@@ -604,12 +669,23 @@ export default function IdeaboxView() {
               size="sm"
               variant="outline"
               className="h-6 text-[10px] gap-1"
+              onClick={() => setNewIdeaOpen(true)}
+              data-testid="new-idea-button"
+            >
+              <Plus className="w-3 h-3" /> New idea
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              className="h-6 text-[10px] gap-1"
               onClick={() => setTriageOpen(true)}
               disabled={digest.untriaged === 0}
             >
               Triage ({digest.untriaged})
             </Button>
           </div>
+
+          {newIdeaOpen && <NewIdeaForm onAdd={addIdea} onClose={() => setNewIdeaOpen(false)} />}
 
           {/* Digest */}
           <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
@@ -714,8 +790,8 @@ export default function IdeaboxView() {
             <div className="flex flex-col items-center justify-center py-16 text-center gap-2">
               <Lightbulb className="w-8 h-8 text-muted-foreground/30" />
               <p className="text-sm text-muted-foreground">No ideas yet.</p>
-              <p className="text-[11px] text-muted-foreground/60">
-                Use the CLI: <span className="font-mono">compose idea "Your idea title"</span>
+              <p className="text-[11px] text-muted-foreground">
+                Use <span className="font-medium">New idea</span> above, or the CLI: <span className="font-mono">compose idea "Your idea title"</span>
               </p>
             </div>
           )}

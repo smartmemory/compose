@@ -27,7 +27,7 @@ function mockFetch(wiki, { fleet = null } = {}) {
 async function renderApp(search) {
   window.history.pushState({}, '', `/${search}`);
   const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
-  useVisionStore.setState({ items: [ITEM], uiCommand: null });
+  useVisionStore.setState({ items: [ITEM] });
   const { default: App } = await import('../../src/App.jsx');
   // Mounted as src/main.jsx mounts it: inside the WorkspaceProvider, whose settled read (here `{}`, no id) the Wiki check waits on.
   return render(<WorkspaceProvider><App /></WorkspaceProvider>);
@@ -75,8 +75,9 @@ describe('App: the Sessions pane follows its own view', () => {
     mockFetch({ available: true, workspace: 'wiki-eng', frameBase: 'http://127.0.0.1:1' }, { fleet: FLEET });
     await renderApp('?view=wiki&pane=ledger');
     await waitFor(() => expect(window.location.search).toContain('view=wiki'));
-    const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
-    await act(async () => { useVisionStore.setState({ uiCommand: { view: 'sessions' } }); });
+    // Navigate the way a user does (the visionUI command path was removed, COMP-UI-AUDIT-FIXES-1 row 14).
+    fireEvent.click(await screen.findByTestId('room-tab-fleet'));
+    fireEvent.click(await screen.findByTestId('sub-tab-sessions'));
     await waitFor(() => expect(window.location.search).toContain('view=sessions'));
     expect(window.location.search).toContain('pane=fleet');
     expect(window.location.search).not.toContain('pane=ledger');

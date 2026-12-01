@@ -44,13 +44,13 @@ export default function ContextItemDetail({ itemId, onSelect, onClose, onOpenFil
   const {
     items, connections, gates, updateItem, deleteItem,
     createConnection, deleteConnection, resolveGate,
-    activeBuild, sessions, agentErrors,
+    activeBuild, agentErrors,
   } = useVisionStore(useShallow(s => ({
     items: s.items, connections: s.connections, gates: s.gates,
     updateItem: s.updateItem, deleteItem: s.deleteItem,
     createConnection: s.createConnection, deleteConnection: s.deleteConnection,
     resolveGate: s.resolveGate, activeBuild: s.activeBuild,
-    sessions: s.sessions, agentErrors: s.agentErrors,
+    agentErrors: s.agentErrors,
   })));
 
   const readOnly = !!external;
@@ -204,7 +204,7 @@ export default function ContextItemDetail({ itemId, onSelect, onClose, onOpenFil
           <ContextPipelineDots item={item} activeBuild={activeBuild} />
         )}
         {effectiveTab === 'sessions' && (
-          <ContextSessionsTable featureCode={featureCode} sessions={sessions} items={items} />
+          <ContextSessionsTable featureCode={featureCode} />
         )}
         {effectiveTab === 'errors' && (
           <ContextErrorLog featureCode={featureCode} errors={agentErrors} items={items} />

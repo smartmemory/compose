@@ -1,6 +1,6 @@
 /**
  * COMPOSE-DOCS-RETIRE-1: the Docs view is retired, the Library room is the wiki. Every way into
- * `docs` (deep link, stored view, settings default, visionUI command) lands on Library > Wiki.
+ * `docs` (deep link, stored view, settings default) lands on Library > Wiki.
  * The pure mapping rows run everywhere, the App-level rows need the linked wiki package.
  */
 import React from 'react';
@@ -93,7 +93,7 @@ describe.skipIf(!linked)('App: every way into docs lands on Library > Wiki', () 
     expect(screen.queryByText(/View not found/i), label).toBeNull();
   }
 
-  it('?view=docs, stored view=docs and a visionUI docs command (one row table)', async () => {
+  it('?view=docs and stored view=docs (one row table)', async () => {
     const rows = [
       { entry: '?view=docs', setup: () => window.history.pushState({}, '', '/?view=docs') },
       { entry: 'stored compose:activeView=docs', setup: () => sessionStorage.setItem('compose:activeView', 'docs') },
@@ -106,12 +106,6 @@ describe.skipIf(!linked)('App: every way into docs lands on Library > Wiki', () 
       await expectLibraryWiki(r.entry);
     }
 
-    cleanup(); localStorage.clear(); sessionStorage.clear(); window.history.pushState({}, '', '/');
-    mockFetch();
-    await renderApp();
-    await screen.findByTestId('day-view');
-    const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
-    await act(async () => { useVisionStore.setState({ uiCommand: { view: 'docs' } }); });
-    await expectLibraryWiki('visionUI docs command');
+    // The visionUI command path is gone (COMP-UI-AUDIT-FIXES-1 row 14: nothing sends it since cc07cd7b).
   }, 90000);
 });

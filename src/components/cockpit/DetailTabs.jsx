@@ -47,6 +47,7 @@ export default function DetailTabs({ activeTab = 'overview', onTabChange, errorC
             className={[
               'flex items-center gap-1 px-2 h-full text-[10px] uppercase tracking-wider font-medium transition-colors',
               'border-b-2 -mb-px',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
               isActive
                 ? 'border-accent text-accent'
                 : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',

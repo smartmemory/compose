@@ -43,7 +43,9 @@ export default function EventTimeline({ featureCode, itemId, onSelectItem }) {
         const featureGates = itemId
           ? (gates || []).filter(g => g.itemId === itemId)
           : gates || [];
-        const events = assembleTimeline(data.sessions || [], featureGates, { id: itemId });
+        // The item carries its recorded phase history (row 20, COMP-UI-AUDIT-FIXES-1).
+        const item = (useVisionStore.getState().items || []).find(i => i.id === itemId) || { id: itemId };
+        const events = assembleTimeline(data.sessions || [], featureGates, item);
         setHydrated(events);
       })
       .catch(() => {

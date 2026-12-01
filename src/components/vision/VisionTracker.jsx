@@ -28,7 +28,7 @@ import { popoutView } from './popoutViews.js';
 
 export default function VisionTracker({ onContextSelect, sidebarOpen = true, onToggleSidebar }) {
   const {
-    items, connections, connected, uiCommand, clearUICommand, recentChanges,
+    items, connections, connected, recentChanges,
     createItem, updateItem, deleteItem, createConnection, deleteConnection,
     agentActivity, agentErrors, sessionState, registerSnapshotProvider,
     gates, gateEvent, resolveGate,
@@ -77,14 +77,6 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
     }
   }, [settings]);
 
-  // UI commands from server
-  useEffect(() => {
-    if (!uiCommand) return;
-    if (uiCommand.view) setActiveView(popoutView(uiCommand.view));
-    if (uiCommand.phase !== undefined) setSelectedPhase(uiCommand.phase);
-    if (uiCommand.select !== undefined) setSelectedItemId(uiCommand.select);
-    clearUICommand();
-  }, [uiCommand, clearUICommand]);
 
   // COMP-UI-5: Global keyboard shortcuts (Cmd+K, Cmd+N, comma)
   useEffect(() => {

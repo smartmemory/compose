@@ -29,10 +29,11 @@ describe('COMP-LIFECYCLE-BACKFILL UI provenance', () => {
   });
 
   it('mutes the historical backfilled dot, not the live terminal', () => {
-    render(<ContextPipelineDots item={{ featureCode: 'BF-1', phaseHistory: [
-      { phase: 'design', origin: 'backfill', confidence: 0.9 },
-      { phase: 'complete_backfilled', origin: 'live', confidence: 1.0 },
-    ] }} activeBuild={null} />);
+    // The stored shape (COMP-UI-AUDIT-FIXES-1 row 19): lifecycle.phaseHistory with lifecycle phase names.
+    render(<ContextPipelineDots item={{ lifecycle: { featureCode: 'BF-1', phaseHistory: [
+      { phase: 'explore_design', to: 'explore_design', origin: 'backfill', confidence: 0.9 },
+      { phase: 'complete_backfilled', to: 'complete_backfilled', origin: 'live', confidence: 1.0 },
+    ] } }} activeBuild={null} />);
     const dot = screen.getByTitle('Design').querySelector('div');
     expect(dot?.className).toContain('opacity-50');
     fireEvent.click(screen.getByTitle('Design'));

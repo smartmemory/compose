@@ -1,3 +1,4 @@
+import { itemFeatureCode } from '../cockpit/focusedFeature.js';
 import React, { useState, useMemo, useCallback, useContext } from 'react';
 import { cn } from '@/lib/utils.js';
 import { Badge } from '@/components/ui/badge.jsx';
@@ -188,11 +189,8 @@ export default function TreeView({ items, connections, selectedItemId, onSelect,
 
     // COMP-UX-2a: Feature focus filter
     if (focusActive && featureCode) {
-      result = result.filter(i =>
-        i.featureCode === featureCode ||
-        i.lifecycle?.featureCode === featureCode ||
-        (i.title || '').includes(featureCode)
-      );
+      // COMP-UI-AUDIT-FIXES-1 (row 24): stored code only, no title substring match.
+      result = result.filter(i => itemFeatureCode(i) === featureCode);
     }
 
     return result;

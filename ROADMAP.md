@@ -1840,3 +1840,46 @@ OWNER DECISION D-0024 (2026-11-02, ops ledger `66c3049a018b`): the wiki moves to
 | # | Feature | Description | Status |
 |---|---------|-------------|--------|
 | 1 | COMP-LIVE-PLAN-EDIT-1 | Change a running work plan: the plan (a DAG of steps) is filed in Compose, and every change to a live plan is filed in Compose as a logged record: add a step, remove a step not yet started, reorder, re-point a step (brief, model, seat, environment), hold and release, stop a running step. Cadence picks the next ready step from the plan; Stratum or the land tool runs it. Owner 2026-11-29: "we should also be able to dynamically modify the process DAG as it runs if needed", then "ok so compose, no need to do more research". Compose also creates workflows on the fly and hands them to Stratum to run (owner: "this ties into dynamic workflows too though, compose should be able to create them on the fly (stratum outputs I imagine)"). Source: ops unit OPS-LIVE-EDITABLE-WORK-DAG-1. Build held under the owner's Compose hold (until the demo, bug fixes and hardening land). | PLANNED |
+## COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24) — IN_PROGRESS
+
+Source: smart-memory-ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row numbers `W<n>`) and `report-ux.md` (finding ids `UX-<id>`). The batch row fixes the 3 blockers, 4 dead controls and 7 broken contracts (owner "yes" 2026-11-24). The rest are filed here and not chased. Wiring rows 1, 3, 5, 6 and 26 get their error toast from COMP-APICALL-ERRORS-1 (`apiCall` notifies centrally), and rows 2, 4 and 7 are fixed there, so they are not filed again.
+
+| # | Feature | Description | Status |
+|---|---------|-------------|--------|
+| 1 | COMP-UI-AUDIT-FIXES-1 | Batch: tab focus ring (UX-X1), desktop New idea (UX-F6), Settings hook order (UX-F12), dead Canvas and three dead websocket branches (W8, W14-16), pipeline dots, timeline, Sessions tab, track, focus filter, graph overlays and phone save on their stored contracts (W19, W20, W22-25, W29), dev proxy follows PORT. Report: smart-memory-ops units/COMP-UI-AUDIT-FIXES-1/report-build.md | IN_PROGRESS |
+| 2 | COMP-UI-AUDIT-W9-1 | Bug: build refresh and the 5 s build poll have no `r.ok` check and `.catch(() => {})` (`App.jsx`, `VisionTracker.jsx`, `useVisionStore.js`), and the server maps a corrupt `active-build.json` to `{state:null}`, so a server error shows a running build as no build. | PLANNED |
+| 3 | COMP-UI-AUDIT-W10-1 | Bug: the header theme toggle PATCHes `/api/settings` with `.catch(() => {})`, so a failed save is silent and other devices keep the old theme. | PLANNED |
+| 4 | COMP-UI-AUDIT-W11-1 | Bug: Colleague panel Repair posts `/api/ideabox/render` with `.catch(() => {})` and never shows the result. | PLANNED |
+| 5 | COMP-UI-AUDIT-W12-1 | Bug: Ops strip and step detail set the iteration budget from the body with no `r.ok` check, so a 400 `{error}` becomes the budget. | PLANNED |
+| 6 | COMP-UI-AUDIT-W13-1 | Bug: pipeline editor Clear chat wipes local messages without checking the DELETE result, so a refused clear comes back on reload. | PLANNED |
+| 7 | COMP-UI-AUDIT-W17-1 | Bug: the Recorded Completion badge reads `r.json()` with no `r.ok` check and shows "No recorded completion." when the read failed. | PLANNED |
+| 8 | COMP-UI-AUDIT-W18-1 | Bug: the item detail Sessions list sets `[]` on a read error, which looks the same as no sessions. | PLANNED |
+| 9 | COMP-UI-AUDIT-W27-1 | Bug: Ideabox triage Priority, Kill and Promote use `try/finally` with no `catch`, so a refused action is an unhandled rejection with no message. | PLANNED |
+| 10 | COMP-UI-AUDIT-W28-1 | Bug: QA scope shows "No feature found" for every `found:false`, including the server's `no workspace root` and `featureCode required` errors. | PLANNED |
+| 11 | COMP-UI-AUDIT-W21-1 | Bug: the Day ribbon mark Reverse fallback navigates to `fleet`, which is not a view key, so the click does nothing when the inbox drawer is not mounted. | PLANNED |
+| 12 | COMP-UI-AUDIT-W30-1 | Orphan route: `POST /api/agent/gc` has no caller. Wire a cleanup control or remove it. | PLANNED |
+| 13 | COMP-UI-AUDIT-W31-1 | Orphan route: `GET /api/agents` has no caller (the UI uses `/api/agents/tree`). | PLANNED |
+| 14 | COMP-UI-AUDIT-W32-1 | Orphan routes: `POST /api/canvas/open`, `/scroll`, `/close` have no UI since the dead `Canvas.jsx` was removed (COMP-UI-AUDIT-FIXES-1). Decide: show agent-opened files somewhere, or remove the routes. | PLANNED |
+| 15 | COMP-UI-AUDIT-W33-1 | Orphan routes: `GET /api/features/scan` and `POST /api/features/seed` have no caller, so only a restart re-scans features. | PLANNED |
+| 16 | COMP-UI-AUDIT-W34-1 | Orphan route: `GET /api/pipeline/templates/:id/spec` has no caller, so a template cannot be previewed. | PLANNED |
+| 17 | COMP-UI-AUDIT-W35-1 | Orphan route: `GET /api/status` has no caller (the UI uses `/api/health`). | PLANNED |
+| 18 | COMP-UI-AUDIT-W36-1 | Orphan routes: `POST /api/stratum/bind` and `/api/stratum/audit/:itemId` have no caller. | PLANNED |
+| 19 | COMP-UI-AUDIT-W37-1 | Orphan routes: the `/api/stratum/flows` and `/gates/.../approve\|reject\|revise` API sits unused beside `/api/stratum-ui/*`, a second way to approve one gate. Remove or document. | PLANNED |
+| 20 | COMP-UI-AUDIT-W38-1 | Orphan routes: `lifecycle/skip` and `lifecycle/branch-lineage` have no UI, CLI or MCP caller. | PLANNED |
+| 21 | COMP-UI-AUDIT-W39-1 | Orphan route: `GET /api/vision/summary` has no caller. | PLANNED |
+| 22 | COMP-UI-AUDIT-W40-1 | Orphan route: `GET /api/evidence/:id` has no caller, so the evidence chip cannot open a receipt. | PLANNED |
+| 23 | COMP-UI-AUDIT-UX-X2-1 | UX: one view has several names (Dashboard / Project home, Items / List, Pipeline / Live build, Pipeline Editor / Flow editor, Ideabox / Ideas). One label per key across tabs, palette and mobile. | PLANNED |
+| 24 | COMP-UI-AUDIT-UX-X3-1 | UX: helper text at `text-muted-foreground/30..60` falls under 4.5:1 (token-computed). Floor it or add a passing token. | PLANNED |
+| 25 | COMP-UI-AUDIT-UX-X4-1 | UX: mobile bottom nav sets `aria-pressed` on `role="tab"` buttons. Use `aria-selected`. | PLANNED |
+| 26 | COMP-UI-AUDIT-UX-F1-1 | UX: Day ribbon lane segments are SVG rects with mouse-only tooltips. Make them focusable or give lanes a list view. | PLANNED |
+| 27 | COMP-UI-AUDIT-UX-F2-1 | UX: Day lane empty phrases "nothing in this window" and "not recorded in this window" differ by one word but mean different things. | PLANNED |
+| 28 | COMP-UI-AUDIT-UX-F3-1 | UX: Project home empty state shows the terminal command at about 3.3:1 and does not say how it differs from the button. | PLANNED |
+| 29 | COMP-UI-AUDIT-UX-F4-1 | UX: "No items yet." on Project home where the product says features. | PLANNED |
+| 30 | COMP-UI-AUDIT-UX-F5-1 | UX: Ideas shows "No ideas yet" when a filter hid existing ideas, and Matrix mode has no empty state. | PLANNED |
+| 31 | COMP-UI-AUDIT-UX-F7-1 | UX: the Graph toggle tooltip names the internal field `mapsTo`. | PLANNED |
+| 32 | COMP-UI-AUDIT-UX-F8-1 | UX: Builds shows "No past builds yet" when a feature filter hides them, and uses the internal word "killed". | PLANNED |
+| 33 | COMP-UI-AUDIT-UX-F9-1 | UX: Gates "Show all N resolved gates" shows at most 50, and the empty state does not say what a gate is. | PLANNED |
+| 34 | COMP-UI-AUDIT-UX-F10-1 | UX: a `?view=cadence` link where the package is absent gets the unknown-view handling, not a "not installed here" screen. | PLANNED |
+| 35 | COMP-UI-AUDIT-UX-F11-1 | UX: Wiki shows "grouping by feature aspect is not built yet" as a UI string. Hide the control until it works. | PLANNED |
+| 36 | COMP-UI-AUDIT-UX-F13-1 | UX: mobile Status says "Fleet status is not available on this host." with no next step. | PLANNED |
+| 37 | COMP-UI-AUDIT-UX-F14-1 | UX: mobile Status cards look tappable but have no actions. | PLANNED |

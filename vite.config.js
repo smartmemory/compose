@@ -13,6 +13,8 @@ const stratumUi = resolveStratumUi()
 const wikiComponents = resolveWikiComponentsDir()
 // COMPOSE-CADENCE-TAB-1: `@cadence/ui` is the Cadence checkout's ui package, same rule (`__CADENCE_UI__`).
 const cadenceUi = resolveCadenceUiDir()
+// The API server's port: PORT, else 4001 (server/index.js `process.env.PORT || 4001`).
+const apiPort = Number(process.env.PORT) || 4001
 
 export default defineConfig({
   plugins: [react()],
@@ -51,12 +53,14 @@ export default defineConfig({
     // on absolute paths, so a bare `**/.worktrees/**` would also blind a dev server started inside a worktree to its own
     // sources. test/vite-watch.test.js pins the list.
     watch: { ignored: ['**/node_modules/**', '**/dist/**', '**/.compose/**', '**/docs/**', `${__dirname}/.worktrees/**`] },
+    // The API port follows PORT, as server/index.js and server/supervisor.js do (COMP-UI-AUDIT-FIXES-1):
+    // a hardcoded 4001 sent a second dev server's calls to the owner's live API.
     proxy: {
-      '/api': 'http://127.0.0.1:4001',
-      '/ops-status': 'http://127.0.0.1:4001',
-      // Only proxy file-watcher and vision WS — agent connects directly to port 4002
-      '/ws/files': { target: 'ws://127.0.0.1:4001', ws: true },
-      '/ws/vision': { target: 'ws://127.0.0.1:4001', ws: true },
+      '/api': `http://127.0.0.1:${apiPort}`,
+      '/ops-status': `http://127.0.0.1:${apiPort}`,
+      // Only proxy file-watcher and vision WS — agent connects directly to AGENT_PORT (4002)
+      '/ws/files': { target: `ws://127.0.0.1:${apiPort}`, ws: true },
+      '/ws/vision': { target: `ws://127.0.0.1:${apiPort}`, ws: true },
     },
   },
   build: {
