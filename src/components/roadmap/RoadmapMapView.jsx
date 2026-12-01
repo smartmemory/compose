@@ -109,6 +109,29 @@ export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas }) 
 
 const NO_FILTER = { flag: '', q: '' };
 
+/**
+ * Entries of the text roadmap the loader could not read (COMP-ROADMAP-RECORDS-LOADER-1): one line with the count and the
+ * reasons, opening to the list (line, reason, id, text). Never hidden: shown with 0 too, so "nothing dropped" is visible.
+ */
+export function NotParsedLine({ notParsed }) {
+  if (!notParsed) return null;
+  const reasons = Object.entries(notParsed.by_reason ?? {}).map(([r, n]) => `${r} ${n}`).join(', ');
+  return (
+    <details className="px-3 py-1 border-b border-border text-[11px] text-muted-foreground" data-not-parsed={notParsed.count}>
+      <summary className="cursor-pointer select-none">
+        not parsed ({notParsed.count}){reasons ? `: ${reasons}` : ''}
+      </summary>
+      <ul className="mt-1 max-h-48 overflow-auto font-mono text-[10px]" data-not-parsed-list="">
+        {(notParsed.items ?? []).map((r) => (
+          <li key={`${r.line}:${r.reason}`} className="truncate" title={r.text ?? ''}>
+            line {r.line} · {r.reason} · {r.id ?? '(no id)'}{r.text ? ` · ${r.text}` : ''}
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 export default function RoadmapMapView() {
   const [sort, setSort] = useState('file');
   const { levels, open, more, setFilter } = useRoadmapLevels(sort);
@@ -202,6 +225,7 @@ export default function RoadmapMapView() {
           {Object.entries(SORT_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
       </div>
+      <NotParsedLine notParsed={root?.not_parsed} />
       <div className={cn(GRID, 'px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground border-b border-border')}>
         <span className="pl-5">id, title</span><span>status</span><span>below / verdict</span><span className="text-right">open</span><span>drift</span><span className="text-right">ideas</span>
       </div>

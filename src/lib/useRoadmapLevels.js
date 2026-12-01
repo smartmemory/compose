@@ -27,7 +27,8 @@ export function useRoadmapLevels(sort = 'file') {
       if (g !== gen.current || n !== seq.current[key]) return;
       setLevels((prev) => {
         const old = offset > 0 ? prev[key]?.children ?? [] : [];
-        return { ...prev, [key]: { children: old.concat(body.children), total: body.total, next_offset: body.next_offset, loading: false, error: null } };
+        return { ...prev, [key]: { children: old.concat(body.children), total: body.total, next_offset: body.next_offset, loading: false, error: null,
+          not_parsed: body.not_parsed ?? null } }; // COMP-ROADMAP-RECORDS-LOADER-1: block level only
       });
     } catch (e) {
       if (g !== gen.current || n !== seq.current[key]) return;

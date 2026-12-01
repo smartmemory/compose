@@ -8,32 +8,65 @@
  * A new route file, not an extension: no `/api/roadmap*` route existed, and the nearest template
  * (`server/unit-index-routes.js`) reads unit stamp files, a different source with its own cache and lane filter.
  *
- * The records file is the setting `roadmap.records` in `<project>/.compose/compose.json` (a path relative to the
- * project root, or absolute); with no setting it is the test roadmap fixture (TEST_RECORDS_FILE).
+ * The records file (COMP-ROADMAP-RECORDS-LOADER-1): when the project names its roadmap (`paths.roadmap` in
+ * `<project>/.compose/compose.json`) the live loader (lib/roadmap-live-records.js) builds `roadmap.records` (default
+ * `.compose/data/roadmap-records.json`) from it on demand; else `roadmap.records` is read as it is; else, only under a
+ * test runner or with no project root, the test roadmap fixture (TEST_RECORDS_FILE); else the read is a 404 naming the
+ * missing setting. The block level carries `not_parsed` (entries the loader could not read, with line and reason).
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { homedir } from 'node:os';
 import { TEST_RECORDS_FILE, FEATURE_FLAGS } from '../lib/roadmap-map.js';
 import { loadScreenSources, readScreenLevel, readBlockIdeas, localSourcePath, SORTS, MAX_QUERY } from '../lib/roadmap-screen-read.js';
+import { liveRecordsConfig, ensureLiveRecords } from '../lib/roadmap-live-records.js';
 
 export const ROADMAP_MAP_ROUTE = '/api/roadmap/map';
 export const ROADMAP_IDEAS_ROUTE = '/api/roadmap/map/ideas';
 export const ROADMAP_UNITS_ROUTE = '/api/roadmap/map/units';
 const ID_RE = /^[A-Za-z0-9._-]{1,120}$/;
 
-/** The records file for a project root: `roadmap.records` in .compose/compose.json, else the test fixture. */
-export function resolveRecordsPath(root, { warn = console.warn } = {}) {
+/** True under a test runner (node --test, vitest, NODE_ENV=test): the only place the fixture is a default. */
+export const underTestRunner = () => Boolean(process.env.NODE_TEST_CONTEXT || process.env.VITEST || process.env.NODE_ENV === 'test');
+
+/** A missing roadmap setting: the routes answer 404 with this message. */
+export class NoRoadmapError extends Error {}
+
+/**
+ * The records file to read for a project root (see the file header): `{ path, live }`. A live project's file is
+ * rebuilt here when stale (`ensure`, injectable for tests).
+ */
+export function resolveRoadmapRecords(root, { warn = console.warn, ensure = ensureLiveRecords } = {}) {
+  const live = liveRecordsConfig(root, { warn });
+  if (live) return { path: ensure(live, { warn }).path, live: true };
+  return { path: resolveRecordsPath(root, { warn }), live: false };
+}
+
+/** The records file of a project with no live roadmap: `roadmap.records`, else the test fixture (tests, no root only). */
+export function resolveRecordsPath(root, { warn = console.warn, testFallback = underTestRunner() || !root } = {}) {
   const cfgPath = root ? join(root, '.compose', 'compose.json') : null;
   if (cfgPath && existsSync(cfgPath)) {
     try {
       const rec = JSON.parse(readFileSync(cfgPath, 'utf8'))?.roadmap?.records;
       if (typeof rec === 'string' && rec) return isAbsolute(rec) ? rec : join(root, rec);
     } catch (e) {
-      warn(`WARNING roadmap map: ${cfgPath} unreadable (${e.message}); using the test roadmap`);
+      warn(`WARNING roadmap map: ${cfgPath} unreadable (${e.message}); no records setting read`);
     }
   }
-  return TEST_RECORDS_FILE;
+  if (testFallback) return TEST_RECORDS_FILE;
+  throw new NoRoadmapError(`roadmap map: no roadmap configured for ${root}: set paths.roadmap (the text roadmap) or roadmap.records in .compose/compose.json`);
+}
+
+/** Entries the loader could not read: `{count, by_reason, items: [{id, line, reason, text}]}` from the records file. */
+export function notParsedOf(meta = {}) {
+  const items = Array.isArray(meta.not_parsed) ? meta.not_parsed
+    // test-slice fixtures written before COMP-ROADMAP-RECORDS-LOADER-1: rejects plus the dropped duplicate copies
+    : [...(meta.rejects ?? []).map((r) => ({ id: r.id, line: r.line, reason: r.reason, text: r.heading ?? null })),
+      ...(meta.hand_fixes ?? []).filter((f) => f.kind === 'duplicate-id').map((f) => ({ id: f.id, line: f.line, reason: 'duplicate-id', text: f.text }))]
+      .sort((a, b) => a.line - b.line);
+  const by_reason = {};
+  for (const r of items) by_reason[r.reason] = (by_reason[r.reason] ?? 0) + 1;
+  return { count: items.length, by_reason, items };
 }
 
 /**
@@ -102,7 +135,7 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
   if (remote) return false;
   let cached = null; // { path, mtimeMs, src }
   function sources() {
-    const path = resolveRecordsPath(getRoot(), { warn });
+    const { path } = resolveRoadmapRecords(getRoot(), { warn });
     const mtimeMs = statSync(path).mtimeMs;
     if (!cached || cached.path !== path || cached.mtimeMs !== mtimeMs) cached = { path, mtimeMs, src: loadScreenSources(path, { warn, workspaceRoot: resolveWorkspaceRoot(getRoot(), { warn }) }) };
     return cached;
@@ -120,10 +153,12 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
     try {
       const c = sources();
       res.set('cache-control', 'no-store');
-      res.json({ records_file: c.path, ...readScreenLevel(c.src, { block, feature, flag, q, sort, offset, limit }) });
+      const level = readScreenLevel(c.src, { block, feature, flag, q, sort, offset, limit });
+      c.notParsed ??= notParsedOf(c.src.map.meta);
+      res.json({ records_file: c.path, ...level, ...(level.level === 'block' ? { not_parsed: c.notParsed } : {}) });
     } catch (e) {
       const msg = String(e?.message ?? e);
-      res.status(/^roadmap (map|screen):/.test(msg) ? 400 : 500).json({ error: msg });
+      res.status(e instanceof NoRoadmapError ? 404 : /^roadmap (map|screen):/.test(msg) ? 400 : 500).json({ error: msg });
     }
   });
 
@@ -135,7 +170,7 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
       res.set('cache-control', 'no-store');
       res.json({ records_file: c.path, count: Object.keys(c.links.units).length, units: c.links.units, records: c.links.records });
     } catch (e) {
-      res.status(500).json({ error: String(e?.message ?? e) });
+      res.status(e instanceof NoRoadmapError ? 404 : 500).json({ error: String(e?.message ?? e) });
     }
   });
 
@@ -148,7 +183,7 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
       res.set('cache-control', 'no-store');
       res.json(out);
     } catch (e) {
-      res.status(500).json({ error: String(e?.message ?? e) });
+      res.status(e instanceof NoRoadmapError ? 404 : 500).json({ error: String(e?.message ?? e) });
     }
   });
   return true;
