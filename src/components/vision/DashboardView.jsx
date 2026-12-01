@@ -191,47 +191,6 @@ function PendingGates({ gates, allGates, items, onResolveGate }) {
   );
 }
 
-function RecentSessions({ sessions, items, onSelect }) {
-  const recent = (sessions || []).slice(-5).reverse();
-  if (recent.length === 0) {
-    return <p className="text-[11px] text-muted-foreground/50 px-1">No sessions yet.</p>;
-  }
-  return (
-    <div className="space-y-1">
-      {recent.map(s => {
-        const fc = s.featureCode || s.feature_code;
-        const featureItem = fc
-          ? items.find(i => i.featureCode === fc || i.feature_code === fc || i.lifecycle?.featureCode === fc)
-          : null;
-        const startedAt = s.startedAt || s.created_date;
-        return (
-          <div
-            key={s.id}
-            className={cn(
-              'flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted/50 transition-colors',
-              featureItem && 'cursor-pointer',
-            )}
-            onClick={() => featureItem && onSelect(featureItem.id)}
-          >
-            <Terminal className="w-3 h-3 text-muted-foreground shrink-0" />
-            <span className="text-[11px] text-foreground">{s.agent || 'agent'}</span>
-            {fc && (
-              <EntityLink kind="feature" id={fc} label={fc} className="text-[9px]" />
-            )}
-            <span className="ml-auto text-[10px] text-muted-foreground tabular-nums shrink-0">
-              {relativeTime(startedAt)}
-            </span>
-            <span className={cn(
-              'w-1.5 h-1.5 rounded-full shrink-0',
-              s.status === 'active' ? 'bg-emerald-400' : 'bg-slate-600',
-            )} />
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
 export default function DashboardView({
   items = [],
   gates = [],
@@ -441,15 +400,7 @@ export default function DashboardView({
         <PendingGates gates={pendingGates} allGates={gates} items={items} onResolveGate={onResolveGate} />
       </div>
 
-      {/* D. Recent Sessions */}
-      <div>
-        <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
-          Compose agent sessions
-        </span>
-        <div className="mt-2">
-          <RecentSessions sessions={sessions} items={items} onSelect={onSelect} />
-        </div>
-      </div>
+      {/* COMP-UI-DROP-FIRST-1 item 3 (audit #54): no "Compose agent sessions" box; it only ever said "No sessions yet". */}
       </div>
 
       {/* E. Event Timeline Panel (COMP-UX-11) */}
@@ -500,16 +451,6 @@ export default function DashboardView({
         onNavigate={onNavigate}
       />
 
-      {!featureCode && (
-        <section data-testid="home-sessions">
-          <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
-            Compose agent sessions
-          </span>
-          <div className="mt-2">
-            <RecentSessions sessions={sessions} items={homeItems} onSelect={onSelect} />
-          </div>
-        </section>
-      )}
     </div>
   );
 }

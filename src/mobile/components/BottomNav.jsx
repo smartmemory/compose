@@ -1,11 +1,12 @@
 import React from 'react';
 
 const ITEMS = [
-  { id: 'agents', label: 'Agents', icon: '◇' },
+  // COMP-UI-DROP-FIRST-1 item 3 (audit #76): Status first (the phone opens there), Agents last.
+  { id: 'status', label: 'Status', icon: '◉' },
   { id: 'roadmap', label: 'Roadmap', icon: '⚡' },
   { id: 'builds', label: 'Builds', icon: '⏵' },
   { id: 'ideas', label: 'Ideas', icon: '✦' },
-  { id: 'status', label: 'Status', icon: '◉' },
+  { id: 'agents', label: 'Agents', icon: '◇' },
 ];
 
 /**

@@ -18,8 +18,9 @@ import { useRoadmapItems } from './hooks/useRoadmapItems.js';
 import useMonitorEvents from './hooks/useMonitorEvents.js';
 import './mobile.css';
 
-const TABS = ['agents', 'roadmap', 'builds', 'ideas', 'status'];
-const DEFAULT_TAB = 'agents';
+// COMP-UI-DROP-FIRST-1 item 3 (audit #76): the phone opens on Status; Agents (empty: no agents, no session) is the last tab.
+const TABS = ['status', 'roadmap', 'builds', 'ideas', 'agents'];
+const DEFAULT_TAB = 'status';
 const TOKEN_STORAGE_KEY = 'compose:mobile:sensitiveToken';
 
 function readTabFromPathname(pathname) {

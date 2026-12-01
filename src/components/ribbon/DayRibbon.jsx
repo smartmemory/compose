@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  alertTip, axisTicks, causePhrase, clientToSvgX, clock, dayLaneState, etaAt, etaWord, fmtDur, gapWord, isLive, isPaused, layoutLanes, resetTicks, seatShort,
+  alertTip, axisTicks, causePhrase, clientToSvgX, clock, dayLaneState, etaAt, etaWord, fmtDur, isLive, isPaused, layoutLanes, resetTicks, seatShort,
   tipText, toMs, when, windowTitle, xOf,
 } from './ribbonLayout.js';
 import { clusterMarks, MIN_DRAG_MS } from './rangeLogic.js';
@@ -205,7 +205,6 @@ export default function DayRibbon({
   const drawn = new Set(); // every legend key this render draws (M9)
   const history = data?.history || {};
   const covered = Object.values(history).some((h) => h?.earliest && toMs(h.earliest) <= toMs(from));
-  const regions = data?.notRecorded || [];
   const bands = data?.bands || [];
   const pins = data?.pins || [];
   const alertLane = (a) => a.lane ?? a.action?.lane ?? null;
@@ -517,9 +516,6 @@ export default function DayRibbon({
   shownBands.forEach((b) => drawn.add(b.kind));
   if (ahead.ticks.length || offDraw.some((o) => o.pin.kind === 'seatReset')) drawn.add('reset');
   if (live) drawn.add('now');
-  // C2: a source-level gap (spend, expiry, a history that starts late) is words under the ribbon, never a box over the
-  // lanes. A source that failed to read is already listed by the page, so it is not repeated here.
-  const gaps = updating ? [] : regions.filter((g) => toMs(g.end) > toMs(from) && toMs(g.start) < toMs(to) && !(data?.sourceErrors || {})[String(g.source).split('.')[0]]);
   const legend = (
     <div className="legend px-3.5 pb-2 pt-1" data-testid="ribbon-legend">
       {LEGEND.filter(([k]) => drawn.has(k)).map(([k, mark, words]) => (
@@ -657,19 +653,7 @@ export default function DayRibbon({
           </label>
         </div>
       )}
-      {gaps.length > 0 && (
-        <p className="norec-line m-0 px-3.5 pb-1" data-testid="ribbon-gaps">
-          Not recorded in this window:{' '}
-          {gaps.map((g, i) => (
-            <React.Fragment key={`${g.source}-${i}`}>
-              {i > 0 && ' · '}
-              <span data-testid="region-notRecorded" data-source={g.source} data-tip={tipText({ kind: 'region', ...g })}>
-                {gapWord(g.source)}{g.why ? ` (${g.why})` : ''}
-              </span>
-            </React.Fragment>
-          ))}
-        </p>
-      )}
+      {/* COMP-UI-DROP-FIRST-1 item 3 (audit #41): the "Not recorded in this window: ..." line is gone; it never changed. */}
       {legend}
       {tip && <div className="rb-tip" role="tooltip" data-testid="ribbon-tip" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
     </div>

@@ -22,7 +22,6 @@ import { useWikiTabState } from './components/cockpit/useWikiTab.js';
 import ColleaguePanel from './components/colleague/ColleaguePanel.jsx';
 import useMayaStatus from './components/colleague/useMayaStatus.js';
 import { useIdeaboxStore } from './components/vision/useIdeaboxStore.js';
-import AgentBar from './components/cockpit/AgentBar.jsx';
 import ContextPanel from './components/cockpit/ContextPanel.jsx';
 import ContextItemDetail from './components/cockpit/ContextItemDetail.jsx';
 import { projectItemSelection } from './lib/projectItemSelection.js';
@@ -37,12 +36,6 @@ import NotifyChip from './components/cockpit/notify/NotifyChip.jsx';
 import SecurityBanner from './components/cockpit/notify/SecurityBanner.jsx';
 
 // Pure state-logic modules
-import {
-  AGENT_BAR_STATES,
-  loadAgentBarState,
-  saveAgentBarState,
-  agentBarHeightClass,
-} from './components/cockpit/agentBarState.js';
 import {
   loadSidebarOpen,
   saveSidebarOpen,
@@ -62,13 +55,11 @@ import { useVisionStore } from './components/vision/useVisionStore.js';
 import { useShallow } from 'zustand/react/shallow';
 import AttentionQueueSidebar from './components/vision/AttentionQueueSidebar.jsx';
 import StatusBand from './components/vision/StatusBand.jsx';
-import DecisionTimelineStrip from './components/vision/DecisionTimelineStrip.jsx';
 import TreeView from './components/vision/TreeView.jsx';
 import { primaryDocPath } from './components/vision/ContextFilesTab.jsx';
 import GraphView from './components/vision/GraphView.jsx';
 import GateView from './components/vision/GateView.jsx';
 import GateToast from './components/vision/GateToast.jsx';
-import ChallengeModal from './components/vision/ChallengeModal.jsx';
 import SettingsPanel from './components/vision/SettingsPanel.jsx';
 import PipelineView from './components/vision/PipelineView.jsx';
 import PipelineEditor from './components/vision/PipelineEditor.jsx';
@@ -92,7 +83,6 @@ import OpenLoopsPanel from './components/vision/OpenLoopsPanel.jsx';
 import { useDesignStore } from './components/vision/useDesignStore.js';
 import CommandPalette from './components/vision/shared/CommandPalette.jsx';
 import ItemFormDialog from './components/vision/shared/ItemFormDialog.jsx';
-import SettingsModal from './components/vision/shared/SettingsModal.jsx';
 import GateNotificationBar from './components/vision/shared/GateNotificationBar.jsx';
 import { computeBuildStateMap, computeAgentOverlay } from './components/vision/graphOpsOverlays.js';
 import { withComposeToken } from './lib/compose-api.js';
@@ -524,9 +514,6 @@ function AppInner() {
     [opsAvail, stratumAvail, cadenceAvail, wikiTab.availability],
   );
 
-  // Agent bar
-  const [agentBarState, setAgentBarStateRaw] = useState(loadAgentBarState);
-
   // Sidebar / context panel visibility
   const [sidebarOpen, setSidebarOpen] = useState(() => loadSidebarOpen(window.innerWidth < PHONE_BELOW_PX));
   const [contextOpen, setContextOpen] = useState(loadContextOpen);
@@ -669,7 +656,6 @@ function AppInner() {
     });
   }, []);
 
-  const [challengeItemId, setChallengeItemId] = useState(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   // COMP-COCKPIT-RULE-DEFAULT-1: the view another tab last left open, read when ⌘K opens (localStorage is shared, so it is live).
   const [backTo, setBackTo] = useState(null);
@@ -688,7 +674,6 @@ function AppInner() {
   const [createOpen, setCreateOpen] = useState(false);
   // COMP-COCKPIT-5: preselected type for the create dialog (empty-state CTA → 'feature').
   const [createInitialType, setCreateInitialType] = useState('task');
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [pairDeviceOpen, setPairDeviceOpen] = useState(false);
   const phoneHeader = usePhoneLayout();
   const [launchOpen, setLaunchOpen] = useState(false);       // PARITY-2: launch popover
@@ -758,7 +743,6 @@ function AppInner() {
   }, [projectRoot, handleProjectSwitch]);
 
   // ── Derived flags ───────────────────────────────────────────────────────
-  const isMaximized = agentBarState === AGENT_BAR_STATES.MAXIMIZED;
   // COMP-COCKPIT-FLEET-PROJECTS-2: the left bar's PROJECTS rows switch the project here, pick a Process lane elsewhere.
   const projectsMode = projectsModeFor(locateView(activeView)?.room);
 
@@ -880,12 +864,9 @@ function AppInner() {
 
   // ── Keyboard shortcuts ──────────────────────────────────────────────────
   useEffect(() => {
-    const isInputFocused = () =>
-      ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
     const handler = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); setPaletteOpen(v => !v); }
       if ((e.metaKey || e.ctrlKey) && e.key === 'n') { e.preventDefault(); setCreateOpen(true); }
-      if (e.key === ',' && !e.metaKey && !e.ctrlKey && !isInputFocused()) { setSettingsOpen(true); }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
@@ -1151,11 +1132,6 @@ function AppInner() {
   const resetFontSize = useCallback(() => {
     setFontSize(DEFAULT_FONT_SIZE);
     localStorage.setItem(FONT_SIZE_KEY, DEFAULT_FONT_SIZE);
-  }, []);
-
-  const setAgentBarState = useCallback((next) => {
-    setAgentBarStateRaw(next);
-    saveAgentBarState(next);
   }, []);
 
   const toggleSidebar = useCallback(() => {
@@ -1499,7 +1475,6 @@ function AppInner() {
         <div className="flex-1 min-h-0 flex flex-col">
 
           {/* Normal horizontal layout — hidden when agent bar maximized */}
-          {!isMaximized && (
             <div className="flex-1 min-h-0 flex overflow-hidden">
 
               {/* Sidebar toggle + AttentionQueueSidebar */}
@@ -1593,10 +1568,7 @@ function AppInner() {
                   source={featureCtx.source}
                   snapshot={activeFeatureCode ? (statusSnapshots?.[activeFeatureCode] ?? null) : null}
                 />
-                {/* Wave 6 region ② — Decision Timeline strip (72px sticky, top: 32px) */}
-                {activeFeatureCode && (
-                  <DecisionTimelineStrip currentFeatureCode={activeFeatureCode} />
-                )}
+                {/* COMP-UI-DROP-FIRST-1 item 3 (audit #27): the decision timeline strip is gone; it was never given events, so it never drew. */}
                 <div className="flex-1 min-h-0 flex flex-col">
                   <RoomPaneSwitcher activeView={activeView} availability={availability} onViewChange={handleViewChange} />
                   <PanelErrorBoundary>
@@ -1672,10 +1644,11 @@ function AppInner() {
                 </div>
               </main>
 
-              {/* Context panel */}
+              {/* Context panel. COMP-UI-DROP-FIRST-1 (audit #25, note N4): open only with a selection, so an empty "Select an
+                  item" column never shows (at 390 px it covered the whole Day page). */}
               <PanelErrorBoundary>
                 <ContextPanel
-                  isOpen={contextOpen}
+                  isOpen={contextOpen && Boolean(contextSelection)}
                   onToggle={toggleContext}
                   widthPx={contextWidthPx}
                   onResizePx={handleContextResizePx}
@@ -1728,7 +1701,6 @@ function AppInner() {
                 </PanelErrorBoundary>
               )}
             </div>
-          )}
 
           {/* ============================================================== */}
           {/* OPS STRIP (COMP-UX-1d)                                           */}
@@ -1737,22 +1709,7 @@ function AppInner() {
           <OpsStrip activeView={activeView} onSelectFeature={handleOpsSelectFeature} onOpenFleet={handleOpenFleet} onOpenHome={() => handleViewChange('dashboard')} />
           </PanelErrorBoundary>
 
-          {/* ============================================================== */}
-          {/* AGENT BAR                                                        */}
-          {/* ============================================================== */}
-          <PanelErrorBoundary zone="agent bar">
-          <div
-            className={[
-              'shrink-0 flex flex-col overflow-hidden',
-              isMaximized ? 'flex-1 min-h-0' : agentBarHeightClass(agentBarState),
-            ].join(' ')}
-          >
-            <AgentBar
-              barState={agentBarState}
-              onStateChange={setAgentBarState}
-            />
-          </div>
-          </PanelErrorBoundary>
+          {/* COMP-UI-DROP-FIRST-1 item 3 (audit #30): the agent bar ("Message Claude...") is gone; it sat idle (no Compose-run sessions). */}
         </div>
 
         {/* ================================================================ */}
@@ -1769,21 +1726,8 @@ function AppInner() {
         <GateNotificationBar onOpenGate={handleOpenGate} />
         </PanelErrorBoundary>
 
-        <PanelErrorBoundary zone="challenge modal">
-        {challengeItemId && (() => {
-          const challengeItem = items.find(i => i.id === challengeItemId);
-          if (!challengeItem) return null;
-          return (
-            <ChallengeModal
-              item={challengeItem}
-              items={items}
-              connections={connections}
-              onUpdate={handleUpdate}
-              onClose={() => setChallengeItemId(null)}
-            />
-          );
-        })()}
-        </PanelErrorBoundary>
+        {/* COMP-UI-DROP-FIRST-1 item 3 (audit #34): the shell's challenge dialog is gone; nothing ever opened it. The item
+            panel keeps its own (ContextItemDetail). */}
 
         <GateToast
           event={gateEvent}
@@ -1810,14 +1754,7 @@ function AppInner() {
         />
         </PanelErrorBoundary>
 
-        <PanelErrorBoundary zone="settings">
-        <SettingsModal
-          open={settingsOpen}
-          onClose={() => setSettingsOpen(false)}
-          settings={settings}
-          onSettingsChange={updateSettings}
-        />
-        </PanelErrorBoundary>
+        {/* COMP-UI-DROP-FIRST-1 item 3 (audit #35): no settings dialog on the "," key; the Settings page is the one place. */}
 
         <PairDeviceModal
           open={pairDeviceOpen}

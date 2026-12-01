@@ -127,15 +127,14 @@ const ROWS = [
     },
   },
   {
-    name: 'prehistory: dashed not-recorded regions name the source and no lane is blank',
+    name: 'prehistory: no not-recorded line under the ribbon, and no lane is blank',
     p: () => props('prehistory'),
     check: ({ root }) => {
-      // C2 (U1): the source-level gap is words under the ribbon, never a box over the lane field.
-      expect(count(root, 'region-notRecorded')).toBe(1);
-      expect(root.querySelector('svg [data-testid="region-notRecorded"]')).toBeNull();
+      // COMP-UI-DROP-FIRST-1 item 3 (audit #41): no "Not recorded in this window" line under the ribbon and no box over the
+      // lane field; each lane still says it was not recorded.
+      expect(count(root, 'region-notRecorded')).toBe(0);
+      expect(root.querySelector('[data-testid="ribbon-gaps"]')).toBeNull();
       expect(root.querySelector('svg .reg-norec')).toBeNull();
-      expect(root.querySelector('[data-testid="ribbon-gaps"] [data-testid="region-notRecorded"]').getAttribute('data-tip')).toBe('Not recorded · stamps.dispatched_at\nnot recorded: stamps begin 2026-09-01');
-      expect(root.querySelector('[data-testid="ribbon-gaps"]').textContent).toBe('Not recorded in this window: stamps.dispatched_at (not recorded: stamps begin 2026-09-01)');
       for (const n of ['2.0', 'ops']) {
         const lane = root.querySelector(`[data-testid="lane-${n}"]`);
         expect(within(lane).getByTestId('lane-empty').textContent).toBe('not recorded in this window');
