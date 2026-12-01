@@ -2,7 +2,8 @@
  * LookDetail.jsx — the hover tip and the opened panel of a block (COMP-PLAN-LOOK-1). The panel links the block to its
  * issue. Fix r1: "Open unit" is offered only when the Cadence board shows exactly that lane's row (useLookSources.beltTarget);
  * otherwise the panel itself is the unit's record (lane state, every stamp, unit folder) and says why the board cannot open
- * it. The roadmap part names the record that carries the unit (feature or task, its status, where it is written), says
+ * it. The roadmap part names the record that carries the unit (feature or task, its status, where it is written; "Roadmap
+ * entry <code>" selects the tracker item when there is one, else opens the roadmap file the record is written in), says
  * "unlinked" only when the lookup was read and names nothing, and "not checked" when the lookup could not be read.
  */
 import React, { useEffect, useRef } from 'react';
@@ -91,9 +92,11 @@ function RoadmapPart({ item, onOpenRoadmap }) {
       <div>roadmap: {where}{l.status ? ` · ${l.status}` : ''}{l.block ? ` · block ${l.block}` : ''}{l.via === 'vision' ? ' · tracker item' : ''}</div>
       {(l.featureTitle || l.title) && <div className="text-muted-foreground truncate" title={l.featureTitle || l.title}>{l.featureTitle || l.title}</div>}
       <div className="flex flex-wrap gap-2 items-center">
-        {l.vision && <button type="button" className={BTN} onClick={() => onOpenRoadmap?.(l.feature)}>Roadmap entry {l.feature}</button>}
+        {l.vision
+          ? <button type="button" className={BTN} onClick={() => onOpenRoadmap?.(l.feature)}>Roadmap entry {l.feature}</button>
+          : l.source_path && <EntityLink kind="localfile" id={l.source_path} label={`Roadmap entry ${l.feature}`} className="text-[11px]" title={`opens ${l.source} on this Mac`} />}
         {l.source && <span className="text-muted-foreground">{l.source}</span>}
-        {l.source_path && <EntityLink kind="localfile" id={l.source_path} label="open source" className="text-[11px]" />}
+        {l.vision && l.source_path && <EntityLink kind="localfile" id={l.source_path} label="open source" className="text-[11px]" />}
       </div>
     </div>
   );

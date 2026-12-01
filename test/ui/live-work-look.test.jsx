@@ -347,5 +347,9 @@ describe('LiveWork view', () => {
     expect(foot).toContain('Not read: main: 2 rows skipped (not an object) · broken: stamp file not found');
     fireEvent.click(screen.getByTestId('look-day-2026-11-30'));
     expect(screen.getByTestId('look-foot').textContent).toContain('Mon 11-30: live steps (queued, author, review) are only known for today');
+    fireEvent.click(screen.getByTestId('look-day-week'));
+    const week = screen.getByTestId('look-foot').textContent;
+    expect(week).toContain('Today: 4 still open with no stamp today');
+    expect(week).toContain('Wed 11-25 to Mon 11-30: live steps');
   });
 });

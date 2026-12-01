@@ -77,17 +77,20 @@ function Notices({ data, source, onRetry, onRetryRoadmap }) {
   );
 }
 
-/** The selected day's notes (fix r1, LOW 10): what this day can and cannot show. */
+/** The selected day's notes (fix r1, LOW 10): what this day can and cannot show. Today's note first; past days as one line. */
 export function dayNotes(data, current) {
   if (!data) return [];
   const days = current === 'week' ? data.days : data.days.filter((d) => d.date === current);
   const out = [];
-  for (const d of days) {
-    const carried = d.items.filter((i) => i.carried).length;
-    if (d.isToday && carried) out.push(`${d.label}: ${carried} still open with no stamp today, shown with their last stamp and no hour`);
-    if (!d.isToday) out.push(`${d.label}: live steps (queued, author, review) are only known for today; units that moved without landing are "worked, not landed"`);
+  const t = days.find((d) => d.isToday);
+  const carried = t ? t.items.filter((i) => i.carried).length : 0;
+  if (carried) out.push(`${t.label}: ${carried} still open with no stamp today, shown with their last stamp and no hour`);
+  const past = days.filter((d) => !d.isToday);
+  if (past.length) {
+    const which = past.length === 1 ? past[0].label : `${past[0].label} to ${past.at(-1).label}`;
+    out.push(`${which}: live steps (queued, author, review) are only known for today; units that moved without landing are "worked, not landed"`);
   }
-  return current === 'week' ? out.slice(0, 2).concat(out.length > 2 ? [`${out.length - 2} more day notes on the day tabs`] : []) : out;
+  return out;
 }
 
 function Footnote({ data, current }) {
