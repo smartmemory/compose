@@ -70,6 +70,9 @@ export function subscribeUnitIndex(fn) {
   };
 }
 
+/** Read again now (a Retry button); the shared loop and its in-flight guard are unchanged. COMP-PLAN-LOOK-1. */
+export const refreshUnitIndex = () => poll();
+
 /** Test seam: forget the last result so a fresh mount starts loading again. */
 export function resetUnitIndex() {
   inflight = false;
