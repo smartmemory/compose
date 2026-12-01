@@ -74,7 +74,7 @@ function StuckStrip({ items, data, height, ui, label }) {
   );
 }
 
-const LEGEND = [['landed', 'up'], ['author', 'up'], ['review', 'up'], ['worked', 'up'], ['queued', 'down'], ['filed', 'down'], ['unknown', 'down']];
+const LEGEND = [['landed', 'up'], ['author', 'up'], ['review', 'up'], ['fix', 'up'], ['gate', 'up'], ['worked', 'up'], ['queued', 'down'], ['filed', 'down'], ['unknown', 'down']];
 
 export default function SkylineLook({ data, day, items, ui }) {
   const ref = useRef(null);

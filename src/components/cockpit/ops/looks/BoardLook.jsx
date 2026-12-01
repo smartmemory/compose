@@ -16,16 +16,19 @@ function Card({ item, ui }) {
       onFocus={(e) => ui.hover(item, e.currentTarget)} onBlur={ui.unhover}
       className={`block w-full text-left text-[11px] truncate rounded px-1 py-px hover:bg-muted ${FOCUS}`}
     >
-      <span className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle ${item.linked ? '' : 'ring-1 ring-dashed ring-foreground/70'}`} style={{ background: LOOK_STATES[item.state].color }} />
+      <span className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle`} style={{ background: LOOK_STATES[item.state].color }} />
       {item.name}{!item.linked && <span className="text-muted-foreground"> · unlinked</span>}
     </button>
   );
 }
 
+/** Groups stay open up to this many cards in a column (it scrolls inside itself); a bigger column folds behind counts. */
+const OPEN_MAX = 60;
+
 function Groups({ items, keyOf, ui }) {
   const groups = groupItems(items, keyOf);
-  const open = items.length <= 18;
-  return groups.map(([k, list]) => (list.length === 1 && items.length <= 40
+  const open = items.length <= OPEN_MAX;
+  return groups.map(([k, list]) => (list.length === 1 && items.length <= OPEN_MAX
     ? <Card key={list[0].key} item={list[0]} ui={ui} />
     : (
       <details key={k} open={open} className="my-px">
