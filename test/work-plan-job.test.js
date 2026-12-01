@@ -1,6 +1,6 @@
 /**
  * lib/work-plan-job.js through the one door (COMP-PLAN-JOB-WRITE-1): link on READY, link on DONE refused with nothing written,
- * relaunch replaces only with the old label in reason, end marks job.ended (DONE, FAILED, back to the state before the launch),
+ * relaunch replaces only when `replaces` is the old launch's mark (COMP-PLAN-STEP-STATE-1 r3), an end ends only the same mark, end marks job.ended (DONE, FAILED, back to the state before the launch),
  * replays are unchanged, a stale base_version is refused, an import keeps the link, `list --full` shape.
  */
 import { test } from 'node:test';
@@ -37,7 +37,7 @@ const link = (r, name, j, extra = {}) => applyChange(r, {
 });
 const end = (r, name, label, state, extra = {}) => applyChange(r, {
   op: 'link_job', plan_id: P, base_version: readPlan(r, P).version, by: 'detach_job', reason: `end ${label}`, step: name,
-  end: { label, state, at: T1, ...extra },
+  end: { label, mark: `${label}:m1`, state, at: T1, ...extra },
 });
 
 test('link on READY: RUNNING, job written with from, one change record, version +1', (t) => {
@@ -70,16 +70,20 @@ test('link on a DONE or HELD step is refused and writes nothing', (t) => {
   assert.equal(step(r, 'done-one').job, undefined);
 });
 
-test('the same launch again is unchanged; a relaunch needs the old label in reason and keeps from', (t) => {
+test('the same launch again is unchanged; a relaunch needs the old launch id in replaces and keeps from', (t) => {
   const r = root(t);
   link(r, 'author', job('a-1'));
   const before = bytes(r);
   assert.equal(link(r, 'author', job('a-1')).status, 'unchanged');
   const no = link(r, 'author', job('a-1-W1'), { reason: 'relaunch' });
   assert.equal(no.status, 'refused');
-  assert.match(no.reason, /runs job a-1 \(not ended\); a relaunch names it in reason/);
+  assert.match(no.reason, /runs job a-1 launch a-1:m1 \(not ended\); a relaunch names that launch id in replaces/);
+  // COMP-PLAN-STEP-STATE-1 r3 negative controls: the old label in reason, or another launch's mark, never relinks.
+  assert.equal(link(r, 'author', job('a-1-W1'), { reason: 'reroute of a-1 to seat 3' }).status, 'refused');
+  assert.equal(link(r, 'author', job('a-1-W1'), { reason: 'reroute of a-1', replaces: 'a-1:m2' }).status, 'refused');
+  assert.equal(link(r, 'author', job('a-1', { mark: 'a-1:m2' }), { reason: 'relaunch a-1', replaces: 'other:m1' }).status, 'refused');
   assert.equal(bytes(r), before);
-  const yes = link(r, 'author', job('a-1-W1'), { reason: 'reroute of a-1 to seat 3' });
+  const yes = link(r, 'author', job('a-1-W1'), { reason: 'reroute to seat 3', replaces: 'a-1:m1' });
   assert.equal(yes.status, 'accepted');
   const s = step(r, 'author');
   assert.equal(s.job.label, 'a-1-W1');
@@ -107,7 +111,9 @@ test('end FAILED leaves running (the job\'s own end only); another label or a no
   const r = root(t);
   link(r, 'author', job('a-1'));
   const before = bytes(r);
-  assert.match(end(r, 'author', 'other', 'FAILED exit 3').reason, /runs job a-1, not other/);
+  assert.match(end(r, 'author', 'other', 'FAILED exit 3').reason, /runs job a-1 launch a-1:m1, not other launch other:m1/);
+  // COMP-PLAN-STEP-STATE-1 r3 (H2): an end of the same label but another launch (a delayed end of a replaced launch) is refused.
+  assert.match(end(r, 'author', 'a-1', 'FAILED exit 1', { mark: 'a-1:m0' }).reason, /runs job a-1 launch a-1:m1, not a-1 launch a-1:m0/);
   assert.match(end(r, 'author', 'a-1', 'WAITING ON review').reason, /ends as DONE, FAILED or the state before its launch/);
   assert.equal(bytes(r), before);
   assert.equal(end(r, 'author', 'a-1', 'FAILED exit 3: no report').status, 'accepted');
@@ -145,7 +151,7 @@ test('a stale base_version is refused and nothing is written', (t) => {
   const v = readPlan(r, P).version;
   link(r, 'author', job('a-1'));
   const before = bytes(r);
-  const res = applyChange(r, { op: 'link_job', plan_id: P, base_version: v, by: 'd', reason: 'end a-1', step: 'author', end: { label: 'a-1', state: 'DONE', at: T1 } });
+  const res = applyChange(r, { op: 'link_job', plan_id: P, base_version: v, by: 'd', reason: 'end a-1', step: 'author', end: { label: 'a-1', mark: 'a-1:m1', state: 'DONE', at: T1 } });
   assert.equal(res.status, 'refused');
   assert.match(res.reason, /plan is at version/);
   assert.equal(bytes(r), before);
@@ -157,6 +163,10 @@ test('request shape: job and end together, or a job carrying from, is invalid', 
   assert.equal(applyChange(r, { ...base, job: job('a'), end: { label: 'a', state: 'DONE', at: T1 } }).status, 'invalid');
   assert.equal(applyChange(r, { ...base, job: { ...job('a'), from: 'READY' } }).status, 'invalid');
   assert.equal(applyChange(r, { ...base }).status, 'invalid');
+  // COMP-PLAN-STEP-STATE-1 r3: an end without its launch id (or a blank one), or an end carrying replaces, is invalid.
+  assert.equal(applyChange(r, { ...base, end: { label: 'a', state: 'DONE', at: T1 } }).status, 'invalid');
+  assert.equal(applyChange(r, { ...base, end: { label: 'a', mark: '', state: 'DONE', at: T1 } }).status, 'invalid');
+  assert.equal(applyChange(r, { ...base, end: { label: 'a', mark: 'a:m1', state: 'DONE', at: T1 }, replaces: 'a:m1' }).status, 'invalid');
 });
 
 test('a table import keeps the link and the table identity ignores it', (t) => {
@@ -192,4 +202,20 @@ test('list --full: every plan view without its log, job included; plain list unc
   const io = { out: { write: (x) => { out += x; } }, err: { write: () => {} } };
   assert.equal(main(['list', '--root', r, '--json', '--full'], io), 0);
   assert.equal(JSON.parse(out)[0].steps.length, 4);
+});
+
+test('COMP-PLAN-STEP-STATE-1 r3 (H2): a delayed end of a replaced launch never ends the replacement; its own end does', (t) => {
+  const r = root(t);
+  link(r, 'author', job('a-1'));
+  assert.equal(link(r, 'author', job('a-1', { mark: 'a-1:m2' }), { reason: 'relaunch', replaces: 'a-1:m1' }).status, 'accepted');
+  const before = bytes(r);
+  const late = end(r, 'author', 'a-1', 'FAILED exit 1: no report');   // carries a-1:m1, the replaced launch
+  assert.equal(late.status, 'refused');
+  assert.equal(bytes(r), before);
+  assert.equal(step(r, 'author').state, 'RUNNING');
+  assert.equal(step(r, 'author').job.mark, 'a-1:m2');
+  assert.equal(end(r, 'author', 'a-1', 'DONE', { mark: 'a-1:m2' }).status, 'accepted');
+  // the same end again (same mark, same state) is unchanged; the replaced launch's end after it is still refused
+  assert.equal(end(r, 'author', 'a-1', 'DONE', { mark: 'a-1:m2' }).status, 'unchanged');
+  assert.equal(end(r, 'author', 'a-1', 'DONE').status, 'refused');
 });
