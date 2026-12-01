@@ -39,11 +39,11 @@ const tick = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 describe('COMP-UI-GATES-IN-DRAWER-1 fix r2', () => {
   it('G17 (H1): the item panel path (no workspace given) sends nothing while the records are project A\'s and B is open', async () => {
     setWorkspaceId('ws-B'); // B's HTTP workspace refresh landed; B's vision snapshot has not
-    const out = await useVisionStore.getState().resolveGate(G.id, 'killed', 'from A');
+    const out = await useVisionStore.getState().resolveGate(G.id, 'killed', 'from A', { workspaceId: 'ws-A' }); // r3: the panel names the project it showed
     expect(sent).toEqual([]);
-    expect(out.error).toMatch(/another project|loading/);
+    expect(out.error).toMatch(/another project/);
     setWorkspaceId('ws-A');
-    const ok = await useVisionStore.getState().resolveGate(G.id, 'approved');
+    const ok = await useVisionStore.getState().resolveGate(G.id, 'approved', undefined, { workspaceId: 'ws-A' });
     expect(sent).toEqual([{ outcome: 'approved', workspaceId: 'ws-A' }]);
     expect(ok.error).toBeUndefined();
   });
@@ -68,14 +68,14 @@ describe('COMP-UI-GATES-IN-DRAWER-1 fix r2', () => {
       if (String(url).includes('/resolve')) { sent.push(JSON.parse(init.body)); return { ok: true, status: 200, json: async () => ({ alreadyResolved: true, status: 'expired' }) }; }
       return { ok: true, status: 200, json: async () => ({ ...G, status: 'expired' }) };
     }));
-    await useVisionStore.getState().resolveGate(G.id, 'approved');
+    await useVisionStore.getState().resolveGate(G.id, 'approved', undefined, { workspaceId: 'ws-A' });
     expect(sent).toHaveLength(1);
     expect(useVisionStore.getState().gates.find((g) => g.id === G.id).status).toBe('expired');
     expect(P.gateStateFor({ gates: useVisionStore.getState().gates, gateId: G.id, scope: 'ws-A', workspaceId: 'ws-A', connected: true, recordsWorkspace: 'ws-A' }).actionable).toBe(false);
   });
 
   it('G20 (M2): an applied decision marks the gate decided at once, so a late broadcast cannot let a second send through', async () => {
-    await useVisionStore.getState().resolveGate(G.id, 'approved');
+    await useVisionStore.getState().resolveGate(G.id, 'approved', undefined, { workspaceId: 'ws-A' });
     expect(useVisionStore.getState().gates.find((g) => g.id === G.id).status).toBe('resolved');
     const st = P.gateStateFor({ gates: useVisionStore.getState().gates, gateId: G.id, scope: 'ws-A', workspaceId: 'ws-A', connected: true, recordsWorkspace: 'ws-A' });
     expect(st.actionable).toBe(false);

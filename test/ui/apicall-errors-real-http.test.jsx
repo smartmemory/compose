@@ -56,6 +56,9 @@ for (const [label, origin, expectText] of [['HTTP 500', () => base, 'server expl
 
     it('Gate Approve: toast with the reason', async () => {
       pointAt(origin());
+      // COMP-UI-GATES-IN-DRAWER-1 r3: the shown gates are a placed project's, so the click reaches the real server (before,
+      // with no records loaded, the toast was the store's own "still loading" refusal and the server was never hit).
+      useVisionStore.setState({ snapshotWorkspace: 'ws-1' });
       const resolveGate = useVisionStore.getState().resolveGate;
       render(<GateView gates={[gate]} items={[item]} onResolve={resolveGate} onSelect={() => {}} />);
       fireEvent.click(screen.getByRole('button', { name: /^approve$/i }));

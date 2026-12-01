@@ -107,7 +107,7 @@ describe('COMP-UI-GATES-IN-DRAWER-1 fix r1', () => {
     fireEvent.change(inp, { target: { value: 'x' } });
     fireEvent.keyDown(inp, { key: 'Enter' });
     fireEvent.keyDown(inp, { key: 'Enter' });
-    const other = await useVisionStore.getState().resolveGate(G.id, 'killed', 'from the item panel');
+    const other = await useVisionStore.getState().resolveGate(G.id, 'killed', 'from the item panel', { workspaceId: 'ws-A' }); // r3: openers name their project
     expect(other).toEqual({ error: 'A decision for this gate is already being sent', inFlight: true });
     await tick();
     expect(sent).toEqual([{ outcome: 'revised', comment: 'x', workspaceId: 'ws-A' }]);
