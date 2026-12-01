@@ -1,7 +1,8 @@
 /**
  * COMP-UI-GATES-IN-DRAWER-1 (#62, note G1): a pending Compose gate is approved, revised or killed from its alert drawer row,
  * and the request it sends is the one Review > Gates (GateView) sent: same URL, method and body. Both sides run through the
- * real vision store's `resolveGate`; fetch is faked at the boundary and records every request. Fixture gates only.
+ * real vision store's `resolveGate` (the drawer gets it through the navigation context, as App provides it); fetch is faked
+ * at the boundary and records every request. Fixture gates only.
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
@@ -15,6 +16,7 @@ const { useVisionStore } = await import('../../src/components/vision/useVisionSt
 const { default: GateView } = await import('../../src/components/vision/GateView.jsx');
 const { default: NotifyActions } = await import('../../src/components/cockpit/notify/NotifyActions.jsx');
 const { composeGateRows } = await import('../../src/components/cockpit/notify/gatePublishers.js');
+const { NavigationContext } = await import('../../src/lib/navigation.jsx');
 
 const GATE = {
   id: 'flow-1:design_gate:0', flowId: 'flow-1', stepId: 'design_gate', itemId: 'item-1', status: 'pending',
@@ -35,11 +37,14 @@ beforeEach(() => {
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const drawerRow = () => composeGateRows([GATE], { items: ITEMS, scope: 'ws-1' })[0];
+/** App's navigation value, the two members the drawer reads: the store's resolveGate and a gate lookup. */
+const navValue = () => ({ resolveGate: useVisionStore.getState().resolveGate, gateOf: (id) => useVisionStore.getState().gates.find((g) => g.id === id) ?? null });
+const Drawer = ({ row }) => <NavigationContext.Provider value={navValue()}><NotifyActions row={row} notify={null} /></NavigationContext.Provider>;
 
 /** Drive one outcome in a surface: approve | revise | kill, with the comment typed where it applies. */
 async function drive(surface, outcome, comment) {
   if (surface === 'drawer') {
-    render(<NotifyActions row={drawerRow()} notify={null} />);
+    render(<Drawer row={drawerRow()} />);
     if (outcome === 'approve') fireEvent.click(screen.getByTestId('gate-approve'));
     else {
       fireEvent.click(screen.getByTestId(outcome === 'revise' ? 'gate-revise' : 'gate-kill'));
@@ -78,7 +83,7 @@ describe('COMP-UI-GATES-IN-DRAWER-1: gate resolving in the alert drawer', () => 
   });
 
   it('kill needs a reason: the drawer submit is disabled until one is typed, and nothing is sent', () => {
-    render(<NotifyActions row={drawerRow()} notify={null} />);
+    render(<Drawer row={drawerRow()} />);
     fireEvent.click(screen.getByTestId('gate-kill'));
     expect(screen.getByTestId('gate-submit').disabled).toBe(true);
     fireEvent.click(screen.getByTestId('gate-submit'));
@@ -88,14 +93,14 @@ describe('COMP-UI-GATES-IN-DRAWER-1: gate resolving in the alert drawer', () => 
   it('a failed resolve says so in the row and keeps the controls', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 409, json: async () => ({ error: 'gate already resolved' }), text: async () => '' })));
     vi.spyOn(console, 'error').mockImplementation(() => {});
-    render(<NotifyActions row={drawerRow()} notify={null} />);
+    render(<Drawer row={drawerRow()} />);
     fireEvent.click(screen.getByTestId('gate-approve'));
     expect((await screen.findByTestId('gate-error')).textContent).toMatch(/Not resolved/);
     expect(screen.getByTestId('gate-approve')).toBeTruthy();
   });
 
   it('the drawer row shows the gate artifact snapshot on demand; only open Compose gate rows carry gate controls', () => {
-    render(<NotifyActions row={drawerRow()} notify={null} />);
+    render(<Drawer row={drawerRow()} />);
     expect(screen.queryByTestId('gate-artifact-body')).toBeNull();
     fireEvent.click(screen.getByTestId('gate-artifact-toggle'));
     expect(screen.getByTestId('gate-artifact-body').textContent).toMatch(/Body text/);
@@ -106,9 +111,15 @@ describe('COMP-UI-GATES-IN-DRAWER-1: gate resolving in the alert drawer', () => 
       { key: 'alert:x', kind: 'context', title: 't' },
     ];
     for (const row of others) {
-      render(<NotifyActions row={row} notify={null} />);
+      render(<Drawer row={row} />);
       expect(screen.queryByTestId('gate-controls'), row.key).toBeNull();
       cleanup();
     }
+  });
+
+  it('with no navigation provider (tests, the mobile shell) a gate row shows no gate controls and sends nothing', () => {
+    render(<NotifyActions row={drawerRow()} notify={null} />);
+    expect(screen.queryByTestId('gate-controls')).toBeNull();
+    expect(sent).toEqual([]);
   });
 });

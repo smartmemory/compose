@@ -1,19 +1,22 @@
 /**
  * GateControls.jsx — COMP-UI-GATES-IN-DRAWER-1 (#62): a pending Compose gate is resolved from its alert drawer row.
  * Approve, Revise (optional comment) and Kill (reason required) call the vision store's `resolveGate`, the one request
- * Review > Gates (GateView) sent before it was removed: POST /api/vision/gates/:id/resolve {outcome, comment}.
+ * Review > Gates (GateView) sent before it was removed: POST /api/vision/gates/:id/resolve {outcome, comment}. App hands it
+ * over through the navigation context (`resolveGate`, `gateOf`), so the notify modules never import the store; with no
+ * provider (tests, the mobile shell) there is nothing to resolve with and nothing renders.
  * The gate's artifact snapshot (captured at gate creation, never a live file) can be read inline, as GateView allowed.
  * A Stratum flow gate merged into a Compose row (`stratumRunId`) resolves the same way: Compose holds that gate.
  */
 import React from 'react';
-import { useVisionStore } from '../../vision/useVisionStore.js';
+import { useNavigation } from '../../../lib/navigation.jsx';
 import MarkdownViewer from '../../vision/shared/MarkdownViewer.jsx';
 
 const BTN = 'shrink-0 rounded border px-1.5 py-0.5 text-[11px] hover:bg-muted disabled:opacity-50';
 
 export default function GateControls({ gateId }) {
-  const gate = useVisionStore((s) => (Array.isArray(s.gates) ? s.gates.find((g) => g.id === gateId) : null) ?? null);
-  const resolveGate = useVisionStore((s) => s.resolveGate);
+  const nav = useNavigation();
+  const resolveGate = typeof nav?.resolveGate === 'function' ? nav.resolveGate : null;
+  const gate = typeof nav?.gateOf === 'function' ? nav.gateOf(gateId) : null;
   const [mode, setMode] = React.useState(null); // null | 'revise' | 'kill'
   const [comment, setComment] = React.useState('');
   const [busy, setBusy] = React.useState(false);
@@ -38,6 +41,7 @@ export default function GateControls({ gateId }) {
   };
   const toggle = (m) => { setMode((cur) => (cur === m ? null : m)); setComment(''); setError(null); };
 
+  if (!resolveGate) return null;
   return (
     <div className="flex flex-col gap-1" data-testid="gate-controls" data-gate-id={gateId}>
       <div className="flex flex-wrap items-center gap-1.5">

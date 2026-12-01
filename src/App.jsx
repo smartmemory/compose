@@ -1253,6 +1253,9 @@ function AppInner() {
     return true;
   }, [gates, openGate]);
 
+  // COMP-UI-GATES-IN-DRAWER-1: a gate by id for the drawer's gate controls (its artifact snapshot).
+  const gateOf = useCallback((id) => gates.find((g) => g.id === id) ?? null, [gates]);
+
   // COMP-COCKPIT-8: navigation context value consumed by EntityLink.
   const navigationValue = useMemo(() => ({
     openItem: handleSelect,
@@ -1264,7 +1267,9 @@ function AppInner() {
     openFlowGate,
     openFile: navigateToWiki,
     openLocalFile, // COMP-INBOX-LOCAL-FILE-LINKS-1: an absolute home-dir path opens on the Mac (POST /api/fleet/open-path)
-  }), [handleSelect, openGate, handleViewChange, openFeature, canNavigate, openRoom, openFlowGate, navigateToWiki]);
+    resolveGate, // COMP-UI-GATES-IN-DRAWER-1: the alert drawer's Approve / Revise / Kill (the store's one resolve request)
+    gateOf,
+  }), [handleSelect, openGate, handleViewChange, openFeature, canNavigate, openRoom, openFlowGate, navigateToWiki, resolveGate, gateOf]);
 
   const handleCreateConnection = useCallback(async (data) => {
     return createConnection(data);
