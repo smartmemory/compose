@@ -1,7 +1,7 @@
 /**
  * roadmapMapClient.js — the client side of GET /api/roadmap/map (COMP-ROADMAP-SCREEN-TWO-WAYS-1).
- * Both roadmap screens (Way A: the Items list on records; Way B: the Map page) read through these two calls,
- * one level and one page at a time; neither ever holds the whole tree.
+ * The roadmap Map page reads through these two calls, one level and one page at a time; it never holds the whole tree.
+ * A level can carry a filter (`flag`, `q`): the server applies both over the whole level before it pages.
  */
 import { wsFetch } from './wsFetch.js';
 
@@ -16,6 +16,14 @@ export const FLAG_SHORT = {
   'task-with-no-verdict': 'no verdict',
 };
 
+/** The flag keys in a stable order, for the filter's choices. */
+export const FLAG_KEYS = Object.keys(FLAG_SHORT);
+
+/** "1 task", "2 tasks": the count with a singular-aware noun (CHILD_WORD gives the plural, `features` or `tasks`). */
+export function countWord(n, plural) {
+  return `${n} ${n === 1 ? plural.replace(/s$/, '') : plural}`;
+}
+
 async function getJson(url) {
   const res = await wsFetch(url);
   const body = await res.json().catch(() => ({}));
@@ -24,8 +32,10 @@ async function getJson(url) {
 }
 
 /** One page of one level: no block/feature = blocks; block = its features; feature = its tasks. */
-export function fetchRoadmapLevel({ block, feature, sort = 'file', offset = 0, limit = PAGE_SIZE } = {}) {
+export function fetchRoadmapLevel({ block, feature, flag, q: text, sort = 'file', offset = 0, limit = PAGE_SIZE } = {}) {
   const q = new URLSearchParams({ sort, offset: String(offset), limit: String(limit) });
+  if (flag) q.set('flag', flag);
+  if (text && text.trim()) q.set('q', text.trim());
   if (feature) q.set('feature', feature);
   else if (block) q.set('block', block);
   return getJson(`/api/roadmap/map?${q}`);

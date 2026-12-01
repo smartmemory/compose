@@ -1,16 +1,18 @@
 /**
- * RoadmapMapView.jsx — Way B of COMP-ROADMAP-SCREEN-TWO-WAYS-1: a new roadmap page on GET /api/roadmap/map.
+ * RoadmapMapView.jsx — the roadmap map page (COMP-ROADMAP-SCREEN-TWO-WAYS-1 Way B, carried forward by COMP-ROADMAP-SCREEN-MAP-FINISH-1)
+ * on GET /api/roadmap/map.
  * One row component (MapRow) for all three levels, block, feature, task: status, counts, drift flags, and on a
  * block the idea count as one small number that opens a per-cluster count list (never a row per idea).
  * Children load when a row opens, a page at a time; the whole tree is never in the browser.
  */
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronRight, ChevronDown, Lightbulb } from 'lucide-react';
+import EntityLink from '@/components/shared/EntityLink.jsx';
 import { Badge } from '@/components/ui/badge.jsx';
 import { ScrollArea } from '@/components/ui/scroll-area.jsx';
 import { cn } from '@/lib/utils.js';
 import { useRoadmapLevels, keyOf, ROOT } from '@/lib/useRoadmapLevels.js';
-import { SORT_LABELS, FLAG_SHORT, fetchBlockIdeas } from '@/lib/roadmapMapClient.js';
+import { SORT_LABELS, FLAG_SHORT, FLAG_KEYS, countWord, fetchBlockIdeas } from '@/lib/roadmapMapClient.js';
 
 const STATUS_TONE = {
   BLOCKED: 'text-rose-400', IN_PROGRESS: 'text-blue-400', PARTIAL: 'text-sky-400', PLANNED: 'text-slate-300',
@@ -18,7 +20,7 @@ const STATUS_TONE = {
 };
 const SHORT = { PLANNED: 'PL', IN_PROGRESS: 'IP', PARTIAL: 'PA', BLOCKED: 'BL', COMPLETE: 'CO', SUPERSEDED: 'SU', PARKED: 'PK', KILLED: 'KI' };
 const CHILD_WORD = { block: 'features', feature: 'tasks' };
-const GRID = 'grid grid-cols-[minmax(0,1fr)_6.5rem_11rem_4rem_minmax(6rem,12rem)_3rem] items-center gap-2';
+const GRID = 'grid grid-cols-[minmax(0,1fr)_5.5rem_9rem_3.5rem_10rem_3rem] items-start gap-2';
 
 function IdeaList({ block }) {
   const [state, setState] = useState({ loading: true });
@@ -42,6 +44,24 @@ function IdeaList({ block }) {
   );
 }
 
+/** Where a row came from: a feature's roadmap file and line, a task's unit folder. Copyable text, plus a link when the file is on this machine. */
+export function SourceLine({ node }) {
+  const src = node.source;
+  if (!src?.file) return null;
+  const text = src.line ? `${src.file}:${src.line}` : src.file;
+  const unitIds = node.level === 'task' && node.units?.length ? node.units.join(', ') : null;
+  const copy = () => { try { navigator.clipboard?.writeText(text); } catch { /* clipboard may be refused; the text is selectable */ } };
+  return (
+    <div className="flex items-center gap-1.5 min-w-0 text-[10px] text-muted-foreground" data-source-for={node.id}>
+      <span className="select-text font-mono truncate" title={unitIds ? `unit folders: ${unitIds}` : text} data-source-text="">{text}</span>
+      <button type="button" onClick={copy} className="shrink-0 hover:text-foreground" aria-label={`copy ${text}`}>copy</button>
+      {node.source_path
+        ? <EntityLink kind="localfile" id={node.source_path} label="open" className="text-[10px]" />
+        : <span title="this file is not on this machine" data-no-local="">no local file</span>}
+    </div>
+  );
+}
+
 /** One row, every level. */
 export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas }) {
   const flags = Object.entries(node.flags ?? {});
@@ -50,21 +70,24 @@ export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas }) 
   return (
     <div className={cn(GRID, 'px-2 py-[3px] text-[12px] border-b border-border/30 hover:bg-accent/5')}
       data-map-row={node.level} data-node-id={node.id}>
-      <div className="flex items-center gap-1 min-w-0" style={{ paddingLeft: depth * 18 }}>
+      <div className="min-w-0" style={{ paddingLeft: depth * 18 }}>
+      <div className="flex items-start gap-1 min-w-0">
         <button type="button" aria-label={expanded ? 'close' : 'open'} onClick={() => canOpen && onToggle(node)}
           className={cn('w-4 h-4 shrink-0 flex items-center justify-center text-muted-foreground', !canOpen && 'invisible')}>
           {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
         </button>
         <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{node.id}</span>
-        <span className={cn('truncate', node.level === 'block' && 'font-medium')} title={node.title}>{node.title}</span>
+        <span className={cn('min-w-0 line-clamp-2 break-words', node.level === 'block' && 'font-medium')} title={node.title} data-map-title="">{node.title}</span>
         {node.not_sure && <Badge variant="outline" className="h-4 px-1 text-[9px] text-amber-400 shrink-0" title={node.not_sure}>not sure</Badge>}
+      </div>
+        {node.level !== 'block' && <div className="pl-5"><SourceLine node={node} /></div>}
       </div>
       <span className={cn('text-[11px]', STATUS_TONE[node.status])}>{node.status.toLowerCase().replace('_', ' ')}</span>
       <span className="text-[11px] text-muted-foreground truncate" title={byStatus.map(([s, n]) => `${s} ${n}`).join(', ')}>
-        {node.level === 'task' ? (node.verdict ?? 'no verdict') : `${node.children} ${CHILD_WORD[node.level]}${byStatus.length ? ': ' : ''}${byStatus.slice(0, 3).map(([s, n]) => `${SHORT[s] ?? s} ${n}`).join(' ')}`}
+        {node.level === 'task' ? (node.verdict ?? 'no verdict') : `${countWord(node.children, CHILD_WORD[node.level])}${byStatus.length ? ': ' : ''}${byStatus.slice(0, 3).map(([s, n]) => `${SHORT[s] ?? s} ${n}`).join(' ')}`}
       </span>
       <span className="text-[11px] tabular-nums text-muted-foreground text-right">{node.open_tasks ? `${node.open_tasks} open` : ''}</span>
-      <span className="flex gap-1 min-w-0 overflow-hidden">
+      <span className="flex flex-wrap gap-1 min-w-0" data-drift-chips="">
         {flags.map(([f, n]) => (
           <span key={f} title={f} className="shrink-0 rounded bg-rose-500/10 px-1 text-[10px] text-rose-400">
             {FLAG_SHORT[f] ?? f}{node.level === 'block' ? ` ${n}` : ''}
@@ -84,16 +107,44 @@ export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas }) 
   );
 }
 
+const NO_FILTER = { flag: '', q: '' };
+
 export default function RoadmapMapView() {
   const [sort, setSort] = useState('file');
-  const { levels, open, more } = useRoadmapLevels(sort);
+  const { levels, open, more, setFilter } = useRoadmapLevels(sort);
   const [expanded, setExpanded] = useState(() => new Set());
   const [ideasOpen, setIdeasOpen] = useState(() => new Set());
+  // The filter applies to one level, the one the reader last opened (the block level while nothing is open).
+  const [target, setTarget] = useState(null); // node whose children are filtered; null = blocks
+  const [flag, setFlag] = useState('');
+  const [text, setText] = useState('');
+  const [q, setQ] = useState('');
+  const prevTarget = React.useRef(null);
+
+  useEffect(() => { const t = setTimeout(() => setQ(text), 250); return () => clearTimeout(t); }, [text]);
+  // A new sort drops every level: forget the target and the expansion with it (the filter text stays).
+  useEffect(() => { prevTarget.current = null; setTarget(null); }, [sort]);
+
+  const targetKey = target ? keyOf(target) : ROOT;
+  useEffect(() => {
+    const prevKey = prevTarget.current ? keyOf(prevTarget.current) : ROOT;
+    if (prevKey !== targetKey) setFilter(prevTarget.current, NO_FILTER);
+    prevTarget.current = target;
+    setFilter(target, { flag, q });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `target` is represented by targetKey
+  }, [flag, q, targetKey, setFilter]);
 
   const toggle = useCallback((node) => {
     const k = keyOf(node);
-    setExpanded((prev) => { const n = new Set(prev); if (n.has(k)) n.delete(k); else { n.add(k); open(node); } return n; });
-  }, [open]);
+    if (expanded.has(k)) {
+      setExpanded((prev) => { const n = new Set(prev); n.delete(k); return n; });
+      setTarget((t) => (t && keyOf(t) === k ? null : t));
+    } else {
+      setExpanded((prev) => new Set(prev).add(k));
+      open(node);
+      setTarget(node);
+    }
+  }, [expanded, open]);
   const toggleIdeas = useCallback((node) => {
     setIdeasOpen((prev) => { const n = new Set(prev); if (n.has(node.id)) n.delete(node.id); else n.add(node.id); return n; });
   }, []);
@@ -124,12 +175,24 @@ export default function RoadmapMapView() {
   };
 
   const root = levels[ROOT];
+  const filtered = Boolean(flag || q.trim());
+  const targetLevel = levels[targetKey];
   return (
-    <div className="flex-1 flex flex-col min-h-0" data-roadmap-way="b">
+    <div className="flex-1 flex flex-col min-h-0" data-roadmap-map="">
       <div className="flex items-center gap-3 px-3 py-2 border-b border-border text-[11px]">
         <span className="font-medium">Roadmap map</span>
-        <span className="text-muted-foreground">{root?.total != null ? `${root.total} blocks` : ''}</span>
+        <span className="text-muted-foreground">{root?.total != null ? countWord(root.total, 'blocks') : ''}</span>
         <div className="flex-1" />
+        <span className="text-muted-foreground" data-filter-scope="" title="The filter applies to the level you opened last">
+          {filtered ? `${targetLevel?.total ?? '…'} match in ` : 'Filter '}{target ? `${target.id} ${CHILD_WORD[target.level]}` : 'blocks'}:
+        </span>
+        <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="id or title" aria-label="search id or title"
+          maxLength={200} data-roadmap-search="" className="h-6 w-40 rounded border border-border bg-background px-1.5 text-[11px]" />
+        <select value={flag} onChange={(e) => setFlag(e.target.value)} aria-label="drift filter" data-roadmap-flag=""
+          className="h-6 rounded border border-border bg-background px-1 text-[11px]">
+          <option value="">all drift</option>
+          {FLAG_KEYS.map((f) => <option key={f} value={f}>{FLAG_SHORT[f]}</option>)}
+        </select>
         <label className="text-muted-foreground" htmlFor="roadmap-map-sort">Sort:</label>
         <select id="roadmap-map-sort" value={sort} onChange={(e) => { setExpanded(new Set()); setSort(e.target.value); }}
           className="h-6 rounded border border-border bg-background px-1 text-[11px]">

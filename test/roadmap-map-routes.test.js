@@ -206,3 +206,32 @@ describe('roadmap map route: filter, search, source (COMP-ROADMAP-SCREEN-MAP-FIN
     assert.match(t.source.file, /units\/BUG-DECISIONS-LINKER-SEES-1000-ONLY-1$/);
   });
 });
+
+describe('roadmap map route: source_path follows the workspace setting (COMP-ROADMAP-SCREEN-MAP-FINISH-1)', () => {
+  const FID = 'BUG-DECISIONS-LINKER-SEES-1000-ONLY-1';
+  const f = fixture.records.find((r) => r.id === FID && r.level === 'feature');
+  const readPath = async (root) => {
+    const app = express();
+    attachRoadmapMapRoutes(app, { getRoot: () => root, warn: () => {} });
+    const srv = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
+    try {
+      const res = await fetch(`http://127.0.0.1:${srv.address().port}/api/roadmap/map?block=${f.parent}&q=${FID}`);
+      return (await res.json()).children.find((c) => c.id === FID).source_path;
+    } finally { srv.close(); }
+  };
+
+  test('the file exists under the configured workspace: a ~ path; absent: null; no setting and no default folder is not asserted', async () => {
+    const root = mkdtempSync(join(process.cwd(), '.tmp-roadmap-route-'));
+    try {
+      mkdirSync(join(root, '.compose'), { recursive: true });
+      mkdirSync(join(root, 'ws'), { recursive: true });
+      writeFileSync(join(root, '.compose', 'compose.json'), JSON.stringify({ roadmap: { workspace: 'ws' } }));
+      assert.equal(await readPath(root), null, 'file absent: no link');
+      mkdirSync(join(root, 'ws', 'smart-memory-docs', 'docs'), { recursive: true });
+      writeFileSync(join(root, 'ws', f.source.file), '# roadmap\n');
+      const p = await readPath(root);
+      assert.match(p, /^~\//);
+      assert.ok(p.endsWith(`/ws/${f.source.file}`));
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+});
