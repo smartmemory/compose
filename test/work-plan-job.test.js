@@ -219,3 +219,35 @@ test('COMP-PLAN-STEP-STATE-1 r3 (H2): a delayed end of a replaced launch never e
   assert.equal(end(r, 'author', 'a-1', 'DONE', { mark: 'a-1:m2' }).status, 'unchanged');
   assert.equal(end(r, 'author', 'a-1', 'DONE').status, 'refused');
 });
+
+test('COMP-PLAN-STEP-STATE-1 r4 (H4 replay): an intervening failure does not switch the predecessor check off', (t) => {
+  const r = root(t);
+  assert.equal(link(r, 'author', job('a-1')).status, 'accepted');
+  assert.equal(end(r, 'author', 'a-1', 'FAILED exit 1').status, 'accepted');
+  // C's request was captured naming A, then B took the step and failed before C's write was delivered
+  assert.equal(link(r, 'author', job('b-1'), { replaces: 'a-1:m1' }).status, 'accepted');
+  assert.equal(end(r, 'author', 'b-1', 'FAILED exit 1').status, 'accepted');
+  const n = bytes(r);
+  const res = link(r, 'author', job('c-1'), { replaces: 'a-1:m1' });
+  assert.equal(res.status, 'refused', JSON.stringify(res));
+  assert.match(JSON.stringify(res), /replaces names launch a-1:m1/);
+  assert.equal(bytes(r), n);
+  assert.equal(step(r, 'author').state, 'FAILED exit 1');
+  assert.equal(step(r, 'author').job.mark, 'b-1:m1');
+  // a replaces with no job on the step is refused too; B's own continuation is accepted and keeps replaces for the reader
+  assert.equal(link(r, 'review', job('d-1'), { replaces: 'x:m1' }).status, 'refused');
+  const ok = link(r, 'author', job('c-2'), { replaces: 'b-1:m1' });
+  assert.equal(ok.status, 'accepted');
+  assert.equal(step(r, 'author').job.replaces, 'b-1:m1');
+});
+
+test('COMP-PLAN-STEP-STATE-1 r4 (M3 replay): a whitespace-only mark names no launch', (t) => {
+  const r = root(t);
+  const res = link(r, 'author', job('w-1', { mark: ' ' }));
+  assert.notEqual(res.status, 'accepted');
+  assert.equal(step(r, 'author').state, 'READY');
+  assert.equal(link(r, 'author', job('w-2')).status, 'accepted');
+  const e = end(r, 'author', 'w-2', 'DONE abc', { mark: '  ' });
+  assert.notEqual(e.status, 'accepted');
+  assert.equal(step(r, 'author').state, 'RUNNING');
+});
