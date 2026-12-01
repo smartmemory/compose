@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://regression.io/compose/work-plan.schema.json",
   "title": "Work plan record (COMP-LIVE-PLAN-EDIT-1, piece 1: COMP-PLAN-RECORD-BUILD-1)",
-  "description": "One plan = one chain of steps, stored as an append-only change log at <root>/.compose/data/work-plans/<slug>.jsonl and folded into the plan on every read (no cache). The step model is smart-memory-ops claude/scripts/plan_dag.py's `## DAG` row: step | depends_on | state | artifact | repo. Slug rule: the plan id with every `/` replaced by `__` (a plan id never contains `__`). Every write goes through lib/work-plan.js (CLI: lib/work-plan-cli.js). A writer sends the version it read (`base_version`); a stale one is refused and nothing is written. Every change carries a nonblank `reason`. A plan holds at most 1000 steps (lib/work-plan-graph.js MAX_STEPS) and unique step names. A table import is held to the same rules as the edits it stands for: an expected version once the plan exists, no removed or rewritten done step, no removed or re-pointed running step, and no replacement of a plan another writer has edited since its last import.",
+  "description": "One plan = one chain of steps, stored as an append-only change log at <root>/.compose/data/work-plans/<slug>.jsonl and folded into the plan on every read (no cache). The step model is smart-memory-ops claude/scripts/plan_dag.py's `## DAG` row: step | depends_on | state | artifact | repo. Slug rule: the plan id with every `/` replaced by `__` (a plan id never contains `__`). Every write goes through lib/work-plan.js (CLI: lib/work-plan-cli.js). A writer sends the version it read (`base_version`); a stale one is refused and nothing is written. Every change carries a nonblank `reason`. A plan holds at most 1000 steps (lib/work-plan-graph.js MAX_STEPS) and unique step names. A table import is held to the same rules as the edits it stands for: an expected version once the plan exists, no removed or rewritten done step, no removed or re-pointed running step, and no replacement of a plan another writer has edited since its last import. Started steps (every door, one check in lib/work-plan.js startedProblems): a done step is never removed or changed; a running step is never removed or held, its state only goes to DONE (another running-kind state text keeps it running), and its structural fields `step`, `depends_on`, `depends_on_notes` and `repo` are fixed; `artifact` is an annotation and may change.",
   "definitions": {
     "planId": {
       "type": "string",
@@ -40,8 +40,8 @@
           "additionalProperties": { "type": "string", "minLength": 1 }
         },
         "state": { "$ref": "#/definitions/stateText" },
-        "artifact": { "type": "string" },
-        "repo": { "type": "string" }
+        "artifact": { "type": "string", "description": "Annotation (the output record, e.g. a sha or a report path): the one cell that may change on a running step." },
+        "repo": { "type": "string", "description": "Structural: fixed once the step is running." }
       }
     },
     "stepView": {
