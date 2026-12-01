@@ -218,3 +218,17 @@ describe('gate resolve names its workspace (fix r1 H1)', () => {
     assert.equal(again.body.status, 'resolved');
   });
 });
+
+describe('gate resolve requires its workspace (fix r2 H1)', () => {
+  let ctx;
+  beforeEach(async () => { ctx = await setupServer(); });
+  afterEach(() => { ctx.server.close(); rmSync(ctx.tmpDir, { recursive: true, force: true }); });
+
+  test('no workspace in body or header: 409 WorkspaceRequired and the gate stays pending', async () => {
+    const a = startAndCreateGate(ctx);
+    const res = await request(ctx.port, 'POST', `/api/vision/gates/${a}/resolve`, { outcome: 'killed', comment: 'x' });
+    assert.equal(res.status, 409);
+    assert.equal(res.body.code, 'WorkspaceRequired');
+    assert.equal(ctx.store.gates.get(a).status, 'pending');
+  });
+});
