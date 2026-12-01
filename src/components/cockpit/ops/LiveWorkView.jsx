@@ -131,7 +131,7 @@ export function LiveWork({ source, roadmapCodes = NO_CODES, settings, onSaveLook
   return (
     <div className="h-full min-h-0 flex flex-col gap-1.5" data-testid="live-work" data-look={look} data-day={current ?? ''}>
       <div className="flex flex-wrap items-center gap-3 shrink-0">
-        <Toggle value={look} options={LOOKS} onChange={setLook} label="Look" testPrefix="look" />
+        <Toggle value={look} options={LOOKS} onChange={setLook} label="Look" testPrefix="look-btn" />
         {data && <Toggle value={current} options={dayOptions} onChange={setDay} label="Day" testPrefix="look-day" />}
       </div>
       {data && <Header items={items} data={data} />}

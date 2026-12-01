@@ -7,7 +7,7 @@ import {
   buildLookData, itemsFor, zoneCounts, currentStep, savedLook, lookPatch, stuckAge, dayKey,
 } from '../../src/components/cockpit/ops/lookData.js';
 import { landBands, skyBins, stuckSorted } from '../../src/components/cockpit/ops/looks/lookParts.js';
-import LiveWorkView from '../../src/components/cockpit/ops/LiveWorkView.jsx';
+import { LiveWork } from '../../src/components/cockpit/ops/LiveWorkView.jsx';
 
 const OFF = 480; // SGT
 const NOW = Date.parse('2026-12-01T17:20:00+08:00');
@@ -88,5 +88,109 @@ describe('lookData join', () => {
     expect(savedLook({ ui: { liveWork: { look: 'nope' } } })).toBe('flow');
     expect(savedLook(null)).toBe('flow');
     expect(lookPatch('sky')).toEqual({ ui: { liveWork: { look: 'sky' } } });
+  });
+});
+
+describe('LiveWork view', () => {
+  afterEach(cleanup);
+  const ok = { data: INDEX, error: null, loading: false, stale: false };
+  const mount = (props = {}) => render(
+    <LiveWork source={ok} roadmapCodes={['COMP-OPEN-1']} now={NOW} reducedMotion settings={null} {...props} />,
+  );
+
+  it('N1/N3: three look buttons with Flow pressed; 7 day tabs plus Week, Today selected', () => {
+    mount();
+    expect(screen.getByTestId('look-btn-flow').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByTestId('look-btn-board').getAttribute('aria-pressed')).toBe('false');
+    const days = within(screen.getByRole('group', { name: 'Day' })).getAllByRole('button');
+    expect(days.map((b) => b.textContent)).toEqual(['Wed 11-25', 'Thu 11-26', 'Fri 11-27', 'Sat 11-28', 'Sun 11-29', 'Mon 11-30', 'Today', 'Week11-25 to 12-01']);
+    expect(screen.getByTestId('live-work').dataset.day).toBe('2026-12-01');
+  });
+
+  it('N2: switching looks keeps the picked day; N15: each pick is saved', () => {
+    const onSaveLook = vi.fn();
+    mount({ onSaveLook });
+    fireEvent.click(screen.getByTestId('look-day-2026-11-30'));
+    fireEvent.click(screen.getByTestId('look-btn-sky'));
+    expect(screen.getByTestId('live-work').dataset.look).toBe('sky');
+    expect(screen.getByTestId('live-work').dataset.day).toBe('2026-11-30');
+    fireEvent.click(screen.getByTestId('look-btn-board'));
+    expect(screen.getByTestId('board-col-moving')).toBeTruthy();
+    expect(screen.getByTestId('live-work').dataset.day).toBe('2026-11-30');
+    expect(onSaveLook.mock.calls.map((c) => c[0])).toEqual(['sky', 'board']);
+  });
+
+  it('N15: the saved look from settings is the starting look', () => {
+    mount({ settings: { ui: { liveWork: { look: 'board' } } } });
+    expect(screen.getByTestId('live-work').dataset.look).toBe('board');
+  });
+
+  it('N4: Week in Flow shows 7 day columns', () => {
+    mount();
+    fireEvent.click(screen.getByTestId('look-day-week'));
+    expect(screen.getAllByTestId('flow-week-day')).toHaveLength(7);
+  });
+
+  it('N6/N7: a block opens its panel with Open unit and its roadmap entry; an unlinked block says so', () => {
+    const onOpenUnit = vi.fn();
+    const onOpenRoadmap = vi.fn();
+    mount({ onOpenUnit, onOpenRoadmap });
+    fireEvent.click(screen.getByLabelText(/^In review, review, COMP-OPEN-1$/));
+    const panel = screen.getByTestId('look-panel');
+    fireEvent.click(within(panel).getByText('Open unit'));
+    expect(onOpenUnit).toHaveBeenCalledWith({ id: 'COMP-OPEN-1', lane: 'forge' });
+    fireEvent.click(within(panel).getByText('Roadmap entry COMP-OPEN-1'));
+    expect(onOpenRoadmap).toHaveBeenCalledWith('COMP-OPEN-1');
+    expect(within(panel).getByText('step state: unknown (live step states come later)')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText(/B-OWNER-1, unlinked$/));
+    expect(screen.getByTestId('look-unlinked').textContent).toBe('unlinked: no roadmap entry for B-OWNER-1');
+    expect(screen.getByTestId('look-unlinked-count').textContent).toBe('3 unlinked');
+  });
+
+  it('N13: Enter on a skyline block opens it; Escape closes and returns focus', () => {
+    mount({ settings: { ui: { liveWork: { look: 'sky' } } } });
+    const block = screen.getByLabelText(/^Landed today, landed/);
+    block.focus(); fireEvent.focus(block);
+    expect(screen.getByTestId('look-tip').textContent).toContain('step state: unknown');
+    fireEvent.keyDown(block, { key: 'Enter' });
+    const panel = screen.getByTestId('look-panel');
+    fireEvent.keyDown(panel, { key: 'Escape' });
+    expect(screen.queryByTestId('look-panel')).toBeNull();
+    expect(document.activeElement).toBe(block);
+  });
+
+  it('N11: loading, empty and error with retry, in every look', () => {
+    for (const look of ['flow', 'sky', 'board']) {
+      const settings = { ui: { liveWork: { look } } };
+      const onRetry = vi.fn();
+      const { unmount } = render(<LiveWork source={{ data: null, loading: true }} settings={settings} reducedMotion />);
+      expect(screen.getByTestId(`look-loading-${look}`).textContent).toBe('Loading live work...');
+      unmount();
+      const e = render(<LiveWork source={{ data: null, loading: false, error: 'unit index route 500' }} settings={settings} onRetry={onRetry} reducedMotion />);
+      expect(screen.getByTestId(`look-error-${look}`).textContent).toContain('Could not load live work: unit index route 500');
+      fireEvent.click(screen.getByText('Retry'));
+      expect(onRetry).toHaveBeenCalledTimes(1);
+      e.unmount();
+      const m = render(<LiveWork source={{ data: { units: [] }, loading: false }} settings={settings} now={NOW} reducedMotion />);
+      expect(screen.getByTestId(`look-empty-${look}`).textContent).toBe('Nothing touched on today.');
+      m.unmount();
+    }
+  });
+
+  it('N14: reduced motion skips the fade; otherwise the stage fades in', async () => {
+    mount();
+    expect(screen.getByTestId('look-stage').dataset.motion).toBe('reduced');
+    cleanup();
+    mount({ reducedMotion: false });
+    fireEvent.click(screen.getByTestId('look-btn-board'));
+    expect(screen.getByTestId('look-stage').dataset.motion).toBe('fade');
+    await waitFor(() => expect(screen.getByTestId('look-stage').className).toContain('opacity-100'));
+  });
+
+  it('N17/N19: the projects column is reserved; the footnote names the source and a lane that failed', () => {
+    mount();
+    expect(screen.getByTestId('look-projects-slot').textContent).toContain('project focus comes next');
+    expect(screen.getByTestId('look-foot').textContent).toContain('From the lane stamp files, as of 17:20.');
+    expect(screen.getByTestId('look-foot').textContent).toContain('Not read: broken: broken: stamp file not found');
   });
 });

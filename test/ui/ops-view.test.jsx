@@ -113,7 +113,8 @@ const VIEW_ROWS = [
 ];
 
 describe('OpsView', () => {
-  beforeEach(() => { localStorage.clear(); graph.props = null; });
+  // The lane rows start on a stored lane; Live work (COMP-PLAN-LOOK-1) is the default only with nothing stored.
+  beforeEach(() => { localStorage.clear(); localStorage.setItem('compose:opsPage', 'forge'); graph.props = null; });
   afterEach(() => vi.unstubAllGlobals());
 
   it('is a sub-tab of the Fleet room', () => expect(locateView('ops')).toEqual({ top: 'fleet', sub: 'ops' }));
@@ -140,5 +141,29 @@ describe('OpsView', () => {
     await waitFor(() => screen.getByText(/No Ops status pages/));
     expect(container.querySelector('iframe')).toBeNull();
     expect(screen.queryByText('Builder page ↗')).toBeNull();
+  });
+
+  it('COMP-PLAN-LOOK-1: with nothing stored, Live work is the first pane and open, with no Builder link', async () => {
+    localStorage.clear();
+    const f = mockApi();
+    vi.stubGlobal('fetch', f);
+    render(<OpsView />);
+    await waitFor(() => screen.getByTestId('look-empty-flow'));
+    expect(screen.getByTestId('ops-pane-live-work')).toBeTruthy();
+    expect(screen.queryByText('Builder page ↗')).toBeNull();
+    expect(callsTo(f, /^\/api\/ops-status\/[^/]+\/data$/)).toBe(0);
+    fireEvent.click(screen.getByText('wiki'));
+    await waitFor(() => expect(screen.getByText('Builder page ↗').getAttribute('href')).toBe('/ops-status/wiki/status.html'));
+    fireEvent.click(screen.getByTestId('ops-pane-live-work'));
+    expect(localStorage.getItem('compose:opsPage')).toBe('live-work');
+    expect(screen.getByTestId('live-work')).toBeTruthy();
+  });
+
+  it('COMP-PLAN-LOOK-1: Live work stays reachable when there are no lane pages', async () => {
+    vi.stubGlobal('fetch', mockApi({ pages: [] }));
+    render(<OpsView />);
+    await waitFor(() => screen.getByText(/No Ops status pages/));
+    fireEvent.click(screen.getByTestId('ops-pane-live-work'));
+    expect(screen.getByTestId('live-work')).toBeTruthy();
   });
 });
