@@ -1537,6 +1537,76 @@ if (cmd === 'roadmap') {
     process.exit(0)
   }
 
+  // compose roadmap convert --dry-run --out <file> — parse a section-style
+  // ROADMAP.md into records + a plain report. Changes no roadmap/feature file.
+  if (subcmd === 'convert') {
+    if (!args.includes('--dry-run')) {
+      console.error('compose roadmap convert: only --dry-run is supported (no roadmap file is changed)')
+      process.exit(1)
+    }
+    const oi = args.indexOf('--out')
+    const out = oi >= 0 ? args[oi + 1] : null
+    if (!out) {
+      console.error('usage: compose roadmap convert --dry-run --out <file.json> [--roadmap <ROADMAP.md>]')
+      process.exit(1)
+    }
+    const ri = args.indexOf('--roadmap')
+    const { convertDryRun } = await import('../lib/roadmap-convert.js')
+    const { resolveRoadmapPath } = await import('../lib/project-paths.js')
+    const { root: cwd } = resolveCwdWithWorkspace(args)
+    const rp = ri >= 0 ? args[ri + 1] : resolveRoadmapPath(cwd)
+    const { json, report } = convertDryRun(rp)
+    const reportPath = out.replace(/\.json$/, '') + '.report.md'
+    writeFileSync(out, JSON.stringify(json, null, 2) + '\n')
+    writeFileSync(reportPath, report)
+    console.log(`parsed=${json.parsed} rejected=${json.rejected}\njson: ${out}\nreport: ${reportPath}`)
+    process.exit(0)
+  }
+
+  // compose roadmap archive [--roadmap p] [--archive-dir d] [--date YYYY-MM-DD] [--dry-run]
+  // Moves COMPLETE/SUPERSEDED/KILLED entries to docs/archive and regenerates the records file.
+  if (subcmd === 'archive') {
+    const val = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : null }
+    const { runArchive } = await import('../lib/roadmap-archive.js')
+    const { resolveRoadmapPath } = await import('../lib/project-paths.js')
+    const { dirname, join: pjoin } = await import('node:path')
+    const rp = val('--roadmap') ?? resolveRoadmapPath(resolveCwdWithWorkspace(args).root)
+    const dir = val('--archive-dir') ?? pjoin(dirname(rp), 'archive')
+    const date = val('--date') ?? new Date().toISOString().slice(0, 10)
+    const res = runArchive({ roadmapPath: rp, archiveDir: dir, date, dryRun: args.includes('--dry-run'), from: val('--from') ?? 'archive pass' })
+    const s = res.summary
+    console.log(`moved=${s.moved} by status: ${Object.entries(s.movedByStatus).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`)
+    console.log(`pointer stubs removed=${s.stubsRemoved}; stayed (closed, open child)=${s.kept.length}`)
+    for (const k of s.kept) console.log(`  stays: ${k.code} ${k.status} line ${k.line} children: ${k.children.join(', ')}`)
+    console.log(`roadmap lines before=${s.linesBefore} after=${s.linesAfter}`)
+    if (!res.written) { console.log(res.rec ? `nothing to move; records regenerated: records=${res.rec.records} rejects=${res.rec.rejects} pointers=${res.rec.pointers}` : 'dry run, nothing written'); process.exit(0) }
+    console.log(`archive: ${s.file}`)
+    console.log(`records: ${res.rec.path} records=${res.rec.records} rejects=${res.rec.rejects} pointers=${res.rec.pointers}`)
+    console.log(`rejects by reason: ${JSON.stringify(res.rec.byReason)}`)
+    console.log(`no-loss: ${res.proof.line}`)
+    process.exit(res.proof.ok ? 0 : 1)
+  }
+
+  // compose roadmap archive-check [--roadmap p] [--archive-dir d] [--baseline file] [--write-baseline file]
+  // Refuses: heading with a status line but no id, id heading with no status line, unknown status,
+  // an id duplicated inside the roadmap or across roadmap + archive. Exit 1 on any finding not in the baseline.
+  if (subcmd === 'archive-check') {
+    const val = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : null }
+    const { checkRoadmap } = await import('../lib/roadmap-archive.js')
+    const { resolveRoadmapPath } = await import('../lib/project-paths.js')
+    const { dirname, join: pjoin } = await import('node:path')
+    const rp = val('--roadmap') ?? resolveRoadmapPath(resolveCwdWithWorkspace(args).root)
+    const dir = val('--archive-dir') ?? pjoin(dirname(rp), 'archive')
+    const findings = checkRoadmap({ roadmapPath: rp, archiveDir: dir })
+    const key = (f) => `${f.reason}|${f.heading}`
+    if (val('--write-baseline')) { writeFileSync(val('--write-baseline'), JSON.stringify(findings.map(key).sort(), null, 1) + '\n'); console.log(`baseline written: ${findings.length} findings`) ; process.exit(0) }
+    const base = new Set(val('--baseline') ? JSON.parse(readFileSync(val('--baseline'), 'utf-8')) : [])
+    const fresh = findings.filter((f) => !base.has(key(f)))
+    for (const f of fresh) console.log(`${f.file}:${f.line}: ${f.reason}: ${f.heading}`)
+    console.log(`archive-check: ${findings.length} findings, ${findings.length - fresh.length} in baseline, ${fresh.length} refused`)
+    process.exit(fresh.length ? 1 : 0)
+  }
+
   // compose roadmap migrate — extract ROADMAP.md entries into feature.json files
   if (subcmd === 'migrate') {
     const { migrateRoadmap } = await import('../lib/migrate-roadmap.js')
