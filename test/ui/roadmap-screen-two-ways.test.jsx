@@ -153,4 +153,13 @@ describe('the map page, finish pass (COMP-ROADMAP-SCREEN-MAP-FINISH-1)', () => {
     await waitFor(() => expect(container.querySelectorAll('[data-map-row="feature"]').length).toBe(50));
     expect(container.querySelector('[data-load-more]')).toBeTruthy(); // the whole level is back: 369 features, more pages
   });
+
+  it('closing a feature moves the filter back to its block, not to the blocks', async () => {
+    const { container } = render(<RoadmapMapView />);
+    await openBlock(container);
+    fireEvent.click(container.querySelector(`[data-node-id="${FEATURE}"] button[aria-label="open"]`));
+    await waitFor(() => expect(container.querySelector('[data-filter-scope]').textContent).toContain(`${FEATURE} tasks`));
+    fireEvent.click(container.querySelector(`[data-node-id="${FEATURE}"] button[aria-label="close"]`));
+    await waitFor(() => expect(container.querySelector('[data-filter-scope]').textContent).toContain('2 features'));
+  });
 });

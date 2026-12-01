@@ -120,10 +120,11 @@ export default function RoadmapMapView() {
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
   const prevTarget = React.useRef(null);
+  const openedNodes = React.useRef(new Map()); // level key -> node, for the nodes opened so far (to fall back to a parent)
 
   useEffect(() => { const t = setTimeout(() => setQ(text), 250); return () => clearTimeout(t); }, [text]);
   // A new sort drops every level: forget the target and the expansion with it (the filter text stays).
-  useEffect(() => { prevTarget.current = null; setTarget(null); }, [sort]);
+  useEffect(() => { prevTarget.current = null; openedNodes.current.clear(); setTarget(null); }, [sort]);
 
   const targetKey = target ? keyOf(target) : ROOT;
   useEffect(() => {
@@ -138,8 +139,10 @@ export default function RoadmapMapView() {
     const k = keyOf(node);
     if (expanded.has(k)) {
       setExpanded((prev) => { const n = new Set(prev); n.delete(k); return n; });
-      setTarget((t) => (t && keyOf(t) === k ? null : t));
+      // closing the level the filter sits on moves it to the parent level if that is still open, else to the blocks
+      setTarget((t) => (t && keyOf(t) === k ? (expanded.has(`block:${node.parent}`) ? openedNodes.current.get(`block:${node.parent}`) ?? null : null) : t));
     } else {
+      openedNodes.current.set(k, node);
       setExpanded((prev) => new Set(prev).add(k));
       open(node);
       setTarget(node);
