@@ -34,7 +34,7 @@ const kinds = (v) => Object.fromEntries(v.steps.map((s) => [s.step, s.state_kind
 const ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}/;
 
 const N1 = {
-  op: 'create', plan_id: 'DEMO-PLAN-1/chain', unit: 'DEMO-PLAN-1', by: 's2-coord',
+  op: 'create', plan_id: 'DEMO-PLAN-1/chain', unit: 'DEMO-PLAN-1', by: 's2-coord', reason: 'new chain for DEMO-PLAN-1',
   steps: [
     { step: 'author', depends_on: [], state: 'DONE', artifact: 'abc1234' },
     { step: 'review', depends_on: ['author'], state: 'RUNNING' },
@@ -107,7 +107,7 @@ test('N3 remove: refused while it runs, allowed before it starts', (t) => {
 test('N4 reorder: land-4 moves ahead of land-2', (t) => {
   const root = fresh(); t.after(() => rmSync(root, { recursive: true, force: true }));
   const P = 'DEMO-PLAN-2/lands';
-  send('N4', root, [{ op: 'create', plan_id: P, unit: 'DEMO-PLAN-2', by: 's2-coord', steps: [
+  send('N4', root, [{ op: 'create', plan_id: P, unit: 'DEMO-PLAN-2', by: 's2-coord', reason: 'four lands in a line', steps: [
     { step: 'land-1', depends_on: [], state: 'RUNNING' },
     { step: 'land-2', depends_on: ['land-1'], state: 'WAITING ON land-1' },
     { step: 'land-3', depends_on: ['land-2'], state: 'WAITING ON land-2' },
@@ -138,7 +138,7 @@ test('N4 reorder: land-4 moves ahead of land-2', (t) => {
 test('N5 hold everything but the release steps, then release', (t) => {
   const root = fresh(); t.after(() => rmSync(root, { recursive: true, force: true }));
   const P = 'DEMO-PLAN-3/train';
-  send('N5', root, [{ op: 'create', plan_id: P, unit: 'DEMO-PLAN-3', by: 's2-coord', steps: [
+  send('N5', root, [{ op: 'create', plan_id: P, unit: 'DEMO-PLAN-3', by: 's2-coord', reason: 'release train', steps: [
     { step: 'fix-a', depends_on: [], state: 'READY' },
     { step: 'fix-b', depends_on: [], state: 'READY' },
     { step: 'docs', depends_on: ['fix-a'], state: 'WAITING ON fix-a' },
@@ -186,9 +186,9 @@ test('N7 two writers at once: no lost edit', (t) => {
   send('N7', root, [N1]);
   const seen = show('N7', root, P1).version;
   assert.equal(seen, 1);
-  const x = send('N7', root, [{ op: 'set_state', plan_id: P1, base_version: seen, by: 'tool-x', step: 'review', state: 'DONE' }]);
+  const x = send('N7', root, [{ op: 'set_state', plan_id: P1, base_version: seen, by: 'tool-x', reason: 'review CLEAN', step: 'review', state: 'DONE' }]);
   assert.deepEqual([x.results[0].status, x.results[0].version], ['accepted', 2]);
-  const yReq = { op: 'add_step', plan_id: P1, base_version: seen, by: 'tool-y', step: { step: 'deploy', depends_on: ['land'], state: 'WAITING ON land' } };
+  const yReq = { op: 'add_step', plan_id: P1, base_version: seen, by: 'tool-y', reason: 'deploy after land', step: { step: 'deploy', depends_on: ['land'], state: 'WAITING ON land' } };
   const before = bytes(root, S1);
   const y = send('N7', root, [yReq]);
   assert.equal(y.results[0].status, 'refused');
@@ -200,4 +200,5 @@ test('N7 two writers at once: no lost edit', (t) => {
   assert.equal(kinds(v).review, 'done');
   assert.ok(v.steps.some((s) => s.step === 'deploy'));
   assert.equal(v.version, 3);
+  assert.deepEqual(v.log.map((r) => r.reason), ['new chain for DEMO-PLAN-1', 'review CLEAN', 'deploy after land']);
 });

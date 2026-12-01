@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
-  applyChange, dependencyOrder, findCycle, foldRecords, listPlans, loadWorkPlanConfig, planFile, planSlug, readPlan,
+  applyChange, dependencyOrder, findCycle, MAX_STEPS, foldRecords, listPlans, loadWorkPlanConfig, planFile, planSlug, readPlan,
   readPlanRecords, stateKind, WorkPlanCorrupt,
 } from '../lib/work-plan.js';
 
@@ -33,8 +33,8 @@ const steps3 = [
   { step: 'b', depends_on: ['a'], state: 'RUNNING' },
   { step: 'c', depends_on: ['b'], state: 'WAITING ON b' },
 ];
-const create = (root) => applyChange(root, { op: 'create', plan_id: P, by: 't', steps: steps3 });
-const imp = (stepsIn, sha, extra = {}) => ({ op: 'import', plan_id: P, by: 'importer', steps: stepsIn, source: { file: 'units/U-1/chain.md', line: 3, sha256: sha }, ...extra });
+const create = (root) => applyChange(root, { op: 'create', plan_id: P, by: 't', reason: 'test', steps: steps3 });
+const imp = (stepsIn, sha, extra = {}) => ({ op: 'import', plan_id: P, by: 'importer', reason: 'test', steps: stepsIn, source: { file: 'units/U-1/chain.md', line: 3, sha256: sha }, ...extra });
 
 test('slug rule and file path', () => {
   assert.equal(planSlug('A-1/filed'), 'A-1__filed');
@@ -44,7 +44,7 @@ test('slug rule and file path', () => {
 test('plan id with __ or a leading dot is invalid', (t) => {
   const root = rootWith(t);
   for (const id of ['A__B/x', '../x', 'a/.b']) {
-    assert.equal(applyChange(root, { op: 'create', plan_id: id, by: 't', steps: steps3 }).status, 'invalid', id);
+    assert.equal(applyChange(root, { op: 'create', plan_id: id, by: 't', reason: 'test', steps: steps3 }).status, 'invalid', id);
   }
 });
 
@@ -76,19 +76,19 @@ test('refusals write nothing: stale version, cycle, unknown name, remove started
   assert.equal(create(root).status, 'accepted');
   const before = size(root);
   const cases = [
-    [{ op: 'set_state', plan_id: P, base_version: 0, by: 't', step: 'c', state: 'READY' }, 'plan is at version 1, you sent 0'],
+    [{ op: 'set_state', plan_id: P, base_version: 0, by: 't', reason: 'test', step: 'c', state: 'READY' }, 'plan is at version 1, you sent 0'],
     [{ op: 'set_depends_on', plan_id: P, base_version: 1, by: 't', reason: 'r', changes: [{ step: 'c', depends_on: ['zzz'] }] }, 'unknown dependency `zzz`'],
-    [{ op: 'add_step', plan_id: P, base_version: 1, by: 't', step: { step: 'd', depends_on: ['d'], state: 'READY' } }, 'depends on itself'],
+    [{ op: 'add_step', plan_id: P, base_version: 1, by: 't', reason: 'test', step: { step: 'd', depends_on: ['d'], state: 'READY' } }, 'depends on itself'],
     [{ op: 'remove_step', plan_id: P, base_version: 1, by: 't', reason: 'r', step: 'a' }, 'a is done'],
     [{ op: 'remove_step', plan_id: P, base_version: 1, by: 't', reason: 'r', step: 'nope' }, 'unknown step `nope`'],
-    [{ op: 'set_state', plan_id: P, base_version: 1, by: 't', step: 'c', state: 'MAYBE' }, 'is not RUNNING'],
-    [{ op: 'set_state', plan_id: P, base_version: 1, by: 't', step: 'c', state: 'DONE yesterday' }, 'is not RUNNING'],
-    [{ op: 'set_state', plan_id: P, base_version: 1, by: 't', step: 'c', state: 'HELD ok' }, 'HELD needs a reason'],
-    [{ op: 'set_state', plan_id: P, base_version: 1, by: 't', step: 'c', state: 'WAITING ON q' }, 'WAITING ON unknown step `q`'],
-    [{ op: 'set_state', plan_id: P, base_version: 1, by: 't', step: 'a', state: 'RUNNING' }, 'a is done'],
+    [{ op: 'set_state', plan_id: P, base_version: 1, by: 't', reason: 'test', step: 'c', state: 'MAYBE' }, 'is not RUNNING'],
+    [{ op: 'set_state', plan_id: P, base_version: 1, by: 't', reason: 'test', step: 'c', state: 'DONE yesterday' }, 'is not RUNNING'],
+    [{ op: 'set_state', plan_id: P, base_version: 1, by: 't', reason: 'test', step: 'c', state: 'HELD ok' }, 'HELD needs a reason'],
+    [{ op: 'set_state', plan_id: P, base_version: 1, by: 't', reason: 'test', step: 'c', state: 'WAITING ON q' }, 'WAITING ON unknown step `q`'],
+    [{ op: 'set_state', plan_id: P, base_version: 1, by: 't', reason: 'test', step: 'a', state: 'RUNNING' }, 'a is done'],
     [{ op: 'hold', plan_id: P, base_version: 1, by: 't', reason: 'owner hold for now', steps: ['b'] }, 'b is running'],
-    [{ op: 'release', plan_id: P, base_version: 1, by: 't', steps: ['c'] }, 'not held by a hold change'],
-    [{ op: 'create', plan_id: P, by: 't', steps: steps3 }, 'exists at version 1'],
+    [{ op: 'release', plan_id: P, base_version: 1, by: 't', reason: 'test', steps: ['c'] }, 'not held by a hold change'],
+    [{ op: 'create', plan_id: P, by: 't', reason: 'test', steps: steps3 }, 'exists at version 1'],
     [{ op: 'set_depends_on', plan_id: P, base_version: 1, by: 't', reason: 'r', changes: [{ step: 'b', depends_on: ['c'] }] }, 'cycle: b -> c -> b'],
   ];
   for (const [req, want] of cases) {
@@ -102,15 +102,15 @@ test('refusals write nothing: stale version, cycle, unknown name, remove started
 
 test('invalid requests: shape errors name the field', (t) => {
   const root = rootWith(t);
-  assert.equal(applyChange(root, { op: 'set_state', plan_id: P, by: 't', step: 'a' }).status, 'invalid');
+  assert.equal(applyChange(root, { op: 'set_state', plan_id: P, by: 't', reason: 'test', step: 'a' }).status, 'invalid');
   assert.equal(applyChange(root, { op: 'hold', plan_id: P, base_version: 0, by: 't', reason: 'short', steps: ['a'] }).status, 'invalid');
-  assert.equal(applyChange(root, { op: 'create', plan_id: P, by: 't', steps: [{ step: 'a,b', depends_on: [], state: 'READY' }] }).status, 'invalid');
+  assert.equal(applyChange(root, { op: 'create', plan_id: P, by: 't', reason: 'test', steps: [{ step: 'a,b', depends_on: [], state: 'READY' }] }).status, 'invalid');
   assert.equal(applyChange(root, null).status, 'invalid');
   assert.equal(size(root), 0);
 });
 
 test('a write to a missing plan is refused', (t) => {
-  const r = applyChange(rootWith(t), { op: 'set_state', plan_id: P, base_version: 0, by: 't', step: 'a', state: 'DONE' });
+  const r = applyChange(rootWith(t), { op: 'set_state', plan_id: P, base_version: 0, by: 't', reason: 'test', step: 'a', state: 'DONE' });
   assert.deepEqual([r.status, r.reason], ['refused', `no plan ${P}`]);
 });
 
@@ -119,7 +119,7 @@ test('corrupt or torn plan file is refused by name, never read as empty', (t) =>
   create(root);
   appendFileSync(planFile(root, P), '{"half":');
   assert.throws(() => readPlanRecords(root, P), WorkPlanCorrupt);
-  const r = applyChange(root, { op: 'set_state', plan_id: P, base_version: 1, by: 't', step: 'c', state: 'READY' });
+  const r = applyChange(root, { op: 'set_state', plan_id: P, base_version: 1, by: 't', reason: 'test', step: 'c', state: 'READY' });
   assert.equal(r.status, 'refused');
   assert.match(r.reason, /plan file unreadable: .*U-1__chain\.jsonl: last line is torn/);
   const listed = listPlans(root);
@@ -128,7 +128,7 @@ test('corrupt or torn plan file is refused by name, never read as empty', (t) =>
 });
 
 test('fold rejects a record out of sequence', () => {
-  const rec = { op: 'create', plan_id: P, base_version: 0, version: 1, by: 't', steps: steps3 };
+  const rec = { op: 'create', plan_id: P, base_version: 0, version: 1, by: 't', reason: 'test', steps: steps3 };
   assert.equal(foldRecords([rec], P).steps.length, 3);
   assert.throws(() => foldRecords([{ ...rec, version: 2 }], P), /out of sequence/);
   assert.throws(() => foldRecords([rec, { ...rec, base_version: 1, version: 2 }], P), /create after the first line/);
@@ -139,7 +139,7 @@ test('reads fold from disk every time (no cache)', (t) => {
   const root = rootWith(t);
   create(root);
   assert.equal(readPlan(root, P).version, 1);
-  applyChange(root, { op: 'set_state', plan_id: P, base_version: 1, by: 't', step: 'b', state: 'DONE' });
+  applyChange(root, { op: 'set_state', plan_id: P, base_version: 1, by: 't', reason: 'test', step: 'b', state: 'DONE' });
   assert.equal(readPlan(root, P).version, 2);
 });
 
@@ -147,11 +147,11 @@ test('same state again is unchanged and writes nothing; set_state on a held step
   const root = rootWith(t);
   create(root);
   const before = size(root);
-  assert.equal(applyChange(root, { op: 'set_state', plan_id: P, base_version: 1, by: 't', step: 'b', state: 'RUNNING' }).status, 'unchanged');
+  assert.equal(applyChange(root, { op: 'set_state', plan_id: P, base_version: 1, by: 't', reason: 'test', step: 'b', state: 'RUNNING' }).status, 'unchanged');
   assert.equal(size(root), before);
   applyChange(root, { op: 'hold', plan_id: P, base_version: 1, by: 't', reason: 'owner hold tonight', steps: ['c'] });
   assert.equal(readPlan(root, P).steps[2].held_from, 'WAITING ON b');
-  applyChange(root, { op: 'set_state', plan_id: P, base_version: 2, by: 't', step: 'c', state: 'READY' });
+  applyChange(root, { op: 'set_state', plan_id: P, base_version: 2, by: 't', reason: 'test', step: 'c', state: 'READY' });
   assert.equal(readPlan(root, P).steps[2].held_from, undefined);
 });
 
@@ -161,10 +161,10 @@ test('import: first import, same sha unchanged, new sha records one change, froz
   assert.deepEqual([r1.status, r1.summary], ['accepted', 'imported from table (3 steps)']);
   const v1 = readPlan(root, P);
   assert.deepEqual(v1.source, { file: 'units/U-1/chain.md', line: 3, sha256: SHA_A });
-  assert.equal(applyChange(root, imp(steps3, SHA_A)).status, 'unchanged');
+  assert.equal(applyChange(root, imp(steps3, SHA_A, { base_version: 1 })).status, 'unchanged');
   assert.equal(readPlan(root, P).log.length, 1);
   const edited = [...steps3.slice(0, 2), { step: 'c', depends_on: ['b'], state: 'READY' }, { step: 'd', depends_on: [], state: 'READY' }];
-  const r2 = applyChange(root, imp(edited, SHA_B));
+  const r2 = applyChange(root, imp(edited, SHA_B, { base_version: 1 }));
   assert.deepEqual([r2.status, r2.version, r2.summary], ['accepted', 2, 'imported from table: +1 -0 ~1']);
   const v2 = readPlan(root, P);
   assert.equal(v2.source.sha256, SHA_B);
@@ -172,7 +172,7 @@ test('import: first import, same sha unchanged, new sha records one change, froz
   const frozen = rootWith(t, { work_plan: { table_import: 'frozen' } });
   applyChange(frozen, imp(steps3, SHA_A));
   const before = size(frozen);
-  const r3 = applyChange(frozen, imp(edited, SHA_B));
+  const r3 = applyChange(frozen, imp(edited, SHA_B, { base_version: 1 }));
   assert.equal(r3.status, 'refused');
   assert.match(r3.reason, /frozen; edit the plan with work-plan-cli\.js change/);
   assert.equal(size(frozen), before);
@@ -194,16 +194,21 @@ test('import: free-text state warns (kind other), unknown dependency or a cycle 
 });
 
 test('a dependency note must name a dependency', (t) => {
-  const r = applyChange(rootWith(t), { op: 'create', plan_id: P, by: 't', steps: [{ step: 'a', depends_on: [], depends_on_notes: { z: 'met' }, state: 'READY' }] });
+  const r = applyChange(rootWith(t), { op: 'create', plan_id: P, by: 't', reason: 'test', steps: [{ step: 'a', depends_on: [], depends_on_notes: { z: 'met' }, state: 'READY' }] });
   assert.match(r.reason, /note for `z`, which is not a dependency/);
 });
 
 test('a later state_aliases edit never breaks replay of stored changes', (t) => {
   const root = rootWith(t);
-  applyChange(root, { op: 'create', plan_id: P, by: 't', steps: [{ step: 'a', depends_on: [], state: 'PARKED P3' }] });
+  applyChange(root, { op: 'create', plan_id: P, by: 't', reason: 'test', steps: [{ step: 'a', depends_on: [], state: 'PARKED P3' }] });
   applyChange(root, { op: 'remove_step', plan_id: P, base_version: 1, by: 't', reason: 'gone', step: 'a' });
   writeFileSync(join(root, '.compose', 'compose.json'), JSON.stringify({ work_plan: { state_aliases: { PARKED: 'running' } } }));
   assert.equal(readPlan(root, P).version, 2);
+});
+
+test('the contract bound on steps is MAX_STEPS', () => {
+  const schema = JSON.parse(readFileSync(join(REPO, 'contracts', 'work-plan.schema.json'), 'utf-8'));
+  for (const op of ['op_create', 'op_import']) assert.equal(schema.definitions[op].properties.steps.maxItems, MAX_STEPS, op);
 });
 
 test('graph helpers: cycle from the first names, dependency order', () => {

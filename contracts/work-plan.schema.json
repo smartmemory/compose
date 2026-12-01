@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://regression.io/compose/work-plan.schema.json",
   "title": "Work plan record (COMP-LIVE-PLAN-EDIT-1, piece 1: COMP-PLAN-RECORD-BUILD-1)",
-  "description": "One plan = one chain of steps, stored as an append-only change log at <root>/.compose/data/work-plans/<slug>.jsonl and folded into the plan on every read (no cache). The step model is smart-memory-ops claude/scripts/plan_dag.py's `## DAG` row: step | depends_on | state | artifact | repo. Slug rule: the plan id with every `/` replaced by `__` (a plan id never contains `__`). Every write goes through lib/work-plan.js (CLI: lib/work-plan-cli.js). A writer sends the version it read (`base_version`); a stale one is refused and nothing is written.",
+  "description": "One plan = one chain of steps, stored as an append-only change log at <root>/.compose/data/work-plans/<slug>.jsonl and folded into the plan on every read (no cache). The step model is smart-memory-ops claude/scripts/plan_dag.py's `## DAG` row: step | depends_on | state | artifact | repo. Slug rule: the plan id with every `/` replaced by `__` (a plan id never contains `__`). Every write goes through lib/work-plan.js (CLI: lib/work-plan-cli.js). A writer sends the version it read (`base_version`); a stale one is refused and nothing is written. Every change carries a nonblank `reason`. A plan holds at most 1000 steps (lib/work-plan-graph.js MAX_STEPS) and unique step names. A table import is held to the same rules as the edits it stands for: an expected version once the plan exists, no removed or rewritten done step, no removed or re-pointed running step, and no replacement of a plan another writer has edited since its last import.",
   "definitions": {
     "planId": {
       "type": "string",
@@ -64,7 +64,7 @@
     },
     "source": {
       "type": "object",
-      "description": "Where an imported plan came from: the file (relative to the workspace root), the 1-based line of the table's header row, and the sha256 of the file bytes.",
+      "description": "Where an imported plan came from: the file (relative to the workspace root), the 1-based line of the table's header row, and the sha256 of the file bytes (a record only: whether a re-import changed anything is decided on the parsed table, lib/work-plan.js tableSha, so a prose edit is unchanged).",
       "additionalProperties": false,
       "required": ["file", "line", "sha256"],
       "properties": {
@@ -75,41 +75,41 @@
     },
     "requestBase": {
       "type": "object",
-      "required": ["op", "plan_id", "by"],
+      "required": ["op", "plan_id", "by", "reason"],
       "properties": {
         "op": { "enum": ["create", "import", "add_step", "remove_step", "set_depends_on", "set_state", "hold", "release"] },
         "plan_id": { "$ref": "#/definitions/planId" },
-        "base_version": { "type": "integer", "minimum": 0, "description": "The plan version the writer read. Required for every op but create (absent or 0) and import (optional: an import is a whole-table replacement whose base is the table's sha256)." },
+        "base_version": { "type": "integer", "minimum": 0, "description": "The plan version the writer read. Required for every op but create (absent or 0). An import may leave it out only when there is no plan yet; an import onto an existing plan without it, or with a stale one, is refused and nothing is written (never rebased)." },
         "by": { "type": "string", "minLength": 1, "description": "Who makes the change (session or tool name; `s1-chat for owner`)." },
-        "reason": { "type": "string", "minLength": 1 },
+        "reason": { "type": "string", "minLength": 1, "pattern": "\\S", "description": "Why the change is made, on every change (an importer names the table it read). Blank is invalid." },
         "owner_quote": { "type": "string", "minLength": 1, "description": "The owner's words, verbatim, when the change is his." }
       }
     },
     "op_create": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["op", "plan_id", "by", "steps"],
+      "required": ["op", "plan_id", "by", "reason", "steps"],
       "properties": {
         "op": { "const": "create" }, "plan_id": {}, "base_version": { "const": 0 }, "by": {}, "reason": {}, "owner_quote": {},
         "unit": { "type": "string", "minLength": 1 },
-        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/step" } }
+        "steps": { "type": "array", "minItems": 1, "maxItems": 1000, "items": { "$ref": "#/definitions/step" } }
       }
     },
     "op_import": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["op", "plan_id", "by", "steps", "source"],
+      "required": ["op", "plan_id", "by", "reason", "steps", "source"],
       "properties": {
         "op": { "const": "import" }, "plan_id": {}, "base_version": {}, "by": {}, "reason": {}, "owner_quote": {},
         "unit": { "type": "string", "minLength": 1 },
-        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/step" } },
+        "steps": { "type": "array", "minItems": 1, "maxItems": 1000, "items": { "$ref": "#/definitions/step" } },
         "source": { "$ref": "#/definitions/source" }
       }
     },
     "op_add_step": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["op", "plan_id", "base_version", "by", "step"],
+      "required": ["op", "plan_id", "base_version", "by", "reason", "step"],
       "properties": {
         "op": { "const": "add_step" }, "plan_id": {}, "base_version": {}, "by": {}, "reason": {}, "owner_quote": {},
         "step": { "$ref": "#/definitions/step" }
@@ -133,6 +133,7 @@
         "changes": {
           "type": "array",
           "minItems": 1,
+          "maxItems": 1000,
           "items": {
             "type": "object",
             "additionalProperties": false,
@@ -149,7 +150,7 @@
     "op_set_state": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["op", "plan_id", "base_version", "by", "step", "state"],
+      "required": ["op", "plan_id", "base_version", "by", "reason", "step", "state"],
       "properties": {
         "op": { "const": "set_state" }, "plan_id": {}, "base_version": {}, "by": {}, "reason": {}, "owner_quote": {},
         "step": { "$ref": "#/definitions/stepName" },
@@ -163,16 +164,16 @@
       "properties": {
         "op": { "const": "hold" }, "plan_id": {}, "base_version": {}, "by": {}, "owner_quote": {},
         "reason": { "type": "string", "minLength": 10, "description": "Becomes the state text `HELD <reason>` (plan_dag: 10+ chars)." },
-        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/stepName" }, "uniqueItems": true }
+        "steps": { "type": "array", "minItems": 1, "maxItems": 1000, "items": { "$ref": "#/definitions/stepName" }, "uniqueItems": true }
       }
     },
     "op_release": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["op", "plan_id", "base_version", "by", "steps"],
+      "required": ["op", "plan_id", "base_version", "by", "reason", "steps"],
       "properties": {
         "op": { "const": "release" }, "plan_id": {}, "base_version": {}, "by": {}, "reason": {}, "owner_quote": {},
-        "steps": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/stepName" }, "uniqueItems": true }
+        "steps": { "type": "array", "minItems": 1, "maxItems": 1000, "items": { "$ref": "#/definitions/stepName" }, "uniqueItems": true }
       }
     },
     "changeRecord": {

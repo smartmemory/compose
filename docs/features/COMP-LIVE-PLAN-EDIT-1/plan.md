@@ -24,7 +24,7 @@ Owner 2026-11-29 (verbatim): "this ties into dynamic workflows too though, compo
 
 - (existing) `lib/build.js` build DAG and ready pump; `ROADMAP.md`; `docs/features/<ID>/`.
 - (new) plan store, change-record log and its contract file under `contracts/` (no data shapes in prose here).
-- (new, 2026-12-01, COMP-PLAN-RECORD-BUILD-1, piece 1) `contracts/work-plan.schema.json` (plan, step, change record), `lib/work-plan.js` (store, fold, rules: the one door) and `lib/work-plan-cli.js` (create, change, show, list). Importer for the hand `## DAG` tables: smart-memory-ops `claude/scripts/plan_dag.py import`.
+- (new, 2026-12-01, COMP-PLAN-RECORD-BUILD-1, piece 1) `contracts/work-plan.schema.json` (plan, step, change record), `lib/work-plan.js` (store, fold, rules: the one door) and `lib/work-plan-cli.js` (create, change, show, list). Importer for the hand `## DAG` tables: smart-memory-ops `claude/scripts/plan_dag.py import`. Fix round 1 (2026-12-01): `lib/work-plan-graph.js` (candidate check on every door: at most 1000 steps, unique names, graph); every change needs a reason; a table import is held to the edit rules (expected version, done and running steps protected, no replacement of a plan edited since its last import; unchanged is decided on the parsed table).
 
 ## Acceptance criteria (frozen real-use notes; build is done when these pass)
 
