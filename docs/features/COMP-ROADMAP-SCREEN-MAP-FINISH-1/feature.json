@@ -1,0 +1,10 @@
+{
+  "code": "COMP-ROADMAP-SCREEN-MAP-FINISH-1",
+  "description": "The map page is the roadmap screen: the list way is retired, the Map sub-tab stays; titles wrap, all drift chips show, counts are singular-aware, a flag filter and a server-side search work over the whole level, a feature row shows its roadmap file and line and a task row its unit folder with the existing local opener. OWNER PICK, verbatim: \"a\" (2026-11-30, to s1-chat offering Way B, the new map page, as the one carried forward; and 2026-12-01 \"a\" to \"which one becomes the roadmap screen, and the other gets deleted: a) Map (B)\"). The option wording is s1-chat's, not the owner's. Reads the test slice only: switching to the real roadmap is not built (see smart-memory-ops units/COMP-ROADMAP-SCREEN-MAP-FINISH-1/report.md). Builds on COMP-ROADMAP-SCREEN-TWO-WAYS-1 and COMP-ROADMAP-MAP-READ-1.",
+  "status": "IN_PROGRESS",
+  "phase": "COMP-ROADMAP-SCREEN: the roadmap screen (owner order 2026-11-30)",
+  "created": "2026-12-01",
+  "updated": "2026-12-01",
+  "complexity": "M",
+  "position": 1
+}

@@ -13,8 +13,9 @@ const stratumUi = resolveStratumUi()
 const wikiComponents = resolveWikiComponentsDir()
 // COMPOSE-CADENCE-TAB-1: `@cadence/ui` is the Cadence checkout's ui package, same rule (`__CADENCE_UI__`).
 const cadenceUi = resolveCadenceUiDir()
-// The API server's port: PORT, else 4001 (server/index.js `process.env.PORT || 4001`).
-const apiPort = Number(process.env.PORT) || 4001
+// The API server's port: VITE_API_PORT (COMP-ROADMAP-SCREEN-TWO-WAYS-1, a second dev UI at a second server),
+// else PORT, else 4001 (server/index.js `process.env.PORT || 4001`; COMP-UI-AUDIT-FIXES-1).
+const apiPort = Number(process.env.VITE_API_PORT) || Number(process.env.PORT) || 4001
 
 export default defineConfig({
   plugins: [react()],

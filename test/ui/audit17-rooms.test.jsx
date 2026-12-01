@@ -146,7 +146,7 @@ describe('<ViewSubTabs> second row (one row table)', () => {
 
   it('Roadmap shows Graph and List; Build names its four screens in plain words', () => {
     render(<RoomPaneSwitcher activeView="graph" availability={ALL_YES} onViewChange={() => {}} />);
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Graph', 'List']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Graph', 'List', 'Map']);
     cleanup();
     render(<RoomPaneSwitcher activeView="pipeline" availability={ALL_YES} onViewChange={() => {}} />);
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Design', 'Live build', 'Flow editor', 'Builds']);
@@ -156,8 +156,9 @@ describe('<ViewSubTabs> second row (one row table)', () => {
 describe('<RoomPaneSwitcher> project room views (one row table)', () => {
   const rows = [
     { view: 'dashboard', panes: null }, { view: 'ideabox', panes: null }, { view: 'process', panes: null },
-    { view: 'graph', panes: ['graph', 'tree'] },
-    { view: 'tree', panes: ['graph', 'tree'] },
+    { view: 'graph', panes: ['graph', 'tree', 'roadmap-map'] },
+    { view: 'tree', panes: ['graph', 'tree', 'roadmap-map'] },
+    { view: 'roadmap-map', panes: ['graph', 'tree', 'roadmap-map'] },
     { view: 'qa-scope', panes: ['gates', 'validate', 'qa-scope', 'decisions'] },
     { view: 'decisions', panes: ['gates', 'validate', 'qa-scope', 'decisions'] },
     { view: 'design', panes: ['design', 'pipeline', 'pipeline-editor', 'build-history'] },

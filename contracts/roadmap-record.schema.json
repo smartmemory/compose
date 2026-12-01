@@ -1,0 +1,92 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://compose.smartmemory.dev/contracts/roadmap-record.schema.json",
+  "title": "Roadmap Record (block, feature, task)",
+  "description": "COMP-ROADMAP-TEST-SLICE-1. One record shape for the three levels of the work map: a block (broad area of work), a feature (one roadmap entry), a task (one unit of work, made of one or more unit folders). Sits beside feature-json.schema.json (a per-feature folder file) and roadmap-row.schema.json (the table parser's row); status words and the code pattern are the same as theirs. Ids are unique within a level; parent level is implied (feature -> block, task -> feature). The text roadmap stays the source; `source` points back into it.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["id", "level", "title", "status", "parent", "priority", "depends_on", "source", "last_changed"],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Block: the work-map number or letter (1, 2, 3, P, D, U). Feature: the roadmap code. Task: the unit id (its base unit folder name)."
+    },
+    "level": { "type": "string", "enum": ["block", "feature", "task"] },
+    "title": { "type": "string", "minLength": 1, "maxLength": 200 },
+    "status": {
+      "type": "string",
+      "enum": ["PLANNED", "IN_PROGRESS", "PARTIAL", "COMPLETE", "SUPERSEDED", "PARKED", "BLOCKED", "KILLED"]
+    },
+    "parent": {
+      "type": ["string", "null"],
+      "description": "null for a block; a block id for a feature; a feature code for a task."
+    },
+    "priority": {
+      "type": ["string", "null"],
+      "enum": ["P0", "P1", "P2", "P3", "HIGH", "MEDIUM", "LOW", null],
+      "description": "As written in the text. Two scales are in use (P0-P3 and HIGH/MEDIUM/LOW); not mapped onto each other. null = not set."
+    },
+    "depends_on": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9-]*[A-Z0-9]$" },
+      "description": "Feature codes this record waits on. May name codes outside the loaded slice."
+    },
+    "units": {
+      "type": "array",
+      "minItems": 1,
+      "uniqueItems": true,
+      "items": { "type": "string", "minLength": 1 },
+      "description": "Task only: the unit folder ids under smart-memory-ops/units/ that make up this task (base folder plus its -LAND, -FIX-R1 style follow-on folders)."
+    },
+    "verdict": {
+      "type": ["string", "null"],
+      "maxLength": 80,
+      "description": "Task only: the state words of the last `VERDICT:` line of the newest report in its folders (e.g. READY TO LAND, LANDED), null when no report carries one."
+    },
+    "stamps": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Task only: stage dates from the lane stamp files (smart-memory-ops/queues/*-units.json), null when not stamped.",
+      "properties": {
+        "filed": { "$ref": "#/definitions/dateOrNull" },
+        "dispatched": { "$ref": "#/definitions/dateOrNull" },
+        "landed": { "$ref": "#/definitions/dateOrNull" }
+      },
+      "required": ["filed", "dispatched", "landed"]
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file", "line"],
+      "properties": {
+        "file": { "type": "string", "minLength": 1, "description": "Workspace-relative path of the text this record came from." },
+        "line": { "type": ["integer", "null"], "minimum": 1, "description": "1-based line in that file; null for a folder." }
+      }
+    },
+    "last_changed": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "placed_by": {
+      "type": "string",
+      "enum": ["text", "assigned", "prefix", "unplaced"],
+      "description": "Feature only (COMP-ROADMAP-MAP-READ-1): how `parent` (the block) was chosen. text = a Block field on the entry; assigned = the block-assignment overlay; prefix = the work-map prefix rule, a first guess; unplaced = none fit, parent is U."
+    }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "level": { "const": "block" } } },
+      "then": { "properties": { "parent": { "type": "null" } }, "not": { "anyOf": [{ "required": ["units"] }, { "required": ["verdict"] }, { "required": ["stamps"] }, { "required": ["placed_by"] }] } }
+    },
+    {
+      "if": { "properties": { "level": { "const": "feature" } } },
+      "then": { "properties": { "parent": { "type": "string" }, "id": { "pattern": "^[A-Z][A-Z0-9-]*[A-Z0-9]$" } }, "not": { "anyOf": [{ "required": ["units"] }, { "required": ["verdict"] }, { "required": ["stamps"] }] } }
+    },
+    {
+      "if": { "properties": { "level": { "const": "task" } } },
+      "then": { "properties": { "parent": { "type": "string" } }, "required": ["units", "verdict", "stamps"], "not": { "required": ["placed_by"] } }
+    }
+  ],
+  "definitions": {
+    "dateOrNull": { "type": ["string", "null"], "pattern": "^\\d{4}-\\d{2}-\\d{2}$" }
+  }
+}

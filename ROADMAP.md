@@ -1840,6 +1840,7 @@ OWNER DECISION D-0024 (2026-11-02, ops ledger `66c3049a018b`): the wiki moves to
 | # | Feature | Description | Status |
 |---|---------|-------------|--------|
 | 1 | COMP-LIVE-PLAN-EDIT-1 | Change a running work plan: the plan (a DAG of steps) is filed in Compose, and every change to a live plan is filed in Compose as a logged record: add a step, remove a step not yet started, reorder, re-point a step (brief, model, seat, environment), hold and release, stop a running step. Cadence picks the next ready step from the plan; Stratum or the land tool runs it. Owner 2026-11-29: "we should also be able to dynamically modify the process DAG as it runs if needed", then "ok so compose, no need to do more research". Compose also creates workflows on the fly and hands them to Stratum to run (owner: "this ties into dynamic workflows too though, compose should be able to create them on the fly (stratum outputs I imagine)"). Source: ops unit OPS-LIVE-EDITABLE-WORK-DAG-1. Build held under the owner's Compose hold (until the demo, bug fixes and hardening land). | PLANNED |
+
 ## COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24) — IN_PROGRESS
 
 Source: smart-memory-ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row numbers `W<n>`) and `report-ux.md` (finding ids `UX-<id>`). The batch row fixes the 3 blockers, 4 dead controls and 7 broken contracts (owner "yes" 2026-11-24). The rest are filed here and not chased. Wiring rows 1, 3, 5, 6 and 26 get their error toast from COMP-APICALL-ERRORS-1 (`apiCall` notifies centrally), and rows 2, 4 and 7 are fixed there, so they are not filed again.
@@ -1883,3 +1884,9 @@ Source: smart-memory-ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row nu
 | 35 | COMP-UI-AUDIT-UX-F11-1 | UX: Wiki shows "grouping by feature aspect is not built yet" as a UI string. Hide the control until it works. | PLANNED |
 | 36 | COMP-UI-AUDIT-UX-F13-1 | UX: mobile Status says "Fleet status is not available on this host." with no next step. | PLANNED |
 | 37 | COMP-UI-AUDIT-UX-F14-1 | UX: mobile Status cards look tappable but have no actions. | PLANNED |
+
+## COMP-ROADMAP-SCREEN: the roadmap screen (owner order 2026-11-30) — IN_PROGRESS
+
+| # | Feature | Description | Status |
+|---|---------|-------------|--------|
+| 1 | COMP-ROADMAP-SCREEN-MAP-FINISH-1 | The map page is the roadmap screen: the list way is retired, the Map sub-tab stays; titles wrap, all drift chips show, counts are singular-aware, a flag filter and a server-side search work over the whole level, a feature row shows its roadmap file and line and a task row its unit folder with the existing local opener. OWNER PICK, verbatim: "a" (2026-11-30, to s1-chat offering Way B, the new map page, as the one carried forward; and 2026-12-01 "a" to "which one becomes the roadmap screen, and the other gets deleted: a) Map (B)"). The option wording is s1-chat's, not the owner's. Reads the test slice only: switching to the real roadmap is not built (see smart-memory-ops units/COMP-ROADMAP-SCREEN-MAP-FINISH-1/report.md). Builds on COMP-ROADMAP-SCREEN-TWO-WAYS-1 and COMP-ROADMAP-MAP-READ-1. | IN_PROGRESS |

@@ -57,6 +57,7 @@ import { useShallow } from 'zustand/react/shallow';
 import AttentionQueueSidebar from './components/vision/AttentionQueueSidebar.jsx';
 import StatusBand from './components/vision/StatusBand.jsx';
 import TreeView from './components/vision/TreeView.jsx';
+import RoadmapMapView from './components/roadmap/RoadmapMapView.jsx';
 import { primaryDocPath } from './components/vision/ContextFilesTab.jsx';
 import GraphView from './components/vision/GraphView.jsx';
 import GateView from './components/vision/GateView.jsx';
@@ -337,6 +338,9 @@ function CockpitView({
           focusActive={!!filterCode}
         />
       );
+    // COMP-ROADMAP-SCREEN-MAP-FINISH-1: the roadmap records map; the tracker List above is unchanged.
+    case 'roadmap-map':
+      return <RoadmapMapView />;
     case 'graph':
       if (projectFocus?.project) return <ProjectGraphView project={projectFocus.project} lane={projectFocus.lane} model={projectModel} onSelectItem={onProjectItemSelect} />;
       return (
