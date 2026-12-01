@@ -65,8 +65,8 @@ describe('App landing (COMP-AUDIT-17)', () => {
     expect(screen.queryByTestId('home')).toBeNull();
   }, 30000);
 
-  it('a hidden but valid key (gates) is kept', async () => {
-    sessionStorage.setItem('compose:activeView', 'gates');
+  it('a hidden but valid key (qa-scope) is kept', async () => {
+    sessionStorage.setItem('compose:activeView', 'qa-scope');
     mockFetch();
     await renderApp();
     await new Promise(r => setTimeout(r, 300));
@@ -78,8 +78,10 @@ describe('App landing (COMP-AUDIT-17)', () => {
     const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
     const rows = [
       { name: 'fresh tab, localStorage on ops (another tab): Day', local: 'ops', want: 'day' },
-      { name: 'reload, sessionStorage on gates: stays on Gates', session: 'gates', want: 'gates' },
-      { name: '?view=process wins over sessionStorage', session: 'gates', query: '?view=process', want: 'process' },
+      { name: 'reload, sessionStorage on validate: stays on Validate', session: 'validate', want: 'validate' },
+      // COMP-UI-GATES-IN-DRAWER-1: the retired gates key lands on Day (gates are resolved in the alert drawer), no WARNING
+      { name: 'reload, sessionStorage on the retired gates: Day', session: 'gates', want: 'day' },
+      { name: '?view=process wins over sessionStorage', session: 'validate', query: '?view=process', want: 'process' },
       { name: 'settings defaultView honored when nothing else', dv: 'graph', want: 'graph' },
       { name: 'invalid sessionStorage key: Day with the WARNING', session: 'bogus', want: 'day', warn: 'bogus' },
     ];

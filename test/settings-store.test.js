@@ -114,12 +114,12 @@ describe('update', () => {
     assert.equal(result.ui.defaultView, 'usage');
   });
 
-  // COMP-AUDIT-17: defaultView accepts any key of the shared VIEW_KEYS list (`gates` is now a plain key).
+  // COMP-AUDIT-17: defaultView accepts any key of the shared VIEW_KEYS list (`gates` was retired by COMP-UI-GATES-IN-DRAWER-1).
   test('defaultView validity follows VIEW_KEYS (one row table)', () => {
     const rows = [
       { value: 'dashboard', ok: true },
       { value: 'graph', ok: true },
-      { value: 'gates', ok: true },
+      { value: 'gates', ok: false },
       { value: 'wiki', ok: true },
       { value: 'build-history', ok: true },
       { value: 'roadmap', ok: false },

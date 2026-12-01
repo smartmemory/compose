@@ -105,7 +105,7 @@ describe('every room, every view (the depth walk)', () => {
     expect(views.length).toBeGreaterThanOrEqual(18);
     const seen = [];
     // Views whose panes moved into the switcher: each must show one, so a crashed or hidden switcher cannot pass the count.
-    const SWITCHED = ['cadence', 'stratum', 'sessions', 'ops', 'wiki', 'graph', 'tree', 'design', 'pipeline', 'pipeline-editor', 'build-history', 'gates', 'validate', 'qa-scope', 'decisions'];
+    const SWITCHED = ['cadence', 'stratum', 'sessions', 'ops', 'wiki', 'graph', 'tree', 'design', 'pipeline', 'pipeline-editor', 'build-history', 'validate', 'qa-scope', 'decisions'];
     for (const view of views) {
       cleanup(); localStorage.clear(); sessionStorage.clear(); resetFleetProjects(); resetPaneMemory();
       window.history.pushState({}, '', `/?view=${view}`);

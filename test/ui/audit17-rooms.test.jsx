@@ -12,7 +12,7 @@ const ALL_YES = { ops: 'yes', stratum: 'yes', cadence: 'yes', wiki: 'yes' };
 
 describe('<ViewTabs> top row', () => {
   it('shows Day, Projects, Fleet, Library and the gear, with Projects selected on a project room (PROJECTS-TAB-1)', () => {
-    render(<ViewTabs activeView="gates" availability={ALL_YES} onViewChange={() => {}} />);
+    render(<ViewTabs activeView="validate" availability={ALL_YES} onViewChange={() => {}} />);
     const names = screen.getAllByRole('tab').map((t) => t.getAttribute('data-testid'));
     expect(names).toEqual(['room-tab-day', 'room-tab-projects', 'room-tab-fleet', 'room-tab-library', 'room-tab-settings']);
     expect(screen.queryByTestId('project-chip')).toBeNull();
@@ -30,7 +30,7 @@ describe('<ViewTabs> top row', () => {
   it('click rows: a room opens its last view, else its first shown view', () => {
     const rows = [
       { room: 'projects', props: {}, want: 'dashboard' },
-      { room: 'projects', props: { activeView: 'ops', lastByRoom: { projects: 'gates' } }, want: 'gates' },
+      { room: 'projects', props: { activeView: 'ops', lastByRoom: { projects: 'validate' } }, want: 'validate' },
       { room: 'fleet', props: {}, want: 'sessions' },
       { room: 'fleet', props: { lastByRoom: { fleet: 'usage' } }, want: 'usage' },
       { room: 'fleet', props: { availability: { ...ALL_YES, cadence: 'no', stratum: 'no', ops: 'no' } }, want: 'sessions' },
@@ -88,10 +88,10 @@ describe('<ProjectSubTabs> rooms row (COMP-COCKPIT-PROJECTS-TAB-1)', () => {
 
   it('a room click opens that room on its last view; the active room keeps the current view; the row shares Fleet\'s tab classes', () => {
     const rows = [
-      { room: 'review', from: 'dashboard', last: {}, want: 'gates' },
+      { room: 'review', from: 'dashboard', last: {}, want: 'validate' }, // COMP-UI-GATES-IN-DRAWER-1: Gates left Review
       { room: 'review', from: 'dashboard', last: { review: 'validate' }, want: 'validate' },
-      { room: 'roadmap', from: 'gates', last: {}, want: 'graph' },
-      { room: 'ideas', from: 'gates', last: {}, want: 'ideabox' },
+      { room: 'roadmap', from: 'validate', last: {}, want: 'graph' },
+      { room: 'ideas', from: 'validate', last: {}, want: 'ideabox' },
       { room: 'home', from: 'graph', last: {}, want: 'dashboard' },
       { room: 'roadmap', from: 'tree', last: {}, want: 'tree' },
     ];
@@ -149,8 +149,8 @@ describe('<RoomPaneSwitcher> project room views (one row table)', () => {
     { view: 'dashboard', panes: null }, { view: 'ideabox', panes: null }, { view: 'process', panes: null },
     { view: 'graph', panes: ['graph', 'tree'] },
     { view: 'tree', panes: ['graph', 'tree'] },
-    { view: 'qa-scope', panes: ['gates', 'validate', 'qa-scope', 'decisions'] },
-    { view: 'decisions', panes: ['gates', 'validate', 'qa-scope', 'decisions'] },
+    { view: 'qa-scope', panes: ['validate', 'qa-scope', 'decisions'] },
+    { view: 'decisions', panes: ['validate', 'qa-scope', 'decisions'] },
     { view: 'design', panes: ['design', 'pipeline', 'pipeline-editor', 'build-history'] },
   ];
   it('rows', () => {
@@ -231,7 +231,7 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
 
   it('an old flat-tab state migrates: tab key lands in its room, old keys are removed, no "View not found"', async () => {
     localStorage.setItem('compose:mainTabs', JSON.stringify(['tree', 'graph', 'bogus']));
-    localStorage.setItem('compose:activeTab', 'gates');
+    localStorage.setItem('compose:activeTab', 'validate');
     mockFetch();
     // a settings defaultView must not override the migrated stored view (the old tab key counts as a stored view)
     const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
@@ -241,7 +241,7 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     await new Promise((r) => setTimeout(r, 300));
     expect(selectedIds()).toEqual(['room-tab-projects']);
     expect(screen.getByTestId('sub-tab-review').getAttribute('aria-selected')).toBe('true');
-    expect(screen.getByTestId('sub-tab-gates').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('sub-tab-validate').getAttribute('aria-selected')).toBe('true');
     expect(screen.queryByText(/View not found/i)).toBeNull();
     expect(localStorage.getItem('compose:mainTabs')).toBeNull();
     expect(localStorage.getItem('compose:activeTab')).toBeNull();
@@ -286,14 +286,32 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     expect(screen.queryByText(/View not found/i)).toBeNull();
   }, 30000);
 
-  it('a uiCommand with a valid view navigates (Review > Gates)', async () => {
+  it('a uiCommand with a valid view navigates (Review > Validate)', async () => {
     mockFetch();
     await renderApp();
     await screen.findByTestId('day-view');
     const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
-    await act(async () => { useVisionStore.setState({ uiCommand: { view: 'gates' } }); });
+    await act(async () => { useVisionStore.setState({ uiCommand: { view: 'validate' } }); });
     await waitFor(() => expect(selectedIds()).toEqual(['room-tab-projects']));
     expect(screen.getByTestId('sub-tab-review').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('sub-tab-validate').getAttribute('aria-selected')).toBe('true');
+  }, 30000);
+
+  // COMP-UI-GATES-IN-DRAWER-1 (#62, note G2): Review > Gates is gone. A stored or commanded `gates` lands on Day (gates are
+  // resolved in the alert drawer there), and the Review room shows no Gates sub-tab.
+  it('the retired gates view: a stored activeView and a uiCommand both land on Day; Review has no Gates sub-tab', async () => {
+    sessionStorage.setItem('compose:activeView', 'gates');
+    mockFetch();
+    await renderApp();
+    await screen.findByTestId('day-view');
+    expect(selectedIds()).toEqual(['room-tab-day']);
+    const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
+    await act(async () => { useVisionStore.setState({ uiCommand: { view: 'validate' } }); });
+    await waitFor(() => expect(selectedIds()).toEqual(['room-tab-projects']));
+    expect(screen.queryByTestId('sub-tab-gates')).toBeNull();
+    await act(async () => { useVisionStore.setState({ uiCommand: { view: 'gates' } }); });
+    await waitFor(() => expect(selectedIds()).toEqual(['room-tab-day']));
+    expect(screen.queryByText(/View not found/i)).toBeNull();
   }, 30000);
 
   it('focus: a stored code that resolves shows the chip; x clears it and the storage key', async () => {

@@ -12,7 +12,7 @@
  *   availability   {object}   {ops, stratum, cadence, wiki}: 'yes' | 'no' | 'unknown'
  *   onViewChange   {fn}       called with a leaf view key
  *   lastByRoom     {object?}  room key -> last view used there (a room re-opens on it)
- *   badges         {object?}  room key -> count (Review carries the pending gates)
+ *   badges         {object?}  room key -> count (none today: pending gates are counted by the alert chip, COMP-UI-GATES-IN-DRAWER-1)
  *   focusedFeature {string?}  feature code to show in the chip
  *   onClearFocus   {fn?}      the chip's ×
  *   onOpenPalette  {fn}       called when Cmd+K button is clicked
@@ -30,7 +30,7 @@ const ROOM_META = {
   home:    { icon: LayoutDashboard, tip: 'This project: what needs you, what is running' },
   roadmap: { icon: Network,         tip: 'Graph of all items, with a list view' },
   ideas:   { icon: Lightbulb,       tip: 'Captured ideas and suggestions' },
-  review:  { icon: ShieldCheck,     tip: 'Gates, validation findings and QA scope' },
+  review:  { icon: ShieldCheck,     tip: 'Validation findings, QA scope and decisions' },
   build:   { icon: Workflow,        tip: 'Design, the live build, past builds and the flow editor' },
   fleet:   { icon: Activity,        tip: 'Agents and seats: Cadence, Stratum, Ops, Sessions, Usage, Process' },
   library: { icon: Library,         tip: 'Docs, the wiki and the journal' },

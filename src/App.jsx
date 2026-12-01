@@ -58,7 +58,6 @@ import StatusBand from './components/vision/StatusBand.jsx';
 import TreeView from './components/vision/TreeView.jsx';
 import { primaryDocPath } from './components/vision/ContextFilesTab.jsx';
 import GraphView from './components/vision/GraphView.jsx';
-import GateView from './components/vision/GateView.jsx';
 import SettingsPanel from './components/vision/SettingsPanel.jsx';
 import PipelineView from './components/vision/PipelineView.jsx';
 import PipelineEditor from './components/vision/PipelineEditor.jsx';
@@ -259,8 +258,6 @@ function CockpitView({
   sessionState, agentActivity,
   // COMP-UX-9: Iteration progress
   iterationStates,
-  // COMP-COCKPIT-8: gate focus deep-link
-  focusedGateId, onFocusHandled,
   // COMP-WIKI-GATEVIEW-DOC-LINK-1: the one open-doc function (navigateToWiki), for a gate's artifact name
   onOpenFile,
   // COMP-COCKPIT-12: Sessions tab pane (agent sessions | fleet)
@@ -387,20 +384,6 @@ function CockpitView({
           items={items}
           onSelectItem={onSelect}
           featureFilter={filterCode}
-        />
-      );
-    case 'gates':
-      return (
-        <GateView
-          gates={phaseFilteredGates}
-          items={phaseFilteredItems}
-          onResolve={onResolveGate}
-          onSelect={onSelect}
-          featureCode={filterCode}
-          focusActive={!!filterCode}
-          focusedGateId={focusedGateId}
-          onFocusHandled={onFocusHandled}
-          onOpenFile={onOpenFile}
         />
       );
     case 'validate':
@@ -1175,8 +1158,6 @@ function AppInner() {
   // pre-filtered data, so they cannot distinguish "empty project" from
   // "filters exclude everything" locally. Computed from raw store items.
   const isEmptyProject = items.length === 0;
-  // COMP-AUDIT-17: the Review room carries the pending-gates badge (the old tab badge was keyed to a tab that no longer exists).
-  const pendingGateCount = useMemo(() => gates.filter(g => g.status === 'pending').length, [gates]);
 
   const handleDelete = useCallback(async (id) => {
     const result = await deleteItem(id);
@@ -1194,26 +1175,10 @@ function AppInner() {
     onContextSelect({ type: 'item', id: gate.itemId });
   }, [gates, onContextSelect]);
 
-  // COMP-COCKPIT-8: true jump-to-gate navigation (distinct from handleOpenGate,
-  // which only selects the owning item in the context panel).
-  const [focusedGateId, setFocusedGateId] = useState(null);
-
-  const openGate = useCallback((gateId) => {
-    const gate = gates.find(g => g.id === gateId);
-    if (!gate) {
-      // Gate is gone — no itemId is derivable from a missing gate, so do
-      // nothing rather than corrupt the selection state.
-      return;
-    }
-    // Clear the phase filter: phaseFilteredGates would hide a gate whose owning item is
-    // outside the selected phase. The feature focus stays: GateView always includes the
-    // jumped-to gate (focusedGateId) even when the focus would hide it (COMP-AUDIT-17).
-    setSelectedPhase(null);
-    setFocusedGateId(gateId);
-    handleViewChange('gates');
-  }, [gates, setSelectedPhase, handleViewChange]);
-
-  const handleGateFocusHandled = useCallback(() => setFocusedGateId(null), []);
+  // COMP-UI-GATES-IN-DRAWER-1 (#62): Review > Gates is gone; a gate is resolved in the alert drawer. Jumping to a gate
+  // (EntityLink, a timeline event, a Stratum flow gate, the drawer row's Open) selects its item, whose detail panel shows the
+  // gate banner with the same Approve / Revise / Kill. A gate that is gone does nothing (no item is derivable from it).
+  const openGate = handleOpenGate;
 
   // COMP-COCKPIT-8: jump to a feature's vision item by feature code.
   const openFeature = useCallback((code) => {
@@ -1409,7 +1374,6 @@ function AppInner() {
               availability={availability}
               onViewChange={handleViewChange}
               lastByRoom={lastByRoom.current}
-              badges={{ review: pendingGateCount }}
               focusedFeature={focusedFeature}
               onClearFocus={() => dispatchFocus({ type: 'clear' })}
               onOpenPalette={() => setPaletteOpen(v => !v)}
@@ -1461,7 +1425,6 @@ function AppInner() {
           activeView={activeView}
           availability={availability}
           lastByRoom={lastByRoom.current}
-          badges={{ review: pendingGateCount }}
           onViewChange={handleViewChange}
           selector={<ProjectSwitchPopover brand={false} projectName={projectName} projectRoot={projectRoot} onSwitch={handleProjectSwitch} />}
         />
@@ -1616,13 +1579,11 @@ function AppInner() {
                       sessionState={sessionState}
                       agentActivity={agentActivity}
                       iterationStates={iterationStates}
-                      focusedGateId={focusedGateId}
                       wikiTab={wikiTab}
                       wikiDoc={wikiDoc}
                       wikiPane={wikiPane}
                       onWikiPaneChange={setWikiPane}
                       onOpenDoc={openItemDoc}
-                      onFocusHandled={handleGateFocusHandled}
                       onOpenFile={navigateToWiki}
                       agentErrors={agentErrors}
                       onStopAgent={handleStopAgent}

@@ -266,7 +266,8 @@ const OTHER_WORD = { context: 'context', disk: 'disk', outage: 'outage', attenti
 /**
  * COMP-SUBAPP-ATTENTION-1: what a row's click opens, ONE rule for the chip's tray and the sidebar's list:
  * `{to: 'room', room, focus}` | `{to: 'gate', id}` | `{to: 'view', view}` | `{to: 'inbox'}` | `{to: 'fleet'}`.
- * A Stratum gate opens the Stratum room's Gates pane at its run and step; a Compose gate opens that gate; Cadence rows open Cadence.
+ * A Stratum gate opens the Stratum room's Gates pane at its run and step; a Compose gate opens its item (the row itself resolves it,
+ * COMP-UI-GATES-IN-DRAWER-1); Cadence rows open Cadence.
  */
 export function rowTarget(row) {
   if (row?.kind === 'stratum-gate') return { to: 'room', room: 'stratum', focus: { kind: 'gates', runId: row.runId, stepId: row.stepId } };
