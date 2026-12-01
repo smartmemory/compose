@@ -13,8 +13,9 @@
  */
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
-import { TEST_RECORDS_FILE } from '../lib/roadmap-map.js';
-import { loadScreenSources, readScreenLevel, readBlockIdeas, SORTS } from '../lib/roadmap-screen-read.js';
+import { homedir } from 'node:os';
+import { TEST_RECORDS_FILE, FEATURE_FLAGS } from '../lib/roadmap-map.js';
+import { loadScreenSources, readScreenLevel, readBlockIdeas, SORTS, MAX_QUERY } from '../lib/roadmap-screen-read.js';
 
 export const ROADMAP_MAP_ROUTE = '/api/roadmap/map';
 export const ROADMAP_IDEAS_ROUTE = '/api/roadmap/map/ideas';
@@ -34,6 +35,22 @@ export function resolveRecordsPath(root, { warn = console.warn } = {}) {
   return TEST_RECORDS_FILE;
 }
 
+/**
+ * The folder the records' `source.file` paths are relative to: `roadmap.workspace` in .compose/compose.json, else the
+ * SmartMemory workspace under the home folder when it exists (the test roadmap's files live there), else null (no links).
+ */
+export function resolveWorkspaceRoot(root, { warn = console.warn } = {}) {
+  const cfgPath = root ? join(root, '.compose', 'compose.json') : null;
+  if (cfgPath && existsSync(cfgPath)) {
+    try {
+      const ws = JSON.parse(readFileSync(cfgPath, 'utf8'))?.roadmap?.workspace;
+      if (typeof ws === 'string' && ws) return isAbsolute(ws) ? ws : join(root, ws);
+    } catch (e) { warn(`WARNING roadmap map: ${cfgPath} unreadable (${e.message}); no source links`); return null; }
+  }
+  const dflt = join(homedir(), 'reg', 'my', 'SmartMemory');
+  return existsSync(dflt) ? dflt : null;
+}
+
 /** Returns true when mounted, false when skipped (remote mode). */
 export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => process.cwd(), warn = console.warn } = {}) {
   if (remote) return false;
@@ -41,21 +58,23 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
   function sources() {
     const path = resolveRecordsPath(getRoot(), { warn });
     const mtimeMs = statSync(path).mtimeMs;
-    if (!cached || cached.path !== path || cached.mtimeMs !== mtimeMs) cached = { path, mtimeMs, src: loadScreenSources(path, { warn }) };
+    if (!cached || cached.path !== path || cached.mtimeMs !== mtimeMs) cached = { path, mtimeMs, src: loadScreenSources(path, { warn, workspaceRoot: resolveWorkspaceRoot(getRoot(), { warn }) }) };
     return cached;
   }
   const bad = (res, msg) => res.status(400).json({ error: msg });
 
   app.get(ROADMAP_MAP_ROUTE, (req, res) => {
-    const { block, feature, flag, sort, offset, limit } = req.query;
+    const { block, feature, flag, q, sort, offset, limit } = req.query;
     for (const [k, v] of [['block', block], ['feature', feature]]) {
       if (v !== undefined && (typeof v !== 'string' || !ID_RE.test(v))) return bad(res, `${k} must match ${ID_RE}`);
     }
+    if (q !== undefined && (typeof q !== 'string' || q.length > MAX_QUERY)) return bad(res, `q must be text of at most ${MAX_QUERY} characters`);
+    if (flag !== undefined && (typeof flag !== 'string' || (flag !== '' && !FEATURE_FLAGS.includes(flag)))) return bad(res, `flag must be one of ${FEATURE_FLAGS.join(', ')}`);
     if (sort !== undefined && !SORTS.includes(sort)) return bad(res, `sort must be one of ${SORTS.join(', ')}`);
     try {
       const c = sources();
       res.set('cache-control', 'no-store');
-      res.json({ records_file: c.path, ...readScreenLevel(c.src, { block, feature, flag, sort, offset, limit }) });
+      res.json({ records_file: c.path, ...readScreenLevel(c.src, { block, feature, flag, q, sort, offset, limit }) });
     } catch (e) {
       const msg = String(e?.message ?? e);
       res.status(/^roadmap (map|screen):/.test(msg) ? 400 : 500).json({ error: msg });

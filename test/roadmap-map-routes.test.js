@@ -143,3 +143,66 @@ describe('roadmap map route: ideas and setting', () => {
     assert.equal(calls.length, 0);
   });
 });
+
+describe('roadmap map route: filter, search, source (COMP-ROADMAP-SCREEN-MAP-FINISH-1)', () => {
+  const featuresOf2 = fixture.records.filter((r) => r.level === 'feature' && r.parent === '2');
+  const pageAll = async (qs) => {
+    const ids = []; let total = null;
+    for (let off = 0; off != null; ) {
+      const { body } = await get(`/api/roadmap/map?${qs}&limit=50&offset=${off}`);
+      total = body.total; ids.push(...body.children.map((n) => n.id)); off = body.next_offset;
+    }
+    return { ids, total };
+  };
+
+  test('search runs over the whole level: total is the match count, pages join back to the matches', async () => {
+    const word = 'view';
+    const want = featuresOf2.filter((f) => `${f.id} ${f.title}`.toLowerCase().includes(word)).map((f) => f.id);
+    assert.ok(want.length > 50, `fixture must give more than one page (${want.length})`);
+    const { ids, total } = await pageAll(`block=2&q=${word}`);
+    assert.equal(total, want.length);
+    assert.deepEqual(ids, want); // file order kept, no gap, no repeat across pages
+    assert.ok(want.length < featuresOf2.length, 'the search actually removed rows');
+  });
+
+  test('search by id fragment, case-insensitive, and an unmatched search is an empty page, not an error', async () => {
+    const id = featuresOf2[8].id;
+    const { body } = await get(`/api/roadmap/map?block=2&q=${id.slice(4, 20).toLowerCase()}`);
+    assert.ok(body.children.some((n) => n.id === id));
+    const none = (await get('/api/roadmap/map?block=2&q=zzzz-no-such-thing')).body;
+    assert.equal(none.total, 0); assert.deepEqual(none.children, []); assert.equal(none.next_offset, null);
+  });
+
+  test('flag filter plus search plus sort: paging still holds and the total counts the filtered rows', async () => {
+    const flag = 'open-with-no-task';
+    const flagged = (await pageAll(`block=2&flag=${flag}`));
+    assert.ok(flagged.total > 0);
+    const { body: first } = await get(`/api/roadmap/map?block=2&flag=${flag}&limit=3`);
+    assert.equal(first.children.length, Math.min(3, flagged.total));
+    assert.ok(first.children.every((n) => flag in n.flags));
+    const sorted = await pageAll(`block=2&flag=${flag}&sort=status&q=a`);
+    const plain = await pageAll(`block=2&flag=${flag}&q=a`);
+    assert.equal(sorted.total, plain.total);
+    assert.deepEqual([...sorted.ids].sort(), [...plain.ids].sort());
+  });
+
+  test('bad input is 400: unknown flag, over-long or repeated q', async () => {
+    assert.equal((await get('/api/roadmap/map?flag=nope')).status, 400);
+    assert.equal((await get(`/api/roadmap/map?q=${'x'.repeat(201)}`)).status, 400);
+    assert.equal((await get('/api/roadmap/map?q=a&q=b')).status, 400);
+    assert.equal((await get('/api/roadmap/map?flag=')).status, 200); // empty = all
+  });
+
+  test('a feature carries its source file and line; a task its unit folder ids; source_path only when the file exists here', async () => {
+    const f = fixture.records.find((r) => r.level === 'feature' && r.id === 'BUG-DECISIONS-LINKER-SEES-1000-ONLY-1');
+    const { body } = await get(`/api/roadmap/map?block=${f.parent}&q=${f.id}`);
+    const n = body.children.find((c) => c.id === f.id);
+    assert.deepEqual(n.source, f.source);
+    assert.ok('source_path' in n);
+    if (n.source_path) assert.match(n.source_path, /^~\/.*smart-memory-docs\/docs\/ROADMAP\.md$/);
+    const t = (await get(`/api/roadmap/map?feature=${f.id}`)).body.children[0];
+    assert.deepEqual(t.units, fixture.records.find((r) => r.id === t.id && r.level === 'task').units);
+    assert.equal(t.source.line, null);
+    assert.match(t.source.file, /units\/BUG-DECISIONS-LINKER-SEES-1000-ONLY-1$/);
+  });
+});
