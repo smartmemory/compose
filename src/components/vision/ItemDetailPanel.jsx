@@ -21,6 +21,7 @@ import { wsFetch } from '../../lib/wsFetch.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import { useConfirm } from '@/components/ui/DialogProvider.jsx';
 import MarkdownViewer from './shared/MarkdownViewer.jsx';
+import { useShownGateScope, captureGateRef, refusalNow, decisionOpts } from './shared/gateDecision.js';
 
 // COMP-PROJECT-GRAPH-DOC-PANEL-1 r2: a description is markdown. Its links are relative to the item's own repo, so they
 // show as styled text with the target on hover instead of navigating the cockpit to a path it cannot serve.
@@ -316,23 +317,37 @@ function ConnectPopover({ item, items, onCreateConnection, onDismiss }) {
   );
 }
 
-function GateBannerActions({ gate, onResolveGate }) {
+// Fix r3 (delta 2 H1): Revise and Kill capture the shown gate's scoped reference when their form OPENS, Approve when it is
+// clicked; a submit after a project switch is refused with the message shown and the typed reason kept (gateDecision.js).
+export function GateBannerActions({ gate, onResolveGate }) {
+  const shown = useShownGateScope();
   const [expanded, setExpanded] = useState(null); // 'revise' | 'kill' | null
   const [comment, setComment] = useState('');
+  const [openedRef, setOpenedRef] = useState(null);
+  const [refusal, setRefusal] = useState(null);
 
   const [submitting, setSubmitting] = useState(false);
-  const submit = async (outcome, reason) => {
+  const submit = async (outcome, reason, ref) => {
     if (submitting || (outcome === 'killed' && !reason.trim())) return;
+    const refused = refusalNow(ref);
+    if (refused) { setRefusal(refused); return; } // the form and its reason stay
+    setRefusal(null);
     setSubmitting(true);
-    const resolved = await runVisionMutation('Resolve gate', () => onResolveGate(gate.id, outcome, reason));
+    const resolved = await runVisionMutation('Resolve gate', () => onResolveGate(gate.id, outcome, reason, decisionOpts(ref)));
     setSubmitting(false);
     if (resolved) {
       setExpanded(null);
       setComment('');
     }
   };
-  const handleRevise = () => submit('revised', comment || undefined);
-  const handleKill = () => submit('killed', comment);
+  const openForm = (mode) => {
+    setExpanded(expanded === mode ? null : mode);
+    setComment('');
+    setRefusal(null);
+    setOpenedRef(captureGateRef(shown, gate.id)); // captured at open, not at submit
+  };
+  const handleRevise = () => submit('revised', comment || undefined, openedRef);
+  const handleKill = () => submit('killed', comment, openedRef);
 
   return (
     <div className="space-y-1.5">
@@ -341,7 +356,7 @@ function GateBannerActions({ gate, onResolveGate }) {
           variant="outline" size="sm"
           className="h-6 text-[10px] gap-1 text-success border-success/30 hover:bg-success/10"
           disabled={submitting}
-          onClick={() => submit('approved')}
+          onClick={() => submit('approved', undefined, captureGateRef(shown, gate.id))}
         >
           Approve
         </Button>
@@ -352,10 +367,7 @@ function GateBannerActions({ gate, onResolveGate }) {
             expanded === 'revise' && 'bg-amber-400/10',
           )}
           disabled={submitting}
-          onClick={() => {
-            setExpanded(expanded === 'revise' ? null : 'revise');
-            setComment('');
-          }}
+          onClick={() => openForm('revise')}
         >
           Revise
         </Button>
@@ -366,10 +378,7 @@ function GateBannerActions({ gate, onResolveGate }) {
             expanded === 'kill' && 'bg-destructive/10',
           )}
           disabled={submitting}
-          onClick={() => {
-            setExpanded(expanded === 'kill' ? null : 'kill');
-            setComment('');
-          }}
+          onClick={() => openForm('kill')}
         >
           Kill
         </Button>
@@ -401,6 +410,7 @@ function GateBannerActions({ gate, onResolveGate }) {
           </Button>
         </div>
       )}
+      {refusal && <p role="alert" className="text-[10px] text-destructive" data-testid="gate-banner-refusal">{refusal}</p>}
     </div>
   );
 }

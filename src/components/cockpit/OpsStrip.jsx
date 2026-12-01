@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { runVisionMutation } from '../vision/shared/visionMutation.js';
 import { useVisionStore } from '../vision/useVisionStore.js';
+import { captureGateRef, decisionOpts } from '../vision/shared/gateDecision.js';
 import { useShallow } from 'zustand/react/shallow';
 import OpsStripEntry from './OpsStripEntry.jsx';
 import { deriveEntries } from './opsStripLogic.js';
@@ -18,8 +19,8 @@ import { fleetPills } from './fleetLogic.js';
  */
 
 export default function OpsStrip({ onSelectFeature, onOpenFleet, onOpenHome }) {
-  const { activeBuild, gates, items, recentErrors, resolveGate, iterationStates } = useVisionStore(
-    useShallow(s => ({ activeBuild: s.activeBuild, gates: s.gates, items: s.items, recentErrors: s.recentErrors, resolveGate: s.resolveGate, iterationStates: s.iterationStates }))
+  const { activeBuild, gates, items, recentErrors, resolveGate, iterationStates, snapshotWorkspace } = useVisionStore(
+    useShallow(s => ({ activeBuild: s.activeBuild, gates: s.gates, items: s.items, recentErrors: s.recentErrors, resolveGate: s.resolveGate, iterationStates: s.iterationStates, snapshotWorkspace: s.snapshotWorkspace }))
   );
 
   // COMP-COCKPIT-12: Fleet pills (sessions over 250K, disk under 100 GB); hidden when sm_status is down. The owner-question
@@ -177,11 +178,13 @@ export default function OpsStrip({ onSelectFeature, onOpenFleet, onOpenHome }) {
     }, 200);
   }, []);
 
+  // Fix r3 (delta 2 H1): one click opens and sends; it names the workspace of the gates this strip is showing.
   const handleApprove = useCallback((gateId) => {
     if (resolveGate) {
-      return runVisionMutation('Approve gate', () => resolveGate(gateId, 'approve', 'Approved from ops strip'));
+      const ref = captureGateRef(snapshotWorkspace, gateId);
+      return runVisionMutation('Approve gate', () => resolveGate(gateId, 'approve', 'Approved from ops strip', decisionOpts(ref)));
     }
-  }, [resolveGate]);
+  }, [resolveGate, snapshotWorkspace]);
 
   // Hidden when there are no entries. SOURCE-FAULTS-1: a failed fleet refresh is shown too, since the pills beside it
   // are then the last good read, not the current one.

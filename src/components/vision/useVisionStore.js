@@ -161,6 +161,20 @@ const refs = {
 
 const EMPTY_CHANGES = { newIds: new Set(), changedIds: new Set() };
 
+/** Fix r3 (delta 2 H1): shown when the open project is no longer the one a decision was opened for. */
+export const GATE_PROJECT_CHANGED = 'Project changed: this gate belongs to another project than the one open now, so nothing was sent. Switch back to it to decide.';
+
+/**
+ * Why a decision about the scoped gate `ref` may not be sent now, or null. `records` is the workspace whose records the
+ * store holds (the server's stamp), `open` the HTTP workspace. A ref with no workspace is refused: nothing defaults it.
+ */
+export function gateDecisionRefusal(ref, records, open) {
+  if (!records) return "This project's gates are still loading. Decide once they are shown.";
+  if (!ref) return 'This decision names no project, so nothing was sent.';
+  if (ref.workspaceId !== records || (open && open !== records)) return GATE_PROJECT_CHANGED;
+  return null;
+}
+
 // ─── Zustand store ───────────────────────────────────────────────────────────
 
 export const useVisionStore = create((set, get) => {
@@ -1212,13 +1226,14 @@ export const useVisionStore = create((set, get) => {
     // (the drawer row's), else the workspace whose records the store holds (`snapshotWorkspace`, the server's stamp). It
     // is refused here, before any request, when the records are not placed yet, are another project's than the one named,
     // or are not the open project's; the server refuses the same (409) for a body that names no or another workspace.
+    // Fix r3 (delta 2 H1): the caller MUST name the workspace of the gate it showed when the decision was opened (the
+    // opener captures it, `gateDecision.js`); a missing one is refused, never defaulted to whatever records are loaded by
+    // the time a deferred confirmation comes back (that default killed B's gate with A's reason).
+    gateDecisionRefusal: (ref) => gateDecisionRefusal(ref, get().snapshotWorkspace, getWorkspaceId()),
+
     resolveGate: async (gateId, outcome, comment, { workspaceId } = {}) => {
-      const records = get().snapshotWorkspace;
-      const open = getWorkspaceId();
-      const ref = composeGateRef(workspaceId ?? records, gateId);
-      let refused = null;
-      if (!records || !ref) refused = "This project's gates are still loading. Decide once they are shown.";
-      else if (ref.workspaceId !== records || (open && open !== records)) refused = 'This gate belongs to another project; switch to it to decide';
+      const ref = composeGateRef(workspaceId, gateId);
+      const refused = gateDecisionRefusal(ref, get().snapshotWorkspace, getWorkspaceId());
       if (refused) {
         console.warn(`[vision] gate decision for ${gateId} refused before sending: ${refused}`);
         return { error: refused, workspaceMismatch: true };

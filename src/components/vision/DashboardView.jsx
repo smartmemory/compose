@@ -15,6 +15,7 @@ import PhaseTimeline, { PHASES } from './PhaseTimeline.jsx';
 import HomeSections from './HomeSections.jsx';
 import { deriveHomeSections } from './homeSectionsState.js';
 import { useConfirmWithReason } from '@/components/ui/DialogProvider.jsx';
+import { useShownGateScope, captureGateRef, refusalNow, decisionOpts } from './shared/gateDecision.js';
 import WhatLine from '../cockpit/what/WhatLine.jsx';
 
 function relativeTime(isoString) {
@@ -108,6 +109,10 @@ function ActiveAgents({ spawnedAgents, activeBuild, sessionState, agentActivity 
 
 function PendingGates({ gates, allGates, items, onResolveGate }) {
   const confirmWithReason = useConfirmWithReason(); // COMP-COCKPIT-6
+  // Fix r3 (delta 2 H1): each decision names the workspace of the gate shown when it was opened (gateDecision.js).
+  const shown = useShownGateScope();
+  const decide = (gateId, ref, outcome, reason) =>
+    runVisionMutation('Resolve gate', () => onResolveGate(gateId, outcome, reason, decisionOpts(ref)));
   const priorMap = useMemo(() => {
     const map = new Map();
     const resolved = (allGates || []).filter(g =>
@@ -158,14 +163,14 @@ function PendingGates({ gates, allGates, items, onResolveGate }) {
                 <Button
                   variant="outline" size="sm"
                   className="h-6 text-[10px] gap-1 text-success border-success/30 hover:bg-success/10"
-                  onClick={() => runVisionMutation('Resolve gate', () => onResolveGate(gate.id, 'approved'))}
+                  onClick={() => decide(gate.id, captureGateRef(shown, gate.id), 'approved')}
                 >
                   Approve
                 </Button>
                 <Button
                   variant="outline" size="sm"
                   className="h-6 text-[10px] gap-1 text-amber-400 border-amber-400/30 hover:bg-amber-400/10"
-                  onClick={() => runVisionMutation('Resolve gate', () => onResolveGate(gate.id, 'revised'))}
+                  onClick={() => decide(gate.id, captureGateRef(shown, gate.id), 'revised')}
                 >
                   Revise
                 </Button>
@@ -173,12 +178,14 @@ function PendingGates({ gates, allGates, items, onResolveGate }) {
                   variant="outline" size="sm"
                   className="h-6 text-[10px] gap-1 text-destructive border-destructive/30 hover:bg-destructive/10"
                   onClick={async () => {
+                    const ref = captureGateRef(shown, gate.id); // captured at open, not at confirm
                     const reason = await confirmWithReason({
                       title: 'Kill this gate?',
                       label: 'Reason (required)',
                       destructive: true,
+                      check: () => refusalNow(ref),
                     });
-                    if (reason) await runVisionMutation('Resolve gate', () => onResolveGate(gate.id, 'killed', reason));
+                    if (reason) await decide(gate.id, ref, 'killed', reason);
                   }}
                 >
                   Kill
