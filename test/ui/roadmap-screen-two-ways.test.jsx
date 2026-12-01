@@ -10,6 +10,7 @@ import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/re
 import { loadScreenSources, readScreenLevel, readBlockIdeas } from '../../lib/roadmap-screen-read.js';
 import { TEST_RECORDS_FILE } from '../../lib/roadmap-map.js';
 import TreeView from '../../src/components/vision/TreeView.jsx';
+import { VIEW_KEYS, SUB_LABELS } from '../../lib/view-keys.js';
 import RoadmapMapView from '../../src/components/roadmap/RoadmapMapView.jsx';
 
 const src = loadScreenSources(TEST_RECORDS_FILE, { warn: () => {} });
@@ -35,22 +36,11 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 const taskId = () => src.map.tasksOf.get(FEATURE)[0].id;
 const featuresRequested = () => calls.filter((c) => c.includes(`block=${BIG}`));
 
-describe('Way A: the Items list on the roadmap records', () => {
-  it('opens block, feature, task one level at a time, a page at a time', async () => {
-    const { container } = render(<TreeView source="records" />);
-    const blockRow = await waitFor(() => { const el = container.querySelector(`[data-item-id="block:${BIG}"]`); expect(el).toBeTruthy(); return el; });
-    expect(container.querySelector('[data-item-id^="feature:"]')).toBeNull(); // nothing below loaded yet
-    fireEvent.click(blockRow.querySelector('button'));
-    await waitFor(() => expect(container.querySelectorAll('[data-item-id^="feature:"]').length).toBe(50));
-    expect(screen.getByText(/load more \(50 of 369\)/)).toBeTruthy();
-    fireEvent.click(screen.getByText(/load more \(50 of 369\)/));
-    await waitFor(() => expect(container.querySelectorAll('[data-item-id^="feature:"]').length).toBe(100));
-    expect(featuresRequested().map((c) => new URLSearchParams(c.split('?')[1]).get('offset'))).toEqual(['0', '50']);
-    fireEvent.click(container.querySelector(`[data-item-id="feature:${FEATURE}"] button`));
-    await waitFor(() => expect(container.querySelector(`[data-item-id="task:${taskId()}"]`)).toBeTruthy());
-  });
-
-  it('tracker mode still builds from items (no roadmap request)', () => {
+describe('Way A retired (COMP-ROADMAP-SCREEN-MAP-FINISH-1)', () => {
+  it('has no roadmap-list view key, and the tracker List renders with no roadmap request', () => {
+    expect(VIEW_KEYS).not.toContain('roadmap-list');
+    expect(VIEW_KEYS).toContain('roadmap-map');
+    expect(SUB_LABELS['roadmap-map']).toBe('Map');
     render(<TreeView items={[{ id: 'x1', title: 'Tracker item', type: 'feature', status: 'planned' }]} connections={[]} onSelect={() => {}} />);
     expect(screen.getByText('Tracker item')).toBeTruthy();
     expect(calls.length).toBe(0);

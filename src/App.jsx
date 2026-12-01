@@ -346,9 +346,7 @@ function CockpitView({
           focusActive={!!filterCode}
         />
       );
-    // COMP-ROADMAP-SCREEN-TWO-WAYS-1: Way A (the Items list on the roadmap records) and Way B (the new map page).
-    case 'roadmap-list':
-      return <TreeView source="records" />;
+    // COMP-ROADMAP-SCREEN-MAP-FINISH-1: the roadmap records map; the tracker List above is unchanged.
     case 'roadmap-map':
       return <RoadmapMapView />;
     case 'graph':
