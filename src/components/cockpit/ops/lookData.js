@@ -4,7 +4,8 @@
  * sketches/real-compare.html): `{asOf, days: [{date, label, isToday, items}], unlinked, warnings}`.
  *
  * Rules (default by this unit, not owner-set):
- * - An item is one unit on one day: a stamp of the unit is dated that day, or (today only) the unit is still open.
+ * - An item is one unit on one day: a stamp of the unit is dated that day, or (today only) the unit is still open and
+ *   either moved inside the window or waits on the owner.
  * - Its state is the unit's lane step for today, `landed` on the day it landed, and `worked` (moved, did not land) on past
  *   days, because past steps are not recorded in the stamp files. Nothing is guessed: an unknown lane state is `unknown`.
  * - `stepState` is the seam for COMP-PLAN-STEP-STATE-1 (live step states). It is always `unknown` here.
@@ -108,11 +109,14 @@ function unitItems(unit, days, offsetMin, roadmap) {
   const stamps = stampsOf(unit);
   const landed = ms(unit.landedAt);
   const step = currentStep(unit);
+  // Open with no stamp today: drawn on today only when it moved inside the window or waits on the owner, so a months-old
+  // queue or review backlog row does not flood the live picture (measured 2026-12-01: 496 such rows on the real index).
+  const recent = step === 'owner' || (stamps.length > 0 && stamps.at(-1).at >= dayStart(days[0].date, offsetMin));
   const out = [];
   for (const day of days) {
     const own = stamps.filter((s) => dayKey(s.at, offsetMin) === day.date);
     const landedHere = landed !== null && dayKey(landed, offsetMin) === day.date;
-    const openToday = day.isToday && landed === null && OPEN_STEPS.has(step);
+    const openToday = day.isToday && landed === null && OPEN_STEPS.has(step) && recent;
     if (!own.length && !openToday) continue;
     let state = landedHere ? 'landed' : (day.isToday ? (landed === null ? step : 'worked') : 'worked');
     if (!landedHere && landed !== null && landed < dayStart(day.date, offsetMin)) state = 'worked';

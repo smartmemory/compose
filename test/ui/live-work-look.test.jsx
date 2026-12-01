@@ -20,6 +20,7 @@ const INDEX = {
     { id: 'C-OLD-1', lane: 'ops', title: 'Long ago', state: 'landed', landedAt: '2026-10-01T10:00:00+08:00' },
     { id: 'D-FILED-1', lane: 'ops', title: 'Filed only', state: 'filed' },
     { id: 'E-ODD-1', lane: 'hub', title: 'Odd state', state: 'weird', readyAt: '2026-12-01T12:30:00+08:00' },
+    { id: 'F-STALE-1', lane: 'main', title: 'Old review backlog', state: 'review', waiting: 'review', authorDoneAt: '2026-10-01T10:00:00+08:00' },
   ],
   coverage: { main: {}, broken: { error: 'broken: stamp file not found' } },
 };
@@ -40,6 +41,8 @@ describe('lookData join', () => {
     expect(itemsFor(d, '2026-11-30').map((i) => `${i.id}:${i.state}`)).toEqual(['A-LANDED-1:worked']);
     expect(itemsFor(d, '2026-11-29').map((i) => `${i.id}:${i.state}`)).toEqual(['COMP-OPEN-1:worked']);
     expect(itemsFor(d, 'week')).toHaveLength(6);
+    // an open unit whose last stamp is before the window is backlog, not live work: not drawn
+    expect(itemsFor(d, 'week').some((i) => i.id === 'F-STALE-1')).toBe(false);
   });
 
   it('zones and counts follow the states', () => {
