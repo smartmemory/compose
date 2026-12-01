@@ -207,6 +207,25 @@ describe('roadmap map route: filter, search, source (COMP-ROADMAP-SCREEN-MAP-FIN
   });
 });
 
+describe('roadmap map route: unit -> record lookup (COMP-PLAN-LOOK-1 fix r1)', () => {
+  test('a unit named by a feature id, and one named only in a task units[] list, both resolve with their feature', async () => {
+    const { status, body } = await get('/api/roadmap/map/units');
+    assert.equal(status, 200);
+    assert.equal(body.records_file, TEST_RECORDS_FILE);
+    assert.equal(body.count, Object.keys(body.units).length);
+    const f = body.units['IMPORT-TIER-USER-RULES-1'];
+    assert.equal(f.level, 'feature');
+    assert.equal(f.feature, 'IMPORT-TIER-USER-RULES-1');
+    assert.equal(f.source, 'smart-memory-docs/docs/ROADMAP.md:498');
+    const t = body.units['BUG-IMPORT-DUMP-OVERLAY-DECISION-HISTORY-1-FIX-R1'];
+    assert.equal(t.level, 'task');
+    assert.equal(t.via, 'task units');
+    assert.equal(t.id, 'BUG-IMPORT-DUMP-OVERLAY-DECISION-HISTORY-1');
+    assert.equal(t.feature, 'BUG-IMPORT-DUMP-OVERLAY-DECISION-HISTORY-1');
+    assert.equal(body.units['NO-SUCH-UNIT-1'], undefined);
+  });
+});
+
 describe('roadmap map route: source_path follows the workspace setting (COMP-ROADMAP-SCREEN-MAP-FINISH-1)', () => {
   const FID = 'BUG-DECISIONS-LINKER-SEES-1000-ONLY-1';
   const f = fixture.records.find((r) => r.id === FID && r.level === 'feature');

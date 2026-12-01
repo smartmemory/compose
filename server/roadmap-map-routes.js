@@ -15,10 +15,11 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { homedir } from 'node:os';
 import { TEST_RECORDS_FILE, FEATURE_FLAGS } from '../lib/roadmap-map.js';
-import { loadScreenSources, readScreenLevel, readBlockIdeas, SORTS, MAX_QUERY } from '../lib/roadmap-screen-read.js';
+import { loadScreenSources, readScreenLevel, readBlockIdeas, localSourcePath, SORTS, MAX_QUERY } from '../lib/roadmap-screen-read.js';
 
 export const ROADMAP_MAP_ROUTE = '/api/roadmap/map';
 export const ROADMAP_IDEAS_ROUTE = '/api/roadmap/map/ideas';
+export const ROADMAP_UNITS_ROUTE = '/api/roadmap/map/units';
 const ID_RE = /^[A-Za-z0-9._-]{1,120}$/;
 
 /** The records file for a project root: `roadmap.records` in .compose/compose.json, else the test fixture. */
@@ -51,6 +52,32 @@ export function resolveWorkspaceRoot(root, { warn = console.warn } = {}) {
   return existsSync(dflt) ? dflt : null;
 }
 
+/**
+ * Unit id -> the roadmap record that names it (COMP-PLAN-LOOK-1 fix r1), from the same records the roadmap screen reads.
+ * A unit is named by a feature with its id, a task with its id, or a task listing it in `units[]` (the task's `parent` is
+ * its feature). First match wins in that order. Each entry keeps the record's identity and where it is written.
+ */
+export function roadmapUnitLinks(src) {
+  const { map } = src;
+  const out = {};
+  const put = (unitId, rec, via) => {
+    if (!unitId || out[unitId]) return;
+    const feature = rec.level === 'task' ? rec.parent : rec.id;
+    const f = map.featureById.get(feature);
+    out[unitId] = {
+      id: rec.id, level: rec.level, via, title: rec.title ?? null, status: rec.status ?? null,
+      feature, featureTitle: f?.title ?? null, block: f?.parent ?? null,
+      source: rec.source?.file ? `${rec.source.file}${rec.source.line ? `:${rec.source.line}` : ''}` : null,
+      source_path: localSourcePath(src, rec.source),
+    };
+  };
+  for (const f of map.features) put(f.id, f, 'feature');
+  const tasks = [...map.tasksOf.values()].flat();
+  for (const t of tasks) put(t.id, t, 'task');
+  for (const t of tasks) for (const u of t.units ?? []) put(String(u), t, 'task units');
+  return out;
+}
+
 /** Returns true when mounted, false when skipped (remote mode). */
 export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => process.cwd(), warn = console.warn } = {}) {
   if (remote) return false;
@@ -78,6 +105,18 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
     } catch (e) {
       const msg = String(e?.message ?? e);
       res.status(/^roadmap (map|screen):/.test(msg) ? 400 : 500).json({ error: msg });
+    }
+  });
+
+  // COMP-PLAN-LOOK-1 fix r1: the whole unit -> record lookup in one read, for the Live work join (built once per records file).
+  app.get(ROADMAP_UNITS_ROUTE, (_req, res) => {
+    try {
+      const c = sources();
+      c.units ??= roadmapUnitLinks(c.src);
+      res.set('cache-control', 'no-store');
+      res.json({ records_file: c.path, count: Object.keys(c.units).length, units: c.units });
+    } catch (e) {
+      res.status(500).json({ error: String(e?.message ?? e) });
     }
   });
 
