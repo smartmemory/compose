@@ -79,7 +79,7 @@
     },
     {
       "if": { "properties": { "level": { "const": "feature" } } },
-      "then": { "properties": { "parent": { "type": "string" }, "id": { "pattern": "^[A-Z][A-Z0-9-]*[A-Z0-9]$" } }, "not": { "anyOf": [{ "required": ["units"] }, { "required": ["verdict"] }, { "required": ["stamps"] }] } }
+      "then": { "properties": { "parent": { "type": "string" }, "id": { "pattern": "^[A-Z][A-Z0-9.-]*[A-Z0-9]$", "$comment": "COMP-ROADMAP-RECORDS-LOADER-1: a dot is allowed inside a feature id (the text roadmap writes CORE-2.0-X-1 style ids, 39 of them on 2026-12-02)" } }, "not": { "anyOf": [{ "required": ["units"] }, { "required": ["verdict"] }, { "required": ["stamps"] }] } }
     },
     {
       "if": { "properties": { "level": { "const": "task" } } },
