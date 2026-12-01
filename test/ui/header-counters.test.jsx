@@ -1,5 +1,5 @@
 /**
- * COMP-COCKPIT-HEADER-COUNTERS-1: counters + agent pill in the top bar,
+ * COMP-COCKPIT-HEADER-COUNTERS-1: counters + agent pill in the top bar (counters and the sidebar's blocked list removed by COMP-UI-DROP-FIRST-1),
  * collapsible NEEDS ATTENTION in the left bar.
  */
 import React from 'react';
@@ -10,8 +10,8 @@ vi.mock('../../src/components/vision/useVisionStore.js', () => ({
   useVisionStore: (sel) => { const s = { activeBuild: null, gates: new Map(), items: new Map(), recentErrors: [], iterationStates: new Map() }; return typeof sel === 'function' ? sel(s) : s; },
 }));
 
-const { default: AttentionQueueSidebar, attentionCollapsedKey } = await import('../../src/components/vision/AttentionQueueSidebar.jsx');
-const { HeaderCounters, AgentStatusPill } = await import('../../src/components/cockpit/HeaderStatus.jsx');
+const { default: AttentionQueueSidebar } = await import('../../src/components/vision/AttentionQueueSidebar.jsx');
+const { AgentStatusPill } = await import('../../src/components/cockpit/HeaderStatus.jsx');
 const { default: WhatLine, countWords } = await import('../../src/components/cockpit/what/WhatLine.jsx');
 const { WHAT_RULES, LAST_VISIT_KEY, whatState, whatCounts, whatInputs, whatRule } = await import('../../src/components/cockpit/what/whatRules.js');
 const { resetFleetPoller } = await import('../../src/lib/fleetPoller.js');
@@ -27,7 +27,6 @@ const sidebarProps = {
   items, gates, onViewChange: vi.fn(), connected: true, hiddenGroups: new Set(), onToggleGroup: vi.fn(),
   visibleTracks: [], spawnedAgents: [], agentRelays: [], agentActivity: [], agentErrors: [], storageScope: 'proj-x',
 };
-const KEY = attentionCollapsedKey('proj-x');
 const rowCount = () => screen.queryAllByTestId('attention-row').length;
 
 beforeEach(() => { global.fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}), text: async () => '' })); localStorage.clear(); });
@@ -97,12 +96,6 @@ const WORDS_ROWS = [
 ];
 
 const ROWS = [
-  ['counters render in the header with the right counts', () => {
-    render(<HeaderCounters items={items} gates={gates} />);
-    const t = (id) => screen.getByTestId(id).getAttribute('aria-label');
-    expect([t('header-count-total'), t('header-count-active'), t('header-count-blocked'), t('header-count-gates')])
-      .toEqual(['3 items', '1 active', '1 blocked', '1 gate']);
-  }],
   ['agent pill starts Idle and follows compose:agent-status', () => {
     render(<AgentStatusPill />);
     expect(screen.getByTestId('header-agent-status').textContent).toBe('Compose agent: Idle');
@@ -149,13 +142,6 @@ const ROWS = [
     await waitFor(() => expect(global.fetch).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByTestId('header-agent-fleet').textContent).toBe('Fleet: unknown'));
     expect(screen.getByTestId('header-agent-pill').textContent).not.toMatch(/timed out|error/i);
-  }],
-  ['collapsed counters chip keeps its words: "Compose: 3 items" with the breakdown beside it', () => {
-    const { container } = render(<HeaderCounters items={items} gates={gates} />);
-    const chip = screen.getByTestId('header-counters');
-    expect(chip.textContent).toBe('Compose: 3 items 1 active 1 blocked 1 gate');
-    expect(chip.getAttribute('title')).toBe('Compose: 3 items · 1 active · 1 blocked · 1 gate');
-    expect(container.querySelector('[class*="hidden"]')).toBeNull();
   }],
   ['unknown sources read as words in the what line (C6): never 0, never a bare "?", never an error string', async () => {
     resetPollers();
@@ -267,30 +253,13 @@ const ROWS = [
     expect(container.textContent).not.toMatch(/\d+ items/);
     expect(container.textContent).not.toMatch(/\bIdle\b/);
   }],
-  ['toggle defaults to expanded with the count', () => {
-    render(<AttentionQueueSidebar {...sidebarProps} />);
-    expect(screen.getByTestId('attention-toggle').getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByTestId('attention-count').textContent).toBe('2');
-    expect(rowCount()).toBe(2);
-  }],
-  ['collapse hides the list and persists across remount', () => {
-    const first = render(<AttentionQueueSidebar {...sidebarProps} />);
-    fireEvent.click(screen.getByTestId('attention-toggle'));
-    expect(screen.getByTestId('attention-toggle').getAttribute('aria-expanded')).toBe('false');
+  // COMP-UI-DROP-FIRST-1 item 1: the "Blocked features" list (Compose's own roadmap items) is gone from the sidebar;
+  // the Roadmap view's filters list them. With blocked items and a pending gate in the props, no row renders.
+  ['sidebar lists no Compose roadmap items, even with blocked items and gates', () => {
+    const { container } = render(<AttentionQueueSidebar {...sidebarProps} />);
+    expect(screen.queryByTestId('attention-toggle')).toBeNull();
     expect(rowCount()).toBe(0);
-    expect(localStorage.getItem(KEY)).toBe('1');
-    first.unmount();
-    render(<AttentionQueueSidebar {...sidebarProps} />);
-    expect(screen.getByTestId('attention-toggle').getAttribute('aria-expanded')).toBe('false');
-    expect(rowCount()).toBe(0);
-  }],
-  ['a throwing localStorage still renders expanded and toggles', () => {
-    vi.spyOn(Storage.prototype, 'getItem').mockImplementation(() => { throw new Error('denied'); });
-    vi.spyOn(Storage.prototype, 'setItem').mockImplementation(() => { throw new Error('denied'); });
-    render(<AttentionQueueSidebar {...sidebarProps} />);
-    expect(screen.getByTestId('attention-toggle').getAttribute('aria-expanded')).toBe('true');
-    fireEvent.click(screen.getByTestId('attention-toggle'));
-    expect(screen.getByTestId('attention-toggle').getAttribute('aria-expanded')).toBe('false');
+    expect(container.textContent).not.toMatch(/Blocked features/);
   }],
 ];
 

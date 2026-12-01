@@ -32,7 +32,7 @@ import NotificationBar, { notify } from './components/cockpit/NotificationBar.js
 import PairDeviceModal from './components/cockpit/PairDeviceModal.jsx';
 import OpsStrip from './components/cockpit/OpsStrip.jsx';
 import { HeaderControls } from './components/cockpit/HeaderOverflowMenu.jsx';
-import { HeaderCounters, AgentStatusPill } from './components/cockpit/HeaderStatus.jsx';
+import { AgentStatusPill } from './components/cockpit/HeaderStatus.jsx';
 import NotifyChip from './components/cockpit/notify/NotifyChip.jsx';
 import SecurityBanner from './components/cockpit/notify/SecurityBanner.jsx';
 
@@ -1476,7 +1476,7 @@ function AppInner() {
           className="h-6 flex items-center justify-end gap-4 px-3 shrink-0"
           style={{ borderBottom: '1px solid hsl(var(--border))' }}
         >
-          <HeaderCounters items={items} gates={gates} />
+          {/* COMP-UI-DROP-FIRST-1 item 1: the "Compose: N items" counters are gone (Compose's own roadmap, a count the Roadmap filters show). */}
           <AgentStatusPill />
           <NotifyChip onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={activeView === 'day'} />
         </div>

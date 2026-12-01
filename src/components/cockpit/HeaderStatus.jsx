@@ -1,6 +1,7 @@
 /**
  * HeaderStatus.jsx
  *
+ * COMP-UI-DROP-FIRST-1 item 1: the item counters ("Compose: N items") are removed; only the agent-status pill stays.
  * COMP-COCKPIT-HEADER-COUNTERS-1: the item counters and the agent-status pill,
  * moved from the top of the left bar into the top status bar.
  *
@@ -20,55 +21,10 @@
  */
 
 import React from 'react';
-import { compactStats } from '../vision/attentionQueueState.js';
 import { useFleet } from '../../lib/fleetPoller.js';
 import { runningNow } from './fleetLogic.js';
 import { useAgentState } from './what/useAgentState.js';
 import SourceNote from './SourceNote.jsx';
-
-function Counter({ testId, value, word, color }) {
-  return (
-    <span
-      data-testid={testId}
-      className="tabular-nums"
-      style={color ? { color } : undefined}
-      title={`${value} ${word}`}
-      aria-label={`${value} ${word}`}
-    >
-      {value} {word}
-    </span>
-  );
-}
-
-export function HeaderCounters({ items, gates }) {
-  const stats = React.useMemo(() => compactStats(items, gates), [items, gates]);
-  if (stats.total === 0) return null;
-  const gateWord = stats.pendingGates === 1 ? 'gate' : 'gates';
-  const breakdown = [
-    stats.inProgress > 0 && `${stats.inProgress} active`,
-    stats.blocked > 0 && `${stats.blocked} blocked`,
-    stats.pendingGates > 0 && `${stats.pendingGates} ${gateWord}`,
-  ].filter(Boolean);
-  return (
-    <div
-      className="min-w-0 shrink-[3] truncate text-[11px]"
-      data-testid="header-counters"
-      title={[`Compose: ${stats.total} items`, ...breakdown].join(' · ')}
-    >
-      <span className="text-muted-foreground">Compose:</span>{' '}
-      <Counter testId="header-count-total" value={stats.total} word="items" color="hsl(var(--muted-foreground))" />
-      {stats.inProgress > 0 && (
-        <>{' '}<Counter testId="header-count-active" value={stats.inProgress} word="active" color="hsl(var(--primary))" /></>
-      )}
-      {stats.blocked > 0 && (
-        <>{' '}<Counter testId="header-count-blocked" value={stats.blocked} word="blocked" color="hsl(var(--destructive))" /></>
-      )}
-      {stats.pendingGates > 0 && (
-        <>{' '}<Counter testId="header-count-gates" value={stats.pendingGates} word={gateWord} color="hsl(var(--warning))" /></>
-      )}
-    </div>
-  );
-}
 
 export function AgentStatusPill() {
   const agentState = useAgentState();
