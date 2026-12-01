@@ -32,7 +32,8 @@ import PairDeviceModal from './components/cockpit/PairDeviceModal.jsx';
 import OpsStrip from './components/cockpit/OpsStrip.jsx';
 import { HeaderControls } from './components/cockpit/HeaderOverflowMenu.jsx';
 import { AgentStatusPill } from './components/cockpit/HeaderStatus.jsx';
-import NotifyChip from './components/cockpit/notify/NotifyChip.jsx';
+import NotifyChip, { focusGateRow } from './components/cockpit/notify/NotifyChip.jsx';
+import { gateStateFor, isPendingGate } from './components/cockpit/notify/gatePublishers.js';
 import SecurityBanner from './components/cockpit/notify/SecurityBanner.jsx';
 
 // Pure state-logic modules
@@ -1085,7 +1086,8 @@ function AppInner() {
   // ── COMP-COCKPIT-3: refresh past-builds history when the view opens (and on Home) ──────
   // COMP-UI-GATES-IN-DRAWER-1 (#13): the alert drawer leaves out gates older than the last build, so the history is read once
   // at load too (the Compose gate publisher reads it from the store).
-  useEffect(() => { fetchBuildHistory(); }, [fetchBuildHistory]);
+  // Fix r1 (H2): re-read per project, so the gate cutoff never uses the previous project's history.
+  useEffect(() => { fetchBuildHistory(); }, [fetchBuildHistory, composeWorkspace?.id]);
   useEffect(() => {
     // COMP-AUDIT-18: Home shows "Recent builds" too.
     if (activeView === 'build-history' || activeView === 'dashboard') {
@@ -1171,11 +1173,19 @@ function AppInner() {
     }
   }, [deleteItem, selectedItemId, onContextSelect]);
 
+  // Fix r1 (M5): a gate with no owning item (the create route accepts `itemId: null`) has no item to select; a pending one
+  // focuses its own alert drawer row instead (`focusGateRow`), and a decided one answers false so callers keep their own
+  // fallback (Stratum's Gates pane). Returns whether the jump was handled.
   const handleOpenGate = useCallback((gateId) => {
     const gate = gates.find(g => g.id === gateId);
-    if (!gate) return;
-    setSelectedItemId(gate.itemId);
-    onContextSelect({ type: 'item', id: gate.itemId });
+    if (!gate) return false;
+    if (gate.itemId) {
+      setSelectedItemId(gate.itemId);
+      onContextSelect({ type: 'item', id: gate.itemId });
+      return true;
+    }
+    if (isPendingGate(gate)) { focusGateRow(gate.id); return true; }
+    return false;
   }, [gates, onContextSelect]);
 
   // COMP-UI-GATES-IN-DRAWER-1 (#62): Review > Gates is gone; a gate is resolved in the alert drawer. Jumping to a gate
@@ -1249,12 +1259,13 @@ function AppInner() {
     const match = gates.filter((g) => g.flowId === runId && (!stepId || g.stepId === stepId));
     const gate = match.find((g) => g.status === 'pending') ?? match[match.length - 1];
     if (!gate) return false;
-    openGate(gate.id);
-    return true;
+    return openGate(gate.id);
   }, [gates, openGate]);
 
   // COMP-UI-GATES-IN-DRAWER-1: a gate by id for the drawer's gate controls (its artifact snapshot).
-  const gateOf = useCallback((id) => gates.find((g) => g.id === id) ?? null, [gates]);
+  // Fix r1 (H1): one answer for the drawer: may this row's gate be decided here, now (gatePublishers.js `gateStateFor`).
+  const gateOf = useCallback((id, scope) => gateStateFor({ gates, gateId: id, scope, workspaceId: composeWorkspace?.id ?? null, connected }),
+    [gates, composeWorkspace?.id, connected]);
 
   // COMP-COCKPIT-8: navigation context value consumed by EntityLink.
   const navigationValue = useMemo(() => ({

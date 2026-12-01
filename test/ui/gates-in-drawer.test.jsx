@@ -15,7 +15,7 @@ vi.mock('mermaid', () => ({
 const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
 const { default: GateView } = await import('../../src/components/vision/GateView.jsx');
 const { default: NotifyActions } = await import('../../src/components/cockpit/notify/NotifyActions.jsx');
-const { composeGateRows } = await import('../../src/components/cockpit/notify/gatePublishers.js');
+const { composeGateRows, gateStateFor } = await import('../../src/components/cockpit/notify/gatePublishers.js');
 const { NavigationContext } = await import('../../src/lib/navigation.jsx');
 
 const GATE = {
@@ -38,7 +38,7 @@ afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
 const drawerRow = () => composeGateRows([GATE], { items: ITEMS, scope: 'ws-1' })[0];
 /** App's navigation value, the two members the drawer reads: the store's resolveGate and a gate lookup. */
-const navValue = () => ({ resolveGate: useVisionStore.getState().resolveGate, gateOf: (id) => useVisionStore.getState().gates.find((g) => g.id === id) ?? null });
+const navValue = () => ({ resolveGate: useVisionStore.getState().resolveGate, gateOf: (id, scope) => gateStateFor({ gates: useVisionStore.getState().gates, gateId: id, scope, workspaceId: 'ws-1', connected: true }) });
 const Drawer = ({ row }) => <NavigationContext.Provider value={navValue()}><NotifyActions row={row} notify={null} /></NavigationContext.Provider>;
 
 /** Drive one outcome in a surface: approve | revise | kill, with the comment typed where it applies. */
@@ -77,8 +77,12 @@ describe('COMP-UI-GATES-IN-DRAWER-1: gate resolving in the alert drawer', () => 
     for (const r of rows) {
       const drawer = await drive('drawer', r.outcome, r.comment);
       const gateView = await drive('gateview', r.outcome, r.comment);
-      expect(drawer, r.outcome).toEqual(gateView);
-      expect(drawer, r.outcome).toEqual({ url: `/api/vision/gates/${GATE.id}/resolve`, method: 'POST', body: r.want });
+      // Fix r1 (H1): the drawer's body also names the row's workspace (the server refuses another project's); the rest is
+      // GateView's request, field for field.
+      const { workspaceId, ...rest } = drawer.body;
+      expect(workspaceId, r.outcome).toBe('ws-1');
+      expect({ ...drawer, body: rest }, r.outcome).toEqual(gateView);
+      expect({ ...drawer, body: rest }, r.outcome).toEqual({ url: `/api/vision/gates/${GATE.id}/resolve`, method: 'POST', body: r.want });
     }
   });
 

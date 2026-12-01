@@ -9,7 +9,6 @@ import { useVisionStore } from './useVisionStore.js';
 import AttentionQueueSidebar from './AttentionQueueSidebar.jsx';
 import TreeView from './TreeView.jsx';
 import GraphView from './GraphView.jsx';
-import GateView from './GateView.jsx';
 import GateToast from './GateToast.jsx';
 
 import ChallengeModal from './ChallengeModal.jsx';
@@ -111,16 +110,6 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
     if (!selectedPhase) return items;
     return items.filter(i => i.phase === selectedPhase);
   }, [items, selectedPhase]);
-
-  const phaseFilteredItemIds = useMemo(
-    () => new Set(phaseFilteredItems.map(i => i.id)),
-    [phaseFilteredItems],
-  );
-
-  const phaseFilteredGates = useMemo(() => {
-    if (!selectedPhase) return gates;
-    return gates.filter(g => phaseFilteredItemIds.has(g.itemId));
-  }, [gates, phaseFilteredItemIds, selectedPhase]);
 
   // Filter connections to match filtered items
   const filteredConnections = useMemo(() => {
@@ -322,14 +311,6 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
             onSelectItem={handleSelect}
           />
         )}
-        {activeView === 'gates' && (
-          <GateView
-            gates={phaseFilteredGates}
-            items={phaseFilteredItems}
-            onResolve={resolveGate}
-            onSelect={handleSelect}
-          />
-        )}
         {activeView === 'settings' && (
           <SettingsPanel
             settings={settings}
@@ -358,10 +339,11 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
           />
         );
       })()}
+      {/* Fix r1 (L2): the Gates view is retired; the toast opens the gate's item. */}
       <GateToast
         event={gateEvent}
         items={items}
-        onNavigate={() => setActiveView('gates')}
+        onNavigate={() => { if (gateEvent?.gateId) handleOpenGate(gateEvent.gateId); }}
       />
       {/* COMP-UI-5: Interaction components */}
       <CommandPalette

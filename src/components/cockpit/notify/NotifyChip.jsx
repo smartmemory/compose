@@ -44,6 +44,15 @@ export function openRow(row, { nav, onNavigate, onOpenFleet }) {
   else onOpenFleet?.();
 }
 
+/**
+ * Fix r1 (M5): open the alert tray on the row of the Compose gate `gateId` (a gate with no owning item has no detail panel;
+ * its row is where it is decided). The chip listens for `FOCUS_GATE_EVENT`.
+ */
+export const FOCUS_GATE_EVENT = 'compose:focus-gate';
+export function focusGateRow(gateId) {
+  globalThis.window?.dispatchEvent(new CustomEvent(FOCUS_GATE_EVENT, { detail: { gateId } }));
+}
+
 export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false }) {
   const nav = useNavigation();
   const { loading, collected, chip, notify } = useNotifySources();
@@ -56,6 +65,19 @@ export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false 
   const cleared = collected.cleared ?? [];
   const listed = showCleared ? [...collected.rows, ...cleared] : collected.rows;
   const keys = useRowKeys({ active: open, root: trayRef, count: listed.length });
+  // Fix r1 (M5): a jump to an itemless gate opens the tray and marks that gate's row (scrolled into view).
+  const [focusGate, setFocusGate] = React.useState(null);
+  React.useEffect(() => {
+    const on = (e) => { setFocusGate(e.detail?.gateId ?? null); setOpen(true); };
+    window.addEventListener(FOCUS_GATE_EVENT, on);
+    return () => window.removeEventListener(FOCUS_GATE_EVENT, on);
+  }, []);
+  React.useEffect(() => {
+    if (!open || !focusGate) return;
+    const el = [...(trayRef.current?.querySelectorAll?.('[data-gate-row]') ?? [])].find((n) => n.getAttribute('data-gate-row') === focusGate);
+    if (el) { el.scrollIntoView?.({ block: 'nearest' }); el.focus?.(); }
+    else console.warn(`[notify] gate ${focusGate} has no open row in the tray`);
+  }, [open, focusGate]);
   React.useEffect(() => {
     if (!open) return undefined;
     const onEsc = (e) => { if (e.key === 'Escape') e.preventDefault(); };
@@ -108,6 +130,9 @@ export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false 
               key={r.key}
               data-testid={r.cleared ? 'notify-row-cleared' : 'notify-row'}
               data-row-index={i}
+              data-gate-row={r.kind === 'compose-gate' ? r.gateId : undefined}
+              tabIndex={r.kind === 'compose-gate' && r.gateId === focusGate ? -1 : undefined}
+              data-focused={r.kind === 'compose-gate' && r.gateId === focusGate ? 'true' : undefined}
               aria-selected={keys.selected === i}
               data-kind={r.kind}
               data-severity={r.severity}

@@ -6,30 +6,52 @@
  * provider (tests, the mobile shell) there is nothing to resolve with and nothing renders.
  * The gate's artifact snapshot (captured at gate creation, never a live file) can be read inline, as GateView allowed.
  * A Stratum flow gate merged into a Compose row (`stratumRunId`) resolves the same way: Compose holds that gate.
+ * Fix r1: a row names its workspace (`scope`); `gateOf(gateId, scope)` (gatePublishers.js `gateStateFor`) says whether the
+ * gate may be decided here and now, and the request carries that workspace (H1). One send per gate (M2), a reply that was
+ * not applied is shown, never read as success (M1, M2), Escape closes only the form (L1), and the last round's revise
+ * instructions and artifact diff come with the returning gate (M4).
  */
 import React from 'react';
 import { useNavigation } from '../../../lib/navigation.jsx';
 import MarkdownViewer from '../../vision/shared/MarkdownViewer.jsx';
+import ArtifactDiff from '../../shared/ArtifactDiff.jsx';
 
 const BTN = 'shrink-0 rounded border px-1.5 py-0.5 text-[11px] hover:bg-muted disabled:opacity-50';
 
-export default function GateControls({ gateId }) {
+/** The words for a reply that did not apply this decision, or null when it did. */
+export function notAppliedLine(res, outcome) {
+  if (res?.error) return `Not resolved: ${String(res.error)}`;
+  if (res?.alreadyResolved) {
+    if (res.status === 'expired') return `Not applied: this gate expired, so your ${outcome} was not recorded.`;
+    return `Not applied: this gate was already decided${res.gateOutcome ? ` (${res.gateOutcome})` : ''}, so your ${outcome} was not recorded.`;
+  }
+  return null;
+}
+
+export default function GateControls({ gateId, scope }) {
   const nav = useNavigation();
   const resolveGate = typeof nav?.resolveGate === 'function' ? nav.resolveGate : null;
-  const gate = typeof nav?.gateOf === 'function' ? nav.gateOf(gateId) : null;
+  const state = typeof nav?.gateOf === 'function' ? nav.gateOf(gateId, scope) : null;
+  const gate = state?.gate ?? null;
   const [mode, setMode] = React.useState(null); // null | 'revise' | 'kill'
   const [comment, setComment] = React.useState('');
   const [busy, setBusy] = React.useState(false);
+  const sending = React.useRef(false); // synchronous: a second Enter in the same tick sees it
   const [error, setError] = React.useState(null);
   const [showArtifact, setShowArtifact] = React.useState(false);
 
-  // 1. Send one resolution; the row leaves the drawer when the store's gate stops being pending.
+  // 1. Send one resolution; the row leaves the drawer when the store's gate stops being pending. A reply that did not
+  //    apply this decision keeps the form and the typed comment, and says so.
   const send = async (outcome, text) => {
+    if (sending.current || !state?.actionable) return;
+    sending.current = true;
     setBusy(true);
     setError(null);
-    const res = await resolveGate(gateId, outcome, text);
+    const res = await resolveGate(gateId, outcome, text, { workspaceId: scope });
+    sending.current = false;
     setBusy(false);
-    if (res?.error) { setError(String(res.error)); return; }
+    const line = notAppliedLine(res, outcome === 'approved' ? 'approval' : outcome === 'revised' ? 'revise' : 'kill');
+    if (line) { setError(line); return; }
     setMode(null);
     setComment('');
   };
@@ -40,17 +62,30 @@ export default function GateControls({ gateId }) {
     else if (mode === 'revise') send('revised', comment || undefined);
   };
   const toggle = (m) => { setMode((cur) => (cur === m ? null : m)); setComment(''); setError(null); };
+  const onKey = (e) => {
+    if (e.key === 'Enter') { e.preventDefault(); submit(); }
+    else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setMode(null); setComment(''); }
+  };
 
   if (!resolveGate) return null;
+  const off = busy || !state?.actionable;
+  const prior = state?.prior;
   return (
-    <div className="flex flex-col gap-1" data-testid="gate-controls" data-gate-id={gateId}>
+    <div className="flex flex-col gap-1" data-testid="gate-controls" data-gate-id={gateId} data-actionable={state?.actionable ? 'true' : 'false'}>
+      {state && !state.actionable && state.why ? <div className="text-muted-foreground" data-testid="gate-unavailable">{state.why}</div> : null}
+      {prior ? (
+        <div className="flex flex-col gap-1" data-testid="gate-prior-revision">
+          <div className="rounded border border-amber-400/20 bg-amber-400/10 px-1.5 py-0.5 text-amber-400">Last round asked: {prior.comment}</div>
+          {prior.priorSnapshot && prior.currentSnapshot ? <ArtifactDiff oldText={prior.priorSnapshot} newText={prior.currentSnapshot} /> : null}
+        </div>
+      ) : null}
       <div className="flex flex-wrap items-center gap-1.5">
         <button type="button" className={`${BTN} text-success border-success/30`} data-action="approve" data-testid="gate-approve"
-          disabled={busy} onClick={() => send('approved')}>Approve</button>
+          disabled={off} onClick={() => send('approved')}>Approve</button>
         <button type="button" className={`${BTN} text-amber-400 border-amber-400/30`} data-action="revise" data-testid="gate-revise"
-          aria-expanded={mode === 'revise'} disabled={busy} onClick={() => toggle('revise')}>Revise</button>
+          aria-expanded={mode === 'revise'} disabled={off} onClick={() => toggle('revise')}>Revise</button>
         <button type="button" className={`${BTN} text-destructive border-destructive/30`} data-action="kill" data-testid="gate-kill"
-          aria-expanded={mode === 'kill'} disabled={busy} onClick={() => toggle('kill')}>Kill</button>
+          aria-expanded={mode === 'kill'} disabled={off} onClick={() => toggle('kill')}>Kill</button>
         {gate?.artifactSnapshot ? (
           <button type="button" className="shrink-0 underline underline-offset-2 hover:no-underline" data-testid="gate-artifact-toggle"
             onClick={() => setShowArtifact((v) => !v)}>{showArtifact ? 'Hide artifact' : 'View artifact'}</button>
@@ -60,17 +95,18 @@ export default function GateControls({ gateId }) {
         <div className="flex items-center gap-1.5">
           <input
             data-testid="gate-comment"
+            autoFocus
             className="min-w-0 flex-1 rounded border border-border bg-background px-1.5 py-0.5 text-[11px]"
             placeholder={mode === 'kill' ? 'Reason (required)' : 'What should change? (optional)'}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); submit(); } }}
+            onKeyDown={onKey}
           />
-          <button type="button" className={BTN} data-testid="gate-submit" disabled={busy || (mode === 'kill' && !comment.trim())}
+          <button type="button" className={BTN} data-testid="gate-submit" disabled={off || (mode === 'kill' && !comment.trim())}
             onClick={submit}>{mode === 'kill' ? 'Kill gate' : 'Send revise'}</button>
         </div>
       )}
-      {error && <div role="alert" className="text-destructive" data-testid="gate-error">Not resolved: {error}</div>}
+      {error && <div role="alert" className="text-destructive" data-testid="gate-error">{error}</div>}
       {showArtifact && gate?.artifactSnapshot && (
         <div className="max-h-64 overflow-auto rounded border border-border bg-muted/40 p-1.5" data-testid="gate-artifact-body">
           <MarkdownViewer content={gate.artifactSnapshot} />
