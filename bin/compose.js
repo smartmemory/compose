@@ -17,6 +17,7 @@ import { spawn, spawnSync } from 'child_process'
 import { fileURLToPath } from 'url'
 import { findProjectRoot } from '../server/find-root.js'
 import { resolveWorkspace, getWorkspaceFlag } from '../lib/resolve-workspace.js'
+import { deriveId } from '../lib/discover-workspaces.js'
 import { resolvePort } from '../lib/resolve-port.js'
 import { resolveRoadmapPath, resolveFeaturesPath, resolveContextPathFromConfig, resolveFeaturesPathFromConfig, resolveRoadmapPathFromConfig } from '../lib/project-paths.js'
 import { installAgentDefs } from '../lib/install-agent-defs.js'
@@ -4004,10 +4005,14 @@ if (cmd === 'build') {
     // Tolerant workspace resolution (mirror `compose loops`): attach the header
     // when resolvable, otherwise send none (server soft-falls back to boot ws).
     let _wsId = null
+    let _decisionWs = null
     try {
       const wsId = getWorkspaceFlag(args)
       const ws = resolveWorkspace({ workspaceId: wsId === '__COMPOSE_WORKSPACE_ID__' ? null : wsId })
       _wsId = ws.id || null
+      // COMP-UI-GATES-IN-DRAWER-1 fix r2: a gate decision must name its project; a workspace resolved without an id
+      // (legacy project) names the id the server derives for the same root.
+      _decisionWs = _wsId || (ws.root ? deriveId({ root: ws.root }).id : null)
     } catch { /* no header */ }
 
     const reqJson = async (method, urlStr, body) => {
@@ -4105,7 +4110,7 @@ if (cmd === 'build') {
       const comment = flagVal('--comment') ?? flagVal('--reason') ?? undefined
       let resp
       try {
-        resp = await reqJson('POST', `${baseUrl}/api/vision/gates/${encodeURIComponent(gateId)}/resolve`, { outcome, comment, resolvedBy: 'cli' })
+        resp = await reqJson('POST', `${baseUrl}/api/vision/gates/${encodeURIComponent(gateId)}/resolve`, { outcome, comment, resolvedBy: 'cli', ...(_decisionWs ? { workspaceId: _decisionWs } : {}) })
       } catch (e) { dieUnreachable(e) }
       if (resp.status < 200 || resp.status >= 300) {
         console.error(`gate resolve failed (HTTP ${resp.status}): ${resp.body?.error || JSON.stringify(resp.body)}`)

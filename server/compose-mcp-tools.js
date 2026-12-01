@@ -829,8 +829,25 @@ async function _postLifecycle(itemId, action, body) {
   return respBody;
 }
 
+/**
+ * COMP-UI-GATES-IN-DRAWER-1 fix r2: the project a gate decision names (the resolve route refuses one that names none):
+ * the bound workspace, else the one this MCP process resolves, by its id or the id the server derives for its root.
+ */
+function _decisionWorkspace() {
+  const bound = getCurrentWorkspaceId() || _binding?.id;
+  if (bound) return bound;
+  try {
+    const ws = resolveWorkspace({});
+    return ws.id || (ws.root ? deriveId({ root: ws.root }).id : null);
+  } catch { return null; }
+}
+
 async function _postGate(gateId, action, body) {
   let result;
+  if (action === 'resolve' && body && !body.workspaceId) {
+    const ws = _decisionWorkspace();
+    if (ws) body = { ...body, workspaceId: ws };
+  }
   try {
     result = await _httpRequest('POST', `/api/vision/gates/${gateId}/${action}`, body);
   } catch (err) {

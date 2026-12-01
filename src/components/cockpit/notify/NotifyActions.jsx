@@ -15,7 +15,7 @@ import {
 } from './notifyState.js';
 import { writeState, answerOwner } from './useNotifyState.js';
 import GateControls from './GateControls.jsx';
-import { gateKeyOf } from './gatePublishers.js';
+import { gateKeyOf, composeGateRef } from './gatePublishers.js';
 
 export const OWNER_CHAT_URL = import.meta.env?.VITE_OWNER_CHAT_URL || '';
 const btn = 'shrink-0 rounded border border-border px-1.5 py-0.5 text-[11px] leading-4 hover:bg-muted focus-visible:bg-muted outline-none disabled:cursor-default disabled:text-muted-foreground';
@@ -233,7 +233,9 @@ export default function NotifyActions({ row, notify, now = Date.now(), children 
   else if (cls === 'security') body = <SecurityControls row={row} notify={n} state={state} now={now} resolveOpen={resolveOpen} setResolveOpen={setResolveOpen} />;
   else body = <ClearControls row={row} state={state} notify={n} now={now} />;
   // COMP-UI-GATES-IN-DRAWER-1 (#62): an open Compose gate row is resolved here, above its clear controls.
-  const gate = row?.kind === 'compose-gate' && !row.cleared && row.gateId ? <GateControls gateId={row.gateId} scope={gateKeyOf(row.key)?.scope ?? null} /> : null;
+  // Fix r2 (one door): the row's own scoped reference (composeGateRef), else the same pair read back from its key.
+  const ref = row?.kind === 'compose-gate' ? (row.gateRef ?? composeGateRef(gateKeyOf(row.key)?.scope, row.gateId)) : null;
+  const gate = ref && !row.cleared ? <GateControls gateId={ref.gateId} scope={ref.workspaceId} /> : null;
   return (
     <div className="mt-1 flex flex-col gap-1" data-testid="notify-actions" data-class={cls}>
       {gate}

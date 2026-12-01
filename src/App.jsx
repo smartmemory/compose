@@ -532,7 +532,7 @@ function AppInner() {
     items, connections, connected, recentChanges,
     createItem, updateItem, deleteItem, createConnection, deleteConnection,
     agentActivity, agentErrors, spawnedAgents, agentRelays, sessionState, registerSnapshotProvider,
-    gates, resolveGate,
+    gates, resolveGate, snapshotWorkspace,
     settings, updateSettings, resetSettings,
     activeBuild, setActiveBuild, pipelineDraft,
     sessions, iterationStates,
@@ -546,7 +546,7 @@ function AppInner() {
     createConnection: s.createConnection, deleteConnection: s.deleteConnection,
     agentActivity: s.agentActivity, agentErrors: s.agentErrors, spawnedAgents: s.spawnedAgents, agentRelays: s.agentRelays,
     sessionState: s.sessionState, registerSnapshotProvider: s.registerSnapshotProvider,
-    gates: s.gates, resolveGate: s.resolveGate,
+    gates: s.gates, resolveGate: s.resolveGate, snapshotWorkspace: s.snapshotWorkspace,
     settings: s.settings, updateSettings: s.updateSettings, resetSettings: s.resetSettings,
     activeBuild: s.activeBuild, setActiveBuild: s.setActiveBuild, pipelineDraft: s.pipelineDraft,
     sessions: s.sessions, iterationStates: s.iterationStates,
@@ -1179,7 +1179,15 @@ function AppInner() {
   // Fix r1 (M5): a gate with no owning item (the create route accepts `itemId: null`) has no item to select; a pending one
   // focuses its own alert drawer row instead (`focusGateRow`), and a decided one answers false so callers keep their own
   // fallback (Stratum's Gates pane). Returns whether the jump was handled.
-  const handleOpenGate = useCallback((gateId) => {
+  // Fix r2 (H1): a jump that names its project (the drawer row's Open) opens nothing unless the store's records are that
+  // project's (`snapshotWorkspace`, named by the server's snapshot): mid-switch the store can still hold the previous
+  // project's item and gate under the same id. The item panel's own decision then goes through the store's resolve,
+  // which refuses records that are not the open project's (useVisionStore.js `resolveGate`).
+  const handleOpenGate = useCallback((gateId, { workspaceId } = {}) => {
+    if (workspaceId !== undefined && (!workspaceId || workspaceId !== snapshotWorkspace)) {
+      console.warn(`[gates] Open of ${gateId} for project ${workspaceId ?? '(none)'} ignored: the loaded records are ${snapshotWorkspace ?? 'not placed yet'}`);
+      return false;
+    }
     const gate = gates.find(g => g.id === gateId);
     if (!gate) return false;
     if (gate.itemId) {
@@ -1189,7 +1197,7 @@ function AppInner() {
     }
     if (isPendingGate(gate)) { focusGateRow(gate.id); return true; }
     return false;
-  }, [gates, onContextSelect]);
+  }, [gates, onContextSelect, snapshotWorkspace]);
 
   // COMP-UI-GATES-IN-DRAWER-1 (#62): Review > Gates is gone; a gate is resolved in the alert drawer. Jumping to a gate
   // (EntityLink, a timeline event, a Stratum flow gate, the drawer row's Open) selects its item, whose detail panel shows the
@@ -1267,8 +1275,10 @@ function AppInner() {
 
   // COMP-UI-GATES-IN-DRAWER-1: a gate by id for the drawer's gate controls (its artifact snapshot).
   // Fix r1 (H1): one answer for the drawer: may this row's gate be decided here, now (gatePublishers.js `gateStateFor`).
-  const gateOf = useCallback((id, scope) => gateStateFor({ gates, gateId: id, scope, workspaceId: composeWorkspace?.id ?? null, connected }),
-    [gates, composeWorkspace?.id, connected]);
+  // Fix r2 (H1): `recordsWorkspace` is whose records the store holds; a row is decided only when it, the open workspace
+  // and the row's own agree.
+  const gateOf = useCallback((id, scope) => gateStateFor({ gates, gateId: id, scope, workspaceId: composeWorkspace?.id ?? null, connected, recordsWorkspace: snapshotWorkspace }),
+    [gates, composeWorkspace?.id, connected, snapshotWorkspace]);
 
   // COMP-COCKPIT-8: navigation context value consumed by EntityLink.
   const navigationValue = useMemo(() => ({

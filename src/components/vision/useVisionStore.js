@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import YAML from 'yaml';
 import { handleVisionMessage } from './visionMessageHandler.js';
+import { composeGateRef, gateRefKey } from '../cockpit/notify/gatePublishers.js';
 import { wsFetch, getWorkspaceId } from '../../lib/wsFetch.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import { createReconnectingWS } from '../../lib/wsReconnect.js';
@@ -193,6 +194,20 @@ export const useVisionStore = create((set, get) => {
     return data;
   }
 
+  // Fix r2 (M1, M2): one gate record updated in place, only while the store still holds the reference's workspace.
+  function markGate(ref, patch) {
+    set((st) => {
+      if (st.snapshotWorkspace !== ref.workspaceId) return st;
+      const gates = st.gates.map((g) => (g?.id === ref.gateId ? { ...g, ...patch } : g));
+      refs.gates = gates;
+      return { gates };
+    });
+  }
+  async function reconcileGate(ref) {
+    const fresh = await apiCall(`/api/vision/gates/${encodeURIComponent(ref.gateId)}`, undefined, { silent: true });
+    if (fresh && !fresh.error && fresh.id === ref.gateId) markGate(ref, fresh);
+  }
+
   // ── WebSocket connection ─────────────────────────────────────────────────
 
   // Fix r1 (H2): a build-state reply is this project's only if the workspace has not moved since it was asked for.
@@ -202,7 +217,7 @@ export const useVisionStore = create((set, get) => {
   }
 
   function handleOpen() {
-    set({ connected: true });
+    set({ connected: true, snapshotWorkspace: null }); // fix r2 (H1): records are unplaced until this connection's snapshot names them
     // Hydrate build state on connect
     const ws = getWorkspaceId();
     wsFetch('/api/build/state')
@@ -266,6 +281,7 @@ export const useVisionStore = create((set, get) => {
               return { gates: next };
             });
           },
+          setSnapshotWorkspace: (v) => set({ snapshotWorkspace: typeof v === 'string' && v !== '' ? v : null }),
           setGateEvent: (v) => set({ gateEvent: v }),
           setRecentChanges: (updater) => set(s => ({ recentChanges: typeof updater === 'function' ? updater(s.recentChanges) : updater })),
           setAgentActivity: (updater) => set(s => ({ agentActivity: typeof updater === 'function' ? updater(s.agentActivity) : updater })),
@@ -315,7 +331,7 @@ export const useVisionStore = create((set, get) => {
       url: () => visionWsUrl(),
       onOpen: handleOpen,
       onMessage: handleMessage,
-      onClose: () => set({ connected: false }),
+      onClose: () => set({ connected: false, snapshotWorkspace: null }),
     });
   }
 
@@ -370,6 +386,10 @@ export const useVisionStore = create((set, get) => {
     items: [],
     connections: [],
     connected: false,
+    // COMP-UI-GATES-IN-DRAWER-1 fix r2 (H1): the workspace the server named in this connection's last full snapshot
+    // (`visionState`/`hydrate` carry `workspaceId`): whose `gates` and `items` these are. Null until named; every gate
+    // decision is refused while it is null or is not the open workspace.
+    snapshotWorkspace: null,
     recentChanges: EMPTY_CHANGES,
     agentActivity: [],
     agentErrors: [],
@@ -1187,22 +1207,44 @@ export const useVisionStore = create((set, get) => {
     // Fix r1 (M2, H1): ONE decision per gate in flight, for every surface (drawer, ops strip, item panel): a second call while
     // the first is pending sends nothing and answers `{error, inFlight}`. `workspaceId` (the drawer row's workspace) goes in
     // the body; the server refuses it when its store is another workspace's.
+    // COMP-UI-GATES-IN-DRAWER-1 fix r2 (one door): every surface's gate decision (alert drawer, item panel, ops strip,
+    // dashboard) comes through here. The decision is about a scoped gate (`composeGateRef`): the workspace the caller names
+    // (the drawer row's), else the workspace whose records the store holds (`snapshotWorkspace`, the server's stamp). It
+    // is refused here, before any request, when the records are not placed yet, are another project's than the one named,
+    // or are not the open project's; the server refuses the same (409) for a body that names no or another workspace.
     resolveGate: async (gateId, outcome, comment, { workspaceId } = {}) => {
-      if (refs.resolvingIds.has(gateId)) return { error: 'A decision for this gate is already being sent', inFlight: true };
-      refs.resolvingIds.add(gateId);
+      const records = get().snapshotWorkspace;
+      const open = getWorkspaceId();
+      const ref = composeGateRef(workspaceId ?? records, gateId);
+      let refused = null;
+      if (!records || !ref) refused = "This project's gates are still loading. Decide once they are shown.";
+      else if (ref.workspaceId !== records || (open && open !== records)) refused = 'This gate belongs to another project; switch to it to decide';
+      if (refused) {
+        console.warn(`[vision] gate decision for ${gateId} refused before sending: ${refused}`);
+        return { error: refused, workspaceMismatch: true };
+      }
+      // M2 (r2): one decision in flight per SCOPED gate, so project A's send never blocks project B's same id.
+      const key = gateRefKey(ref);
+      if (refs.resolvingIds.has(key)) return { error: 'A decision for this gate is already being sent', inFlight: true };
+      refs.resolvingIds.add(key);
       refs.pendingResolveIds.add(gateId);
       try {
-        const data = await apiCall(`/api/vision/gates/${gateId}/resolve`, {
+        const data = await apiCall(`/api/vision/gates/${encodeURIComponent(gateId)}/resolve`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(workspaceId ? { outcome, comment, workspaceId } : { outcome, comment }),
+          body: JSON.stringify({ outcome, comment, workspaceId: ref.workspaceId }),
         });
         if (data.error || data.alreadyResolved) refs.pendingResolveIds.delete(gateId);
+        // M1 / M2 (r2): the gate's record is brought up to date BEFORE the guard is released: a decision made now marks it
+        // decided at once (a delayed broadcast no longer leaves it clickable), and a refusal (lazily expired, decided
+        // elsewhere) re-reads the server's record, so a dead gate stops being offered.
+        if (!data.error && !data.alreadyResolved) markGate(ref, { status: 'resolved', outcome, resolvedAt: new Date().toISOString() });
+        else await reconcileGate(ref);
         return data;
       } catch {
         refs.pendingResolveIds.delete(gateId);
         return { error: 'Network error' };
       } finally {
-        refs.resolvingIds.delete(gateId);
+        refs.resolvingIds.delete(key);
       }
     },
 

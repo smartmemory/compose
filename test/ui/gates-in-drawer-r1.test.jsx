@@ -23,7 +23,7 @@ beforeEach(() => {
     await new Promise((r) => setTimeout(r, 20));
     return { ok: true, status: 200, json: async () => reply, text: async () => '' };
   }));
-  useVisionStore.setState({ gates: [G], items: [], connected: true });
+  useVisionStore.setState({ gates: [G], items: [], connected: true, snapshotWorkspace: 'ws-A' }); // r2: records placed in ws-A
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); vi.restoreAllMocks(); setWorkspaceId(null); });
 

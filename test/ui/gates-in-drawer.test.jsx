@@ -32,7 +32,7 @@ beforeEach(() => {
     if (u.includes('/resolve')) sent.push({ url: u.replace(/^https?:\/\/[^/]+/, ''), method: init.method, body: JSON.parse(init.body) });
     return { ok: true, status: 200, json: async () => ({ ok: true }), text: async () => '' };
   }));
-  useVisionStore.setState({ gates: [GATE], items: ITEMS });
+  useVisionStore.setState({ gates: [GATE], items: ITEMS, snapshotWorkspace: 'ws-1' }); // r2: the server's snapshot names its records' workspace
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
 
@@ -43,6 +43,8 @@ const Drawer = ({ row }) => <NavigationContext.Provider value={navValue()}><Noti
 
 /** Drive one outcome in a surface: approve | revise | kill, with the comment typed where it applies. */
 async function drive(surface, outcome, comment) {
+  // r2: a decision now marks the store's gate decided at once (M2), so each drive starts from the pending gate again.
+  useVisionStore.setState({ gates: [GATE] });
   if (surface === 'drawer') {
     render(<Drawer row={drawerRow()} />);
     if (outcome === 'approve') fireEvent.click(screen.getByTestId('gate-approve'));
@@ -79,10 +81,12 @@ describe('COMP-UI-GATES-IN-DRAWER-1: gate resolving in the alert drawer', () => 
       const gateView = await drive('gateview', r.outcome, r.comment);
       // Fix r1 (H1): the drawer's body also names the row's workspace (the server refuses another project's); the rest is
       // GateView's request, field for field.
+      // Fix r2 (one door): every surface resolves through the store, which names the records' workspace and URI-encodes the
+      // gate id in the path (Express decodes it back), so the drawer's request and GateView's are now equal field for field.
       const { workspaceId, ...rest } = drawer.body;
       expect(workspaceId, r.outcome).toBe('ws-1');
-      expect({ ...drawer, body: rest }, r.outcome).toEqual(gateView);
-      expect({ ...drawer, body: rest }, r.outcome).toEqual({ url: `/api/vision/gates/${GATE.id}/resolve`, method: 'POST', body: r.want });
+      expect(drawer, r.outcome).toEqual(gateView);
+      expect({ ...drawer, body: rest }, r.outcome).toEqual({ url: `/api/vision/gates/${encodeURIComponent(GATE.id)}/resolve`, method: 'POST', body: r.want });
     }
   });
 

@@ -66,29 +66,46 @@ const LIVE_BUILD = new Set(['running', 'waiting_gate']);
 const gateRound = (g) => (Number.isInteger(g?.round) && g.round >= 0 ? g.round : 0);
 
 /**
- * FU-2: a Compose gate's key, `compose-gate:<workspaceId>:<gateId>`. The gate id is the store's own identity, already
- * `<flowId>:<stepId>:<round>` (lib/vision-writer.js:337, server/vision-routes.js:1070), so the key is
- * `compose-gate:<workspaceId>:<flow>:<step>:<round>`: scope first, like `<source>:<scope>:<gate>:<round>` for every source.
- * The workspace id is URI-encoded, so it never holds a `:` and `gateKeyOf` can split it off unambiguously.
+ * COMP-UI-GATES-IN-DRAWER-1 fix r2 (one door): THE scoped reference to a Compose gate, `{workspaceId, gateId}`. A gate id
+ * alone is not an identity (`<flow>:<step>:<round>` repeats across projects, and a UUID says nothing of its project), so
+ * every producer (the row, its key, its Open target) and every consumer (the drawer, the store's resolve, its in-flight
+ * guard) takes the pair from here. Null when either half is missing: an unplaced gate is nobody's to decide.
  */
-export const composeGateKey = (scope, gateId) => `compose-gate:${encodeURIComponent(scope)}:${gateId}`;
+export function composeGateRef(workspaceId, gateId) {
+  return str(workspaceId) && str(gateId) ? { workspaceId, gateId } : null;
+}
+/** One string per scoped gate (in-flight guard, maps). */
+export const gateRefKey = (ref) => (ref ? `${ref.workspaceId}\u0000${ref.gateId}` : null);
 
 /**
- * Who answers for a gate key: `{source, label, scope}`, or null for a key that is not a gate's. `scope` is null for Stratum
- * (its run ids are global) and the workspace id for Compose. A Compose key stored before FU-2 (`compose-gate:<flow>:<step>:
- * <round>`, three parts) has no scope: `legacy: true`, and any Compose answer covers it, so it is released once (its key
- * never comes back). A pre-FU-2 Stratum key (no round) needs no such case: its scope was already null. Never throws.
+ * A Compose gate's row key, built from its reference: `compose-gate@<workspaceId>/<gateId>`, both halves URI-encoded, so
+ * the key splits back into exactly the pair it was made from whatever the gate id looks like (composite, UUID, anything).
+ * Fix r2 (UUID regression): the r1 key `compose-gate:<ws>:<gateId>` was read back by counting colons, which classed a UUID
+ * gate's key as legacy and left the drawer without a workspace.
+ */
+const COMPOSE_KEY = 'compose-gate@';
+export const composeGateKey = (scope, gateId) => `${COMPOSE_KEY}${encodeURIComponent(scope)}/${encodeURIComponent(gateId)}`;
+
+/**
+ * Who answers for a gate key: `{source, label, scope, gateId?}`, or null for a key that is not a gate's. `scope` is null for
+ * Stratum (its run ids are global) and the workspace id for Compose. Any `compose-gate:` key was written by an older build
+ * (pre-FU-2 `<flow>:<step>:<round>`, or r1's colon form): `legacy: true`, decided by its prefix alone, never by its shape;
+ * any Compose answer covers it, so its dismissal is released once and the key never comes back. Never throws.
  */
 export function gateKeyOf(key) {
   const k = String(key ?? '');
   if (k.startsWith('stratum-gate:')) return { source: STRATUM_SOURCE, label: STRATUM_LABEL, scope: null, legacy: false };
-  if (!k.startsWith('compose-gate:')) return null;
-  const parts = k.slice('compose-gate:'.length).split(':');
-  if (parts.length < 4) return { source: COMPOSE_SOURCE, label: COMPOSE_LABEL, scope: null, legacy: true };
+  const legacy = { source: COMPOSE_SOURCE, label: COMPOSE_LABEL, scope: null, legacy: true };
+  if (k.startsWith('compose-gate:')) return legacy;
+  if (!k.startsWith(COMPOSE_KEY)) return null;
+  const parts = k.slice(COMPOSE_KEY.length).split('/');
+  if (parts.length !== 2) return legacy;
   try {
-    return { source: COMPOSE_SOURCE, label: COMPOSE_LABEL, scope: decodeURIComponent(parts[0]), legacy: false };
+    const scope = decodeURIComponent(parts[0]);
+    const gateId = decodeURIComponent(parts[1]);
+    return scope && gateId ? { source: COMPOSE_SOURCE, label: COMPOSE_LABEL, scope, gateId, legacy: false } : legacy;
   } catch {
-    return { source: COMPOSE_SOURCE, label: COMPOSE_LABEL, scope: null, legacy: true };
+    return legacy;
   }
 }
 
@@ -147,6 +164,7 @@ export function composeGateRows(gates, { items = [], now = Date.now(), scope, la
     const what = str(titleOf.get(g.itemId)) ?? str(g.itemId) ?? 'Gate';
     return {
       key: composeGateKey(scope, g.id),
+      gateRef: composeGateRef(scope, g.id), // fix r2: the drawer and Open read the pair from here, never from the key
       kind: 'compose-gate',
       severity: 'warn',
       title: `${what}: ${str(g.stepId) ?? 'gate'} waiting`,
@@ -182,16 +200,23 @@ export function decidedGateMarks(gates) {
  * the row's, the vision socket is connected, and the gate is pending in the store right now. `why` says in plain words why
  * not. `prior` is the last revise decision on the same item and step with its comment (GateView's rule), for the next round.
  */
-export function gateStateFor({ gates, gateId, scope, workspaceId, connected }) {
+export function gateStateFor({ gates, gateId, scope, workspaceId, connected, recordsWorkspace }) {
   const list = Array.isArray(gates) ? gates : [];
   const gate = list.find((g) => g?.id === gateId) ?? null;
+  // Fix r2 (H1, M7): `recordsWorkspace` is the workspace the server named for the store's records (its snapshot stamp).
+  // The open workspace is the provider's id; when the provider's read failed (null), the server's stamp is the verified
+  // identity instead, so one failed read no longer turns every row into "another project".
+  const open = workspaceId ?? recordsWorkspace ?? null;
   let why = null;
-  if (typeof scope !== 'string' || scope === '' || scope !== workspaceId) why = 'This gate belongs to another project. Switch to it to decide.';
+  if (typeof scope !== 'string' || scope === '' || scope !== open) why = 'This gate belongs to another project. Switch to it to decide.';
   else if (!connected) why = 'Not connected to Compose. Decisions wait for the connection.';
+  else if (recordsWorkspace !== undefined && recordsWorkspace !== scope) why = "This project's gates are still loading. Decide once they are shown.";
   else if (!gate) why = 'This gate is no longer in this project.';
   else if (gate.status === 'expired') why = 'This gate expired. It can no longer be decided.';
   else if (!isPendingGate(gate)) why = `Already decided${gate.outcome ? ` (${gate.outcome})` : ''}.`;
-  return { gate: why && why.startsWith('This gate belongs') ? null : gate, prior: gate ? priorRevisionOf(list, gate) : null, actionable: !why, why };
+  // M4 (r2): a row whose records are not placed in its workspace shows neither the gate nor any prior round's context.
+  const unplaced = !!why && (why.startsWith('This gate belongs') || why.startsWith("This project's gates"));
+  return { gate: unplaced ? null : gate, prior: gate && !unplaced ? priorRevisionOf(list, gate) : null, actionable: !why, why };
 }
 
 export function priorRevisionOf(gates, pending) {

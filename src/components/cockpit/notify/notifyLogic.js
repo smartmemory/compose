@@ -10,7 +10,7 @@
 import { ctxLevel, smPanel, readerUp, DISK_RED_GB, fmtAge } from '../fleetLogic.js';
 import { groupOf, stripTag } from '../../../../lib/owner-queue-class.js';
 import { isCleared, clearedOf, answeredOf, securityAck, fnv1a } from './notifyState.js';
-import { ageSince, mergeGateRows, GATE_KINDS, STRATUM_LABEL, COMPOSE_LABEL } from './gatePublishers.js';
+import { ageSince, mergeGateRows, GATE_KINDS, STRATUM_LABEL, COMPOSE_LABEL, gateKeyOf } from './gatePublishers.js';
 
 // COMP-COCKPIT-NOTIFY-ACTIONS-1: the classifier moved verbatim to lib/ (the server's answer route needs it and the published
 // package does not ship src/). Re-exported so every import of it from here keeps working: still ONE classifier.
@@ -271,7 +271,8 @@ const OTHER_WORD = { context: 'context', disk: 'disk', outage: 'outage', attenti
  */
 export function rowTarget(row) {
   if (row?.kind === 'stratum-gate') return { to: 'room', room: 'stratum', focus: { kind: 'gates', runId: row.runId, stepId: row.stepId } };
-  if (row?.kind === 'compose-gate') return { to: 'gate', id: row.gateId };
+  // Fix r2 (H1): Open carries the row's workspace, so the item it selects is decided only in that project.
+  if (row?.kind === 'compose-gate') return { to: 'gate', id: row.gateId, workspaceId: row.gateRef?.workspaceId ?? gateKeyOf(row.key)?.scope ?? null };
   if (row?.action === 'inbox') return { to: 'inbox' };
   if (row?.action === 'cadence') return { to: 'view', view: 'cadence' };
   return { to: 'fleet' };
