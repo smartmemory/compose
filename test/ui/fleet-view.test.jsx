@@ -126,11 +126,11 @@ describe('Fleet UI on the real route (fixture readers)', () => {
     }
   }, 20_000);
 
-  it('Ops strip shows the three pills and a click opens the Fleet view', async () => {
+  it('Ops strip shows the two pills (no owner-question pill, N1) and a click opens the Fleet view', async () => {
     const onOpenFleet = vi.fn();
     render(<OpsStrip activeView="dashboard" onOpenFleet={onOpenFleet} />);
     const ctx = await screen.findByText('1 session >250K', {}, { timeout: 10_000 });
-    expect(screen.getByText('1 owner question')).toBeTruthy();
+    expect(screen.queryByText(/owner question/)).toBeNull(); // COMP-UI-GATES-IN-DRAWER-1: the WHAT line holds that number
     expect(screen.getByText('disk 80 GB free')).toBeTruthy();
     fireEvent.click(ctx);
     expect(onOpenFleet).toHaveBeenCalledTimes(1);

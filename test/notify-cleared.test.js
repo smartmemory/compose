@@ -83,13 +83,13 @@ describe('notify cleared state', () => {
       assert.match(b.text, /rotate/);
       assert.equal(b.more, 1);
     }],
-    ['an answered ask leaves ownerAsks, the chip, the WHAT line and the ops pill alike', () => {
+    ['an answered ask leaves ownerAsks, the chip and the WHAT line alike; the ops strip has no owner pill (N1)', () => {
       const ans = st({ 'ask:A1': { action: 'answered', at: iso(-0.05), answer: 'OWNER (via cockpit): (b) no' } }); // answered after the row (age 600 s) opened
       assert.deepEqual(ownerAsks(QUEUE, ans, NOW).rows.map((r) => r.id), ['S1']);
       assert.equal(collect(sources(), NOW, ans).rows.filter((r) => r.key.startsWith('ask:')).length, 0);
       assert.equal(whatCounts({ fleet: fleetOf(), now: NOW, notifyState: ans }).waitingYou, 1);
-      assert.equal(fleetPills(fleetOf(), ans, NOW).find((p) => p.key === 'fleet:owner').label, '1 owner question');
-      assert.equal(fleetPills(fleetOf()).find((p) => p.key === 'fleet:owner').label, '2 owner questions');
+      // COMP-UI-GATES-IN-DRAWER-1 (N1): the owner-question number shows in the WHAT line only, never in the ops strip.
+      assert.equal(fleetPills(fleetOf()).find((p) => p.key === 'fleet:owner'), undefined);
     }],
     ['a re-asked id is not hidden by an old answer: answered a day ago, open ask age 60 counts', () => {
       const old = st({ 'ask:A1': { action: 'answered', at: iso(-24), answer: 'OWNER (via cockpit): (b) no' } });

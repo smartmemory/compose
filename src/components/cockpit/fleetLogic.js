@@ -3,7 +3,6 @@
  * Input is the GET /api/fleet body: `{generated, sources: {stratum, sm_status, cadence}}`, each `{value, error, ts, stale}`.
  * No React imports.
  */
-import { ownerAsks } from './notify/notifyLogic.js'; // a function-only cycle (notifyLogic reads this file's thresholds)
 
 export const CTX_YELLOW = 200_000;
 export const CTX_RED = 250_000;
@@ -45,21 +44,15 @@ export function fmtAge(seconds) {
 }
 
 /**
- * Ops strip pills: red for sessions over 250K and disk under 100 GB, amber for open owner questions. NOTIFY-ACTIONS-1 (the
- * fourth count, COUNT-ONE-1 Finding 1): the owner pill reads `ownerAsks` with the chip's notify state, never the raw queue.
+ * Ops strip pills: red for sessions over 250K and disk under 100 GB. COMP-UI-GATES-IN-DRAWER-1 (note N1 of
+ * COMP-UI-DROP-FIRST-1): the owner-question pill is gone; that number shows in ONE place, the WHAT line ("N needs you").
  */
-export function fleetPills(data, notifyState = null, now = Date.now()) {
+export function fleetPills(data) {
   const pills = [];
   const sessions = smPanel(data, 'sessions');
   if (Array.isArray(sessions?.value)) {
     const hot = sessions.value.filter((s) => ctxLevel(s?.ctx) === 'red').length;
     if (hot > 0) pills.push({ key: 'fleet:ctx', tone: 'red', label: `${hot} session${hot === 1 ? '' : 's'} >250K` });
-  }
-  const queue = smPanel(data, 'queue');
-  const owner = ownerAsks(queue?.value, notifyState, now);
-  if (owner && owner.n > 0) {
-    const { n } = owner;
-    pills.push({ key: 'fleet:owner', tone: 'amber', label: `${n} owner question${n === 1 ? '' : 's'}` });
   }
   const df = smPanel(data, 'df');
   const free = df?.value?.free_gb;

@@ -8,7 +8,6 @@ import { wsFetch } from '../../lib/wsFetch.js';
 import { useFleet } from '../../lib/fleetPoller.js';
 import SourceNote from './SourceNote.jsx';
 import { fleetPills } from './fleetLogic.js';
-import { useNotifyState } from './notify/useNotifyState.js';
 
 /**
  * OpsStrip — Persistent 36px bar surfacing active builds, pending gates, and recent errors.
@@ -22,10 +21,10 @@ export default function OpsStrip({ onSelectFeature, onOpenFleet, onOpenHome }) {
     useShallow(s => ({ activeBuild: s.activeBuild, gates: s.gates, items: s.items, recentErrors: s.recentErrors, resolveGate: s.resolveGate, iterationStates: s.iterationStates }))
   );
 
-  // COMP-COCKPIT-12: Fleet pills (sessions over 250K, open owner questions, disk under 100 GB); hidden when sm_status is down.
+  // COMP-COCKPIT-12: Fleet pills (sessions over 250K, disk under 100 GB); hidden when sm_status is down. The owner-question
+  // number is the WHAT line's alone (COMP-UI-GATES-IN-DRAWER-1, N1).
   const fleet = useFleet();
-  const { state: notifyState } = useNotifyState(); // NOTIFY-ACTIONS-1: the owner pill reads the chip's count
-  const fleetEntries = useMemo(() => fleetPills(fleet.data, notifyState), [fleet.data, notifyState]);
+  const fleetEntries = useMemo(() => fleetPills(fleet.data), [fleet.data]);
 
   // Animation state per entry key
   const [animStates, setAnimStates] = useState(new Map());
