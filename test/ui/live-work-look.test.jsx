@@ -4,10 +4,12 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
 import {
-  buildLookData, itemsFor, zoneCounts, currentStep, savedLook, lookPatch, stuckAge, dayKey,
+  buildLookData, itemsFor, zoneCounts, currentStep, savedLook, lookPatch, stuckAge, dayKey, resolveLink,
 } from '../../src/components/cockpit/ops/lookData.js';
 import { landBands, skyBins, stuckSorted } from '../../src/components/cockpit/ops/looks/lookParts.js';
-import { LiveWork } from '../../src/components/cockpit/ops/LiveWorkView.jsx';
+import { LiveWork, fragmentView } from '../../src/components/cockpit/ops/LiveWorkView.jsx';
+import { beltTarget } from '../../src/components/cockpit/ops/looks/useLookSources.js';
+import { stepStateText } from '../../src/components/cockpit/ops/looks/LookDetail.jsx';
 
 const OFF = 480; // SGT
 const NOW = Date.parse('2026-12-01T17:20:00+08:00');
@@ -20,11 +22,18 @@ const INDEX = {
     { id: 'C-OLD-1', lane: 'ops', title: 'Long ago', state: 'landed', landedAt: '2026-10-01T10:00:00+08:00' },
     { id: 'D-FILED-1', lane: 'ops', title: 'Filed only', state: 'filed' },
     { id: 'E-ODD-1', lane: 'hub', title: 'Odd state', state: 'weird', readyAt: '2026-12-01T12:30:00+08:00' },
-    { id: 'F-STALE-1', lane: 'main', title: 'Old review backlog', state: 'review', waiting: 'review', authorDoneAt: '2026-10-01T10:00:00+08:00' },
+    { id: 'F-STALE-1', lane: 'main', title: 'Old review backlog', state: 'review', waiting: 'review', authorDoneAt: '2026-10-01T10:00:00+08:00',
+      folder: { path: '~/u/F-STALE-1', files: ['brief.md'] } },
+    { id: 'G-HELD-1', lane: 'ops', title: 'Held since yesterday', state: 'held', readyAt: '2026-11-30T15:00:00+08:00' },
+    { id: 'H-TASK-1', lane: 'main', title: 'Named by a task', state: 'authoring', dispatchedAt: '2026-12-01T09:00:00+08:00' },
+    { id: 'I-RETIRED-1', lane: 'main', title: 'Retired', state: 'retired', readyAt: '2026-10-01T10:00:00+08:00' },
   ],
-  coverage: { main: {}, broken: { error: 'broken: stamp file not found' } },
+  coverage: { main: { warnings: ['2 rows skipped (not an object)'] }, broken: { error: 'broken: stamp file not found' } },
 };
-const data = () => buildLookData(INDEX, { roadmapCodes: ['COMP-OPEN-1'], now: NOW, offsetMin: OFF });
+// The roadmap records lookup (GET /api/roadmap/map/units): H-TASK-1 is named only in a task's units[] list.
+const ROADMAP = { status: 'ok', units: { 'H-TASK-1': { id: 'FEAT-H', level: 'task', via: 'task units', feature: 'FEAT-H', featureTitle: 'Feature H', status: 'PLANNED', block: '2', source: 'docs/ROADMAP.md:10', source_path: null } } };
+const BELT = { status: 'ok', rows: [{ id: 'COMP-OPEN-1', lane: 'forge' }, { id: 'A-LANDED-1', lane: 'main' }, { id: 'A-LANDED-1', lane: 'hub' }] };
+const data = (roadmap = ROADMAP) => buildLookData(INDEX, { roadmap, roadmapCodes: ['COMP-OPEN-1'], now: NOW, offsetMin: OFF });
 
 describe('lookData join', () => {
   it('builds 7 days ending today, today labelled Today', () => {
@@ -34,31 +43,47 @@ describe('lookData join', () => {
     expect(d.days[5].label).toBe('Mon 11-30');
   });
 
-  it('one item per unit per touched day; open units are on today; old and never-touched units are not drawn', () => {
+  it('one item per unit per touched day; every still-open unit is on today (held and old open rows too); closed ones are not', () => {
     const d = data();
     const today = itemsFor(d, '2026-12-01').map((i) => `${i.id}:${i.state}`).sort();
-    expect(today).toEqual(['A-LANDED-1:landed', 'B-OWNER-1:owner', 'COMP-OPEN-1:review', 'E-ODD-1:unknown']);
-    expect(itemsFor(d, '2026-11-30').map((i) => `${i.id}:${i.state}`)).toEqual(['A-LANDED-1:worked']);
+    expect(today).toEqual(['A-LANDED-1:landed', 'B-OWNER-1:owner', 'COMP-OPEN-1:review', 'D-FILED-1:filed', 'E-ODD-1:unknown',
+      'F-STALE-1:review', 'G-HELD-1:held', 'H-TASK-1:author']);
+    expect(itemsFor(d, '2026-11-30').map((i) => `${i.id}:${i.state}`)).toEqual(['G-HELD-1:worked', 'A-LANDED-1:worked']);
     expect(itemsFor(d, '2026-11-29').map((i) => `${i.id}:${i.state}`)).toEqual(['COMP-OPEN-1:worked']);
-    expect(itemsFor(d, 'week')).toHaveLength(6);
-    // an open unit whose last stamp is before the window is backlog, not live work: not drawn
-    expect(itemsFor(d, 'week').some((i) => i.id === 'F-STALE-1')).toBe(false);
+    expect(itemsFor(d, 'week')).toHaveLength(11);
+    expect(itemsFor(d, 'week').some((i) => i.id === 'C-OLD-1' || i.id === 'I-RETIRED-1')).toBe(false);
   });
 
-  it('zones and counts follow the states', () => {
-    expect(zoneCounts(itemsFor(data(), '2026-12-01'))).toEqual({ stuck: 1, moving: 2, landed: 1 });
+  it('fix r1 (M4): a held unit stamped yesterday stays on today and is counted stuck', () => {
+    expect(zoneCounts(itemsFor(data(), '2026-12-01'))).toEqual({ stuck: 2, moving: 5, landed: 1 });
+    const g = itemsFor(data(), '2026-12-01').find((i) => i.id === 'G-HELD-1');
+    expect(g.carried).toBe(true);
+    expect(g.lastStamp.what).toBe('ready');
   });
 
-  it('every item carries the step-state seam as unknown and a link flag; unlinked is counted, not dropped', () => {
+  it('fix r1 (H1): a unit named in a task units[] list is linked to its feature; Vision codes still link; unlinked only when the lookup was read', () => {
     const d = data();
     const all = itemsFor(d, 'week');
     expect(all.every((i) => i.stepState === 'unknown')).toBe(true);
-    expect(all.filter((i) => i.linked).map((i) => i.id)).toEqual(['COMP-OPEN-1', 'COMP-OPEN-1']);
-    expect(d.unlinked).toBe(4);
+    expect(all.filter((i) => i.linked).map((i) => i.id).sort()).toEqual(['COMP-OPEN-1', 'COMP-OPEN-1', 'H-TASK-1']);
+    const h = all.find((i) => i.id === 'H-TASK-1');
+    expect(h.link).toMatchObject({ id: 'FEAT-H', level: 'task', feature: 'FEAT-H', vision: false });
+    expect(h.roadmap).toBe('FEAT-H');
+    expect(d.unlinked).toBe(8);
+    expect(all.filter((i) => !i.linked).every((i) => i.linkState === 'unlinked')).toBe(true);
   });
 
-  it('names a lane that failed to read; a null index stays null (loading, not empty)', () => {
-    expect(data().warnings).toEqual(['broken: broken: stamp file not found']);
+  it('fix r1 (H1): an unreadable roadmap lookup marks blocks "unknown", never "unlinked"; Vision codes still resolve', () => {
+    const d = data({ status: 'error', error: 'roadmap 500' });
+    expect(d.unlinked).toBe(0);
+    expect(d.roadmapStatus).toBe('error');
+    expect(itemsFor(d, 'week').filter((i) => i.linkState === 'unknown')).toHaveLength(9);
+    expect(resolveLink('COMP-OPEN-1', null, new Set(['COMP-OPEN-1'])).linkState).toBe('linked');
+  });
+
+  it('names a lane that failed to read and a lane that skipped rows; the index is marked incomplete; a null index stays null', () => {
+    expect(data().warnings).toEqual(['main: 2 rows skipped (not an object)', 'broken: stamp file not found']);
+    expect(data().incomplete).toBe(true);
     expect(buildLookData(null)).toBeNull();
   });
 
@@ -73,17 +98,46 @@ describe('lookData join', () => {
     const d = data();
     const b = itemsFor(d, '2026-12-01').find((i) => i.id === 'B-OWNER-1');
     expect(stuckAge(b, d)).toBe(560);
-    expect(stuckSorted(itemsFor(d, '2026-12-01'), d)[0].age).toBe(560);
+    // longest stuck first: the held unit, stuck since its last stamp yesterday 15:00 (fix r1: held stays on today)
+    expect(stuckSorted(itemsFor(d, '2026-12-01'), d).map((x) => [x.item.id, x.age])).toEqual([['G-HELD-1', 1580], ['B-OWNER-1', 560]]);
   });
 
-  it('land bands and skyline bins put items at their local hour', () => {
+  it('land bands and skyline bins put items at their local hour; a block with no stamp that day has no hour', () => {
     const today = itemsFor(data(), '2026-12-01');
     expect(landBands(today.filter((i) => i.state === 'landed'), OFF)[1][1].map((i) => i.id)).toEqual(['A-LANDED-1']);
     const bins = skyBins(today, { startDate: '2026-12-01', hours: 24, offsetMin: OFF });
     expect(bins.up[10].map((i) => i.id)).toEqual(['A-LANDED-1']);
+    expect(bins.up[9].map((i) => i.id)).toEqual(['H-TASK-1']);
     expect(bins.down[12].map((i) => i.id)).toEqual(['E-ODD-1']);
-    expect(bins.noTime.map((i) => i.id)).toEqual(['COMP-OPEN-1']); // its last stamp is before today
+    expect(bins.noTime.map((i) => i.id)).toEqual(['D-FILED-1', 'F-STALE-1', 'COMP-OPEN-1']);
     expect(dayKey(NOW, OFF)).toBe('2026-12-01');
+  });
+
+  it('fix r1 (M5): Week skyline draws a carried block in the no-time box, never again at its old stamp hour', () => {
+    const week = itemsFor(data(), 'week');
+    const bins = skyBins(week, { startDate: '2026-11-25', hours: 168, offsetMin: OFF });
+    const drawn = [...bins.up, ...bins.down].flat().filter((i) => i.id === 'COMP-OPEN-1').map((i) => i.date);
+    expect(drawn).toEqual(['2026-11-29']);
+    const carried = bins.noTime.find((i) => i.id === 'COMP-OPEN-1');
+    expect(carried.date).toBe('2026-12-01');
+    expect(carried.since).toBeNull();
+    expect(carried.lastStamp.what).toBe('dispatched');
+  });
+
+  it('fix r1 (H2): Open unit only when the board has exactly that lane row; otherwise the reason', () => {
+    expect(beltTarget(BELT, 'forge', 'COMP-OPEN-1')).toEqual({ open: true });
+    expect(beltTarget(BELT, 'main', 'A-LANDED-1').why).toMatch(/in 2 lanes \(main, hub\)/);
+    expect(beltTarget(BELT, 'main', 'F-STALE-1').why).toMatch(/^not on the Cadence board/);
+    expect(beltTarget(BELT, 'ops', 'COMP-OPEN-1').why).toMatch(/only in lane forge/);
+    expect(beltTarget({ status: 'error', error: 'belt 404' }, 'forge', 'COMP-OPEN-1').why).toMatch(/could not be read \(belt 404\)/);
+  });
+
+  it('fix r1 (L11, L10): the step-state line reads the block field; the fragment sets the first look and day', () => {
+    expect(stepStateText({ stepState: 'unknown' })).toBe('step state: unknown (live step states come later)');
+    expect(stepStateText({ stepState: 'running' })).toBe('step state: running');
+    expect(fragmentView('#look=sky&day=2026-11-30')).toEqual({ look: 'sky', day: '2026-11-30' });
+    expect(fragmentView('#look=nope&day=today')).toEqual({ day: null });
+    expect(fragmentView('#ribbon')).toEqual({});
   });
 
   it('the saved look is read from ui.liveWork and falls back to flow', () => {
@@ -98,7 +152,7 @@ describe('LiveWork view', () => {
   afterEach(cleanup);
   const ok = { data: INDEX, error: null, loading: false, stale: false };
   const mount = (props = {}) => render(
-    <LiveWork source={ok} roadmapCodes={['COMP-OPEN-1']} now={NOW} reducedMotion settings={null} {...props} />,
+    <LiveWork source={ok} roadmap={ROADMAP} belt={BELT} roadmapCodes={['COMP-OPEN-1']} now={NOW} reducedMotion settings={null} {...props} />,
   );
 
   it('N1/N3: three look buttons with Flow pressed; 7 day tabs plus Week, Today selected', () => {
@@ -147,7 +201,101 @@ describe('LiveWork view', () => {
     expect(within(panel).getByText('step state: unknown (live step states come later)')).toBeTruthy();
     fireEvent.click(screen.getByLabelText(/B-OWNER-1, unlinked$/));
     expect(screen.getByTestId('look-unlinked').textContent).toBe('unlinked: no roadmap entry for B-OWNER-1');
-    expect(screen.getByTestId('look-unlinked-count').textContent).toBe('3 unlinked');
+    expect(screen.getByTestId('look-unlinked-count').textContent).toBe('6 unlinked');
+  });
+
+  it('fix r1 (H1): a block named by a roadmap task shows that record; no tracker button when the feature is not a tracker item', () => {
+    mount();
+    fireEvent.click(screen.getByLabelText(/^Named by a task, author, H-TASK-1$/));
+    const rec = screen.getByTestId('look-roadmap-record');
+    expect(rec.textContent).toContain('roadmap: task FEAT-H of feature FEAT-H · PLANNED · block 2');
+    expect(rec.textContent).toContain('docs/ROADMAP.md:10');
+    expect(within(rec).queryByText(/Roadmap entry/)).toBeNull();
+  });
+
+  it('fix r1 (H1): roadmap lookup unreadable: blocks say not checked, the count says so, Retry reloads the lookup', () => {
+    const onRetryRoadmap = vi.fn();
+    mount({ roadmap: { status: 'error', error: 'roadmap 500' }, onRetryRoadmap });
+    expect(screen.getByTestId('look-unlinked-count').textContent).toBe('0 unlinked');
+    expect(screen.getByTestId('look-unknown-count').textContent).toContain('7 not checked');
+    fireEvent.click(screen.getByLabelText(/B-OWNER-1, roadmap not checked$/));
+    expect(screen.getByTestId('look-roadmap-unknown')).toBeTruthy();
+    fireEvent.click(within(screen.getByTestId('look-notice-roadmap')).getByText('Retry'));
+    expect(onRetryRoadmap).toHaveBeenCalledTimes(1);
+  });
+
+  it('fix r1 (H2): a shared id and an off-board unit get no Open unit; the panel is their record, with the folder', () => {
+    const onOpenUnit = vi.fn();
+    mount({ onOpenUnit });
+    fireEvent.click(screen.getByLabelText(/^Landed today, landed, A-LANDED-1/));
+    expect(screen.queryByTestId('look-open-unit')).toBeNull();
+    expect(screen.getByTestId('look-unit-record').textContent).toContain('in 2 lanes (main, hub)');
+    fireEvent.click(screen.getByLabelText(/^Old review backlog, review, F-STALE-1/));
+    const rec = screen.getByTestId('look-unit-record');
+    expect(rec.textContent).toContain('not on the Cadence board');
+    expect(rec.textContent).toContain('lane main · lane state review');
+    expect(rec.textContent).toContain('author done 2026-10-01 10:00');
+    expect(screen.getByTestId('look-unit-folder').textContent).toBe('unit folder: ~/u/F-STALE-1');
+    expect(screen.getByTestId('look-panel').textContent).toContain('time: no stamp this day; last stamp author done 2026-10-01 10:00');
+    expect(onOpenUnit).not.toHaveBeenCalled();
+  });
+
+  it('fix r1 (M6): changing look or day closes the panel and the tip; Escape from the toggle closes it', () => {
+    mount();
+    const block = screen.getByLabelText(/^In review, review, COMP-OPEN-1$/);
+    fireEvent.focus(block);
+    fireEvent.click(block);
+    fireEvent.click(screen.getByTestId('look-btn-board'));
+    expect(screen.queryByTestId('look-panel')).toBeNull();
+    expect(screen.queryByTestId('look-tip')).toBeNull();
+    fireEvent.click(screen.getByLabelText(/^In review, review, COMP-OPEN-1$/));
+    fireEvent.click(screen.getByTestId('look-day-week'));
+    expect(screen.queryByTestId('look-panel')).toBeNull();
+    fireEvent.click(screen.getAllByLabelText(/^In review, worked, not landed, COMP-OPEN-1$/)[0]);
+    const toggle = screen.getByTestId('look-btn-flow');
+    toggle.focus();
+    fireEvent.keyDown(toggle, { key: 'Escape' });
+    expect(screen.queryByTestId('look-panel')).toBeNull();
+  });
+
+  it('fix r1 (M6): when the opening block is gone, Close returns focus to the pressed look button', () => {
+    const { rerender } = mount();
+    fireEvent.click(screen.getByLabelText(/^Old review backlog, review, F-STALE-1/));
+    const less = { ...ok, data: { ...INDEX, units: INDEX.units.filter((u) => u.id !== 'F-STALE-1') } };
+    rerender(<LiveWork source={less} roadmap={ROADMAP} belt={BELT} roadmapCodes={['COMP-OPEN-1']} now={NOW} reducedMotion settings={null} />);
+    fireEvent.click(screen.getByLabelText('Close'));
+    expect(document.activeElement).toBe(screen.getByTestId('look-btn-flow'));
+  });
+
+  it('fix r1 (M7): a failed refresh keeps the picture and offers Retry; an incomplete index qualifies counts and offers Retry', () => {
+    const onRetry = vi.fn();
+    mount({ source: { ...ok, error: 'unit index route 500', stale: true }, onRetry });
+    expect(screen.getAllByTestId('look-block').length).toBeGreaterThan(0);
+    const stale = screen.getByTestId('look-notice-stale');
+    expect(stale.textContent).toContain('Last read failed: unit index route 500. Showing the last good read from 17:20.');
+    fireEvent.click(within(stale).getByText('Retry'));
+    expect(screen.getByTestId('look-notice-partial').textContent).toContain('counts are a lower bound');
+    fireEvent.click(within(screen.getByTestId('look-notice-partial')).getByText('Retry'));
+    expect(onRetry).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('look-head').textContent).toMatch(/^at least 8 items/);
+    cleanup();
+    render(<LiveWork source={{ data: { units: [], coverage: { x: { error: 'x: not JSON' } } }, loading: false }} now={NOW} reducedMotion settings={null} onRetry={onRetry} />);
+    expect(screen.getByTestId('look-empty-flow').textContent).toBe('Nothing touched on today in the lanes that were read.');
+    expect(within(screen.getByTestId('look-notice-partial')).getByText('Retry')).toBeTruthy();
+  });
+
+  it('fix r1 (L9): Board marks unlinked cards with a dashed outline and labels a group of one with its day in the week', () => {
+    mount({ settings: { ui: { liveWork: { look: 'board' } } } });
+    const card = screen.getByLabelText(/B-OWNER-1, unlinked$/);
+    expect(card.className).toContain('border-dashed');
+    fireEvent.click(screen.getByTestId('look-day-week'));
+    expect(screen.getByTestId('board-col-moving').textContent).toContain('Sun 11-29');
+  });
+
+  it('fix r1 (L10): an initial view from the URL fragment opens that look and day', () => {
+    mount({ initialView: { look: 'sky', day: 'week' } });
+    expect(screen.getByTestId('live-work').dataset.look).toBe('sky');
+    expect(screen.getByTestId('live-work').dataset.day).toBe('week');
   });
 
   it('N13: Enter on a skyline block opens it; Escape closes and returns focus', () => {
@@ -190,10 +338,14 @@ describe('LiveWork view', () => {
     await waitFor(() => expect(screen.getByTestId('look-stage').className).toContain('opacity-100'));
   });
 
-  it('N17/N19: the projects column is reserved; the footnote names the source and a lane that failed', () => {
+  it('N17/N19: the projects column is reserved; the footnote names the source, the day notes and a lane that failed', () => {
     mount();
     expect(screen.getByTestId('look-projects-slot').textContent).toContain('project focus comes next');
-    expect(screen.getByTestId('look-foot').textContent).toContain('From the lane stamp files, as of 17:20.');
-    expect(screen.getByTestId('look-foot').textContent).toContain('Not read: broken: broken: stamp file not found');
+    const foot = screen.getByTestId('look-foot').textContent;
+    expect(foot).toContain('From the lane stamp files, as of 17:20.');
+    expect(foot).toContain('Today: 4 still open with no stamp today');
+    expect(foot).toContain('Not read: main: 2 rows skipped (not an object) · broken: stamp file not found');
+    fireEvent.click(screen.getByTestId('look-day-2026-11-30'));
+    expect(screen.getByTestId('look-foot').textContent).toContain('Mon 11-30: live steps (queued, author, review) are only known for today');
   });
 });

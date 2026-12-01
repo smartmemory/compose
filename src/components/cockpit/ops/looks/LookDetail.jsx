@@ -1,18 +1,37 @@
 /**
  * LookDetail.jsx — the hover tip and the opened panel of a block (COMP-PLAN-LOOK-1). The panel links the block to its
- * issue: the unit (Cadence room) and its roadmap entry, or says "unlinked" when no roadmap entry carries the id.
+ * issue. Fix r1: "Open unit" is offered only when the Cadence board shows exactly that lane's row (useLookSources.beltTarget);
+ * otherwise the panel itself is the unit's record (lane state, every stamp, unit folder) and says why the board cannot open
+ * it. The roadmap part names the record that carries the unit (feature or task, its status, where it is written), says
+ * "unlinked" only when the lookup was read and names nothing, and "not checked" when the lookup could not be read.
  */
 import React, { useEffect, useRef } from 'react';
-import { LOOK_STATES, hhmm } from '../lookData.js';
+import EntityLink from '../../../shared/EntityLink.jsx';
+import { LOOK_STATES, hhmm, dayKey } from '../lookData.js';
 import { FOCUS } from './lookUi.jsx';
+import { beltTarget } from './useLookSources.js';
 
-const STEP_STATE_NOTE = 'step state: unknown (live step states come later)';
+// 1. Facts --------------------------------------------------------------------------------------------------------------
 
-function facts(item, offsetMin) {
+/** The step state line, from the block's own `stepState` (the seam for COMP-PLAN-STEP-STATE-1). */
+export function stepStateText(item) {
+  const v = item.stepState ?? 'unknown';
+  return v === 'unknown' ? 'step state: unknown (live step states come later)' : `step state: ${v}`;
+}
+
+const dateTime = (t, off) => `${dayKey(t, off)} ${hhmm(t, off)}`;
+
+function timeFact(item, off) {
+  if (item.since != null) return hhmm(item.since, off);
+  if (item.lastStamp) return `no stamp this day; last stamp ${item.lastStamp.what} ${dateTime(item.lastStamp.at, off)}`;
+  return 'no time recorded';
+}
+
+function facts(item, off) {
   return [
     ['state', `${LOOK_STATES[item.state].label} on ${item.date}`],
     ['lane', `${item.lane} · lane state ${item.laneState ?? 'none recorded'}`],
-    ['time', item.since == null ? 'no time recorded' : `${item.date === new Date(item.since + offsetMin * 60_000).toISOString().slice(0, 10) ? '' : 'last stamp '}${hhmm(item.since, offsetMin)}`],
+    ['time', timeFact(item, off)],
   ];
 }
 
@@ -26,45 +45,86 @@ export function LookTip({ tip, offsetMin }) {
       <div className="font-semibold text-xs truncate">{item.name}</div>
       <div className="text-muted-foreground">{item.id}</div>
       {facts(item, offsetMin).map(([k, v]) => <div key={k}>{k}: {v}</div>)}
-      <div className="text-muted-foreground">{STEP_STATE_NOTE}</div>
-      {!item.linked && <div>unlinked</div>}
+      <div className="text-muted-foreground">{stepStateText(item)}</div>
+      {item.linkState === 'unlinked' && <div>unlinked</div>}
+      {item.linkState === 'unknown' && <div>roadmap not checked</div>}
     </div>
   );
 }
 
-function Links({ item, onOpenUnit, onOpenRoadmap }) {
-  const btn = `rounded-md border px-2 py-0.5 text-xs hover:bg-muted ${FOCUS}`;
+// 2. The two links ------------------------------------------------------------------------------------------------------
+
+const BTN = `rounded-md border px-2 py-0.5 text-xs hover:bg-muted ${FOCUS}`;
+
+/** The unit: the Cadence room when the board shows this lane's row, else its own record right here. */
+function UnitPart({ item, belt, offsetMin, onOpenUnit }) {
+  const target = beltTarget(belt, item.lane, item.id);
+  if (target.open && onOpenUnit) {
+    return <button type="button" className={BTN} data-testid="look-open-unit" onClick={() => onOpenUnit({ id: item.id, lane: item.lane })}>Open unit</button>;
+  }
+  const f = item.folder;
   return (
-    <div className="flex flex-wrap gap-2 items-center pt-1">
-      {onOpenUnit
-        ? <button type="button" className={btn} onClick={() => onOpenUnit({ id: item.id, lane: item.lane })}>Open unit</button>
-        : <span className="text-muted-foreground">unit page not available here</span>}
-      {item.linked
-        ? <button type="button" className={btn} onClick={() => onOpenRoadmap?.(item.roadmap)}>Roadmap entry {item.roadmap}</button>
-        : <span data-testid="look-unlinked">unlinked: no roadmap entry for {item.id}</span>}
+    <div className="w-full rounded border border-dashed border-border p-1.5 space-y-0.5" data-testid="look-unit-record">
+      <div className="text-muted-foreground">{onOpenUnit ? target.why : 'unit page not available here'}; its record:</div>
+      <div>lane {item.lane} · lane state {item.laneState ?? 'none recorded'}</div>
+      <div>stamps: {item.allStamps?.length ? item.allStamps.map((s) => `${s.what} ${dateTime(s.at, offsetMin)}`).join(' · ') : 'none'}</div>
+      {f
+        ? (
+          <div className="flex flex-wrap gap-x-2 items-center">
+            <span data-testid="look-unit-folder">unit folder: {f.path}</span>
+            <EntityLink kind="localfile" id={f.path} label="folder" className="text-[11px]" />
+            {f.files.map((n) => <EntityLink key={n} kind="localfile" id={`${f.path}/${n}`} label={n.replace('.md', '')} className="text-[11px]" />)}
+          </div>
+        )
+        : <div className="text-muted-foreground">no unit folder found for {item.id}</div>}
     </div>
   );
 }
 
-export function LookPanel({ item, offsetMin, onClose, onOpenUnit, onOpenRoadmap }) {
+function RoadmapPart({ item, onOpenRoadmap }) {
+  if (item.linkState === 'unknown') return <span data-testid="look-roadmap-unknown">roadmap not checked: the roadmap lookup could not be read</span>;
+  if (!item.linked) return <span data-testid="look-unlinked">unlinked: no roadmap entry for {item.id}</span>;
+  const l = item.link;
+  const where = l.level === 'task' ? `task ${l.id} of feature ${l.feature}` : `feature ${l.feature}`;
+  return (
+    <div className="w-full space-y-0.5" data-testid="look-roadmap-record">
+      <div>roadmap: {where}{l.status ? ` · ${l.status}` : ''}{l.block ? ` · block ${l.block}` : ''}{l.via === 'vision' ? ' · tracker item' : ''}</div>
+      {(l.featureTitle || l.title) && <div className="text-muted-foreground truncate" title={l.featureTitle || l.title}>{l.featureTitle || l.title}</div>}
+      <div className="flex flex-wrap gap-2 items-center">
+        {l.vision && <button type="button" className={BTN} onClick={() => onOpenRoadmap?.(l.feature)}>Roadmap entry {l.feature}</button>}
+        {l.source && <span className="text-muted-foreground">{l.source}</span>}
+        {l.source_path && <EntityLink kind="localfile" id={l.source_path} label="open source" className="text-[11px]" />}
+      </div>
+    </div>
+  );
+}
+
+// 3. The panel ----------------------------------------------------------------------------------------------------------
+
+export function LookPanel({ item, data, belt, onClose, onOpenUnit, onOpenRoadmap }) {
   const closeRef = useRef(null);
   useEffect(() => { closeRef.current?.focus(); }, [item?.key]);
   if (!item) return null;
+  const off = data?.offsetMin ?? 0;
   const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
   return (
-    <div role="dialog" aria-label={`Unit ${item.id}`} data-testid="look-panel" onKeyDown={onKey}
-      className="absolute right-2 top-2 z-30 w-[340px] max-h-[calc(100%-16px)] overflow-auto rounded-lg border border-sky-500 bg-popover text-popover-foreground shadow-xl p-3 text-xs space-y-1.5">
+    <div role="dialog" aria-label={`Unit ${item.id}`} data-testid="look-panel" data-key={item.key} onKeyDown={onKey}
+      className="absolute right-2 top-2 z-30 w-[360px] max-h-[calc(100%-16px)] overflow-auto rounded-lg border border-sky-500 bg-popover text-popover-foreground shadow-xl p-3 text-xs space-y-1.5">
       <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className={`absolute right-2 top-1.5 text-muted-foreground px-1 rounded ${FOCUS}`}>✕</button>
       <div className="font-bold text-sm pr-6">{item.name}</div>
       <div className="text-muted-foreground">{item.id}</div>
-      <div><span style={{ color: LOOK_STATES[item.state].color }}>■</span> <b>{LOOK_STATES[item.state].label}</b></div>
-      {facts(item, offsetMin).slice(1).map(([k, v]) => <div key={k}>{k}: {v}</div>)}
-      <div>{STEP_STATE_NOTE}</div>
+      {facts(item, off).map(([k, v]) => (
+        <div key={k}>{k === 'state' && <span style={{ color: LOOK_STATES[item.state].color }}>■ </span>}{k}: {v}</div>
+      ))}
+      <div data-testid="look-step-state">{stepStateText(item)}</div>
       <div>project: {item.project}</div>
       <div className="text-muted-foreground">
-        stamps this day: {item.stamps.length ? item.stamps.map((s) => `${hhmm(s.at, offsetMin)} ${s.what}`).join(' · ') : 'none (still open today)'}
+        stamps this day: {item.stamps.length ? item.stamps.map((s) => `${hhmm(s.at, off)} ${s.what}`).join(' · ') : 'none (still open today)'}
       </div>
-      <Links item={item} onOpenUnit={onOpenUnit} onOpenRoadmap={onOpenRoadmap} />
+      <div className="flex flex-wrap gap-2 items-start pt-1">
+        <UnitPart item={item} belt={belt} offsetMin={off} onOpenUnit={onOpenUnit} />
+        <RoadmapPart item={item} onOpenRoadmap={onOpenRoadmap} />
+      </div>
     </div>
   );
 }

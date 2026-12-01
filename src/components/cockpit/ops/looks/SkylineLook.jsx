@@ -5,7 +5,7 @@
 import React, { useRef } from 'react';
 import { LOOK_STATES, fmtAge } from '../lookData.js';
 import { skyBins, stuckSorted } from './lookParts.js';
-import { Group, Zone, useBox, blockLabel } from './lookUi.jsx';
+import { Group, Zone, useBox, blockLabel, linkAttr } from './lookUi.jsx';
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -13,10 +13,10 @@ function Bar({ item, x, y, w, h, ui, opacity = 1, extra = '' }) {
   const onKey = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ui.open(item, e.currentTarget); } };
   return (
     <rect
-      data-testid="look-block" data-key={item.key} data-linked={item.linked ? '1' : '0'}
+      data-testid="look-block" data-key={item.key} data-linked={linkAttr(item)}
       role="button" tabIndex={0} aria-label={`${blockLabel(item)}${extra}`}
       x={x} y={y} width={w} height={h} rx={1} fill={LOOK_STATES[item.state].color} fillOpacity={opacity}
-      stroke={item.linked ? 'none' : 'currentColor'} strokeDasharray={item.linked ? undefined : '2 1'} strokeWidth={item.linked ? 0 : 0.8}
+      stroke={item.linked ? 'none' : 'currentColor'} strokeDasharray={item.linked ? undefined : (item.linkState === 'unknown' ? '0.6 1' : '2 1')} strokeWidth={item.linked ? 0 : 0.8}
       className="cursor-pointer hover:stroke-foreground focus:outline-none focus-visible:stroke-sky-400 focus-visible:[stroke-width:2]"
       onClick={(e) => ui.open(item, e.currentTarget)} onKeyDown={onKey}
       onMouseEnter={(e) => ui.hover(item, e.currentTarget)} onMouseLeave={ui.unhover}
@@ -93,7 +93,7 @@ export default function SkylineLook({ data, day, items, ui }) {
           <Sky bins={bins} startDate={startDate} width={Math.max(300, box.w - 8)} height={Math.max(160, box.h - 70)} ui={ui} />
           {bins.noTime.length > 0 && (
             <div className="mt-1" data-testid="skyline-notime">
-              <Group label="no event time on this axis, not drawn by hour:" items={bins.noTime} size={9} ui={ui} />
+              <Group label="no event time on this axis (still open with no stamp here; the last stamp is in the tip), not drawn by hour:" items={bins.noTime} size={9} ui={ui} />
             </div>
           )}
         </div>

@@ -4,12 +4,18 @@
  * sketches/real-compare.html): `{asOf, days: [{date, label, isToday, items}], unlinked, warnings}`.
  *
  * Rules (default by this unit, not owner-set):
- * - An item is one unit on one day: a stamp of the unit is dated that day, or (today only) the unit is still open and
- *   either moved inside the window or waits on the owner.
+ * - An item is one unit on one day: a stamp of the unit is dated that day, or (today only) the unit is still open: no
+ *   landing and a lane state that is not closed (`CLOSED_STATES`). Held units are open (they are stuck). Fix r1: no age
+ *   cutoff, so an old open queue or review row is on Today, as the frozen definition and the footnote say.
+ * - A block with no stamp of its own that day is `carried`: it has no time on that day (`since` null, so no hour on the
+ *   Skyline axis) and keeps the unit's last stamp as context (`lastStamp`).
  * - Its state is the unit's lane step for today, `landed` on the day it landed, and `worked` (moved, did not land) on past
  *   days, because past steps are not recorded in the stamp files. Nothing is guessed: an unknown lane state is `unknown`.
  * - `stepState` is the seam for COMP-PLAN-STEP-STATE-1 (live step states). It is always `unknown` here.
- * - `linked` says whether a roadmap entry carries the unit id. An unlinked item is drawn and counted, never dropped.
+ * - The roadmap link (fix r1) resolves the unit against the roadmap records the roadmap screen reads (GET
+ *   /api/roadmap/map/units: a feature with the id, a task with the id, or a task listing the unit in `units[]`), then
+ *   against the current project's Vision feature codes. `linkState` is `linked`, `unlinked` (the lookup was read and
+ *   names nothing) or `unknown` (the lookup could not be read: never counted as missing). Never dropped.
  */
 
 // 1. Constants ----------------------------------------------------------------------------------------------------------
@@ -40,8 +46,9 @@ export const LIVE_ONLY_STEPS = ['queued', 'author', 'review', 'fix', 'gate', 'fi
 export const STEP_STATE_UNKNOWN = 'unknown';
 
 const LANE_STEP = { queue: 'queued', queued: 'queued', ready: 'queued', dispatched: 'author', author: 'author',
-  review: 'review', fix: 'fix', gate: 'gate', held: 'held', filed: 'filed', planned: 'filed' };
-const OPEN_STEPS = new Set(['queued', 'author', 'review', 'fix', 'gate', 'owner']);
+  authoring: 'author', review: 'review', fix: 'fix', gate: 'gate', land: 'gate', held: 'held', filed: 'filed', planned: 'filed' };
+/** Lane states that close a unit without a landing (unit-index DEAD_STATES minus `held`, which is open and stuck). */
+export const CLOSED_STATES = new Set(['retired', 'superseded', 'folded', 'parked', 'closed', 'done', 'cancelled', 'killed', 'landed', 'deployed']);
 const STAMPS = [['readyAt', 'ready'], ['dispatchedAt', 'dispatched'], ['authorDoneAt', 'author done'],
   ['reviewDoneAt', 'review done'], ['gateDoneAt', 'gate done'], ['landedAt', 'landed'], ['deployedAt', 'deployed'],
   ['ownerWaitSince', 'owner wait started']];
@@ -93,35 +100,46 @@ export function projectOf(unit) {
   return byLane[lane] ?? (lane ? 'SmartMemory product' : 'unknown');
 }
 
-function itemOf(unit, day, state, since, dayStamps, roadmap) {
-  const linked = roadmap.has(String(unit.id));
+/**
+ * The roadmap record of a unit id: `{link, linkState}`. `roadmap` = `{status, units}` from the records lookup;
+ * `codes` = Set of Vision feature codes. A Vision code is a feature the tracker can select (`vision: true`).
+ */
+export function resolveLink(id, roadmap, codes) {
+  const rec = roadmap?.units?.[id] ?? null;
+  if (rec) return { link: { ...rec, vision: codes.has(rec.feature) }, linkState: 'linked' };
+  if (codes.has(id)) return { link: { id, level: 'feature', via: 'vision', feature: id, vision: true }, linkState: 'linked' };
+  return { link: null, linkState: roadmap?.status === 'ok' ? 'unlinked' : 'unknown' };
+}
+
+function itemOf(unit, day, state, since, dayStamps, resolved, allStamps) {
+  const { link, linkState } = resolved;
+  const linked = linkState === 'linked';
+  const carried = dayStamps.length === 0 && since == null;
   return {
     key: `${unit.lane}:${unit.id}:${day.date}`, id: String(unit.id), lane: String(unit.lane ?? '?'),
     name: unit.title || String(unit.id), titleSource: unit.titleSource ?? 'none', state,
     zone: LOOK_STATES[state].zone, laneState: unit.state ?? null, since, stamps: dayStamps,
+    carried, lastStamp: carried ? (allStamps.at(-1) ?? null) : null, allStamps, folder: unit.folder ?? null,
     ownerWaitSince: ms(unit.ownerWaitSince), stepState: STEP_STATE_UNKNOWN,
-    roadmap: linked ? String(unit.id) : null, linked, project: projectOf(unit), date: day.date, isToday: day.isToday,
+    roadmap: link?.feature ?? null, link, linkState, linked, project: projectOf(unit), date: day.date, isToday: day.isToday,
   };
 }
 
 /** Items of one unit across the window days. */
-function unitItems(unit, days, offsetMin, roadmap) {
+function unitItems(unit, days, offsetMin, resolved) {
   const stamps = stampsOf(unit);
   const landed = ms(unit.landedAt);
   const step = currentStep(unit);
-  // Open with no stamp today: drawn on today only when it moved inside the window or waits on the owner, so a months-old
-  // queue or review backlog row does not flood the live picture (measured 2026-12-01: 496 such rows on the real index).
-  const recent = step === 'owner' || (stamps.length > 0 && stamps.at(-1).at >= dayStart(days[0].date, offsetMin));
+  const open = landed === null && !CLOSED_STATES.has(String(unit.state ?? '').toLowerCase());
   const out = [];
   for (const day of days) {
     const own = stamps.filter((s) => dayKey(s.at, offsetMin) === day.date);
     const landedHere = landed !== null && dayKey(landed, offsetMin) === day.date;
-    const openToday = day.isToday && landed === null && OPEN_STEPS.has(step) && recent;
-    if (!own.length && !openToday) continue;
+    if (!own.length && !(day.isToday && open)) continue;
     let state = landedHere ? 'landed' : (day.isToday ? (landed === null ? step : 'worked') : 'worked');
     if (!landedHere && landed !== null && landed < dayStart(day.date, offsetMin)) state = 'worked';
-    const since = landedHere ? landed : (own.length ? own[own.length - 1].at : (stamps.at(-1)?.at ?? null));
-    out.push(itemOf(unit, day, state, since, own, roadmap));
+    const since = landedHere ? landed : (own.length ? own[own.length - 1].at : null);
+    out.push(itemOf(unit, day, state, since, own, resolved, stamps));
   }
   return out;
 }
@@ -129,24 +147,29 @@ function unitItems(unit, days, offsetMin, roadmap) {
 // 4. The join -----------------------------------------------------------------------------------------------------------
 
 /**
- * `index` is the GET /api/units/index body; `roadmapCodes` an iterable of roadmap feature codes; `now` epoch ms.
+ * `index` is the GET /api/units/index body; `roadmap` the records lookup `{status: 'ok'|'loading'|'error', units, error}`
+ * (GET /api/roadmap/map/units); `roadmapCodes` an iterable of Vision feature codes; `now` epoch ms.
  * Returns the data block. A null index returns null (still loading, never an empty picture).
  */
-export function buildLookData(index, { roadmapCodes = [], now = Date.now(), offsetMin, dayCount = DAY_COUNT } = {}) {
+export function buildLookData(index, { roadmap = null, roadmapCodes = [], now = Date.now(), offsetMin, dayCount = DAY_COUNT } = {}) {
   if (!index) return null;
   const off = offsetMin ?? localOffset(now);
-  const roadmap = new Set([...roadmapCodes].map(String));
+  const codes = new Set([...roadmapCodes].map(String));
   const days = windowDays(now, off, dayCount);
   for (const unit of Array.isArray(index.units) ? index.units : []) {
     if (!unit || unit.id == null) continue;
-    for (const item of unitItems(unit, days, off, roadmap)) days.find((d) => d.date === item.date).items.push(item);
+    for (const item of unitItems(unit, days, off, resolveLink(String(unit.id), roadmap, codes))) days.find((d) => d.date === item.date).items.push(item);
   }
-  for (const d of days) d.items.sort((a, b) => (a.since ?? 0) - (b.since ?? 0) || a.id.localeCompare(b.id));
+  const at = (i) => i.since ?? i.lastStamp?.at ?? 0;
+  for (const d of days) d.items.sort((a, b) => at(a) - at(b) || a.id.localeCompare(b.id));
   const all = days.flatMap((d) => d.items);
   return {
     asOf: index.asOf ?? null, now, offsetMin: off, days,
-    unlinked: all.filter((i) => !i.linked).length,
+    unlinked: all.filter((i) => i.linkState === 'unlinked').length,
+    roadmapStatus: roadmap?.status ?? 'unknown', roadmapError: roadmap?.error ?? null,
     warnings: laneWarnings(index),
+    // fix r1: the index did not read every lane (or skipped rows): counts are a lower bound, said where they are shown
+    incomplete: laneWarnings(index).length > 0,
   };
 }
 
@@ -155,7 +178,10 @@ export function laneWarnings(index) {
   const out = [];
   if (index?.error) out.push(String(index.error));
   for (const w of index?.warnings ?? []) out.push(String(w));
-  for (const [lane, c] of Object.entries(index?.coverage ?? {})) if (c?.error) out.push(`${lane}: ${c.error}`);
+  for (const [lane, c] of Object.entries(index?.coverage ?? {})) {
+    if (c?.error) out.push(String(c.error).startsWith(`${lane}:`) ? String(c.error) : `${lane}: ${c.error}`);
+    for (const w of c?.warnings ?? []) out.push(`${lane}: ${w}`); // fix r1: per-lane skipped rows are named too
+  }
   return out;
 }
 
@@ -176,7 +202,7 @@ export function zoneCounts(items) {
 
 /** Minutes a stuck item has been stuck at the view's "now" (end of a past day), or null when no start is known. */
 export function stuckAge(item, data) {
-  const start = item.ownerWaitSince ?? item.since;
+  const start = item.ownerWaitSince ?? item.since ?? item.lastStamp?.at ?? null;
   if (start == null || !data) return null;
   const end = item.isToday ? data.now : dayStart(item.date, data.offsetMin) + DAY - MIN;
   return Math.max(0, Math.round((end - start) / MIN));

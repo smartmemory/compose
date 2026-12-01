@@ -5,37 +5,35 @@
 import React from 'react';
 import { LOOK_STATES, MOVE_STEPS, LIVE_ONLY_STEPS } from '../lookData.js';
 import { groupItems } from './lookParts.js';
-import { Zone, FOCUS, blockLabel } from './lookUi.jsx';
+import { Zone, FOCUS, blockLabel, linkAttr, linkOutline } from './lookUi.jsx';
 
 function Card({ item, ui }) {
   return (
     <button
-      type="button" data-testid="look-block" data-key={item.key} data-linked={item.linked ? '1' : '0'} aria-label={blockLabel(item)}
+      type="button" data-testid="look-block" data-key={item.key} data-linked={linkAttr(item)} aria-label={blockLabel(item)}
       onClick={(e) => ui.open(item, e.currentTarget)}
       onMouseEnter={(e) => ui.hover(item, e.currentTarget)} onMouseLeave={ui.unhover}
       onFocus={(e) => ui.hover(item, e.currentTarget)} onBlur={ui.unhover}
-      className={`block w-full text-left text-[11px] truncate rounded px-1 py-px hover:bg-muted ${FOCUS}`}
+      className={`block w-full text-left text-[11px] truncate rounded px-1 py-px hover:bg-muted ${FOCUS} ${linkOutline(item)}`}
     >
       <span className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle`} style={{ background: LOOK_STATES[item.state].color }} />
-      {item.name}{!item.linked && <span className="text-muted-foreground"> · unlinked</span>}
+      {item.name}{item.linkState === 'unlinked' && <span className="text-muted-foreground"> · unlinked</span>}
+      {item.linkState === 'unknown' && <span className="text-muted-foreground"> · roadmap not checked</span>}
     </button>
   );
 }
 
-/** Groups stay open up to this many cards in a column (it scrolls inside itself); a bigger column folds behind counts. */
-const OPEN_MAX = 60;
-
+/**
+ * Every group is labelled (its lane, or its day in the week; fix r1: a group of one keeps its label too) and open: the
+ * column scrolls inside itself, so every name is readable without hovering. A group can still be folded by its label.
+ */
 function Groups({ items, keyOf, ui }) {
-  const groups = groupItems(items, keyOf);
-  const open = items.length <= OPEN_MAX;
-  return groups.map(([k, list]) => (list.length === 1 && items.length <= OPEN_MAX
-    ? <Card key={list[0].key} item={list[0]} ui={ui} />
-    : (
-      <details key={k} open={open} className="my-px">
-        <summary className={`text-[11px] cursor-pointer truncate rounded ${FOCUS}`}>{k} <b>{list.length}</b></summary>
-        <div className="pl-3">{list.map((i) => <Card key={i.key} item={i} ui={ui} />)}</div>
-      </details>
-    )));
+  return groupItems(items, keyOf).map(([k, list]) => (
+    <details key={k} open className="my-px">
+      <summary className={`text-[11px] cursor-pointer truncate rounded ${FOCUS}`}>{k} <b>{list.length}</b></summary>
+      <div className="pl-3">{list.map((i) => <Card key={i.key} item={i} ui={ui} />)}</div>
+    </details>
+  ));
 }
 
 export default function BoardLook({ data, day, items, ui }) {
