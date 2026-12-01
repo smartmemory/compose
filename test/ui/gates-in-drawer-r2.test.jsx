@@ -62,4 +62,30 @@ describe('COMP-UI-GATES-IN-DRAWER-1 fix r2', () => {
     await waitFor(() => expect(sent).toEqual([{ outcome: 'approved', workspaceId: 'ws-A' }]));
     await tick();
   });
+
+  it('G19 (M1): a lazily expired gate is re-read after the refused send, so it stops being offered', async () => {
+    vi.stubGlobal('fetch', vi.fn(async (url, init = {}) => {
+      if (String(url).includes('/resolve')) { sent.push(JSON.parse(init.body)); return { ok: true, status: 200, json: async () => ({ alreadyResolved: true, status: 'expired' }) }; }
+      return { ok: true, status: 200, json: async () => ({ ...G, status: 'expired' }) };
+    }));
+    await useVisionStore.getState().resolveGate(G.id, 'approved');
+    expect(sent).toHaveLength(1);
+    expect(useVisionStore.getState().gates.find((g) => g.id === G.id).status).toBe('expired');
+    expect(P.gateStateFor({ gates: useVisionStore.getState().gates, gateId: G.id, scope: 'ws-A', workspaceId: 'ws-A', connected: true, recordsWorkspace: 'ws-A' }).actionable).toBe(false);
+  });
+
+  it('G20 (M2): an applied decision marks the gate decided at once, so a late broadcast cannot let a second send through', async () => {
+    await useVisionStore.getState().resolveGate(G.id, 'approved');
+    expect(useVisionStore.getState().gates.find((g) => g.id === G.id).status).toBe('resolved');
+    const st = P.gateStateFor({ gates: useVisionStore.getState().gates, gateId: G.id, scope: 'ws-A', workspaceId: 'ws-A', connected: true, recordsWorkspace: 'ws-A' });
+    expect(st.actionable).toBe(false);
+  });
+
+  it('G21 (M4, M7): rows whose records are not loaded show no gate and no prior round; a failed provider read falls back to the server stamp', () => {
+    const loading = P.gateStateFor({ gates: [G], gateId: G.id, scope: 'ws-A', workspaceId: 'ws-A', connected: true, recordsWorkspace: null });
+    expect(loading).toMatchObject({ gate: null, prior: null, actionable: false });
+    expect(loading.why).toMatch(/still loading/);
+    const noProvider = P.gateStateFor({ gates: [G], gateId: G.id, scope: 'ws-A', workspaceId: null, connected: true, recordsWorkspace: 'ws-A' });
+    expect(noProvider.actionable).toBe(true);
+  });
 });

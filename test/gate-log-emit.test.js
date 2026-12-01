@@ -1,3 +1,4 @@
+import path from 'node:path'; // r2: a gate decision names its project (deriveId of a bare tmp root = its basename)
 /**
  * gate-log-emit.test.js — Integration: gate resolution → GateLogEntry + DecisionEvent.
  *
@@ -107,7 +108,7 @@ describe('gate-log-emit — golden path', () => {
     ctx.broadcasts.length = 0;
 
     // 3. Resolve the gate with 'approve'
-    const resolveR = await post(ctx.port, `/api/vision/gates/${gateId}/resolve`, { outcome: 'approve' });
+    const resolveR = await post(ctx.port, `/api/vision/gates/${gateId}/resolve`, { workspaceId: path.basename(ctx.tmp), outcome: 'approve' });
     assert.equal(resolveR.status, 200, `gate resolve failed: ${JSON.stringify(resolveR.body)}`);
 
     // 4. Assert GateLogEntry written to disk
@@ -151,7 +152,7 @@ describe('gate-log-emit — golden path', () => {
     });
     const gateId = gateR.body.id;
 
-    await post(ctx.port, `/api/vision/gates/${gateId}/resolve`, { outcome: 'revise' });
+    await post(ctx.port, `/api/vision/gates/${gateId}/resolve`, { workspaceId: path.basename(ctx.tmp), outcome: 'revise' });
 
     const entries = readGateLog({ logPath: ctx.gateLogPath });
     const entry = entries.find(e => e.gate_id === gateId);
@@ -168,7 +169,7 @@ describe('gate-log-emit — golden path', () => {
     });
     const gateId = gateR.body.id;
 
-    await post(ctx.port, `/api/vision/gates/${gateId}/resolve`, { outcome: 'kill' });
+    await post(ctx.port, `/api/vision/gates/${gateId}/resolve`, { workspaceId: path.basename(ctx.tmp), outcome: 'kill' });
 
     const entries = readGateLog({ logPath: ctx.gateLogPath });
     const entry = entries.find(e => e.gate_id === gateId);
@@ -193,7 +194,7 @@ describe('gate-log-emit — featureless gate skipped', () => {
 
     ctx.broadcasts.length = 0;
 
-    await post(ctx.port, `/api/vision/gates/${gateId}/resolve`, { outcome: 'approve' });
+    await post(ctx.port, `/api/vision/gates/${gateId}/resolve`, { workspaceId: path.basename(ctx.tmp), outcome: 'approve' });
 
     // No log entry
     const entries = readGateLog({ logPath: ctx.gateLogPath });
@@ -215,7 +216,7 @@ describe('gate-log-emit — featureless gate skipped', () => {
     const gateId = gateR.body.id;
     ctx.broadcasts.length = 0;
 
-    await post(ctx.port, `/api/vision/gates/${gateId}/resolve`, { outcome: 'approve' });
+    await post(ctx.port, `/api/vision/gates/${gateId}/resolve`, { workspaceId: path.basename(ctx.tmp), outcome: 'approve' });
 
     const entries = readGateLog({ logPath: ctx.gateLogPath });
     assert.equal(entries.length, 0, 'gate with featureless item must not produce a log entry');
@@ -235,8 +236,8 @@ describe('gate-log-emit — idempotent already-resolved gate', () => {
     });
     const gateId = gateR.body.id;
 
-    await post(ctx.port, `/api/vision/gates/${gateId}/resolve`, { outcome: 'approve' });
-    await post(ctx.port, `/api/vision/gates/${gateId}/resolve`, { outcome: 'approve' });
+    await post(ctx.port, `/api/vision/gates/${gateId}/resolve`, { workspaceId: path.basename(ctx.tmp), outcome: 'approve' });
+    await post(ctx.port, `/api/vision/gates/${gateId}/resolve`, { workspaceId: path.basename(ctx.tmp), outcome: 'approve' });
 
     const entries = readGateLog({ logPath: ctx.gateLogPath });
     assert.equal(entries.length, 1, 'second resolve must not produce a second log entry');

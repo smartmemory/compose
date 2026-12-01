@@ -127,7 +127,10 @@ test('T5 _httpRequest: POST callsite (_postGate via toolApproveGate) sends JSON 
   assert.equal(captured.length, 1);
   assert.equal(captured[0].method, 'POST');
   assert.equal(captured[0].url, '/api/vision/gates/G-1/resolve');
-  assert.deepEqual(JSON.parse(captured[0].body), { outcome: 'approved', comment: 'ok' });
+  // r2: a gate decision names its project (the bound or resolved workspace); the rest of the body is unchanged.
+  const { workspaceId, ...rest } = JSON.parse(captured[0].body);
+  assert.equal(typeof workspaceId, 'string');
+  assert.deepEqual(rest, { outcome: 'approved', comment: 'ok' });
 });
 
 test('T5 _httpRequest: POST callsite (toolBindSession) sends JSON body', async (t) => {

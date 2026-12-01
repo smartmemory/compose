@@ -69,8 +69,8 @@ describe('mappers', () => {
     const rows = composeGateRows(gates, { items: [{ id: 'item-1', title: 'Gate sources' }], now: NOW, scope: WS });
     for (const r of rows) assert.ok(validRow(r), JSON.stringify(validRow.errors));
     assert.deepEqual(rows.map((r) => [r.key, r.kind, r.since, r.gateId, r.title]), [
-      ['compose-gate:ws-1:flow-1:design:1', 'compose-gate', 120, 'flow-1:design:1', 'Gate sources: design waiting'],
-      ['compose-gate:ws-1:flow-2:plan:1', 'compose-gate', null, 'flow-2:plan:1', 'Gate sources: plan waiting'],
+      ['compose-gate@ws-1/flow-1%3Adesign%3A1', 'compose-gate', 120, 'flow-1:design:1', 'Gate sources: design waiting'],
+      ['compose-gate@ws-1/flow-2%3Aplan%3A1', 'compose-gate', null, 'flow-2:plan:1', 'Gate sources: plan waiting'],
     ]);
     assert.ok(rows.every((r) => !('gateToken' in r)));
   });
@@ -83,7 +83,7 @@ describe('one row per gate', () => {
       ...composeGateRows([cg('flow-1', 'design')], { now: NOW, scope: WS }),
     ];
     const merged = mergeGateRows(rows);
-    assert.deepEqual(merged.map((r) => r.key), ['stratum-gate:flow-9:qa:0', 'compose-gate:ws-1:flow-1:design:1']);
+    assert.deepEqual(merged.map((r) => r.key), ['stratum-gate:flow-9:qa:0', 'compose-gate@ws-1/flow-1%3Adesign%3A1']);
     const c = merged.find((r) => r.kind === 'compose-gate');
     assert.equal(c.stratumRunId, 'flow-1');
     assert.match(c.detail, /^Stratum flow gate/);
@@ -91,7 +91,7 @@ describe('one row per gate', () => {
     const sink = createAttentionSink({ warn: quiet, now: () => NOW });
     sink.publish('stratum', stratumGateRows([pg('flow-1', 'design')], NOW).rows);
     publishComposeGates(sink, { gates: [cg('flow-1', 'design')], connected: true, scope: WS, now: NOW });
-    assert.deepEqual(collect({ ...ALL, sink: sink.readState() }, NOW).rows.map((r) => r.key), ['compose-gate:ws-1:flow-1:design:1']);
+    assert.deepEqual(collect({ ...ALL, sink: sink.readState() }, NOW).rows.map((r) => r.key), ['compose-gate@ws-1/flow-1%3Adesign%3A1']);
   });
 });
 
@@ -127,7 +127,7 @@ describe('no silent degradation', () => {
     publishComposeGates(sink, { gates: [cg('flow-1', 'design')], connected: true, scope: WS, now: NOW });
     publishComposeGates(sink, { gates: [], connected: false, now: NOW });
     const c = collect({ ...ALL, sink: sink.readState() }, NOW);
-    assert.deepEqual(c.rows.map((r) => r.key), ['compose-gate:ws-1:flow-1:design:1']);
+    assert.deepEqual(c.rows.map((r) => r.key), ['compose-gate@ws-1/flow-1%3Adesign%3A1']);
     assert.deepEqual(c.unknown, [COMPOSE_LABEL]);
     publishComposeGates(sink, { gates: [], connected: true, scope: WS, now: NOW });
     assert.deepEqual(collect({ ...ALL, sink: sink.readState() }, NOW).unknown, []);
@@ -211,7 +211,7 @@ describe('into the inbox', () => {
     const review = up({ reviewMaxH: 24, inReview: [{ id: 'g1', lane: 'forge', overdue: true, ageMs: 90_000_000, rows: [{}] }] });
     const c = collect({ ...ALL, attention: CADENCE, review, sink: mixed().readState() }, NOW);
     // critical first, then the older wait (larger since) first, then no age (Cadence attention, since null) last.
-    assert.deepEqual(c.rows.map((r) => r.key), ['review:g1', 'stratum-gate:run-a:review:0', 'compose-gate:ws-1:flow-1:design:1', 'attention:seat2 5h']);
+    assert.deepEqual(c.rows.map((r) => r.key), ['review:g1', 'stratum-gate:run-a:review:0', 'compose-gate@ws-1/flow-1%3Adesign%3A1', 'attention:seat2 5h']);
     for (const r of c.rows) assert.ok(validRow(r), JSON.stringify(validRow.errors));
   });
 
@@ -231,7 +231,7 @@ describe('into the inbox', () => {
     const c = collect({ ...ALL, attention: CADENCE, sink: mixed().readState() }, NOW);
     const t = Object.fromEntries(c.rows.map((r) => [r.kind, rowTarget(r)]));
     assert.deepEqual(t['stratum-gate'], { to: 'room', room: 'stratum', focus: { kind: 'gates', runId: 'run-a', stepId: 'review' } });
-    assert.deepEqual(t['compose-gate'], { to: 'gate', id: 'flow-1:design:1' });
+    assert.deepEqual(t['compose-gate'], { to: 'gate', id: 'flow-1:design:1', workspaceId: 'ws-1' }); // r2: Open carries its project
     assert.deepEqual(t.attention, { to: 'view', view: 'cadence' });
   });
 
@@ -281,7 +281,7 @@ describe('COMP-SUBAPP-ATTENTION-FU-1: the sink says which sources answered', () 
 describe('COMP-SUBAPP-ATTENTION-FU-1: a dismissed gate row is released when its source answered without it', () => {
   const dismissed = (...keys) => ({ v: 1, entries: Object.fromEntries(keys.map((k) => [k, { action: 'dismiss', at: ago(60) }])) });
   const SKEY = 'stratum-gate:run-a:review:0';
-  const CKEY = 'compose-gate:ws-1:flow-1:design:1';
+  const CKEY = 'compose-gate@ws-1/flow-1%3Adesign%3A1';
   const release = (sink, state) => releaseKeys(collect({ ...ALL, sink: sink.readState() }, NOW, state), state, null);
 
   test('stratum: released once the gate left the source, and the revised gate then shows as an open row', async () => {

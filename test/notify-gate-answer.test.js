@@ -10,7 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { join, dirname } from 'node:path';
 import express from 'express';
 
 import { answerGate, gatePostId, buildGatePost, writePointer } from '../lib/notify-gate.js';
@@ -82,7 +82,10 @@ async function startServer(t, dataDir) {
   const store = new VisionStore(dataDir);
   const app = express();
   app.use(express.json());
-  attachVisionRoutes(app, { store, scheduleBroadcast: () => {}, broadcastMessage: () => {}, projectRoot: dataDir });
+  // r2: the resolve route checks a decision's workspace against its own (deriveId of its root); this server's root is
+  // named WS, as a real server's is the writer's workspace (VisionWriter probes it before a REST call).
+  const wsRoot = join(dirname(dataDir), WS); mkdirSync(wsRoot, { recursive: true });
+  attachVisionRoutes(app, { store, scheduleBroadcast: () => {}, broadcastMessage: () => {}, projectRoot: wsRoot });
   const server = await new Promise((resolve) => { const s = app.listen(0, () => resolve(s)); });
   t.after(() => new Promise((resolve) => server.close(resolve)));
   return { store, port: server.address().port };

@@ -1,3 +1,4 @@
+import path from 'node:path'; // r2: a gate decision names its project (deriveId of a bare tmp root = its basename)
 /**
  * lifecycle-routes.test.js — Integration tests for lifecycle REST endpoints.
  *
@@ -305,7 +306,7 @@ describe('gate REST endpoints', () => {
 
     const res = await request(ctx.port, 'POST',
       `/api/vision/gates/${gateId}/resolve`,
-      { outcome: 'approved' });
+      { workspaceId: path.basename(ctx.tmpDir), outcome: 'approved' });
     assert.equal(res.status, 200);
     assert.equal(res.body.gateOutcome, 'approve');
 
@@ -320,7 +321,7 @@ describe('gate REST endpoints', () => {
 
     const res = await request(ctx.port, 'POST',
       `/api/vision/gates/${gateId}/resolve`,
-      { outcome: 'revised', comment: 'Needs work' });
+      { workspaceId: path.basename(ctx.tmpDir), outcome: 'revised', comment: 'Needs work' });
     assert.equal(res.status, 200);
     assert.equal(res.body.gateOutcome, 'revise');
 
@@ -334,7 +335,7 @@ describe('gate REST endpoints', () => {
 
     const res = await request(ctx.port, 'POST',
       `/api/vision/gates/${gateId}/resolve`,
-      { outcome: 'killed', comment: 'Cancelled' });
+      { workspaceId: path.basename(ctx.tmpDir), outcome: 'killed', comment: 'Cancelled' });
     assert.equal(res.status, 200);
     assert.equal(res.body.gateOutcome, 'kill');
 
@@ -349,7 +350,7 @@ describe('gate REST endpoints', () => {
 
     await request(ctx.port, 'POST',
       `/api/vision/gates/${gateId}/resolve`,
-      { outcome: 'approved' });
+      { workspaceId: path.basename(ctx.tmpDir), outcome: 'approved' });
 
     const resolveBroadcast = ctx.broadcasts.find(b => b.type === 'gateResolved');
     assert.ok(resolveBroadcast, 'Expected gateResolved broadcast');

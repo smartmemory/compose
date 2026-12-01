@@ -472,7 +472,7 @@ describe('Wave 6 integration — COMP-OBS-STATUS', () => {
 
     // Resolve the gate
     const gateId = gateR.body.id;
-    await tlPost(ctx.port, `/api/vision/gates/${gateId}/resolve`, { outcome: 'approve' });
+    await tlPost(ctx.port, `/api/vision/gates/${gateId}/resolve`, { workspaceId: path.basename(ctx.tmp), outcome: 'approve' });
 
     const resolveSnaps = ctx.broadcasts.filter(b => b.type === 'statusSnapshot' && b.featureCode === 'COMP-OBS-STATUS-INT2');
     const resolveSnap = resolveSnaps[resolveSnaps.length - 1];
@@ -604,7 +604,7 @@ describe('Wave 6 integration — COMP-OBS-GATELOG', () => {
     ctx.broadcasts.length = 0;
 
     // 3. Resolve gate
-    const resolveR = await glPost(ctx.port, `/api/vision/gates/${gateId}/resolve`, { outcome: 'approve' });
+    const resolveR = await glPost(ctx.port, `/api/vision/gates/${gateId}/resolve`, { workspaceId: path.basename(ctx.tmp), outcome: 'approve' });
     assert.equal(resolveR.status, 200, `gate resolve: ${JSON.stringify(resolveR.body)}`);
 
     // 4. Assert log entry persisted
@@ -635,7 +635,7 @@ describe('Wave 6 integration — COMP-OBS-GATELOG', () => {
     const gateR = await glPost(ctx.port, '/api/vision/gates', {
       flowId: 'flow-2', stepId: 'plan_gate', round: 1, itemId: item.id,
     });
-    await glPost(ctx.port, `/api/vision/gates/${gateR.body.id}/resolve`, { outcome: 'revise' });
+    await glPost(ctx.port, `/api/vision/gates/${gateR.body.id}/resolve`, { workspaceId: path.basename(ctx.tmp), outcome: 'revise' });
     const entries = readGateLog({ logPath: ctx.gateLogPath });
     assert.equal(entries[0].decision, 'interrupt', 'revise must be stored as interrupt');
   });

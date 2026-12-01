@@ -102,7 +102,7 @@ const ROWS = [
     expect(nav.openRoom).toHaveBeenCalledWith('stratum', { kind: 'gates', runId: 'run-a', stepId: 'review' });
     fireEvent.click(screen.getByTestId('notify-chip'));
     fireEvent.click(within(trayRow('compose-gate')).getByTestId('notify-row-action'));
-    expect(nav.openGate).toHaveBeenCalledWith('flow-1:design:1');
+    expect(nav.openGate).toHaveBeenCalledWith('flow-1:design:1', { workspaceId: expect.any(String) }); // r2: Open carries its project
     fireEvent.click(screen.getByTestId('notify-chip'));
     fireEvent.click(within(trayRow('attention')).getByTestId('notify-row-action'));
     expect(onNavigate).toHaveBeenCalledWith('cadence');

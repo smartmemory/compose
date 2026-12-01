@@ -105,7 +105,7 @@ describe('COMP-SUBAPP-ATTENTION-FU-2: App wires the gate publishers', () => {
     act(() => useVisionStore.setState({ gates: [cg('flowA', 'design')] })); // the hydrate
     await waitFor(() => expect(answeredBy(COMPOSE_SOURCE)?.scope).toBe('ws-a'));
     const [row] = attentionSink.read();
-    expect(row.key).toBe('compose-gate:ws-a:flowA:design:1');
+    expect(row.key).toBe('compose-gate@ws-a/flowA%3Adesign%3A1');
     const state = { v: 1, entries: { [row.key]: { action: 'dismiss', at: ago(1) } } };
     // The switch: the old server closes the socket, the workspace moves, the new socket opens and hydrates project B.
     act(() => useVisionStore.setState({ connected: false }));
