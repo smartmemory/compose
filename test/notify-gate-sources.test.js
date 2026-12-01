@@ -11,7 +11,7 @@ import Ajv from 'ajv';
 import { createAttentionSink } from '../src/components/cockpit/subappHost.js';
 import {
   stratumGateRows, composeGateRows, mergeGateRows, publishComposeGates, pollStratumGates, startStratumGatePoller,
-  STRATUM_LABEL, COMPOSE_LABEL,
+  STRATUM_LABEL, COMPOSE_LABEL, lastBuildStart,
 } from '../src/components/cockpit/notify/gatePublishers.js';
 import { collect, chipState, sinkAdapter, rowTarget, attentionList } from '../src/components/cockpit/notify/notifyLogic.js';
 import { releaseKeys } from '../src/components/cockpit/notify/notifyState.js';
@@ -330,5 +330,38 @@ describe('COMP-SUBAPP-ATTENTION-FU-1: a dismissed gate row is released when its 
     assert.deepEqual(release(sink, state), [CKEY]);
     publishComposeGates(sink, { gates: [], connected: false, now: NOW });
     assert.deepEqual(release(sink, state), []);
+  });
+});
+
+describe('COMP-UI-GATES-IN-DRAWER-1 (#13): Compose gate rows older than the last build are left out', () => {
+  test('lastBuildStart: the newer of the active build record and the newest history row; null with neither', () => {
+    assert.equal(lastBuildStart(null, []), null);
+    assert.deepEqual(lastBuildStart({ startedAt: ago(500), flowId: 'fa' }, [{ startedAt: ago(9000), flowId: 'fh' }]), { at: ago(500), flowId: 'fa' });
+    assert.deepEqual(lastBuildStart(null, [{ startedAt: ago(9000), flowId: 'old' }, { startedAt: ago(700), flowId: 'new' }, { startedAt: 'x' }]), { at: ago(700), flowId: 'new' });
+  });
+
+  test('one row table: which pending gates reach the drawer given the last build', () => {
+    const last = { at: ago(1000), flowId: 'cur' };
+    const rows = [
+      { name: 'created before the last build: left out', g: cg('old', 's', { createdAt: ago(9_300_000) }), lastBuild: last, kept: false },
+      { name: 'created after the last build started: kept', g: cg('later', 's', { createdAt: ago(100) }), lastBuild: last, kept: true },
+      { name: "the last build's own gate, even if stamped earlier: kept", g: cg('cur', 's', { createdAt: ago(5000) }), lastBuild: last, kept: true },
+      { name: 'no readable time: kept (cannot be judged)', g: cg('nt', 's', { createdAt: undefined }), lastBuild: last, kept: true },
+      { name: 'no build known: kept', g: cg('old', 's', { createdAt: ago(9_300_000) }), lastBuild: null, kept: true },
+    ];
+    for (const r of rows) {
+      const out = composeGateRows([r.g], { scope: WS, now: NOW, lastBuild: r.lastBuild });
+      assert.equal(out.length, r.kept ? 1 : 0, r.name);
+    }
+  });
+
+  test('the chip count follows: a stale gate is neither a row nor counted', () => {
+    const sink = createAttentionSink();
+    const gates = [cg('old', 's', { createdAt: ago(9_300_000) }), cg('fresh', 's', { createdAt: ago(60) })];
+    publishComposeGates(sink, { gates, connected: true, scope: WS, now: NOW, lastBuild: { at: ago(1000), flowId: null } });
+    const collected = collect({ ...ALL, sink: sink.readState() }, NOW);
+    const gateRows = collected.rows.filter((r) => r.kind === 'compose-gate');
+    assert.deepEqual(gateRows.map((r) => r.gateId), ['fresh:s:1']);
+    assert.equal(chipState(collected).count, collected.rows.length);
   });
 });

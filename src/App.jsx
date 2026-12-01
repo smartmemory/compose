@@ -1083,6 +1083,9 @@ function AppInner() {
   }, [activeView]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── COMP-COCKPIT-3: refresh past-builds history when the view opens (and on Home) ──────
+  // COMP-UI-GATES-IN-DRAWER-1 (#13): the alert drawer leaves out gates older than the last build, so the history is read once
+  // at load too (the Compose gate publisher reads it from the store).
+  useEffect(() => { fetchBuildHistory(); }, [fetchBuildHistory]);
   useEffect(() => {
     // COMP-AUDIT-18: Home shows "Recent builds" too.
     if (activeView === 'build-history' || activeView === 'dashboard') {

@@ -86,12 +86,40 @@ export function gateKeyOf(key) {
 }
 
 /**
- * Compose's vision-store gates -> inbox rows for the pending ones, keyed in the workspace `scope` (FU-2). `items` (optional)
- * names each gate's item.
+ * COMP-UI-GATES-IN-DRAWER-1 (audit #13, second half): when the last build started, `{at, flowId}`, or null when no build is
+ * known. The newer of the active build record (`activeBuild`, kept after a build ends) and the newest build-history row.
  */
-export function composeGateRows(gates, { items = [], now = Date.now(), scope } = {}) {
+export function lastBuildStart(activeBuild, buildHistory) {
+  let best = null;
+  const consider = (b) => {
+    const t = Date.parse(b?.startedAt ?? '');
+    if (Number.isFinite(t) && (!best || t > best.t)) best = { t, at: b.startedAt, flowId: str(b.flowId) };
+  };
+  consider(activeBuild);
+  for (const b of Array.isArray(buildHistory) ? buildHistory : []) consider(b);
+  return best ? { at: best.at, flowId: best.flowId } : null;
+}
+
+/**
+ * #13: a pending gate created before the last build started is stale (an abandoned run's gate, 100+ days old on the audit's
+ * project); it is left out of the drawer, so the chip count leaves it too. The last build's own gates always stay, and a
+ * gate with no readable time stays (it cannot be judged). Such a gate is still resolvable from its item's detail panel.
+ */
+export function isStaleGate(g, lastBuild) {
+  if (!lastBuild) return false;
+  if (lastBuild.flowId && g?.flowId === lastBuild.flowId) return false;
+  const t = Date.parse(g?.createdAt ?? '');
+  const cut = Date.parse(lastBuild.at ?? '');
+  return Number.isFinite(t) && Number.isFinite(cut) && t < cut;
+}
+
+/**
+ * Compose's vision-store gates -> inbox rows for the pending ones, keyed in the workspace `scope` (FU-2). `items` (optional)
+ * names each gate's item. `lastBuild` (`lastBuildStart`) leaves out gates older than the last build (#13).
+ */
+export function composeGateRows(gates, { items = [], now = Date.now(), scope, lastBuild = null } = {}) {
   const titleOf = new Map((Array.isArray(items) ? items : []).map((i) => [i?.id, i?.title]));
-  return (Array.isArray(gates) ? gates : []).filter((g) => isPendingGate(g) && str(g.id)).map((g) => {
+  return (Array.isArray(gates) ? gates : []).filter((g) => isPendingGate(g) && str(g.id) && !isStaleGate(g, lastBuild)).map((g) => {
     // A gate's own time is `createdAt` (server/vision-routes.js:1001, lib/vision-writer.js:350); no time, no age.
     const sinceAt = at(g.createdAt);
     const what = str(titleOf.get(g.itemId)) ?? str(g.itemId) ?? 'Gate';
@@ -138,9 +166,9 @@ export function mergeGateRows(rows) {
  * known, keep the last rows and mark the source unknown (a disconnected store's `gates` is not "no gates", and a list with
  * no workspace is nobody's answer).
  */
-export function publishComposeGates(sink, { gates, connected, items, now = Date.now(), scope }) {
+export function publishComposeGates(sink, { gates, connected, items, now = Date.now(), scope, lastBuild = null }) {
   if (!connected || typeof scope !== 'string' || scope === '') sink.publish(COMPOSE_SOURCE, null, { unavailable: COMPOSE_LABEL });
-  else sink.publish(COMPOSE_SOURCE, composeGateRows(gates, { items, now, scope }), { scope });
+  else sink.publish(COMPOSE_SOURCE, composeGateRows(gates, { items, now, scope, lastBuild }), { scope });
 }
 
 /**
@@ -163,7 +191,8 @@ export function trackComposeGates({ store, sink, readWorkspaceId, warn = console
   const publish = () => {
     if (stopped) return;
     const s = store.getState();
-    if (s.connected && hydrated && scope) publishComposeGates(sink, { gates: s.gates, items: s.items, connected: true, scope, now: now() });
+    const lastBuild = lastBuildStart(s.activeBuild, s.buildHistory);
+    if (s.connected && hydrated && scope) publishComposeGates(sink, { gates: s.gates, items: s.items, connected: true, scope, now: now(), lastBuild });
     else sink.publish(COMPOSE_SOURCE, null, { unavailable: COMPOSE_LABEL });
   };
   const opened = () => {
@@ -181,7 +210,8 @@ export function trackComposeGates({ store, sink, readWorkspaceId, warn = console
     if (s.connected && !prev.connected) { hydrated = false; opened(); }
     else if (!s.connected && prev.connected) { epoch += 1; scope = null; hydrated = false; }
     if (s.connected && s.gates !== prev.gates) hydrated = true;
-    if (s.connected !== prev.connected || s.gates !== prev.gates || s.items !== prev.items) publish();
+    const buildMoved = lastBuildStart(s.activeBuild, s.buildHistory)?.at !== lastBuildStart(prev.activeBuild, prev.buildHistory)?.at;
+    if (s.connected !== prev.connected || s.gates !== prev.gates || s.items !== prev.items || buildMoved) publish();
   };
   const s0 = store.getState();
   if (s0.connected) {

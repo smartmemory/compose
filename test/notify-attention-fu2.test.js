@@ -175,6 +175,18 @@ describe('trackComposeGates: the store connection is the unit of scope', () => {
     assert.deepEqual(sink2.readState().unavailable, [COMPOSE_LABEL]);
   });
 
+  test('COMP-UI-GATES-IN-DRAWER-1 (#13): a build starting re-publishes, and gates older than it leave the rows', async () => {
+    const store = fakeStore();
+    const sink = sinkAt();
+    trackComposeGates({ store, sink, readWorkspaceId: async () => 'ws-a', warn: assert.fail, now: () => NOW });
+    store.set({ connected: true });
+    store.set({ gates: [cg('old', 'design', { createdAt: new Date(NOW - 9_000_000_000).toISOString() }), cg('new', 'design', { createdAt: new Date(NOW - 60_000).toISOString() })] });
+    await tick();
+    assert.equal(sink.read().length, 2, 'no build known: both gates');
+    store.set({ buildHistory: [{ startedAt: new Date(NOW - 3_600_000).toISOString(), flowId: 'other' }] });
+    assert.deepEqual(sink.read().map((r) => r.gateId), ['new:design:1'], 'the history arriving re-publishes without the stale gate');
+  });
+
   test('a workspace read that fails keeps the source unknown with one WARNING; the next connection reads again', async () => {
     const store = fakeStore();
     const sink = sinkAt();
