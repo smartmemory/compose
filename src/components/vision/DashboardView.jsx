@@ -494,7 +494,6 @@ export default function DashboardView({
       <HomeSections
         sections={sections}
         untriagedIdeas={untriagedIdeas}
-        showFleet
         onSelect={onSelect}
         onJumpToGate={onJumpToGate || onOpenGate}
         onStopAgent={onStopAgent}

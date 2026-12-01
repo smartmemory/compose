@@ -30,11 +30,12 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 const MNOW = '2026-11-01T12:00:00Z';
 const mat = (min) => new Date(Date.parse(MNOW) + min * 60_000).toISOString();
 const seat = (n, five, fable) => ({
-  id: `seat${n}`, label: `Claude Team seat ${n}`, five_h: { used_pct: five, resets_at: mat(90) }, seven_d: { used_pct: null, resets_at: null, status: 'missing' },
+  // COMP-UI-DROP-FIRST-1: the weekly bar reads the overall 7d, which carries the weekly number here.
+  id: `seat${n}`, label: `Claude Team seat ${n}`, five_h: { used_pct: five, resets_at: mat(90) }, seven_d: { used_pct: fable.used, resets_at: mat(2 * 1440), status: 'ok' },
   fable: { used_pct: fable.used, cap_pct: fable.cap, over_cap: fable.over === true, resets_at: mat(2 * 1440) },
 });
 const SEATS = [
-  seat(2, 40, { used: 29, cap: 70, over: true }), // weekly over pace: amber, "over pace", its cap tick at 70
+  seat(2, 40, { used: 100, cap: 70, over: true }), // overall weekly at 100: red, "at cap"
   seat(4, 17, { used: 53, cap: 100 }), // under pace: no label
   { id: 'codex', label: 'Codex prolite', five_h: {}, seven_d: {}, today_pts: 7, codex_daily: { cap_pct: 13, state: 'ok', off: false } },
 ];
@@ -50,11 +51,11 @@ const shape = (pair) => ({
 });
 
 describe('Seats: thinner bars that keep their place (COMP-DAYVIEW-SPLIT-2)', () => {
-  it('a seat over pace and a seat under it have the same rendered structure down to every bar, label row included', () => {
+  it('a seat at its weekly cap and a seat under it have the same rendered structure down to every bar, label row included', () => {
     meter();
     const over = screen.getByTestId('cost-meter-seat-seat2');
     const ok = screen.getByTestId('cost-meter-seat-seat4');
-    expect(screen.getByTestId('cost-meter-seat-seat2-over').textContent).toBe('over pace');
+    expect(screen.getByTestId('cost-meter-seat-seat2-over').textContent).toBe('at cap');
     expect(screen.queryByTestId('cost-meter-seat-seat4-over')).toBeNull();
     // The label row is there on both, a fixed one-line height, a non-breaking space where there is nothing to say.
     for (const id of ['seat2', 'seat4']) expect(screen.getByTestId(`cost-meter-seat-${id}-label`).className).toContain('h-3');
@@ -72,7 +73,7 @@ describe('Seats: thinner bars that keep their place (COMP-DAYVIEW-SPLIT-2)', () 
     expect(screen.getByTestId('cost-meter-codex-unreported').previousElementSibling).toBe(codex); // the line sits under the pair
     expect(codex.parentElement.parentElement.className).toContain('items-start');
   });
-  it('every seat bar is 6 px wide on its 36 px height (w-1.5 h-9, was w-3), and the pace tick still draws on it', () => {
+  it('every seat bar is 6 px wide on its 36 px height (w-1.5 h-9, was w-3); the overall weekly bar has no pace tick', () => {
     meter();
     const bars = [...document.querySelectorAll('[data-testid^="cost-meter-seat-"] [role="progressbar"]')];
     expect(bars.length).toBe(4);
@@ -80,9 +81,7 @@ describe('Seats: thinner bars that keep their place (COMP-DAYVIEW-SPLIT-2)', () 
       expect(b.className.split(' ')).toEqual(expect.arrayContaining(['h-9', 'w-1.5']));
       expect(b.className.split(' ')).not.toContain('w-3');
     }
-    const tick = screen.getByTestId('cost-meter-fable-seat2-tick');
-    expect(tick.parentElement.className).toContain('w-1.5');
-    expect(tick.className).toContain('-inset-x-0.5'); // wider than the bar on both sides, so it reads on the thin bar
+    expect(screen.queryByTestId('cost-meter-fable-seat2-tick')).toBeNull(); // COMP-UI-DROP-FIRST-1: no pace line on the overall 7d
   });
 });
 

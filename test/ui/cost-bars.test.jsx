@@ -10,7 +10,10 @@ import CostMeter from '../../src/components/cockpit/cost/CostMeter.jsx';
 const NOW = '2026-11-01T12:00:00Z';
 const at = (min) => new Date(Date.parse(NOW) + min * 60_000).toISOString();
 const seat = (n, five, mins, fable) => ({
-  id: `seat${n}`, label: `Claude Team seat ${n}`, five_h: { used_pct: five, resets_at: at(mins) }, seven_d: { used_pct: null, resets_at: null, status: 'missing' },
+  // COMP-UI-DROP-FIRST-1: the weekly bar reads the overall 7d meter, so each seat's overall 7d carries the numbers the Fable
+  // fixture used (a seat with no weekly numbers stays 5h-only).
+  id: `seat${n}`, label: `Claude Team seat ${n}`, five_h: { used_pct: five, resets_at: at(mins) },
+  seven_d: fable ? { used_pct: fable.used, resets_at: at(fable.mins), status: 'ok' } : { used_pct: null, resets_at: null, status: 'missing' },
   fable: fable ? { used_pct: fable.used, cap_pct: fable.cap, over_cap: fable.over === true, resets_at: at(fable.mins) } : undefined,
 });
 const SEATS = [
@@ -45,7 +48,7 @@ describe('Day money block as bars (COMP-COCKPIT-MONEY-COMPACT-1)', () => {
       expect([t('cost-meter-5h-seat1'), t('cost-meter-fable-seat1')]).toEqual(['70%↻27m', '9%↻6d']);
       expect(pair.textContent.endsWith('s1\u00a0')).toBe(true); // SPLIT-2: the seat name, then its reserved (empty) label row
       expect(screen.getByTestId('cost-meter').textContent.match(/5h-only/g)).toBeNull();
-      expect(pair.getAttribute('title')).toContain('Team seats are 5h-only');
+      expect(pair.getAttribute('title')).toContain('7d 9%, resets in 6d');
       expect(screen.getAllByRole('progressbar', { hidden: true }).filter((b) => b.closest('[data-testid^="cost-meter-seat-"]')).length).toBe(8);
     }],
     ['bar heights are used % on one 0-100 scale: a Fable bar at 70% of a 70 cap is 70 tall, not full', () => {
@@ -57,18 +60,15 @@ describe('Day money block as bars (COMP-COCKPIT-MONEY-COMPACT-1)', () => {
       meter();
       expect([state('cost-meter-5h-seat1'), state('cost-meter-5h-seat2')]).toEqual(['ok', 'full']);
     }],
-    ['weekly bar: over pace is amber, under pace is plain, at its cap is red, and its pace/cap tick is on the weekly bar only', () => {
-      meter();
-      expect([state('cost-meter-fable-seat4'), state('cost-meter-fable-seat2'), state('cost-meter-fable-seat3')]).toEqual(['ok', 'warn', 'full']);
-      expect(screen.getByTestId('cost-meter-fable-seat3-tick').getAttribute('data-tick')).toBe('70');
-      expect(screen.queryByTestId('cost-meter-fable-seat1-tick')).toBeNull();
-      expect(screen.queryByTestId('cost-meter-5h-seat3-tick')).toBeNull();
-      expect(screen.getByTestId('cost-meter-fable-seat3').getAttribute('title')).toContain('pace line 70%');
-    }],
-    ['a pace_pct from the reader wins over the cap for the tick position', () => {
-      const withPace = SEATS.map((s) => (s.id === 'seat4' ? { ...s, fable: { ...s.fable, pace_pct: 40 } } : s));
-      meter({ seats: withPace });
-      expect(screen.getByTestId('cost-meter-fable-seat4-tick').getAttribute('data-tick')).toBe('40');
+    // COMP-UI-DROP-FIRST-1 (audit #44): the weekly bar is the overall 7d meter. It has no pace line (the reader prints none
+    // for it), so no tick and no amber; it is red at 100 and plain under it. A Fable pace or over-cap no longer moves it.
+    ['weekly bar (overall 7d): plain under 100, red at 100, no tick, Fable pace and over-cap ignored', () => {
+      const at100 = SEATS.map((s) => (s.id === 'seat4' ? { ...s, seven_d: { ...s.seven_d, used_pct: 100 }, fable: { ...s.fable, pace_pct: 40 } } : s));
+      meter({ seats: at100 });
+      expect([state('cost-meter-fable-seat2'), state('cost-meter-fable-seat3'), state('cost-meter-fable-seat4')]).toEqual(['ok', 'ok', 'full']);
+      expect(screen.queryByTestId('cost-meter-fable-seat3-tick')).toBeNull();
+      expect(screen.queryByTestId('cost-meter-fable-seat4-tick')).toBeNull();
+      expect(screen.getByTestId('cost-meter-fable-seat4').getAttribute('title')).toContain('weekly (7d, overall) 100%');
     }],
     ['reset labels sit under each bar: 5h 27m / weekly 6d on one seat, 1.5h / 41.2h on another', () => {
       meter();

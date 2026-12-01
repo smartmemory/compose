@@ -114,19 +114,15 @@ const ROWS = [
     },
   },
   {
-    name: 'next-resets line: always visible under the row, one entry per seat in time order, alert seat toned, hidden with none',
+    // COMP-UI-DROP-FIRST-1 item 2 (audit #43): the "NEXT RESETS" list under the row is gone (the Day seats card prints each
+    // seat's resets); the ribbon's own reset ticks are unchanged.
+    name: 'no NEXT RESETS list under the row; the AHEAD ticks still merge and name seats',
     run: () => {
-      // the live-like case: seats within minutes of each other, so every tick merges and no tick carries full words. U2 M7:
-      // seat1's 16:00 reset is before now (16:40), so it is not ahead and draws no tick.
       const live = [pin('seat3', '17:15'), pin('seat2', '17:10'), pin('seat4', '17:20'), pin('seat2', '22:10'), pin('seat1', '16:00')];
       const root = draw(live, { alerts: [{ seat: 'seat3', since: NOW, title: 'x' }] });
       expect(ticks(root).map(word)).toEqual(['3 seats reset', 's2']);
-      const line = root.querySelector('[data-testid="next-resets"]');
-      expect([...line.querySelectorAll('.nr')].map((n) => n.textContent)).toEqual(['s2 30m', 's3 35m', 's4 40m']);
-      expect(line.querySelector('[data-seat="seat3"]').className).toContain('nr-alert');
-      expect(line.querySelector('[data-seat="seat2"]').className).toContain('nr-plain');
-      cleanup();
-      expect(draw([pin('seat1', '16:00')]).querySelector('[data-testid="next-resets"]')).toBeNull();
+      expect(root.querySelectorAll('.nr').length).toBe(0);
+      expect(root.textContent).not.toMatch(/NEXT RESETS/);
     },
   },
   {

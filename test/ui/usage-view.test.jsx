@@ -196,29 +196,26 @@ const COST_ROWS = [
     expect(mt('cost-meter-api-credit')).toBe('API credit: balance not set · API billing on hold');
     expect(mt('cost-meter-asof')).toMatch(/^as of \d\d:\d\d \(3m ago\)$/);
   }],
-  ['Home and Usage > Seats and fleet print the same seat numbers, with no Cadence package', async () => {
+  // COMP-UI-DROP-FIRST-1 item 2 (audit #53, #71): Home has no Fleet block, and Usage > Seats and fleet prints the seats once
+  // (the seat table) instead of a meter card plus the table; the meter's API credit line stays.
+  ['Usage > Seats and fleet prints the seats once: the seat table, no meter card copy, API credit kept', async () => {
     const seats = [SEAT(), MAX];
     const client = { getStats: vi.fn(async () => ({ v: 1, current: null, previous: null })), getSeats: vi.fn(async () => seatsBody(seats)) };
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => FLEET_BODY })));
     resetFleetPoller();
-    render(<HomeFleetGlance client={client} />);
-    await waitFor(() => screen.getByTestId('cost-meter-5h-seat1'));
-    const pctOnly = (id) => mt(id).split(' · ')[0]; // Home has no `now` prop, so its reset clock is the real one
-    const home = [pctOnly('cost-meter-5h-seat1'), mt('cost-meter-7d-seat1'), mt('cost-meter-retired')];
-    cleanup();
-    resetFleetPoller();
     render(<UsageView client={client} now={NOW} />);
     fireEvent.click(screen.getByRole('button', { name: 'Seats and fleet' }));
-    await waitFor(() => screen.getByTestId('cost-meter-5h-seat1'));
-    expect([pctOnly('cost-meter-5h-seat1'), mt('cost-meter-7d-seat1'), mt('cost-meter-retired')]).toEqual(home);
-    expect(home[0]).toContain('37%');
+    await waitFor(() => screen.getByTestId('usage-seats-table'));
+    expect(screen.queryByTestId('cost-meter')).toBeNull();
+    expect(screen.getByTestId('usage-seats-table').textContent).toContain('37%');
+    expect(screen.getByTestId('usage-fleet-api-credit').textContent).toMatch(/^API credit: /);
   }],
-  ['Home mounts the Fleet section with showFleet and no Cadence package (cadenceAvailable unset)', async () => {
+  ['Home has no Fleet section (seats live on Day only), even when given the old showFleet prop', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) })));
     resetFleetPoller();
     render(<HomeSections sections={deriveHomeSections({})} showFleet />);
-    expect(screen.getByTestId('cost-meter')).toBeTruthy();
-    expect(screen.getByText('Fleet')).toBeTruthy();
+    expect(screen.queryByTestId('cost-meter')).toBeNull();
+    expect(screen.queryByText('Fleet')).toBeNull();
   }],
 ];
 

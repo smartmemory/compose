@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  alertTip, axisTicks, causePhrase, clientToSvgX, clock, dayLaneState, etaAt, etaWord, fmtDur, gapWord, isLive, isPaused, layoutLanes, nextResetsLine, resetTicks, seatShort,
+  alertTip, axisTicks, causePhrase, clientToSvgX, clock, dayLaneState, etaAt, etaWord, fmtDur, gapWord, isLive, isPaused, layoutLanes, resetTicks, seatShort,
   tipText, toMs, when, windowTitle, xOf,
 } from './ribbonLayout.js';
 import { clusterMarks, MIN_DRAG_MS } from './rangeLogic.js';
@@ -233,7 +233,6 @@ export default function DayRibbon({
   // here: the range bar's alert chip carries them (`orphanAlerts` in ribbonLayout.js).
   const alertSeats = alerts.filter((a) => a.seat && !a.cleared).map((a) => a.seat);
   const ahead = showResets && !updating ? resetTicks(pins, { from, to, now, trackPx: TRACK, alertSeats }) : { ticks: [], off: [] };
-  const nextLine = showResets && !updating ? nextResetsLine(pins, { now, alertSeats }) : null;
   const offW = (o) => textWidth(`${o.pin.kind === 'seatReset' ? '↻' : '◇'} ${o.label} ▸`, PX.label) + 12;
   let offX = R.X1;
   const offDraw = [...ahead.off].reverse().map((o) => { const w = offW(o); offX -= w; return { ...o, x: offX, w }; }).reverse();
@@ -647,22 +646,15 @@ export default function DayRibbon({
           )}
         </svg>
       </div>
-      {(nextLine || onResetsToggle) && !updating && (
+      {/* COMP-UI-DROP-FIRST-1 item 2 (audit #43): the "NEXT RESETS s2 3.1h ..." list is gone; the Day seats card prints
+          each seat's resets. The switch for the ribbon's reset marks stays. */}
+      {onResetsToggle && !updating && (
         <div className="next-resets px-3.5 pb-1" data-testid="next-resets">
-          <span className="grp">NEXT RESETS</span>
-          {(nextLine || []).map((r, i) => (
-            <React.Fragment key={r.seat}>
-              {i > 0 && <span className="sep" aria-hidden="true"> · </span>}
-              <span className={`nr nr-${r.tone}`} data-seat={r.seat}>{r.text}</span>
-            </React.Fragment>
-          ))}
           {!showResets && <span className="sep">hidden</span>}
-          {onResetsToggle && (
-            // M8: the resets switch sits with the resets it switches, not in the range bar.
-            <label className="resets-toggle" data-testid="ribbon-resets-toggle">
-              <input type="checkbox" checked={showResets} onChange={onResetsToggle} /> show resets
-            </label>
-          )}
+          {/* M8: the resets switch sits with the resets it switches, not in the range bar. */}
+          <label className="resets-toggle" data-testid="ribbon-resets-toggle">
+            <input type="checkbox" checked={showResets} onChange={onResetsToggle} /> show resets
+          </label>
         </div>
       )}
       {gaps.length > 0 && (

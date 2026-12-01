@@ -2,7 +2,6 @@ import React from 'react';
 import { Lightbulb, Zap, CircleDot } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import { Button } from '@/components/ui/button.jsx';
-import HomeFleetGlance from './HomeFleetGlance.jsx';
 import { useNavigation } from '@/lib/navigation.jsx';
 
 /**
@@ -49,7 +48,7 @@ function Row({ icon, children, onClick, testId, trailing, title }) {
 }
 
 export default function HomeSections({
-  sections, untriagedIdeas = 0, showFleet = false,
+  sections, untriagedIdeas = 0,
   onSelect, onJumpToGate, onStopAgent, onNavigate,
 }) {
   const { running, recentBuilds } = sections;
@@ -142,11 +141,7 @@ export default function HomeSections({
         </Section>
       )}
 
-      {showFleet && (
-        <Section id="fleet" title="Fleet">
-          <HomeFleetGlance />
-        </Section>
-      )}
+      {/* COMP-UI-DROP-FIRST-1 item 2: the Fleet block (seats, Fable, Codex, dollars) is gone; the one seats card is on Day (audit #53). */}
     </div>
   );
 }
