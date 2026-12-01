@@ -2,7 +2,8 @@
  * CommandPalette — Cmd+K search overlay.
  *
  * Data source: useVisionStore() — NO React Query.
- * Default (empty query): pending gates section + blocked items section.
+ * Default (empty query): the "Back to" row and the pending gates section. COMP-UI-GATES-IN-DRAWER-1: no "Blocked items"
+ * section (it listed Compose's own roadmap, whatever project you work on); blocked items are one search or Roadmap > Blocked away.
  * Typed query (≥1 char): filtered items/gates/sessions grouped with section headers.
  *
  * Compose field names: item.title (not item.name), g.itemId (not g.item_id).
@@ -45,7 +46,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
     const backRows = backTo ? [{ type: 'back', id: `back-${backTo.view}`, label: backTo.label, sub: null }] : [];
 
     if (!query.trim()) {
-      // Default: the "Back to" row, then pending gates + blocked items
+      // Default: the "Back to" row, then pending gates
       const pendingGates = gates
         .filter(g => g.status === 'pending')
         .slice(0, 3)
@@ -58,24 +59,10 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
           gate: g,
         }));
 
-      const blockedItems = items
-        .filter(i => i.status === 'blocked')
-        .slice(0, 3)
-        .map(i => ({
-          type: 'item',
-          id: i.id,
-          label: i.title,
-          sub: i.type,
-          status: i.status,
-          item: i,
-        }));
-
       return [
         ...backRows,
         ...(pendingGates.length ? [{ type: 'section', label: 'Pending Gates' }] : []),
         ...pendingGates,
-        ...(blockedItems.length ? [{ type: 'section', label: 'Blocked Items' }] : []),
-        ...blockedItems,
       ];
     }
 
@@ -189,7 +176,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
         <div className="max-h-80 overflow-y-auto py-1">
           {results.length === 0 && (
             <div className="py-8 text-center text-xs text-muted-foreground">
-              {query ? 'No results' : 'No pending gates or blocked items'}
+              {query ? 'No results' : 'No pending gates. Type to search items, gates, sessions'}
             </div>
           )}
           {results.map((result, idx) => {
