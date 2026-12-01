@@ -59,7 +59,6 @@ import TreeView from './components/vision/TreeView.jsx';
 import { primaryDocPath } from './components/vision/ContextFilesTab.jsx';
 import GraphView from './components/vision/GraphView.jsx';
 import GateView from './components/vision/GateView.jsx';
-import GateToast from './components/vision/GateToast.jsx';
 import SettingsPanel from './components/vision/SettingsPanel.jsx';
 import PipelineView from './components/vision/PipelineView.jsx';
 import PipelineEditor from './components/vision/PipelineEditor.jsx';
@@ -83,7 +82,6 @@ import OpenLoopsPanel from './components/vision/OpenLoopsPanel.jsx';
 import { useDesignStore } from './components/vision/useDesignStore.js';
 import CommandPalette from './components/vision/shared/CommandPalette.jsx';
 import ItemFormDialog from './components/vision/shared/ItemFormDialog.jsx';
-import GateNotificationBar from './components/vision/shared/GateNotificationBar.jsx';
 import { computeBuildStateMap, computeAgentOverlay } from './components/vision/graphOpsOverlays.js';
 import { withComposeToken } from './lib/compose-api.js';
 import { wsFetch, getAuthMode } from './lib/wsFetch.js';
@@ -538,7 +536,7 @@ function AppInner() {
     items, connections, connected, uiCommand, clearUICommand, recentChanges,
     createItem, updateItem, deleteItem, createConnection, deleteConnection,
     agentActivity, agentErrors, spawnedAgents, agentRelays, sessionState, registerSnapshotProvider,
-    gates, gateEvent, resolveGate,
+    gates, resolveGate,
     settings, updateSettings, resetSettings,
     activeBuild, setActiveBuild, pipelineDraft,
     sessions, iterationStates,
@@ -552,7 +550,7 @@ function AppInner() {
     createConnection: s.createConnection, deleteConnection: s.deleteConnection,
     agentActivity: s.agentActivity, agentErrors: s.agentErrors, spawnedAgents: s.spawnedAgents, agentRelays: s.agentRelays,
     sessionState: s.sessionState, registerSnapshotProvider: s.registerSnapshotProvider,
-    gates: s.gates, gateEvent: s.gateEvent, resolveGate: s.resolveGate,
+    gates: s.gates, resolveGate: s.resolveGate,
     settings: s.settings, updateSettings: s.updateSettings, resetSettings: s.resetSettings,
     activeBuild: s.activeBuild, setActiveBuild: s.setActiveBuild, pipelineDraft: s.pipelineDraft,
     sessions: s.sessions, iterationStates: s.iterationStates,
@@ -1719,21 +1717,11 @@ function AppInner() {
         <NotificationBar />
         </PanelErrorBoundary>
 
-        {/* ================================================================ */}
-        {/* GATE NOTIFICATION + MODALS                                         */}
-        {/* ================================================================ */}
-        <PanelErrorBoundary zone="gate notifications">
-        <GateNotificationBar onOpenGate={handleOpenGate} />
-        </PanelErrorBoundary>
+        {/* COMP-UI-DROP-FIRST-1 item 4 (audit #32, #33): no gate notification bar and no gate toast; gates wait in the alert
+            drawer (the header chip), the one alert list. */}
 
         {/* COMP-UI-DROP-FIRST-1 item 3 (audit #34): the shell's challenge dialog is gone; nothing ever opened it. The item
             panel keeps its own (ContextItemDetail). */}
-
-        <GateToast
-          event={gateEvent}
-          items={items}
-          onNavigate={() => handleViewChange('gates')}
-        />
 
         <PanelErrorBoundary zone="command palette">
         <CommandPalette

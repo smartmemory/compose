@@ -73,25 +73,22 @@ function mount() {
 const ready = () => waitFor(() => expect(screen.getByTestId('notify-chip').getAttribute('data-state')).not.toBe('loading'));
 const trayKinds = () => screen.getAllByTestId('notify-row').map((r) => r.getAttribute('data-kind'));
 const trayRow = (kind) => screen.getAllByTestId('notify-row').find((r) => r.getAttribute('data-kind') === kind);
-const listRows = () => screen.getAllByTestId('needs-attention-row');
 
 const ROWS = [
-  ['the sidebar shows ONE "Needs attention" list across all three sources, in the tray\'s rank order and keys', async () => {
+  // COMP-UI-DROP-FIRST-1 item 4 (audit #20, #13): the sidebar's "Needs attention" copy is gone; the chip's tray is the one
+  // list, and the chip's number is its rows.
+  ['the tray is the ONE list across all three sources, in rank order; the chip number is its rows; no sidebar copy', async () => {
     fakeServer();
     mount();
     await ready();
     publishBoth();
-    await waitFor(() => expect(listRows()).toHaveLength(3));
-    expect(screen.getAllByTestId('needs-attention')).toHaveLength(1);
-    // older wait first (Stratum 600 s, Compose 120 s), the ageless Cadence wall last
-    expect(listRows().map((r) => r.getAttribute('data-key'))).toEqual(['stratum-gate:run-a:review:0', 'compose-gate:ws-1:flow-1:design:1', 'attention:seat2 5h']);
+    await waitFor(() => expect(screen.getByTestId('notify-chip').textContent).toMatch(/3 alerts · gates, Cadence/));
     fireEvent.click(screen.getByTestId('notify-chip'));
+    // older wait first (Stratum 600 s, Compose 120 s), the ageless Cadence wall last
     expect(trayKinds()).toEqual(['stratum-gate', 'compose-gate', 'attention']);
-    expect(screen.getByTestId('needs-attention-count').textContent).toBe(String(screen.getAllByTestId('notify-row').length));
-    // "Blocked features" (roadmap items) is untouched: with no blocked items it does not render.
+    expect(screen.getAllByTestId('notify-row')).toHaveLength(3);
+    expect(screen.queryByTestId('needs-attention')).toBeNull();
     expect(screen.queryByTestId('attention-toggle')).toBeNull();
-    // the owner count does not move: no ask, so the chip names the kinds without a number
-    expect(screen.getByTestId('notify-chip').textContent).toMatch(/Alerts: gates, Cadence/);
     expect(document.body.innerHTML).not.toContain('tok-secret');
   }],
   ['tray Open: a Stratum gate opens the Stratum Gates pane at its run and step, a Compose gate opens that gate, Cadence opens Cadence', async () => {
@@ -114,45 +111,30 @@ const ROWS = [
     expect(onOpenFleet).not.toHaveBeenCalled();
     expect(s.posts).toEqual([]);
   }],
-  ['sidebar row click opens the same room as the tray', async () => {
-    const s = fakeServer();
-    const { nav, onViewChange } = mount();
-    await ready();
-    publishBoth();
-    await waitFor(() => expect(listRows()).toHaveLength(3));
-    const byKind = (k) => listRows().find((r) => r.getAttribute('data-kind') === k);
-    fireEvent.click(byKind('stratum-gate'));
-    expect(nav.openRoom).toHaveBeenCalledWith('stratum', { kind: 'gates', runId: 'run-a', stepId: 'review' });
-    fireEvent.click(byKind('compose-gate'));
-    expect(nav.openGate).toHaveBeenCalledWith('flow-1:design:1');
-    fireEvent.click(byKind('attention'));
-    expect(onViewChange).toHaveBeenCalledWith('cadence');
-    expect(s.posts).toEqual([]);
-  }],
-  ['a Stratum read that fails keeps its last rows and the list names "stratum gates", never "nothing needs attention"', async () => {
+  ['a Stratum read that fails keeps its last rows and the chip says a source is unavailable, never "all clear"', async () => {
     fakeServer({ alerts: [] });
     mount();
     await ready();
     await act(async () => {
       await pollStratumGates({ client: { listGates: async () => { throw new Error('HTTP 502'); } }, sink: attentionSink, warn: () => {} });
     });
-    await waitFor(() => expect(screen.getByTestId('needs-attention-unknown').textContent).toBe('Could not read: stratum gates'));
-    expect(screen.queryAllByTestId('needs-attention-row')).toHaveLength(0);
-    expect(screen.getByTestId('notify-chip').getAttribute('data-state')).toBe('unknown');
+    await waitFor(() => expect(screen.getByTestId('notify-chip').getAttribute('data-state')).toBe('unknown'));
+    expect(screen.queryByTestId('needs-attention')).toBeNull();
     await act(async () => {
       await pollStratumGates({ client: { listGates: async () => [PG] }, sink: attentionSink, warn: () => {} });
       await pollStratumGates({ client: { listGates: async () => { throw new Error('HTTP 502'); } }, sink: attentionSink, warn: () => {} });
     });
-    await waitFor(() => expect(listRows().map((r) => r.getAttribute('data-key'))).toEqual(['stratum-gate:run-a:review:0']));
-    expect(screen.getByTestId('needs-attention-unknown').textContent).toBe('Also unavailable: stratum gates');
+    await waitFor(() => expect(screen.getByTestId('notify-chip').textContent).toMatch(/1 alert/));
+    fireEvent.click(screen.getByTestId('notify-chip'));
+    expect(trayKinds()).toEqual(['stratum-gate']);
   }],
-  ['a disconnected store names "compose gates"; with nothing waiting and every source up, no list at all', async () => {
+  ['a disconnected store makes the chip unknown; with nothing waiting and every source up, all clear and no list', async () => {
     fakeServer({ alerts: [] });
     mount();
     await ready();
     expect(screen.queryByTestId('needs-attention')).toBeNull();
     act(() => { publishComposeGates(attentionSink, { gates: [], connected: false }); });
-    await waitFor(() => expect(screen.getByTestId('needs-attention-unknown').textContent).toBe('Could not read: compose gates'));
+    await waitFor(() => expect(screen.getByTestId('notify-chip').getAttribute('data-state')).toBe('unknown'));
   }],
 ];
 
