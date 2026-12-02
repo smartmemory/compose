@@ -16,6 +16,7 @@ import { VIEW_KEYS, SUB_LABELS } from '../../lib/view-keys.js';
 import { countWord } from '../../src/lib/roadmapMapClient.js';
 import { NavigationContext } from '../../src/lib/navigation.jsx';
 import RoadmapMapView from '../../src/components/roadmap/RoadmapMapView.jsx';
+import { notParsedOf } from '../../server/roadmap-map-routes.js';
 
 // A workspace under the home folder holding only the two sources the source-line test needs, so `source_path` is real and the
 // test does not depend on this machine's own checkout. Removed after the run.
@@ -34,7 +35,10 @@ beforeEach(() => {
     const u = new URL(String(url), 'http://localhost');
     calls.push(u.pathname + u.search);
     const q = Object.fromEntries(u.searchParams);
-    if (u.pathname === '/api/roadmap/map') return json(readScreenLevel(src, q));
+    if (u.pathname === '/api/roadmap/map') {
+      const lv = readScreenLevel(src, q); // the route adds not_parsed at the block level (server/roadmap-map-routes.js)
+      return json(lv.level === 'block' ? { ...lv, not_parsed: notParsedOf(src.map.meta) } : lv);
+    }
     if (u.pathname === '/api/roadmap/map/ideas') { const b = readBlockIdeas(src, q.block); return b ? json(b) : json({ error: 'none' }, 404); }
     return json({ error: 'unexpected' }, 404);
   }));
@@ -161,5 +165,21 @@ describe('the map page, finish pass (COMP-ROADMAP-SCREEN-MAP-FINISH-1)', () => {
     await waitFor(() => expect(container.querySelector('[data-filter-scope]').textContent).toContain(`${FEATURE} tasks`));
     fireEvent.click(container.querySelector(`[data-node-id="${FEATURE}"] button[aria-label="close"]`));
     await waitFor(() => expect(container.querySelector('[data-filter-scope]').textContent).toContain('2 features'));
+  });
+});
+
+describe('not parsed line (COMP-ROADMAP-RECORDS-LOADER-1)', () => {
+  it('shows the count and reasons of entries the loader could not read, and lists each with its line', async () => {
+    const np = notParsedOf(src.map.meta);
+    expect(np.count).toBeGreaterThan(0);
+    const { container } = render(<RoadmapMapView />);
+    const line = await waitFor(() => { const el = container.querySelector('[data-not-parsed]'); expect(el).toBeTruthy(); return el; });
+    expect(line.getAttribute('data-not-parsed')).toBe(String(np.count));
+    const summary = line.querySelector('summary').textContent;
+    expect(summary).toContain(`not parsed (${np.count})`);
+    for (const [reason, n] of Object.entries(np.by_reason)) expect(summary).toContain(`${reason} ${n}`);
+    const items = line.querySelectorAll('[data-not-parsed-list] li');
+    expect(items.length).toBe(np.count);
+    expect(items[0].textContent).toContain(`line ${np.items[0].line}`);
   });
 });
