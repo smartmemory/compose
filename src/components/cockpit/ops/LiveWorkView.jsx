@@ -5,7 +5,8 @@
  * roadmap record that names it, from the roadmap screen's records). The look is saved with the server's UI
  * settings (`ui.liveWork.look` in /api/settings). Read-only.
  *
- * Slice 2 (COMP-PLAN-PROJECT-FOCUS-1) fills the reserved Projects column. Step states (COMP-PLAN-STEP-STATE-1) arrive
+ * The Projects column (COMP-DAY-PROJECTS-LIST-1) focuses every look on one project of the project model (GET /api/projects),
+ * kept in the URL hash (`proj=`) across look and day changes. Step states (COMP-PLAN-STEP-STATE-1) arrive
  * through each item's `stepState`, `unknown` until then.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -13,7 +14,9 @@ import { useUnitIndex, refreshUnitIndex } from '../../../lib/useUnitIndex.js';
 import { useVisionStore } from '../../vision/useVisionStore.js';
 import { useNavigation } from '../../../lib/navigation.jsx';
 import { itemFeatureCode } from '../focusedFeature.js';
-import { buildLookData, itemsFor, quietFor, stateBreakdown, zoneCounts, savedLook, lookPatch, LOOKS, LOOK_STATES, hhmm } from './lookData.js';
+import { buildLookData, itemsFor, quietFor, stateBreakdown, zoneCounts, savedLook, lookPatch, LOOKS, LOOK_STATES, hhmm, projectRows, projectView, projectsFrom } from './lookData.js';
+import ProjectsList from './looks/ProjectsList.jsx';
+import { useProjectModel } from '../../../lib/fleetProjects.js';
 import { LookState, FOCUS, Block } from './looks/lookUi.jsx';
 import { LookPanel, LookTip } from './looks/LookDetail.jsx';
 import FlowLook from './looks/FlowLook.jsx';
@@ -171,10 +174,27 @@ export function fragmentView(hash) {
     const [k, v] = kv.split('=');
     if (k === 'look' && LOOKS.some(([key]) => key === v)) out.look = v;
     if (k === 'day' && v) out.day = decodeURIComponent(v) === 'today' ? null : decodeURIComponent(v);
+    if (k === 'proj' && v) out.proj = decodeURIComponent(v);
   }
   return out;
 }
 const initialFragment = () => { try { return fragmentView(globalThis.location?.hash); } catch { return {}; } };
+
+/** `hash` with `proj=` set to `proj` (null removes it), every other key kept: the project pick survives a reload. */
+export function withProjectFragment(hash, proj) {
+  const kept = (typeof hash === 'string' && hash.startsWith('#') ? hash.slice(1).split('&') : []).filter((kv) => kv && !kv.startsWith('proj='));
+  if (proj != null) kept.push(`proj=${encodeURIComponent(proj)}`);
+  return kept.length ? `#${kept.join('&')}` : '';
+}
+function writeProjectFragment(proj) {
+  try {
+    const loc = globalThis.location;
+    if (!loc || !globalThis.history?.replaceState) return;
+    const next = withProjectFragment(loc.hash, proj);
+    if (next === loc.hash) return;
+    globalThis.history.replaceState(globalThis.history.state, '', `${loc.pathname}${loc.search}${next}`);
+  } catch (err) { console.warn(`[live-work] WARNING the project pick was not written to the URL: ${err?.message ?? err}`); }
+}
 
 function useLook(settings, onSaveLook, fromUrl) {
   const [look, setLook] = useState(() => fromUrl.look ?? savedLook(settings));
@@ -229,17 +249,23 @@ function useBlockUi(rootRef) {
  * The view on plain props (tests drive this). `source` is a sourceState (data = the unit index body); `roadmap` the records
  * lookup (useRoadmapUnits); `belt` the Cadence board rows (useCadenceBelt).
  */
-export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = NO_CODES, settings, onSaveLook, onRetry, onRetryRoadmap, onOpenUnit, onOpenRoadmap, now, reducedMotion, initialView }) {
+export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = NO_CODES, projects = null, settings, onSaveLook, onRetry, onRetryRoadmap, onOpenUnit, onOpenRoadmap, now, reducedMotion, initialView }) {
   // fix r1 (review MEDIUM 2): `records` goes through to the join, else a declared roadmap_id that exists reads "missing".
   const roadmapIn = useMemo(() => (roadmap ? { status: roadmap.status, units: roadmap.units, records: roadmap.records, error: roadmap.error } : null),
     [roadmap?.status, roadmap?.units, roadmap?.records, roadmap?.error]); // eslint-disable-line react-hooks/exhaustive-deps -- fields, not the reload fn
   const all = useMemo(
-    () => (source?.data ? buildLookData(source.data, { roadmap: roadmapIn, roadmapCodes, now }) : null),
-    [source?.data, roadmapIn, roadmapCodes, now],
+    () => (source?.data ? buildLookData(source.data, { roadmap: roadmapIn, roadmapCodes, projects, now }) : null),
+    [source?.data, roadmapIn, roadmapCodes, projects, now],
   );
   const [lane, setLaneRaw] = useState(null);
-  const data = useMemo(() => laneView(all, lane), [all, lane]);
   const fromUrl = useMemo(() => initialView ?? initialFragment(), []); // eslint-disable-line react-hooks/exhaustive-deps -- first render only
+  // COMP-DAY-PROJECTS-LIST-1: the project pick applies only once the model is read (an unread model gives no block a project).
+  const [project, setProjectRaw] = useState(fromUrl.proj ?? null);
+  const projectsOk = all?.projectsStatus === 'ok';
+  const focus = projectsOk ? project : null;
+  const laned = useMemo(() => laneView(all, lane), [all, lane]);
+  const projected = useMemo(() => projectView(all, focus), [all, focus]);
+  const data = useMemo(() => projectView(laned, focus), [laned, focus]);
   const rootRef = useRef(null);
   const [look, setLookRaw] = useLook(settings, onSaveLook, fromUrl);
   const [day, setDayRaw] = useState(fromUrl.day ?? null);
@@ -248,12 +274,17 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
   const setLook = useCallback((k) => { dismiss(); setLookRaw(k); }, [dismiss, setLookRaw]);
   const setDay = useCallback((k) => { dismiss(); setDayRaw(k); }, [dismiss]);
   const setLane = useCallback((k) => { dismiss(); setLaneRaw(k); }, [dismiss]);
+  const setProject = useCallback((k) => { dismiss(); setProjectRaw(k); writeProjectFragment(k); }, [dismiss]);
   const today = data?.days.at(-1)?.date;
   const current = day && (day === 'week' || data?.days.some((d) => d.date === day)) ? day : today;
   const items = itemsFor(data, current);
   const quiet = quietFor(data, current);
-  const allItems = itemsFor(all, current);
-  const allQuiet = quietFor(all, current);
+  // Each filter counts over the other one applied, so a count is what a click on it shows (note 3, COUNT = LIST).
+  const allItems = itemsFor(projected, current);
+  const allQuiet = quietFor(projected, current);
+  const projectList = useMemo(() => projectRows(itemsFor(laned, current), quietFor(laned, current), all?.projectOrder ?? [], focus),
+    [laned, current, all, focus]);
+  const focusName = focus == null ? null : focus.replace('/', ' / ');
   const Look = LOOK_COMPONENT[look];
   const dayOptions = data ? [...data.days.map((d) => [d.date, d.label]), ['week', 'Week', `${data.days[0].date.slice(5)} to ${today.slice(5)}`]] : [];
   const dayName = current === 'week' ? 'this week' : (data?.days.find((d) => d.date === current)?.label ?? '');
@@ -262,6 +293,7 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
   let body;
   if (!data && source?.error) body = <LookState kind="error" look={look} message={source.error} onRetry={onRetry} />;
   else if (!data) body = <LookState kind="loading" look={look} />;
+  else if (focus != null && !items.length && !quiet.length) body = <LookState kind="empty" look={look} message={`No blocks for ${focusName} on ${dayName === 'Today' ? 'today' : dayName}${lane ? ` in lane ${lane}` : ''}. Pick All or another project to see the rest.`} />;
   else if (!items.length && !quiet.length) body = <LookState kind="empty" look={look} message={`Nothing touched on ${dayName === 'Today' ? 'today' : dayName}${data.incomplete ? ' in the lanes that were read' : ''}.`} />;
   else if (!items.length) body = <LookState kind="empty" look={look} message={`Nothing moved on ${dayName === 'Today' ? 'today' : dayName}; the open units with no stamp are in the group below.`} />;
   else body = <Look data={data} day={current} items={items} ui={ui} />;
@@ -275,11 +307,9 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
       {data && <LaneChips items={allItems} quiet={allQuiet} lane={lane} onLane={setLane} />}
       {data && <Header items={items} quiet={quiet} data={data} />}
       <Notices data={data} source={source} onRetry={onRetry} onRetryRoadmap={onRetryRoadmap} />
-      <div className="flex-1 min-h-0 flex gap-2">
-        <aside data-testid="look-projects-slot" aria-label="Projects" className="w-[150px] shrink-0 rounded-md border border-dashed border-border p-2 text-[11px] text-muted-foreground">
-          <div className="font-semibold text-foreground text-xs mb-1">Projects</div>
-          project focus comes next
-        </aside>
+      <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-2">
+        <ProjectsList list={projectList} selected={focus} onSelect={setProject} status={all ? all.projectsStatus : 'loading'}
+          error={all?.projectsError ?? null} dayName={dayName} />
         <div className="relative flex-1 min-w-0 min-h-0">
           <div data-testid="look-stage" data-motion={reduced ? 'reduced' : 'fade'}
             className={`h-full min-h-0 transition-opacity duration-150 ease-out motion-reduce:transition-none ${shown ? 'opacity-100' : 'opacity-0'}`}>
@@ -300,6 +330,8 @@ export default function LiveWorkView() {
   const source = useUnitIndex();
   const roadmap = useRoadmapUnits();
   const belt = useCadenceBelt();
+  const model = useProjectModel();
+  const projects = useMemo(() => projectsFrom(model), [model]);
   const items = useVisionStore((s) => s.items);
   const settings = useVisionStore((s) => s.settings);
   const updateSettings = useVisionStore((s) => s.updateSettings);
@@ -314,7 +346,7 @@ export default function LiveWorkView() {
   }, []);
   const onRetry = useCallback(() => { refreshUnitIndex(); belt.reload(); }, [belt.reload]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
-    <LiveWork source={source} roadmap={roadmap} belt={belt} roadmapCodes={roadmapCodes} settings={settings} onSaveLook={onSaveLook}
+    <LiveWork source={source} roadmap={roadmap} belt={belt} roadmapCodes={roadmapCodes} projects={projects} settings={settings} onSaveLook={onSaveLook}
       onRetry={onRetry} onRetryRoadmap={roadmap.reload} onOpenUnit={onOpenUnit} onOpenRoadmap={onOpenRoadmap} />
   );
 }

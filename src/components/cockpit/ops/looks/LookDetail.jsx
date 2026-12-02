@@ -135,7 +135,7 @@ export function LookPanel({ item, data, belt, onClose, onOpenUnit, onOpenRoadmap
         <div key={k}>{k === 'state' && <span style={{ color: LOOK_STATES[item.state].color }}>■ </span>}{k}: {v}</div>
       ))}
       <div data-testid="look-step-state">{stepStateText(item)}</div>
-      <div>project: {item.project}</div>
+      <div data-testid="look-panel-project">project: {item.project == null ? 'not checked (project list unavailable)' : `${item.project}${item.module ? ` / ${item.module}` : ''}`}</div>
       <div className="text-muted-foreground">
         stamps this day: {item.stamps.length ? item.stamps.map((s) => `${hhmm(s.at, off)} ${s.what}`).join(' · ') : 'none (still open today)'}
       </div>

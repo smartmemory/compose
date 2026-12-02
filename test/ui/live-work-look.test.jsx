@@ -414,9 +414,10 @@ describe('LiveWork view', () => {
     await waitFor(() => expect(screen.getByTestId('look-stage').className).toContain('opacity-100'));
   });
 
-  it('N17/N19: the projects column is reserved; the footnote names the source, the day notes and a lane that failed', () => {
+  it('N17/N19: the projects column lists All only while no project model is read (COMP-DAY-PROJECTS-LIST-1); the footnote names the source, the day notes and a lane that failed', () => {
     mount();
-    expect(screen.getByTestId('look-projects-slot').textContent).toContain('project focus comes next');
+    expect(screen.getByTestId('look-projects')).toBeTruthy();
+    expect(screen.queryByTestId('look-project-Unassigned')).toBeNull();
     const foot = screen.getByTestId('look-foot').textContent;
     expect(foot).toContain('From the lane stamp files, as of 17:20.');
     expect(foot).toContain('Today: 2 still open with no stamp today but moved this week');
