@@ -96,15 +96,23 @@ function stampsOf(unit) {
   return STAMPS.map(([k, what]) => ({ what, at: ms(unit[k]) })).filter((s) => s.at !== null).sort((a, b) => a.at - b.at);
 }
 
-/** Project of a unit (slice 2 reads it; kept here so the join is one place). Default by this unit, not owner-set. */
-export function projectOf(unit) {
-  const id = String(unit.id ?? '');
-  const lane = String(unit.lane ?? '');
-  const byPrefix = [[/^COMP-/, 'Compose'], [/^STRAT/, 'Stratum'], [/^CADENCE-/, 'Cadence'], [/^WIKI-/, 'Wiki'],
-    [/^MAYA-/, 'Maya'], [/^(OPS|SEC-CONTROL|TEARDOWN)-/, 'ops tooling'], [/^GTM-/, 'go-to-market']];
-  for (const [re, p] of byPrefix) if (re.test(id)) return p;
-  const byLane = { ops: 'ops tooling', trader: 'trader', maya: 'Maya', cadence: 'Cadence', wiki: 'Wiki', forge: 'forge (shared)' };
-  return byLane[lane] ?? (lane ? 'SmartMemory product' : 'unknown');
+/** The row key of blocks no project claims (COMP-DAY-PROJECTS-LIST-1). */
+export const UNASSIGNED = 'Unassigned';
+
+/**
+ * Project of a unit (COMP-DAY-PROJECTS-LIST-1): `{project, projectName, module, projectState}` from the project model
+ * (GET /api/projects, server/project-model.js `laneIndex`: each root's `.compose/compose.json` names its ops lanes). The
+ * unit's stamp lane is the one declared source: `project` is that lane's project label, `module` the lane's module when it
+ * names exactly one. A lane no project claims is `Unassigned`. With no readable model nothing is guessed: `project` is null
+ * and `projectState` `unknown`. Default by COMP-DAY-PROJECTS-LIST-1, not owner-set (no id-prefix or lane-name table: that
+ * would be a second project list).
+ */
+export function projectOf(unit, projects) {
+  if (projects?.status !== 'ok') return { project: null, projectName: null, module: null, projectState: 'unknown' };
+  const e = projects.laneIndex?.[String(unit.lane ?? '')];
+  if (!e) return { project: UNASSIGNED, projectName: null, module: null, projectState: 'unassigned' };
+  const mods = Array.isArray(e.modules) ? e.modules : [];
+  return { project: e.label ?? e.project, projectName: e.project, module: mods.length === 1 ? mods[0] : null, projectState: 'assigned' };
 }
 
 /**
@@ -140,7 +148,7 @@ export function resolveLink(id, roadmap, codes, declared = {}) {
   return { link: null, linkState: read ? 'unlinked' : 'unknown', ...said };
 }
 
-function itemOf(unit, day, state, since, dayStamps, resolved, allStamps, kind = null, quiet = false) {
+function itemOf(unit, day, state, since, dayStamps, resolved, allStamps, kind = null, quiet = false, proj = projectOf(unit, null)) {
   const { link, linkState, declared = null } = resolved;
   const linked = linkState === 'linked';
   const carried = dayStamps.length === 0 && since == null;
@@ -150,12 +158,12 @@ function itemOf(unit, day, state, since, dayStamps, resolved, allStamps, kind = 
     zone: LOOK_STATES[state].zone, kind, quiet, laneState: unit.state ?? null, since, stamps: dayStamps,
     carried, lastStamp: carried ? (allStamps.at(-1) ?? null) : null, allStamps, folder: unit.folder ?? null,
     ownerWaitSince: ms(unit.ownerWaitSince), stepState: STEP_STATE_UNKNOWN,
-    roadmap: link?.feature ?? null, link, linkState, linked, declared, project: projectOf(unit), date: day.date, isToday: day.isToday,
+    roadmap: link?.feature ?? null, link, linkState, linked, declared, ...proj, date: day.date, isToday: day.isToday,
   };
 }
 
 /** Items of one unit across the window days. */
-function unitItems(unit, days, offsetMin, resolved) {
+function unitItems(unit, days, offsetMin, resolved, proj) {
   const stamps = stampsOf(unit);
   const landed = ms(unit.landedAt);
   const kind = currentStep(unit);
@@ -173,7 +181,7 @@ function unitItems(unit, days, offsetMin, resolved) {
     if (!landedHere && landed !== null && landed < dayStart(day.date, offsetMin)) state = 'worked';
     const since = landedHere ? landed : (own.length ? own[own.length - 1].at : null);
     const quiet = day.isToday && !own.length && !recent;
-    out.push(itemOf(unit, day, state, since, own, resolved, stamps, day.isToday ? kind : null, quiet));
+    out.push(itemOf(unit, day, state, since, own, resolved, stamps, day.isToday ? kind : null, quiet, proj));
   }
   return out;
 }
@@ -181,18 +189,20 @@ function unitItems(unit, days, offsetMin, resolved) {
 // 4. The join -----------------------------------------------------------------------------------------------------------
 
 /**
+ * `projects` is the project model `{status, laneIndex, order: [label]}` (`projectsFrom`, GET /api/projects).
  * `index` is the GET /api/units/index body; `roadmap` the records lookup `{status: 'ok'|'loading'|'error', units, error}`
  * (GET /api/roadmap/map/units); `roadmapCodes` an iterable of Vision feature codes; `now` epoch ms.
  * Returns the data block. A null index returns null (still loading, never an empty picture).
  */
-export function buildLookData(index, { roadmap = null, roadmapCodes = [], now = Date.now(), offsetMin, dayCount = DAY_COUNT } = {}) {
+export function buildLookData(index, { roadmap = null, roadmapCodes = [], projects = null, now = Date.now(), offsetMin, dayCount = DAY_COUNT } = {}) {
   if (!index) return null;
   const off = offsetMin ?? localOffset(now);
   const codes = new Set([...roadmapCodes].map(String));
   const days = windowDays(now, off, dayCount);
   for (const unit of Array.isArray(index.units) ? index.units : []) {
     if (!unit || unit.id == null) continue;
-    for (const item of unitItems(unit, days, off, resolveLink(String(unit.id), roadmap, codes, { roadmapId: unit.roadmapId, features: unit.features }))) {
+    const resolved = resolveLink(String(unit.id), roadmap, codes, { roadmapId: unit.roadmapId, features: unit.features });
+    for (const item of unitItems(unit, days, off, resolved, projectOf(unit, projects))) {
       const d = days.find((x) => x.date === item.date);
       (item.quiet ? d.quiet : d.items).push(item);
     }
@@ -205,6 +215,8 @@ export function buildLookData(index, { roadmap = null, roadmapCodes = [], now = 
     unlinked: all.filter((i) => i.linkState === 'unlinked').length,
     ambiguous: all.filter((i) => i.linkState === 'ambiguous').length,
     roadmapStatus: roadmap?.status ?? 'unknown', roadmapError: roadmap?.error ?? null,
+    projectsStatus: projects?.status ?? 'unknown', projectsError: projects?.error ?? null,
+    projectOrder: projects?.status === 'ok' ? (projects.order ?? []) : [],
     warnings: laneWarnings(index),
     // fix r1: the index did not read every lane (or skipped rows): counts are a lower bound, said where they are shown
     incomplete: laneWarnings(index).length > 0,
@@ -238,6 +250,66 @@ export function quietFor(data, day) {
   const t = data.days.find((d) => d.isToday);
   if (!t) return [];
   return day === 'week' || day === t.date ? t.quiet : [];
+}
+
+// 5b. Projects (COMP-DAY-PROJECTS-LIST-1) ---------------------------------------------------------------------------------
+
+/**
+ * The join's `projects` input from the `useProjectModel` snapshot `{model, error}`: `{status, laneIndex, order, error}`.
+ * `order` is every project label in the model's order (projects with no block in range still get a row). A model that is
+ * not configured (no `projects.roots`) or unreadable is not `ok`: no block gets a project, none is guessed.
+ */
+export function projectsFrom(snap) {
+  if (snap?.error) return { status: 'error', laneIndex: {}, order: [], error: String(snap.error) };
+  const m = snap?.model;
+  if (!m) return { status: 'loading', laneIndex: {}, order: [], error: null };
+  if (m.configured !== true || !Array.isArray(m.projects)) return { status: 'error', laneIndex: {}, order: [], error: 'no project model on this server (projects.roots is not set)' };
+  return { status: 'ok', laneIndex: m.laneIndex ?? {}, order: m.projects.map((p) => p.label ?? p.name), error: null };
+}
+
+/** A row key: a project label, `<label>/<module>` for a module row, or UNASSIGNED. `null` is All. */
+export const moduleKey = (project, module) => `${project}/${module}`;
+
+/** Whether `item` is in the row `key` (the one rule both the counts and the filter use, so a count equals its list). */
+export function inProject(item, key) {
+  if (key == null) return true;
+  if (item.project == null) return false;
+  if (item.project === key) return true;
+  return item.module != null && moduleKey(item.project, item.module) === key;
+}
+
+/**
+ * The list rows for the shown blocks (`items` drawn plus `quiet` folded): `{all, rows: [{key, label, count, open, landed,
+ * modules: [row]}], unassigned: row, unknown}`. Project rows are sorted by count (model order breaks ties) and, with
+ * Unassigned, sum to `all`; `unknown` counts blocks with no project because the model was not read. `selected` keeps its
+ * row listed at 0.
+ */
+export function projectRows(items, quiet, order = [], selected = null) {
+  const every = [...items, ...quiet];
+  const tally = (list) => ({ count: list.length, open: list.filter((i) => i.zone !== 'landed').length, landed: list.filter((i) => i.zone === 'landed').length });
+  const labels = [...new Set([...order, ...every.map((i) => i.project).filter((p) => p != null && p !== UNASSIGNED)])];
+  const rows = labels.map((label) => {
+    const mine = every.filter((i) => inProject(i, label));
+    const mods = [...new Set(mine.map((i) => i.module).filter(Boolean))].sort();
+    const modules = mods.map((m) => ({ key: moduleKey(label, m), label: m, parent: label, ...tally(mine.filter((i) => i.module === m)) }));
+    return { key: label, label, ...tally(mine), modules };
+  });
+  rows.sort((a, b) => b.count - a.count || labels.indexOf(a.key) - labels.indexOf(b.key));
+  if (selected && selected.includes('/') && !rows.some((r) => r.modules.some((m) => m.key === selected))) {
+    const parent = rows.find((r) => selected.startsWith(`${r.key}/`));
+    if (parent) parent.modules.push({ key: selected, label: selected.slice(parent.key.length + 1), parent: parent.key, count: 0, open: 0, landed: 0 });
+  }
+  return {
+    all: every.length, rows,
+    unassigned: { key: UNASSIGNED, label: UNASSIGNED, ...tally(every.filter((i) => i.project === UNASSIGNED)), modules: [] },
+    unknown: every.filter((i) => i.project == null).length,
+  };
+}
+
+/** The data block narrowed to one project row (null = All). */
+export function projectView(data, key) {
+  if (!data || key == null) return data;
+  return { ...data, days: data.days.map((d) => ({ ...d, items: d.items.filter((i) => inProject(i, key)), quiet: d.quiet.filter((i) => inProject(i, key)) })) };
 }
 
 /** `[[state, n]]` of a list, in LOOK_STATES order (the quiet group's title). */
