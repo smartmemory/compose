@@ -76,10 +76,13 @@ describe('identity: a key names one gate instance', () => {
   test('Stratum keys carry the round; Compose keys carry the URI-encoded workspace; gateKeyOf reads both back, and old keys, without throwing', () => {
     const { rows } = stratumGateRows([pg('run-a', 'review'), pg('run-a', 'review', { round: 2 }), pg('run-b', 'x', { round: undefined })], NOW);
     assert.deepEqual(rows.map((r) => r.key), ['stratum-gate:run-a:review:0', 'stratum-gate:run-a:review:2', 'stratum-gate:run-b:x:0']);
-    assert.equal(composeGateKey('ws:a b', 'f:s:1'), 'compose-gate:ws%3Aa%20b:f:s:1');
-    assert.deepEqual(gateKeyOf('compose-gate:ws%3Aa%20b:f:s:1'), { source: COMPOSE_SOURCE, label: COMPOSE_LABEL, scope: 'ws:a b', legacy: false });
+    // r2: `compose-gate@<ws>/<gate>`, both halves encoded, read back exactly whatever the gate id looks like (UUIDs too).
+    assert.equal(composeGateKey('ws:a b', 'f:s:1'), 'compose-gate@ws%3Aa%20b/f%3As%3A1');
+    assert.deepEqual(gateKeyOf('compose-gate@ws%3Aa%20b/f%3As%3A1'), { source: COMPOSE_SOURCE, label: COMPOSE_LABEL, scope: 'ws:a b', gateId: 'f:s:1', legacy: false });
+    assert.deepEqual(gateKeyOf(composeGateKey('ws-1', '6f1c2b9e-7d4a')), { source: COMPOSE_SOURCE, label: COMPOSE_LABEL, scope: 'ws-1', gateId: '6f1c2b9e-7d4a', legacy: false });
+    assert.deepEqual(gateKeyOf('compose-gate:ws-1:f:s:1'), { source: COMPOSE_SOURCE, label: COMPOSE_LABEL, scope: null, legacy: true }, 'an r1 colon key is legacy by its prefix');
     assert.deepEqual(gateKeyOf('compose-gate:f:s:1'), { source: COMPOSE_SOURCE, label: COMPOSE_LABEL, scope: null, legacy: true });
-    assert.deepEqual(gateKeyOf('compose-gate:%E0%A4%A:f:s:1'), { source: COMPOSE_SOURCE, label: COMPOSE_LABEL, scope: null, legacy: true }, 'a bad escape is legacy, not a throw');
+    assert.deepEqual(gateKeyOf('compose-gate@%E0%A4%A/f'), { source: COMPOSE_SOURCE, label: COMPOSE_LABEL, scope: null, legacy: true }, 'a bad escape is legacy, not a throw');
     assert.deepEqual(gateKeyOf('stratum-gate:run-a:review'), { source: STRATUM_SOURCE, label: STRATUM_LABEL, scope: null, legacy: false });
     assert.equal(gateKeyOf('attention:seat2 5h'), null);
   });
@@ -173,6 +176,21 @@ describe('trackComposeGates: the store connection is the unit of scope', () => {
     await tick();
     assert.equal(answeredScope(sink2), null);
     assert.deepEqual(sink2.readState().unavailable, [COMPOSE_LABEL]);
+  });
+
+  test('COMP-UI-GATES-IN-DRAWER-1 (#13): a build starting re-publishes, and gates older than it leave the rows', async () => {
+    const store = fakeStore();
+    const sink = sinkAt();
+    trackComposeGates({ store, sink, readWorkspaceId: async () => 'ws-a', warn: assert.fail, now: () => NOW });
+    store.set({ connected: true });
+    store.set({ gates: [cg('old', 'design', { createdAt: new Date(NOW - 9_000_000_000).toISOString() }), cg('new', 'design', { createdAt: new Date(NOW - 60_000).toISOString() })] });
+    await tick();
+    assert.equal(sink.read().length, 2, 'no build known: both gates');
+    // Fix r1 (H2): history counts only when it was read for this workspace.
+    store.set({ buildHistory: [{ startedAt: new Date(NOW - 3_600_000).toISOString(), flowId: 'other' }], buildHistoryWorkspace: 'ws-elsewhere' });
+    assert.equal(sink.read().length, 2, "another project's history cuts nothing");
+    store.set({ buildHistoryWorkspace: 'ws-a' });
+    assert.deepEqual(sink.read().map((r) => r.gateId), ['new:design:1'], 'the history arriving re-publishes without the stale gate');
   });
 
   test('a workspace read that fails keeps the source unknown with one WARNING; the next connection reads again', async () => {

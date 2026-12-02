@@ -12,7 +12,7 @@
  *   availability   {object}   {ops, stratum, cadence, wiki}: 'yes' | 'no' | 'unknown'
  *   onViewChange   {fn}       called with a leaf view key
  *   lastByRoom     {object?}  room key -> last view used there (a room re-opens on it)
- *   badges         {object?}  room key -> count (Review carries the pending gates)
+ *   badges         {object?}  room key -> count (none today: pending gates are counted by the alert chip, COMP-UI-GATES-IN-DRAWER-1)
  *   focusedFeature {string?}  feature code to show in the chip
  *   onClearFocus   {fn?}      the chip's ×
  *   onOpenPalette  {fn}       called when Cmd+K button is clicked
@@ -30,7 +30,7 @@ const ROOM_META = {
   home:    { icon: LayoutDashboard, tip: 'This project: what needs you, what is running' },
   roadmap: { icon: Network,         tip: 'Graph of all items, with a list view' },
   ideas:   { icon: Lightbulb,       tip: 'Captured ideas and suggestions' },
-  review:  { icon: ShieldCheck,     tip: 'Gates, validation findings and QA scope' },
+  review:  { icon: ShieldCheck,     tip: 'Validation findings, QA scope and decisions' },
   build:   { icon: Workflow,        tip: 'Design, the live build, past builds and the flow editor' },
   fleet:   { icon: Activity,        tip: 'Agents and seats: Cadence, Stratum, Ops, Sessions, Usage, Process' },
   library: { icon: Library,         tip: 'Docs, the wiki and the journal' },
@@ -41,6 +41,8 @@ const PROJECTS_META = { icon: FolderKanban, tip: 'Project home, Ideas, Roadmap, 
 const tabClass = (isActive) => [
   'flex items-center gap-1.5 px-3 max-[479px]:px-1.5 h-full shrink-0 whitespace-nowrap text-[11px] uppercase tracking-wider font-medium transition-colors',
   'border-b-2 -mb-px',
+  // COMP-UI-AUDIT-FIXES-1 (X1): keyboard focus is visible. Inset, so the scrolling tab row never clips it.
+  'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
   isActive
     ? 'border-blue-600 text-blue-600 dark:border-accent dark:text-accent'
     : 'border-transparent text-muted-foreground hover:text-foreground hover:border-border',

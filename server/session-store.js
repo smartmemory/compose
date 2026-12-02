@@ -86,6 +86,18 @@ export function readLastSession(sessionsFile) {
   return null;
 }
 
+/** A missing history is normal until the workspace persists its first session. */
+export function readSessionHistory(sessionsFile) {
+  try {
+    const sessions = JSON.parse(fs.readFileSync(sessionsFile, 'utf8'));
+    if (!Array.isArray(sessions)) throw new Error('expected an array');
+    return sessions;
+  } catch (err) {
+    if (err.code === 'ENOENT') return [];
+    throw new Error(`Cannot read session history at ${sessionsFile}: ${err.message}`);
+  }
+}
+
 /**
  * Read sessions bound to a specific feature, sorted descending by startedAt.
  * @param {string} featureCode
@@ -93,15 +105,14 @@ export function readLastSession(sessionsFile) {
  * @param {string} sessionsFile — absolute path to sessions.json
  * @returns {Array<object>}
  */
-export function readSessionsByFeature(featureCode, limit, sessionsFile) {
+export function readSessionsByFeature(featureCode, limit, sessionsFile, { strict = false } = {}) {
   try {
-    const raw = fs.readFileSync(sessionsFile, 'utf8');
-    const sessions = JSON.parse(raw);
-    return sessions
+    return readSessionHistory(sessionsFile)
       .filter(s => featureCode === null || featureCode === undefined ? true : s.featureCode === featureCode)
       .sort((a, b) => b.startedAt.localeCompare(a.startedAt))
       .slice(0, limit);
-  } catch {
+  } catch (err) {
+    if (strict) throw err;
     return [];
   }
 }

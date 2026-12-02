@@ -1,4 +1,5 @@
 import React, { useMemo, useState, useCallback } from 'react';
+import { runVisionMutation } from './shared/visionMutation.js';
 import { cn } from '@/lib/utils.js';
 import { Badge } from '@/components/ui/badge.jsx';
 import { Button } from '@/components/ui/button.jsx';
@@ -14,6 +15,7 @@ import PhaseTimeline, { PHASES } from './PhaseTimeline.jsx';
 import HomeSections from './HomeSections.jsx';
 import { deriveHomeSections } from './homeSectionsState.js';
 import { useConfirmWithReason } from '@/components/ui/DialogProvider.jsx';
+import { useShownGateScope, captureGateRef, refusalNow, decisionOpts } from './shared/gateDecision.js';
 import WhatLine from '../cockpit/what/WhatLine.jsx';
 
 function relativeTime(isoString) {
@@ -107,6 +109,10 @@ function ActiveAgents({ spawnedAgents, activeBuild, sessionState, agentActivity 
 
 function PendingGates({ gates, allGates, items, onResolveGate }) {
   const confirmWithReason = useConfirmWithReason(); // COMP-COCKPIT-6
+  // Fix r3 (delta 2 H1): each decision names the workspace of the gate shown when it was opened (gateDecision.js).
+  const shown = useShownGateScope();
+  const decide = (gateId, ref, outcome, reason) =>
+    runVisionMutation('Resolve gate', () => onResolveGate(gateId, outcome, reason, decisionOpts(ref)));
   const priorMap = useMemo(() => {
     const map = new Map();
     const resolved = (allGates || []).filter(g =>
@@ -157,14 +163,14 @@ function PendingGates({ gates, allGates, items, onResolveGate }) {
                 <Button
                   variant="outline" size="sm"
                   className="h-6 text-[10px] gap-1 text-success border-success/30 hover:bg-success/10"
-                  onClick={() => onResolveGate(gate.id, 'approved')}
+                  onClick={() => decide(gate.id, captureGateRef(shown, gate.id), 'approved')}
                 >
                   Approve
                 </Button>
                 <Button
                   variant="outline" size="sm"
                   className="h-6 text-[10px] gap-1 text-amber-400 border-amber-400/30 hover:bg-amber-400/10"
-                  onClick={() => onResolveGate(gate.id, 'revised')}
+                  onClick={() => decide(gate.id, captureGateRef(shown, gate.id), 'revised')}
                 >
                   Revise
                 </Button>
@@ -172,59 +178,20 @@ function PendingGates({ gates, allGates, items, onResolveGate }) {
                   variant="outline" size="sm"
                   className="h-6 text-[10px] gap-1 text-destructive border-destructive/30 hover:bg-destructive/10"
                   onClick={async () => {
+                    const ref = captureGateRef(shown, gate.id); // captured at open, not at confirm
                     const reason = await confirmWithReason({
                       title: 'Kill this gate?',
                       label: 'Reason (required)',
                       destructive: true,
+                      check: () => refusalNow(ref),
                     });
-                    if (reason) onResolveGate(gate.id, 'killed', reason);
+                    if (reason) await decide(gate.id, ref, 'killed', reason);
                   }}
                 >
                   Kill
                 </Button>
               </div>
             </div>
-          </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function RecentSessions({ sessions, items, onSelect }) {
-  const recent = (sessions || []).slice(-5).reverse();
-  if (recent.length === 0) {
-    return <p className="text-[11px] text-muted-foreground/50 px-1">No sessions yet.</p>;
-  }
-  return (
-    <div className="space-y-1">
-      {recent.map(s => {
-        const fc = s.featureCode || s.feature_code;
-        const featureItem = fc
-          ? items.find(i => i.featureCode === fc || i.feature_code === fc || i.lifecycle?.featureCode === fc)
-          : null;
-        const startedAt = s.startedAt || s.created_date;
-        return (
-          <div
-            key={s.id}
-            className={cn(
-              'flex items-center gap-2 px-2 py-1.5 rounded hover:bg-muted/50 transition-colors',
-              featureItem && 'cursor-pointer',
-            )}
-            onClick={() => featureItem && onSelect(featureItem.id)}
-          >
-            <Terminal className="w-3 h-3 text-muted-foreground shrink-0" />
-            <span className="text-[11px] text-foreground">{s.agent || 'agent'}</span>
-            {fc && (
-              <EntityLink kind="feature" id={fc} label={fc} className="text-[9px]" />
-            )}
-            <span className="ml-auto text-[10px] text-muted-foreground tabular-nums shrink-0">
-              {relativeTime(startedAt)}
-            </span>
-            <span className={cn(
-              'w-1.5 h-1.5 rounded-full shrink-0',
-              s.status === 'active' ? 'bg-emerald-400' : 'bg-slate-600',
-            )} />
           </div>
         );
       })}
@@ -252,6 +219,8 @@ export default function DashboardView({
   allGates,
   agentErrors = [],
   buildHistory = [],
+  buildHistoryLoading,
+  buildHistoryError,
   untriagedIdeas = 0,
   cadenceAvailable = false,
   onJumpToGate,
@@ -441,15 +410,7 @@ export default function DashboardView({
         <PendingGates gates={pendingGates} allGates={gates} items={items} onResolveGate={onResolveGate} />
       </div>
 
-      {/* D. Recent Sessions */}
-      <div>
-        <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
-          Compose agent sessions
-        </span>
-        <div className="mt-2">
-          <RecentSessions sessions={sessions} items={items} onSelect={onSelect} />
-        </div>
-      </div>
+      {/* COMP-UI-DROP-FIRST-1 item 3 (audit #54): no "Compose agent sessions" box; it only ever said "No sessions yet". */}
       </div>
 
       {/* E. Event Timeline Panel (COMP-UX-11) */}
@@ -493,24 +454,15 @@ export default function DashboardView({
 
       <HomeSections
         sections={sections}
+        buildHistoryLoading={buildHistoryLoading}
+        buildHistoryError={buildHistoryError}
         untriagedIdeas={untriagedIdeas}
-        showFleet
         onSelect={onSelect}
         onJumpToGate={onJumpToGate || onOpenGate}
         onStopAgent={onStopAgent}
         onNavigate={onNavigate}
       />
 
-      {!featureCode && (
-        <section data-testid="home-sessions">
-          <span className="text-[11px] uppercase tracking-wider text-muted-foreground font-semibold">
-            Compose agent sessions
-          </span>
-          <div className="mt-2">
-            <RecentSessions sessions={sessions} items={homeItems} onSelect={onSelect} />
-          </div>
-        </section>
-      )}
     </div>
   );
 }

@@ -35,14 +35,15 @@ describe('notify cleared state', () => {
       assert.deepEqual(keys(c.rows), ['security:S1', 'ask:A1', 'attention:seat1 5h']);
       assert.deepEqual(c.cleared, []);
       assert.equal(ownerAsks(QUEUE).n, 2);
-      assert.equal(chipState(c).count, 2, 'the chip number is the owner asks; the seat wall is an other, not added in');
+      assert.equal(chipState(c).asks, 2, 'the owner-ask number; the seat wall is an other, not added in');
+      assert.equal(chipState(c).count, c.rows.length, 'COMP-UI-DROP-FIRST-1: the chip number is its rows, the seat wall included');
       assert.deepEqual(chipState(c).others, ['Cadence']);
     }],
     ['an acked alert leaves the count and moves into cleared', () => {
       const c = collect(sources(), NOW, st({ 'attention:seat1 5h': { action: 'ack', at } }));
       assert.deepEqual(keys(c.rows), ['security:S1', 'ask:A1']);
       assert.deepEqual(c.cleared.map((r) => [r.key, r.cleared.action]), [['attention:seat1 5h', 'ack']]);
-      assert.equal(chipState(c).count, 2);
+      assert.equal(chipState(c).asks, 2);
     }],
     ['a snoozed alert is cleared before until and back once until passes (fake clock)', () => {
       const s = st({ 'attention:seat1 5h': { action: 'snooze', at, until: iso(1) } });
@@ -60,7 +61,7 @@ describe('notify cleared state', () => {
       const sec = st({ 'security:S1': { action: 'ack', at, textHash: fnv1a(SEC_TEXT) } });
       assert.equal(isCleared('security:S1', null, sec, NOW), false);
       const c = collect(sources(), NOW, sec);
-      assert.equal(chipState(c).count, 2);
+      assert.equal(chipState(c).asks, 2);
       assert.equal(chipState(c).critical, 1);
       assert.equal(bannerText(c, sec), null);
       assert.equal(ownerAsks(QUEUE, sec, NOW).n, 2);
@@ -82,13 +83,13 @@ describe('notify cleared state', () => {
       assert.match(b.text, /rotate/);
       assert.equal(b.more, 1);
     }],
-    ['an answered ask leaves ownerAsks, the chip, the WHAT line and the ops pill alike', () => {
+    ['an answered ask leaves ownerAsks, the chip and the WHAT line alike; the ops strip has no owner pill (N1)', () => {
       const ans = st({ 'ask:A1': { action: 'answered', at: iso(-0.05), answer: 'OWNER (via cockpit): (b) no' } }); // answered after the row (age 600 s) opened
       assert.deepEqual(ownerAsks(QUEUE, ans, NOW).rows.map((r) => r.id), ['S1']);
       assert.equal(collect(sources(), NOW, ans).rows.filter((r) => r.key.startsWith('ask:')).length, 0);
       assert.equal(whatCounts({ fleet: fleetOf(), now: NOW, notifyState: ans }).waitingYou, 1);
-      assert.equal(fleetPills(fleetOf(), ans, NOW).find((p) => p.key === 'fleet:owner').label, '1 owner question');
-      assert.equal(fleetPills(fleetOf()).find((p) => p.key === 'fleet:owner').label, '2 owner questions');
+      // COMP-UI-GATES-IN-DRAWER-1 (N1): the owner-question number shows in the WHAT line only, never in the ops strip.
+      assert.equal(fleetPills(fleetOf()).find((p) => p.key === 'fleet:owner'), undefined);
     }],
     ['a re-asked id is not hidden by an old answer: answered a day ago, open ask age 60 counts', () => {
       const old = st({ 'ask:A1': { action: 'answered', at: iso(-24), answer: 'OWNER (via cockpit): (b) no' } });
@@ -125,7 +126,7 @@ describe('notify cleared state', () => {
     }],
     ['state unavailable (null) hides nothing', () => {
       const c = collect(sources(), NOW, null);
-      assert.equal(chipState(c).count, 2);
+      assert.equal(chipState(c).asks, 2);
       assert.equal(c.rows.length, 3);
       assert.notEqual(bannerText(c, null), null);
     }],

@@ -19,6 +19,7 @@ import { AgentRegistry } from './agent-registry.js';
 import { HealthMonitor } from './agent-health.js';
 import { WorktreeGC } from './worktree-gc.js';
 import { attachVisionRoutes } from './vision-routes.js';
+import { deriveId } from '../lib/discover-workspaces.js';
 import { deriveDecisionEvents } from './decision-events-snapshot.js';
 import { CCSessionWatcher } from './cc-session-watcher.js';
 import { emitStatusSnapshot } from './status-emit.js';
@@ -135,7 +136,7 @@ export class VisionServer {
       store: this.store,
       scheduleBroadcast: () => this.scheduleBroadcast(),
       broadcastMessage: (msg) => this.broadcastMessage(msg),
-      projectRoot: getTargetRoot(),
+      projectRoot: (this._snapshotRoot = getTargetRoot()),
       settingsStore: this.settingsStore,
       // COMP-MCP-ENFORCE: capabilities.guard gates STRAT-GUARD enforcement (default OFF).
       capabilities: this._config.capabilities,
@@ -442,13 +443,23 @@ export class VisionServer {
 
   /** Schedule a coalesced broadcast via CoalescingBuffer (16ms interval, latest-wins) */
   scheduleBroadcast() {
-    this._coalescingBuffer.put('visionState', this.store.getState());
+    this._coalescingBuffer.put('visionState', this._stampedState());
+  }
+
+  /**
+   * COMP-UI-GATES-IN-DRAWER-1 fix r2 (H1): every full snapshot names the workspace its records belong to (the same id the
+   * gate resolve route checks), so a client never decides a gate from a list it cannot place. Null when unknown.
+   */
+  _stampedState() {
+    let workspaceId = null;
+    try { workspaceId = deriveId({ root: this._snapshotRoot ?? getTargetRoot() }).id; } catch { workspaceId = null; }
+    return { ...this.store.getState(), workspaceId };
   }
 
   /** Send a hydrate snapshot to a single newly-connected WebSocket client */
   getVisionSnapshot(ws) {
     try {
-      const state = this.store.getState();
+      const state = this._stampedState();
       if ('type' in state) {
         throw new Error('store.getState() must not include a `type` field — would collide with hydrate envelope');
       }
@@ -488,7 +499,7 @@ export class VisionServer {
 
   /** Broadcast full state to all connected clients */
   broadcastState() {
-    this.broadcastMessage({ type: 'visionState', ...this.store.getState(), sessions: this.sessionManager?.getRecentSessions?.() || [] });
+    this.broadcastMessage({ type: 'visionState', ...this._stampedState(), sessions: this.sessionManager?.getRecentSessions?.() || [] });
   }
 
   /** Broadcast any message to all connected clients */

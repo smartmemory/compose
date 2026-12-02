@@ -24,8 +24,14 @@ const { attachVisionRoutes } = await import(`${REPO_ROOT}/server/vision-routes.j
 // Helpers
 // ---------------------------------------------------------------------------
 
+// Fix r2 (H1): a gate decision must name its project. Requests carry the test server's own workspace in the header the
+// CLI and MCP layer send, unless the body names one or the case asks for a bare request.
+let OWN_WS = null;
+const { deriveId: deriveOwnId } = await import(`${REPO_ROOT}/lib/discover-workspaces.js`);
+
 function setupServer() {
   const tmpDir = mkdtempSync(join(tmpdir(), 'gr-test-'));
+  OWN_WS = deriveOwnId({ root: tmpDir }).id;
   const dataDir = join(tmpDir, 'data');
   mkdirSync(dataDir, { recursive: true });
   mkdirSync(join(tmpDir, 'docs', 'features', 'TEST-1'), { recursive: true });
@@ -76,12 +82,13 @@ function startAndCreateGate(ctx) {
   return gateId;
 }
 
-function request(port, method, path, body) {
+function request(port, method, path, body, { bare = false } = {}) {
   return new Promise((resolve, reject) => {
     const data = body ? JSON.stringify(body) : '';
+    const named = !bare && OWN_WS && !body?.workspaceId ? { 'X-Compose-Workspace-Id': OWN_WS } : {};
     const req = http.request(
       { hostname: '127.0.0.1', port, path, method,
-        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data) } },
+        headers: { 'Content-Type': 'application/json', 'Content-Length': Buffer.byteLength(data), ...named } },
       (res) => {
         let buf = '';
         res.on('data', (chunk) => buf += chunk);
@@ -193,5 +200,46 @@ describe('gate object shape in getState', () => {
     assert.ok(gate.toPhase, 'gate.toPhase');
     assert.equal(gate.status, 'pending');
     assert.ok(gate.createdAt, 'gate.createdAt');
+  });
+});
+
+// COMP-UI-GATES-IN-DRAWER-1 fix r1 (H1): a decision names its workspace; another project's id is refused before the store moves.
+describe('gate resolve names its workspace (fix r1 H1)', () => {
+  let ctx;
+  beforeEach(async () => { ctx = await setupServer(); });
+  afterEach(() => { ctx.server.close(); rmSync(ctx.tmpDir, { recursive: true, force: true }); });
+
+  test('another workspace id: 409 WorkspaceMismatch and the gate stays pending; own id or none: resolved', async () => {
+    const { deriveId } = await import(`${REPO_ROOT}/lib/discover-workspaces.js`);
+    const own = deriveId({ root: ctx.tmpDir }).id;
+    const a = startAndCreateGate(ctx);
+    const res = await request(ctx.port, 'POST', `/api/vision/gates/${a}/resolve`, { outcome: 'approved', workspaceId: `${own}-other` });
+    assert.equal(res.status, 409);
+    assert.equal(res.body.code, 'WorkspaceMismatch');
+    assert.equal(ctx.store.gates.get(a).status, 'pending');
+    const ok = await request(ctx.port, 'POST', `/api/vision/gates/${a}/resolve`, { outcome: 'approved', workspaceId: own });
+    assert.equal(ok.status, 200);
+    assert.equal(ctx.store.gates.get(a).status, 'resolved');
+    const again = await request(ctx.port, 'POST', `/api/vision/gates/${a}/resolve`, { outcome: 'killed', comment: 'x' });
+    assert.equal(again.body.alreadyResolved, true);
+    assert.equal(again.body.status, 'resolved');
+  });
+});
+
+describe('gate resolve requires its workspace (fix r2 H1)', () => {
+  let ctx;
+  beforeEach(async () => { ctx = await setupServer(); });
+  afterEach(() => { ctx.server.close(); rmSync(ctx.tmpDir, { recursive: true, force: true }); });
+
+  test('no workspace in body or header: 409 WorkspaceRequired and the gate stays pending', async () => {
+    const a = startAndCreateGate(ctx);
+    const res = await request(ctx.port, 'POST', `/api/vision/gates/${a}/resolve`, { outcome: 'killed', comment: 'x' }, { bare: true });
+    assert.equal(res.status, 409);
+    assert.equal(res.body.code, 'WorkspaceRequired');
+    assert.equal(ctx.store.gates.get(a).status, 'pending');
+    // The same decision naming this project in the body is applied.
+    const mixed = await request(ctx.port, 'POST', `/api/vision/gates/${a}/resolve`, { outcome: 'killed', comment: 'x', workspaceId: OWN_WS });
+    assert.equal(mixed.status, 200);
+    assert.equal(ctx.store.gates.get(a).status, 'resolved');
   });
 });

@@ -71,7 +71,7 @@ export function meterRows(seats, spend, now) {
     five: { pct: fmtPct(s.five_h?.used_pct), n: num(s.five_h?.used_pct), reset: resetIn(s.five_h?.resets_at, now) },
     seven: s.seven_d?.status === 'missing'
       ? { fiveOnly: true, text: FIVE_H_ONLY }
-      : { fiveOnly: false, text: fmtPct(s.seven_d?.used_pct), reset: resetIn(s.seven_d?.resets_at, now) },
+      : { fiveOnly: false, text: fmtPct(s.seven_d?.used_pct), n: num(s.seven_d?.used_pct), reset: resetIn(s.seven_d?.resets_at, now) },
   }));
   const fable = active.filter((s) => s.fable).map((s) => ({
     id: s.id,
@@ -119,18 +119,22 @@ export function sessionChip(row) {
 }
 
 /**
- * COMP-COCKPIT-MONEY-COMPACT-1 F2: one pair per seat, left = 5h used %, right = Fable weekly used %, both on the same 0-100 height
+ * COMP-COCKPIT-MONEY-COMPACT-1 F2: one pair per seat, left = 5h used %, right = overall weekly (7d) used % (was Fable, see below), both on the same 0-100 height
  * scale. `fable` rows join their seat by id. The weekly tick sits at the pace line (`pace_pct`) or, when the reader prints none, at a
  * cap below 100. Pure; the view only draws what this returns.
  */
 export function seatPairs(rows) {
-  const fableBy = new Map(rows.fable.map((f) => [f.id, f]));
+  // COMP-UI-DROP-FIRST-1 item 2 (audit #44): the weekly bar is the seat's OVERALL 7d meter, not the Fable meter. Seats are
+  // placed and moved on the overall meter (rules/budget.md, OWNER 2026-11-15); the Fable bar once showed seat 4 at 62 while its
+  // overall 7d was 100. The overall reading carries no pace line, so there is no tick; the bar turns red at 100.
   return rows.seats.map((s) => {
-    const f = fableBy.get(s.id) ?? null;
+    const seven = s.seven;
     return {
-      id: s.id, label: s.label, name: shortSeat(s.label), seven: s.seven,
+      id: s.id, label: s.label, name: shortSeat(s.label), seven,
       five: { n: s.five.n, pct: s.five.pct, reset: s.five.reset },
-      week: f ? { n: f.n, pct: f.text, reset: f.reset, over: f.over, cap: f.cap, capN: f.capN, tick: f.paceN ?? (f.capN !== null && f.capN < 100 ? f.capN : null) } : null,
+      week: seven && !seven.fiveOnly
+        ? { n: seven.n ?? null, pct: seven.text, reset: seven.reset, over: false, cap: null, capN: 100, tick: null }
+        : null,
     };
   });
 }

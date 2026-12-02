@@ -193,10 +193,11 @@ export function attachSessionRoutes(app, { sessionManager, scheduleBroadcast, br
   app.get('/api/session/current', (_req, res) => {
     const { featureCode } = _req.query;
 
+    if (featureCode && !sessionManager) {
+      return res.status(503).json({ error: 'Missing session manager' });
+    }
     if (!sessionManager?.currentSession) {
-      if (featureCode) {
-        return res.json(_buildFeatureContext(featureCode, null));
-      }
+      if (featureCode) return sendFeatureContext(res, featureCode, null);
       return res.json({ session: null });
     }
 
@@ -222,26 +223,30 @@ export function attachSessionRoutes(app, { sessionManager, scheduleBroadcast, br
 
     // When featureCode requested and active session is bound to THAT feature
     if (featureCode && s.featureCode === featureCode) {
-      return res.json(_buildFeatureContext(featureCode, sessionData));
+      return sendFeatureContext(res, featureCode, sessionData);
     }
 
     // When featureCode requested but active session is for a DIFFERENT feature
     if (featureCode && s.featureCode !== featureCode) {
-      return res.json(_buildFeatureContext(featureCode, null));
+      return sendFeatureContext(res, featureCode, null);
     }
 
     // No featureCode requested — return generic active session (existing behavior)
     res.json({ session: sessionData });
   });
 
-  // Helper: normalize feature-aware response shape across all branches
-  function _buildFeatureContext(featureCode, sessionData) {
+  function sendFeatureContext(res, featureCode, sessionData) {
     const item = store.getItemByFeatureCode(featureCode);
-    const recentSessions = readSessionsByFeature(featureCode, 3, sessionManager.sessionsFile);
+    let recentSessions;
+    try {
+      recentSessions = readSessionsByFeature(featureCode, 3, sessionManager.sessionsFile, { strict: true });
+    } catch (err) {
+      return res.status(500).json({ error: err.message });
+    }
     const recentSummaries = recentSessions
       .flatMap(rs => Object.values(rs.items || {}).flatMap(i => i.summaries || []))
       .slice(0, 10);
-    return {
+    return res.json({
       session: sessionData || recentSessions[0] || null,
       lifecycle: item?.lifecycle ? {
         currentPhase: item.lifecycle.currentPhase,
@@ -252,6 +257,6 @@ export function attachSessionRoutes(app, { sessionManager, scheduleBroadcast, br
         pendingGate: item.lifecycle.pendingGate || null,
       } : null,
       recentSummaries,
-    };
+    });
   }
 }

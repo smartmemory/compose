@@ -69,8 +69,8 @@ describe('route mapping', () => {
   });
 
   it('cadenceRouteFor matches the Cadence shell, keeping the lane only on the Board', () => {
-    expect(cadenceRouteFor({ kind: 'unit', id: 'U' }, { view: 'belt', lane: 'ops' })).toEqual({ view: 'belt', unit: 'U', lane: 'ops' });
-    expect(cadenceRouteFor({ kind: 'unit', id: 'U' }, { view: 'diary', lane: 'ops' })).toEqual({ view: 'belt', unit: 'U', lane: null });
+    expect(cadenceRouteFor({ kind: 'unit', id: 'U' }, { view: 'belt', lane: 'ops' })).toEqual({ view: 'belt', unit: 'U', unitLane: null, lane: 'ops' });
+    expect(cadenceRouteFor({ kind: 'unit', id: 'U' }, { view: 'diary', lane: 'ops' })).toEqual({ view: 'belt', unit: 'U', unitLane: null, lane: null });
     expect(cadenceRouteFor({ kind: 'lane', lane: 'ops' })).toEqual({ view: 'belt', unit: null, lane: 'ops' });
     expect(cadenceRouteFor({ kind: 'chain', id: 'C' })).toEqual({ view: 'chains', chain: 'C' });
     expect(cadenceRouteFor({ kind: 'session', name: 's' })).toBeNull();

@@ -1,3 +1,5 @@
+import { itemTrack } from '../../lib/itemTrack.js';
+import { itemFeatureCode } from '../cockpit/focusedFeature.js';
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
 import cytoscape from 'cytoscape';
 import cytoscapeDagre from 'cytoscape-dagre';
@@ -8,6 +10,7 @@ import { wsFetch } from '../../lib/wsFetch.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import { withComposeToken } from '../../lib/compose-api.js';
 import { useConfirmWithReason } from '../ui/DialogProvider.jsx';
+import { useShownGateScope, captureGateRef, refusalNow, decisionOpts } from './shared/gateDecision.js';
 import { graphInitialViewport, largestGroupCentre } from './graphInitialViewport.js';
 import { separateLayout } from './graphSeparate.js';
 import { settleAfterLayout } from './graphAfterLayout.js';
@@ -128,11 +131,8 @@ function buildElements(items, connections, grouped, focusActive, featureCode) {
   let focusItemIds = null;
   if (focusActive && featureCode) {
     focusItemIds = new Set(
-      items.filter(i =>
-        i.featureCode === featureCode ||
-        i.lifecycle?.featureCode === featureCode ||
-        (i.title || '').startsWith(featureCode)
-      ).map(i => i.id)
+      // COMP-UI-AUDIT-FIXES-1 (row 24): stored code only. A title prefix pulled COMP-UI-12 into COMP-UI-1.
+      items.filter(i => itemFeatureCode(i) === featureCode).map(i => i.id)
     );
     // Include 1-hop neighbors (items connected to focused items)
     for (const conn of connections) {
@@ -556,8 +556,11 @@ function BuildBadge({ badge, onClick }) {
   );
 }
 
-function GatePopover({ featureCode, gates, items, badgePositions, onResolve, onClose }) {
+// Fix r3 (delta 2 H1): `onResolve(gateId, outcome, comment, ref)` gets the scoped reference captured when the decision
+// was opened (gateDecision.js), so a Kill confirmed after a project switch names A, and the store refuses it.
+export function GatePopover({ featureCode, gates, items, badgePositions, onResolve, onClose }) {
   const confirmWithReason = useConfirmWithReason();
+  const shown = useShownGateScope();
   const badge = badgePositions.find(b => b.featureCode === featureCode);
   if (!badge) return null;
   const item = items.find(i => i.lifecycle?.featureCode === featureCode || i.featureCode === featureCode || i.title === featureCode);
@@ -578,11 +581,12 @@ function GatePopover({ featureCode, gates, items, badgePositions, onResolve, onC
         <div style={{ fontSize: 10, color: '#94a3b8', textTransform: 'uppercase', letterSpacing: '0.05em', marginBottom: 4 }}>{gateLabel}</div>
         <div style={{ fontSize: 12, color: '#f8fafc', fontWeight: 600, marginBottom: 8 }}>{featureCode}</div>
         <div style={{ display: 'flex', gap: 4 }}>
-          <button onClick={() => onResolve(gate.id, 'approve')} style={{ flex: 1, padding: '4px 0', fontSize: 10, fontWeight: 600, borderRadius: 4, background: '#22c55e20', color: '#22c55e', border: '1px solid #22c55e40', cursor: 'pointer' }}>Approve</button>
-          <button onClick={() => onResolve(gate.id, 'revise')} style={{ flex: 1, padding: '4px 0', fontSize: 10, fontWeight: 600, borderRadius: 4, background: '#f59e0b20', color: '#f59e0b', border: '1px solid #f59e0b40', cursor: 'pointer' }}>Revise</button>
+          <button onClick={() => onResolve(gate.id, 'approve', undefined, captureGateRef(shown, gate.id))} style={{ flex: 1, padding: '4px 0', fontSize: 10, fontWeight: 600, borderRadius: 4, background: '#22c55e20', color: '#22c55e', border: '1px solid #22c55e40', cursor: 'pointer' }}>Approve</button>
+          <button onClick={() => onResolve(gate.id, 'revise', undefined, captureGateRef(shown, gate.id))} style={{ flex: 1, padding: '4px 0', fontSize: 10, fontWeight: 600, borderRadius: 4, background: '#f59e0b20', color: '#f59e0b', border: '1px solid #f59e0b40', cursor: 'pointer' }}>Revise</button>
           <button onClick={async () => {
-            const reason = await confirmWithReason({ title: 'Kill this gate?', label: 'Reason (required)', destructive: true });
-            if (reason) onResolve(gate.id, 'kill', reason);
+            const ref = captureGateRef(shown, gate.id); // captured at open, not at confirm
+            const reason = await confirmWithReason({ title: 'Kill this gate?', label: 'Reason (required)', destructive: true, check: () => refusalNow(ref) });
+            if (reason) onResolve(gate.id, 'kill', reason, ref);
           }} style={{ flex: 1, padding: '4px 0', fontSize: 10, fontWeight: 600, borderRadius: 4, background: '#ef444420', color: '#ef4444', border: '1px solid #ef444440', cursor: 'pointer' }}>Kill</button>
         </div>
       </div>
@@ -715,10 +719,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
       result = result.filter(i => preset.statuses.includes(i.status || 'planned'));
     }
     if (visibleTracks) {
-      const getTrack = (item) => {
-        const match = (item.description || '').match(/Track:\s*(\w+)/i);
-        return match ? match[1].toLowerCase() : item.type || 'other';
-      };
+      const getTrack = (item) => itemTrack(item) || item.type || 'other';
       result = result.filter(i => visibleTracks.has(getTrack(i)));
     }
     if (hiddenGroups?.size > 0) {
@@ -760,12 +761,8 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
       // Connect to mapsTo references (may be comma-separated)
       const refs = idea.mapsTo.split(',').map(r => r.trim()).filter(Boolean);
       for (const ref of refs) {
-        // Find matching item by featureCode or title prefix
-        const target = filteredItems.find(i =>
-          i.lifecycle?.featureCode === ref ||
-          i.featureCode === ref ||
-          (i.title || '').startsWith(ref)
-        );
+        // Find the item that carries this code (stored code only, row 24)
+        const target = filteredItems.find(i => itemFeatureCode(i) === ref);
         if (target) {
           result.push({
             data: {
@@ -950,7 +947,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
       const className = `build-${state.replace(/_/g, '-')}`;
       const node = cy.nodes().filter(n => {
         const d = n.data();
-        return d.slug === featureCode || d.title === featureCode || d.featureCode === featureCode;
+        return d.slug === featureCode || d.featureCode === featureCode;
       });
       if (node.length) node.addClass(className);
     }
@@ -1027,7 +1024,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
       if (state !== 'gate_pending' && state !== 'error' && state !== 'building') continue;
       const node = cy.nodes().filter(n => {
         const d = n.data();
-        return d.slug === featureCode || d.title === featureCode || d.featureCode === featureCode;
+        return d.slug === featureCode || d.featureCode === featureCode;
       });
       if (!node.length) continue;
       const pos = node.renderedPosition();
@@ -1266,9 +1263,10 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
             gates={gates}
             items={items}
             badgePositions={badgePositions}
-            onResolve={async (gateId, outcome, comment) => {
-              const result = resolveGate ? await resolveGate(gateId, outcome, comment) : null;
-              if (!result?.error) setGatePopoverNodeId(null);
+            onResolve={async (gateId, outcome, comment, ref) => {
+              const result = resolveGate ? await resolveGate(gateId, outcome, comment, decisionOpts(ref)) : null;
+              if (result?.error) { if (!result.notified) notify(`Resolve gate failed. ${result.error}`, 'error'); }
+              else setGatePopoverNodeId(null);
             }}
             onClose={() => setGatePopoverNodeId(null)}
           />

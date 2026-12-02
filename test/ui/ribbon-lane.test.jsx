@@ -16,8 +16,10 @@ import LanePage from '../../src/components/ribbon/lane/LanePage.jsx';
 import LaneDrawer from '../../src/components/ribbon/lane/LaneDrawer.jsx';
 import { sessionsSource } from '../../src/components/ribbon/lane/laneLogic.js';
 import { NavigationContext } from '../../src/lib/navigation.jsx';
+import CadenceView from '../../src/components/cockpit/CadenceView.jsx';
+import { requestRoomFocus, resetRoomFocus } from '../../src/components/cockpit/roomFocus.js';
 
-// Cadence availability is the one thing faked: the real `@cadence/ui` (ChainGraph, providers) renders in the FU-1 rows.
+// The UI tests supply the availability and data responses while rendering the real Cadence components.
 const cadence = vi.hoisted(() => ({ up: false }));
 vi.mock('../../src/components/cockpit/useCadenceUiAvailable.js', () => ({
   default: () => cadence.up,
@@ -87,22 +89,39 @@ describe('lane drawer and lane page (COMP-COCKPIT-RIBBON-LANE-1)', () => {
     for (const r of rows) expect(r.got, r.name).toEqual(r.want);
   }, 30000);
 
-  describe('FU-1: chain graph provider, sessions source state, Fleet link', () => {
+  describe('chain graph provider, sessions source state, Cadence link', () => {
     const lane = FIXTURE.lanes.find((l) => l.lane === '2.0');
     const WIN = { from: FIXTURE.window?.from ?? '2026-11-01T00:00:00-07:00', to: FIXTURE.window?.to ?? '2026-11-02T00:00:00-07:00', now: FIXTURE.now };
     const chainFor = (names) => ({ id: 'units/X/wave-plan.md', unit: 'X', title: 'X plan', problems: [], updatedAt: '2026-11-03T00:00:00Z',
       steps: names.map((n, i) => ({ name: n, dependsOn: i ? [names[i - 1]] : [], state: i ? 'READY' : 'DONE', stateKind: i ? 'ready' : 'done', artifact: null, repo: null, level: i })) });
 
-    it('H1: the real ChainGraph renders through LanePage with the injected client, and its belt read goes to that client', async () => {
+    it('the preview renders through the client and opens Cadence Chains on the previewed chain', async () => {
       cadence.up = true;
+      const chain = chainFor([lane.current.id, 'AFTER-IT']);
+      const other = { ...chainFor(['OTHER-UNIT']), id: 'units/OTHER/wave-plan.md', unit: 'OTHER', title: 'Other plan' };
       const client = {
-        getChains: vi.fn(async () => ({ chains: [chainFor([lane.current.id, 'AFTER-IT'])] })),
+        getChains: vi.fn(async () => ({ chains: [other, chain], errors: [] })),
         getBelt: vi.fn(async () => ({ units: [{ id: lane.current.id, lane: lane.lane }] })),
+        getSeats: async () => ({ generatedAt: WIN.now, source: 'cadence', seats: [], unassignedJobs: [], recommendation: null, errors: [] }),
       };
-      render(<LanePage lane={lane} {...WIN} onBack={() => {}} client={client} />);
+      const openRoom = vi.fn(requestRoomFocus);
+      const { rerender } = render(
+        <NavigationContext.Provider value={{ openRoom }}>
+          <LanePage lane={lane} {...WIN} onBack={() => {}} client={client} />
+        </NavigationContext.Provider>,
+      );
       const graph = await screen.findByTestId('lane-chain-graph');
       expect([!!graph.querySelector('.cb-graph'), screen.queryByTestId('lane-chain-error') == null], 'graph drawn, no error').toEqual([true, true]);
       await waitFor(() => expect(client.getBelt).toHaveBeenCalled());
+      try {
+        fireEvent.click(screen.getByRole('button', { name: 'Open in Cadence Chains' }));
+        expect(openRoom).toHaveBeenCalledWith('cadence', { kind: 'chain', id: chain.id });
+        rerender(<CadenceView client={client} />);
+        expect((await screen.findByRole('tab', { name: 'Chains' })).getAttribute('aria-selected')).toBe('true');
+        expect(await screen.findByRole('heading', { name: chain.title })).toBeTruthy();
+      } finally {
+        resetRoomFocus();
+      }
     });
 
     it('M1: a failed or loading sessions source says so, never "no session found"', () => {
@@ -117,13 +136,21 @@ describe('lane drawer and lane page (COMP-COCKPIT-RIBBON-LANE-1)', () => {
       expect(text(empty)).toContain('no session found for this lane');
     });
 
-    it('M2: "See Fleet › Cadence" is a control that opens the Fleet pane through the host navigation', async () => {
+    it('the ribbon lane fallback opens Cadence Chains without a preselected chain', async () => {
       cadence.up = true;
+      stubFetch(FIXTURE);
+      wsFetch.mockImplementation(async (url) => {
+        if (String(url).startsWith('/api/ribbon')) return ok(FIXTURE);
+        if (url === '/api/cadence-ui/chains') return ok({ chains: [], errors: [] });
+        return ok({});
+      });
       const openRoom = vi.fn();
-      const client = { getChains: vi.fn(async () => ({ chains: [] })), getBelt: vi.fn(async () => ({ units: [] })) };
-      render(<NavigationContext.Provider value={{ openRoom }}><LanePage lane={lane} {...WIN} onBack={() => {}} client={client} onOpenFleet={() => openRoom('fleet')} /></NavigationContext.Provider>);
-      fireEvent.click(await screen.findByTestId('lane-chain-open-fleet'));
-      expect(openRoom).toHaveBeenCalledWith('fleet');
+      render(<NavigationContext.Provider value={{ openRoom }}><DayView onNavigate={() => {}} /></NavigationContext.Provider>);
+      fireEvent.click(await screen.findByTestId('lane-2.0'));
+      fireEvent.click(await screen.findByTestId('lane-open-page'));
+      expect(await screen.findByTestId('lane-chain-none')).toBeTruthy();
+      fireEvent.click(screen.getByRole('button', { name: 'Browse Cadence Chains' }));
+      expect(openRoom).toHaveBeenCalledWith('cadence', { kind: 'chain', id: null });
     });
   });
 });

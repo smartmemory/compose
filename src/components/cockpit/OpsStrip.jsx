@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
+import { runVisionMutation } from '../vision/shared/visionMutation.js';
 import { useVisionStore } from '../vision/useVisionStore.js';
+import { captureGateRef, decisionOpts } from '../vision/shared/gateDecision.js';
 import { useShallow } from 'zustand/react/shallow';
 import OpsStripEntry from './OpsStripEntry.jsx';
 import { deriveEntries } from './opsStripLogic.js';
@@ -8,7 +10,6 @@ import { wsFetch } from '../../lib/wsFetch.js';
 import { useFleet } from '../../lib/fleetPoller.js';
 import SourceNote from './SourceNote.jsx';
 import { fleetPills } from './fleetLogic.js';
-import { useNotifyState } from './notify/useNotifyState.js';
 
 /**
  * OpsStrip — Persistent 36px bar surfacing active builds, pending gates, and recent errors.
@@ -18,14 +19,14 @@ import { useNotifyState } from './notify/useNotifyState.js';
  */
 
 export default function OpsStrip({ onSelectFeature, onOpenFleet, onOpenHome }) {
-  const { activeBuild, gates, items, recentErrors, resolveGate, iterationStates } = useVisionStore(
-    useShallow(s => ({ activeBuild: s.activeBuild, gates: s.gates, items: s.items, recentErrors: s.recentErrors, resolveGate: s.resolveGate, iterationStates: s.iterationStates }))
+  const { activeBuild, gates, items, recentErrors, resolveGate, iterationStates, snapshotWorkspace } = useVisionStore(
+    useShallow(s => ({ activeBuild: s.activeBuild, gates: s.gates, items: s.items, recentErrors: s.recentErrors, resolveGate: s.resolveGate, iterationStates: s.iterationStates, snapshotWorkspace: s.snapshotWorkspace }))
   );
 
-  // COMP-COCKPIT-12: Fleet pills (sessions over 250K, open owner questions, disk under 100 GB); hidden when sm_status is down.
+  // COMP-COCKPIT-12: Fleet pills (sessions over 250K, disk under 100 GB); hidden when sm_status is down. The owner-question
+  // number is the WHAT line's alone (COMP-UI-GATES-IN-DRAWER-1, N1).
   const fleet = useFleet();
-  const { state: notifyState } = useNotifyState(); // NOTIFY-ACTIONS-1: the owner pill reads the chip's count
-  const fleetEntries = useMemo(() => fleetPills(fleet.data, notifyState), [fleet.data, notifyState]);
+  const fleetEntries = useMemo(() => fleetPills(fleet.data), [fleet.data]);
 
   // Animation state per entry key
   const [animStates, setAnimStates] = useState(new Map());
@@ -177,11 +178,13 @@ export default function OpsStrip({ onSelectFeature, onOpenFleet, onOpenHome }) {
     }, 200);
   }, []);
 
+  // Fix r3 (delta 2 H1): one click opens and sends; it names the workspace of the gates this strip is showing.
   const handleApprove = useCallback((gateId) => {
     if (resolveGate) {
-      resolveGate(gateId, 'approve', 'Approved from ops strip');
+      const ref = captureGateRef(snapshotWorkspace, gateId);
+      return runVisionMutation('Approve gate', () => resolveGate(gateId, 'approve', 'Approved from ops strip', decisionOpts(ref)));
     }
-  }, [resolveGate]);
+  }, [resolveGate, snapshotWorkspace]);
 
   // Hidden when there are no entries. SOURCE-FAULTS-1: a failed fleet refresh is shown too, since the pills beside it
   // are then the last good read, not the current one.

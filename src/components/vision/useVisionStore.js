@@ -1,7 +1,8 @@
 import { create } from 'zustand';
 import YAML from 'yaml';
 import { handleVisionMessage } from './visionMessageHandler.js';
-import { wsFetch } from '../../lib/wsFetch.js';
+import { composeGateRef, gateRefKey } from '../cockpit/notify/gatePublishers.js';
+import { wsFetch, getWorkspaceId } from '../../lib/wsFetch.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import { createReconnectingWS } from '../../lib/wsReconnect.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
@@ -152,6 +153,7 @@ const refs = {
   sessionEndTimer: null,
   gates: [],
   pendingResolveIds: new Set(),
+  resolvingIds: new Set(), // fix r1 (M2): gates with a resolve request in flight
   buildPollInterval: null,
   recentErrorsInterval: null,
   connected: false,
@@ -159,9 +161,25 @@ const refs = {
 
 const EMPTY_CHANGES = { newIds: new Set(), changedIds: new Set() };
 
+/** Fix r3 (delta 2 H1): shown when the open project is no longer the one a decision was opened for. */
+export const GATE_PROJECT_CHANGED = 'Project changed: this gate belongs to another project than the one open now, so nothing was sent. Switch back to it to decide.';
+
+/**
+ * Why a decision about the scoped gate `ref` may not be sent now, or null. `records` is the workspace whose records the
+ * store holds (the server's stamp), `open` the HTTP workspace. A ref with no workspace is refused: nothing defaults it.
+ */
+export function gateDecisionRefusal(ref, records, open) {
+  if (!records) return "This project's gates are still loading. Decide once they are shown.";
+  if (!ref) return 'This decision names no project, so nothing was sent.';
+  if (ref.workspaceId !== records || (open && open !== records)) return GATE_PROJECT_CHANGED;
+  return null;
+}
+
 // ─── Zustand store ───────────────────────────────────────────────────────────
 
 export const useVisionStore = create((set, get) => {
+  let buildHistoryRequest = 0;
+
   // ── REST helpers ─────────────────────────────────────────────────────────
 
   // COMP-APICALL-ERRORS-1: every failure (HTTP error, network error, unreadable body) is shown
@@ -171,7 +189,8 @@ export const useVisionStore = create((set, get) => {
     const fail = (message) => {
       console.error(`[vision] API error ${url}:`, message);
       if (!silent) notify(`Request failed: ${message}`, 'error');
-      return { error: message };
+      // `notified` tells runVisionMutation the user already saw this failure (one toast per failure).
+      return { error: message, notified: !silent };
     };
     let res;
     try {
@@ -189,14 +208,35 @@ export const useVisionStore = create((set, get) => {
     return data;
   }
 
+  // Fix r2 (M1, M2): one gate record updated in place, only while the store still holds the reference's workspace.
+  function markGate(ref, patch) {
+    set((st) => {
+      if (st.snapshotWorkspace !== ref.workspaceId) return st;
+      const gates = st.gates.map((g) => (g?.id === ref.gateId ? { ...g, ...patch } : g));
+      refs.gates = gates;
+      return { gates };
+    });
+  }
+  async function reconcileGate(ref) {
+    const fresh = await apiCall(`/api/vision/gates/${encodeURIComponent(ref.gateId)}`, undefined, { silent: true });
+    if (fresh && !fresh.error && fresh.id === ref.gateId) markGate(ref, fresh);
+  }
+
   // ── WebSocket connection ─────────────────────────────────────────────────
 
+  // Fix r1 (H2): a build-state reply is this project's only if the workspace has not moved since it was asked for.
+  function setActiveBuildFor(ws, data) {
+    if (getWorkspaceId() !== ws) return;
+    set({ activeBuild: data?.state ?? null, activeBuildWorkspace: ws });
+  }
+
   function handleOpen() {
-    set({ connected: true });
+    set({ connected: true, snapshotWorkspace: null }); // fix r2 (H1): records are unplaced until this connection's snapshot names them
     // Hydrate build state on connect
+    const ws = getWorkspaceId();
     wsFetch('/api/build/state')
       .then(r => r.json())
-      .then(data => set({ activeBuild: data.state ?? null }))
+      .then(data => setActiveBuildFor(ws, data))
       .catch(() => {});
     // COMP-PIPE-1-3: Hydrate pipeline draft on connect
     wsFetch('/api/pipeline/draft')
@@ -255,9 +295,9 @@ export const useVisionStore = create((set, get) => {
               return { gates: next };
             });
           },
+          setSnapshotWorkspace: (v) => set({ snapshotWorkspace: typeof v === 'string' && v !== '' ? v : null }),
           setGateEvent: (v) => set({ gateEvent: v }),
           setRecentChanges: (updater) => set(s => ({ recentChanges: typeof updater === 'function' ? updater(s.recentChanges) : updater })),
-          setUICommand: (v) => set({ uiCommand: v }),
           setAgentActivity: (updater) => set(s => ({ agentActivity: typeof updater === 'function' ? updater(s.agentActivity) : updater })),
           setAgentErrors: (updater) => {
             set(s => {
@@ -273,7 +313,7 @@ export const useVisionStore = create((set, get) => {
           setAgentRelays: (updater) => set(s => ({ agentRelays: typeof updater === 'function' ? updater(s.agentRelays) : updater })),
           setSettings: (v) => set({ settings: v }),
           setPipelineDraft: (v) => set({ pipelineDraft: v }),
-          setActiveBuild: (updater) => set(s => ({ activeBuild: typeof updater === 'function' ? updater(s.activeBuild) : updater })),
+          setActiveBuild: (updater) => set(s => ({ activeBuild: typeof updater === 'function' ? updater(s.activeBuild) : updater, activeBuildWorkspace: getWorkspaceId() })),
           setSessions: (updater) => set(s => ({ sessions: typeof updater === 'function' ? updater(s.sessions) : updater })),
           setFeatureTimeline: (updater) => set(s => ({ featureTimeline: typeof updater === 'function' ? updater(s.featureTimeline) : updater })),
           setIterationStates: (updater) => set(s => ({ iterationStates: typeof updater === 'function' ? updater(s.iterationStates) : updater })),
@@ -305,7 +345,7 @@ export const useVisionStore = create((set, get) => {
       url: () => visionWsUrl(),
       onOpen: handleOpen,
       onMessage: handleMessage,
-      onClose: () => set({ connected: false }),
+      onClose: () => set({ connected: false, snapshotWorkspace: null }),
     });
   }
 
@@ -333,9 +373,10 @@ export const useVisionStore = create((set, get) => {
 
   // Build state polling (5s fallback)
   refs.buildPollInterval = setInterval(() => {
+    const ws = getWorkspaceId();
     wsFetch('/api/build/state')
       .then(r => r.json())
-      .then(data => set({ activeBuild: data.state ?? null }))
+      .then(data => setActiveBuildFor(ws, data))
       .catch(() => {});
   }, 5_000);
 
@@ -359,7 +400,10 @@ export const useVisionStore = create((set, get) => {
     items: [],
     connections: [],
     connected: false,
-    uiCommand: null,
+    // COMP-UI-GATES-IN-DRAWER-1 fix r2 (H1): the workspace the server named in this connection's last full snapshot
+    // (`visionState`/`hydrate` carry `workspaceId`): whose `gates` and `items` these are. Null until named; every gate
+    // decision is refused while it is null or is not the open workspace.
+    snapshotWorkspace: null,
     recentChanges: EMPTY_CHANGES,
     agentActivity: [],
     agentErrors: [],
@@ -376,6 +420,10 @@ export const useVisionStore = create((set, get) => {
     sessions: [],
     // COMP-COCKPIT-3: past-builds history (fetched on demand when the view opens)
     buildHistory: [],
+    buildHistoryWorkspace: null,
+    activeBuildWorkspace: null,
+    buildHistoryLoading: true,
+    buildHistoryError: null,
     featureTimeline: [],
     selectedPhase: (() => {
       try { return localStorage.getItem('compose:selectedPhase') || null; } catch { return null; }
@@ -418,7 +466,6 @@ export const useVisionStore = create((set, get) => {
     chatUndo: null,            // one level: { file, index, yaml, appliedYaml, dirty, scope } captured by Apply
 
     // Actions
-    clearUICommand: () => set({ uiCommand: null }),
 
     setSelectedBranches: (featureCode, pair) => set(s => ({
       selectedBranches: { ...s.selectedBranches, [featureCode]: pair },
@@ -445,17 +492,33 @@ export const useVisionStore = create((set, get) => {
 
     registerSnapshotProvider: (provider) => { refs.snapshotProvider = provider; },
 
-    setActiveBuild: (v) => set({ activeBuild: v }),
+    setActiveBuild: (v) => set({ activeBuild: v, activeBuildWorkspace: getWorkspaceId() }),
 
     // COMP-COCKPIT-3: fetch past-builds history (read-only GET /api/builds).
-    setBuildHistory: (v) => set({ buildHistory: Array.isArray(v) ? v : [] }),
+    setBuildHistory: (v) => {
+      buildHistoryRequest++;
+      set({ buildHistory: Array.isArray(v) ? v : [], buildHistoryLoading: false, buildHistoryError: null });
+    },
+    // Fix r1 (H2): the list is tagged with the workspace it was read for, and a reply that lands after a project switch is
+    // dropped with one WARNING (it is the previous project's history), so it never cuts the new project's gates.
     fetchBuildHistory: async () => {
+      const request = ++buildHistoryRequest;
+      const ws = getWorkspaceId();
+      set({ buildHistoryLoading: true, buildHistoryError: null });
       try {
         const res = await wsFetch('/api/builds');
-        const data = await res.json();
-        set({ buildHistory: Array.isArray(data.builds) ? data.builds : [] });
-      } catch {
-        set({ buildHistory: [] });
+        const data = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(data?.error || `HTTP ${res.status}`);
+        if (!Array.isArray(data?.builds)) throw new Error('Invalid build history response');
+        if (getWorkspaceId() !== ws) { console.warn('[vision] build history reply from the previous project dropped'); return; }
+        if (request === buildHistoryRequest) {
+          set({ buildHistory: data.builds, buildHistoryLoading: false, buildHistoryWorkspace: ws });
+        }
+      } catch (error) {
+        if (getWorkspaceId() !== ws) { console.warn('[vision] build history reply from the previous project dropped'); return; }
+        if (request === buildHistoryRequest) {
+          set({ buildHistory: [], buildHistoryLoading: false, buildHistoryError: error.message, buildHistoryWorkspace: ws });
+        }
       }
     },
 
@@ -1155,18 +1218,48 @@ export const useVisionStore = create((set, get) => {
 
     deleteConnection: (id) => apiCall(`/api/vision/connections/${id}`, { method: 'DELETE' }),
 
-    resolveGate: async (gateId, outcome, comment) => {
+    // Fix r1 (M2, H1): ONE decision per gate in flight, for every surface (drawer, ops strip, item panel): a second call while
+    // the first is pending sends nothing and answers `{error, inFlight}`. `workspaceId` (the drawer row's workspace) goes in
+    // the body; the server refuses it when its store is another workspace's.
+    // COMP-UI-GATES-IN-DRAWER-1 fix r2 (one door): every surface's gate decision (alert drawer, item panel, ops strip,
+    // dashboard) comes through here. The decision is about a scoped gate (`composeGateRef`): the workspace the caller names
+    // (the drawer row's), else the workspace whose records the store holds (`snapshotWorkspace`, the server's stamp). It
+    // is refused here, before any request, when the records are not placed yet, are another project's than the one named,
+    // or are not the open project's; the server refuses the same (409) for a body that names no or another workspace.
+    // Fix r3 (delta 2 H1): the caller MUST name the workspace of the gate it showed when the decision was opened (the
+    // opener captures it, `gateDecision.js`); a missing one is refused, never defaulted to whatever records are loaded by
+    // the time a deferred confirmation comes back (that default killed B's gate with A's reason).
+    gateDecisionRefusal: (ref) => gateDecisionRefusal(ref, get().snapshotWorkspace, getWorkspaceId()),
+
+    resolveGate: async (gateId, outcome, comment, { workspaceId } = {}) => {
+      const ref = composeGateRef(workspaceId, gateId);
+      const refused = gateDecisionRefusal(ref, get().snapshotWorkspace, getWorkspaceId());
+      if (refused) {
+        console.warn(`[vision] gate decision for ${gateId} refused before sending: ${refused}`);
+        return { error: refused, workspaceMismatch: true };
+      }
+      // M2 (r2): one decision in flight per SCOPED gate, so project A's send never blocks project B's same id.
+      const key = gateRefKey(ref);
+      if (refs.resolvingIds.has(key)) return { error: 'A decision for this gate is already being sent', inFlight: true };
+      refs.resolvingIds.add(key);
       refs.pendingResolveIds.add(gateId);
       try {
-        const data = await apiCall(`/api/vision/gates/${gateId}/resolve`, {
+        const data = await apiCall(`/api/vision/gates/${encodeURIComponent(gateId)}/resolve`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ outcome, comment }),
+          body: JSON.stringify({ outcome, comment, workspaceId: ref.workspaceId }),
         });
-        if (data.error) refs.pendingResolveIds.delete(gateId);
+        if (data.error || data.alreadyResolved) refs.pendingResolveIds.delete(gateId);
+        // M1 / M2 (r2): the gate's record is brought up to date BEFORE the guard is released: a decision made now marks it
+        // decided at once (a delayed broadcast no longer leaves it clickable), and a refusal (lazily expired, decided
+        // elsewhere) re-reads the server's record, so a dead gate stops being offered.
+        if (!data.error && !data.alreadyResolved) markGate(ref, { status: 'resolved', outcome, resolvedAt: new Date().toISOString() });
+        else await reconcileGate(ref);
         return data;
       } catch {
         refs.pendingResolveIds.delete(gateId);
         return { error: 'Network error' };
+      } finally {
+        refs.resolvingIds.delete(key);
       }
     },
 

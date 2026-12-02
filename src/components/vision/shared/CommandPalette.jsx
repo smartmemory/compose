@@ -2,7 +2,8 @@
  * CommandPalette — Cmd+K search overlay.
  *
  * Data source: useVisionStore() — NO React Query.
- * Default (empty query): pending gates section + blocked items section.
+ * Default (empty query): the "Back to" row and the pending gates section. COMP-UI-GATES-IN-DRAWER-1: no "Blocked items"
+ * section (it listed Compose's own roadmap, whatever project you work on); blocked items are one search or Roadmap > Blocked away.
  * Typed query (≥1 char): filtered items/gates/sessions grouped with section headers.
  *
  * Compose field names: item.title (not item.name), g.itemId (not g.item_id).
@@ -24,7 +25,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { LIFECYCLE_PHASE_LABELS, GATE_STEP_LABELS, gateLabel } from '../constants.js';
 import StatusBadge from './StatusBadge.jsx';
 
-export default function CommandPalette({ open, onClose, onSelectItem, onSelectGate, backTo = null, onBackTo }) {
+export default function CommandPalette({ open, onClose, onSelectItem, onSelectGate, onSelectSession, backTo = null, onBackTo }) {
   const { items, gates, sessions } = useVisionStore(useShallow(s => ({ items: s.items, gates: s.gates, sessions: s.sessions })));
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -45,7 +46,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
     const backRows = backTo ? [{ type: 'back', id: `back-${backTo.view}`, label: backTo.label, sub: null }] : [];
 
     if (!query.trim()) {
-      // Default: the "Back to" row, then pending gates + blocked items
+      // Default: the "Back to" row, then pending gates
       const pendingGates = gates
         .filter(g => g.status === 'pending')
         .slice(0, 3)
@@ -58,24 +59,10 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
           gate: g,
         }));
 
-      const blockedItems = items
-        .filter(i => i.status === 'blocked')
-        .slice(0, 3)
-        .map(i => ({
-          type: 'item',
-          id: i.id,
-          label: i.title,
-          sub: i.type,
-          status: i.status,
-          item: i,
-        }));
-
       return [
         ...backRows,
         ...(pendingGates.length ? [{ type: 'section', label: 'Pending Gates' }] : []),
         ...pendingGates,
-        ...(blockedItems.length ? [{ type: 'section', label: 'Blocked Items' }] : []),
-        ...blockedItems,
       ];
     }
 
@@ -144,6 +131,16 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
   // Selectable results (filter out section headers)
   const selectables = results.filter(r => r.type !== 'section');
 
+  const selectResult = useCallback((result) => {
+    if (result.type === 'gate') onSelectGate?.(result.id);
+    else if (result.type === 'item') onSelectItem?.(result.id);
+    else if (result.type === 'session') {
+      if (onSelectSession) onSelectSession(result.id);
+      else onClose();
+    }
+    else if (result.type === 'back') onBackTo?.();
+  }, [onSelectGate, onSelectItem, onSelectSession, onBackTo, onClose]);
+
   const handleKeyDown = useCallback((e) => {
     if (e.key === 'Escape') { onClose(); return; }
     if (e.key === 'ArrowDown') { e.preventDefault(); setCursor(c => (c + 1) % Math.max(1, selectables.length)); return; }
@@ -151,14 +148,12 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
     if (e.key === 'Enter') {
       const item = selectables[cursor];
       if (!item) return;
-      if (item.type === 'gate') onSelectGate?.(item.id);
-      else if (item.type === 'item') onSelectItem?.(item.id);
-      else if (item.type === 'back') onBackTo?.();
-      else onClose();
+      e.preventDefault();
+      selectResult(item);
       return;
     }
     if (e.key === 'Backspace' && query === '') { onClose(); return; }
-  }, [selectables, cursor, query, onClose, onSelectGate, onSelectItem]);
+  }, [selectables, cursor, query, onClose, selectResult]);
 
   // Map flat results to cursor index for selectables
   let selectableIdx = 0;
@@ -189,7 +184,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
         <div className="max-h-80 overflow-y-auto py-1">
           {results.length === 0 && (
             <div className="py-8 text-center text-xs text-muted-foreground">
-              {query ? 'No results' : 'No pending gates or blocked items'}
+              {query ? 'No results' : 'No pending gates. Type to search items, gates, sessions'}
             </div>
           )}
           {results.map((result, idx) => {
@@ -214,12 +209,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
                   isActive ? 'bg-accent/10' : 'hover:bg-muted/50',
                 )}
                 onMouseEnter={() => setCursor(selIdx)}
-                onClick={() => {
-                  if (result.type === 'gate') onSelectGate?.(result.id);
-                  else if (result.type === 'item') onSelectItem?.(result.id);
-                  else if (result.type === 'back') onBackTo?.();
-                  else onClose();
-                }}
+                onClick={() => selectResult(result)}
               >
                 {/* Icon */}
                 {result.type === 'gate' && <ShieldCheck className="h-4 w-4 text-amber-400 shrink-0" />}

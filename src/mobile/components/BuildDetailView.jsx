@@ -15,7 +15,7 @@ function eventLine(evt, idx) {
 export default function BuildDetailView({ active, onClose, onAbort }) {
   const featureCode = active?.featureCode;
   // Filter the SSE stream to events tied to this build's flow when possible.
-  const { events } = useAgentStream({ agentId: active?.flowId || null });
+  const { events, connected, error: streamError } = useAgentStream({ flowId: active?.flowId, enabled: Boolean(active?.flowId) });
   const bottomRef = useRef(null);
   const [aborting, setAborting] = useState(false);
   const [err, setErr] = useState(null);
@@ -23,8 +23,8 @@ export default function BuildDetailView({ active, onClose, onAbort }) {
   const [activeTab, setActiveTab] = useState('steps');
 
   useEffect(() => {
-    bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
-  }, [events.length]);
+    bottomRef.current?.scrollIntoView?.({ behavior: 'smooth' });
+  }, [events.length, activeTab]);
 
   const handleAbort = useCallback(async () => {
     if (!featureCode) return;
@@ -100,13 +100,15 @@ export default function BuildDetailView({ active, onClose, onAbort }) {
         </div>
       ) : (
         <div className="m-overlay-body m-agent-log">
-          {events.length === 0 ? (
-            <div className="m-empty">No live events yet.</div>
-          ) : (
-            events.map((e, i) => (
-              <div key={i} className="m-agent-log-line">{eventLine(e, i)}</div>
-            ))
+          {!active.flowId && <div role="alert" className="m-agent-card-error">This build has no flow ID for its live log.</div>}
+          {streamError && <div role="alert" className="m-agent-card-error">Build log connection failed. {streamError.message}</div>}
+          {active.flowId && !connected && !streamError && (
+            <div role="status" className="m-empty">Connecting to build log…</div>
           )}
+          {connected && events.length === 0 && <div className="m-empty">No live events yet.</div>}
+          {events.map((e, i) => (
+            <div key={i} className="m-agent-log-line">{eventLine(e, i)}</div>
+          ))}
           <div ref={bottomRef} />
         </div>
       )}

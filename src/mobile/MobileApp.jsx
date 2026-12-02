@@ -18,8 +18,9 @@ import { useRoadmapItems } from './hooks/useRoadmapItems.js';
 import useMonitorEvents from './hooks/useMonitorEvents.js';
 import './mobile.css';
 
-const TABS = ['agents', 'roadmap', 'builds', 'ideas', 'status'];
-const DEFAULT_TAB = 'agents';
+// COMP-UI-DROP-FIRST-1 item 3 (audit #76): the phone opens on Status; Agents (empty: no agents, no session) is the last tab.
+const TABS = ['status', 'roadmap', 'builds', 'ideas', 'agents'];
+const DEFAULT_TAB = 'status';
 const TOKEN_STORAGE_KEY = 'compose:mobile:sensitiveToken';
 
 function readTabFromPathname(pathname) {
@@ -104,7 +105,7 @@ export default function MobileApp() {
   // ── Lifted monitoring hooks ───────────────────────────────────────────────
   // Single source of truth for shell-level badge/alert state.
   // Each tab receives hook values as props so it doesn't open duplicate WS connections.
-  const { gates, loading: gatesLoading, resolve: resolveGate } = usePendingGates();
+  const { gates, loading: gatesLoading, error: gatesError, resolve: resolveGate } = usePendingGates();
   const { active, loading: buildLoading, error: buildError, startBuild, abortBuild } = useActiveBuild();
   const {
     items,
@@ -143,6 +144,7 @@ export default function MobileApp() {
       <AgentsTab
         gates={gates}
         gatesLoading={gatesLoading}
+        gatesError={gatesError}
         resolveGate={resolveGate}
       />
     );

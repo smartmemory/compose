@@ -16,6 +16,9 @@
  *   const reason = await confirmWithReason({ title: 'Kill gate?', destructive: true });
  *   if (reason) resolveGate(id, 'killed', reason);     // null === cancelled / empty
  *
+ * `opts.check(value)` (COMP-UI-GATES-IN-DRAWER-1 fix r3): runs on confirm; a returned message keeps the dialog open with
+ * its typed value and shows the message (a gate decision whose project changed since it was opened), else it settles.
+ *
  * One dialog is shown at a time (sequential). This is an additive provider —
  * mounting it changes no existing behavior until a hook is called.
  */
@@ -37,6 +40,7 @@ const DialogContext = createContext(null);
 export function DialogProvider({ children }) {
   const [req, setReq] = useState(null); // { kind, opts } | null
   const [value, setValue] = useState('');
+  const [checkError, setCheckError] = useState(null);
   const resolveRef = useRef(null);
   const reqRef = useRef(null); // synchronous mirror of `req` for reentrancy handling
 
@@ -53,6 +57,7 @@ export function DialogProvider({ children }) {
       resolveRef.current = resolve;
       reqRef.current = { kind, opts };
       setValue(opts.defaultValue || '');
+      setCheckError(null);
       setReq({ kind, opts });
     });
   }, []);
@@ -63,6 +68,7 @@ export function DialogProvider({ children }) {
     reqRef.current = null;
     setReq(null);
     setValue('');
+    setCheckError(null);
     if (resolve) resolve(outcome);
   }, []);
 
@@ -84,7 +90,10 @@ export function DialogProvider({ children }) {
     if (req.kind === 'confirm') return settle(true);
     const trimmed = value.trim();
     if ((req.kind === 'reason' || req.opts?.required) && !trimmed) return; // blocked
-    settle(req.kind === 'reason' ? trimmed : value);
+    const out = req.kind === 'reason' ? trimmed : value;
+    const refused = typeof req.opts?.check === 'function' ? req.opts.check(out) : null;
+    if (refused) { setCheckError(String(refused)); return; } // kept open: the value stays, the message shows
+    settle(out);
   }, [req, value, settle]);
 
   const api = { confirm, prompt, confirmWithReason };
@@ -111,6 +120,9 @@ export function DialogProvider({ children }) {
                   }}
                   data-testid="dialog-input"
                 />
+              )}
+              {checkError && (
+                <p role="alert" className="text-xs text-destructive" data-testid="dialog-error">{checkError}</p>
               )}
             </div>
             <DialogFooter>
@@ -152,12 +164,14 @@ const nativeFallback = {
         ? window.prompt(opts.title || '') ?? null
         : null,
     ),
-  confirmWithReason: (opts = {}) =>
-    Promise.resolve(
-      typeof window !== 'undefined' && typeof window.prompt === 'function'
-        ? window.prompt(opts.title || 'Reason:')?.trim() || null
-        : null,
-    ),
+  confirmWithReason: (opts = {}) => {
+    const v = typeof window !== 'undefined' && typeof window.prompt === 'function'
+      ? window.prompt(opts.title || 'Reason:')?.trim() || null
+      : null;
+    const refused = v && typeof opts.check === 'function' ? opts.check(v) : null;
+    if (refused) console.warn(`[DialogProvider] confirmation refused: ${refused}`);
+    return Promise.resolve(refused ? null : v);
+  },
 };
 
 function useDialogContext() {

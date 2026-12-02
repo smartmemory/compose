@@ -114,12 +114,12 @@ describe('update', () => {
     assert.equal(result.ui.defaultView, 'usage');
   });
 
-  // COMP-AUDIT-17: defaultView accepts any key of the shared VIEW_KEYS list (`gates` is now a plain key).
+  // COMP-AUDIT-17: defaultView accepts any key of the shared VIEW_KEYS list (`gates` was retired by COMP-UI-GATES-IN-DRAWER-1).
   test('defaultView validity follows VIEW_KEYS (one row table)', () => {
     const rows = [
       { value: 'dashboard', ok: true },
       { value: 'graph', ok: true },
-      { value: 'gates', ok: true },
+      { value: 'gates', ok: false },
       { value: 'wiki', ok: true },
       { value: 'build-history', ok: true },
       { value: 'roadmap', ok: false },
@@ -235,5 +235,17 @@ describe('persistence', () => {
     const dir = freshDir();
     makeStore(dir);
     assert.throws(() => readFileSync(join(dir, 'settings.json')), { code: 'ENOENT' });
+  });
+});
+
+describe('ui nested merge (COMP-PLAN-LOOK-1 fix r1)', () => {
+  test('a patch of one ui.liveWork key keeps its siblings and the top-level ui keys', () => {
+    const dir = freshDir();
+    const store = makeStore(dir);
+    store.update({ ui: { theme: 'dark', liveWork: { look: 'board', other: 'kept' } } });
+    store.update({ ui: { liveWork: { look: 'sky' } } });
+    const ui = new SettingsStore(dir, SETTINGS_DEFAULTS).get().ui;
+    assert.equal(ui.theme, 'dark');
+    assert.deepEqual(ui.liveWork, { look: 'sky', other: 'kept' });
   });
 });

@@ -231,6 +231,7 @@ describe('INIT-VIEW M1-M2: useOpsData, ProgressCard and OpsView', () => {
   it('OpsView shows the note in its ok branch after a failed refresh', async () => {
     let upNow = true;
     stub({ '/api/ops-status/index': ok({ pages: ['forge'] }), '/api/ops-status/forge/data': () => (upNow ? ok(OPS_BODY(1)) : 'fail') });
+    localStorage.setItem('compose:opsPage', 'forge'); // COMP-PLAN-LOOK-1: Live work is the default pane; this row checks a lane
     render(<OpsView />);
     await waitFor(() => expect(screen.getByTestId('ops-progress-text').textContent).toBe('1 of 4 landed'));
     upNow = false;

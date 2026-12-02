@@ -52,7 +52,7 @@ function UnitRow({ row, lane, from, to, now }) {
   );
 }
 
-function ChainBlock({ lane, client, onOpenFleet }) {
+function ChainBlock({ lane, client }) {
   const available = useCadenceUiAvailable();
   const navigation = useNavigation();
   const dataClient = useMemo(() => client ?? createCadenceDataClient(), [client]);
@@ -67,19 +67,28 @@ function ChainBlock({ lane, client, onOpenFleet }) {
       .catch((e) => { if (live) setState({ chains: null, error: String(e?.message ?? e) }); });
     return () => { live = false; };
   }, [available, dataClient]);
+  const chain = chainForLane(lane, state.chains);
   let body;
   if (!available) body = <p className="m-0 text-[13px] text-muted-foreground" data-testid="lane-chain-unavailable">Cadence not available</p>;
   else if (state.error) body = <p className="m-0 text-[13px] text-muted-foreground" data-testid="lane-chain-error">Chains could not be read: {state.error}</p>;
   else if (!state.chains) body = <p className="m-0 text-[13px] text-muted-foreground">Reading chains…</p>;
   else {
-    const chain = chainForLane(lane, state.chains);
     body = chain
       ? <div className={`cb-root${document.documentElement.classList.contains('dark') ? ' dark' : ''}`} data-testid="lane-chain-graph"><p className="m-0 mb-1 text-[12px] text-muted-foreground">{chain.title || chain.unit}</p><DataClientProvider client={dataClient}><NavProvider nav={nav}><ChainGraph chain={chain} /></NavProvider></DataClientProvider></div>
-      : <p className="m-0 text-[13px] text-muted-foreground" data-testid="lane-chain-none">Chains: not linked to lanes yet. {onOpenFleet
-        ? <button type="button" data-testid="lane-chain-open-fleet" onClick={onOpenFleet} className="underline hover:text-foreground focus-visible:outline focus-visible:outline-1">See Fleet › Cadence</button>
-        : 'See Fleet › Cadence.'}</p>;
+      : <p className="m-0 text-[13px] text-muted-foreground" data-testid="lane-chain-none">No chain is linked to this lane.</p>;
   }
-  return <section className="py-3" data-testid="lane-chain"><h3 className={H}>CHAIN AT THE FRONTIER</h3>{body}</section>;
+  return (
+    <section className="py-3" data-testid="lane-chain">
+      <h3 className={H}>CHAIN AT THE FRONTIER</h3>
+      {body}
+      {available && state.chains && nav.open && (
+        <button type="button" onClick={() => nav.open({ kind: 'chain', id: chain?.id ?? null })}
+          className="text-[13px] text-muted-foreground underline hover:text-foreground focus-visible:outline focus-visible:outline-1">
+          {chain ? 'Open in Cadence Chains' : 'Browse Cadence Chains'}
+        </button>
+      )}
+    </section>
+  );
 }
 
 /**
@@ -87,7 +96,7 @@ function ChainBlock({ lane, client, onOpenFleet }) {
  * as the title, one row per unit (author → review → fix → gate, then the land and deploy marks) over the window, the chain at
  * the frontier, and the landed vs live strip. Esc and the breadcrumb are handled by the layer / `onBack`.
  */
-export default function LanePage({ lane, from, to, now, onBack, onOpenFleet, client }) {
+export default function LanePage({ lane, from, to, now, onBack, client }) {
   const rows = unitSegments(lane);
   const landed = rows.filter((r) => r.landedAt || r.deployedAt);
   useEffect(() => { document.querySelector('[data-testid="lane-page-back"]')?.focus(); }, []);
@@ -105,7 +114,7 @@ export default function LanePage({ lane, from, to, now, onBack, onOpenFleet, cli
         {rows.length === 0 && <p className="m-0 text-[13px] text-muted-foreground" data-testid="lane-units-empty">nothing ran in this window</p>}
         {rows.map((r, i) => <UnitRow key={`${r.unit}${i}`} row={r} lane={lane} from={from} to={to} now={now} />)}
       </section>
-      <ChainBlock lane={lane} client={client} onOpenFleet={onOpenFleet} />
+      <ChainBlock lane={lane} client={client} />
       <section className="py-2 border-t border-border" data-testid="lane-live">
         <h3 className={H}>LANDED VS LIVE</h3>
         {landed.length === 0 && <p className="m-0 text-[13px] text-muted-foreground">nothing landed in this window</p>}

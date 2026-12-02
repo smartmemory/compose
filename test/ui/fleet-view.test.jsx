@@ -126,11 +126,11 @@ describe('Fleet UI on the real route (fixture readers)', () => {
     }
   }, 20_000);
 
-  it('Ops strip shows the three pills and a click opens the Fleet view', async () => {
+  it('Ops strip shows the two pills (no owner-question pill, N1) and a click opens the Fleet view', async () => {
     const onOpenFleet = vi.fn();
     render(<OpsStrip activeView="dashboard" onOpenFleet={onOpenFleet} />);
     const ctx = await screen.findByText('1 session >250K', {}, { timeout: 10_000 });
-    expect(screen.getByText('1 owner question')).toBeTruthy();
+    expect(screen.queryByText(/owner question/)).toBeNull(); // COMP-UI-GATES-IN-DRAWER-1: the WHAT line holds that number
     expect(screen.getByText('disk 80 GB free')).toBeTruthy();
     fireEvent.click(ctx);
     expect(onOpenFleet).toHaveBeenCalledTimes(1);
@@ -421,10 +421,13 @@ describe('COMP-COCKPIT-NOTIFY-CHIP-1 chip, tray and banner', () => {
     expect(screen.getByTestId('notify-unknown').textContent).toContain('cadence attention');
   });
 
-  it('COUNT-ONE M1: a disk alert beside the owner asks shows as its own marker, the number stays the owner count', async () => {
+  // COMP-UI-DROP-FIRST-1 item 4: the chip number is every row its tray lists (3 asks + the disk alert), the marker names the disk.
+  it('a disk alert beside the owner asks is counted and shown as its own marker; the chip number equals its tray rows', async () => {
     stubSources({ fleet: smFleet({ queue: QUEUE, sessions: [], df: { free_gb: 80 } }), cadenceOk: true });
     render(<NotifyChip />);
-    await waitFor(() => expect(screen.getByTestId('notify-chip').textContent).toContain('3 alerts · disk'));
+    await waitFor(() => expect(screen.getByTestId('notify-chip').textContent).toContain('4 alerts · disk'));
+    fireEvent.click(screen.getByTestId('notify-chip'));
+    expect(screen.getAllByTestId('notify-row')).toHaveLength(4);
   });
 
   it('cadence down turns All clear into Alerts unknown and the tray names the source', async () => {

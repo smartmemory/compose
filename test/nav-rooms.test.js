@@ -25,7 +25,7 @@ describe('locateView (one row table)', () => {
     ['graph', { top: 'projects', room: 'roadmap', sub: 'graph' }],
     ['tree', { top: 'projects', room: 'roadmap', sub: 'tree' }],
     ['ideabox', { top: 'projects', room: 'ideas', sub: null }],
-    ['gates', { top: 'projects', room: 'review', sub: 'gates' }],
+    ['gates', null], // COMP-UI-GATES-IN-DRAWER-1: retired (gates are resolved in the alert drawer)
     ['validate', { top: 'projects', room: 'review', sub: 'validate' }],
     ['qa-scope', { top: 'projects', room: 'review', sub: 'qa-scope' }],
     ['design', { top: 'projects', room: 'build', sub: 'design' }],
@@ -56,7 +56,7 @@ describe('roomViews + roomEntryView (one row table)', () => {
       { name: 'unknown but active stays', room: 'fleet', av: {}, active: 'ops', want: ['process', 'ops', 'sessions', 'usage'] },
       { name: 'ops no', room: 'fleet', av: { ...ALL_YES, ops: 'no' }, active: null, want: ['process', 'cadence', 'stratum', 'sessions', 'usage'] },
       { name: 'wiki no', room: 'library', av: { ...ALL_YES, wiki: 'no' }, active: null, want: ['journal'] },
-      { name: 'review has no predicate', room: 'review', av: { ops: 'no' }, active: null, want: ['gates', 'validate', 'qa-scope', 'decisions'] },
+      { name: 'review has no predicate', room: 'review', av: { ops: 'no' }, active: null, want: ['validate', 'qa-scope', 'decisions'] },
       { name: 'unknown room', room: 'nope', av: {}, active: null, want: [] },
     ];
     for (const r of rows) assert.deepEqual(roomViews(r.room, r.av, r.active), r.want, r.name);
@@ -71,7 +71,7 @@ describe('roomViews + roomEntryView (one row table)', () => {
       { room: 'build', av: {}, last: undefined, want: 'design' },
       { room: 'home', av: {}, last: undefined, want: 'dashboard' },
       { room: 'roadmap', av: {}, last: 'tree', want: 'tree' },
-      { room: 'review', av: {}, last: 'graph', want: 'gates' },
+      { room: 'review', av: {}, last: 'graph', want: 'validate' },
     ];
     for (const r of rows) assert.equal(roomEntryView(r.room, r.av, r.last), r.want, `${r.room}/${r.last}`);
   });
@@ -81,10 +81,10 @@ describe('migrateNavState (one row table, design §2.7)', () => {
   const rows = [
     { name: 'fresh storage', in: {}, view: 'day', focus: null },
     { name: '1 tab list is ignored', in: { tabsRaw: '["tree","graph"]' }, view: 'day', focus: null },
-    { name: '2 active-tab key alone (hidden view gates)', in: { activeTabRaw: 'gates' }, view: 'gates', focus: null },
+    { name: '2 active-tab key alone (hidden view validate)', in: { activeTabRaw: 'validate' }, view: 'validate', focus: null },
     { name: '2 active-tab key: garbage', in: { activeTabRaw: '<x>' }, view: 'day', focus: null, from: '<x>' },
     { name: '3 activeView wins over the tab key', in: { activeViewRaw: 'wiki', activeTabRaw: 'graph' }, view: 'wiki', focus: null },
-    { name: 'hidden key gates', in: { activeViewRaw: 'gates' }, view: 'gates', focus: null },
+    { name: 'retired key gates lands on Day (COMP-UI-GATES-IN-DRAWER-1)', in: { activeViewRaw: 'gates' }, view: 'day', focus: null },
     { name: 'hidden key tree', in: { activeViewRaw: 'tree' }, view: 'tree', focus: null },
     { name: 'ops with no pages -> next source is Home', in: { activeViewRaw: 'ops', available: { ops: 'no' } }, view: 'day', focus: null, from: 'ops' },
     { name: 'ops with no pages, tab key is usable', in: { activeViewRaw: 'ops', activeTabRaw: 'usage', available: { ops: 'no' } }, view: 'usage', focus: null },
@@ -146,13 +146,11 @@ describe('coverage: every key has a click path (derived from VIEW_KEYS)', () => 
     const rows = [
       { caller: 'default view (settings)', key: 'pipeline', want: { top: 'projects', room: 'build', sub: 'pipeline' } },
       { caller: 'visionUI view command', key: 'validate', want: { top: 'projects', room: 'review', sub: 'validate' } },
-      { caller: 'gate open (openGate)', key: 'gates', want: { top: 'projects', room: 'review', sub: 'gates' } },
       { caller: 'EntityLink openView', key: 'build-history', want: { top: 'projects', room: 'build', sub: 'build-history' } },
       { caller: 'View in graph', key: 'graph', want: { top: 'projects', room: 'roadmap', sub: 'graph' } },
       { caller: 'View in tree', key: 'tree', want: { top: 'projects', room: 'roadmap', sub: 'tree' } },
       { caller: 'open file (navigateToWiki)', key: 'wiki', want: { top: 'library', sub: 'wiki' } },
       { caller: 'sidebar Ideas row', key: 'ideabox', want: { top: 'projects', room: 'ideas', sub: null } },
-      { caller: 'GateToast', key: 'gates', want: { top: 'projects', room: 'review', sub: 'gates' } },
       { caller: 'OpsStrip Fleet pill', key: 'sessions', want: { top: 'fleet', sub: 'sessions' } },
       { caller: 'OpsStrip "All"', key: 'dashboard', want: { top: 'projects', room: 'home', sub: null } },
       { caller: 'room tab click (Fleet)', key: roomEntryView('fleet', ALL_YES), want: { top: 'fleet', sub: 'sessions' } },

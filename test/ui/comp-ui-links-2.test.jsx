@@ -54,8 +54,6 @@ describe('Project home', () => {
     expect(onNavigate).toHaveBeenLastCalledWith('pipeline');
     fireEvent.click(screen.getByTestId('home-agent-link'));
     expect(onNavigate).toHaveBeenLastCalledWith('sessions');
-    fireEvent.click(screen.getByTestId('home-error-row'));
-    expect(onNavigate).toHaveBeenLastCalledWith('sessions');
   });
   it('a recent build opens its feature when Compose holds it, else the Past builds view', () => {
     const onNavigate = vi.fn();
@@ -68,11 +66,11 @@ describe('Project home', () => {
     fireEvent.click(screen.getByTestId('home-build-history-row'));
     expect(onNavigate).toHaveBeenLastCalledWith('build-history');
   });
-  it('degrade: a gate row with no jump handler is text with a reason, never a dead button', () => {
+  // COMP-UI-DROP-FIRST-1 item 1: Home has no gate or error rows any more ("Needs you" listed Compose's own roadmap).
+  it('Home renders no gate row and no Needs you section', () => {
     render(<HomeSections sections={sections} />);
-    const row = screen.getByTestId('home-gate-row');
-    expect(row.tagName).toBe('DIV');
-    expect(row.getAttribute('title')).toMatch(/No gate view/);
+    expect(screen.queryByTestId('home-gate-row')).toBeNull();
+    expect(screen.queryByText('Needs you')).toBeNull();
   });
 });
 
@@ -161,10 +159,12 @@ describe('Journal, Context panel, Agent stream', () => {
     expect(container.textContent).toBe('see COMP-GONE-1 now');
     expect(container.querySelector('button, span[data-no-target]')).toBeNull();
   });
-  it('a context-panel session opens Sessions; an error opens its file and Sessions', () => {
+  it('a context-panel session opens Sessions; an error opens its file and Sessions', async () => {
     const nav = makeNav();
-    withNav(<ContextSessionsTable featureCode="F-1" sessions={[{ id: 's1', featureCode: 'F-1', source: 'claude', summary: 'did it' }]} items={[]} />, nav);
-    fireEvent.click(screen.getByText('claude'));
+    // COMP-UI-AUDIT-FIXES-1 (row 22): the table reads the server's feature relation.
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ sessions: [{ id: 's1', featureCode: 'F-1', source: 'claude', summary: 'did it' }] }), { status: 200 })));
+    withNav(<ContextSessionsTable featureCode="F-1" />, nav);
+    fireEvent.click(await screen.findByText('claude'));
     fireEvent.click(screen.getByRole('button', { name: 'Open in Sessions' }));
     expect(nav.openView).toHaveBeenCalledWith('sessions');
     cleanup();

@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
-  alertTip, axisTicks, causePhrase, clientToSvgX, clock, dayLaneState, etaAt, etaWord, fmtDur, gapWord, isLive, isPaused, layoutLanes, nextResetsLine, resetTicks, seatShort,
+  alertTip, axisTicks, causePhrase, clientToSvgX, clock, dayLaneState, etaAt, etaWord, fmtDur, isLive, isPaused, layoutLanes, resetTicks, seatShort,
   tipText, toMs, when, windowTitle, xOf,
 } from './ribbonLayout.js';
 import { clusterMarks, MIN_DRAG_MS } from './rangeLogic.js';
@@ -205,7 +205,6 @@ export default function DayRibbon({
   const drawn = new Set(); // every legend key this render draws (M9)
   const history = data?.history || {};
   const covered = Object.values(history).some((h) => h?.earliest && toMs(h.earliest) <= toMs(from));
-  const regions = data?.notRecorded || [];
   const bands = data?.bands || [];
   const pins = data?.pins || [];
   const alertLane = (a) => a.lane ?? a.action?.lane ?? null;
@@ -233,7 +232,6 @@ export default function DayRibbon({
   // here: the range bar's alert chip carries them (`orphanAlerts` in ribbonLayout.js).
   const alertSeats = alerts.filter((a) => a.seat && !a.cleared).map((a) => a.seat);
   const ahead = showResets && !updating ? resetTicks(pins, { from, to, now, trackPx: TRACK, alertSeats }) : { ticks: [], off: [] };
-  const nextLine = showResets && !updating ? nextResetsLine(pins, { now, alertSeats }) : null;
   const offW = (o) => textWidth(`${o.pin.kind === 'seatReset' ? '↻' : '◇'} ${o.label} ▸`, PX.label) + 12;
   let offX = R.X1;
   const offDraw = [...ahead.off].reverse().map((o) => { const w = offW(o); offX -= w; return { ...o, x: offX, w }; }).reverse();
@@ -518,9 +516,6 @@ export default function DayRibbon({
   shownBands.forEach((b) => drawn.add(b.kind));
   if (ahead.ticks.length || offDraw.some((o) => o.pin.kind === 'seatReset')) drawn.add('reset');
   if (live) drawn.add('now');
-  // C2: a source-level gap (spend, expiry, a history that starts late) is words under the ribbon, never a box over the
-  // lanes. A source that failed to read is already listed by the page, so it is not repeated here.
-  const gaps = updating ? [] : regions.filter((g) => toMs(g.end) > toMs(from) && toMs(g.start) < toMs(to) && !(data?.sourceErrors || {})[String(g.source).split('.')[0]]);
   const legend = (
     <div className="legend px-3.5 pb-2 pt-1" data-testid="ribbon-legend">
       {LEGEND.filter(([k]) => drawn.has(k)).map(([k, mark, words]) => (
@@ -647,37 +642,18 @@ export default function DayRibbon({
           )}
         </svg>
       </div>
-      {(nextLine || onResetsToggle) && !updating && (
+      {/* COMP-UI-DROP-FIRST-1 item 2 (audit #43): the "NEXT RESETS s2 3.1h ..." list is gone; the Day seats card prints
+          each seat's resets. The switch for the ribbon's reset marks stays. */}
+      {onResetsToggle && !updating && (
         <div className="next-resets px-3.5 pb-1" data-testid="next-resets">
-          <span className="grp">NEXT RESETS</span>
-          {(nextLine || []).map((r, i) => (
-            <React.Fragment key={r.seat}>
-              {i > 0 && <span className="sep" aria-hidden="true"> · </span>}
-              <span className={`nr nr-${r.tone}`} data-seat={r.seat}>{r.text}</span>
-            </React.Fragment>
-          ))}
           {!showResets && <span className="sep">hidden</span>}
-          {onResetsToggle && (
-            // M8: the resets switch sits with the resets it switches, not in the range bar.
-            <label className="resets-toggle" data-testid="ribbon-resets-toggle">
-              <input type="checkbox" checked={showResets} onChange={onResetsToggle} /> show resets
-            </label>
-          )}
+          {/* M8: the resets switch sits with the resets it switches, not in the range bar. */}
+          <label className="resets-toggle" data-testid="ribbon-resets-toggle">
+            <input type="checkbox" checked={showResets} onChange={onResetsToggle} /> show resets
+          </label>
         </div>
       )}
-      {gaps.length > 0 && (
-        <p className="norec-line m-0 px-3.5 pb-1" data-testid="ribbon-gaps">
-          Not recorded in this window:{' '}
-          {gaps.map((g, i) => (
-            <React.Fragment key={`${g.source}-${i}`}>
-              {i > 0 && ' · '}
-              <span data-testid="region-notRecorded" data-source={g.source} data-tip={tipText({ kind: 'region', ...g })}>
-                {gapWord(g.source)}{g.why ? ` (${g.why})` : ''}
-              </span>
-            </React.Fragment>
-          ))}
-        </p>
-      )}
+      {/* COMP-UI-DROP-FIRST-1 item 3 (audit #41): the "Not recorded in this window: ..." line is gone; it never changed. */}
       {legend}
       {tip && <div className="rb-tip" role="tooltip" data-testid="ribbon-tip" style={{ left: tip.x, top: tip.y }}>{tip.text}</div>}
     </div>

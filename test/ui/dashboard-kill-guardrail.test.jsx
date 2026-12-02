@@ -7,11 +7,13 @@ import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import { DialogProvider } from '../../src/components/ui/DialogProvider.jsx';
 import DashboardView from '../../src/components/vision/DashboardView.jsx';
+import { useVisionStore } from '../../src/components/vision/useVisionStore.js';
 
 const gates = [{ id: 'g1', status: 'pending', itemId: 'i1', fromPhase: 'design' }];
 const items = [{ id: 'i1', title: 'My feature', type: 'feature', featureCode: 'FC-1' }];
 
 function renderDashboard(onResolveGate) {
+  useVisionStore.setState({ snapshotWorkspace: 'ws-1' }); // COMP-UI-GATES-IN-DRAWER-1 r3: the shown gates are ws-1's
   // featureCode is required so DashboardView renders the full dashboard
   // (it short-circuits to an empty state when no feature is in progress).
   return render(
@@ -36,7 +38,7 @@ describe('Dashboard gate-kill guardrail (COCKPIT-6)', () => {
     // Enter reason → resolves with killed + reason
     fireEvent.change(screen.getByTestId('dialog-input'), { target: { value: 'scope drift' } });
     fireEvent.click(screen.getByTestId('dialog-confirm'));
-    await waitFor(() => expect(onResolveGate).toHaveBeenCalledWith('g1', 'killed', 'scope drift'));
+    await waitFor(() => expect(onResolveGate).toHaveBeenCalledWith('g1', 'killed', 'scope drift', { workspaceId: 'ws-1' }));
   });
 
   it('cancelling the kill does not resolve the gate', async () => {

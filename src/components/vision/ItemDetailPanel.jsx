@@ -1,4 +1,5 @@
 import React, { useState, useCallback, useMemo, useEffect } from 'react';
+import { runVisionMutation } from './shared/visionMutation.js';
 import { X, Link2, Pencil, Trash2, ChevronRight, ChevronDown, Search, Zap, Play } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import { Badge } from '@/components/ui/badge.jsx';
@@ -20,6 +21,7 @@ import { wsFetch } from '../../lib/wsFetch.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import { useConfirm } from '@/components/ui/DialogProvider.jsx';
 import MarkdownViewer from './shared/MarkdownViewer.jsx';
+import { useShownGateScope, captureGateRef, refusalNow, decisionOpts } from './shared/gateDecision.js';
 
 // COMP-PROJECT-GRAPH-DOC-PANEL-1 r2: a description is markdown. Its links are relative to the item's own repo, so they
 // show as styled text with the target on hover instead of navigating the cockpit to a path it cannot serve.
@@ -165,7 +167,7 @@ function RelatedItems({ item, connections, items, onSelect, onDeleteConnection }
                 </button>
                 {onDeleteConnection && (
                   <button
-                    onClick={() => onDeleteConnection(connId)}
+                    onClick={() => runVisionMutation('Remove connection', () => onDeleteConnection(connId))}
                     className="opacity-0 group-hover/conn:opacity-100 p-0.5 rounded hover:bg-destructive/20 text-muted-foreground hover:text-destructive transition-all shrink-0"
                     title="Remove connection"
                   >
@@ -246,6 +248,7 @@ const CONNECTION_TYPES = ['informs', 'supports', 'blocks', 'contradicts'];
 function ConnectPopover({ item, items, onCreateConnection, onDismiss }) {
   const [search, setSearch] = useState('');
   const [connType, setConnType] = useState('informs');
+  const [connecting, setConnecting] = useState(false);
 
   const candidates = items.filter(i => {
     if (i.id === item.id) return false;
@@ -254,9 +257,12 @@ function ConnectPopover({ item, items, onCreateConnection, onDismiss }) {
   }).slice(0, 8);
 
   const handlePick = useCallback(async (targetId) => {
-    await onCreateConnection({ fromId: item.id, toId: targetId, type: connType });
-    onDismiss();
-  }, [item.id, connType, onCreateConnection, onDismiss]);
+    if (connecting) return;
+    setConnecting(true);
+    const created = await runVisionMutation('Add connection', () => onCreateConnection({ fromId: item.id, toId: targetId, type: connType }));
+    setConnecting(false);
+    if (created) onDismiss();
+  }, [connecting, item.id, connType, onCreateConnection, onDismiss]);
 
   return (
     <div className="absolute bottom-full left-0 mb-1 w-64 rounded-md border border-border bg-popover shadow-lg z-50">
@@ -290,6 +296,7 @@ function ConnectPopover({ item, items, onCreateConnection, onDismiss }) {
             candidates.map(c => (
               <button
                 key={c.id}
+                disabled={connecting}
                 onClick={() => handlePick(c.id)}
                 className="flex w-full items-center gap-2 px-2 py-1 rounded text-left hover:bg-muted/50 transition-colors"
               >
@@ -310,22 +317,37 @@ function ConnectPopover({ item, items, onCreateConnection, onDismiss }) {
   );
 }
 
-function GateBannerActions({ gate, onResolveGate }) {
+// Fix r3 (delta 2 H1): Revise and Kill capture the shown gate's scoped reference when their form OPENS, Approve when it is
+// clicked; a submit after a project switch is refused with the message shown and the typed reason kept (gateDecision.js).
+export function GateBannerActions({ gate, onResolveGate }) {
+  const shown = useShownGateScope();
   const [expanded, setExpanded] = useState(null); // 'revise' | 'kill' | null
   const [comment, setComment] = useState('');
+  const [openedRef, setOpenedRef] = useState(null);
+  const [refusal, setRefusal] = useState(null);
 
-  const handleRevise = () => {
-    onResolveGate(gate.id, 'revised', comment || undefined);
-    setExpanded(null);
-    setComment('');
+  const [submitting, setSubmitting] = useState(false);
+  const submit = async (outcome, reason, ref) => {
+    if (submitting || (outcome === 'killed' && !reason.trim())) return;
+    const refused = refusalNow(ref);
+    if (refused) { setRefusal(refused); return; } // the form and its reason stay
+    setRefusal(null);
+    setSubmitting(true);
+    const resolved = await runVisionMutation('Resolve gate', () => onResolveGate(gate.id, outcome, reason, decisionOpts(ref)));
+    setSubmitting(false);
+    if (resolved) {
+      setExpanded(null);
+      setComment('');
+    }
   };
-
-  const handleKill = () => {
-    if (!comment.trim()) return;
-    onResolveGate(gate.id, 'killed', comment);
-    setExpanded(null);
+  const openForm = (mode) => {
+    setExpanded(expanded === mode ? null : mode);
     setComment('');
+    setRefusal(null);
+    setOpenedRef(captureGateRef(shown, gate.id)); // captured at open, not at submit
   };
+  const handleRevise = () => submit('revised', comment || undefined, openedRef);
+  const handleKill = () => submit('killed', comment, openedRef);
 
   return (
     <div className="space-y-1.5">
@@ -333,7 +355,8 @@ function GateBannerActions({ gate, onResolveGate }) {
         <Button
           variant="outline" size="sm"
           className="h-6 text-[10px] gap-1 text-success border-success/30 hover:bg-success/10"
-          onClick={() => onResolveGate(gate.id, 'approved')}
+          disabled={submitting}
+          onClick={() => submit('approved', undefined, captureGateRef(shown, gate.id))}
         >
           Approve
         </Button>
@@ -343,10 +366,8 @@ function GateBannerActions({ gate, onResolveGate }) {
             'h-6 text-[10px] gap-1 text-amber-400 border-amber-400/30 hover:bg-amber-400/10',
             expanded === 'revise' && 'bg-amber-400/10',
           )}
-          onClick={() => {
-            setExpanded(expanded === 'revise' ? null : 'revise');
-            setComment('');
-          }}
+          disabled={submitting}
+          onClick={() => openForm('revise')}
         >
           Revise
         </Button>
@@ -356,10 +377,8 @@ function GateBannerActions({ gate, onResolveGate }) {
             'h-6 text-[10px] gap-1 text-destructive border-destructive/30 hover:bg-destructive/10',
             expanded === 'kill' && 'bg-destructive/10',
           )}
-          onClick={() => {
-            setExpanded(expanded === 'kill' ? null : 'kill');
-            setComment('');
-          }}
+          disabled={submitting}
+          onClick={() => openForm('kill')}
         >
           Kill
         </Button>
@@ -369,6 +388,7 @@ function GateBannerActions({ gate, onResolveGate }) {
           <input
             className="flex-1 text-xs bg-muted text-foreground px-2 py-1 rounded border border-border outline-none"
             placeholder={expanded === 'revise' ? 'Feedback (optional)...' : 'Kill reason (required)...'}
+            disabled={submitting}
             value={comment}
             onChange={(e) => setComment(e.target.value)}
             onKeyDown={(e) => {
@@ -383,13 +403,14 @@ function GateBannerActions({ gate, onResolveGate }) {
           <Button
             variant="outline" size="sm"
             className="h-6 text-[10px]"
-            disabled={expanded === 'kill' && !comment.trim()}
+            disabled={submitting || (expanded === 'kill' && !comment.trim())}
             onClick={expanded === 'revise' ? handleRevise : handleKill}
           >
             {expanded === 'revise' ? 'Submit' : 'Confirm Kill'}
           </Button>
         </div>
       )}
+      {refusal && <p role="alert" className="text-[10px] text-destructive" data-testid="gate-banner-refusal">{refusal}</p>}
     </div>
   );
 }
@@ -409,6 +430,11 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
   const [startOpen, setStartOpen] = useState(false);
   const [groupDraft, setGroupDraft] = useState('');
 
+  const saveItem = useCallback(
+    (data) => runVisionMutation('Save item', () => onUpdate(item.id, data)),
+    [item?.id, onUpdate],
+  );
+
   // Sync groupDraft when item changes (selecting a different item).
   useEffect(() => {
     setGroupDraft(item?.group || '');
@@ -418,8 +444,8 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
     const next = groupDraft.trim();
     const current = item?.group || '';
     if (next === current) return;
-    onUpdate(item.id, { group: next || null });
-  }, [groupDraft, item?.id, item?.group, onUpdate]);
+    saveItem({ group: next || null });
+  }, [groupDraft, item?.group, saveItem]);
 
   const startEditTitle = useCallback(() => {
     setTitleDraft(item.title);
@@ -428,10 +454,10 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
 
   const commitTitle = useCallback(() => {
     if (titleDraft.trim() && titleDraft !== item.title) {
-      onUpdate(item.id, { title: titleDraft.trim() });
+      saveItem({ title: titleDraft.trim() });
     }
     setEditingTitle(false);
-  }, [titleDraft, item?.id, item?.title, onUpdate]);
+  }, [titleDraft, item?.title, saveItem]);
 
   const startEditDesc = useCallback(() => {
     setDescDraft(item.description || '');
@@ -440,10 +466,10 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
 
   const commitDesc = useCallback(() => {
     if (descDraft !== (item.description || '')) {
-      onUpdate(item.id, { description: descDraft });
+      saveItem({ description: descDraft });
     }
     setEditingDesc(false);
-  }, [descDraft, item?.id, item?.description, onUpdate]);
+  }, [descDraft, item?.description, saveItem]);
 
   const challengeCount = useMemo(() => {
     if (!item) return 0;
@@ -499,7 +525,7 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
             </h3>
           )}
         </div>
-        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={onClose}>
+        <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => onClose?.()}>
           <X className="h-3.5 w-3.5" />
         </Button>
       </div>
@@ -541,7 +567,7 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
                 <select
                   className="text-xs px-2 py-1 rounded-md bg-muted text-foreground border border-border cursor-pointer"
                   value={item.status || 'planned'}
-                  onChange={(e) => onUpdate(item.id, { status: e.target.value })}
+                  onChange={(e) => saveItem({ status: e.target.value })}
                   title="Board status: changes the cockpit card only, not feature.json or compose build"
                   aria-label="Board status (cockpit only)"
                 >
@@ -558,7 +584,7 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
               <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground mb-1" data-testid="confidence-label">Your confidence</p>
               <ConfidenceControl
                 level={item.confidence || 0}
-                onChange={(c) => onUpdate(item.id, { confidence: c })}
+                onChange={(c) => saveItem({ confidence: c })}
               />
             </div>
           </div>
@@ -585,7 +611,7 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
               <select
                 className="text-xs px-2 py-1 rounded-md bg-muted text-foreground border border-border cursor-pointer w-full"
                 value={item.phase || ''}
-                onChange={(e) => onUpdate(item.id, { phase: e.target.value || null })}
+                onChange={(e) => saveItem({ phase: e.target.value || null })}
               >
                 <option value="">No phase</option>
                 {PHASES.map(p => (
@@ -919,7 +945,7 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
                       notify(`Kill failed: ${err.message}`, 'error');
                     }
                   } else {
-                    onUpdate(item.id, { status: 'killed' });
+                    saveItem({ status: 'killed' });
                   }
                 }}
               >
@@ -937,7 +963,8 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
                     body: `"${item.title}" cannot be undone.`,
                     destructive: true,
                   })) {
-                    onDelete(item.id);
+                    const deleted = await runVisionMutation('Delete item', () => onDelete(item.id));
+                    if (deleted) onClose?.(item.id);
                   }
                 }}
                 title="Permanently delete this item"

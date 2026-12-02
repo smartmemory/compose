@@ -40,6 +40,38 @@ describe('BuildStreamBridge', () => {
     rmSync(tmpDir, { recursive: true, force: true });
   });
 
+  it('correlates sequential output and completion with its build across starts and resumes', () => {
+    const broadcasts = [];
+    const bridge = new BuildStreamBridge(composeDir, (msg) => broadcasts.push(msg));
+    const events = [
+      { type: 'build_start', flowId: 'first' },
+      { type: 'build_step_start', flowId: 'first', stepId: 'execute' },
+      { type: 'tool_use', tool: 'Read' },
+      { type: 'tool_progress', tool: 'Read', elapsed: 2 },
+      { type: 'tool_use_summary', summary: 'Read complete' },
+      { type: 'assistant', content: 'Found the answer' },
+      { type: 'build_step_done', stepId: 'execute' },
+      { type: 'build_error', message: 'Advisory' },
+      { type: 'build_end', status: 'complete' },
+      { type: 'build_resume', flowId: 'second' },
+      { type: 'assistant', content: 'Resumed output' },
+      { type: 'assistant', content: 'Explicit flow', flowId: 'other' },
+      { type: 'tool_progress', tool: 'Read', lane: { flowId: 'child' }, parentFlowId: 'second' },
+      { type: 'build_stream_event', event: { kind: 'agent_relay', flow_id: 'typed' } },
+    ];
+    try {
+      events.forEach((event, seq) => writeLine(filePath, event, seq));
+      bridge._readNewLines();
+      assert.deepEqual(broadcasts.map((msg) => msg.flowId), [
+        ...Array(9).fill('first'), 'second', 'second', 'other', 'child', 'typed',
+      ]);
+      assert.equal(broadcasts[12].parentFlowId, 'second');
+      assert.deepEqual(broadcasts[12].lane, { flowId: 'child' });
+    } finally {
+      bridge.stop();
+    }
+  });
+
   it('maps JSONL events to correct SSE shapes and broadcasts', async () => {
     const broadcasts = [];
     const bridge = new BuildStreamBridge(composeDir, (msg) => broadcasts.push(msg));

@@ -1,0 +1,865 @@
+{
+ "_method": "COMP-ROADMAP-MAP-READ-1: block for each feature the work-map prefix rule left in U. Stands in for a Block field written on the roadmap entry (the text is not edited in this unit). Chosen by the unit author from the block list in smart-memory-ops/status/work-map.md; default by roadmap-map-read-opus, not owner-set. Reviewable table: smart-memory-ops/units/COMP-ROADMAP-MAP-READ-1/block-assignment.md.",
+ "reasons": {
+  "0": "work-map row 1 \"Demo 2026-12-04 and video\"; the demo is the clinical trial demo (units glob CT-DEMO-*, VIDEO-* in work-map.blocks.json)",
+  "1": "named in the block-3 features shortlist (ledger.md 2026-11-28 23:07, the 12 unbuilt features work-map row 3 points to)",
+  "2": "work-map row R names it among the 4 promoted reasoning ideas (apply rules to a case, stale basis and notify, agent guardrails, gap finder)",
+  "3": "filed under the owner's \"file all the reasoning items\" (ROADMAP.md 1630-1634); row R is the reasoning block",
+  "4": "work-map row M cites ML-PRODUCT-MAP-1 as its source; the second is its filed follow-up (ROADMAP.md 181)",
+  "5": "work-map row D names \"studio lab tuner\"",
+  "6": "work-map row P names \"Lite catch-up\" (Lite frozen, owner 2026-11-26)",
+  "7": "entry says 2.5 foundations (LEGAL-HOLD-1 \"Lane: 2.5 foundations\"; ARCH-FOUNDATION-KERNEL-1 \"Locked foundations: kernel, contracts and plug-in packages\")",
+  "8": "decision-record defect or gap in shipped 2.0 behaviour (unit glob DECISION-*/DECISIONS-* is block 2)",
+  "9": "correction to published docs found by review (a docs defect, not new capability)",
+  "10": "product test pin or flaky test in a product repo (test hardening)",
+  "11": "clinical pack review finding: a defect in shipped decision/approval code",
+  "12": "core/service defect (unit globs CORE-*, PERF-*, SEC-*, WS-* are block 2)",
+  "13": "screen that does not do what it says, or leftovers of a fix (UI hardening)",
+  "14": "new product capability not yet built (prospect feedback, decisions focus or a filed feature)"
+ },
+ "blocks": {
+  "DECISIONS-CONFLICT-CHECK-TWO-SCREENS-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "ML-PRODUCT-MAP-1": {
+   "block": "M",
+   "reason": "4"
+  },
+  "ML-CHEAP-EXTRACTOR-LINKS-1": {
+   "block": "M",
+   "reason": "4"
+  },
+  "DECISIONS-LINKS-REST-READ-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISIONS-LINKS-ACROSS-SUPERSEDE-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "\"design question, owner's pick, not a bug\""
+  },
+  "WS-POLICY-CONTENT-RULE-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "CLIN-PACK-U3-STRUCT-INGEST-BYPASS": {
+   "block": "2",
+   "reason": "11"
+  },
+  "CLIN-PACK-U3-NOTE-DATE-CLASH": {
+   "block": "2",
+   "reason": "11"
+  },
+  "CLIN-PACK-U3-REPLACE-MUTATES-CALLER": {
+   "block": "2",
+   "reason": "11"
+  },
+  "CLIN-PACK-U3-OPENAPI-SNAPSHOT": {
+   "block": "2",
+   "reason": "11"
+  },
+  "SNAPSHOT-ON-DEMAND-1": {
+   "block": "2",
+   "reason": "12",
+   "not_sure": "\"Lane: 2.0.x point release\": fix or feature"
+  },
+  "LEGAL-HOLD-1": {
+   "block": "7",
+   "reason": "7"
+  },
+  "CORE-WORKSPACE-RELATION-LEARNING-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "IMPORT-TIER-USER-RULES-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "EXPORT-IMPORT-FILTERS-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "WS-KEY-SETTINGS-PERMISSION-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "LITE-LOCAL-WEB-APP-1": {
+   "block": "P",
+   "reason": "6"
+  },
+  "DECISION-RECORDS-DATED-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-WHY-ONE-CALL-1": {
+   "block": "3",
+   "reason": "1"
+  },
+  "DECISION-CHANGE-ATTRIBUTION-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "WRITE-SIGNING-PER-PERSON-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "MCP-HOSTED-DECISION-TOOLS-REST-1": {
+   "block": "3",
+   "reason": "1"
+  },
+  "STUDIO-DECISION-VIEW-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DOCS-PER-SITE-GO-LIVE-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "clinical example: could be 1 (demo)"
+  },
+  "SEC-DECISION-WRITE-SIDE-PATHS-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "ARCH-RAW-GRAPH-QUERY-CENSUS-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "PERF-UNANCHORED-GRAPH-LOOKUPS-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "DOCS-HOLD-FOR-REVIEW-FIXES-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "CFG-SECOND-CHECK-TOKEN-BUDGET-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "constant to setting: hardening or feature"
+  },
+  "CFG-CONFLICT-JUDGE-COUNT-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "constant to setting: hardening or feature"
+  },
+  "CFG-CONFLICT-SOURCE-CONTEXT-LIMIT-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "constant to setting: hardening or feature"
+  },
+  "TEST-WEB-MEMORY-HEADING-PIN-1": {
+   "block": "2",
+   "reason": "10"
+  },
+  "TEST-STUDIO-THEME-MENU-PIN-1": {
+   "block": "2",
+   "reason": "10"
+  },
+  "DOCS-DECISION-TRACE-EXTRACTION-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-TYPE-API-MATRIX-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-MCP-SEARCH-REFERENCE-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-MCP-SAVE-RESULTS-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-SURFACING-ANCHOR-BUDGET-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-INGEST-FLOW-EXAMPLES-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-OPINION-OBSERVATION-WRITES-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-KNOWLEDGE-OVERVIEW-LINKS-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-INGEST-ARCHITECTURE-DIAGRAMS-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-BULK-CONCURRENCY-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-LOCAL-CONFIG-LOCATION-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-LITE-PROFILE-DEFAULTS-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-OKF-CLI-PATHS-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-SEARCH-TUNING-FILTERS-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-FACADE-INGEST-SCOPE-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-GROUNDING-WALKTHROUGHS-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-SIMILARITY-METRIC-SELECTION-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-INSTALLATION-RECEIPT-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "TEST-GRAPH-BULK-READBACK-WINDOW-1": {
+   "block": "2",
+   "reason": "10"
+  },
+  "SEC-LINK-ADMISSION-CONJUNCTIVE-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "TEST-REVIEW-FOLD-ORDER-MARKERS-1": {
+   "block": "2",
+   "reason": "10"
+  },
+  "MCP-TOOL-PROFILES-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "WEB-ANALYTICS-CAMPAIGN-VALUE-SHAPE-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "WEB-SIGNUP-REPORT-LATE-CLIENT-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "DOCS-RULER-CONSUMER-EMPTY-KEY-WORDING-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-OVERVIEW-PIPELINE-ORDER-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-ELEVEN-STAGE-CLAIM-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-WRITE-PATH-INLINE-ENRICH-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-OVERVIEW-CLUSTERING-STAGE-LIVE-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-SURFACING-MANDATORY-ORDER-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-SURFACING-BUDGET-RESIDUE-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-MCP-SAVE-OUTCOME-RESIDUE-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "TEST-MCP-SAVE-STATUS-CENSUS-1": {
+   "block": "2",
+   "reason": "10"
+  },
+  "TEST-TYPE-MATRIX-CENSUS-ESCAPES-1": {
+   "block": "2",
+   "reason": "10",
+   "not_sure": "docs tooling, not product code"
+  },
+  "DOCS-LITE-FORCE-NO-LLM-EXAMPLE-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-LITE-MODE-RESIDUE-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "CORE-OFFLINE-EGRESS-SWITCH-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-DOOR-ADAPTERS-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "LIFECYCLE-TYPED-RECORD-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "could be 7 (2.5 foundations: typed records)"
+  },
+  "LIFECYCLE-RELATION-SUPERSESSION-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "could be 7 (2.5 foundations)"
+  },
+  "DECISION-HELD-SOURCE-DOOR-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ERASE-ADMIN-RECORD-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-CHALLENGE-NOTE-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "SITE-RULES-ON-DATE-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-COMPARE-DATES-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-REQUEST-ACCESS-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-BULK-KEPT-LIST-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ERASE-CHOSEN-BY-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISIONS-BULK-JUNK-REMOVAL-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "CONFLICT-PAIR-WRITE-RECORD-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "SKILLS-FROM-TRACES-1": {
+   "block": "3",
+   "reason": "1"
+  },
+  "SKILLS-VERIFIER-ATTEST-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "SKILLS-RUN-OWNER-SCOPE-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "SKILLS-SCAN-ADMISSION-BIND-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-CAPTURE-SOURCES-1": {
+   "block": "3",
+   "reason": "1"
+  },
+  "DECISION-AGENT-PLAN-GUARD-1": {
+   "block": "3",
+   "reason": "1"
+  },
+  "DECISION-WEEKLY-DIGEST-1": {
+   "block": "3",
+   "reason": "1"
+  },
+  "DECISION-LOG-EXPORT-1": {
+   "block": "3",
+   "reason": "1"
+  },
+  "DECISION-RIPPLE-ALERT-1": {
+   "block": "3",
+   "reason": "1"
+  },
+  "DECISION-STRUCTURAL-CHECKS-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "RECALL-WHY-PATH-1": {
+   "block": "R",
+   "reason": "3"
+  },
+  "DECISION-PRE-ACTION-CHECK-1": {
+   "block": "R",
+   "reason": "3",
+   "not_sure": "overlaps DECISION-AGENT-PLAN-GUARD-1 (block 3)"
+  },
+  "GRAPH-REASONING-SWITCH-ON-1": {
+   "block": "R",
+   "reason": "3"
+  },
+  "ONTO-LEARNED-RULE-SHADOW-TEST-1": {
+   "block": "R",
+   "reason": "3"
+  },
+  "DECISION-EFFECTS-GRAPH-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "unit glob EFFECTS-* says block 2; the entry is a new graph feature"
+  },
+  "CORE-PIPELINE-STAGE-GRAPH-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "could be 7 (2.5 foundations)"
+  },
+  "RULE-AMENDS-RETIRES-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "EXTRACT-SELF-CONSISTENCY-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "LITE-OWN-PROVIDER-KEYS-INGEST-1": {
+   "block": "P",
+   "reason": "6"
+  },
+  "CONVERSATION-RESAVE-DUPLICATES-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "LITE-NAMED-INGEST-JOBS-1": {
+   "block": "P",
+   "reason": "6"
+  },
+  "SDK-PATH-ID-GUARD-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "LITE-NODE-CACHE-TXN-ROLLBACK-1": {
+   "block": "P",
+   "reason": "6",
+   "not_sure": "a Lite bug; Lite is frozen, so parked with the Lite catch-up"
+  },
+  "PERSONAL-DERIVED-HOSTED-OWNER-CHECK-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "SUPERSEDE-CHAT-FACTS-MISSES-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "DECISION-RECORDS-NARROW-SECOND-CALL-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-LITE-MIRROR-NOTES-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-TEAMMATE-STALE-READ-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-ERASE-WRITE-SECTION-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-RESTORE-LOWS-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-DATED-BACKFILL-RUN-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "VIDEO-DECISIONS-LANDING-1": {
+   "block": "1",
+   "reason": "0"
+  },
+  "CLINICAL-TRIALS-PACK-1": {
+   "block": "1",
+   "reason": "0"
+  },
+  "AUTH-ORG-DOMAIN-SSO-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "AUTH-ORG-READONLY-UI-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "AUTH-ORG-GUEST-ROLE-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-ORG-CONSOLE-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-ORG-CONSOLE-2": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-ORG-CONSOLE-3": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-ORG-CONSOLE-4": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-ORG-CONSOLE-5": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-ORG-CONSOLE-6": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-ORG-CONSOLE-7": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-ORG-CONSOLE-8": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-ORG-CONSOLE-9": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-ORG-CONSOLE-10": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-ORG-CONSOLE-11": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-ORG-CONSOLE-12": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-ORG-CONSOLE-13": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "audit retry queue: could be 8 (audit log)"
+  },
+  "ADMIN-ORG-CONSOLE-14": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-ORG-CONSOLE-15": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DOMAIN-PACK-DROP-IN-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "STUDIO-MCP-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "MCP-ONTOLOGY-TOOLS-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ONTO-DECISION-SUBTYPES-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "STUDIO-LAB-AI-TUNER-1": {
+   "block": "D",
+   "reason": "5"
+  },
+  "STUDIO-LAB-AI-TUNER-MEMORY-1": {
+   "block": "D",
+   "reason": "5"
+  },
+  "STUDIO-LAB-AI-TUNER-SEARCH-1": {
+   "block": "D",
+   "reason": "5"
+  },
+  "STUDIO-LAB-AI-TUNER-LEARNING-1": {
+   "block": "D",
+   "reason": "5"
+  },
+  "STUDIO-LAB-AI-TUNER-ONTOLOGY-1": {
+   "block": "D",
+   "reason": "5"
+  },
+  "STUDIO-LAB-AI-TUNER-DECISIONS-1": {
+   "block": "D",
+   "reason": "5"
+  },
+  "STUDIO-LAB-AI-TUNER-OVERALL-1": {
+   "block": "D",
+   "reason": "5"
+  },
+  "STUDIO-DECISIONS-LAB-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-PIPELINE-SETTINGS-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-RESTORE-ONE-ACTION-1": {
+   "block": "2",
+   "reason": "8",
+   "not_sure": "built as piece 4 of a bug (BUG-DECISION-RECORDS-FROM-NOTES-1), reads like a feature"
+  },
+  "DECISION-RESTORE-REINGEST-GUARD-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-RESTORE-DATED-SEARCH-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-SUPERSEDE-FACADE-WRITE-SECTION-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-SUPERSEDE-RETRACT-OWNER-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "SEC-STAGING-SCAN-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "ARCH-FOUNDATION-KERNEL-1": {
+   "block": "7",
+   "reason": "7"
+  },
+  "DECISION-HOLD-RETRACT-RESTORE-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-HOLD-DECLARED-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-HOLD-DATED-AMENDS-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-REVIEW-ALERTS-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-REVIEW-STUDIO-INSIGHTS-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-REVIEW-CLI-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "GRAPH-VIEW-PERSIST-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "WEB-FILTERS-URL-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "UI-PREFS-PLACE-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "GRAPH-TIME-SLIDER-GAPS-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "STUDIO-ONTOLOGY-REVIEW-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "STUDIO-EVAL-JOB-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "STUDIO-SETTINGS-REAL-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "STUDIO-LAB-INPUTS-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "STUDIO-ORPHANS-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "STUDIO-UX-PILOT-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "WEB-GRAPH-LEFTOVERS-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "LITE-GRAPH-VIEWER-1": {
+   "block": "P",
+   "reason": "6"
+  },
+  "CLIN-PACK-U1-RESOLVE-500": {
+   "block": "2",
+   "reason": "11"
+  },
+  "CLIN-PACK-U5-WRAPPED-REFUSAL": {
+   "block": "2",
+   "reason": "11"
+  },
+  "CLIN-PACK-U5-EXPLICIT-MIDNIGHT-EVENT": {
+   "block": "2",
+   "reason": "11"
+  },
+  "CLIN-PACK-U5-FACADE-POLICY": {
+   "block": "2",
+   "reason": "11"
+  },
+  "CLIN-APPROVED-AMENDMENT-RETIRE-BY-KEY-1": {
+   "block": "2",
+   "reason": "11"
+  },
+  "DECISIONS-REPLACE-VS-AMEND-CLAUSE-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "\"Kind: Design item\"; could be R"
+  },
+  "DECISIONS-STALE-BASIS-AND-NOTIFY-1": {
+   "block": "R",
+   "reason": "2"
+  },
+  "DECISION-LINK-TYPES-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "AGENT-GRAPH-GUARDRAILS-1": {
+   "block": "R",
+   "reason": "2"
+  },
+  "GRAPH-GAP-FINDER-1": {
+   "block": "R",
+   "reason": "2"
+  },
+  "DECISIONS-APPLY-RULES-TO-CASE-1": {
+   "block": "R",
+   "reason": "2"
+  },
+  "CORE-FACADE-FREE-DEDUPE-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "CORE-READS-FUSION-STRENGTH-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "CORE-READS-LIST-COUNT-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "CORE-READS-ASK-IMMUTABILITY-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "CORE-READS-PATCH-DOUBLE-COUNT-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "CORE-READS-DELETE-SIDE-FAILURE-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "MCP-UPDATE-HISTORY-DESCRIPTION-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "CORE-VERSION-MALFORMED-SETTINGS-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "CLIN-APPROVAL-NO-PERSON-1": {
+   "block": "2",
+   "reason": "11"
+  },
+  "CLIN-KEY-OWNER-REJECTION-1": {
+   "block": "2",
+   "reason": "11"
+  },
+  "WS-CONTENT-RULE-SOURCE-SYNC-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "WS-CONTENT-RULE-STORE-DOWN-503-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "WEB-GRAPH-EFFECTS-IN-PANEL-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "GRAPH-VIEWER-LABELS-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "GRAPH-VIEWER-3D-LARGE-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "\"the wiki's 3D viewer\": wiki is in D"
+  }
+ },
+ "unplaced": {
+  "OPS-LAND-PARTIAL-READY-LINES-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-BOX-GONE-UNDER-LAND-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-LEDGER-PUSH-YIELDS-TO-LAND-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-LAND-FOLLOWUP-ON-LANDED-UNIT-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-PACE-STOP-RESIDUALS-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "WEB-LANDING-INTRO-VIDEO-REDO-1": "marketing video \"after the demo\": not row 1 (this demo), no other block",
+  "TEST-RETRY-TABLE-CHILD-READINESS-1": "ops test, no ops tooling block",
+  "TEST-PAIR-CHUNK-INPUTS-1": "ops test, no ops tooling block",
+  "GROWTH-COMMISSION-SPLIT-PAYOUT-1": "commission/referral (business), no block",
+  "OPS-SECRETS-NAMES-VERBATIM-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "GTM-POSITION-VS-DREAMING-1": "positioning (business), no block",
+  "OPS-GRADER-LOOP-TRIAL-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "DECISION-BENCH-COMPETITORS-1": "competitor benchmark (marketing evidence), no block",
+  "GROWTH-REFERRAL-LINK-1": "commission/referral (business), no block",
+  "OPS-LOCAL-LEG-KERNEL-REPORT-DEAD-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-RUNNER-OPS-WEB-REPOS-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-LAND-XFAIL-ID-LOSSLESS-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-LAND-XFAIL-RUN-FALSE-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-LAND-XFAIL-CALL-PHASE-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-LAND-OWN-XPASS-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-LAND-OWN-DESELECT-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-RUNNER-LAND-LEG-BOX-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-MAIN-REDS-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-BUILD-BOX-SWEEP-MANIFEST-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-WIDE-BOTH-RED-NOT-FILED-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-LAND-NO-FAILURE-TEXT-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-OD-TOKEN-OUTPUT-BOUNDARY-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-SAME-ANSWER-RUNNER-LATE-ERROR-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-SAME-ANSWER-RUNNER-EVIDENCE-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-SAME-ANSWER-RUNNER-NULL-ORDER-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-SAME-ANSWER-RUNNER-LOST-ROWS-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling",
+  "OPS-LAND-POSTLAND-ROW-NO-REPO-1": "ops tooling (land tool, runners, ledger, secrets): no work-map block covers ops tooling"
+ }
+}

@@ -10,7 +10,7 @@
 import { ctxLevel, smPanel, readerUp, DISK_RED_GB, fmtAge } from '../fleetLogic.js';
 import { groupOf, stripTag } from '../../../../lib/owner-queue-class.js';
 import { isCleared, clearedOf, answeredOf, securityAck, fnv1a } from './notifyState.js';
-import { ageSince, mergeGateRows, GATE_KINDS, STRATUM_LABEL, COMPOSE_LABEL } from './gatePublishers.js';
+import { ageSince, mergeGateRows, GATE_KINDS, STRATUM_LABEL, COMPOSE_LABEL, gateKeyOf } from './gatePublishers.js';
 
 // COMP-COCKPIT-NOTIFY-ACTIONS-1: the classifier moved verbatim to lib/ (the server's answer route needs it and the published
 // package does not ship src/). Re-exported so every import of it from here keeps working: still ONE classifier.
@@ -266,11 +266,13 @@ const OTHER_WORD = { context: 'context', disk: 'disk', outage: 'outage', attenti
 /**
  * COMP-SUBAPP-ATTENTION-1: what a row's click opens, ONE rule for the chip's tray and the sidebar's list:
  * `{to: 'room', room, focus}` | `{to: 'gate', id}` | `{to: 'view', view}` | `{to: 'inbox'}` | `{to: 'fleet'}`.
- * A Stratum gate opens the Stratum room's Gates pane at its run and step; a Compose gate opens that gate; Cadence rows open Cadence.
+ * A Stratum gate opens the Stratum room's Gates pane at its run and step; a Compose gate opens its item (the row itself resolves it,
+ * COMP-UI-GATES-IN-DRAWER-1); Cadence rows open Cadence.
  */
 export function rowTarget(row) {
   if (row?.kind === 'stratum-gate') return { to: 'room', room: 'stratum', focus: { kind: 'gates', runId: row.runId, stepId: row.stepId } };
-  if (row?.kind === 'compose-gate') return { to: 'gate', id: row.gateId };
+  // Fix r2 (H1): Open carries the row's workspace, so the item it selects is decided only in that project.
+  if (row?.kind === 'compose-gate') return { to: 'gate', id: row.gateId, workspaceId: row.gateRef?.workspaceId ?? gateKeyOf(row.key)?.scope ?? null };
   if (row?.action === 'inbox') return { to: 'inbox' };
   if (row?.action === 'cadence') return { to: 'view', view: 'cadence' };
   return { to: 'fleet' };
@@ -291,17 +293,19 @@ export function attentionList(collected) {
 
 /**
  * `all-clear` (every source answered, no rows) | `alerts` | `unknown` (no rows, a source is down).
- * COUNT-ONE-1 review M1: `count` is the owner-ask rows only, the same n WHAT and the NOW drawer show; the other alert kinds
- * (context, disk, outage, attention, review) are `others` (their words), shown beside the number and in the tone, never added to it.
+ * COMP-UI-DROP-FIRST-1 item 4 (audit #13, notes N1/N5): `count` is every open row, the rows the chip's own tray lists, so the
+ * chip says "23 alerts" when its tray has 23 rows (it said "1 alert" over 23 rows). The owner-ask number (COUNT-ONE-1) is
+ * `asks`, shown in ONE place: Day's WHAT line and the NOW drawer. `others` names the non-ask kinds beside the number.
  */
 export function chipState(collected) {
   const critical = collected.rows.filter((r) => r.severity === 'critical').length;
-  const count = collected.rows.filter((r) => OWNER_KINDS.has(r.kind)).length;
+  const count = collected.rows.length;
+  const asks = collected.rows.filter((r) => OWNER_KINDS.has(r.kind)).length;
   const others = [...new Set(collected.rows.filter((r) => !OWNER_KINDS.has(r.kind)).map((r) => OTHER_WORD[r.kind] ?? r.kind))];
   const unavailable = collected.unknown.length;
-  if (collected.rows.length > 0) return { state: 'alerts', count, critical, unavailable, others };
-  if (unavailable > 0) return { state: 'unknown', count: 0, critical: 0, unavailable, others: [] };
-  return { state: 'all-clear', count: 0, critical: 0, unavailable: 0, others: [] };
+  if (collected.rows.length > 0) return { state: 'alerts', count, asks, critical, unavailable, others };
+  if (unavailable > 0) return { state: 'unknown', count: 0, asks: 0, critical: 0, unavailable, others: [] };
+  return { state: 'all-clear', count: 0, asks: 0, critical: 0, unavailable: 0, others: [] };
 }
 
 export function chipLabel(cs) {

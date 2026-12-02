@@ -30,9 +30,31 @@ export function assembleTimeline(sessions, gates, currentItem) {
   const events = [];
   const itemId = currentItem?.id ?? null;
 
-  // Track phases seen across sessions to reconstruct transitions
-  // (phaseHistory is not persisted server-side, so we infer from session data)
-  const phasesSeenFromSessions = new Set();
+  // COMP-UI-AUDIT-FIXES-1 (row 20): the server records every transition in
+  // item.lifecycle.phaseHistory (server/lifecycle-phase-history.js appendPhaseHistory:
+  // from, to, outcome, timestamp, origin). That record is the source. Sessions are used
+  // to infer a transition only for an item with no recorded history (legacy items).
+  const recorded = Array.isArray(currentItem?.lifecycle?.phaseHistory) ? currentItem.lifecycle.phaseHistory : [];
+  const inferFromSessions = recorded.length === 0;
+  let prevPhase = null;
+  recorded.forEach((entry, i) => {
+    const to = entry.to ?? entry.phase ?? entry.step ?? null;
+    const from = entry.from !== undefined ? entry.from : prevPhase;
+    const timestamp = entry.timestamp ?? entry.enteredAt ?? null;
+    prevPhase = to;
+    if (!to || !timestamp) return;
+    const severity = to === 'killed' ? 'error' : (entry.outcome === 'skipped' ? 'warning' : 'success');
+    events.push({
+      id: `phase-${itemId ?? 'item'}-${i}`,
+      timestamp,
+      category: 'phase',
+      title: from ? `Phase: ${from} → ${to}` : `Phase: ${to}`,
+      detail: [entry.outcome, entry.origin === 'backfill' ? 'backfilled' : null].filter(Boolean).join(', ') || null,
+      severity,
+      sessionId: null,
+      meta: { from, to, outcome: entry.outcome ?? null, origin: entry.origin ?? 'live' },
+    });
+  });
 
   if (Array.isArray(sessions)) {
     for (const session of sessions) {
@@ -79,8 +101,8 @@ export function assembleTimeline(sessions, gates, currentItem) {
         }
       }
 
-      // Phase transition inferred from phaseAtBind → phaseAtEnd
-      if (session.phaseAtBind && session.phaseAtEnd && session.phaseAtBind !== session.phaseAtEnd) {
+      // Phase transition inferred from phaseAtBind → phaseAtEnd (legacy items only, see above)
+      if (inferFromSessions && session.phaseAtBind && session.phaseAtEnd && session.phaseAtBind !== session.phaseAtEnd) {
         // Place transition midway through the session
         const startMs = new Date(session.startedAt).getTime();
         const endMs = session.endedAt ? new Date(session.endedAt).getTime() : startMs;

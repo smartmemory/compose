@@ -5,6 +5,7 @@ import { createWikiDataClient } from '../../lib/clients/wiki.js';
 import PaneSwitcher, { usePaneMemory } from './PaneSwitcher.jsx';
 import { useHostScope } from './HostScopeChip.jsx';
 import { useNavigation } from '../../lib/navigation.jsx';
+import { readDecisionsLedgerLine } from './decisionsPaneLogic.js';
 
 // COMP-COCKPIT-TAB-DEPTH-1: the eight panes sit in a pane switcher, not a tab row. WIKI-UI-LINKS-1: the `full` pane is "Document": the last clicked doc, framed alone.
 const PANES = [
@@ -36,8 +37,10 @@ export async function findDocTarget(client, { workspace, docPath, featureId }) {
 }
 
 // COMP-WIKI-DOC-PATH-LINKS-1: any other repo path (`coordination/ledger.md#L12`) resolves through the wiki's path lookup
-// (`docByPath`, Compose's `/api/wiki/query/doc_by_path`). A `#...` anchor is dropped before the lookup: the wiki's note page
-// opens at the top (it has no line anchor). The hub is asked first, so a feature doc opens exactly as before.
+// (`docByPath`, Compose's `/api/wiki/query/doc_by_path`). Look up the file by itself. A requested source
+// line is shown separately from the embedded note, whose renderer has no line anchors.
+const sourceLineOf = (docPath) => Number(/#L([1-9]\d*)$/.exec(docPath ?? '')?.[1]) || null;
+
 export const docFileOf = (docPath) => (typeof docPath === 'string' ? docPath.replace(/#.*$/, '') : '');
 /** @returns {Promise<{kind:'note', workspace:string, docId:string}|null>} null (with one WARNING naming the path) when nothing holds it. */
 export async function resolveDocTarget(client, { workspace, docPath, featureId, warn = console.warn }) {
@@ -122,6 +125,41 @@ function useSuggestions(client, workspace) {
 // The Graph keeps its whole view state in URL params; Compose has no router, so they live in this view's state (the window URL is never written).
 const GRAPH_ASPECT_HINT = 'grouping by feature aspect is not built yet';
 
+function WikiSourceLine({ client, workspace, docId, line, ledgerPath }) {
+  const [result, setResult] = useState(null);
+  useEffect(() => {
+    let live = true;
+    async function loadLine() {
+      try {
+        if (ledgerPath) {
+          const text = await readDecisionsLedgerLine({ path: ledgerPath, line });
+          if (live) setResult({ text });
+          return;
+        }
+        const { note } = await client.note({ workspace, id: docId });
+        const lines = typeof note?.text === 'string' ? note.text.split(/\r?\n/) : [];
+        if (line > lines.length || (note?.text_truncated && line === lines.length)) {
+          throw new Error('The indexed document does not contain the complete source line.');
+        }
+        if (live) setResult({ text: lines[line - 1] });
+      } catch (error) {
+        if (live) setResult({ error: error.message || 'The source line could not be read.' });
+      }
+    }
+    loadLine();
+    return () => { live = false; };
+  }, [client, workspace, docId, line, ledgerPath]);
+
+  return (
+    <div className="shrink-0 border-b border-border px-3 py-2 text-xs">
+      <div className="font-medium">Source line {line}</div>
+      {!result && <p role="status">Loading source line…</p>}
+      {result?.error && <p role="alert" className="text-destructive">{result.error}</p>}
+      {result && !result.error && <pre className="whitespace-pre-wrap break-words">{result.text}</pre>}
+    </div>
+  );
+}
+
 /**
  * Wiki tab (COMPOSE-WIKI-TAB-1): the wiki's FeatureHub, Search, Decisions, Sources, AreaDocs, Ledger and Graph screens from `@wiki/components`,
  * fed by Compose's DataClient (all data through `/api/wiki`, `wiki-eng` only), plus the Document pane (WIKI-UI-LINKS-1):
@@ -173,14 +211,24 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
   // once: `handledDoc` is the request object already resolved, so a later workspace change does not reopen it. A Wiki that resolves
   // to unavailable never gets a workspace; `docWaiting` then says so in the pane.
   const handledDoc = useRef(null);
+  const [lineLookup, setLineLookup] = useState(null);
   useEffect(() => {
     const docPath = docOpen?.path;
     if (!docPath || !workspace || handledDoc.current === docOpen) return undefined;
     let live = true;
     const done = (fn) => { if (!live) return; handledDoc.current = docOpen; fn(); };
+    const line = sourceLineOf(docPath);
+    const ledgerPath = line && docOpen.ledgerCitation ? docFileOf(docPath) : null;
+    if (line) setLineLookup({ request: docOpen, loading: true });
+    function finish(target) {
+      done(() => {
+        if (line) setLineLookup({ request: docOpen, error: target || ledgerPath ? null : `Could not open source line ${line} in ${docFileOf(docPath)}.` });
+        if (target || ledgerPath) onNavigate({ kind: 'note', workspace, ...target, line, ledgerPath });
+        else setPane('feature');
+      });
+    }
     resolveDocTarget(dataClient, { workspace, docPath, featureId: featureOfDocPath(docFileOf(docPath)) ?? featureCode })
-      .then((target) => done(() => { if (target) onNavigate(target); else setPane('feature'); }))
-      .catch(() => done(() => setPane('feature')));
+      .then(finish, () => finish(null));
     return () => { live = false; };
   }, [docOpen, workspace]); // eslint-disable-line react-hooks/exhaustive-deps
   const docWaiting = docOpen?.path && !workspace && (availability === 'no' || availability === 'yes') ? docOpen.path : null;
@@ -195,7 +243,7 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
     else if (target.kind === 'feature') {
       if (nav?.canNavigate?.('feature', target.featureId)) nav.openFeature(target.featureId); else showHub(target.featureId);
     } else if (target.kind === 'features') { setCode(''); setDraft(''); setPane('feature'); }
-    else if (target.kind === 'note') { setDoc({ workspace: target.workspace, docId: target.docId }); setPane('full'); }
+    else if (target.kind === 'note') { setDoc({ workspace: target.workspace, docId: target.docId, line: target.line, ledgerPath: target.ledgerPath }); setPane('full'); }
     else window.open(hrefFor(target), '_blank', 'noopener'); // a source's folder view: the wiki app, in its own tab
   };
   // A row of the Features list sets the code and opens its hub, here (not the Compose item): the list is the wiki's.
@@ -294,6 +342,12 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
         {checking && (
           <p className="px-3 py-2 text-xs text-muted-foreground border-b border-border" data-testid="wiki-checking">Checking the wiki for this workspace…</p>
         )}
+        {lineLookup?.request === docOpen && lineLookup?.loading && (
+          <p role="status" className="px-3 py-2 text-xs text-muted-foreground">Finding the cited document…</p>
+        )}
+        {lineLookup?.request === docOpen && lineLookup?.error && (
+          <p role="alert" className="px-3 py-2 text-xs text-destructive">{lineLookup.error}</p>
+        )}
         {docWaiting && (
           <p className="px-3 py-2 text-xs text-muted-foreground border-b border-border" data-testid="wiki-doc-unavailable">
             {wikiUnavailableMessage(docWaiting)}
@@ -341,11 +395,16 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
                   The wiki can be framed only by Compose opened at http://127.0.0.1:5195 or :4001. <a className="underline" href={appUrl} target="_blank" rel="noopener">Open it in a new tab</a>.
                 </p>
               )}
-              {doc
-                ? <iframe ref={frameRef} title="wiki" src={documentSrc(frameBase, doc, colorMode.resolved)} referrerPolicy="origin" className="flex-1 w-full border-0 bg-background" />
+              {doc?.line && (
+                <WikiSourceLine key={JSON.stringify([doc.workspace, doc.docId, doc.line, doc.ledgerPath])} client={dataClient} workspace={doc.workspace} docId={doc.docId} line={doc.line} ledgerPath={doc.ledgerPath} />
+              )}
+              {doc?.docId
+                ? (
+                  <iframe ref={frameRef} title="wiki" src={documentSrc(frameBase, doc, colorMode.resolved)} referrerPolicy="origin" className="flex-1 w-full border-0 bg-background" />
+                )
                 : (
                   <div className="p-4 text-sm text-muted-foreground" data-testid="document-empty">
-                    <p>Click a document in Search, Decisions, Ledger or the Graph to read it here.</p>
+                    <p>{doc?.ledgerPath ? 'The full ledger is unavailable in the wiki.' : 'Click a document in Search, Decisions, Ledger or the Graph to read it here.'}</p>
                     <p className="mt-2"><a className="underline" href={appUrl} target="_blank" rel="noopener">Open the wiki app in a new tab</a></p>
                   </div>
                 )}

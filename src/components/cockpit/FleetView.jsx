@@ -1,6 +1,6 @@
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  DataClientProvider, NavProvider, SeatStrip, OwnerAsks, SessionsPanel, JobsPanel, GatePanel, ReadyUnits, VitalsPanel, LedgerTail,
+  DataClientProvider, NavProvider, OwnerAsks, SessionsPanel, JobsPanel, GatePanel, ReadyUnits, VitalsPanel, LedgerTail,
 } from '@cadence/ui';
 import '@cadence/ui/styles.css';
 import { createCadenceDataClient } from '../../lib/clients/cadence.js';
@@ -94,7 +94,7 @@ export function CadenceFleet({ client }) {
               </span>
             )}
           </div>
-          <SeatStrip selected={sel.seat ?? null} />
+          {/* COMP-UI-DROP-FIRST-1 item 2: no seat strip here; the one seats card is on Day (audit #70). */}
           <div className="px-3 pb-3 [&>*]:mb-2 [&>*]:break-inside-avoid" style={{ columnWidth: '360px', columnGap: '0.5rem' }} data-testid="fleet-cards">
             <OwnerAsks selected={sel.ask ?? null} onOpenUnit={onOpenUnit} />
             <SessionsPanel selected={sel.session ?? null} seat={sel.seat ?? null} />

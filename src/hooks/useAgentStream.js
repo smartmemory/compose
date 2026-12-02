@@ -3,7 +3,8 @@
  *
  * Subscribes to /api/agent/stream and exposes the rolling event list (capped at
  * `max`). When `agentId` is provided, events are filtered to those whose payload
- * carries a matching agentId / agent_id / id field. The unfiltered consumer is
+ * carries a matching agentId / agent_id / id field. Build consumers can filter
+ * by flowId, including child flows. The unfiltered consumer is
  * kept for AgentStream.jsx (desktop) which derives agent state from message
  * type + _source rather than agent id.
  */
@@ -16,18 +17,26 @@ function payloadAgentId(p) {
   return p.agentId || p.agent_id || p.id || null;
 }
 
-export function useAgentStream({ url, agentId, max = 500, enabled = true } = {}) {
+export function useAgentStream({ url, agentId, flowId, max = 500, enabled = true } = {}) {
   const [events, setEvents] = useState([]);
   const [connected, setConnected] = useState(false);
+  const [error, setError] = useState(null);
   const closedRef = useRef(null);
 
   const resolvedUrl = useMemo(() => url || defaultAgentStreamUrl(), [url]);
 
   useEffect(() => {
     if (!enabled || !resolvedUrl) return undefined;
+    setEvents([]);
+    setConnected(false);
+    setError(null);
     const handle = createAgentStream({
       url: resolvedUrl,
-      onOpen: () => setConnected(true),
+      onOpen: () => {
+        setConnected(true);
+        setError(null);
+      },
+      onError: setError,
       onClose: () => setConnected(false),
       onEvent: (payload /*, name */) => {
         setEvents(prev => {
@@ -44,12 +53,18 @@ export function useAgentStream({ url, agentId, max = 500, enabled = true } = {})
   }, [resolvedUrl, enabled, max]);
 
   const filtered = useMemo(() => {
+    if (flowId) {
+      return events.filter(e => e?._source === 'build' && (
+        e.flowId === flowId || e.parentFlowId === flowId || e.lane?.flowId === flowId ||
+        (e.type === 'buildStreamEvent' && e.event?.flow_id === flowId)
+      ));
+    }
     if (!agentId) return events;
     return events.filter(e => {
       const id = payloadAgentId(e);
       return id === agentId;
     });
-  }, [events, agentId]);
+  }, [events, agentId, flowId]);
 
-  return { events: filtered, allEvents: events, connected };
+  return { events: filtered, allEvents: events, connected, error };
 }

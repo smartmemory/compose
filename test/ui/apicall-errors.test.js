@@ -31,7 +31,8 @@ describe('apiCall failure surfacing', () => {
 
   it('resolveGate on a 409 expired gate: toast + {error}', async () => {
     vi.stubGlobal('fetch', reply(409, { error: 'gate expired' }));
-    const r = await useVisionStore.getState().resolveGate('g1', 'approved');
+    useVisionStore.setState({ snapshotWorkspace: 'ws-1' }); // r2: a decision is made on records the server placed
+    const r = await useVisionStore.getState().resolveGate('g1', 'approved', undefined, { workspaceId: 'ws-1' }); // r3: callers name their gate's project
     expect(r.error).toBe('gate expired');
     expect(toasts[0].message).toContain('gate expired');
   });

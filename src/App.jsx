@@ -8,6 +8,7 @@ import ViewTabs, { ViewSubTabs, ProjectSubTabs, RoomBreadcrumb, RoomPaneSwitcher
 import DayView from './components/ribbon/DayView.jsx';
 import { parseHash as parseRibbonHash, isRibbonHash } from './components/ribbon/rangeLogic.js';
 import { parseUrl, buildUrl, sameUrlState } from '../lib/url-state.js';
+import { itemTrack } from './lib/itemTrack.js';
 import { itemFeatureCode, featureCodeResolves, resolveFeatureContext, filterFeatureCode, focusReducer, parseStoredFocus, FOCUS_STORAGE_KEY } from './components/cockpit/focusedFeature.js';
 import StratumView from './components/cockpit/StratumView.jsx';
 import CadenceView from './components/cockpit/CadenceView.jsx';
@@ -22,7 +23,6 @@ import { useWikiTabState } from './components/cockpit/useWikiTab.js';
 import ColleaguePanel from './components/colleague/ColleaguePanel.jsx';
 import useMayaStatus from './components/colleague/useMayaStatus.js';
 import { useIdeaboxStore } from './components/vision/useIdeaboxStore.js';
-import AgentBar from './components/cockpit/AgentBar.jsx';
 import ContextPanel from './components/cockpit/ContextPanel.jsx';
 import ContextItemDetail from './components/cockpit/ContextItemDetail.jsx';
 import { projectItemSelection } from './lib/projectItemSelection.js';
@@ -32,17 +32,12 @@ import NotificationBar, { notify } from './components/cockpit/NotificationBar.js
 import PairDeviceModal from './components/cockpit/PairDeviceModal.jsx';
 import OpsStrip from './components/cockpit/OpsStrip.jsx';
 import { HeaderControls } from './components/cockpit/HeaderOverflowMenu.jsx';
-import { HeaderCounters, AgentStatusPill } from './components/cockpit/HeaderStatus.jsx';
-import NotifyChip from './components/cockpit/notify/NotifyChip.jsx';
+import { AgentStatusPill } from './components/cockpit/HeaderStatus.jsx';
+import NotifyChip, { focusGateRow } from './components/cockpit/notify/NotifyChip.jsx';
+import { gateStateFor, isPendingGate } from './components/cockpit/notify/gatePublishers.js';
 import SecurityBanner from './components/cockpit/notify/SecurityBanner.jsx';
 
 // Pure state-logic modules
-import {
-  AGENT_BAR_STATES,
-  loadAgentBarState,
-  saveAgentBarState,
-  agentBarHeightClass,
-} from './components/cockpit/agentBarState.js';
 import {
   loadSidebarOpen,
   saveSidebarOpen,
@@ -62,13 +57,10 @@ import { useVisionStore } from './components/vision/useVisionStore.js';
 import { useShallow } from 'zustand/react/shallow';
 import AttentionQueueSidebar from './components/vision/AttentionQueueSidebar.jsx';
 import StatusBand from './components/vision/StatusBand.jsx';
-import DecisionTimelineStrip from './components/vision/DecisionTimelineStrip.jsx';
 import TreeView from './components/vision/TreeView.jsx';
+import RoadmapMapView from './components/roadmap/RoadmapMapView.jsx';
 import { primaryDocPath } from './components/vision/ContextFilesTab.jsx';
 import GraphView from './components/vision/GraphView.jsx';
-import GateView from './components/vision/GateView.jsx';
-import GateToast from './components/vision/GateToast.jsx';
-import ChallengeModal from './components/vision/ChallengeModal.jsx';
 import SettingsPanel from './components/vision/SettingsPanel.jsx';
 import PipelineView from './components/vision/PipelineView.jsx';
 import PipelineEditor from './components/vision/PipelineEditor.jsx';
@@ -90,14 +82,14 @@ import { closeProjectGraph, useProjectFocus, useProjectModel } from './lib/fleet
 import { projectsModeFor, selectProjectRow } from './lib/fleetProjects.js';
 import OpenLoopsPanel from './components/vision/OpenLoopsPanel.jsx';
 import { useDesignStore } from './components/vision/useDesignStore.js';
+import { runVisionMutation } from './components/vision/shared/visionMutation.js';
 import CommandPalette from './components/vision/shared/CommandPalette.jsx';
 import ItemFormDialog from './components/vision/shared/ItemFormDialog.jsx';
-import SettingsModal from './components/vision/shared/SettingsModal.jsx';
-import GateNotificationBar from './components/vision/shared/GateNotificationBar.jsx';
 import { computeBuildStateMap, computeAgentOverlay } from './components/vision/graphOpsOverlays.js';
 import { withComposeToken } from './lib/compose-api.js';
 import { wsFetch, getAuthMode } from './lib/wsFetch.js';
 import { openLocalFile } from './lib/openLocalFile.js';
+import { isSafeLocalPath } from './lib/entityParts.js';
 import { buildSubappHost, attentionSink, opsLaneOf } from './components/cockpit/subappHost.js';
 import { useGatePublishers } from './components/cockpit/notify/useNotifySources.js';
 import { createStratumDataClient } from './lib/clients/stratum.js';
@@ -255,7 +247,7 @@ function CockpitView({
   // data
   items, filteredItems, phaseFilteredItems, phaseFilteredGates,
   connections, filteredConnections, sessions, activeBuild, pipelineDraft,
-  buildHistory,
+  buildHistory, buildHistoryLoading, buildHistoryError,
   gates, settings, selectedPhase, selectedItemId,
   buildStateMap, agentOverlay, spawnedAgents, agentRelays,
   // graph filtering
@@ -271,12 +263,10 @@ function CockpitView({
   sessionState, agentActivity,
   // COMP-UX-9: Iteration progress
   iterationStates,
-  // COMP-COCKPIT-8: gate focus deep-link
-  focusedGateId, onFocusHandled,
   // COMP-WIKI-GATEVIEW-DOC-LINK-1: the one open-doc function (navigateToWiki), for a gate's artifact name
   onOpenFile,
   // COMP-COCKPIT-12: Sessions tab pane (agent sessions | fleet)
-  sessionsPane, onSessionsPaneChange,
+  sessionsPane, onSessionsPaneChange, focusedSessionId, onClearSessionFocus,
   // COMPOSE-WIKI-TAB-1: {workspace, frameBase} from useWikiTab
   wikiTab,
   // COMP-ROADMAP-DOC-LINKS-1: the doc the wiki opens on ({path}) and the double-click handler for tree rows and graph nodes
@@ -315,6 +305,8 @@ function CockpitView({
           agentActivity={agentActivity}
           iterationStates={iterationStates}
           buildHistory={buildHistory}
+          buildHistoryLoading={buildHistoryLoading}
+          buildHistoryError={buildHistoryError}
           agentErrors={agentErrors}
           untriagedIdeas={untriagedIdeas}
           cadenceAvailable={cadenceAvailable}
@@ -345,6 +337,9 @@ function CockpitView({
           focusActive={!!filterCode}
         />
       );
+    // COMP-ROADMAP-SCREEN-MAP-FINISH-1: the roadmap records map; the tracker List above is unchanged.
+    case 'roadmap-map':
+      return <RoadmapMapView />;
     case 'graph':
       if (projectFocus?.project) return <ProjectGraphView project={projectFocus.project} lane={projectFocus.lane} model={projectModel} onSelectItem={onProjectItemSelect} />;
       return (
@@ -390,29 +385,19 @@ function CockpitView({
           focusActive={!!filterCode}
           pane={sessionsPane}
           onPaneChange={onSessionsPaneChange}
+          focusedSessionId={focusedSessionId}
+          onClearSessionFocus={onClearSessionFocus}
         />
       );
     case 'build-history':
       return (
         <PastBuildsView
           builds={buildHistory}
+          loading={buildHistoryLoading}
+          error={buildHistoryError}
           items={items}
           onSelectItem={onSelect}
           featureFilter={filterCode}
-        />
-      );
-    case 'gates':
-      return (
-        <GateView
-          gates={phaseFilteredGates}
-          items={phaseFilteredItems}
-          onResolve={onResolveGate}
-          onSelect={onSelect}
-          featureCode={filterCode}
-          focusActive={!!filterCode}
-          focusedGateId={focusedGateId}
-          onFocusHandled={onFocusHandled}
-          onOpenFile={onOpenFile}
         />
       );
     case 'validate':
@@ -524,9 +509,6 @@ function AppInner() {
     [opsAvail, stratumAvail, cadenceAvail, wikiTab.availability],
   );
 
-  // Agent bar
-  const [agentBarState, setAgentBarStateRaw] = useState(loadAgentBarState);
-
   // Sidebar / context panel visibility
   const [sidebarOpen, setSidebarOpen] = useState(() => loadSidebarOpen(window.innerWidth < PHONE_BELOW_PX));
   const [contextOpen, setContextOpen] = useState(loadContextOpen);
@@ -548,28 +530,29 @@ function AppInner() {
 
   // ── Vision store (absorbed from VisionTracker) ──────────────────────────
   const {
-    items, connections, connected, uiCommand, clearUICommand, recentChanges,
+    items, connections, connected, recentChanges,
     createItem, updateItem, deleteItem, createConnection, deleteConnection,
     agentActivity, agentErrors, spawnedAgents, agentRelays, sessionState, registerSnapshotProvider,
-    gates, gateEvent, resolveGate,
+    gates, resolveGate, snapshotWorkspace,
     settings, updateSettings, resetSettings,
     activeBuild, setActiveBuild, pipelineDraft,
     sessions, iterationStates,
-    buildHistory, fetchBuildHistory,
+    buildHistory, buildHistoryLoading, buildHistoryError, fetchBuildHistory,
     selectedPhase, setSelectedPhase,
     statusSnapshots, setStatusSnapshot,
   } = useVisionStore(useShallow(s => ({
     items: s.items, connections: s.connections, connected: s.connected,
-    uiCommand: s.uiCommand, clearUICommand: s.clearUICommand, recentChanges: s.recentChanges,
+    recentChanges: s.recentChanges,
     createItem: s.createItem, updateItem: s.updateItem, deleteItem: s.deleteItem,
     createConnection: s.createConnection, deleteConnection: s.deleteConnection,
     agentActivity: s.agentActivity, agentErrors: s.agentErrors, spawnedAgents: s.spawnedAgents, agentRelays: s.agentRelays,
     sessionState: s.sessionState, registerSnapshotProvider: s.registerSnapshotProvider,
-    gates: s.gates, gateEvent: s.gateEvent, resolveGate: s.resolveGate,
+    gates: s.gates, resolveGate: s.resolveGate, snapshotWorkspace: s.snapshotWorkspace,
     settings: s.settings, updateSettings: s.updateSettings, resetSettings: s.resetSettings,
     activeBuild: s.activeBuild, setActiveBuild: s.setActiveBuild, pipelineDraft: s.pipelineDraft,
     sessions: s.sessions, iterationStates: s.iterationStates,
-    buildHistory: s.buildHistory, fetchBuildHistory: s.fetchBuildHistory,
+    buildHistory: s.buildHistory, buildHistoryLoading: s.buildHistoryLoading,
+    buildHistoryError: s.buildHistoryError, fetchBuildHistory: s.fetchBuildHistory,
     selectedPhase: s.selectedPhase, setSelectedPhase: s.setSelectedPhase,
     statusSnapshots: s.statusSnapshots, setStatusSnapshot: s.setStatusSnapshot,
   })));
@@ -669,7 +652,6 @@ function AppInner() {
     });
   }, []);
 
-  const [challengeItemId, setChallengeItemId] = useState(null);
   const [paletteOpen, setPaletteOpen] = useState(false);
   // COMP-COCKPIT-RULE-DEFAULT-1: the view another tab last left open, read when ⌘K opens (localStorage is shared, so it is live).
   const [backTo, setBackTo] = useState(null);
@@ -688,7 +670,6 @@ function AppInner() {
   const [createOpen, setCreateOpen] = useState(false);
   // COMP-COCKPIT-5: preselected type for the create dialog (empty-state CTA → 'feature').
   const [createInitialType, setCreateInitialType] = useState('task');
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const [pairDeviceOpen, setPairDeviceOpen] = useState(false);
   const phoneHeader = usePhoneLayout();
   const [launchOpen, setLaunchOpen] = useState(false);       // PARITY-2: launch popover
@@ -758,13 +739,12 @@ function AppInner() {
   }, [projectRoot, handleProjectSwitch]);
 
   // ── Derived flags ───────────────────────────────────────────────────────
-  const isMaximized = agentBarState === AGENT_BAR_STATES.MAXIMIZED;
   // COMP-COCKPIT-FLEET-PROJECTS-2: the left bar's PROJECTS rows switch the project here, pick a Process lane elsewhere.
   const projectsMode = projectsModeFor(locateView(activeView)?.room);
 
   // ── Navigation ──────────────────────────────────────────────────────────
   // activeView is the flat leaf view key; the rooms and sub-tabs are derived from it
-  // (`locateView`). An unknown key is ignored with one WARNING (server `visionUI` commands,
+  // (`locateView`). An unknown key is ignored with one WARNING (stored navigation, deep links,
   // EntityLink), never a "View not found" page.
   const handleViewChange = useCallback((requested) => {
     const view = canonicalView(requested); // a retired key (`docs`) goes to its replacement
@@ -869,23 +849,11 @@ function AppInner() {
     }
   }, [activeView, availability, handleViewChange]);
 
-  // ── UI commands from server ─────────────────────────────────────────────
-  useEffect(() => {
-    if (!uiCommand) return;
-    if (uiCommand.view) handleViewChange(uiCommand.view);
-    if (uiCommand.phase !== undefined) setSelectedPhase(uiCommand.phase);
-    if (uiCommand.select !== undefined) handleSelect(uiCommand.select);
-    clearUICommand();
-  }, [uiCommand, clearUICommand]); // eslint-disable-line react-hooks/exhaustive-deps
-
   // ── Keyboard shortcuts ──────────────────────────────────────────────────
   useEffect(() => {
-    const isInputFocused = () =>
-      ['INPUT', 'TEXTAREA', 'SELECT'].includes(document.activeElement?.tagName);
     const handler = (e) => {
       if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); setPaletteOpen(v => !v); }
       if ((e.metaKey || e.ctrlKey) && e.key === 'n') { e.preventDefault(); setCreateOpen(true); }
-      if (e.key === ',' && !e.metaKey && !e.ctrlKey && !isInputFocused()) { setSettingsOpen(true); }
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
@@ -896,10 +864,7 @@ function AppInner() {
     let result = items;
     if (selectedPhase) result = result.filter(i => i.phase === selectedPhase);
     if (selectedTrack) {
-      result = result.filter(i => {
-        const match = (i.description || '').match(/Track:\s*(\w+)/i);
-        return match && match[1].toLowerCase() === selectedTrack;
-      });
+      result = result.filter(i => itemTrack(i) === selectedTrack);
     }
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
@@ -996,6 +961,10 @@ function AppInner() {
   // COMP-COCKPIT-12: a Fleet pill opens the Sessions tab on its Fleet pane.
   // COMP-COCKPIT-URL-SYNC-1: a `?pane=` on a sessions link opens that pane.
   const [sessionsPane, setSessionsPane] = useState(() => { const u = parseUrl(window.location.search, '', null); return u.view === 'sessions' ? (u.pane ?? 'fleet') : 'fleet'; }); // COMP-COCKPIT-RULE-DEFAULT-1: open on the populated pane
+  const [focusedSessionId, setFocusedSessionId] = useState(null);
+  useEffect(() => {
+    if (activeView !== 'sessions' || sessionsPane !== 'sessions') setFocusedSessionId(null);
+  }, [activeView, sessionsPane]);
   const handleOpenFleet = useCallback(() => {
     setSessionsPane('fleet');
     handleViewChange('sessions');
@@ -1033,10 +1002,8 @@ function AppInner() {
   const handleOpsSelectFeature = useCallback((featureCode) => {
     if (!featureCode) return;
     const item = items.find(i =>
-      i.lifecycle?.featureCode === featureCode ||
-      i.featureCode === featureCode ||
-      i.feature_code === featureCode ||
-      i.title?.includes(featureCode)
+      // COMP-UI-AUDIT-FIXES-1 (row 24): stored code only, no title substring match.
+      itemFeatureCode(i) === featureCode
     );
     if (item) handleSelect(item.id);
   }, [items, handleSelect]);
@@ -1045,11 +1012,14 @@ function AppInner() {
   useEffect(() => {
     const handler = (e) => {
       const { featureCode } = e.detail || {};
-      if (featureCode) handleOpsSelectFeature(featureCode);
+      if (!featureCode) return;
+      // COMP-PLAN-LOOK-1 fix r1: an event asks to OPEN the entry, so it selects idempotently (handleSelect toggles off).
+      const item = items.find((i) => itemFeatureCode(i) === featureCode);
+      if (item) { setSelectedItemId(item.id); onContextSelect({ type: 'item', id: item.id }); }
     };
     window.addEventListener('compose:select-feature', handler);
     return () => window.removeEventListener('compose:select-feature', handler);
-  }, [handleOpsSelectFeature]);
+  }, [items, onContextSelect]);
 
   // COMP-OBS-LOOPS — REST callbacks for the right panel.
   // The panel calls these; server broadcasts `openLoopsUpdate` which the WS
@@ -1121,12 +1091,16 @@ function AppInner() {
   }, [activeView]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ── COMP-COCKPIT-3: refresh past-builds history when the view opens (and on Home) ──────
+  // COMP-UI-GATES-IN-DRAWER-1 (#13): the alert drawer leaves out gates older than the last build, so the history is read once
+  // at load too (the Compose gate publisher reads it from the store).
+  // Fix r1 (H2): re-read per project, so the gate cutoff never uses the previous project's history.
+  useEffect(() => { fetchBuildHistory(); }, [fetchBuildHistory, composeWorkspace?.id]);
   useEffect(() => {
     // COMP-AUDIT-18: Home shows "Recent builds" too.
     if (activeView === 'build-history' || activeView === 'dashboard') {
       fetchBuildHistory();
     }
-  }, [activeView, fetchBuildHistory]);
+  }, [activeView, projectRoot, fetchBuildHistory]);
 
   // ── Callbacks ───────────────────────────────────────────────────────────
   const toggleTheme = useCallback(() => {
@@ -1153,11 +1127,6 @@ function AppInner() {
     localStorage.setItem(FONT_SIZE_KEY, DEFAULT_FONT_SIZE);
   }, []);
 
-  const setAgentBarState = useCallback((next) => {
-    setAgentBarStateRaw(next);
-    saveAgentBarState(next);
-  }, []);
-
   const toggleSidebar = useCallback(() => {
     setSidebarOpen(v => {
       saveSidebarOpen(!v);
@@ -1180,15 +1149,15 @@ function AppInner() {
 
   const handleCreate = useCallback(async () => {
     const phase = selectedPhase || 'vision';
-    const result = await createItem({
+    const result = await runVisionMutation('Create item', () => createItem({
       type: 'task',
       title: 'New item',
       description: '',
       status: 'planned',
       confidence: 0,
       phase,
-    });
-    if (result && result.id) {
+    }));
+    if (result?.id) {
       handleSelect(result.id);
     }
   }, [createItem, selectedPhase]);
@@ -1201,8 +1170,6 @@ function AppInner() {
   // pre-filtered data, so they cannot distinguish "empty project" from
   // "filters exclude everything" locally. Computed from raw store items.
   const isEmptyProject = items.length === 0;
-  // COMP-AUDIT-17: the Review room carries the pending-gates badge (the old tab badge was keyed to a tab that no longer exists).
-  const pendingGateCount = useMemo(() => gates.filter(g => g.status === 'pending').length, [gates]);
 
   const handleDelete = useCallback(async (id) => {
     const result = await deleteItem(id);
@@ -1213,33 +1180,33 @@ function AppInner() {
     }
   }, [deleteItem, selectedItemId, onContextSelect]);
 
-  const handleOpenGate = useCallback((gateId) => {
-    const gate = gates.find(g => g.id === gateId);
-    if (!gate) return;
-    setSelectedItemId(gate.itemId);
-    onContextSelect({ type: 'item', id: gate.itemId });
-  }, [gates, onContextSelect]);
-
-  // COMP-COCKPIT-8: true jump-to-gate navigation (distinct from handleOpenGate,
-  // which only selects the owning item in the context panel).
-  const [focusedGateId, setFocusedGateId] = useState(null);
-
-  const openGate = useCallback((gateId) => {
-    const gate = gates.find(g => g.id === gateId);
-    if (!gate) {
-      // Gate is gone — no itemId is derivable from a missing gate, so do
-      // nothing rather than corrupt the selection state.
-      return;
+  // Fix r1 (M5): a gate with no owning item (the create route accepts `itemId: null`) has no item to select; a pending one
+  // focuses its own alert drawer row instead (`focusGateRow`), and a decided one answers false so callers keep their own
+  // fallback (Stratum's Gates pane). Returns whether the jump was handled.
+  // Fix r2 (H1): a jump that names its project (the drawer row's Open) opens nothing unless the store's records are that
+  // project's (`snapshotWorkspace`, named by the server's snapshot): mid-switch the store can still hold the previous
+  // project's item and gate under the same id. The item panel's own decision then goes through the store's resolve,
+  // which refuses records that are not the open project's (useVisionStore.js `resolveGate`).
+  const handleOpenGate = useCallback((gateId, { workspaceId } = {}) => {
+    if (workspaceId !== undefined && (!workspaceId || workspaceId !== snapshotWorkspace)) {
+      console.warn(`[gates] Open of ${gateId} for project ${workspaceId ?? '(none)'} ignored: the loaded records are ${snapshotWorkspace ?? 'not placed yet'}`);
+      return false;
     }
-    // Clear the phase filter: phaseFilteredGates would hide a gate whose owning item is
-    // outside the selected phase. The feature focus stays: GateView always includes the
-    // jumped-to gate (focusedGateId) even when the focus would hide it (COMP-AUDIT-17).
-    setSelectedPhase(null);
-    setFocusedGateId(gateId);
-    handleViewChange('gates');
-  }, [gates, setSelectedPhase, handleViewChange]);
+    const gate = gates.find(g => g.id === gateId);
+    if (!gate) return false;
+    if (gate.itemId) {
+      setSelectedItemId(gate.itemId);
+      onContextSelect({ type: 'item', id: gate.itemId });
+      return true;
+    }
+    if (isPendingGate(gate)) { focusGateRow(gate.id); return true; }
+    return false;
+  }, [gates, onContextSelect, snapshotWorkspace]);
 
-  const handleGateFocusHandled = useCallback(() => setFocusedGateId(null), []);
+  // COMP-UI-GATES-IN-DRAWER-1 (#62): Review > Gates is gone; a gate is resolved in the alert drawer. Jumping to a gate
+  // (EntityLink, a timeline event, a Stratum flow gate, the drawer row's Open) selects its item, whose detail panel shows the
+  // gate banner with the same Approve / Revise / Kill. A gate that is gone does nothing (no item is derivable from it).
+  const openGate = handleOpenGate;
 
   // COMP-COCKPIT-8: jump to a feature's vision item by feature code.
   const openFeature = useCallback((code) => {
@@ -1269,6 +1236,9 @@ function AppInner() {
       case 'session': return typeof id === 'string' && id.length > 0;
       // a repo doc opens in the Wiki tab: with no Wiki tab (no wiki package built in, or its server off) the path stays text
       case 'file': return typeof id === 'string' && id.length > 0 && wikiTab.availability !== 'no';
+      // COMP-PLAN-LOOK-1 fix r2: an absolute home-dir path opens on the Mac through `openLocalFile` (no room needed); without this
+      // case every localfile link (inbox, roadmap map, Live work records) fell to `default` and rendered as text.
+      case 'localfile': return isSafeLocalPath(id);
       default: return false;
     }
   }, [gates, items, wikiTab.availability, cadenceAvail, stratumAvail]);
@@ -1277,12 +1247,12 @@ function AppInner() {
   const [wikiDoc, setWikiDoc] = useState(null);
   // COMP-UI-LINKS-3: every caller (roadmap file buttons, gate artifacts, row and node double-clicks) goes through `canNavigate('file')`:
   // with no Wiki tab the click does nothing here (the controls render as text with the reason) rather than switching to a room that bounces to Day.
-  const navigateToWiki = useCallback((path) => {
+  const navigateToWiki = useCallback((path, options) => {
     if (!canNavigate('file', typeof path === 'string' && path ? path : 'wiki')) {
       notify(wikiUnavailableMessage(typeof path === 'string' ? path : null), 'warn'); // COMP-UI-LINKS-4: a refused doc request always says why
       return;
     }
-    setWikiDoc(typeof path === 'string' && path ? { path } : null);
+    setWikiDoc(typeof path === 'string' && path ? { path, ledgerCitation: options?.ledgerCitation === true } : null);
     handleViewChange('wiki');
   }, [handleViewChange, canNavigate]);
   // COMP-UI-LINKS-4: a doc asked for while the Wiki was still being checked, abandoned because the check came back `no` (the view
@@ -1307,9 +1277,15 @@ function AppInner() {
     const match = gates.filter((g) => g.flowId === runId && (!stepId || g.stepId === stepId));
     const gate = match.find((g) => g.status === 'pending') ?? match[match.length - 1];
     if (!gate) return false;
-    openGate(gate.id);
-    return true;
+    return openGate(gate.id);
   }, [gates, openGate]);
+
+  // COMP-UI-GATES-IN-DRAWER-1: a gate by id for the drawer's gate controls (its artifact snapshot).
+  // Fix r1 (H1): one answer for the drawer: may this row's gate be decided here, now (gatePublishers.js `gateStateFor`).
+  // Fix r2 (H1): `recordsWorkspace` is whose records the store holds; a row is decided only when it, the open workspace
+  // and the row's own agree.
+  const gateOf = useCallback((id, scope) => gateStateFor({ gates, gateId: id, scope, workspaceId: composeWorkspace?.id ?? null, connected, recordsWorkspace: snapshotWorkspace }),
+    [gates, composeWorkspace?.id, connected, snapshotWorkspace]);
 
   // COMP-COCKPIT-8: navigation context value consumed by EntityLink.
   const navigationValue = useMemo(() => ({
@@ -1322,7 +1298,9 @@ function AppInner() {
     openFlowGate,
     openFile: navigateToWiki,
     openLocalFile, // COMP-INBOX-LOCAL-FILE-LINKS-1: an absolute home-dir path opens on the Mac (POST /api/fleet/open-path)
-  }), [handleSelect, openGate, handleViewChange, openFeature, canNavigate, openRoom, openFlowGate, navigateToWiki]);
+    resolveGate, // COMP-UI-GATES-IN-DRAWER-1: the alert drawer's Approve / Revise / Kill (the store's one resolve request)
+    gateOf,
+  }), [handleSelect, openGate, handleViewChange, openFeature, canNavigate, openRoom, openFlowGate, navigateToWiki, resolveGate, gateOf]);
 
   const handleCreateConnection = useCallback(async (data) => {
     return createConnection(data);
@@ -1349,17 +1327,16 @@ function AppInner() {
   const ensureItemVisible = useCallback((itemId) => {
     const item = items.find(i => i.id === itemId);
     if (!item) return;
-    const trackMatch = (item.description || '').match(/Track:\s*(\w+)/i);
-    const itemTrack = trackMatch ? trackMatch[1].toLowerCase() : null;
+    const trackOfItem = itemTrack(item);
     // If selectedTrack is filtering out this item, clear it
-    if (selectedTrack && itemTrack && selectedTrack !== itemTrack) {
+    if (selectedTrack && trackOfItem && selectedTrack !== trackOfItem) {
       setSelectedTrack(null);
     }
     // If visibleTracks is set and doesn't include this item's track, add it
-    if (itemTrack && visibleTracks && !visibleTracks.has(itemTrack)) {
+    if (trackOfItem && visibleTracks && !visibleTracks.has(trackOfItem)) {
       setVisibleTracks(prev => {
         const next = new Set(prev);
-        next.add(itemTrack);
+        next.add(trackOfItem);
         return next;
       });
     }
@@ -1435,7 +1412,6 @@ function AppInner() {
               availability={availability}
               onViewChange={handleViewChange}
               lastByRoom={lastByRoom.current}
-              badges={{ review: pendingGateCount }}
               focusedFeature={focusedFeature}
               onClearFocus={() => dispatchFocus({ type: 'clear' })}
               onOpenPalette={() => setPaletteOpen(v => !v)}
@@ -1476,7 +1452,7 @@ function AppInner() {
           className="h-6 flex items-center justify-end gap-4 px-3 shrink-0"
           style={{ borderBottom: '1px solid hsl(var(--border))' }}
         >
-          <HeaderCounters items={items} gates={gates} />
+          {/* COMP-UI-DROP-FIRST-1 item 1: the "Compose: N items" counters are gone (Compose's own roadmap, a count the Roadmap filters show). */}
           <AgentStatusPill />
           <NotifyChip onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={activeView === 'day'} />
         </div>
@@ -1487,7 +1463,6 @@ function AppInner() {
           activeView={activeView}
           availability={availability}
           lastByRoom={lastByRoom.current}
-          badges={{ review: pendingGateCount }}
           onViewChange={handleViewChange}
           selector={<ProjectSwitchPopover brand={false} projectName={projectName} projectRoot={projectRoot} onSwitch={handleProjectSwitch} />}
         />
@@ -1499,7 +1474,6 @@ function AppInner() {
         <div className="flex-1 min-h-0 flex flex-col">
 
           {/* Normal horizontal layout — hidden when agent bar maximized */}
-          {!isMaximized && (
             <div className="flex-1 min-h-0 flex overflow-hidden">
 
               {/* Sidebar toggle + AttentionQueueSidebar */}
@@ -1593,10 +1567,7 @@ function AppInner() {
                   source={featureCtx.source}
                   snapshot={activeFeatureCode ? (statusSnapshots?.[activeFeatureCode] ?? null) : null}
                 />
-                {/* Wave 6 region ② — Decision Timeline strip (72px sticky, top: 32px) */}
-                {activeFeatureCode && (
-                  <DecisionTimelineStrip currentFeatureCode={activeFeatureCode} />
-                )}
+                {/* COMP-UI-DROP-FIRST-1 item 3 (audit #27): the decision timeline strip is gone; it was never given events, so it never drew. */}
                 <div className="flex-1 min-h-0 flex flex-col">
                   <RoomPaneSwitcher activeView={activeView} availability={availability} onViewChange={handleViewChange} />
                   <PanelErrorBoundary>
@@ -1611,6 +1582,8 @@ function AppInner() {
                       filteredConnections={filteredConnections}
                       sessions={sessions}
                       buildHistory={buildHistory}
+                      buildHistoryLoading={buildHistoryLoading}
+                      buildHistoryError={buildHistoryError}
                       activeBuild={activeBuild}
                       pipelineDraft={pipelineDraft}
                       gates={gates}
@@ -1643,16 +1616,16 @@ function AppInner() {
                       filterCode={filterCode}
                       sessionsPane={sessionsPane}
                       onSessionsPaneChange={setSessionsPane}
+                      focusedSessionId={focusedSessionId}
+                      onClearSessionFocus={() => setFocusedSessionId(null)}
                       sessionState={sessionState}
                       agentActivity={agentActivity}
                       iterationStates={iterationStates}
-                      focusedGateId={focusedGateId}
                       wikiTab={wikiTab}
                       wikiDoc={wikiDoc}
                       wikiPane={wikiPane}
                       onWikiPaneChange={setWikiPane}
                       onOpenDoc={openItemDoc}
-                      onFocusHandled={handleGateFocusHandled}
                       onOpenFile={navigateToWiki}
                       agentErrors={agentErrors}
                       onStopAgent={handleStopAgent}
@@ -1672,10 +1645,11 @@ function AppInner() {
                 </div>
               </main>
 
-              {/* Context panel */}
+              {/* Context panel. COMP-UI-DROP-FIRST-1 (audit #25, note N4): open only with a selection, so an empty "Select an
+                  item" column never shows (at 390 px it covered the whole Day page). */}
               <PanelErrorBoundary>
                 <ContextPanel
-                  isOpen={contextOpen}
+                  isOpen={contextOpen && Boolean(contextSelection)}
                   onToggle={toggleContext}
                   widthPx={contextWidthPx}
                   onResizePx={handleContextResizePx}
@@ -1692,7 +1666,10 @@ function AppInner() {
                         if (related) { handleProjectItemSelect({ item: related, items: ext.items, connections: ext.connections }); return; }
                         setContextSelection({ type: 'item', id }); setSelectedItemId(id);
                       }}
-                      onClose={() => { setContextSelection(null); setSelectedItemId(null); }}
+                      onClose={(deletedId) => {
+                        setContextSelection(current => !deletedId || (current?.type === 'item' && current.id === deletedId) ? null : current);
+                        setSelectedItemId(current => !deletedId || current === deletedId ? null : current);
+                      }}
                       onOpenFile={navigateToWiki}
                       onViewInGraph={handleViewInGraph}
                       onViewInTree={handleViewInTree}
@@ -1728,7 +1705,6 @@ function AppInner() {
                 </PanelErrorBoundary>
               )}
             </div>
-          )}
 
           {/* ============================================================== */}
           {/* OPS STRIP (COMP-UX-1d)                                           */}
@@ -1737,22 +1713,7 @@ function AppInner() {
           <OpsStrip activeView={activeView} onSelectFeature={handleOpsSelectFeature} onOpenFleet={handleOpenFleet} onOpenHome={() => handleViewChange('dashboard')} />
           </PanelErrorBoundary>
 
-          {/* ============================================================== */}
-          {/* AGENT BAR                                                        */}
-          {/* ============================================================== */}
-          <PanelErrorBoundary zone="agent bar">
-          <div
-            className={[
-              'shrink-0 flex flex-col overflow-hidden',
-              isMaximized ? 'flex-1 min-h-0' : agentBarHeightClass(agentBarState),
-            ].join(' ')}
-          >
-            <AgentBar
-              barState={agentBarState}
-              onStateChange={setAgentBarState}
-            />
-          </div>
-          </PanelErrorBoundary>
+          {/* COMP-UI-DROP-FIRST-1 item 3 (audit #30): the agent bar ("Message Claude...") is gone; it sat idle (no Compose-run sessions). */}
         </div>
 
         {/* ================================================================ */}
@@ -1762,34 +1723,11 @@ function AppInner() {
         <NotificationBar />
         </PanelErrorBoundary>
 
-        {/* ================================================================ */}
-        {/* GATE NOTIFICATION + MODALS                                         */}
-        {/* ================================================================ */}
-        <PanelErrorBoundary zone="gate notifications">
-        <GateNotificationBar onOpenGate={handleOpenGate} />
-        </PanelErrorBoundary>
+        {/* COMP-UI-DROP-FIRST-1 item 4 (audit #32, #33): no gate notification bar and no gate toast; gates wait in the alert
+            drawer (the header chip), the one alert list. */}
 
-        <PanelErrorBoundary zone="challenge modal">
-        {challengeItemId && (() => {
-          const challengeItem = items.find(i => i.id === challengeItemId);
-          if (!challengeItem) return null;
-          return (
-            <ChallengeModal
-              item={challengeItem}
-              items={items}
-              connections={connections}
-              onUpdate={handleUpdate}
-              onClose={() => setChallengeItemId(null)}
-            />
-          );
-        })()}
-        </PanelErrorBoundary>
-
-        <GateToast
-          event={gateEvent}
-          items={items}
-          onNavigate={() => handleViewChange('gates')}
-        />
+        {/* COMP-UI-DROP-FIRST-1 item 3 (audit #34): the shell's challenge dialog is gone; nothing ever opened it. The item
+            panel keeps its own (ContextItemDetail). */}
 
         <PanelErrorBoundary zone="command palette">
         <CommandPalette
@@ -1797,6 +1735,12 @@ function AppInner() {
           onClose={() => setPaletteOpen(false)}
           onSelectItem={(id) => { handleSelect(id); setPaletteOpen(false); }}
           onSelectGate={(gateId) => { handleOpenGate(gateId); setPaletteOpen(false); }}
+          onSelectSession={(id) => {
+            setFocusedSessionId(id);
+            setSessionsPane('sessions');
+            handleViewChange('sessions');
+            setPaletteOpen(false);
+          }}
           backTo={backTo}
           onBackTo={() => { handleViewChange(backTo.view); setPaletteOpen(false); }}
         />
@@ -1810,14 +1754,7 @@ function AppInner() {
         />
         </PanelErrorBoundary>
 
-        <PanelErrorBoundary zone="settings">
-        <SettingsModal
-          open={settingsOpen}
-          onClose={() => setSettingsOpen(false)}
-          settings={settings}
-          onSettingsChange={updateSettings}
-        />
-        </PanelErrorBoundary>
+        {/* COMP-UI-DROP-FIRST-1 item 3 (audit #35): no settings dialog on the "," key; the Settings page is the one place. */}
 
         <PairDeviceModal
           open={pairDeviceOpen}

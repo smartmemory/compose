@@ -1,7 +1,6 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react';
+import React, { useEffect, useState, useRef } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
-import { ArrowDownToLine } from 'lucide-react';
 import VisionTracker from './vision/VisionTracker.jsx';
 import ProductGraph from './ProductGraph.jsx';
 import { wsFetch } from '../lib/wsFetch.js';
@@ -10,7 +9,7 @@ import { filesWsUrl } from '../lib/wsUrl.js';
 /*
  * PopoutView — renders a single tab's content in a standalone browser window.
  * Detected via ?popout=<path> query param. No terminal, no tab bar.
- * Thin title bar with pop-in button to dock back into main canvas.
+ * Thin title bar identifying the file or surface.
  * Communicates with the main window via BroadcastChannel.
  */
 
@@ -26,7 +25,7 @@ function displayName(path) {
   return parts.length > 1 ? parts.slice(-2).join('/') : parts[parts.length - 1];
 }
 
-function PopoutBar({ path, onDock }) {
+function PopoutBar({ path }) {
   return (
     <div
       className="flex items-center justify-between px-3 shrink-0"
@@ -39,20 +38,6 @@ function PopoutBar({ path, onDock }) {
       <span className="text-[11px] text-muted-foreground truncate">
         {displayName(path)}
       </span>
-      <button
-        onClick={onDock}
-        className="flex items-center gap-1 px-2 py-0.5 rounded text-[10px] uppercase tracking-wider"
-        style={{
-          color: 'hsl(var(--primary))',
-          background: 'none',
-          border: 'none',
-          cursor: 'pointer',
-        }}
-        title="Pop back into main window"
-      >
-        <ArrowDownToLine style={{ width: 11, height: 11 }} />
-        pop in
-      </button>
     </div>
   );
 }
@@ -60,7 +45,6 @@ function PopoutBar({ path, onDock }) {
 export default function PopoutView({ path }) {
   const [content, setContent] = useState(null);
   const [loading, setLoading] = useState(true);
-  const channelRef = useRef(null);
   const wsRef = useRef(null);
 
   // Determine renderer type
@@ -74,10 +58,9 @@ export default function PopoutView({ path }) {
     document.title = displayName(path) + ' — Compose';
   }, [path]);
 
-  // BroadcastChannel: announce mount/unmount, listen for dock-back
+  // BroadcastChannel: announce mount and unmount
   useEffect(() => {
     const channel = new BroadcastChannel(CHANNEL_NAME);
-    channelRef.current = channel;
     channel.postMessage({ type: 'popout-mounted', path });
 
     const handleBeforeUnload = () => {
@@ -90,12 +73,6 @@ export default function PopoutView({ path }) {
       channel.close();
       window.removeEventListener('beforeunload', handleBeforeUnload);
     };
-  }, [path]);
-
-  // Pop-in: tell main window to dock, then close this window
-  const handleDock = useCallback(() => {
-    channelRef.current?.postMessage({ type: 'popout-dock', path });
-    window.close();
   }, [path]);
 
   // Fetch initial content for file-based tabs
@@ -144,7 +121,7 @@ export default function PopoutView({ path }) {
   if (rendererType === 'vision') {
     return (
       <div className="h-screen w-screen flex flex-col bg-background">
-        <PopoutBar path={path} onDock={handleDock} />
+        <PopoutBar path={path} />
         <div className="flex-1 min-h-0">
           <VisionTracker />
         </div>
@@ -155,7 +132,7 @@ export default function PopoutView({ path }) {
   if (rendererType === 'graph') {
     return (
       <div className="h-screen w-screen flex flex-col bg-background">
-        <PopoutBar path={path} onDock={handleDock} />
+        <PopoutBar path={path} />
         <div className="flex-1 min-h-0">
           <ProductGraph />
         </div>
@@ -166,7 +143,7 @@ export default function PopoutView({ path }) {
   if (rendererType === 'html') {
     return (
       <div className="h-screen w-screen flex flex-col bg-background">
-        <PopoutBar path={path} onDock={handleDock} />
+        <PopoutBar path={path} />
         <div className="flex-1 min-h-0">
           <iframe
             srcDoc={content}
@@ -182,7 +159,7 @@ export default function PopoutView({ path }) {
   // Markdown
   return (
     <div className="h-screen w-screen flex flex-col bg-background">
-      <PopoutBar path={path} onDock={handleDock} />
+      <PopoutBar path={path} />
       <div className="flex-1 overflow-y-auto px-8 py-6">
         <div className="canvas-markdown max-w-4xl mx-auto">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>

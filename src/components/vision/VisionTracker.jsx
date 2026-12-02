@@ -9,7 +9,6 @@ import { useVisionStore } from './useVisionStore.js';
 import AttentionQueueSidebar from './AttentionQueueSidebar.jsx';
 import TreeView from './TreeView.jsx';
 import GraphView from './GraphView.jsx';
-import GateView from './GateView.jsx';
 import GateToast from './GateToast.jsx';
 
 import ChallengeModal from './ChallengeModal.jsx';
@@ -19,6 +18,7 @@ import SessionsView from './SessionsView.jsx';
 import CommandPalette      from './shared/CommandPalette.jsx';
 import ItemFormDialog      from './shared/ItemFormDialog.jsx';
 import SettingsModal       from './shared/SettingsModal.jsx';
+import NotificationBar from '../cockpit/NotificationBar.jsx';
 import GateNotificationBar from './shared/GateNotificationBar.jsx';
 import DecisionTimelineStrip from './DecisionTimelineStrip.jsx';
 import StatusBand from './StatusBand.jsx';
@@ -27,7 +27,7 @@ import { popoutView } from './popoutViews.js';
 
 export default function VisionTracker({ onContextSelect, sidebarOpen = true, onToggleSidebar }) {
   const {
-    items, connections, connected, uiCommand, clearUICommand, recentChanges,
+    items, connections, connected, recentChanges,
     createItem, updateItem, deleteItem, createConnection, deleteConnection,
     agentActivity, agentErrors, sessionState, registerSnapshotProvider,
     gates, gateEvent, resolveGate,
@@ -47,6 +47,11 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
   const [selectedItemId, setSelectedItemId] = useState(() => sessionStorage.getItem('vision-selectedItemId') || null);
   const hadSessionView = useRef(!!sessionStorage.getItem('vision-activeView'));
   const [activeView, setActiveView] = useState(() => popoutView(sessionStorage.getItem('vision-activeView')));
+  const [sessionsPane, setSessionsPane] = useState('sessions');
+  const [focusedSessionId, setFocusedSessionId] = useState(null);
+  useEffect(() => {
+    if (activeView !== 'sessions' || sessionsPane !== 'sessions') setFocusedSessionId(null);
+  }, [activeView, sessionsPane]);
   // selectedPhase is now global in useVisionStore — persisted there automatically
   const [searchQuery, setSearchQuery] = useState('');
   const [challengeItemId, setChallengeItemId] = useState(null);
@@ -71,14 +76,6 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
     }
   }, [settings]);
 
-  // UI commands from server
-  useEffect(() => {
-    if (!uiCommand) return;
-    if (uiCommand.view) setActiveView(popoutView(uiCommand.view));
-    if (uiCommand.phase !== undefined) setSelectedPhase(uiCommand.phase);
-    if (uiCommand.select !== undefined) setSelectedItemId(uiCommand.select);
-    clearUICommand();
-  }, [uiCommand, clearUICommand]);
 
   // COMP-UI-5: Global keyboard shortcuts (Cmd+K, Cmd+N, comma)
   useEffect(() => {
@@ -111,16 +108,6 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
     if (!selectedPhase) return items;
     return items.filter(i => i.phase === selectedPhase);
   }, [items, selectedPhase]);
-
-  const phaseFilteredItemIds = useMemo(
-    () => new Set(phaseFilteredItems.map(i => i.id)),
-    [phaseFilteredItems],
-  );
-
-  const phaseFilteredGates = useMemo(() => {
-    if (!selectedPhase) return gates;
-    return gates.filter(g => phaseFilteredItemIds.has(g.itemId));
-  }, [gates, phaseFilteredItemIds, selectedPhase]);
 
   // Filter connections to match filtered items
   const filteredConnections = useMemo(() => {
@@ -320,14 +307,10 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
             sessions={sessions}
             items={items}
             onSelectItem={handleSelect}
-          />
-        )}
-        {activeView === 'gates' && (
-          <GateView
-            gates={phaseFilteredGates}
-            items={phaseFilteredItems}
-            onResolve={resolveGate}
-            onSelect={handleSelect}
+            pane={sessionsPane}
+            onPaneChange={setSessionsPane}
+            focusedSessionId={focusedSessionId}
+            onClearSessionFocus={() => setFocusedSessionId(null)}
           />
         )}
         {activeView === 'settings' && (
@@ -337,6 +320,7 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
             onReset={resetSettings}
           />
         )}
+        <NotificationBar />
       </div>
 
       {/* COMP-UI-5: Gate notification bar — persistent bottom bar above detail panel */}
@@ -358,10 +342,11 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
           />
         );
       })()}
+      {/* Fix r1 (L2): the Gates view is retired; the toast opens the gate's item. */}
       <GateToast
         event={gateEvent}
         items={items}
-        onNavigate={() => setActiveView('gates')}
+        onNavigate={() => { if (gateEvent?.gateId) handleOpenGate(gateEvent.gateId); }}
       />
       {/* COMP-UI-5: Interaction components */}
       <CommandPalette
@@ -369,6 +354,12 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
         onClose={() => setPaletteOpen(false)}
         onSelectItem={(id) => { handleSelect(id); setPaletteOpen(false); }}
         onSelectGate={(gateId) => { handleOpenGate(gateId); setPaletteOpen(false); }}
+        onSelectSession={(id) => {
+          setFocusedSessionId(id);
+          setSessionsPane('sessions');
+          setActiveView('sessions');
+          setPaletteOpen(false);
+        }}
       />
       <ItemFormDialog
         open={createOpen}

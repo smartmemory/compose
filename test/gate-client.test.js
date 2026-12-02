@@ -1,6 +1,6 @@
 /**
  * gate-client.test.js — Tests for the extracted visionMessageHandler,
- * focusing on gate-related message types (gatePending, gateResolved)
+ * focusing on gate-related message types (gateCreated, gateResolved)
  * and their interaction with state management.
  */
 import { test, describe, beforeEach } from 'node:test';
@@ -123,7 +123,7 @@ describe('handleVisionMessage — visionState with gates', () => {
 // gatePending
 // ---------------------------------------------------------------------------
 
-describe('handleVisionMessage — gatePending', () => {
+describe('handleVisionMessage — gateCreated (the server never sends gatePending, COMP-UI-AUDIT-FIXES-1)', () => {
   let refs, calls, setters;
   beforeEach(() => {
     refs = createMockRefs();
@@ -132,7 +132,7 @@ describe('handleVisionMessage — gatePending', () => {
 
   test('sets gateEvent with pending type', () => {
     handleVisionMessage(
-      { type: 'gatePending', gateId: 'g1', itemId: 'i1', fromPhase: 'explore_design', toPhase: 'blueprint' },
+      { type: 'gateCreated', gateId: 'g1', itemId: 'i1', fromPhase: 'explore_design', toPhase: 'blueprint' },
       refs, setters,
     );
     assert.equal(calls.setGateEvent.length, 1);
@@ -145,7 +145,7 @@ describe('handleVisionMessage — gatePending', () => {
   });
 
   test('appends gate via setGates updater (deduplicates)', () => {
-    // gatePending triggers a fetch, but also calls setGates.
+    // gateCreated triggers a fetch, but also calls setGates.
     // We can't test the fetch here (no server), but we can verify
     // the setGates updater deduplicates.
     // Simulate: gate already exists in state
@@ -153,7 +153,7 @@ describe('handleVisionMessage — gatePending', () => {
     refs.gatesRef.current = [existingGate];
 
     handleVisionMessage(
-      { type: 'gatePending', gateId: 'g1', itemId: 'i1', fromPhase: 'explore_design', toPhase: 'blueprint' },
+      { type: 'gateCreated', gateId: 'g1', itemId: 'i1', fromPhase: 'explore_design', toPhase: 'blueprint' },
       refs, setters,
     );
 
@@ -213,7 +213,7 @@ describe('handleVisionMessage — gateResolved', () => {
   });
 
   test('prefers msg.itemId over gatesRef lookup (race-safe)', () => {
-    // gatesRef is empty (gatePending fetch hasn't settled yet)
+    // gatesRef is empty (gateCreated fetch hasn't settled yet)
     refs.gatesRef.current = [];
 
     handleVisionMessage(

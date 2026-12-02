@@ -1,6 +1,6 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync, realpathSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -96,7 +96,7 @@ function runTeamCli(t, args) {
     ['--experimental-loader', loader, fileURLToPath(binUrl), 'build', ...args],
     { cwd, encoding: 'utf8', timeout: 30000, env: { ...process.env, NODE_ENV: 'test' } });
   const calls = existsSync(capture) ? readFileSync(capture, 'utf8').trim().split('\n').map(line => JSON.parse(line)) : [];
-  return { ...result, calls };
+  return { ...result, calls, cwd: realpathSync(cwd) };
 }
 
 describe('build --team CLI value flags', () => {
@@ -105,7 +105,7 @@ describe('build --team CLI value flags', () => {
       const result = runTeamCli(t, ['X', '--team', 'fable-astra', ...ceiling]);
       assert.equal(result.status, 0, result.stdout + result.stderr);
       assert.deepEqual(result.calls, [{ featureCode: 'X', options: {
-        abort: false, template: 'team-fable-astra', costCeilingUsd: 200,
+        abort: false, cwd: result.cwd, template: 'team-fable-astra', costCeilingUsd: 200,
       } }]);
     });
   }

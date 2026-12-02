@@ -16,7 +16,7 @@ export function handleVisionMessage(msg, refs, setters) {
 
   const {
     setItems, setConnections, setGates, setGateEvent,
-    setRecentChanges, setUICommand, setAgentActivity,
+    setRecentChanges, setAgentActivity,
     setAgentErrors, setSessionState, setSpawnedAgents, setAgentRelays, setSettings, setPipelineDraft, setActiveBuild, setSessions, setIterationStates, setFeatureTimeline, EMPTY_CHANGES,
     appendDecisionEvent, setDecisionEventsSnapshot,
     setStatusSnapshot, clearStatusSnapshots,
@@ -58,6 +58,8 @@ export function handleVisionMessage(msg, refs, setters) {
     setItems(incoming);
     setConnections(msg.connections || []);
     setGates(msg.gates || []);
+    // COMP-UI-GATES-IN-DRAWER-1 fix r2 (H1): whose records these are (the server stamps every full snapshot).
+    if (setters.setSnapshotWorkspace) setters.setSnapshotWorkspace(msg.workspaceId ?? null);
     if (setSessions) setSessions(msg.sessions || []);
     // COMP-OBS-TIMELINE: seed decision events from hydrate snapshot
     if (setDecisionEventsSnapshot && Array.isArray(msg.decisionEventsSnapshot)) {
@@ -73,20 +75,11 @@ export function handleVisionMessage(msg, refs, setters) {
       appendDecisionEvent(msg.event);
     }
 
-  } else if (msg.type === 'decisionEventsSnapshot') {
-    // COMP-OBS-TIMELINE: full snapshot replace (used on reconnect if server sends standalone)
-    if (setDecisionEventsSnapshot && Array.isArray(msg.events)) {
-      setDecisionEventsSnapshot(msg.events);
-    }
-
   } else if (msg.type === 'statusSnapshot') {
     // COMP-OBS-STATUS: per-feature status snapshot update
     if (setStatusSnapshot && msg.featureCode && msg.snapshot) {
       setStatusSnapshot(msg.featureCode, msg.snapshot);
     }
-
-  } else if (msg.type === 'visionUI') {
-    setUICommand(msg);
 
   } else if (msg.type === 'agentActivity') {
     setAgentActivity(prev => {
@@ -231,7 +224,7 @@ export function handleVisionMessage(msg, refs, setters) {
       sessionId: null, meta: { type: msg.errorType, tool: msg.tool },
     });
 
-  } else if (msg.type === 'gateCreated' || msg.type === 'gatePending') {
+  } else if (msg.type === 'gateCreated') {
     // Server calls scheduleBroadcast() after gate creation — the next visionState
     // message will include the full gate. No optimistic fetch needed.
     // Just fire the toast/event so the UI reacts immediately.

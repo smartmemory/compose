@@ -1,6 +1,6 @@
 /**
  * CostBars — the compact form of the one cost meter (COMP-COCKPIT-MONEY-COMPACT-1). F2: the seats block is a row of column-chart
- * PAIRS, one per seat then Codex: left = 5h used %, right = Fable weekly used % (Codex: 7d, plus 5h only when a reading exists; Codex has no 5h window today), same 0-100 height scale, two fills,
+ * PAIRS, one per seat then Codex: left = 5h used %, right = overall weekly (7d) used % (COMP-UI-DROP-FIRST-1; was the Fable meter) (Codex: 7d, plus 5h only when a reading exists; Codex has no 5h window today), same 0-100 height scale, two fills,
  * seat name under the pair and each bar's own reset under it. A pace/cap tick sits on the weekly bar only. Dollars is its bar with
  * the summary on the same line and the top three sessions inline. Layout only: every number comes from `meterRows` / `seatPairs` /
  * `fleetSpend`, and `CostMeter` renders this when it is given `bars`. Anything not printed is one hover (`title`) or one "more" click away.
@@ -137,14 +137,14 @@ export default function CostBars({ rows, seats, seatsError, pending, spend, spen
                 name={p.name}
                 testId={`cost-meter-seat-${p.id}`}
                 flash={flashSeat === p.id}
-                title={`${p.label}: 5h ${p.five.pct}, resets in ${p.five.reset}. ${p.seven.fiveOnly ? p.seven.text : `7d ${p.seven.text}, resets in ${p.seven.reset}`}. Fable weekly ${w ? `${w.pct}${w.cap ? ` of ${w.cap} cap` : ''}, resets in ${w.reset}` : 'n/a'}`}
+                title={`${p.label}: 5h ${p.five.pct}, resets in ${p.five.reset}. ${p.seven.fiveOnly ? p.seven.text : `7d ${p.seven.text}, resets in ${p.seven.reset}`}`}
                 press={pressable(onSeatOpen && ((rect) => onSeatOpen((Array.isArray(seats) && seats.find((r) => r.id === p.id)) || p, rect)), `${p.label}: where this seat stands`)}
               >
                 <Col n={p.five.n} pctText={p.five.pct} reset={p.five.reset} base={FIVE} state={fiveState} testId={`cost-meter-5h-${p.id}`} title={`${p.label} 5h used ${p.five.pct}, resets in ${p.five.reset}`} />
                 <Col
                   n={w ? w.n : null} pctText={w?.pct} reset={w?.reset} base={WEEK} tick={w ? w.tick : null}
                   state={weekState}
-                  testId={`cost-meter-fable-${p.id}`} title={w ? `${p.label} Fable weekly ${w.pct}${w.cap ? ` of ${w.cap} cap` : ''}, resets in ${w.reset}${w.tick !== null ? `, pace line ${Math.round(w.tick)}%` : ''}` : `${p.label}: no Fable weekly reading`}
+                  testId={`cost-meter-fable-${p.id}`} title={w ? `${p.label} weekly (7d, overall) ${w.pct}${w.cap ? ` of ${w.cap} cap` : ''}, resets in ${w.reset}${w.tick !== null ? `, pace line ${Math.round(w.tick)}%` : ''}` : `${p.label}: no 7d reading`}
                 />
               </Pair>
             );

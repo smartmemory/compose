@@ -33,7 +33,8 @@ describe('resolveStoredView (load: keep what is known on load)', () => {
     { name: 'invalid key', stored: 'roadmap', avail: {}, view: 'day', from: 'roadmap' },
     { name: 'garbage', stored: '<x>', avail: {}, view: 'day', from: '<x>' },
     { name: 'plain key, no availability data', stored: 'graph', avail: {}, view: 'graph', from: null },
-    { name: 'hidden key kept', stored: 'gates', avail: {}, view: 'gates', from: null },
+    { name: 'hidden key kept', stored: 'qa-scope', avail: {}, view: 'qa-scope', from: null },
+    { name: 'retired gates goes to Day, no fallback warning (COMP-UI-GATES-IN-DRAWER-1)', stored: 'gates', avail: {}, view: 'day', from: null },
     { name: 'unknown package key kept: ops', stored: 'ops', avail: {}, view: 'ops', from: null },
     { name: 'ops explicitly unknown', stored: 'ops', avail: { ops: 'unknown' }, view: 'ops', from: null },
     { name: 'stratum unknown', stored: 'stratum', avail: { stratum: 'unknown' }, view: 'stratum', from: null },
@@ -113,7 +114,7 @@ describe('process view key (COMP-COCKPIT-13)', () => {
 describe('popoutView', () => {
   test('keys the popout renders stay; everything else is the Graph (one row table)', async () => {
     const { popoutView } = await import('../src/components/vision/popoutViews.js');
-    const rows = [['graph', 'graph'], ['tree', 'tree'], ['gates', 'gates'], ['settings', 'settings'],
+    const rows = [['graph', 'graph'], ['tree', 'tree'], ['gates', 'graph'], ['settings', 'settings'],
       ['dashboard', 'graph'], ['usage', 'graph'], ['roadmap', 'graph'], ['', 'graph'], [undefined, 'graph'], ['<x>', 'graph']];
     for (const [k, v] of rows) assert.equal(popoutView(k), v, String(k));
   });

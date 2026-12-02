@@ -14,6 +14,7 @@ import { loadFeaturesDir } from '../lib/project-paths.js';
 import { getStartupRoot, getTargetRoot, getDataDir, resolveProjectPath, switchProject, setCurrentWorkspaceId, getCurrentWorkspaceId, loadProjectConfig, isLifecycleEnabled } from './project-root.js';
 import { resolveProfile, isToolAllowed, ownerOrderWriterDenial } from './mcp-tool-policy.js';
 import { getRoadmap } from '../lib/get-roadmap.js';
+import { readSessionHistory } from './session-store.js';
 
 /**
  * COMP-MCP-ENFORCE Slice 3 — kill the `force` escape hatch at the MCP tool
@@ -215,7 +216,7 @@ export function getSessionsFile() { return path.join(getDataDir(), 'sessions.jso
 // Data access
 // ---------------------------------------------------------------------------
 
-export function loadVisionState() {
+export function loadVisionState({ strict = false } = {}) {
   // FORGE-ROADMAP-RETIRE-STORE: when the bound workspace disables the lifecycle
   // capability (capabilities.lifecycle:false — e.g. a narrative-owned forge-top),
   // the vision store is RETIRED. Every MCP vision read funnels through here, so
@@ -224,28 +225,30 @@ export function loadVisionState() {
   // second, drift-prone answer beside the prose ROADMAP. Reads stay inert even if
   // a stray write later recreates the file. get_roadmap (narrative) is unaffected.
   if (!isLifecycleEnabled()) return { items: [], connections: [], gates: [] };
+  const file = getVisionFile();
   try {
-    const raw = fs.readFileSync(getVisionFile(), 'utf-8');
-    const state = JSON.parse(raw);
+    const state = JSON.parse(fs.readFileSync(file, 'utf-8'));
+    // Matches VisionStore.load: connections and gates may be absent (read as empty), never a non-array.
+    if (strict && (!Array.isArray(state?.items) ||
+      (state.connections !== undefined && !Array.isArray(state.connections)) ||
+      (state.gates !== undefined && !Array.isArray(state.gates)))) {
+      throw new Error('expected an items array and optional connections and gates arrays');
+    }
+    if (state && typeof state === 'object' && state.connections === undefined) state.connections = [];
     if (Array.isArray(state.gates)) {
       const seen = new Map();
       for (const g of state.gates) seen.set(g.id, g);
       state.gates = Array.from(seen.values());
     }
     return state;
-  } catch {
+  } catch (err) {
+    if (strict && err.code !== 'ENOENT') throw new Error(`Cannot read vision store at ${file}: ${err.message}`);
     return { items: [], connections: [], gates: [] };
   }
 }
 
 export function loadSessions() {
-  try {
-    const raw = fs.readFileSync(getSessionsFile(), 'utf-8');
-    const sessions = JSON.parse(raw);
-    return Array.isArray(sessions) ? sessions : [];
-  } catch {
-    return [];
-  }
+  return readSessionHistory(getSessionsFile());
 }
 
 // ---------------------------------------------------------------------------
@@ -259,7 +262,7 @@ export function toolGetRoadmap(args = {}) {
 }
 
 export function toolGetVisionItems({ phase, status, type, keyword, limit = 30 }) {
-  const { items } = loadVisionState();
+  const { items } = loadVisionState({ strict: true });
 
   let results = items;
   if (phase) results = results.filter(i => i.phase === phase);
@@ -315,7 +318,7 @@ export function toolGetItemDetail({ id }) {
 }
 
 export function toolGetPhasesSummary({ phase }) {
-  const { items } = loadVisionState();
+  const { items } = loadVisionState({ strict: true });
 
   const scoped = phase ? items.filter(i => i.phase === phase) : items;
   const byStatus = {};
@@ -336,7 +339,7 @@ export function toolGetPhasesSummary({ phase }) {
 }
 
 export function toolGetBlockedItems() {
-  const { items, connections } = loadVisionState();
+  const { items, connections } = loadVisionState({ strict: true });
   const itemMap = new Map(items.map(i => [i.id, i]));
 
   const blocked = [];
@@ -371,15 +374,22 @@ export async function toolGetCurrentSession({ featureCode } = {}) {
 async function _sessionPart(featureCode) {
   if (featureCode) {
     // Delegate to REST API for live session + lifecycle context
+    let response;
     try {
-      const { body } = await _httpRequest('GET',
-        `/api/session/current?featureCode=${encodeURIComponent(featureCode)}`);
-      return typeof body === 'object' && body !== null ? body : { session: null };
-    } catch {
-      return { session: null };
+      response = await _httpRequest('GET', `/api/session/current?featureCode=${encodeURIComponent(featureCode)}`);
+    } catch (err) {
+      throw new Error(`Cannot reach Compose session API for ${featureCode}: ${err.message}`);
     }
+    const { status, body } = response;
+    if (status < 200 || status >= 300) {
+      const detail = typeof body?.error === 'string' ? `: ${body.error}` : '';
+      throw new Error(`Compose session API for ${featureCode} failed (HTTP ${status})${detail}`);
+    }
+    if (!body || typeof body !== 'object' || !Object.hasOwn(body, 'session')) {
+      throw new Error(`Invalid response from Compose session API for ${featureCode}: missing session field`);
+    }
+    return body;
   }
-  // Existing disk-read path (keep as-is)
   const sessions = loadSessions();
   if (sessions.length === 0) return { session: null };
 
@@ -696,6 +706,16 @@ export async function toolValidateProject(args = {}) {
 // COMP-ROADMAP-GRAPH-1: generate / verify the roadmap dependency graph HTML.
 // Returns small summaries only (counts + warning/dangling lists) — never the
 // HTML body, which would blow the MCP response token cap.
+// COMP-ROADMAP-MAP-READ-1 — read the roadmap records as a map; never writes.
+export async function toolRoadmapMap({ records, block, feature, flag, limit = 50 } = {}) {
+  const { loadMap, mapLevel, printBlocks, TEST_RECORDS_FILE } = await import('../lib/roadmap-map.js');
+  const file = records ? (path.isAbsolute(records) ? records : path.join(getTargetRoot(), records)) : TEST_RECORDS_FILE;
+  const map = loadMap(file);
+  const out = { records_file: file, test_roadmap: !records, ...mapLevel(map, { block, feature, flag, limit }) };
+  if (block == null && feature == null) out.print = printBlocks(map);
+  return out;
+}
+
 export async function toolRoadmapGraph({ project, out } = {}) {
   const { generateRoadmapGraph } = await import('./roadmap-graph-vision.js');
   const cwd = project || getTargetRoot();
@@ -809,8 +829,25 @@ async function _postLifecycle(itemId, action, body) {
   return respBody;
 }
 
+/**
+ * COMP-UI-GATES-IN-DRAWER-1 fix r2: the project a gate decision names (the resolve route refuses one that names none):
+ * the bound workspace, else the one this MCP process resolves, by its id or the id the server derives for its root.
+ */
+function _decisionWorkspace() {
+  const bound = getCurrentWorkspaceId() || _binding?.id;
+  if (bound) return bound;
+  try {
+    const ws = resolveWorkspace({});
+    return ws.id || (ws.root ? deriveId({ root: ws.root }).id : null);
+  } catch { return null; }
+}
+
 async function _postGate(gateId, action, body) {
   let result;
+  if (action === 'resolve' && body && !body.workspaceId) {
+    const ws = _decisionWorkspace();
+    if (ws) body = { ...body, workspaceId: ws };
+  }
   try {
     result = await _httpRequest('POST', `/api/vision/gates/${gateId}/${action}`, body);
   } catch (err) {
@@ -1045,21 +1082,28 @@ async function _answerOwnerGate(args) {
  * COMP-DOGFOOD-OWNER-QUEUE-1: the Compose policy gates still pending (the HTTP routes' lazy expiry applied, read only here:
  * the server marks them), plus, unfiltered by item, every open owner question (lib/owner-gates.js, never expires).
  * `owner_gates` says how the owner list was read: `{count}`, or `{unreadable: true, error}` (unknown, never zero).
+ * `vision_store` reports an unreadable policy-gate source without discarding the owner list.
  */
 export function toolGetPendingGates({ itemId } = {}) {
   const now = Date.now();
   const timeoutMs = resolveGateTimeoutMs();
-  const { gates } = loadVisionState();
-  const pending = (gates || []).filter((g) => g.status === 'pending' && !isComposeGateExpired(g, now, timeoutMs) && (!itemId || g.itemId === itemId));
-  if (itemId) return { count: pending.length, gates: pending };
+  let gates;
+  let visionStatus = {};
+  try {
+    ({ gates } = loadVisionState({ strict: true }));
+  } catch (err) {
+    visionStatus = { vision_store: { unreadable: true, error: err.message } };
+  }
+  const pending = (gates ?? []).filter((g) => g.status === 'pending' && !isComposeGateExpired(g, now, timeoutMs) && (!itemId || g.itemId === itemId));
   const owner = readOwnerGates({ now });
   if (owner.unreadable) {
-    return { count: pending.length, gates: pending, owner_gates: { unreadable: true, error: owner.error, file: owner.file } };
+    return { count: pending.length, gates: pending, owner_gates: { unreadable: true, error: owner.error, file: owner.file }, ...visionStatus };
   }
   return {
     count: pending.length + owner.count,
     gates: [...pending, ...owner.gates],
     owner_gates: { count: owner.count, file: owner.file, ...(owner.warnings ? { warnings: owner.warnings } : {}) },
+    ...visionStatus,
   };
 }
 
