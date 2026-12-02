@@ -125,3 +125,34 @@ describe('buildUnitIndex declared roadmap link (COMP-PLAN-LOOK-1 fix r2)', () =>
     });
   }
 });
+
+describe('buildUnitIndex title (COMP-PLAN-LOOK-DAY-1 fix r1, N18)', () => {
+  // [unit id, stamp row fields, brief heading or null, expected title, expected source]. An empty, punctuation-only or
+  // bare file-word candidate is skipped and the next source tried; none left = null (screens show the id).
+  const ROWS = [
+    ['P1', { title: ')' }, null, null, 'none'],
+    ['P2', { title: 'report' }, '# P2: Real brief title', 'Real brief title', 'brief'],
+    ['P3', { title: 'REPORT', goal: 'Fix the thing' }, null, 'Fix the thing', 'goal'],
+    ['P4', { title: '  ' , goal: '--' }, '# P4: brief', null, 'none'],
+    ['P5', { title: 'Report on Q3 leaks' }, null, 'Report on Q3 leaks', 'stamp'],
+    ['P6', { title: 'review.md' }, '# P6 (readme)', null, 'none'],
+  ];
+  it('is table-driven', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'unit-index-title-'));
+    try {
+      mkdirSync(join(root, 'queues'));
+      for (const [id, , brief] of ROWS) {
+        if (!brief) continue;
+        mkdirSync(join(root, 'units', id), { recursive: true });
+        writeFileSync(join(root, 'units', id, 'brief.md'), `${brief}\n`);
+      }
+      const units = Object.fromEntries(ROWS.map(([id, f]) => [id, { state: 'review', ...f }]));
+      writeFileSync(join(root, 'queues', 'x-units.json'), JSON.stringify({ units }));
+      const ix = await buildUnitIndex({ queuesDir: join(root, 'queues'), unitsDir: join(root, 'units'), now: NOW });
+      for (const [id, , , title, source] of ROWS) {
+        const u = ix.units.find((x) => x.id === id);
+        assert.deepEqual([u.title, u.titleSource], [title, source], id);
+      }
+    } finally { rmSync(root, { recursive: true, force: true }); }
+  });
+});

@@ -3,14 +3,16 @@
  * LANDED by time of day; the week = seven day columns, each stuck / moving / landed.
  */
 import React, { useRef } from 'react';
-import { LOOK_STATES, STUCK_STEPS, MOVE_STEPS, LIVE_ONLY_STEPS, stuckAge } from '../lookData.js';
+import { LOOK_STATES, STUCK_STEPS, MOVE_STEPS, LIVE_ONLY_STEPS, stuckAge, quietFor } from '../lookData.js';
 import { landBands, squareSize } from './lookParts.js';
 import { Group, Zone, useBox } from './lookUi.jsx';
 
 const byAge = (data) => (a, b) => (stuckAge(b, data) ?? -1) - (stuckAge(a, data) ?? -1);
 
-function FlowDay({ items, data, isToday, size, ui }) {
+function FlowDay({ items, data, day, isToday, size, ui }) {
   const stuck = items.filter((i) => i.zone === 'stuck');
+  // fix r1 (review LOW 1): say what the empty column counts; old held units sit in the folded group below.
+  const heldQuiet = quietFor(data, day).filter((i) => STUCK_STEPS.includes(i.state)).length;
   return (
     <div className="grid h-full min-h-0 gap-2" style={{ gridTemplateColumns: '1fr 2.2fr 1.3fr' }}>
       <Zone title="STUCK" count={stuck.length} testId="flow-zone-stuck">
@@ -18,7 +20,7 @@ function FlowDay({ items, data, isToday, size, ui }) {
           const g = stuck.filter((i) => i.state === s).sort(byAge(data));
           return g.length ? <Group key={s} label={LOOK_STATES[s].label} items={g} size={size} ui={ui} /> : null;
         })}
-        {!stuck.length && <div className="text-[11px] text-muted-foreground">nothing stuck</div>}
+        {!stuck.length && <div className="text-[11px] text-muted-foreground" data-testid="flow-stuck-empty">no stuck units in this day's active set{heldQuiet ? ` · ${heldQuiet} held in the group below` : ''}</div>}
       </Zone>
       <Zone title="MOVING" sub="by step" count={items.filter((i) => i.zone === 'moving').length} testId="flow-zone-moving">
         <div className="flex flex-wrap gap-x-3">
@@ -70,7 +72,7 @@ export default function FlowLook({ data, day, items, ui }) {
   const isToday = !week && data.days.find((d) => d.date === day)?.isToday;
   return (
     <div ref={ref} className="h-full min-h-0" data-testid="look-flow">
-      {week ? <FlowWeek data={data} size={size} ui={ui} /> : <FlowDay items={items} data={data} isToday={isToday} size={size} ui={ui} />}
+      {week ? <FlowWeek data={data} size={size} ui={ui} /> : <FlowDay items={items} data={data} day={day} isToday={isToday} size={size} ui={ui} />}
     </div>
   );
 }
