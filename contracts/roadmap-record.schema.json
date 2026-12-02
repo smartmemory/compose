@@ -30,7 +30,7 @@
     "depends_on": {
       "type": "array",
       "uniqueItems": true,
-      "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9-]*[A-Z0-9]$" },
+      "items": { "type": "string", "pattern": "^[A-Z][A-Z0-9.-]*[A-Z0-9]$", "$comment": "COMP-ROADMAP-RECORDS-LOADER-1 fix r1: the feature id grammar, dots allowed" },
       "description": "Feature codes this record waits on. May name codes outside the loaded slice."
     },
     "units": {

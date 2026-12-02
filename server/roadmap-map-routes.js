@@ -19,7 +19,8 @@ import { isAbsolute, join } from 'node:path';
 import { homedir } from 'node:os';
 import { TEST_RECORDS_FILE, FEATURE_FLAGS } from '../lib/roadmap-map.js';
 import { loadScreenSources, readScreenLevel, readBlockIdeas, localSourcePath, SORTS, MAX_QUERY } from '../lib/roadmap-screen-read.js';
-import { liveRecordsConfig, ensureLiveRecords } from '../lib/roadmap-live-records.js';
+import { liveRecordsConfig, ensureLiveRecords, recordsFileId, UnsupportedRoadmapError } from '../lib/roadmap-live-records.js';
+import { RecordsWriteRefused } from '../lib/roadmap-safe-write.js';
 
 export const ROADMAP_MAP_ROUTE = '/api/roadmap/map';
 export const ROADMAP_IDEAS_ROUTE = '/api/roadmap/map/ideas';
@@ -38,8 +39,12 @@ export class NoRoadmapError extends Error {}
  */
 export function resolveRoadmapRecords(root, { warn = console.warn, ensure = ensureLiveRecords } = {}) {
   const live = liveRecordsConfig(root, { warn });
-  if (live) return { path: ensure(live, { warn }).path, live: true };
-  return { path: resolveRecordsPath(root, { warn }), live: false };
+  if (live) {
+    const r = ensure(live, { warn });
+    // fix r1 MEDIUM 5: live records' source paths are relative to the live workspace, so links resolve there
+    return { path: r.path, live: true, rebuilt: Boolean(r.rebuilt), workspace: live.workspace };
+  }
+  return { path: resolveRecordsPath(root, { warn }), live: false, rebuilt: false, workspace: undefined };
 }
 
 /** The records file of a project with no live roadmap: `roadmap.records`, else the test fixture (tests, no root only). */
@@ -133,13 +138,20 @@ export function roadmapUnitLinks(src) {
 /** Returns true when mounted, false when skipped (remote mode). */
 export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => process.cwd(), warn = console.warn } = {}) {
   if (remote) return false;
-  let cached = null; // { path, mtimeMs, src }
+  let cached = null; // { path, id, workspaceRoot, src, notParsed?, links? }
   function sources() {
-    const { path } = resolveRoadmapRecords(getRoot(), { warn });
-    const mtimeMs = statSync(path).mtimeMs;
-    if (!cached || cached.path !== path || cached.mtimeMs !== mtimeMs) cached = { path, mtimeMs, src: loadScreenSources(path, { warn, workspaceRoot: resolveWorkspaceRoot(getRoot(), { warn }) }) };
+    const { path, rebuilt, workspace } = resolveRoadmapRecords(getRoot(), { warn });
+    statSync(path); // a missing file fails here, as before
+    // fix r1 MEDIUM 1: the parsed Map, rejects and unit links are dropped on every rebuild and whenever the file's
+    // mtime, size, inode or ctime differ (a replacement with a tied mtime is still a new file)
+    const id = recordsFileId(path);
+    const workspaceRoot = workspace ?? resolveWorkspaceRoot(getRoot(), { warn });
+    if (rebuilt || !cached || cached.path !== path || cached.id !== id || cached.workspaceRoot !== workspaceRoot) {
+      cached = { path, id, workspaceRoot, src: loadScreenSources(path, { warn, workspaceRoot }) };
+    }
     return cached;
   }
+  const errStatus = (e, otherwise) => (e instanceof NoRoadmapError ? 404 : e instanceof RecordsWriteRefused ? 409 : e instanceof UnsupportedRoadmapError ? 422 : otherwise);
   const bad = (res, msg) => res.status(400).json({ error: msg });
 
   app.get(ROADMAP_MAP_ROUTE, (req, res) => {
@@ -158,7 +170,7 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
       res.json({ records_file: c.path, ...level, ...(level.level === 'block' ? { not_parsed: c.notParsed } : {}) });
     } catch (e) {
       const msg = String(e?.message ?? e);
-      res.status(e instanceof NoRoadmapError ? 404 : /^roadmap (map|screen):/.test(msg) ? 400 : 500).json({ error: msg });
+      res.status(errStatus(e, /^roadmap (map|screen):/.test(msg) ? 400 : 500)).json({ error: msg });
     }
   });
 
@@ -170,7 +182,7 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
       res.set('cache-control', 'no-store');
       res.json({ records_file: c.path, count: Object.keys(c.links.units).length, units: c.links.units, records: c.links.records });
     } catch (e) {
-      res.status(e instanceof NoRoadmapError ? 404 : 500).json({ error: String(e?.message ?? e) });
+      res.status(errStatus(e, 500)).json({ error: String(e?.message ?? e) });
     }
   });
 
@@ -183,7 +195,7 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
       res.set('cache-control', 'no-store');
       res.json(out);
     } catch (e) {
-      res.status(e instanceof NoRoadmapError ? 404 : 500).json({ error: String(e?.message ?? e) });
+      res.status(errStatus(e, 500)).json({ error: String(e?.message ?? e) });
     }
   });
   return true;
