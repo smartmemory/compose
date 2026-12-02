@@ -356,11 +356,14 @@ describe('LiveWork view', () => {
     expect(within(screen.getByTestId('look-notice-partial')).getByText('Retry')).toBeTruthy();
   });
 
-  it('COMP-PLAN-LOOK-DAY-1: Board marks unlinked cards with a faded dot (no dashed outline) and labels a group of one with its day in the week', () => {
+  it('COMP-PLAN-LOOK-DAY-1 fix r1: Board marks unlinked cards with a notched full-colour dot (no fade, no dashed outline, no "unlinked" text) and labels a group of one with its day in the week', () => {
     mount({ settings: { ui: { liveWork: { look: 'board' } } } });
     const card = screen.getByLabelText(/B-OWNER-1, lane main, unlinked$/);
     expect(card.className).not.toContain('border-dashed');
-    expect(card.querySelector('span').style.opacity).toBe('0.55');
+    const dot = card.querySelector('[data-testid="board-dot"]');
+    expect(dot.style.opacity).toBe('');
+    expect(dot.style.clipPath).toContain('polygon');
+    expect(card.textContent).not.toContain('unlinked');
     fireEvent.click(screen.getByTestId('look-day-week'));
     expect(screen.getByTestId('board-col-moving').textContent).toContain('Sun 11-29');
   });
@@ -461,12 +464,28 @@ describe('LiveWork view', () => {
     expect(screen.getByTestId('look-board').textContent).not.toMatch(/\bmain\b|\bforge\b|\bops\b/);
   });
 
-  it('DAY-1 N4/N5: no block has a dashed edge; unlinked is faded with a cut corner, linked is solid and square', () => {
+  it('fix r1 N21 (review MEDIUM 2): the view passes the records dictionary to the join, so a declared roadmap id that exists reads linked', () => {
+    const idx = { ...INDEX, units: [...INDEX.units, { id: 'K-DECL-1', lane: 'main', title: 'Declared link', state: 'review', roadmapId: 'R-REAL-1', dispatchedAt: '2026-12-01T10:00:00+08:00' }] };
+    const roadmap = { ...ROADMAP, records: { 'R-REAL-1': { id: 'R-REAL-1', level: 'feature', via: 'record', feature: 'R-REAL-1', status: 'PLANNED' } } };
+    mount({ source: { data: idx, loading: false }, roadmap });
+    const block = screen.getByLabelText(/Declared link, .*K-DECL-1, lane main$/);
+    expect(block.dataset.linked).toBe('1');
+  });
+
+  it('fix r1 N19 (review MEDIUM 3): single-day Board shows the four landing-time bands; the week keeps day headings', () => {
+    mount({ settings: { ui: { liveWork: { look: 'board' } } } });
+    const bands = within(screen.getByTestId('board-col-landed')).getAllByTestId('board-land-band');
+    expect(bands.map((b) => b.textContent.slice(0, 6))).toEqual(['00-06h', '06-12h', '12-18h', '18-24h']);
+    fireEvent.click(screen.getByTestId('look-day-week'));
+    expect(within(screen.getByTestId('board-col-landed')).queryAllByTestId('board-land-band')).toHaveLength(0);
+  });
+
+  it('DAY-1 N4/N17: no block has a dashed edge; unlinked is full colour with a cut corner, linked is solid and square', () => {
     mount();
     const blocks = within(screen.getByTestId('look-stage')).getAllByTestId('look-block');
     expect(blocks.some((b) => /dashed/.test(b.className))).toBe(false);
     const un = screen.getByLabelText(/B-OWNER-1, lane main, unlinked$/);
-    expect(un.style.opacity).toBe('0.55');
+    expect(un.style.opacity).toBe('');
     expect(un.style.clipPath).toContain('calc(100% - 3px) 0');
     const linked = screen.getByLabelText(/COMP-OPEN-1, lane forge$/);
     expect(linked.style.opacity).toBe('');
@@ -476,6 +495,7 @@ describe('LiveWork view', () => {
     const bar = screen.getByLabelText(/^Landed today, landed, A-LANDED-1, lane main, unlinked$/);
     expect(bar.tagName.toLowerCase()).toBe('path');
     expect(bar.getAttribute('stroke-dasharray')).toBeNull();
+    expect(bar.getAttribute('fill-opacity')).toBe('1');
     expect(screen.getByTestId('skyline-svg').getAttribute('shape-rendering')).toBe('crispEdges');
   });
 

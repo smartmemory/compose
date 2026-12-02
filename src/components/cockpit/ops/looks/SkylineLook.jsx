@@ -5,7 +5,7 @@
 import React, { useRef } from 'react';
 import { LOOK_STATES, fmtAge } from '../lookData.js';
 import { skyBins, stuckSorted } from './lookParts.js';
-import { Group, Zone, useBox, blockLabel, linkAttr, UNLINKED_OPACITY, NOTCH_PX } from './lookUi.jsx';
+import { Group, Zone, useBox, blockLabel, linkAttr, NOTCH_PX } from './lookUi.jsx';
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
@@ -16,24 +16,29 @@ export function notchPath(x, y, w, h) {
 }
 
 /**
- * One block on the axis. COMP-PLAN-LOOK-DAY-1: crisp, square, solid; an unlinked block is faded with a cut corner (no dashed
- * stroke); a lookup-unavailable block keeps a dotted stroke and an ambiguous one a dash-dot stroke.
+ * One block on the axis. COMP-PLAN-LOOK-DAY-1: crisp, square, solid; an unlinked block is full colour with a cut corner (no dashed
+ * stroke, no fade, fix r1); a lookup-unavailable block keeps a dotted stroke; an ambiguous one is drawn with a double
+ * outline (an inner second rect), as N5 asks.
  */
 function Bar({ item, x, y, w, h, ui, opacity = 1, extra = '', rx = 0 }) {
   const onKey = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ui.open(item, e.currentTarget); } };
   const unlinked = item.linkState === 'unlinked';
-  const dash = item.linkState === 'unknown' ? '0.6 1' : item.linkState === 'ambiguous' ? '3 1 0.6 1' : null;
+  const dash = item.linkState === 'unknown' ? '0.6 1' : null;
+  const amb = item.linkState === 'ambiguous';
   const common = {
     'data-testid': 'look-block', 'data-key': item.key, 'data-linked': linkAttr(item),
     role: 'button', tabIndex: 0, 'aria-label': `${blockLabel(item)}${extra}`,
-    fill: LOOK_STATES[item.state].color, fillOpacity: unlinked ? opacity * UNLINKED_OPACITY : opacity,
-    stroke: dash ? 'currentColor' : 'none', strokeDasharray: dash ?? undefined, strokeWidth: dash ? 0.8 : 0,
+    fill: LOOK_STATES[item.state].color, fillOpacity: opacity,
+    stroke: dash || amb ? 'currentColor' : 'none', strokeDasharray: dash ?? undefined, strokeWidth: dash || amb ? 0.8 : 0,
     className: 'cursor-pointer hover:stroke-foreground hover:[stroke-width:1] focus:outline-none focus-visible:stroke-sky-400 focus-visible:[stroke-width:2]',
     onClick: (e) => ui.open(item, e.currentTarget), onKeyDown: onKey,
     onMouseEnter: (e) => ui.hover(item, e.currentTarget), onMouseLeave: ui.unhover,
     onFocus: (e) => ui.hover(item, e.currentTarget), onBlur: ui.unhover,
   };
-  return unlinked ? <path d={notchPath(x, y, w, h)} {...common} /> : <rect x={x} y={y} width={w} height={h} rx={rx} {...common} />;
+  if (unlinked) return <path d={notchPath(x, y, w, h)} {...common} />;
+  const rect = <rect x={x} y={y} width={w} height={h} rx={rx} {...common} />;
+  if (!amb || w < 6 || h < 6) return rect;
+  return <g>{rect}<rect x={x + 2} y={y + 2} width={w - 4} height={h - 4} fill="none" stroke="currentColor" strokeWidth={0.6} pointerEvents="none" data-testid="ambiguous-inner" /></g>;
 }
 
 function axisLabel(k, hours, startDate) {
@@ -53,8 +58,10 @@ function Sky({ bins, startDate, width, height, ui }) {
   const bh = Math.max(2, Math.min(10, Math.floor((height - 24) / (mu + md)) - 1));
   const base = 4 + mu * (bh + 1) + 2;
   const H = base + md * (bh + 1) + 16;
+  // fix r1 (review MEDIUM 1): never narrower than its grid, so on a narrow window the parent scrolls instead of clipping days.
+  const W = Math.max(width, 34 + hours * cw);
   return (
-    <svg width={width} height={H} className="text-foreground" shapeRendering="crispEdges" data-testid="skyline-svg" aria-label="Skyline, one block per unit at its hour">
+    <svg width={W} height={H} className="text-foreground" shapeRendering="crispEdges" data-testid="skyline-svg" aria-label="Skyline, one block per unit at its hour">
       {up.map((col, k) => col.map((i, n) => <Bar key={i.key} item={i} ui={ui} x={30 + k * cw} y={base - (n + 1) * (bh + 1)} w={bw} h={bh} />))}
       {down.map((col, k) => col.map((i, n) => <Bar key={i.key} item={i} ui={ui} x={30 + k * cw} y={base + 2 + n * (bh + 1)} w={bw} h={bh} opacity={0.85} />))}
       {Array.from({ length: hours }, (_, k) => {

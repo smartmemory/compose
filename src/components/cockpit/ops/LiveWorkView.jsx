@@ -230,8 +230,9 @@ function useBlockUi(rootRef) {
  * lookup (useRoadmapUnits); `belt` the Cadence board rows (useCadenceBelt).
  */
 export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = NO_CODES, settings, onSaveLook, onRetry, onRetryRoadmap, onOpenUnit, onOpenRoadmap, now, reducedMotion, initialView }) {
-  const roadmapIn = useMemo(() => (roadmap ? { status: roadmap.status, units: roadmap.units, error: roadmap.error } : null),
-    [roadmap?.status, roadmap?.units, roadmap?.error]); // eslint-disable-line react-hooks/exhaustive-deps -- fields, not the reload fn
+  // fix r1 (review MEDIUM 2): `records` goes through to the join, else a declared roadmap_id that exists reads "missing".
+  const roadmapIn = useMemo(() => (roadmap ? { status: roadmap.status, units: roadmap.units, records: roadmap.records, error: roadmap.error } : null),
+    [roadmap?.status, roadmap?.units, roadmap?.records, roadmap?.error]); // eslint-disable-line react-hooks/exhaustive-deps -- fields, not the reload fn
   const all = useMemo(
     () => (source?.data ? buildLookData(source.data, { roadmap: roadmapIn, roadmapCodes, now }) : null),
     [source?.data, roadmapIn, roadmapCodes, now],

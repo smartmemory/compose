@@ -21,21 +21,26 @@ export function stateText(item) {
     ? `${label} (${item.kind})` : label;
 }
 
-/** `data-linked`: 1 linked, 0 unlinked (faded, cut corner), ? lookup unavailable (dotted outline), a ambiguous (double outline). */
+/** `data-linked`: 1 linked, 0 unlinked (full colour, cut corner), ? lookup unavailable (dotted outline), a ambiguous (double outline). */
 export const linkAttr = (item) => (item.linkState === 'unknown' ? '?' : item.linkState === 'ambiguous' ? 'a' : item.linked ? '1' : '0');
 /**
  * The outline class of a block's link state. COMP-PLAN-LOOK-DAY-1: an unlinked block draws no outline (a dashed one on 779 of
- * 792 blocks read as aliased noise next to the sketch); it is faded and has a cut corner instead (`linkMark`). The dotted
+ * 792 blocks read as aliased noise next to the sketch); it has a cut corner instead (`linkMark`). The dotted
  * (lookup unavailable) and double (ambiguous) outlines stay for those two rare states.
  */
 export const linkOutline = (item) => (item.linkState === 'unknown' ? 'border border-dotted border-foreground/60'
   : item.linkState === 'ambiguous' ? 'border-[3px] border-double border-foreground/70' : '');
 
-/** Unlinked marker, default by COMP-PLAN-LOOK-DAY-1 (s1-chat approved 2026-12-02): opacity 0.55 and a 3px cut top-right corner. */
-export const UNLINKED_OPACITY = 0.55;
+/**
+ * Unlinked marker: a 3px cut top-right corner only, in full colour. COMP-PLAN-LOOK-DAY-1 fix r1 (s1-chat decision (a)
+ * 2026-12-02, not owner-set): the 0.55 fade is gone, because about 90% of blocks are unlinked and the fade made the sketch's
+ * state colours read dimmer than the accepted preview (the owner's "why is the color scheme different from the preview?").
+ */
 export const NOTCH_PX = 3;
 export const NOTCH_CLIP = `polygon(0 0, calc(100% - ${NOTCH_PX}px) 0, 100% ${NOTCH_PX}px, 100% 100%, 0 100%)`;
-export const linkMark = (item) => (item.linkState === 'unlinked' ? { opacity: UNLINKED_OPACITY, clipPath: NOTCH_CLIP } : {});
+/** Board's round dot is too small for a 3px cut to show on its curve, so its notch takes the top-right quarter. */
+export const DOT_NOTCH_CLIP = 'polygon(0 0, 50% 0, 100% 50%, 100% 100%, 0 100%)';
+export const linkMark = (item) => (item.linkState === 'unlinked' ? { clipPath: NOTCH_CLIP } : {});
 
 /** One unit-day as a square button. Enter or click opens it; hover or focus shows its tip. */
 export function Block({ item, size, ui }) {

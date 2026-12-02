@@ -1,11 +1,11 @@
 /**
  * BoardLook.jsx — the readable look (COMP-PLAN-LOOK-1): unit names in three columns, STUCK | MOVING by step | LANDED.
- * Groups are by lane on one day and by day for the week; big groups fold behind a count; each column scrolls inside itself.
+ * One day: flat lists per step, LANDED in four time-of-day bands (fix r1); the week: by day. Each column scrolls inside itself.
  */
 import React from 'react';
 import { LOOK_STATES, MOVE_STEPS, LIVE_ONLY_STEPS } from '../lookData.js';
-import { groupItems } from './lookParts.js';
-import { Zone, FOCUS, blockLabel, linkAttr, linkOutline, UNLINKED_OPACITY } from './lookUi.jsx';
+import { groupItems, landBands } from './lookParts.js';
+import { Zone, FOCUS, blockLabel, linkAttr, linkOutline, DOT_NOTCH_CLIP } from './lookUi.jsx';
 
 function Card({ item, ui }) {
   return (
@@ -16,8 +16,8 @@ function Card({ item, ui }) {
       onFocus={(e) => ui.hover(item, e.currentTarget)} onBlur={ui.unhover}
       className={`block w-full text-left text-[11px] truncate rounded px-1 py-px hover:bg-muted ${FOCUS} ${linkOutline(item)}`}
     >
-      <span className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle`} style={{ background: LOOK_STATES[item.state].color, opacity: item.linkState === 'unlinked' ? UNLINKED_OPACITY : 1 }} />
-      {item.name}{item.linkState === 'unlinked' && <span className="text-muted-foreground"> · unlinked</span>}
+      <span className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle`} style={{ background: LOOK_STATES[item.state].color, clipPath: item.linkState === 'unlinked' ? DOT_NOTCH_CLIP : undefined }} data-testid="board-dot" />
+      {item.name}
       {item.linkState === 'unknown' && <span className="text-muted-foreground"> · roadmap not checked</span>}
       {item.linkState === 'ambiguous' && <span className="text-muted-foreground"> · roadmap ambiguous</span>}
     </button>
@@ -68,7 +68,14 @@ export default function BoardLook({ data, day, items, ui }) {
           )}
         </div>
       </Zone>
-      <Zone title="LANDED" count={landed.length} testId="board-col-landed"><Groups items={landed} keyOf={keyOf} ui={ui} /></Zone>
+      <Zone title="LANDED" sub={week ? undefined : 'by time of day'} count={landed.length} testId="board-col-landed">
+        {week ? <Groups items={landed} keyOf={keyOf} ui={ui} /> : landBands(landed, data.offsetMin).map(([band, list]) => (
+          <div key={band} className="my-px" data-testid="board-land-band">
+            <div className="text-[11px] text-muted-foreground">{band} <b className="text-foreground">{list.length}</b></div>
+            <div className="pl-2">{list.map((i) => <Card key={i.key} item={i} ui={ui} />)}</div>
+          </div>
+        ))}
+      </Zone>
     </div>
   );
 }
