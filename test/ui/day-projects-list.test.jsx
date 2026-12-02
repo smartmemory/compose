@@ -7,7 +7,7 @@ import { render, screen, fireEvent, within, cleanup } from '@testing-library/rea
 import {
   buildLookData, itemsFor, quietFor, projectOf, projectsFrom, projectRows, projectView, inProject, UNASSIGNED,
 } from '../../src/components/cockpit/ops/lookData.js';
-import { LiveWork, fragmentView, withProjectFragment } from '../../src/components/cockpit/ops/LiveWorkView.jsx';
+import { LiveWork, fragmentView, initialViewFrom, withProjectParam } from '../../src/components/cockpit/ops/LiveWorkView.jsx';
 
 const OFF = 480; // SGT
 const NOW = Date.parse('2026-12-01T17:20:00+08:00');
@@ -119,12 +119,13 @@ describe('projectRows (note 1 LIST, note 3 COUNT = LIST, note 4 UNASSIGNED)', ()
   });
 });
 
-describe('the hash keeps the pick', () => {
-  it('fragmentView reads proj=; withProjectFragment sets and clears it, other keys kept', () => {
+describe('the URL keeps the pick', () => {
+  it('?proj= is read (a sketch-style #proj= too) and written with every other parameter kept', () => {
     expect(fragmentView('#look=board&proj=Forge%2Fcadence')).toEqual({ look: 'board', proj: 'Forge/cadence' });
-    expect(withProjectFragment('#look=board&day=week', 'SmartMemory')).toBe('#look=board&day=week&proj=SmartMemory');
-    expect(withProjectFragment('#look=board&proj=Forge', null)).toBe('#look=board');
-    expect(withProjectFragment('#proj=Forge', null)).toBe('');
+    expect(initialViewFrom('?view=day&proj=Forge', '#look=sky')).toEqual({ look: 'sky', proj: 'Forge' });
+    expect(withProjectParam('?view=day', 'Forge/cadence')).toBe('?view=day&proj=Forge%2Fcadence');
+    expect(withProjectParam('?view=day&proj=Forge', null)).toBe('?view=day');
+    expect(withProjectParam('?proj=Forge', null)).toBe('');
   });
 });
 
@@ -156,10 +157,10 @@ describe('the view', () => {
     expect(row('SmartMemory').getAttribute('aria-selected')).toBe('true');
     expect(row('all').getAttribute('aria-selected')).toBe('false');
     expect(drawn()).toBe(Number(row('SmartMemory').dataset.count));
-    expect(window.location.hash).toBe('#proj=SmartMemory');
+    expect(window.location.search).toBe('?proj=SmartMemory');
     fireEvent.click(row('SmartMemory'));
     expect(row('all').getAttribute('aria-selected')).toBe('true');
-    expect(window.location.hash).toBe('');
+    expect(window.location.search).toBe('');
   });
 
   it('note 2: the pick survives a look toggle and a day/week switch; All clears it', () => {
@@ -178,7 +179,7 @@ describe('the view', () => {
     expect(row('all').getAttribute('aria-selected')).toBe('true');
   });
 
-  it('note 2: a reload keeps the pick (proj= in the hash)', () => {
+  it('note 2: a reload keeps the pick (?proj= in the URL)', () => {
     mount({ initialView: { proj: 'Forge/cadence' } });
     expect(row('Forge/cadence').getAttribute('aria-selected')).toBe('true');
     expect(drawn()).toBe(1);
@@ -239,13 +240,18 @@ describe('the view', () => {
     expect(screen.getByTestId('look-empty-flow').textContent).toBe('No blocks for Trader on today. Pick All or another project to see the rest.');
   });
 
-  it('note 5: narrow width collapses to a select with the same rows', () => {
-    mount();
+  it('note 5: a narrow panel collapses the list to a select with the same rows; a wide one shows no select', () => {
+    mount({ narrow: false });
+    expect(screen.queryByTestId('look-projects-select')).toBeNull();
+    cleanup();
+    mount({ narrow: true });
+    expect(screen.queryByTestId('look-projects-list')).toBeNull();
     const sel = screen.getByTestId('look-projects-select');
     expect([...sel.options].map((o) => o.textContent)).toEqual(['All (8)', 'SmartMemory (4)', 'Forge (2)', '  - cadence (1)', 'Trader (0)', 'Unassigned (2)']);
     fireEvent.change(sel, { target: { value: 'Forge' } });
-    expect(row('Forge').getAttribute('aria-selected')).toBe('true');
+    expect(screen.getByTestId('look-projects-select').value).toBe('Forge');
     expect(drawn()).toBe(2);
+    expect(window.location.search).toBe('?proj=Forge');
   });
 
   it('an unread project model lists All only and says why; a pick from the URL waits, it never filters to nothing', () => {

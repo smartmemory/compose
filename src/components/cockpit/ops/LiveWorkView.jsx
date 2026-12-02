@@ -6,7 +6,7 @@
  * settings (`ui.liveWork.look` in /api/settings). Read-only.
  *
  * The Projects column (COMP-DAY-PROJECTS-LIST-1) focuses every look on one project of the project model (GET /api/projects),
- * kept in the URL hash (`proj=`) across look and day changes. Step states (COMP-PLAN-STEP-STATE-1) arrive
+ * kept in the URL (`?proj=`) across look and day changes and reloads. Step states (COMP-PLAN-STEP-STATE-1) arrive
  * through each item's `stepState`, `unknown` until then.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
@@ -178,21 +178,31 @@ export function fragmentView(hash) {
   }
   return out;
 }
-const initialFragment = () => { try { return fragmentView(globalThis.location?.hash); } catch { return {}; } };
-
-/** `hash` with `proj=` set to `proj` (null removes it), every other key kept: the project pick survives a reload. */
-export function withProjectFragment(hash, proj) {
-  const kept = (typeof hash === 'string' && hash.startsWith('#') ? hash.slice(1).split('&') : []).filter((kv) => kv && !kv.startsWith('proj='));
-  if (proj != null) kept.push(`proj=${encodeURIComponent(proj)}`);
-  return kept.length ? `#${kept.join('&')}` : '';
+/** The project pick from the query (`?proj=`, written by the view) or, for a sketch-style link, the fragment. */
+export function initialViewFrom(search, hash) {
+  const out = fragmentView(hash);
+  try { const q = new URLSearchParams(typeof search === 'string' ? search : '').get('proj'); if (q) out.proj = q; } catch { /* no query */ }
+  return out;
 }
-function writeProjectFragment(proj) {
+const initialFragment = () => { try { return initialViewFrom(globalThis.location?.search, globalThis.location?.hash); } catch { return {}; } };
+
+/**
+ * `search` with `proj=` set to `proj` (null removes it), every other parameter kept. The pick rides the query, not the hash:
+ * the App's URL sync (lib/url-state.js `buildUrl`) keeps query parameters and drops any hash but the ribbon's.
+ */
+export function withProjectParam(search, proj) {
+  const q = new URLSearchParams(typeof search === 'string' ? search : '');
+  if (proj != null) q.set('proj', proj); else q.delete('proj');
+  const s = q.toString();
+  return s ? `?${s}` : '';
+}
+function writeProjectParam(proj) {
   try {
     const loc = globalThis.location;
     if (!loc || !globalThis.history?.replaceState) return;
-    const next = withProjectFragment(loc.hash, proj);
-    if (next === loc.hash) return;
-    globalThis.history.replaceState(globalThis.history.state, '', `${loc.pathname}${loc.search}${next}`);
+    const next = withProjectParam(loc.search, proj);
+    if (next === loc.search) return;
+    globalThis.history.replaceState(globalThis.history.state, '', `${loc.pathname}${next}${loc.hash}`);
   } catch (err) { console.warn(`[live-work] WARNING the project pick was not written to the URL: ${err?.message ?? err}`); }
 }
 
@@ -243,13 +253,32 @@ function useBlockUi(rootRef) {
   return { ui, panel, tip, close, dismiss };
 }
 
+/** Below this width of the Live work panel itself, the Projects list is a select (default by COMP-DAY-PROJECTS-LIST-1, not owner-set). */
+export const NARROW_PX = 640;
+
+/** True while the element is narrower than `px` (the panel's own width: the Day page's sidebar and split change it, not the viewport). */
+function useNarrow(ref, px, forced) {
+  const [narrow, setNarrow] = useState(false);
+  useEffect(() => {
+    const el = ref.current;
+    const RO = globalThis.ResizeObserver;
+    if (forced != null || !el || !RO) return undefined;
+    const measure = () => setNarrow(el.getBoundingClientRect().width < px);
+    measure();
+    const ro = new RO(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [ref, px, forced]);
+  return forced ?? narrow;
+}
+
 // 3. The view -----------------------------------------------------------------------------------------------------------
 
 /**
  * The view on plain props (tests drive this). `source` is a sourceState (data = the unit index body); `roadmap` the records
  * lookup (useRoadmapUnits); `belt` the Cadence board rows (useCadenceBelt).
  */
-export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = NO_CODES, projects = null, settings, onSaveLook, onRetry, onRetryRoadmap, onOpenUnit, onOpenRoadmap, now, reducedMotion, initialView }) {
+export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = NO_CODES, projects = null, settings, onSaveLook, onRetry, onRetryRoadmap, onOpenUnit, onOpenRoadmap, now, reducedMotion, initialView, narrow: narrowForced }) {
   // fix r1 (review MEDIUM 2): `records` goes through to the join, else a declared roadmap_id that exists reads "missing".
   const roadmapIn = useMemo(() => (roadmap ? { status: roadmap.status, units: roadmap.units, records: roadmap.records, error: roadmap.error } : null),
     [roadmap?.status, roadmap?.units, roadmap?.records, roadmap?.error]); // eslint-disable-line react-hooks/exhaustive-deps -- fields, not the reload fn
@@ -270,11 +299,12 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
   const [look, setLookRaw] = useLook(settings, onSaveLook, fromUrl);
   const [day, setDayRaw] = useState(fromUrl.day ?? null);
   const { reduced, shown } = useFade(look, reducedMotion);
+  const narrow = useNarrow(rootRef, NARROW_PX, narrowForced);
   const { ui, panel, tip, close, dismiss } = useBlockUi(rootRef);
   const setLook = useCallback((k) => { dismiss(); setLookRaw(k); }, [dismiss, setLookRaw]);
   const setDay = useCallback((k) => { dismiss(); setDayRaw(k); }, [dismiss]);
   const setLane = useCallback((k) => { dismiss(); setLaneRaw(k); }, [dismiss]);
-  const setProject = useCallback((k) => { dismiss(); setProjectRaw(k); writeProjectFragment(k); }, [dismiss]);
+  const setProject = useCallback((k) => { dismiss(); setProjectRaw(k); writeProjectParam(k); }, [dismiss]);
   const today = data?.days.at(-1)?.date;
   const current = day && (day === 'week' || data?.days.some((d) => d.date === day)) ? day : today;
   const items = itemsFor(data, current);
@@ -307,9 +337,9 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
       {data && <LaneChips items={allItems} quiet={allQuiet} lane={lane} onLane={setLane} />}
       {data && <Header items={items} quiet={quiet} data={data} />}
       <Notices data={data} source={source} onRetry={onRetry} onRetryRoadmap={onRetryRoadmap} />
-      <div className="flex-1 min-h-0 flex flex-col md:flex-row gap-2">
+      <div className={`flex-1 min-h-0 flex ${narrow ? 'flex-col' : 'flex-row'} gap-2`}>
         <ProjectsList list={projectList} selected={focus} onSelect={setProject} status={all ? all.projectsStatus : 'loading'}
-          error={all?.projectsError ?? null} dayName={dayName} />
+          error={all?.projectsError ?? null} dayName={dayName} narrow={narrow} />
         <div className="relative flex-1 min-w-0 min-h-0">
           <div data-testid="look-stage" data-motion={reduced ? 'reduced' : 'fade'}
             className={`h-full min-h-0 transition-opacity duration-150 ease-out motion-reduce:transition-none ${shown ? 'opacity-100' : 'opacity-0'}`}>
