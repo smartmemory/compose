@@ -11,13 +11,18 @@ import EntityLink from '../../../shared/EntityLink.jsx';
 import { LOOK_STATES, hhmm, dayKey } from '../lookData.js';
 import { FOCUS, stateText } from './lookUi.jsx';
 import { beltTarget } from './useLookSources.js';
+import UnitRecord from './UnitRecord.jsx';
 
 // 1. Facts --------------------------------------------------------------------------------------------------------------
 
-/** The step state line, from the block's own `stepState` (the seam for COMP-PLAN-STEP-STATE-1). */
+/**
+ * The step state line, from the block's own `stepState` (the seam for COMP-PLAN-STEP-STATE-1), or null when none is known.
+ * COMP-UNIT-RECORD-PANEL-1: the "unknown (live step states come later)" placeholder is gone; the panel's record says the
+ * step and when it began from the stamps instead.
+ */
 export function stepStateText(item) {
   const v = item.stepState ?? 'unknown';
-  return v === 'unknown' ? 'step state: unknown (live step states come later)' : `step state: ${v}`;
+  return v === 'unknown' ? null : `step state: ${v}`;
 }
 
 const dateTime = (t, off) => `${dayKey(t, off)} ${hhmm(t, off)}`;
@@ -46,7 +51,7 @@ export function LookTip({ tip, offsetMin }) {
       <div className="font-semibold text-xs truncate">{item.name}</div>
       <div className="text-muted-foreground">{item.id}</div>
       {facts(item, offsetMin).map(([k, v]) => <div key={k}>{k}: {v}</div>)}
-      <div className="text-muted-foreground">{stepStateText(item)}</div>
+      {stepStateText(item) && <div className="text-muted-foreground">{stepStateText(item)}</div>}
       {item.linkState === 'unlinked' && <div>unlinked</div>}
       {item.linkState === 'unknown' && <div>roadmap not checked</div>}
       {item.linkState === 'ambiguous' && <div>roadmap ambiguous</div>}
@@ -58,27 +63,33 @@ export function LookTip({ tip, offsetMin }) {
 
 const BTN = `rounded-md border px-2 py-0.5 text-xs hover:bg-muted ${FOCUS}`;
 
-/** The unit: the Cadence room when the board shows this lane's row, else its own record right here. */
-function UnitPart({ item, belt, offsetMin, onOpenUnit }) {
-  const target = beltTarget(belt, item.lane, item.id);
-  if (target.open && onOpenUnit) {
-    return <button type="button" className={BTN} data-testid="look-open-unit" onClick={() => onOpenUnit({ id: item.id, lane: item.lane })}>Open unit</button>;
-  }
+/** The index facts the Day view already holds: shown when the record route cannot be read (COMP-PLAN-LOOK-1 fix r1). */
+function IndexRecord({ item, offsetMin }) {
   const f = item.folder;
   return (
     <div className="w-full rounded border border-dashed border-border p-1.5 space-y-0.5" data-testid="look-unit-record">
-      <div className="text-muted-foreground">{onOpenUnit ? target.why : 'unit page not available here'}; its record:</div>
+      <div className="text-muted-foreground">from the unit index:</div>
       <div>lane {item.lane} · lane state {item.laneState ?? 'none recorded'}</div>
       <div>stamps: {item.allStamps?.length ? item.allStamps.map((s) => `${s.what} ${dateTime(s.at, offsetMin)}`).join(' · ') : 'none'}</div>
       {f
-        ? (
-          <div className="flex flex-wrap gap-x-2 items-center">
-            <span data-testid="look-unit-folder">unit folder: {f.path}</span>
-            <EntityLink kind="localfile" id={f.path} label="folder" className="text-[11px]" />
-            {f.files.map((n) => <EntityLink key={n} kind="localfile" id={`${f.path}/${n}`} label={n.replace('.md', '')} className="text-[11px]" />)}
-          </div>
-        )
+        ? <div data-testid="look-unit-folder">unit folder: {f.path}</div>
         : <div className="text-muted-foreground">no unit folder found for {item.id}</div>}
+    </div>
+  );
+}
+
+/**
+ * The unit (COMP-UNIT-RECORD-PANEL-1): its record right here, from GET /api/units/<id>/record, so "Open unit" no longer
+ * leaves the page. The Cadence board stays one plainly named link away when it shows this lane's row.
+ */
+function UnitPart({ item, belt, offsetMin, onOpenUnit }) {
+  const target = beltTarget(belt, item.lane, item.id);
+  return (
+    <div className="w-full space-y-1">
+      <UnitRecord id={item.id} offsetMin={offsetMin} fallback={<IndexRecord item={item} offsetMin={offsetMin} />} />
+      {target.open && onOpenUnit && (
+        <button type="button" className={BTN} data-testid="look-open-board" onClick={() => onOpenUnit({ id: item.id, lane: item.lane })}>Show on the Cadence board</button>
+      )}
     </div>
   );
 }
@@ -127,14 +138,14 @@ export function LookPanel({ item, data, belt, onClose, onOpenUnit, onOpenRoadmap
   const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
   return (
     <div role="dialog" aria-label={`Unit ${item.id}`} data-testid="look-panel" data-key={item.key} onKeyDown={onKey}
-      className="absolute right-2 top-2 z-30 w-[360px] max-h-[calc(100%-16px)] overflow-auto rounded-lg border border-sky-500 bg-popover text-popover-foreground shadow-xl p-3 text-xs space-y-1.5">
+      className="absolute right-2 top-2 z-30 w-[420px] max-h-[calc(100%-16px)] overflow-auto rounded-lg border border-sky-500 bg-popover text-popover-foreground shadow-xl p-3 text-xs space-y-1.5">
       <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className={`absolute right-2 top-1.5 text-muted-foreground px-1 rounded ${FOCUS}`}>✕</button>
       <div className="font-bold text-sm pr-6">{item.name}</div>
       <div className="text-muted-foreground">{item.id}</div>
       {facts(item, off).map(([k, v]) => (
         <div key={k}>{k === 'state' && <span style={{ color: LOOK_STATES[item.state].color }}>■ </span>}{k}: {v}</div>
       ))}
-      <div data-testid="look-step-state">{stepStateText(item)}</div>
+      {stepStateText(item) && <div data-testid="look-step-state">{stepStateText(item)}</div>}
       <div data-testid="look-panel-project">project: {item.project == null ? 'not checked (project list unavailable)' : `${item.project}${item.module ? ` / ${item.module}` : ''}`}</div>
       <div className="text-muted-foreground">
         stamps this day: {item.stamps.length ? item.stamps.map((s) => `${hhmm(s.at, off)} ${s.what}`).join(' · ') : 'none (still open today)'}

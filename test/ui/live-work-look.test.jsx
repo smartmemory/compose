@@ -186,7 +186,7 @@ describe('lookData join', () => {
   });
 
   it('fix r1 (L11, L10): the step-state line reads the block field; the fragment sets the first look and day', () => {
-    expect(stepStateText({ stepState: 'unknown' })).toBe('step state: unknown (live step states come later)');
+    expect(stepStateText({ stepState: 'unknown' })).toBeNull(); // COMP-UNIT-RECORD-PANEL-1: no placeholder line
     expect(stepStateText({ stepState: 'running' })).toBe('step state: running');
     expect(fragmentView('#look=sky&day=2026-11-30')).toEqual({ look: 'sky', day: '2026-11-30' });
     expect(fragmentView('#look=nope&day=today')).toEqual({ day: null });
@@ -241,17 +241,19 @@ describe('LiveWork view', () => {
     expect(screen.getAllByTestId('flow-week-day')).toHaveLength(7);
   });
 
-  it('N6/N7: a block opens its panel with Open unit and its roadmap entry; an unlinked block says so', () => {
+  it('N6/N7: a block opens its panel with its record in place, the board link and its roadmap entry; an unlinked block says so', () => {
     const onOpenUnit = vi.fn();
     const onOpenRoadmap = vi.fn();
     mount({ onOpenUnit, onOpenRoadmap });
     fireEvent.click(screen.getByLabelText(/^In review, running \(review\), COMP-OPEN-1, lane forge$/));
     const panel = screen.getByTestId('look-panel');
-    fireEvent.click(within(panel).getByText('Open unit'));
+    expect(within(panel).queryByText('Open unit')).toBeNull();
+    expect(within(panel).getByText(/reading the record of COMP-OPEN-1/)).toBeTruthy();
+    fireEvent.click(within(panel).getByText('Show on the Cadence board'));
     expect(onOpenUnit).toHaveBeenCalledWith({ id: 'COMP-OPEN-1', lane: 'forge' });
     fireEvent.click(within(panel).getByText('Roadmap entry COMP-OPEN-1'));
     expect(onOpenRoadmap).toHaveBeenCalledWith('COMP-OPEN-1');
-    expect(within(panel).getByText('step state: unknown (live step states come later)')).toBeTruthy();
+    expect(panel.textContent).not.toContain('live step states come later');
     fireEvent.click(screen.getByLabelText(/B-OWNER-1, lane main, unlinked$/));
     expect(screen.getByTestId('look-unlinked').textContent).toBe('unlinked: no roadmap entry for B-OWNER-1');
     expect(screen.getByTestId('look-unlinked-count').textContent).toBe('6 unlinked');
@@ -277,22 +279,25 @@ describe('LiveWork view', () => {
     expect(onRetryRoadmap).toHaveBeenCalledTimes(1);
   });
 
-  it('fix r2 (H2, H3): a shared id opens its own lane; an off-board unit gets no Open unit, the panel is its record, with the folder', () => {
+  it('fix r2 (H2, H3): a shared id opens its own lane; an off-board unit gets no board link; a record read failure says so and keeps the index facts', async () => {
     const onOpenUnit = vi.fn();
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: 'unknown unit' }), { status: 404 }))));
     mount({ onOpenUnit });
     fireEvent.click(screen.getByLabelText(/^Landed today, landed, A-LANDED-1/));
-    fireEvent.click(screen.getByTestId('look-open-unit'));
+    fireEvent.click(screen.getByTestId('look-open-board'));
     expect(onOpenUnit).toHaveBeenCalledWith({ id: 'A-LANDED-1', lane: 'main' });
     onOpenUnit.mockClear();
     fireEvent.click(screen.getByTestId('look-quiet-toggle'));
     fireEvent.click(screen.getByLabelText(/^Old review backlog, running \(review\), F-STALE-1/));
+    expect(screen.queryByTestId('look-open-board')).toBeNull();
+    expect((await screen.findByTestId('unit-record-error')).textContent).toContain('record of F-STALE-1 not read: unknown unit');
     const rec = screen.getByTestId('look-unit-record');
-    expect(rec.textContent).toContain('not on the Cadence board');
     expect(rec.textContent).toContain('lane main · lane state review');
     expect(rec.textContent).toContain('author done 2026-10-01 10:00');
     expect(screen.getByTestId('look-unit-folder').textContent).toBe('unit folder: ~/u/F-STALE-1');
     expect(screen.getByTestId('look-panel').textContent).toContain('time: no stamp this day; last stamp author done 2026-10-01 10:00');
     expect(onOpenUnit).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
   });
 
   it('fix r2 (N33, N34): a declared link shows its entry and says it was declared; an ambiguous id lists its records and is counted apart', () => {
@@ -378,7 +383,7 @@ describe('LiveWork view', () => {
     mount({ settings: { ui: { liveWork: { look: 'sky' } } } });
     const block = screen.getByLabelText(/^Landed today, landed/);
     block.focus(); fireEvent.focus(block);
-    expect(screen.getByTestId('look-tip').textContent).toContain('step state: unknown');
+    expect(screen.getByTestId('look-tip').textContent).not.toContain('step state: unknown'); // COMP-UNIT-RECORD-PANEL-1: no placeholder in the tip
     fireEvent.keyDown(block, { key: 'Enter' });
     const panel = screen.getByTestId('look-panel');
     fireEvent.keyDown(panel, { key: 'Escape' });
