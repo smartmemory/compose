@@ -8,7 +8,7 @@
  * (shared/UnitRecordPanel.jsx, the one Day uses); its verdict opens the same panel with the report shown. One panel at a
  * time; the Map keeps its open rows and scroll. The task's folder "open" moved from the row to the panel's bottom row.
  */
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { ChevronRight, ChevronDown, Lightbulb } from 'lucide-react';
 import EntityLink from '@/components/shared/EntityLink.jsx';
 import { Badge } from '@/components/ui/badge.jsx';
@@ -27,6 +27,8 @@ const STATUS_TONE = {
 const SHORT = { PLANNED: 'PL', IN_PROGRESS: 'IP', PARTIAL: 'PA', BLOCKED: 'BL', COMPLETE: 'CO', SUPERSEDED: 'SU', PARKED: 'PK', KILLED: 'KI' };
 const CHILD_WORD = { block: 'features', feature: 'tasks' };
 const GRID = 'grid grid-cols-[minmax(0,1fr)_5.5rem_9rem_3.5rem_10rem_3rem] items-start gap-2';
+// With the record panel open beside it the Map is ~420 px narrower: the side columns shrink so the title column stays readable.
+const GRID_NARROW = 'grid grid-cols-[minmax(0,1fr)_4.5rem_7rem_3rem_6rem_2.5rem] items-start gap-1.5';
 
 function IdeaList({ block }) {
   const [state, setState] = useState({ loading: true });
@@ -69,16 +71,16 @@ export function SourceLine({ node, noOpen = false }) {
 }
 
 /** One row, every level. */
-export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas, onRecord = null, recordOpen = false }) {
+export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas, onRecord = null, recordOpen = false, grid = GRID }) {
   const isTask = node.level === 'task' && Boolean(onRecord);
   const flags = Object.entries(node.flags ?? {});
   const canOpen = node.children > 0;
   const byStatus = Object.entries(node.by_status ?? {}).sort((a, b) => b[1] - a[1]);
   return (
-    <div className={cn(GRID, 'px-2 py-[3px] text-[12px] border-b border-border/30 hover:bg-accent/5', recordOpen && 'bg-sky-500/10')}
+    <div className={cn(grid, 'px-2 py-[3px] text-[12px] border-b border-border/30 hover:bg-accent/5', recordOpen && 'bg-sky-500/10')}
       data-map-row={node.level} data-node-id={node.id}>
       <div className="min-w-0" style={{ paddingLeft: depth * 18 }}>
-      <div className="flex items-start gap-1 min-w-0">
+      <div className="flex flex-wrap items-start gap-x-1 min-w-0">
         <button type="button" aria-label={expanded ? 'close' : 'open'} onClick={() => canOpen && onToggle(node)}
           className={cn('w-4 h-4 shrink-0 flex items-center justify-center text-muted-foreground', !canOpen && 'invisible')}>
           {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
@@ -86,14 +88,14 @@ export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas, on
         {isTask ? (
           <button type="button" onClick={() => onRecord(node)} data-record-for={node.id} aria-pressed={recordOpen}
             title={`show the record of ${node.id} beside the map`}
-            className="flex items-start gap-1 min-w-0 text-left rounded hover:text-sky-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500">
+            className="flex flex-wrap items-start gap-x-1 min-w-0 flex-1 text-left rounded hover:text-sky-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500">
             <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{node.id}</span>
-            <span className="min-w-0 line-clamp-2 break-words underline-offset-2 hover:underline" data-map-title="">{node.title}</span>
+            <span className="min-w-[8rem] flex-1 line-clamp-2 break-words underline-offset-2 hover:underline" data-map-title="">{node.title}</span>
           </button>
         ) : (
           <>
             <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{node.id}</span>
-            <span className={cn('min-w-0 line-clamp-2 break-words', node.level === 'block' && 'font-medium')} title={node.title} data-map-title="">{node.title}</span>
+            <span className={cn('min-w-[8rem] flex-1 line-clamp-2 break-words', node.level === 'block' && 'font-medium')} title={node.title} data-map-title="">{node.title}</span>
           </>
         )}
         {node.not_sure && <Badge variant="outline" className="h-4 px-1 text-[9px] text-amber-400 shrink-0" title={node.not_sure}>not sure</Badge>}
@@ -198,8 +200,34 @@ export default function RoadmapMapView() {
 
   // COMP-USABILITY-S1-UNIT-RECORD-FROM-MAP: one record panel at a time beside the Map; a second click switches it.
   const [record, setRecord] = useState(null); // {id, file, folderPath} | null
-  const openRecord = useCallback((node, file = null) => setRecord({ id: node.id, file, folderPath: node.source_path ?? null }), []);
-  const closeRecord = useCallback(() => setRecord(null), []);
+  // Opening or closing the panel narrows or widens every row, so rows change height: keep the reader's place by holding the
+  // top visible row at the same spot on screen across that change (a plain scrollTop would drift or be clamped).
+  const mapRef = useRef(null);
+  const anchor = useRef(null);
+  const panelOpen = Boolean(record);
+  const openNow = useRef(false);
+  openNow.current = panelOpen;
+  const takeAnchor = useCallback(() => {
+    const v = mapRef.current?.querySelector('[data-radix-scroll-area-viewport]');
+    if (!v) { anchor.current = null; return; }
+    const top = v.getBoundingClientRect().top;
+    // the first row whose top is in view: a row cut at the top edge changes height too, so it would not hold the view
+    const row = [...v.querySelectorAll('[data-map-row]')].find((r) => r.getBoundingClientRect().top >= top - 1);
+    anchor.current = row ? { level: row.dataset.mapRow, id: row.dataset.nodeId, off: row.getBoundingClientRect().top - top } : null;
+  }, []);
+  useLayoutEffect(() => {
+    const a = anchor.current;
+    anchor.current = null;
+    const v = mapRef.current?.querySelector('[data-radix-scroll-area-viewport]');
+    if (!a || !v) return;
+    const row = [...v.querySelectorAll(`[data-map-row="${a.level}"]`)].find((r) => r.dataset.nodeId === a.id);
+    if (row) v.scrollTop += row.getBoundingClientRect().top - v.getBoundingClientRect().top - a.off;
+  }, [panelOpen]);
+  const openRecord = useCallback((node, file = null) => {
+    if (!openNow.current) takeAnchor();
+    setRecord({ id: node.id, file, folderPath: node.source_path ?? null });
+  }, [takeAnchor]);
+  const closeRecord = useCallback(() => { takeAnchor(); setRecord(null); }, [takeAnchor]);
   const nav = useNavigation();
   const onShowDay = nav?.openView ? () => nav.openView('day') : null;
   const onOpenBoard = nav?.openRoom && record && nav.canNavigate?.('unit', record.id) !== false
@@ -213,7 +241,7 @@ export default function RoadmapMapView() {
         {lv.children.map((n) => (
           <React.Fragment key={keyOf(n)}>
             <MapRow node={n} depth={depth} expanded={expanded.has(keyOf(n))} onToggle={toggle}
-              ideasOpen={ideasOpen.has(n.id)} onIdeas={toggleIdeas} onRecord={openRecord} recordOpen={record?.id === n.id} />
+              ideasOpen={ideasOpen.has(n.id)} onIdeas={toggleIdeas} onRecord={openRecord} recordOpen={record?.id === n.id} grid={record ? GRID_NARROW : GRID} />
             {n.level === 'block' && ideasOpen.has(n.id) && <IdeaList block={n.id} />}
             {expanded.has(keyOf(n)) && renderLevel(keyOf(n), n, depth + 1)}
           </React.Fragment>
@@ -235,7 +263,7 @@ export default function RoadmapMapView() {
   const targetLevel = levels[targetKey];
   return (
     <div className="flex-1 flex min-h-0 min-w-0">
-    <div className="flex-1 flex flex-col min-h-0 min-w-0" data-roadmap-map="">
+    <div ref={mapRef} className="flex-1 flex flex-col min-h-0 min-w-0" data-roadmap-map="">
       <div className="flex items-center gap-3 px-3 py-2 border-b border-border text-[11px]">
         <span className="font-medium">Roadmap map</span>
         <span className="text-muted-foreground">{root?.total != null ? countWord(root.total, 'blocks') : ''}</span>
@@ -257,14 +285,14 @@ export default function RoadmapMapView() {
         </select>
       </div>
       <NotParsedLine notParsed={root?.not_parsed} />
-      <div className={cn(GRID, 'px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground border-b border-border')}>
+      <div className={cn(record ? GRID_NARROW : GRID, 'px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground border-b border-border')}>
         <span className="pl-5">id, title</span><span>status</span><span>below / verdict</span><span className="text-right">open</span><span>drift</span><span className="text-right">ideas</span>
       </div>
       <ScrollArea className="flex-1">{renderLevel(ROOT, null, 0)}</ScrollArea>
     </div>
     {record && (
       <UnitRecordPanel id={record.id} initialFile={record.file} folderPath={record.folderPath} onClose={closeRecord}
-        onShowDay={onShowDay} onOpenBoard={onOpenBoard} className="w-[420px] shrink-0 border-l border-sky-500" />
+        onShowDay={onShowDay} onOpenBoard={onOpenBoard} boardNeedsLane className="w-[420px] shrink-0 border-l border-sky-500" />
     )}
     </div>
   );

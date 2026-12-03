@@ -10,6 +10,7 @@ import { NavigationContext } from '../../src/lib/navigation.jsx';
 import RoadmapMapView from '../../src/components/roadmap/RoadmapMapView.jsx';
 import UnitRecordPanel from '../../src/components/shared/UnitRecordPanel.jsx';
 import UnitRecord from '../../src/components/cockpit/ops/looks/UnitRecord.jsx';
+import { useUnitRecord } from '../../src/lib/useUnitRecord.js';
 
 // 1. Fixtures -----------------------------------------------------------------------------------------------------------
 
@@ -36,7 +37,7 @@ const RECORDS = {
     verdicts: { review: none, report: { count: 2, line: 'VERDICT: READY FOR REVIEW smart-memory-ops 5f8275d', file: 'report.md', withoutVerdict: [] }, verdict: none },
     files: [{ name: 'brief.md', kind: 'brief', size: 2048 }, { name: 'report-old.md', kind: 'report', size: 1024 }, { name: 'report.md', kind: 'report', size: 4096 }],
   }),
-  'T-B': record('T-B'),
+  'T-B': record('T-B', { lane: null, stampRow: false }),
 };
 
 const calls = [];
@@ -115,6 +116,9 @@ describe('Map: a task row opens the unit record beside the Map', () => {
     fireEvent.click(row.querySelector('[data-record-for="T-B"]'));
     const panel = await screen.findByRole('complementary', { name: 'Record of T-B' });
     await waitFor(() => expect(within(panel).getByTestId('unit-record-verdicts').textContent).toContain('no review yet'));
+    // no stamp row = no lane: the board could not open on it, so the panel says why instead of offering the button
+    expect(within(panel).queryByTestId('look-open-board')).toBeNull();
+    expect(within(panel).getByTestId('unit-record-board-why').textContent).toContain('not on the Cadence board: no stamp row');
   });
 
   it('a second row switches the one panel; [x] closes it and the Map keeps its open rows', async () => {
@@ -122,8 +126,10 @@ describe('Map: a task row opens the unit record beside the Map', () => {
     await openToTasks(container);
     fireEvent.click(container.querySelector('[data-record-for="T-A"]'));
     await screen.findByRole('complementary', { name: 'Record of T-A' });
+    await waitFor(() => expect(screen.getByTestId('unit-record-verdicts').textContent).toContain('5f8275d'));
     fireEvent.click(container.querySelector('[data-record-for="T-B"]'));
-    await screen.findByRole('complementary', { name: 'Record of T-B' });
+    const switched = screen.getByRole('complementary', { name: 'Record of T-B' });
+    await waitFor(() => expect(within(switched).getByTestId('unit-record-verdicts').textContent).toContain('no review yet'));
     expect(panels().length).toBe(1);
     fireEvent.click(screen.getByRole('button', { name: 'Close record' }));
     expect(panels().length).toBe(0);
@@ -143,6 +149,18 @@ describe('Map: a task row opens the unit record beside the Map', () => {
     fireEvent.click(within(panel).getByTestId('look-open-board'));
     expect(nav.openRoom).toHaveBeenCalledWith('cadence', { kind: 'unit', id: 'T-A', lane: 'lead-demo' });
     expect(within(panel).getByTestId('unit-record-folder').textContent).toContain('open');
+  });
+});
+
+describe('one panel switching units', () => {
+  it('no render ever pairs a unit id with another unit\'s record (the hook says loading until the new read lands)', async () => {
+    const seen = [];
+    function Probe({ id }) { const r = useUnitRecord(id); seen.push([id, r.status, r.record?.id ?? null]); return null; }
+    const v = render(<Probe id="T-A" />);
+    await waitFor(() => expect(seen.at(-1)).toEqual(['T-A', 'ok', 'T-A']));
+    v.rerender(<Probe id="T-B" />);
+    await waitFor(() => expect(seen.at(-1)).toEqual(['T-B', 'ok', 'T-B']));
+    expect(seen.filter(([id, , rid]) => rid && rid !== id)).toEqual([]);
   });
 });
 

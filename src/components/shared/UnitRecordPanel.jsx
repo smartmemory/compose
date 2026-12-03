@@ -18,14 +18,15 @@ import EntityLink from './EntityLink.jsx';
 const BTN = `rounded-md border px-2 py-0.5 text-xs hover:bg-muted ${FOCUS}`;
 
 /** The old destinations, kept one plainly named button away. A button is drawn only when its handler or path is given. */
-function SecondaryRow({ id, lane, onShowDay, onOpenBoard, folderPath }) {
-  if (!onShowDay && !onOpenBoard && !folderPath) return null;
+function SecondaryRow({ id, lane, onShowDay, onOpenBoard, boardWhy, folderPath }) {
+  if (!onShowDay && !onOpenBoard && !boardWhy && !folderPath) return null;
   return (
     <div className="flex flex-wrap gap-2 items-center pt-1 border-t border-border" data-testid="unit-record-secondary">
       {onShowDay && <button type="button" className={BTN} data-testid="unit-record-show-day" onClick={() => onShowDay({ id, lane })}>Show on Day</button>}
       {onOpenBoard && (
         <button type="button" className={BTN} data-testid="look-open-board" onClick={() => onOpenBoard({ id, lane })}>Show on the Cadence board</button>
       )}
+      {boardWhy && <span className="text-[11px] text-muted-foreground" data-testid="unit-record-board-why">{boardWhy}</span>}
       {folderPath && (
         <span className="text-[11px] text-muted-foreground" data-testid="unit-record-folder">
           folder: <EntityLink kind="localfile" id={folderPath} label="open" className="text-[11px]" title={`opens ${folderPath} in Finder`} />
@@ -40,10 +41,15 @@ function SecondaryRow({ id, lane, onShowDay, onOpenBoard, folderPath }) {
 /**
  * `id` the unit; `initialFile` a record file to show at once (REPORT_FILE = the newest report); `fallback` drawn under a
  * refused read; `onShowDay`, `onOpenBoard({id, lane})`, `folderPath` the secondary row; `onClose` = own header and ✕.
+ * `boardNeedsLane`: the board can only focus a unit by its lane, so with no lane in the record the button is replaced by
+ * the reason (Day decides from the belt itself and leaves this off).
  */
-export default function UnitRecordPanel({ id, offsetMin = 0, fallback = null, initialFile = null, onShowDay = null, onOpenBoard = null, folderPath = null, onClose = null, className = '' }) {
+export default function UnitRecordPanel({ id, offsetMin = 0, fallback = null, initialFile = null, onShowDay = null, onOpenBoard = null, folderPath = null, onClose = null, boardNeedsLane = false, className = '' }) {
   const rec = useUnitRecord(id);
   const lane = rec.record?.lane ?? null;
+  const noLane = boardNeedsLane && rec.status === 'ok' && !lane;
+  const board = boardNeedsLane && rec.status !== 'ok' ? null : noLane ? null : onOpenBoard;
+  const boardWhy = noLane && onOpenBoard ? 'not on the Cadence board: no stamp row, so no lane to open it on' : null;
   const onKey = (e) => { if (onClose && e.key === 'Escape') { e.stopPropagation(); onClose(); } };
   // The body is keyed by unit and file, so switching unit or asking for the report opens fresh; the read above is not.
   const body = <UnitRecordBody key={`${id}:${String(initialFile)}`} id={id} rec={rec} offsetMin={offsetMin} fallback={fallback} initialFile={initialFile} />;
@@ -51,7 +57,7 @@ export default function UnitRecordPanel({ id, offsetMin = 0, fallback = null, in
     return (
       <div className={`w-full space-y-1 ${className}`} data-testid="unit-record-panel" data-unit={id}>
         {body}
-        <SecondaryRow id={id} lane={lane} onShowDay={onShowDay} onOpenBoard={onOpenBoard} folderPath={folderPath} />
+        <SecondaryRow id={id} lane={lane} onShowDay={onShowDay} onOpenBoard={board} boardWhy={boardWhy} folderPath={folderPath} />
       </div>
     );
   }
@@ -64,7 +70,7 @@ export default function UnitRecordPanel({ id, offsetMin = 0, fallback = null, in
       </div>
       <div className="flex-1 min-h-0 overflow-auto p-3 space-y-1.5">
         {body}
-        <SecondaryRow id={id} lane={lane} onShowDay={onShowDay} onOpenBoard={onOpenBoard} folderPath={folderPath} />
+        <SecondaryRow id={id} lane={lane} onShowDay={onShowDay} onOpenBoard={board} boardWhy={boardWhy} folderPath={folderPath} />
       </div>
     </aside>
   );
