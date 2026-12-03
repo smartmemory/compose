@@ -227,6 +227,9 @@ export default function InboxDrawer() {
   return createPortal(
     <aside
       data-testid="inbox-drawer"
+      // COMP-USABILITY-S4: a unit link opens the unit's record panel where you are, under this drawer; the drawer closes so the
+      // panel shows (as the waiting list does). Capture phase: the link stops its own click.
+      onClickCapture={(e) => { if (e.target?.closest?.('[data-entity-kind="unit"]')) setTimeout(() => setOpen(false), 0); }}
       role="dialog"
       aria-label="Owner inbox"
       className="fixed right-0 top-0 z-50 flex h-full w-[28rem] max-w-full flex-col border-l border-border bg-popover text-xs text-popover-foreground shadow-lg"
