@@ -11,9 +11,9 @@
  * The argv comes only from server reads (`lib/launch-scope.js`); the browser sends a target, never a path, flag or value.
  */
 import { execFile } from 'node:child_process';
-import { readdir, readFile, stat } from 'node:fs/promises';
+import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import YAML from 'yaml';
 import { resolveProcessSources } from './process-routes.js';
 import { readStampRows } from './unit-record-routes.js';
@@ -64,11 +64,20 @@ const childEnv = (env) => { const e = { ...env }; delete e.COMPOSE_API_TOKEN; re
 
 // 2. Reads -------------------------------------------------------------------------------------------------------------
 
+/**
+ * The brief text, or null (no brief). The folder and the brief must be plain (no symlink) and resolve inside `unitsDir`, the same
+ * rule as the record route: the launcher reads the path this builds, so a link must not point it at another file. Throws otherwise.
+ */
 async function readBrief(unitsDir, id) {
-  try {
-    const buf = await readFile(join(unitsDir, id, 'brief.md'));
-    return buf.subarray(0, BRIEF_CAP).toString('utf8');
-  } catch (e) { if (e?.code === 'ENOENT') return null; throw e; }
+  const dir = join(unitsDir, id); const path = join(dir, 'brief.md');
+  let st;
+  try { st = await lstat(dir); } catch (e) { if (e?.code === 'ENOENT') return null; throw e; }
+  if (!st.isDirectory() || st.isSymbolicLink()) throw new Error('unit folder is not a plain directory');
+  try { st = await lstat(path); } catch (e) { if (e?.code === 'ENOENT') return null; throw e; }
+  if (!st.isFile() || st.isSymbolicLink()) throw new Error('brief.md is not a plain file');
+  const [real, base] = await Promise.all([realpath(path), realpath(unitsDir)]);
+  if (!real.startsWith(base + sep)) throw new Error('brief resolves outside the units directory');
+  return (await readFile(path)).subarray(0, BRIEF_CAP).toString('utf8');
 }
 
 async function readJson(path) {

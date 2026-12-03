@@ -6,7 +6,7 @@
 import { after, before, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import {
@@ -26,6 +26,8 @@ function makeOps(root) {
   unit('NOMODEL-1', '# no model\n\nwork-kind: author\n\n## Files\n');
   unit('NOBRIEF-1', null);
   unit('DONE-1', BRIEF());
+  mkdirSync(join(root, 'elsewhere')); writeFileSync(join(root, 'elsewhere', 'brief.md'), BRIEF());
+  symlinkSync(join(root, 'elsewhere'), join(units, 'LINKDIR-1')); unit('LINKBRIEF-1', null); symlinkSync(join(root, 'elsewhere', 'brief.md'), join(units, 'LINKBRIEF-1', 'brief.md'));
   unit('RAN-1', BRIEF()); writeFileSync(join(units, 'RAN-1', 'ran-sonnet.job.json'), '{}');
   unit('WAVEU-1', BRIEF('wave: W-1'));
   unit('WAVEU-2', BRIEF('wave: W-1'));
@@ -35,7 +37,7 @@ function makeOps(root) {
   writeFileSync(join(flows, 'run-1.json'), JSON.stringify({ status: 'running', steps: { s1: { status: 'ready', dispatchToken: 'tok' }, s2: { status: 'pending' } } }));
   const ready = { state: 'ready', dispatched_at: null, title: 'T' };
   writeFileSync(join(queues, 'lead-x-units.json'), JSON.stringify({ units: {
-    'READY-1': ready, 'RAN-1': ready, 'NOMODEL-1': ready, 'NOBRIEF-1': ready, 'WAVEU-1': ready, 'WAVEU-2': ready,
+    'READY-1': ready, 'RAN-1': ready, 'LINKDIR-1': ready, 'LINKBRIEF-1': ready, 'NOMODEL-1': ready, 'NOBRIEF-1': ready, 'WAVEU-1': ready, 'WAVEU-2': ready,
     'DONE-1': { state: 'landed', dispatched_at: '2026-12-01T00:00:00Z' },
   } }));
   for (const s of ['detach_job.py', 'wave_plan.py', 'cadence_list.py']) writeFileSync(join(scripts, s), '');
@@ -131,6 +133,8 @@ describe('launch-scope routes (stub launcher)', () => {
     assert.equal(by['READY-1'].hold.line, 'cadence_list: READY-1 hold: not on the list yet; next refresh due about 05:44 CST');
     assert.match(by['NOMODEL-1'].why, /names no model/);
     assert.match(by['NOBRIEF-1'].why, /no brief/);
+    assert.match(by['LINKDIR-1'].why, /not a plain directory/);
+    assert.match(by['LINKBRIEF-1'].why, /not a plain file/);
     assert.match(by['RAN-1'].why, /already launched before \(job ran-sonnet\)/, 'a stale ready row whose unit already ran is not offered');
     assert.equal(by['DONE-1'], undefined);
     assert.equal(by['WAVEU-1'].launchable, true); assert.equal(by['WAVEU-1'].kind, 'wave');
