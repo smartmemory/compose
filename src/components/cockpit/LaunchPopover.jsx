@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { startBuild } from '../../lib/startBuild.js';
 import { buildLaunchPayload } from './launchPopoverState.js';
+import LaunchUnitsPanel from './LaunchUnitsPanel.jsx';
 
 // Re-exported so the blueprint's named-export contract holds for JSX-aware
 // consumers; the pure logic lives in launchPopoverState.js so node --test can
@@ -23,7 +24,7 @@ export { buildLaunchPayload };
  * @param {{ activeBuild: object|null, onClose: () => void, inline?: boolean }} props `inline` puts the popover in flow
  * (the phone overflow menu, COMP-COCKPIT-PHONE-HEADER-1) instead of absolutely under its trigger.
  */
-export default function LaunchPopover({ activeBuild, onClose, inline = false }) {
+export default function LaunchPopover({ activeBuild, onClose, inline = false, unitsApi }) {
   const resumableCode =
     activeBuild && activeBuild.mode === 'bug' && activeBuild.featureCode
       ? activeBuild.featureCode : '';
@@ -57,10 +58,16 @@ export default function LaunchPopover({ activeBuild, onClose, inline = false }) 
 
   return (
     <div
-      className={`${inline ? 'static w-full' : 'absolute top-full right-0 w-64 z-50'} mt-1 rounded-md border border-border bg-popover shadow-lg`}
+      className={`${inline ? 'static w-full' : 'absolute top-full right-0 w-96 z-50'} mt-1 rounded-md border border-border bg-popover shadow-lg max-h-[80vh] overflow-y-auto`}
       data-testid="launch-popover"
     >
-      <form className="p-2 space-y-2" onSubmit={handleSubmit}>
+      {/* COMP-LAUNCH-SCOPE-1: filed units and wave steps go through the ops launcher; the lifecycle form below is its own group. */}
+      <section className="p-2 space-y-1.5 border-b border-border" aria-label="Filed units and wave steps" data-testid="launch-group-units">
+        <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Filed units and wave steps</div>
+        <LaunchUnitsPanel onClose={onClose} {...(unitsApi ? { api: unitsApi } : {})} />
+      </section>
+      <form className="p-2 space-y-2" onSubmit={handleSubmit} aria-label="Start a Compose feature lifecycle" data-testid="launch-group-lifecycle">
+        <div className="text-[11px] font-medium text-foreground">Start a Compose feature lifecycle</div>
         <div className="space-y-1">
           <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Lifecycle</div>
           <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Launch lifecycle">
