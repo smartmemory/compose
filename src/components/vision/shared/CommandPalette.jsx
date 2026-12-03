@@ -232,7 +232,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
             value={query}
             onChange={e => { setQuery(e.target.value); setCursor(0); }}
             onKeyDown={handleKeyDown}
-            placeholder="Search items, gates, sessions, roadmap, units…"
+            placeholder="Search items, gates, sessions…"
             className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
           />
           <kbd className="text-[10px] text-muted-foreground border border-border rounded px-1 py-0.5">esc</kbd>

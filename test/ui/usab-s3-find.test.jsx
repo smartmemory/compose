@@ -165,7 +165,7 @@ async function renderApp(url = '/?view=day') {
 }
 async function cmdK(text) {
   await act(async () => { fireEvent.keyDown(document, { key: 'k', metaKey: true }); });
-  const input = await screen.findByPlaceholderText(/Search items, gates, sessions, roadmap, units/);
+  const input = await screen.findByPlaceholderText(/Search items, gates, sessions/);
   fireEvent.change(input, { target: { value: text } });
   return input;
 }

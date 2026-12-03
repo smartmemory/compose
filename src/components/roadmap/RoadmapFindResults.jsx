@@ -33,10 +33,10 @@ export default function RoadmapFindResults({ find, active = 0, onChoose, onHover
         ? <div className="px-3 py-1 text-rose-400" data-find-error="">could not search the roadmap: {find.error}</div>
         : <div className="px-3 py-1 text-muted-foreground" data-find-count={find.status === 'ok' ? body.total : ''}>{head}</div>}
       {body && groupByPath(body.matches).map((g) => (
-        <div key={[masked:region]} data-find-group={g.key}>
+        <div key={g.key} data-find-group={g.key}>
           <div className="px-3 pt-1 text-[10px] uppercase tracking-wide text-muted-foreground truncate" title={g.key}>{g.key}</div>
           {g.items.map(({ m, i }) => (
-            <button key={[masked:region]{[masked:region]}:[masked:region]{[masked:region]}[masked:region]} type="button" role="option" aria-selected={i === active}
+            <button key={m.level + '/' + m.id} type="button" role="option" aria-selected={i === active}
               data-find-match={`${m.level}:${m.id}`} onClick={() => onChoose(m)} onMouseEnter={() => onHover?.(i)}
               className={cn('w-full flex items-baseline gap-2 px-3 py-[3px] text-left hover:bg-accent/10', i === active && 'bg-sky-500/15')}>
               <span className="shrink-0 w-12 text-[10px] text-muted-foreground">{LEVEL_WORD[m.level] ?? m.level}</span>
