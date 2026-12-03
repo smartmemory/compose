@@ -4,6 +4,9 @@
  * One row component (MapRow) for all three levels, block, feature, task: status, counts, drift flags, and on a
  * block the idea count as one small number that opens a per-cluster count list (never a row per idea).
  * Children load when a row opens, a page at a time; the whole tree is never in the browser.
+ * COMP-USABILITY-S1-UNIT-RECORD-FROM-MAP: a task row's id and title open the unit's record in a side panel beside the Map
+ * (shared/UnitRecordPanel.jsx, the one Day uses); its verdict opens the same panel with the report shown. One panel at a
+ * time; the Map keeps its open rows and scroll. The task's folder "open" moved from the row to the panel's bottom row.
  */
 import React, { useCallback, useEffect, useState } from 'react';
 import { ChevronRight, ChevronDown, Lightbulb } from 'lucide-react';
@@ -13,6 +16,9 @@ import { ScrollArea } from '@/components/ui/scroll-area.jsx';
 import { cn } from '@/lib/utils.js';
 import { useRoadmapLevels, keyOf, ROOT } from '@/lib/useRoadmapLevels.js';
 import { SORT_LABELS, FLAG_SHORT, FLAG_KEYS, countWord, fetchBlockIdeas } from '@/lib/roadmapMapClient.js';
+import { useNavigation } from '@/lib/navigation.jsx';
+import UnitRecordPanel from '@/components/shared/UnitRecordPanel.jsx';
+import { REPORT_FILE } from '@/components/cockpit/ops/looks/UnitRecord.jsx';
 
 const STATUS_TONE = {
   BLOCKED: 'text-rose-400', IN_PROGRESS: 'text-blue-400', PARTIAL: 'text-sky-400', PLANNED: 'text-slate-300',
@@ -45,7 +51,7 @@ function IdeaList({ block }) {
 }
 
 /** Where a row came from: a feature's roadmap file and line, a task's unit folder. Copyable text, plus a link when the file is on this machine. */
-export function SourceLine({ node }) {
+export function SourceLine({ node, noOpen = false }) {
   const src = node.source;
   if (!src?.file) return null;
   const text = src.line ? `${src.file}:${src.line}` : src.file;
@@ -55,7 +61,7 @@ export function SourceLine({ node }) {
     <div className="flex items-center gap-1.5 min-w-0 text-[10px] text-muted-foreground" data-source-for={node.id}>
       <span className="select-text font-mono truncate" title={unitIds ? `unit folders: ${unitIds}` : text} data-source-text="">{text}</span>
       <button type="button" onClick={copy} className="shrink-0 hover:text-foreground" aria-label={`copy ${text}`}>copy</button>
-      {node.source_path
+      {noOpen ? null : node.source_path
         ? <EntityLink kind="localfile" id={node.source_path} label="open" className="text-[10px]" />
         : <span title="this file is not on this machine" data-no-local="">no local file</span>}
     </div>
@@ -63,12 +69,13 @@ export function SourceLine({ node }) {
 }
 
 /** One row, every level. */
-export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas }) {
+export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas, onRecord = null, recordOpen = false }) {
+  const isTask = node.level === 'task' && Boolean(onRecord);
   const flags = Object.entries(node.flags ?? {});
   const canOpen = node.children > 0;
   const byStatus = Object.entries(node.by_status ?? {}).sort((a, b) => b[1] - a[1]);
   return (
-    <div className={cn(GRID, 'px-2 py-[3px] text-[12px] border-b border-border/30 hover:bg-accent/5')}
+    <div className={cn(GRID, 'px-2 py-[3px] text-[12px] border-b border-border/30 hover:bg-accent/5', recordOpen && 'bg-sky-500/10')}
       data-map-row={node.level} data-node-id={node.id}>
       <div className="min-w-0" style={{ paddingLeft: depth * 18 }}>
       <div className="flex items-start gap-1 min-w-0">
@@ -76,15 +83,29 @@ export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas }) 
           className={cn('w-4 h-4 shrink-0 flex items-center justify-center text-muted-foreground', !canOpen && 'invisible')}>
           {expanded ? <ChevronDown className="h-3.5 w-3.5" /> : <ChevronRight className="h-3.5 w-3.5" />}
         </button>
-        <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{node.id}</span>
-        <span className={cn('min-w-0 line-clamp-2 break-words', node.level === 'block' && 'font-medium')} title={node.title} data-map-title="">{node.title}</span>
+        {isTask ? (
+          <button type="button" onClick={() => onRecord(node)} data-record-for={node.id} aria-pressed={recordOpen}
+            title={`show the record of ${node.id} beside the map`}
+            className="flex items-start gap-1 min-w-0 text-left rounded hover:text-sky-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500">
+            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{node.id}</span>
+            <span className="min-w-0 line-clamp-2 break-words underline-offset-2 hover:underline" data-map-title="">{node.title}</span>
+          </button>
+        ) : (
+          <>
+            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{node.id}</span>
+            <span className={cn('min-w-0 line-clamp-2 break-words', node.level === 'block' && 'font-medium')} title={node.title} data-map-title="">{node.title}</span>
+          </>
+        )}
         {node.not_sure && <Badge variant="outline" className="h-4 px-1 text-[9px] text-amber-400 shrink-0" title={node.not_sure}>not sure</Badge>}
       </div>
-        {node.level !== 'block' && <div className="pl-5"><SourceLine node={node} /></div>}
+        {node.level !== 'block' && <div className="pl-5"><SourceLine node={node} noOpen={isTask} /></div>}
       </div>
       <span className={cn('text-[11px]', STATUS_TONE[node.status])}>{node.status.toLowerCase().replace('_', ' ')}</span>
       <span className="text-[11px] text-muted-foreground truncate" title={byStatus.map(([s, n]) => `${s} ${n}`).join(', ')}>
-        {node.level === 'task' ? (node.verdict ?? 'no verdict') : `${countWord(node.children, CHILD_WORD[node.level])}${byStatus.length ? ': ' : ''}${byStatus.slice(0, 3).map(([s, n]) => `${SHORT[s] ?? s} ${n}`).join(' ')}`}
+        {isTask && node.verdict
+          ? <button type="button" onClick={() => onRecord(node, REPORT_FILE)} data-verdict-for={node.id} title={`open the report of ${node.id} beside the map`}
+              className="max-w-full truncate text-left text-sky-400 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500 rounded">{node.verdict}</button>
+          : node.level === 'task' ? (node.verdict ?? 'no verdict') : `${countWord(node.children, CHILD_WORD[node.level])}${byStatus.length ? ': ' : ''}${byStatus.slice(0, 3).map(([s, n]) => `${SHORT[s] ?? s} ${n}`).join(' ')}`}
       </span>
       <span className="text-[11px] tabular-nums text-muted-foreground text-right">{node.open_tasks ? `${node.open_tasks} open` : ''}</span>
       <span className="flex flex-wrap gap-1 min-w-0" data-drift-chips="">
@@ -175,6 +196,15 @@ export default function RoadmapMapView() {
     setIdeasOpen((prev) => { const n = new Set(prev); if (n.has(node.id)) n.delete(node.id); else n.add(node.id); return n; });
   }, []);
 
+  // COMP-USABILITY-S1-UNIT-RECORD-FROM-MAP: one record panel at a time beside the Map; a second click switches it.
+  const [record, setRecord] = useState(null); // {id, file, folderPath} | null
+  const openRecord = useCallback((node, file = null) => setRecord({ id: node.id, file, folderPath: node.source_path ?? null }), []);
+  const closeRecord = useCallback(() => setRecord(null), []);
+  const nav = useNavigation();
+  const onShowDay = nav?.openView ? () => nav.openView('day') : null;
+  const onOpenBoard = nav?.openRoom && record && nav.canNavigate?.('unit', record.id) !== false
+    ? ({ id, lane }) => nav.openRoom('cadence', { kind: 'unit', id, lane }) : null;
+
   const renderLevel = (key, parent, depth) => {
     const lv = levels[key];
     if (!lv) return null;
@@ -183,7 +213,7 @@ export default function RoadmapMapView() {
         {lv.children.map((n) => (
           <React.Fragment key={keyOf(n)}>
             <MapRow node={n} depth={depth} expanded={expanded.has(keyOf(n))} onToggle={toggle}
-              ideasOpen={ideasOpen.has(n.id)} onIdeas={toggleIdeas} />
+              ideasOpen={ideasOpen.has(n.id)} onIdeas={toggleIdeas} onRecord={openRecord} recordOpen={record?.id === n.id} />
             {n.level === 'block' && ideasOpen.has(n.id) && <IdeaList block={n.id} />}
             {expanded.has(keyOf(n)) && renderLevel(keyOf(n), n, depth + 1)}
           </React.Fragment>
@@ -204,7 +234,8 @@ export default function RoadmapMapView() {
   const filtered = Boolean(flag || q.trim());
   const targetLevel = levels[targetKey];
   return (
-    <div className="flex-1 flex flex-col min-h-0" data-roadmap-map="">
+    <div className="flex-1 flex min-h-0 min-w-0">
+    <div className="flex-1 flex flex-col min-h-0 min-w-0" data-roadmap-map="">
       <div className="flex items-center gap-3 px-3 py-2 border-b border-border text-[11px]">
         <span className="font-medium">Roadmap map</span>
         <span className="text-muted-foreground">{root?.total != null ? countWord(root.total, 'blocks') : ''}</span>
@@ -230,6 +261,11 @@ export default function RoadmapMapView() {
         <span className="pl-5">id, title</span><span>status</span><span>below / verdict</span><span className="text-right">open</span><span>drift</span><span className="text-right">ideas</span>
       </div>
       <ScrollArea className="flex-1">{renderLevel(ROOT, null, 0)}</ScrollArea>
+    </div>
+    {record && (
+      <UnitRecordPanel id={record.id} initialFile={record.file} folderPath={record.folderPath} onClose={closeRecord}
+        onShowDay={onShowDay} onOpenBoard={onOpenBoard} className="w-[420px] shrink-0 border-l border-sky-500" />
+    )}
     </div>
   );
 }
