@@ -126,3 +126,44 @@ describe('<EntityLink> — resolvability (canNavigate)', () => {
     expect(screen.getByRole('button', { name: 'Legacy' })).toBeTruthy();
   });
 });
+
+// COMP-USABILITY-S4-UNITS-OPEN-WHERE-YOU-ARE: a unit link opens the record panel where you are by default; the setting
+// `ui.unit_link_opens: board` (surfaced as nav.unitLinkOpens) keeps the old jump to the Cadence board.
+describe('<EntityLink kind="unit"> — where a unit link opens', () => {
+  it('default (no setting): calls openUnit(id), not the Cadence room', () => {
+    const nav = makeNav({ openUnit: vi.fn(), openRoom: vi.fn() });
+    renderWithNav(<EntityLink kind="unit" id="COMP-X-1" />, nav);
+    fireEvent.click(screen.getByRole('button', { name: 'COMP-X-1' }));
+    expect(nav.openUnit).toHaveBeenCalledWith('COMP-X-1');
+    expect(nav.openRoom).not.toHaveBeenCalled();
+  });
+
+  it("unitLinkOpens 'panel' with the Cadence room unavailable: still a link (the panel needs no room)", () => {
+    const nav = makeNav({ openUnit: vi.fn(), openRoom: vi.fn(), unitLinkOpens: 'panel', canNavigate: (k) => k !== 'unit' });
+    renderWithNav(<EntityLink kind="unit" id="COMP-X-1" />, nav);
+    fireEvent.click(screen.getByRole('button', { name: 'COMP-X-1' }));
+    expect(nav.openUnit).toHaveBeenCalledWith('COMP-X-1');
+  });
+
+  it("unitLinkOpens 'board': the old jump, openRoom('cadence', { kind: 'unit', id })", () => {
+    const nav = makeNav({ openUnit: vi.fn(), openRoom: vi.fn(), unitLinkOpens: 'board' });
+    renderWithNav(<EntityLink kind="unit" id="COMP-X-1" />, nav);
+    fireEvent.click(screen.getByRole('button', { name: 'COMP-X-1' }));
+    expect(nav.openRoom).toHaveBeenCalledWith('cadence', { kind: 'unit', id: 'COMP-X-1' });
+    expect(nav.openUnit).not.toHaveBeenCalled();
+  });
+
+  it("'board' with the Cadence room unavailable: text with the room reason, as before", () => {
+    const nav = makeNav({ openUnit: vi.fn(), openRoom: vi.fn(), unitLinkOpens: 'board', canNavigate: (k) => k !== 'unit' });
+    renderWithNav(<EntityLink kind="unit" id="COMP-X-1" />, nav);
+    expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByText('COMP-X-1').getAttribute('title')).toMatch(/Cadence room is not available/);
+  });
+
+  it('no panel host mounted (no openUnit): the old jump', () => {
+    const nav = makeNav({ openRoom: vi.fn() });
+    renderWithNav(<EntityLink kind="unit" id="COMP-X-1" />, nav);
+    fireEvent.click(screen.getByRole('button', { name: 'COMP-X-1' }));
+    expect(nav.openRoom).toHaveBeenCalledWith('cadence', { kind: 'unit', id: 'COMP-X-1' });
+  });
+});

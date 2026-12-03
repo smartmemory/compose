@@ -2,7 +2,8 @@
  * EntityLink — COMP-COCKPIT-8 shared inline link for cross-view entity jumps.
  *
  * Props:
- *   kind      {string}  one of 'item' | 'feature' | 'gate' | 'view', or (COMP-UI-LINKS-2) 'unit' (Cadence room), 'session'
+ *   kind      {string}  one of 'item' | 'feature' | 'gate' | 'view', or (COMP-UI-LINKS-2) 'unit' (COMP-USABILITY-S4: the unit's
+ *                       record panel where you are, or the Cadence room when the setting `ui.unit_link_opens` is 'board'), 'session'
  *                       (Fleet room, by session name), 'file' (a repo doc path, opened in the wiki), or
  *                       (COMP-INBOX-LOCAL-FILE-LINKS-1) 'localfile' (an absolute home-dir path, opened on the Mac by the server)
  *   id        {string}  entity id passed to the navigation callback
@@ -37,12 +38,26 @@ const KIND_TO_CALLBACK = {
   localfile: 'openLocalFile',
 };
 
+/**
+ * COMP-USABILITY-S4-UNITS-OPEN-WHERE-YOU-ARE: true when a unit link opens the record panel where you are (`nav.openUnit`, the
+ * shell's one open-unit door, which writes `unit=<id>`): the setting is not 'board' and a panel host is mounted. Otherwise
+ * the link keeps the old jump to the Cadence board.
+ */
+export function unitOpensPanel(nav) {
+  return nav?.unitLinkOpens !== 'board' && typeof nav?.openUnit === 'function';
+}
+
+/** The navigation callback a kind calls (a unit's depends on where unit links open). */
+function callbackName(nav, kind) {
+  return kind === 'unit' && unitOpensPanel(nav) ? 'openUnit' : KIND_TO_CALLBACK[kind];
+}
+
 /** The tooltip a `localfile` link carries until a refusal replaces it. */
 export const LOCALFILE_TITLE = 'open on this Mac';
 
 // The call each kind makes. Room kinds file a focus (roomFocus.js) the target room applies when it opens.
 const CALL = {
-  unit: (h, id) => h('cadence', { kind: 'unit', id }),
+  unit: (h, id, nav) => (unitOpensPanel(nav) ? h(id) : h('cadence', { kind: 'unit', id })),
   // a Stratum step: id is `<run id>#<step id>` (a flow's run id is its flow id)
   step: (h, id) => h('stratum', { kind: 'step', runId: id.slice(0, id.indexOf('#')), stepId: id.slice(id.indexOf('#') + 1) }),
   session: (h, id) => h('fleet', { kind: 'session', name: id }),
@@ -50,8 +65,9 @@ const CALL = {
 
 /** Whether `nav` can open `kind`/`id` right now: the callback exists, the id is well formed, and the provider does not call the target stale or its room unavailable. The one question every link path asks. */
 export function canOpenEntity(nav, kind, id) {
-  const cb = nav?.[KIND_TO_CALLBACK[kind]];
+  const cb = nav?.[callbackName(nav, kind)];
   if (typeof cb !== 'function' || !id) return false;
+  if (kind === 'unit' && unitOpensPanel(nav)) return typeof id === 'string'; // the panel needs no room: the record read says what it finds
   if (kind === 'file' && !isSafeRepoPath(id)) return false;
   if (kind === 'localfile' && !isSafeLocalPath(id)) return false;
   return typeof nav.canNavigate === 'function' ? nav.canNavigate(kind, id) : true;
@@ -59,7 +75,7 @@ export function canOpenEntity(nav, kind, id) {
 
 /** Why a link that cannot open is text: shown as its tooltip. */
 export function noTargetReason(nav, kind, id) {
-  if (typeof nav?.[KIND_TO_CALLBACK[kind]] !== 'function') return 'No link here: this view has no place to open it';
+  if (typeof nav?.[callbackName(nav, kind)] !== 'function') return 'No link here: this view has no place to open it';
   if (kind === 'file' && !isSafeRepoPath(id)) return `${id} is not a repo document path, so it cannot be opened`;
   if (kind === 'localfile' && !isSafeLocalPath(id)) return `${id} is not a path under a home folder, so it cannot be opened`;
   if (kind === 'unit') return `The Cadence room is not available here, so unit ${id} cannot be opened`;
@@ -70,13 +86,13 @@ export function noTargetReason(nav, kind, id) {
 
 /** Opens `kind`/`id` through `nav` (the same call EntityLink makes). Best-effort: a throwing callback is swallowed. */
 export function openEntity(nav, kind, id) {
-  try { (CALL[kind] ?? ((h, i) => h(i)))(nav[KIND_TO_CALLBACK[kind]], id); } catch { /* a vanished target must not crash the view */ }
+  try { (CALL[kind] ?? ((h, i) => h(i)))(nav[callbackName(nav, kind)], id, nav); } catch { /* a vanished target must not crash the view */ }
 }
 
 export default function EntityLink({ kind, id, label, className, title }) {
   const nav = useNavigation();
   const text = label ?? id;
-  const handler = nav?.[KIND_TO_CALLBACK[kind]];
+  const handler = nav?.[callbackName(nav, kind)];
   const [refusal, setRefusal] = React.useState(null);
 
   if (!canOpenEntity(nav, kind, id)) { // providers without canNavigate keep the old optimistic behavior
@@ -97,7 +113,7 @@ export default function EntityLink({ kind, id, label, className, title }) {
       onClick={(e) => {
         e.stopPropagation();
         try {
-          const out = (CALL[kind] ?? ((h, i) => h(i)))(handler, id);
+          const out = (CALL[kind] ?? ((h, i) => h(i)))(handler, id, nav);
           if (kind === 'localfile' && typeof out?.then === 'function') {
             out.then((r) => setRefusal(r?.status === 'rejected' ? `not opened: ${r.reason ?? 'rejected'}` : null), () => setRefusal('not opened: the open request failed'));
           }
