@@ -12,6 +12,9 @@
  * switch, a pasted link or Day's "Roadmap entry", reads the same `parseUrl`; every change writes through `buildUrl`. A node
  * arriving re-opens its path (block, feature; from the loaded rows, else the roadmap records lookup); a task node opens its
  * record panel; a node no longer on the roadmap shows one line saying so.
+ * COMP-USABILITY-S3-FIND-FROM-TOP: the box at the top finds over the whole roadmap (every level, GET /api/roadmap/map/find),
+ * not only the open level; matches show grouped by path (RoadmapFindResults.jsx) and a chosen one opens through the same
+ * address (`node=`, its path added to `open=`). The drift select still acts on the level opened last.
  */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, ChevronDown, Lightbulb } from 'lucide-react';
@@ -25,6 +28,8 @@ import { useNavigation } from '@/lib/navigation.jsx';
 import UnitRecordPanel from '@/components/shared/UnitRecordPanel.jsx';
 import { REPORT_FILE } from '@/components/cockpit/ops/looks/UnitRecord.jsx';
 import { parseUrl, buildUrl, rowKey, parseRowKey } from '../../../lib/url-state.js';
+import { useRoadmapFind, matchRow, matchOpenRows } from '@/lib/roadmapFind.js';
+import RoadmapFindResults from './RoadmapFindResults.jsx';
 
 const STATUS_TONE = {
   BLOCKED: 'text-rose-400', IN_PROGRESS: 'text-blue-400', PARTIAL: 'text-sky-400', PLANNED: 'text-slate-300',
@@ -137,6 +142,7 @@ export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas, on
 }
 
 const NO_FILTER = { flag: '', q: '' };
+const FIND_KEYS = { ArrowDown: 1, ArrowUp: -1 };
 
 // 1. The place in the address ---------------------------------------------------------------------------------------------
 const NO_ROWS = [];
@@ -215,10 +221,10 @@ export default function RoadmapMapView() {
   const [target, setTarget] = useState(null); // node whose children are filtered; null = blocks
   const [flag, setFlag] = useState('');
   const [text, setText] = useState('');
-  const [q, setQ] = useState('');
+  const find = useRoadmapFind(text);
+  const [findActive, setFindActive] = useState(0);
+  useEffect(() => { setFindActive(0); }, [find.body]);
   const prevTarget = React.useRef(null);
-
-  useEffect(() => { const t = setTimeout(() => setQ(text), 250); return () => clearTimeout(t); }, [text]);
   // A new sort drops every level: forget the target and the expansion with it (the filter text stays).
   useEffect(() => { prevTarget.current = null; setTarget(null); }, [sort]);
 
@@ -227,9 +233,9 @@ export default function RoadmapMapView() {
     const prevKey = prevTarget.current ? keyOf(prevTarget.current) : ROOT;
     if (prevKey !== targetKey) setFilter(prevTarget.current, NO_FILTER);
     prevTarget.current = target;
-    setFilter(target, { flag, q });
+    setFilter(target, { flag, q: '' });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `target` is represented by targetKey
-  }, [flag, q, targetKey, setFilter]);
+  }, [flag, targetKey, setFilter]);
 
   // Every open row in the address has its children loaded (a reload, Back, a Graph -> Map switch, a pasted link).
   useEffect(() => { for (const r of place.open) open(r); }, [place.open, open]);
@@ -290,6 +296,26 @@ export default function RoadmapMapView() {
     if (!(place.node?.level === 'task' && place.node.id === node.id)) go({ node: { level: 'task', id: node.id }, open: place.open });
   }, [takeAnchor, go, place]);
   const closeRecord = useCallback(() => { takeAnchor(); setRecord(null); go({ node: null, open: place.open }); }, [takeAnchor, go, place]);
+  // COMP-USABILITY-S3: a chosen find match is one address change: it names the match and opens its path (rows already open
+  // stay open); the arriving-node effects below then page to its row, bring it into view and open a unit's record.
+  const chooseMatch = useCallback((m) => {
+    if (!m) return;
+    const have = new Set(place.open.map(rowKey));
+    const add = matchOpenRows(m).filter((r) => !have.has(rowKey(r)));
+    go({ node: matchRow(m), open: [...place.open, ...add] });
+    setText('');
+  }, [go, place]);
+  const onFindKey = useCallback((e) => {
+    const matches = find.body?.matches ?? [];
+    if (e.key === 'Escape') { setText(''); return; }
+    if (FIND_KEYS[e.key] && matches.length) {
+      e.preventDefault();
+      setFindActive((i) => (i + FIND_KEYS[e.key] + matches.length) % matches.length);
+    } else if (e.key === 'Enter' && find.status === 'ok' && matches.length) {
+      e.preventDefault();
+      chooseMatch(matches[Math.min(findActive, matches.length - 1)]);
+    }
+  }, [find, findActive, chooseMatch]);
 
   // 2. A node arriving (load, Back, a pasted link, Day): open its path once, find its row, open a task's record ------------
   const nodeKey = place.node ? rowKey(place.node) : null;
@@ -382,7 +408,7 @@ export default function RoadmapMapView() {
   };
 
   const root = levels[ROOT];
-  const filtered = Boolean(flag || q.trim());
+  const filtered = Boolean(flag);
   const targetLevel = levels[targetKey];
   return (
     <div className="flex-1 flex min-h-0 min-w-0">
@@ -391,11 +417,13 @@ export default function RoadmapMapView() {
         <span className="font-medium">Roadmap map</span>
         <span className="text-muted-foreground">{root?.total != null ? countWord(root.total, 'blocks') : ''}</span>
         <div className="flex-1" />
-        <span className="text-muted-foreground" data-filter-scope="" title="The filter applies to the level you opened last">
+        <label className="text-muted-foreground" htmlFor="roadmap-map-find">Find:</label>
+        <input id="roadmap-map-find" type="search" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onFindKey}
+          placeholder="id or title, whole roadmap" aria-label="find an id or title on the whole roadmap" aria-controls="roadmap-map-find-results"
+          maxLength={200} data-roadmap-search="" className="h-6 w-56 rounded border border-border bg-background px-1.5 text-[11px]" />
+        <span className="text-muted-foreground" data-filter-scope="" title="The drift filter applies to the level you opened last">
           {filtered ? `${targetLevel?.total ?? '…'} match in ` : 'Filter '}{target ? `${target.id} ${CHILD_WORD[target.level]}` : 'blocks'}:
         </span>
-        <input type="search" value={text} onChange={(e) => setText(e.target.value)} placeholder="id or title" aria-label="search id or title"
-          maxLength={200} data-roadmap-search="" className="h-6 w-40 rounded border border-border bg-background px-1.5 text-[11px]" />
         <select value={flag} onChange={(e) => setFlag(e.target.value)} aria-label="drift filter" data-roadmap-flag=""
           className="h-6 rounded border border-border bg-background px-1 text-[11px]">
           <option value="">all drift</option>
@@ -406,6 +434,9 @@ export default function RoadmapMapView() {
           className="h-6 rounded border border-border bg-background px-1 text-[11px]">
           {Object.entries(SORT_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
+      </div>
+      <div id="roadmap-map-find-results">
+        <RoadmapFindResults find={find} active={findActive} onChoose={chooseMatch} onHover={setFindActive} />
       </div>
       <NotParsedLine notParsed={root?.not_parsed} />
       {gone && <div className="px-3 py-1 border-b border-border text-[11px] text-amber-400" data-map-gone={gone.id}>{gone.id} {gone.why}</div>}

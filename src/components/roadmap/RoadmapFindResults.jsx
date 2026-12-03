@@ -1,0 +1,52 @@
+/**
+ * RoadmapFindResults.jsx — the Map find box's answer (COMP-USABILITY-S3-FIND-FROM-TOP): matches from every level of the
+ * roadmap (GET /api/roadmap/map/find, lib/roadmapFind.js), grouped by their path, with the count. A click (or Enter on the
+ * active match, from the box) calls `onChoose(match)`, which opens it through the Map's address. Nothing found says so in
+ * plain words.
+ */
+import React from 'react';
+import { cn } from '@/lib/utils.js';
+import { LEVEL_WORD, pathLine } from '@/lib/roadmapFind.js';
+
+/** Matches in result order, grouped by their path line (a block's own match sits under "Top level"). */
+export function groupByPath(matches) {
+  const groups = [];
+  const byKey = new Map();
+  matches.forEach((m, i) => {
+    const key = pathLine(m) || 'Top level';
+    if (!byKey.has(key)) { const g = { key, items: [] }; byKey.set(key, g); groups.push(g); }
+    byKey.get(key).items.push({ m, i });
+  });
+  return groups;
+}
+
+export default function RoadmapFindResults({ find, active = 0, onChoose, onHover }) {
+  if (find.status === 'idle') return null;
+  const body = find.body;
+  const head = find.status === 'error' ? null
+    : find.status === 'loading' || !body ? 'finding…'
+      : body.total === 0 ? `Nothing on the roadmap matches “${find.q}”. Units with no roadmap row are found with Cmd-K.`
+        : `${body.total} ${body.total === 1 ? 'match' : 'matches'} on the roadmap${body.more ? ` (first ${body.matches.length} shown, ${body.more} more: type more of the id or title)` : ''}`;
+  return (
+    <div className="border-b border-border max-h-[45vh] overflow-auto text-[11px]" data-roadmap-find="" role="listbox" aria-label="roadmap matches">
+      {find.status === 'error'
+        ? <div className="px-3 py-1 text-rose-400" data-find-error="">could not search the roadmap: {find.error}</div>
+        : <div className="px-3 py-1 text-muted-foreground" data-find-count={find.status === 'ok' ? body.total : ''}>{head}</div>}
+      {body && groupByPath(body.matches).map((g) => (
+        <div key={[masked:region]} data-find-group={g.key}>
+          <div className="px-3 pt-1 text-[10px] uppercase tracking-wide text-muted-foreground truncate" title={g.key}>{g.key}</div>
+          {g.items.map(({ m, i }) => (
+            <button key={[masked:region]{[masked:region]}:[masked:region]{[masked:region]}[masked:region]} type="button" role="option" aria-selected={i === active}
+              data-find-match={`${m.level}:${m.id}`} onClick={() => onChoose(m)} onMouseEnter={() => onHover?.(i)}
+              className={cn('w-full flex items-baseline gap-2 px-3 py-[3px] text-left hover:bg-accent/10', i === active && 'bg-sky-500/15')}>
+              <span className="shrink-0 w-12 text-[10px] text-muted-foreground">{LEVEL_WORD[m.level] ?? m.level}</span>
+              <span className="shrink-0 font-mono text-muted-foreground">{m.id}</span>
+              <span className="min-w-0 flex-1 truncate" title={m.title ?? ''}>{m.title}</span>
+              <span className="shrink-0 text-[10px] text-muted-foreground">{m.status ? m.status.toLowerCase().replace('_', ' ') : ''}</span>
+            </button>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
