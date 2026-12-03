@@ -43,6 +43,28 @@ describe('url-state helpers', () => {
     expect(parseUrl(buildUrl(s, ''), '', isRibbonHash)).toEqual(s);
   });
 
+  // COMP-USABILITY-S4-UNITS-OPEN-WHERE-YOU-ARE: `unit=<id>` on any view, kept while the view stays, dropped on a view change.
+  const units = [
+    { name: 'unit set on Day', state: { view: 'day', unit: 'COMP-X-1' }, search: '', url: '?unit=COMP-X-1&view=day' },
+    { name: 'unit kept by a same-view write', state: { view: 'sessions', pane: 'fleet' }, search: '?view=sessions&pane=sessions&unit=U-1', url: '?view=sessions&pane=fleet&unit=U-1' },
+    { name: 'unit dropped by a view change', state: { view: 'cadence' }, search: '?view=day&unit=U-1', url: '?view=cadence' },
+    { name: 'unit named on a view change is written', state: { view: 'day', unit: 'U-2' }, search: '?view=cadence', url: '?view=day&unit=U-2' },
+    { name: 'unit null clears', state: { view: 'day', unit: null }, search: '?view=day&unit=U-1', url: '?view=day' },
+    { name: 'unit rides with the S2 Map place', state: { view: 'roadmap-map', node: { level: 'task', id: 'T-1' }, open: [{ level: 'feature', id: 'F-1' }] }, search: '?view=roadmap-map&unit=U-1', url: '?view=roadmap-map&unit=U-1&node=task:T-1&open=feature:F-1' },
+  ];
+  it.each(units)('build: $name', (r) => {
+    expect(buildUrl(r.state, r.search)).toBe(r.url);
+  });
+  it('unit round trip on every kind of view, alone and with the Map place and the ribbon hash', () => {
+    expect(parseUrl('?view=sessions&pane=sessions&unit=U-1', '', isRibbonHash)).toEqual({ view: 'sessions', pane: 'sessions', ribbonHash: '', unit: 'U-1' });
+    const m = parseUrl(buildUrl({ view: 'roadmap-map', unit: 'U-1', node: { level: 'feature', id: 'F-1' }, open: [] }, ''), '', isRibbonHash);
+    expect(m).toEqual({ view: 'roadmap-map', pane: null, ribbonHash: '', unit: 'U-1', node: { level: 'feature', id: 'F-1' } });
+    const url = buildUrl({ view: 'day', ribbonHash: H, unit: 'U-3' }, '');
+    const q = url.slice(0, url.indexOf('#'));
+    expect(parseUrl(q, url.slice(url.indexOf('#')), isRibbonHash)).toEqual({ view: 'day', pane: null, ribbonHash: H, unit: 'U-3' });
+    expect(parseUrl('?view=day&unit=', '', isRibbonHash)).toEqual({ view: 'day', pane: null, ribbonHash: '' });
+  });
+
   const noops = [
     { name: 'same view', search: '?view=process', state: { view: 'process' }, same: true },
     { name: 'different view', search: '?view=process', state: { view: 'usage' }, same: false },
