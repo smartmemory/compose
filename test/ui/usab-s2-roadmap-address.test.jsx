@@ -124,6 +124,16 @@ describe('the Map reads and writes its place through the address', () => {
     const { container } = renderMap();
     await row(container, 'task', CTP);
     await waitFor(() => expect(panelFor(container, CTP)).toBeTruthy());
+    // the highlight follows level and id: the task row, not the feature of the same id
+    expect(container.querySelector(rowSel('task', CTP)).className).toContain('bg-sky-500/10');
+    expect(container.querySelector(rowSel('feature', CTP)).className).not.toContain('bg-sky-500/10');
+  });
+
+  it('a feature named by the address (Day, a pasted link) is highlighted where it lands', async () => {
+    window.history.replaceState(null, '', `/?view=roadmap-map&node=feature:${CTP}`);
+    const { container } = renderMap();
+    await waitFor(() => expect(container.querySelector(rowSel('feature', CTP))?.className).toContain('bg-sky-500/10'));
+    expect(container.querySelector(rowSel('block', '1')).className).not.toContain('bg-sky-500/10');
   });
 
   it('a pasted link naming only the task opens its path from the records lookup', async () => {

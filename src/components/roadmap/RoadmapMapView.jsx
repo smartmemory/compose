@@ -364,7 +364,7 @@ export default function RoadmapMapView() {
         {lv.children.map((n) => (
           <React.Fragment key={keyOf(n)}>
             <MapRow node={n} depth={depth} expanded={expanded.has(keyOf(n))} onToggle={toggle}
-              ideasOpen={ideasOpen.has(n.id)} onIdeas={toggleIdeas} onRecord={openRecord} recordOpen={record?.id === n.id} grid={record ? GRID_NARROW : GRID} />
+              ideasOpen={ideasOpen.has(n.id)} onIdeas={toggleIdeas} onRecord={openRecord} recordOpen={keyOf(n) === nodeKey || (n.level === 'task' && record?.id === n.id)} grid={record ? GRID_NARROW : GRID} />
             {n.level === 'block' && ideasOpen.has(n.id) && <IdeaList block={n.id} />}
             {expanded.has(keyOf(n)) && renderLevel(keyOf(n), n, depth + 1)}
           </React.Fragment>
