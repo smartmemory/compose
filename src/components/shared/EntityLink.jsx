@@ -123,6 +123,7 @@ export default function EntityLink({ kind, id, label, className, title }) {
       }}
       title={refusal ?? title ?? (kind === 'localfile' ? LOCALFILE_TITLE : undefined)}
       data-refused={refusal ? '' : undefined}
+      data-entity-kind={kind}
       className={cn('text-[11px] font-mono text-blue-400 hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-blue-400 cursor-pointer text-left', className)}
     >
       {text}

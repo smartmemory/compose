@@ -31,6 +31,15 @@ describe('the waiting drawer unit link (D08)', () => {
     expect(nav.openRoom).not.toHaveBeenCalled();
   });
 
+  it('the drawer closes on a unit link, so the panel it opened is not hidden under it', async () => {
+    const nav = navOf({ unitLinkOpens: 'panel' });
+    const onClose = vi.fn();
+    withNav(<NowDrawer kind="waiting" onClose={onClose} fleet={null} index={WAITING} now={Date.parse('2026-11-03T00:00:00Z')} />, nav);
+    fireEvent.click(screen.getByRole('button', { name: 'U-9' }));
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+    expect(nav.openUnit).toHaveBeenCalledWith('U-9');
+  });
+
   it("setting 'board': the old jump to the Cadence board on that unit; back to 'panel': the panel again", () => {
     const nav = navOf({ unitLinkOpens: 'board' });
     const { unmount } = drawer(nav);

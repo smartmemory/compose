@@ -18,7 +18,8 @@ const rowCls = 'flex flex-col gap-0.5 py-1.5 border-b border-border last:border-
 const sub = 'text-[12px] text-muted-foreground';
 
 const unitText = (r) => [r.unit, r.title].filter(Boolean).join(' · ') || 'no unit named';
-// COMP-UI-LINKS-2: the unit id opens the unit in the Cadence room; a row with no unit stays text.
+// COMP-UI-LINKS-2: the unit id opens the unit (COMP-USABILITY-S4: its record panel where you are, or the Cadence room when the
+// setting says board); a row with no unit stays text.
 function UnitText({ r }) {
   if (!r.unit) return <>{unitText(r)}</>;
   return (
@@ -150,7 +151,10 @@ export default function NowDrawer({ kind, onClose, fleet, index, feed, feedLoadi
   }
 
   return (
-    <div className="fixed inset-0 z-40" data-testid="now-drawer-root">
+    // COMP-USABILITY-S4: a unit link opens the unit's record panel over Day, under this overlay; the list closes so the panel
+    // shows (the old jump to the Cadence board also left the list behind). Capture phase: the link stops its own click.
+    <div className="fixed inset-0 z-40" data-testid="now-drawer-root"
+      onClickCapture={(e) => { if (e.target?.closest?.('[data-entity-kind="unit"]')) setTimeout(() => onClose?.(), 0); }}>
       <button type="button" className="absolute inset-0 bg-black/30 cursor-default" aria-label="Close the list" tabIndex={-1} data-testid="now-scrim" onClick={onClose} />
       <aside role="dialog" aria-modal="true" aria-label={title} data-kind={kind} data-testid="now-drawer" className="absolute right-0 top-0 h-full w-[min(420px,100vw)] bg-background border-l border-border shadow-xl flex flex-col">
         <header className="flex items-start justify-between gap-2 p-3 border-b border-border">
