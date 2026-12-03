@@ -19,6 +19,7 @@ import { attachFleetRoutes } from './fleet-routes.js';
 import { attachNotifyStateRoutes } from './notify-state-routes.js';
 import { attachProcessRoutes } from './process-routes.js';
 import { attachUnitIndexRoutes } from './unit-index-routes.js';
+import { attachUnitRecordRoutes } from './unit-record-routes.js';
 import { attachRibbonRoutes } from './ribbon-routes.js';
 import { attachDecisionsRoutes } from './decisions-routes.js';
 import { attachStratumUiRoutes, stratumUiAvailable } from './stratum-ui-routes.js';
@@ -247,6 +248,8 @@ attachFleetRoutes(app, { notifyStore: attachNotifyStateRoutes(app) }); // NOTIFY
 attachProcessRoutes(app, { remote: remoteMode });
 // COMP-COCKPIT-UNIT-INDEX-1: GET /api/units/index (one per-unit index of the stamp files; loopback only, absent in remote mode).
 attachUnitIndexRoutes(app, { remote: remoteMode });
+// COMP-UNIT-RECORD-PANEL-1: GET /api/units/:id/record and /api/units/:id/file (one unit's record in place; loopback only, absent in remote mode).
+attachUnitRecordRoutes(app, { remote: remoteMode });
 // COMP-COCKPIT-RIBBON-FEED-1: GET /api/ribbon (one feed for the Day ribbon; loopback only, absent in remote mode).
 attachRibbonRoutes(app, { remote: remoteMode });
 // COMP-COCKPIT-DECISIONS-1: GET /api/decisions (the Decisions pane in Projects › Review; loopback only, absent in remote mode).
