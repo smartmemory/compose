@@ -23,6 +23,7 @@ import FlowLook from './looks/FlowLook.jsx';
 import SkylineLook from './looks/SkylineLook.jsx';
 import BoardLook from './looks/BoardLook.jsx';
 import { useRoadmapUnits, useCadenceBelt } from './looks/useLookSources.js';
+import { buildUrl } from '../../../../lib/url-state.js';
 
 const NO_CODES = Object.freeze([]);
 const LOOK_COMPONENT = { flow: FlowLook, sky: SkylineLook, board: BoardLook };
@@ -371,9 +372,21 @@ export default function LiveWorkView() {
     .catch((e) => console.warn(`[live-work] WARNING the look was not saved to settings: ${e?.message ?? e}`)); }, [updateSettings]);
   const openRoom = navigation?.openRoom;
   const onOpenUnit = useMemo(() => (openRoom ? ({ id, lane }) => openRoom('cadence', { kind: 'unit', id, lane }) : null), [openRoom]);
+  // COMP-USABILITY-S2-ONE-ROADMAP-ONE-ADDRESS: "Roadmap entry" lands on the Map row, not the tracker panel: one address,
+  // `?view=roadmap-map&node=feature:<id>&open=feature:<id>` (the Map opens the block above it), one Back step to Day.
+  const openView = navigation?.openView;
   const onOpenRoadmap = useCallback((featureCode) => {
-    globalThis.dispatchEvent?.(new CustomEvent('compose:select-feature', { detail: { featureCode } }));
-  }, []);
+    if (!featureCode) return;
+    if (!openView || !globalThis.history || !globalThis.location) {
+      console.warn(`[live-work] WARNING no navigation to the roadmap Map: ${featureCode} opens in the tracker panel instead`);
+      globalThis.dispatchEvent?.(new CustomEvent('compose:select-feature', { detail: { featureCode } }));
+      return;
+    }
+    const row = { level: 'feature', id: featureCode };
+    const loc = globalThis.location;
+    globalThis.history.pushState(globalThis.history.state, '', `${loc.pathname}${buildUrl({ view: 'roadmap-map', pane: null, ribbonHash: '', node: row, open: [row] }, loc.search)}`);
+    openView('roadmap-map');
+  }, [openView]);
   const onRetry = useCallback(() => { refreshUnitIndex(); belt.reload(); }, [belt.reload]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <LiveWork source={source} roadmap={roadmap} belt={belt} roadmapCodes={roadmapCodes} projects={projects} settings={settings} onSaveLook={onSaveLook}
