@@ -18,13 +18,14 @@ import { existsSync, readFileSync, statSync } from 'node:fs';
 import { isAbsolute, join } from 'node:path';
 import { homedir } from 'node:os';
 import { TEST_RECORDS_FILE, FEATURE_FLAGS } from '../lib/roadmap-map.js';
-import { loadScreenSources, readScreenLevel, readBlockIdeas, localSourcePath, SORTS, MAX_QUERY } from '../lib/roadmap-screen-read.js';
+import { loadScreenSources, readScreenLevel, readBlockIdeas, localSourcePath, findInTree, SORTS, MAX_QUERY } from '../lib/roadmap-screen-read.js';
 import { liveRecordsConfig, ensureLiveRecords, recordsFileId, UnsupportedRoadmapError } from '../lib/roadmap-live-records.js';
 import { RecordsWriteRefused } from '../lib/roadmap-safe-write.js';
 
 export const ROADMAP_MAP_ROUTE = '/api/roadmap/map';
 export const ROADMAP_IDEAS_ROUTE = '/api/roadmap/map/ideas';
 export const ROADMAP_UNITS_ROUTE = '/api/roadmap/map/units';
+export const ROADMAP_FIND_ROUTE = '/api/roadmap/map/find';
 const ID_RE = /^[A-Za-z0-9._-]{1,120}$/;
 
 /** True under a test runner (node --test, vitest, NODE_ENV=test): the only place the fixture is a default. */
@@ -183,6 +184,22 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
       res.json({ records_file: c.path, count: Object.keys(c.links.units).length, units: c.links.units, records: c.links.records });
     } catch (e) {
       res.status(errStatus(e, 500)).json({ error: String(e?.message ?? e) });
+    }
+  });
+
+  // COMP-USABILITY-S3-FIND-FROM-TOP: one search over the whole tree (every level, each match with its path), for the Map's
+  // find box and Cmd-K. Only `q` (text, at most MAX_QUERY characters) and `limit` are read; nothing names a file or path.
+  app.get(ROADMAP_FIND_ROUTE, (req, res) => {
+    const { q, limit } = req.query;
+    if (q !== undefined && (typeof q !== 'string' || q.length > MAX_QUERY)) return bad(res, `q must be text of at most ${MAX_QUERY} characters`);
+    if (limit !== undefined && typeof limit !== 'string') return bad(res, 'limit must be a whole number');
+    try {
+      const out = findInTree(sources().src, q ?? '', { limit });
+      res.set('cache-control', 'no-store');
+      res.json(out);
+    } catch (e) {
+      const msg = String(e?.message ?? e);
+      res.status(errStatus(e, /^roadmap (map|screen):/.test(msg) ? 400 : 500)).json({ error: msg });
     }
   });
 
