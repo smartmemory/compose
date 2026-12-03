@@ -20,6 +20,7 @@ import { attachNotifyStateRoutes } from './notify-state-routes.js';
 import { attachProcessRoutes } from './process-routes.js';
 import { attachUnitIndexRoutes } from './unit-index-routes.js';
 import { attachUnitRecordRoutes } from './unit-record-routes.js';
+import { attachLaunchScopeRoutes } from './launch-scope-routes.js';
 import { attachRibbonRoutes } from './ribbon-routes.js';
 import { attachDecisionsRoutes } from './decisions-routes.js';
 import { attachStratumUiRoutes, stratumUiAvailable } from './stratum-ui-routes.js';
@@ -250,6 +251,8 @@ attachProcessRoutes(app, { remote: remoteMode });
 attachUnitIndexRoutes(app, { remote: remoteMode });
 // COMP-UNIT-RECORD-PANEL-1: GET /api/units/:id/record and /api/units/:id/file (one unit's record in place; loopback only, absent in remote mode).
 attachUnitRecordRoutes(app, { remote: remoteMode });
+// COMP-LAUNCH-SCOPE-1: GET /api/launch/list|plan, POST /api/launch (runs the ops launcher; loopback + sensitive token, absent in remote mode).
+attachLaunchScopeRoutes(app, { remote: remoteMode });
 // COMP-COCKPIT-RIBBON-FEED-1: GET /api/ribbon (one feed for the Day ribbon; loopback only, absent in remote mode).
 attachRibbonRoutes(app, { remote: remoteMode });
 // COMP-COCKPIT-DECISIONS-1: GET /api/decisions (the Decisions pane in Projects › Review; loopback only, absent in remote mode).
