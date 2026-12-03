@@ -5,6 +5,10 @@
  * Default (empty query): the "Back to" row and the pending gates section. COMP-UI-GATES-IN-DRAWER-1: no "Blocked items"
  * section (it listed Compose's own roadmap, whatever project you work on); blocked items are one search or Roadmap > Blocked away.
  * Typed query (≥1 char): filtered items/gates/sessions grouped with section headers.
+ * COMP-USABILITY-S3-FIND-FROM-TOP: two more sections after those, "Roadmap" (nodes of every level from the same whole-tree
+ * find the Map's box uses, GET /api/roadmap/map/find) and "Units" (ids and titles from GET /api/units/index, read only while
+ * the palette is open). A roadmap node opens on the Map (`onSelectRoadmapNode`), a unit its record panel where you are
+ * (`onSelectUnit`); items, gates, sessions and the empty default are unchanged.
  *
  * Compose field names: item.title (not item.name), g.itemId (not g.item_id).
  *
@@ -13,23 +17,50 @@
  *   onClose:      () => void
  *   onSelectItem: (id: string) => void
  *   onSelectGate: (id: string) => void
+ *   onSelectRoadmapNode: (match: {level, id, path}) => void  — COMP-USABILITY-S3
+ *   onSelectUnit: (id: string) => void                       — COMP-USABILITY-S3
  *   backTo:       {view, label} | null — COMP-COCKPIT-RULE-DEFAULT-1: first row, "Back to <room> › <label>"
  *   onBackTo:     () => void
  * }
  */
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
-import { Search, ShieldCheck, AlertTriangle, Activity, ArrowLeft } from 'lucide-react';
+import { Search, ShieldCheck, AlertTriangle, Activity, ArrowLeft, Map as MapIcon, Package } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import { useVisionStore } from '../useVisionStore.js';
 import { useShallow } from 'zustand/react/shallow';
 import { LIFECYCLE_PHASE_LABELS, GATE_STEP_LABELS, gateLabel } from '../constants.js';
 import StatusBadge from './StatusBadge.jsx';
+import { useRoadmapFind, LEVEL_WORD, pathLine } from '@/lib/roadmapFind.js';
+import { subscribeUnitIndex } from '@/lib/useUnitIndex.js';
 
-export default function CommandPalette({ open, onClose, onSelectItem, onSelectGate, onSelectSession, backTo = null, onBackTo }) {
+// COMP-USABILITY-S3 (defaults by usab-s3-opus, not owner-set): rows per new section.
+const ROADMAP_CAP = 6;
+const UNITS_CAP = 5;
+
+/** Unit ids and titles matching every word of `q` (lowercase), one row per id (a unit on two lanes is one row). */
+export function matchUnits(units, q, cap = UNITS_CAP) {
+  const words = q.split(/\s+/).filter(Boolean);
+  if (!words.length) return [];
+  const seen = new Map();
+  for (const u of units ?? []) {
+    if (!u?.id || seen.has(u.id)) continue;
+    const hay = `${u.id} ${u.title ?? ''}`.toLowerCase();
+    if (words.every((w) => hay.includes(w))) seen.set(u.id, u);
+  }
+  const all = [...seen.values()];
+  const first = words[0];
+  const rank = (u) => (u.id.toLowerCase() === first ? 0 : u.id.toLowerCase().startsWith(first) ? 1 : u.id.toLowerCase().includes(first) ? 2 : 3);
+  return all.map((u, i) => [u, i]).sort(([a, i], [b, j]) => rank(a) - rank(b) || i - j).slice(0, cap).map(([u]) => u);
+}
+
+export default function CommandPalette({ open, onClose, onSelectItem, onSelectGate, onSelectSession, onSelectRoadmapNode, onSelectUnit, backTo = null, onBackTo }) {
   const { items, gates, sessions } = useVisionStore(useShallow(s => ({ items: s.items, gates: s.gates, sessions: s.sessions })));
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   const inputRef = useRef(null);
+  const find = useRoadmapFind(query, { limit: ROADMAP_CAP, enabled: open });
+  const [unitIndex, setUnitIndex] = useState(null);
+  useEffect(() => (open ? subscribeUnitIndex(setUnitIndex) : undefined), [open]);
 
   // Reset on open
   useEffect(() => {
@@ -118,6 +149,26 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
         session: s,
       }));
 
+    // COMP-USABILITY-S3: roadmap nodes (the server's whole-tree find) and unit ids
+    const findBody = find.status === 'ok' && find.q === query.trim() ? find.body : null;
+    const matchedRoadmap = (findBody?.matches ?? []).map(m => ({
+      type: 'roadmap',
+      id: `${m.level}:${m.id}`,
+      label: `${m.id}  ${m.title ?? ''}`.trim(),
+      sub: [LEVEL_WORD[m.level] ?? m.level, pathLine(m)].filter(Boolean).join(' · '),
+      status: m.status ? m.status.toLowerCase() : null,
+      match: m,
+    }));
+    const roadmapMore = findBody?.more ? [{ type: 'section', label: `${findBody.more} more on the roadmap: type more, or use the Map's find box` }] : [];
+    const matchedUnits = matchUnits(unitIndex?.data?.units, q).map(u => ({
+      type: 'unit',
+      id: `unit:${u.id}`,
+      label: u.id,
+      sub: [u.title, u.lane].filter(Boolean).join(' · '),
+      status: null,
+      unitId: u.id,
+    }));
+
     return [
       ...(matchedItems.length ? [{ type: 'section', label: 'Items' }] : []),
       ...matchedItems,
@@ -125,8 +176,13 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
       ...matchedGates,
       ...(matchedSessions.length ? [{ type: 'section', label: 'Sessions' }] : []),
       ...matchedSessions,
+      ...(matchedRoadmap.length ? [{ type: 'section', label: 'Roadmap' }] : []),
+      ...matchedRoadmap,
+      ...roadmapMore,
+      ...(matchedUnits.length ? [{ type: 'section', label: 'Units' }] : []),
+      ...matchedUnits,
     ];
-  }, [open, query, items, gates, sessions, backTo]);
+  }, [open, query, items, gates, sessions, backTo, find, unitIndex]);
 
   // Selectable results (filter out section headers)
   const selectables = results.filter(r => r.type !== 'section');
@@ -139,7 +195,9 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
       else onClose();
     }
     else if (result.type === 'back') onBackTo?.();
-  }, [onSelectGate, onSelectItem, onSelectSession, onBackTo, onClose]);
+    else if (result.type === 'roadmap') onSelectRoadmapNode?.(result.match);
+    else if (result.type === 'unit') onSelectUnit?.(result.unitId);
+  }, [onSelectGate, onSelectItem, onSelectSession, onBackTo, onClose, onSelectRoadmapNode, onSelectUnit]);
 
   const handleKeyDown = useCallback((e) => {
     if (e.key === 'Escape') { onClose(); return; }
@@ -174,7 +232,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
             value={query}
             onChange={e => { setQuery(e.target.value); setCursor(0); }}
             onKeyDown={handleKeyDown}
-            placeholder="Search items, gates, sessions…"
+            placeholder="Search items, gates, sessions, roadmap, units…"
             className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
           />
           <kbd className="text-[10px] text-muted-foreground border border-border rounded px-1 py-0.5">esc</kbd>
@@ -184,7 +242,10 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
         <div className="max-h-80 overflow-y-auto py-1">
           {results.length === 0 && (
             <div className="py-8 text-center text-xs text-muted-foreground">
-              {query ? 'No results' : 'No pending gates. Type to search items, gates, sessions'}
+              {!query ? 'No pending gates. Type to search items, gates, sessions, the roadmap and units'
+                : find.status === 'loading' ? 'Searching the roadmap…'
+                  : find.status === 'error' ? `No item, gate, session or unit matches, and the roadmap could not be searched (${find.error})`
+                  : `Nothing on the roadmap or in units matches “${query.trim()}”, and no item, gate or session either`}
             </div>
           )}
           {results.map((result, idx) => {
@@ -216,6 +277,8 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
                 {result.type === 'item' && <AlertTriangle className="h-4 w-4 text-muted-foreground/60 shrink-0" />}
                 {result.type === 'back' && <ArrowLeft className="h-4 w-4 text-muted-foreground/60 shrink-0" />}
                 {result.type === 'session' && <Activity className="h-4 w-4 text-blue-400 shrink-0" />}
+                {result.type === 'roadmap' && <MapIcon className="h-4 w-4 text-sky-400 shrink-0" />}
+                {result.type === 'unit' && <Package className="h-4 w-4 text-emerald-400 shrink-0" />}
 
                 {/* Text */}
                 <div className="flex-1 min-w-0">

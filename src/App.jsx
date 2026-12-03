@@ -84,6 +84,7 @@ import OpenLoopsPanel from './components/vision/OpenLoopsPanel.jsx';
 import { useDesignStore } from './components/vision/useDesignStore.js';
 import { runVisionMutation } from './components/vision/shared/visionMutation.js';
 import CommandPalette from './components/vision/shared/CommandPalette.jsx';
+import { openRoadmapMatch } from './lib/roadmapFind.js';
 import ItemFormDialog from './components/vision/shared/ItemFormDialog.jsx';
 import { computeBuildStateMap, computeAgentOverlay } from './components/vision/graphOpsOverlays.js';
 import { withComposeToken } from './lib/compose-api.js';
@@ -1772,6 +1773,10 @@ function AppInner() {
             handleViewChange('sessions');
             setPaletteOpen(false);
           }}
+          // COMP-USABILITY-S3-FIND-FROM-TOP: a roadmap node opens on the Map through its address (S2 `node=`), a unit its record
+          // panel where you are (S4 `unit=`); one pair, the same doors every other link uses.
+          onSelectRoadmapNode={(m) => { openRoadmapMatch(m); setPaletteOpen(false); }}
+          onSelectUnit={(id) => { openUnit(id); setPaletteOpen(false); }}
           backTo={backTo}
           onBackTo={() => { handleViewChange(backTo.view); setPaletteOpen(false); }}
         />
