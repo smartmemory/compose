@@ -12,6 +12,8 @@ import { getDataDir as getDefaultDataDir } from './project-root.js';
 
 const VALID_VIEWS = VIEW_KEYS;
 const VALID_THEMES = ['light', 'dark', 'system'];
+// COMP-USABILITY-S4: where a unit link opens. 'panel' = the record panel over the current view; 'board' = the old jump to Fleet > Cadence board.
+export const VALID_UNIT_LINK_OPENS = ['panel', 'board'];
 const VALID_THINKING_MODES = ['adaptive', 'off'];
 const VALID_EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -68,7 +70,7 @@ export class SettingsStore {
         agentRun: process.env.CLAUDE_MODEL || getModelCatalog().catalog.claude.default.model,
         summarizer: process.env.SUMMARIZER_MODEL || getModelCatalog().catalog.tiers.claude.fast.model,
       },
-      ui: { theme: 'system', defaultView: DEFAULT_VIEW },
+      ui: { theme: 'system', defaultView: DEFAULT_VIEW, unit_link_opens: 'panel' },
       // COMP-CAPS-ENFORCE: runtime capability enforcement policy
       capabilities: { enforcement: 'log' },
       // COMP-HEALTH: quantified quality score settings
@@ -239,6 +241,9 @@ export class SettingsStore {
       }
       if (patch.ui.defaultView !== undefined && !VALID_VIEWS.includes(patch.ui.defaultView)) {
         throw new Error(`Invalid defaultView: ${patch.ui.defaultView} (must be ${VALID_VIEWS.join(', ')})`);
+      }
+      if (patch.ui.unit_link_opens !== undefined && !VALID_UNIT_LINK_OPENS.includes(patch.ui.unit_link_opens)) {
+        throw new Error(`Invalid unit_link_opens: ${patch.ui.unit_link_opens} (must be ${VALID_UNIT_LINK_OPENS.join(', ')})`);
       }
     }
 

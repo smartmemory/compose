@@ -166,6 +166,19 @@ describe('update', () => {
     assert.throws(() => store.update({ ui: { defaultView: 'nonexistent' } }), /Invalid defaultView/);
   });
 
+  // COMP-USABILITY-S4: where a unit link opens; one validated setting, default panel.
+  test('ui.unit_link_opens defaults to panel, accepts panel|board, refuses anything else', () => {
+    const store = makeStore();
+    assert.equal(store.get().ui.unit_link_opens, 'panel');
+    assert.equal(store.update({ ui: { unit_link_opens: 'board' } }).ui.unit_link_opens, 'board');
+    assert.equal(store.get().ui.theme, 'system', 'a unit_link_opens patch keeps its ui siblings');
+    assert.equal(store.update({ ui: { unit_link_opens: 'panel' } }).ui.unit_link_opens, 'panel');
+    for (const bad of ['Board', '', 'drawer', 1, null]) {
+      assert.throws(() => store.update({ ui: { unit_link_opens: bad } }), /Invalid unit_link_opens/, String(bad));
+    }
+    assert.equal(store.get().ui.unit_link_opens, 'panel', 'a refused value changes nothing');
+  });
+
   test('unknown top-level key throws', () => {
     const store = makeStore();
     assert.throws(() => store.update({ bogus: 'value' }), /Unknown settings section/);

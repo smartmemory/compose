@@ -172,6 +172,17 @@ describe('PATCH /api/settings', () => {
     assert.ok(body.error.includes('Invalid theme'));
   });
 
+  // COMP-USABILITY-S4: a bad unit_link_opens is refused with the route's existing error shape.
+  test('invalid unit_link_opens returns 400; board is accepted', async () => {
+    const bad = await patch('/api/settings', { ui: { unit_link_opens: 'drawer' } });
+    assert.equal(bad.status, 400);
+    assert.ok(bad.body.error.includes('Invalid unit_link_opens'));
+    const ok = await patch('/api/settings', { ui: { unit_link_opens: 'board' } });
+    assert.equal(ok.status, 200);
+    assert.equal(ok.body.ui.unit_link_opens, 'board');
+    await patch('/api/settings', { ui: { unit_link_opens: 'panel' } });
+  });
+
   test('unknown section returns 400', async () => {
     const { status, body } = await patch('/api/settings', {
       bogus: 'value',
