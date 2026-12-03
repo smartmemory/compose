@@ -56,7 +56,7 @@ describe('roomEntryView with ROOM_ENTRY (COMP-COCKPIT-RULE-DEFAULT-1)', () => {
     const rows = [
       { name: 'fleet, no last: its entry (sessions)', room: 'fleet', avail: {}, last: undefined, want: 'sessions' },
       { name: 'fleet, last process: last wins', room: 'fleet', avail: {}, last: 'process', want: 'process' },
-      { name: 'a room without an entry: first shown', room: 'roadmap', avail: {}, last: undefined, want: 'graph' },
+      { name: 'a room without an entry: first shown', room: 'roadmap', avail: {}, last: undefined, want: 'roadmap-map' },
       { name: 'last hidden (ops absent): the entry, not the first', room: 'fleet', avail: { ops: 'no' }, last: 'ops', want: 'sessions' },
     ];
     for (const r of rows) assert.equal(roomEntryView(r.room, r.avail, r.last), r.want, r.name);
@@ -139,7 +139,8 @@ describe('Day front page (COMP-COCKPIT-RIBBON-TOP-1)', () => {
       { name: 'no hash', got: hasRibbonHash('', parseHash), want: false },
       { name: 'no parser given', got: hasRibbonHash(good), want: false },
       { name: 'Esc from Project home', got: escapeTarget('dashboard'), want: 'day' },
-      { name: 'Esc from Roadmap top level (graph)', got: escapeTarget('graph'), want: 'day' },
+      { name: 'Esc from Roadmap top level (the Map, COMP-USABILITY-S2)', got: escapeTarget('roadmap-map'), want: 'day' },
+      { name: 'Esc from Roadmap Graph (now a sub-tab past the first)', got: escapeTarget('graph'), want: null },
       { name: 'Esc from a Roadmap sub-tab past the first', got: escapeTarget('tree'), want: null },
       { name: 'Esc from Fleet', got: escapeTarget('process'), want: null },
       { name: 'Esc from Day', got: escapeTarget('day'), want: null },

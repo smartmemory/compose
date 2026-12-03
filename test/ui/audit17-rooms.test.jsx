@@ -99,7 +99,7 @@ describe('<ProjectSubTabs> rooms row (COMP-COCKPIT-PROJECTS-TAB-1)', () => {
     const rows = [
       { room: 'review', from: 'dashboard', last: {}, want: 'validate' }, // COMP-UI-GATES-IN-DRAWER-1: Gates left Review
       { room: 'review', from: 'dashboard', last: { review: 'validate' }, want: 'validate' },
-      { room: 'roadmap', from: 'validate', last: {}, want: 'graph' },
+      { room: 'roadmap', from: 'validate', last: {}, want: 'roadmap-map' }, // COMP-USABILITY-S2: the Roadmap tab opens the Map,
       { room: 'ideas', from: 'validate', last: {}, want: 'ideabox' },
       { room: 'home', from: 'graph', last: {}, want: 'dashboard' },
       { room: 'roadmap', from: 'tree', last: {}, want: 'tree' },
@@ -144,9 +144,9 @@ describe('<ViewSubTabs> second row (one row table)', () => {
     }
   });
 
-  it('Roadmap shows Graph and List; Build names its four screens in plain words', () => {
+  it('Roadmap shows Map, Graph and List (Map first, COMP-USABILITY-S2); Build names its four screens in plain words', () => {
     render(<RoomPaneSwitcher activeView="graph" availability={ALL_YES} onViewChange={() => {}} />);
-    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Graph', 'List', 'Map']);
+    expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Map', 'Graph', 'List']);
     cleanup();
     render(<RoomPaneSwitcher activeView="pipeline" availability={ALL_YES} onViewChange={() => {}} />);
     expect(screen.getAllByRole('tab').map((t) => t.textContent)).toEqual(['Design', 'Live build', 'Flow editor', 'Builds']);
@@ -156,9 +156,9 @@ describe('<ViewSubTabs> second row (one row table)', () => {
 describe('<RoomPaneSwitcher> project room views (one row table)', () => {
   const rows = [
     { view: 'dashboard', panes: null }, { view: 'ideabox', panes: null }, { view: 'process', panes: null },
-    { view: 'graph', panes: ['graph', 'tree', 'roadmap-map'] },
-    { view: 'tree', panes: ['graph', 'tree', 'roadmap-map'] },
-    { view: 'roadmap-map', panes: ['graph', 'tree', 'roadmap-map'] },
+    { view: 'graph', panes: ['roadmap-map', 'graph', 'tree'] },
+    { view: 'tree', panes: ['roadmap-map', 'graph', 'tree'] },
+    { view: 'roadmap-map', panes: ['roadmap-map', 'graph', 'tree'] },
     { view: 'qa-scope', panes: ['validate', 'qa-scope', 'decisions'] },
     { view: 'decisions', panes: ['validate', 'qa-scope', 'decisions'] },
     { view: 'design', panes: ['design', 'pipeline', 'pipeline-editor', 'build-history'] },
