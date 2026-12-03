@@ -1667,9 +1667,11 @@ function AppInner() {
                     )}
                   </PanelErrorBoundary>
                   {unitPanel && !(activeView === 'day' && dayHeldUnit === unitPanel) && (
-                    <UnitRecordPanel id={unitPanel} onClose={closeUnit} boardNeedsLane
-                      onOpenBoard={canNavigate('unit', unitPanel) && cadenceAvail !== 'no' ? ({ id, lane }) => openRoom('cadence', { kind: 'unit', id, lane }) : null}
-                      className="absolute top-0 right-0 bottom-0 z-30 w-[420px] border-l border-sky-500 shadow-xl" />
+                    <PanelErrorBoundary key={unitPanel}>
+                      <UnitRecordPanel id={unitPanel} onClose={closeUnit} boardNeedsLane
+                        onOpenBoard={canNavigate('unit', unitPanel) ? ({ id, lane }) => openRoom('cadence', { kind: 'unit', id, lane }) : null}
+                        className="absolute top-0 right-0 bottom-0 z-30 w-[420px] border-l border-sky-500 shadow-xl" />
+                    </PanelErrorBoundary>
                   )}
                 </div>
               </main>
