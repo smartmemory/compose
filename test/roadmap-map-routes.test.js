@@ -291,3 +291,63 @@ describe('roadmap map route: source_path follows the workspace setting (COMP-ROA
     } finally { rmSync(root, { recursive: true, force: true }); }
   });
 });
+
+describe('roadmap find route: the whole tree (COMP-USABILITY-S3-FIND-FROM-TOP)', () => {
+  const recs = fixture.records;
+  const blockOf = new Map(recs.filter((r) => r.level === 'feature').map((f) => [f.id, f.parent]));
+  const task = recs.find((r) => r.level === 'task');
+  const find = (qs) => get(`/api/roadmap/map/find?${qs}`);
+
+  test('finds every level, each match with its path (block > feature), ranked id first', async () => {
+    const { status, body } = await find(`q=${encodeURIComponent(task.id)}&limit=100`);
+    assert.equal(status, 200);
+    const levels = new Set(body.matches.map((m) => m.level));
+    assert.ok(levels.has('task') && levels.has('feature'), `task and feature both found: ${[...levels]}`);
+    const t = body.matches.find((m) => m.level === 'task' && m.id === task.id);
+    assert.deepEqual(t.path.map((p) => [p.level, p.id]), [['block', blockOf.get(task.parent)], ['feature', task.parent]]);
+    const f = body.matches.find((m) => m.level === 'feature');
+    assert.deepEqual(f.path.map((p) => p.level), ['block']);
+    assert.equal(body.matches[0].rank, 'exact');
+    const ranks = body.matches.map((m) => ({ exact: 0, prefix: 1, id: 2, title: 3 })[m.rank]);
+    assert.deepEqual(ranks, [...ranks].sort((a, b) => a - b), 'best rank first');
+  });
+
+  test('a block is found with an empty path; title words match in any order, case-insensitive', async () => {
+    const b = recs.find((r) => r.level === 'block' && r.id === '2');
+    const { body } = await find(`q=${encodeURIComponent(b.title.split(' ').slice(-2).reverse().join(' ').toUpperCase())}`);
+    const m = body.matches.find((x) => x.level === 'block' && x.id === '2');
+    assert.ok(m, 'block 2 found by its title words');
+    assert.deepEqual(m.path, []);
+  });
+
+  test('the cap: total counts every match, `more` the ones left out, limit is held at 100', async () => {
+    const want = recs.filter((r) => `${r.id} ${r.title} ${(r.units ?? []).join(' ')}`.toLowerCase().includes('bug')).length;
+    assert.ok(want > 100, `fixture gives more than the max cap (${want})`);
+    const small = (await find('q=bug&limit=5')).body;
+    assert.equal(small.total, want);
+    assert.equal(small.matches.length, 5);
+    assert.equal(small.more, want - 5);
+    const big = (await find('q=bug&limit=5000')).body;
+    assert.equal(big.limit, 100);
+    assert.equal(big.matches.length, 100);
+    assert.equal((await find('q=bug')).body.matches.length, 20, 'default cap');
+  });
+
+  test('an empty or blank query finds nothing and is not an error; no match is an empty list', async () => {
+    for (const qs of ['', 'q=', 'q=%20%20']) {
+      const { status, body } = await find(qs);
+      assert.equal(status, 200);
+      assert.deepEqual([body.total, body.matches], [0, []]);
+    }
+    const none = (await find('q=zzzz-no-such-thing')).body;
+    assert.deepEqual([none.total, none.more, none.matches], [0, 0, []]);
+  });
+
+  test('a query over 200 characters, a repeated q and a bad limit are refused with 400', async () => {
+    assert.equal((await find(`q=${'a'.repeat(201)}`)).status, 400);
+    assert.equal((await find(`q=${'a'.repeat(200)}`)).status, 200);
+    assert.equal((await find('q=a&q=b')).status, 400);
+    assert.equal((await find('q=a&limit=-1')).status, 400);
+    assert.equal((await find('q=a&limit=x')).status, 400);
+  });
+});

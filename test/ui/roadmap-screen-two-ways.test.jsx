@@ -9,7 +9,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it, expect, beforeEach, afterEach, afterAll, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
-import { loadScreenSources, readScreenLevel, readBlockIdeas } from '../../lib/roadmap-screen-read.js';
+import { loadScreenSources, readScreenLevel, readBlockIdeas, findInTree } from '../../lib/roadmap-screen-read.js';
 import { TEST_RECORDS_FILE } from '../../lib/roadmap-map.js';
 import TreeView from '../../src/components/vision/TreeView.jsx';
 import { VIEW_KEYS, SUB_LABELS } from '../../lib/view-keys.js';
@@ -39,6 +39,7 @@ beforeEach(() => {
       const lv = readScreenLevel(src, q); // the route adds not_parsed at the block level (server/roadmap-map-routes.js)
       return json(lv.level === 'block' ? { ...lv, not_parsed: notParsedOf(src.map.meta) } : lv);
     }
+    if (u.pathname === '/api/roadmap/map/find') return json(findInTree(src, q.q ?? '', { limit: q.limit }));
     if (u.pathname === '/api/roadmap/map/ideas') { const b = readBlockIdeas(src, q.block); return b ? json(b) : json({ error: 'none' }, 404); }
     return json({ error: 'unexpected' }, 404);
   }));
@@ -142,19 +143,24 @@ describe('the map page, finish pass (COMP-ROADMAP-SCREEN-MAP-FINISH-1)', () => {
     expect(row.querySelector('[data-map-title]').className).not.toContain('truncate');
   });
 
-  it('search and flag go to the server, total is the filtered total, and clearing restores the level', async () => {
+  // COMP-USABILITY-S3-FIND-FROM-TOP: the box finds over the whole roadmap (GET /api/roadmap/map/find); only the drift select
+  // filters the open level now (was: the box's text filtered the open level too, audit row R16).
+  it('the box finds over the whole roadmap, the flag filters the open level, and clearing restores the level', async () => {
     const { container } = render(<RoadmapMapView />);
     await openBlock(container);
     fireEvent.change(container.querySelector('[data-roadmap-search]'), { target: { value: 'view' } });
-    const want = [...src.map.featuresOf.get(BIG)].filter((f) => `${f.id} ${f.title}`.toLowerCase().includes('view')).length;
-    await waitFor(() => expect(container.querySelector('[data-filter-scope]').textContent).toContain(`${want} match in 2 features`));
-    expect(calls.some((c) => c.includes(`block=${BIG}`) && c.includes('q=view'))).toBe(true);
-    await waitFor(() => expect(container.querySelectorAll('[data-map-row="feature"]').length).toBe(Math.min(50, want)));
+    const want = findInTree(src, 'view').total;
+    await waitFor(() => expect(container.querySelector('[data-find-count]')?.dataset.findCount).toBe(String(want)));
+    expect(calls.some((c) => c.startsWith('/api/roadmap/map/find?q=view'))).toBe(true);
+    expect(calls.some((c) => c.startsWith('/api/roadmap/map?') && c.includes('q='))).toBe(false);
     fireEvent.change(container.querySelector('[data-roadmap-flag]'), { target: { value: 'open-with-no-task' } });
-    await waitFor(() => expect(calls.some((c) => c.includes('flag=open-with-no-task') && c.includes('q=view'))).toBe(true));
+    const flagged = [...src.map.featuresOf.get(BIG)].filter((f) => src.map.flagsOf.get(f.id).includes('open-with-no-task')).length;
+    await waitFor(() => expect(container.querySelector('[data-filter-scope]').textContent).toContain(`${flagged} match in 2 features`));
+    expect(calls.some((c) => c.includes(`block=${BIG}`) && c.includes('flag=open-with-no-task'))).toBe(true);
     fireEvent.change(container.querySelector('[data-roadmap-search]'), { target: { value: '' } });
     fireEvent.change(container.querySelector('[data-roadmap-flag]'), { target: { value: '' } });
     await waitFor(() => expect(container.querySelector('[data-filter-scope]').textContent).toContain('Filter'));
+    expect(container.querySelector('[data-roadmap-find]')).toBeNull();
     await waitFor(() => expect(container.querySelectorAll('[data-map-row="feature"]').length).toBe(50));
     expect(container.querySelector('[data-load-more]')).toBeTruthy(); // the whole level is back: 369 features, more pages
   });
