@@ -43,7 +43,8 @@ beforeEach(() => {
     return json({ error: 'unexpected' }, 404);
   }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+// COMP-USABILITY-S2: the Map's open rows live in the address, so each test starts from a clean one.
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(null, '', '/'); });
 
 const taskId = () => src.map.tasksOf.get(FEATURE)[0].id;
 const featuresRequested = () => calls.filter((c) => c.includes(`block=${BIG}`));

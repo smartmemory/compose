@@ -60,7 +60,8 @@ beforeEach(() => {
     return json({ error: 'unexpected' }, 404);
   }));
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+// COMP-USABILITY-S2: the Map's open rows live in the address, so each test starts from a clean one.
+afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(null, '', '/'); });
 
 // 2. Helpers ------------------------------------------------------------------------------------------------------------
 

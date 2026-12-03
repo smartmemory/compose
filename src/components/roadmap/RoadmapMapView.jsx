@@ -7,8 +7,13 @@
  * COMP-USABILITY-S1-UNIT-RECORD-FROM-MAP: a task row's id and title open the unit's record in a side panel beside the Map
  * (shared/UnitRecordPanel.jsx, the one Day uses); its verdict opens the same panel with the report shown. One panel at a
  * time; the Map keeps its open rows and scroll. The task's folder "open" moved from the row to the panel's bottom row.
+ * COMP-USABILITY-S2-ONE-ROADMAP-ONE-ADDRESS: the open rows and the row the place points at live only in the address
+ * (`lib/url-state.js`: `open=` per expanded row, `node=<level>:<id>`). Every way in, a click, reload, back, a Graph -> Map
+ * switch, a pasted link or Day's "Roadmap entry", reads the same `parseUrl`; every change writes through `buildUrl`. A node
+ * arriving re-opens its path (block, feature; from the loaded rows, else the roadmap records lookup); a task node opens its
+ * record panel; a node no longer on the roadmap shows one line saying so.
  */
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, ChevronDown, Lightbulb } from 'lucide-react';
 import EntityLink from '@/components/shared/EntityLink.jsx';
 import { Badge } from '@/components/ui/badge.jsx';
@@ -19,6 +24,7 @@ import { SORT_LABELS, FLAG_SHORT, FLAG_KEYS, countWord, fetchBlockIdeas } from '
 import { useNavigation } from '@/lib/navigation.jsx';
 import UnitRecordPanel from '@/components/shared/UnitRecordPanel.jsx';
 import { REPORT_FILE } from '@/components/cockpit/ops/looks/UnitRecord.jsx';
+import { parseUrl, buildUrl, rowKey, parseRowKey } from '../../../lib/url-state.js';
 
 const STATUS_TONE = {
   BLOCKED: 'text-rose-400', IN_PROGRESS: 'text-blue-400', PARTIAL: 'text-sky-400', PLANNED: 'text-slate-300',
@@ -132,6 +138,44 @@ export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas, on
 
 const NO_FILTER = { flag: '', q: '' };
 
+// 1. The place in the address ---------------------------------------------------------------------------------------------
+const NO_ROWS = [];
+const readPlace = () => {
+  const u = parseUrl(globalThis.location?.search ?? '', '', null);
+  return { node: u.node ?? null, open: u.open ?? NO_ROWS };
+};
+
+/** The Map place as the address holds it, re-read on Back / Forward; `go` writes a new one (push, or replace). */
+export function useMapPlace() {
+  const [place, setPlace] = useState(readPlace);
+  useEffect(() => {
+    const onPop = () => setPlace(readPlace());
+    globalThis.addEventListener?.('popstate', onPop);
+    return () => globalThis.removeEventListener?.('popstate', onPop);
+  }, []);
+  const go = useCallback((next, { replace = false } = {}) => {
+    const loc = globalThis.location;
+    if (!loc || !globalThis.history) { setPlace({ node: next.node ?? null, open: next.open ?? NO_ROWS }); return; }
+    const url = `${loc.pathname}${buildUrl({ view: 'roadmap-map', pane: null, ribbonHash: '', node: next.node, open: next.open }, loc.search)}`;
+    globalThis.history[replace ? 'replaceState' : 'pushState'](globalThis.history.state, '', url);
+    setPlace(readPlace());
+  }, []);
+  return [place, go];
+}
+
+/** The key of a row's parent row (a feature's block, a task's feature), or null for a block. */
+export const parentKeyOf = (row) => (row?.level === 'feature' ? `block:${row.parent}` : row?.level === 'task' ? `feature:${row.parent}` : null);
+
+/** The records lookup (the one Day reads): id -> { feature, block }, to find the path of a row not loaded yet. */
+async function fetchPathOf(row) {
+  const res = await fetch('/api/roadmap/map/units');
+  const body = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(body.error || `roadmap lookup ${res.status}`);
+  const e = body.records?.[row.id];
+  if (!e) return null;
+  return row.level === 'task' ? [`block:${e.block}`, `feature:${e.feature}`] : row.level === 'feature' ? [`block:${e.block}`] : [];
+}
+
 /**
  * Entries of the text roadmap the loader could not read (COMP-ROADMAP-RECORDS-LOADER-1): one line with the count and the
  * reasons, opening to the list (line, reason, id, text). Never hidden: shown with 0 too, so "nothing dropped" is visible.
@@ -158,7 +202,14 @@ export function NotParsedLine({ notParsed }) {
 export default function RoadmapMapView() {
   const [sort, setSort] = useState('file');
   const { levels, open, more, setFilter } = useRoadmapLevels(sort);
-  const [expanded, setExpanded] = useState(() => new Set());
+  const [place, go] = useMapPlace();
+  const expanded = useMemo(() => new Set(place.open.map(rowKey)), [place.open]);
+  const rowsByKey = useMemo(() => {
+    const m = new Map();
+    for (const lv of Object.values(levels)) for (const n of lv.children ?? []) m.set(keyOf(n), n);
+    return m;
+  }, [levels]);
+  const [gone, setGone] = useState(null); // { id, why } when the address names a row the Map cannot find
   const [ideasOpen, setIdeasOpen] = useState(() => new Set());
   // The filter applies to one level, the one the reader last opened (the block level while nothing is open).
   const [target, setTarget] = useState(null); // node whose children are filtered; null = blocks
@@ -166,11 +217,10 @@ export default function RoadmapMapView() {
   const [text, setText] = useState('');
   const [q, setQ] = useState('');
   const prevTarget = React.useRef(null);
-  const openedNodes = React.useRef(new Map()); // level key -> node, for the nodes opened so far (to fall back to a parent)
 
   useEffect(() => { const t = setTimeout(() => setQ(text), 250); return () => clearTimeout(t); }, [text]);
   // A new sort drops every level: forget the target and the expansion with it (the filter text stays).
-  useEffect(() => { prevTarget.current = null; openedNodes.current.clear(); setTarget(null); }, [sort]);
+  useEffect(() => { prevTarget.current = null; setTarget(null); }, [sort]);
 
   const targetKey = target ? keyOf(target) : ROOT;
   useEffect(() => {
@@ -181,19 +231,29 @@ export default function RoadmapMapView() {
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `target` is represented by targetKey
   }, [flag, q, targetKey, setFilter]);
 
+  // Every open row in the address has its children loaded (a reload, Back, a Graph -> Map switch, a pasted link).
+  useEffect(() => { for (const r of place.open) open(r); }, [place.open, open]);
+
+  /** True when row `key` is `ancestor` or sits under it (by the loaded rows' parents). */
+  const under = useCallback((key, ancestor) => {
+    for (let k = key, i = 0; k && i < 3; k = parentKeyOf(rowsByKey.get(k)), i += 1) if (k === ancestor) return true;
+    return false;
+  }, [rowsByKey]);
+
+  // Opening or closing a row is one address change (one Back step); it never moves `node`, so a record panel stays open.
   const toggle = useCallback((node) => {
     const k = keyOf(node);
     if (expanded.has(k)) {
-      setExpanded((prev) => { const n = new Set(prev); n.delete(k); return n; });
+      go({ node: place.node, open: place.open.filter((r) => !under(rowKey(r), k)) }); // closing a row closes the rows under it too
       // closing the level the filter sits on moves it to the parent level if that is still open, else to the blocks
-      setTarget((t) => (t && keyOf(t) === k ? (expanded.has(`block:${node.parent}`) ? openedNodes.current.get(`block:${node.parent}`) ?? null : null) : t));
+      const pk = parentKeyOf(node);
+      setTarget((t) => (t && keyOf(t) === k ? (pk && expanded.has(pk) ? rowsByKey.get(pk) ?? null : null) : t));
     } else {
-      openedNodes.current.set(k, node);
-      setExpanded((prev) => new Set(prev).add(k));
+      go({ node: place.node, open: [...place.open, { level: node.level, id: node.id }] });
       open(node);
       setTarget(node);
     }
-  }, [expanded, open]);
+  }, [expanded, open, go, place, under, rowsByKey]);
   const toggleIdeas = useCallback((node) => {
     setIdeasOpen((prev) => { const n = new Set(prev); if (n.has(node.id)) n.delete(node.id); else n.add(node.id); return n; });
   }, []);
@@ -223,11 +283,74 @@ export default function RoadmapMapView() {
     const row = [...v.querySelectorAll(`[data-map-row="${a.level}"]`)].find((r) => r.dataset.nodeId === a.id);
     if (row) v.scrollTop += row.getBoundingClientRect().top - v.getBoundingClientRect().top - a.off;
   }, [panelOpen]);
+  // A task row click names that task in the address (`node=task:<id>`) and opens its record; closing the panel clears `node`.
   const openRecord = useCallback((node, file = null) => {
     if (!openNow.current) takeAnchor();
     setRecord({ id: node.id, file, folderPath: node.source_path ?? null });
-  }, [takeAnchor]);
-  const closeRecord = useCallback(() => { takeAnchor(); setRecord(null); }, [takeAnchor]);
+    if (!(place.node?.level === 'task' && place.node.id === node.id)) go({ node: { level: 'task', id: node.id }, open: place.open });
+  }, [takeAnchor, go, place]);
+  const closeRecord = useCallback(() => { takeAnchor(); setRecord(null); go({ node: null, open: place.open }); }, [takeAnchor, go, place]);
+
+  // 2. A node arriving (load, Back, a pasted link, Day): open its path once, find its row, open a task's record ------------
+  const nodeKey = place.node ? rowKey(place.node) : null;
+  const nodeRow = nodeKey ? rowsByKey.get(nodeKey) ?? null : null;
+  const arrived = useRef(null);
+  const [holder, setHolder] = useState(null); // the level key whose pages must hold the arriving node's row
+  useEffect(() => {
+    if (!nodeKey) { arrived.current = null; setGone(null); setHolder(null); return undefined; }
+    if (arrived.current === nodeKey) return undefined;
+    arrived.current = nodeKey;
+    setGone(null);
+    setHolder(null);
+    const node = place.node;
+    const fill = (path) => {
+      const have = new Set(place.open.map(rowKey));
+      const add = path.filter((k) => !have.has(k)).map(parseRowKey);
+      if (add.length) go({ node, open: [...add, ...place.open] }, { replace: true });
+      setHolder(path.length ? path[path.length - 1] : ROOT);
+    };
+    if (node.level === 'block') { fill([]); return undefined; }
+    if (nodeRow) { // already on screen: its path is the loaded rows' parents
+      const path = [];
+      for (let k = parentKeyOf(nodeRow); k; k = parentKeyOf(rowsByKey.get(k))) path.unshift(k);
+      fill(path);
+      return undefined;
+    }
+    let live = true;
+    fetchPathOf(node).then((path) => {
+      if (!live) return;
+      if (path === null) setGone({ id: node.id, why: 'is not on the roadmap now' });
+      else fill(path);
+    }, (e) => {
+      if (!live) return;
+      console.warn(`[roadmap-map] WARNING the place of ${nodeKey} could not be looked up: ${e.message ?? e}`);
+      setGone({ id: node.id, why: `could not be placed: the roadmap lookup could not be read (${e.message ?? e})` });
+    });
+    return () => { live = false; };
+  }, [nodeKey]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once per arriving node
+
+  // The node's row: page its level until it shows (a feature past the first 50 of a block), else say it is gone.
+  useEffect(() => {
+    if (!holder || nodeRow || gone || !place.node) return;
+    const lv = levels[holder];
+    if (!lv || lv.loading || lv.error) return;
+    if (lv.next_offset != null) { more(holder === ROOT ? null : parseRowKey(holder)); return; }
+    setGone({ id: place.node.id, why: 'is not on the roadmap now' });
+  }, [holder, nodeRow, gone, levels, more, place.node]);
+
+  // A task node opens its record (once its row is loaded: the panel needs its folder); any other node, or none, closes it.
+  useEffect(() => {
+    if (place.node?.level !== 'task') { if (record) setRecord(null); return; }
+    if (nodeRow && record?.id !== nodeRow.id) setRecord({ id: nodeRow.id, file: null, folderPath: nodeRow.source_path ?? null });
+  }, [place.node, nodeRow]); // eslint-disable-line react-hooks/exhaustive-deps -- `record` is the effect's output
+  // Bring the node's row into view when it first shows.
+  const shown = useRef(null);
+  useEffect(() => {
+    if (!nodeRow || shown.current === nodeKey) return;
+    shown.current = nodeKey;
+    const el = mapRef.current?.querySelector(`[data-map-row="${nodeRow.level}"][data-node-id="${globalThis.CSS?.escape ? globalThis.CSS.escape(nodeRow.id) : nodeRow.id}"]`);
+    el?.scrollIntoView?.({ block: 'center' });
+  }, [nodeRow, nodeKey]);
   const nav = useNavigation();
   const onShowDay = nav?.openView ? () => nav.openView('day') : null;
   const onOpenBoard = nav?.openRoom && record && nav.canNavigate?.('unit', record.id) !== false
@@ -279,12 +402,13 @@ export default function RoadmapMapView() {
           {FLAG_KEYS.map((f) => <option key={f} value={f}>{FLAG_SHORT[f]}</option>)}
         </select>
         <label className="text-muted-foreground" htmlFor="roadmap-map-sort">Sort:</label>
-        <select id="roadmap-map-sort" value={sort} onChange={(e) => { setExpanded(new Set()); setSort(e.target.value); }}
+        <select id="roadmap-map-sort" value={sort} onChange={(e) => { go({ node: null, open: [] }); setSort(e.target.value); }}
           className="h-6 rounded border border-border bg-background px-1 text-[11px]">
           {Object.entries(SORT_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
       </div>
       <NotParsedLine notParsed={root?.not_parsed} />
+      {gone && <div className="px-3 py-1 border-b border-border text-[11px] text-amber-400" data-map-gone={gone.id}>{gone.id} {gone.why}</div>}
       <div className={cn(record ? GRID_NARROW : GRID, 'px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground border-b border-border')}>
         <span className="pl-5">id, title</span><span>status</span><span>below / verdict</span><span className="text-right">open</span><span>drift</span><span className="text-right">ideas</span>
       </div>
