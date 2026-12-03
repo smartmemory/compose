@@ -254,6 +254,51 @@ function useBlockUi(rootRef) {
   return { ui, panel, tip, close, dismiss };
 }
 
+/**
+ * COMP-USABILITY-S4-UNITS-OPEN-WHERE-YOU-ARE: the block panel writes the `unit=<id>` address. Opening a block writes it; closing
+ * the panel (✕, Escape) or dropping it (a look, day, lane or project change) clears it. With no `onUnitAddress` (a bare render,
+ * tests) the block ui is returned untouched.
+ */
+function useAddressedBlockUi({ ui, panel, close, dismiss }, onUnitAddress) {
+  const panelRef = useRef(panel);
+  panelRef.current = panel;
+  return useMemo(() => {
+    if (typeof onUnitAddress !== 'function') return { ui, close, dismiss };
+    return {
+      ui: { ...ui, open: (item, el) => { ui.open(item, el); onUnitAddress(item.id); } },
+      close: () => { close(); onUnitAddress(null); },
+      dismiss: () => { const had = !!panelRef.current; dismiss(); if (had) onUnitAddress(null); },
+    };
+  }, [ui, close, dismiss, onUnitAddress]);
+}
+
+/**
+ * COMP-USABILITY-S4: the address opens the block. When `unit=` names a unit with a block on the page (load, Back, a drawer or
+ * alert link), that block's panel opens; when it names one with no block here, Day's panel closes and the shell's panel shows it
+ * over Day (one panel at a time). Acts on an address change, and once on the first blocks that hold the address (data loads
+ * after the URL). `onHoldUnit` tells the shell which unit Day's own panel shows, so the shell does not draw a second one.
+ */
+function useFollowUnitAddress({ unitAddress, blocks, panel, open, drop, onHoldUnit, active }) {
+  const prev = useRef(undefined);
+  const applied = useRef(null);
+  const panelRef = useRef(panel);
+  panelRef.current = panel;
+  useEffect(() => {
+    if (!active) return;
+    const changed = prev.current !== unitAddress;
+    prev.current = unitAddress;
+    const cur = panelRef.current;
+    if (!unitAddress) { applied.current = null; if (changed && cur) drop(); return; }
+    if (cur?.id === unitAddress) { applied.current = unitAddress; return; }
+    if (!changed && applied.current === unitAddress) return;
+    const hit = blocks.find((b) => b.id === unitAddress);
+    if (hit) { applied.current = unitAddress; open(hit, null); } else if (cur) drop();
+  }, [unitAddress, blocks, active]); // eslint-disable-line react-hooks/exhaustive-deps -- open/drop are stable; the panel is read through its ref
+  const held = panel?.id ?? null;
+  useEffect(() => { if (typeof onHoldUnit === 'function') onHoldUnit(held); }, [held, onHoldUnit]);
+  useEffect(() => () => { if (typeof onHoldUnit === 'function') onHoldUnit(null); }, [onHoldUnit]);
+}
+
 /** Below this width of the Live work panel itself, the Projects list is a select (default by COMP-DAY-PROJECTS-LIST-1, not owner-set). */
 export const NARROW_PX = 640;
 
@@ -298,7 +343,7 @@ export function openRoadmapRow(featureCode, openView) {
  * The view on plain props (tests drive this). `source` is a sourceState (data = the unit index body); `roadmap` the records
  * lookup (useRoadmapUnits); `belt` the Cadence board rows (useCadenceBelt).
  */
-export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = NO_CODES, projects = null, settings, onSaveLook, onRetry, onRetryRoadmap, onOpenUnit, onOpenRoadmap, now, reducedMotion, initialView, narrow: narrowForced }) {
+export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = NO_CODES, projects = null, settings, onSaveLook, onRetry, onRetryRoadmap, onOpenUnit, onOpenRoadmap, now, reducedMotion, initialView, narrow: narrowForced, unitAddress = null, onUnitAddress = null, onHoldUnit = null }) {
   // fix r1 (review MEDIUM 2): `records` goes through to the join, else a declared roadmap_id that exists reads "missing".
   const roadmapIn = useMemo(() => (roadmap ? { status: roadmap.status, units: roadmap.units, records: roadmap.records, error: roadmap.error } : null),
     [roadmap?.status, roadmap?.units, roadmap?.records, roadmap?.error]); // eslint-disable-line react-hooks/exhaustive-deps -- fields, not the reload fn
@@ -320,7 +365,9 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
   const [day, setDayRaw] = useState(fromUrl.day ?? null);
   const { reduced, shown } = useFade(look, reducedMotion);
   const narrow = useNarrow(rootRef, NARROW_PX, narrowForced);
-  const { ui, panel, tip, close, dismiss } = useBlockUi(rootRef);
+  const blockUi = useBlockUi(rootRef);
+  const { panel, tip } = blockUi;
+  const { ui, close, dismiss } = useAddressedBlockUi(blockUi, onUnitAddress);
   const setLook = useCallback((k) => { dismiss(); setLookRaw(k); }, [dismiss, setLookRaw]);
   const setDay = useCallback((k) => { dismiss(); setDayRaw(k); }, [dismiss]);
   const setLane = useCallback((k) => { dismiss(); setLaneRaw(k); }, [dismiss]);
@@ -339,6 +386,8 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
   const dayOptions = data ? [...data.days.map((d) => [d.date, d.label]), ['week', 'Week', `${data.days[0].date.slice(5)} to ${today.slice(5)}`]] : [];
   const dayName = current === 'week' ? 'this week' : (data?.days.find((d) => d.date === current)?.label ?? '');
   const onKeyDown = (e) => { if (e.key === 'Escape' && panel) { e.stopPropagation(); close(); } };
+  const blocks = useMemo(() => [...items, ...quiet], [items, quiet]);
+  useFollowUnitAddress({ unitAddress, blocks, panel, open: blockUi.ui.open, drop: blockUi.dismiss, onHoldUnit, active: typeof onUnitAddress === 'function' });
 
   let body;
   if (!data && source?.error) body = <LookState kind="error" look={look} message={source.error} onRetry={onRetry} />;
@@ -394,8 +443,13 @@ export default function LiveWorkView() {
   const openView = navigation?.openView;
   const onOpenRoadmap = useCallback((featureCode) => openRoadmapRow(featureCode, openView), [openView]);
   const onRetry = useCallback(() => { refreshUnitIndex(); belt.reload(); }, [belt.reload]); // eslint-disable-line react-hooks/exhaustive-deps
+  // COMP-USABILITY-S4: the block panel and the shell's `unit=` address are one place (writeUnit in App.jsx)
+  const openUnit = navigation?.openUnit;
+  const closeUnit = navigation?.closeUnit;
+  const onUnitAddress = useMemo(() => (openUnit && closeUnit ? (id) => (id ? openUnit(id) : closeUnit()) : null), [openUnit, closeUnit]);
   return (
     <LiveWork source={source} roadmap={roadmap} belt={belt} roadmapCodes={roadmapCodes} projects={projects} settings={settings} onSaveLook={onSaveLook}
-      onRetry={onRetry} onRetryRoadmap={roadmap.reload} onOpenUnit={onOpenUnit} onOpenRoadmap={onOpenRoadmap} />
+      onRetry={onRetry} onRetryRoadmap={roadmap.reload} onOpenUnit={onOpenUnit} onOpenRoadmap={onOpenRoadmap}
+      unitAddress={navigation?.unit ?? null} onUnitAddress={onUnitAddress} onHoldUnit={navigation?.holdUnit ?? null} />
   );
 }

@@ -94,6 +94,7 @@ import { buildSubappHost, attentionSink, opsLaneOf } from './components/cockpit/
 import { useGatePublishers } from './components/cockpit/notify/useNotifySources.js';
 import { createStratumDataClient } from './lib/clients/stratum.js';
 import { requestRoomFocus } from './components/cockpit/roomFocus.js';
+import UnitRecordPanel from './components/shared/UnitRecordPanel.jsx';
 import { useWorkspace } from './contexts/WorkspaceContext.jsx';
 
 /*
@@ -987,9 +988,28 @@ function AppInner() {
     window.history[urlSynced.current && !fillsPane ? 'pushState' : 'replaceState'](window.history.state, '', url);
     urlSynced.current = true;
   }, [activeView, sessionsPane, wikiPane]);
+  // COMP-USABILITY-S4-UNITS-OPEN-WHERE-YOU-ARE: the unit record panel over any view; its address is `unit=<id>` (lib/url-state.js),
+  // the only copy. A view change drops it from the URL (buildUrl), and this effect, declared after the writer, follows the URL,
+  // so the panel closes on a tab change and an `openView` that pushed its own URL (Day's Roadmap entry) alike.
+  const [unitPanel, setUnitPanel] = useState(() => parseUrl(window.location.search, '', null).unit ?? null);
+  useEffect(() => { setUnitPanel(parseUrl(window.location.search, '', null).unit ?? null); }, [activeView]);
+  // Day's own block panel shows the unit beside its block when it has one; it says so here and the host stays out of the way.
+  const [dayHeldUnit, setDayHeldUnit] = useState(null);
+  const writeUnit = useCallback((id) => {
+    const next = typeof id === 'string' && id ? id : null;
+    setUnitPanel(next);
+    if ((parseUrl(window.location.search, '', null).unit ?? null) === next) return;
+    const { ribbonHash } = parseUrl(window.location.search, window.location.hash, isRibbonHash);
+    const state = { view: activeView, pane: activeView === 'wiki' ? wikiPane : sessionsPane, ribbonHash, unit: next };
+    window.history.pushState(window.history.state, '', `${window.location.pathname}${buildUrl(state, window.location.search)}`);
+  }, [activeView, wikiPane, sessionsPane]);
+  const openUnit = useCallback((id) => writeUnit(id), [writeUnit]);
+  const closeUnit = useCallback(() => writeUnit(null), [writeUnit]);
+  const unitLinkOpens = settings?.ui?.unit_link_opens === 'board' ? 'board' : 'panel';
   useEffect(() => {
     const onPop = () => {
-      const { view, pane } = parseUrl(window.location.search, '', null);
+      const { view, pane, unit } = parseUrl(window.location.search, '', null);
+      setUnitPanel(unit ?? null); // COMP-USABILITY-S4: Back to a URL with `unit=` re-opens that panel; to one without, closes it
       if (!view) return;
       setActiveView(view);
       if (pane) (view === 'wiki' ? setWikiPane : setSessionsPane)(pane);
@@ -1300,7 +1320,11 @@ function AppInner() {
     openLocalFile, // COMP-INBOX-LOCAL-FILE-LINKS-1: an absolute home-dir path opens on the Mac (POST /api/fleet/open-path)
     resolveGate, // COMP-UI-GATES-IN-DRAWER-1: the alert drawer's Approve / Revise / Kill (the store's one resolve request)
     gateOf,
-  }), [handleSelect, openGate, handleViewChange, openFeature, canNavigate, openRoom, openFlowGate, navigateToWiki, resolveGate, gateOf]);
+    // COMP-USABILITY-S4: the one open-unit door (EntityLink kind `unit` uses it while `unitLinkOpens` is 'panel'), the open
+    // unit (Day reads it to open its own block panel) and Day's claim on it
+    openUnit, closeUnit, unit: unitPanel, unitLinkOpens, holdUnit: setDayHeldUnit,
+  }), [handleSelect, openGate, handleViewChange, openFeature, canNavigate, openRoom, openFlowGate, navigateToWiki, resolveGate, gateOf,
+    openUnit, closeUnit, unitPanel, unitLinkOpens]);
 
   const handleCreateConnection = useCallback(async (data) => {
     return createConnection(data);
@@ -1568,7 +1592,7 @@ function AppInner() {
                   snapshot={activeFeatureCode ? (statusSnapshots?.[activeFeatureCode] ?? null) : null}
                 />
                 {/* COMP-UI-DROP-FIRST-1 item 3 (audit #27): the decision timeline strip is gone; it was never given events, so it never drew. */}
-                <div className="flex-1 min-h-0 flex flex-col">
+                <div className="relative flex-1 min-h-0 flex flex-col">
                   <RoomPaneSwitcher activeView={activeView} availability={availability} onViewChange={handleViewChange} />
                   <PanelErrorBoundary>
                     {projectsMode === 'project' && noProjectLane ? <NoComposeProject lane={noProjectLane} /> : (
@@ -1642,6 +1666,11 @@ function AppInner() {
                     />
                     )}
                   </PanelErrorBoundary>
+                  {unitPanel && !(activeView === 'day' && dayHeldUnit === unitPanel) && (
+                    <UnitRecordPanel id={unitPanel} onClose={closeUnit} boardNeedsLane
+                      onOpenBoard={canNavigate('unit', unitPanel) && cadenceAvail !== 'no' ? ({ id, lane }) => openRoom('cadence', { kind: 'unit', id, lane }) : null}
+                      className="absolute top-0 right-0 bottom-0 z-30 w-[420px] border-l border-sky-500 shadow-xl" />
+                  )}
                 </div>
               </main>
 
