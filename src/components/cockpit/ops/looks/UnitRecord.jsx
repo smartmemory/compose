@@ -3,6 +3,9 @@
  * its job, its review and report verdicts, its record files (opened in a read-only viewer right here) and its last events,
  * each with its source. One server read (useUnitRecord); the same component serves the block panel and "Open unit".
  * A record that cannot be read says why, and the caller keeps the index facts it already has (`fallback`).
+ * COMP-USABILITY-S1-UNIT-RECORD-FROM-MAP: `UnitRecordBody` draws an already-read record state, so the shared side panel
+ * (`shared/UnitRecordPanel.jsx`, used by Day and the roadmap Map) reads once and also knows the lane; `initialFile` opens a
+ * record file at once (`REPORT_FILE` = the newest report the record names).
  */
 import React, { useState } from 'react';
 import { useUnitFile, useUnitRecord } from '../../../../lib/useUnitRecord.js';
@@ -102,8 +105,16 @@ function SourceFaults({ sources }) {
   return <div data-testid="unit-record-faults" className="text-amber-500">not read cleanly: {bad.map(([k, v]) => `${k} ${v}`).join(' · ')}</div>;
 }
 
-export function UnitRecordView({ record: r, offsetMin = 0 }) {
-  const [open, setOpen] = useState(null);
+/** Opens the newest report file the record names (its VERDICT report, else the newest report file). */
+export const REPORT_FILE = Symbol('report');
+
+function firstFile(r, initialFile) {
+  if (initialFile === REPORT_FILE) return r.verdicts?.report?.file ?? r.files.find((f) => f.kind === 'report')?.name ?? null;
+  return initialFile ?? null;
+}
+
+export function UnitRecordView({ record: r, offsetMin = 0, initialFile = null }) {
+  const [open, setOpen] = useState(() => firstFile(r, initialFile));
   return (
     <div className="space-y-1" data-testid="unit-record">
       <Why r={r} off={offsetMin} />
@@ -121,8 +132,13 @@ export function UnitRecordView({ record: r, offsetMin = 0 }) {
 }
 
 /** The record of `id`, read from the server; `fallback` renders when the read fails (the index facts the caller has). */
-export default function UnitRecord({ id, offsetMin = 0, fallback = null }) {
+export default function UnitRecord({ id, offsetMin = 0, fallback = null, initialFile = null }) {
   const rec = useUnitRecord(id);
+  return <UnitRecordBody id={id} rec={rec} offsetMin={offsetMin} fallback={fallback} initialFile={initialFile} />;
+}
+
+/** One read state of `useUnitRecord(id)` drawn: loading, the refusal with Retry and `fallback`, or the record. */
+export function UnitRecordBody({ id, rec, offsetMin = 0, fallback = null, initialFile = null }) {
   if (rec.status === 'loading' || rec.status === 'idle') return <div className="text-muted-foreground" data-testid="unit-record-loading">reading the record of {id}…</div>;
   if (rec.status === 'error') {
     return (
@@ -132,5 +148,5 @@ export default function UnitRecord({ id, offsetMin = 0, fallback = null }) {
       </div>
     );
   }
-  return <UnitRecordView record={rec.record} offsetMin={offsetMin} />;
+  return <UnitRecordView record={rec.record} offsetMin={offsetMin} initialFile={initialFile} />;
 }

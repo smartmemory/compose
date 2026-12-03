@@ -11,7 +11,7 @@ import EntityLink from '../../../shared/EntityLink.jsx';
 import { LOOK_STATES, hhmm, dayKey } from '../lookData.js';
 import { FOCUS, stateText } from './lookUi.jsx';
 import { beltTarget } from './useLookSources.js';
-import UnitRecord from './UnitRecord.jsx';
+import UnitRecordPanel from '../../../shared/UnitRecordPanel.jsx';
 
 // 1. Facts --------------------------------------------------------------------------------------------------------------
 
@@ -79,19 +79,14 @@ function IndexRecord({ item, offsetMin }) {
 }
 
 /**
- * The unit (COMP-UNIT-RECORD-PANEL-1): its record right here, from GET /api/units/<id>/record, so "Open unit" no longer
+ * The unit (COMP-UNIT-RECORD-PANEL-1): its record right here (shared/UnitRecordPanel.jsx since COMP-USABILITY-S1-UNIT-RECORD-FROM-MAP), from GET /api/units/<id>/record, so "Open unit" no longer
  * leaves the page. The Cadence board stays one plainly named link away when it shows this lane's row.
  */
 function UnitPart({ item, belt, offsetMin, onOpenUnit }) {
   const target = beltTarget(belt, item.lane, item.id);
-  return (
-    <div className="w-full space-y-1">
-      <UnitRecord id={item.id} offsetMin={offsetMin} fallback={<IndexRecord item={item} offsetMin={offsetMin} />} />
-      {target.open && onOpenUnit && (
-        <button type="button" className={BTN} data-testid="look-open-board" onClick={() => onOpenUnit({ id: item.id, lane: item.lane })}>Show on the Cadence board</button>
-      )}
-    </div>
-  );
+  // COMP-USABILITY-S1-UNIT-RECORD-FROM-MAP: the same panel the roadmap Map opens; Day frames it, so no header of its own.
+  const onOpenBoard = target.open && onOpenUnit ? () => onOpenUnit({ id: item.id, lane: item.lane }) : null;
+  return <UnitRecordPanel id={item.id} offsetMin={offsetMin} fallback={<IndexRecord item={item} offsetMin={offsetMin} />} onOpenBoard={onOpenBoard} />;
 }
 
 function RoadmapPart({ item, onOpenRoadmap }) {
