@@ -9,6 +9,8 @@ import UnitRecord from './ops/looks/UnitRecord.jsx';
  */
 const BTN = 'text-[10px] px-2 py-1 rounded border border-border text-muted-foreground hover:bg-muted/50 disabled:opacity-50';
 const PRIMARY = 'text-[10px] px-2 py-1 rounded border border-accent bg-accent/10 text-foreground disabled:opacity-50';
+/** A Cadence hold reads amber; a pass (or no reading) reads muted, so a pass never looks like a warning. */
+const holdClass = (h) => `text-[10px] font-mono break-words ${h?.decision === 'pass' ? 'text-muted-foreground' : 'text-amber-500'}`;
 const LABEL = 'text-[10px] font-medium uppercase tracking-wider text-muted-foreground';
 
 function Row({ e, onChoose }) {
@@ -27,7 +29,7 @@ function Row({ e, onChoose }) {
         ) : null}
       </div>
       {e.hold?.line ? (
-        <div className="text-[10px] text-amber-500 font-mono break-words" data-testid={`launch-hold-${e.id}`}>{e.hold.line}</div>
+        <div className={holdClass(e.hold)} data-testid={`launch-hold-${e.id}`}>{e.hold.line}</div>
       ) : null}
       {!e.launchable && e.why ? <div className="text-[10px] text-muted-foreground" data-testid={`launch-why-${e.id}`}>{e.why}</div> : null}
     </li>
@@ -85,11 +87,11 @@ function ConfirmView({ entry, plan, busy, onLaunch, onBack }) {
           <React.Fragment key={k}><dt className="text-muted-foreground">{label}</dt><dd className="text-foreground font-mono break-all" data-testid={`launch-word-${k}`}>{plan.words[k]}</dd></React.Fragment>
         ))}
       </dl>
-      {entry.hold?.line ? <div className="text-[10px] text-amber-500 font-mono break-words">{entry.hold.line}</div> : null}
+      {entry.hold?.line ? <div className={holdClass(entry.hold)}>{entry.hold.line}</div> : null}
       <div className="text-[10px] text-muted-foreground">The launcher applies every gate (Cadence list, wave cap and overlap, seat, day budget). If one refuses, you will see its own words.</div>
       <div className="flex justify-end gap-1.5">
         <button type="button" className={BTN} onClick={onBack} disabled={busy} data-testid="launch-back">Back</button>
-        <button type="button" className={PRIMARY} onClick={onLaunch} disabled={busy} data-testid="launch-confirm-go">{busy ? 'Launching…' : 'Launch'}</button>
+        <button type="button" className={PRIMARY} onClick={onLaunch} disabled={busy} data-testid="launch-confirm-go">{busy ? 'Launching…' : entry.kind === 'wave' ? 'Launch this wave step' : 'Launch this unit'}</button>
       </div>
     </div>
   );

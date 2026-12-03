@@ -11,7 +11,7 @@
  * The argv comes only from server reads (`lib/launch-scope.js`); the browser sends a target, never a path, flag or value.
  */
 import { execFile } from 'node:child_process';
-import { readFile, stat } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import YAML from 'yaml';
@@ -123,7 +123,9 @@ export async function loadLaunchables(cfg, { run, withHolds = true }) {
     try { brief = await readBrief(cfg.unitsDir, id); } catch (e) { entries.push({ id, lane, kind: 'unit', launchable: false, why: `brief unreadable: ${why(e)}` }); continue; }
     const w = brief ? briefHeader(brief).wave : null;
     if (w) { try { wave = await readWaveStep(cfg, w, id); } catch (e) { wave = { step: null, state: { choosable: false, why: `wave file unreadable: ${why(e)}` } }; } }
-    entries.push(unitEntry({ id, row, lane, brief, wave }));
+    let priorJobs = [];
+    try { priorJobs = (await readdir(join(cfg.unitsDir, id))).filter((n) => n.endsWith('.job.json')).map((n) => n.slice(0, -'.job.json'.length)); } catch (e) { if (e?.code !== 'ENOENT') priorJobs = [`unreadable folder: ${why(e)}`]; }
+    entries.push(unitEntry({ id, row, lane, brief, wave, priorJobs }));
   }
   const readOnly = Boolean(launcher);
   if (readOnly) for (const e of entries) if (e.launchable) Object.assign(e, { launchable: false, why: launcher });
