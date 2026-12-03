@@ -8,17 +8,26 @@ import React from 'react';
 import { cn } from '@/lib/utils.js';
 import { LEVEL_WORD, pathLine } from '@/lib/roadmapFind.js';
 
-/** Matches in result order, grouped by their path line (a block's own match sits under "Top level"). */
+/**
+ * Matches grouped by their path line (a block's own match sits under "Top level"), groups in order of their best match.
+ * `i` is the place in the order drawn on screen: the arrow keys and Enter walk that order (displayOrder), never the
+ * server's, so the marked row is the one Enter opens.
+ */
 export function groupByPath(matches) {
   const groups = [];
   const byKey = new Map();
-  matches.forEach((m, i) => {
+  for (const m of matches) {
     const key = pathLine(m) || 'Top level';
     if (!byKey.has(key)) { const g = { key, items: [] }; byKey.set(key, g); groups.push(g); }
-    byKey.get(key).items.push({ m, i });
-  });
+    byKey.get(key).items.push({ m });
+  }
+  let i = 0;
+  for (const g of groups) for (const it of g.items) it.i = i++;
   return groups;
 }
+
+/** The matches in the order they are drawn. */
+export const displayOrder = (matches) => groupByPath(matches ?? []).flatMap((g) => g.items.map((it) => it.m));
 
 export default function RoadmapFindResults({ find, active = 0, onChoose, onHover }) {
   if (find.status === 'idle') return null;

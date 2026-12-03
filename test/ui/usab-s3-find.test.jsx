@@ -24,6 +24,8 @@ const RECS = [
   { id: CTP, level: 'feature', parent: '1', title: 'Clinical trial demo package', status: 'IN_PROGRESS' },
   { id: CTP, level: 'task', parent: CTP, title: 'READY FOR REVIEW', status: 'IN_PROGRESS', units: [CTP] },
   { id: 'BUG-EARLY-1', level: 'feature', parent: '2', title: 'first page', status: 'PLANNED' },
+  // ranks below the task (inside its id, not at the start) but is drawn above it (same block group): the walk's case
+  { id: 'VIDEO-CLINICAL-1', level: 'feature', parent: '1', title: 'Clinical film', status: 'PLANNED' },
   { id: 'BUG-LATE-1', level: 'feature', parent: '2', title: 'second page', status: 'PLANNED' },
 ];
 const SRC = { map: buildMap(RECS) };
@@ -31,7 +33,8 @@ const node = (o) => ({ status: 'IN_PROGRESS', children: 0, by_status: {}, flags:
 const LEVELS = {
   root: [node({ id: '1', level: 'block', title: 'Demo 2026-12-04 and video', children: 1 }),
     node({ id: '2', level: 'block', title: '2.0.x bug fixes and hardening', children: 2 })],
-  'block:1': [node({ id: CTP, level: 'feature', title: 'Clinical trial demo package', parent: '1', children: 1 })],
+  'block:1': [node({ id: CTP, level: 'feature', title: 'Clinical trial demo package', parent: '1', children: 1 }),
+    node({ id: 'VIDEO-CLINICAL-1', level: 'feature', title: 'Clinical film', parent: '1' })],
   'feature:CLINICAL-TRIALS-PACK-1': [node({ id: CTP, level: 'task', title: 'READY FOR REVIEW', parent: CTP, verdict: 'READY FOR REVIEW',
     units: [CTP], source: { file: `smart-memory-ops/units/${CTP}` }, source_path: `~/ws/smart-memory-ops/units/${CTP}` })],
   'block:2': [node({ id: 'BUG-EARLY-1', level: 'feature', title: 'first page', parent: '2' }),
@@ -96,9 +99,9 @@ describe("the Map's find box searches the whole roadmap (R16)", () => {
     await waitFor(() => expect(c.querySelectorAll('[data-map-row="block"]').length).toBe(2));
     typeFind(c, 'CLINICAL');
     const count = await settled(c);
-    expect(count.dataset.findCount).toBe('2');
-    expect(count.textContent).toBe('2 matches on the roadmap');
-    expect(matchKeys(c)).toEqual([`feature:${CTP}`, `task:${CTP}`]);
+    expect(count.dataset.findCount).toBe('3');
+    expect(count.textContent).toBe('3 matches on the roadmap');
+    expect(matchKeys(c)).toEqual([`feature:${CTP}`, 'feature:VIDEO-CLINICAL-1', `task:${CTP}`]); // drawn grouped by path
     const groups = [...c.querySelectorAll('[data-find-group]')].map((g) => g.dataset.findGroup);
     expect(groups).toEqual(['1 Demo 2026-12-04 and video', `1 Demo 2026-12-04 and video › ${CTP}`]);
     expect(within(c.querySelector(`[data-find-match="task:${CTP}"]`)).getByText('unit')).toBeTruthy();
@@ -111,7 +114,10 @@ describe("the Map's find box searches the whole roadmap (R16)", () => {
     const { container: c } = renderMap();
     typeFind(c, 'CLINICAL');
     await settled(c);
-    fireEvent.keyDown(box(c), { key: 'ArrowDown' });
+    // the arrows walk the drawn order: the unit match is third on screen though second in the server's ranking
+    const steps = matchKeys(c).indexOf(`task:${CTP}`);
+    expect(steps).toBe(2);
+    for (let k = 0; k < steps; k += 1) fireEvent.keyDown(box(c), { key: 'ArrowDown' });
     expect(c.querySelector(`[data-find-match="task:${CTP}"]`).getAttribute('aria-selected')).toBe('true');
     fireEvent.keyDown(box(c), { key: 'Enter' });
     await waitFor(() => expect(place().node).toEqual({ level: 'task', id: CTP }));

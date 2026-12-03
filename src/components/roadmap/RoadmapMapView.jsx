@@ -29,7 +29,7 @@ import UnitRecordPanel from '@/components/shared/UnitRecordPanel.jsx';
 import { REPORT_FILE } from '@/components/cockpit/ops/looks/UnitRecord.jsx';
 import { parseUrl, buildUrl, rowKey, parseRowKey } from '../../../lib/url-state.js';
 import { useRoadmapFind, matchRow, matchOpenRows } from '@/lib/roadmapFind.js';
-import RoadmapFindResults from './RoadmapFindResults.jsx';
+import RoadmapFindResults, { displayOrder } from './RoadmapFindResults.jsx';
 
 const STATUS_TONE = {
   BLOCKED: 'text-rose-400', IN_PROGRESS: 'text-blue-400', PARTIAL: 'text-sky-400', PLANNED: 'text-slate-300',
@@ -306,7 +306,7 @@ export default function RoadmapMapView() {
     setText('');
   }, [go, place]);
   const onFindKey = useCallback((e) => {
-    const matches = find.body?.matches ?? [];
+    const matches = displayOrder(find.body?.matches);
     if (e.key === 'Escape') { setText(''); return; }
     if (FIND_KEYS[e.key] && matches.length) {
       e.preventDefault();
