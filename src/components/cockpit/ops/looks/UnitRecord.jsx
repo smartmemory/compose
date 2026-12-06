@@ -6,8 +6,11 @@
  * COMP-USABILITY-S1-UNIT-RECORD-FROM-MAP: `UnitRecordBody` draws an already-read record state, so the shared side panel
  * (`shared/UnitRecordPanel.jsx`, used by Day and the roadmap Map) reads once and also knows the lane; `initialFile` opens a
  * record file at once (`REPORT_FILE` = the newest report the record names).
+ * COMP-USABILITY-S8-BRIEF-OPENS-WHERE-YOU-LOOK: a chosen record file opens at the TOP of the record, and the panel's own
+ * scroll area moves to it, so the first screen after the click shows it in every host (Day, the Map, the shell panel,
+ * Launch); closing it puts that scroll area back where it was. A brief or report the folder lacks says "no <name> yet".
  */
-import React, { useState } from 'react';
+import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useUnitFile, useUnitRecord } from '../../../../lib/useUnitRecord.js';
 import { dayKey, hhmm } from '../lookData.js';
 import { FOCUS } from './lookUi.jsx';
@@ -49,15 +52,20 @@ function Job({ job, count, off }) {
   );
 }
 
+/** The record files the person most often looks for; one the folder lacks says so instead of a link. */
+const EXPECTED = [['brief', 'brief.md'], ['report', 'report.md']];
+
 function Files({ files, open, onOpen }) {
   if (!files.length) return <Row k="record">no brief, report or review files</Row>;
+  const missing = EXPECTED.filter(([kind]) => !files.some((f) => f.kind === kind)).map(([, name]) => name);
   return (
     <div data-testid="unit-record-files" className="flex flex-wrap gap-x-2 gap-y-0.5 items-baseline">
       <span className="text-muted-foreground">record:</span>
       {files.map((f) => (
-        <button key={f.name} type="button" aria-pressed={open === f.name} className={`${LINK} ${open === f.name ? 'font-semibold' : ''}`}
+        <button key={f.name} type="button" data-file={f.name} aria-pressed={open === f.name} className={`${LINK} ${open === f.name ? 'font-semibold' : ''}`}
           onClick={() => onOpen(open === f.name ? null : f.name)}>{f.name}</button>
       ))}
+      {missing.map((name) => <span key={name} className="text-muted-foreground" data-testid="unit-record-missing">no {name} yet</span>)}
     </div>
   );
 }
@@ -113,18 +121,61 @@ function firstFile(r, initialFile) {
   return initialFile ?? null;
 }
 
+/** The nearest ancestor of `el` that scrolls (the panel's scroll area), or null. */
+function scrollParent(el) {
+  for (let p = el?.parentElement; p; p = p.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(p).overflowY || getComputedStyle(p).overflow || '')) return p;
+  }
+  return null;
+}
+
+/**
+ * Which record file is open, and the scroll it takes: a click that opens a file (nothing open before) remembers the
+ * scroll area's place; every click-open moves the area so the viewer's top is at its top; closing puts the remembered
+ * place back and focus on the file's link. A file opened at mount (`initialFile`) moves nothing.
+ */
+function useViewerAtTop(initial) {
+  const [open, setOpen] = useState(initial);
+  const [ask, setAsk] = useState(0);
+  const rootRef = useRef(null);
+  const viewerRef = useRef(null);
+  const saved = useRef(null);
+  const onOpen = useCallback((name) => {
+    if (name && !saved.current) {
+      const area = scrollParent(rootRef.current);
+      saved.current = { area, top: area ? area.scrollTop : 0, name };
+    }
+    if (name && saved.current) saved.current.name = name;
+    setOpen(name);
+    if (name) setAsk((n) => n + 1);
+  }, []);
+  useLayoutEffect(() => {
+    const s = saved.current;
+    if (open && ask && viewerRef.current) {
+      const area = s?.area;
+      if (area) area.scrollTop += viewerRef.current.getBoundingClientRect().top - area.getBoundingClientRect().top;
+      else viewerRef.current.scrollIntoView?.({ block: 'nearest' });
+    } else if (!open && s) {
+      if (s.area) s.area.scrollTop = s.top;
+      [...(rootRef.current?.querySelectorAll('button[data-file]') ?? [])].find((b) => b.dataset.file === s.name)?.focus({ preventScroll: true });
+      saved.current = null;
+    }
+  }, [open, ask]);
+  return { open, onOpen, rootRef, viewerRef };
+}
+
 export function UnitRecordView({ record: r, offsetMin = 0, initialFile = null }) {
-  const [open, setOpen] = useState(() => firstFile(r, initialFile));
+  const { open, onOpen, rootRef, viewerRef } = useViewerAtTop(firstFile(r, initialFile));
   return (
-    <div className="space-y-1" data-testid="unit-record">
+    <div className="space-y-1" data-testid="unit-record" ref={rootRef}>
+      {open && <div ref={viewerRef}><UnitFileViewer id={r.id} name={open} onClose={() => onOpen(null)} /></div>}
       <Why r={r} off={offsetMin} />
       <Row k="waits on" testId="unit-record-waits">
         {r.waitsOn.length ? r.waitsOn.map((w, i) => <span key={i}>{i ? ' · ' : ''}{w.what}{w.since != null ? ` since ${when(w.since, offsetMin)}` : ''}<Src s={w.source} /></span>) : 'nothing recorded'}
       </Row>
       <Job job={r.job} count={r.jobCount} off={offsetMin} />
       <div data-testid="unit-record-verdicts"><Verdict label="review" v={r.verdicts.review} /><Verdict label="report" v={r.verdicts.report} /></div>
-      <Files files={r.files} open={open} onOpen={setOpen} />
-      {open && <UnitFileViewer id={r.id} name={open} onClose={() => setOpen(null)} />}
+      <Files files={r.files} open={open} onOpen={onOpen} />
       <Events events={r.events} off={offsetMin} />
       <SourceFaults sources={r.sources} />
     </div>
