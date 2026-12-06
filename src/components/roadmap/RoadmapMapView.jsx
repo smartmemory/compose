@@ -15,6 +15,9 @@
  * COMP-USABILITY-S3-FIND-FROM-TOP: the box at the top finds over the whole roadmap (every level, GET /api/roadmap/map/find),
  * not only the open level; matches show grouped by path (RoadmapFindResults.jsx) and a chosen one opens through the same
  * address (`node=`, its path added to `open=`). The drift select still acts on the level opened last.
+ * COMP-USABILITY-S5-FEATURE-PANEL: a feature row's id and title open the feature panel (FeaturePanel.jsx) beside the Map
+ * (`node=feature:<id>`, the same slot as the record panel: one panel at a time); its roadmap entry is read inside Compose.
+ * The chevron still expands the feature's tasks in place. A unit clicked in the panel opens its record in the panel's place.
  */
 import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronRight, ChevronDown, Lightbulb } from 'lucide-react';
@@ -26,6 +29,7 @@ import { useRoadmapLevels, keyOf, ROOT } from '@/lib/useRoadmapLevels.js';
 import { SORT_LABELS, FLAG_SHORT, FLAG_KEYS, countWord, fetchBlockIdeas } from '@/lib/roadmapMapClient.js';
 import { useNavigation } from '@/lib/navigation.jsx';
 import UnitRecordPanel from '@/components/shared/UnitRecordPanel.jsx';
+import FeaturePanel from './FeaturePanel.jsx';
 import { REPORT_FILE } from '@/components/cockpit/ops/looks/UnitRecord.jsx';
 import { parseUrl, buildUrl, rowKey, parseRowKey } from '../../../lib/url-state.js';
 import { useRoadmapFind, matchRow, matchOpenRows } from '@/lib/roadmapFind.js';
@@ -82,8 +86,9 @@ export function SourceLine({ node, noOpen = false }) {
 }
 
 /** One row, every level. */
-export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas, onRecord = null, recordOpen = false, grid = GRID }) {
+export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas, onRecord = null, recordOpen = false, grid = GRID, onFeature = null }) {
   const isTask = node.level === 'task' && Boolean(onRecord);
+  const isFeature = node.level === 'feature' && Boolean(onFeature);
   const flags = Object.entries(node.flags ?? {});
   const canOpen = node.children > 0;
   const byStatus = Object.entries(node.by_status ?? {}).sort((a, b) => b[1] - a[1]);
@@ -102,6 +107,13 @@ export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas, on
             className="flex flex-wrap items-start gap-x-1 min-w-0 flex-1 text-left rounded hover:text-sky-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500">
             <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{node.id}</span>
             <span className="min-w-[8rem] flex-1 line-clamp-2 break-words underline-offset-2 hover:underline" data-map-title="">{node.title}</span>
+          </button>
+        ) : isFeature ? (
+          <button type="button" onClick={() => onFeature(node)} data-feature-for={node.id} aria-pressed={recordOpen}
+            title={`read the roadmap entry of ${node.id} beside the map`}
+            className="flex flex-wrap items-start gap-x-1 min-w-0 flex-1 text-left rounded hover:text-sky-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500">
+            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{node.id}</span>
+            <span className="min-w-[8rem] flex-1 line-clamp-2 break-words underline-offset-2 hover:underline" title={node.title} data-map-title="">{node.title}</span>
           </button>
         ) : (
           <>
@@ -270,7 +282,9 @@ export default function RoadmapMapView() {
   // top visible row at the same spot on screen across that change (a plain scrollTop would drift or be clamped).
   const mapRef = useRef(null);
   const anchor = useRef(null);
-  const panelOpen = Boolean(record);
+  // COMP-USABILITY-S5: the feature panel is the address's own `node=feature:<id>` (no copy in state).
+  const featureId = place.node?.level === 'feature' ? place.node.id : null;
+  const panelOpen = Boolean(record || featureId);
   const openNow = useRef(false);
   openNow.current = panelOpen;
   const takeAnchor = useCallback(() => {
@@ -296,6 +310,11 @@ export default function RoadmapMapView() {
     if (!(place.node?.level === 'task' && place.node.id === node.id)) go({ node: { level: 'task', id: node.id }, open: place.open });
   }, [takeAnchor, go, place]);
   const closeRecord = useCallback(() => { takeAnchor(); setRecord(null); go({ node: null, open: place.open }); }, [takeAnchor, go, place]);
+  // A feature row click names that feature in the address (`node=feature:<id>`); the panel follows the address.
+  const openFeature = useCallback((node) => {
+    if (!openNow.current) takeAnchor();
+    if (!(place.node?.level === 'feature' && place.node.id === node.id)) go({ node: { level: 'feature', id: node.id }, open: place.open });
+  }, [takeAnchor, go, place]);
   // COMP-USABILITY-S3: a chosen find match is one address change: it names the match and opens its path (rows already open
   // stay open); the arriving-node effects below then page to its row, bring it into view and open a unit's record.
   const chooseMatch = useCallback((m) => {
@@ -390,7 +409,7 @@ export default function RoadmapMapView() {
         {lv.children.map((n) => (
           <React.Fragment key={keyOf(n)}>
             <MapRow node={n} depth={depth} expanded={expanded.has(keyOf(n))} onToggle={toggle}
-              ideasOpen={ideasOpen.has(n.id)} onIdeas={toggleIdeas} onRecord={openRecord} recordOpen={keyOf(n) === nodeKey || (n.level === 'task' && record?.id === n.id)} grid={record ? GRID_NARROW : GRID} />
+              ideasOpen={ideasOpen.has(n.id)} onIdeas={toggleIdeas} onRecord={openRecord} onFeature={openFeature} recordOpen={keyOf(n) === nodeKey || (n.level === 'task' && record?.id === n.id)} grid={panelOpen ? GRID_NARROW : GRID} />
             {n.level === 'block' && ideasOpen.has(n.id) && <IdeaList block={n.id} />}
             {expanded.has(keyOf(n)) && renderLevel(keyOf(n), n, depth + 1)}
           </React.Fragment>
@@ -440,7 +459,7 @@ export default function RoadmapMapView() {
       </div>
       <NotParsedLine notParsed={root?.not_parsed} />
       {gone && <div className="px-3 py-1 border-b border-border text-[11px] text-amber-400" data-map-gone={gone.id}>{gone.id} {gone.why}</div>}
-      <div className={cn(record ? GRID_NARROW : GRID, 'px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground border-b border-border')}>
+      <div className={cn(panelOpen ? GRID_NARROW : GRID, 'px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground border-b border-border')}>
         <span className="pl-5">id, title</span><span>status</span><span>below / verdict</span><span className="text-right">open</span><span>drift</span><span className="text-right">ideas</span>
       </div>
       <ScrollArea className="flex-1">{renderLevel(ROOT, null, 0)}</ScrollArea>
@@ -448,6 +467,10 @@ export default function RoadmapMapView() {
     {record && (
       <UnitRecordPanel id={record.id} initialFile={record.file} folderPath={record.folderPath} onClose={closeRecord}
         onShowDay={onShowDay} onOpenBoard={onOpenBoard} boardNeedsLane className="w-[420px] shrink-0 border-l border-sky-500" />
+    )}
+    {featureId && !record && (
+      <FeaturePanel key={featureId} id={featureId} node={nodeRow} onUnit={openRecord} onClose={closeRecord}
+        className="w-[420px] shrink-0 border-l border-sky-500" />
     )}
     </div>
   );
