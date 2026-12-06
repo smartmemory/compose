@@ -101,7 +101,7 @@ function UnitsList({ units, onUnit }) {
 function PlanLine({ id, plan }) {
   const [state, setState] = useState(null); // null | {loading} | {plan} | {error}
   useEffect(() => { setState(null); }, [id]);
-  if (!plan?.exists) return <div className="text-muted-foreground" data-testid="feature-no-plan">no plan file</div>;
+  if (!plan?.exists) return <div className="text-muted-foreground" data-testid="feature-no-plan">{plan?.why ?? 'no plan file'}</div>;
   const show = () => {
     if (state?.plan) { setState(null); return; }
     setState({ loading: true });

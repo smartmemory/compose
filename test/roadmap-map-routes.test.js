@@ -9,7 +9,7 @@ import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
-import { attachRoadmapMapRoutes, resolveRecordsPath, roadmapUnitLinks } from '../server/roadmap-map-routes.js';
+import { attachRoadmapMapRoutes, resolveRecordsPath, roadmapUnitLinks, NO_TEXT_ROADMAP } from '../server/roadmap-map-routes.js';
 import { TEST_RECORDS_FILE } from '../lib/roadmap-map.js';
 
 const NODE_KEYS = ['id', 'level', 'title', 'status', 'parent', 'children', 'by_status', 'open_tasks', 'oldest_open', 'flags', 'drift', 'open', 'last_changed'];
@@ -349,5 +349,22 @@ describe('roadmap find route: the whole tree (COMP-USABILITY-S3-FIND-FROM-TOP)',
     assert.equal((await find('q=a&q=b')).status, 400);
     assert.equal((await find('q=a&limit=-1')).status, 400);
     assert.equal((await find('q=a&limit=x')).status, 400);
+  });
+});
+
+// COMP-USABILITY-S5-FEATURE-PANEL: the entry route on a project with no text roadmap (records file only) gives a named
+// answer, never a 500 or a blank; the full route and guard tests are in test/usab-s5-roadmap-entry-read.test.js.
+describe('roadmap map route: entry on a records-only project', () => {
+  test('a known feature: its record, entry null with the named reason; unknown id 404; bad input 400', async () => {
+    const f = fixture.records.find((r) => r.level === 'feature');
+    const { status, body } = await get(`/api/roadmap/map/entry?id=${encodeURIComponent(f.id)}`);
+    assert.equal(status, 200);
+    assert.equal(body.id, f.id);
+    assert.equal(body.entry, null);
+    assert.equal(body.entry_missing, NO_TEXT_ROADMAP);
+    assert.ok(Array.isArray(body.flags) && Array.isArray(body.waves));
+    assert.equal((await get('/api/roadmap/map/entry?id=NOT-A-FEATURE-9')).body.error, 'not on the roadmap');
+    assert.equal((await get('/api/roadmap/map/entry')).status, 400);
+    assert.equal((await get('/api/roadmap/map/entry?id=a..b')).status, 400);
   });
 });
