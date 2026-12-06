@@ -14,18 +14,25 @@
  * test runner or with no project root, the test roadmap fixture (TEST_RECORDS_FILE); else the read is a 404 naming the
  * missing setting. The block level carries `not_parsed` (entries the loader could not read, with line and reason).
  */
-import { existsSync, readFileSync, statSync } from 'node:fs';
-import { isAbsolute, join } from 'node:path';
+import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
+import { dirname, isAbsolute, join } from 'node:path';
 import { homedir } from 'node:os';
+import YAML from 'yaml';
 import { TEST_RECORDS_FILE, FEATURE_FLAGS } from '../lib/roadmap-map.js';
 import { loadScreenSources, readScreenLevel, readBlockIdeas, localSourcePath, findInTree, SORTS, MAX_QUERY } from '../lib/roadmap-screen-read.js';
 import { liveRecordsConfig, ensureLiveRecords, recordsFileId, UnsupportedRoadmapError } from '../lib/roadmap-live-records.js';
 import { RecordsWriteRefused } from '../lib/roadmap-safe-write.js';
+import { checkEntryId, EntryReadError, guardedFile, roadmapLines, entryAt, planOf, wavesOf, absUnder } from '../lib/roadmap-entry-read.js';
+import { checkUnitId, waveOf, waveStepOf } from '../lib/unit-record.js';
+import { loadFeaturesDir } from '../lib/project-paths.js';
 
 export const ROADMAP_MAP_ROUTE = '/api/roadmap/map';
 export const ROADMAP_IDEAS_ROUTE = '/api/roadmap/map/ideas';
 export const ROADMAP_UNITS_ROUTE = '/api/roadmap/map/units';
 export const ROADMAP_FIND_ROUTE = '/api/roadmap/map/find';
+export const ROADMAP_ENTRY_ROUTE = '/api/roadmap/map/entry';
+/** The named answer for a project whose roadmap is a records file only (no text to read). */
+export const NO_TEXT_ROADMAP = 'no text roadmap configured for this project (set paths.roadmap in .compose/compose.json)';
 const ID_RE = /^[A-Za-z0-9._-]{1,120}$/;
 
 /** True under a test runner (node --test, vitest, NODE_ENV=test): the only place the fixture is a default. */
@@ -136,6 +143,16 @@ export function roadmapUnitLinks(src) {
   return { units: units.done(), records: records.done() };
 }
 
+/** The configured roadmap's path relative to its workspace, for the `source` of a line read. */
+function relSource(live) {
+  return live.source.startsWith(live.workspace + '/') ? live.source.slice(live.workspace.length + 1) : live.source;
+}
+
+/** True when two paths name the same file (by real path; a missing file is never the same). */
+function sameFile(a, b) {
+  try { return realpathSync(a) === realpathSync(b); } catch { return false; }
+}
+
 /** Returns true when mounted, false when skipped (remote mode). */
 export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => process.cwd(), warn = console.warn } = {}) {
   if (remote) return false;
@@ -198,6 +215,69 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
       res.set('cache-control', 'no-store');
       res.json(out);
     } catch (e) {
+      const msg = String(e?.message ?? e);
+      res.status(errStatus(e, /^roadmap (map|screen):/.test(msg) ? 400 : 500)).json({ error: msg });
+    }
+  });
+
+  // COMP-USABILITY-S5-FEATURE-PANEL: one roadmap entry's own text, plan file and wave, for the Map's feature panel.
+  //   ?id=<feature id>            the feature's entry (located by its record's own source line), plan line, waves
+  //   ?id=<feature id>&part=plan  the feature's plan.md text (<paths.features>/<id>/plan.md), capped
+  //   ?line=<n>                   the entry at a line the server itself reported in `not_parsed` (COMP-USABILITY-S7)
+  // No path is taken from the request: an id is checked (`..` refused) and must be a feature the records name before any
+  // path is built; a line must be a member of the server's own not-parsed list. Read-only.
+  app.get(ROADMAP_ENTRY_ROUTE, (req, res) => {
+    const { id, line, part } = req.query;
+    if ((id === undefined) === (line === undefined)) return bad(res, 'give exactly one of id or line');
+    if (part !== undefined && part !== 'entry' && part !== 'plan') return bad(res, 'part must be entry or plan');
+    if (id !== undefined) {
+      const chk = checkEntryId(id);
+      if (!chk.ok) return res.status(chk.status).json({ error: chk.why });
+    } else if (typeof line !== 'string' || !/^[1-9][0-9]{0,6}$/.test(line)) return bad(res, 'line must be a whole number');
+    if (line !== undefined && part === 'plan') return bad(res, 'part=plan needs an id');
+    try {
+      const c = sources();
+      res.set('cache-control', 'no-store');
+      const root = getRoot();
+      const live = liveRecordsConfig(root, { warn });
+      const readEntry = (n, opts) => {
+        if (!live) throw new EntryReadError(404, NO_TEXT_ROADMAP);
+        const real = guardedFile(live.source, dirname(live.source));
+        return entryAt(roadmapLines(real), n, opts);
+      };
+      if (line !== undefined) {
+        const n = Number(line);
+        c.notParsed ??= notParsedOf(c.src.map.meta);
+        const item = c.notParsed.items.find((r) => r.line === n);
+        if (!item) return res.status(404).json({ error: `line ${n} is not one the roadmap reported as not parsed` });
+        return res.json({ line: n, not_parsed: { id: item.id ?? null, reason: item.reason }, entry: readEntry(n, { sourceRel: live && relSource(live) }) });
+      }
+      const f = c.src.map.featureById.get(id);
+      if (!f) return res.status(404).json({ error: 'not on the roadmap', id, not_on_roadmap: true });
+      const featuresDir = root ? absUnder(root, loadFeaturesDir(root)) : null;
+      if (part === 'plan') return res.json({ id, plan: planOf(featuresDir, id, { withText: true }) });
+      const block = c.src.map.blockById.get(f.parent);
+      const out = {
+        id, title: f.title ?? null, status: f.status ?? null, block: block ? { id: block.id, title: block.title ?? null } : null,
+        flags: c.src.map.flagsOf.get(id) ?? [],
+        source: f.source?.file ? `${f.source.file}${f.source.line ? `:${f.source.line}` : ''}` : null,
+        source_path: localSourcePath(c.src, f.source),
+        entry: null, entry_missing: null,
+      };
+      try {
+        if (!f.source?.line) throw new EntryReadError(404, 'the record names no roadmap line');
+        if (live && !sameFile(absUnder(live.workspace, f.source.file), live.source)) throw new EntryReadError(409, `the entry is in ${f.source.file}, not the configured roadmap`);
+        out.entry = readEntry(f.source.line, { mustName: id, sourceRel: f.source.file });
+      } catch (e) {
+        if (!(e instanceof EntryReadError)) throw e;
+        out.entry_missing = e.message;
+      }
+      out.plan = planOf(featuresDir, id);
+      const unitIds = (c.src.map.tasksOf.get(id) ?? []).flatMap((t) => (Array.isArray(t.units) && t.units.length ? t.units : [t.id]));
+      out.waves = wavesOf(live ? join(live.workspace, live.paths.units) : null, unitIds, { checkUnit: checkUnitId, waveOf, waveStepOf, parseYaml: (t) => YAML.parse(t), warn });
+      return res.json(out);
+    } catch (e) {
+      if (e instanceof EntryReadError) return res.status(e.status).json({ error: e.message });
       const msg = String(e?.message ?? e);
       res.status(errStatus(e, /^roadmap (map|screen):/.test(msg) ? 400 : 500)).json({ error: msg });
     }
