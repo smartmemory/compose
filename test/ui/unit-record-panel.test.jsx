@@ -1,6 +1,7 @@
 /**
  * COMP-UNIT-RECORD-PANEL-1: the record shown in the block panel (UnitRecord.jsx). The record is the real route's output for
- * TEARDOWN-CORE-RED-BOARD-1 on 2026-12-03 (trimmed to the fields drawn); fetch is stubbed per test.
+ * TEARDOWN-CORE-RED-BOARD-1 on 2026-12-03 (trimmed to the fields drawn); fetch is stubbed per test. Where the viewer sits and
+ * the scroll it takes: test/ui/usab-s8-viewer-top.test.jsx.
  */
 import React from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -71,6 +72,8 @@ describe('UnitRecordView', () => {
     render(<UnitRecordView record={RECORD} offsetMin={SGT} />);
     fireEvent.click(screen.getByText('review-r1.md'));
     expect((await screen.findByTestId('unit-file-viewer')).textContent).toContain('VERDICT: FINDINGS HIGH=2');
+    // COMP-USABILITY-S8-BRIEF-OPENS-WHERE-YOU-LOOK: the viewer opens at the top of the record, before its fields.
+    expect(screen.getByTestId('unit-record').firstElementChild.contains(screen.getByTestId('unit-file-viewer'))).toBe(true);
     expect(fetch).toHaveBeenCalledWith('/api/units/TEARDOWN-CORE-RED-BOARD-1/file?name=review-r1.md', expect.anything());
     fireEvent.click(screen.getByText('report.md'));
     expect((await screen.findByTestId('unit-file-truncated')).textContent).toBe('truncated: first 256 KB of 300 KB');
@@ -78,6 +81,7 @@ describe('UnitRecordView', () => {
     expect((await screen.findByTestId('unit-file-error')).textContent).toBe('brief.md not shown: brief.md is binary, not shown');
     fireEvent.click(screen.getByLabelText('Close brief.md'));
     expect(screen.queryByTestId('unit-file-viewer')).toBeNull();
+    expect(screen.getByTestId('unit-record').firstElementChild).toBe(screen.getByTestId('unit-record-why'));
   });
 });
 
