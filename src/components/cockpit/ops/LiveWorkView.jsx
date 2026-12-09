@@ -14,7 +14,7 @@ import { useUnitIndex, refreshUnitIndex } from '../../../lib/useUnitIndex.js';
 import { useVisionStore } from '../../vision/useVisionStore.js';
 import { useNavigation } from '../../../lib/navigation.jsx';
 import { itemFeatureCode } from '../focusedFeature.js';
-import { buildLookData, itemsFor, quietFor, stateBreakdown, zoneCounts, savedLook, lookPatch, LOOKS, LOOK_STATES, hhmm, projectRows, projectView, projectsFrom } from './lookData.js';
+import { buildLookData, itemsFor, quietFor, stateBreakdown, zoneCounts, savedLook, lookPatch, LOOKS, LOOK_STATES, hhmm, projectRows, projectView, projectsFrom, blockView } from './lookData.js';
 import ProjectsList from './looks/ProjectsList.jsx';
 import { useProjectModel } from '../../../lib/fleetProjects.js';
 import { LookState, FOCUS, Block } from './looks/lookUi.jsx';
@@ -182,7 +182,13 @@ export function fragmentView(hash) {
 /** The project pick from the query (`?proj=`, written by the view) or, for a sketch-style link, the fragment. */
 export function initialViewFrom(search, hash) {
   const out = fragmentView(hash);
-  try { const q = new URLSearchParams(typeof search === 'string' ? search : '').get('proj'); if (q) out.proj = q; } catch { /* no query */ }
+  try {
+    const params = new URLSearchParams(typeof search === 'string' ? search : '');
+    const q = params.get('proj');
+    if (q) out.proj = q;
+    const b = params.get('block'); // COMP-USABILITY-S6: the Map's block panel "Show on Day" (lib/url-state.js owns `block=`)
+    if (b) out.block = b;
+  } catch { /* no query */ }
   return out;
 }
 const initialFragment = () => { try { return initialViewFrom(globalThis.location?.search, globalThis.location?.hash); } catch { return {}; } };
@@ -205,6 +211,33 @@ function writeProjectParam(proj) {
     if (next === loc.search) return;
     globalThis.history.replaceState(globalThis.history.state, '', `${loc.pathname}${next}${loc.hash}`);
   } catch (err) { console.warn(`[live-work] WARNING the project pick was not written to the URL: ${err?.message ?? err}`); }
+}
+
+/** COMP-USABILITY-S6: drop `block=` from the address (Day's "all blocks" button); every other parameter and the hash kept. */
+function clearBlockParam() {
+  try {
+    const loc = globalThis.location;
+    if (!loc || !globalThis.history?.replaceState) return;
+    const q = new URLSearchParams(loc.search);
+    if (!q.has('block')) return;
+    q.delete('block');
+    const s = q.toString().replace(/%3A/gi, ':');
+    globalThis.history.replaceState(globalThis.history.state, '', `${loc.pathname}${s ? `?${s}` : ''}${loc.hash}`);
+  } catch (err) { console.warn(`[live-work] WARNING the block filter was not cleared from the URL: ${err?.message ?? err}`); }
+}
+
+/** The block filter line: "<n> items in block <id>" or that the day has none there, with a button back to every block. */
+function BlockLine({ block, count, dayName, roadmapStatus, onClear }) {
+  const when = dayName === 'Today' ? 'today' : dayName;
+  const text = roadmapStatus !== 'ok'
+    ? `Block ${block}: the roadmap links could not be read, so no item can be placed in it`
+    : count ? `${count} item${count === 1 ? '' : 's'} in block ${block}` : `Day has no items in block ${block} ${when}`;
+  return (
+    <div className="flex flex-wrap items-center gap-2 shrink-0 text-[11px]" data-testid="day-block-filter" data-block={block}>
+      <span className={roadmapStatus !== 'ok' ? 'text-amber-400' : 'text-muted-foreground'} data-testid="day-block-line">{text}</span>
+      <button type="button" onClick={onClear} data-testid="day-block-clear" className={`rounded border border-border px-1.5 hover:bg-muted ${FOCUS}`}>all blocks</button>
+    </div>
+  );
 }
 
 function useLook(settings, onSaveLook, fromUrl) {
@@ -357,8 +390,11 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
   const [project, setProjectRaw] = useState(fromUrl.proj ?? null);
   const projectsOk = all?.projectsStatus === 'ok';
   const focus = projectsOk ? project : null;
-  const laned = useMemo(() => laneView(all, lane), [all, lane]);
-  const projected = useMemo(() => projectView(all, focus), [all, focus]);
+  // COMP-USABILITY-S6: the roadmap-block filter (`block=`) narrows the data before the lane and project filters, which are unchanged.
+  const [block, setBlockRaw] = useState(fromUrl.block ?? null);
+  const blocked = useMemo(() => blockView(all, block), [all, block]);
+  const laned = useMemo(() => laneView(blocked, lane), [blocked, lane]);
+  const projected = useMemo(() => projectView(blocked, focus), [blocked, focus]);
   const data = useMemo(() => projectView(laned, focus), [laned, focus]);
   const rootRef = useRef(null);
   const [look, setLookRaw] = useLook(settings, onSaveLook, fromUrl);
@@ -372,6 +408,7 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
   const setDay = useCallback((k) => { dismiss(); setDayRaw(k); }, [dismiss]);
   const setLane = useCallback((k) => { dismiss(); setLaneRaw(k); }, [dismiss]);
   const setProject = useCallback((k) => { dismiss(); setProjectRaw(k); writeProjectParam(k); }, [dismiss]);
+  const clearBlock = useCallback(() => { dismiss(); setBlockRaw(null); clearBlockParam(); }, [dismiss]);
   const today = data?.days.at(-1)?.date;
   const current = day && (day === 'week' || data?.days.some((d) => d.date === day)) ? day : today;
   const items = itemsFor(data, current);
@@ -392,6 +429,7 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
   let body;
   if (!data && source?.error) body = <LookState kind="error" look={look} message={source.error} onRetry={onRetry} />;
   else if (!data) body = <LookState kind="loading" look={look} />;
+  else if (block != null && !items.length && !quiet.length) body = <LookState kind="empty" look={look} message={`Day has no items in block ${block} ${dayName === 'Today' ? 'today' : `on ${dayName}`}${focus != null ? ` for ${focusName}` : ''}${lane ? ` in lane ${lane}` : ''}. Pick all blocks to see the rest.`} />;
   else if (focus != null && !items.length && !quiet.length) body = <LookState kind="empty" look={look} message={`No blocks for ${focusName} on ${dayName === 'Today' ? 'today' : dayName}${lane ? ` in lane ${lane}` : ''}. Pick All or another project to see the rest.`} />;
   else if (!items.length && !quiet.length) body = <LookState kind="empty" look={look} message={`Nothing touched on ${dayName === 'Today' ? 'today' : dayName}${data.incomplete ? ' in the lanes that were read' : ''}.`} />;
   else if (!items.length) body = <LookState kind="empty" look={look} message={`Nothing moved on ${dayName === 'Today' ? 'today' : dayName}; the open units with no stamp are in the group below.`} />;
@@ -403,6 +441,7 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
         <Toggle value={look} options={LOOKS} onChange={setLook} label="Look" testPrefix="look-btn" />
         {data && <Toggle value={current} options={dayOptions} onChange={setDay} label="Day" testPrefix="look-day" />}
       </div>
+      {data && block != null && <BlockLine block={block} count={blocks.length} dayName={dayName} roadmapStatus={all?.roadmapStatus} onClear={clearBlock} />}
       {data && <LaneChips items={allItems} quiet={allQuiet} lane={lane} onLane={setLane} />}
       {data && <Header items={items} quiet={quiet} data={data} />}
       <Notices data={data} source={source} onRetry={onRetry} onRetryRoadmap={onRetryRoadmap} />
