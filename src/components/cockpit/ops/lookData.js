@@ -312,6 +312,52 @@ export function projectView(data, key) {
   return { ...data, days: data.days.map((d) => ({ ...d, items: d.items.filter((i) => inProject(i, key)), quiet: d.quiet.filter((i) => inProject(i, key)) })) };
 }
 
+// 5c. One block of the roadmap (COMP-USABILITY-S6-BLOCK-PANEL) --------------------------------------------------------------
+
+/** The roadmap block a Day item belongs to, by its roadmap link (the records lookup names the feature's block), else null. */
+export const blockOfItem = (item) => (item?.linkState === 'linked' ? (item.link?.block ?? null) : null);
+
+/**
+ * Today's units of one roadmap block, from Day's own look data (no read of its own): `{status, moving, stuck, waiting, total,
+ * error}`. Joined by the roadmap link only (`blockOfItem`), so the panel and Day's `block=` filter count the same units.
+ * - `waiting`: units held on the owner (an open owner wait); `since` is the wait's recorded start.
+ * - `stuck`: units held or refused at the land (zone stuck, not on the owner), with the reason in words.
+ * - `moving`: units with a stamp today, running now, or landed today (zone moving or landed, not quiet).
+ * `since` is the state's recorded start only. A state with no recorded start (a `held` unit: the stamp files record no held
+ * time until COMP-STATE-SINCE-1) is `null`, shown "since: not recorded": never today's date or the last stamp of another step.
+ * A roadmap lookup that was not read gives `status` 'unknown' (never an empty block). Default by COMP-USABILITY-S6, not owner-set.
+ */
+export function blockLook(data, blockId) {
+  const empty = { status: 'loading', moving: [], stuck: [], waiting: [], total: 0, error: null };
+  if (!data) return empty;
+  if (data.roadmapStatus !== 'ok') return { ...empty, status: data.roadmapStatus === 'error' ? 'unknown' : data.roadmapStatus, error: data.roadmapError };
+  const today = data.days.find((d) => d.isToday);
+  const id = String(blockId);
+  const mine = today ? [...today.items, ...today.quiet].filter((i) => blockOfItem(i) === id) : [];
+  const row = (i, since, reason) => ({ id: i.id, lane: i.lane, name: i.name, state: i.state, kind: i.kind, laneState: i.laneState,
+    feature: i.link?.feature ?? null, folder: i.folder, since, reason });
+  const waiting = [];
+  const stuck = [];
+  const moving = [];
+  for (const i of mine) {
+    if (i.state === 'owner') waiting.push(row(i, i.ownerWaitSince ?? null, LOOK_STATES.owner.label));
+    else if (i.zone === 'stuck') stuck.push(row(i, null, `${LOOK_STATES[i.state].label}${i.laneState ? ` (lane state ${i.laneState})` : ''}`));
+    else if (!i.quiet && (i.state === 'landed' || i.state === 'running' || !i.carried)) {
+      moving.push(row(i, i.since ?? null, i.state === 'landed' ? 'landed today' : LOOK_STATES[i.state].label));
+    }
+  }
+  const byId = (a, b) => a.id.localeCompare(b.id);
+  return { status: 'ok', moving: moving.sort(byId), stuck: stuck.sort(byId), waiting: waiting.sort(byId), total: mine.length, error: null };
+}
+
+/** The data block narrowed to one roadmap block (null = every block): Day's `block=` filter, the same rule as `blockLook`. */
+export function blockView(data, blockId) {
+  if (!data || blockId == null) return data;
+  const id = String(blockId);
+  const keep = (i) => blockOfItem(i) === id;
+  return { ...data, days: data.days.map((d) => ({ ...d, items: d.items.filter(keep), quiet: d.quiet.filter(keep) })) };
+}
+
 /** `[[state, n]]` of a list, in LOOK_STATES order (the quiet group's title). */
 export function stateBreakdown(items) {
   const n = {};
