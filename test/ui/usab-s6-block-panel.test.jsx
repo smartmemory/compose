@@ -4,6 +4,15 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
 import { buildLookData, blockLook, blockView, blockOfItem, itemsFor, quietFor } from '../../src/components/cockpit/ops/lookData.js';
+import { loadScreenSources, readScreenLevel } from '../../lib/roadmap-screen-read.js';
+import { TEST_RECORDS_FILE } from '../../lib/roadmap-map.js';
+import { notParsedOf, roadmapUnitLinks } from '../../server/roadmap-map-routes.js';
+import RoadmapMapView from '../../src/components/roadmap/RoadmapMapView.jsx';
+import { BlockPanelView, showBlockOnDay, sinceText } from '../../src/components/roadmap/BlockPanel.jsx';
+import { NavigationContext } from '../../src/lib/navigation.jsx';
+import { resetUnitIndex } from '../../src/lib/useUnitIndex.js';
+import { LiveWork, initialViewFrom } from '../../src/components/cockpit/ops/LiveWorkView.jsx';
+import { parseUrl, buildUrl } from '../../lib/url-state.js';
 
 const OFF = 480; // SGT
 const NOW = Date.parse('2026-12-09T17:20:00+08:00');
@@ -64,5 +73,170 @@ describe('blockLook: today\'s units of one block, by roadmap link', () => {
     expect([...itemsFor(v, today), ...quietFor(v, today)].map((i) => i.id).sort()).toEqual(['B2-HELD-1', 'B2-LANDED-1', 'B2-OWNER-1', 'B2-OWNER-2', 'B2-QUIET-1', 'B2-RUN-1']);
     expect(blockView(d, null)).toBe(d);
     expect(blockLook(d, '2').total).toBe([...itemsFor(v, today), ...quietFor(v, today)].length);
+  });
+});
+
+// 2. The panel on the Map (real Map read over the test roadmap; the unit index answered with units linked to block 2) ---------
+
+const src = loadScreenSources(TEST_RECORDS_FILE, { warn: () => {}, workspaceRoot: null });
+const links = roadmapUnitLinks(src);
+const BIG = '2';
+const B2_TASKS = src.map.features.filter((f) => f.parent === BIG).flatMap((f) => src.map.tasksOf.get(f.id) ?? []).map((t) => t.id);
+const today = new Date();
+const iso = (h) => new Date(today.getFullYear(), today.getMonth(), today.getDate(), h, 0).toISOString();
+const MAP_INDEX = {
+  asOf: new Date().toISOString(),
+  units: [
+    { id: B2_TASKS[0], lane: 'main', title: 'A held unit', state: 'held', readyAt: iso(0) },
+    { id: B2_TASKS[1], lane: 'main', title: 'Waits on you', state: 'author', waiting: 'owner', ownerWaitSince: '2026-12-01T08:00:00+08:00' },
+  ],
+};
+const calls = [];
+function json(body, status = 200) { return new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } }); }
+function stubMapFetch() {
+  calls.length = 0;
+  resetUnitIndex();
+  vi.stubGlobal('fetch', vi.fn(async (url, init) => {
+    const u = new URL(String(url), 'http://localhost');
+    calls.push(`${init?.method ?? 'GET'} ${u.pathname}`);
+    const q = Object.fromEntries(u.searchParams);
+    if (u.pathname === '/api/roadmap/map') {
+      const lv = readScreenLevel(src, q);
+      return json(lv.level === 'block' ? { ...lv, not_parsed: notParsedOf(src.map.meta) } : lv);
+    }
+    if (u.pathname === '/api/roadmap/map/units') return json({ units: links.units, records: links.records });
+    if (u.pathname === '/api/units/index') return json(MAP_INDEX);
+    return json({ error: 'unexpected' }, 404);
+  }));
+}
+const blockRowEl = (container, id) => container.querySelector(`[data-map-row="block"][data-node-id="${id}"]`);
+
+describe('block panel on the Map (COMP-USABILITY-S6)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); window.history.replaceState(null, '', '/'); });
+
+  it('the block title opens the panel: features by status and open count from the block row, today\'s units by kind, address node=block', async () => {
+    stubMapFetch();
+    const nav = { openView: vi.fn(), openUnit: vi.fn() };
+    const { container } = render(<NavigationContext.Provider value={nav}><RoadmapMapView /></NavigationContext.Provider>);
+    const row = await waitFor(() => { const el = blockRowEl(container, BIG); expect(el).toBeTruthy(); return el; });
+    fireEvent.click(row.querySelector(`[data-block-for="${BIG}"]`));
+    const p = within(await screen.findByTestId('block-panel'));
+    const b = src.map.blockById.get(BIG);
+    const level = readScreenLevel(src, {}).children.find((c) => c.id === BIG);
+    expect(p.getByTestId('block-title').textContent).toBe(b.title);
+    expect(p.getByTestId('block-feature-count').textContent).toBe(`${level.children} features`);
+    expect(p.getByTestId('block-open').textContent).toBe(`${level.open_tasks ?? 0} open`);
+    for (const [s, n] of Object.entries(level.by_status)) expect(container.querySelector(`[data-block-status="${s}"]`).textContent).toMatch(new RegExp(` ${n}$`));
+    expect(new URLSearchParams(window.location.search).get('node')).toBe(`block:${BIG}`);
+    await waitFor(() => expect(p.getByTestId('block-stuck').textContent).toContain(B2_TASKS[0]));
+    expect(p.getByTestId('block-stuck').textContent).toContain('since: not recorded'); // its only stamp is today's: never read as the held start
+    expect(p.getByTestId('block-waiting').textContent).toContain(B2_TASKS[1]);
+    expect(p.getByTestId('block-waiting').textContent).toContain('since 2026-12-01');
+    expect(p.getByTestId('block-moving-empty').textContent).toBe('nothing moving today');
+    // a unit opens its record panel (the shell's unit= panel)
+    fireEvent.click(container.querySelector(`[data-block-unit-open="${B2_TASKS[0]}"]`));
+    expect(nav.openUnit).toHaveBeenCalledWith(B2_TASKS[0]);
+    // read-only: no write, no new read route (only the Map, records lookup and unit index reads Day already makes)
+    expect(calls.some((c) => !c.startsWith('GET '))).toBe(false);
+    expect(new Set(calls.map((c) => c.split(' ')[1]))).toEqual(new Set(['/api/roadmap/map', '/api/roadmap/map/units', '/api/units/index']));
+  });
+
+  it('a drift kind in the panel sets the Map\'s drift filter on the block (opened), the panel stays', async () => {
+    stubMapFetch();
+    const { container } = render(<NavigationContext.Provider value={{ openView: vi.fn() }}><RoadmapMapView /></NavigationContext.Provider>);
+    const row = await waitFor(() => { const el = blockRowEl(container, BIG); expect(el).toBeTruthy(); return el; });
+    fireEvent.click(row.querySelector(`[data-block-for="${BIG}"]`));
+    const link = await waitFor(() => { const el = container.querySelector('[data-block-drift="open-with-no-task"]'); expect(el).toBeTruthy(); return el; });
+    expect(link.textContent).toMatch(/^open, no task \d+$/);
+    fireEvent.click(link);
+    await waitFor(() => expect(container.querySelector('[data-roadmap-flag]').value).toBe('open-with-no-task'));
+    expect(container.querySelector('[data-filter-scope]').textContent).toContain(`${BIG} features`);
+    expect(new URLSearchParams(window.location.search).getAll('open')).toContain(`block:${BIG}`);
+    expect(screen.getByTestId('block-panel')).toBeTruthy();
+    await waitFor(() => {
+      const feats = [...container.querySelectorAll('[data-map-row="feature"]')].map((el) => el.dataset.nodeId);
+      expect(feats.length).toBeGreaterThan(0);
+      for (const id of feats) expect(src.map.flagsOf.get(id) ?? []).toContain('open-with-no-task');
+    });
+  });
+
+  it('the chevron still expands the block in place and opens no panel; ✕ closes the panel', async () => {
+    stubMapFetch();
+    const { container } = render(<RoadmapMapView />);
+    const row = await waitFor(() => { const el = blockRowEl(container, BIG); expect(el).toBeTruthy(); return el; });
+    fireEvent.click(row.querySelector('button[aria-label="open"]'));
+    await waitFor(() => expect(container.querySelector('[data-map-row="feature"]')).toBeTruthy());
+    expect(screen.queryByTestId('block-panel')).toBeNull();
+    fireEvent.click(row.querySelector(`[data-block-for="${BIG}"]`));
+    await screen.findByTestId('block-panel');
+    fireEvent.click(screen.getByLabelText('Close block'));
+    await waitFor(() => expect(screen.queryByTestId('block-panel')).toBeNull());
+    expect(new URLSearchParams(window.location.search).get('node')).toBeNull();
+    expect(container.querySelector('[data-map-row="feature"]')).toBeTruthy(); // the expansion stays
+  });
+});
+
+// 3. The panel on plain props: an empty block, an unread lookup, the since text ---------------------------------------------
+describe('BlockPanelView', () => {
+  it('a parked block with 0 features: "0 features", empty lists with their words, no error', () => {
+    render(<BlockPanelView id="6" node={{ id: '6', title: 'Trader', status: 'PARKED', children: 0, by_status: {}, open_tasks: 0, flags: {} }}
+      look={{ status: 'ok', moving: [], stuck: [], waiting: [], total: 0 }} now={Date.now()} offsetMin={480} onShowDay={() => {}} />);
+    expect(screen.getByTestId('block-feature-count').textContent).toBe('0 features');
+    expect(screen.getByTestId('block-moving-empty').textContent).toBe('nothing moving today');
+    expect(screen.getByTestId('block-stuck-empty').textContent).toBe('nothing held or stuck');
+    expect(screen.getByTestId('block-waiting-empty').textContent).toBe('nothing waiting on you here');
+    expect(screen.getByTestId('block-no-drift')).toBeTruthy();
+    expect(screen.queryByTestId('block-look-unknown')).toBeNull();
+  });
+  it('an unread roadmap lookup says so instead of empty lists', () => {
+    render(<BlockPanelView id="2" node={null} look={{ status: 'unknown', moving: [], stuck: [], waiting: [], total: 0, error: 'boom' }} now={0} offsetMin={0} />);
+    expect(screen.getByTestId('block-look-unknown').textContent).toContain('the roadmap links could not be read (boom)');
+    expect(screen.queryByTestId('block-moving-empty')).toBeNull();
+  });
+  it('since text: a recorded start with its age, else "since: not recorded" (never today)', () => {
+    const start = Date.parse('2026-12-07T08:00:00+08:00');
+    expect(sinceText(start, start + 26 * 3600_000, 480)).toBe('since 2026-12-07 08:00 (1d 2h)');
+    expect(sinceText(null, Date.now(), 480)).toBe('since: not recorded');
+  });
+});
+
+// 4. Show on Day: the address, and Day's block= filter ---------------------------------------------------------------------------
+describe('Show on Day and Day\'s block filter', () => {
+  afterEach(() => { window.history.replaceState(null, '', '/'); });
+  it('Show on Day pushes ?view=day&block=<id>, keeps proj=, drops the Map place, then opens Day', () => {
+    window.history.replaceState(null, '', '/?view=roadmap-map&node=block:2&proj=Forge');
+    const openView = vi.fn();
+    expect(showBlockOnDay('2', openView)).toBe(true);
+    const q = new URLSearchParams(window.location.search);
+    expect([q.get('view'), q.get('block'), q.get('proj'), q.get('node')]).toEqual(['day', '2', 'Forge', null]);
+    expect(openView).toHaveBeenCalledWith('day');
+  });
+  it('block= belongs to Day: parsed there, dropped on any other view, kept by a Day write that does not name it', () => {
+    expect(parseUrl('?view=day&block=2', '', null).block).toBe('2');
+    expect(parseUrl('?view=roadmap-map&block=2', '', null).block).toBeUndefined();
+    expect(buildUrl({ view: 'sessions', pane: null, ribbonHash: '' }, '?view=day&block=2')).toBe('?view=sessions');
+    expect(buildUrl({ view: 'day', pane: null, ribbonHash: '' }, '?view=day&block=2&proj=Forge')).toBe('?view=day&block=2&proj=Forge');
+    expect(buildUrl({ view: 'day', pane: null, ribbonHash: '', block: null }, '?view=day&block=2')).toBe('?view=day');
+    expect(initialViewFrom('?view=day&block=2&proj=Forge', '')).toEqual({ block: '2', proj: 'Forge' });
+  });
+  const source = { data: INDEX, error: null };
+  it('Day with block=2 shows only the block\'s items and says "<n> items in block 2"; all blocks clears it', async () => {
+    window.history.replaceState(null, '', '/?view=day&block=2');
+    render(<LiveWork source={source} roadmap={ROADMAP} now={NOW} reducedMotion settings={null} initialView={{ block: '2', look: 'board' }} />);
+    const expected = blockLook(data(), '2').total;
+    expect(screen.getByTestId('day-block-line').textContent).toBe(`${expected} items in block 2`);
+    expect(screen.getByTestId('live-work').textContent).not.toContain('Other block');
+    fireEvent.click(screen.getByTestId('day-block-clear'));
+    expect(screen.queryByTestId('day-block-filter')).toBeNull();
+    expect(new URLSearchParams(window.location.search).get('block')).toBeNull();
+    expect(screen.getByTestId('live-work').textContent).toContain('Other block');
+  });
+  it('Day with a block that has no items today says so; without block= nothing is filtered', () => {
+    const { unmount } = render(<LiveWork source={source} roadmap={ROADMAP} now={NOW} reducedMotion settings={null} initialView={{ block: '6' }} />);
+    expect(screen.getByTestId('day-block-line').textContent).toBe('Day has no items in block 6 today');
+    unmount();
+    render(<LiveWork source={source} roadmap={ROADMAP} now={NOW} reducedMotion settings={null} initialView={{ look: 'board' }} />);
+    expect(screen.queryByTestId('day-block-filter')).toBeNull();
+    expect(screen.getByTestId('live-work').textContent).toContain('Other block');
   });
 });
