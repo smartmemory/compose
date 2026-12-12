@@ -841,7 +841,7 @@ async function emitDriftNudge() {
     // able to do that, and non-interactive callers were never its audience.
     const cacheOnly = !process.stdout.isTTY
     const stratumCurrent = isStratumCapabilityEnabled()
-      ? resolveStratumVersion(PACKAGE_ROOT)
+      ? resolveStratumVersion(process.env.COMPOSE_STRATUM_LOOKUP_ROOT || PACKAGE_ROOT)
       : null
     const work = Promise.all([
       checkPackageVersion('@smartmemory/compose', getPkgVersion(), { cacheOnly }),

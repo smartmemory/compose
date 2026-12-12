@@ -30,7 +30,18 @@ function workspace(t, config = { version: 1, workspaceId: 'nudge-ws' }) {
   return dir;
 }
 
-function runCompose(args, { cwd, cacheFile, loader } = {}) {
+/** A fake install holding a stratum, so the tests do not depend on whether this
+ * checkout has node_modules (a clean worktree has none). */
+function fakeStratumRoot(t) {
+  const root = mkdtempSync(join(tmpdir(), 'nudge-stratum-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const dir = join(root, 'node_modules', '@smartmemory', 'stratum');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, 'package.json'), JSON.stringify({ name: '@smartmemory/stratum', version: '0.7.4' }));
+  return root;
+}
+
+function runCompose(args, { cwd, cacheFile, loader, stratumRoot } = {}) {
   const nodeArgs = loader ? ['--experimental-loader', loader] : [];
   return spawnSync(process.execPath, [...nodeArgs, COMPOSE_BIN, ...args], {
     cwd, encoding: 'utf8', timeout: 60_000,
@@ -39,6 +50,7 @@ function runCompose(args, { cwd, cacheFile, loader } = {}) {
       HOME: join(cwd, '.home'),
       COMPOSE_VERSION_CACHE: cacheFile,
       COMPOSE_VERSION_CHECK_OFFLINE: '1',
+      ...(stratumRoot ? { COMPOSE_STRATUM_LOOKUP_ROOT: stratumRoot } : {}),
     },
   });
 }
@@ -71,7 +83,7 @@ test('capabilities.stratum false suppresses only the stratum segment', (t) => {
     workspaceId: 'nudge-ws',
     capabilities: { stratum: false },
   });
-  const r = runCompose(['build', '--cwd'], { cwd, cacheFile: seedCache(t, behindCache()) });
+  const r = runCompose(['build', '--cwd'], { cwd, cacheFile: seedCache(t, behindCache()), stratumRoot: fakeStratumRoot(t) });
   const output = `${r.stdout}${r.stderr}`;
   assert.match(output, /update available: compose .*999\.0\.0.*run: compose update/);
   assert.doesNotMatch(output, /stratum .*999\.0\.0/);
@@ -86,6 +98,7 @@ for (const [label, config] of [
     const r = runCompose(['build', '--cwd'], {
       cwd: workspace(t, config),
       cacheFile: seedCache(t, behindCache()),
+      stratumRoot: fakeStratumRoot(t),
     });
     assert.match(`${r.stdout}${r.stderr}`, /stratum .*999\.0\.0.*run: compose update/);
   });
