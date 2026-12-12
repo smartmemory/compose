@@ -633,3 +633,67 @@ test('policy: the three live-state writers are denied to implementer and reviewe
   }
   assert.equal(isToolAllowed({ tool: 'live_state_get', profile: 'reviewer' }).allowed, true);
 });
+
+
+// ── COMP-RECORDS-STORE-1: the view through the records store ───────────────
+
+test('records: the section is byte-identical before and after migration, with rules, expiry and supersedes', async () => {
+  const { migrateLiveStateToRecords } = await import('../lib/state-migrations.js');
+  const { root, dataDir } = workspace();
+  configureLiveState(dataDir, { root, rules_dir: 'ops/rules' });
+  const now = new Date('2026-11-03T12:00:00Z');
+  addOrder(dataDir, { text: 'keep A', source: 'OWNER ledger.md:1', by: 's1-chat', at: '2026-11-03T10:00:00Z' }, { now });
+  addOrder(dataDir, { text: 'B replaces A2', source: 'OWNER ledger.md:2', at: '2026-11-03T10:05:00Z' }, { now });
+  const a2 = addOrder(dataDir, { text: 'A2', source: 'OWNER ledger.md:3', at: '2026-11-03T09:00:00Z' }, { now }).order.id;
+  supersedeOrder(dataDir, { id: a2, superseded_by: 'LO-2' }, { now });
+  addOrder(dataDir, { text: 'short', source: 'OWNER ledger.md:4', at: '2026-11-03T08:00:00Z', expires: '2026-11-03T11:00:00Z' }, { now: new Date('2026-11-03T08:00:00Z') });
+  const before = formatLiveStateSection(buildLiveState({ root, dataDir, workspaceId: 'w', now }));
+  assert.equal(existsSync(join(dataDir, 'records.json')), false, 'no records store before the migration: live-state reads as today');
+  const m = migrateLiveStateToRecords(dataDir, { now });
+  assert.equal(m.active_before, 2);
+  assert.equal(m.active_after, 2);
+  const after = formatLiveStateSection(buildLiveState({ root, dataDir, workspaceId: 'w', now }));
+  assert.equal(after, before);
+});
+
+test('records: after migration a new order opens its decision record and a supersede voids it; a void record keeps its order out', async () => {
+  const { migrateLiveStateToRecords } = await import('../lib/state-migrations.js');
+  const { readRecord, voidRecord } = await import('../lib/records.js');
+  const { root, dataDir } = workspace({ rules: false });
+  const now = new Date('2026-11-03T12:00:00Z');
+  addOrder(dataDir, { text: 'one', source: 'OWNER ledger.md:1' }, { now });
+  migrateLiveStateToRecords(dataDir, { now });
+  const two = addOrder(dataDir, { text: 'two', source: 'OWNER ledger.md:2', supersedes: ['LO-1'] }, { now });
+  assert.equal(two.records_warning, undefined);
+  assert.equal(readRecord(dataDir, 'LO-2').state, 'open', 'the new order opened its record in the same call');
+  assert.equal(readRecord(dataDir, 'LO-1').state, 'void');
+  assert.equal(readRecord(dataDir, 'LO-1').transitions.at(-1).successor, 'LO-2');
+  addOrder(dataDir, { text: 'three', source: 'OWNER ledger.md:3' }, { now });
+  supersedeOrder(dataDir, { id: 'LO-3', superseded_by: 'OWNER ledger.md:4', reason: 'withdrawn' }, { now });
+  assert.equal(readRecord(dataDir, 'LO-3').transitions.at(-1).why, 'withdrawn');
+  voidRecord(dataDir, { id: 'LO-2', why: 'retired in the records store', by: 't' });
+  const view = buildLiveState({ root, dataDir, now });
+  assert.deepEqual(view.orders.map((o) => o.id), [], 'LO-2 is active in live-state but void in records: void wins');
+});
+
+test('records: an order with no record is shown with one WARNING; a corrupt records store warns and live-state decides', async () => {
+  const { migrateLiveStateToRecords } = await import('../lib/state-migrations.js');
+  const { root, dataDir } = workspace({ rules: false });
+  const now = new Date('2026-11-03T12:00:00Z');
+  addOrder(dataDir, { text: 'one', source: 'OWNER ledger.md:1' }, { now });
+  migrateLiveStateToRecords(dataDir, { now });
+  const store = JSON.parse(readFileSync(storePath(dataDir), 'utf8'));
+  store.live_orders.push({ ...store.live_orders[0], id: 'LO-2', text: 'hand-added', key: undefined });
+  store.next_seq = 3;
+  writeFileSync(storePath(dataDir), JSON.stringify(store));
+  let view = buildLiveState({ root, dataDir, now });
+  assert.deepEqual(view.orders.map((o) => o.id).sort(), ['LO-1', 'LO-2']);
+  assert.equal(view.warnings.filter((w) => /no decision record \(LO-2\)/.test(w)).length, 1);
+  writeFileSync(join(dataDir, 'records.json'), '{ torn');
+  view = buildLiveState({ root, dataDir, now });
+  assert.equal(view.orders.length, 2);
+  assert.ok(view.warnings.some((w) => /^WARNING records store: .*decision states not applied/.test(w)));
+  const added = addOrder(dataDir, { text: 'four', source: 'OWNER ledger.md:4' }, { now });
+  assert.equal(added.created, true, 'a broken records store never blocks a live-state write');
+  assert.match(added.records_warning, /^WARNING live-state: written, but its decision records were not brought up to date/);
+});

@@ -216,3 +216,30 @@ test('section: 25 active orders print the newest 20 and one WARNING line naming 
   assert.equal(text.match(/older active orders not shown/g).length, 1);
   assert.doesNotMatch(formatLiveStateSection(view, { maxOrders: 25 }), /not shown/, 'no WARNING when every order fits');
 });
+
+
+// ── COMP-RECORDS-STORE-1: the records CLI keeps the same writer rule for decisions and asks ──
+
+test('records CLI: implementer and reviewer cannot migrate, open, transition or void a decision or an ask; a job record stays open', () => {
+  const { root, dataDir } = workspace();
+  addOrder(dataDir, { text: 'an order', source: 'OWNER ledger.md:1' });
+  const RCLI = join(REPO, 'lib', 'records-cli.js');
+  const runAs = (profile, args) => spawnSync(process.execPath, [RCLI, ...args, '--root', root, '--by', 't'], { encoding: 'utf8', env: childEnv(profile) });
+  for (const profile of ['implementer', 'reviewer']) {
+    for (const args of [['migrate'], ['open', '--kind', 'decision', '--title', 'forged'], ['open', '--kind', 'ask', '--title', 'forged']]) {
+      const r = runAs(profile, args);
+      assert.equal(r.status, 2, `${profile} ${args.join(' ')}`);
+      assert.match(r.stderr, new RegExp(`not available to profile '${profile}'`));
+    }
+  }
+  assert.equal(existsSync(join(dataDir, 'records.json')), false, 'no refused writer created the records store');
+  assert.equal(runAs(null, ['migrate']).status, 0, 'the orchestrator migrates');
+  for (const profile of ['implementer', 'reviewer']) {
+    for (const args of [['transition', 'LO-1', 'done', '--why', 'x'], ['void', 'LO-1', '--why', 'x']]) {
+      assert.equal(runAs(profile, args).status, 2, `${profile} ${args.join(' ')}`);
+    }
+  }
+  assert.equal(runAs('implementer', ['open', '--kind', 'job', '--id', 'job-1', '--title', 'my job']).status, 0);
+  assert.equal(runAs('implementer', ['read', 'LO-1']).status, 0, 'the read stays open');
+  assert.equal(JSON.parse(readFileSync(join(dataDir, 'records.json'), 'utf8')).records.find((r) => r.id === 'LO-1').state, 'open');
+});
