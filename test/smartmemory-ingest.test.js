@@ -19,6 +19,8 @@ import {
   renderGateLogContent,
   buildFeatureEventContext,
   buildGateLogContext,
+  buildRecordDecisionMetadata,
+  renderRecordDecisionContent,
   emitFeatureEvent,
   emitGateLogEntry,
   flushPending,
@@ -367,4 +369,31 @@ describe('fail-open error harness', () => {
       }
     });
   }
+});
+
+// COMP-RECORDS-SM-MIRROR-1: the record decision formatter beside the vision-gate one.
+describe('record decision formatter', () => {
+  const entry = { record_id: 'D-1', kind: 'decision', seq: 2, state: 'void', title: 'Use B', text: 'one store', at: '2026-12-12T12:00:00.000Z', by: 's1-chat', why: 'replaced', successor: 'D-2' };
+  test('content is deterministic and names the successor of a void record', () => {
+    const c = renderRecordDecisionContent(entry, 'regio');
+    assert.equal(c, '[compose:regio] 2026-12-12T12:00:00.000Z record-decision:void D-1 Use B\none store\nwhy: replaced\nreplaced by D-2');
+    assert.equal(renderRecordDecisionContent(entry, 'regio'), c);
+  });
+  test('metadata is flat, shares the decision base with the vision gate, and maps supersede', () => {
+    const m = buildRecordDecisionMetadata('regio', entry);
+    assert.equal(m.origin, 'cli:compose');
+    assert.equal(m.project, 'regio');
+    assert.equal(m.record_kind, 'compose_record_decision');
+    assert.equal(m.source_path, 'compose/regio/.compose/data/records.json');
+    assert.equal(m.compose_record_id, 'D-1');
+    assert.equal(m.superseded_by, 'D-2');
+    assert.equal(m.replaces, undefined);
+    const open = buildRecordDecisionMetadata('regio', { ...entry, record_id: 'D-2', state: 'open', successor: undefined }, { replaces: ['D-1'] });
+    assert.deepEqual(open.replaces, ['D-1']);
+    assert.equal(open.superseded_by, undefined);
+    for (const v of Object.values(m)) assert.notEqual(typeof v, 'object');
+    const g = buildGateLogContext('regio', { id: 'g1' });
+    assert.deepEqual(Object.keys(g).sort(), ['event', 'origin', 'project', 'record_kind', 'source_path']);
+    assert.equal(g.record_kind, 'compose_vision_gate');
+  });
 });

@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os';
 import { join, basename } from 'node:path';
 
 import {
-  getSmartmemoryConfig, resolveProjectTag, sourcePathFor, resolveStratumPolicyEnv,
+  getSmartmemoryConfig, resolveProjectTag, sourcePathFor, resolveStratumPolicyEnv, recordsMirrorEnabled,
 } from '../lib/smartmemory-config.js';
 
 function makeDir() {
@@ -234,5 +234,27 @@ describe('resolveStratumPolicyEnv (GOV-COMPOSE-SEAM-1 step 0)', () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+});
+
+// COMP-RECORDS-SM-MIRROR-1: the records mirror switch, off unless both flags are exactly true.
+describe('recordsMirrorEnabled', () => {
+  test('off with no block, a disabled block, or records_mirror missing / not exactly true', () => {
+    assert.equal(recordsMirrorEnabled({}), false);
+    assert.equal(recordsMirrorEnabled(undefined), false);
+    assert.equal(recordsMirrorEnabled({ enabled: true }), false);
+    assert.equal(recordsMirrorEnabled({ enabled: false, records_mirror: true }), false);
+    assert.equal(recordsMirrorEnabled({ enabled: true, records_mirror: 'true' }), false);
+    assert.equal(recordsMirrorEnabled({ enabled: 'true', records_mirror: true }), false);
+  });
+  test('on only with enabled === true and records_mirror === true', () => {
+    assert.equal(recordsMirrorEnabled({ enabled: true, records_mirror: true }), true);
+  });
+  test('a workspace with no smartmemory block reads as off', () => {
+    const dir = makeDir();
+    try {
+      writeComposeJson(dir, { workspaceId: 'x-ws' });
+      assert.equal(recordsMirrorEnabled(getSmartmemoryConfig(dir)), false);
+    } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });
