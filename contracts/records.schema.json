@@ -1,0 +1,207 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://compose.local/contracts/records.schema.json",
+  "title": "Compose records (COMP-RECORDS-STORE-1)",
+  "description": "One record per ask, decision, job or unit, each with a state. Store: <root>/.compose/data/records.json, written by lib/records.js only (mkdir lock, tmp + rename, a corrupt store refuses writes). A void record is final: no transition leads out of void. Transitions are appended, never edited or dropped. Reading a report, ledger line or job log never changes a state; only an explicit transition does.",
+  "$ref": "#/$defs/Store",
+  "$defs": {
+    "Store": {
+      "type": "object",
+      "required": [
+        "version",
+        "next_seq",
+        "records"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "next_seq": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The next R-<n> id for a record that carries no id of its own."
+        },
+        "records": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Record"
+          }
+        }
+      }
+    },
+    "Id": {
+      "type": "string",
+      "pattern": "^[A-Za-z0-9][A-Za-z0-9:._/-]{0,199}$",
+      "description": "Decisions keep their live-state LO-<n>; asks keep the owner-queue id; jobs use the detach label; anything else R-<n>."
+    },
+    "State": {
+      "enum": [
+        "open",
+        "done",
+        "void"
+      ]
+    },
+    "Record": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind",
+        "state",
+        "title",
+        "text",
+        "keys",
+        "transitions",
+        "evidence",
+        "created_at",
+        "created_by"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/Id"
+        },
+        "kind": {
+          "enum": [
+            "ask",
+            "decision",
+            "job",
+            "unit"
+          ]
+        },
+        "state": {
+          "$ref": "#/$defs/State",
+          "description": "Always the `to` of the last transition."
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "keys": {
+          "type": "object",
+          "description": "A free map of names to strings (unit, label, lane, source ...), used by list filters.",
+          "maxProperties": 16,
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9_]{0,31}$"
+          },
+          "additionalProperties": {
+            "type": "string",
+            "maxLength": 200
+          }
+        },
+        "transitions": {
+          "type": "array",
+          "minItems": 1,
+          "description": "Every state change in order; the first is null -> open. Appended only.",
+          "items": {
+            "$ref": "#/$defs/Transition"
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/Evidence"
+          }
+        },
+        "created_at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "created_by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "data": {
+          "type": "object",
+          "description": "Optional source payload kept verbatim (a migrated decision keeps its live-state order here)."
+        }
+      }
+    },
+    "Transition": {
+      "type": "object",
+      "required": [
+        "from",
+        "to",
+        "at",
+        "by",
+        "why"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "from": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/State"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "to": {
+          "$ref": "#/$defs/State"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "why": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "Required (non-empty) for a move to void and for done -> open."
+        },
+        "successor": {
+          "type": "string",
+          "maxLength": 200,
+          "description": "On a move to void: the record or source that replaces this one."
+        }
+      }
+    },
+    "Evidence": {
+      "type": "object",
+      "required": [
+        "ev",
+        "note",
+        "at",
+        "by"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ev": {
+          "type": "string",
+          "pattern": "^ev:[0-9a-f]{16}$",
+          "description": "A receipt in the Compose evidence store (lib/evidence.js)."
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "by": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "check": {
+          "type": "string",
+          "maxLength": 1000,
+          "description": "How the receipt was checked at attach time (rechecked, or its stored check with the WARNING why)."
+        }
+      }
+    }
+  }
+}
