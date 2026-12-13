@@ -1538,6 +1538,84 @@ if (cmd === 'roadmap') {
     process.exit(0)
   }
 
+  // SM-ROADMAP-RECORDS-1: narrative (section-style) roadmap reader, records writer and converter.
+  //   compose roadmap read [--json <out>] [--plan] [--limit n]          read-only counts with method, step-2 orphan plan
+  //   compose roadmap file <CODE> --title "..." [--status S] [--priority P] [--severity S] [--target T] [--kind K]
+  //       [--lane L] [--depends A,B] [--blocks C] [--body-file f] [--came-from U] [--source "..."] [--dry-run]
+  //   compose roadmap set-status <CODE> <STATUS> [--note "..."] [--dry-run]   exit 2 on drift (nothing written)
+  //   compose roadmap drift                                              every feature.json against its section
+  //   compose roadmap narrative-convert [--write] [--leftovers <out.json>] [--roadmap-rel docs/ROADMAP.md]
+  //       additive records for open entries (feature.json, notes.md for a new folder); ROADMAP.md is only read
+  // Paths: --roadmap <ROADMAP.md> and --features <dir> override the workspace's paths.roadmap / paths.features.
+  if (['read', 'file', 'set-status', 'drift', 'narrative-convert'].includes(subcmd)) {
+    const val = (f) => { const i = args.indexOf(f); return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : null }
+    const { resolveRoadmapPath, loadFeaturesDir } = await import('../lib/project-paths.js')
+    const { featuresBase } = await import('../lib/feature-json.js')
+    const { isNarrativeOwned } = await import('../lib/roadmap-config.js')
+    const { resolve: presolve, relative: prel, dirname: pdir } = await import('node:path')
+    const explicit = val('--roadmap')
+    const cwd = explicit && val('--features') ? process.cwd() : resolveCwdWithWorkspace(args).root
+    const roadmapPath = presolve(explicit ?? resolveRoadmapPath(cwd))
+    const featuresDir = presolve(val('--features') ?? featuresBase(cwd, loadFeaturesDir(cwd)))
+    if (!existsSync(roadmapPath)) { console.error(`No roadmap at ${roadmapPath}`); process.exit(1) }
+    const lead = args[1] && !args[1].startsWith('--') ? args[1] : null
+    if (subcmd === 'read') {
+      const { readNarrativeRoadmap, orphanPlan, readSummaryLines } = await import('../lib/roadmap-narrative-read.js')
+      const read = readNarrativeRoadmap(readFileSync(roadmapPath, 'utf-8'))
+      const plan = orphanPlan(read, featuresDir)
+      for (const l of readSummaryLines(read, plan)) console.log(l)
+      if (args.includes('--plan')) {
+        const n = Number(val('--limit') ?? 25)
+        console.log(`step-2 dry run (open orphans, largest first, top ${n} of ${plan.orphans.length}):`)
+        for (const o of plan.orphans.slice(0, n)) console.log(`  ${o.code}  ${o.status}  ${o.size} B  ${o.form} ROADMAP.md:${o.line}`)
+      }
+      if (val('--json')) writeFileSync(val('--json'), JSON.stringify({ source: roadmapPath, ...read, plan }, null, 1) + '\n')
+      const empty = read.counts.sections + read.counts.listEntries === 0 && read.counts.bytes > 0
+      if (empty) console.error('roadmap read: 0 entries in a non-empty roadmap')
+      process.exit(empty ? 1 : 0)
+    }
+    if (subcmd === 'narrative-convert') {
+      const { convertNarrative, convertSummaryLines } = await import('../lib/roadmap-narrative-convert.js')
+      const res = convertNarrative({ roadmapPath, featuresDir, roadmapRel: val('--roadmap-rel') ?? (prel(pdir(pdir(featuresDir)), roadmapPath) || 'ROADMAP.md'), write: args.includes('--write') })
+      for (const l of convertSummaryLines(res)) console.log(l)
+      const out = val('--leftovers')
+      if (out) { writeFileSync(out, JSON.stringify({ source: roadmapPath, method: res.method, leftovers: res.leftovers }, null, 1) + '\n'); console.log(`leftovers: ${out}`) }
+      process.exit(0)
+    }
+    if ((subcmd === 'file' || subcmd === 'set-status') && !explicit && !isNarrativeOwned(cwd)) {
+      console.error(`compose roadmap ${subcmd}: this workspace's roadmap is not narrative-owned; use \`compose roadmap add\``)
+      process.exit(1)
+    }
+    const { fileNarrativeEntry, setNarrativeStatus, narrativeDrift, NarrativeWriteRefused } = await import('../lib/roadmap-narrative-write.js')
+    try {
+      if (subcmd === 'file') {
+        if (!lead) { console.error('usage: compose roadmap file <CODE> --title "..." [--status S] [--priority P] ...'); process.exit(1) }
+        const list = (f) => (val(f) ? val(f).split(',').map((s) => s.trim()).filter(Boolean) : [])
+        const r = fileNarrativeEntry({ roadmapPath, featuresDir, code: lead, title: val('--title') ?? '', status: val('--status') ?? 'PLANNED',
+          priority: val('--priority') ?? '', severity: val('--severity') ?? '', target: val('--target') ?? '', kind: val('--kind') ?? '',
+          lane: val('--lane') ?? '', dependsOn: list('--depends'), blocks: list('--blocks'),
+          body: val('--body-file') ? readFileSync(val('--body-file'), 'utf-8') : '', cameFrom: val('--came-from') ?? '', source: val('--source') ?? '',
+          dryRun: args.includes('--dry-run') })
+        console.log(`${r.dryRun ? 'would file' : 'filed'} ${r.code}: ${r.featureJson} and ROADMAP.md:${r.line} (+${r.addedBytes} bytes, nothing else changed)`)
+        if (r.dryRun) process.stdout.write(r.section)
+      } else if (subcmd === 'set-status') {
+        const to = args[2] && !args[2].startsWith('--') ? args[2] : null
+        if (!lead || !to) { console.error('usage: compose roadmap set-status <CODE> <STATUS> [--note "..."]'); process.exit(1) }
+        const r = setNarrativeStatus({ roadmapPath, featuresDir, code: lead, status: to, note: val('--note') ?? '', dryRun: args.includes('--dry-run') })
+        console.log(`${r.dryRun ? 'would set' : 'set'} ${r.code} ${r.from} -> ${r.to}: feature.json and ROADMAP.md:${r.line}`)
+      } else {
+        const d = narrativeDrift({ roadmapPath, featuresDir })
+        for (const x of d.drift) console.log(`DRIFT ${x.code} ${x.kind}${x.line ? ` ROADMAP.md:${x.line}` : ''} roadmap=${x.roadmap ?? '-'} record=${x.record}${x.managed ? ' (filed by tool)' : ''}`)
+        console.log(`drift: ${d.drift.length} of ${d.checked} feature.json files (method: each feature.json status against the first section of its code, else its list entry)`)
+        process.exit(d.drift.length ? 2 : 0)
+      }
+    } catch (err) {
+      if (err instanceof NarrativeWriteRefused) { console.error(`refused (${err.code}): ${err.message}`); process.exit(err.code === 'drift' ? 2 : 1) }
+      throw err
+    }
+    process.exit(0)
+  }
+
   // compose roadmap convert --dry-run --out <file> — parse a section-style
   // ROADMAP.md into records + a plain report. Changes no roadmap/feature file.
   if (subcmd === 'convert') {
@@ -1632,7 +1710,13 @@ if (cmd === 'roadmap') {
     const dryRun = args.includes('--dry-run')
     const overwrite = args.includes('--overwrite')
     const externalPrefixes = loadExternalPrefixes(cwd)
-    const result = migrateRoadmap(cwd, { dryRun, overwrite, externalPrefixes })
+    let result
+    try {
+      result = migrateRoadmap(cwd, { dryRun, overwrite, externalPrefixes })
+    } catch (err) {
+      if (err?.code === 'ROADMAP_NO_FEATURES') { console.error(err.message); process.exit(1) }
+      throw err
+    }
     if (!dryRun) {
       console.log(`Created: ${result.created.length} feature.json files`)
       if (result.created.length > 0) console.log(`  ${result.created.join(', ')}`)
