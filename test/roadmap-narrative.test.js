@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 
 import { readNarrativeRoadmap, orphanPlan, statusWord } from '../lib/roadmap-narrative-read.js';
 import { fileNarrativeEntry, setNarrativeStatus, narrativeDrift, NarrativeWriteRefused } from '../lib/roadmap-narrative-write.js';
-import { convertNarrative } from '../lib/roadmap-narrative-convert.js';
+import { convertNarrative, firstSentenceTitle } from '../lib/roadmap-narrative-convert.js';
 import { migrateRoadmap } from '../lib/migrate-roadmap.js';
 import { loadValidationContext, loadFeatureContext, effectiveStatus } from '../lib/feature-validator.js';
 import { resolveStatusSource } from '../lib/roadmap-config.js';
@@ -289,5 +289,47 @@ describe('L3 land_precheck.filed_bugs finds an id filed through fileNarrativeEnt
     writeFileSync(join(unit, 'filed-review-a.md'), 'Filed: HIGH-1 -> BUG-NEVER-FILED-1\n');
     const [ids, why] = run(w.roadmapPath);
     assert.deepEqual(ids, []); assert.match(why, /BUG-NEVER-FILED-1/);
+  });
+});
+
+describe('record description from the title (ROADMAP-MIGRATE-1 step 4)', () => {
+  const rel = 'docs/ROADMAP.md';
+  test('firstSentenceTitle skips label lines, caps at 120', () => {
+    const p = '\n**Status:** PLANNED. **Severity:** MEDIUM.\n\nCame from: X-1\n\nA personal derivative stays readable. More text.\n';
+    assert.equal(firstSentenceTitle(p), 'A personal derivative stays readable.');
+    assert.equal(firstSentenceTitle('**Status:** PLANNED\n'), '');
+    assert.ok(firstSentenceTitle('word '.repeat(60)).length <= 120);
+  });
+  test('converter: heading title wins; id-only heading falls back to first prose sentence', () => {
+    const text = ['# R', '', '### TT-ONE-1 — Real title', '', '**Status:** PLANNED', '', 'Prose.', '', '## BUG-NOTITLE-1', '', '**Status:** PLANNED', '', 'Came from: U-1', '', 'The thing is broken for users. Second.', ''].join('\n');
+    const w = ws(text);
+    convertNarrative({ ...w, roadmapRel: rel, write: true, statusSource: 'record' });
+    const d = (c) => JSON.parse(readFileSync(join(w.featuresDir, c, 'feature.json'), 'utf8')).description;
+    assert.equal(d('TT-ONE-1'), 'Real title');
+    assert.equal(d('BUG-NOTITLE-1'), 'The thing is broken for users.');
+  });
+  test('fill pass: only description, only when it equals the code; dry run writes nothing; positive control untouched', () => {
+    const text = ['# R', '', '## BUG-FILL-1', '', '**Status:** PLANNED', '', 'Fill me from prose. Two.', '', '## BUG-KEEP-1', '', '**Status:** PLANNED', '', 'Other prose.', ''].join('\n');
+    const w = ws(text);
+    for (const [c, desc] of [['BUG-FILL-1', 'BUG-FILL-1'], ['BUG-KEEP-1', 'Hand written']]) {
+      mkdirSync(join(w.featuresDir, c));
+      writeFileSync(join(w.featuresDir, c, 'feature.json'), JSON.stringify({ code: c, description: desc, status: 'IN_PROGRESS', extra: { a: 1 } }, null, 2) + '\n');
+    }
+    const p = (c) => join(w.featuresDir, c, 'feature.json');
+    const before = readFileSync(p('BUG-FILL-1'), 'utf8');
+    const dry = convertNarrative({ ...w, roadmapRel: rel, statusSource: 'record', fillDescriptions: true });
+    assert.equal(dry.counts.descriptionsFilled, 1);
+    assert.equal(readFileSync(p('BUG-FILL-1'), 'utf8'), before);
+    convertNarrative({ ...w, roadmapRel: rel, write: true, statusSource: 'record', fillDescriptions: true });
+    const fj = JSON.parse(readFileSync(p('BUG-FILL-1'), 'utf8'));
+    assert.equal(fj.description, 'Fill me from prose.');
+    assert.equal(fj.status, 'IN_PROGRESS');
+    assert.deepEqual(fj.extra, { a: 1 });
+    assert.equal(JSON.parse(readFileSync(p('BUG-KEEP-1'), 'utf8')).description, 'Hand written');
+  });
+  test('compose roadmap file sets description from --title', () => {
+    const w = ws('# R\n');
+    fileNarrativeEntry({ ...w, code: 'BUG-FILED-1', title: 'Filed title', priority: 'P2' });
+    assert.equal(JSON.parse(readFileSync(join(w.featuresDir, 'BUG-FILED-1', 'feature.json'), 'utf8')).description, 'Filed title');
   });
 });
