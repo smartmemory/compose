@@ -48,6 +48,14 @@ test('pre-push template exists with marker and placeholders', () => {
   assert.match(content, /validate --scope=project --block-on=error/);
 });
 
+test('pre-push template runs the touched-test selector with full-suite fallbacks (COMP-PREPUSH-TOUCHED-TESTS-1)', () => {
+  const tpl = readFileSync(resolve(__dirname, '..', 'bin', 'git-hooks', 'pre-push.template'), 'utf-8');
+  assert.match(tpl, /prepush-select\.js/);
+  assert.match(tpl, /running \$PLAN_N test files for \$PLAN_M changed files \(touched mode\)/);
+  assert.match(tpl, /running full test suite \(npm test\)/);
+  assert.match(tpl, /\[ "\$RAN_FULL" -eq 1 \]/); // only a full run writes the verified-sha cache
+});
+
 test('compose hooks install --pre-push installs the hook', async () => {
   const root = setupGitFixture();
   const r = await runHooks(['install', '--pre-push'], root);
@@ -133,11 +141,16 @@ function gitSha(root, ref) {
   return spawnSync('git', ['rev-parse', ref], { cwd: root }).stdout.toString().trim();
 }
 
-function runHookWithStdin(root, stdinLine) {
+// Existing cases pin the full-suite gate, so they run with COMPOSE_PREPUSH_FULL=1;
+// the touched-mode cases below pass { COMPOSE_PREPUSH_FULL: undefined }.
+function runHookWithStdin(root, stdinLine, extraEnv = { COMPOSE_PREPUSH_FULL: '1' }) {
+  const env = { ...process.env, ...extraEnv };
+  delete env.NODE_TEST_CONTEXT; // a child `node --test` under this runner would otherwise not really run
+  for (const k of Object.keys(env)) if (env[k] === undefined) delete env[k];
   const hookPath = join(root, '.git', 'hooks', 'pre-push');
   const startedAt = Date.now();
   const r = spawnSync('bash', [hookPath, 'origin', 'file:///dev/null'], {
-    cwd: root, input: stdinLine, timeout: 60_000,
+    cwd: root, input: stdinLine, timeout: 60_000, env,
   });
   return {
     code: r.status,
@@ -370,4 +383,55 @@ test('foreign pre-push hook can be overwritten with --force', async () => {
   const r = await runHooks(['install', '--pre-push', '--force'], root);
   assert.equal(r.code, 0);
   assert.match(readFileSync(ppPath, 'utf-8'), /Compose pre-push hook —/);
+});
+
+const TOUCHED = { COMPOSE_PREPUSH_FULL: undefined };
+
+function setupTouchedFixture(testBody) {
+  const root = setupGitFixture();
+  mkdirSync(join(root, 'lib'), { recursive: true }); mkdirSync(join(root, 'test'), { recursive: true });
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'fx', scripts: { test: 'node test-gate-probe.cjs' } }));
+  writeFileSync(join(root, 'test-gate-probe.cjs'), "require('node:fs').appendFileSync('.test-suite-runs', 'run\\n');\n");
+  writeFileSync(join(root, 'test/suppress-expected-drift.js'), '\n');
+  writeFileSync(join(root, 'lib/status-source.js'), 'export const a = 1\n');
+  writeFileSync(join(root, 'lib/other.js'), 'export const b = 1\n');
+  writeFileSync(join(root, 'test/status-source.test.js'), testBody);
+  writeFileSync(join(root, 'test/other.test.js'), "import { b } from '../lib/other.js'; throw new Error('must not run')\n");
+  spawnSync('git', ['add', '-A'], { cwd: root });
+  spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-m', 'base'], { cwd: root });
+  return root;
+}
+
+test('touched mode: a code push runs only the touched test files, not npm test', async () => {
+  const root = setupTouchedFixture("import { a } from '../lib/status-source.js'; if (a < 1) throw new Error('red')\n");
+  await runHooks(['install', '--pre-push'], root);
+  const base = gitSha(root, 'HEAD');
+  writeFileSync(join(root, 'lib/status-source.js'), 'export const a = 2\n');
+  spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-am', 'edit'], { cwd: root });
+  const r = runHookWithStdin(root, hookRefLine(base, gitSha(root, 'HEAD')), TOUCHED);
+  assert.equal(r.code, 0, r.stderr);
+  assert.match(r.stderr, /pre-push: running 1 test files for 1 changed files \(touched mode\)/);
+  assert.equal(testSuiteRunCount(root), 0, 'npm test must not run');
+});
+
+test('touched mode: a red selected test blocks the push', async () => {
+  const root = setupTouchedFixture("import { a } from '../lib/status-source.js'; if (a > 1) throw new Error('red')\n");
+  await runHooks(['install', '--pre-push'], root);
+  const base = gitSha(root, 'HEAD');
+  writeFileSync(join(root, 'lib/status-source.js'), 'export const a = 2\n');
+  spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-am', 'edit'], { cwd: root });
+  const r = runHookWithStdin(root, hookRefLine(base, gitSha(root, 'HEAD')), TOUCHED);
+  assert.notEqual(r.code, 0);
+  assert.match(r.stderr, /push aborted/);
+});
+
+test('touched mode: package.json change falls back to the full suite', async () => {
+  const root = setupTouchedFixture("export {}\n");
+  await runHooks(['install', '--pre-push'], root);
+  const base = gitSha(root, 'HEAD');
+  writeFileSync(join(root, 'package.json'), JSON.stringify({ name: 'fx', version: '2', scripts: { test: 'node test-gate-probe.cjs' } }));
+  spawnSync('git', ['-c', 'user.email=t@t', '-c', 'user.name=t', 'commit', '-am', 'pkg'], { cwd: root });
+  const r = runHookWithStdin(root, hookRefLine(base, gitSha(root, 'HEAD')), TOUCHED);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(testSuiteRunCount(root), 1, 'full suite ran');
 });

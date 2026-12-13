@@ -163,9 +163,46 @@ elif [ -f package.json ]; then
       # $LOG, then re-checks the engine. Setup results get their own exit codes and
       # wording below, never the "npm test failed" path. Skip the checks (one
       # WARNING) with COMPOSE_SKIP_PREFLIGHT=1. Nothing is retried automatically.
-      echo "pre-push: setup checks, then running full test suite (npm test)…" >&2
-      PATH="$(dirname "$COMPOSE_NODE"):$PATH" "$COMPOSE_NODE" "$COMPOSE_BIN" preflight --gate --log "$LOG" -- npm test
+      # COMP-PREPUSH-TOUCHED-TESTS-1: default is touched mode, only the test files the
+      # pushed range touches (bin/prepush-select.js). Full `npm test` when the range or
+      # shared test infrastructure cannot be bounded, the selector fails (one WARNING),
+      # COMPOSE_PREPUSH_FULL=1, or .compose/compose.json verify.prePush is "full".
+      # The full suite stays the release gate.
+      RAN_FULL=1
+      GATE_CMD=(npm test)
+      SELECT="$(dirname "$COMPOSE_BIN")/prepush-select.js"
+      PLAN_FILE="$(mktemp "${TMPDIR:-/tmp}/prepush-plan.XXXXXX" 2>/dev/null)" || PLAN_FILE=""
+      if [ -f "$SELECT" ] && [ -n "$PLAN_FILE" ]; then
+        # shellcheck disable=SC2086
+        PLAN_LINE=$("$COMPOSE_NODE" "$SELECT" --plan "$PLAN_FILE" $RANGES 2>>"$LOG")
+        if [ $? -ne 0 ]; then
+          echo "pre-push: WARNING touched-test selection failed — running the full suite instead." >&2
+        else
+          PLAN_MODE=${PLAN_LINE%%$'\t'*}
+          IFS=$'\t' read -r _m PLAN_N PLAN_M PLAN_WHY <<EOF
+$PLAN_LINE
+EOF
+          case "$PLAN_MODE" in
+            none)
+              echo "pre-push: no source or test change ($PLAN_WHY) — no tests run (touched mode)." >&2
+              rm -f "$PLAN_FILE"; RAN_FULL=0; GATE_CMD=() ;;
+            touched)
+              echo "pre-push: running $PLAN_N test files for $PLAN_M changed files (touched mode)" >&2
+              { echo "pre-push: touched mode plan:"; cat "$PLAN_FILE"; } >> "$LOG" 2>&1
+              RAN_FULL=0
+              GATE_CMD=("$COMPOSE_NODE" "$SELECT" --run "$PLAN_FILE") ;;
+            *) echo "pre-push: full suite ($PLAN_WHY)." >&2 ;;
+          esac
+        fi
+      fi
+      if [ ${#GATE_CMD[@]} -eq 0 ]; then
+        TEST_EXIT=0
+      else
+      [ "$RAN_FULL" -eq 1 ] && echo "pre-push: setup checks, then running full test suite (npm test)…" >&2
+      PATH="$(dirname "$COMPOSE_NODE"):$PATH" "$COMPOSE_NODE" "$COMPOSE_BIN" preflight --gate --log "$LOG" -- "${GATE_CMD[@]}"
       TEST_EXIT=$?
+      fi
+      [ -n "$PLAN_FILE" ] && rm -f "$PLAN_FILE"
       case "$TEST_EXIT" in
         78)
           echo "" >&2
@@ -183,12 +220,13 @@ elif [ -f package.json ]; then
       if [ "$TEST_EXIT" -ne 0 ]; then
         tail -n 40 "$LOG" >&2
         echo "" >&2
-        echo "npm test failed — push aborted (full log: $LOG)." >&2
+        echo "${GATE_CMD[*]:-npm test} failed — push aborted (full log: $LOG)." >&2
         echo "Bypass at your own risk: git push --no-verify" >&2
         exit "$TEST_EXIT"
       fi
       echo "pre-push: test suite green." >&2
-      if [ -n "$HEAD_SHA" ]; then
+      # only a full run vouches for the whole sha
+      if [ -n "$HEAD_SHA" ] && [ "$RAN_FULL" -eq 1 ]; then
         VERIFIED_AT_EPOCH=$(date +%s)
         VERIFIED_AT_UTC=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
         mkdir -p "$TEST_CACHE_DIR" 2>/dev/null &&
