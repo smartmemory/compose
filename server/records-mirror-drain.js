@@ -79,7 +79,7 @@ export function startRecordsMirrorDrainer({
       st.last = r;
       if (r.failed || r.locked) {
         st.failing = true;
-        st.error = r.failed ? `send of ${r.failed} failed` : 'lock held by another drain';
+        st.error = r.failed === 'links' ? 'supersede links failed (retried next drain)' : r.failed ? `send of ${r.failed} failed` : 'lock held by another drain';
         if (quiet) return;
       } else {
         if (st.failing) info(`${LOG} ${root}: drain ok again (${r.sent} sent, ${r.left} left)`);

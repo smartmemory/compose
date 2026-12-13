@@ -63,6 +63,7 @@ function captureWarn() {
 }
 
 const writes = (s) => s.seen.filter((r) => r.path === '/memory/add' || r.method === 'PATCH');
+const links = (s) => s.seen.filter((r) => r.method === 'POST' && r.path.endsWith('/supersede-link'));
 const itemFor = (s, id) => [...s.items.values()].filter((it) => it.metadata?.compose_record_id === id);
 
 before(() => { process.env[KEY_ENV] = 'stub-only-key'; });
@@ -138,14 +139,20 @@ describe('mirror on', () => {
     const [a1] = itemFor(s, 'A-1');
     assert.equal(d1.memory_type, 'decision');
     assert.equal(d1.metadata.state, 'void');
-    assert.equal(d1.metadata.superseded_by, 'D-2');
-    assert.deepEqual(d2.metadata.replaces, ['D-1']);
+    // fix r1: the successor is text on the item, the link is the service's own supersede-link.
+    assert.equal(d1.metadata.compose_successor, 'D-2');
+    assert.equal(d1.metadata.superseded_by, d2.item_id);
+    assert.equal(s.hidden.has(d1.item_id), true);
+    assert.equal(d2.metadata.replaces, undefined);
+    assert.deepEqual(r.links, { linked: 1, refused: 0, waiting: 0 });
+    for (const add of s.seen.filter((x) => x.path === '/memory/add')) assert.equal(add.body.metadata.superseded_by, undefined);
     assert.equal(a1.metadata.state, 'done');
     assert.match(d1.content, /record-decision:void D-1 Use A[\s\S]*replaced by D-2/);
     assert.equal(mirrorStatus(dataDir).pending, 0);
     const again = await drainMirror(dataDir);
     assert.equal(again.sent, 0);
-    assert.equal(writes(s).length, 6); // 3 adds + 2 updates + 1 replaces update, none repeated
+    assert.equal(writes(s).length, 5); // 3 adds + 2 updates, none repeated
+    assert.equal(links(s).length, 1); // one supersede-link, not repeated
   });
 
   test('a successor created after the void gets replaces on its own create', async () => {
@@ -154,8 +161,104 @@ describe('mirror on', () => {
     openRecord(dataDir, { id: 'D-9', kind: 'decision', title: 'Use C', by: BY });
     const s = await startStub();
     await drainMirror(dataDir);
-    assert.deepEqual(itemFor(s, 'D-9')[0].metadata.replaces, ['D-1']);
-    assert.equal(itemFor(s, 'D-1')[0].metadata.superseded_by, 'D-9');
+    assert.equal(itemFor(s, 'D-1')[0].metadata.superseded_by, itemFor(s, 'D-9')[0].item_id);
+    assert.equal(links(s).length, 1);
+  });
+
+  // ── fix r1: the supersede link through the service's replace path ──────────
+
+  test('positive control: the stub refuses superseded_by on add exactly as the service does', async () => {
+    const s = await startStub();
+    const c = createSmartmemoryClient(ON());
+    await assert.rejects(
+      c.createItem({ content: 'x', memoryType: 'decision', metadata: { superseded_by: 'D-2' } }),
+      (e) => e.status === 500 && /createItem failed \(HTTP 500\)/.test(e.message),
+    );
+    assert.equal(s.items.size, 0);
+    const a = (await c.createItem({ content: 'a', memoryType: 'decision', metadata: {} })).id;
+    const b = (await c.createItem({ content: 'b', memoryType: 'decision', metadata: {} })).id;
+    await c.updateItem(a, { metadata: { superseded_by: b } }); // dropped, as without_caller_links does
+    assert.equal(s.items.get(a).metadata.superseded_by, undefined);
+    await assert.rejects(c.supersedeLink(a, a), (e) => e.status === 400);
+    const ok = await c.supersedeLink(a, b, 'why');
+    assert.equal(ok.new_item_id, b);
+    await assert.rejects(c.supersedeLink(a, b), (e) => e.status === 404); // a is hidden once linked
+  });
+
+  test('a free-text successor is kept as text and never linked', async () => {
+    openRecord(dataDir, { id: 'D-1', kind: 'decision', title: 'Use A', by: BY });
+    voidRecord(dataDir, { id: 'D-1', why: 'superseded', by: BY, successor: 'ledger line 41234' });
+    const s = await startStub();
+    const r = await drainMirror(dataDir);
+    assert.deepEqual({ sent: r.sent, left: r.left, failed: r.failed }, { sent: 2, left: 0, failed: undefined });
+    const [d1] = itemFor(s, 'D-1');
+    assert.equal(d1.metadata.compose_successor, 'ledger line 41234');
+    assert.equal(d1.metadata.superseded_by, undefined);
+    assert.equal(links(s).length, 0);
+  });
+
+  test('a chain links the predecessor first, whatever the store order (D-1 -> D-2 -> D-3)', async () => {
+    openRecord(dataDir, { id: 'D-2', kind: 'decision', title: 'two', by: BY });
+    openRecord(dataDir, { id: 'D-3', kind: 'decision', title: 'three', by: BY });
+    openRecord(dataDir, { id: 'D-1', kind: 'decision', title: 'one', by: BY });
+    voidRecord(dataDir, { id: 'D-2', why: 'r', by: BY, successor: 'D-3' });
+    voidRecord(dataDir, { id: 'D-1', why: 'r', by: BY, successor: 'D-2' });
+    const s = await startStub();
+    const warns = [];
+    const r = await drainMirror(dataDir, { warn: (m) => warns.push(m) });
+    assert.deepEqual(r.links, { linked: 2, refused: 0, waiting: 0 });
+    assert.deepEqual(warns, []);
+    const id = (rec) => itemFor(s, rec)[0].item_id;
+    assert.deepEqual(links(s).map((x) => [x.path, x.body.new_item_id]), [
+      [`/memory/${id('D-1')}/supersede-link`, id('D-2')],
+      [`/memory/${id('D-2')}/supersede-link`, id('D-3')],
+    ]);
+  });
+
+  test('a link the service refuses (409 held) is one WARNING, never blocks the queue, never retried', async () => {
+    openRecord(dataDir, { id: 'D-1', kind: 'decision', title: 'Use A', by: BY });
+    openRecord(dataDir, { id: 'D-2', kind: 'decision', title: 'Use B', by: BY });
+    voidRecord(dataDir, { id: 'D-1', why: 'r', by: BY, successor: 'D-2' });
+    openRecord(dataDir, { id: 'A-1', kind: 'ask', title: 'later', by: BY });
+    const s = await startStub();
+    s.server.__linkMode = '409';
+    const warns = [];
+    const r = await drainMirror(dataDir, { warn: (m) => warns.push(m) });
+    assert.deepEqual({ sent: r.sent, left: r.left, failed: r.failed }, { sent: 4, left: 0, failed: undefined });
+    assert.deepEqual(r.links, { linked: 0, refused: 1, waiting: 0 });
+    assert.equal(warns.length, 1);
+    assert.match(warns[0], /refused the supersede link D-1 -> D-2 .*HTTP 409.*text only, not linked/);
+    assert.equal(itemFor(s, 'D-1')[0].metadata.compose_successor, 'D-2');
+    assert.equal(mirrorStatus(dataDir).links_refused, 1);
+    const again = await drainMirror(dataDir, { warn: (m) => warns.push(m) });
+    assert.equal(again.sent, 0);
+    assert.equal(links(s).length, 1);
+    assert.equal(warns.length, 1);
+  });
+
+  test('a link lost to a network failure is retried next drain; one made before a crash is not redone', async () => {
+    openRecord(dataDir, { id: 'D-1', kind: 'decision', title: 'Use A', by: BY });
+    openRecord(dataDir, { id: 'D-2', kind: 'decision', title: 'Use B', by: BY });
+    voidRecord(dataDir, { id: 'D-1', why: 'r', by: BY, successor: 'D-2' });
+    const s = await startStub();
+    const real = createSmartmemoryClient(ON());
+    const down = { ...real, async supersedeLink() { const e = new Error('smartmemory: supersedeLink request failed: ECONNRESET'); e.status = 0; throw e; } };
+    const warns = [];
+    const r1 = await drainMirror(dataDir, { client: down, warn: (m) => warns.push(m) });
+    assert.deepEqual({ sent: r1.sent, failed: r1.failed }, { sent: 3, failed: 'links' });
+    assert.match(warns[0], /supersede link failed .*retried on the next drain/);
+    assert.equal(readMirrorState(dataDir).links['D-1'].status, 'attempted');
+    // Now the link reaches the service but the process dies before the mark.
+    const dies = { ...real, async supersedeLink(...a) { await real.supersedeLink(...a); throw Object.assign(new Error('process died'), { status: 0 }); } };
+    await drainMirror(dataDir, { client: dies, warn: () => {} });
+    assert.equal(links(s).length, 1);
+    const r3 = await drainMirror(dataDir, { warn: (m) => warns.push(m) });
+    assert.deepEqual(r3.links, { linked: 1, refused: 0, waiting: 0 });
+    assert.match(warns.at(-1), /answered 404 after an earlier attempt; read as made then/);
+    assert.equal(readMirrorState(dataDir).links['D-1'].status, 'linked');
+    assert.equal(itemFor(s, 'D-1').length, 1);
+    const r4 = await drainMirror(dataDir);
+    assert.equal(r4.sent, 0);
   });
 
   test('restart mid-drain sends nothing twice', async () => {

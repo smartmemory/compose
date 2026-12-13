@@ -101,8 +101,10 @@ describe('backfill', () => {
     const [d1] = itemFor(s, 'D-1');
     const [d2] = itemFor(s, 'D-2');
     assert.equal(d1.metadata.state, 'void');
-    assert.equal(d1.metadata.superseded_by, 'D-2');
-    assert.deepEqual(d2.metadata.replaces, ['D-1']);
+    // fix r1: linked through supersede-link, never by add metadata.
+    assert.equal(d1.metadata.compose_successor, 'D-2');
+    assert.equal(d1.metadata.superseded_by, d2.item_id);
+    assert.equal(d2.metadata.replaces, undefined);
     const b3 = backfillMirror(dataDir);
     assert.deepEqual({ queued: b3.queued, already_sent: b3.already_sent }, { queued: 0, already_sent: 3 });
   });

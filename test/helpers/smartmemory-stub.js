@@ -12,6 +12,12 @@
  * of the provider, so a regression to them fails a test:
  *   - it stamps its own `metadata.created_at` on every add
  *   - its PATCH metadata merge is a ONE-LEVEL spread, not a deep merge
+ *   - COMP-RECORDS-SM-DRAIN-1 fix r1: an add carrying a replaced state or a replacement
+ *     pointer is refused whole with 500 (core lifecycle_notes.refuse_caller_replaced,
+ *     raised as ReplacedStateRefused, which /memory/add answers as a 500), a PATCH drops
+ *     those keys (lifecycle_notes.without_caller_links), and only
+ *     POST /memory/{old}/supersede-link sets them; a linked old item is hidden from reads
+ *     (the current reader hides a predecessor), so a later link naming it answers 404.
  *
  * No express, no mocking library.
  */
@@ -23,8 +29,30 @@ import { SmartMemoryFluidProvider } from '../../lib/fluid/smartmemory-provider.j
 /** Servers opened by `withProvider`, closed by the importing suite's `after`. */
 export const servers = [];
 
+/** lifecycle_notes.LINK_FIELDS (smart-memory-core smartmemory/decisions/lifecycle_notes.py:122-182). */
+export const LINK_FIELDS = Object.freeze([
+  'superseded_by', 'superseded_at', 'superseded_reason', 'restored_from_replacement', 'restored_from',
+  'legacy_version_marks', 'legacy_version_marks_run', 'depends_on_ids', 'depends_on_suggested_ids', 'depends_on_dismissed_ids',
+]);
+
+const truthy = (v) => (typeof v === 'string' ? ['true', '1', 'yes'].includes(v.trim().toLowerCase()) : Boolean(v));
+
+/** The keys refuse_caller_replaced (lifecycle_notes.py:297) refuses on a new record's add, root and metadata. */
+function replacedClaims(body) {
+  const claims = new Set();
+  for (const carrier of [body, body?.metadata]) {
+    if (!carrier || typeof carrier !== 'object') continue;
+    if (carrier.status === 'superseded') claims.add('status');
+    if ('superseded' in carrier && truthy(carrier.superseded)) claims.add('superseded');
+    for (const key of LINK_FIELDS) if (carrier[key] !== undefined && carrier[key] !== null && carrier[key] !== '') claims.add(key);
+  }
+  return [...claims].sort();
+}
+
 export function makeServer() {
   const items = new Map();
+  // Items replaced through supersede-link: hidden from default reads (GET, PATCH, list, a later link).
+  const hidden = new Set();
   const seen = [];
   // FOH-5 graph edges: {source_id, target_id, edge_type, properties}. Deduped by
   // (source, target, type) on write, mirroring the backends' MERGE/upsert
@@ -52,6 +80,11 @@ export function makeServer() {
       const json = (code, obj) => { res.writeHead(code, { 'Content-Type': 'application/json' }); res.end(JSON.stringify(obj)); };
 
       if (path === '/memory/add' && req.method === 'POST') {
+        const claims = replacedClaims(parsed);
+        if (claims.length) {
+          // The service lets ReplacedStateRefused through as a 500 (see the header).
+          return json(500, { detail: `CRUD.add: new: ${claims.join(', ')} may only be set by the replace path (supersede_decision / supersede); nothing was stored` });
+        }
         const id = `item-${nextId += 1}`;
         clock += 1;
         items.set(id, {
@@ -219,6 +252,7 @@ export function makeServer() {
         let all = [...items.values()];
         const k = qs.get('metadata_key');
         const v = qs.get('metadata_value');
+        all = all.filter((it) => !hidden.has(it.item_id));
         if (k) all = all.filter((it) => String(it.metadata?.[k]) === v);
         const offset = Number(qs.get('offset') ?? 0);
         const limit = Number(qs.get('limit') ?? 50);
@@ -371,11 +405,32 @@ export function makeServer() {
         return json(200, { neighbors: out, item_id: id });
       }
 
+      // SVC-SUPERSEDE-LINK-1 (crud.py:1766): link two stored items. 400 self, 404 either end
+      // missing or not readable (a hidden predecessor included), 409 when the store declines
+      // (`__linkMode = '409'`, e.g. a decision replace held for review).
+      const linkM = path.match(/^\/memory\/([^/]+)\/supersede-link$/);
+      if (linkM && req.method === 'POST') {
+        const oldId = decodeURIComponent(linkM[1]);
+        const newId = parsed?.new_item_id;
+        if (oldId === newId) return json(400, { detail: 'Cannot supersede an item with itself' });
+        for (const id of [oldId, newId]) {
+          if (!items.has(id) || hidden.has(id)) return json(404, { detail: 'Memory item not found' });
+        }
+        if (server.__linkMode === '409') return json(409, { detail: { error_code: 'decision_replace_held', decision_id: oldId } });
+        clock += 1;
+        const at = `2026-01-01T00:02:${String(clock).padStart(2, '0')}Z`;
+        const old = items.get(oldId);
+        old.metadata = { ...old.metadata, superseded: true, superseded_by: newId, superseded_at: at };
+        hidden.add(oldId);
+        edges.push({ source_id: oldId, target_id: newId, edge_type: 'SUPERSEDED_BY', properties: { explanation: parsed?.reason ?? 'Manual supersession' } });
+        return json(200, { status: 'superseded', old_item_id: oldId, new_item_id: newId, superseded_at: at });
+      }
+
       const m = path.match(/^\/memory\/(.+)$/);
       if (m) {
         const id = decodeURIComponent(m[1]);
         const item = items.get(id);
-        if (!item) return json(404, { detail: 'not found' });
+        if (!item || hidden.has(id)) return json(404, { detail: 'not found' });
         // `__getFail`: force a NON-404 failure on a getItem for specific ids —
         // drives FOH-5's "any other neighbour fetch failure must THROW, not skip".
         if (req.method === 'GET' && server.__getFail?.has(id)) return json(500, { detail: 'boom' });
@@ -389,6 +444,9 @@ export function makeServer() {
             const incoming = { ...parsed.metadata };
             delete incoming.created_at;
             delete incoming.memory_type;
+            // lifecycle_notes.without_caller_links: a caller's link value is dropped, the stored one kept.
+            for (const key of LINK_FIELDS) delete incoming[key];
+            delete incoming.superseded;
             item.metadata = { ...item.metadata, ...incoming };
           }
           return json(200, { status: 'ok', item_id: id });
@@ -397,7 +455,7 @@ export function makeServer() {
       return json(404, { detail: 'no route' });
     });
   });
-  return { server, items, seen, edges };
+  return { server, items, seen, edges, hidden };
 }
 
 export async function withProvider(fn, { workspaceId = 'ws-test' } = {}) {
