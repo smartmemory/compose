@@ -20,6 +20,7 @@ import { getTargetRoot, loadProjectConfig, resolveProjectPath } from './project-
 import { moduleOwnedCodes } from './project-model.js';
 import { relForDisplay } from '../lib/project-paths.js';
 import { featureStatusToVisionStatus } from '../lib/status-projection.js';
+import { narrativeStatusMap } from '../lib/status-source.js';
 import { VERIFIED_BY } from './completion-projection.js';
 import { assertValidLinkShape } from '../lib/feature-write-guard.js';
 import { depsToEdges } from '../lib/roadmap-graph/model.js';
@@ -151,6 +152,8 @@ export function scanFeatures(featuresDir) {
   }
 
   const features = [];
+  // COMP-STATUS-SOURCE-READERS-1: under status_source=narrative the ROADMAP.md text status governs a feature.json code.
+  const textStatus = narrativeStatusMap(getTargetRoot());
 
   for (const entry of entries) {
     if (!entry.isDirectory()) continue;
@@ -188,9 +191,10 @@ export function scanFeatures(featuresDir) {
         // the design.md prose loop below cannot override it — the vision store
         // is a managed projection of feature.json, not a thing that drifts from
         // it (COMP-ROADMAP-GRAPH-2: kills the feature.json/cockpit status de-sync).
-        if (typeof spec.status === 'string' && spec.status.trim()) {
-          feature.status = normalizeStatus(spec.status);
-          feature.canonicalStatus = spec.status.trim().toUpperCase();
+        const govern = textStatus.get(spec.code || entry.name) || spec.status;
+        if (typeof govern === 'string' && govern.trim()) {
+          feature.status = normalizeStatus(govern);
+          feature.canonicalStatus = govern.trim().toUpperCase();
         }
       }
     } catch { /* ignore malformed feature.json */ }
