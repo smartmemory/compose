@@ -1556,7 +1556,14 @@ if (cmd === 'roadmap') {
     const { isNarrativeOwned } = await import('../lib/roadmap-config.js')
     const { resolve: presolve, relative: prel, dirname: pdir } = await import('node:path')
     const explicit = val('--roadmap')
-    const cwd = explicit && val('--features') ? process.cwd() : resolveCwdWithWorkspace(args).root
+    let cwd
+    if (subcmd === 'mirror-backfill' && !explicit) {
+      // COMP-ROADMAP-SM-MIRROR-FU-1: no flags and an ambiguous workspace prints the flags to pass, never a bare error.
+      try { cwd = resolveCwdWithWorkspace(args).root } catch { cwd = null }
+      if (!cwd) { console.error('compose roadmap mirror-backfill: cannot resolve the workspace here. Pass: compose roadmap mirror-backfill --roadmap <path/to/ROADMAP.md> --features <path/to/features> (or --workspace <id>)'); process.exit(1) }
+    } else {
+      cwd = explicit && val('--features') ? process.cwd() : resolveCwdWithWorkspace(args).root
+    }
     const roadmapPath = presolve(explicit ?? resolveRoadmapPath(cwd))
     const featuresDir = presolve(val('--features') ?? featuresBase(cwd, loadFeaturesDir(cwd)))
     if (!existsSync(roadmapPath)) { console.error(`No roadmap at ${roadmapPath}`); process.exit(1) }
@@ -1596,7 +1603,9 @@ if (cmd === 'roadmap') {
     if (subcmd === 'mirror-backfill') {
       // COMP-ROADMAP-SM-MIRROR-1: queue only; the API server's drainer sends (it alone holds the key).
       const { backfillFeatures } = await import('../lib/records-sm-mirror.js')
-      const b = backfillFeatures(cwd, featuresDir)
+      const { mirrorRootForRoadmap } = await import('../lib/records-sm-mirror.js')
+      const mroot = mirrorRootForRoadmap(roadmapPath)
+      const b = mroot ? backfillFeatures(mroot, featuresDir) : { enabled: false, queued: 0, already_sent: 0, already_queued: 0, records: 0 }
       console.log(b.enabled
         ? `mirror backfill (features): ${b.queued} queued, ${b.already_queued} already queued, ${b.already_sent} already sent (${b.records} feature records)`
         : `mirror off: nothing queued (${b.records} feature records)`)
@@ -1615,13 +1624,13 @@ if (cmd === 'roadmap') {
           priority: val('--priority') ?? '', severity: val('--severity') ?? '', target: val('--target') ?? '', kind: val('--kind') ?? '',
           lane: val('--lane') ?? '', dependsOn: list('--depends'), blocks: list('--blocks'),
           body: val('--body-file') ? readFileSync(val('--body-file'), 'utf-8') : '', cameFrom: val('--came-from') ?? '', source: val('--source') ?? '',
-          dryRun: args.includes('--dry-run'), mirrorRoot: cwd })
+          dryRun: args.includes('--dry-run'), mirrorRoot: args.includes('--dry-run') ? null : (await import('../lib/records-sm-mirror.js')).mirrorRootForRoadmap(roadmapPath) })
         console.log(`${r.dryRun ? 'would file' : 'filed'} ${r.code}: ${r.featureJson} and ROADMAP.md:${r.line} (+${r.addedBytes} bytes, nothing else changed)`)
         if (r.dryRun) process.stdout.write(r.section)
       } else if (subcmd === 'set-status') {
         const to = args[2] && !args[2].startsWith('--') ? args[2] : null
         if (!lead || !to) { console.error('usage: compose roadmap set-status <CODE> <STATUS> [--note "..."]'); process.exit(1) }
-        const r = setNarrativeStatus({ roadmapPath, featuresDir, code: lead, status: to, note: val('--note') ?? '', dryRun: args.includes('--dry-run'), mirrorRoot: cwd })
+        const r = setNarrativeStatus({ roadmapPath, featuresDir, code: lead, status: to, note: val('--note') ?? '', dryRun: args.includes('--dry-run'), mirrorRoot: args.includes('--dry-run') ? null : (await import('../lib/records-sm-mirror.js')).mirrorRootForRoadmap(roadmapPath) })
         console.log(`${r.dryRun ? 'would set' : 'set'} ${r.code} ${r.from} -> ${r.to}: feature.json and ROADMAP.md:${r.line}`)
       } else {
         const d = narrativeDrift({ roadmapPath, featuresDir })
