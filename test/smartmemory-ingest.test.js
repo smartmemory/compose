@@ -379,20 +379,18 @@ describe('record decision formatter', () => {
     assert.equal(c, '[compose:regio] 2026-12-12T12:00:00.000Z record-decision:void D-1 Use B\none store\nwhy: replaced\nreplaced by D-2');
     assert.equal(renderRecordDecisionContent(entry, 'regio'), c);
   });
-  test('metadata is flat, shares the decision base with the vision gate, and carries the successor as plain text', () => {
+  test('metadata is flat, shares the decision base with the vision gate, and holds only what never changes', () => {
     const m = buildRecordDecisionMetadata('regio', entry);
     assert.equal(m.origin, 'cli:compose');
     assert.equal(m.project, 'regio');
     assert.equal(m.record_kind, 'compose_record_decision');
     assert.equal(m.source_path, 'compose/regio/.compose/data/records.json');
     assert.equal(m.compose_record_id, 'D-1');
-    // COMP-RECORDS-SM-DRAIN-1 fix r1: never a replacement pointer the service refuses on add.
-    assert.equal(m.compose_successor, 'D-2');
-    assert.equal(m.superseded_by, undefined);
-    assert.equal(m.replaces, undefined);
+    // COMP-RECORDS-SM-DRAIN-1 fix r2: no state, pointer or other field SmartMemory guards; the
+    // same keys for an open and a void record, so nothing here ever needs an update.
+    assert.deepEqual(Object.keys(m).sort(), ['compose_record_id', 'compose_record_kind', 'origin', 'project', 'record_kind', 'source_path']);
     const open = buildRecordDecisionMetadata('regio', { ...entry, record_id: 'D-2', state: 'open', successor: undefined });
-    assert.equal(open.compose_successor, undefined);
-    assert.equal(open.superseded_by, undefined);
+    assert.deepEqual(Object.keys(open).sort(), Object.keys(m).sort());
     for (const v of Object.values(m)) assert.notEqual(typeof v, 'object');
     const g = buildGateLogContext('regio', { id: 'g1' });
     assert.deepEqual(Object.keys(g).sort(), ['event', 'origin', 'project', 'record_kind', 'source_path']);

@@ -25,6 +25,10 @@
  *     `server.__settingsCalls`); `server.__settingsMode = 'refuse-loosen'` answers a PATCH with
  *     403 settings_loosen_refused (a key without `admin:settings`), `'refuse-all'` answers GET
  *     and PATCH with 403 (a key without the `teams` scopes). Unset, nothing changes for other suites.
+ *   - COMP-RECORDS-SM-DRAIN-1 fix r2: a PATCH of a decision item that would change any field
+ *     but the caller-editable ones answers 409 decision_history_protected (service_common
+ *     decision_history.refuse_decision_lifecycle_edit); refusals are recorded in
+ *     `server.__decisionRefusals`. Lists: lib/smartmemory-decision-guards.js.
  *
  * No express, no mocking library.
  */
@@ -36,25 +40,14 @@ import { SmartMemoryFluidProvider } from '../../lib/fluid/smartmemory-provider.j
 /** Servers opened by `withProvider`, closed by the importing suite's `after`. */
 export const servers = [];
 
-/** lifecycle_notes.LINK_FIELDS (smart-memory-core smartmemory/decisions/lifecycle_notes.py:122-182). */
-export const LINK_FIELDS = Object.freeze([
-  'superseded_by', 'superseded_at', 'superseded_reason', 'restored_from_replacement', 'restored_from',
-  'legacy_version_marks', 'legacy_version_marks_run', 'depends_on_ids', 'depends_on_suggested_ids', 'depends_on_dismissed_ids',
-]);
+// COMP-RECORDS-SM-DRAIN-1 fix r2: the guarded-field lists live in ONE place, the module the
+// mirror itself checks against, so the stub and the sender cannot disagree.
+import { LINK_FIELDS, addViolations, patchViolation } from '../../lib/smartmemory-decision-guards.js';
 
-const truthy = (v) => (typeof v === 'string' ? ['true', '1', 'yes'].includes(v.trim().toLowerCase()) : Boolean(v));
+export { LINK_FIELDS };
 
 /** The keys refuse_caller_replaced (lifecycle_notes.py:297) refuses on a new record's add, root and metadata. */
-function replacedClaims(body) {
-  const claims = new Set();
-  for (const carrier of [body, body?.metadata]) {
-    if (!carrier || typeof carrier !== 'object') continue;
-    if (carrier.status === 'superseded') claims.add('status');
-    if ('superseded' in carrier && truthy(carrier.superseded)) claims.add('superseded');
-    for (const key of LINK_FIELDS) if (carrier[key] !== undefined && carrier[key] !== null && carrier[key] !== '') claims.add(key);
-  }
-  return [...claims].sort();
-}
+const replacedClaims = (body) => addViolations(body);
 
 export function makeServer() {
   const items = new Map();
@@ -469,6 +462,13 @@ export function makeServer() {
         if (req.method === 'GET') return json(200, item);
         if (req.method === 'DELETE') { items.delete(id); return json(200, { status: 'deleted', item_id: id }); }
         if (req.method === 'PATCH') {
+          // fix r2: service_common decision_history.refuse_decision_lifecycle_edit, run by the
+          // PATCH route before core: on a decision only caller-editable fields may change.
+          const refused = patchViolation(item, parsed ?? {});
+          if (refused) {
+            server.__decisionRefusals = [...(server.__decisionRefusals ?? []), { id, ...refused }];
+            return json(409, { detail: { error_code: 'decision_history_protected', error: 'decision_history_protected', message: "A decision's history (its status, supersession and lifecycle links) changes only through the decision routes (/memory/decisions/...). This generic write would change it and was not applied." } });
+          }
           if (parsed.content !== undefined) item.content = parsed.content;
           if (parsed.metadata !== undefined) {
             // ONE-LEVEL spread, matching crud.py:1052 — NOT a deep merge, and

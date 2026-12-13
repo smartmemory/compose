@@ -101,9 +101,9 @@ describe('backfill', () => {
     assert.deepEqual({ sent: r.sent, left: r.left }, { sent: 3, left: 0 });
     const [d1] = itemFor(s, 'D-1');
     const [d2] = itemFor(s, 'D-2');
-    assert.equal(d1.metadata.state, 'void');
-    // fix r1: linked through supersede-link, never by add metadata.
-    assert.equal(d1.metadata.compose_successor, 'D-2');
+    assert.match(d1.content, /record-decision:void D-1[\s\S]*replaced by D-2/);
+    // fix r1: linked through supersede-link, never by add metadata; fix r2: no state in metadata.
+    assert.equal(d1.metadata.state, undefined);
     assert.equal(d1.metadata.superseded_by, d2.item_id);
     assert.equal(d2.metadata.replaces, undefined);
     const b3 = backfillMirror(dataDir);
