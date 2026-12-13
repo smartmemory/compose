@@ -1544,11 +1544,12 @@ if (cmd === 'roadmap') {
   //       [--lane L] [--depends A,B] [--blocks C] [--body-file f] [--came-from U] [--source "..."] [--dry-run]
   //   compose roadmap set-status <CODE> <STATUS> [--note "..."] [--dry-run]   exit 2 on drift (nothing written)
   //   compose roadmap drift                                              every feature.json against its section
+  //   compose roadmap mirror-backfill                                    queue every feature record not yet mirrored to SmartMemory (no network, idempotent)
   //   compose roadmap narrative-convert [--write] [--out <dir>] [--codes A,B] [--limit N] [--status-source narrative|record] [--leftovers <out.json>] [--roadmap-rel docs/ROADMAP.md] [--fill-descriptions [--samples N] [--list-left]]
   //       --fill-descriptions: set description from the title (else the first prose sentence) on records whose description is empty or the bare code; never another field
   //       additive records for open entries (feature.json, notes.md for a new folder); ROADMAP.md is only read
   // Paths: --roadmap <ROADMAP.md> and --features <dir> override the workspace's paths.roadmap / paths.features.
-  if (['read', 'file', 'set-status', 'drift', 'narrative-convert'].includes(subcmd)) {
+  if (['read', 'file', 'set-status', 'drift', 'narrative-convert', 'mirror-backfill'].includes(subcmd)) {
     const val = (f) => { const i = args.indexOf(f); return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : null }
     const { resolveRoadmapPath, loadFeaturesDir } = await import('../lib/project-paths.js')
     const { featuresBase } = await import('../lib/feature-json.js')
@@ -1592,6 +1593,15 @@ if (cmd === 'roadmap') {
       if (out) { writeFileSync(out, JSON.stringify({ source: roadmapPath, method: res.method, leftovers: res.leftovers }, null, 1) + '\n'); console.log(`leftovers: ${out}`) }
       process.exit(0)
     }
+    if (subcmd === 'mirror-backfill') {
+      // COMP-ROADMAP-SM-MIRROR-1: queue only; the API server's drainer sends (it alone holds the key).
+      const { backfillFeatures } = await import('../lib/records-sm-mirror.js')
+      const b = backfillFeatures(cwd, featuresDir)
+      console.log(b.enabled
+        ? `mirror backfill (features): ${b.queued} queued, ${b.already_queued} already queued, ${b.already_sent} already sent (${b.records} feature records)`
+        : `mirror off: nothing queued (${b.records} feature records)`)
+      process.exit(0)
+    }
     if ((subcmd === 'file' || subcmd === 'set-status') && !explicit && !isNarrativeOwned(cwd)) {
       console.error(`compose roadmap ${subcmd}: this workspace's roadmap is not narrative-owned; use \`compose roadmap add\``)
       process.exit(1)
@@ -1605,13 +1615,13 @@ if (cmd === 'roadmap') {
           priority: val('--priority') ?? '', severity: val('--severity') ?? '', target: val('--target') ?? '', kind: val('--kind') ?? '',
           lane: val('--lane') ?? '', dependsOn: list('--depends'), blocks: list('--blocks'),
           body: val('--body-file') ? readFileSync(val('--body-file'), 'utf-8') : '', cameFrom: val('--came-from') ?? '', source: val('--source') ?? '',
-          dryRun: args.includes('--dry-run') })
+          dryRun: args.includes('--dry-run'), mirrorRoot: cwd })
         console.log(`${r.dryRun ? 'would file' : 'filed'} ${r.code}: ${r.featureJson} and ROADMAP.md:${r.line} (+${r.addedBytes} bytes, nothing else changed)`)
         if (r.dryRun) process.stdout.write(r.section)
       } else if (subcmd === 'set-status') {
         const to = args[2] && !args[2].startsWith('--') ? args[2] : null
         if (!lead || !to) { console.error('usage: compose roadmap set-status <CODE> <STATUS> [--note "..."]'); process.exit(1) }
-        const r = setNarrativeStatus({ roadmapPath, featuresDir, code: lead, status: to, note: val('--note') ?? '', dryRun: args.includes('--dry-run') })
+        const r = setNarrativeStatus({ roadmapPath, featuresDir, code: lead, status: to, note: val('--note') ?? '', dryRun: args.includes('--dry-run'), mirrorRoot: cwd })
         console.log(`${r.dryRun ? 'would set' : 'set'} ${r.code} ${r.from} -> ${r.to}: feature.json and ROADMAP.md:${r.line}`)
       } else {
         const d = narrativeDrift({ roadmapPath, featuresDir })
