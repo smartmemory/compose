@@ -1544,7 +1544,7 @@ if (cmd === 'roadmap') {
   //       [--lane L] [--depends A,B] [--blocks C] [--body-file f] [--came-from U] [--source "..."] [--dry-run]
   //   compose roadmap set-status <CODE> <STATUS> [--note "..."] [--dry-run]   exit 2 on drift (nothing written)
   //   compose roadmap drift                                              every feature.json against its section
-  //   compose roadmap narrative-convert [--write] [--leftovers <out.json>] [--roadmap-rel docs/ROADMAP.md]
+  //   compose roadmap narrative-convert [--write] [--out <dir>] [--codes A,B] [--limit N] [--status-source narrative|record] [--leftovers <out.json>] [--roadmap-rel docs/ROADMAP.md]
   //       additive records for open entries (feature.json, notes.md for a new folder); ROADMAP.md is only read
   // Paths: --roadmap <ROADMAP.md> and --features <dir> override the workspace's paths.roadmap / paths.features.
   if (['read', 'file', 'set-status', 'drift', 'narrative-convert'].includes(subcmd)) {
@@ -1576,7 +1576,13 @@ if (cmd === 'roadmap') {
     }
     if (subcmd === 'narrative-convert') {
       const { convertNarrative, convertSummaryLines } = await import('../lib/roadmap-narrative-convert.js')
-      const res = convertNarrative({ roadmapPath, featuresDir, roadmapRel: val('--roadmap-rel') ?? (prel(pdir(pdir(featuresDir)), roadmapPath) || 'ROADMAP.md'), write: args.includes('--write') })
+      const { statusSource: wsStatusSource } = await import('../lib/roadmap-config.js')
+      const { execFileSync } = await import('node:child_process')
+      let docsSha = 'unknown'
+      try { docsSha = execFileSync('git', ['-C', pdir(roadmapPath), 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() } catch { /* unknown, warned by the converter */ }
+      const res = convertNarrative({ roadmapPath, featuresDir, roadmapRel: val('--roadmap-rel') ?? (prel(pdir(pdir(featuresDir)), roadmapPath) || 'ROADMAP.md'), write: args.includes('--write'),
+        statusSource: val('--status-source') ?? wsStatusSource(cwd), docsSha, outDir: val('--out') ? presolve(val('--out')) : undefined,
+        codes: val('--codes') ? val('--codes').split(',').map((s) => s.trim()).filter(Boolean) : undefined, limit: val('--limit') ? Number(val('--limit')) : undefined })
       for (const l of convertSummaryLines(res)) console.log(l)
       const out = val('--leftovers')
       if (out) { writeFileSync(out, JSON.stringify({ source: roadmapPath, method: res.method, leftovers: res.leftovers }, null, 1) + '\n'); console.log(`leftovers: ${out}`) }

@@ -87,7 +87,6 @@ const ALLOWLIST = [
   { file: 'lib/roadmap-narrative-write.js', match: /^writeFeature\('\/', feature, e\.featuresDir\);/, why: 'SM-ROADMAP-RECORDS-1 file: creates an open entry (COMPLETE refused in checkEntry)' },
   { file: 'lib/roadmap-narrative-write.js', match: /^writeFeature\('\/', \{ \.\.\.feature, status: to \}, featuresDir\);/, why: 'SM-ROADMAP-RECORDS-1 set-status on a narrative-owned roadmap: the roadmap Status line is the source of truth (ROADMAP-MIGRATE-1 D1) and the record mirrors the line flipped with it; a COMPLETE flip is named and logged per write like the AC-17 migration exemption' },
 
-  { file: 'lib/roadmap-narrative-convert.js', match: /writeFeature\('\/', featureRecord\(e, roadmapRel\), featuresDir, \{ validate: false \}\);/, why: 'SM-ROADMAP-RECORDS-1 converter: open entries only (closed classes never written), never overwrites an existing feature.json' },
 
   // ── migration exemption (path 13, AC-17) ───────────────────────────────────
   { file: 'lib/migrate-roadmap.js', match: /status: entry\.status/, why: 'roadmap migrate transcribes historical COMPLETE rows; named + logged per write, both branches' },

@@ -12,6 +12,10 @@ import { readNarrativeRoadmap, orphanPlan, statusWord } from '../lib/roadmap-nar
 import { fileNarrativeEntry, setNarrativeStatus, narrativeDrift, NarrativeWriteRefused } from '../lib/roadmap-narrative-write.js';
 import { convertNarrative } from '../lib/roadmap-narrative-convert.js';
 import { migrateRoadmap } from '../lib/migrate-roadmap.js';
+import { loadValidationContext, loadFeatureContext, effectiveStatus } from '../lib/feature-validator.js';
+import { resolveStatusSource } from '../lib/roadmap-config.js';
+import { execFileSync, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 
 const BT = '`';
 const ROADMAP = [
@@ -175,19 +179,115 @@ describe('convertNarrative', () => {
     mkdirSync(join(w.featuresDir, 'SEC-ONE-1'));
     writeFileSync(join(w.featuresDir, 'SEC-ONE-1', 'feature.json'), '{"code":"SEC-ONE-1","status":"PLANNED"}\n');
     const before = readFileSync(w.roadmapPath);
-    const r = convertNarrative({ ...w, roadmapRel: 'docs/ROADMAP.md', write: true });
+    const r = convertNarrative({ ...w, roadmapRel: 'docs/ROADMAP.md', write: true, statusSource: 'record' });
     assert.deepEqual(r.skipped, [{ code: 'SEC-ONE-1', file: 'feature.json', why: 'exists' }]);
     assert.equal(readFileSync(join(w.featuresDir, 'SEC-ONE-1', 'feature.json'), 'utf8'), '{"code":"SEC-ONE-1","status":"PLANNED"}\n');
     assert.ok(!existsSync(join(w.featuresDir, 'SEC-ONE-1', 'notes.md')), 'a folder that exists gets no notes.md');
     const fj = JSON.parse(readFileSync(join(w.featuresDir, 'LIST-ONE-1', 'feature.json'), 'utf8'));
     assert.equal(fj.legacyOrdinal, '0⭐');
     assert.equal(fj.status, 'PLANNED');
-    assert.match(fj.source, /^docs\/ROADMAP\.md:5-5$/);
+    assert.deepEqual(fj.source, { code: 'LIST-ONE-1', docs_sha: 'unknown', roadmap: 'docs/ROADMAP.md', lines: '5-5' });
     const notes = readFileSync(join(w.featuresDir, 'BUG-LAST-1', 'notes.md'), 'utf8');
-    assert.ok(notes.startsWith('## BUG-LAST-1\n') && notes.includes('Came from: SOME-UNIT-1'));
+    assert.ok(notes.split('\n')[2] === '## BUG-LAST-1' && notes.includes('Came from: SOME-UNIT-1'));
     assert.deepEqual(readFileSync(w.roadmapPath), before);
     assert.ok(!existsSync(join(w.featuresDir, 'LIST-DONE-1')), 'closed entries are not written');
-    const again = convertNarrative({ ...w, roadmapRel: 'docs/ROADMAP.md', write: true });
+    const again = convertNarrative({ ...w, roadmapRel: 'docs/ROADMAP.md', write: true, statusSource: 'record' });
     assert.equal(again.written.length, 0);
+  });
+});
+
+describe('convertNarrative r1 (H1, L1, L2, M5)', () => {
+  const rel = 'docs/ROADMAP.md';
+  const seed = (w, code, status, extra = {}) => {
+    mkdirSync(join(w.featuresDir, code), { recursive: true });
+    writeFileSync(join(w.featuresDir, code, 'feature.json'), JSON.stringify({ code, status, owner: 'keep-me', ...extra }, null, 2) + '\n');
+  };
+  const fjOf = (w, code) => JSON.parse(readFileSync(join(w.featuresDir, code, 'feature.json'), 'utf8'));
+  test('H1 narrative: roadmap text status is copied into an existing feature.json, nothing else touched; control: record leaves it', () => {
+    const w = ws();
+    seed(w, 'SEC-ONE-1', 'PLANNED');
+    const rec = convertNarrative({ ...w, roadmapRel: rel, write: true, statusSource: 'record', docsSha: 'abc' });
+    assert.equal(fjOf(w, 'SEC-ONE-1').status, 'PLANNED', 'record: converter never writes status');
+    assert.equal(rec.counts.statusSynced, 0);
+    const nar = convertNarrative({ ...w, roadmapRel: rel, write: true, statusSource: 'narrative', docsSha: 'abc' });
+    assert.deepEqual(fjOf(w, 'SEC-ONE-1'), { code: 'SEC-ONE-1', status: 'IN_PROGRESS', owner: 'keep-me' });
+    assert.deepEqual(nar.synced, [{ code: 'SEC-ONE-1', from: 'PLANNED', to: 'IN_PROGRESS' }]);
+    assert.equal(convertNarrative({ ...w, roadmapRel: rel, write: true }).synced.length, 0, 'default is narrative and a rerun changes nothing');
+  });
+  test('H1 unknown status_source is narrative with one WARNING', () => {
+    const warns = []; const orig = console.warn; console.warn = (m) => warns.push(m);
+    try { assert.equal(resolveStatusSource('bogus'), 'narrative'); assert.equal(resolveStatusSource(undefined), 'narrative'); assert.equal(resolveStatusSource('record'), 'record'); }
+    finally { console.warn = orig; }
+    assert.equal(warns.length, 1);
+  });
+  test('H1 effectiveStatus: narrative text wins over feature.json, record keeps feature.json', () => {
+    for (const [mode, want] of [['narrative', 'IN_PROGRESS'], ['record', 'PLANNED']]) {
+      const w = ws();
+      mkdirSync(join(w.root, '.compose'), { recursive: true });
+      writeFileSync(join(w.root, '.compose', 'compose.json'), JSON.stringify({ roadmap: { narrative: true, status_source: mode }, paths: { features: 'docs/features', docs: 'docs' } }));
+      seed(w, 'SEC-ONE-1', 'PLANNED');
+      const ctx = loadValidationContext(w.root, { roadmapPath: w.roadmapPath });
+      assert.equal(effectiveStatus(loadFeatureContext(w.root, 'SEC-ONE-1', ctx), ctx), want, mode);
+    }
+  });
+  test('L1 feature.json is create-only at write time and written.tsv lists code, path, sha256; --codes and --limit select', () => {
+    const w = ws(), out = join(w.root, 'out');
+    const r = convertNarrative({ ...w, roadmapRel: rel, write: true, docsSha: 'abc', outDir: out, codes: ['LIST-ONE-1', 'BUG-LAST-1', 'SEC-ONE-1'], limit: 2 });
+    assert.equal(r.counts.selected, 2);
+    const rows = readFileSync(join(out, 'written.tsv'), 'utf8').trim().split('\n');
+    assert.equal(rows[0], 'code\tpath\tsha256');
+    assert.ok(rows.length > 1);
+    for (const row of rows.slice(1)) {
+      const [, p, h] = row.split('\t');
+      assert.equal(createHash('sha256').update(readFileSync(p)).digest('hex'), h);
+    }
+    assert.ok(!existsSync(join(w.featuresDir, 'LIST-ONE-1')), 'limit 2 cut the third selected code');
+    assert.ok(existsSync(join(w.featuresDir, 'BUG-LAST-1')) && existsSync(join(w.featuresDir, 'SEC-ONE-1')));
+    assert.ok(!existsSync(join(w.featuresDir, 'GROUPED-ITEM-1')), 'unselected code not written');
+    // positive control for create-only: a file that appears after classification is not overwritten
+    const w2 = ws();
+    const mod = convertNarrative({ ...w2, roadmapRel: rel });
+    assert.ok(mod.written.length > 0);
+    mkdirSync(join(w2.featuresDir, 'LIST-ONE-1'), { recursive: true });
+    writeFileSync(join(w2.featuresDir, 'LIST-ONE-1', 'feature.json'), 'HAND');
+    convertNarrative({ ...w2, roadmapRel: rel, write: true });
+    assert.equal(readFileSync(join(w2.featuresDir, 'LIST-ONE-1', 'feature.json'), 'utf8'), 'HAND');
+  });
+  test('L2 notes.md opens with the snapshot line', () => {
+    const w = ws();
+    convertNarrative({ ...w, roadmapRel: rel, write: true, docsSha: 'deadbeef' });
+    const notes = readFileSync(join(w.featuresDir, 'BUG-LAST-1', 'notes.md'), 'utf8');
+    assert.equal(notes.split('\n')[0], 'Snapshot of docs/ROADMAP.md at deadbeef; the roadmap text wins.');
+    assert.ok(notes.includes('## BUG-LAST-1'));
+  });
+  test('M5 a leftover is never given a status, even when it has a feature.json', () => {
+    const w = ws();
+    const left = convertNarrative({ ...w, roadmapRel: rel }).leftovers.map((l) => l.code);
+    assert.ok(left.length >= 2, 'fixture has leftovers: ' + left);
+    for (const c of left) seed(w, c, 'PLANNED');
+    const r = convertNarrative({ ...w, roadmapRel: rel, write: true, statusSource: 'narrative' });
+    for (const c of left) assert.equal(fjOf(w, c).status, 'PLANNED', c);
+    assert.ok(!r.synced.some((s) => left.includes(s.code)));
+    assert.ok(!r.written.some((x) => left.includes(x.code)));
+  });
+});
+
+describe('L3 land_precheck.filed_bugs finds an id filed through fileNarrativeEntry', () => {
+  const SCRIPTS = '/Users/ruze/reg/my/SmartMemory/smart-memory-ops/claude/scripts';
+  test('scratch repo', (t) => {
+    const py = spawnSync('python3', ['--version']);
+    if (py.error || !existsSync(join(SCRIPTS, 'land_precheck.py'))) { console.warn('WARNING L3 skipped: python3 or land_precheck.py missing'); return t.skip('python3 missing'); }
+    const w = ws();
+    execFileSync('git', ['init', '-q'], { cwd: w.root });
+    fileNarrativeEntry({ roadmapPath: w.roadmapPath, featuresDir: w.featuresDir, code: 'BUG-FILED-VIA-TOOL-1', title: 'Filed by tool', status: 'PLANNED', priority: 'P2', cameFrom: 'UNIT-X-1' });
+    const unit = join(w.root, 'unit'); mkdirSync(unit);
+    writeFileSync(join(unit, 'filed-review-a.md'), 'Filed: HIGH-1 -> BUG-FILED-VIA-TOOL-1\n');
+    const prog = 'import sys,json; sys.path.insert(0, sys.argv[1]); import land_precheck as p; print(json.dumps(p.filed_bugs(sys.argv[2], "review-a.md", roadmap=sys.argv[3])))';
+    const run = (roadmap) => JSON.parse(spawnSync('python3', ['-I', '-c', prog, SCRIPTS, unit, roadmap], { encoding: 'utf8' }).stdout);
+    assert.deepEqual(run(w.roadmapPath), [['BUG-FILED-VIA-TOOL-1'], null]);
+    // positive control: an id that was not filed is reported absent
+    writeFileSync(join(unit, 'filed-review-a.md'), 'Filed: HIGH-1 -> BUG-NEVER-FILED-1\n');
+    const [ids, why] = run(w.roadmapPath);
+    assert.deepEqual(ids, []); assert.match(why, /BUG-NEVER-FILED-1/);
   });
 });
