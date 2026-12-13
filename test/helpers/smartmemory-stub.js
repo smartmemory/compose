@@ -18,6 +18,13 @@
  *     those keys (lifecycle_notes.without_caller_links), and only
  *     POST /memory/{old}/supersede-link sets them; a linked old item is hidden from reads
  *     (the current reader hides a predecessor), so a later link naming it answers 404.
+ *   - COMP-RECORDS-SM-APPLY-SETTING-1, opt-in: `server.__policy = 'propose'` makes the
+ *     workspace hold replacements, so a supersede-link answers 409 (core held_supersession
+ *     refuse_general_replace); `'retire'` lets it apply. GET/PATCH
+ *     /memory/workspaces/{id}/settings serve and set `review.supersession` (calls recorded in
+ *     `server.__settingsCalls`); `server.__settingsMode = 'refuse-loosen'` answers a PATCH with
+ *     403 settings_loosen_refused (a key without `admin:settings`), `'refuse-all'` answers GET
+ *     and PATCH with 403 (a key without the `teams` scopes). Unset, nothing changes for other suites.
  *
  * No express, no mocking library.
  */
@@ -416,7 +423,7 @@ export function makeServer() {
         for (const id of [oldId, newId]) {
           if (!items.has(id) || hidden.has(id)) return json(404, { detail: 'Memory item not found' });
         }
-        if (server.__linkMode === '409') return json(409, { detail: { error_code: 'decision_replace_held', decision_id: oldId } });
+        if (server.__linkMode === '409' || server.__policy === 'propose') return json(409, { detail: { error_code: 'decision_replace_held', decision_id: oldId } });
         clock += 1;
         const at = `2026-01-01T00:02:${String(clock).padStart(2, '0')}Z`;
         const old = items.get(oldId);
@@ -424,6 +431,31 @@ export function makeServer() {
         hidden.add(oldId);
         edges.push({ source_id: oldId, target_id: newId, edge_type: 'SUPERSEDED_BY', properties: { explanation: parsed?.reason ?? 'Manual supersession' } });
         return json(200, { status: 'superseded', old_item_id: oldId, new_item_id: newId, superseded_at: at });
+      }
+
+      // COMP-RECORDS-SM-APPLY-SETTING-1: workspace settings (routes/workspace_settings.py).
+      const setM = path.match(/^\/memory\/workspaces\/([^/]+)\/settings$/);
+      if (setM && (req.method === 'GET' || req.method === 'PATCH')) {
+        const wsId = decodeURIComponent(setM[1]);
+        (server.__settingsCalls ??= []).push({ method: req.method, workspace: wsId, body: parsed ?? null });
+        const mode = server.__settingsMode;
+        if (mode === 'refuse-all') return json(403, { detail: 'Insufficient scope' });
+        if (req.method === 'PATCH') {
+          const want = parsed?.stated?.review?.supersession;
+          if (mode === 'refuse-loosen' && want === 'retire' && server.__policy !== 'retire') {
+            return json(403, { detail: { code: 'settings_loosen_refused', message: 'Only a signed-in person may loosen review.supersession' } });
+          }
+          if (want !== undefined) { server.__policyStated = want; server.__policy = want ?? 'propose'; }
+          server.__settingsVersion = (server.__settingsVersion ?? 1) + 1;
+        }
+        const effective = server.__policy ?? 'retire';
+        return json(200, {
+          scope: 'workspace', scope_id: wsId, version: server.__settingsVersion ?? 1,
+          stated: { review: { supersession: server.__policyStated ?? null } },
+          effective: { review: { supersession: effective } },
+          source: { review: { supersession: server.__policyStated ? 'workspace' : 'default' } },
+          read_only: {}, knobs: {},
+        });
       }
 
       const m = path.match(/^\/memory\/(.+)$/);

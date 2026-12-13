@@ -36,7 +36,9 @@ function workspace(smartmemory) {
   writeFileSync(join(root, '.compose', 'compose.json'), JSON.stringify(cfg));
   dataDir = join(root, '.compose', 'data');
 }
-const ON = () => ({ enabled: true, records_mirror: true, baseUrl: BASE, apiKeyEnv: KEY_ENV, timeoutMs: 1500 });
+// "hold": these cases pin the link rules as they were before COMP-RECORDS-SM-APPLY-SETTING-1 (a refused
+// link stays refused, the workspace is never read); "apply" is covered in records-sm-drain.test.js.
+const ON = () => ({ enabled: true, records_mirror: true, records_mirror_replacements: 'hold', baseUrl: BASE, apiKeyEnv: KEY_ENV, timeoutMs: 1500 });
 
 async function startStub() {
   stub = makeServer();

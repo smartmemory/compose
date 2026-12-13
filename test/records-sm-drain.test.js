@@ -19,7 +19,7 @@ import express from 'express';
 
 import { makeServer } from './helpers/smartmemory-stub.js';
 import { openRecord, transitionRecord, voidRecord } from '../lib/records.js';
-import { backfillMirror, drainMirror, mirrorStatus, readOutbox } from '../lib/records-sm-mirror.js';
+import { backfillMirror, drainMirror, mirrorStatus, readMirrorState, readOutbox, resetReplacementsMemo } from '../lib/records-sm-mirror.js';
 import { run, postWriteDrain } from '../lib/records-cli.js';
 import {
   attachRecordsMirrorDrain, drainRoots, intervalMs, startRecordsMirrorDrainer, MIRROR_STATUS_ROUTE,
@@ -72,6 +72,7 @@ function historyWhileOff() {
 before(() => { process.env[KEY_ENV] = 'stub-only-key'; });
 after(() => { delete process.env[KEY_ENV]; });
 afterEach(async () => {
+  resetReplacementsMemo();
   await stopStub();
   if (root) rmSync(root, { recursive: true, force: true });
   root = null;
@@ -266,5 +267,150 @@ describe('GET /api/records/mirror/status', () => {
     assert.equal(mounted, false);
     const { status } = await get(app);
     assert.equal(status, 404);
+  });
+});
+
+
+// ── COMP-RECORDS-SM-APPLY-SETTING-1: smartmemory.records_mirror_replacements ──
+// The stub holds replacements only when told (`__policy = 'propose'`: every supersede-link 409s,
+// as core held_supersession does for a decision in a holding workspace). The first case is the
+// positive control: on 037f6ad6 the refused link is never retried, so it stays refused.
+
+const WS = 'team_stub_apply';
+const APPLY = { ...ON, workspaceId: WS }; // records_mirror_replacements absent = "apply"
+const HOLD = { ...APPLY, records_mirror_replacements: 'hold' };
+const linkCalls = (s) => s.seen.filter((r) => r.path.endsWith('/supersede-link')).length;
+const settingsCalls = (s) => s.server.__settingsCalls ?? [];
+
+/** D-1 -> D-2 -> D-3, all void but D-3, mirrored and linked while the workspace held: both refused. */
+async function chainRefusedWhileHeld(s) {
+  openRecord(dataDir, { id: 'D-1', kind: 'decision', title: 'Use A', by: BY });
+  openRecord(dataDir, { id: 'D-2', kind: 'decision', title: 'Use B', by: BY });
+  openRecord(dataDir, { id: 'D-3', kind: 'decision', title: 'Use C', by: BY });
+  voidRecord(dataDir, { id: 'D-2', why: 'C wins', by: BY, successor: 'D-3' });
+  voidRecord(dataDir, { id: 'D-1', why: 'B wins', by: BY, successor: 'D-2' });
+  s.server.__policy = 'propose';
+  const r = await drainMirror(dataDir, { warn: () => {} });
+  assert.equal(r.links.refused, 2);
+  const links = readMirrorState(dataDir).links;
+  assert.deepEqual([links['D-1'].status, links['D-2'].status], ['refused', 'refused']);
+  assert.match(links['D-1'].why, /HTTP 409/);
+}
+
+describe('replacements setting', () => {
+  test('apply (default): sets review.supersession=retire on the workspace and retries the held links once, predecessors first', async () => {
+    workspace(HOLD);
+    const s = await startStub();
+    await chainRefusedWhileHeld(s);
+    assert.equal(settingsCalls(s).length, 0, 'hold never reads or writes the workspace setting');
+    setBlock(APPLY);
+    const warns = [];
+    const r = await drainMirror(dataDir, { warn: (m) => warns.push(m) });
+    assert.deepEqual(warns, []);
+    assert.deepEqual(r.replacements, { mode: 'apply', applies: true, retried: 2 });
+    assert.equal(r.links.linked, 2);
+    const patch = settingsCalls(s).find((c) => c.method === 'PATCH');
+    assert.deepEqual({ workspace: patch.workspace, body: patch.body }, { workspace: WS, body: { stated: { review: { supersession: 'retire' } } } });
+    assert.equal(s.server.__policy, 'retire');
+    const links = readMirrorState(dataDir).links;
+    assert.deepEqual([links['D-1'], links['D-2']].map((l) => [l.status, l.retried]), [['linked', true], ['linked', true]]);
+    const [d1] = itemFor(s, 'D-1');
+    const [d2] = itemFor(s, 'D-2');
+    const [d3] = itemFor(s, 'D-3');
+    assert.deepEqual(s.edges.map((e) => [e.source_id, e.target_id]), [[d1.item_id ?? d1.id, d2.item_id ?? d2.id], [d2.item_id ?? d2.id, d3.item_id ?? d3.id]]);
+    assert.ok(s.hidden.has(d1.item_id ?? d1.id) && s.hidden.has(d2.item_id ?? d2.id));
+    const st = mirrorStatus(dataDir);
+    assert.deepEqual({ mode: st.replacements, made: st.links_made, refused: st.links_refused, retryable: st.links_retryable }, { mode: 'apply', made: 2, refused: 0, retryable: 0 });
+  });
+
+  test('apply when the workspace already applies: no PATCH, links go straight through', async () => {
+    workspace(APPLY);
+    const s = await startStub();
+    s.server.__policy = 'retire';
+    openRecord(dataDir, { id: 'D-1', kind: 'decision', title: 'a', by: BY });
+    openRecord(dataDir, { id: 'D-2', kind: 'decision', title: 'b', by: BY });
+    voidRecord(dataDir, { id: 'D-1', why: 'b', by: BY, successor: 'D-2' });
+    const r = await drainMirror(dataDir, { warn: () => {} });
+    assert.equal(r.links.linked, 1);
+    assert.deepEqual(settingsCalls(s).map((c) => c.method), ['GET']);
+  });
+
+  test('apply but the key may not loosen: one WARNING over several drains, no crash, the retry is not spent; a person setting it by hand is picked up by the probe', async () => {
+    workspace(HOLD);
+    const s = await startStub();
+    await chainRefusedWhileHeld(s);
+    setBlock(APPLY);
+    s.server.__settingsMode = 'refuse-loosen';
+    const warns = [];
+    let t = 1_000_000;
+    for (let i = 0; i < 3; i++) {
+      const r = await drainMirror(dataDir, { warn: (m) => warns.push(m), now: (t += 11 * 60 * 1000) });
+      assert.equal(r.replacements.applies, false);
+      assert.equal(r.failed, undefined);
+    }
+    assert.equal(warns.length, 1);
+    assert.match(warns[0], /could not be set to apply replacements automatically.*patchWorkspaceSettings.*403/);
+    assert.equal(s.server.__policy, 'propose');
+    assert.equal(linkCalls(s), 2 + 1, 'the two held links, then one probe of the chain head, never more');
+    const held = readMirrorState(dataDir).links;
+    assert.deepEqual([held['D-1'], held['D-2']].map((l) => [l.status, l.retried]), [['refused', undefined], ['refused', undefined]]);
+    // A workspace admin sets it in SmartMemory; this key cannot even read settings. A new process probes.
+    s.server.__policy = 'retire';
+    s.server.__settingsMode = 'refuse-all';
+    resetReplacementsMemo();
+    const r = await drainMirror(dataDir, { warn: (m) => warns.push(m), now: t });
+    assert.deepEqual(r.replacements, { mode: 'apply', applies: true, retried: 1 });
+    assert.equal(warns.length, 1);
+    const links = readMirrorState(dataDir).links;
+    assert.deepEqual([links['D-1'].status, links['D-2'].status], ['linked', 'linked']);
+  });
+
+  test('a link refused again after its one retry stays refused for good', async () => {
+    workspace(APPLY);
+    const s = await startStub();
+    openRecord(dataDir, { id: 'D-1', kind: 'decision', title: 'a', by: BY });
+    openRecord(dataDir, { id: 'D-2', kind: 'decision', title: 'b', by: BY });
+    voidRecord(dataDir, { id: 'D-1', why: 'b', by: BY, successor: 'D-2' });
+    s.server.__linkMode = '409'; // the store declines for its own reasons, setting or not
+    await drainMirror(dataDir, { warn: () => {} });
+    await drainMirror(dataDir, { warn: () => {} });
+    resetReplacementsMemo();
+    await drainMirror(dataDir, { warn: () => {} });
+    assert.equal(linkCalls(s), 2);
+    assert.deepEqual(readMirrorState(dataDir).links['D-1'], { to: 'D-2', status: 'refused', why: 'smartmemory: supersedeLink failed (HTTP 409)', retried: true });
+    assert.equal(mirrorStatus(dataDir).links_retryable, 0);
+  });
+
+  test('hold: the workspace setting is never read or written, refused links stay refused', async () => {
+    workspace(HOLD);
+    const s = await startStub();
+    await chainRefusedWhileHeld(s);
+    resetReplacementsMemo();
+    const r = await drainMirror(dataDir, { warn: () => {} });
+    assert.deepEqual(r, { enabled: true, sent: 0, skipped: 0, left: 0 });
+    assert.equal(settingsCalls(s).length, 0);
+    assert.equal(linkCalls(s), 2);
+    assert.equal(mirrorStatus(dataDir).replacements, 'hold');
+  });
+
+  test('an unknown value is "hold" with one WARNING; no workspaceId under "apply" is one WARNING and nothing set', async () => {
+    workspace({ ...APPLY, records_mirror_replacements: 'yes' });
+    const s = await startStub();
+    const warns = [];
+    await chainRefusedWhileHeld(s);
+    resetReplacementsMemo(); // a new process: its WARNING is said once more, then not again
+    await drainMirror(dataDir, { warn: (m) => warns.push(m) });
+    await drainMirror(dataDir, { warn: (m) => warns.push(m) });
+    assert.equal(warns.length, 1);
+    assert.match(warns[0], /records_mirror_replacements is "yes".*treated as "hold"/);
+    assert.equal(settingsCalls(s).length, 0);
+    resetReplacementsMemo();
+    setBlock(ON); // apply by default, but no workspaceId
+    warns.length = 0;
+    await drainMirror(dataDir, { warn: (m) => warns.push(m) });
+    await drainMirror(dataDir, { warn: (m) => warns.push(m) });
+    assert.equal(warns.length, 1);
+    assert.match(warns[0], /names no workspaceId/);
+    assert.equal(settingsCalls(s).length, 0);
   });
 });

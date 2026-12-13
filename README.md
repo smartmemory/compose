@@ -396,6 +396,19 @@ compose smartmemory sync --feature CODE  # scope the sync to one feature
 
 Dry runs report candidate counts. A sync exits nonzero if an ingest fails or the workspace quota stops it early.
 
+### Records mirror (opt-in)
+
+`"records_mirror": true` in the same block (with `enabled: true`) mirrors decision and ask records to SmartMemory, one item per record, queued while the service is down and sent by the API server every `records_mirror_interval_s` seconds (default 60). A void decision is linked to its successor through SmartMemory's supersede link. A team workspace holds such replacements for review by default and refuses the link, so a second setting says what to do about that:
+
+```json
+{ "smartmemory": { "records_mirror": true, "records_mirror_replacements": "apply" } }
+```
+
+- `"apply"` (the default): the drainer sets the target workspace (`smartmemory.workspaceId`) to apply replacements automatically (SmartMemory setting `review.supersession` = `retire`) and retries each link it refused earlier, once. This setting is workspace-wide: every "replaced" verdict in that workspace then retires the old note at once instead of waiting for a person. SmartMemory lets a key loosen it only when the key carries `admin:settings` (plus `read:teams` and `write:teams`) and was minted by a tenant admin; with any other key the drainer prints one WARNING and the links stay refused until a workspace admin sets it in SmartMemory (Workspace settings, Review, replacements: apply), after which the next check retries them.
+- `"hold"`: the workspace setting is never read or changed, and refused links stay refused.
+
+To undo `"apply"`, set `"hold"` here and set the workspace back to holding for review in SmartMemory (`review.supersession` = `propose`, or clear the override); `"hold"` alone does not change the workspace.
+
 ### Maya colleague panel (opt-in, requires the SmartMemory service stack)
 
 With the SmartMemory fluid provider configured, a `maya` block summons Maya (the SmartMemory
