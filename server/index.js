@@ -6,7 +6,7 @@ import { existsSync, statSync, readFileSync } from 'node:fs';
 import { WorkspaceRuntime } from './workspace-runtime.js';
 import { attachWorkspaceRoutes } from './workspace-routes.js';
 import { createWorkspaceMiddleware } from './workspace-middleware.js';
-import { getTargetRoot, getDataDir, ensureDataDir, loadProjectConfig, withProjectContext, COMPOSE_HOME } from './project-root.js';
+import { getTargetRoot, getStartupRoot, getDataDir, ensureDataDir, loadProjectConfig, withProjectContext, COMPOSE_HOME } from './project-root.js';
 import { resolveStratumEngine } from './stratum-client.js';
 import { probeStratumBin, resolveStratumBin } from '../lib/stratum-engine.js';
 import { createAuthStore } from './auth-store.js';
@@ -29,6 +29,7 @@ import { attachCadenceUiRoutes } from './cadence-ui-routes.js';
 import { attachWikiRoutes } from './wiki-routes.js';
 import { attachRoadmapMapRoutes } from './roadmap-map-routes.js';
 import { loopbackGuard, guardUpgrade } from './loopback-guard.js';
+import { attachRecordsMirrorDrain } from './records-mirror-drain.js';
 
 // Re-export for Boundary Map (S02) and tests
 export { resolveComposeHost, attachAgentProxy };
@@ -261,6 +262,9 @@ attachDecisionsRoutes(app, { remote: remoteMode });
 attachWikiRoutes(app, { remote: remoteMode });
 // COMP-ROADMAP-SCREEN-TWO-WAYS-1: GET /api/roadmap/map (+ /ideas), the roadmap records a level and a page at a time (loopback only).
 attachRoadmapMapRoutes(app, { remote: remoteMode, getRoot: getTargetRoot });
+// COMP-RECORDS-SM-DRAIN-1: this process holds the SmartMemory key, so it sends the records mirror queue (startup root and
+// COMPOSE_RECORDS_ROOT; each only while its own block has the mirror on). GET /api/records/mirror/status (loopback only).
+attachRecordsMirrorDrain(app, { remote: remoteMode, startupRoot: getStartupRoot() });
 
 const _distDir = path.join(COMPOSE_HOME, 'dist');
 const _distExists = () => {
