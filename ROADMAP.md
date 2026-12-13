@@ -1839,7 +1839,9 @@ OWNER DECISION D-0024 (2026-11-02, ops ledger `66c3049a018b`): the wiki moves to
 
 | # | Feature | Description | Status |
 |---|---------|-------------|--------|
-| 1 | COMP-LIVE-PLAN-EDIT-1 | Change a running work plan: the plan (a DAG of steps) is filed in Compose, and every change to a live plan is filed in Compose as a logged record: add a step, remove a step not yet started, reorder, re-point a step (brief, model, seat, environment), hold and release, stop a running step. Cadence picks the next ready step from the plan; Stratum or the land tool runs it. Owner 2026-11-29: "we should also be able to dynamically modify the process DAG as it runs if needed", then "ok so compose, no need to do more research". Compose also creates workflows on the fly and hands them to Stratum to run (owner: "this ties into dynamic workflows too though, compose should be able to create them on the fly (stratum outputs I imagine)"). Source: ops unit OPS-LIVE-EDITABLE-WORK-DAG-1. Build held under the owner's Compose hold (until the demo, bug fixes and hardening land). | PLANNED |
+| 1 | COMP-LIVE-PLAN-EDIT-1 | Change a running work plan: the plan (a DAG of steps) lives in Compose, and every change to it while it runs is a logged record: add a step, remove a step not yet started, reorder, re-point a step (brief, model, seat, environment), hold and release, stop a running step. Cadence picks the next ready step from the plan; Stratum or the land tool runs it (earlier shape decision: Compose plans, Cadence picks, Stratum runs). Today the ops coordinator chains lands and launches as shell waiters that cannot be reordered once started (ops ledger.md from line 40440, 2026-11-29). Compose already has a build DAG and ready pump (`lib/build.js`) for one feature's steps; what is new is an editable, logged plan across lands and launches. Owner 2026-11-29 (to s1-chat, verbatim, in order): "we should also be able to dynamically modify the process DAG as it runs if needed" / "should this be a cadence job in the end?  file a DAG and mods etc" / "or compose?" / "ok so compose, no need to do more research". Default by s1-chat, not owner-set: a change never lets two lands run at once, never drops a security review, never loses a step silently (a removed step stays in the log with who and why). An owner order to stop or reorder passes with his quoted words, once, logged (owner 2026-11-29, verbatim: "nothing should be able to override my kill command through you as a proxy"). Start HELD until the owner lifts the Compose hold (build work waits for the demo, bug fixes and hardening). Filing only, nothing built. Unit: smart-memory-ops units/OPS-LIVE-EDITABLE-WORK-DAG-1. Plan: docs/features/COMP-LIVE-PLAN-EDIT-1/plan.md Owner 2026-11-29 (verbatim): "this ties into dynamic workflows too though, compose should be able to create them on the fly (stratum outputs I imagine)". Compose may create a workflow on the fly and hand it to Stratum to run. | PLANNED |
+
+---
 
 ## COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24) — IN_PROGRESS
 
@@ -1885,8 +1887,34 @@ Source: smart-memory-ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row nu
 | 36 | COMP-UI-AUDIT-UX-F13-1 | UX: mobile Status says "Fleet status is not available on this host." with no next step. | PLANNED |
 | 37 | COMP-UI-AUDIT-UX-F14-1 | UX: mobile Status cards look tappable but have no actions. | PLANNED |
 
+---
+
 ## COMP-ROADMAP-SCREEN: the roadmap screen (owner order 2026-11-30) — IN_PROGRESS
 
 | # | Feature | Description | Status |
 |---|---------|-------------|--------|
 | 1 | COMP-ROADMAP-SCREEN-MAP-FINISH-1 | The map page is the roadmap screen: the list way is retired, the Map sub-tab stays; titles wrap, all drift chips show, counts are singular-aware, a flag filter and a server-side search work over the whole level, a feature row shows its roadmap file and line and a task row its unit folder with the existing local opener. OWNER PICK, verbatim: "a" (2026-11-30, to s1-chat offering Way B, the new map page, as the one carried forward; and 2026-12-01 "a" to "which one becomes the roadmap screen, and the other gets deleted: a) Map (B)"). The option wording is s1-chat's, not the owner's. Reads the test slice only: switching to the real roadmap is not built (see smart-memory-ops units/COMP-ROADMAP-SCREEN-MAP-FINISH-1/report.md). Builds on COMP-ROADMAP-SCREEN-TWO-WAYS-1 and COMP-ROADMAP-MAP-READ-1. | IN_PROGRESS |
+
+---
+
+## COMP-CONTEXT-ENGINE: Our own context engine — PLANNED
+
+| # | Feature | Description | Status |
+|---|---------|-------------|--------|
+| 1 | COMP-CONTEXT-ENGINE | **Our own context engine.** A standing index of a project's code across repos, with commit history, docs and tickets, kept current as files change and served to any agent as a retrieval tool over MCP, so a build step gets the relevant callers, types, tests and prior decisions without broad file reads. Built on SmartMemory code intelligence through the SDK and grown from STRAT-CODEGRAPH-1 to 3, which today are optional and warn-only. Filed from the 2026-12-13 competitive comparison, owner order the same day. Down the road, not scheduled. | PLANNED |
+
+---
+
+## COMP-CLOUD-AGENTS: Cloud agents with triggers — PLANNED
+
+| # | Feature | Description | Status |
+|---|---------|-------------|--------|
+| 1 | COMP-CLOUD-AGENTS | **Cloud agents with triggers.** Run a Compose lifecycle or a single step on a remote sandboxed machine with no laptop open, started by an event: a GitHub push, PR or issue, a chat message, a tracker ticket, a webhook or a schedule. Gates, postconditions and evidence receipts apply exactly as in a local build, and a gate can be answered from the mobile cockpit. Builds on COMP-DIST-EXEC (tasks across machines). Filed from the 2026-12-13 competitive comparison, owner order the same day. Down the road, not scheduled. | PLANNED |
+
+---
+
+## COMP-ENTERPRISE: Enterprise checklist — PLANNED
+
+| # | Feature | Description | Status |
+|---|---------|-------------|--------|
+| 1 | COMP-ENTERPRISE | **Enterprise checklist.** What a larger buyer asks for before a trial: single sign-on and user provisioning, roles and per-project permissions, an exportable audit trail of gates, approvals and agent actions, admin policy for agents and tools, a stated data-handling position (no training on customer data, where data lives, customer-held keys) and a SOC 2 report. Split into its own features when scheduled. Filed from the 2026-12-13 competitive comparison, owner order the same day. Down the road, not scheduled. | PLANNED |

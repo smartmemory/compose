@@ -1,0 +1,15 @@
+{
+  "code": "COMP-CLOUD-AGENTS",
+  "description": "**Cloud agents with triggers.** Run a Compose lifecycle or a single step on a remote sandboxed machine with no laptop open, started by an event: a GitHub push, PR or issue, a chat message, a tracker ticket, a webhook or a schedule. Gates, postconditions and evidence receipts apply exactly as in a local build, and a gate can be answered from the mobile cockpit. Builds on COMP-DIST-EXEC (tasks across machines). Filed from the 2026-12-13 competitive comparison, owner order the same day. Down the road, not scheduled.",
+  "status": "PLANNED",
+  "phase": "COMP-CLOUD-AGENTS: Cloud agents with triggers",
+  "created": "2026-12-13",
+  "updated": "2026-12-13",
+  "complexity": "XL",
+  "position": 1,
+  "tags": [
+    "competitive",
+    "later"
+  ],
+  "impact": "high"
+}
