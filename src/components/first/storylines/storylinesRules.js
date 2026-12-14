@@ -52,3 +52,18 @@ export function momentsOf(effort) {
   const line = effort.line?.text ?? effort.name;
   return { quiet: true, items: [{ at: effort.updatedAt ?? null, text: line, full: line, kind: effort.state === 'held' ? 'held' : effort.state === 'done' ? 'done' : 'moving', cite: effort.line?.cites?.[0] ?? null, raw: null }] };
 }
+
+/** At rest only the efforts that need a look: waiting on you, held, moving (at most SHOWN_MAX). The rest are one step away, named. */
+export const SHOWN_MAX = 6;
+const LIVE = new Set(['you', 'held', 'moving']);
+export function splitEfforts(efforts = []) {
+  const list = efforts.filter((e) => e.kind !== 'ask');
+  const live = list.filter((e) => LIVE.has(e.state));
+  return { shown: live.slice(0, SHOWN_MAX), more: [...live.slice(SHOWN_MAX), ...list.filter((e) => !LIVE.has(e.state))] };
+}
+/** "Also: A, B, C and 40 more" (N1: a count never stands without names beside it). */
+export function moreWords(more, n = 2) {
+  const names = more.slice(0, n).map((e) => e.name);
+  const rest = more.length - names.length;
+  return 'Also: ' + names.join(', ') + (rest > 0 ? ' and ' + rest + ' more' : '');
+}

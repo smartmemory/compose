@@ -9,6 +9,11 @@ export const STORYLINES_CSS = `
 .sl-beat.sl-latest { max-width: 21rem; padding: 0.55rem 0.9rem; background: hsl(var(--muted) / 0.6); }
 .sl-beat.sl-latest .sl-cap { font-size: 16px; font-weight: 600; letter-spacing: -0.01em; }
 .sl-beat.sl-ghost { background: transparent; box-shadow: inset 0 0 0 1px hsl(var(--border)); border-style: dashed; }
+.sl-vis { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 0.5rem; min-width: 0; max-width: 100%; }
+.sl-vis > * { max-width: 100%; flex-wrap: wrap; row-gap: 2px; }
+.sl-vis [data-state] { flex: none; }
+.sl-clamp1 { display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; }
+.sl-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: break-word; }
 .sl-mark { position: absolute; left: -5px; top: 50%; width: 9px; height: 9px; border-radius: 9999px; transform: translateY(-50%); }
 @keyframes sl-enter { from { opacity: 0; transform: translateX(48px); } to { opacity: 1; transform: none; } }
 .sl-enter { animation: sl-enter 600ms ease-out; }

@@ -85,12 +85,12 @@ export default function Strip({ effort }) {
   const last = items.length - 1;
   return (
     <article data-testid={'effort-' + effort.id} data-state={effort.state} onKeyDown={onKeyDown} className="border-t border-border/50 py-2">
-      <div className="grid grid-cols-[minmax(0,15rem)_minmax(0,1fr)] items-center gap-x-6 gap-y-1">
+      <div className="grid grid-cols-[minmax(0,17rem)_minmax(0,1fr)] items-center gap-x-6 gap-y-1">
         <div className="min-w-0">
-          <button type="button" aria-expanded={s.open} aria-label={(s.open ? 'Fold ' : 'Unfold ') + effort.name} onClick={toggle} className="flex items-center gap-2 text-left text-[16px] font-semibold tracking-tight text-foreground hover:text-sky-600">
-            <span aria-hidden="true" className={'h-2 w-2 shrink-0 rounded-full ' + (TONE[effort.state] ?? 'bg-muted-foreground/40')} />{effort.name}
+          <button type="button" aria-expanded={s.open} aria-label={(s.open ? 'Fold ' : 'Unfold ') + effort.name} onClick={toggle} title={effort.name} className="flex items-start gap-2 text-left text-[15px] font-semibold leading-tight tracking-tight text-foreground hover:text-sky-600">
+            <span aria-hidden="true" className={'mt-1.5 h-2 w-2 shrink-0 rounded-full ' + (TONE[effort.state] ?? 'bg-muted-foreground/40')} /><span className="sl-clamp2">{effort.name}</span>
           </button>
-          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-muted-foreground">
+          <div className="sl-vis mt-0.5 text-[11px] text-muted-foreground">
             <span>{STATE_WORDS[effort.state] ?? effort.state}</span>
             <EffortVisual vis={effort.vis} />
           </div>
@@ -107,7 +107,7 @@ export default function Strip({ effort }) {
           )}
         </div>
       </div>
-      <div className="pl-4 pt-0.5 text-[12px] text-muted-foreground">
+      <div className="sl-clamp1 pl-4 pt-0.5 text-[12px] text-muted-foreground" title={effort.line?.text ?? effort.name}>
         <Rewrite changeId={changeIdOf(ctx, 'effort:' + effort.id)}><SourceCite text={effort.line?.text ?? effort.name} cites={effort.line?.cites ?? []} /></Rewrite>
       </div>
       {s.open && (
