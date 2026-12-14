@@ -10,11 +10,11 @@ import SourceCite from '../shared/SourceCite.jsx';
 import Unfold from '../shared/Unfold.jsx';
 import WaitingOnYou from '../shared/WaitingOnYou.jsx';
 import { AlsoMoving, DoneSince, Parked } from './BriefingBands.jsx';
-import { splitEfforts } from './briefingRules.js';
+import { FIT_CLASS, splitEfforts } from './briefingRules.js';
 
 export default function BriefingTab({ data, since = null }) {
   const ctx = useEffortsContext();
-  const { lead, also } = useMemo(() => splitEfforts(data.efforts), [data.efforts]);
+  const { lead, also } = useMemo(() => splitEfforts(data.efforts, data.waiting), [data.efforts, data.waiting]);
   const byId = useMemo(() => new Map((data.efforts ?? []).map((e) => [e.id, e])), [data.efforts]);
   return (
     <div className="mx-auto max-w-[880px] space-y-7" data-testid="tab-briefing">
@@ -24,7 +24,7 @@ export default function BriefingTab({ data, since = null }) {
       <div data-line="waiting"><WaitingOnYou waiting={data.waiting} /></div>
       <section aria-label="Moving" className="space-y-1" data-testid="briefing-moving">
         {lead.length === 0 && <p className="text-[13px] text-muted-foreground" data-line="moving-none">No effort is waiting on you, held or moving in the sources right now.</p>}
-        {lead.map((e) => <div key={e.id} data-line="effort" className="-mx-2 rounded-md px-2 py-1 hover:bg-muted/40"><Unfold effort={e} /></div>)}
+        {lead.map((e) => <div key={e.id} data-line="effort" className={'-mx-2 rounded-md px-2 py-1 hover:bg-muted/40 ' + FIT_CLASS}><Unfold effort={e} /></div>)}
         <AlsoMoving efforts={also} />
       </section>
       <DoneSince done={data.done} since={data.since ?? since} byId={byId} />
