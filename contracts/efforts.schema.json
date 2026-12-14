@@ -94,8 +94,15 @@
           "$ref": "#/$defs/line"
         },
         "story": {
-          "type": "null",
-          "description": "filled by COMP-EFFORT-SUMMARIES-1"
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/story"
+            }
+          ],
+          "description": "null until a checked model pass wrote it (COMP-EFFORT-SUMMARIES-1)"
         },
         "today": {
           "type": "object",
@@ -254,6 +261,41 @@
           "items": {
             "type": "string"
           }
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
+        }
+      }
+    },
+    "summary": {
+      "enum": [
+        "model",
+        "titles"
+      ],
+      "description": "COMP-EFFORT-SUMMARIES-1: model = every shown sentence came from a model pass and passed the citation check; titles = no checked model text yet (off, over the daily cap, pending, or a sentence was dropped), so the rule-built source titles show."
+    },
+    "story": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "for",
+        "happened",
+        "blocks",
+        "who"
+      ],
+      "description": "COMP-EFFORT-SUMMARIES-1: a piece in four plain lines, each tied to its source lines; a part with no checked sentence carries the source title and cites.",
+      "properties": {
+        "for": {
+          "$ref": "#/$defs/line"
+        },
+        "happened": {
+          "$ref": "#/$defs/line"
+        },
+        "blocks": {
+          "$ref": "#/$defs/line"
+        },
+        "who": {
+          "$ref": "#/$defs/line"
         }
       }
     }
@@ -460,6 +502,9 @@
           }
         }
       }
+    },
+    "summary": {
+      "$ref": "#/$defs/summary"
     }
   }
 }

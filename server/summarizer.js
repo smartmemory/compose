@@ -65,13 +65,18 @@ JSON schema:
  * @param {object} [opts]
  * @param {string} [opts.model]       — model to use (default: catalog Claude fast tier or SUMMARIZER_MODEL env)
  * @param {string} [opts.projectRoot]
+ * @param {'json'} [opts.outputFormat] — COMP-EFFORT-SUMMARIES-1: pass `--output-format json` and resolve
+ *   `{ok, data, usage, durationMs, costUsd, why}` (usage = the CLI's own token counts) instead of the bare object;
+ *   `why` is 'missing' when the binary is not found. Without it the behaviour is unchanged.
+ * @param {string} [opts.bin] — the CLI to spawn (default `claude` on PATH)
  * @returns {Promise<object|null>}
  */
-export function summarize(prompt, { model = defaultModel(), projectRoot = getTargetRoot() } = {}) {
+export function summarize(prompt, { model = defaultModel(), projectRoot = getTargetRoot(), outputFormat = null, bin = 'claude' } = {}) {
+  if (outputFormat === 'json') return summarizeJson(prompt, { model, projectRoot, bin });
   return new Promise((resolve) => {
     const cleanEnv = cleanSpawnEnv({ COMPOSE_TARGET: projectRoot, NO_COLOR: '1' });
 
-    const proc = spawn('claude', [
+    const proc = spawn(bin, [
       '-p', prompt,
       '--model', model,
       '--max-turns', '1',
@@ -106,6 +111,32 @@ export function summarize(prompt, { model = defaultModel(), projectRoot = getTar
         console.error('[session] Summarizer JSON parse failed:', err.message, 'raw:', stdout.slice(0, 300));
         resolve(null);
       }
+    });
+  });
+}
+
+function summarizeJson(prompt, { model, projectRoot, bin }) {
+  const started = Date.now();
+  return new Promise((resolve) => {
+    let proc;
+    const fail = (why) => resolve({ ok: false, data: null, usage: null, durationMs: Date.now() - started, costUsd: null, why });
+    try {
+      proc = spawn(bin, ['-p', prompt, '--model', model, '--max-turns', '1', '--output-format', 'json'], {
+        cwd: projectRoot, env: cleanSpawnEnv({ COMPOSE_TARGET: projectRoot, NO_COLOR: '1' }), stdio: ['ignore', 'pipe', 'pipe'],
+      });
+    } catch (err) { fail(err.code === 'ENOENT' ? 'missing' : 'spawn failed: ' + err.message); return; }
+    let stdout = ''; let stderr = '';
+    proc.stdout.on('data', (c) => { stdout += c.toString(); });
+    proc.stderr.on('data', (c) => { stderr += c.toString(); });
+    proc.on('error', (err) => fail(err.code === 'ENOENT' ? 'missing' : 'spawn error: ' + err.message));
+    proc.on('close', (code) => {
+      if (code !== 0) { fail('exit ' + code + ': ' + stderr.slice(0, 200)); return; }
+      let env;
+      try { env = JSON.parse(stdout.trim()); } catch (err) { fail('CLI envelope not JSON: ' + err.message); return; }
+      const base = { usage: env.usage ?? null, durationMs: env.duration_ms ?? (Date.now() - started), costUsd: env.total_cost_usd ?? null };
+      if (env.is_error) { resolve({ ok: false, data: null, ...base, why: 'CLI error: ' + String(env.result ?? env.subtype).slice(0, 200) }); return; }
+      try { resolve({ ok: true, data: extractJSON(String(env.result ?? '')), ...base, why: null }); }
+      catch (err) { resolve({ ok: false, data: null, ...base, why: 'model output not JSON: ' + err.message }); }
     });
   });
 }
