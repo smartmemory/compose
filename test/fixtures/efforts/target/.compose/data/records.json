@@ -1,0 +1,42 @@
+{
+ "version": 1,
+ "next_seq": 3,
+ "records": [
+  {
+   "id": "desk-card-order-fixture",
+   "kind": "ask",
+   "state": "open",
+   "title": "duplicate of the queue row: the queue row wins",
+   "text": "",
+   "keys": {},
+   "transitions": [
+    {
+     "from": null,
+     "to": "open",
+     "at": "2026-12-13T10:00:00.000Z",
+     "by": "fixture",
+     "why": "opened"
+    }
+   ]
+  },
+  {
+   "id": "DEMO-NEXT-DEMO-DATE",
+   "kind": "ask",
+   "state": "open",
+   "title": "The next demo's date and audience.",
+   "text": "The next demo's date and audience.",
+   "keys": {
+    "topic": "demo"
+   },
+   "transitions": [
+    {
+     "from": null,
+     "to": "open",
+     "at": "2026-12-13T05:20:21.941Z",
+     "by": "fixture",
+     "why": "opened"
+    }
+   ]
+  }
+ ]
+}
