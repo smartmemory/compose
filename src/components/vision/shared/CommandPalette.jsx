@@ -23,6 +23,7 @@
  *   onBackTo:     () => void
  * }
  */
+import { FIRST_TAB_KEYS, FIRST_TAB_LABELS } from '../../../../lib/view-keys.js';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Search, ShieldCheck, AlertTriangle, Activity, ArrowLeft, Map as MapIcon, Package } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
@@ -53,7 +54,7 @@ export function matchUnits(units, q, cap = UNITS_CAP) {
   return all.map((u, i) => [u, i]).sort(([a, i], [b, j]) => rank(a) - rank(b) || i - j).slice(0, cap).map(([u]) => u);
 }
 
-export default function CommandPalette({ open, onClose, onSelectItem, onSelectGate, onSelectSession, onSelectRoadmapNode, onSelectUnit, backTo = null, onBackTo }) {
+export default function CommandPalette({ open, onClose, onSelectItem, onSelectGate, onSelectSession, onSelectRoadmapNode, onSelectUnit, backTo = null, onBackTo, onOverview }) {
   const { items, gates, sessions } = useVisionStore(useShallow(s => ({ items: s.items, gates: s.gates, sessions: s.sessions })));
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -74,6 +75,11 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
   const results = useMemo(() => {
     if (!open) return [];
 
+    // COMP-TABS-ROOMS-1: the first screen's tabs and the rooms sheet are one keystroke away.
+    const overviewRows = onOverview ? [
+      ...FIRST_TAB_KEYS.map((k) => ({ type: 'overview', id: 'overview-' + k, tab: k, label: 'Overview: ' + FIRST_TAB_LABELS[k], sub: null })),
+      { type: 'overview', id: 'overview-rooms', tab: null, label: 'All rooms', sub: null },
+    ] : [];
     const backRows = backTo ? [{ type: 'back', id: `back-${backTo.view}`, label: backTo.label, sub: null }] : [];
 
     if (!query.trim()) {
@@ -92,12 +98,14 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
 
       return [
         ...backRows,
+        ...overviewRows,
         ...(pendingGates.length ? [{ type: 'section', label: 'Pending Gates' }] : []),
         ...pendingGates,
       ];
     }
 
     const q = query.toLowerCase();
+    const matchedOverview = overviewRows.filter((o) => o.label.toLowerCase().includes(q));
 
     // Items: match title, featureCode, description — cap 5
     const matchedItems = items
@@ -170,6 +178,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
     }));
 
     return [
+      ...matchedOverview,
       ...(matchedItems.length ? [{ type: 'section', label: 'Items' }] : []),
       ...matchedItems,
       ...(matchedGates.length ? [{ type: 'section', label: 'Gates' }] : []),
@@ -182,7 +191,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
       ...(matchedUnits.length ? [{ type: 'section', label: 'Units' }] : []),
       ...matchedUnits,
     ];
-  }, [open, query, items, gates, sessions, backTo, find, unitIndex]);
+  }, [open, query, items, gates, sessions, backTo, find, unitIndex, onOverview]);
 
   // Selectable results (filter out section headers)
   const selectables = results.filter(r => r.type !== 'section');
@@ -195,9 +204,10 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
       else onClose();
     }
     else if (result.type === 'back') onBackTo?.();
+    else if (result.type === 'overview') onOverview?.(result.tab);
     else if (result.type === 'roadmap') onSelectRoadmapNode?.(result.match);
     else if (result.type === 'unit') onSelectUnit?.(result.unitId);
-  }, [onSelectGate, onSelectItem, onSelectSession, onBackTo, onClose, onSelectRoadmapNode, onSelectUnit]);
+  }, [onSelectGate, onSelectItem, onSelectSession, onBackTo, onOverview, onClose, onSelectRoadmapNode, onSelectUnit]);
 
   const handleKeyDown = useCallback((e) => {
     if (e.key === 'Escape') { onClose(); return; }
@@ -275,6 +285,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
                 {/* Icon */}
                 {result.type === 'gate' && <ShieldCheck className="h-4 w-4 text-amber-400 shrink-0" />}
                 {result.type === 'item' && <AlertTriangle className="h-4 w-4 text-muted-foreground/60 shrink-0" />}
+                {result.type === 'overview' && <MapIcon className="h-4 w-4 text-sky-400 shrink-0" />}
                 {result.type === 'back' && <ArrowLeft className="h-4 w-4 text-muted-foreground/60 shrink-0" />}
                 {result.type === 'session' && <Activity className="h-4 w-4 text-blue-400 shrink-0" />}
                 {result.type === 'roadmap' && <MapIcon className="h-4 w-4 text-sky-400 shrink-0" />}

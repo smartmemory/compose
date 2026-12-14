@@ -57,7 +57,7 @@ describe('App: a refused doc request says why', () => {
     expect(window.location.search).toContain('view=tree');
   }, 30000);
 
-  it('M1: availability pending, double-click, then the check settles to no: ends on Day with the notice visible', async () => {
+  it('M1: availability pending, double-click, then the check settles to no: ends on the first screen with the notice visible', async () => {
     mockFetch('pending');
     const { container } = await renderApp('?view=tree');
     await waitFor(() => expect(row(container)).toBeTruthy());
@@ -65,7 +65,7 @@ describe('App: a refused doc request says why', () => {
     fireEvent.doubleClick(row(container));
     expect(screen.queryByText(MSG)).toBeNull(); // still being checked: not yet "unavailable"
     await act(async () => { settleWiki({ available: false }); });
-    expect(await screen.findByTestId('day-view')).toBeTruthy();
+    expect(await screen.findByTestId('first-screen')).toBeTruthy();
     expect(await screen.findByText(MSG)).toBeTruthy();
   }, 30000);
 });

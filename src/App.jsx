@@ -7,6 +7,7 @@ import ProjectSwitchPopover from './components/ProjectSwitchPopover.jsx';
 import ViewTabs, { ViewSubTabs, ProjectSubTabs, RoomBreadcrumb, RoomPaneSwitcher } from './components/cockpit/ViewTabs.jsx';
 import DayView from './components/ribbon/DayView.jsx';
 import FirstScreen from './components/first/FirstScreen.jsx';
+import AllRooms from './components/first/AllRooms.jsx';
 import { parseHash as parseRibbonHash, isRibbonHash } from './components/ribbon/rangeLogic.js';
 import { parseUrl, buildUrl, sameUrlState } from '../lib/url-state.js';
 import { itemTrack } from './lib/itemTrack.js';
@@ -51,7 +52,7 @@ import {
 } from './components/cockpit/contextPanelState.js';
 
 // Vision surface — views, sidebar, modals, store
-import { VIEW_KEYS, viewTrailLabel, isViewKey, canonicalView, locateView, reachableViews, resolveStoredView, resolveDefaultView, viewFromQuery, migrateNavState, LEGACY_NAV_STORAGE_KEYS, hasRibbonHash, escapeTarget } from '../lib/view-keys.js';
+import { FIRST_TAB_STORAGE, FIRST_TAB_EVENT, VIEW_KEYS, viewTrailLabel, isViewKey, canonicalView, locateView, reachableViews, resolveStoredView, resolveDefaultView, viewFromQuery, migrateNavState, LEGACY_NAV_STORAGE_KEYS, hasRibbonHash, escapeTarget } from '../lib/view-keys.js';
 import { NavigationContext } from './lib/navigation.jsx';
 import { VisionChangesContext } from './components/vision/VisionChangesContext.js';
 import { useVisionStore } from './components/vision/useVisionStore.js';
@@ -659,6 +660,7 @@ function AppInner() {
   }, []);
 
   const [paletteOpen, setPaletteOpen] = useState(false);
+  const [allRoomsOpen, setAllRoomsOpen] = useState(false);
   // COMP-COCKPIT-RULE-DEFAULT-1: the view another tab last left open, read when ⌘K opens (localStorage is shared, so it is live).
   const [backTo, setBackTo] = useState(null);
   useEffect(() => {
@@ -1434,7 +1436,18 @@ function AppInner() {
             Compose
           </span>
 
+          {/* COMP-TABS-ROOMS-1: on the first screen the bar is the wordmark, search, "All rooms" and the New / Display menus; inside a room, a way back to Overview */}
+          {activeView === 'first' && (
+            <div className="flex-1 min-w-0 h-full flex items-center gap-2" data-testid="first-bar">
+              <button type="button" data-testid="first-search" className="rounded border border-border px-2 py-0.5 text-[12px] text-muted-foreground hover:text-foreground" onClick={() => setPaletteOpen(v => !v)}>Search ⌘K</button>
+              <button type="button" data-testid="first-all-rooms" className="rounded px-2 py-0.5 text-[12px] font-medium hover:bg-muted" onClick={() => setAllRoomsOpen(true)}>All rooms</button>
+            </div>
+          )}
+          {activeView !== 'first' && (
+            <button type="button" data-testid="back-to-overview" title="Back to the first screen (Esc)" className="shrink-0 rounded px-2 py-0.5 text-[12px] text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => handleViewChange('first')}>← Overview</button>
+          )}
           {/* View tabs — centred in the header */}
+          {activeView !== 'first' && (
           <div className={`flex-1 min-w-0 h-full flex items-center${phoneHeader ? ' overflow-x-auto overflow-y-hidden' : ''}`} data-testid="header-tabs">
             <ViewTabs
               activeView={activeView}
@@ -1451,6 +1464,7 @@ function AppInner() {
               }}
             />
           </div>
+          )}
 
           {/* Controls: the inline cluster, or one ⋯ menu on a phone (COMP-COCKPIT-PHONE-HEADER-1) */}
           <HeaderControls
@@ -1476,6 +1490,7 @@ function AppInner() {
         {/* COMP-COCKPIT-WHAT-LINE-1: the counters chip and the agent pill sit in their own thin row under the tabs. With every
             word showing (no `2xl:inline` drop) they need ~500 px, and the tab row has ~220 px left beside its controls at 1440
             (measured 2026-10-31: in the same row the pill painted over REVIEW, FLEET, LIBRARY and the ⌘K hint). */}
+        {activeView !== 'first' && (
         <div
           data-testid="header-status-strip"
           className="h-6 flex items-center justify-end gap-4 px-3 shrink-0"
@@ -1485,6 +1500,7 @@ function AppInner() {
           <AgentStatusPill />
           <NotifyChip onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={activeView === 'day'} />
         </div>
+        )}
         <SecurityBanner onOpenFleet={handleOpenFleet} />
         </PanelErrorBoundary>
         <RoomBreadcrumb activeView={activeView} availability={availability} projectName={projectName} lastByRoom={lastByRoom.current} onViewChange={handleViewChange} />
@@ -1784,6 +1800,21 @@ function AppInner() {
           onSelectUnit={(id) => { openUnit(id); setPaletteOpen(false); }}
           backTo={backTo}
           onBackTo={() => { handleViewChange(backTo.view); setPaletteOpen(false); }}
+          onOverview={(tab) => {
+            setPaletteOpen(false);
+            if (!tab) { setAllRoomsOpen(true); return; }
+            try { localStorage.setItem(FIRST_TAB_STORAGE, tab); } catch { console.warn('[first] WARNING the tab choice could not be saved'); }
+            handleViewChange('first');
+            window.dispatchEvent(new CustomEvent(FIRST_TAB_EVENT, { detail: { tab } }));
+          }}
+        />
+        <AllRooms
+          open={allRoomsOpen}
+          onClose={() => setAllRoomsOpen(false)}
+          onViewChange={handleViewChange}
+          availability={availability}
+          lastByRoom={lastByRoom.current}
+          alerts={<><AgentStatusPill /><NotifyChip onOpenFleet={(...x) => { setAllRoomsOpen(false); handleOpenFleet(...x); }} onNavigate={(...x) => { setAllRoomsOpen(false); handleViewChange(...x); }} dayActive={false} /></>}
         />
         </PanelErrorBoundary>
 

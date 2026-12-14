@@ -22,16 +22,16 @@ describe('VIEW_KEYS', () => {
     assert.deepEqual([...cases].sort(), [...VIEW_KEYS].sort());
     assert.deepEqual(Object.keys(VIEW_LABELS).sort(), [...VIEW_KEYS].sort());
     assert.equal(new Set(VIEW_KEYS).size, VIEW_KEYS.length);
-    assert.equal(DEFAULT_VIEW, 'day');
+    assert.equal(DEFAULT_VIEW, 'first');
   });
 });
 
 describe('resolveStoredView (load: keep what is known on load)', () => {
   const rows = [
-    { name: 'fresh storage', stored: null, avail: {}, view: 'day', from: null },
-    { name: 'empty string', stored: '', avail: {}, view: 'day', from: null },
-    { name: 'invalid key', stored: 'roadmap', avail: {}, view: 'day', from: 'roadmap' },
-    { name: 'garbage', stored: '<x>', avail: {}, view: 'day', from: '<x>' },
+    { name: 'fresh storage', stored: null, avail: {}, view: 'first', from: null },
+    { name: 'empty string', stored: '', avail: {}, view: 'first', from: null },
+    { name: 'invalid key', stored: 'roadmap', avail: {}, view: 'first', from: 'roadmap' },
+    { name: 'garbage', stored: '<x>', avail: {}, view: 'first', from: '<x>' },
     { name: 'plain key, no availability data', stored: 'graph', avail: {}, view: 'graph', from: null },
     { name: 'hidden key kept', stored: 'qa-scope', avail: {}, view: 'qa-scope', from: null },
     { name: 'retired gates goes to Day, no fallback warning (COMP-UI-GATES-IN-DRAWER-1)', stored: 'gates', avail: {}, view: 'day', from: null },
@@ -39,8 +39,8 @@ describe('resolveStoredView (load: keep what is known on load)', () => {
     { name: 'ops explicitly unknown', stored: 'ops', avail: { ops: 'unknown' }, view: 'ops', from: null },
     { name: 'stratum unknown', stored: 'stratum', avail: { stratum: 'unknown' }, view: 'stratum', from: null },
     { name: 'unknown then yes', stored: 'cadence', avail: { cadence: 'yes' }, view: 'cadence', from: null },
-    { name: 'unknown then no: ops', stored: 'ops', avail: { ops: 'no' }, view: 'day', from: 'ops' },
-    { name: 'unknown then no: wiki', stored: 'wiki', avail: { wiki: 'no' }, view: 'day', from: 'wiki' },
+    { name: 'unknown then no: ops', stored: 'ops', avail: { ops: 'no' }, view: 'first', from: 'ops' },
+    { name: 'unknown then no: wiki', stored: 'wiki', avail: { wiki: 'no' }, view: 'first', from: 'wiki' },
     { name: 'usage has no predicate', stored: 'usage', avail: { ops: 'no', wiki: 'no' }, view: 'usage', from: null },
     { name: 'other package absent does not matter', stored: 'graph', avail: { ops: 'no' }, view: 'graph', from: null },
   ];
@@ -78,16 +78,16 @@ describe('reachableViews + resolveDefaultView', () => {
     for (const r of rows) assert.deepEqual(reachableViews(r.tabs, r.avail), r.expect, r.name);
   });
 
-  test('defaultView lands only if reachable by clicks, else Day', () => {
+  test('defaultView lands only if reachable by clicks, else the first screen', () => {
     const tabs = VIEW_KEYS; // slice 2: every key is reachable by clicks (rooms)
     const rows = [
-      { name: 'none', dv: undefined, avail: {}, view: 'day', from: null },
+      { name: 'none', dv: undefined, avail: {}, view: 'first', from: null },
       { name: 'graph (a pick that stays)', dv: 'graph', avail: {}, view: 'graph', from: null },
       { name: 'retired docs key lands on the wiki', dv: 'docs', avail: {}, view: 'wiki', from: null },
       { name: 'a view in a room (was hidden before rooms)', dv: 'pipeline', avail: {}, view: 'pipeline', from: null },
-      { name: 'invalid', dv: 'roadmap', avail: {}, view: 'day', from: 'roadmap' },
+      { name: 'invalid', dv: 'roadmap', avail: {}, view: 'first', from: 'roadmap' },
       { name: 'package tab, still unknown', dv: 'stratum', avail: { stratum: 'unknown' }, view: 'stratum', from: null },
-      { name: 'package tab, absent', dv: 'ops', avail: { ops: 'no' }, view: 'day', from: 'ops' },
+      { name: 'package tab, absent', dv: 'ops', avail: { ops: 'no' }, view: 'first', from: 'ops' },
     ];
     for (const r of rows) assert.deepEqual(resolveDefaultView(r.dv, tabs, r.avail), { view: r.view, fellBackFrom: r.from }, r.name);
   });
@@ -119,7 +119,7 @@ describe('first view key (COMP-EFFORTS-UNFOLD-1)', () => {
       { name: 'query', got: viewFromQuery('?view=first'), want: 'first' },
       { name: 'highlights Day, no room of its own yet', got: locateView('first'), want: { top: 'day', sub: null } },
       { name: 'trail label', got: viewTrailLabel('first'), want: 'Overview' },
-      { name: 'default view unchanged', got: DEFAULT_VIEW, want: 'day' },
+      { name: 'default view is the first screen (COMP-TABS-ROOMS-1)', got: DEFAULT_VIEW, want: 'first' },
       { name: 'Day room unchanged', got: ROOMS[0], want: { key: 'day', label: 'Day', views: ['day'] } },
       { name: 'a stored first survives', got: resolveStoredView('first', {}).view, want: 'first' },
     ];
@@ -143,7 +143,7 @@ describe('Day front page (COMP-COCKPIT-RIBBON-TOP-1)', () => {
     const rows = [
       { name: 'day is a view key', got: VIEW_KEYS.includes('day'), want: true },
       { name: 'day has a label', got: VIEW_LABELS.day, want: 'Day' },
-      { name: 'default view', got: DEFAULT_VIEW, want: 'day' },
+      { name: 'default view (the first screen, COMP-TABS-ROOMS-1)', got: DEFAULT_VIEW, want: 'first' },
       { name: 'first room', got: ROOMS[0], want: { key: 'day', label: 'Day', views: ['day'] } },
       { name: 'day is located in its own room', got: locateView('day'), want: { top: 'day', sub: null } },
       { name: 'project rooms', got: PROJECT_ROOMS, want: ['home', 'ideas', 'roadmap', 'build', 'review'] },
@@ -154,12 +154,15 @@ describe('Day front page (COMP-COCKPIT-RIBBON-TOP-1)', () => {
       { name: 'an unrelated hash', got: hasRibbonHash('#section', parseHash), want: false },
       { name: 'no hash', got: hasRibbonHash('', parseHash), want: false },
       { name: 'no parser given', got: hasRibbonHash(good), want: false },
-      { name: 'Esc from Project home', got: escapeTarget('dashboard'), want: 'day' },
-      { name: 'Esc from Roadmap top level (the Map, COMP-USABILITY-S2)', got: escapeTarget('roadmap-map'), want: 'day' },
+      { name: 'Esc from Project home', got: escapeTarget('dashboard'), want: 'first' },
+      { name: 'Esc from Roadmap top level (the Map, COMP-USABILITY-S2)', got: escapeTarget('roadmap-map'), want: 'first' },
       { name: 'Esc from Roadmap Graph (now a sub-tab past the first)', got: escapeTarget('graph'), want: null },
       { name: 'Esc from a Roadmap sub-tab past the first', got: escapeTarget('tree'), want: null },
-      { name: 'Esc from Fleet', got: escapeTarget('process'), want: null },
-      { name: 'Esc from Day', got: escapeTarget('day'), want: null },
+      { name: 'Esc from Fleet top level goes to the first screen (COMP-TABS-ROOMS-1)', got: escapeTarget('process'), want: 'first' },
+      { name: 'Esc from Fleet sub-tab past the first stays', got: escapeTarget('cadence'), want: null },
+      { name: 'Esc from Settings', got: escapeTarget('settings'), want: 'first' },
+      { name: 'Esc from the first screen itself', got: escapeTarget('first'), want: null },
+      { name: 'Esc from Day goes to the first screen (COMP-TABS-ROOMS-1)', got: escapeTarget('day'), want: 'first' },
       { name: 'top row order (PROJECTS-TAB-1)', got: TOP_TABS, want: ['day', 'projects', 'fleet', 'library'] },
       { name: 'a project leaf sits under Projects with its room', got: locateView('dashboard'), want: { top: 'projects', room: 'home', sub: null } },
       { name: 'a multi-view project room carries the sub key', got: locateView('validate'), want: { top: 'projects', room: 'review', sub: 'validate' } },

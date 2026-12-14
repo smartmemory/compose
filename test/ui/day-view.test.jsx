@@ -39,7 +39,7 @@ describe('Day front page (COMP-COCKPIT-RIBBON-TOP-1)', () => {
     stubFetch(); // the vision store fetches on import
     const { default: App } = await import('../../src/App.jsx');
     const rows = [
-      { name: 'bare root', url: '/', want: 'day-view' },
+      { name: 'bare root opens the first screen (COMP-TABS-ROOMS-1)', url: '/', want: 'first-screen' },
       { name: '?view=dashboard opens Project home', url: '/?view=dashboard', want: 'home' },
       { name: 'a valid ribbon hash opens Day', url: `/${PAST}`, want: 'day-view' },
       { name: '?view=process with a ribbon hash opens Process', url: `/?view=process${PAST}`, want: 'sub-tab-process', selected: true },
@@ -72,12 +72,13 @@ describe('Day front page (COMP-COCKPIT-RIBBON-TOP-1)', () => {
     for (const r of rows) expect(r.got, r.name).toEqual(r.want);
     fireEvent.click(screen.getByTestId('sub-tab-ideas'));
     await waitFor(() => expect(screen.getByTestId('crumb-room').textContent).toBe('Ideas'));
-    // Esc from a project room's top level goes back to Day; a second Esc on Day does nothing.
+    // Esc from a project room's top level goes back to the first screen (COMP-TABS-ROOMS-1); the breadcrumb is gone there.
     await act(async () => { fireEvent.keyDown(document.body, { key: 'Escape' }); });
-    await screen.findByTestId('day-view');
+    await screen.findByTestId('first-screen');
     expect(screen.queryByTestId('room-breadcrumb')).toBeNull();
-    // The Projects tab re-opens the last project room, and the breadcrumb's Day part is a way back too.
-    fireEvent.click(screen.getByTestId('room-tab-projects'));
+    // The All rooms sheet re-opens Ideas, and the breadcrumb's Day part is a way back too.
+    fireEvent.click(screen.getByTestId('first-all-rooms'));
+    fireEvent.click(await screen.findByTestId('all-rooms-ideas'));
     await waitFor(() => expect(screen.getByTestId('crumb-room').textContent).toBe('Ideas'));
     fireEvent.click(screen.getByTestId('crumb-day'));
     await screen.findByTestId('day-view');

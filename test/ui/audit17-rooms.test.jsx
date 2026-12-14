@@ -213,13 +213,45 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
   });
   afterEach(() => { vi.restoreAllMocks(); window.history.pushState({}, '', '/'); });
 
-  it('fresh load: Day is highlighted, no sub-row, the rooms and the gear', async () => {
+  it('fresh load: the first screen with the wordmark, search and All rooms, and no room tabs', async () => {
     mockFetch();
     await renderApp();
+    expect(await screen.findByTestId('first-screen')).toBeTruthy();
+    expect(screen.getByTestId('first-search')).toBeTruthy();
+    expect(screen.getByTestId('first-all-rooms')).toBeTruthy();
+    expect(screen.queryByTestId('room-tab-day')).toBeNull();
+    expect(screen.getByTestId('new-menu-trigger')).toBeTruthy();
+    expect(screen.getByTestId('display-menu-trigger')).toBeTruthy();
+  }, 30000);
+
+  it('All rooms opens a room in one step; the room keeps its tabs, the gear and a way back to Overview; Esc returns', async () => {
+    mockFetch();
+    await renderApp();
+    await screen.findByTestId('first-screen');
+    fireEvent.click(screen.getByTestId('first-all-rooms'));
+    fireEvent.click(await screen.findByTestId('all-rooms-day'));
     expect(await screen.findByTestId('day-view')).toBeTruthy();
     expect(selectedIds()).toEqual(['room-tab-day']);
     expect(screen.queryByTestId('sub-tabs')).toBeNull();
     expect(screen.getByTestId('room-tab-settings')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('back-to-overview'));
+    expect(await screen.findByTestId('first-screen')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('first-all-rooms'));
+    fireEvent.click(await screen.findByTestId('all-rooms-day'));
+    await screen.findByTestId('day-view');
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(await screen.findByTestId('first-screen')).toBeTruthy();
+  }, 30000);
+
+  it('Cmd-K offers Overview: Briefing / Map / Storylines and All rooms', async () => {
+    mockFetch();
+    await renderApp();
+    await screen.findByTestId('first-screen');
+    await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true })); });
+    for (const l of ['Overview: Briefing', 'Overview: Map', 'Overview: Storylines']) expect(await screen.findByText(l)).toBeTruthy();
+    expect((await screen.findAllByText('All rooms')).length).toBeGreaterThanOrEqual(2); // the header button and the palette row
+    fireEvent.click(screen.getByText('Overview: Storylines'));
+    await waitFor(() => expect(screen.getByRole('tab', { name: 'Storylines' }).getAttribute('aria-selected')).toBe('true'));
   }, 30000);
 
   it('deep links: ?view=process opens Fleet > Process and ?view=design opens Build > Design (one row table)', async () => {
@@ -268,6 +300,7 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
 
   it('clicking a room and a sub-tab navigates and re-opens the room on its last view', async () => {
     mockFetch();
+    window.history.pushState({}, '', '/?view=day'); // COMP-TABS-ROOMS-1: Day is no longer the landing room
     await renderApp();
     await screen.findByTestId('day-view');
     fireEvent.click(screen.getByTestId('room-tab-projects'));
@@ -289,6 +322,7 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
       { id: 's1', status: 'active', featureCode: 'TEST-SESSION', summary: 'Palette audit target' },
       { id: 's2', status: 'completed', featureCode: 'TEST-OTHER', summary: 'Another session' },
     ] });
+    window.history.pushState({}, '', '/?view=day'); // COMP-TABS-ROOMS-1: Day is no longer the landing room
     await renderApp();
     await screen.findByTestId('day-view');
     fireEvent.keyDown(window, { key: 'k', ctrlKey: true });
@@ -322,6 +356,7 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     localStorage.setItem('compose:focusedFeature', 'FEAT-1');
     mockFetch();
     const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
+    window.history.pushState({}, '', '/?view=day'); // COMP-TABS-ROOMS-1: Day is no longer the landing room
     await renderApp();
     await act(async () => { useVisionStore.setState({ items: [{ id: 'f1', type: 'feature', title: 'One', status: 'planned', featureCode: 'FEAT-1' }] }); });
     expect((await screen.findByTestId('focus-chip')).textContent).toMatch(/Feature: FEAT-1/);
@@ -334,6 +369,7 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     localStorage.setItem('compose:focusedFeature', 'GONE-9');
     mockFetch();
     const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
+    window.history.pushState({}, '', '/?view=day'); // COMP-TABS-ROOMS-1: Day is no longer the landing room
     await renderApp();
     expect(screen.getByTestId('focus-chip').textContent).toMatch(/GONE-9/); // kept until items can be judged
     await act(async () => { useVisionStore.setState({ items: [{ id: 'f1', type: 'feature', title: 'One', status: 'planned', featureCode: 'FEAT-1' }] }); });
