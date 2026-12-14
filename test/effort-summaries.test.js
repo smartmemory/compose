@@ -74,6 +74,11 @@ test('checker: a number, time, number word, unit id or path that no cited line h
   assert.match(sentenceProblem({ text: 'Release 2.0.29 shipped core.', src: [1] }, numbers), /number "2.0.29"/);
   assert.match(sentenceProblem({ text: 'The build started at 14:05.', src: [2] }, numbers), /number "14:05"/);
   assert.match(sentenceProblem({ text: 'Five repos are left.', src: [1] }, numbers), /number "Five"/);
+  const ids = new Map([[1, { cite: 'wave:W#a', text: 'DEMO-3 done at a3f9c1d; step 3b waits' }]]);
+  assert.match(sentenceProblem({ text: 'Three pieces are done.', src: [1] }, ids), /number "Three"/, 'a 3 inside an id or sha is no source for "three"');
+  assert.match(sentenceProblem({ text: 'It took 3 tries.', src: [1] }, ids), /number "3"/);
+  assert.equal(sentenceProblem({ text: 'It is done at a3f9c1d.', src: [1] }, ids), null);
+  assert.equal(checkEffort({ numbers, pieceKeys: new Map() }, { line: [{ text: '', src: [] }] }).dropped.length, 0, 'an empty sentence is not written, not dropped');
   assert.match(sentenceProblem({ text: 'COMP-EFFORT-SUMMARIES-1 is in build.', src: [2] }, numbers), /unit id/);
   assert.match(sentenceProblem({ text: 'It changed lib/efforts.js today.', src: [2] }, numbers), /file path/);
   const kept = checkEffort({ numbers, pieceKeys: new Map() }, { line: [{ text: 'Release 2.0.28 shipped core.', src: [1] }, { text: 'It took 9 hours.', src: [1] }] });
