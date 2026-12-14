@@ -1,0 +1,465 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "compose/contracts/efforts.schema.json",
+  "title": "Efforts (COMP-EFFORTS-MODEL-1): GET /api/efforts",
+  "description": "What is being worked on, by name, from the records already kept (wave files, Stratum runs, wave claims, report VERDICT lines, ledger records, the owner queue, the work map, seats). Every line names a thing; no edge or state is guessed from free text. A source that failed is named in `sources` with why, never shown as 0 or an empty list.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "asOf",
+    "since",
+    "sources",
+    "opening",
+    "waiting",
+    "efforts",
+    "edges",
+    "done",
+    "doneNote",
+    "parked",
+    "seats"
+  ],
+  "$defs": {
+    "cite": {
+      "type": "string",
+      "pattern": "^(ledger:\\d{4}-\\d{2}-\\d{2}:[A-Za-z0-9]+|verdict:[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9._-]+\\.md:\\d+|wave:[A-Za-z0-9][A-Za-z0-9._-]*#[A-Za-z0-9_-]+|ask:[^\\s]+|seat:[^\\s]+|map:[A-Za-z0-9]+)$"
+    },
+    "line": {
+      "type": "object",
+      "required": [
+        "text",
+        "cites"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "text": {
+          "type": "string",
+          "minLength": 1
+        },
+        "cites": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/cite"
+          }
+        }
+      }
+    },
+    "state": {
+      "enum": [
+        "you",
+        "held",
+        "moving",
+        "next",
+        "wait",
+        "done"
+      ]
+    },
+    "source": {
+      "type": "object",
+      "required": [
+        "ok"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "type": "boolean"
+        },
+        "why": {
+          "type": "string"
+        }
+      }
+    },
+    "piece": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "name",
+        "state",
+        "line",
+        "story",
+        "today"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "$ref": "#/$defs/state"
+        },
+        "line": {
+          "$ref": "#/$defs/line"
+        },
+        "story": {
+          "type": "null",
+          "description": "filled by COMP-EFFORT-SUMMARIES-1"
+        },
+        "today": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "unit"
+          ],
+          "properties": {
+            "unit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        }
+      }
+    },
+    "effort": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "kind",
+        "name",
+        "state",
+        "line",
+        "vis",
+        "beats",
+        "next",
+        "pieces",
+        "updatedAt"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "wave",
+            "release",
+            "block",
+            "ask"
+          ]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "state": {
+          "$ref": "#/$defs/state"
+        },
+        "line": {
+          "$ref": "#/$defs/line"
+        },
+        "vis": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "kind"
+          ],
+          "properties": {
+            "kind": {
+              "enum": [
+                "chain",
+                "pips",
+                "steps",
+                "full"
+              ]
+            },
+            "nodes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "required": [
+                  "id",
+                  "state"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "string"
+                  },
+                  "state": {
+                    "$ref": "#/$defs/state"
+                  }
+                }
+              }
+            },
+            "total": {
+              "type": "integer"
+            },
+            "done": {
+              "type": "integer"
+            },
+            "running": {
+              "type": "integer"
+            },
+            "ready": {
+              "type": "integer"
+            }
+          }
+        },
+        "beats": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "at",
+              "text",
+              "kind",
+              "cite"
+            ],
+            "properties": {
+              "at": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "kind": {
+                "enum": [
+                  "you",
+                  "done",
+                  "held",
+                  "moving"
+                ]
+              },
+              "cite": {
+                "$ref": "#/$defs/cite"
+              }
+            }
+          }
+        },
+        "next": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "pieces": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/piece"
+          }
+        },
+        "updatedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "missing": {
+          "type": "array",
+          "description": "sources this effort could not read, each in words",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    }
+  },
+  "properties": {
+    "asOf": {
+      "type": "string"
+    },
+    "since": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "sources": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/source"
+      },
+      "required": [
+        "ledger",
+        "waves",
+        "stratum",
+        "verdicts",
+        "asks",
+        "seats",
+        "blocks"
+      ]
+    },
+    "opening": {
+      "$ref": "#/$defs/line"
+    },
+    "waiting": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "title",
+          "line",
+          "options",
+          "src"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "title": {
+            "type": "string"
+          },
+          "line": {
+            "$ref": "#/$defs/line"
+          },
+          "options": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": [
+                "value",
+                "label"
+              ],
+              "properties": {
+                "value": {
+                  "type": "string"
+                },
+                "label": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "src": {
+            "enum": [
+              "owner-queue",
+              "records"
+            ]
+          },
+          "effort": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "efforts": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/effort"
+      }
+    },
+    "edges": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "label",
+          "cite"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "label": {
+            "type": "string"
+          },
+          "cite": {
+            "$ref": "#/$defs/cite"
+          }
+        }
+      }
+    },
+    "done": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "at",
+          "text",
+          "effort",
+          "cite"
+        ],
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          },
+          "effort": {
+            "type": "string"
+          },
+          "cite": {
+            "$ref": "#/$defs/cite"
+          }
+        }
+      }
+    },
+    "doneNote": {
+      "type": "string",
+      "description": "\"first visit\" when no since was passed; otherwise what the done list covers, in words"
+    },
+    "parked": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "cite"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "cite": {
+            "$ref": "#/$defs/cite"
+          }
+        }
+      }
+    },
+    "seats": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "additionalProperties": false,
+      "required": [
+        "line",
+        "bars"
+      ],
+      "properties": {
+        "line": {
+          "type": "string"
+        },
+        "bars": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "name",
+              "room"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "room": {
+                "type": [
+                  "number",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}
