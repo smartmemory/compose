@@ -118,6 +118,9 @@
               ]
             }
           }
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
         }
       }
     },
@@ -272,7 +275,7 @@
         "model",
         "titles"
       ],
-      "description": "COMP-EFFORT-SUMMARIES-1: model = every shown sentence came from a model pass and passed the citation check; titles = no checked model text yet (off, over the daily cap, pending, or a sentence was dropped), so the rule-built source titles show."
+      "description": "COMP-EFFORT-SUMMARIES-1: model = the line shown came from a model pass and passed the citation check (on an effort: its own line, with no sentence of its pass dropped); titles = the rule-built source title shows (model off, over the daily cap, pending, past max_pieces_per_effort, or a sentence was dropped)."
     },
     "story": {
       "type": "object",

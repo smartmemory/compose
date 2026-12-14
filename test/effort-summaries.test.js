@@ -103,9 +103,14 @@ test('runner: one batched pass, merged on the next poll with cites from the inpu
   for (const e of summed) {
     assert.equal(e.line.text, 'This effort is moving, as its source says.');
     assert.ok(e.line.cites.length && e.line.cites.every((c) => /^(ledger|verdict|wave|ask):/.test(c)));
-    assert.ok(e.pieces.every((p) => p.story && p.story.for.text === 'It is part of this effort.'));
+    const sent = new Set(modelPieces(e).map((p) => p.id));
     const titles = new Map((await fresh(s.paths)).doc.efforts.find((x) => x.id === e.id).pieces.map((p) => [p.id, p.line]));
-    for (const p of e.pieces) assert.deepEqual(p.story.happened, titles.get(p.id), 'an empty story part keeps the source title and its cites');
+    for (const p of e.pieces) {
+      if (!sent.has(p.id)) { assert.equal(p.summary, 'titles'); assert.equal(p.story, null); assert.deepEqual(p.line, titles.get(p.id)); continue; }
+      assert.equal(p.summary, 'model');
+      assert.equal(p.story.for.text, 'It is part of this effort.');
+      assert.deepEqual(p.story.happened, titles.get(p.id), 'an empty story part keeps the source title and its cites');
+    }
   }
   assert.deepEqual(warnings, []);
 });
