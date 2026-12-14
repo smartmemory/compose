@@ -6,6 +6,7 @@ import ProjectSwitchPopover from './components/ProjectSwitchPopover.jsx';
 // Cockpit shell components
 import ViewTabs, { ViewSubTabs, ProjectSubTabs, RoomBreadcrumb, RoomPaneSwitcher } from './components/cockpit/ViewTabs.jsx';
 import DayView from './components/ribbon/DayView.jsx';
+import FirstScreen from './components/first/FirstScreen.jsx';
 import { parseHash as parseRibbonHash, isRibbonHash } from './components/ribbon/rangeLogic.js';
 import { parseUrl, buildUrl, sameUrlState } from '../lib/url-state.js';
 import { itemTrack } from './lib/itemTrack.js';
@@ -278,7 +279,7 @@ function CockpitView({
   // COMP-UI-LINKS-3: the Wiki pane named in the URL, and the callback that reports the pane showing
   wikiPane, onWikiPaneChange,
   // COMP-AUDIT-18: Home
-  agentErrors, onStopAgent, untriagedIdeas, cadenceAvailable, onJumpToGate, onNavigate, onOpenFleet,
+  agentErrors, onStopAgent, untriagedIdeas, cadenceAvailable, onJumpToGate, onNavigate, onOpenFleet, onOpenRoom,
   // COMP-AUDIT-17: view keys reachable by clicks (Settings default-view picker)
   reachableViewKeys,
   // COMP-COCKPIT-PROJECT-MODEL-1: the open project graph ({project, lane} | null) and the project model
@@ -290,6 +291,9 @@ function CockpitView({
     case 'day':
       // COMP-COCKPIT-RIBBON-TOP-1: the front page. Home moved one layer down (`dashboard`, "Project home").
       return <DayView onOpenFleet={onOpenFleet} onNavigate={onNavigate} active />;
+    case 'first':
+      // COMP-EFFORTS-UNFOLD-1: the three-tab Overview; `onOpenRoom` is the day-chart jump of the unfold's fourth layer.
+      return <FirstScreen onOpenRoom={onOpenRoom} />;
     case 'dashboard':
       return (
         <div className="flex h-full min-h-0 flex-col overflow-auto">
@@ -1659,6 +1663,7 @@ function AppInner() {
                       onJumpToGate={openGate}
                       onNavigate={handleViewChange}
                       onOpenFleet={handleOpenFleet}
+                      onOpenRoom={openRoom}
                       reachableViewKeys={reachableViews(VIEW_KEYS, availability)}
                       projectFocus={projectFocus}
                       projectModel={projectModel}

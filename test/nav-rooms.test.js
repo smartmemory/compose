@@ -12,8 +12,11 @@ import {
 const ALL_YES = { ops: 'yes', stratum: 'yes', cadence: 'yes', wiki: 'yes' };
 
 // Every key a user can see, given availability, by clicking: top rooms, the gear, then each shown sub-tab.
+// COMP-EFFORTS-UNFOLD-1: Overview (`first`) is reached by `?view=first` only until COMP-TABS-ROOMS-1 gives it a room; the one named exemption.
+const URL_ONLY_VIEWS = ['first'];
+
 function clickable(availability) {
-  const seen = new Set([GEAR_VIEW]);
+  const seen = new Set([GEAR_VIEW, ...URL_ONLY_VIEWS]);
   for (const room of ROOMS) for (const k of roomViews(room.key, availability, null)) seen.add(k);
   return seen;
 }
@@ -136,7 +139,7 @@ describe('coverage: every key has a click path (derived from VIEW_KEYS)', () => 
     const owners = new Map();
     for (const room of ROOMS) for (const k of room.views) owners.set(k, (owners.get(k) || []).concat(room.key));
     for (const k of VIEW_KEYS) {
-      if (k === GEAR_VIEW) assert.equal(owners.has(k), false);
+      if (k === GEAR_VIEW || URL_ONLY_VIEWS.includes(k)) assert.equal(owners.has(k), false);
       else assert.equal(owners.get(k)?.length, 1, k);
     }
     assert.ok(roomViews('fleet', {}, null).length >= 3);

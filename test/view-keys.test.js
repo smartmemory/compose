@@ -111,6 +111,22 @@ describe('process view key (COMP-COCKPIT-13)', () => {
   });
 });
 
+describe('first view key (COMP-EFFORTS-UNFOLD-1)', () => {
+  test('Overview is a key with a label, reachable by ?view=first, highlights Day, and Day stays the default', () => {
+    const rows = [
+      { name: 'in the key list', got: VIEW_KEYS.includes('first'), want: true },
+      { name: 'label', got: VIEW_LABELS.first, want: 'Overview' },
+      { name: 'query', got: viewFromQuery('?view=first'), want: 'first' },
+      { name: 'highlights Day, no room of its own yet', got: locateView('first'), want: { top: 'day', sub: null } },
+      { name: 'trail label', got: viewTrailLabel('first'), want: 'Overview' },
+      { name: 'default view unchanged', got: DEFAULT_VIEW, want: 'day' },
+      { name: 'Day room unchanged', got: ROOMS[0], want: { key: 'day', label: 'Day', views: ['day'] } },
+      { name: 'a stored first survives', got: resolveStoredView('first', {}).view, want: 'first' },
+    ];
+    for (const r of rows) assert.deepEqual(r.got, r.want, r.name);
+  });
+});
+
 describe('popoutView', () => {
   test('keys the popout renders stay; everything else is the Graph (one row table)', async () => {
     const { popoutView } = await import('../src/components/vision/popoutViews.js');
