@@ -9,10 +9,16 @@
  * Paths, each overridable for a sandbox: ops root COMPOSE_EFFORTS_OPS_ROOT (else the process routes' ops root), target
  * root (the project's root: ledger records and the records store), STRATUM_STATE_ROOT, WAVE_CLAIMS_DIR, the owner queue
  * file (resolveOwnerQueueFile). Settings: .compose/compose.json "efforts" {window_days, beats_max}.
+ *
+ * COMP-EFFORT-SUMMARIES-1: the response merges the checked model summaries cache (lib/effort-summaries.js) and never
+ * waits on a model pass; after the response one background pass covers every changed effort. Settings: "summaries".
+ * GET /api/efforts/summaries/status reports passes today, the cap and the last WARNING. Under NODE_ENV=test the model
+ * runner must be injected (deps.runSummary); the default one refuses, so no test can spawn a real \`claude\`.
  */
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { buildEfforts } from '../lib/efforts.js';
+import { createEffortSummarizer } from '../lib/effort-summaries.js';
 import { createSourceFileCache, readEffortsSources, resolveCite } from '../lib/efforts-sources.js';
 import { resolveOwnerQueueFile } from '../lib/owner-gates.js';
 import { createSourceCache } from './fleet-routes.js';
@@ -20,9 +26,11 @@ import { isLoopbackRequest } from './loopback-guard.js';
 import { resolveProcessSources } from './process-routes.js';
 import { getTargetRoot, loadProjectConfig } from './project-root.js';
 import { readSeats } from './usage-routes.js';
+import { summarize } from './summarizer.js';
 
 export const EFFORTS_ROUTE = '/api/efforts';
 export const EFFORTS_CITE_ROUTE = '/api/efforts/cite';
+export const EFFORTS_SUMMARIES_STATUS_ROUTE = '/api/efforts/summaries/status';
 const ISO_RE = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d{1,3})?)?(Z|[+-]\d{2}:?\d{2})$/;
 
 /** Every path the efforts sources are read from. */
@@ -47,6 +55,24 @@ function effortsSettings(warn) {
   }
 }
 
+function summariesSettings(warn) {
+  try {
+    const c = loadProjectConfig()?.summaries;
+    return c && typeof c === 'object' ? c : {};
+  } catch (e) {
+    warn('[efforts] WARNING .compose/compose.json unreadable (' + (e?.message ?? e) + '): summaries use their defaults');
+    return {};
+  }
+}
+
+/** The model runner: summarize() with JSON output and usage; refuses under NODE_ENV=test (inject deps.runSummary). */
+export function defaultSummaryRunner(env, projectRoot) {
+  return async (prompt, opts = {}) => {
+    if (env.NODE_ENV === 'test') throw new Error('refusing to spawn claude under NODE_ENV=test: inject deps.runSummary');
+    return summarize(prompt, { ...opts, projectRoot: projectRoot(), outputFormat: 'json' });
+  };
+}
+
 /** Returns true when mounted, false when skipped (remote mode). \`deps\` are for tests. */
 export function attachEffortsRoutes(app, { remote = false, env = process.env, deps = {} } = {}) {
   if (remote) return false;
@@ -65,6 +91,15 @@ export function attachEffortsRoutes(app, { remote = false, env = process.env, de
     return r.value;
   };
   let lastSeats = null;
+  const summarizers = new Map();
+  const summarizerFor = (targetRoot) => {
+    const dataDir = join(targetRoot, '.compose', 'data');
+    if (!summarizers.has(dataDir)) {
+      summarizers.set(dataDir, createEffortSummarizer({ dataDir, settings: () => deps.summarySettings?.() ?? summariesSettings(warn),
+        run: deps.runSummary ?? defaultSummaryRunner(env, () => targetRoot), warn, now }));
+    }
+    return summarizers.get(dataDir);
+  };
 
   app.get(EFFORTS_ROUTE, async (req, res) => {
     res.set('cache-control', 'no-store');
@@ -76,11 +111,24 @@ export function attachEffortsRoutes(app, { remote = false, env = process.env, de
     try {
       const src = await readEffortsSources({ ...paths(), now: now(), since: since ?? null, settings: effortsSettings(warn), cache, loadSeats, warn, state });
       lastSeats = src.seats;
-      return res.json(buildEfforts(src));
+      const summ = summarizerFor(paths().targetRoot);
+      const { doc, plan } = summ.merge(buildEfforts(src), src);
+      res.json(doc);
+      setImmediate(() => {
+        try { summ.schedule(plan)?.catch((e) => warn('[efforts] WARNING the summaries pass stopped (' + (e?.message ?? e) + '): source titles show')); }
+        catch (e) { warn('[efforts] WARNING the summaries pass could not start (' + (e?.message ?? e) + '): source titles show'); }
+      });
+      return undefined;
     } catch (e) {
       warn('[efforts] WARNING the efforts model could not be built (' + (e?.message ?? e) + ')');
       return res.status(500).json({ error: 'efforts unavailable: ' + String(e?.message ?? e).slice(0, 200) });
     }
+  });
+
+  app.get(EFFORTS_SUMMARIES_STATUS_ROUTE, (req, res) => {
+    res.set('cache-control', 'no-store');
+    if (!isLoopbackRequest(req)) return res.status(403).json({ error: 'host not allowed' });
+    return res.json(summarizerFor(paths().targetRoot).status());
   });
 
   app.get(EFFORTS_CITE_ROUTE, (req, res) => {
@@ -90,5 +138,6 @@ export function attachEffortsRoutes(app, { remote = false, env = process.env, de
     if (r.error) return res.status(r.status).json({ error: r.error });
     return res.json(r);
   });
+  app.locals.effortSummarizerFor = summarizerFor; // tests wait on the background pass through idle()
   return true;
 }

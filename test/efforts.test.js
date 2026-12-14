@@ -269,7 +269,9 @@ test('routes: GET /api/efforts and /cite, loopback only, absent in remote mode',
   const s = sandbox();
   const app = express();
   assert.equal(attachEffortsRoutes(express(), { remote: true }), false);
-  assert.equal(attachEffortsRoutes(app, { deps: { paths: s.paths, now: () => NOW, warn: () => {}, loadSeats: async () => ({ seats: [] }) } }), true);
+  const runs = [];
+  const runSummary = async (prompt) => { runs.push(prompt); return { ok: true, data: { efforts: [] }, usage: null }; };
+  assert.equal(attachEffortsRoutes(app, { deps: { paths: s.paths, now: () => NOW, warn: () => {}, loadSeats: async () => ({ seats: [] }), runSummary } }), true);
   const server = app.listen(0, '127.0.0.1');
   await new Promise((r) => server.once('listening', r));
   const { port } = server.address();
@@ -284,5 +286,14 @@ test('routes: GET /api/efforts and /cite, loopback only, absent in remote mode',
     assert.equal(c.status, 200);
     assert.match(c.body.text, /build_envelope/);
     assert.equal((await get(port, '/api/efforts/cite?c=' + encodeURIComponent('../x'))).status, 400);
-  } finally { server.close(); s.done(); }
+    // COMP-EFFORT-SUMMARIES-1: the response did not wait on the model; one background pass ran through the injected runner
+    assert.ok(ok.body.efforts.filter((e) => e.kind !== 'ask').every((e) => e.summary === 'titles'));
+    await new Promise((r) => setImmediate(r));
+    await app.locals.effortSummarizerFor(s.paths.targetRoot).idle();
+    assert.equal(runs.length, 1);
+    const st = await get(port, '/api/efforts/summaries/status');
+    assert.equal(st.status, 200);
+    assert.equal(st.body.passesToday, 1);
+    assert.equal((await get(port, '/api/efforts/summaries/status', 'evil.example:80')).status, 403);
+  } finally { await app.locals.effortSummarizerFor(s.paths.targetRoot).idle(); server.close(); s.done(); }
 });

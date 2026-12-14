@@ -94,8 +94,15 @@
           "$ref": "#/$defs/line"
         },
         "story": {
-          "type": "null",
-          "description": "filled by COMP-EFFORT-SUMMARIES-1"
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/story"
+            }
+          ],
+          "description": "null until a checked model pass wrote it (COMP-EFFORT-SUMMARIES-1)"
         },
         "today": {
           "type": "object",
@@ -111,6 +118,9 @@
               ]
             }
           }
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
         }
       }
     },
@@ -254,6 +264,41 @@
           "items": {
             "type": "string"
           }
+        },
+        "summary": {
+          "$ref": "#/$defs/summary"
+        }
+      }
+    },
+    "summary": {
+      "enum": [
+        "model",
+        "titles"
+      ],
+      "description": "COMP-EFFORT-SUMMARIES-1: model = the line shown came from a model pass and passed the citation check (on an effort: its own line, with no sentence of its pass dropped); titles = the rule-built source title shows (model off, over the daily cap, pending, past max_pieces_per_effort, or a sentence was dropped)."
+    },
+    "story": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "for",
+        "happened",
+        "blocks",
+        "who"
+      ],
+      "description": "COMP-EFFORT-SUMMARIES-1: a piece in four plain lines, each tied to its source lines; a part with no checked sentence carries the source title and cites.",
+      "properties": {
+        "for": {
+          "$ref": "#/$defs/line"
+        },
+        "happened": {
+          "$ref": "#/$defs/line"
+        },
+        "blocks": {
+          "$ref": "#/$defs/line"
+        },
+        "who": {
+          "$ref": "#/$defs/line"
         }
       }
     }
@@ -460,6 +505,9 @@
           }
         }
       }
+    },
+    "summary": {
+      "$ref": "#/$defs/summary"
     }
   }
 }
