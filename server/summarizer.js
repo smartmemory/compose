@@ -115,13 +115,19 @@ export function summarize(prompt, { model = defaultModel(), projectRoot = getTar
   });
 }
 
+// A one-shot text task needs no tools, MCP servers, skills, settings hooks or saved session. Measured 2026-12-14 on
+// this seat (units/COMP-EFFORT-SUMMARIES-1/report.md): a 20-character prompt cost 92,643 cache-create + 14,749
+// cache-read tokens with the default spawn and 3,402 + 0 with these flags. Not --bare: it skips the keychain sign-in.
+export const LEAN_ARGS = Object.freeze(['--system-prompt', 'You turn numbered source lines into short plain-English JSON status lines.',
+  '--tools', '', '--strict-mcp-config', '--disable-slash-commands', '--setting-sources', '', '--no-session-persistence']);
+
 function summarizeJson(prompt, { model, projectRoot, bin }) {
   const started = Date.now();
   return new Promise((resolve) => {
     let proc;
     const fail = (why) => resolve({ ok: false, data: null, usage: null, durationMs: Date.now() - started, costUsd: null, why });
     try {
-      proc = spawn(bin, ['-p', prompt, '--model', model, '--max-turns', '1', '--output-format', 'json'], {
+      proc = spawn(bin, ['-p', prompt, '--model', model, '--max-turns', '1', '--output-format', 'json', ...LEAN_ARGS], {
         cwd: projectRoot, env: cleanSpawnEnv({ COMPOSE_TARGET: projectRoot, NO_COLOR: '1' }), stdio: ['ignore', 'pipe', 'pipe'],
       });
     } catch (err) { fail(err.code === 'ENOENT' ? 'missing' : 'spawn failed: ' + err.message); return; }

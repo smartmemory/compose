@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import Ajv2020 from 'ajv/dist/2020.js';
 import { buildEfforts } from '../lib/efforts.js';
 import { readEffortsSources } from '../lib/efforts-sources.js';
-import { buildPrompt, checkEffort, createEffortSummarizer, effortInputs, inputDigest, sentenceProblem, CACHE_FILE } from '../lib/effort-summaries.js';
+import { buildPrompt, checkEffort, modelPieces, createEffortSummarizer, effortInputs, inputDigest, sentenceProblem, CACHE_FILE } from '../lib/effort-summaries.js';
 import { defaultSummaryRunner } from '../server/efforts-routes.js';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -117,7 +117,7 @@ test('runner: an unchanged digest means no second pass; a changed input means on
   const { src, doc } = await fresh(s.paths);
   const e = doc.efforts.find((x) => x.pieces.length);
   const lines = effortInputs(e, { ledger: src.ledger });
-  e.pieces[0].line.text += ' (changed)';
+  modelPieces(e)[0].line.text += ' (changed)';
   assert.notEqual(inputDigest(e, effortInputs(e, { ledger: src.ledger })), inputDigest(e, lines));
   await summ.schedule(summ.merge(doc, src).plan);
   assert.equal(calls.length, 2);
@@ -179,4 +179,14 @@ test('runner: the cache survives a restart, and a dropped sentence makes the eff
 test('no real spawn under test: the default runner refuses under NODE_ENV=test', async () => {
   const run = defaultSummaryRunner({ NODE_ENV: 'test' }, () => tmpdir());
   await assert.rejects(run('prompt'), /refusing to spawn claude under NODE_ENV=test/);
+});
+
+test('inputs: at most max_pieces_per_effort pieces go to the model, not-done first; the rest keep titles', async (t) => {
+  const { src, doc } = await model(sandbox(t).paths);
+  const big = { ...doc.efforts.find((e) => e.pieces.length), pieces: Array.from({ length: 12 }, (_, i) => ({ id: 'p' + i, name: 'piece ' + i, state: i < 8 ? 'done' : 'moving', line: { text: 'piece ' + i + ': x', cites: ['wave:W#s' + i] }, story: null, today: { unit: null } })) };
+  const sent = modelPieces(big, 6);
+  assert.equal(sent.length, 6);
+  assert.deepEqual(sent.slice(0, 4).map((p) => p.id), ['p8', 'p9', 'p10', 'p11']);
+  const { prompt } = buildPrompt([{ effort: big, pieces: sent, lines: effortInputs(big, { ledger: src.ledger, maxPieces: 6 }) }]);
+  assert.equal((prompt.match(/ piece P\d+:/g) ?? []).length, 6);
 });

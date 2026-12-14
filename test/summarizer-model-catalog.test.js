@@ -45,5 +45,7 @@ test('COMP-EFFORT-SUMMARIES-1: outputFormat json returns the model JSON with the
   assert.deepEqual(ok, { ok: true, data: { efforts: [] }, usage: { input_tokens: 7, output_tokens: 3 }, durationMs: 12, costUsd: 0.001, why: null });
   const argv = JSON.parse(readFileSync(join(dir, 'argv.json')));
   assert.equal(argv[argv.indexOf('--output-format') + 1], 'json');
+  assert.equal(argv[argv.indexOf('--tools') + 1], '', 'lean spawn: no tools');
+  assert.ok(argv.includes('--strict-mcp-config') && argv.includes('--no-session-persistence'));
   assert.equal(run(join(dir, 'no-such-claude')).why, 'missing');
 });
