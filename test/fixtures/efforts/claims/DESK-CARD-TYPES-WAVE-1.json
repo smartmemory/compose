@@ -1,0 +1,51 @@
+{
+ "claims": {
+  "build_envelope": {
+   "at": "2026-12-13T15:31:34+0800",
+   "brief": "units/DESK-CARD-ENVELOPE-1/brief.md",
+   "done_at": "2026-12-13T16:28:58+0800",
+   "files": [
+    "smart-memory-ops/claude/scripts/notify_client.py",
+    "smart-memory-ops/claude/scripts/owner_queue.py",
+    "smart-memory-ops/claude/scripts/tests/test_notify_client*.py",
+    "smartmemory-desk/contracts/appearance.schema.json",
+    "smartmemory-desk/contracts/card-types.json",
+    "smartmemory-desk/bridges/owner_queue_route.py",
+    "smartmemory-desk/desk/core/contracts.py",
+    "smartmemory-desk/desk/core/presenter.py",
+    "smartmemory-desk/cards/stock/cards.js",
+    "smartmemory-desk/tests/test_card_envelope.py",
+    "smartmemory-desk/tests/card_envelope.cjs",
+    "smartmemory-desk/CHANGELOG.md"
+   ],
+   "label": "desk-card-envelope-opus",
+   "status": "done",
+   "token": "fixture",
+   "unit": "DESK-CARD-ENVELOPE-1"
+  },
+  "build_your_list": {
+   "at": "2026-12-13T16:30:47+0800",
+   "brief": "units/DESK-CARD-YOUR-LIST-1/brief.md",
+   "done_at": "2026-12-13T18:19:25+0800",
+   "files": [
+    "smart-memory-ops/claude/scripts/owner_queue.py",
+    "smart-memory-ops/claude/scripts/tests/test_owner_queue*.py",
+    "smartmemory-desk/bridges/owner_queue_route.py",
+    "smartmemory-desk/cards/stock/cards.js",
+    "smartmemory-desk/shell/ui/shell.js",
+    "smartmemory-desk/contracts/card-types.json",
+    "smartmemory-desk/tests/test_your_list.py",
+    "smartmemory-desk/tests/your_list.cjs",
+    "smartmemory-desk/CHANGELOG.md"
+   ],
+   "label": "desk-card-your-list-opus",
+   "status": "done",
+   "token": "fixture",
+   "unit": "DESK-CARD-YOUR-LIST-1"
+  }
+ },
+ "run_id": "a8509449-1f84-43dd-bcff-4fef5cd0ed82",
+ "started": "2026-12-13T15:31:08+0800",
+ "wave": "DESK-CARD-TYPES-WAVE-1",
+ "wave_file": "units/DESK-CARD-TYPES-WAVE-1/wave.stratum.yaml"
+}
