@@ -18,11 +18,12 @@ vi.mock('../../src/lib/wsFetch.js', () => ({
   setWorkspaceId() {}, getWorkspaceId: () => null, setAuthMode() {}, getAuthMode: () => 'local',
 }));
 
+import { STATE_WORDS } from '../../src/components/first/shared/unfoldLayers.js';
 import FirstScreen from '../../src/components/first/FirstScreen.jsx';
 import MapTab from '../../src/components/first/map/MapTab.jsx';
 import { EffortsContext } from '../../src/components/first/shared/EffortsContext.js';
 import { resetSourceReads } from '../../src/components/first/shared/useSourceReads.js';
-import { ALSO_ID, focusLayout, foldCards, gridLayout, mapCards, overlaps, sortEdges } from '../../src/components/first/map/mapLayout.js';
+import { ALSO_ID, edgeGeometry, focusLayout, foldCards, gridLayout, mapCards, overlaps, sortEdges } from '../../src/components/first/map/mapLayout.js';
 
 // ---- fixtures -------------------------------------------------------------------------------------------------------
 const piece = (w, id, name, state, unit = null) => ({ id: w + '#' + id, name, state, line: { text: name + ': ' + state, cites: ['wave:' + w + '#' + id] }, story: null, today: { unit } });
@@ -205,5 +206,36 @@ describe('N4: dynamic', () => {
     expect(card.querySelector('[data-rewrite="true"]')?.textContent).toContain('speak-mode menu landed');
     expect(card.dataset.centred).toBe('true');
     expect(screen.getByTestId('map-card-REL-2.0.28').querySelector('[data-rewrite="true"]')).toBeNull();
+  });
+
+  it('a state that changes while the sentence stays the same fades its state word in place', async () => {
+    let n = 0;
+    routes.handler = handler(() => {
+      n += 1;
+      return n === 1 ? payload() : payload({ efforts: [release, { ...desk, state: 'done' }, product] });
+    });
+    render(<FirstScreen search="?tab=map" since={null} pollMs={40} />);
+    await screen.findByTestId('map-card-DESK-WAVE');
+    expect(screen.getByTestId('map-card-DESK-WAVE').querySelector('[data-rewrite="true"]')).toBeNull();
+    await waitFor(() => expect(screen.getByTestId('map-card-DESK-WAVE').dataset.state).toBe('done'));
+    const word = screen.getByTestId('map-card-DESK-WAVE').querySelector('[data-rewrite="true"]');
+    expect(word?.textContent).toBe(STATE_WORDS.done);
+  });
+});
+
+// ---- line labels never sit on a box ----------------------------------------------------------------------------------
+describe('M1: a line label sits in a gap, not on a box', () => {
+  it('in a focused layout, every piece-to-piece label point is outside every box', () => {
+    const pieces = Array.from({ length: 9 }, (_, i) => ({ id: 'W#p' + i, name: 'piece ' + i, state: 'moving' }));
+    const fl = focusLayout(pieces, 1150);
+    const boxes = [fl.centre, ...fl.slots.values()];
+    const inside = (pt, b) => pt.x > b.x && pt.x < b.x + b.w && pt.y > b.y && pt.y < b.y + b.h;
+    const slots = [...fl.slots.values()];
+    for (const a of slots) for (const b of slots) {
+      if (a === b) continue;
+      const g = edgeGeometry(a, b, boxes);
+      const at = g.label ?? g.mid;
+      expect(boxes.some((x) => inside(at, x)), JSON.stringify({ a, b, at })).toBe(false);
+    }
   });
 });

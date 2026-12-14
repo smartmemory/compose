@@ -122,20 +122,33 @@ export function gridLayout(cards, width = DEFAULT_WIDTH) {
 }
 
 /** A path from the side of one box to the facing side of the other, plus where its label sits. */
-export function edgeGeometry(a, b) {
+const LABEL_LIFT = 10;
+const SKIP_SPAN = Math.max(GAP_X, PIECE_GAP) + 1; // wider than any gap between two neighbouring boxes
+export function edgeGeometry(a, b, others = []) {
   const ac = { x: a.x + a.w / 2, y: a.y + a.h / 2 }; const bc = { x: b.x + b.w / 2, y: b.y + b.h / 2 };
   const sameRow = Math.abs(ac.y - bc.y) < Math.min(a.h, b.h) / 2;
   let p; let q;
   if (sameRow) {
     const ltr = ac.x < bc.x;
     p = { x: ltr ? a.x + a.w : a.x, y: ac.y }; q = { x: ltr ? b.x : b.x + b.w, y: bc.y };
+    if (Math.abs(q.x - p.x) > SKIP_SPAN) {
+      // the boxes are not neighbours, so a straight line would cross the box between them: arc over the row's top
+      const lo = Math.min(a.x + a.w, b.x + b.w); const hi = Math.max(a.x, b.x);
+      const between = others.filter((o) => o !== a && o !== b && o.x < hi && o.x + o.w > lo && o.y < ac.y && o.y + o.h > ac.y);
+      const top = Math.min(a.y, b.y, ...between.map((o) => o.y));
+      p = { x: ac.x, y: a.y }; q = { x: bc.x, y: b.y };
+      return { d: `M${p.x},${p.y} C${p.x},${top - 2 * LABEL_LIFT} ${q.x},${top - 2 * LABEL_LIFT} ${q.x},${q.y}`,
+        mid: { x: (p.x + q.x) / 2, y: top - LABEL_LIFT }, label: { x: (p.x + q.x) / 2, y: top - LABEL_LIFT } };
+    }
     const dx = (q.x - p.x) / 2;
     return { d: `M${p.x},${p.y} C${p.x + dx},${p.y} ${q.x - dx},${q.y} ${q.x},${q.y}`, mid: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 } };
   }
   const down = ac.y < bc.y;
   p = { x: ac.x, y: down ? a.y + a.h : a.y }; q = { x: bc.x, y: down ? b.y : b.y + b.h };
   const dy = (q.y - p.y) / 2;
-  return { d: `M${p.x},${p.y} C${p.x},${p.y + dy} ${q.x},${q.y - dy} ${q.x},${q.y}`, mid: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 } };
+  // the label sits in the gap just before the arrow head: a midpoint can land on a card the line passes over
+  const label = { x: q.x, y: q.y + (down ? -LABEL_LIFT : LABEL_LIFT) };
+  return { d: `M${p.x},${p.y} C${p.x},${p.y + dy} ${q.x},${q.y - dy} ${q.x},${q.y}`, mid: { x: (p.x + q.x) / 2, y: (p.y + q.y) / 2 }, label };
 }
 
 // ---- 5. Focus -------------------------------------------------------------------------------------------------------

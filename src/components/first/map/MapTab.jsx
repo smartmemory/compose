@@ -22,6 +22,9 @@ import { ALSO_ID, DEFAULT_WIDTH, focusLayout, foldCards, gridLayout, MAP_MAX_CAR
 const MAP_CSS = `
 .map-move { transition: transform 280ms cubic-bezier(.2,.7,.2,1), opacity 200ms ease-out; will-change: transform; }
 @media (prefers-reduced-motion: reduce) { .map-move { transition: none; } }
+/* a long pip row must never push its words off the card (N2): words on top, the picture clipped below them */
+.map-vis [data-testid="effort-visual"] { display: flex; flex-direction: column-reverse; align-items: flex-start; gap: 4px; max-width: 100%; }
+.map-vis [data-testid="effort-visual"] > span[aria-hidden="true"] { max-width: 100%; overflow: hidden; }
 `;
 const KEY = ['you', 'held', 'moving', 'next', 'done'];
 
@@ -136,7 +139,7 @@ export default function MapTab({ data, maxCards = MAP_MAX_CARDS }) {
             <p className="absolute left-0 right-0 text-center text-[12px] text-muted-foreground" style={{ top: fl.centre.y + fl.centre.h + 12 }}>No pieces are listed for {subject.name} in its source.</p>
           )}
           {subject && <MapPieces effort={subject.effort} slots={fl.slots} openPiece={s.piece} onPiece={(id) => setS((x) => togglePiece(x, id))} />}
-          {subject && pieceEdges.length > 0 && <MapEdges edges={pieceEdges.map((e) => ({ ...e, cites: [e.cite] }))} boxes={fl.slots} width={fl.width} height={fl.height} testid="map-piece-edge" />}
+          {subject && pieceEdges.length > 0 && <MapEdges edges={pieceEdges.map((e) => ({ ...e, cites: [e.cite] }))} boxes={fl.slots} obstacles={[fl.centre, ...fl.slots.values()]} width={fl.width} height={fl.height} testid="map-piece-edge" />}
         </div>
         {subject && openPiece && (
           <MapPanel effort={subject.effort} piece={openPiece} today={s.today}
