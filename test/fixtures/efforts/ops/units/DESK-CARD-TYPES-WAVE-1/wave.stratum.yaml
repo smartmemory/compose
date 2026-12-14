@@ -1,0 +1,85 @@
+# Wave DESK-CARD-TYPES-WAVE-1: the desk card types, on one shared card envelope.
+# Owner words (verbatim), 2026-12-13 to s1-chat: "we should have a card for user steps like the verda sign up etc",
+# "you didn't think of other types of cards such as the user task list.  think of all the types of cards which might be useful.",
+# ~16:00 "build all the cards in that order". Design: units/DESK-CARD-TYPES-WAVE-1/design.md.
+# Addendum ~16:15 (addendum-menu-bar.md): no tray pill; Your list opens from the menu bar icon of DESK-MENU-BAR-LIST-1 (outside this
+# wave; build_your_list stops NOT-DONE until it has landed; it shares smartmemory-desk/shell/ui with that unit).
+# Order (as s1-chat put it to the owner; strict chain by default of desk-card-types-plan-opus, not owner-set): the steps share the
+# card contract, the owner-queue route and the card page, so each waits for the one before it. Filed, NOT STARTED.
+version: 1
+contracts:
+  WaveStep:
+    unit: string
+    sha: string?
+flows:
+  entry: wave
+  wave:
+    input: {}
+    output:
+      from: "${build_running.output}"
+      contract: WaveStep
+    steps:
+      # ---- one card envelope for every card type, and the repeated text fixed
+      - id: build_envelope
+        do: "BUILD unit=DESK-CARD-ENVELOPE-1 brief=units/DESK-CARD-ENVELOPE-1/brief.md"
+        out: WaveStep
+
+      # ---- Your list
+      - id: build_your_list
+        do: "BUILD unit=DESK-CARD-YOUR-LIST-1 brief=units/DESK-CARD-YOUR-LIST-1/brief.md"
+        out: WaveStep
+        after: [build_envelope]
+
+      # ---- Look at this
+      - id: build_look_at_this
+        do: "BUILD unit=DESK-CARD-LOOK-AT-THIS-1 brief=units/DESK-CARD-LOOK-AT-THIS-1/brief.md"
+        out: WaveStep
+        after: [build_your_list]
+
+      # ---- Try it
+      - id: build_try_it
+        do: "BUILD unit=DESK-CARD-TRY-IT-1 brief=units/DESK-CARD-TRY-IT-1/brief.md"
+        out: WaveStep
+        after: [build_look_at_this]
+
+      # ---- Decision
+      - id: build_decision
+        do: "BUILD unit=DESK-CARD-DECISION-1 brief=units/DESK-CARD-DECISION-1/brief.md"
+        out: WaveStep
+        after: [build_try_it]
+
+      # ---- Approval
+      - id: build_approval
+        do: "BUILD unit=DESK-CARD-APPROVAL-1 brief=units/DESK-CARD-APPROVAL-1/brief.md"
+        out: WaveStep
+        after: [build_decision]
+
+      # ---- Done
+      - id: build_done
+        do: "BUILD unit=DESK-CARD-DONE-1 brief=units/DESK-CARD-DONE-1/brief.md"
+        out: WaveStep
+        after: [build_approval]
+
+      # ---- Problem
+      - id: build_problem
+        do: "BUILD unit=DESK-CARD-PROBLEM-1 brief=units/DESK-CARD-PROBLEM-1/brief.md"
+        out: WaveStep
+        after: [build_done]
+
+      # ---- I owe you
+      - id: build_i_owe_you
+        do: "BUILD unit=DESK-CARD-I-OWE-YOU-1 brief=units/DESK-CARD-I-OWE-YOU-1/brief.md"
+        out: WaveStep
+        after: [build_problem]
+
+      # ---- Morning brief
+      - id: build_morning_brief
+        do: "BUILD unit=DESK-CARD-MORNING-BRIEF-1 brief=units/DESK-CARD-MORNING-BRIEF-1/brief.md"
+        out: WaveStep
+        after: [build_i_owe_you]
+
+      # ---- Running
+      - id: build_running
+        do: "BUILD unit=DESK-CARD-RUNNING-1 brief=units/DESK-CARD-RUNNING-1/brief.md"
+        out: WaveStep
+        after: [build_morning_brief]

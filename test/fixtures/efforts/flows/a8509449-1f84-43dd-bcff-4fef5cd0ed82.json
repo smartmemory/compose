@@ -1,0 +1,263 @@
+{
+ "id": "a8509449-1f84-43dd-bcff-4fef5cd0ed82",
+ "spec": {
+  "version": 1,
+  "contracts": {
+   "WaveStep": {
+    "unit": "string",
+    "sha": "string?"
+   }
+  },
+  "flows": {
+   "entry": "wave",
+   "wave": {
+    "input": {},
+    "output": {
+     "from": "${build_running.output}",
+     "contract": "WaveStep"
+    },
+    "steps": [
+     {
+      "id": "build_envelope",
+      "do": "BUILD unit=DESK-CARD-ENVELOPE-1 brief=units/DESK-CARD-ENVELOPE-1/brief.md",
+      "out": "WaveStep"
+     },
+     {
+      "id": "build_your_list",
+      "after": [
+       "build_envelope"
+      ],
+      "do": "BUILD unit=DESK-CARD-YOUR-LIST-1 brief=units/DESK-CARD-YOUR-LIST-1/brief.md",
+      "out": "WaveStep"
+     },
+     {
+      "id": "build_look_at_this",
+      "after": [
+       "build_your_list"
+      ],
+      "do": "BUILD unit=DESK-CARD-LOOK-AT-THIS-1 brief=units/DESK-CARD-LOOK-AT-THIS-1/brief.md",
+      "out": "WaveStep"
+     },
+     {
+      "id": "build_try_it",
+      "after": [
+       "build_look_at_this"
+      ],
+      "do": "BUILD unit=DESK-CARD-TRY-IT-1 brief=units/DESK-CARD-TRY-IT-1/brief.md",
+      "out": "WaveStep"
+     },
+     {
+      "id": "build_decision",
+      "after": [
+       "build_try_it"
+      ],
+      "do": "BUILD unit=DESK-CARD-DECISION-1 brief=units/DESK-CARD-DECISION-1/brief.md",
+      "out": "WaveStep"
+     },
+     {
+      "id": "build_approval",
+      "after": [
+       "build_decision"
+      ],
+      "do": "BUILD unit=DESK-CARD-APPROVAL-1 brief=units/DESK-CARD-APPROVAL-1/brief.md",
+      "out": "WaveStep"
+     },
+     {
+      "id": "build_done",
+      "after": [
+       "build_approval"
+      ],
+      "do": "BUILD unit=DESK-CARD-DONE-1 brief=units/DESK-CARD-DONE-1/brief.md",
+      "out": "WaveStep"
+     },
+     {
+      "id": "build_problem",
+      "after": [
+       "build_done"
+      ],
+      "do": "BUILD unit=DESK-CARD-PROBLEM-1 brief=units/DESK-CARD-PROBLEM-1/brief.md",
+      "out": "WaveStep"
+     },
+     {
+      "id": "build_i_owe_you",
+      "after": [
+       "build_problem"
+      ],
+      "do": "BUILD unit=DESK-CARD-I-OWE-YOU-1 brief=units/DESK-CARD-I-OWE-YOU-1/brief.md",
+      "out": "WaveStep"
+     },
+     {
+      "id": "build_morning_brief",
+      "after": [
+       "build_i_owe_you"
+      ],
+      "do": "BUILD unit=DESK-CARD-MORNING-BRIEF-1 brief=units/DESK-CARD-MORNING-BRIEF-1/brief.md",
+      "out": "WaveStep"
+     },
+     {
+      "id": "build_running",
+      "after": [
+       "build_morning_brief"
+      ],
+      "do": "BUILD unit=DESK-CARD-RUNNING-1 brief=units/DESK-CARD-RUNNING-1/brief.md",
+      "out": "WaveStep"
+     }
+    ]
+   }
+  }
+ },
+ "revisionDigest": "fixture",
+ "generationCounter": 0,
+ "input": {},
+ "flowName": "wave",
+ "status": "running",
+ "flowSpent": {
+  "dispatches": 3
+ },
+ "steps": {
+  "build_envelope": {
+   "status": "succeeded",
+   "attempts": [
+    {
+     "attempt": 1,
+     "at": "2026-12-13T08:28:58.737Z",
+     "result": {
+      "unit": "DESK-CARD-ENVELOPE-1",
+      "sha": "fa256262aa8e"
+     }
+    }
+   ],
+   "spent": {
+    "dispatches": 1
+   },
+   "output": {
+    "unit": "DESK-CARD-ENVELOPE-1",
+    "sha": "fa256262aa8e"
+   },
+   "acceptedDispatchToken": "fixture"
+  },
+  "build_your_list": {
+   "status": "succeeded",
+   "attempts": [
+    {
+     "attempt": 1,
+     "at": "2026-12-13T10:19:25.957Z",
+     "result": {
+      "unit": "DESK-CARD-YOUR-LIST-1",
+      "sha": ""
+     }
+    }
+   ],
+   "spent": {
+    "dispatches": 1
+   },
+   "output": {
+    "unit": "DESK-CARD-YOUR-LIST-1",
+    "sha": ""
+   },
+   "acceptedDispatchToken": "fixture"
+  },
+  "build_look_at_this": {
+   "status": "ready",
+   "attempts": [],
+   "spent": {
+    "dispatches": 1
+   },
+   "dispatchToken": "fixture"
+  },
+  "build_try_it": {
+   "status": "pending",
+   "attempts": [],
+   "spent": {}
+  },
+  "build_decision": {
+   "status": "pending",
+   "attempts": [],
+   "spent": {}
+  },
+  "build_approval": {
+   "status": "pending",
+   "attempts": [],
+   "spent": {}
+  },
+  "build_done": {
+   "status": "pending",
+   "attempts": [],
+   "spent": {}
+  },
+  "build_problem": {
+   "status": "pending",
+   "attempts": [],
+   "spent": {}
+  },
+  "build_i_owe_you": {
+   "status": "pending",
+   "attempts": [],
+   "spent": {}
+  },
+  "build_morning_brief": {
+   "status": "pending",
+   "attempts": [],
+   "spent": {}
+  },
+  "build_running": {
+   "status": "pending",
+   "attempts": [],
+   "spent": {}
+  }
+ },
+ "events": [
+  {
+   "at": "2026-12-13T07:31:07.978Z",
+   "type": "planned"
+  },
+  {
+   "at": "2026-12-13T07:31:08.010Z",
+   "type": "ready",
+   "stepId": "build_envelope",
+   "detail": {
+    "attempt": 1
+   }
+  },
+  {
+   "at": "2026-12-13T08:28:58.737Z",
+   "type": "result",
+   "stepId": "build_envelope",
+   "detail": {
+    "attempt": 1,
+    "result": {
+     "unit": "DESK-CARD-ENVELOPE-1",
+     "sha": "fa256262aa8e"
+    }
+   }
+  },
+  {
+   "at": "2026-12-13T08:28:58.739Z",
+   "type": "ready",
+   "stepId": "build_your_list",
+   "detail": {
+    "attempt": 1
+   }
+  },
+  {
+   "at": "2026-12-13T10:19:25.957Z",
+   "type": "result",
+   "stepId": "build_your_list",
+   "detail": {
+    "attempt": 1,
+    "result": {
+     "unit": "DESK-CARD-YOUR-LIST-1",
+     "sha": ""
+    }
+   }
+  },
+  {
+   "at": "2026-12-13T10:19:25.960Z",
+   "type": "ready",
+   "stepId": "build_look_at_this",
+   "detail": {
+    "attempt": 1
+   }
+  }
+ ]
+}

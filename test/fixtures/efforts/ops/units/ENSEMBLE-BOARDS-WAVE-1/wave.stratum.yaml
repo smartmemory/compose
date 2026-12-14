@@ -1,0 +1,37 @@
+# Wave ENSEMBLE-BOARDS-WAVE-1: Ensemble boards, shape B with name badges, plus full-width views (plan only; s1-chat starts it).
+# Owner words (verbatim): 2026-12-13 ~23:35 SGT, to s1-chat: "B with name badges instead of full names"; ~23:40: "also overall in ensemble why are the view widths constrained instead of able to spread horizontally based on window size?"
+# Plan: units/PRODUCT-WAVE-2026-12-14/report-boards-b.md. Written by ensemble-boards-b-plan-opus 2026-12-13; order is default by it, not owner-set.
+# A second wave because steps cannot be added to the live run of PRODUCT-WAVE-2026-12-14 (wave_plan.py has no add command; start refuses while a run is live).
+# Outside Stratum: card_face launches only after PRODUCT-WAVE-2026-12-14 board_bugs is DONE; task_meeting only after its transcript_view is DONE (shared files; the overlap test also holds them while those run).
+version: 1
+contracts:
+  WaveStep:
+    unit: string
+    sha: string
+flows:
+  entry: wave
+  wave:
+    input: {}
+    output:
+      from: "${quick_actions.output}"
+      contract: WaveStep
+    steps:
+      - id: full_width
+        do: "BUILD unit=ENSEMBLE-VIEWS-FULL-WIDTH-1 brief=units/ENSEMBLE-VIEWS-FULL-WIDTH-1/brief.md"
+        out: WaveStep
+      - id: card_face
+        after: [full_width]
+        do: "BUILD unit=ENSEMBLE-CARD-FACE-1 brief=units/ENSEMBLE-CARD-FACE-1/brief.md"
+        out: WaveStep
+      - id: post_person
+        after: [card_face]
+        do: "BUILD unit=ENSEMBLE-CARD-TYPES-POST-PERSON-1 brief=units/ENSEMBLE-CARD-TYPES-POST-PERSON-1/brief.md"
+        out: WaveStep
+      - id: task_meeting
+        after: [card_face]
+        do: "BUILD unit=ENSEMBLE-CARD-TYPES-TASK-MEETING-1 brief=units/ENSEMBLE-CARD-TYPES-TASK-MEETING-1/brief.md"
+        out: WaveStep
+      - id: quick_actions
+        after: [post_person, task_meeting]
+        do: "BUILD unit=ENSEMBLE-CARD-QUICK-ACTIONS-1 brief=units/ENSEMBLE-CARD-QUICK-ACTIONS-1/brief.md"
+        out: WaveStep

@@ -1,0 +1,41 @@
+{
+ "4": {
+  "units": [
+   "MAYA-*"
+  ],
+  "roadmap": [
+   "MAYA-"
+  ]
+ },
+ "5": {
+  "units": [
+   "COMP-*",
+   "OPS-DRAIN-QUEUE-*"
+  ],
+  "roadmap": [
+   "COMP-"
+  ],
+  "roadmap_ids": [
+   "ROADMAP-MIGRATE-1"
+  ]
+ },
+ "6": {
+  "units": [
+   "TRADER-*",
+   "TRD-*"
+  ],
+  "roadmap": [
+   "TRADER-",
+   "TRD-"
+  ]
+ },
+ "9": {
+  "units": [
+   "PRICING-*"
+  ],
+  "roadmap": [
+   "PRICING-"
+  ]
+ },
+ "_note": "fixture: blocks 4, 5, 6, 9 copied from status/work-map.blocks.json 2026-12-14"
+}
