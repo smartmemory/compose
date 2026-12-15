@@ -129,7 +129,7 @@ export const ownerHolds = (data, id) => data.edges.filter((x) => x.kind === 'own
 
 const LINK_WHY = {
   missing: 'no record of it in this workspace',
-  outside: 'recorded, but not active work here',
+  outside: 'recorded in this workspace, but its work is not loaded in this view (done, outside the time window or not active)',
   ambiguous: 'matches more than one effort',
 };
 /** Plain words for an unresolved reference. */

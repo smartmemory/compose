@@ -369,7 +369,7 @@ test('links: a linked pair in different areas, prerequisite to dependent, repeat
   assert.equal(dep.length, 1);                                            // record (twice) + feature.json = one edge
   assert.equal(dep[0].from, 'feature:A-F1-1');
   assert.deepEqual([dep[0].fromArea, dep[0].toArea], ['A', 'B']);
-  assert.deepEqual(dep[0].evidence, [{ label: 'roadmap depends_on', cite: 'feature:B-F2-1' }, { label: 'feature.json depends_on', cite: 'feature:B-F2-1' }]);
+  assert.deepEqual(dep[0].evidence, [{ label: 'roadmap depends_on', cite: 'feature:B-F2-1#depends_on:A-F1-1@roadmap' }, { label: 'feature.json depends_on', cite: 'feature:B-F2-1#depends_on:A-F1-1@feature.json' }]);
   const keys = doc.edges.map((e) => e.from + '>' + e.to + '>' + e.kind);
   assert.equal(new Set(keys).size, keys.length);                         // unique counts
 });
@@ -431,11 +431,66 @@ test('sources: roadmap records, feature.json lists and lane stamps are read, and
     const r1 = resolveCite('feature:COMP-ROADMAP-SM-MIRROR-1', paths);
     assert.deepEqual([r1.line, r1.text], [3, '### COMP-ROADMAP-SM-MIRROR-1 — mirror']);
     const r2 = resolveCite('feature:COMP-PREPUSH-TOUCHED-TESTS-1', paths);
-    assert.deepEqual([r2.path, r2.line], [join(fdir, 'feature.json'), 3]);
+    assert.deepEqual([r2.path, r2.line], [join(fdir, 'feature.json'), 2]);
+    const r2d = resolveCite('feature:COMP-PREPUSH-TOUCHED-TESTS-1#depends_on:COMP-ROADMAP-SM-MIRROR-1@feature.json', paths);
+    assert.deepEqual([r2d.path, r2d.line, r2d.provenance], [join(fdir, 'feature.json'), 3, 'feature.json depends_on']);
     const r3 = resolveCite('stamp:COMP-ROADMAP-SM-MIRROR-1', paths);
     assert.equal(r3.line, 3);
     assert.equal(resolveCite('stamp:NOPE-1', paths).status, 404);
     assert.equal(resolveCite('feature:../etc', paths).status, 400);
+  } finally { s.done(); }
+});
+
+// COMP-OVERVIEW-1 fix r2 (Astra Q1): a dependency cite resolves by exact feature and relationship, checked against
+// the source as it is now; a shifted source still finds the right line; drift gives a named fallback or "unavailable".
+test('cites: a dependency is found by feature and relationship when the source shifts, and drift is never a wrong line', async () => {
+  const s = sandbox();
+  try {
+    const root = join(s.root, 'target');
+    const recordsFile = join(root, '.compose', 'data', 'roadmap-records.json');
+    const featuresDir = join(root, 'features');
+    const section = (id, deps) => ['### ' + id + ' — ' + id + ' title', '**Status:** PLANNED', '**Depends On:** ' + deps, '', 'Body text.', '', '---', ''];
+    const roadmap = (pad) => ['# Roadmap', ...Array(pad).fill('filler line'), ...section('PACK-1', 'none'), ...section('PACK-10', 'PACK-1'),
+      '### SUB-1 — a pack tile and a pack page on the Hub', 'PACK-1 is mentioned here but not as a dependency', '', ...section('SUBTYPES-1', 'PACK-1 (`units/PACK-1/`)')].join('\n');
+    writeFileSync(join(root, 'ROADMAP.md'), roadmap(0));
+    const at = (id) => roadmap(0).split('\n').findIndex((l) => l.startsWith('### ' + id + ' ')) + 1;
+    // the record stores the line as it was at build time; the file then shifts by 31 lines
+    writeFileSync(recordsFile, JSON.stringify({ records: [
+      { id: 'SUBTYPES-1', level: 'feature', parent: '5', depends_on: ['PACK-1'], title: 'Subtypes', status: 'PLANNED', source: { file: 'ROADMAP.md', line: at('SUBTYPES-1') } },
+      { id: 'PACK-1', level: 'feature', parent: '5', depends_on: [], title: 'Pack', status: 'PLANNED', source: { file: 'ROADMAP.md', line: at('PACK-1') } }] }));
+    mkdirSync(join(featuresDir, 'SUBTYPES-1'), { recursive: true });
+    writeFileSync(join(featuresDir, 'SUBTYPES-1', 'feature.json'), JSON.stringify({ code: 'SUBTYPES-1', depends_on: ['PACK-1', 'PACK-SHAPE-1'],
+      links: [{ kind: 'related', to_code: 'PACK-10' }, { kind: 'depends_on', to_code: 'PACK-10' }] }, null, 2) + '\n');
+    writeFileSync(join(root, 'ROADMAP.md'), roadmap(31));
+    const shifted = roadmap(31).split('\n');
+    const paths = { ...s.paths, recordsFile, recordsRoot: root, featuresDir };
+    const r = resolveCite('feature:SUBTYPES-1#depends_on:PACK-1@roadmap', paths);
+    assert.equal(r.line, shifted.findIndex((l) => l.startsWith('**Depends On:** PACK-1 (')) + 1);
+    assert.equal(shifted[r.line - 1], r.text);
+    assert.match(r.text, /^\*\*Depends On:\*\* PACK-1 /);
+    assert.equal(r.provenance, 'roadmap depends_on');
+    assert.match(r.note, /record says line \d+; the text is now at line \d+/);
+    // the heading cite also follows the shift, by exact id: SUB-1 and PACK-10 never stand in for SUBTYPES-1 or PACK-1
+    const h = resolveCite('feature:SUBTYPES-1', paths);
+    assert.equal(h.text, '### SUBTYPES-1 — SUBTYPES-1 title');
+    assert.equal(resolveCite('feature:PACK-1', paths).text, '### PACK-1 — PACK-1 title');
+    // the links[] shape, with its provenance; the related link to the same code is not taken for it
+    const l = resolveCite('feature:SUBTYPES-1#depends_on:PACK-10@links', paths);
+    assert.equal(l.provenance, 'feature.json links depends_on');
+    assert.match(l.text, /"kind": "depends_on"/);
+    // the roadmap text stops naming PACK-1: the feature.json still states it, so it is shown from there, said so
+    writeFileSync(join(root, 'ROADMAP.md'), roadmap(31).replace('**Depends On:** PACK-1 (`units/PACK-1/`)', '**Depends On:** none'));
+    const f = resolveCite('feature:SUBTYPES-1#depends_on:PACK-1@roadmap', paths);
+    assert.equal(f.provenance, 'feature.json depends_on');
+    assert.match(f.note, /no longer names PACK-1 under Depends On/);
+    assert.match(f.text, /"PACK-1"/);
+    // no source states it any more: explicit unavailable, no line
+    const u = resolveCite('feature:SUBTYPES-1#depends_on:GONE-1@roadmap', paths);
+    assert.deepEqual([u.status, u.unavailable, u.line], [404, true, undefined]);
+    assert.match(u.error, /^unavailable: no source states that SUBTYPES-1 depends on GONE-1/);
+    // the model reads both feature.json shapes, each with its provenance in the cite
+    const deps = (await import('../lib/efforts-links-sources.js')).readFeatureDepends(createSourceFileCache(), featuresDir, ['SUBTYPES-1']).get('SUBTYPES-1');
+    assert.deepEqual([deps.deps, deps.linkDeps], [['PACK-1', 'PACK-SHAPE-1'], ['PACK-10']]);
   } finally { s.done(); }
 });
 

@@ -23,8 +23,8 @@
   "$defs": {
     "cite": {
       "type": "string",
-      "pattern": "^(ledger:\\d{4}-\\d{2}-\\d{2}:[A-Za-z0-9]+|verdict:[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9._-]+\\.md:\\d+|wave:[A-Za-z0-9][A-Za-z0-9._-]*#[A-Za-z0-9_-]+|ask:[^\\s]+|seat:[^\\s]+|map:[A-Za-z0-9]+|feature:[A-Z][A-Z0-9.-]*[A-Z0-9]|stamp:[A-Za-z0-9][A-Za-z0-9._-]*)$",
-      "description": "COMP-OVERVIEW-1: every cite resolves through GET /api/efforts/cite. feature:<ID> is a roadmap record (its ROADMAP.md line, or its feature.json for a folder-only dependency list); stamp:<UNIT> is the unit's lane stamp row."
+      "pattern": "^(ledger:\\d{4}-\\d{2}-\\d{2}:[A-Za-z0-9]+|verdict:[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9._-]+\\.md:\\d+|wave:[A-Za-z0-9][A-Za-z0-9._-]*#[A-Za-z0-9_-]+|ask:[^\\s]+|seat:[^\\s]+|map:[A-Za-z0-9]+|feature:[A-Z][A-Z0-9.-]*[A-Z0-9](#depends_on:[A-Z][A-Z0-9.-]*[A-Z0-9]@(roadmap|feature\\.json|links))?|stamp:[A-Za-z0-9][A-Za-z0-9._-]*)$",
+      "description": "COMP-OVERVIEW-1: every cite resolves through GET /api/efforts/cite. feature:<ID> is a roadmap feature (its heading, found by exact id in the source as it is now; else its feature.json code line; else unavailable); feature:<ID>#depends_on:<REF>@<roadmap|feature.json|links> is one recorded dependency in the named shape, resolved to the line that states it now, another recorded shape that still states it (said so), or unavailable, never a stored line unchecked; stamp:<UNIT> is the unit's lane stamp row."
     },
     "line": {
       "type": "object",
@@ -707,7 +707,7 @@
     },
     "links": {
       "type": "array",
-      "description": "COMP-OVERVIEW-1: recorded references that did not become an edge, each named: missing (no such work in this workspace), ambiguous (more than one match, each listed), outside (real work in this workspace that is not in the current model, shown as context).",
+      "description": "COMP-OVERVIEW-1: recorded references that did not become an edge, each named: missing (no such work in this workspace), ambiguous (more than one match, each listed), outside (recorded in this workspace, but no effort for it is loaded in the current model: it may be done, outside the time window or not active; shown as context, never as a placed link).",
       "items": {
         "type": "object",
         "additionalProperties": false,
