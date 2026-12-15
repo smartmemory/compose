@@ -74,6 +74,7 @@ async function main(argv) {
     let moduleOwned = 0;
     withProjectContext({ ...binding, dataDir }, () => {
       const store = new VisionStore(dataDir);
+      if (store.loadError) throw store.loadError;
       moduleOwned = seedFeatures(scanFeatures(), store).moduleOwned ?? 0;
       seedSubPackages(scanSubPackages(), store);
     });

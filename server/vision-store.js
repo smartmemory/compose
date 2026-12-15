@@ -14,6 +14,7 @@ export const VALID_PHASES = ['vision', 'specification', 'planning', 'implementat
 
 import { getDataDir as getDefaultDataDir } from './project-root.js';
 import { migrateVisionItemFeatureCode, normalizeGateOutcome } from '../lib/state-migrations.js';
+import { assertUniqueIds, visionStateUnreadable } from '../lib/vision-state-guard.js';
 
 const DATA_FILE = path.join(getDefaultDataDir(), 'vision-state.json');
 
@@ -61,7 +62,6 @@ export class VisionStore {
    */
   reloadFrom(dataDir) {
     this._load(dataDir, path.join(dataDir, 'vision-state.json'));
-    this.loadError = null;
   }
 
   /** Load state from disk, replacing the maps only once the whole file has been read. */
@@ -69,6 +69,7 @@ export class VisionStore {
     const { items, connections, gates, migrated, missing } = this._read(dataFile);
     this._dataDir = dataDir;
     this._dataFile = dataFile;
+    this.loadError = null;
     for (const [current, loaded] of [[this.items, items], [this.connections, connections], [this.gates, gates]]) {
       current.clear();
       for (const [id, value] of loaded) current.set(id, value);
@@ -85,10 +86,7 @@ export class VisionStore {
     let migrated = false;
     try {
       const data = JSON.parse(fs.readFileSync(dataFile, 'utf-8'));
-      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('not a state object');
-      for (const key of ['items', 'connections', 'gates']) {
-        if (data[key] != null && !Array.isArray(data[key])) throw new Error(`${key} is not a list`);
-      }
+      assertUniqueIds(data);
       if (Array.isArray(data.items)) {
         for (const item of data.items) {
           // Migration: legacy featureCode → lifecycle.featureCode (shared impl)
@@ -138,7 +136,7 @@ export class VisionStore {
       }
     } catch (err) {
       if (err.code === 'ENOENT') return { items, connections, gates, migrated: false, missing: true };
-      throw Object.assign(new Error(`vision-state.json cannot be read (${err.message}); it was left unchanged. Repair or move ${dataFile}, then retry`, { cause: err }), { code: 'VisionStateUnreadable' });
+      throw visionStateUnreadable(dataFile, err);
     }
     return { items, connections, gates, migrated, missing: false };
   }
@@ -148,6 +146,11 @@ export class VisionStore {
    *  callers ignore the return and keep their prior log-and-continue behavior;
    *  callers that must not report success on a failed write check it. */
   _save() {
+    const refusal = this.loadError ? 'the state file could not be read' : this.readOnly ? 'the store is read-only' : null;
+    if (refusal) {
+      console.error(`[vision] Not saved: ${refusal}, so what is in memory must not replace ${this._dataFile}`);
+      return false;
+    }
     try {
       fs.mkdirSync(this._dataDir, { recursive: true });
       const data = JSON.stringify(this.getState(), null, 2) + '\n';
@@ -158,6 +161,19 @@ export class VisionStore {
     } catch (err) {
       console.error('[vision] Failed to save state:', err.message);
       return false;
+    }
+  }
+
+  /** Replace the whole state. Throws, with the store as it was, when the file on disk or `state` cannot be used or the save fails. */
+  replaceState(state) {
+    if (this.loadError) throw this.loadError;
+    assertUniqueIds(state);
+    const previous = [this.items, this.connections, this.gates];
+    [this.items, this.connections, this.gates] = ['items', 'connections', 'gates']
+      .map(key => new Map((state[key] ?? []).map(record => [record.id, record])));
+    if (!this._save()) {
+      [this.items, this.connections, this.gates] = previous;
+      throw new Error(`[vision] failed to persist the replaced state to ${this._dataFile}`);
     }
   }
 
