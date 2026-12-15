@@ -1,4 +1,53 @@
 {
+ "across": [
+  {
+   "a": "Harbour",
+   "b": "Mill",
+   "known": 11,
+   "links": [],
+   "of": 23
+  },
+  {
+   "a": "Harbour",
+   "b": "Loops",
+   "known": 9,
+   "links": [
+    [
+     "DOCK-1",
+     "FERRY-1",
+     "record alpha:docs/features/FERRY-1/feature.json depends_on"
+    ],
+    [
+     "DOCK-1",
+     "LOOP-B-1",
+     "record beta:docs/features/LOOP-B-1/feature.json depends_on"
+    ],
+    [
+     "DOCK-1",
+     "NEW-1",
+     "pending link, not in a record: plan.md:3"
+    ],
+    [
+     "LAMP-1",
+     "DONE-1",
+     "record beta:docs/features/DONE-1/feature.json depends_on"
+    ],
+    [
+     "LAMP-1",
+     "WICK-1",
+     "record alpha:docs/features/WICK-1/feature.json depends_on"
+    ]
+   ],
+   "of": 21
+  },
+  {
+   "a": "Mill",
+   "b": "Loops",
+   "known": 3,
+   "links": [],
+   "of": 9
+  }
+ ],
  "disputed": [
   [
    "BAKE-1",

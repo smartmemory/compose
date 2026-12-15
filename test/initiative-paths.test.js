@@ -85,6 +85,41 @@ test('an unrecorded prerequisite holds the start; one before a later slice does 
   assert.match(JSON.stringify(entry('ROPE-1').later), /the rope is tested/);
 });
 
+test('a blocker says when it bites: the start, the first step inside a slice, or a later slice only', async () => {
+  const { doc: d } = await readingOf(changed((w, cfg) => {
+    cfg.unrecorded_prerequisites = [
+      { dependent: 'ROPE-1', what: 'the frame lands first', before: 'slice 1', inside_unit: true, evidence: 'r.md:1' },
+      { dependent: 'ROPE-1', what: 'the nine tests are explained', before: 'slice 3', evidence: 'r.md:2' },
+      { dependent: 'ROPE-1', what: 'the yarn is bought', before: 'slice 1', evidence: 'r.md:3' },
+      { dependent: 'ROPE-1', what: 'the shed is open', evidence: 'r.md:4' },
+    ];
+  }));
+  assert.deepEqual(d.blockers.filter((b) => b.dependent === 'ROPE-1').map((b) => [b.what, b.timing, b.slice, b.holdsStart]), [
+    ['the frame lands first', 'first_step', 'slice 1', false],
+    ['the nine tests are explained', 'later_slice', 'slice 3', false],
+    ['the yarn is bought', 'start', 'slice 1', true],
+    ['the shed is open', 'start', null, true],
+  ]);
+  assert.ok(validate(d), JSON.stringify(validate.errors));
+});
+
+test('two initiatives are compared by link identity, coverage and shared files, each on its own', async () => {
+  const pair = (from, a, b) => from.across.find((x) => x.a === a && x.b === b);
+  const linked = doc.across.find((x) => x.links.length);
+  assert.deepEqual(linked.links[0], { from: 'DOCK-1', to: 'FERRY-1', origin: 'record alpha:docs/features/FERRY-1/feature.json depends_on' });
+  assert.deepEqual([linked.known, linked.of], [9, 21]);
+  const apart = doc.across.find((x) => !x.links.length && x.a === 'HARBOUR-1');
+  assert.deepEqual([apart.links, apart.files], [[], []]);
+  const before = apart.known;
+  const { doc: shared } = await readingOf(changed((w, cfg) => {
+    cfg.agreed_briefs['CRANE-1'] = { brief: 'x.md', files: ['forge/sack.js'] };
+  }));
+  const now = pair(shared, apart.a, apart.b);
+  assert.deepEqual(now.files, [{ a: 'CRANE-1', b: 'SACK-1', path: 'forge/sack.js' }], 'a shared file is not a link');
+  assert.deepEqual(now.links, []);
+  assert.ok(now.known >= before);
+});
+
 // ---- 3. Starts: four separate answers -------------------------------------------------------------------------------
 test('independence is transitive, and no recorded link is not the same as independent', async () => {
   const { doc: d } = await readingOf(changed((w, cfg) => { cfg.unrecorded_prerequisites = []; }));

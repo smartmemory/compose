@@ -211,7 +211,8 @@
           "b",
           "links",
           "known",
-          "of"
+          "of",
+          "files"
         ],
         "properties": {
           "a": {
@@ -223,7 +224,24 @@
           "links": {
             "type": "array",
             "items": {
-              "type": "string"
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "from",
+                "to",
+                "origin"
+              ],
+              "properties": {
+                "from": {
+                  "type": "string"
+                },
+                "to": {
+                  "type": "string"
+                },
+                "origin": {
+                  "type": "string"
+                }
+              }
             }
           },
           "known": {
@@ -233,6 +251,30 @@
           "of": {
             "type": "integer",
             "minimum": 0
+          },
+          "files": {
+            "type": "array",
+            "description": "One shared path per pair of open or running steps whose known file lists overlap.",
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "a",
+                "b",
+                "path"
+              ],
+              "properties": {
+                "a": {
+                  "type": "string"
+                },
+                "b": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                }
+              }
+            }
           }
         }
       }
@@ -837,7 +879,10 @@
         "evidence",
         "holder",
         "gate",
-        "holdsStart"
+        "holdsStart",
+        "what",
+        "timing",
+        "slice"
       ],
       "properties": {
         "name": {
@@ -863,6 +908,23 @@
         },
         "holdsStart": {
           "type": "boolean"
+        },
+        "what": {
+          "type": "string"
+        },
+        "timing": {
+          "enum": [
+            "start",
+            "first_step",
+            "later_slice"
+          ],
+          "description": "start: holds the start. first_step: the unit's own first step inside the slice. later_slice: applies to that slice only."
+        },
+        "slice": {
+          "type": [
+            "string",
+            "null"
+          ]
         }
       }
     },
