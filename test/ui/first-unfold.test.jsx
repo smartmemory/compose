@@ -145,6 +145,37 @@ describe('Waiting on you', () => {
     expect(routes.calls.filter((c) => c.url === '/api/fleet/owner-answer').length).toBe(1);
   });
 
+  // Astra r3: only a sign-in refusal proves nothing was written; a failed handler, a lost response or an unreadable reply
+  // may follow a write, so the page must not promise "Nothing was recorded" there.
+  for (const [name, reply] of [
+    ['a server error (500)', () => ({ __status: 500, body: { error: 'boom' } })],
+    ['a lost response', () => { throw new TypeError('Failed to fetch'); }],
+    ['an unreadable reply (200 with no reply field)', () => ({ ok: 1 })],
+  ]) {
+    it('COMP-OVERVIEW-4: ' + name + ' says the answer could not be confirmed, never that nothing was recorded', async () => {
+      const ask = { id: 'q5', title: 'Pick', line: { text: 'pick', cites: [] }, options: [{ value: 'a', label: 'A' }], src: 'owner-queue', effort: null };
+      routes.handler = (url, opts) => url === '/api/fleet/owner-answer' ? reply() : baseHandler(payload({ waiting: [ask] }))(url, opts);
+      render(<FirstScreen search="?tab=review" since={null} pollMs={100000} />);
+      fireEvent.click(await screen.findByRole('button', { name: 'A' }));
+      fireEvent.click(screen.getByTestId('ask-confirm-send'));
+      const text = (await screen.findByRole('status', {}, { timeout: 3000 })).textContent;
+      await waitFor(() => expect(screen.getByRole('status').textContent).not.toMatch(/Sending/));
+      expect(screen.getByRole('status').textContent).toBe("Couldn't confirm your answer. Refresh Decisions before trying again.");
+      expect(screen.getByRole('status').textContent).not.toMatch(/Nothing was recorded/);
+      expect(screen.queryByTestId('ask-signin-q5')).toBeNull();
+      expect(text).toBeTruthy();
+    });
+  }
+
+  it('COMP-OVERVIEW-4: a 403 is a refusal before any write and keeps the nothing-recorded assurance', async () => {
+    const ask = { id: 'q6', title: 'Pick', line: { text: 'pick', cites: [] }, options: [{ value: 'a', label: 'A' }], src: 'owner-queue', effort: null };
+    routes.handler = (url, opts) => url === '/api/fleet/owner-answer' ? { __status: 403, body: { error: 'Forbidden' } } : baseHandler(payload({ waiting: [ask] }))(url, opts);
+    render(<FirstScreen search="?tab=review" since={null} pollMs={100000} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'A' }));
+    fireEvent.click(screen.getByTestId('ask-confirm-send'));
+    await waitFor(() => expect(screen.getByRole('status').textContent).toBe('The answer did not go through: Forbidden. Nothing was recorded.'));
+  });
+
   it('shows asks on Decisions, and says so when none wait', async () => {
     const ask = { id: 'q2', title: 'Pick one', line: { text: 'pick', cites: [] }, options: [{ value: 'a', label: 'A' }], src: 'owner-queue', effort: null };
     routes.handler = baseHandler(payload({ waiting: [ask] }));

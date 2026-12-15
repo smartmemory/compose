@@ -10,6 +10,15 @@ import { changeIdOf, useEffortsContext } from './EffortsContext.js';
 import Rewrite from './Rewrite.jsx';
 import SourceCite from './SourceCite.jsx';
 
+/**
+ * COMP-OVERVIEW-4 (Astra r3): only a sign-in refusal (401, 403) is answered by the auth gate before the answer route runs,
+ * so only then can the page promise that nothing was recorded. A 500, a lost response or an unreadable reply may follow a
+ * write, so the page says it could not confirm the answer instead.
+ */
+export function refusedBeforeWrite(status) {
+  return status === 401 || status === 403;
+}
+
 export default function WaitingOnYou({ waiting = [] }) {
   const ctx = useEffortsContext();
   const [phase, setPhase] = useState({});
@@ -54,7 +63,9 @@ export default function WaitingOnYou({ waiting = [] }) {
                 {ph.phase === 'accepted' && 'Sent "' + ph.label + '". It leaves this list on the next refresh.'}
                 {ph.phase === 'conflict' && 'Already answered elsewhere' + (ph.winning ? ': "' + ph.winning + '"' : '') + '.'}
                 {ph.phase === 'rejected' && 'The answer was rejected: ' + ph.reason + '.'}
-                {ph.phase === 'error' && 'The answer did not go through: ' + ph.reason + '. Nothing was recorded.'}
+                {ph.phase === 'error' && (refusedBeforeWrite(ph.status)
+                  ? 'The answer did not go through: ' + ph.reason + '. Nothing was recorded.'
+                  : "Couldn't confirm your answer. Refresh Decisions before trying again.")}
               </p>}
               {ph?.phase === 'error' && ph.status === 401 && <p className="mt-1 text-[11px]" data-testid={'ask-signin-' + a.id}>
                 This browser is not signed in to answer. <a className="underline" href={pairLinkBackTo(window.location.pathname + window.location.search)}>Pair this browser</a> (run <code>compose remote pair</code> for a pairing link), then answer again.

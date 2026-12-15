@@ -137,7 +137,8 @@ export async function answerOwner(id, payload, { answerText } = {}) {
       answers.set(id, { phase: 'rejected', reason: data.reason ?? 'rejected' });
     }
   } catch (err) {
-    // COMP-OVERVIEW-4: the HTTP status rides along so a 401 can offer sign-in (nothing was recorded on any error).
+    // COMP-OVERVIEW-4: the HTTP status rides along so a 401 can offer sign-in; only a 401 or 403 proves nothing was
+    // recorded (a lost response or an unreadable reply after a write carries no such proof).
     answers.set(id, { phase: 'error', reason: String(err?.message ?? err), ...(err?.status ? { status: err.status } : {}) });
   }
   emit();
