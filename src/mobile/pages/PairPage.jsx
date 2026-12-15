@@ -17,7 +17,7 @@ import {
   ACCESS_KEY, REFRESH_KEY, EXPIRY_KEY,
   setSensitiveToken,
 } from '../../lib/compose-api.js';
-import { setAuthMode } from '../../lib/wsFetch.js';
+import { safeNextPath, setAuthMode } from '../../lib/wsFetch.js';
 import { setRemoteMode } from '../../lib/wsUrl.js';
 
 function parsePlatformFromUA(ua) {
@@ -100,8 +100,11 @@ export default function PairPage() {
       localStorage.setItem(EXPIRY_KEY, String(Date.now() + data.expires_in * 1000));
       setSensitiveToken(data.access_token);
       setAuthMode('mobile-paired');
-      setRemoteMode(true);
-      window.location.href = '/m/agents';
+      // COMP-OVERVIEW-4: a desktop tab that sent the owner here to sign in goes back to where it was (same origin only).
+      let next = null;
+      try { next = safeNextPath(new URLSearchParams(window.location.search || '').get('next')); } catch { next = null; }
+      if (!next) setRemoteMode(true);
+      window.location.href = next ?? '/m/agents';
     } catch (err) {
       setError(`Pairing failed: ${err.message}. On your desktop, run \`compose remote pair\` to generate a new code.`);
     } finally {

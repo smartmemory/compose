@@ -154,6 +154,27 @@ describe('<PairPage> with code', () => {
     });
   });
 
+  it('COMP-OVERVIEW-4: a same-origin ?next= sends the desktop tab back there, without remote mode', async () => {
+    restoreLocation(); stubLocation('/m/pair', '?code=TESTCODE123&next=' + encodeURIComponent('/?view=first&tab=review'));
+    const { default: PairPage } = await import('../../src/mobile/pages/PairPage.jsx');
+    render(<PairPage />);
+    await act(async () => { fireEvent.click(screen.getByTestId('mobile-pair-submit-btn')); });
+    await waitFor(() => {
+      expect(localStorage.getItem(REFRESH_KEY)).toBe('refresh-tok');
+      expect(getAuthMode()).toBe('mobile-paired');
+      expect(_locationState.redirectedTo).toBe('/?view=first&tab=review');
+    });
+    expect(isRemoteMode()).toBe(false);
+  });
+
+  it('COMP-OVERVIEW-4: an off-origin ?next= is ignored (mobile default)', async () => {
+    restoreLocation(); stubLocation('/m/pair', '?code=TESTCODE123&next=' + encodeURIComponent('//evil.example/x'));
+    const { default: PairPage } = await import('../../src/mobile/pages/PairPage.jsx');
+    render(<PairPage />);
+    await act(async () => { fireEvent.click(screen.getByTestId('mobile-pair-submit-btn')); });
+    await waitFor(() => expect(_locationState.redirectedTo).toBe('/m/agents'));
+  });
+
   it('on error: shows error and suggests compose remote pair; no tokens stored', async () => {
     globalThis.fetch = vi.fn(async () => ({
       ok: false,

@@ -1,6 +1,11 @@
-/** WaitingOnYou.jsx — COMP-EFFORTS-UNFOLD-1 (N5): every open owner ask with its options as buttons, answered through the existing owner-answer route. */
+/**
+ * WaitingOnYou.jsx — COMP-EFFORTS-UNFOLD-1 (N5): every open owner ask with its options as buttons, answered through the existing owner-answer route.
+ * COMP-OVERVIEW-4: an option is confirmed before anything is sent (Cancel sends nothing); a refusal says nothing was recorded,
+ * and a 401 offers the browser's sign-in (device pairing, /m/pair, which brings the tab back here).
+ */
 import { useState } from 'react';
 import { answerOwner } from '../../cockpit/notify/useNotifyState.js';
+import { pairLinkBackTo } from '../../../lib/wsFetch.js';
 import { changeIdOf, useEffortsContext } from './EffortsContext.js';
 import Rewrite from './Rewrite.jsx';
 import SourceCite from './SourceCite.jsx';
@@ -8,7 +13,11 @@ import SourceCite from './SourceCite.jsx';
 export default function WaitingOnYou({ waiting = [] }) {
   const ctx = useEffortsContext();
   const [phase, setPhase] = useState({});
+  const [pending, setPending] = useState({});
+  const ask = (a, o) => setPending((p) => ({ ...p, [a.id]: o }));
+  const cancel = (a) => setPending((p) => { const n = { ...p }; delete n[a.id]; return n; });
   const send = async (a, o) => {
+    cancel(a);
     setPhase((p) => ({ ...p, [a.id]: { phase: 'sending', label: o.label } }));
     const r = await answerOwner(a.id, { choice: o.value }, { answerText: o.label });
     setPhase((p) => ({ ...p, [a.id]: { ...(r ?? { phase: 'error', reason: 'no reply' }), label: o.label } }));
@@ -20,6 +29,7 @@ export default function WaitingOnYou({ waiting = [] }) {
       {waiting.map((a) => {
         const ph = phase[a.id];
         const busy = ph?.phase === 'sending' || ph?.phase === 'accepted';
+        const sure = pending[a.id];
         return (
           <div key={a.id} data-testid={'ask-' + a.id} className="flex items-start gap-3 rounded border border-amber-500/40 bg-amber-500/5 p-2">
             <div className="min-w-0 flex-1">
@@ -27,17 +37,27 @@ export default function WaitingOnYou({ waiting = [] }) {
               <Rewrite changeId={changeIdOf(ctx, 'ask:' + a.id)} className="text-[12px] text-muted-foreground"><SourceCite text={a.line?.text ?? ''} cites={a.line?.cites ?? []} /></Rewrite>
               <div className="mt-1 flex flex-wrap gap-1">
                 {(a.options ?? []).map((o) => (
-                  <button key={o.value} type="button" disabled={busy} onClick={() => send(a, o)}
+                  <button key={o.value} type="button" disabled={busy || !!sure} aria-pressed={sure?.value === o.value} onClick={() => ask(a, o)}
                     className="rounded border border-border px-2 py-0.5 text-[12px] hover:bg-muted disabled:opacity-50">{o.label}</button>
                 ))}
                 {(a.options ?? []).length === 0 && <span className="text-[12px] text-muted-foreground">No options listed: answer it in the notify inbox.</span>}
               </div>
+              {sure && <div role="group" aria-label={'Confirm your answer to ' + a.title} data-testid={'ask-confirm-' + a.id} className="mt-1 flex flex-wrap items-center gap-2 text-[12px]">
+                <span>Send "{sure.label}" as your answer?</span>
+                <button type="button" data-testid="ask-confirm-send" onClick={() => send(a, sure)}
+                  className="rounded border border-amber-500/60 bg-amber-500/10 px-2 py-0.5 font-medium hover:bg-amber-500/20">Send</button>
+                <button type="button" data-testid="ask-confirm-cancel" onClick={() => cancel(a)}
+                  className="rounded border border-border px-2 py-0.5 hover:bg-muted">Cancel</button>
+              </div>}
               {ph && <p role="status" className="mt-1 text-[11px] text-muted-foreground">
                 {ph.phase === 'sending' && 'Sending "' + ph.label + '"…'}
                 {ph.phase === 'accepted' && 'Sent "' + ph.label + '". It leaves this list on the next refresh.'}
                 {ph.phase === 'conflict' && 'Already answered elsewhere' + (ph.winning ? ': "' + ph.winning + '"' : '') + '.'}
                 {ph.phase === 'rejected' && 'The answer was rejected: ' + ph.reason + '.'}
-                {ph.phase === 'error' && 'The answer did not go through: ' + ph.reason + '.'}
+                {ph.phase === 'error' && 'The answer did not go through: ' + ph.reason + '. Nothing was recorded.'}
+              </p>}
+              {ph?.phase === 'error' && ph.status === 401 && <p className="mt-1 text-[11px]" data-testid={'ask-signin-' + a.id}>
+                This browser is not signed in to answer. <a className="underline" href={pairLinkBackTo(window.location.pathname + window.location.search)}>Pair this browser</a> (run <code>compose remote pair</code> for a pairing link), then answer again.
               </p>}
             </div>
             <div data-slot="sketch" aria-hidden="true" className="h-10 w-16 shrink-0" />

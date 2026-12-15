@@ -13,9 +13,11 @@ vi.mock('../../src/lib/wsFetch.js', () => ({
     routes.calls.push({ url, opts });
     const r = routes.handler(url, opts);
     if (r == null) return { ok: false, status: 404, json: async () => ({}) };
+    if (r.__status) return { ok: false, status: r.__status, json: async () => r.body };
     return { ok: true, status: 200, json: async () => r };
   },
   setWorkspaceId() {}, getWorkspaceId: () => null, setAuthMode() {}, getAuthMode: () => 'local',
+  pairLinkBackTo: (p) => '/m/pair?next=' + encodeURIComponent(p),
 }));
 
 import FirstScreen from '../../src/components/first/FirstScreen.jsx';
@@ -109,10 +111,38 @@ describe('Waiting on you', () => {
     };
     render(<FirstScreen search="?tab=review" since={null} pollMs={40} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Go' }));
+    expect(screen.getByTestId('ask-confirm-q1').textContent).toContain('Send "Go" as your answer?');
+    expect(routes.calls.filter((c) => c.url === '/api/fleet/owner-answer').length).toBe(0);
+    fireEvent.click(screen.getByTestId('ask-confirm-send'));
     await waitFor(() => expect(screen.queryByTestId('ask-q1')).toBeNull());
     const posts = routes.calls.filter((c) => c.url === '/api/fleet/owner-answer');
     expect(posts.length).toBe(1);
     expect(JSON.parse(posts[0].opts.body)).toEqual({ id: 'q1', choice: 'go' });
+  });
+
+  it('COMP-OVERVIEW-4: Cancel on the confirmation sends nothing and the ask stays', async () => {
+    const ask = { id: 'q3', title: 'Cut 2.0.29?', line: { text: 'go?', cites: [] }, options: [{ value: 'go', label: 'Go' }], src: 'owner-queue', effort: null };
+    routes.handler = baseHandler(payload({ waiting: [ask] }));
+    render(<FirstScreen search="?tab=review" since={null} pollMs={100000} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Go' }));
+    fireEvent.click(screen.getByTestId('ask-confirm-cancel'));
+    expect(screen.queryByTestId('ask-confirm-q3')).toBeNull();
+    expect(screen.getByTestId('ask-q3')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Go' }).disabled).toBe(false);
+    expect(routes.calls.filter((c) => c.url === '/api/fleet/owner-answer').length).toBe(0);
+  });
+
+  it('COMP-OVERVIEW-4: a 401 says nothing was recorded and offers this browser\'s sign-in, coming back here', async () => {
+    const ask = { id: 'q4', title: 'Pick', line: { text: 'pick', cites: [] }, options: [{ value: 'a', label: 'A' }], src: 'owner-queue', effort: null };
+    routes.handler = (url, opts) => url === '/api/fleet/owner-answer' ? { __status: 401, body: { error: 'Unauthorized' } } : baseHandler(payload({ waiting: [ask] }))(url, opts);
+    render(<FirstScreen search="?tab=review" since={null} pollMs={100000} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'A' }));
+    fireEvent.click(screen.getByTestId('ask-confirm-send'));
+    expect((await screen.findByRole('status')).textContent).toBe('The answer did not go through: Unauthorized. Nothing was recorded.');
+    const link = screen.getByTestId('ask-signin-q4').querySelector('a');
+    expect(link.getAttribute('href').startsWith('/m/pair?next=')).toBe(true);
+    expect(screen.getByTestId('ask-q4')).toBeTruthy();
+    expect(routes.calls.filter((c) => c.url === '/api/fleet/owner-answer').length).toBe(1);
   });
 
   it('shows asks on Decisions, and says so when none wait', async () => {

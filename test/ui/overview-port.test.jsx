@@ -18,6 +18,7 @@ vi.mock('../../src/lib/wsFetch.js', () => ({
     return { ok: true, status: 200, json: async () => r };
   },
   setWorkspaceId() {}, getWorkspaceId: () => null, setAuthMode() {}, getAuthMode: () => 'local',
+  pairLinkBackTo: (p) => '/m/pair?next=' + encodeURIComponent(p),
 }));
 
 import FirstScreen from '../../src/components/first/FirstScreen.jsx';
@@ -171,6 +172,7 @@ describe('answer handling', () => {
     };
     render(<FirstScreen search="?tab=review" since={null} pollMs={40} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Go' }));
+    fireEvent.click(screen.getByTestId('ask-confirm-send')); // COMP-OVERVIEW-4: confirmed before it is sent
     await waitFor(() => expect(screen.queryByTestId('ask-q1')).toBeNull());
     const posts = routes.calls.filter((c) => c.url === '/api/fleet/owner-answer');
     expect(posts.length).toBe(1);

@@ -125,7 +125,7 @@ export async function answerOwner(id, payload, { answerText } = {}) {
   emit();
   try {
     const { res, data } = await post(OWNER_ANSWER_URL, { id, ...payload });
-    if (!res.ok || !data?.reply) throw new Error(data?.error || `the answer route failed (HTTP ${res.status})`);
+    if (!res.ok || !data?.reply) throw Object.assign(new Error(data?.error || `the answer route failed (HTTP ${res.status})`), { status: res.status });
     if (data.reply === 'accepted') {
       const at = new Date().toISOString();
       const key = `${payload.resolve ? 'security' : 'ask'}:${id}`;
@@ -137,7 +137,8 @@ export async function answerOwner(id, payload, { answerText } = {}) {
       answers.set(id, { phase: 'rejected', reason: data.reason ?? 'rejected' });
     }
   } catch (err) {
-    answers.set(id, { phase: 'error', reason: String(err?.message ?? err) });
+    // COMP-OVERVIEW-4: the HTTP status rides along so a 401 can offer sign-in (nothing was recorded on any error).
+    answers.set(id, { phase: 'error', reason: String(err?.message ?? err), ...(err?.status ? { status: err.status } : {}) });
   }
   emit();
   return answers.get(id);

@@ -644,6 +644,10 @@ body:has(.ov dialog[open]) {
 }
 .ov .sortHelp:not(.ov-plain *) {
   display: inline;
+  /* COMP-OVERVIEW-1 r3: the inline help is not a section, so it drops the rule and padding every .ov details gets
+     (details.css), which crossed its text on phone. */
+  padding: 0;
+  border-top: 0;
 }
 .ov .sortHelp summary:not(.ov-plain *) {
   display: inline;

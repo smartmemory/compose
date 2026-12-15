@@ -26,6 +26,7 @@
  */
 
 import {
+  REFRESH_KEY,
   getValidAccessToken,
   getSensitiveToken,
   refreshAccessToken,
@@ -53,6 +54,35 @@ export function setAuthMode(mode) {
 
 export function getAuthMode() {
   return _mode;
+}
+
+/**
+ * COMP-OVERVIEW-4: the desktop shell's sign-in. A packaged install bakes no token into its bundle, so the desktop
+ * reuses the device pairing the browser already holds (the same stored refresh token MobileApp's boot reads; pairing
+ * is `compose remote pair` and /m/pair). No new credential store; nothing is read from or written to the URL.
+ * @returns {boolean} true when a stored pairing put this tab in paired mode
+ */
+export function adoptStoredPairing() {
+  try {
+    if (localStorage.getItem(REFRESH_KEY)) { _mode = 'mobile-paired'; return true; }
+  } catch { /* no localStorage: stay in cockpit mode */ }
+  return false;
+}
+
+/**
+ * Where the pairing page sends this tab back to: a same-origin path only (no scheme, no `//host`, no backslash).
+ * @param {string} path location.pathname + search + hash
+ * @returns {string} the /m/pair link carrying `next`
+ */
+export function pairLinkBackTo(path) {
+  return '/m/pair?next=' + encodeURIComponent(safeNextPath(path) ?? '/');
+}
+
+/** A same-origin absolute path, or null. */
+export function safeNextPath(p) {
+  if (typeof p !== 'string' || !p.startsWith('/') || p.startsWith('//') || p.includes('\\') || /[\u0000-\u001f]/.test(p)) return null;
+  if (p.startsWith('/m/pair')) return null;
+  return p;
 }
 
 export async function wsFetch(url, opts = {}) {
