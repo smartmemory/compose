@@ -20,6 +20,7 @@ import { refreshFleet, useFleet } from '../../lib/fleetPoller.js';
 import { Overview } from '../../overview/Overview.jsx';
 import { model } from '../../overview/model.js';
 import { publishOverviewWork } from '../../overview/searchBridge.js';
+import { useNotifySources } from '../cockpit/notify/useNotifySources.js';
 import '../../overview/overview.css';
 import '../../overview/details.css';
 import { readLastVisit } from '../cockpit/what/whatRules.js';
@@ -145,6 +146,9 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
   }, [sinceProp]);
   const efforts = useEfforts({ since, pollMs });
   const fleet = useFleet();
+  // COMP-OVERVIEW-1 (plan section 4): the alert chip's own read (one shared loop), so the count matches its tray row for row.
+  const notify = useNotifySources();
+  const alerts = notify.loading ? null : notify.chip;
   const [busy, setBusy] = useState(false);
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -199,6 +203,7 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
         onNavigate={onNavigate}
         onOpenRooms={onOpenRooms}
         shell={shell}
+        alerts={alerts}
       />
     </EffortsContext.Provider>
   );

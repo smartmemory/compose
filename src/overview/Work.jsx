@@ -6,10 +6,13 @@ import { EffortLinks, StepLinks } from './Links.jsx';
 import { FOCUS_ORDER_NOTE, rank, areaName, byArea, focusEfforts, inArea, stepCounts, withoutAnswerable } from './links.js';
 import SourceCite from '../components/first/shared/SourceCite.jsx';
 import { EffortHistory, StepDayLink } from './History.jsx';
+import { AlertCount, heldSteps } from './Alerts.jsx';
 
-export function Attention({ data, filter, go }) {
+// COMP-OVERVIEW-1 (plan section 4): decisions, open alerts, held efforts and held steps are four separate numbers.
+export function Attention({ data, filter, go, alerts = null }) {
   const n = data.decisions?.length;
   const held = count(data.efforts, 'held');
+  const steps = heldSteps(data.efforts);
   return (
     <div className="attention">
       <button onClick={() => go('review')}>
@@ -26,6 +29,10 @@ export function Attention({ data, filter, go }) {
         {held} held {held === 1 ? 'effort' : 'efforts'}
         <ChevronRight />
       </button>
+      <AlertCount alerts={alerts} />
+      <span className="number" data-testid="overview-held-steps">
+        {steps} held {steps === 1 ? 'step' : 'steps'}
+      </span>
     </div>
   );
 }

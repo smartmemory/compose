@@ -47,7 +47,7 @@ const MAIN_PAGES = ['home', 'work', 'plan', 'review', 'capacity', 'queue'];
  * @param onNavigate (viewKey) => void, the shell's view change (Day)
  * @param onOpenRooms () => void, the shell's All rooms sheet
  */
-export function Overview({ data, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null }) {
+export function Overview({ data, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null }) {
   const [stack, setStack] = useState([]);
   const [state, setState] = useState('all');
   const [focus, choose] = useState('');
@@ -120,6 +120,7 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
     onNavigate,
     onOpenRooms,
     shell,
+    alerts,
     closeDrawer: () => setStack([]),
   };
   return (

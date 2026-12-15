@@ -49,6 +49,18 @@ export function openRow(row, { nav, onNavigate, onOpenFleet }) {
  * its row is where it is decided). The chip listens for `FOCUS_GATE_EVENT`.
  */
 export const FOCUS_GATE_EVENT = 'compose:focus-gate';
+
+/**
+ * COMP-OVERVIEW-1 (plan section 4): the Overview's alert count opens this same tray, never a copy of it. True when a mounted
+ * chip took the event; false, with one warning, when none is mounted (the count still shows, nothing opens).
+ */
+export const OPEN_ALERTS_EVENT = 'compose:open-alerts';
+export function openAlertsTray() {
+  const w = globalThis.window;
+  const taken = Boolean(w) && !w.dispatchEvent(new CustomEvent(OPEN_ALERTS_EVENT, { cancelable: true }));
+  if (!taken) console.warn('[overview] WARNING no alert tray is mounted: the alerts could not be opened');
+  return taken;
+}
 export function focusGateRow(gateId) {
   globalThis.window?.dispatchEvent(new CustomEvent(FOCUS_GATE_EVENT, { detail: { gateId } }));
 }
@@ -71,6 +83,11 @@ export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false 
     const on = (e) => { setFocusGate(e.detail?.gateId ?? null); setOpen(true); };
     window.addEventListener(FOCUS_GATE_EVENT, on);
     return () => window.removeEventListener(FOCUS_GATE_EVENT, on);
+  }, []);
+  React.useEffect(() => {
+    const on = (e) => { e.preventDefault(); setFocusGate(null); setOpen(true); };
+    window.addEventListener(OPEN_ALERTS_EVENT, on);
+    return () => window.removeEventListener(OPEN_ALERTS_EVENT, on);
   }, []);
   React.useEffect(() => {
     if (!open || !focusGate) return;
