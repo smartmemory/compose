@@ -1,4 +1,6 @@
 // Keep attention, effort states, scheduler decisions and provider limits independent.
+import { figureTimes } from './figures.js';
+
 export const statuses = {
   held: 'Held',
   moving: 'In progress',
@@ -81,6 +83,8 @@ export function model(workspace, a, f, meta = {}) {
     fleetError: meta.error ?? null,
     fleetStale: Boolean(meta.stale),
     fleetFetchedAt: meta.fetchedAt ?? null,
+    // fix r1 (Capacity recovery): each figure's own source time and state (src/overview/figures.js).
+    times: figureTimes(a, f),
     efforts,
     // Every relation keeps its kind, label and evidence through to the drawer (plan 1: the projection dropped both).
     edges: (a.edges ?? []).map(edgeOf),

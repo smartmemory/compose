@@ -579,6 +579,16 @@ body:has(.ov dialog[open]) {
 .ov .fleet .pair:not(.ov-plain *) {
   min-height: 33px;
 }
+/* fix r1 (Capacity recovery): each figure's source time sits under its name. */
+.ov .fleet .when:not(.ov-plain *) {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+}
+.ov .seatTime:not(.ov-plain *) {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
 .ov .fleet button:not(.ov-plain *) {
   width: 100%;
   padding-inline: 0;

@@ -17,6 +17,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FIRST_TAB_EVENT, OVERVIEW_PAGES, OVERVIEW_PAGE_PARAM, overviewPageFromSearch } from '../../../lib/view-keys.js';
 import { useWorkspace } from '../../contexts/WorkspaceContext.jsx';
 import { refreshFleet, useFleet } from '../../lib/fleetPoller.js';
+import { useWorkspaceFleet } from '../../overview/fleetReading.js';
 import { Overview } from '../../overview/Overview.jsx';
 import { model } from '../../overview/model.js';
 import { publishOverviewWork } from '../../overview/searchBridge.js';
@@ -145,7 +146,8 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
     return t ? new Date(t).toISOString() : null;
   }, [sinceProp]);
   const efforts = useEfforts({ since, pollMs });
-  const fleet = useFleet();
+  // fix r1 (Capacity recovery): a kept fleet reading shows only in the workspace that read it (src/overview/fleetReading.js).
+  const fleet = useWorkspaceFleet(useFleet(), workspaceKey);
   // COMP-OVERVIEW-1 (plan section 4): the alert chip's own read (one shared loop), so the count matches its tray row for row.
   const notify = useNotifySources();
   const alerts = notify.loading ? null : notify.chip;

@@ -2,6 +2,18 @@ import React, { useState } from 'react';
 import { ArrowRight, AlertCircle, Search } from 'lucide-react';
 import { matches, stamp } from './model.js';
 import { seatRows } from './seats.js';
+import { figureLine } from './figures.js';
+
+/** fix r1 (Capacity recovery): one figure's source time, or why it is stale or missing. */
+function When({ t, k }) {
+  const cls = t?.error ? 'caution' : t?.stale ? 'caution' : 'muted';
+  return (
+    <small className={'when ' + cls} data-testid={'capacity-time-' + k}>
+      {' '}
+      {figureLine(t, stamp)}
+    </small>
+  );
+}
 
 /** One window's remaining share, or "unavailable" when the reader printed none for it. */
 function Window({ w, tag, seat }) {
@@ -75,26 +87,39 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
         )}
       </div>
       <Seats bars={seats} />
+      {!compact && (
+        <p className="seatTime">
+          Seat reading <When t={data.times?.seats} k="seats" />
+        </p>
+      )}
       <div className="fleet">
         <div className="pair">
-          <span>Stratum slots used</span>
+          <span>
+            Stratum slots used{!compact && <When t={data.times?.slots} k="slots" />}
+          </span>
           <strong>{active == null ? 'Unknown' : active + ' / ' + max}</strong>
         </div>
         {!compact && (
           <div className="pair">
-            <span>Busy sessions</span>
+            <span>
+              Busy sessions<When t={data.times?.busy} k="busy" />
+            </span>
             <strong>{busy ?? 'Unknown'}</strong>
           </div>
         )}
         <button className="pair" onClick={() => go('queue')}>
-          <span>Cadence queue</span>
+          <span>
+            Cadence queue{!compact && <When t={data.times?.queue} k="queue" />}
+          </span>
           <strong>
             {launchable == null ? 'Unknown' : launchable + ' launchable'}
             {blocked != null ? ' · ' + blocked + ' blocked' : ''} <ArrowRight />
           </strong>
         </button>
         <div className="pair">
-          <span>Open jobs</span>
+          <span>
+            Open jobs{!compact && <When t={data.times?.jobs} k="jobs" />}
+          </span>
           {openJobs == null ? (
             <span className="caution">
               <AlertCircle />
