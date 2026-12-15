@@ -10,7 +10,6 @@ import {
   ChevronRight,
   CircleHelp,
   Clock,
-  Folder,
   GitFork,
   Layers,
   LayoutGrid,
@@ -28,6 +27,7 @@ import { OVERVIEW_PAGE_LABELS } from '../../lib/view-keys.js';
 import { Attention, Efforts, EffortDetail, Detail } from './Work.jsx';
 import { Capacity, Queue } from './Capacity.jsx';
 import { PathView } from './Paths.jsx';
+import { AreaRail } from './Links.jsx';
 import { matches, stamp } from './model.js';
 
 const ICONS = {
@@ -59,8 +59,18 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
   const [state, setState] = useState('all');
   const [focus, choose] = useState('');
   const [plan, setPlan] = useState([]);
+  const [area, pick] = useState('');
   const root = useRef(null);
-  const show = (layer) => setStack((old) => [...old, layer]);
+  // An area that a refresh no longer reports is dropped, never kept as a silent empty scope.
+  useEffect(() => {
+    if (area && !data.areas?.some((a) => a.id === area)) pick('');
+  }, [data.areas, area]);
+  // Each layer remembers where its opener was, so Back (and Close) return scroll and focus to it.
+  const show = (layer) =>
+    setStack((old) => [
+      ...old,
+      { ...layer, back: { opener: document.activeElement, scroll: root.current?.querySelector('dialog')?.scrollTop ?? 0 } },
+    ]);
   const open = (item, parent) =>
     show(parent ? { kind: 'Step', p: item, e: parent } : { kind: 'Effort', e: item });
   const go = (next) => {
@@ -87,6 +97,8 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
     filter,
     focus,
     choose,
+    area,
+    pick,
     plan,
     toggle,
     renderPage,
@@ -125,7 +137,7 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
   );
 }
 
-function Navigation({ page, go, data, open, show, filter, plan, onNavigate, onOpenRooms, closeDrawer }) {
+function Navigation({ page, go, data, show, filter, plan, area, pick, onNavigate, onOpenRooms, closeDrawer }) {
   const leave = (fn) => () => {
     closeDrawer();
     fn();
@@ -165,17 +177,14 @@ function Navigation({ page, go, data, open, show, filter, plan, onNavigate, onOp
           </button>
         )}
       </nav>
-      <nav aria-label="Work areas" className="areas">
-        <h3>Work areas</h3>
-        {data.efforts
-          .filter((e) => e.kind === 'block')
-          .map((e) => (
-            <button key={e.id} title={e.name} onClick={() => open(e)}>
-              <Folder />
-              <span>{e.name}</span>
-            </button>
-          ))}
-      </nav>
+      <AreaRail
+        data={data}
+        area={area}
+        pick={(id) => {
+          closeDrawer();
+          pick(id);
+        }}
+      />
       <button className="help" onClick={() => show({ kind: 'About this view' })}>
         <CircleHelp />
         Reading this view
@@ -254,15 +263,24 @@ function Drawer(props) {
   const { stack, setStack } = props;
   const layer = stack.at(-1);
   const ref = useRef(null);
+  const prev = useRef(stack);
+  const first = useRef(stack[0]?.back?.opener);
   useEffect(() => {
     const dialog = ref.current;
     // jsdom has no showModal; the open attribute keeps the drawer readable there.
     if (typeof dialog.showModal === 'function') dialog.showModal();
     else dialog.setAttribute('open', '');
-    return () => (typeof dialog.close === 'function' ? dialog.close() : dialog.removeAttribute('open'));
+    return () => {
+      if (typeof dialog.close === 'function') dialog.close();
+      else dialog.removeAttribute('open');
+      if (first.current?.isConnected) first.current.focus();
+    };
   }, []);
   useEffect(() => {
-    ref.current.scrollTop = 0;
+    const popped = prev.current.length > stack.length ? prev.current[stack.length] : null;
+    prev.current = stack;
+    ref.current.scrollTop = popped?.back?.scroll ?? 0;
+    if (popped?.back?.opener?.isConnected) return popped.back.opener.focus();
     (
       ref.current.querySelector('.drawer>div:not([hidden]) input') || ref.current.querySelector('.close')
     )?.focus();
@@ -322,11 +340,13 @@ function About() {
     <>
       <h2>Reading this view</h2>
       <p>
-        Work in focus follows the first five efforts in the Compose feed. A held effort may include steps still in
-        progress. Decisions are requests addressed to you.
+        Work in focus shows up to five efforts from the area you pick (or the whole workspace): needs you first, then
+        held, in progress, ready, waiting and done, newest update first within a state, then by ID. A held effort may
+        include steps still in progress. Decisions are requests addressed to you.
       </p>
       <p>
-        Arrows connect recorded prerequisites to the steps they unlock. Ready means next in an effort. Cadence checks
+        Arrows connect recorded prerequisites to the steps they unlock. Links between efforts come only from recorded
+        dependencies and lane stamps, each with its citation; work with none says so, and a cycle is named, not ordered. Ready means next in an effort. Cadence checks
         whether a job can actually launch.
       </p>
       <p>

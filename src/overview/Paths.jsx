@@ -12,6 +12,8 @@ import {
   Maximize2,
 } from 'lucide-react';
 import { layout, statuses } from './model.js';
+import { EffortLinks } from './Links.jsx';
+import { effortGraph } from './links.js';
 
 export function State({ state, iconOnly = false }) {
   const Icon =
@@ -26,7 +28,10 @@ export function State({ state, iconOnly = false }) {
 
 export function PathView({ data, compact = false, focus, choose, open, go, plan, toggle }) {
   const [rows, setRows] = useState(false);
-  const available = data.efforts.filter((e) => e.pieces.some((p) => data.edges.some((x) => x.from === p.id)));
+  // An effort is on the planner when it has recorded step order inside it or a recorded link to another effort.
+  const graphOf = effortGraph(data);
+  const inner = (e) => e.pieces.some((p) => data.edges.some((x) => x.kind !== 'owner' && x.from === p.id));
+  const available = data.efforts.filter((e) => inner(e) || graphOf.before.has(e.id) || graphOf.after.has(e.id));
   const effort =
     available.find((e) => e.id === focus) || available.find((e) => e.state === 'moving') || available[0];
   if (!effort)
@@ -99,6 +104,7 @@ export function PathView({ data, compact = false, focus, choose, open, go, plan,
           ))}
         </details>
       )}
+      {!compact && <EffortLinks e={effort} data={data} open={open} />}
       {!compact && <Shortlist {...{ data, plan, toggle, open }} />}
     </section>
   );

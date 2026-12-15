@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { ArrowRight, ChevronRight, CircleCheck, CirclePause, Search } from 'lucide-react';
 import { count, matches, statuses } from './model.js';
 import { State } from './Paths.jsx';
+import { EffortLinks, StepLinks } from './Links.jsx';
+import { FOCUS_ORDER_NOTE, rank, areaName, byArea, focusEfforts, inArea, stepCounts } from './links.js';
 import SourceCite from '../components/first/shared/SourceCite.jsx';
 
 export function Attention({ data, filter, go }) {
@@ -28,16 +30,18 @@ export function Attention({ data, filter, go }) {
 }
 
 const states = ['done', 'moving', 'next', 'held', 'you', 'wait', 'unknown'];
-export function Efforts({ data, compact = false, open, filter, state }) {
+export function Efforts({ data, compact = false, open, filter, state, area = '', pick }) {
   const [query, search] = useState('');
-  const results = data.efforts.filter(
-    (e) => (compact || state === 'all' || e.state === state) && matches(query, e.name, e.id),
-  );
+  const scoped = inArea(data.efforts, area);
+  const results = compact ? scoped : scoped.filter((e) => (state === 'all' || e.state === state) && matches(query, e.name, e.id));
+  const where = area ? areaName(data.areas, area) ?? area : null;
+  const groups = byArea(results, data.areas).filter((g) => !area || g.id === area);
   return (
     <section className="efforts">
       <div className="sectionHead">
         <h2>
-          {compact ? 'Work in focus' : 'Efforts'}{' '}
+          {compact ? 'Work in focus' : 'All work'}
+          {where ? ' · ' + where : ''}{' '}
           <span className="number">
             {compact && Math.min(5, results.length) + ' of '}
             {results.length}
@@ -81,9 +85,31 @@ export function Efforts({ data, compact = false, open, filter, state }) {
             </span>
           ))}
       </div>
-      {(compact ? results.slice(0, 5) : results).map((e) => (
-        <EffortRow key={e.id} e={e} open={open} />
-      ))}
+      {compact && (
+        <p className="muted" data-testid="overview-focus-order">
+          {(where ? 'Up to five efforts in ' + where + '. ' : 'Up to five efforts across the workspace. Pick an area to narrow it. ') + FOCUS_ORDER_NOTE}
+        </p>
+      )}
+      {compact &&
+        focusEfforts(data.efforts, area).map((e) => <EffortRow key={e.id} e={e} open={open} />)}
+      {!compact && area && pick && (
+        <button className="ghost" onClick={() => pick('')}>
+          Show all areas
+        </button>
+      )}
+      {!compact &&
+        groups.map((g) => (
+          <div key={g.id ?? 'none'} className="areaGroup" data-testid={'overview-group-' + (g.id ?? 'none')}>
+            <h3>
+              {g.name} <span className="number">{g.efforts.length}</span>
+            </h3>
+            {g.unavailable && <p className="caution">Work map unavailable: work is not grouped by area.</p>}
+            {!g.efforts.length && <p className="muted">No active work in this area.</p>}
+            {g.efforts.map((e) => (
+              <EffortRow key={e.id} e={e} open={open} />
+            ))}
+          </div>
+        ))}
       {!results.length && (
         <p>
           No matching efforts.{' '}
@@ -104,18 +130,20 @@ export function Efforts({ data, compact = false, open, filter, state }) {
 
 function EffortRow({ e, open }) {
   const total = e.pieces.length;
+  const c = stepCounts(e);
+  const parts = [total + ' step' + (total === 1 ? '' : 's')];
+  if (c.you) parts.push(c.you + ' need you');
+  if (c.held) parts.push(c.held + ' held');
+  if (c.wait) parts.push(c.wait + ' waiting');
+  if (c.moving) parts.push(c.moving + ' in progress');
   const groups = states.map((k) => ({ k, n: count(e.pieces, k) })).filter((g) => g.n);
   const keys = groups.map((g) => g.n + ' ' + statuses[g.k].toLowerCase()).join(', ');
-  const held = count(e.pieces, 'held');
-  const moving = count(e.pieces, 'moving');
   return (
     <button className="effort" onClick={() => open(e)} title={e.name + ' · ' + keys}>
       <span className="effortTitle">
         <strong>{e.name}</strong>
-        <small>
-          {held ? held + ' held step' + (held === 1 ? '' : 's') + ' · ' : ''}
-          {moving} in progress
-        </small>
+        <small data-testid="overview-step-counts">{parts.join(' · ')}</small>
+        {e.areaWhy && <small className="muted">Unassigned: {e.areaWhy}</small>}
       </span>
       <span className="progress">
         <span className="bar" role="img" aria-label={keys}>
@@ -137,12 +165,8 @@ export function EffortDetail({ e, open, choose, data }) {
   const [state, setState] = useState('all');
   const pieces = e.pieces
     .filter((p) => (state === 'all' || p.state === state) && matches(query, p.name, p.text, p.id, p.unit))
-    .sort(
-      (a, b) =>
-        ['you', 'held', 'moving', 'next', 'wait', 'done'].indexOf(a.state) -
-        ['you', 'held', 'moving', 'next', 'wait', 'done'].indexOf(b.state),
-    );
-  const linked = data.edges.some((x) => e.pieces.some((p) => p.id === x.from));
+    .sort((a, b) => rank(a.state) - rank(b.state));
+  const linked = data.edges.some((x) => x.kind !== 'owner' && e.pieces.some((p) => p.id === x.from));
   return (
     <>
       <h2>{e.name}</h2>
@@ -185,6 +209,8 @@ export function EffortDetail({ e, open, choose, data }) {
         </button>
       ))}
       {!pieces.length && <p>No matching steps.</p>}
+      {e.areaWhy && <p className="muted">Unassigned: {e.areaWhy}</p>}
+      <EffortLinks e={e} data={data} open={open} />
     </>
   );
 }
@@ -204,27 +230,7 @@ export function Detail({ p, e, open, data, plan, toggle }) {
         </button>
       )}
       <p className="muted">{e.name}</p>
-      {['from', 'to'].map((k) => {
-        const ids = data.edges.filter((x) => x[k] === p.id).map((x) => x[k === 'from' ? 'to' : 'from']);
-        return (
-          <section key={k}>
-            <h3>{k === 'to' ? 'Prerequisites' : 'Unlocks'}</h3>
-            {!ids.length && <p className="muted">None recorded</p>}
-            {ids.map((id) => {
-              const parent = data.efforts.find((y) => y.pieces.some((q) => q.id === id));
-              const item = parent?.pieces.find((q) => q.id === id);
-              return item ? (
-                <button key={id} className="itemLine" onClick={() => open(item, parent)}>
-                  <State state={item.state} />
-                  <span>{item.name}</span>
-                </button>
-              ) : (
-                <p key={id}>{id}</p>
-              );
-            })}
-          </section>
-        );
-      })}
+      <StepLinks p={p} e={e} data={data} open={open} />
       <h3>Source references</h3>
       <code>{p.unit || p.id}</code>
       {p.cites.map((x) => (

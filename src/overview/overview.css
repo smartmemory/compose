@@ -342,6 +342,31 @@ body:has(.ov dialog[open]) {
 .ov .areas svg:not(.ov-plain *) {
   width: 14px;
 }
+/* COMP-OVERVIEW-1 fix r1: the chosen area reads like the current page; citations stay small and wrap. */
+.ov nav button[aria-pressed='true']:not(.ov-plain *) {
+  background: var(--soft, var(--rule));
+  font-weight: 560;
+}
+.ov .areas p:not(.ov-plain *) {
+  padding: 0 10px;
+  font-size: 12px;
+}
+.ov .evidence:not(.ov-plain *) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+.ov .evidence code:not(.ov-plain *),
+.ov .effortLinks code:not(.ov-plain *) {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+.ov .areaGroup h3:not(.ov-plain *) {
+  margin: 18px 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
 .ov .help:not(.ov-plain *) {
   margin-top: auto;
   font-size: 13px;
