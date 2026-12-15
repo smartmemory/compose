@@ -139,7 +139,7 @@ export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false 
           role="dialog"
           aria-label="Alerts"
           ref={trayRef}
-          className="absolute right-0 top-full z-50 mt-1 w-96 max-w-[calc(100vw-1rem)] max-h-[70vh] overflow-auto rounded-md border border-border bg-popover p-2 text-xs text-popover-foreground shadow-md"
+          className="absolute right-0 top-full z-50 mt-1 w-96 max-w-[calc(100vw-1rem)] max-sm:fixed max-sm:inset-x-2 max-sm:top-16 max-sm:w-auto max-sm:max-w-none max-h-[70vh] overflow-auto rounded-md border border-border bg-popover p-2 text-xs text-popover-foreground shadow-md"
         >
           {collected.rows.length === 0 && !note && !defaults && <div className="p-1 text-muted-foreground">{cleared.length ? 'Nothing open.' : 'Nothing open. Every source answered.'}</div>}
           {listed.map((r, i) => (
