@@ -1,0 +1,13 @@
+{
+  "code": "COMP-OVERVIEW-1",
+  "description": "Replace the three-tab home from COMP-TABS-ROOMS-1 with the redesigned Overview at the existing home address. Show decisions, work, dependencies and capacity together. Retire the separate preview and preserve tools and deep links.",
+  "status": "PLANNED",
+  "phase": "COMP-OVERVIEW: Compose home and room navigation",
+  "created": "2026-12-15",
+  "updated": "2026-12-15",
+  "position": 1,
+  "tags": [
+    "cockpit",
+    "ux"
+  ]
+}

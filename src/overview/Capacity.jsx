@@ -1,0 +1,174 @@
+import React, { useState } from 'react';
+import { ArrowRight, AlertCircle, Search } from 'lucide-react';
+import { matches, stamp } from './model.js';
+
+export function Capacity({ data, go, compact = false, refresh, busy: refreshing }) {
+  const { seats, active, max, openJobs, busy, agents, launchable } = data;
+  const blocked = data.queue?.filter((x) => x.decision === 'blocked').length;
+  return (
+    <section className="capacity">
+      <div className="sectionHead">
+        <h2>{compact ? 'Capacity' : 'Seat allowance'}</h2>
+        {compact && (
+          <button className="ghost" onClick={() => go('capacity')}>
+            Fleet <ArrowRight />
+          </button>
+        )}
+      </div>
+      <div className="pair sub">
+        <span>Seats</span>
+        <span>Remaining</span>
+      </div>
+      {seats?.map(({ name, room }) => {
+        const v = Number.parseFloat(room),
+          ok = Number.isFinite(v) && v >= 0 && v <= 100;
+        return (
+          <div className="seat" key={name}>
+            <span>{name}</span>
+            <span className="meter">
+              <i className={ok && v <= 10 ? 'held' : 'moving'} style={{ width: ok ? v + '%' : 0 }} />
+            </span>
+            <b className={ok && v <= 10 ? 'held' : ''}>{ok ? v + '%' : 'N/A'}</b>
+          </div>
+        );
+      })}
+      {!seats?.length && <p>Seat data unavailable</p>}
+      <div className="fleet">
+        <div className="pair">
+          <span>Stratum slots used</span>
+          <strong>{active == null ? 'Unknown' : active + ' / ' + max}</strong>
+        </div>
+        {!compact && (
+          <div className="pair">
+            <span>Busy sessions</span>
+            <strong>{busy ?? 'Unknown'}</strong>
+          </div>
+        )}
+        <button className="pair" onClick={() => go('queue')}>
+          <span>Cadence queue</span>
+          <strong>
+            {launchable == null ? 'Unknown' : launchable + ' launchable'}
+            {blocked != null ? ' · ' + blocked + ' blocked' : ''} <ArrowRight />
+          </strong>
+        </button>
+        <div className="pair">
+          <span>Open jobs</span>
+          {openJobs == null ? (
+            <span className="caution">
+              <AlertCircle />
+              Unavailable
+            </span>
+          ) : (
+            openJobs
+          )}
+        </div>
+      </div>
+      {data.stale.map((s) => (
+        <small className="caution" key={s.name}>
+          {s.name} · last known {s.time ? stamp(s.time) : 'reading'}
+        </small>
+      ))}
+      {(openJobs == null || data.stale.length > 0 || active == null || launchable == null) && (
+        <div className="recovery">
+          <small>
+            {openJobs == null ? 'Jobs feed unavailable. ' : ''}
+            {refresh ? 'Check for a newer reading.' : 'Saved reading. Check live sources in Fleet.'}
+          </small>
+          {refresh && (
+            <button className="ghost" disabled={refreshing} onClick={refresh}>
+              Refresh
+            </button>
+          )}
+        </div>
+      )}
+      {!compact && (
+        <>
+          <p className="muted">
+            Seat percentages are remaining quota. Stratum counts concurrent jobs. Cadence checks eligibility
+            separately.
+          </p>
+          {openJobs == null && (
+            <p className="caution">The jobs feed did not provide a count. Check Fleet before scheduling.</p>
+          )}
+          <h3>Stratum jobs by session</h3>
+          {agents?.length ? (
+            Object.entries(
+              agents.reduce((map, j) => {
+                const key = [j.session, j.label].filter(Boolean).join(' · ') || 'Unassigned';
+                map[key] = (map[key] || 0) + 1;
+                return map;
+              }, Object.create(null)),
+            ).map(([k, v]) => (
+              <div className="pair record" key={k}>
+                {k}
+                <b>{v}</b>
+              </div>
+            ))
+          ) : (
+            <p>{agents ? 'No jobs reported' : 'Job details unavailable'}</p>
+          )}
+          {data.fleetAt && <p className="muted">Fleet reading · {stamp(data.fleetAt)}</p>}
+        </>
+      )}
+    </section>
+  );
+}
+
+export function Queue({ data }) {
+  const [filter, select] = useState('all');
+  const [q, search] = useState('');
+  const [limit, show] = useState(40);
+  if (!data.queue) return <p>Cadence queue unavailable. Check the source in Compose.</p>;
+  const results = data.queue.filter(
+    (x) => matches(q, x.id, x.title, x.lane) && (filter === 'all' || (x.decision || 'unknown') === filter),
+  );
+  return (
+    <section>
+      <div className="sectionHead">
+        <h2>
+          Cadence queue <span className="number">{results.length}</span>
+        </h2>
+        <label className="field">
+          <Search />
+          <input
+            aria-label="Search queue"
+            placeholder="Search queue"
+            value={q}
+            onChange={(e) => search(e.target.value)}
+          />
+        </label>
+        <select aria-label="Queue status" value={filter} onChange={(e) => select(e.target.value)}>
+          <option value="all">All decisions</option>
+          <option value="launchable">Launchable</option>
+          <option value="blocked">Blocked</option>
+          <option value="unknown">Unclassified</option>
+        </select>
+      </div>
+      <p className="muted">
+        {data.stale.some((s) => s.name === 'Cadence') ? 'Last known eligibility at ' : 'Eligibility at '}
+        {data.schedulerAt ? stamp(data.schedulerAt) : 'last reading'}. Launchable work may still need a free
+        slot.
+      </p>
+      {results.slice(0, limit).map((x, i) => (
+        <details key={x.id + i}>
+          <summary>
+            <span className={x.decision === 'launchable' ? 'done' : 'muted'}>
+              {x.decision || 'Unclassified'}
+            </span>{' '}
+            · {x.title || x.id}
+          </summary>
+          <code>
+            {x.lane} / {x.id}
+          </code>
+          <p>{x.blocker || 'No blocker supplied'}</p>
+        </details>
+      ))}
+      {!results.length && <p>No matching items. Try another filter.</p>}
+      {results.length > limit && (
+        <button className="outline" onClick={() => show(limit + 40)}>
+          Show more
+        </button>
+      )}
+    </section>
+  );
+}

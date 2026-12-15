@@ -1,0 +1,113 @@
+// Keep attention, effort states, scheduler decisions and provider limits independent.
+export const statuses = {
+  held: 'Held',
+  moving: 'In progress',
+  next: 'Ready',
+  wait: 'Waiting',
+  done: 'Done',
+  you: 'Needs you',
+  unknown: 'Unknown',
+};
+export const stateOf = (value) => (Object.hasOwn(statuses, value) ? value : 'unknown');
+export const count = (items, key) => items.filter((i) => i.state === key).length;
+export const lower = (text) => String(text ?? '').toLowerCase();
+export const matches = (query, ...parts) => lower(parts.join(' ')).includes(lower(query.trim()));
+export const time = (iso) =>
+  new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+export const stamp = (iso) =>
+  new Date(iso).toLocaleString('en-GB', {
+    day: 'numeric',
+    month: 'short',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZoneName: 'short',
+  });
+
+// Only project fields needed by the read-only view. No session IDs, processes or raw logs.
+export function model(workspace, a, f) {
+  const efforts = (a.efforts ?? []).map((e) => ({
+    id: e.id,
+    kind: e.kind,
+    name: e.name,
+    state: stateOf(e.state),
+    updated: e.updatedAt,
+    pieces: (e.pieces ?? []).map((p) => ({
+      id: p.id,
+      name: p.name,
+      unit: p.today?.unit,
+      state: stateOf(p.state),
+      text: p.line?.text,
+      cites: p.line?.cites ?? [],
+    })),
+  }));
+  const sources = f?.sources;
+  const read = (source) => (source?.error ? null : source?.value);
+  const stale = Object.entries(sources ?? {})
+    .filter(([, s]) => s.stale && s.value)
+    .map(([key, s]) => ({
+      name: { cadence: 'Cadence', stratum: 'Stratum', sm_status: 'Status' }[key] || key,
+      time: s.ts,
+    }));
+  const stratum = read(sources?.stratum);
+  const scheduler = read(sources?.cadence);
+  const status = read(sources?.sm_status);
+  const sessions = read(status?.sessions);
+  const jobs = read(status?.jobs);
+  return {
+    workspace,
+    stale,
+    asOf: a.asOf,
+    fleetAt: f?.generated,
+    missing: Object.entries(a.sources ?? {})
+      .filter(([, v]) => v?.ok === false)
+      .map(([k]) => k),
+    decisions: a.sources?.asks?.ok === false ? null : a.waiting?.map((w) => w.title || w.line?.text),
+    efforts,
+    edges: (a.edges ?? []).map(({ from, to }) => ({ from, to })),
+    seats: a.sources?.seats?.ok === false ? null : a.seats?.bars,
+    active: stratum?.count,
+    max: stratum?.max,
+    agents: stratum?.jobs?.map(({ session, label }) => ({ session, label })),
+    busy: Array.isArray(sessions) ? sessions.filter((s) => s.busy).length : null,
+    openJobs: Array.isArray(jobs) ? jobs.length : null,
+    schedulerAt: scheduler?.generatedAt,
+    launchable: scheduler?.readiness?.launchable,
+    queue: scheduler?.ready?.map(({ id, lane, title, decision, blocker }) => ({
+      id,
+      lane,
+      title,
+      decision,
+      blocker,
+    })),
+  };
+}
+
+// Longest prerequisite depth. Never invent ordering among unrelated pieces.
+export function layout(effort, edges) {
+  const nodes = new Map(effort.pieces.map((p) => [p.id, { ...p, parents: [], children: [] }]));
+  for (const { from, to } of edges) {
+    if (!nodes.has(from) || !nodes.has(to)) continue;
+    nodes.get(to).parents.push(from);
+    nodes.get(from).children.push(to);
+  }
+  const levels = [];
+  const loose = [];
+  for (const p of nodes.values()) {
+    if (!p.parents.length && !p.children.length) loose.push(p);
+    else if (!p.parents.length) p.depth = 0;
+  }
+  const pending = [...nodes.values()].filter((n) => n.depth === 0);
+  for (const p of pending) {
+    (levels[p.depth] ??= []).push(p);
+    for (const id of p.children) {
+      const child = nodes.get(id);
+      const parents = child.parents.map((k) => nodes.get(k).depth);
+      if (parents.every(Number.isInteger) && child.depth === undefined) {
+        child.depth = 1 + Math.max(...parents);
+        pending.push(child);
+      }
+    }
+  }
+  const unresolved = [...nodes.values()].filter((n) => n.depth === undefined && !loose.includes(n));
+  return { nodes, levels, loose, unresolved };
+}
