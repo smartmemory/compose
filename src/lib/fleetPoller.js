@@ -84,6 +84,11 @@ export function subscribeFleet(fn) {
   };
 }
 
+/** COMP-OVERVIEW-1: read now (the Overview's Refresh and Retry). Resolves once the read settles; a read already in flight is not doubled. */
+export function refreshFleet() {
+  return poll();
+}
+
 /** Test seam: forget the last result (and any request still pending) so a fresh mount starts loading again. */
 export function resetFleetPoller() {
   state = INITIAL_SOURCE;

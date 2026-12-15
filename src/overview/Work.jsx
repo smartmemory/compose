@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, ChevronRight, CircleCheck, CirclePause, Search } from 'lucide-react';
 import { count, matches, statuses } from './model.js';
 import { State } from './Paths.jsx';
+import SourceCite from '../components/first/shared/SourceCite.jsx';
 
 export function Attention({ data, filter, go }) {
   const n = data.decisions?.length;
@@ -193,7 +194,10 @@ export function Detail({ p, e, open, data, plan, toggle }) {
     <>
       <State state={p.state} />
       <h2>{p.name}</h2>
-      <p>{p.text}</p>
+      {/* COMP-OVERVIEW-1: the step's line shows its source on hover, focus or click (the Briefing's own citation reader). */}
+      <p className="ov-plain">
+        <SourceCite text={p.text} cites={p.cites} />
+      </p>
       {p.state === 'next' && (
         <button className="outline" onClick={() => toggle(p.id)}>
           {plan.includes(p.id) ? 'Remove from draft' : 'Add to draft plan'}

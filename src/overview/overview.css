@@ -1,12 +1,11 @@
-* {
-  box-sizing: border-box;
-}
-body:has(dialog[open]) {
+/* COMP-OVERVIEW-1: every rule is scoped under .ov (the Overview root) so the shell and its other rooms keep their own styles,
+   and no rule reaches inside .ov-plain, where the existing Compose components (Briefing, Map, Storylines, the decision
+   list, source citations) render with the shell's own styles. */
+
+body:has(.ov dialog[open]) {
   overflow: hidden;
 }
-body,
-.app,
-.loading {
+.ov {
   font:
     14px/1.5 -apple-system,
     BlinkMacSystemFont,
@@ -16,7 +15,7 @@ body,
   font-variant-numeric: tabular-nums;
   -webkit-font-smoothing: antialiased;
 }
-.app {
+.ov {
   --bg: #111418;
   --rail: #15191e;
   --surface: #1b2027;
@@ -36,13 +35,16 @@ body,
   --dots: #303742;
   --shadow: #06070b80;
   color-scheme: dark;
-  min-height: 100vh;
+  /* COMP-OVERVIEW-1: inside the shell the Overview fills the workspace area (the shell is h-screen overflow-hidden). */
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
   background: var(--bg);
   color: var(--text);
   display: grid;
   grid-template-columns: 214px minmax(0, 1fr);
 }
-.app.light {
+.ov.light {
   --bg: #fff;
   --rail: #f7f7f5;
   --surface: #fff;
@@ -63,18 +65,21 @@ body,
   --shadow: #1c253344;
   color-scheme: light;
 }
-::selection {
+.ov :not(.ov-plain *)::selection {
   color: var(--text);
   background: var(--accentBg);
 }
-.app * {
+.ov *:not(.ov-plain *) {
   scrollbar-width: thin;
   scrollbar-color: var(--line) transparent;
 }
-button,
-select,
-input,
-a {
+.ov button:not(.ov-plain *),
+
+.ov select:not(.ov-plain *),
+
+.ov input:not(.ov-plain *),
+
+.ov a:not(.ov-plain *) {
   font: inherit;
   color: inherit;
   background: none;
@@ -82,156 +87,191 @@ a {
   border-radius: 6px;
   min-width: 0;
 }
-button,
-a,
-summary,
-select {
+.ov button:not(.ov-plain *),
+
+.ov a:not(.ov-plain *),
+
+.ov summary:not(.ov-plain *),
+
+.ov select:not(.ov-plain *) {
   cursor: pointer;
 }
-button,
-a,
-.field,
-header,
-.brand,
-.sectionHead,
-.pair,
-.state,
-.legend,
-.legend span,
-.tools,
-.caution,
-.title,
-.attention,
-.stamp {
+.ov button:not(.ov-plain *),
+
+.ov a:not(.ov-plain *),
+
+.ov .field:not(.ov-plain *),
+
+.ov header:not(.ov-plain *),
+
+.ov .brand:not(.ov-plain *),
+
+.ov .sectionHead:not(.ov-plain *),
+
+.ov .pair:not(.ov-plain *),
+
+.ov .state:not(.ov-plain *),
+
+.ov .legend:not(.ov-plain *),
+
+.ov .legend span:not(.ov-plain *),
+
+.ov .tools:not(.ov-plain *),
+
+.ov .caution:not(.ov-plain *),
+
+.ov .title:not(.ov-plain *),
+
+.ov .attention:not(.ov-plain *),
+
+.ov .stamp:not(.ov-plain *) {
   display: flex;
   align-items: center;
   gap: 8px;
 }
-button,
-a {
+.ov button:not(.ov-plain *),
+
+.ov a:not(.ov-plain *) {
   min-height: 34px;
   padding: 5px 8px;
   text-align: left;
   text-decoration: none;
   transition: background 0.13s;
 }
-button:hover,
-a:hover,
-summary:hover,
-select:hover {
+.ov button:hover:not(.ov-plain *),
+
+.ov a:hover:not(.ov-plain *),
+
+.ov summary:hover:not(.ov-plain *),
+
+.ov select:hover:not(.ov-plain *) {
   background: var(--hover);
   color: var(--text);
 }
-button:disabled {
+.ov button:disabled:not(.ov-plain *) {
   cursor: wait;
   opacity: 0.65;
 }
-button:focus-visible,
-a:focus-visible,
-select:focus-visible,
-summary:focus-visible,
-.field:focus-within {
+.ov button:focus-visible:not(.ov-plain *),
+
+.ov a:focus-visible:not(.ov-plain *),
+
+.ov select:focus-visible:not(.ov-plain *),
+
+.ov summary:focus-visible:not(.ov-plain *),
+
+.ov .field:focus-within:not(.ov-plain *) {
   outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
-input {
+.ov input:not(.ov-plain *) {
   width: 100%;
   outline: none;
   padding: 0;
   caret-color: var(--accent);
 }
-input::placeholder {
+.ov input:not(.ov-plain *)::placeholder {
   color: var(--muted);
 }
-svg {
+.ov svg:not(.ov-plain *) {
   flex-shrink: 0;
 }
-.lucide {
+.ov .lucide:not(.ov-plain *) {
   width: 16px;
   height: 16px;
   stroke-width: 1.8;
 }
-h1,
-h2,
-h3,
-p {
+.ov h1:not(.ov-plain *),
+
+.ov h2:not(.ov-plain *),
+
+.ov h3:not(.ov-plain *),
+
+.ov p:not(.ov-plain *) {
   margin: 0;
 }
-h1 {
+.ov h1:not(.ov-plain *) {
   font-size: 27px;
   font-weight: 620;
   letter-spacing: -0.034em;
 }
-h2 {
+.ov h2:not(.ov-plain *) {
   font-size: 17px;
   letter-spacing: -0.02em;
   font-weight: 610;
 }
-h3 {
+.ov h3:not(.ov-plain *) {
   font-weight: 590;
   font-size: 13px;
 }
-p {
+.ov p:not(.ov-plain *) {
   margin: 12px 0;
   line-height: 1.6;
 }
-small {
+.ov small:not(.ov-plain *) {
   display: block;
   color: var(--muted);
   font-size: 12px;
 }
-strong,
-b {
+.ov strong:not(.ov-plain *),
+
+.ov b:not(.ov-plain *) {
   font-weight: 570;
 }
-a,
-.ghost {
+.ov a:not(.ov-plain *),
+
+.ov .ghost:not(.ov-plain *) {
   color: var(--accent);
   font-size: 13px;
   font-weight: 530;
 }
-.loading {
-  padding: 36px;
-  color: white;
-}
-.loading button {
+.ov .loading button:not(.ov-plain *) {
   margin-top: 15px;
   border: 1px solid currentColor;
   padding: 8px 18px;
 }
-.muted,
-.sep,
-.sub,
-.legend,
-header button,
-small,
-.help,
-.stamp,
-nav button {
+.ov .muted:not(.ov-plain *),
+
+.ov .sep:not(.ov-plain *),
+
+.ov .sub:not(.ov-plain *),
+
+.ov .legend:not(.ov-plain *),
+
+.ov header button:not(.ov-plain *),
+
+.ov small:not(.ov-plain *),
+
+.ov .help:not(.ov-plain *),
+
+.ov .stamp:not(.ov-plain *),
+
+.ov nav button:not(.ov-plain *) {
   color: var(--muted);
 }
-.held,
-.caution {
+.ov .held:not(.ov-plain *),
+
+.ov .caution:not(.ov-plain *) {
   color: var(--held);
 }
-.next,
-.you {
+.ov .next:not(.ov-plain *),
+
+.ov .you:not(.ov-plain *) {
   color: var(--next);
 }
-.done {
+.ov .done:not(.ov-plain *) {
   color: var(--done);
 }
-.moving {
+.ov .moving:not(.ov-plain *) {
   color: var(--blue);
 }
-.wait,
-.unknown {
+.ov .wait:not(.ov-plain *),
+
+.ov .unknown:not(.ov-plain *) {
   color: var(--wait);
 }
-aside {
-  position: sticky;
-  top: 0;
-  height: 100vh;
+.ov aside:not(.ov-plain *) {
+  height: 100%;
   background: var(--rail);
   border-right: 1px solid var(--rule);
   padding: 0 14px 16px;
@@ -239,7 +279,7 @@ aside {
   flex-direction: column;
   overflow-y: auto;
 }
-.brand {
+.ov .brand:not(.ov-plain *) {
   height: 64px;
   flex-shrink: 0;
   font-size: 19px;
@@ -248,81 +288,85 @@ aside {
   padding: 0 8px;
   gap: 10px;
 }
-.brand svg {
+.ov .brand svg:not(.ov-plain *) {
   color: var(--blue);
 }
-nav {
+.ov nav:not(.ov-plain *) {
   margin: 18px 0 14px;
   display: grid;
   gap: 3px;
   grid-template-columns: minmax(0, 1fr);
 }
-nav button,
-.help {
+.ov nav button:not(.ov-plain *),
+
+.ov .help:not(.ov-plain *) {
   font-size: 14px;
   min-height: 37px;
   gap: 12px;
   padding-inline: 11px;
   font-weight: 510;
 }
-nav button[aria-current] {
+.ov nav button[aria-current]:not(.ov-plain *) {
   background: var(--accentBg);
   color: var(--accent);
 }
-nav button b {
+.ov nav button b:not(.ov-plain *) {
   margin-left: auto;
 }
-nav span,
-.effortTitle strong,
-.search span,
-.stamp {
+.ov nav span:not(.ov-plain *),
+
+.ov .effortTitle strong:not(.ov-plain *),
+
+.ov .search span:not(.ov-plain *),
+
+.ov .stamp:not(.ov-plain *) {
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.areas {
+.ov .areas:not(.ov-plain *) {
   border-top: 1px solid var(--rule);
   padding-top: 20px;
 }
-.areas h3 {
+.ov .areas h3:not(.ov-plain *) {
   padding: 0 10px 7px;
   color: var(--muted);
   font-size: 12px;
 }
-.areas button {
+.ov .areas button:not(.ov-plain *) {
   min-height: 32px;
   font-size: 13px;
   gap: 9px;
   font-weight: 430;
 }
-.areas svg {
+.ov .areas svg:not(.ov-plain *) {
   width: 14px;
 }
-.help {
+.ov .help:not(.ov-plain *) {
   margin-top: auto;
   font-size: 13px;
 }
-header {
+.ov header:not(.ov-plain *) {
   height: 64px;
   border-bottom: 1px solid var(--rule);
   padding: 0 3.5%;
   gap: 10px;
 }
-header strong {
+.ov header strong:not(.ov-plain *) {
   font-size: 15px;
   letter-spacing: -0.015em;
 }
-header button {
+.ov header button:not(.ov-plain *) {
   justify-content: center;
 }
-.menu {
+.ov .menu:not(.ov-plain *) {
   display: none;
 }
-.search {
+.ov .search:not(.ov-plain *) {
   font-size: 13px;
   padding-inline: 12px;
 }
-kbd {
+.ov kbd:not(.ov-plain *) {
   font:
     11px -apple-system,
     sans-serif;
@@ -330,85 +374,90 @@ kbd {
   padding: 2px 5px;
   border-radius: 4px;
 }
-.stamp {
+.ov .stamp:not(.ov-plain *) {
   margin-left: auto;
   font-size: 12px;
 }
-.stamp svg {
+.ov .stamp svg:not(.ov-plain *) {
   width: 14px;
 }
-main {
+.ov main:not(.ov-plain *) {
   width: 93%;
   max-width: 1540px;
   margin: 0 auto;
   padding: 26px 0 55px;
 }
-.title,
-.pair,
-.sectionHead,
-.rooms a {
+.ov .title:not(.ov-plain *),
+
+.ov .pair:not(.ov-plain *),
+
+.ov .sectionHead:not(.ov-plain *),
+
+.ov .rooms a:not(.ov-plain *) {
   justify-content: space-between;
 }
-.title {
+.ov .title:not(.ov-plain *) {
   gap: 18px;
   flex-wrap: wrap;
   margin-bottom: 24px;
 }
-.attention button {
+.ov .attention button:not(.ov-plain *) {
   font-size: 13px;
   font-weight: 500;
 }
-.attention button svg:last-child,
-.effort > svg {
+.ov .attention button svg:last-child:not(.ov-plain *),
+
+.ov .effort > svg:not(.ov-plain *) {
   color: var(--muted);
   width: 14px;
 }
-.split {
+.ov .split:not(.ov-plain *) {
   display: grid;
   grid-template-columns: minmax(0, 1.88fr) minmax(314px, 1fr);
   gap: 3.2%;
 }
-.split .capacity {
+.ov .split .capacity:not(.ov-plain *) {
   border-left: 1px solid var(--rule);
   padding-left: 8%;
 }
-.sectionHead {
+.ov .sectionHead:not(.ov-plain *) {
   min-height: 37px;
   flex-wrap: wrap;
   gap: 10px;
   margin-bottom: 10px;
 }
-.sectionHead h2 {
+.ov .sectionHead h2:not(.ov-plain *) {
   margin-right: auto;
 }
-.sectionHead .ghost {
+.ov .sectionHead .ghost:not(.ov-plain *) {
   margin-right: -7px;
 }
-.number {
+.ov .number:not(.ov-plain *) {
   font-size: 13px;
   color: var(--muted);
   font-weight: 480;
   margin-left: 4px;
 }
-.legend,
-.sub {
+.ov .legend:not(.ov-plain *),
+
+.ov .sub:not(.ov-plain *) {
   min-height: 30px;
   flex-wrap: wrap;
   font-size: 12px;
   gap: 6px 15px;
   margin-bottom: 5px;
 }
-.legend span {
+.ov .legend span:not(.ov-plain *) {
   gap: 6px;
 }
-.legend i {
+.ov .legend i:not(.ov-plain *) {
   display: block;
   width: 8px;
   height: 8px;
   background: currentColor;
   border-radius: 2px;
 }
-.effort {
+.ov .effort:not(.ov-plain *) {
   border-radius: 0;
   display: grid;
   grid-template-columns: minmax(0, 1.34fr) minmax(132px, 1fr) 16px;
@@ -418,76 +467,90 @@ main {
   border-top: 1px solid var(--rule);
   min-height: 63px;
 }
-.effortTitle,
-.progress,
-.workspace,
-.capacity,
-.efforts,
-.paths {
+.ov .effortTitle:not(.ov-plain *),
+
+.ov .progress:not(.ov-plain *),
+
+.ov .workspace:not(.ov-plain *),
+
+.ov .capacity:not(.ov-plain *),
+
+.ov .efforts:not(.ov-plain *),
+
+.ov .paths:not(.ov-plain *) {
   min-width: 0;
 }
-.effortTitle strong {
+.ov .effortTitle strong:not(.ov-plain *) {
   font-size: 14px;
   display: block;
   letter-spacing: -0.008em;
 }
-.effort small {
+.ov .effort small:not(.ov-plain *) {
   margin-top: 2px;
 }
-.progress small {
+.ov .progress small:not(.ov-plain *) {
   margin-top: 6px;
 }
-.bar,
-.meter {
+.ov .bar:not(.ov-plain *),
+
+.ov .meter:not(.ov-plain *) {
   display: flex;
   overflow: hidden;
   border-radius: 3px;
   height: 8px;
   gap: 2px;
 }
-.bar i,
-.meter i {
+.ov .bar i:not(.ov-plain *),
+
+.ov .meter i:not(.ov-plain *) {
   background: currentColor;
   min-width: 1px;
 }
-.bar i.wait,
-.legend .wait {
+.ov .bar i.wait:not(.ov-plain *),
+
+.ov .legend .wait:not(.ov-plain *) {
   color: var(--track);
 }
-.seat {
+.ov .seat:not(.ov-plain *) {
   display: grid;
   grid-template-columns: minmax(130px, 1fr) minmax(50px, 1fr) 39px;
   gap: 10px;
   height: 31px;
   font-size: 13px;
 }
-.seat > * {
+.ov .seat > *:not(.ov-plain *) {
   align-self: center;
 }
-.seat b {
+.ov .seat b:not(.ov-plain *) {
   text-align: right;
 }
-.meter {
+.ov .meter:not(.ov-plain *) {
   height: 7px;
   background: var(--track);
   mask: repeating-linear-gradient(to right, #000 0 calc(5% - 2px), transparent calc(5% - 2px) 5%);
 }
-.fleet {
+.ov .fleet:not(.ov-plain *) {
   border-top: 1px solid var(--rule);
   padding-top: 10px;
   margin-top: 11px;
   font-size: 13px;
 }
-.fleet .pair {
+.ov .fleet .pair:not(.ov-plain *) {
   min-height: 33px;
 }
-.fleet button {
+.ov .fleet button:not(.ov-plain *) {
   width: 100%;
   padding-inline: 0;
   color: var(--accent);
 }
-.fleet button strong {
+.ov .fleet button strong:not(.ov-plain *) {
   display: flex;
   gap: 7px;
   align-items: center;
+}
+
+/* COMP-OVERVIEW-1: the content column scrolls inside the shell; under 980px the whole Overview is one scroll. */
+.ov > .workspace {
+  height: 100%;
+  overflow-y: auto;
 }

@@ -1,8 +1,12 @@
+// COMP-OVERVIEW-1: the Overview, Compose's one home (`?view=first`). Mounted by FirstScreen.jsx inside the cockpit shell:
+// the shell owns the theme, Cmd-K, the All rooms sheet and the URL; the host owns the readers and the page. Read-only, except
+// the decision flow the host renders on the Decisions page (the existing owner-answer route). A draft plan stays in this tab.
 import React, { useState, useEffect, useRef } from 'react';
 import {
   ArrowLeft,
-  ArrowUpRight,
+  BookOpen,
   Boxes,
+  CalendarDays,
   ChevronRight,
   CircleHelp,
   Clock,
@@ -11,73 +15,71 @@ import {
   Layers,
   LayoutGrid,
   ListChecks,
+  Map as MapIcon,
   Menu,
-  Moon,
+  Newspaper,
   RefreshCw,
   Search,
-  Sun,
   X,
   Gauge,
   Inbox,
 } from 'lucide-react';
-import { ROOMS, VIEW_LABELS } from '../../lib/view-keys.js';
+import { OVERVIEW_PAGE_LABELS } from '../../lib/view-keys.js';
 import { Attention, Efforts, EffortDetail, Detail } from './Work.jsx';
 import { Capacity, Queue } from './Capacity.jsx';
 import { PathView } from './Paths.jsx';
 import { matches, stamp } from './model.js';
 
-const pages = {
-  home: ['Overview', LayoutGrid],
-  work: ['Work', Layers],
-  plan: ['Dependencies', GitFork],
-  review: ['Decisions', Inbox],
-  capacity: ['Capacity', Gauge],
-  queue: ['Queue', ListChecks],
-  rooms: ['All rooms', Boxes],
+const ICONS = {
+  home: LayoutGrid,
+  work: Layers,
+  plan: GitFork,
+  review: Inbox,
+  capacity: Gauge,
+  queue: ListChecks,
+  briefing: Newspaper,
+  map: MapIcon,
+  storylines: BookOpen,
 };
-const roomLink = (key, offline) => (offline ? 'http://127.0.0.1:5195/' : '/') + '?view=' + key;
+const MAIN_PAGES = ['home', 'work', 'plan', 'review', 'capacity', 'queue'];
+/** The retired three-tab landing's views, now pages here; the host renders them (their own components, their own styles). */
+export const VIEW_PAGES = ['briefing', 'map', 'storylines'];
 
-export function Overview({ data, refresh, busy, error }) {
-  const [page, setPage] = useState('home');
-  const [mode, setMode] = useState(() => {
-    try {
-      return localStorage.getItem('compose:previewTheme') || 'dark';
-    } catch {
-      return 'dark';
-    }
-  });
+/**
+ * @param data      the model (model.js)
+ * @param page      the page shown (host state, rides `?view=first&tab=`)
+ * @param go        (page) => void, the host's page change (pushes the URL)
+ * @param mode      'dark' | 'light', the shell's theme
+ * @param renderPage (page) => node, the host's content for the Decisions list and the three view pages
+ * @param onNavigate (viewKey) => void, the shell's view change (Day)
+ * @param onOpenRooms () => void, the shell's All rooms sheet
+ */
+export function Overview({ data, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms }) {
   const [stack, setStack] = useState([]);
   const [state, setState] = useState('all');
   const [focus, choose] = useState('');
   const [plan, setPlan] = useState([]);
+  const root = useRef(null);
   const show = (layer) => setStack((old) => [...old, layer]);
   const open = (item, parent) =>
     show(parent ? { kind: 'Step', p: item, e: parent } : { kind: 'Effort', e: item });
   const go = (next) => {
     setStack([]);
-    setPage(next);
-    window.scrollTo(0, 0);
+    goPage?.(next);
+    root.current?.querySelector('.workspace')?.scrollTo?.(0, 0);
+    root.current?.scrollTo?.(0, 0);
   };
   const filter = (value) => {
     setState(value);
     go('work');
   };
   const toggle = (id) => setPlan((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
-  const theme = () => {
-    const next = mode === 'dark' ? 'light' : 'dark';
-    setMode(next);
-    try {
-      localStorage.setItem('compose:previewTheme', next);
-    } catch {}
-  };
   const props = {
     page,
     data,
     refresh,
     busy,
     error,
-    theme,
-    mode,
     open,
     show,
     go,
@@ -87,20 +89,13 @@ export function Overview({ data, refresh, busy, error }) {
     choose,
     plan,
     toggle,
-    offline: !refresh,
+    renderPage,
+    onNavigate,
+    onOpenRooms,
+    closeDrawer: () => setStack([]),
   };
-  useEffect(() => {
-    function key(e) {
-      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
-        e.preventDefault();
-        setStack([{ kind: 'Search' }]);
-      }
-    }
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  }, []);
   return (
-    <div className={'app ' + mode}>
+    <div ref={root} className={'ov ' + mode} data-testid="first-screen" data-page={page}>
       <aside>
         <Navigation {...props} />
       </aside>
@@ -108,12 +103,17 @@ export function Overview({ data, refresh, busy, error }) {
         <Header {...props} />
         <main>
           <div className="title">
-            <h1>{pages[page][0]}</h1>
+            <h1>{OVERVIEW_PAGE_LABELS[page] ?? OVERVIEW_PAGE_LABELS.home}</h1>
             {page === 'home' && <Attention {...props} />}
           </div>
           {error && (
-            <p className="caution" role="alert">
-              {error} Showing the reading from {stamp(data.asOf)}.
+            <p className="caution" role="alert" data-testid="overview-refresh-failed">
+              {error} Showing the reading from {stamp(data.asOf)}.{' '}
+              {refresh && (
+                <button className="ghost" disabled={busy} onClick={refresh}>
+                  Retry
+                </button>
+              )}
             </p>
           )}
           {!!data.missing.length && <p className="caution">Incomplete sources · {data.missing.join(', ')}</p>}
@@ -125,30 +125,45 @@ export function Overview({ data, refresh, busy, error }) {
   );
 }
 
-function Navigation({ page, go, data, open, show, filter, plan }) {
+function Navigation({ page, go, data, open, show, filter, plan, onNavigate, onOpenRooms, closeDrawer }) {
+  const leave = (fn) => () => {
+    closeDrawer();
+    fn();
+  };
+  const button = (key) => {
+    const Icon = ICONS[key];
+    return (
+      <button
+        key={key}
+        data-testid={'overview-nav-' + key}
+        aria-current={key === page ? 'page' : undefined}
+        onClick={() => (key === 'work' ? filter('all') : go(key))}
+      >
+        <Icon />
+        {OVERVIEW_PAGE_LABELS[key]}
+        {key === 'plan' && plan.length > 0 && <b>{plan.length}</b>}
+        {key === 'review' && !!data.decisions?.length && <b>{data.decisions.length}</b>}
+      </button>
+    );
+  };
   return (
     <>
-      <div className="brand">
-        <svg width="25" height="25" viewBox="0 0 26 26" fill="currentColor" aria-hidden="true">
-          {[10, 16, 22].map((w, i) => (
-            <rect key={w} x="2" y={3 + 7 * i} width={w} height="4.6" rx="2" />
-          ))}
-        </svg>
-        Compose
-      </div>
-      <nav aria-label="Workspace">
-        {Object.entries(pages).map(([key, [title, Icon]]) => (
-          <button
-            key={key}
-            aria-current={key === page ? 'page' : undefined}
-            onClick={() => (key === 'work' ? filter('all') : go(key))}
-          >
-            <Icon />
-            {title}
-            {key === 'plan' && plan.length > 0 && <b>{plan.length}</b>}
-            {key === 'review' && !!data.decisions?.length && <b>{data.decisions.length}</b>}
+      <nav aria-label="Overview">{MAIN_PAGES.map(button)}</nav>
+      <nav aria-label="Views" className="areas">
+        <h3>Views</h3>
+        {VIEW_PAGES.map(button)}
+        {onNavigate && (
+          <button data-testid="overview-nav-day" onClick={leave(() => onNavigate('day'))}>
+            <CalendarDays />
+            Day
           </button>
-        ))}
+        )}
+        {onOpenRooms && (
+          <button data-testid="overview-nav-rooms" onClick={leave(onOpenRooms)}>
+            <Boxes />
+            All rooms
+          </button>
+        )}
       </nav>
       <nav aria-label="Work areas" className="areas">
         <h3>Work areas</h3>
@@ -169,7 +184,7 @@ function Navigation({ page, go, data, open, show, filter, plan }) {
   );
 }
 
-function Header({ data, mode, theme, refresh, busy, show, offline }) {
+function Header({ data, refresh, busy, show }) {
   return (
     <header>
       <button className="menu" aria-label="Navigation" onClick={() => show({ kind: 'Navigation' })}>
@@ -177,29 +192,25 @@ function Header({ data, mode, theme, refresh, busy, show, offline }) {
       </button>
       <strong>{data.workspace}</strong>
       <ChevronRight className="sep" />
-      <button className="search" onClick={() => show({ kind: 'Search' })} aria-label="Search work">
+      <button className="search" onClick={() => show({ kind: 'Search' })} aria-label="Search work" data-testid="overview-find">
         <Search />
         <span>Find work</span>
-        <kbd>⌘ K</kbd>
       </button>
       <span className="stamp" title={stamp(data.asOf)}>
         <Clock />
-        {offline ? 'Snapshot' : 'Read'} · {stamp(data.asOf)}
+        Read · {stamp(data.asOf)}
       </span>
       {refresh && (
         <button title="Refresh data" aria-label="Refresh data" disabled={busy} onClick={refresh}>
           <RefreshCw className={busy ? 'spin' : ''} />
         </button>
       )}
-      <button aria-label="Switch theme" title="Switch theme" onClick={theme}>
-        {mode === 'dark' ? <Sun /> : <Moon />}
-      </button>
     </header>
   );
 }
 
 function Content(props) {
-  const { page, data, offline } = props;
+  const { page, data, renderPage } = props;
   if (page === 'home')
     return (
       <>
@@ -221,43 +232,22 @@ function Content(props) {
   if (page === 'plan') return <PathView {...props} />;
   if (page === 'review')
     return (
-      <section className="narrow">
-        <p>
-          {data.decisions == null
-            ? 'Decision feed unavailable'
-            : data.decisions.length
-              ? 'Waiting for your answer'
-              : 'No decisions waiting at this reading.'}
-        </p>
-        {data.decisions?.map((q, i) => (
-          <p key={i}>{q}</p>
-        ))}
+      <section className="narrow" data-testid="overview-decisions">
+        {data.asks == null ? (
+          <p className="caution">Decision feed unavailable. Refresh to retry.</p>
+        ) : (
+          <div className="ov-plain">{renderPage?.('review')}</div>
+        )}
         <p className="muted">Held work can still require a fix or a review by someone else.</p>
-        <a href={roomLink('first', offline)}>
-          Answer in Compose <ArrowUpRight />
-        </a>
       </section>
     );
-  return (
-    <>
-      <p className="muted">
-        Open the original Compose tools. Availability depends on the local installation.
-      </p>
-      <div className="rooms">
-        {[...ROOMS, { label: 'Preferences', views: ['settings'] }].map((room) => (
-          <section key={room.label}>
-            <h2>{room.label}</h2>
-            {room.views.map((v) => (
-              <a key={v} href={roomLink(v, offline)} target="_blank" rel="noreferrer">
-                {VIEW_LABELS[v]}
-                <ArrowUpRight />
-              </a>
-            ))}
-          </section>
-        ))}
+  if (VIEW_PAGES.includes(page))
+    return (
+      <div className="ov-plain" data-testid={'overview-page-' + page}>
+        {renderPage?.(page)}
       </div>
-    </>
-  );
+    );
+  return null;
 }
 
 function Drawer(props) {
@@ -266,8 +256,10 @@ function Drawer(props) {
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
-    dialog.showModal();
-    return () => dialog.close();
+    // jsdom has no showModal; the open attribute keeps the drawer readable there.
+    if (typeof dialog.showModal === 'function') dialog.showModal();
+    else dialog.setAttribute('open', '');
+    return () => (typeof dialog.close === 'function' ? dialog.close() : dialog.removeAttribute('open'));
   }, []);
   useEffect(() => {
     ref.current.scrollTop = 0;
@@ -279,6 +271,7 @@ function Drawer(props) {
     <dialog
       ref={ref}
       aria-label={layer.kind}
+      data-testid="overview-drawer"
       onCancel={(e) => {
         e.preventDefault();
         setStack([]);
@@ -316,29 +309,31 @@ function Drawer(props) {
                 }}
               />
             )}
-            {l.kind === 'About this view' && (
-              <>
-                <h2>Reading this view</h2>
-                <p>
-                  Work in focus follows the first five efforts in the Compose feed. A held effort may include
-                  steps still in progress. Decisions are requests addressed to you.
-                </p>
-                <p>
-                  Arrows connect recorded prerequisites to the steps they unlock. Ready means next in an
-                  effort. Cadence checks whether a job can actually launch.
-                </p>
-                <p>
-                  {props.offline
-                    ? 'This is a saved reading. Links to Compose need your local app.'
-                    : 'Use Refresh for a new reading. This preview only reads your workspace.'}{' '}
-                  A draft plan lasts until this tab reloads.
-                </p>
-              </>
-            )}
+            {l.kind === 'About this view' && <About />}
           </div>
         ))}
       </div>
     </dialog>
+  );
+}
+
+function About() {
+  return (
+    <>
+      <h2>Reading this view</h2>
+      <p>
+        Work in focus follows the first five efforts in the Compose feed. A held effort may include steps still in
+        progress. Decisions are requests addressed to you.
+      </p>
+      <p>
+        Arrows connect recorded prerequisites to the steps they unlock. Ready means next in an effort. Cadence checks
+        whether a job can actually launch.
+      </p>
+      <p>
+        Use Refresh for a new reading. The Overview only reads your workspace; answering a decision is the one thing it
+        sends. A draft plan lasts until this tab reloads and never schedules a job.
+      </p>
+    </>
   );
 }
 

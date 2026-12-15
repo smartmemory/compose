@@ -23,7 +23,7 @@
  *   onBackTo:     () => void
  * }
  */
-import { FIRST_TAB_KEYS, FIRST_TAB_LABELS } from '../../../../lib/view-keys.js';
+import { OVERVIEW_PAGES, OVERVIEW_PAGE_LABELS } from '../../../../lib/view-keys.js';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Search, ShieldCheck, AlertTriangle, Activity, ArrowLeft, Map as MapIcon, Package } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
@@ -75,9 +75,9 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
   const results = useMemo(() => {
     if (!open) return [];
 
-    // COMP-TABS-ROOMS-1: the first screen's tabs and the rooms sheet are one keystroke away.
+    // COMP-OVERVIEW-1: every Overview page (Briefing, Map and Storylines among them) and the rooms sheet are one keystroke away.
     const overviewRows = onOverview ? [
-      ...FIRST_TAB_KEYS.map((k) => ({ type: 'overview', id: 'overview-' + k, tab: k, label: 'Overview: ' + FIRST_TAB_LABELS[k], sub: null })),
+      ...OVERVIEW_PAGES.map((k) => ({ type: 'overview', id: 'overview-' + k, tab: k, label: k === 'home' ? 'Overview' : 'Overview: ' + OVERVIEW_PAGE_LABELS[k], sub: null })),
       { type: 'overview', id: 'overview-rooms', tab: null, label: 'All rooms', sub: null },
     ] : [];
     const backRows = backTo ? [{ type: 'back', id: `back-${backTo.view}`, label: backTo.label, sub: null }] : [];

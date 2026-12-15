@@ -6,7 +6,7 @@ import ProjectSwitchPopover from './components/ProjectSwitchPopover.jsx';
 // Cockpit shell components
 import ViewTabs, { ViewSubTabs, ProjectSubTabs, RoomBreadcrumb, RoomPaneSwitcher } from './components/cockpit/ViewTabs.jsx';
 import DayView from './components/ribbon/DayView.jsx';
-import FirstScreen from './components/first/FirstScreen.jsx';
+import FirstScreen, { requestOverviewPage } from './components/first/FirstScreen.jsx';
 import AllRooms from './components/first/AllRooms.jsx';
 import { parseHash as parseRibbonHash, isRibbonHash } from './components/ribbon/rangeLogic.js';
 import { parseUrl, buildUrl, sameUrlState } from '../lib/url-state.js';
@@ -52,7 +52,7 @@ import {
 } from './components/cockpit/contextPanelState.js';
 
 // Vision surface — views, sidebar, modals, store
-import { FIRST_TAB_STORAGE, FIRST_TAB_EVENT, VIEW_KEYS, viewTrailLabel, isViewKey, canonicalView, locateView, reachableViews, resolveStoredView, resolveDefaultView, viewFromQuery, migrateNavState, LEGACY_NAV_STORAGE_KEYS, hasRibbonHash, escapeTarget } from '../lib/view-keys.js';
+import { FIRST_TAB_STORAGE, VIEW_KEYS, viewTrailLabel, isViewKey, canonicalView, locateView, reachableViews, resolveStoredView, resolveDefaultView, viewFromQuery, migrateNavState, LEGACY_NAV_STORAGE_KEYS, hasRibbonHash, escapeTarget } from '../lib/view-keys.js';
 import { NavigationContext } from './lib/navigation.jsx';
 import { VisionChangesContext } from './components/vision/VisionChangesContext.js';
 import { useVisionStore } from './components/vision/useVisionStore.js';
@@ -281,6 +281,8 @@ function CockpitView({
   wikiPane, onWikiPaneChange,
   // COMP-AUDIT-18: Home
   agentErrors, onStopAgent, untriagedIdeas, cadenceAvailable, onJumpToGate, onNavigate, onOpenFleet, onOpenRoom,
+  // COMP-OVERVIEW-1: the Overview's "All rooms" opens the shell's sheet
+  onOpenAllRooms,
   // COMP-AUDIT-17: view keys reachable by clicks (Settings default-view picker)
   reachableViewKeys,
   // COMP-COCKPIT-PROJECT-MODEL-1: the open project graph ({project, lane} | null) and the project model
@@ -293,8 +295,8 @@ function CockpitView({
       // COMP-COCKPIT-RIBBON-TOP-1: the front page. Home moved one layer down (`dashboard`, "Project home").
       return <DayView onOpenFleet={onOpenFleet} onNavigate={onNavigate} active />;
     case 'first':
-      // COMP-EFFORTS-UNFOLD-1: the three-tab Overview; `onOpenRoom` is the day-chart jump of the unfold's fourth layer.
-      return <FirstScreen onOpenRoom={onOpenRoom} />;
+      // COMP-OVERVIEW-1: the Overview, the one home. `onOpenRoom` is the day-chart jump of the unfold's fourth layer.
+      return <FirstScreen onOpenRoom={onOpenRoom} onNavigate={onNavigate} onOpenRooms={onOpenAllRooms} />;
     case 'dashboard':
       return (
         <div className="flex h-full min-h-0 flex-col overflow-auto">
@@ -485,7 +487,8 @@ function AppInner() {
   const [navAtLoad] = useState(readStoredNav);
   // The retired keys go after the first commit: a suspended first render re-runs the initializer above, which must see them again.
   useEffect(() => {
-    try { for (const k of LEGACY_NAV_STORAGE_KEYS) localStorage.removeItem(k); } catch { /* ignore */ }
+    // COMP-OVERVIEW-1: the retired landing's remembered tab goes too (the Overview always opens on its home).
+    try { for (const k of [...LEGACY_NAV_STORAGE_KEYS, FIRST_TAB_STORAGE]) localStorage.removeItem(k); } catch { /* ignore */ }
   }, []);
   // ── Workspace context (for refresh after project switch) ────────────────
   const { refresh: refreshWorkspace, workspace: composeWorkspace, error: workspaceError } = useWorkspace();
@@ -661,6 +664,7 @@ function AppInner() {
 
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [allRoomsOpen, setAllRoomsOpen] = useState(false);
+  const openAllRooms = useCallback(() => setAllRoomsOpen(true), []);
   // COMP-COCKPIT-RULE-DEFAULT-1: the view another tab last left open, read when ⌘K opens (localStorage is shared, so it is live).
   const [backTo, setBackTo] = useState(null);
   useEffect(() => {
@@ -1680,6 +1684,7 @@ function AppInner() {
                       onNavigate={handleViewChange}
                       onOpenFleet={handleOpenFleet}
                       onOpenRoom={openRoom}
+                      onOpenAllRooms={openAllRooms}
                       reachableViewKeys={reachableViews(VIEW_KEYS, availability)}
                       projectFocus={projectFocus}
                       projectModel={projectModel}
@@ -1803,9 +1808,9 @@ function AppInner() {
           onOverview={(tab) => {
             setPaletteOpen(false);
             if (!tab) { setAllRoomsOpen(true); return; }
-            try { localStorage.setItem(FIRST_TAB_STORAGE, tab); } catch { console.warn('[first] WARNING the tab choice could not be saved'); }
+            // COMP-OVERVIEW-1: an Overview page; taken by the Overview now if it is showing, else when it mounts
+            requestOverviewPage(tab);
             handleViewChange('first');
-            window.dispatchEvent(new CustomEvent(FIRST_TAB_EVENT, { detail: { tab } }));
           }}
         />
         <AllRooms

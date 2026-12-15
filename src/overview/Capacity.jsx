@@ -68,18 +68,29 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
           {s.name} · last known {s.time ? stamp(s.time) : 'reading'}
         </small>
       ))}
-      {(openJobs == null || data.stale.length > 0 || active == null || launchable == null) && (
+      {data.fleetError && (
+        <p className="caution" role="alert" data-testid="overview-fleet-failed">
+          Fleet refresh failed ({data.fleetError}).{' '}
+          {data.fleetStale && data.fleetFetchedAt
+            ? 'Showing the last reading, from ' + stamp(data.fleetFetchedAt) + '.'
+            : 'No fleet reading yet.'}
+        </p>
+      )}
+      {(data.fleetError || openJobs == null || data.stale.length > 0 || active == null || launchable == null) && (
         <div className="recovery">
           <small>
             {openJobs == null ? 'Jobs feed unavailable. ' : ''}
-            {refresh ? 'Check for a newer reading.' : 'Saved reading. Check live sources in Fleet.'}
+            Check for a newer reading.
           </small>
           {refresh && (
-            <button className="ghost" disabled={refreshing} onClick={refresh}>
-              Refresh
+            <button className="ghost" disabled={refreshing} onClick={refresh} data-testid="overview-fleet-retry">
+              {data.fleetError ? 'Retry' : 'Refresh'}
             </button>
           )}
         </div>
+      )}
+      {compact && (data.fleetAt || data.fleetFetchedAt) && (
+        <small className="muted">Fleet reading · {stamp(data.fleetAt || data.fleetFetchedAt)}</small>
       )}
       {!compact && (
         <>

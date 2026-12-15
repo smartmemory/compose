@@ -1,4 +1,4 @@
-// Deterministic graph and source semantics used by the read-only Overview preview.
+// COMP-OVERVIEW-1: deterministic graph and source semantics of the Overview model (src/overview/model.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { layout, model } from '../src/overview/model.js';

@@ -1,76 +1,226 @@
 /**
- * FirstScreen.jsx — COMP-EFFORTS-UNFOLD-1: the three-tab first screen (Briefing, Map, Storylines), reached with `?view=first`.
- * The tab: a `?tab=` link wins once, else the remembered choice (`compose:firstTab`, COMP-TABS-ROOMS-1), else Briefing. This file only arranges the
- * shared pieces: the feed, the change marks and the day-chart jump go to them through EffortsContext.
+ * FirstScreen.jsx — COMP-OVERVIEW-1: the host of the Overview, Compose's one home (`?view=first`, DEFAULT_VIEW).
+ *
+ * It replaces COMP-TABS-ROOMS-1's three-tab landing. The Overview (src/overview/) draws; this file feeds it from the
+ * cockpit's existing readers and keeps its page in the URL:
+ * - efforts: useEfforts (GET /api/efforts, polled, the previous payload kept when a refresh fails);
+ * - fleet: the shared fleet poller (GET /api/fleet, one loop for every consumer, the last good body kept and marked stale);
+ * - workspace: the WorkspaceContext id; a workspace switch remounts the host, so no reading crosses workspaces;
+ * - theme: the shell's `dark` class on <html>;
+ * - page: `?view=first&tab=<page>` (lib/view-keys.js OVERVIEW_PAGES), pushed on a page change and read back on Back, so a
+ *   legacy `?tab=briefing|map|storylines` link opens that view inside the Overview. Cmd-K asks through requestOverviewPage.
+ * Briefing, Map and Storylines keep their own components; the Decisions page is the existing answer flow (WaitingOnYou).
  */
-import { useEffect, useMemo, useState } from 'react';
-import { FIRST_TAB_EVENT, FIRST_TAB_STORAGE } from '../../../lib/view-keys.js';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { FIRST_TAB_EVENT, OVERVIEW_PAGES, OVERVIEW_PAGE_PARAM, overviewPageFromSearch } from '../../../lib/view-keys.js';
+import { useWorkspace } from '../../contexts/WorkspaceContext.jsx';
+import { refreshFleet, useFleet } from '../../lib/fleetPoller.js';
+import { Overview } from '../../overview/Overview.jsx';
+import { model } from '../../overview/model.js';
+import '../../overview/overview.css';
+import '../../overview/details.css';
 import { readLastVisit } from '../cockpit/what/whatRules.js';
 import BriefingTab from './briefing/BriefingTab.jsx';
 import MapTab from './map/MapTab.jsx';
 import { EffortsContext } from './shared/EffortsContext.js';
 import { FIRST_CSS } from './shared/firstCss.js';
+import WaitingOnYou from './shared/WaitingOnYou.jsx';
 import StorylinesTab from './storylines/StorylinesTab.jsx';
 import { useEfforts } from './useEfforts.js';
 
-export const FIRST_TABS = [
-  { key: 'briefing', label: 'Briefing', Tab: BriefingTab },
-  { key: 'map', label: 'Map', Tab: MapTab },
-  { key: 'storylines', label: 'Storylines', Tab: StorylinesTab },
-];
+/** The retired landing's three tabs, now Overview pages drawn by their own components. */
+export const VIEW_TABS = { briefing: BriefingTab, map: MapTab, storylines: StorylinesTab };
 
-export function tabFromSearch(search) {
-  const t = new URLSearchParams(search || '').get('tab');
-  return FIRST_TABS.some((x) => x.key === t) ? t : 'briefing';
+// ---------------------------------------------------------------------------
+// 1. Page requests and the URL
+// ---------------------------------------------------------------------------
+
+let pendingPage = null;
+
+/** Cmd-K: open an Overview page, mounted or not (a later mount takes the request once). */
+export function requestOverviewPage(page) {
+  if (!OVERVIEW_PAGES.includes(page)) return;
+  pendingPage = page;
+  if (typeof window !== 'undefined') window.dispatchEvent(new CustomEvent(FIRST_TAB_EVENT, { detail: { tab: page } }));
 }
 
-/** The tab to open: a `?tab=` link wins once (it is not stored), else the remembered tab, else Briefing. */
-export function initialTab(search, storage = typeof localStorage !== 'undefined' ? localStorage : null) {
-  const q = new URLSearchParams(search || '').get('tab');
-  if (FIRST_TABS.some((x) => x.key === q)) return q;
-  let t = null;
-  try { t = storage?.getItem(FIRST_TAB_STORAGE); } catch { console.warn('[first] WARNING the remembered tab could not be read: opening Briefing'); }
-  return FIRST_TABS.some((x) => x.key === t) ? t : 'briefing';
+function takePendingPage() {
+  const p = pendingPage;
+  pendingPage = null;
+  return p;
 }
 
-function rememberTab(key) {
-  try { localStorage.setItem(FIRST_TAB_STORAGE, key); } catch { console.warn('[first] WARNING the tab choice could not be saved: it will not be remembered'); }
+/** `search` with the Overview page named (home drops the param); every other param is kept. */
+export function searchWithPage(search, page) {
+  const params = new URLSearchParams(typeof search === 'string' ? search : '');
+  if (page === 'home' || !OVERVIEW_PAGES.includes(page)) params.delete(OVERVIEW_PAGE_PARAM);
+  else params.set(OVERVIEW_PAGE_PARAM, page);
+  const q = params.toString().replace(/%3A/gi, ':');
+  return q ? '?' + q : '';
 }
 
-export default function FirstScreen({ onOpenRoom = null, search = typeof window !== 'undefined' ? window.location.search : '', pollMs, since: sinceProp }) {
-  const [tab, setTab] = useState(() => initialTab(search));
-  const choose = (key) => { setTab(key); rememberTab(key); };
+/** Write the page into the URL. False while the URL still names another view (the shell has not moved it yet). */
+function writePage(page, how) {
+  if (typeof window === 'undefined') return true;
+  const view = new URLSearchParams(window.location.search).get('view');
+  if (view && view !== 'first') return false;
+  const next = searchWithPage(window.location.search, page);
+  if (next !== window.location.search) {
+    window.history[how](window.history.state, '', window.location.pathname + next + window.location.hash);
+  }
+  return true;
+}
+
+/** The shell's theme: the `dark` class on <html>, followed live. */
+function useShellTheme() {
+  const read = () =>
+    typeof document !== 'undefined' && document.documentElement.classList.contains('dark') ? 'dark' : 'light';
+  const [mode, setMode] = useState(read);
   useEffect(() => {
-    const on = (e) => { const k = e.detail?.tab; if (FIRST_TABS.some((x) => x.key === k)) { setTab(k); rememberTab(k); } };
-    window.addEventListener(FIRST_TAB_EVENT, on);
-    return () => window.removeEventListener(FIRST_TAB_EVENT, on);
+    if (typeof MutationObserver === 'undefined') return undefined;
+    const o = new MutationObserver(() => setMode(read()));
+    o.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => o.disconnect();
   }, []);
+  return mode;
+}
+
+function useOverviewPage(search) {
+  const [page, setPage] = useState(() => takePendingPage() ?? overviewPageFromSearch(search));
+  // A page asked for before the mount (Cmd-K from a room) reaches the URL once the shell has moved it to the Overview.
+  useEffect(() => {
+    let tries = 0;
+    let t = null;
+    const sync = () => {
+      if (writePage(page, 'replaceState') || ++tries > 20) return;
+      t = setTimeout(sync, 25);
+    };
+    sync();
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+  useEffect(() => {
+    const onAsk = (e) => {
+      const p = takePendingPage() ?? e.detail?.tab;
+      if (!OVERVIEW_PAGES.includes(p)) return;
+      setPage(p);
+      writePage(p, 'pushState');
+    };
+    const onPop = () => {
+      const view = new URLSearchParams(window.location.search).get('view');
+      if (!view || view === 'first') setPage(overviewPageFromSearch(window.location.search));
+    };
+    window.addEventListener(FIRST_TAB_EVENT, onAsk);
+    window.addEventListener('popstate', onPop);
+    return () => {
+      window.removeEventListener(FIRST_TAB_EVENT, onAsk);
+      window.removeEventListener('popstate', onPop);
+    };
+  }, []);
+  const go = useCallback((p) => {
+    if (!OVERVIEW_PAGES.includes(p)) return;
+    setPage(p);
+    writePage(p, 'pushState');
+  }, []);
+  return [page, go];
+}
+
+// ---------------------------------------------------------------------------
+// 2. The host
+// ---------------------------------------------------------------------------
+
+function basename(root) {
+  const parts = String(root ?? '').split(/[\\/]/).filter(Boolean);
+  return parts.at(-1) || null;
+}
+
+function OverviewHost({ workspaceName, onOpenRoom, onNavigate, onOpenRooms, search, pollMs, since: sinceProp }) {
+  const [page, go] = useOverviewPage(search);
+  const mode = useShellTheme();
   const since = useMemo(() => {
     if (sinceProp !== undefined) return sinceProp;
     const t = readLastVisit();
     return t ? new Date(t).toISOString() : null;
   }, [sinceProp]);
-  const { data, error, loading, changed, version } = useEfforts({ since, pollMs });
+  const efforts = useEfforts({ since, pollMs });
+  const fleet = useFleet();
+  const [busy, setBusy] = useState(false);
+  const refresh = useCallback(async () => {
+    setBusy(true);
+    try {
+      await Promise.allSettled([efforts.refresh(), refreshFleet()]);
+    } finally {
+      setBusy(false);
+    }
+  }, [efforts.refresh]);
+  const { data, error, loading, changed, version } = efforts;
   const ctx = useMemo(() => ({ changed, version, openRoom: onOpenRoom }), [changed, version, onOpenRoom]);
-  const Active = FIRST_TABS.find((x) => x.key === tab).Tab;
-  const missing = Object.entries(data?.sources ?? {}).filter(([, v]) => v && v.ok === false);
+  const view = useMemo(
+    () => (data ? model(workspaceName || 'Compose', data, fleet.data, fleet) : null),
+    [data, fleet, workspaceName],
+  );
+  const renderPage = (p) => {
+    if (p === 'review') return <WaitingOnYou waiting={data?.waiting ?? []} />;
+    const Tab = VIEW_TABS[p];
+    return Tab ? <Tab data={data} since={since} /> : null;
+  };
+  if (!view) {
+    return (
+      <div className={'ov ' + mode} data-testid="first-screen" data-page={page}>
+        <main className="loading" role="status">
+          {loading ? (
+            'Reading what is being worked on…'
+          ) : (
+            <p className="caution" role="alert">
+              What is being worked on could not be read: {error}.{' '}
+              <button className="ghost" disabled={busy} onClick={refresh}>
+                Retry
+              </button>
+            </p>
+          )}
+        </main>
+      </div>
+    );
+  }
   return (
     <EffortsContext.Provider value={ctx}>
       <style>{FIRST_CSS}</style>
-      <div className="flex h-full min-h-0 flex-col" data-testid="first-screen">
-        <div role="tablist" aria-label="Overview" className="flex shrink-0 gap-4 border-b border-border px-4 pt-2">
-          {FIRST_TABS.map((x) => (
-            <button key={x.key} role="tab" type="button" aria-selected={tab === x.key} onClick={() => choose(x.key)}
-              className={'pb-1 text-[13px] ' + (tab === x.key ? 'border-b-2 border-foreground text-foreground' : 'text-muted-foreground hover:text-foreground')}>{x.label}</button>
-          ))}
-        </div>
-        <div role="tabpanel" className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
-          {loading && !data && <p className="text-[13px] text-muted-foreground">Reading what is being worked on…</p>}
-          {error && <p role="alert" className="mb-2 text-[12px] text-amber-600">{data ? 'The last refresh failed (' + error + '): showing the previous reading.' : 'What is being worked on could not be read: ' + error + '.'}</p>}
-          {data && <Active data={data} since={since} />}
-          {missing.length > 0 && <p className="mt-3 text-[11px] text-muted-foreground">Not read: {missing.map(([k, v]) => k + ' (' + (v.why ?? 'no reason given') + ')').join('; ')}.</p>}
-        </div>
-      </div>
+      <Overview
+        data={view}
+        page={page}
+        go={go}
+        mode={mode}
+        refresh={refresh}
+        busy={busy}
+        error={error ? 'The last refresh failed (' + error + ').' : ''}
+        renderPage={renderPage}
+        onNavigate={onNavigate}
+        onOpenRooms={onOpenRooms}
+      />
     </EffortsContext.Provider>
+  );
+}
+
+/** Keyed on the workspace id: a switch starts a fresh host, so one workspace's reading never shows under another's name. */
+export default function FirstScreen({
+  onOpenRoom = null,
+  onNavigate = null,
+  onOpenRooms = null,
+  search = typeof window !== 'undefined' ? window.location.search : '',
+  pollMs,
+  since,
+}) {
+  const { workspace } = useWorkspace();
+  return (
+    <OverviewHost
+      key={workspace?.id ?? 'none'}
+      workspaceName={basename(workspace?.root)}
+      onOpenRoom={onOpenRoom}
+      onNavigate={onNavigate}
+      onOpenRooms={onOpenRooms}
+      search={search}
+      pollMs={pollMs}
+      since={since}
+    />
   );
 }

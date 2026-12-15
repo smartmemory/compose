@@ -23,8 +23,10 @@ export const stamp = (iso) =>
     timeZoneName: 'short',
   });
 
-// Only project fields needed by the read-only view. No session IDs, processes or raw logs.
-export function model(workspace, a, f) {
+// Only project fields needed by the read-only view. No processes or raw logs.
+// COMP-OVERVIEW-1: `a` is the GET /api/efforts payload (useEfforts), `f` the GET /api/fleet body (useFleet's `data`, the last
+// good one), `meta` the fleet source state ({error, stale, fetchedAt}) so a kept reading is shown as kept, never as current.
+export function model(workspace, a, f, meta = {}) {
   const efforts = (a.efforts ?? []).map((e) => ({
     id: e.id,
     kind: e.kind,
@@ -62,6 +64,11 @@ export function model(workspace, a, f) {
       .filter(([, v]) => v?.ok === false)
       .map(([k]) => k),
     decisions: a.sources?.asks?.ok === false ? null : a.waiting?.map((w) => w.title || w.line?.text),
+    // The open owner asks as the feed gives them, for the existing answer flow (WaitingOnYou). Null when the feed is down.
+    asks: a.sources?.asks?.ok === false ? null : (a.waiting ?? []),
+    fleetError: meta.error ?? null,
+    fleetStale: Boolean(meta.stale),
+    fleetFetchedAt: meta.fetchedAt ?? null,
     efforts,
     edges: (a.edges ?? []).map(({ from, to }) => ({ from, to })),
     seats: a.sources?.seats?.ok === false ? null : a.seats?.bars,
