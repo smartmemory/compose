@@ -38,6 +38,12 @@ export function model(workspace, a, f, meta = {}) {
     area: e.area ?? null,
     areaWhy: e.areaWhy ?? null,
     feature: e.feature ?? null,
+    // COMP-OVERVIEW-1 (plan section 2): the effort's own cited line, its recorded moments and what comes next, for the
+    // drawer's evidence and history (what the retired Storylines showed).
+    text: e.line?.text ?? null,
+    cites: e.line?.cites ?? [],
+    beats: e.beats ?? [],
+    next: e.next ?? null,
     pieces: (e.pieces ?? []).map((p) => ({
       id: p.id,
       name: p.name,

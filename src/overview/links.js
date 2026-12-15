@@ -24,6 +24,17 @@ export const inArea = (efforts, area) => efforts.filter((e) => !area || e.area =
 export const focusEfforts = (efforts, area, n = 5) => inArea(efforts, area).slice(0, n);
 
 /**
+ * COMP-OVERVIEW-1 (plan section 2, ported from the retired Briefing): an open ask that is its own effort (kind `ask`) is
+ * shown once, on Decisions with its options, never again as a work row. An ask effort whose ask record is missing, or any
+ * ask effort while the asks feed is down (`asks` null), stays listed so nothing disappears.
+ */
+export function withoutAnswerable(efforts, asks) {
+  if (!Array.isArray(asks)) return efforts;
+  const asked = new Set(asks.map((w) => w.effort).filter(Boolean));
+  return efforts.filter((e) => !(e.kind === 'ask' && asked.has(e.id)));
+}
+
+/**
  * All work grouped by area, in work-map order. `areas` null = the work map could not be read: one ungrouped list,
  * flagged. A healthy area with no active work stays as an empty group. Efforts with no area (open asks tied to no work)
  * close the list.

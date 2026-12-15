@@ -3,8 +3,9 @@ import { ArrowRight, ChevronRight, CircleCheck, CirclePause, Search } from 'luci
 import { count, matches, statuses } from './model.js';
 import { State } from './Paths.jsx';
 import { EffortLinks, StepLinks } from './Links.jsx';
-import { FOCUS_ORDER_NOTE, rank, areaName, byArea, focusEfforts, inArea, stepCounts } from './links.js';
+import { FOCUS_ORDER_NOTE, rank, areaName, byArea, focusEfforts, inArea, stepCounts, withoutAnswerable } from './links.js';
 import SourceCite from '../components/first/shared/SourceCite.jsx';
+import { EffortHistory, StepDayLink } from './History.jsx';
 
 export function Attention({ data, filter, go }) {
   const n = data.decisions?.length;
@@ -32,7 +33,8 @@ export function Attention({ data, filter, go }) {
 const states = ['done', 'moving', 'next', 'held', 'you', 'wait', 'unknown'];
 export function Efforts({ data, compact = false, open, filter, state, area = '', pick }) {
   const [query, search] = useState('');
-  const scoped = inArea(data.efforts, area);
+  const listed = withoutAnswerable(data.efforts, data.asks);
+  const scoped = inArea(listed, area);
   const results = compact ? scoped : scoped.filter((e) => (state === 'all' || e.state === state) && matches(query, e.name, e.id));
   const where = area ? areaName(data.areas, area) ?? area : null;
   const groups = byArea(results, data.areas).filter((g) => !area || g.id === area);
@@ -91,7 +93,7 @@ export function Efforts({ data, compact = false, open, filter, state, area = '',
         </p>
       )}
       {compact &&
-        focusEfforts(data.efforts, area).map((e) => <EffortRow key={e.id} e={e} open={open} />)}
+        focusEfforts(listed, area).map((e) => <EffortRow key={e.id} e={e} open={open} />)}
       {!compact && area && pick && (
         <button className="ghost" onClick={() => pick('')}>
           Show all areas
@@ -139,7 +141,7 @@ function EffortRow({ e, open }) {
   const groups = states.map((k) => ({ k, n: count(e.pieces, k) })).filter((g) => g.n);
   const keys = groups.map((g) => g.n + ' ' + statuses[g.k].toLowerCase()).join(', ');
   return (
-    <button className="effort" onClick={() => open(e)} title={e.name + ' · ' + keys}>
+    <button className="effort" onClick={() => open(e)} title={e.name + ' · ' + keys} data-testid={'overview-effort-' + e.id}>
       <span className="effortTitle">
         <strong>{e.name}</strong>
         <small data-testid="overview-step-counts">{parts.join(' · ')}</small>
@@ -160,7 +162,7 @@ function EffortRow({ e, open }) {
   );
 }
 
-export function EffortDetail({ e, open, choose, data }) {
+export function EffortDetail({ e, open, choose, data, onNavigate }) {
   const [query, search] = useState('');
   const [state, setState] = useState('all');
   const pieces = e.pieces
@@ -178,6 +180,12 @@ export function EffortDetail({ e, open, choose, data }) {
           </button>
         )}
       </div>
+      {/* COMP-OVERVIEW-1 (plan section 2): the effort's cited line, its source one hover away (the retired pages' evidence). */}
+      {e.text && (
+        <p className="ov-plain" data-testid="overview-effort-line">
+          <SourceCite text={e.text} cites={e.cites} />
+        </p>
+      )}
       <div className="tools">
         <label className="field">
           <Search />
@@ -211,6 +219,7 @@ export function EffortDetail({ e, open, choose, data }) {
       {!pieces.length && <p>No matching steps.</p>}
       {e.areaWhy && <p className="muted">Unassigned: {e.areaWhy}</p>}
       <EffortLinks e={e} data={data} open={open} />
+      <EffortHistory e={e} onNavigate={onNavigate} />
     </>
   );
 }
@@ -231,6 +240,7 @@ export function Detail({ p, e, open, data, plan, toggle }) {
       )}
       <p className="muted">{e.name}</p>
       <StepLinks p={p} e={e} data={data} open={open} />
+      <StepDayLink p={p} />
       <h3>Source references</h3>
       <code>{p.unit || p.id}</code>
       {p.cites.map((x) => (
