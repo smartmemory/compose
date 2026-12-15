@@ -51,7 +51,8 @@ describe('COMP-OVERVIEW-1 Overview host', () => {
     expect(root.classList.contains('ov')).toBe(true);
     expect(root.getAttribute('data-page')).toBe('home');
     expect((await screen.findAllByText('Release 2.0.28')).length).toBeGreaterThan(0);
-    for (const p of ['home', 'work', 'plan', 'review', 'capacity', 'briefing', 'map', 'storylines']) expect(screen.getByTestId('overview-nav-' + p)).toBeTruthy();
+    for (const p of ['home', 'work', 'plan', 'review', 'capacity']) expect(screen.getByTestId('overview-nav-' + p)).toBeTruthy();
+    for (const p of ['briefing', 'map', 'storylines']) expect(screen.queryByTestId('overview-nav-' + p)).toBeNull();
   });
 
   it('a failed fleet refresh keeps the last reading, says when it is from, and offers Retry', async () => {
@@ -98,9 +99,9 @@ describe('COMP-OVERVIEW-1 Overview host', () => {
     expect((await screen.findByText(/Cannot order/)).textContent).toBe('Cannot order 2 linked items. Check for cycles in the source.');
   });
 
-  it('a legacy ?tab=map link opens the Map page inside the Overview', async () => {
+  it('a legacy ?tab=map link opens Dependencies inside the Overview', async () => {
     open('?view=first&tab=map');
-    expect((await screen.findByTestId('first-screen')).getAttribute('data-page')).toBe('map');
-    expect(screen.getByTestId('overview-nav-map').getAttribute('aria-current')).toBe('page');
+    expect((await screen.findByTestId('first-screen')).getAttribute('data-page')).toBe('plan');
+    expect(screen.getByTestId('overview-nav-plan').getAttribute('aria-current')).toBe('page');
   });
 });

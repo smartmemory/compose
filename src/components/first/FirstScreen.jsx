@@ -7,9 +7,11 @@
  * - fleet: the shared fleet poller (GET /api/fleet, one loop for every consumer, the last good body kept and marked stale);
  * - workspace: the WorkspaceContext id; a workspace switch remounts the host, so no reading crosses workspaces;
  * - theme: the shell's `dark` class on <html>;
- * - page: `?view=first&tab=<page>` (lib/view-keys.js OVERVIEW_PAGES), pushed on a page change and read back on Back, so a
- *   legacy `?tab=briefing|map|storylines` link opens that view inside the Overview. Cmd-K asks through requestOverviewPage.
- * Briefing, Map and Storylines keep their own components; the Decisions page is the existing answer flow (WaitingOnYou).
+ * - page: `?view=first&tab=<page>` (lib/view-keys.js OVERVIEW_PAGES), pushed on a page change and read back on Back. A
+ *   retired page's saved link (`?tab=briefing|map|storylines`, OVERVIEW_PAGE_ALIASES) opens its replacement and the URL
+ *   is rewritten in place, on entry and on Back or Forward, so no extra history step is made. Cmd-K asks through
+ *   requestOverviewPage.
+ * The Decisions page is the existing answer flow (WaitingOnYou).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { FIRST_TAB_EVENT, OVERVIEW_PAGES, OVERVIEW_PAGE_PARAM, overviewPageFromSearch } from '../../../lib/view-keys.js';
@@ -21,16 +23,10 @@ import { publishOverviewWork } from '../../overview/searchBridge.js';
 import '../../overview/overview.css';
 import '../../overview/details.css';
 import { readLastVisit } from '../cockpit/what/whatRules.js';
-import BriefingTab from './briefing/BriefingTab.jsx';
-import MapTab from './map/MapTab.jsx';
 import { EffortsContext } from './shared/EffortsContext.js';
 import { FIRST_CSS } from './shared/firstCss.js';
 import WaitingOnYou from './shared/WaitingOnYou.jsx';
-import StorylinesTab from './storylines/StorylinesTab.jsx';
 import { useEfforts } from './useEfforts.js';
-
-/** The retired landing's three tabs, now Overview pages drawn by their own components. */
-export const VIEW_TABS = { briefing: BriefingTab, map: MapTab, storylines: StorylinesTab };
 
 // ---------------------------------------------------------------------------
 // 1. Page requests and the URL
@@ -109,7 +105,11 @@ function useOverviewPage(search) {
     };
     const onPop = () => {
       const view = new URLSearchParams(window.location.search).get('view');
-      if (!view || view === 'first') setPage(overviewPageFromSearch(window.location.search));
+      if (view && view !== 'first') return;
+      // A history entry that still names a retired page (an alias) is rewritten in place to its replacement.
+      const p = overviewPageFromSearch(window.location.search);
+      setPage(p);
+      writePage(p, 'replaceState');
     };
     window.addEventListener(FIRST_TAB_EVENT, onAsk);
     window.addEventListener('popstate', onPop);
@@ -164,11 +164,7 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
   // entry is taken back on unmount, so a workspace switch never leaves the old workspace's work in the search.
   const work = view?.efforts;
   useEffect(() => (work ? publishOverviewWork(workspaceKey, work) : undefined), [workspaceKey, work]);
-  const renderPage = (p) => {
-    if (p === 'review') return <WaitingOnYou waiting={data?.waiting ?? []} />;
-    const Tab = VIEW_TABS[p];
-    return Tab ? <Tab data={data} since={since} /> : null;
-  };
+  const renderPage = (p) => (p === 'review' ? <WaitingOnYou waiting={data?.waiting ?? []} /> : null);
   if (!view) {
     return (
       <div className={'ov ' + mode} data-testid="first-screen" data-page={page}>

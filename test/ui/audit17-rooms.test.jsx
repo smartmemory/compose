@@ -243,15 +243,16 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     expect(await screen.findByTestId('first-screen')).toBeTruthy();
   }, 30000);
 
-  it('Cmd-K offers Overview: Briefing / Map / Storylines and All rooms', async () => {
+  it('Cmd-K offers the Overview pages (no retired Briefing, Map or Storylines row) and All rooms', async () => {
     mockFetch();
     await renderApp();
     await screen.findByTestId('first-screen');
     await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true })); });
-    for (const l of ['Overview: Briefing', 'Overview: Map', 'Overview: Storylines']) expect(await screen.findByText(l)).toBeTruthy();
+    for (const l of ['Overview: Work', 'Overview: Dependencies', 'Overview: Decisions']) expect(await screen.findByText(l)).toBeTruthy();
+    for (const l of ['Overview: Briefing', 'Overview: Map', 'Overview: Storylines']) expect(screen.queryByText(l)).toBeNull();
     expect((await screen.findAllByText('All rooms')).length).toBeGreaterThanOrEqual(2); // the header button and the palette row
-    fireEvent.click(screen.getByText('Overview: Storylines'));
-    await waitFor(() => expect(screen.getByTestId('first-screen').getAttribute('data-page')).toBe('storylines'));
+    fireEvent.click(screen.getByText('Overview: Work'));
+    await waitFor(() => expect(screen.getByTestId('first-screen').getAttribute('data-page')).toBe('work'));
   }, 30000);
 
   it('deep links: ?view=process opens Fleet > Process and ?view=design opens Build > Design (one row table)', async () => {

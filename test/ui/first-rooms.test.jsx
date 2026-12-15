@@ -4,7 +4,7 @@
  * Settings and the seat room sit one click away in the "All rooms" sheet. wsFetch is mocked: no network, no live store.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, cleanup, fireEvent, act } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, act, waitFor } from '@testing-library/react';
 import React from 'react';
 
 const routes = { handler: () => null };
@@ -44,25 +44,37 @@ describe('the Overview page', () => {
 
   it('a chosen page goes into the URL, never into storage', async () => {
     open('?view=first');
-    fireEvent.click(await screen.findByTestId('overview-nav-map'));
-    expect(await pageOf()).toBe('map');
-    expect(new URLSearchParams(window.location.search).get('tab')).toBe('map');
+    fireEvent.click(await screen.findByTestId('overview-nav-plan'));
+    expect(await pageOf()).toBe('plan');
+    expect(new URLSearchParams(window.location.search).get('tab')).toBe('plan');
     expect(localStorage.getItem(FIRST_TAB_STORAGE)).toBeNull();
   });
 
-  it('a legacy ?tab= link opens its page; an unknown one opens the home', async () => {
+  it('a retired ?tab= link opens its replacement; an unknown one opens the home', async () => {
+    window.history.replaceState(null, '', '/?view=first&tab=storylines');
     open('?view=first&tab=storylines');
-    expect(await pageOf()).toBe('storylines');
+    expect(await pageOf()).toBe('work');
+    await waitFor(() => expect(new URLSearchParams(window.location.search).get('tab')).toBe('work'));
     cleanup();
     open('?view=first&tab=nope');
     expect(await pageOf()).toBe('home');
   });
 
+  it("the retired link's rewrite keeps the other params and the hash, and adds no history step", async () => {
+    window.history.replaceState(null, '', '/?view=first&tab=map&k=1#note');
+    const before = window.history.length;
+    open('?view=first&tab=map&k=1');
+    expect(await pageOf()).toBe('plan');
+    await waitFor(() => expect(window.location.search).toBe('?view=first&tab=plan&k=1'));
+    expect(window.location.hash).toBe('#note');
+    expect(window.history.length).toBe(before);
+  });
+
   it('the Cmd-K request switches the mounted page', async () => {
     open('?view=first');
     expect(await pageOf()).toBe('home');
-    await act(async () => { requestOverviewPage('storylines'); });
-    expect(await pageOf()).toBe('storylines');
+    await act(async () => { requestOverviewPage('work'); });
+    expect(await pageOf()).toBe('work');
     await act(async () => { window.dispatchEvent(new CustomEvent(FIRST_TAB_EVENT, { detail: { tab: 'capacity' } })); });
     expect(await pageOf()).toBe('capacity');
   });

@@ -1,5 +1,6 @@
 /**
- * COMP-EFFORTS-UNFOLD-1: the shared unfold, the Waiting on you band, the rewrite fade, source cites and the Overview host (COMP-OVERVIEW-1: Briefing, Map, Storylines and Decisions are its pages).
+ * COMP-EFFORTS-UNFOLD-1: the Waiting on you band, the rewrite fade, source cites and the Overview host. COMP-OVERVIEW-1 retired the
+ * unfold and the Briefing, Map and Storylines pages; their coverage moved to overview-port.test.jsx.
  * wsFetch is mocked: no network, no live store, no claude spawn.
  */
 import React from 'react';
@@ -19,7 +20,7 @@ vi.mock('../../src/lib/wsFetch.js', () => ({
 
 import FirstScreen from '../../src/components/first/FirstScreen.jsx';
 import { overviewPageFromSearch } from '../../lib/view-keys.js';
-import Unfold from '../../src/components/first/shared/Unfold.jsx';
+import WaitingOnYou from '../../src/components/first/shared/WaitingOnYou.jsx';
 import SourceCite from '../../src/components/first/shared/SourceCite.jsx';
 import { EffortsContext } from '../../src/components/first/shared/EffortsContext.js';
 import { resetSourceReads } from '../../src/components/first/shared/useSourceReads.js';
@@ -53,53 +54,6 @@ const withCtx = (ui, ctx = {}) => <EffortsContext.Provider value={{ changed: new
 
 beforeEach(() => { cleanup(); routes.calls = []; routes.handler = baseHandler(payload()); resetSourceReads(); });
 
-describe('Unfold: four layers', () => {
-  it('opens pieces, story, today in place, jumps to the day chart, and Esc folds one layer at a time', async () => {
-    const openRoom = vi.fn();
-    render(withCtx(<Unfold effort={effort()} />, { openRoom }));
-    expect(screen.queryByTestId('pieces-wave:W1')).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /Unfold Release 2.0.28/ }));
-    expect(screen.getByTestId('pieces-wave:W1')).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'core' }));
-    expect(await screen.findByText('Core landing')).toBeTruthy();
-    expect(await screen.findByText(/sess-a/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: /Today: jobs, reviews, timeline/ }));
-    expect(await screen.findByText(/VERDICT: HIGH=0/)).toBeTruthy();
-    expect(screen.getByText(/job j1 started/)).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Open it in the day chart' }));
-    expect(openRoom).toHaveBeenCalledWith('day', { kind: 'unit', id: 'UNIT-1' });
-    const art = screen.getByTestId('effort-wave:W1');
-    fireEvent.keyDown(art, { key: 'Escape' });
-    expect(screen.queryByTestId('today-panel')).toBeNull();
-    expect(screen.getByTestId('story-panel')).toBeTruthy();
-    fireEvent.keyDown(art, { key: 'Escape' });
-    expect(screen.queryByTestId('story-panel')).toBeNull();
-    expect(screen.getByTestId('pieces-wave:W1')).toBeTruthy();
-    fireEvent.keyDown(art, { key: 'Escape' });
-    expect(screen.queryByTestId('pieces-wave:W1')).toBeNull();
-    // a second click folds too
-    fireEvent.click(screen.getByRole('button', { name: /Unfold Release/ }));
-    fireEvent.click(screen.getByRole('button', { name: /Fold Release/ }));
-    expect(screen.queryByTestId('pieces-wave:W1')).toBeNull();
-  });
-
-  it('keeps its open state when the payload changes, and a piece with no unit says so in words', () => {
-    const { rerender } = render(withCtx(<Unfold effort={effort()} />));
-    fireEvent.click(screen.getByRole('button', { name: /Unfold/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'core' }));
-    const next = effort({ line: { text: 'core is moving', cites: [] }, pieces: [{ id: 'core', name: 'core', state: 'moving', line: { text: 'core landing', cites: [] }, story: null, today: { unit: null } }] });
-    rerender(withCtx(<Unfold effort={next} />));
-    expect(screen.getByTestId('story-panel')).toBeTruthy();
-    expect(screen.getByText(/No unit is named for this piece/)).toBeTruthy();
-    expect(screen.getByText('core is moving')).toBeTruthy();
-  });
-
-  it('the picture always has its words beside it', () => {
-    render(withCtx(<Unfold effort={effort()} />));
-    expect(screen.getByText('1 of 3 done, 1 running, 1 ready')).toBeTruthy();
-  });
-});
-
 describe('rewrite fade and cites', () => {
   it('changedKeys names only the lines whose text changed', () => {
     const a = payload(); const b = payload({ efforts: [effort({ line: { text: 'core is moving', cites: [] } })] });
@@ -108,15 +62,20 @@ describe('rewrite fade and cites', () => {
   });
 
   it('a line marked changed carries the rewrite class', () => {
-    render(withCtx(<Unfold effort={effort()} />, { changed: new Set(['effort:wave:W1']), version: 4 }));
+    const ask = { id: 'q1', title: 'Cut 2.0.28?', line: { text: 'Release 2.0.28 waits on a go', cites: [] }, options: [], src: 'owner-queue', effort: null };
+    render(withCtx(<WaitingOnYou waiting={[ask]} />, { changed: new Set(['ask:q1']), version: 4 }));
     expect(document.querySelector('.first-rewrite')).toBeTruthy();
+    cleanup();
+    render(withCtx(<WaitingOnYou waiting={[ask]} />, { changed: new Set(['ask:q9']), version: 4 }));
+    expect(document.querySelector('.first-rewrite')).toBeNull();
   });
 
   it('a polled change rewrites the line in place without a reload', async () => {
     let n = 0;
-    routes.handler = baseHandler(() => (n++ < 1 ? payload() : payload({ efforts: [effort({ line: { text: 'core is moving again', cites: [] } })] })));
-    render(<FirstScreen search="?tab=briefing" since={null} pollMs={40} />);
-    expect((await screen.findAllByText('Release 2.0.28')).length).toBeGreaterThan(0);
+    const ask = (text) => ({ id: 'q1', title: 'Cut 2.0.28?', line: { text, cites: [] }, options: [], src: 'owner-queue', effort: null });
+    routes.handler = baseHandler(() => (n++ < 1 ? payload({ waiting: [ask('core is held')] }) : payload({ waiting: [ask('core is moving again')] })));
+    render(<FirstScreen search="?tab=review" since={null} pollMs={40} />);
+    expect(await screen.findByText('core is held')).toBeTruthy();
     await waitFor(() => expect(screen.getByText('core is moving again')).toBeTruthy());
     expect(document.querySelector('.first-rewrite')).toBeTruthy();
   });
@@ -156,15 +115,13 @@ describe('Waiting on you', () => {
     expect(JSON.parse(posts[0].opts.body)).toEqual({ id: 'q1', choice: 'go' });
   });
 
-  it('shows asks on Decisions and on the Briefing, Map and Storylines pages, and says so when none wait', async () => {
+  it('shows asks on Decisions, and says so when none wait', async () => {
     const ask = { id: 'q2', title: 'Pick one', line: { text: 'pick', cites: [] }, options: [{ value: 'a', label: 'A' }], src: 'owner-queue', effort: null };
     routes.handler = baseHandler(payload({ waiting: [ask] }));
-    render(<FirstScreen search="?tab=map" since={null} pollMs={100000} />);
-    for (const p of ['map', 'storylines', 'briefing', 'review']) {
-      fireEvent.click(await screen.findByTestId('overview-nav-' + p));
-      await waitFor(() => expect(screen.getByTestId('first-screen').getAttribute('data-page')).toBe(p));
-      expect(await screen.findByTestId('ask-q2')).toBeTruthy();
-    }
+    render(<FirstScreen search="?tab=plan" since={null} pollMs={100000} />);
+    fireEvent.click(await screen.findByTestId('overview-nav-review'));
+    await waitFor(() => expect(screen.getByTestId('first-screen').getAttribute('data-page')).toBe('review'));
+    expect(await screen.findByTestId('ask-q2')).toBeTruthy();
     cleanup();
     routes.handler = baseHandler(payload());
     render(<FirstScreen search="?tab=review" since={null} pollMs={100000} />);
@@ -173,8 +130,11 @@ describe('Waiting on you', () => {
 });
 
 describe('FirstScreen', () => {
-  it('reads the page from ?tab= (legacy tab links included) and defaults to the Overview home', () => {
-    expect(overviewPageFromSearch('?tab=map')).toBe('map');
+  it('reads the page from ?tab=, resolves a retired page to its replacement, and defaults to the Overview home', () => {
+    expect(overviewPageFromSearch('?tab=map')).toBe('plan');
+    expect(overviewPageFromSearch('?tab=briefing')).toBe('home');
+    expect(overviewPageFromSearch('?view=first&tab=storylines&x=1')).toBe('work');
+    expect(overviewPageFromSearch('?tab=toString')).toBe('home');
     expect(overviewPageFromSearch('?tab=review')).toBe('review');
     expect(overviewPageFromSearch('?tab=nope')).toBe('home');
     expect(overviewPageFromSearch('')).toBe('home');

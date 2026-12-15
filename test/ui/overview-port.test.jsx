@@ -88,6 +88,15 @@ describe('evidence', () => {
     expect(await screen.findByText(/could not be read: HTTP 404/)).toBeTruthy();
   });
 
+  it("a polled reading rewrites the open effort's line in place, without a reload (effort refresh)", async () => {
+    let n = 0;
+    routes.handler = baseHandler(() => (n++ < 1 ? payload() : payload({ efforts: [effort({ line: { text: 'core is moving again', cites: [] } })] })));
+    render(<FirstScreen search="?tab=work" since={null} pollMs={40} />);
+    const drawer = await openEffort('wave:W1');
+    await waitFor(() => expect(within(drawer).getByTestId('overview-effort-line').textContent).toBe('core is moving again'));
+    expect(screen.getByTestId('overview-drawer')).toBe(drawer);
+  });
+
   it('changedKeys names only the lines whose text changed', () => {
     const a = payload(); const b = payload({ efforts: [effort({ line: { text: 'core is moving', cites: [] } })] });
     expect([...changedKeys(a, b)]).toEqual(['effort:wave:W1']);

@@ -4,7 +4,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   ArrowLeft,
-  BookOpen,
   Boxes,
   CalendarDays,
   ChevronRight,
@@ -14,9 +13,7 @@ import {
   Layers,
   LayoutGrid,
   ListChecks,
-  Map as MapIcon,
   Menu,
-  Newspaper,
   RefreshCw,
   Search,
   X,
@@ -38,20 +35,15 @@ const ICONS = {
   review: Inbox,
   capacity: Gauge,
   queue: ListChecks,
-  briefing: Newspaper,
-  map: MapIcon,
-  storylines: BookOpen,
 };
 const MAIN_PAGES = ['home', 'work', 'plan', 'review', 'capacity', 'queue'];
-/** The retired three-tab landing's views, now pages here; the host renders them (their own components, their own styles). */
-export const VIEW_PAGES = ['briefing', 'map', 'storylines'];
 
 /**
  * @param data      the model (model.js)
  * @param page      the page shown (host state, rides `?view=first&tab=`)
  * @param go        (page) => void, the host's page change (pushes the URL)
  * @param mode      'dark' | 'light', the shell's theme
- * @param renderPage (page) => node, the host's content for the Decisions list and the three view pages
+ * @param renderPage (page) => node, the host's content for the Decisions list
  * @param onNavigate (viewKey) => void, the shell's view change (Day)
  * @param onOpenRooms () => void, the shell's All rooms sheet
  */
@@ -187,7 +179,6 @@ function Navigation({ page, go, data, show, filter, plan, area, pick, onNavigate
       <nav aria-label="Overview">{MAIN_PAGES.map(button)}</nav>
       <nav aria-label="Views" className="areas">
         <h3>Views</h3>
-        {VIEW_PAGES.map(button)}
         {onNavigate && (
           <button data-testid="overview-nav-day" onClick={leave(() => onNavigate('day'))}>
             <CalendarDays />
@@ -279,12 +270,6 @@ function Content(props) {
         <p className="muted">Held work can still require a fix or a review by someone else.</p>
       </section>
     );
-  if (VIEW_PAGES.includes(page))
-    return (
-      <div className="ov-plain" data-testid={'overview-page-' + page}>
-        {renderPage?.(page)}
-      </div>
-    );
   return null;
 }
 
@@ -341,7 +326,7 @@ function Drawer(props) {
             <X />
           </button>
         </div>
-        {stack.map((l, i) => (
+        {stack.map(live(props.data)).map((l, i) => (
           <div key={i} hidden={i !== stack.length - 1}>
             {l.kind === 'Navigation' && <Navigation {...props} />}
             {l.kind === 'Step' && <Detail {...props} {...l} />}
@@ -361,6 +346,17 @@ function Drawer(props) {
       </div>
     </dialog>
   );
+}
+
+/** COMP-OVERVIEW-1 (plan section 2, effort refresh): a drawer layer shows the effort and step of the current reading,
+ * looked up by id, so a poll rewrites an open drawer in place. One that left the reading keeps its last snapshot. */
+function live(data) {
+  return (l) => {
+    if (!l.e) return l;
+    const e = data.efforts.find((x) => x.id === l.e.id) ?? l.e;
+    const p = l.p ? (e.pieces.find((x) => x.id === l.p.id) ?? l.p) : l.p;
+    return e === l.e && p === l.p ? l : { ...l, e, p };
+  };
 }
 
 function About() {
