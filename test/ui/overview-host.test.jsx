@@ -71,7 +71,10 @@ describe('COMP-OVERVIEW-1 Overview host', () => {
   });
 
   it('drills from an effort into a step and Back keeps the step filter; the draft plan sends nothing', async () => {
-    open('?view=first&tab=work');
+    // fix r1 (plan section 4): the draft takes a scope first, chosen in the planner.
+    open('?view=first&tab=plan');
+    fireEvent.change(await screen.findByTestId('plan-scope-picker'), { target: { value: 'wave:W1' } });
+    fireEvent.click(screen.getByTestId('overview-nav-work'));
     fireEvent.click((await screen.findAllByTitle(/Release 2\.0\.28/))[0]);
     const drawer = await screen.findByTestId('overview-drawer');
     fireEvent.change(within(drawer).getByLabelText('Step status'), { target: { value: 'next' } });

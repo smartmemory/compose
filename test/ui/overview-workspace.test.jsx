@@ -38,8 +38,11 @@ beforeEach(() => {
 
 describe('COMP-OVERVIEW-1 workspace isolation', () => {
   it('a workspace switch drops the open drawer and the draft, renames the workspace and reads the efforts again', async () => {
-    const view = render(<FirstScreen search="?view=first&tab=work" since={null} pollMs={600000} />);
+    const view = render(<FirstScreen search="?view=first&tab=plan" since={null} pollMs={600000} />);
     expect(await screen.findByText('alpha')).toBeTruthy();
+    // fix r1 (plan section 4): the draft takes a scope first, chosen in the planner.
+    fireEvent.change(await screen.findByTestId('plan-scope-picker'), { target: { value: 'wave:W1' } });
+    fireEvent.click(screen.getByTestId('overview-nav-work'));
     fireEvent.click((await screen.findAllByTitle(/Release 2\.0\.28/))[0]);
     const drawer = await screen.findByTestId('overview-drawer');
     fireEvent.click(within(drawer).getByText('Docs flip'));
@@ -56,6 +59,16 @@ describe('COMP-OVERVIEW-1 workspace isolation', () => {
     fireEvent.click((await screen.findAllByTitle(/Release 2\.0\.28/))[0]);
     const again = await screen.findByTestId('overview-drawer');
     fireEvent.click(within(again).getByText('Docs flip'));
-    expect(await within(again).findByText('Add to draft plan')).toBeTruthy();
+    // Neither the scope nor the draft came along: the step asks for a scope, and is not in a draft.
+    expect((await within(again).findByTestId('draft-not-offered')).textContent).toBe('Not offered for the draft: choose an effort or an area in the planner first.');
+    expect(within(again).queryByText('Remove from draft')).toBeNull();
+    fireEvent.click(within(again).getByLabelText('Close'));
+    fireEvent.click(screen.getByTestId('overview-nav-plan'));
+    fireEvent.change(await screen.findByTestId('plan-scope-picker'), { target: { value: 'wave:W1' } });
+    fireEvent.click(screen.getByTestId('overview-nav-work'));
+    fireEvent.click((await screen.findAllByTitle(/Release 2\.0\.28/))[0]);
+    const third = await screen.findByTestId('overview-drawer');
+    fireEvent.click(within(third).getByText('Docs flip'));
+    expect(await within(third).findByText('Add to draft plan')).toBeTruthy();
   });
 });

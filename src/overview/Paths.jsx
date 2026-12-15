@@ -1,7 +1,6 @@
 // Focus one recorded dependency graph. The list keeps every prerequisite readable on small screens.
 import React, { useState } from 'react';
 import {
-  ArrowUpRight,
   CheckCircle2,
   CircleDashed,
   CircleDot,
@@ -14,6 +13,7 @@ import {
 import { layout, statuses } from './model.js';
 import { EffortLinks } from './Links.jsx';
 import { effortGraph } from './links.js';
+import { PlanNext } from './PlanNext.jsx';
 
 export function State({ state, iconOnly = false }) {
   const Icon =
@@ -26,7 +26,8 @@ export function State({ state, iconOnly = false }) {
   );
 }
 
-export function PathView({ data, compact = false, focus, choose, open, go, plan, toggle }) {
+export function PathView({ data, compact = false, focus, choose, open, go, plan, toggle, scope, area }) {
+  const draft = !compact && <PlanNext {...{ data, scope, plan, toggle, open, choose, focus, area }} />;
   const [rows, setRows] = useState(false);
   // An effort is on the planner when it has recorded step order inside it or a recorded link to another effort.
   const graphOf = effortGraph(data);
@@ -36,9 +37,12 @@ export function PathView({ data, compact = false, focus, choose, open, go, plan,
     available.find((e) => e.id === focus) || available.find((e) => e.state === 'moving') || available[0];
   if (!effort)
     return (
-      <p>
-        No dependencies reported. <button onClick={() => go('work')}>Browse work</button>
-      </p>
+      <>
+        <p>
+          No dependencies reported. <button onClick={() => go('work')}>Browse work</button>
+        </p>
+        {draft}
+      </>
     );
   const graph = layout(effort, data.edges);
   return (
@@ -105,7 +109,7 @@ export function PathView({ data, compact = false, focus, choose, open, go, plan,
         </details>
       )}
       {!compact && <EffortLinks e={effort} data={data} open={open} />}
-      {!compact && <Shortlist {...{ data, plan, toggle, open }} />}
+      {draft}
     </section>
   );
 }
@@ -182,43 +186,5 @@ function Diagram({ graph, open }) {
         ))}
       </div>
     </div>
-  );
-}
-
-function Shortlist({ data, plan, toggle, open }) {
-  const ready = data.efforts.flatMap((e) =>
-    e.pieces.filter((p) => p.state === 'next').map((p) => ({ e, p })),
-  );
-  return (
-    <section className="shortlist">
-      <h2>Plan next</h2>
-      <p className="muted">
-        Select ready steps in priority order. This draft stays in this tab and never schedules jobs.
-      </p>
-      {plan.map((id, i) => (
-        <div className="pair" key={id}>
-          <span>
-            {i + 1}. {ready.find((r) => r.p.id === id)?.p.name || id + ' · no longer ready'}
-          </span>
-          <button className="ghost" onClick={() => toggle(id)}>
-            Remove
-          </button>
-        </div>
-      ))}
-      {ready
-        .filter(({ p }) => !plan.includes(p.id))
-        .map(({ p, e }) => (
-          <div key={e.id + p.id} className="pair">
-            <button className="textButton" onClick={() => open(p, e)}>
-              {p.name}
-              <ArrowUpRight />
-            </button>
-            <button className="outline" onClick={() => toggle(p.id)}>
-              Add to plan
-            </button>
-          </div>
-        ))}
-      {!ready.length && <p>No ready steps reported.</p>}
-    </section>
   );
 }

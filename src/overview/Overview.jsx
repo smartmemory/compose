@@ -24,6 +24,7 @@ import { OVERVIEW_PAGE_LABELS } from '../../lib/view-keys.js';
 import { Attention, Efforts, EffortDetail, Detail } from './Work.jsx';
 import { Capacity, Queue } from './Capacity.jsx';
 import { PathView } from './Paths.jsx';
+import { planScope } from './readiness.js';
 import { AreaRail } from './Links.jsx';
 import { stamp } from './model.js';
 import { OVERVIEW_OPEN_EVENT, takeOverviewOpen } from './searchBridge.js';
@@ -51,7 +52,8 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
   const [stack, setStack] = useState([]);
   const [state, setState] = useState('all');
   const [focus, choose] = useState('');
-  const [plan, setPlan] = useState([]);
+  // COMP-OVERVIEW-1 (plan section 4): one draft per scope (readiness.js planScope), so changing scope never mixes them.
+  const [drafts, setDrafts] = useState({});
   const [area, pick] = useState('');
   const root = useRef(null);
   // An area that a refresh no longer reports is dropped, never kept as a silent empty scope.
@@ -98,7 +100,15 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
     window.addEventListener(OVERVIEW_OPEN_EVENT, on);
     return () => window.removeEventListener(OVERVIEW_OPEN_EVENT, on);
   }, [data.efforts]);
-  const toggle = (id) => setPlan((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
+  const scope = planScope(data, focus, area);
+  const plan = (scope && drafts[scope.key]) || [];
+  const toggle = (id) => {
+    if (!scope) return;
+    setDrafts((d) => {
+      const ids = d[scope.key] ?? [];
+      return { ...d, [scope.key]: ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id] };
+    });
+  };
   const props = {
     page,
     data,
@@ -116,6 +126,7 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
     pick,
     plan,
     toggle,
+    scope,
     renderPage,
     onNavigate,
     onOpenRooms,

@@ -7,6 +7,7 @@ import { FOCUS_ORDER_NOTE, rank, areaName, byArea, focusEfforts, inArea, stepCou
 import SourceCite from '../components/first/shared/SourceCite.jsx';
 import { EffortHistory, StepDayLink } from './History.jsx';
 import { AlertCount, heldSteps } from './Alerts.jsx';
+import { DraftButton } from './PlanNext.jsx';
 
 // COMP-OVERVIEW-1 (plan section 4): decisions, open alerts, held efforts and held steps are four separate numbers.
 export function Attention({ data, filter, go, alerts = null }) {
@@ -231,7 +232,7 @@ export function EffortDetail({ e, open, choose, data, onNavigate }) {
   );
 }
 
-export function Detail({ p, e, open, data, plan, toggle }) {
+export function Detail({ p, e, open, data, plan, toggle, scope }) {
   return (
     <>
       <State state={p.state} />
@@ -240,11 +241,7 @@ export function Detail({ p, e, open, data, plan, toggle }) {
       <p className="ov-plain">
         <SourceCite text={p.text} cites={p.cites} />
       </p>
-      {p.state === 'next' && (
-        <button className="outline" onClick={() => toggle(p.id)}>
-          {plan.includes(p.id) ? 'Remove from draft' : 'Add to draft plan'}
-        </button>
-      )}
+      <DraftButton {...{ p, data, scope, plan, toggle }} />
       <p className="muted">{e.name}</p>
       <StepLinks p={p} e={e} data={data} open={open} />
       <StepDayLink p={p} />
