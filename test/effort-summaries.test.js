@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -95,6 +95,8 @@ test('runner: one batched pass, merged on the next poll with cites from the inpu
   assert.ok(first.doc.efforts.filter((e) => e.pieces.length).every((e) => e.summary === 'titles'), 'nothing cached yet: titles');
   await summ.schedule(first.plan);
   assert.equal(calls.length, 1, 'every changed effort in ONE model call');
+  assert.doesNotMatch(calls[0], /story/, 'COMP-OVERVIEW-1: the prompt asks for the effort and piece lines only');
+  assert.match(calls[0], /"line":\[/);
   const { src, doc } = await fresh(s.paths);
   const { doc: merged } = summ.merge(doc, src);
   assert.ok(validate(merged), JSON.stringify(validate.errors));
@@ -108,11 +110,30 @@ test('runner: one batched pass, merged on the next poll with cites from the inpu
     for (const p of e.pieces) {
       if (!sent.has(p.id)) { assert.equal(p.summary, 'titles'); assert.equal(p.story, null); assert.deepEqual(p.line, titles.get(p.id)); continue; }
       assert.equal(p.summary, 'model');
-      assert.equal(p.story.for.text, 'It is part of this effort.');
-      assert.deepEqual(p.story.happened, titles.get(p.id), 'an empty story part keeps the source title and its cites');
+      assert.equal(p.line.text, 'This piece is named in its source.');
+      assert.equal(p.story, null, 'COMP-OVERVIEW-1: a story the model sends anyway is not kept');
     }
   }
   assert.deepEqual(warnings, []);
+});
+
+test('runner: a story already in the cache still merges and holds the schema (cached work stays valid)', async (t) => {
+  const s = sandbox(t);
+  const summ = summarizer(s.dataDir, { run: honestModel([]) });
+  await summ.schedule(summ.merge((await fresh(s.paths)).doc, (await fresh(s.paths)).src).plan);
+  const file = join(s.dataDir, CACHE_FILE);
+  const cache = JSON.parse(readFileSync(file, 'utf8'));
+  const [id, entry] = Object.entries(cache.entries).find(([, v]) => Object.keys(v.pieces ?? {}).length);
+  const pid = Object.keys(entry.pieces)[0];
+  assert.equal(entry.pieces[pid].story, null, 'a fresh pass stores no story');
+  entry.pieces[pid].story = { for: { text: 'It is part of this effort.', cites: ['ledger:2026-12-13:r1'] }, happened: null, blocks: null, who: null };
+  writeFileSync(file, JSON.stringify(cache));
+  const { src, doc } = await fresh(s.paths);
+  const { doc: merged } = summ.merge(doc, src);
+  assert.ok(validate(merged), JSON.stringify(validate.errors));
+  const p = merged.efforts.find((e) => e.id === id).pieces.find((x) => x.id === pid);
+  assert.equal(p.story.for.text, 'It is part of this effort.');
+  assert.ok(p.story.happened, 'an empty cached part keeps the source title');
 });
 
 test('runner: an unchanged digest means no second pass; a changed input means one', async (t) => {
