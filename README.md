@@ -231,7 +231,7 @@ scripts/cockpit.sh stop     # kills only the supervisor and its own children
 
 It uses `node` and `python3` from your `PATH`. Set `PORT`, `AGENT_PORT` and `VITE_PORT` (or `COCKPIT_PORTS`) to move the ports, `COCKPIT_NODE` to pick a Node binary, and `COMPOSE_FLEET_PYTHON` for the optional fleet readers. Check a port is free first, for example `lsof -nP -iTCP:4001 -sTCP:LISTEN`. Do not click Run or Launch agent in the UI unless you mean it: the agent server spawns `claude -p`. From an npm install, `compose start` runs the same app for the current project.
 
-The cockpit opens on the **Overview**: attention, efforts, dependencies, decisions, capacity and the Cadence queue in one page, with Briefing, Map and Storylines as its views. The page rides the URL (`?view=first&tab=<page>`, so old tab links still open their view) and is never remembered between visits. Every room, Settings, the seat room and Alerts are one step away under **All rooms**; Esc from a room returns to the Overview, and Cmd-K has "Overview: …" entries.
+The cockpit opens on the **Overview**: attention, efforts by area, dependencies and a scoped Plan next, decisions, capacity and the Cadence queue in one page, with the project switch, one search (Cmd-K), alerts and the Launch/New/Display menus in its own header. The page rides the URL (`?view=first&tab=<page>`; old Briefing, Map and Storylines links open Home, Dependencies and Work) and is never remembered between visits. Every room, Settings, the seat room and Alerts are one step away under **All rooms**; Esc from a room returns to the Overview, and Cmd-K has "Overview: …" entries.
 
 ### Wiki tab (`@smartmemory/wiki-components`)
 
