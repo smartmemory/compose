@@ -133,7 +133,7 @@ export function graphOf(reading, shown, current = true) {
   const members = new Set(shown.trees.flatMap((t) => t.members));
   const steps = [...members].map((c) => reading.entries[c]).filter((e) => e && e.kind !== 'out');
   const blockers = reading.blockers.filter((b) => steps.some((e) => e.code === b.dependent));
-  const missing = shown.trees.flatMap((t) => t.edges).map((x) => x.from).filter((c) => !isEntry(reading, c) || reading.entries[c].state === 'no record');
+  const missing = shown.trees.flatMap((t) => t.edges).filter((x) => steps.some((e) => e.code === x.to)).map((x) => x.from).filter((c) => !isEntry(reading, c) || reading.entries[c].state === 'no record');
   const pseudo = [...new Set([...blockers.map((b) => b.name), ...missing])];
   const links = [...shown.trees.flatMap((t) => t.edges), ...blockers.map((b) => ({ from: b.name, to: b.dependent }))];
   return {

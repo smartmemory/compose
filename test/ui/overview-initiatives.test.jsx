@@ -30,7 +30,7 @@ import FirstScreen from '../../src/components/first/FirstScreen.jsx';
 import { resetSourceReads } from '../../src/components/first/shared/useSourceReads.js';
 import { InitiativeLinks } from '../../src/components/roadmap/InitiativeLinks.jsx';
 import { resetFleetPoller } from '../../src/lib/fleetPoller.js';
-import { placesOf } from '../../src/overview/InitiativeViews.jsx';
+import { graphOf, placesOf } from '../../src/overview/InitiativeViews.jsx';
 import { layout } from '../../src/overview/model.js';
 import { resetInitiativePaths } from '../../src/overview/useInitiativePaths.js';
 import { buildWorld, incompleteWorld } from '../fixtures/initiative-paths/build-world.js';
@@ -490,4 +490,12 @@ describe('Initiatives: the home line and the Roadmap link', () => {
     expect(await screen.findByTestId('feature-initiatives-failed')).toBeTruthy();
     warn.mockRestore();
   });
+});
+
+it('draws a prerequisite with no record only while an open step waits on it, never for a finished one', () => {
+  const entry = (code, kind, state) => ({ code, kind, state, title: null, start: { answer: 'waiting', reasons: [] } });
+  const entries = { OPEN: entry('OPEN', 'open', 'waiting'), DONE: entry('DONE', 'out', 'done'), 'LOST-1': entry('LOST-1', 'out', 'no record'), 'LOST-2': entry('LOST-2', 'out', 'no record') };
+  const edges = [{ from: 'LOST-1', to: 'OPEN', origin: 'x' }, { from: 'LOST-2', to: 'DONE', origin: 'x' }];
+  const graph = graphOf({ entries, blockers: [] }, { trees: [{ members: Object.keys(entries), edges }] });
+  expect(graph.pieces.map((p) => p.id)).toEqual(['OPEN', 'LOST-1']);
 });
