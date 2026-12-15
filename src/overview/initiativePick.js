@@ -65,7 +65,7 @@ export function laneOf(entry) {
  */
 export function lanesOf(reading, trees, target) {
   const members = new Set(trees.flatMap((t) => t.members));
-  const open = Object.values(reading.entries).filter((e) => e.kind !== 'out' && (members.has(e.code) || e.kind === 'running'));
+  const open = Object.values(reading.entries).filter((e) => e.kind !== 'out' && (members.has(e.code) || reading.running.includes(e.code)));
   const related = (e) => members.has(e.code) && (!target || target.scope.includes(e.code));
   return {
     lanes: LANES.map(([key, name]) => ({ key, name, steps: open.filter((e) => related(e) && laneOf(e) === key) })),

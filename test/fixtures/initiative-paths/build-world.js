@@ -55,6 +55,23 @@ export function buildWorld(home, world = readWorld()) {
   };
 }
 
+const LEVELS = { 'work/alpha': 'features', 'work/beta': 'docs/plan/features' };
+
+/** The same world with features folders one and three levels deep, and two entries whose local edit disputes running work. */
+export function leveledWorld() {
+  const world = readWorld();
+  const local = (repo, code, status) => { const at = 'docs/features/' + code + '/feature.json'; world.repos[repo].tree[at] = { ...world.repos[repo].main[at], status }; };
+  local('work/alpha', 'SAIL-1', 'PARKED'); // its job runs on
+  local('work/beta', 'OVEN-1', 'PARKED'); // its plan step runs on
+  for (const source of world.home['ops/status/initiative-graph.json'].sources) {
+    const key = source.repo.slice(2); source.features = LEVELS[key];
+    for (const [part, files] of Object.entries(world.repos[key])) {
+      world.repos[key][part] = Object.fromEntries(Object.entries(files).map(([path, body]) => [path.replace('docs/features', LEVELS[key]), body]));
+    }
+  }
+  return world;
+}
+
 /** The same world with inputs missing on purpose: a ref that does not exist and a job record that is gone. */
 export function incompleteWorld() {
   const world = readWorld();

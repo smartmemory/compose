@@ -8,7 +8,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadInitiativePaths } from '../lib/initiative-paths.js';
-import { buildWorld, incompleteWorld, readExpected, readWorld } from './fixtures/initiative-paths/build-world.js';
+import { buildWorld, incompleteWorld, leveledWorld, readExpected, readWorld } from './fixtures/initiative-paths/build-world.js';
 
 async function readingOf(world) {
   const home = mkdtempSync(join(tmpdir(), 'initiative-parity-'));
@@ -22,6 +22,7 @@ async function readingOf(world) {
 for (const [name, file, world, complete] of [
   ['complete inputs', 'expected.json', readWorld, true],
   ['a missing ref and a missing job record', 'expected-incomplete.json', incompleteWorld, false],
+  ['features folders at one and three levels, running work with a disputed record', 'expected-levels.json', leveledWorld, true],
 ]) {
   test('parity with the ops reader: ' + name, async () => {
     const expected = readExpected(file);
