@@ -341,6 +341,39 @@ test('a workspace with unsaved agent changes is never evicted by a read, and is 
   }
 });
 
+test('seeding that cannot be saved keeps the workspace open and marked unsaved, and the next write saves it', { timeout: 30000 }, async t => {
+  const dir = tempDir(t, 'unsaved-seed');
+  const [a, b, c] = ['a', 'b', 'c'].map(name => makeWorkspace(path.join(dir, name), `seed-${name}`));
+  const { runtime, url } = await startRuntime(t, { maxWorkspaces: 2 });
+  runtime.switch(a); runtime.switch(c);
+  const stateFile = path.join(b, '.compose/data/vision-state.json');
+  const write = fs.writeFileSync;
+  const full = t.mock.method(fs, 'writeFileSync', (target, ...rest) => {
+    if (String(target).startsWith(stateFile)) throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
+    return write(target, ...rest);
+  });
+  runtime.switch(b);
+  const context = runtime.get(b);
+  runtime.switch(c);
+  assert.equal(fs.existsSync(stateFile), false);
+  assert.equal(context.visionServer.hasUnsavedChanges, true, 'the seeded items are only in memory, which nothing shows');
+  assert.equal((await call(url, '/api/vision/items', { id: 'seed-a' })).status, 409, 'the only idle workspace holds unsaved items');
+  assert.equal(runtime.get(b), context);
+
+  // A change by a user is different from seeding: it is refused, and the seeded items stay.
+  const body = { type: 'task', title: 'by hand' };
+  const refused = await call(url, '/api/vision/items', { method: 'POST', body, id: 'seed-b' });
+  assert.deepEqual([refused.status, refused.body.code], [500, 'VisionStateNotSaved']);
+  assert.deepEqual((await call(url, '/api/vision/items', { id: 'seed-b' })).body.items.map(item => item.title), ['SEED-1']);
+
+  full.mock.restore();
+  assert.equal((await call(url, '/api/vision/items', { method: 'POST', body, id: 'seed-b' })).status, 201);
+  assert.equal(context.visionServer.hasUnsavedChanges, false);
+  assert.deepEqual(JSON.parse(fs.readFileSync(stateFile)).items.map(item => item.title), ['SEED-1', 'by hand']);
+  assert.equal((await call(url, '/api/vision/items', { id: 'seed-a' })).status, 200);
+  assert.equal(runtime.get(b), undefined, 'a saved workspace can be evicted');
+});
+
 test('reading gates of a read-only workspace shows expired ones without saving them', { timeout: 30000 }, async t => {
   const dir = tempDir(t, 'gate-expiry');
   const [a, b] = ['a', 'b'].map(name => makeWorkspace(path.join(dir, name), `expiry-${name}`));

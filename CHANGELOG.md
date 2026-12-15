@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- **COMP-VISION-PERSIST-1 (M2)**: a tracker change that cannot be written to disk is no longer acknowledged. The store undoes the change in memory and throws `VisionStateNotSaved`; the write routes answer 500 with that code (the completion projection keeps its 422) and broadcast nothing. State the server derives by itself (seeded items, load migrations, expired gates) is kept, marked unsaved, pins its workspace open, and is written by the next successful save. When the stratum guard ledger moved but the save failed, a retry of the same step catches the item up.
 ### COMP-VISION-PERSIST-1: an unreadable or ambiguous vision-state.json is refused, never written over (review r2 H1)
 
 - `vision-state.json` with a repeated or missing item or connection id is refused as `VisionStateUnreadable` before any map is built (`lib/vision-state-guard.js`). Before, the id-keyed maps collapsed the records and the next save dropped the losers. Startup stops, promotion answers 500 and keeps the earlier in-memory state, and the file keeps its bytes. Repeated gates are still merged on load, as before.

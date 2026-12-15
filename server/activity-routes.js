@@ -43,7 +43,7 @@ export function attachActivityRoutes(app, { store, sessionManager, scheduleBroad
           try {
             store.updateItem(item.id, { status: 'in_progress' });
             scheduleBroadcast();
-          } catch { /* ignore */ }
+          } catch (err) { console.warn(`[activity] ${item.id} stays planned: ${err.message}`); }
         }
       }
     }

@@ -101,10 +101,12 @@ export class WorkspaceRuntime {
   /** Whether a root is bound and its path still leads to the directory that was bound (a re-pointed link is not). */
   isBound(root) { return this.bound.has(this.key(root)); }
 
-  /** Seed the stores from the workspace's feature files. Writes vision-state.json. */
+  /** Seed the stores from the workspace's feature files. Writes vision-state.json; if that fails the seeded state stays in memory, unsaved. */
   seed(store) {
-    seedFeatures(scanFeatures(), store);
-    seedSubPackages(scanSubPackages(), store);
+    store.derived(() => {
+      seedFeatures(scanFeatures(), store);
+      seedSubPackages(scanSubPackages(), store);
+    });
   }
 
   /**
@@ -265,7 +267,7 @@ export class WorkspaceRuntime {
         this.contexts.set(this.key(context.binding.targetRoot), context);
       } else if (context && !readOnly) this.makeWritable(context);
     } catch (error) {
-      const status = { WorkspaceCapacityExceeded: 409, VisionStateUnreadable: 500 }[error.code] ?? 400;
+      const status = { WorkspaceCapacityExceeded: 409, VisionStateUnreadable: 500, VisionStateNotSaved: 500 }[error.code] ?? 400;
       return res.status(status).json({ error: error.message, code: error.code ?? 'WorkspaceUnavailable' });
     }
     if (!context) return res.status(409).json({ error: 'No workspace selected', code: 'WorkspaceUnset', root: null });

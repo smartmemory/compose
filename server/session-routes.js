@@ -12,6 +12,7 @@
 import path from 'node:path';
 import { readSessionsByFeature } from './session-store.js';
 import { getTargetRoot, getDataDir, resolveProjectPath } from './project-root.js';
+import { sendWriteError } from './vision-store.js';
 import { appendPhaseHistory } from './lifecycle-phase-history.js';
 import { reconcile } from '../lib/checkpoint/reconciler.js';
 import { checkpointConfig } from '../lib/checkpoint/checkpoint-writer.js';
@@ -173,7 +174,7 @@ export function attachSessionRoutes(app, { sessionManager, scheduleBroadcast, br
 
       res.json(result);
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      sendWriteError(res, err, 500);
     }
   });
 

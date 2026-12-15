@@ -205,20 +205,16 @@ export async function applyVerifiedProjection(store, {
     item, featureCode, cwd, consultGuard, allowDocumentDerived, guardEnabledOverride,
   });
   if (!v.ok) return v;
-  const prior = { status: item.status, completion_projection: item.completion_projection ?? null };
-  const updated = store.updateItem(itemId, {
-    status: 'complete',
-    completion_projection: projectionStamp(v, evidence),
-  });
-  // `_save` swallows disk failures into a boolean the store records. A
-  // projection that only reached memory is not a projection: it vanishes on
+  // A projection that only reached memory is not a projection: it vanishes on
   // restart with no partial result and no recovery identity (Codex r1 #2).
-  // Roll the live item back so memory and disk agree, and report the failure.
-  if (store.lastSaveOk === false) {
-    try { store.updateItem(itemId, prior); } catch { /* best-effort rollback */ }
-    return { ok: false, reasons: [`vision-state could not be persisted for ${itemId} — projection rolled back`] };
+  // The store undoes a change it cannot save; report that failure.
+  try {
+    const updated = store.updateItem(itemId, { status: 'complete', completion_projection: projectionStamp(v, evidence) });
+    return { ok: true, verified_by: v.verified_by, reasons: [], item: updated };
+  } catch (err) {
+    if (err.code !== 'VisionStateNotSaved') throw err;
+    return { ok: false, code: err.code, reasons: [`vision-state could not be persisted for ${itemId} — projection rolled back`] };
   }
-  return { ok: true, verified_by: v.verified_by, reasons: [], item: updated };
 }
 
 /** True when `p` is inside the workspace's features dir (used by the allowlist test's docs). */

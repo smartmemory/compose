@@ -541,7 +541,7 @@ export class VisionServer {
   }
 
   /** Whether memory holds changes a failed save did not put on disk. Closing this server then would lose them. */
-  get hasUnsavedChanges() { return Boolean(this._agentRegistry?.saveError); }
+  get hasUnsavedChanges() { return Boolean(this.store?.saveError || this._agentRegistry?.saveError); }
 
   suspend() {
     this._healthMonitor?.suspend();
