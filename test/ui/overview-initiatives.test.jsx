@@ -16,6 +16,7 @@ vi.mock('../../src/lib/wsFetch.js', () => ({
     const at = net.ws.workspace.id;
     net.calls.push(url + ' ' + at);
     if (url.startsWith('/api/efforts')) return reply(net.efforts);
+    if (url === '/api/fleet' && net.fleet) return reply(net.fleet);
     if (url !== '/api/initiative-paths') return reply({}, 503);
     const answer = net.by[at];
     await net.hold[at];
@@ -53,7 +54,7 @@ const piece = (id, name, state) => ({ id, name, state, line: { text: name, cites
 
 beforeEach(() => {
   resetSourceReads(); resetFleetPoller(); resetInitiativePaths();
-  Object.assign(net, { by: { a: copy() }, hold: {}, calls: [], ws: { workspace: { id: 'a', root: '/work/alpha' } } });
+  Object.assign(net, { by: { a: copy() }, hold: {}, calls: [], fleet: null, ws: { workspace: { id: 'a', root: '/work/alpha' } } });
   net.efforts = {
     asOf: '2030-01-01T05:00:00Z', since: null, sources: {}, opening: { text: '', cites: [] }, waiting: [], edges: [], done: [], doneNote: '',
     parked: [], seats: { line: '', bars: [] },
@@ -162,6 +163,23 @@ describe('Initiatives: the answers', () => {
     expect(screen.getByTestId('initiative-capacity').textContent).toContain('Unconfirmed');
     expect(screen.getByTestId('initiative-groups').textContent).toContain(ready.together.sets[0].join(', '));
     expect(screen.getByTestId('initiative-groups').textContent).toContain('DOCK-1 and QUAY-1 share');
+  });
+
+  it('spent seats and full slots are two facts, and capacity stays unconfirmed on the page and on home', async () => {
+    const now = new Date().toISOString();
+    const spentSeat = (id) => ({ id, name: id, status: 'active', fiveH: { left: 0 }, sevenD: { left: 40 } });
+    Object.assign(net.efforts, { asOf: now, seats: { line: '', bars: [spentSeat('s1'), spentSeat('s2')] } });
+    net.fleet = { generated: now, sources: { stratum: { value: { count: 2, max: 2, jobs: [{ session: 'x' }, { session: 'y' }] }, error: null, ts: Date.now() } } };
+    openAt(PLAN + '&initiative=all');
+    const facts = 'Unconfirmed. The reading does not say which seat each free slot is on. No seat has quota left. All 2 slots are in use.';
+    await waitFor(() => expect(screen.getByTestId('initiative-capacity').textContent).toContain(facts));
+    expect(screen.getByTestId('initiative-lead').textContent).toContain('Capacity unconfirmed. No seat has quota left. All 2 slots are in use.');
+    cleanup(); resetInitiativePaths();
+    // Home speaks for its usual target, so that target holds the possible group here.
+    const tree = net.by.a.trees[0];
+    tree.targets.find((t) => t.key === tree.defaultTarget).scope.push(...ready.together.sets[0]);
+    openAt('/?view=first');
+    await waitFor(() => expect(screen.getByTestId('home-initiative').textContent).toMatch(/Capacity unconfirmed\. No seat has quota left\. All 2 slots are in use/));
   });
 
   it('lanes, list and the graph give the same steps with the same four answers', async () => {

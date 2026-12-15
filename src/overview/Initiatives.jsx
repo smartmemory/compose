@@ -15,7 +15,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { ALL_INITIATIVES } from '../../lib/view-keys.js';
 import { stamp } from './model.js';
-import { availability, CURRENT_MS, shortReason } from './initiativeAvailability.js';
+import { availability, capacityLine, CURRENT_MS, shortReason } from './initiativeAvailability.js';
 import { lanesOf, plural, resolvePick, START_WORDS, targetLine } from './initiativePick.js';
 import { InitiativeGraph, PossibleGroups, StartState, StepGroups } from './InitiativeViews.jsx';
 import { Between, TargetIndex, TargetPanel } from './InitiativeChains.jsx';
@@ -191,7 +191,7 @@ const capacityTime = (t) => (t?.error ? 'unavailable' : t?.at ? stamp(t.at) + (t
 function Capacity({ answer, data }) {
   return (
     <p className="capacityLine" data-testid="initiative-capacity">
-      <b>Capacity:</b> {answer.capacity.state === 'unconfirmed' ? 'Unconfirmed. ' : ''}{answer.capacity.text}.
+      <b>Capacity:</b> {capacityLine(answer.capacity)}
       <small>Seats read {capacityTime(data.times?.seats)}. Slots read {capacityTime(data.times?.slots)}.</small>
     </p>
   );

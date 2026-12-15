@@ -19,9 +19,13 @@ The reference calculation is the ops initiative print. It stays until a separate
 - **Repo-qualified paths.** A listed path counts as repo-qualified by the config's `repo_prefixes` patterns. Without them, the ops source uses the rule stated in the ops reader it adapts, and a project source uses the folder names beside its configured repos. No repository name ships in Compose.
 - **Independent or no recorded link.** Two entries of one initiative with every source read and no path between them are "Independent in this graph". Entries that share no initiative are "No recorded link", which never confirms a group.
 - **Required approvals.** A `holds` row, or a `people` row whose role is exactly `owner decision needed`, holds the start. `before` (a later slice), `resolved: true` or `blocks_start: false` takes the hold off. Reviewers and designers are shown and never hold. Free text is never read as an approval.
-- **Capacity.** A group is confirmed only when current readings name one distinct free slot per member on an active seat with quota left in both windows. Today's fleet reading gives a slot count and no seat per slot, so the page says "Capacity unconfirmed" and what is missing. A full count or no quota is a known "no".
+- **Capacity.** A group is confirmed only when current readings name one distinct free slot per member on an active seat with quota left in both windows. Today's fleet reading gives a slot count and no seat per slot, so capacity stays "Unconfirmed" whatever the two counts say; a known slot shortfall and spent seats are listed beside it as two facts (fix r2).
 - **Reading age.** A capacity reading older than 10 minutes is not current.
 - **Keys.** An initiative's key is its config `id`, else its first root. The all-initiatives value is `all`. A target's key is its end entry.
+
+- **Whose plan (fix r2, by comp-paths-fix-r2-opus, not owner-set).** A build plan's state, order, gates and brief are used only when the config's `plans` row names it or its units folder is this project's or one of its sources' repository. Otherwise the step keeps its record's answer and the problem is listed.
+- **Links with no proof (fix r2, same default).** An `unproven` row is never drawn. The pairs it may join, through umbrellas and open steps, are "not confirmed" and leave every group.
+- **Disputed running work (fix r2, same default).** Work whose job or plan step runs keeps its files and its place in the running list while its record is in conflict.
 
 ## Acceptance
 

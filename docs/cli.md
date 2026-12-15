@@ -258,7 +258,7 @@ Reports: tier, rationale, profile (per-axis scores), and signals (file paths fou
 compose initiative-paths --json
 ```
 
-Prints the reading behind Overview, Dependencies, Initiatives: the same loader, calculation and contract (`contracts/initiative-paths.schema.json`) as `GET /api/initiative-paths`. It reads the workspace's `.compose/initiative-graph.json` and the records, build plans, jobs and briefs it names. It never fetches and never writes. Warnings go to stderr. The exit code is 0 for a usable reading (with or without warnings), 1 when the workspace has no usable config, 2 for a usage error.
+Prints the reading behind Overview, Dependencies, Initiatives: the same loader, calculation and contract (`contracts/initiative-paths.schema.json`) as `GET /api/initiative-paths`. It reads the workspace's `.compose/initiative-graph.json` and the records, build plans, jobs and briefs it names. It never fetches and never writes. Build plans of every project share one folder, so a plan is used only when the config's `plans` list names it (`{"wave": "<PLAN-ID>", "source": "<source>"}`, where the optional `source` names the record source it builds) or its units folder is this project's own or one of its sources' repository. Any other plan that names one of the same codes is reported as a record problem and not used. Warnings go to stderr. The exit code is 0 for a usable reading (with or without warnings), 1 when the workspace has no usable config, 2 for a usage error.
 
 ### `compose qa-scope`
 

@@ -45,9 +45,6 @@ export function readyGroup(reading, codes = null) {
 }
 
 // ---- 2. Capacity ------------------------------------------------------------------------------------------------------
-const unconfirmed = (text) => ({ state: 'unconfirmed', text });
-const none = (text) => ({ state: 'none', text });
-
 /** Why a figure cannot back a "now" claim, or null. */
 function notCurrent(what, t, now) {
   if (!t || t.error) return what + ' unavailable' + (t?.error ? ': ' + t.error : '');
@@ -59,24 +56,41 @@ function notCurrent(what, t, now) {
 const hasQuota = (row) => row.fiveH.left > 0 && row.sevenD.left > 0; // an unread window is null, so it is not quota
 const spent = (row) => row.fiveH.left === 0 || row.sevenD.left === 0;
 
-/** `data` is the Overview model (model.js). `data.slots`, when a reader names them, is [{id, seat, free}]. */
+/** Why the slot count cannot be used, or null. */
+function slotGapOf(data, now) {
+  const gap = data?.fleetStale ? 'Slot reading is out of date' : notCurrent('Slot reading', data?.times?.slots, now);
+  if (gap) return gap;
+  if (!Number.isInteger(data.active) || !Number.isInteger(data.max)) return 'Slot count unavailable';
+  return Array.isArray(data.agents) && data.agents.length === data.active ? null : 'The slot count and the job list disagree';
+}
+
+const slotShortfall = (size, { active, max }) => {
+  if (active >= max) return 'All ' + max + ' slots are in use';
+  return max - active < size ? 'Only ' + (max - active) + ' of ' + max + ' slots free' : null;
+};
+
+/**
+ * `data` is the Overview model (model.js). `data.slots`, when a reader names them, is [{id, seat, free}].
+ * -> {state: 'free' | 'none' | 'unconfirmed', text, facts}. A seat's quota and the slot count are two readings, so each
+ * shortfall is its own line in `facts`. Neither says how many steps can start until free slots are matched to seats:
+ * without that match the state is always 'unconfirmed'.
+ */
 export function capacityFor(size, data, now = Date.now()) {
   const seats = seatRows(data?.seats)?.active ?? [];
-  const seatGap = notCurrent('Seat reading', data?.times?.seats, now);
-  if (!seats.length) return unconfirmed(seatGap ?? 'No active seat in the reading');
-  if (!seatGap && seats.every(spent)) return none('No seat has quota left');
-  const slotGap = data?.fleetStale ? 'Slot reading is out of date' : notCurrent('Slot reading', data?.times?.slots, now);
-  if (seatGap || slotGap) return unconfirmed(seatGap ?? slotGap);
-  const { active, max, agents } = data;
-  if (!Number.isInteger(active) || !Number.isInteger(max)) return unconfirmed('Slot count unavailable');
-  if (!Array.isArray(agents) || agents.length !== active) return unconfirmed('The slot count and the job list disagree');
-  if (active >= max) return none('All ' + max + ' slots are in use');
-  if (max - active < size) return none('Only ' + (max - active) + ' of ' + max + ' slots free');
-  if (!Array.isArray(data.slots)) return unconfirmed('The reading does not say which seat each free slot is on');
+  const seatGap = notCurrent('Seat reading', data?.times?.seats, now) ?? (seats.length ? null : 'No active seat in the reading');
+  const slotGap = slotGapOf(data, now);
+  const facts = [!seatGap && seats.every(spent) ? 'No seat has quota left' : null, slotGap ? null : slotShortfall(size, data)].filter(Boolean);
+  const answer = (state, text) => ({ state, text, facts: facts.filter((f) => f !== text) });
+  if (seatGap || slotGap) return answer('unconfirmed', seatGap ?? slotGap);
+  if (!Array.isArray(data.slots)) return answer('unconfirmed', 'The reading does not say which seat each free slot is on');
+  if (facts.length) return answer('none', facts[0]);
   const usable = new Set(seats.filter((s) => s.status === 'active' && hasQuota(s)).map((s) => s.title));
   const free = new Set(data.slots.filter((s) => s.free === true && s.id && usable.has(s.seat)).map((s) => s.id));
-  return free.size >= size ? { state: 'free', text: free.size + ' free slots on seats with quota' } : none('Only ' + free.size + ' free slots on seats with quota');
+  return free.size >= size ? answer('free', free.size + ' free slots on seats with quota') : answer('none', 'Only ' + free.size + ' free slots on seats with quota');
 }
+
+/** The capacity answer in one line: unconfirmed is said first, then each known shortfall by itself. */
+export const capacityLine = ({ state, text, facts }) => [state === 'unconfirmed' ? 'Unconfirmed' : null, text, ...facts].filter(Boolean).join('. ') + '.';
 
 // ---- 3. The answer ----------------------------------------------------------------------------------------------------
 /** A start reason in a few words, for a row or the home line. The full text stays in the drawer. */
@@ -97,6 +111,8 @@ function groupReason(reading, codes) {
   const counts = new Map();
   for (const e of clear) for (const text of new Set(e.start.reasons.map((r) => shortReason(r, e)))) counts.set(text, (counts.get(text) ?? 0) + 1);
   const ready = clear.filter((e) => e.start.answer === 'candidate');
+  const isReady = (c) => ready.some((e) => e.code === c);
+  if ((reading.together?.unconfirmed ?? []).some((p) => isReady(p.a) && isReady(p.b))) return 'Ready steps have links that are not confirmed';
   if (ready.length > 1) return ready.some((e) => e.people.some((p) => p.unavailable || p.person)) ? 'The same people are needed' : 'Ready steps overlap or have no recorded link';
   const top = [...counts].sort((a, b) => b[1] - a[1] || ORDER.indexOf(a[0]) - ORDER.indexOf(b[0]))[0];
   return top?.[0] ?? 'Only one step is ready';
@@ -119,5 +135,5 @@ export function availability(reading, data, { codes = null, error = null, now = 
   if (gap) return { confirmed: false, group: [], reason: gap, capacity };
   if (!group.length) return { confirmed: false, group, reason: groupReason(reading, codes), capacity };
   if (capacity.state === 'free') return { confirmed: true, group, reason: null, capacity };
-  return { confirmed: false, group, reason: capacity.state === 'none' ? capacity.text : 'Capacity unconfirmed', capacity };
+  return { confirmed: false, group, reason: capacity.state === 'none' ? capacity.text : ['Capacity unconfirmed', ...capacity.facts].join('. '), capacity };
 }

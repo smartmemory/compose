@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { availability, capacityFor, CURRENT_MS, readyGroup } from '../src/overview/initiativeAvailability.js';
+import { availability, capacityFor, capacityLine, CURRENT_MS, readyGroup } from '../src/overview/initiativeAvailability.js';
 import { choicesFor, lanesOf, resolvePick } from '../src/overview/initiativePick.js';
 
 const NOW = Date.parse('2030-01-01T12:00:00Z');
@@ -61,8 +61,41 @@ test('every capacity gap keeps the group unconfirmed and says which gap it is', 
     assert.match(answer.capacity.text, text, name);
     assert.deepEqual(answer.group, ['A-1', 'B-1'], name + ': the group itself is still named');
     assert.equal(answer.reason, state === 'none' ? answer.capacity.text : 'Capacity unconfirmed', name);
+    assert.deepEqual(answer.capacity.facts, [], name + ': nothing is said twice');
   }
   assert.equal(capacityFor(2, undefined, NOW).state, 'unconfirmed');
+});
+
+test('without a seat-to-slot match capacity is never confirmed, and each known shortfall is its own fact', () => {
+  const busy = { active: 4, agents: [1, 2, 3, 4] };
+  const tight = { active: 3, agents: [1, 2, 3] };
+  const spentSeats = { seats: [seat('s1', 0), seat('s2', 0)] };
+  const old = { at: at(60) };
+  const cases = [
+    ['enough slots and quota', {}, []],
+    ['every slot in use', busy, ['All 4 slots are in use']],
+    ['too few slots', tight, ['Only 1 of 4 slots free']],
+    ['every seat spent', spentSeats, ['No seat has quota left']],
+    ['both', { ...busy, ...spentSeats }, ['No seat has quota left', 'All 4 slots are in use']],
+    ['seats spent in an old reading', { ...busy, ...spentSeats, times: { seats: old, slots: { at: at(1) } } }, ['All 4 slots are in use']],
+    ['slots short in an old reading', { ...busy, ...spentSeats, times: { seats: { at: at(1) }, slots: old } }, ['No seat has quota left']],
+  ];
+  for (const [name, over, facts] of cases) {
+    const { confirmed, capacity, reason } = ask(two(), room({ ...over, slots: undefined }));
+    assert.equal(confirmed, false, name);
+    assert.equal(capacity.state, 'unconfirmed', name);
+    assert.deepEqual(capacity.facts, facts, name);
+    assert.equal(reason, ['Capacity unconfirmed', ...facts].join('. '), name);
+    const line = capacityLine(capacity);
+    assert.match(line, /^Unconfirmed\. /, name);
+    for (const fact of facts) assert.ok(line.includes(fact), name);
+  }
+});
+
+test('ready steps kept apart by a link that is not confirmed say so', () => {
+  const unproven = (a, b) => reading([step('A-1'), step('B-1')], [pair('A-1', 'B-1', 'not confirmed')], { together: { sets: [], unconfirmed: [{ a, b, why: 'x' }] } });
+  assert.equal(ask(unproven('A-1', 'B-1')).reason, 'Ready steps have links that are not confirmed');
+  assert.equal(ask(unproven('A-1', 'C-1')).reason, 'Ready steps overlap or have no recorded link');
 });
 
 // ---- 3. The group -----------------------------------------------------------------------------------------------------
@@ -125,7 +158,7 @@ test('a feature opens as the target it is, else as a step in each initiative tha
 });
 
 test('steps outside the target, and running work outside the initiative, are kept apart but listed', () => {
-  const r = { ...trees, entries: { ...trees.entries, 'Y-1': step('Y-1', { kind: 'running' }) } };
+  const r = { ...trees, running: ['Y-1'], entries: { ...trees.entries, 'Y-1': step('Y-1', { kind: 'running' }) } };
   const shown = resolvePick(r, pick('x'));
   const { lanes, other } = lanesOf(r, shown.trees, shown.target);
   assert.deepEqual(lanes.flatMap((l) => l.steps.map((s) => s.code)), ['X-1', 'X-2']);
