@@ -14,6 +14,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import express from 'express';
 import { pollUntil } from './helpers/poll-until.js';
+import { AgentRegistry } from '../server/agent-registry.js';
 import { WorkspaceRuntime } from '../server/workspace-runtime.js';
 import { createWorkspaceMiddleware } from '../server/workspace-middleware.js';
 import { getTargetRoot, switchProject } from '../server/project-root.js';
@@ -284,6 +285,24 @@ for (const fault of ['read error', 'truncated file']) {
     assertManualStateAndSeed(stateFile);
   });
 }
+
+test('opening a read-only workspace for writing shows the agents others registered meanwhile', { timeout: 30000 }, async t => {
+  const dir = tempDir(t, 'agents-promote');
+  const [a, b, c] = ['a', 'b', 'c'].map(name => makeWorkspace(path.join(dir, name), `agents-${name}`));
+  const { runtime, url } = await startRuntime(t, { maxWorkspaces: 2 });
+  for (const root of [a, b, c]) runtime.switch(root);
+  const tree = async () => (await call(url, '/api/agents/tree', { id: 'agents-a' })).body.agents.map(agent => agent.agentId).sort();
+  assert.deepEqual(await tree(), []);
+  assert.equal(runtime.get(a).readOnly, true);
+
+  const other = new AgentRegistry(path.join(a, '.compose/data'));
+  other.register('from-elsewhere', { prompt: 'fixture' });
+  other.complete('from-elsewhere', { status: 'complete', exitCode: 0 });
+  assert.equal((await call(url, '/api/settings', { method: 'PATCH', body: { ui: { theme: 'dark' } }, id: 'agents-a' })).status, 200);
+  assert.deepEqual(await tree(), ['from-elsewhere']);
+  runtime.get(a).visionServer._agentRegistry.register('from-here', {});
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(a, '.compose/data/agents.json'))).map(agent => agent.agentId), ['from-elsewhere', 'from-here']);
+});
 
 test('a workspace whose saved state cannot be read is not opened, so nothing is seeded over it', { timeout: 30000 }, async t => {
   const dir = tempDir(t, 'id-unreadable');

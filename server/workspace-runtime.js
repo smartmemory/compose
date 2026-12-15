@@ -118,6 +118,8 @@ export class WorkspaceRuntime {
         context.store.reloadFrom(context.binding.dataDir);
         this.seed(context.store);
       } catch (err) { context.store.readOnly = true; throw err; }
+      // Opened for a read some time ago: other writers may have registered agents since.
+      context.visionServer._agentRegistry.reload();
     });
     context.readOnly = false;
   }
