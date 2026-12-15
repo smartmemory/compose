@@ -76,6 +76,23 @@ describe('Map at rest', () => {
     expect(screen.getByTestId('map-key').textContent).toMatch(/waits on you.*held.*moving.*next.*done/);
   });
 
+  it('an open ask tied to no effort (served as an effort of kind ask) renders as its ask card, never crashes the map', () => {
+    // COMP-OVERVIEW-1: the efforts reader lists an unattached ask as its own effort with id 'ask:<id>' and no ask field;
+    // the card read card.ask.title and the whole panel showed PANEL CRASHED.
+    const lone = { id: 'q2', title: 'Ship the Overview', line: { text: 'Ship the Overview as home', cites: ['ask:q2'] }, options: [{ value: 'go', label: 'Go' }], src: 'owner-queue' };
+    const askEffort = effort('ask:q2', 'Ship the Overview', 'you', { kind: 'ask' });
+    const data = payload({ waiting: [...payload().waiting, lone], efforts: [askEffort, release, desk, product] });
+    expect(mapCards(data).find((c) => c.id === 'ask:q2').ask).toBe(lone);
+    render(withCtx(<MapTab data={data} />));
+    expect(screen.getByTestId('map-card-ask:q2').textContent).toContain('Your choice: Go');
+  });
+
+  it('an ask effort whose ask record is missing still renders as an effort card', () => {
+    const askEffort = effort('ask:gone', 'An ask no longer waiting', 'you', { kind: 'ask' });
+    render(withCtx(<MapTab data={payload({ efforts: [askEffort, release] })} />));
+    expect(screen.getByTestId('map-card-ask:gone').textContent).toContain('An ask no longer waiting is you');
+  });
+
   it('M1: draws only payload lines between cards, each with its label and source; a piece edge inside one card is not a card line', () => {
     render(withCtx(<MapTab data={payload()} />));
     const lines = screen.getAllByTestId('map-edge');

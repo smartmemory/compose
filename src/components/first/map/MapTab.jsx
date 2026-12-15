@@ -131,7 +131,7 @@ export default function MapTab({ data, maxCards = MAP_MAX_CARDS }) {
             const box = boxOf(c);
             if (!box) return null;
             if (c.id === ALSO_ID) return <AlsoCard key={c.id} card={c} box={box} faded={faded} onPick={open} />;
-            if (c.kind === 'ask') return <AskCard key={c.id} card={c} box={box} faded={faded} />;
+            if (c.kind === 'ask' && c.ask) return <AskCard key={c.id} card={c} box={box} faded={faded} />;
             const centred = !!subject && c.id === subject.id;
             return <EffortCard key={c.id} card={c} box={box} faded={faded} centred={centred} onOpen={() => (centred ? back() : open(c.id))} />;
           })}

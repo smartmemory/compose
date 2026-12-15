@@ -29,7 +29,10 @@ const ms = (t) => { const v = Date.parse(t ?? ''); return Number.isFinite(v) ? v
 // ---- 2. Cards -------------------------------------------------------------------------------------------------------
 /** Efforts, plus an ask card for each waiting ask a payload edge ties to an effort (an unattached ask is already an effort). */
 export function mapCards(data) {
-  const efforts = (data?.efforts ?? []).map((e) => ({ id: e.id, kind: e.kind, name: e.name, state: e.state, effort: e, updatedAt: e.updatedAt }));
+  // An unattached open ask arrives as an effort of kind 'ask' (id `ask:<ask id>`): give it its ask record, so the ask card
+  // has the title, line and options it reads (COMP-OVERVIEW-1: before this the card read `undefined.title` and the panel crashed).
+  const askById = new Map((data?.waiting ?? []).map((a) => ['ask:' + a.id, a]));
+  const efforts = (data?.efforts ?? []).map((e) => ({ id: e.id, kind: e.kind, name: e.name, state: e.state, effort: e, ask: e.kind === 'ask' ? askById.get(e.id) : undefined, updatedAt: e.updatedAt }));
   const ids = new Set(efforts.map((c) => c.id));
   const asks = [];
   for (const a of data?.waiting ?? []) {
