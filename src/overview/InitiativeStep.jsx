@@ -9,7 +9,7 @@
 import React from 'react';
 import { stamp } from './model.js';
 import { StartState } from './InitiativeViews.jsx';
-import { isEntry } from './initiativePick.js';
+import { isEntry, laterWords, pairsOf, timingWords, VERDICTS } from './initiativePick.js';
 
 /** The drawer layer this content answers to (its heading too). */
 export const INITIATIVE_STEP = 'Initiative step';
@@ -103,9 +103,30 @@ function People({ people }) {
       {people.map((p) => (
         <p key={p.kind + p.role + p.text}>
           <b>{p.role}:</b> {p.text}
-          <small>{[p.blocks ? 'Holds the start' : p.later ? 'Applies later: ' + p.later : 'Does not hold the start', p.person && 'needs ' + p.person + (p.unavailable ? ' (unavailable)' : ''), p.evidence, p.observedAt && at(p.observedAt)].filter(Boolean).join(' · ')}</small>
+          <small>{[p.blocks ? 'Holds the start' : p.later ? laterWords(p.later) : 'Does not hold the start', p.person && 'needs ' + p.person + (p.unavailable ? ' (unavailable)' : ''), p.evidence, p.observedAt && at(p.observedAt)].filter(Boolean).join(' · ')}</small>
         </p>
       ))}
+    </section>
+  );
+}
+
+/** Why this clear step may or may not run beside each other clear one. Dependencies and files are two answers. */
+function Against({ reading, code, show }) {
+  const pairs = pairsOf(reading, code);
+  if (!pairs.length) return null;
+  return (
+    <section data-testid="initiative-step-against">
+      <h3>Against other clear steps</h3>
+      <details>
+        <summary>{pairs.length} compared</summary>
+        {pairs.map((p) => (
+          <button className="itemLine" key={p.other} onClick={() => show(p.other)}>
+            {p.other}
+            <small>{VERDICTS[p.verdict]}. {p.why}</small>
+            <small>Files: {p.files}. People and capacity are separate answers.</small>
+          </button>
+        ))}
+      </details>
     </section>
   );
 }
@@ -115,9 +136,9 @@ function NoRecord({ reading, code, show }) {
   const rows = reading.blockers.filter((b) => b.name === code);
   return (
     <div data-testid="initiative-step-blocker">
-      <h2>{code}</h2>
+      <h2>{rows[0]?.what ?? code}</h2>
       {!rows.length && <p className="caution block">Named as a prerequisite, with no record of its own.</p>}
-      {rows.map((b) => <p key={b.dependent}>{b.holdsStart ? 'Holds the start of ' : 'Applies later in '}{b.dependent}. {b.holder && 'Held by ' + b.holder + '. '}{b.evidence && <small>Source: {b.evidence}</small>}</p>)}
+      {rows.map((b) => <p key={b.dependent}><b>{b.dependent}:</b> {timingWords(b)}. {b.holder && 'Held by ' + b.holder + '. '}{b.evidence && <small>Source: {b.evidence}</small>}</p>)}
       <Waiting links={linksOf(reading, code).after} {...{ reading, show }} />
     </div>
   );
@@ -142,11 +163,12 @@ export function InitiativeStep({ code, initiatives, show }) {
       <h3>Prerequisites</h3>
       {!links.before.length && !links.blockers.length && <p className="muted">None recorded.</p>}
       {links.before.map((x) => <Linked key={x.from + x.origin} reading={reading} code={x.from} origin={x.origin} show={next} />)}
-      {links.blockers.map((b) => <p key={b.name}>{b.name}<small>{b.holdsStart ? 'Holds the start' : 'Applies to a later slice'}{b.evidence ? ' · Source: ' + b.evidence : ''}</small></p>)}
+      {links.blockers.map((b) => <p key={b.name} data-testid={'initiative-timing-' + b.timing}>{b.what}<small>{timingWords(b)}{b.evidence ? ' · Source: ' + b.evidence : ''}</small></p>)}
       {links.disputed.map((x) => <p className="caution block" key={x.from + x.to}>Record and plan disagree on {x.from} before {x.to} ({x.origin}). It is not counted.</p>)}
       <h3>Unlocks</h3>
       {links.after.length ? <Waiting links={links.after} reading={reading} show={next} /> : <p className="muted">Nothing waits on it directly.</p>}
       <Files reading={reading} entry={entry} />
+      <Against reading={reading} code={code} show={next} />
       <People people={entry.people} />
       <Record entry={entry} />
     </div>

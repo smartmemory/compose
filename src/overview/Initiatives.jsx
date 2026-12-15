@@ -17,8 +17,8 @@ import { ALL_INITIATIVES } from '../../lib/view-keys.js';
 import { stamp } from './model.js';
 import { availability, CURRENT_MS, shortReason } from './initiativeAvailability.js';
 import { lanesOf, plural, resolvePick, START_WORDS, targetLine } from './initiativePick.js';
-import { InitiativeGraph, PossibleGroups, StepGroups } from './InitiativeViews.jsx';
-import { TargetIndex, TargetPanel } from './InitiativeChains.jsx';
+import { InitiativeGraph, PossibleGroups, StartState, StepGroups } from './InitiativeViews.jsx';
+import { Between, TargetIndex, TargetPanel } from './InitiativeChains.jsx';
 import { INITIATIVE_STEP } from './InitiativeStep.jsx';
 
 // ---- 1. Scope choice and controls -------------------------------------------------------------------------------------
@@ -221,11 +221,36 @@ function useFocusedStep(step, ready) {
   const root = useRef(null);
   useEffect(() => {
     if (!step || !ready) return;
-    const row = [...(root.current?.querySelectorAll('[data-focus]') ?? [])].find((el) => el.dataset.focus === 'step:' + step);
-    row?.scrollIntoView?.({ block: 'center' });
-    row?.focus({ preventScroll: true });
+    // A view not on screen (the graph on a phone, its list on a desktop) cannot take focus, so the next place is tried.
+    const places = [...(root.current?.querySelectorAll('[data-focus]') ?? [])].filter((el) => ['step:' + step, 'node:' + step].includes(el.dataset.focus));
+    const landed = places.find((el) => {
+      el.focus({ preventScroll: true });
+      return document.activeElement === el;
+    });
+    landed?.scrollIntoView?.({ block: 'center' });
   }, [step, ready]);
   return root;
+}
+
+/** A link's entry that is finished, parked or a group: shown to read, outside the start lanes, so the link still lands. */
+function Selected({ reading, shown, current, open }) {
+  const entry = shown.step && reading.entries[shown.step];
+  if (!entry || entry.kind !== 'out') return null;
+  const { record } = entry;
+  return (
+    <section className="selected" aria-label="Selected entry" data-testid="initiative-selected">
+      <button className="stepRow focused" aria-current="true" data-focus={'step:' + entry.code} onClick={() => open(entry.code)}>
+        <span className="stepName">
+          <strong>{entry.title ?? entry.code}</strong>
+          {entry.title && <small>{entry.code}</small>}
+        </span>
+        <StartState entry={entry} current={current} />
+        <span data-label="State">{entry.state}</span>
+        <span data-label="Source">{record ? record.source + ':' + record.path : 'No record was found'}</span>
+      </button>
+      <p className="muted">Read only. It is not open work, so it is in none of the start lanes below.</p>
+    </section>
+  );
 }
 
 function Graphs({ initiatives, data, show, setInitiative, initiative, initiativeView, setInitiativeView }) {
@@ -248,6 +273,7 @@ function Graphs({ initiatives, data, show, setInitiative, initiative, initiative
     <div ref={root}>
       <Controls {...{ reading, shown, view, setInitiative }} setView={setInitiativeView} />
       <Notices {...{ initiatives, shown, setInitiative }} />
+      <Selected {...common} />
       <div className="initiativeTop">
         <div>
           <Lead {...common} answer={answer} />
@@ -258,7 +284,8 @@ function Graphs({ initiatives, data, show, setInitiative, initiative, initiative
           : <TargetIndex trees={shown.trees} choose={chooseTarget} />}
       </div>
       {view === 'graph' ? <InitiativeGraph {...common} /> : <StepGroups {...common} as={view} />}
-      <PossibleGroups reading={reading} />
+      {!shown.tree && !shown.target && <Between reading={reading} open={open} />}
+      <PossibleGroups reading={reading} shown={shown} />
       <Reconcile reading={reading} />
       <Sources reading={reading} />
     </div>

@@ -4,9 +4,10 @@
  * 1. The longest chains: length, ties, columns, common steps, every chain on demand
  * 2. What blocks the target most
  * 3. The panel, and the targets to choose from when none is picked
+ * 4. Two initiatives side by side: dependencies, files, people and capacity as separate answers
  */
 import React, { useState } from 'react';
-import { plural, targetLine } from './initiativePick.js';
+import { comparisons, filesBetween, plural, targetLine, VERDICTS } from './initiativePick.js';
 
 /** Default by comp-paths-build-opus, not owner-set. */
 export const CHAINS_PER_PAGE = 10;
@@ -155,6 +156,71 @@ export function TargetIndex({ trees, choose }) {
               {t.name}<small>{targetLine(t)}</small>
             </button>
           ))}
+        </div>
+      ))}
+    </section>
+  );
+}
+
+// ---- 4. Two initiatives side by side ----------------------------------------------------------------------------------
+const coverage = (x) => 'Files known for ' + x.known + ' of ' + x.of + ' open steps';
+
+function Answers({ x }) {
+  return (
+    <dl className="answersApart">
+      <dt>Dependencies</dt>
+      <dd>{x.links.length ? plural(x.links.length, 'recorded link') + ', named above.' : 'No recorded link. A missing link is not proof that they are independent.'}</dd>
+      <dt>Files</dt>
+      <dd>
+        {coverage(x)}. {x.files.length ? 'Both list:' : x.known ? 'No shared file in the lists that are known.' : ''}
+        {x.files.map((f) => <code key={f.a + f.b + f.path}>{f.path} ({f.a} and {f.b})</code>)}
+      </dd>
+      <dt>People</dt>
+      <dd>{x.people.length ? 'Recorded on both: ' + x.people.map((p) => p.role + ': ' + p.text).join(', ') + '.' : 'No person or decision is recorded on both.'}</dd>
+      <dt>Capacity</dt>
+      <dd>Not judged per pair. See Capacity at the top of the page.</dd>
+    </dl>
+  );
+}
+
+function Pairs({ x, reading, open }) {
+  if (!x.pairs.length) return <p className="muted">No two clear steps to compare one by one.</p>;
+  return (
+    <>
+      <h4>{plural(x.pairs.length, 'pair')} of clear steps, one by one</h4>
+      <ul className="pairs">
+        {x.pairs.map((p) => (
+          <li key={p.a + p.b}>
+            <Code code={p.a} open={open} /> and <Code code={p.b} open={open} />
+            <small><b>{VERDICTS[p.verdict]}.</b> {p.why} Files: {filesBetween(reading, p.a, p.b)}.</small>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+/** What is recorded between each two initiatives: named links first, then why each judgment reads as it does. */
+export function Between({ reading, open }) {
+  const rows = comparisons(reading);
+  if (!rows.length) return null;
+  return (
+    <section className="between" data-testid="initiative-between">
+      <h2>Between initiatives</h2>
+      {rows.map((x) => (
+        <div key={x.key} data-testid={'initiative-between-' + x.a + '-' + x.b}>
+          <h3>{x.name}</h3>
+          <p><b>{x.links.length ? plural(x.links.length, 'recorded link') : 'No recorded link'}</b> · {coverage(x)}</p>
+          {x.links.length > 0 && (
+            <ul className="pairs">
+              {x.links.map((l) => <li key={l.from + l.to + l.origin}><Code code={l.from} open={open} /> before <Code code={l.to} open={open} /><small>Source: {l.origin}</small></li>)}
+            </ul>
+          )}
+          <details>
+            <summary>Why, and each pair of steps</summary>
+            <Answers x={x} />
+            <Pairs {...{ x, reading, open }} />
+          </details>
         </div>
       ))}
     </section>

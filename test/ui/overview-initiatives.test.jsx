@@ -30,6 +30,8 @@ import FirstScreen from '../../src/components/first/FirstScreen.jsx';
 import { resetSourceReads } from '../../src/components/first/shared/useSourceReads.js';
 import { InitiativeLinks } from '../../src/components/roadmap/InitiativeLinks.jsx';
 import { resetFleetPoller } from '../../src/lib/fleetPoller.js';
+import { placesOf } from '../../src/overview/InitiativeViews.jsx';
+import { layout } from '../../src/overview/model.js';
 import { resetInitiativePaths } from '../../src/overview/useInitiativePaths.js';
 import { buildWorld, incompleteWorld } from '../fixtures/initiative-paths/build-world.js';
 
@@ -193,6 +195,101 @@ describe('Initiatives: the answers', () => {
   });
 });
 
+describe('Initiatives: what is recorded between two of them', () => {
+  it('all initiatives compares each two: named links with their source, coverage, and four answers kept apart', async () => {
+    openAt(PLAN + '&initiative=all');
+    const none = await screen.findByTestId('initiative-between-HARBOUR-1-MILL-1');
+    expect(none.querySelector('p').textContent).toBe('No recorded link · Files known for 11 of 23 open steps');
+    expect(none.textContent).toContain('A missing link is not proof that they are independent.');
+    expect([...none.querySelectorAll('dt')].map((d) => d.textContent)).toEqual(['Dependencies', 'Files', 'People', 'Capacity']);
+    expect(none.textContent).toContain('BOLLARD-1 and SACK-1No recorded link. They share no initiative');
+    const linked = screen.getByTestId('initiative-between-HARBOUR-1-loops');
+    expect(linked.textContent).toContain('5 recorded links');
+    expect(linked.textContent).toContain('DOCK-1 before FERRY-1Source: record alpha:docs/features/FERRY-1/feature.json depends_on');
+    expect(linked.textContent).toContain('compose/src/dock/quay.js (QUAY-1 and DOCK-1)');
+    fireEvent.click(within(linked).getAllByRole('button', { name: 'FERRY-1' })[0]);
+    expect((await screen.findByTestId('initiative-step')).textContent).toContain('FERRY-1');
+  });
+
+  it('one target shows no comparison, and the possible groups say they cover all work', async () => {
+    openAt(PLAN + '&initiative=HARBOUR-1');
+    const groups = await screen.findByTestId('initiative-groups');
+    expect(groups.textContent).toContain('Possible groups across all work');
+    expect(groups.textContent).toContain('not only Port open');
+    expect(screen.queryByTestId('initiative-between')).toBeNull();
+  });
+
+  it('a clear step says why it is or is not clear of each other clear step', async () => {
+    openAt(PLAN + '&initiative=HARBOUR-1');
+    fireEvent.click(await screen.findByTestId('initiative-step-QUAY-1'));
+    const text = (await screen.findByTestId('initiative-step-against')).textContent;
+    expect(text).toContain('DOCK-1Independent by recorded links. Neither waits on the other in this graph.Files: Both cover compose/src/dock/quay.js');
+    expect(text).toContain('SACK-1No recorded link. They share no initiative');
+  });
+});
+
+describe('Initiatives: the graph', () => {
+  /** Points at most 1px apart on an "M/L/C" path. */
+  function walk(d) {
+    const points = [];
+    let at;
+    for (const [, kind, rest] of d.matchAll(/([MLC])([^MLC]+)/g)) {
+      const n = rest.trim().split(/[ ,]+/).map(Number);
+      const end = n.slice(-2);
+      const [p0, p1, p2] = kind === 'C' ? [at, n.slice(0, 2), n.slice(2, 4)] : [at ?? end, at ?? end, end];
+      const steps = 1 + Math.ceil(2 * (Math.abs(end[0] - p0[0]) + Math.abs(end[1] - p0[1])));
+      for (let i = 0; i <= steps; i += 1) {
+        const t = i / steps, u = 1 - t;
+        points.push([0, 1].map((k) => (kind === 'C' ? u ** 3 * p0[k] + 3 * u * u * t * p1[k] + 3 * u * t * t * p2[k] + t ** 3 * end[k] : u * p0[k] + t * end[k])));
+      }
+      at = end;
+    }
+    return points;
+  }
+
+  function crossings(graph, places) {
+    const cards = graph.levels.flat();
+    return cards.flatMap((n) => n.parents.map((id) => [id, n])).filter(([id, n]) => walk(places.path(id, n)).some(([x, y]) =>
+      cards.some((c) => c.id !== id && c !== n && Math.abs(x - places.x(c)) < 73 && Math.abs(y - places.y(c)) < places.card / 2 - 6)));
+  }
+
+  it('no connector passes through a card it does not belong to, even past full columns', () => {
+    const ids = Array.from({ length: 30 }, (_, i) => i);
+    const pieces = ids.map((i) => ({ id: 'S' + i, name: 'S' + i }));
+    // Five columns of six. Every step waits on one in the column before it, and many on one two to four columns back.
+    const edges = ids.flatMap((i) => [6, 12, 17, 25].filter((back, k) => i >= back && (k === 0 || (i * 7 + k) % 3 !== 0)).map((back) => ({ from: 'S' + (i - back), to: 'S' + i })));
+    const graph = layout({ pieces }, edges);
+    const places = placesOf(graph);
+    expect(graph.levels.length).toBeGreaterThan(4);
+    expect(edges.length).toBeGreaterThan(40);
+    expect(crossings(graph, places)).toEqual([]);
+    const straight = { ...places, path: (id, n) => 'M' + (places.x(graph.nodes.get(id)) + 79) + ' ' + places.y(graph.nodes.get(id)) + ' L' + (places.x(n) - 79) + ' ' + places.y(n) };
+    expect(crossings(graph, straight).length).toBeGreaterThan(5); // the check itself can fail
+    for (const n of graph.levels.flat()) {
+      const ports = n.parents.map((id) => walk(places.path(id, n)).at(-1)[1]);
+      expect(new Set(ports).size).toBe(ports.length);
+      expect(ports.every((y) => Math.abs(y - places.y(n)) < places.card / 2)).toBe(true);
+    }
+  });
+
+  it('a card has a short title over its whole ID, and inspecting a step keeps the chain of the target lit', async () => {
+    openAt(PLAN + '&initiative=HARBOUR-1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Graph' }));
+    const graph = screen.getByTestId('initiative-graph');
+    const card = (code) => graph.querySelector('.canvas [data-focus="node:' + code + '"]');
+    expect(card('CRANE-1').querySelector('strong').textContent).toBe('Crane');
+    expect(card('CRANE-1').querySelector('small').textContent).toBe('CRANE-1');
+    const lit = () => [...graph.querySelectorAll('[data-link]')].filter((p) => p.getAttribute('stroke') === 'var(--accent)').map((p) => p.dataset.link);
+    const chain = lit();
+    expect(chain.length).toBeGreaterThan(1);
+    const aside = [...graph.querySelectorAll('.canvas .node.dim')][0];
+    act(() => aside.focus());
+    expect(lit()).toEqual(expect.arrayContaining(chain));
+    expect(card('CRANE-1').className).not.toContain('dim');
+    expect(aside.className).not.toContain('dim');
+  });
+});
+
 // ---- 4. The step drawer -----------------------------------------------------------------------------------------------
 describe('Initiatives: the step drawer', () => {
   it('shows why, what it unlocks and its source; a linked step opens over it, Back and Escape return focus to the row', async () => {
@@ -211,6 +308,20 @@ describe('Initiatives: the step drawer', () => {
     expect(screen.queryByTestId('overview-drawer')).toBeNull();
     expect(document.activeElement).toBe(screen.getByTestId('initiative-step-CRANE-1'));
     expect(window.location.search).not.toContain('step=');
+  });
+
+  it('a first step inside a slice, a later slice and a hold on the start read as three different things', async () => {
+    const drawerOf = async (code) => {
+      openAt(PLAN + '&initiative=HARBOUR-1');
+      fireEvent.click(await screen.findByTestId('initiative-step-' + code));
+      return screen.findByTestId('initiative-step');
+    };
+    const rope = await drawerOf('ROPE-1');
+    expect(within(rope).getByTestId('initiative-timing-first_step').textContent).toMatch(/^the first knotFirst step inside slice 1, does not hold the start/);
+    expect(within(rope).getByTestId('initiative-timing-later_slice').textContent).toMatch(/^the rope is testedApplies to slice 2 only, does not hold the start/);
+    expect(rope.textContent).not.toContain('Applies to a later slice');
+    cleanup();
+    expect(within(await drawerOf('ANCHOR-1')).getByTestId('initiative-timing-start').textContent).toMatch(/^a chain is boughtHolds the start/);
   });
 
   it('a local edit is named beside the committed status that is used', async () => {
@@ -335,6 +446,38 @@ describe('Initiatives: the home line and the Roadmap link', () => {
     render(<InitiativeLinks id="DOCK-1" />);
     await waitFor(() => expect(document.activeElement?.textContent).toBe('Show in Dependencies: Harbour'));
   });
+
+  it.each([['OLD-1', 'parked', 'alpha:docs/features/OLD-1/feature.json'], ['TOOL-1', 'done', 'alpha:docs/features/TOOL-1/feature.json']])(
+    'a Roadmap link to %s (%s) lands on a read-only entry with its state and source, through Back, Forward and a reload', async (code, state, source) => {
+      window.history.pushState(null, '', '/?view=roadmap-map&node=feature:' + code + '&open=block:1');
+      render(<InitiativeLinks id={code} />);
+      fireEvent.click(within(await screen.findByTestId('feature-initiatives')).getAllByRole('button')[0]);
+      cleanup();
+      const url = window.location.search;
+      expect(url).toContain('&step=' + code);
+      const lands = async () => {
+        const entry = await screen.findByTestId('initiative-selected');
+        const row = within(entry).getByRole('button');
+        expect(document.activeElement).toBe(row);
+        expect(row.textContent).toContain(state);
+        expect(row.textContent).toContain(source);
+        expect(screen.queryByTestId('initiative-step-' + code)).toBeNull();
+        return row;
+      };
+      openAt('/' + url);
+      fireEvent.click(await lands());
+      expect((await screen.findByTestId('initiative-step')).textContent).toContain('Not open: ' + state);
+      fireEvent.click(within(screen.getByTestId('overview-drawer')).getByLabelText('Close'));
+      fireEvent.click(screen.getByTestId('overview-nav-work'));
+      await back();
+      expect(window.location.search).toBe(url);
+      await lands();
+      await forward();
+      expect(screen.queryByTestId('initiative-selected')).toBeNull();
+      cleanup();
+      openAt('/' + url);
+      await lands();
+    });
 
   it('a feature in no initiative has no link, and a failed reading is a line', async () => {
     const view = render(<InitiativeLinks id="NOT-IN-ONE-1" />);

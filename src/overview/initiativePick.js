@@ -5,8 +5,10 @@
  * 2. choicesFor: where a Roadmap feature opens
  * 3. lanesOf: the open steps by lane, with unrelated work apart
  * 4. Words
+ * 5. Two initiatives, or two clear steps, side by side: dependencies, files and people are separate answers
  */
 import { ALL_INITIATIVES } from '../../lib/view-keys.js';
+import { overlaps } from '../../lib/file-scope.js';
 
 // ---- 1. The pick ------------------------------------------------------------------------------------------------------
 const defaultOf = (tree) => tree?.targets.find((t) => t.key === tree.defaultTarget) ?? tree?.targets[0] ?? null;
@@ -80,6 +82,23 @@ export const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 /** A blocker that is not a roadmap entry: "gate: ..." or "unrecorded: ...". */
 export const isEntry = (reading, code) => Object.hasOwn(reading.entries, code);
 
+const CARD_TITLE = 44;
+
+/** A title short enough for a graph card, cut at a word. The drawer has the full wording. */
+export function shortTitle(title) {
+  if (title.length <= CARD_TITLE) return title;
+  return title.slice(0, CARD_TITLE).replace(/\s+\S*$/, '').replace(/[,;:…]$/, '') + '…';
+}
+
+/** When something that waits on a slice bites. A later slice and the unit's own first step never hold the start. */
+export const laterWords = (slice) => 'Applies to ' + slice + ' only, does not hold the start';
+
+export function timingWords(blocker) {
+  if (blocker.timing === 'start') return 'Holds the start';
+  if (blocker.timing === 'first_step') return 'First step inside ' + (blocker.slice ?? 'the unit') + ', does not hold the start';
+  return laterWords(blocker.slice);
+}
+
 export const START_WORDS = {
   running: 'Running',
   waiting: 'Waiting',
@@ -95,4 +114,46 @@ export function targetLine(target) {
   if (target.state === 'missing') return 'No record';
   const steps = plural(target.steps, 'step');
   return target.state === 'cycle' ? steps + ', cycle detected' : steps;
+}
+
+// ---- 5. Side by side --------------------------------------------------------------------------------------------------
+export const VERDICTS = {
+  linked: 'Linked',
+  independent: 'Independent by recorded links',
+  no_recorded_link: 'No recorded link',
+  not_confirmed: 'Not confirmed',
+};
+
+/** The files of two steps, in words: shared, not shared, or unknown. */
+export function filesBetween(reading, a, b) {
+  const unknown = [a, b].filter((c) => !reading.entries[c].scope.files);
+  if (unknown.length) return 'Unknown for ' + unknown.join(' and ');
+  const hit = overlaps(reading.entries[a].scope.files, reading.entries[b].scope.files)[0];
+  if (!hit) return 'No shared file in their lists';
+  return 'Both cover ' + [].concat(hit).reduce((a, b) => (b.length > a.length ? b : a));
+}
+
+/** The compared pairs a clear step is in: [{other, verdict, why, files}]. */
+export function pairsOf(reading, code) {
+  return reading.pairs.filter((p) => p.a === code || p.b === code)
+    .map((p) => ({ other: p.a === code ? p.b : p.a, verdict: p.verdict, why: p.why, files: filesBetween(reading, p.a, p.b) }));
+}
+
+const personKey = (p) => [p.role, p.text, p.person].join(' | ');
+
+/** People rows (a reviewer, a designer, a decision) recorded on open steps of both sides. */
+function sharedPeople(reading, ma, mb) {
+  const rowsOf = (members) => new Map(members.map((c) => reading.entries[c]).filter((e) => e.kind !== 'out').flatMap((e) => e.people).map((p) => [personKey(p), p]));
+  const other = rowsOf(mb);
+  return [...rowsOf(ma)].filter(([key]) => other.has(key)).map(([, p]) => p);
+}
+
+/** Every pair of initiatives, each kind of evidence on its own. */
+export function comparisons(reading) {
+  const tree = (key) => reading.trees.find((t) => t.key === key);
+  return reading.across.map((x) => {
+    const [a, b] = [tree(x.a), tree(x.b)];
+    const between = (p) => (a.members.includes(p.a) && b.members.includes(p.b)) || (a.members.includes(p.b) && b.members.includes(p.a));
+    return { ...x, key: x.a + ' ' + x.b, name: a.name + ' and ' + b.name, people: sharedPeople(reading, a.members, b.members), pairs: reading.pairs.filter(between) };
+  });
 }

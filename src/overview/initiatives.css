@@ -264,6 +264,73 @@
   flex-wrap: wrap;
   gap: 6px 18px;
 }
+/* A graph card: icon and short title, then the whole ID on up to two lines. Its height is fixed, so links can pass it. */
+.ov .node.stepNode:not(.ov-plain *) {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: center;
+  align-items: start;
+  gap: 4px 8px;
+  padding: 6px 10px;
+  text-align: left;
+  white-space: normal;
+  overflow: hidden;
+}
+.ov .stepNode strong:not(.ov-plain *),
+.ov .stepNode small:not(.ov-plain *) {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.ov .stepNode strong:not(.ov-plain *) {
+  color: var(--text);
+  font-weight: 520;
+  line-height: 1.3;
+}
+.ov .stepNode small:not(.ov-plain *) {
+  grid-column: 1 / -1;
+  font-size: 11px;
+  font-weight: 400;
+  line-height: 1.25;
+}
+.ov .selected:not(.ov-plain *) {
+  margin-bottom: 22px;
+}
+.ov .selected .stepRow:not(.ov-plain *) {
+  grid-template-columns: minmax(0, 2fr) 1fr 1fr 2.4fr;
+}
+.ov .between:not(.ov-plain *) {
+  margin: 26px 0 8px;
+}
+.ov .between > div:not(.ov-plain *) {
+  padding: 10px 0;
+  border-top: 1px solid var(--rule);
+}
+.ov .between > div:first-of-type:not(.ov-plain *) {
+  margin-top: 10px;
+}
+.ov .between h3:not(.ov-plain *),
+.ov .between p:not(.ov-plain *) {
+  margin: 0 0 4px;
+}
+.ov .between h4:not(.ov-plain *) {
+  margin: 14px 0 4px;
+}
+.ov .answersApart:not(.ov-plain *) {
+  display: grid;
+  grid-template-columns: 110px minmax(0, 1fr);
+  gap: 6px 12px;
+  margin: 10px 0;
+  line-height: 1.5;
+}
+.ov .answersApart dt:not(.ov-plain *) {
+  color: var(--muted);
+}
+.ov .answersApart dd:not(.ov-plain *) {
+  margin: 0;
+}
 .ov .groups:not(.ov-plain *) {
   margin: 26px 0 8px;
 }
@@ -356,6 +423,16 @@
   }
   .ov .stepRow > span[data-label]:not(.ov-plain *)::before {
     content: attr(data-label) ': ';
+  }
+  .ov .selected .stepRow:not(.ov-plain *) {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+  .ov .answersApart:not(.ov-plain *) {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+  }
+  .ov .answersApart dd:not(.ov-plain *) {
+    margin-bottom: 8px;
   }
   .ov .initiativeLine:not(.ov-plain *) {
     min-height: 44px;

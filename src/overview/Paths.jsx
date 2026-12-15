@@ -126,20 +126,34 @@ export function PathView({ data, compact = false, focus, choose, open, go, plan,
   );
 }
 
-/** `marks` ({nodes, links}: Sets) keeps a set of paths lit; `n.words` and `n.icon` replace the effort state's (Initiatives.jsx). */
-export function Diagram({ graph, open, marks = null }) {
-  const [hot, highlight] = useState(null);
-
-  const { levels, nodes } = graph;
+/** The effort view's places: one curve per link. */
+function columns({ levels, nodes }) {
   const height = Math.max(2, ...levels.map((l) => l.length)) * 76 + 30;
-  const width = levels.length * 205 + 5;
   const x = (node) => (node.depth + 0.5) * 205 + 2;
   const y = (node) =>
     height / 2 + (levels[node.depth].indexOf(node) - (levels[node.depth].length - 1) / 2) * 76;
-  const related = (n) =>
-    hot ? hot === n.id || n.parents.includes(hot) || n.children.includes(hot) : !marks || marks.nodes.has(n.id);
-  const lit = (from, to) => (hot ? hot === from || hot === to : Boolean(marks?.links.has(from + ' > ' + to)));
+  const path = (id, n) => {
+    const p = nodes.get(id), a = x(p) + 79, b = x(n) - 81, c = (a + b) / 2;
+    return 'M' + a + ' ' + y(p) + ' C' + c + ' ' + y(p) + ' ' + c + ' ' + y(n) + ' ' + b + ' ' + y(n);
+  };
+  return { width: levels.length * 205 + 5, height, x, y, path };
+}
+
+/**
+ * Initiatives.jsx extras: `marks` ({nodes, links}: Sets) keeps a set of paths lit while a step is inspected, `place` (the
+ * shape `columns` returns, plus `card`, the card height) replaces the places, `n.words` and `n.body` the effort state's words.
+ */
+export function Diagram({ graph, open, marks = null, place = null }) {
+  const [hot, highlight] = useState(null);
+
+  const { levels } = graph;
+  const { width, height, x, y, path, card } = place ?? columns(graph);
+  const near = (n) => hot === n.id || n.parents.includes(hot) || n.children.includes(hot);
+  const related = (n) => (hot && near(n)) || (marks ? marks.nodes.has(n.id) : !hot);
+  const lit = (from, to) => Boolean((hot && (hot === from || hot === to)) || marks?.links.has(from + ' > ' + to));
   const words = (n) => n.words ?? statuses[n.state];
+  const links = levels.flat().flatMap((n) => n.parents.map((id) => ({ id, n, on: lit(id, n.id) })));
+  if (place) links.sort((a, b) => a.on - b.on); // a lit link is drawn over the others
   return (
     <div className="canvas">
       <div style={{ minWidth: width, height, position: 'relative' }}>
@@ -163,43 +177,38 @@ export function Diagram({ graph, open, marks = null }) {
               <path d="M0 0L8 4L0 8" fill="context-stroke" />
             </marker>
           </defs>
-          {levels.flat().flatMap((n) =>
-            n.parents.map((id) => {
-              const p = nodes.get(id),
-                a = x(p) + 79,
-                b = x(n) - 81,
-                c = (a + b) / 2;
-              return (
-                <path
-                  key={id + n.id}
-                  fill="none"
-                  stroke={lit(id, n.id) ? 'var(--accent)' : 'var(--line)'}
-                  strokeWidth="1.5"
-                  markerEnd="url(#arrow)"
-                  d={
-                    'M' + a + ' ' + y(p) + ' C' + c + ' ' + y(p) + ' ' + c + ' ' + y(n) + ' ' + b + ' ' + y(n)
-                  }
-                />
-              );
-            }),
-          )}
+          {links.map(({ id, n, on }) => (
+            <path
+              key={id + n.id}
+              data-link={n.words ? id + ' > ' + n.id : undefined}
+              fill="none"
+              stroke={on ? 'var(--accent)' : 'var(--line)'}
+              strokeWidth="1.5"
+              markerEnd="url(#arrow)"
+              d={path(id, n)}
+            />
+          ))}
         </svg>
         {levels.flat().map((n) => (
           <button
             key={n.id}
-            className={'node ' + n.state + (related(n) ? '' : ' dim')}
+            className={'node ' + n.state + (n.body ? ' stepNode' : '') + (related(n) ? '' : ' dim')}
             title={n.name + ' · ' + words(n)}
             aria-label={n.words ? n.name + '. ' + n.words : undefined}
             data-focus={n.words ? 'node:' + n.id : undefined}
-            style={{ left: (x(n) / width) * 100 + '%', top: y(n), width: (158 / width) * 100 + '%' }}
+            style={{ left: (x(n) / width) * 100 + '%', top: y(n), width: (158 / width) * 100 + '%', height: card }}
             onFocus={() => highlight(n.id)}
             onBlur={() => highlight(null)}
             onMouseEnter={() => highlight(n.id)}
             onMouseLeave={() => highlight(null)}
             onClick={() => open(n)}
           >
-            {n.icon ?? <State state={n.state} iconOnly />}
-            <span>{n.name}</span>
+            {n.body ?? (
+              <>
+                <State state={n.state} iconOnly />
+                <span>{n.name}</span>
+              </>
+            )}
           </button>
         ))}
       </div>
