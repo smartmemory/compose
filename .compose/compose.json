@@ -106,10 +106,10 @@
           "pipelines/*.stratum.yaml"
         ],
         "expect": [
-          "EDGES build 18",
+          "EDGES build 19",
           "EDGES bug-fix 8",
-          "EDGES total 62",
-          "EDIT build 19",
+          "EDGES total 64",
+          "EDIT build 20",
           "KEY after"
         ],
         "timeout_s": 300,

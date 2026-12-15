@@ -1,0 +1,24 @@
+{
+  "code": "COMP-ROOM-PROJECT",
+  "description": "Project home shows goals, current work and next action. Keep management actions on demand. Each room starts with a connected walkthrough and information/action inventory, then desktop and phone prototypes, peer review and an agreed brief before implementation. Preserve existing tools and links. Validate empty, unavailable and populated states. Priority not set by the owner (Astra recommendation). Came from COMP-OVERVIEW-2.",
+  "status": "PLANNED",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-15",
+  "updated": "2026-12-15",
+  "position": 4,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-OVERVIEW-2"
+    },
+    {
+      "kind": "surfaced_by",
+      "to_code": "COMP-OVERVIEW-2",
+      "note": "Came from COMP-OVERVIEW-2"
+    }
+  ]
+}

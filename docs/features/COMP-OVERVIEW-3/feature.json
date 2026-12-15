@@ -1,0 +1,11 @@
+{
+  "code": "COMP-OVERVIEW-3",
+  "description": "Overview Unassigned efforts placement: keep efforts with no work-map block under Unassigned, each with the recorded reason it has no area; no guessed reassignment. Give the owner a way to place one by hand through the existing area records, and show what changed. Astra fix-r1 Q3. Came from: COMP-OVERVIEW-1.",
+  "status": "PLANNED",
+  "phase": "COMP-OVERVIEW: Compose home and room navigation",
+  "created": "2026-12-15",
+  "updated": "2026-12-15",
+  "complexity": "S",
+  "position": 4,
+  "impact": "medium"
+}
