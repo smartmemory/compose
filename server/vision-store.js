@@ -38,7 +38,9 @@ function deriveGroup(title, featureCode) {
 }
 
 export class VisionStore {
-  constructor(dataDir) {
+  /** `readOnly`: loading never writes a migrated file back; the owner clears it and reloads before the first write. */
+  constructor(dataDir, { readOnly = false } = {}) {
+    this.readOnly = readOnly;
     this._dataDir = dataDir || getDefaultDataDir();
     this._dataFile = dataDir ? path.join(dataDir, 'vision-state.json') : DATA_FILE;
     this.items = new Map();
@@ -113,7 +115,7 @@ export class VisionStore {
           this.gates.set(gate.id, gate);
         }
       }
-      if (migrated) this._save();
+      if (migrated && !this.readOnly) this._save();
       console.log(`[vision] Loaded ${this.items.size} items, ${this.connections.size} connections from ${this._dataFile}`);
     } catch (err) {
       if (err.code === 'ENOENT') {

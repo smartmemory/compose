@@ -121,7 +121,8 @@ export class FileWatcherServer {
     return resolved;
   }
 
-  attach(httpServer, app) {
+  /** `watch: false` registers the routes only: startWatching() creates the directories it watches. */
+  attach(httpServer, app, { watch = true } = {}) {
     // REST endpoint: GET /api/file?path=docs/brainstorm.md
     app.get('/api/file', (req, res) => {
       const filePath = req.query.path;
@@ -240,7 +241,7 @@ export class FileWatcherServer {
     });
 
     // Watch docs/ directory
-    this.startWatching();
+    if (watch) this.startWatching();
     console.log('File watcher WebSocket server attached at /ws/files');
   }
 

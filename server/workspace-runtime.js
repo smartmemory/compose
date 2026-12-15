@@ -17,6 +17,9 @@ import { prepareProject, withProjectContext, resolveProjectPath, switchProject }
 import { deriveId } from '../lib/discover-workspaces.js';
 import { probeStratumBin, resolveStratumBin } from '../lib/stratum-engine.js';
 
+/** Methods that must not initialize a workspace for writing. */
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
 export class WorkspaceRuntime {
   constructor(httpServer, { agentPort = 4002, maxWorkspaces = 8 } = {}) {
     this.server = httpServer;
@@ -24,6 +27,9 @@ export class WorkspaceRuntime {
     if (!Number.isInteger(maxWorkspaces) || maxWorkspaces < 1) throw new Error("maxWorkspaces must be a positive integer");
     this.maxWorkspaces = maxWorkspaces;
     this.contexts = new Map();
+    // COMP-WORKSPACE-ID-BINDING-1: canonical path -> root, for every root this server was started with or switched to. An
+    // HTTP workspace id resolves against this and nothing else. It outlives eviction; contexts are only a cache.
+    this.bound = new Map();
     this.active = null;
     // Monotonic stamp for LRU ordering; Date.now() ties within a millisecond.
     this._tick = 0;
@@ -87,10 +93,38 @@ export class WorkspaceRuntime {
   /** The retained context for a root, keyed on its real path. */
   get(root) { return this.contexts.get(this.key(root)); }
 
-  prepare(root, config) {
+  /** Let HTTP requests address this root by its workspace id. Only startup and an explicit switch call it. */
+  bind(root) { this.bound.set(this.key(root), path.resolve(root)); }
+
+  /** Whether a root is bound and its path still leads to the directory that was bound (a re-pointed link is not). */
+  isBound(root) { return this.bound.has(this.key(root)); }
+
+  /** Seed the stores from the workspace's feature files. Writes vision-state.json. */
+  seed(store) {
+    seedFeatures(scanFeatures(), store);
+    seedSubPackages(scanSubPackages(), store);
+  }
+
+  /** Turn a context opened for a read into a full one, before its first write or before it becomes active. */
+  makeWritable(context) {
+    if (!context.readOnly) return;
+    prepareProject(context.binding.targetRoot);
+    withProjectContext(context.binding, () => {
+      context.store.readOnly = false;
+      context.store.reloadFrom(context.binding.dataDir);
+      this.seed(context.store);
+    });
+    context.readOnly = false;
+  }
+
+  /**
+   * Open (or refresh) a workspace. `readOnly` serves a read of a workspace that is not loaded: routes and in-memory stores
+   * only, with no directory creation, migration write-back, feature seeding or background service.
+   */
+  prepare(root, config, { readOnly = false } = {}) {
     const existing = this.get(root);
     // Validate the destination before evicting any retained state.
-    const binding = prepareProject(root);
+    const binding = prepareProject(root, { create: !readOnly });
     if (!existing && this.contexts.size >= this.maxWorkspaces && !this.evictIdle()) {
       throw Object.assign(new Error(`Workspace capacity reached (${this.maxWorkspaces}); every retained workspace is busy (open sockets, a live session, a running build or agent)`), { code: 'WorkspaceCapacityExceeded' });
     }
@@ -100,6 +134,7 @@ export class WorkspaceRuntime {
       if (!probe.ok) binding.config.capabilities.stratum = false;
     }
     if (existing) {
+      if (!readOnly) this.makeWritable(existing);
       withProjectContext(existing.binding, () => existing.visionServer.refreshConfig(binding.config));
       // One holder, two references: the binding and the vision server must not
       // drift apart, or a request resolved through the binding reads a config
@@ -110,7 +145,7 @@ export class WorkspaceRuntime {
     return withProjectContext(binding, () => {
       const router = express.Router();
       const fileWatcher = new FileWatcherServer({ projectRoot: binding.targetRoot });
-      const store = new VisionStore(binding.dataDir);
+      const store = new VisionStore(binding.dataDir, { readOnly });
       const sessionManager = new SessionManager({
         projectRoot: binding.targetRoot,
         sessionsFile: path.join(binding.dataDir, 'sessions.json'),
@@ -118,19 +153,15 @@ export class WorkspaceRuntime {
         getFeaturePhase: (code) => store.getItemByFeatureCode(code)?.lifecycle?.currentPhase || null,
       });
       const visionServer = new VisionServer(store, sessionManager, { config: binding.config });
-      const context = { binding, router, fileWatcher, store, sessionManager, visionServer };
+      const context = { binding, router, fileWatcher, store, sessionManager, visionServer, readOnly };
       try {
         attachGraphLayoutRoutes(router);
         attachAgentProxy(router, { agentPort: this.agentPort });
-        fileWatcher.attach(this.server, router);
-        visionServer.attach(this.server, router);
-        const reseed = () => {
-          seedFeatures(scanFeatures(), store);
-          seedSubPackages(scanSubPackages(), store);
-        };
-        reseed();
+        fileWatcher.attach(this.server, router, { watch: !readOnly });
+        visionServer.attach(this.server, router, { startServices: !readOnly });
+        if (!readOnly) this.seed(store);
         fileWatcher.onFeatureChanged = () => {
-          try { reseed(); visionServer.scheduleBroadcast(); }
+          try { this.seed(store); visionServer.scheduleBroadcast(); }
           catch (err) { console.error('[compose] Feature reseed error:', err.message); }
         };
         fileWatcher.onBuildStateChanged = (state) => {
@@ -184,18 +215,25 @@ export class WorkspaceRuntime {
       this.active.visionServer.suspend();
     }
     this.contexts.set(this.key(next.binding.targetRoot), next);
+    this.bind(next.binding.targetRoot);
     this.active = this.touch(next);
     return next;
   }
 
+  /** The one bound root with this id, or null. Never looks at ancestors, descendants or siblings of a bound root. */
   resolveKnownWorkspace(id) {
-    const matches = [...this.contexts.values()].filter(c => deriveId({ root: c.binding.targetRoot }).id === id);
+    const matches = [];
+    for (const [key, root] of this.bound) {
+      let current = null;
+      try { current = realpathSync(root); } catch { /* deleted since it was bound: it cannot be served */ }
+      if (current === key && deriveId({ root }).id === id) matches.push(root);
+    }
     if (matches.length > 1) {
       const err = new Error(`Workspace id collision: ${id}`);
-      Object.assign(err, { code: 'WorkspaceIdCollision', id, roots: matches.map(c => c.binding.targetRoot) });
+      Object.assign(err, { code: 'WorkspaceIdCollision', id, roots: matches });
       throw err;
     }
-    return matches.length ? { id, root: matches[0].binding.targetRoot, source: 'explicit-header' } : null;
+    return matches.length ? { id, root: matches[0], source: 'explicit-header' } : null;
   }
 
   handle(req, res, next) {
@@ -204,12 +242,17 @@ export class WorkspaceRuntime {
     // route that throws is a route bug, not an unavailable workspace, and
     // reporting it as `400 {error: <internal text>}` both mislabels it and
     // leaks internals past the error handler.
+    const readOnly = READ_METHODS.has(req.method);
     try {
       if (!context && req.workspace?.root) {
-        context = this.prepare(req.workspace.root);
+        // The middleware only yields bound roots; this keeps any other caller from opening (and seeding) an arbitrary one.
+        if (!this.isBound(req.workspace.root)) {
+          return res.status(400).json({ error: 'Workspace is not served by this Compose server', code: 'WorkspaceUnknown' });
+        }
+        context = this.prepare(req.workspace.root, undefined, { readOnly });
         context.fileWatcher.stopWatching(); context.visionServer.suspend();
         this.contexts.set(this.key(context.binding.targetRoot), context);
-      }
+      } else if (context && !readOnly) this.makeWritable(context);
     } catch (error) {
       return res.status(error.code === 'WorkspaceCapacityExceeded' ? 409 : 400).json({ error: error.message, code: error.code ?? 'WorkspaceUnavailable' });
     }

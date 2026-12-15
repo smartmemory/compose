@@ -98,7 +98,11 @@ export class VisionServer {
     return this._stratumSync;
   }
 
-  attach(httpServer, app) {
+  /**
+   * `startServices: false` registers the routes without starting the background services that can write to the workspace
+   * (worktree GC, Stratum poller, CC-session watcher). switch() starts them later through refreshConfig() and resume().
+   */
+  attach(httpServer, app, { startServices = true } = {}) {
     // ── Settings store ────────────────────────────────────────────────────
     this.settingsStore = new SettingsStore(this.store?._dataDir, SETTINGS_DEFAULTS);
 
@@ -264,7 +268,7 @@ export class VisionServer {
       projectRoot: getTargetRoot(),
       parDir: path.join(getTargetRoot(), '.compose', 'par'),
     });
-    this._worktreeGC.start();
+    if (startServices) this._worktreeGC.start();
     attachAgentSpawnRoutes(app, {
       projectRoot: getTargetRoot(),
       broadcastMessage: (msg) => this.broadcastMessage(msg),
@@ -307,7 +311,7 @@ export class VisionServer {
       if (req.path.startsWith('/api/stratum')) return res.status(503).json({ error: 'Stratum not enabled', hint: 'compose init (TS engine; python retired — see python-legacy branch)' });
       return next();
     });
-    if (this._config.capabilities?.stratum) this._ensureStratumSync().start();
+    if (startServices && this._config.capabilities?.stratum) this._ensureStratumSync().start();
 
     // ── COMP-OBS-BRANCH: CC-session watcher (opt-in) ──────────────────────
     // Default OFF. Enable by setting `capabilities.cc_session_watcher: true` in compose.json
@@ -388,7 +392,7 @@ export class VisionServer {
     }
 
     };
-    this._refreshCCWatcher();
+    if (startServices) this._refreshCCWatcher();
 
     // ── Haiku summary broadcast ─────────────────────────────────────────────
     if (this.sessionManager) {

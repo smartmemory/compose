@@ -3,7 +3,7 @@
  */
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, readdirSync, openSync, closeSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -20,6 +20,23 @@ describe('AgentRegistry', () => {
 
   after(() => {
     rmSync(tmpDir, { recursive: true, force: true });
+  });
+
+  test('a save replaces agents.json instead of truncating it under a reader', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'agent-registry-atomic-'));
+    const own = new AgentRegistry(dir);
+    own.register('first', { prompt: 'one' });
+    const reader = openSync(join(dir, 'agents.json'), 'r');
+    try {
+      own.register('second', { prompt: 'two' });
+      // The open handle still sees the complete earlier file, so no reader can catch a half-written one.
+      assert.deepEqual(JSON.parse(readFileSync(reader, 'utf8')).map(a => a.agentId), ['first']);
+      assert.deepEqual(JSON.parse(readFileSync(join(dir, 'agents.json'), 'utf8')).map(a => a.agentId), ['first', 'second']);
+      assert.deepEqual(readdirSync(dir), ['agents.json']);
+    } finally {
+      closeSync(reader);
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 
   test('register creates a running agent record', () => {

@@ -22,6 +22,7 @@ function write(file, value) { fs.mkdirSync(path.dirname(file), { recursive: true
 
 // This launches the production entrypoint. No route/store/manager is mocked;
 // only the paid CLI executable is replaced with a cwd-reporting local process.
+// It renames its report into place: the test polls for the file and parses it at once, so a plain write could be read empty.
 test('production HTTP server switches all workspace services and preserves running A work', { timeout: 120000 }, async t => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'compose-switch-runtime-'));
   const a = path.join(dir, 'a'), b = path.join(dir, 'b');
@@ -34,7 +35,7 @@ test('production HTTP server switches all workspace services and preserves runni
     fs.mkdirSync(path.join(root, 'pipelines'), { recursive: true });
   }
   const cli = path.join(dir, 'bin/claude');
-  write(cli, `#!${process.execPath}\nconst fs=require('fs'); fs.writeFileSync('spawn-cwd.json',JSON.stringify({cwd:process.cwd(),target:process.env.COMPOSE_TARGET})); console.log(process.cwd()); const timer=setInterval(()=>{if(fs.existsSync('release-agent')){clearInterval(timer);process.exit(0);}},20);`);
+  write(cli, `#!${process.execPath}\nconst fs=require('fs'); fs.writeFileSync('spawn-cwd.tmp',JSON.stringify({cwd:process.cwd(),target:process.env.COMPOSE_TARGET})); fs.renameSync('spawn-cwd.tmp','spawn-cwd.json'); console.log(process.cwd()); const timer=setInterval(()=>{if(fs.existsSync('release-agent')){clearInterval(timer);process.exit(0);}},20);`);
   fs.chmodSync(cli, 0o755);
   const port = await freePort();
   const oldPort = process.env.COMPOSE_PORT, oldToken = process.env.COMPOSE_API_TOKEN;
@@ -124,6 +125,12 @@ test('production HTTP server switches all workspace services and preserves runni
   assert.equal((await request('/api/project')).body.targetRoot, b);
   const unprepared = path.join(b, 'child');
   write(path.join(unprepared, '.compose/compose.json'), JSON.stringify({ workspaceId: 'unprepared-child', capabilities: { stratum: false } }));
+  // COMP-WORKSPACE-ID-BINDING-1: a nested workspace is addressable by id only after an explicit switch has opened it.
+  const refused = await request('/api/settings', 'PATCH', { ui: { theme: 'dark' } }, { 'x-compose-workspace-id': 'unprepared-child' });
+  assert.equal(refused.status, 400); assert.equal(refused.body.code, 'WorkspaceUnknown');
+  assert.ok(!fs.existsSync(path.join(unprepared, '.compose/data')), 'a refused id prepares nothing');
+  assert.equal((await request('/api/project/switch', 'POST', { path: unprepared })).status, 200);
+  assert.equal((await request('/api/project/switch', 'POST', { path: b })).status, 200);
   assert.equal((await request('/api/settings', 'PATCH', { ui: { theme: 'dark' } }, { 'x-compose-workspace-id': 'unprepared-child' })).status, 200);
   assert.equal(JSON.parse(fs.readFileSync(path.join(unprepared, '.compose/data/settings.json'))).ui.theme, 'dark');
   assert.equal(JSON.parse(fs.readFileSync(path.join(b, '.compose/data/settings.json'))).ui.theme, 'system');

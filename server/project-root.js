@@ -65,12 +65,15 @@ export async function trackProjectWork(operation) {
   finally { binding.activeWork--; }
 }
 
-/** Validate a destination before changing the process default or its services. */
-export function prepareProject(newRoot) {
+/**
+ * Validate a destination before changing the process default or its services.
+ * `create: false` (read-only requests) validates and reads the config without creating the data directory.
+ */
+export function prepareProject(newRoot, { create = true } = {}) {
   const targetRoot = path.resolve(newRoot);
   if (!fs.statSync(targetRoot).isDirectory()) throw new Error(`Project path is not a directory: ${targetRoot}`);
   const dataDir = path.join(targetRoot, '.compose', 'data');
-  fs.mkdirSync(dataDir, { recursive: true });
+  if (create) fs.mkdirSync(dataDir, { recursive: true });
   const config = readProjectConfig(targetRoot, true);
   return { targetRoot, dataDir, config };
 }

@@ -6,7 +6,11 @@
  * Behavior (v1):
  *   - Exempt paths (/api/workspace, /api/project/switch, /api/health) bypass
  *     resolution entirely and get `req.workspace.source = 'exempt'`.
- *   - Header present + valid → resolveWorkspace() result, source carried through.
+ *   - Header present → resolved ONLY against the roots bound to this server
+ *     (resolveKnownWorkspace; COMP-WORKSPACE-ID-BINDING-1). An unknown or
+ *     ambiguous id is refused here, before any workspace is prepared. There is
+ *     no walk up to an ancestor and no scan for descendants: an id sent over
+ *     HTTP must not open a directory nobody told this server to serve.
  *   - Header absent + soft fallback enabled → fallback to getTargetRoot() with
  *     the `X-Compose-Workspace-Fallback: true` response header. Applies to
  *     ALL methods in v1 (GET and POST alike).
@@ -20,8 +24,8 @@
  * Roadmap: COMP-WORKSPACE-HTTP T3.
  */
 import { getTargetRoot } from './project-root.js';
+import { deriveId } from '../lib/discover-workspaces.js';
 import {
-  resolveWorkspace,
   WorkspaceUnknown,
   WorkspaceAmbiguous,
   WorkspaceIdCollision,
@@ -33,15 +37,29 @@ const EXEMPT_PATHS = new Set([
   '/api/health',
 ]);
 
+/** Default binding for an app with no WorkspaceRuntime: the served root, and nothing else. */
+function resolveTargetRoot(id) {
+  const root = getTargetRoot();
+  return deriveId({ root }).id === id ? { id, root, source: 'explicit-header' } : null;
+}
+
+function unboundWorkspace(id) {
+  const err = new WorkspaceUnknown(id);
+  err.message = `Workspace "${id}" is not served by this Compose server. Open it in the cockpit (POST /api/project/switch with its path) or start a server for it with COMPOSE_TARGET.`;
+  return err;
+}
+
 /**
  * Factory for the Express middleware.
  *
  * @param {object} [opts]
+ * @param {(id: string) => {id: string, root: string, source: string}|null} [opts.resolveKnownWorkspace]
+ *   — maps an id to a bound root; null when unknown, throws WorkspaceIdCollision when ambiguous.
  * @param {boolean} [opts.allowGetFallback=true] — when true, requests without
  *   the workspace header soft-fallback to the target root with a hint header.
  *   When false, missing header surfaces as a WorkspaceUnknown(null) → 400.
  */
-export function createWorkspaceMiddleware({ allowGetFallback = true, resolveKnownWorkspace = () => null } = {}) {
+export function createWorkspaceMiddleware({ allowGetFallback = true, resolveKnownWorkspace = resolveTargetRoot } = {}) {
   return function workspaceMiddleware(req, res, next) {
     if (EXEMPT_PATHS.has(req.path)) {
       req.workspace = { id: null, root: getTargetRoot(), source: 'exempt' };
@@ -60,10 +78,8 @@ export function createWorkspaceMiddleware({ allowGetFallback = true, resolveKnow
         // Hard-fail mode: missing header is treated as an unknown id.
         throw new WorkspaceUnknown(null);
       }
-      const resolved = resolveKnownWorkspace(headerId) || resolveWorkspace({
-        workspaceId: headerId,
-        cwd: getTargetRoot(),
-      });
+      const resolved = resolveKnownWorkspace(headerId);
+      if (!resolved) throw unboundWorkspace(headerId);
       req.workspace = resolved;
       next();
     } catch (err) {

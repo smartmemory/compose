@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, mkdir, writeFile, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, mkdir, writeFile, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import http from 'node:http';
@@ -41,7 +41,7 @@ async function project(root,name,config={}) {
   return path;
 }
 
-test('workspace HTTP prepares unvisited roots, handles no active root, refreshes switched config, and enforces capacity',{timeout:5000},async t=>{
+test('workspace HTTP refuses unbound roots, opens bound ones without writing on a read, handles no active root, refreshes switched config, and enforces capacity',{timeout:5000},async t=>{
   // OS watchers are outside this route/config test; real watcher coverage stays in workspace-switch-runtime.
   t.mock.method(FileWatcherServer.prototype, 'startWatching', () => {});
   const oldRoot=getTargetRoot();
@@ -57,7 +57,12 @@ test('workspace HTTP prepares unvisited roots, handles no active root, refreshes
   let response=await httpRequest(app,url+'/api/settings');
   assert.equal(response.status,409);assert.deepEqual(await response.json(),{error:'No workspace selected',code:'WorkspaceUnset',root:null});
   response=await httpRequest(app,url+'/api/settings',{headers:{'x-test-root':a}});
+  assert.equal(response.status,400);assert.equal((await response.json()).code,'WorkspaceUnknown');assert.equal(runtime.contexts.size,0);
+  await assert.rejects(readdir(join(a,'.compose/data')),{code:'ENOENT'});
+  runtime.bind(a);
+  response=await httpRequest(app,url+'/api/settings',{headers:{'x-test-root':a}});
   assert.equal(response.status,200);assert.equal(runtime.active,null);assert.equal(runtime.contexts.size,1);
+  await assert.rejects(readdir(join(a,'.compose/data')),{code:'ENOENT'});
   runtime.switch(a);runtime.switch(b);
   await writeFile(join(a,'.compose','compose.json'),JSON.stringify({workspaceId:'a',capabilities:{stratum:false,guardAuth:true},paths:{features:'new-features'}}));
   const refreshed=runtime.switch(a);
@@ -89,6 +94,8 @@ test('SDK workspace header cannot create an arbitrary workspace, and retained SD
   assert.equal((await request(arbitrary)).status,400);
   await assert.rejects(readFile(join(arbitrary,'.compose/data/settings.json')),{code:'ENOENT'});
   const accepted=await request(a);assert.equal(accepted.status,200,JSON.stringify(await accepted.json()));
+  await assert.rejects(readdir(join(a,'.compose/data')),{code:'ENOENT'},'a status read creates nothing');
+  await mkdir(join(a, '.compose', 'data'));
   await writeFile(join(a, '.compose', 'data', 'active-build.json'), JSON.stringify({ status: 'running' }));
   const rejected=await request(b);assert.equal(rejected.status,409);assert.equal((await rejected.json()).code,'WorkspaceCapacityExceeded');
   assert.equal(queries,0);assert.equal((await request(a)).status,200);

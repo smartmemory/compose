@@ -1,0 +1,240 @@
+/**
+ * COMP-WORKSPACE-ID-BINDING-1: an HTTP workspace id opens only a root this server was started with or switched to.
+ * Every fixture lives in its own fresh directory under os.tmpdir(); no test here points at a real workspace.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import net from 'node:net';
+import http from 'node:http';
+import { createHash } from 'node:crypto';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import express from 'express';
+import { pollUntil } from './helpers/poll-until.js';
+import { WorkspaceRuntime } from '../server/workspace-runtime.js';
+import { createWorkspaceMiddleware } from '../server/workspace-middleware.js';
+import { getTargetRoot, switchProject } from '../server/project-root.js';
+
+const repo = path.resolve(import.meta.dirname, '..');
+const ID_HEADER = 'x-compose-workspace-id';
+
+function write(file, value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  fs.writeFileSync(file, typeof value === 'string' ? value : JSON.stringify(value));
+}
+
+/** A workspace with one feature folder, so opening it for writing would seed .compose/data/vision-state.json. */
+function makeWorkspace(root, workspaceId) {
+  write(path.join(root, '.compose/compose.json'), { version: 1, workspaceId, capabilities: { stratum: false } });
+  write(path.join(root, 'docs/features/SEED-1/feature.json'), { code: 'SEED-1', description: `seed of ${workspaceId}`, status: 'PLANNED' });
+  return root;
+}
+
+/** Every path below root (directories included) with a digest of its content, leaving out the `except` subtrees. */
+function snapshot(root, except = []) {
+  const entries = {};
+  const walk = dir => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const full = path.join(dir, entry.name);
+      if (except.includes(full)) continue;
+      const name = path.relative(root, full);
+      if (entry.isDirectory()) { entries[name] = 'dir'; walk(full); }
+      else entries[name] = createHash('sha256').update(fs.readFileSync(full)).digest('hex');
+    }
+  };
+  walk(root);
+  return entries;
+}
+
+function tempDir(t, name) {
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), `compose-${name}-`)));
+  t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+  return dir;
+}
+
+async function freePort() {
+  const socket = net.createServer(); socket.listen(0, '127.0.0.1'); await once(socket, 'listening');
+  const { port } = socket.address();
+  await new Promise(resolve => socket.close(resolve));
+  return port;
+}
+
+async function call(url, route, { method = 'GET', body, id } = {}) {
+  const response = await fetch(url + route, {
+    method,
+    headers: { 'Content-Type': 'application/json', Connection: 'close', ...(id ? { [ID_HEADER]: id } : {}) },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  });
+  return { status: response.status, body: await response.json() };
+}
+
+/** The production entrypoint, with a minimal environment: no provider keys, and HOME inside the fixture directory. */
+async function startServer(t, dir, target) {
+  const port = await freePort();
+  const home = path.join(dir, 'home');
+  fs.mkdirSync(home);
+  const child = spawn(process.execPath, ['server/index.js'], {
+    cwd: repo,
+    env: { PATH: process.env.PATH, HOME: home, TMPDIR: os.tmpdir(), COMPOSE_TARGET: target, PORT: String(port), AGENT_PORT: String(await freePort()), COMPOSE_HOST: '127.0.0.1' },
+    stdio: ['ignore', 'pipe', 'pipe'],
+  });
+  let logs = '';
+  child.stdout.on('data', chunk => { logs += chunk; });
+  child.stderr.on('data', chunk => { logs += chunk; });
+  t.after(async () => {
+    if (child.exitCode !== null) return;
+    child.kill('SIGTERM');
+    await once(child, 'exit');
+  });
+  const url = `http://127.0.0.1:${port}`;
+  await pollUntil(async () => {
+    try { return (await call(url, '/api/health')).status === 200; }
+    catch { if (child.exitCode !== null) throw new Error(logs); return false; }
+  }, 'server startup', { rethrow: () => child.exitCode !== null });
+  return url;
+}
+
+const REQUESTS = [
+  ['GET', '/api/settings'],
+  ['GET', '/api/vision/items'],
+  ['PATCH', '/api/settings', { ui: { theme: 'dark' } }],
+  ['POST', '/api/vision/items', { title: 'stray', type: 'feature' }],
+];
+
+test('production server: an id shared by an enclosing workspace and a sibling copy is refused and neither changes', { timeout: 120000 }, async t => {
+  const dir = tempDir(t, 'id-binding');
+  const enclosing = makeWorkspace(path.join(dir, 'enclosing'), 'shared-id');
+  const inner = makeWorkspace(path.join(enclosing, 'inner'), 'inner-id');
+  const sibling = makeWorkspace(path.join(dir, 'sibling'), 'shared-id');
+  const url = await startServer(t, dir, inner);
+
+  const before = { enclosing: snapshot(enclosing, [inner]), sibling: snapshot(sibling) };
+  for (const [method, route, body] of REQUESTS) {
+    const response = await call(url, route, { method, body, id: 'shared-id' });
+    assert.deepEqual({ enclosing: snapshot(enclosing, [inner]), sibling: snapshot(sibling) }, before, `${method} ${route} changed a workspace that is not served`);
+    assert.equal(response.status, 400, `${method} ${route}`);
+    assert.equal(response.body.code, 'WorkspaceUnknown');
+    assert.match(response.body.error, /not served by this Compose server/);
+    assert.ok(!JSON.stringify(response.body).includes(enclosing), 'the refusal does not disclose the unbound root');
+  }
+});
+
+test('production server: an unknown id is refused with no file created, also for a workspace nested in the served root', { timeout: 120000 }, async t => {
+  const dir = tempDir(t, 'id-unknown');
+  const served = makeWorkspace(path.join(dir, 'served'), 'served-id');
+  const nested = makeWorkspace(path.join(served, 'nested'), 'nested-id');
+  const url = await startServer(t, dir, served);
+
+  const before = snapshot(dir);
+  for (const id of ['no-such-id', 'nested-id', path.basename(dir)]) {
+    for (const [method, route, body] of REQUESTS) {
+      const response = await call(url, route, { method, body, id });
+      assert.deepEqual(snapshot(dir), before, `${method} ${route} with id ${id} changed a file`);
+      assert.equal(response.status, 400, `${method} ${route} with id ${id}`);
+      assert.equal(response.body.code, 'WorkspaceUnknown');
+    }
+  }
+
+  // An explicit switch is what makes a workspace addressable, and it stays so after switching away.
+  assert.equal((await call(url, '/api/project/switch', { method: 'POST', body: { path: nested } })).status, 200);
+  assert.equal((await call(url, '/api/project/switch', { method: 'POST', body: { path: served } })).status, 200);
+  assert.equal((await call(url, '/api/settings', { method: 'PATCH', body: { ui: { theme: 'dark' } }, id: 'nested-id' })).status, 200);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(nested, '.compose/data/settings.json'))).ui.theme, 'dark');
+});
+
+test('production server: the id of the served root works for reads and writes', { timeout: 120000 }, async t => {
+  const dir = tempDir(t, 'id-bound');
+  const served = makeWorkspace(path.join(dir, 'served'), 'served-id');
+  const url = await startServer(t, dir, served);
+  assert.equal((await call(url, '/api/settings', { id: 'served-id' })).status, 200);
+  assert.equal((await call(url, '/api/settings', { method: 'PATCH', body: { ui: { theme: 'dark' } }, id: 'served-id' })).status, 200);
+  assert.equal(JSON.parse(fs.readFileSync(path.join(served, '.compose/data/settings.json'))).ui.theme, 'dark');
+});
+
+/** Middleware and runtime wired as in server/index.js, in process so a test can control capacity and bindings. */
+async function startRuntime(t, options) {
+  const previousRoot = getTargetRoot();
+  const app = express();
+  app.use(express.json());
+  const server = http.createServer(app);
+  const runtime = new WorkspaceRuntime(server, options);
+  app.use(createWorkspaceMiddleware({ resolveKnownWorkspace: id => runtime.resolveKnownWorkspace(id) }));
+  app.use((req, res, next) => runtime.handle(req, res, next));
+  server.listen(0, '127.0.0.1'); await once(server, 'listening');
+  t.after(async () => {
+    runtime.close();
+    switchProject(previousRoot);
+    server.closeAllConnections();
+    await new Promise(resolve => server.close(resolve));
+  });
+  return { runtime, url: `http://127.0.0.1:${server.address().port}` };
+}
+
+test('two bound roots with one id are refused as ambiguous', { timeout: 30000 }, async t => {
+  const dir = tempDir(t, 'id-collision');
+  const a = makeWorkspace(path.join(dir, 'a'), 'twin-id'), b = makeWorkspace(path.join(dir, 'b'), 'twin-id');
+  const { runtime, url } = await startRuntime(t);
+  runtime.switch(a); runtime.switch(b);
+  const before = snapshot(dir);
+  const response = await call(url, '/api/settings', { method: 'PATCH', body: { ui: { theme: 'dark' } }, id: 'twin-id' });
+  assert.equal(response.status, 409);
+  assert.equal(response.body.code, 'WorkspaceIdCollision');
+  assert.deepEqual(snapshot(dir), before);
+});
+
+test('reading a bound workspace that was evicted writes nothing; the first write opens it fully', { timeout: 30000 }, async t => {
+  const dir = tempDir(t, 'id-evicted');
+  const [a, b, c] = ['a', 'b', 'c'].map(name => makeWorkspace(path.join(dir, name), `evict-${name}`));
+  const { runtime, url } = await startRuntime(t, { maxWorkspaces: 2 });
+  for (const root of [a, b, c]) runtime.switch(root);
+  assert.equal(runtime.get(a), undefined, 'a was evicted');
+
+  // State that a write-capable open would rewrite: no seeded SEED-1 item, and a duplicate gate that loading migrates away.
+  const gate = { id: 'gate-1', status: 'resolved', outcome: 'approve' };
+  const stateFile = path.join(a, '.compose/data/vision-state.json');
+  write(stateFile, { items: [], connections: [], gates: [gate, gate] });
+  fs.rmSync(path.join(a, 'docs/ideabox'), { recursive: true, force: true });
+  let before = snapshot(a);
+  for (const route of ['/api/settings', '/api/vision/items']) {
+    assert.equal((await call(url, route, { id: 'evict-a' })).status, 200);
+    assert.deepEqual(snapshot(a), before, `GET ${route} wrote to the workspace`);
+  }
+
+  assert.equal((await call(url, '/api/settings', { method: 'PATCH', body: { ui: { theme: 'dark' } }, id: 'evict-a' })).status, 200);
+  const state = JSON.parse(fs.readFileSync(stateFile));
+  assert.equal(state.gates.length, 1, 'the deferred migration is saved');
+  assert.ok(state.items.some(item => item.lifecycle?.featureCode === 'SEED-1'), 'the deferred seeding ran');
+
+  // The same with no data directory at all.
+  runtime.switch(b); runtime.switch(c);
+  assert.equal(runtime.get(a), undefined, 'a was evicted again');
+  fs.rmSync(path.join(a, '.compose/data'), { recursive: true });
+  before = snapshot(a);
+  assert.equal((await call(url, '/api/vision/items', { id: 'evict-a' })).status, 200);
+  assert.deepEqual(snapshot(a), before, 'a read does not create the data directory');
+
+  // Switching to a workspace that is only open for reading makes it a full one.
+  const context = runtime.switch(a);
+  assert.equal(context.readOnly, false);
+  assert.ok(fs.existsSync(stateFile));
+});
+
+test('a bound link that is re-pointed does not carry its binding to the new directory', { timeout: 30000 }, async t => {
+  const dir = tempDir(t, 'id-link');
+  const first = makeWorkspace(path.join(dir, 'first'), 'link-id'), second = makeWorkspace(path.join(dir, 'second'), 'link-id');
+  const other = makeWorkspace(path.join(dir, 'other'), 'other-id');
+  const link = path.join(dir, 'link');
+  fs.symlinkSync(first, link);
+  const { runtime, url } = await startRuntime(t);
+  runtime.switch(link); runtime.switch(other);
+  assert.equal((await call(url, '/api/settings', { id: 'link-id' })).status, 200);
+  fs.unlinkSync(link); fs.symlinkSync(second, link);
+  const before = snapshot(second);
+  const response = await call(url, '/api/settings', { id: 'link-id' });
+  assert.equal(response.status, 400);
+  assert.equal(response.body.code, 'WorkspaceUnknown');
+  assert.deepEqual(snapshot(second), before);
+});

@@ -12,8 +12,9 @@
  *   - does not break /api/health under any of the above
  *
  * Topology mirrors test/golden/multi-workspace.test.js: a parent workspace
- * with two child workspaces underneath. getTargetRoot() points at the parent
- * so resolveWorkspace() can discover either child by id.
+ * with child workspaces underneath. The parent and two children are bound to a
+ * WorkspaceRuntime, as a startup and two project switches would do; a third
+ * child is not, and its id must be refused (COMP-WORKSPACE-ID-BINDING-1).
  */
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
@@ -29,6 +30,7 @@ const express = (await import('express')).default;
 const cors = (await import('cors')).default;
 const { attachWorkspaceRoutes } = await import(`${ROOT}/server/workspace-routes.js`);
 const { createWorkspaceMiddleware } = await import(`${ROOT}/server/workspace-middleware.js`);
+const { WorkspaceRuntime } = await import(`${ROOT}/server/workspace-runtime.js`);
 const { switchProject } = await import(`${ROOT}/server/project-root.js`);
 const { deriveId } = await import(`${ROOT}/lib/discover-workspaces.js`);
 
@@ -49,6 +51,7 @@ describe('golden: HTTP middleware multi-workspace routing', () => {
   let parentWs;
   let wsA;
   let wsB;
+  let wsUnbound;
   let httpServer;
   let baseUrl;
 
@@ -63,9 +66,13 @@ describe('golden: HTTP middleware multi-workspace routing', () => {
     wsA = makeWorkspace(aRoot, { workspaceId: 'workspace-a-id' });
     wsB = makeWorkspace(bRoot, { workspaceId: 'workspace-b-id' });
 
-    // Point getTargetRoot() at the parent so resolveWorkspace() will discover
-    // both children when given their workspaceId via the header.
+    const unboundRoot = join(dir, 'workspace-unbound');
+    mkdirSync(unboundRoot, { recursive: true });
+    wsUnbound = makeWorkspace(unboundRoot, { workspaceId: 'workspace-unbound-id' });
+
     switchProject(parentWs.root);
+    const runtime = new WorkspaceRuntime(null);
+    for (const ws of [parentWs, wsA, wsB]) runtime.bind(ws.root);
 
     // Build the Express app mirroring server/index.js wiring exactly:
     //   cors → express.json → attachWorkspaceRoutes → createWorkspaceMiddleware → routes
@@ -73,7 +80,7 @@ describe('golden: HTTP middleware multi-workspace routing', () => {
     app.use(cors());
     app.use(express.json());
     attachWorkspaceRoutes(app);
-    app.use(createWorkspaceMiddleware());
+    app.use(createWorkspaceMiddleware({ resolveKnownWorkspace: (id) => runtime.resolveKnownWorkspace(id) }));
 
     // Existing-style health route (mirrors the one in server/index.js so we
     // can prove it still works under all middleware scenarios).
@@ -147,6 +154,13 @@ describe('golden: HTTP middleware multi-workspace routing', () => {
     assert.equal(r.body.code, 'WorkspaceUnknown');
     assert.equal(r.body.id, 'totally-bogus-id');
     assert.ok(r.body.error);
+  });
+
+  test('id of a nested workspace that was never opened → 400 WorkspaceUnknown', async () => {
+    const r = await req('/api/probe', { headers: { 'X-Compose-Workspace-Id': wsUnbound.id } });
+    assert.equal(r.status, 400);
+    assert.equal(r.body.code, 'WorkspaceUnknown');
+    assert.equal(r.body.id, wsUnbound.id);
   });
 
   test('/api/health is exempt — bypasses middleware regardless of header', async () => {

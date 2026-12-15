@@ -6,7 +6,7 @@
  * JSON file-backed, same pattern as SettingsStore.
  */
 
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, renameSync, rmSync } from 'node:fs';
 import { join, dirname } from 'node:path';
 
 export class AgentRegistry {
@@ -84,11 +84,15 @@ export class AgentRegistry {
     } catch { /* fresh start */ }
   }
 
+  /** Write beside the file, then rename: another process reading agents.json never sees it empty or half written. */
   _save() {
+    const tmp = `${this.#file}.${process.pid}.tmp`;
     try {
       mkdirSync(dirname(this.#file), { recursive: true });
-      writeFileSync(this.#file, JSON.stringify([...this.#agents.values()], null, 2));
+      writeFileSync(tmp, JSON.stringify([...this.#agents.values()], null, 2));
+      renameSync(tmp, this.#file);
     } catch (err) {
+      rmSync(tmp, { force: true });
       console.error('[agent-registry] Save failed:', err.message);
     }
   }

@@ -275,7 +275,8 @@ export function createAgentApp({ query, maxWorkspaces = 8 }) {
           const config = JSON.parse(readFileSync(path.join(target, '.compose', 'compose.json'), 'utf8'));
           if (!config || typeof config !== 'object' || Array.isArray(config)) throw new Error('Target must be a configured Compose workspace');
         }
-        const binding = prepareProject(target);
+        // A status or stream read must not create the data directory (COMP-WORKSPACE-ID-BINDING-1).
+        const binding = prepareProject(target, { create: !['GET', 'HEAD', 'OPTIONS'].includes(req.method) });
         if (!workspaces.has(target) && workspaces.size >= maxWorkspaces) {
           const idle = [...workspaces].find(([, workspace]) => !workspace.busy);
           if (!idle) return res.status(409).json({ error: `Workspace capacity reached (${maxWorkspaces}); every retained workspace is busy`, code: 'WorkspaceCapacityExceeded' });
