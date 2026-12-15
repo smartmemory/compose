@@ -16,12 +16,15 @@
     "done",
     "doneNote",
     "parked",
-    "seats"
+    "seats",
+    "areas",
+    "links"
   ],
   "$defs": {
     "cite": {
       "type": "string",
-      "pattern": "^(ledger:\\d{4}-\\d{2}-\\d{2}:[A-Za-z0-9]+|verdict:[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9._-]+\\.md:\\d+|wave:[A-Za-z0-9][A-Za-z0-9._-]*#[A-Za-z0-9_-]+|ask:[^\\s]+|seat:[^\\s]+|map:[A-Za-z0-9]+)$"
+      "pattern": "^(ledger:\\d{4}-\\d{2}-\\d{2}:[A-Za-z0-9]+|verdict:[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9._-]+\\.md:\\d+|wave:[A-Za-z0-9][A-Za-z0-9._-]*#[A-Za-z0-9_-]+|ask:[^\\s]+|seat:[^\\s]+|map:[A-Za-z0-9]+|feature:[A-Z][A-Z0-9.-]*[A-Z0-9]|stamp:[A-Za-z0-9][A-Za-z0-9._-]*)$",
+      "description": "COMP-OVERVIEW-1: every cite resolves through GET /api/efforts/cite. feature:<ID> is a roadmap record (its ROADMAP.md line, or its feature.json for a folder-only dependency list); stamp:<UNIT> is the unit's lane stamp row."
     },
     "line": {
       "type": "object",
@@ -121,6 +124,13 @@
         },
         "summary": {
           "$ref": "#/$defs/summary"
+        },
+        "waits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/wait"
+          },
+          "description": "COMP-OVERVIEW-1: recorded waits that are not links (lib/unit-record.js waitsOnOf)."
         }
       }
     },
@@ -147,9 +157,12 @@
           "enum": [
             "wave",
             "release",
+            "feature",
+            "unit",
             "block",
             "ask"
-          ]
+          ],
+          "description": "COMP-OVERVIEW-1: feature = remaining units grouped by their recorded roadmap feature; unit = a work-map unit with no recorded feature, its own effort. block is no longer produced (kept for readers of older payloads)."
         },
         "name": {
           "type": "string",
@@ -267,6 +280,24 @@
         },
         "summary": {
           "$ref": "#/$defs/summary"
+        },
+        "area": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "COMP-OVERVIEW-1: the work-map area (block key) this effort sits in, \"unassigned\" when no single area is recorded (see areaWhy), null for an ask."
+        },
+        "areaWhy": {
+          "type": "string",
+          "description": "Why the effort is unassigned: no area recorded, or the records disagree (each named)."
+        },
+        "feature": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The roadmap feature this effort is, or null."
         }
       }
     },
@@ -301,6 +332,26 @@
           "$ref": "#/$defs/line"
         }
       }
+    },
+    "wait": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "text",
+        "source"
+      ],
+      "properties": {
+        "text": {
+          "type": "string",
+          "description": "what the step waits on, in words (the owner, a seat, free text): an explanation, never a dependency"
+        },
+        "source": {
+          "type": "string"
+        },
+        "cite": {
+          "$ref": "#/$defs/cite"
+        }
+      }
     }
   },
   "properties": {
@@ -326,7 +377,8 @@
         "asks",
         "seats",
         "blocks"
-      ]
+      ],
+      "description": "COMP-OVERVIEW-1 adds roadmap (the roadmap records and feature folders: features, their areas and depends_on) and stamps (lane stamp rows: blocked_on, owner waits); either may be absent from older payloads."
     },
     "opening": {
       "$ref": "#/$defs/line"
@@ -415,6 +467,48 @@
           },
           "cite": {
             "$ref": "#/$defs/cite"
+          },
+          "kind": {
+            "enum": [
+              "after",
+              "depends_on",
+              "waits_on",
+              "owner"
+            ],
+            "description": "COMP-OVERVIEW-1: after = a wave step order; depends_on = a feature dependency (roadmap or feature.json); waits_on = a unit stamp blocked_on that names another unit exactly; owner = an open owner ask holds the effort. from is always the prerequisite (or the ask), to the dependent."
+          },
+          "evidence": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "label",
+                "cite"
+              ],
+              "properties": {
+                "label": {
+                  "type": "string"
+                },
+                "cite": {
+                  "$ref": "#/$defs/cite"
+                }
+              }
+            },
+            "description": "Every citation of this one link; repeated evidence is folded into one edge, never dropped."
+          },
+          "fromArea": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "toArea": {
+            "type": [
+              "string",
+              "null"
+            ]
           }
         }
       }
@@ -499,7 +593,69 @@
                 "type": [
                   "number",
                   "null"
-                ]
+                ],
+                "description": "the tighter of the two windows (kept for older readers); show fiveH and sevenD, labelled"
+              },
+              "id": {
+                "type": "string",
+                "description": "COMP-OVERVIEW-1: the seat id usage_watch prints (reconciles two rows with one label)"
+              },
+              "fiveH": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "left",
+                  "resetsAt"
+                ],
+                "properties": {
+                  "left": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "percent remaining, null = this window has no reading"
+                  },
+                  "resetsAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "sevenD": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "left",
+                  "resetsAt"
+                ],
+                "properties": {
+                  "left": {
+                    "type": [
+                      "number",
+                      "null"
+                    ],
+                    "description": "percent remaining, null = this window has no reading"
+                  },
+                  "resetsAt": {
+                    "type": [
+                      "string",
+                      "null"
+                    ]
+                  }
+                }
+              },
+              "status": {
+                "enum": [
+                  "active",
+                  "retired",
+                  "uncertain"
+                ],
+                "description": "retired only when the reader says so (retired true, or retire_state retired); uncertain when it says something else about retirement; never inferred from a label"
+              },
+              "statusWhy": {
+                "type": "string"
               }
             }
           }
@@ -508,6 +664,104 @@
     },
     "summary": {
       "$ref": "#/$defs/summary"
+    },
+    "areas": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "COMP-OVERVIEW-1: the work-map areas, in map order, then \"unassigned\" when any effort has no single area. null when the work map could not be read (sources.blocks names why): an unavailable map, never an empty one. An area with efforts 0 is a healthy empty area.",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "name",
+          "efforts",
+          "cite"
+        ],
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "efforts": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "cite": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/$defs/cite"
+              }
+            ]
+          }
+        }
+      }
+    },
+    "links": {
+      "type": "array",
+      "description": "COMP-OVERVIEW-1: recorded references that did not become an edge, each named: missing (no such work in this workspace), ambiguous (more than one match, each listed), outside (real work in this workspace that is not in the current model, shown as context).",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "ref",
+          "kind",
+          "reason",
+          "cite"
+        ],
+        "properties": {
+          "from": {
+            "type": "string",
+            "description": "the effort or step that names the reference"
+          },
+          "ref": {
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "depends_on",
+              "waits_on"
+            ]
+          },
+          "reason": {
+            "enum": [
+              "missing",
+              "ambiguous",
+              "outside"
+            ]
+          },
+          "cite": {
+            "$ref": "#/$defs/cite"
+          },
+          "title": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "status": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "candidates": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
     }
   }
 }
