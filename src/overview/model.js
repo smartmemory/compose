@@ -8,6 +8,8 @@ export const statuses = {
   you: 'Needs you',
   unknown: 'Unknown',
 };
+// The served effort order (lib/efforts.js STATE_ORDER, pinned equal by test/overview-model.test.js).
+export const STATE_ORDER = ['you', 'held', 'moving', 'next', 'wait', 'done'];
 export const stateOf = (value) => (Object.hasOwn(statuses, value) ? value : 'unknown');
 export const count = (items, key) => items.filter((i) => i.state === key).length;
 export const lower = (text) => String(text ?? '').toLowerCase();
@@ -33,6 +35,9 @@ export function model(workspace, a, f, meta = {}) {
     name: e.name,
     state: stateOf(e.state),
     updated: e.updatedAt,
+    area: e.area ?? null,
+    areaWhy: e.areaWhy ?? null,
+    feature: e.feature ?? null,
     pieces: (e.pieces ?? []).map((p) => ({
       id: p.id,
       name: p.name,
@@ -40,6 +45,7 @@ export function model(workspace, a, f, meta = {}) {
       state: stateOf(p.state),
       text: p.line?.text,
       cites: p.line?.cites ?? [],
+      waits: p.waits ?? [],
     })),
   }));
   const sources = f?.sources;
@@ -70,7 +76,11 @@ export function model(workspace, a, f, meta = {}) {
     fleetStale: Boolean(meta.stale),
     fleetFetchedAt: meta.fetchedAt ?? null,
     efforts,
-    edges: (a.edges ?? []).map(({ from, to }) => ({ from, to })),
+    // Every relation keeps its kind, label and evidence through to the drawer (plan 1: the projection dropped both).
+    edges: (a.edges ?? []).map(edgeOf),
+    // null = the work map could not be read; [] or an area with 0 efforts is a healthy, empty map.
+    areas: Array.isArray(a.areas) ? a.areas.map(({ id, name, efforts: n, cite }) => ({ id, name, count: n ?? 0, cite: cite ?? null })) : null,
+    links: a.links ?? [],
     seats: a.sources?.seats?.ok === false ? null : a.seats?.bars,
     active: stratum?.count,
     max: stratum?.max,
@@ -87,6 +97,11 @@ export function model(workspace, a, f, meta = {}) {
       blocker,
     })),
   };
+}
+
+function edgeOf(x) {
+  const evidence = x.evidence ?? (x.cite ? [{ label: x.label ?? null, cite: x.cite }] : []);
+  return { from: x.from, to: x.to, kind: x.kind ?? null, label: x.label ?? null, cite: x.cite ?? null, evidence, fromArea: x.fromArea ?? null, toArea: x.toArea ?? null };
 }
 
 // Longest prerequisite depth. Never invent ordering among unrelated pieces.
