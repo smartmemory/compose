@@ -411,6 +411,13 @@ export class VisionStore {
     return gate;
   }
 
+  /** Mark pending gates whose time has passed. A store opened for reading only shows them as expired and saves nothing. */
+  expireGates(gates) {
+    if (gates.length === 0) return;
+    for (const gate of gates) gate.status = 'expired';
+    if (!this.readOnly) this._save();
+  }
+
   /** Get a gate by flow/step/round composite key */
   getGateByFlowStep(flowId, stepId, round) {
     const id = `${flowId}:${stepId}:${round}`;

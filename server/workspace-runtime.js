@@ -42,8 +42,8 @@ export class WorkspaceRuntime {
    * Whether a retained workspace still has work that eviction would destroy.
    * The active workspace is never evictable. Everything else is judged on
    * signals the runtime can see: live vision/file sockets, an open session, a
-   * running build (`active-build.json`) and running spawned agents
-   * (`agents.json`). `isBusy` lets the host add its own signal.
+   * running build (`active-build.json`), running spawned agents
+   * (`agents.json`) and changes a failed save left only in memory. `isBusy` lets the host add its own signal.
    */
   busy(context) {
     if (context === this.active) return true;
@@ -54,6 +54,8 @@ export class WorkspaceRuntime {
     if (context.visionServer?._healthMonitor?.hasActiveProcesses) return true;
     if (hasDesignWork(context.binding.targetRoot)) return true;
     if (hasPersistedWork(context.binding.dataDir)) return true;
+    // COMP-VISION-PERSIST-1: this is the only copy of those changes until a retry saves them.
+    if (context.visionServer?.hasUnsavedChanges) return true;
     return Boolean(this.isBusy?.(context));
   }
 
@@ -133,7 +135,7 @@ export class WorkspaceRuntime {
     // Validate the destination before evicting any retained state.
     const binding = prepareProject(root, { create: !readOnly });
     if (!existing && this.contexts.size >= this.maxWorkspaces && !this.evictIdle()) {
-      throw Object.assign(new Error(`Workspace capacity reached (${this.maxWorkspaces}); every retained workspace is busy (open sockets, a live session, a running build or agent)`), { code: 'WorkspaceCapacityExceeded' });
+      throw Object.assign(new Error(`Workspace capacity reached (${this.maxWorkspaces}); every retained workspace is busy (open sockets, a live session, a running build or agent, unsaved changes)`), { code: 'WorkspaceCapacityExceeded' });
     }
     if (config) binding.config = config;
     else if (binding.config.capabilities?.stratum) {

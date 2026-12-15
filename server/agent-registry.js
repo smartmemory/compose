@@ -107,7 +107,8 @@ export class AgentRegistry {
 
   /** Make one last attempt to save pending changes, then stop retrying. */
   close() {
-    try { this.flush(); } catch { /* _save logged it */ }
+    try { this.flush(); }
+    catch { console.error(`[agent-registry] Closed with ${this.#pending.length} unsaved change(s) to ${this.#file}; they are lost`); }
     clearTimeout(this.#retryTimer);
     this.#retryTimer = null;
   }

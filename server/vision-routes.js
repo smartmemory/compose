@@ -1064,15 +1064,10 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         // get_pending_gates list and a resolve attempt agree on an expired gate (lib/owner-gates.js isComposeGateExpired).
         const now = Date.now();
         const gateTimeout = resolveGateTimeoutMs();
-        let expired = 0;
-        const gates = store.getPendingGates(itemId).filter((g) => {
-          if (!isComposeGateExpired(g, now, gateTimeout)) return true;
-          g.status = 'expired';
-          expired += 1;
-          return false;
-        });
-        if (expired) store._save();
-        res.json({ gates });
+        const pending = store.getPendingGates(itemId);
+        const expired = new Set(pending.filter((g) => isComposeGateExpired(g, now, gateTimeout)));
+        store.expireGates([...expired]);
+        res.json({ gates: pending.filter((g) => !expired.has(g)) });
       }
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -1153,8 +1148,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       // Lazy gate expiry
       const gateTimeout = resolveGateTimeoutMs();
       if (gate.status === 'pending' && (Date.now() - new Date(gate.createdAt).getTime()) > gateTimeout) {
-        gate.status = 'expired';
-        store._save();
+        store.expireGates([gate]);
       }
       res.json(gate);
     } catch (err) {

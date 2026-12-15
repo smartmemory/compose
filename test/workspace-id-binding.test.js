@@ -304,6 +304,55 @@ test('opening a read-only workspace for writing shows the agents others register
   assert.deepEqual(JSON.parse(fs.readFileSync(path.join(a, '.compose/data/agents.json'))).map(agent => agent.agentId), ['from-elsewhere', 'from-here']);
 });
 
+test('a workspace with unsaved agent changes is never evicted by a read, and is evictable again once they are saved', { timeout: 30000 }, async t => {
+  const dir = tempDir(t, 'unsaved-evict');
+  const [a, b, c] = ['a', 'b', 'c'].map(name => makeWorkspace(path.join(dir, name), `unsaved-${name}`));
+  const { runtime, url } = await startRuntime(t, { maxWorkspaces: 2 });
+  for (const root of [a, b, c]) runtime.switch(root);
+  const context = runtime.get(b), registry = context.visionServer._agentRegistry;
+  const data = path.join(b, '.compose/data');
+  fs.chmodSync(data, 0o555);
+  t.after(() => { try { fs.chmodSync(data, 0o755); } catch { /* already removed */ } });
+  // Neither change reaches the disk, so nothing on disk says that this workspace still has something to lose.
+  assert.throws(() => registry.register('worker', {}), { code: 'AgentRegistrySaveFailed' });
+  assert.throws(() => registry.complete('worker', { status: 'complete', exitCode: 0 }), { code: 'AgentRegistrySaveFailed' });
+  assert.equal(fs.existsSync(path.join(data, 'agents.json')), false);
+
+  const before = { a: snapshot(a), b: snapshot(b) };
+  for (const method of ['GET', 'HEAD', 'OPTIONS']) {
+    for (const [id, status] of [['unsaved-a', 409], ['unsaved-b', 200]]) {
+      const response = await fetch(`${url}/api/settings`, { method, headers: { Connection: 'close', [ID_HEADER]: id } });
+      const body = await response.text();
+      assert.equal(runtime.get(b), context, `${method} for ${id} evicted the workspace with unsaved changes`);
+      assert.equal(registry.get('worker').status, 'complete');
+      assert.equal(response.status, status, `${method} ${id}`);
+      if (method !== 'HEAD' && status === 409) assert.equal(JSON.parse(body).code, 'WorkspaceCapacityExceeded');
+      assert.deepEqual({ a: snapshot(a), b: snapshot(b) }, before, `${method} for ${id} wrote something`);
+    }
+  }
+
+  fs.chmodSync(data, 0o755);
+  await pollUntil(() => !registry.saveError, 'the automatic retry', { timeoutMs: 20000 });
+  assert.equal((await call(url, '/api/settings', { id: 'unsaved-a' })).status, 200);
+  assert.equal(runtime.get(b), undefined, 'a saved workspace can be evicted');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(data, 'agents.json'))).map(agent => [agent.agentId, agent.status]), [['worker', 'complete']]);
+});
+
+test('reading gates of a read-only workspace shows expired ones without saving them', { timeout: 30000 }, async t => {
+  const dir = tempDir(t, 'gate-expiry');
+  const [a, b] = ['a', 'b'].map(name => makeWorkspace(path.join(dir, name), `expiry-${name}`));
+  const gates = ['one', 'two'].map(stepId => ({ id: `flow:${stepId}:1`, flowId: 'flow', stepId, status: 'pending', createdAt: '2020-01-01T00:00:00.000Z' }));
+  write(path.join(a, '.compose/data/vision-state.json'), { items: [], connections: [], gates });
+  const { runtime, url } = await startRuntime(t);
+  runtime.switch(b);
+  runtime.bind(a);
+  const before = snapshot(a);
+  assert.equal((await call(url, '/api/vision/gates/flow:one:1', { id: 'expiry-a' })).body.status, 'expired');
+  assert.deepEqual(snapshot(a), before, 'GET /gates/:id wrote to the workspace');
+  assert.deepEqual((await call(url, '/api/vision/gates', { id: 'expiry-a' })).body.gates, []);
+  assert.deepEqual(snapshot(a), before, 'GET /gates wrote to the workspace');
+});
+
 test('a workspace whose saved state cannot be read is not opened, so nothing is seeded over it', { timeout: 30000 }, async t => {
   const dir = tempDir(t, 'id-unreadable');
   const [a, b] = ['a', 'b'].map(name => makeWorkspace(path.join(dir, name), `unreadable-${name}`));
