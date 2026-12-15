@@ -142,7 +142,7 @@ function Next({ reading, shown, current, open }) {
     <ul className="next" data-testid="initiative-next">
       {steps.slice(0, NEXT_SHOWN).map((e) => (
         <li key={e.code}>
-          <button className="ghost" onClick={() => open(e.code)}>{e.title ?? e.code}</button>
+          <button className="ghost" onClick={() => open(e.code)}>{e.title ?? e.code}{e.title && <small>{e.code}</small>}</button>
           <span>{e.start.answer === 'candidate'
             ? current ? START_WORDS.candidate : 'No start claim from an old reading'
             : [...new Set(e.start.reasons.map((r) => shortReason(r, e)))].join(', ')}</span>

@@ -20,7 +20,7 @@ function Shape({ shape, open }) {
       {shape.map((column, i) => (
         <li key={i}>
           {column.length > 1 && <small>{column.length} in parallel by dependency, all required</small>}
-          {column.map((c) => <Code key={c} code={c} open={open} />)}
+          <span className="shapeSteps">{column.map((c) => <Code key={c} code={c} open={open} />)}</span>
         </li>
       ))}
     </ol>
@@ -73,19 +73,35 @@ function Longest({ target, open }) {
 }
 
 // ---- 2. What blocks it most -------------------------------------------------------------------------------------------
+/** Default by comp-paths-build-opus, not owner-set. The rest stay one click away. */
+const BLOCKERS_SHOWN = 3;
+
+function BlockerRows({ rows, open }) {
+  return (
+    <ul className="blocksMost">
+      {rows.map((b) => (
+        <li key={b.step}>
+          <Code code={b.step} open={open} />
+          <span>{plural(b.count, 'open step')} {b.count === 1 ? 'waits' : 'wait'} on it</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
 function BlocksMost({ target, open }) {
   if (!target.blocksMost.length) return null;
+  const rest = target.blocksMost.slice(BLOCKERS_SHOWN);
   return (
     <div data-testid="initiative-blocks-most">
       <h3>Blocks this target most</h3>
-      <ul className="blocksMost">
-        {target.blocksMost.map((b) => (
-          <li key={b.step}>
-            <Code code={b.step} open={open} />
-            <span>{plural(b.count, 'open step')} {b.count === 1 ? 'waits' : 'wait'} on it</span>
-          </li>
-        ))}
-      </ul>
+      <BlockerRows rows={target.blocksMost.slice(0, BLOCKERS_SHOWN)} open={open} />
+      {rest.length > 0 && (
+        <details>
+          <summary>{rest.length} more that block it</summary>
+          <BlockerRows rows={rest} open={open} />
+        </details>
+      )}
     </div>
   );
 }

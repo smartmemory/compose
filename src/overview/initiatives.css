@@ -67,7 +67,14 @@
 .ov .next li span:not(.ov-plain *) {
   color: var(--muted);
 }
+.ov .next li button small:not(.ov-plain *) {
+  display: block;
+  margin-top: 2px;
+  font-weight: 400;
+  color: var(--muted);
+}
 .ov .next li button:not(.ov-plain *) {
+  display: block;
   padding: 0;
   text-align: left;
   color: var(--accent);
@@ -100,36 +107,38 @@
 .ov .chainLength strong:not(.ov-plain *) {
   font-size: 20px;
 }
+/* The chain runs downwards, so its last step is never cut off in a narrow panel or on a phone. */
 .ov .shape:not(.ov-plain *) {
-  display: flex;
-  align-items: center;
-  gap: 22px;
-  overflow-x: auto;
+  display: grid;
+  gap: 24px;
   list-style: none;
   margin: 0 0 14px;
   padding: 4px 0 8px;
 }
 .ov .shape > li:not(.ov-plain *) {
-  display: grid;
-  gap: 2px;
-  flex: none;
   position: relative;
 }
+.ov .shapeSteps:not(.ov-plain *) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+  gap: 2px 8px;
+}
 .ov .shape > li + li:not(.ov-plain *)::before {
-  content: '→';
+  content: '↓';
   position: absolute;
-  left: -18px;
-  top: 50%;
-  transform: translateY(-50%);
+  left: 6px;
+  top: -21px;
   color: var(--muted);
 }
 .ov .shape small:not(.ov-plain *) {
-  max-width: 150px;
-  white-space: normal;
+  display: block;
+  padding-left: 4px;
   margin-bottom: 4px;
 }
 .ov .codeLink:not(.ov-plain *) {
   display: inline-flex;
+  min-height: 26px;
+  align-items: center;
   padding: 2px 4px;
   color: var(--accent);
   font-size: 12px;
@@ -165,8 +174,9 @@
   display: flex;
   flex-wrap: wrap;
   justify-content: space-between;
-  gap: 4px 12px;
-  padding: 4px 0;
+  align-items: center;
+  gap: 0 12px;
+  padding: 2px 0;
 }
 .ov .blocksMost li span:not(.ov-plain *) {
   color: var(--muted);
@@ -195,7 +205,7 @@
 }
 .ov .stepHead:not(.ov-plain *) {
   display: grid;
-  grid-template-columns: minmax(0, 2.2fr) 1.2fr 1.4fr 1.6fr 1.2fr;
+  grid-template-columns: minmax(0, 2fr) 1fr 1.8fr 1.6fr 1.2fr;
   gap: 16px;
   padding: 0 10px 10px;
   color: var(--muted);
@@ -203,7 +213,7 @@
 }
 .ov .stepRow:not(.ov-plain *) {
   display: grid;
-  grid-template-columns: minmax(0, 2.2fr) 1.2fr 1.4fr 1.6fr 1.2fr;
+  grid-template-columns: minmax(0, 2fr) 1fr 1.8fr 1.6fr 1.2fr;
   gap: 16px;
   width: 100%;
   padding: 10px;
@@ -216,6 +226,12 @@
 .ov .stepRow > span:not(.ov-plain *) {
   min-width: 0;
   overflow-wrap: anywhere;
+}
+.ov .stepName strong:not(.ov-plain *) {
+  display: block;
+}
+.ov .stepName strong:not(.ov-plain *)::first-letter {
+  text-transform: uppercase;
 }
 .ov .stepRow.focused:not(.ov-plain *) {
   background: var(--accentBg);
@@ -242,6 +258,11 @@
 .ov .graphKey:not(.ov-plain *) {
   color: var(--muted);
   margin: 10px 0;
+}
+.ov .answers:not(.ov-plain *) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
 }
 .ov .groups:not(.ov-plain *) {
   margin: 26px 0 8px;
@@ -303,6 +324,11 @@
   }
   .ov .choice button:not(.ov-plain *) {
     min-height: 41px;
+  }
+  /* The phone has no diagram: the list carries the same steps and links. */
+  .ov .choice button[data-focus="initiative-view:graph"]:not(.ov-plain *),
+  .ov .graphKey:not(.ov-plain *) {
+    display: none;
   }
   .ov .next li:not(.ov-plain *) {
     grid-template-columns: minmax(0, 1fr);

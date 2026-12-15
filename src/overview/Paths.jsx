@@ -126,7 +126,7 @@ export function PathView({ data, compact = false, focus, choose, open, go, plan,
   );
 }
 
-/** `marks` ({nodes, links}: Sets) keeps a set of paths lit; `n.words` replaces the effort state words (Initiatives.jsx). */
+/** `marks` ({nodes, links}: Sets) keeps a set of paths lit; `n.words` and `n.icon` replace the effort state's (Initiatives.jsx). */
 export function Diagram({ graph, open, marks = null }) {
   const [hot, highlight] = useState(null);
 
@@ -198,7 +198,7 @@ export function Diagram({ graph, open, marks = null }) {
             onMouseLeave={() => highlight(null)}
             onClick={() => open(n)}
           >
-            <State state={n.state} iconOnly />
+            {n.icon ?? <State state={n.state} iconOnly />}
             <span>{n.name}</span>
           </button>
         ))}

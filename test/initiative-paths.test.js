@@ -8,7 +8,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import Ajv2020 from 'ajv/dist/2020.js';
-import { commonSteps, loadInitiativePaths, longestPaths, shapeOf } from '../lib/initiative-paths.js';
+import { commonSteps, loadInitiativePaths, longestPaths, shapeOf, titleOf } from '../lib/initiative-paths.js';
 import { buildWorld, incompleteWorld, put, readWorld } from './fixtures/initiative-paths/build-world.js';
 
 const CONFIG = 'ops/status/initiative-graph.json';
@@ -205,6 +205,17 @@ test('an unreadable wave run is named, not read as "nothing running"', async () 
   const { doc: d } = await readingOf(changed((w) => { w.home['.stratum/ts/flows/mill-run-0001.json'] = '{broken'; }));
   assert.equal(d.complete, false);
   assert.match(JSON.stringify(d.warnings), /mill-run|MILL-WAVE-1/);
+});
+
+test('a step is named by its title, else by the first sentence of its description, else not at all', () => {
+  assert.equal(titleOf({ title: 'Open the port', description: 'Other.' }), 'Open the port');
+  assert.equal(titleOf({ description: 'Open the port. Then more, e.g. the crane.\nSecond line' }), 'Open the port');
+  const long = titleOf({ description: 'word '.repeat(60) });
+  assert.ok(long.length <= 91 && long.endsWith('word…'), long);
+  assert.equal(titleOf({ description: '' }), null);
+  assert.equal(titleOf(undefined), null);
+  assert.equal(titleOf({ description: 'depends on it all' }, 'Pier open'), 'Pier open', 'a configured target name beats a description');
+  assert.equal(titleOf({ title: 'Open the port' }, 'Pier open'), 'Open the port');
 });
 
 test('a second reading with the same cache sees a change on disk', async () => {

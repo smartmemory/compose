@@ -11,6 +11,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
 import { loadInitiativePaths } from '../lib/initiative-paths.js';
+import { prepareProject, withProjectContext } from '../server/project-root.js';
 import { attachInitiativePathsRoutes, INITIATIVE_PATHS_ROUTE } from '../server/initiative-paths-routes.js';
 import { buildWorld, put, readWorld } from './fixtures/initiative-paths/build-world.js';
 
@@ -68,6 +69,21 @@ test('two requests for one workspace share a reading; another workspace gets its
     assert.deepEqual(all.map((r) => JSON.parse(r.body).of), ['/a', '/a', '/b']);
     assert.deepEqual(asked, ['/a', '/b']);
   });
+});
+
+test('the request decides the workspace: the mounted route reads the root its request is bound to', async () => {
+  const b = built(); mkdirSync(join(b.home, 'work/gamma'), { recursive: true });
+  const bound = Object.fromEntries(['work/alpha', 'work/gamma'].map((w) => [w, prepareProject(join(b.home, w))]));
+  const app = express(); const inner = express.Router();
+  app.use((req, res, next) => withProjectContext(bound[req.headers['x-work']], () => inner(req, res, next)));
+  attachInitiativePathsRoutes(inner, { env: { ...b.env, COMPOSE_EFFORTS_OPS_ROOT: join(b.home, 'ops') } });
+  const server = await new Promise((done) => { const s = app.listen(0, '127.0.0.1', () => done(s)); });
+  try {
+    const [alpha, gamma] = await Promise.all(['work/alpha', 'work/gamma'].map((w) => get(server.address().port, { 'x-work': w })));
+    assert.equal(JSON.parse(alpha.body).state, 'ready');
+    assert.equal(JSON.parse(gamma.body).state, 'unconfigured');
+    assert.ok(!gamma.body.includes('HARBOUR'));
+  } finally { await new Promise((done) => server.close(done)); }
 });
 
 test('a project config is enough on its own: no ops install', async () => {

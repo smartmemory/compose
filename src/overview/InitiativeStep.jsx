@@ -137,7 +137,7 @@ export function InitiativeStep({ code, initiatives, show }) {
   return (
     <div data-testid="initiative-step">
       <h2>{entry.title ?? code}</h2>
-      <code>{code}</code>
+      {entry.title && <code>{code}</code>}
       <Why entry={entry} current={initiatives.current} />
       <h3>Prerequisites</h3>
       {!links.before.length && !links.blockers.length && <p className="muted">None recorded.</p>}
