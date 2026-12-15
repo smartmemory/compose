@@ -28,6 +28,7 @@ The Command Index below is generated from the command table and lists every ship
 | `compose feature` | Add a single feature (folder, design seed, ROADMAP entry) |
 | `compose roadmap` | Show roadmap status; generate/migrate/check ROADMAP.md |
 | `compose triage` | Alias for `pipeline triage`: analyze a feature and recommend a build profile |
+| `compose initiative-paths` | Print the initiative reading (lanes, longest remaining chains, blockers) as JSON |
 | `compose qa-scope` | Show affected routes from a feature's changed files |
 
 ### Build & implement
@@ -250,6 +251,14 @@ compose triage FEAT-1
 ```
 
 Reports: tier, rationale, profile (per-axis scores), and signals (file paths found, task count, security paths, core paths). Creates `feature.json` if absent; otherwise updates `complexity`, `profile`, and `triageTimestamp`.
+
+### `compose initiative-paths`
+
+```bash
+compose initiative-paths --json
+```
+
+Prints the reading behind Overview, Dependencies, Initiatives: the same loader, calculation and contract (`contracts/initiative-paths.schema.json`) as `GET /api/initiative-paths`. It reads the workspace's `.compose/initiative-graph.json` and the records, build plans, jobs and briefs it names. It never fetches and never writes. Warnings go to stderr. The exit code is 0 for a usable reading (with or without warnings), 1 when the workspace has no usable config, 2 for a usage error.
 
 ### `compose qa-scope`
 
