@@ -1,7 +1,7 @@
 {
   "code": "COMP-OVERVIEW-1",
   "description": "Replace the three-tab home from COMP-TABS-ROOMS-1 with the redesigned Overview at the existing home address. Show decisions, work, dependencies and capacity together. Retire the separate preview and preserve tools and deep links.",
-  "status": "PLANNED",
+  "status": "COMPLETE",
   "phase": "COMP-OVERVIEW: Compose home and room navigation",
   "created": "2026-12-15",
   "updated": "2026-12-15",
@@ -9,5 +9,36 @@
   "tags": [
     "cockpit",
     "ux"
-  ]
+  ],
+  "completions": [
+    {
+      "completion_id": "COMP-OVERVIEW-1:a9ebed16da566ead93e7f9786c98bd597cc10585",
+      "feature_code": "COMP-OVERVIEW-1",
+      "commit_sha": "a9ebed16da566ead93e7f9786c98bd597cc10585",
+      "commit_sha_short": "a9ebed16",
+      "tests_pass": true,
+      "files_changed": [],
+      "recorded_at": "2026-12-15T16:59:36.168Z",
+      "recorded_by": "mcp:agent",
+      "verify_flows": [
+        {
+          "id": "pipeline-roundtrip",
+          "verdict": "PASS",
+          "evidence_id": "ev:53395aea44783281",
+          "log": "/Users/ruze/reg/my/forge/compose-ovcomplete/.compose/data/verify/COMP-OVERVIEW-1/pipeline-roundtrip-2026-12-15T16-59-23-455Z.log",
+          "commit_sha": "a9ebed16da566ead93e7f9786c98bd597cc10585",
+          "at": "2026-12-15T16:59:23.455Z"
+        },
+        {
+          "id": "builder-save-blur",
+          "verdict": "PASS",
+          "evidence_id": "ev:dadc8a96d72f3402",
+          "log": "/Users/ruze/reg/my/forge/compose-ovcomplete/.compose/data/verify/COMP-OVERVIEW-1/builder-save-blur-2026-12-15T16-59-25-387Z.log",
+          "commit_sha": "a9ebed16da566ead93e7f9786c98bd597cc10585",
+          "at": "2026-12-15T16:59:25.387Z"
+        }
+      ]
+    }
+  ],
+  "commit_sha": "a9ebed16da566ead93e7f9786c98bd597cc10585"
 }
