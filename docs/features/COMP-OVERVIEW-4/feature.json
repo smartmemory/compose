@@ -1,0 +1,11 @@
+{
+  "code": "COMP-OVERVIEW-4",
+  "description": "Answer packaged Decisions through the supported packaged authorization flow: in the packaged app an owner answer must go through the packaged sign-in or token flow, keeping confirmation, denial and cancel. A button that returns 503 (or 401) is not acceptance. Prove it in real use with a permitted and a denied answer. Astra fix-r1 Q5. Came from: COMP-OVERVIEW-1.",
+  "status": "PLANNED",
+  "phase": "COMP-OVERVIEW: Compose home and room navigation",
+  "created": "2026-12-15",
+  "updated": "2026-12-15",
+  "complexity": "M",
+  "position": 5,
+  "impact": "high"
+}
