@@ -1,18 +1,32 @@
 # COMP-OVERVIEW-2 · Carry the Overview design through the other rooms
 
-[Roadmap](../../../ROADMAP.md#comp-overview-compose-home-and-room-navigation--planned) · [Feature record](feature.json) · [Depends on COMP-OVERVIEW-1](../COMP-OVERVIEW-1/plan.md)
+**Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Depends on COMP-OVERVIEW-1](../COMP-OVERVIEW-1/plan.md)
 
-## Scope
+## Boundary agreed in the 15 December review
 
-Replace the existing room-specific header navigation with the shared Overview shell. Retire each old navigation path as its destination moves, keeping redirects for saved links. Keep one navigation model while moving between project work, execution, review and history. Use the first feature's audit and visual references. Preserve the room registry in `lib/view-keys.js` (existing, lines 156–177), availability checks, deep links and keyboard access. Reuse the Compose shell in `src/App.jsx` (existing). Coordinate with COMP-ROADMAP-SCREEN-MAP-FINISH-1, existing COMP-UI-AUDIT-FIXES work and Forge's FORGE-DS-1 shared design system proposal.
+Start after COMP-OVERVIEW-1 lands. The first plan owns the effort model, the entire `view=first` shell, retirement of Briefing, Map and Storylines, and their saved-link redirects. It also owns open alerts, labelled seat windows, scoped Plan next and verification with real summaries across workspaces. None of those fixes waits for this phase.
 
-## Acceptance
+This phase extends the same navigation to the other rooms. Retire each room’s superseded navigation as its replacement passes the checks below. Do not bring back the three tabs, a second search, the old project rail or a competing home. Keep the first plan’s redirects as regression cases. The project Roadmap Map is independent of the retired Overview Map.
 
-- [ ] Keep project and feature context visible through Ideas, Design, Build and Review. Back restores selection, search, filter and scroll state. Move project management actions out of the routine navigation path.
-- [ ] Explain the scope and units of roadmap groups, dependency graphs and record lists. Maintain focused and whole-graph exploration, and keep Day available for history.
-- [ ] Distinguish requests requiring an answer from decision history. Preserve existing approval, confirmation and permission checks.
-- [ ] Align Fleet, Sessions, Usage and Process on timestamps, units and recovery. Differentiate empty results, filters, missing sources and disconnection. Recheck the editor, builds, validation and QA with connected data because the audit saw interruptions.
-- [ ] Preserve Library, Settings, optional rooms and advanced controls. Use plain labels with contextual help. Check both themes, keyboard and phone navigation, and package availability.
-- [ ] Walk a real feature from project selection through review and back. Verify all actions are reachable and context survives. Remove duplicate navigation controls and superseded layout code.
+## Shared navigation
 
-Scheduling policy, launch automation and changes to embedded products' internals are outside this filing.
+- [ ] Recheck the integrated branch against the review baseline `comp-overview-1@1a16a2258cce`. Inventory enabled destinations and actions from `lib/view-keys.js:15–25,59–60,143–160,174–187`, `src/App.jsx` and `src/components/cockpit/ViewTabs.jsx:1–22` (existing). Record each old control’s destination, availability and replacement. Use that inventory for the before/after count in each room.
+- [ ] Reuse the Overview rail or phone menu, All rooms, workspace selector and command palette. Keep one global search and one Cmd-K handler per screen. Label room-specific filters by scope. Preserve keyboard access, Escape, focus return, valid deep links, start preferences, restored rooms and availability checks through `lib/url-state.js` and `lib/view-keys.js` (existing).
+- [ ] Keep project and feature context visible across rooms. Restore selection, search, filters, scroll and focus on Back and Forward in the same workspace. On workspace switch, clear stale selections and ignore late responses from the previous workspace. Keep permissions and confirmations on every route into an action.
+
+## Room checks
+
+- [ ] **Day.** Open the relevant history from a step and return to the same evidence. Match the open-alert tray and distinguish owner requests from other alerts. Keep unavailable sources visible.
+- [ ] **Project home and Ideas.** Switch projects, open an idea and follow it into Design. Keep creation and management actions reachable. Put reorder and removal in project management, away from routine selection.
+- [ ] **Roadmap.** Keep the owner-selected Map as the roadmap entry (COMP-ROADMAP-SCREEN-MAP-FINISH-1, `ROADMAP.md:1896`, existing). Keep Map, Graph and the tracker List (`tree`) reachable (`src/App.jsx:334–355`, existing). Preserve focused and whole-graph exploration. Explain what each count includes, its source, filters and units. Identify sample or incomplete data. Preserve saved record links without restoring the retired roadmap layout.
+- [ ] **Build.** Follow the same feature through Design, Pipeline, Pipeline Editor and build history. Verify connected data and recovery after interruption. Keep Run, Batch build and Launch accessible with their existing safeguards.
+- [ ] **Review.** Open validation and QA with connected data. Show pending requests separately from decision history. Check that the original approval route receives a controlled answer once and that cancel or insufficient permissions cause no action.
+- [ ] **Fleet.** Check Process, Sessions, Usage and available Cadence, Ops and Stratum views. Compare matching readings with Overview at the same time and scope. Use the same 5h and 7d remaining labels, seat status, slot units, eligibility and job counts. Distinguish filtered, empty, missing, stale and disconnected states. Verify Retry and timestamps.
+- [ ] **Library and Settings.** Preserve Journal, available Wiki, start-screen preferences, theme and advanced controls. Check optional destinations while availability is pending, present and absent. Explain unavailable destinations in plain language and keep a way back.
+
+## Acceptance across rooms
+
+- [ ] Walk a real feature from project selection through review and back in the packaged app. Check light and dark themes, keyboard and phone. Exercise saved room URLs and all three legacy Overview links from [the first plan](../COMP-OVERVIEW-1/plan.md#2-accept-retirement-of-briefing-map-and-storylines). Confirm a single navigation surface and no lost tools or duplicate global controls.
+- [ ] Extend `test/view-keys.test.js`, `test/nav-rooms.test.js`, `test/ui/audit17-rooms.test.jsx` and `test/ui/first-rooms.test.jsx` (existing). Record results by room and package configuration. Retain passing evidence for unchanged routes. Remove superseded layouts only after their replacements cover the inventory.
+
+Coordinate with COMP-UI-AUDIT-FIXES and the FORGE-DS-1 proposal. Scheduling policy, launch automation and changes to embedded products’ internals remain outside this filing.
