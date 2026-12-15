@@ -1,0 +1,1058 @@
+{
+ "disputed": [
+  [
+   "BAKE-1",
+   "SIFT-1",
+   "record beta:docs/features/SIFT-1/feature.json depends_on"
+  ]
+ ],
+ "lanes": {
+  "clashes": [
+   [
+    "DOCK-1",
+    "QUAY-1",
+    "compose/src/dock/"
+   ]
+  ],
+  "entries": [
+   {
+    "clear": false,
+    "code": "ANCHOR-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": null,
+     "source": null,
+     "why": "no brief"
+    },
+    "waits": [
+     "unrecorded: a chain is bought"
+    ]
+   },
+   {
+    "clear": true,
+    "code": "BOLLARD-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": null,
+     "source": null,
+     "why": "no brief"
+    },
+    "waits": []
+   },
+   {
+    "clear": true,
+    "code": "BUOY-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": null,
+     "source": null,
+     "why": "no brief"
+    },
+    "waits": []
+   },
+   {
+    "clear": true,
+    "code": "CRANE-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": 2,
+     "source": "units/CRANE-1/brief-two.md (agreed)",
+     "why": null
+    },
+    "waits": []
+   },
+   {
+    "clear": false,
+    "code": "CUSTOMS-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": null,
+     "source": null,
+     "why": "no brief"
+    },
+    "waits": [
+     "GONE-1",
+     "PORT-1"
+    ]
+   },
+   {
+    "clear": true,
+    "code": "DOCK-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": 2,
+     "source": "brief.md",
+     "why": null
+    },
+    "waits": []
+   },
+   {
+    "clear": false,
+    "code": "FERRY-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": null,
+     "source": null,
+     "why": "no brief"
+    },
+    "waits": [
+     "DOCK-1",
+     "CRANE-1"
+    ]
+   },
+   {
+    "clear": true,
+    "code": "HELD-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": 1,
+     "source": "brief.md",
+     "why": null
+    },
+    "waits": []
+   },
+   {
+    "clear": true,
+    "code": "MOLE-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": null,
+     "source": "brief.md",
+     "why": "1 of 2 listed paths not repo-qualified"
+    },
+    "waits": []
+   },
+   {
+    "clear": false,
+    "code": "NEW-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": null,
+     "source": null,
+     "why": "no brief"
+    },
+    "waits": [
+     "DOCK-1"
+    ]
+   },
+   {
+    "clear": true,
+    "code": "PIER-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": null,
+     "source": "brief.md",
+     "why": "no ## Files list"
+    },
+    "waits": []
+   },
+   {
+    "clear": false,
+    "code": "PORT-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": null,
+     "source": null,
+     "why": "no brief"
+    },
+    "waits": [
+     "FERRY-1"
+    ]
+   },
+   {
+    "clear": true,
+    "code": "QUAY-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": 2,
+     "source": "units/QUAY-1/brief.md (agreed; file list in config)",
+     "why": null
+    },
+    "waits": []
+   },
+   {
+    "clear": true,
+    "code": "ROPE-1",
+    "later": [
+     "unrecorded: the rope is tested [gates slice 2 only]",
+     "unrecorded: the first knot [gates slice 1 only, first step inside the unit]"
+    ],
+    "running_overlaps": [],
+    "scope": {
+     "count": 1,
+     "source": "brief.md",
+     "why": null
+    },
+    "waits": []
+   },
+   {
+    "clear": true,
+    "code": "SILT-1",
+    "later": [],
+    "running_overlaps": [
+     [
+      "TIDE-1",
+      "compose/src/**/tide.js"
+     ]
+    ],
+    "scope": {
+     "count": 1,
+     "source": "brief.md",
+     "why": null
+    },
+    "waits": []
+   },
+   {
+    "clear": true,
+    "code": "WICK-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": 1,
+     "source": "brief.md",
+     "why": null
+    },
+    "waits": []
+   },
+   {
+    "clear": false,
+    "code": "MILL-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": null,
+     "source": null,
+     "why": "no brief"
+    },
+    "waits": [
+     "BAKE-1",
+     "OVEN-1",
+     "SACK-1"
+    ]
+   },
+   {
+    "clear": false,
+    "code": "BAKE-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": null,
+     "source": null,
+     "why": "no brief"
+    },
+    "waits": [
+     "SIFT-1",
+     "gate: plan gate MILL-WAVE-1/owner_ok not passed"
+    ]
+   },
+   {
+    "clear": true,
+    "code": "SACK-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": 1,
+     "source": "brief.md",
+     "why": null
+    },
+    "waits": []
+   },
+   {
+    "clear": true,
+    "code": "SIFT-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": null,
+     "source": null,
+     "why": "no brief"
+    },
+    "waits": []
+   },
+   {
+    "clear": false,
+    "code": "LOOP-ROOT-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": null,
+     "source": null,
+     "why": "no brief"
+    },
+    "waits": [
+     "LOOP-A-1"
+    ]
+   },
+   {
+    "clear": false,
+    "code": "LOOP-A-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": null,
+     "source": null,
+     "why": "no brief"
+    },
+    "waits": [
+     "LOOP-B-1"
+    ]
+   },
+   {
+    "clear": false,
+    "code": "LOOP-B-1",
+    "later": [],
+    "running_overlaps": [],
+    "scope": {
+     "count": null,
+     "source": null,
+     "why": "no brief"
+    },
+    "waits": [
+     "LOOP-A-1",
+     "DOCK-1"
+    ]
+   }
+  ],
+  "reason": null,
+  "running": [
+   {
+    "code": "SAIL-1",
+    "scope": {
+     "count": 1,
+     "source": "brief.md",
+     "why": null
+    }
+   },
+   {
+    "code": "TIDE-1",
+    "scope": {
+     "count": 1,
+     "source": "brief.md",
+     "why": null
+    }
+   },
+   {
+    "code": "OVEN-1",
+    "scope": {
+     "count": 1,
+     "source": "brief.md",
+     "why": null
+    }
+   }
+  ],
+  "running_unknown": [],
+  "sets": [
+   [
+    "CRANE-1",
+    "DOCK-1",
+    "HELD-1",
+    "ROPE-1",
+    "WICK-1",
+    "SACK-1"
+   ]
+  ],
+  "unknown": [
+   "BOLLARD-1",
+   "BUOY-1",
+   "MOLE-1",
+   "PIER-1",
+   "SIFT-1"
+  ],
+  "waiting": []
+ },
+ "local_edits": [
+  {
+   "code": "BOLLARD-1",
+   "fields": {
+    "parent": "HARBOUR-1"
+   }
+  },
+  {
+   "code": "LAMP-1",
+   "fields": {
+    "status": "PLANNED"
+   }
+  }
+ ],
+ "problems": [
+  "GONE-1: named as a prerequisite but has no feature.json record.",
+  "An invented note about the records."
+ ],
+ "stale": [
+  {
+   "code": "GRIND-1",
+   "plan": "MILL-WAVE-1 build_grind",
+   "reads_as": "COMPLETE",
+   "record": "PLANNED",
+   "state": "DONE"
+  }
+ ],
+ "targets": [
+  {
+   "blocks_most": [
+    [
+     "CRANE-1",
+     2
+    ],
+    [
+     "DOCK-1",
+     2
+    ]
+   ],
+   "chains": [
+    [
+     "CRANE-1",
+     "FERRY-1",
+     "PORT-1"
+    ],
+    [
+     "DOCK-1",
+     "FERRY-1",
+     "PORT-1"
+    ]
+   ],
+   "cycles": [],
+   "end": "PORT-1",
+   "gates": [
+    "Customs open"
+   ],
+   "holds": [
+    [
+     "CRANE-1",
+     "build hold"
+    ]
+   ],
+   "initiative": "Harbour",
+   "name": "Port open",
+   "no_record": [],
+   "shape": [
+    [
+     "CRANE-1",
+     "DOCK-1"
+    ],
+    [
+     "FERRY-1"
+    ],
+    [
+     "PORT-1"
+    ]
+   ],
+   "steps": 3,
+   "still_open": []
+  },
+  {
+   "blocks_most": [
+    [
+     "CRANE-1",
+     3
+    ],
+    [
+     "DOCK-1",
+     3
+    ]
+   ],
+   "chains": [
+    [
+     "CRANE-1",
+     "FERRY-1",
+     "PORT-1",
+     "CUSTOMS-1"
+    ],
+    [
+     "DOCK-1",
+     "FERRY-1",
+     "PORT-1",
+     "CUSTOMS-1"
+    ]
+   ],
+   "cycles": [],
+   "end": "CUSTOMS-1",
+   "gates": [],
+   "holds": [
+    [
+     "CRANE-1",
+     "build hold"
+    ]
+   ],
+   "initiative": "Harbour",
+   "name": "Customs open",
+   "no_record": [],
+   "shape": [
+    [
+     "CRANE-1",
+     "DOCK-1"
+    ],
+    [
+     "FERRY-1"
+    ],
+    [
+     "PORT-1"
+    ],
+    [
+     "CUSTOMS-1"
+    ]
+   ],
+   "steps": 4,
+   "still_open": []
+  },
+  {
+   "blocks_most": [
+    [
+     "SIFT-1",
+     2
+    ],
+    [
+     "gate: plan gate MILL-WAVE-1/owner_ok not passed",
+     2
+    ]
+   ],
+   "chains": [
+    [
+     "SIFT-1",
+     "BAKE-1",
+     "MILL-1"
+    ],
+    [
+     "gate: plan gate MILL-WAVE-1/owner_ok not passed",
+     "BAKE-1",
+     "MILL-1"
+    ]
+   ],
+   "cycles": [],
+   "end": "MILL-1",
+   "gates": [],
+   "holds": [],
+   "initiative": "Mill",
+   "name": "Mill",
+   "no_record": [],
+   "shape": [
+    [
+     "SIFT-1",
+     "gate: plan gate MILL-WAVE-1/owner_ok not passed"
+    ],
+    [
+     "BAKE-1"
+    ],
+    [
+     "MILL-1"
+    ]
+   ],
+   "steps": 3,
+   "still_open": []
+  },
+  {
+   "blocks_most": [
+    [
+     "DOCK-1",
+     3
+    ],
+    [
+     "LOOP-A-1",
+     2
+    ],
+    [
+     "LOOP-B-1",
+     2
+    ]
+   ],
+   "chains": [
+    [
+     "DOCK-1",
+     "LOOP-B-1",
+     "LOOP-A-1",
+     "LOOP-ROOT-1"
+    ]
+   ],
+   "cycles": [
+    "LOOP-A-1 waits on LOOP-B-1 waits on LOOP-A-1"
+   ],
+   "end": "LOOP-ROOT-1",
+   "gates": [],
+   "holds": [],
+   "initiative": "Loops",
+   "name": "Loop closed",
+   "no_record": [],
+   "shape": null,
+   "steps": 4,
+   "still_open": []
+  },
+  {
+   "blocks_most": [],
+   "chains": [
+    [
+     "DONE-1"
+    ]
+   ],
+   "cycles": [],
+   "end": "DONE-1",
+   "gates": [],
+   "holds": [],
+   "initiative": "Loops",
+   "name": "Already done",
+   "no_record": [],
+   "shape": null,
+   "steps": 1,
+   "still_open": []
+  },
+  {
+   "blocks_most": [],
+   "chains": [
+    [
+     "NOWHERE-1"
+    ]
+   ],
+   "cycles": [],
+   "end": "NOWHERE-1",
+   "gates": [],
+   "holds": [],
+   "initiative": "Loops",
+   "name": "Never filed",
+   "no_record": [
+    "NOWHERE-1"
+   ],
+   "shape": null,
+   "steps": 1,
+   "still_open": []
+  }
+ ],
+ "trees": [
+  {
+   "blocks_most": [
+    [
+     "DOCK-1",
+     4
+    ],
+    [
+     "CRANE-1",
+     3
+    ]
+   ],
+   "edges": [
+    [
+     "GONE-1",
+     "CUSTOMS-1",
+     "record alpha:docs/features/CUSTOMS-1/feature.json depends_on"
+    ],
+    [
+     "PORT-1",
+     "CUSTOMS-1",
+     "record alpha:docs/features/CUSTOMS-1/feature.json depends_on"
+    ],
+    [
+     "DOCK-1",
+     "FERRY-1",
+     "record alpha:docs/features/FERRY-1/feature.json depends_on"
+    ],
+    [
+     "CRANE-1",
+     "FERRY-1",
+     "record alpha:docs/features/FERRY-1/feature.json depends_on"
+    ],
+    [
+     "TOOL-1",
+     "HELD-1",
+     "record alpha:docs/features/HELD-1/feature.json depends_on"
+    ],
+    [
+     "DOCK-1",
+     "NEW-1",
+     "pending link, not in a record: plan.md:3"
+    ],
+    [
+     "FERRY-1",
+     "PORT-1",
+     "record alpha:docs/features/PORT-1/feature.json depends_on"
+    ],
+    [
+     "LAMP-1",
+     "WICK-1",
+     "record alpha:docs/features/WICK-1/feature.json depends_on"
+    ]
+   ],
+   "members": [
+    {
+     "code": "HARBOUR-1",
+     "effective": "PLANNED",
+     "state": "umbrella (initiative)",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "ANCHOR-1",
+     "effective": "PLANNED",
+     "state": "waiting",
+     "steps": 2,
+     "waits": [
+      "unrecorded: a chain is bought"
+     ]
+    },
+    {
+     "code": "BOLLARD-1",
+     "effective": "PLANNED",
+     "state": "dependency clear",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "BUOY-1",
+     "effective": "PLANNED",
+     "state": "dependency clear",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "CRANE-1",
+     "effective": "PLANNED",
+     "state": "dependency clear",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "CUSTOMS-1",
+     "effective": "PLANNED",
+     "state": "waiting",
+     "steps": 4,
+     "waits": [
+      "GONE-1",
+      "PORT-1"
+     ]
+    },
+    {
+     "code": "DOCK-1",
+     "effective": "PLANNED",
+     "state": "dependency clear",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "FERRY-1",
+     "effective": "PLANNED",
+     "state": "waiting",
+     "steps": 2,
+     "waits": [
+      "DOCK-1",
+      "CRANE-1"
+     ]
+    },
+    {
+     "code": "HELD-1",
+     "effective": "PLANNED",
+     "state": "dependency clear",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "LAMP-1",
+     "effective": "COMPLETE",
+     "state": "conflict: committed COMPLETE, local edit PLANNED, pending reconciliation",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "MOLE-1",
+     "effective": "PLANNED",
+     "state": "dependency clear",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "NEW-1",
+     "effective": "PLANNED",
+     "state": "waiting",
+     "steps": 2,
+     "waits": [
+      "DOCK-1"
+     ]
+    },
+    {
+     "code": "OLD-1",
+     "effective": "PARKED",
+     "state": "parked",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "PIER-1",
+     "effective": "PLANNED",
+     "state": "dependency clear",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "PORT-1",
+     "effective": "PLANNED",
+     "state": "waiting",
+     "steps": 3,
+     "waits": [
+      "FERRY-1"
+     ]
+    },
+    {
+     "code": "QUAY-1",
+     "effective": "PLANNED",
+     "state": "dependency clear",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "ROPE-1",
+     "effective": "PLANNED",
+     "state": "dependency clear",
+     "steps": 2,
+     "waits": [
+      "unrecorded: the rope is tested [gates slice 2 only]",
+      "unrecorded: the first knot [gates slice 1 only, first step inside the unit]"
+     ]
+    },
+    {
+     "code": "SAIL-1",
+     "effective": "PLANNED",
+     "state": "under way: sewing (job sail-build running since 2030-01-02T03:04; read <time> from units/SAIL-1/sail-build.job.json, record written <time>)",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "SILT-1",
+     "effective": "PLANNED",
+     "state": "dependency clear",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "TIDE-1",
+     "effective": "IN_PROGRESS",
+     "state": "under way",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "WICK-1",
+     "effective": "PLANNED",
+     "state": "dependency clear",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "GONE-1",
+     "effective": null,
+     "state": "no record",
+     "steps": null,
+     "waits": []
+    },
+    {
+     "code": "TOOL-1",
+     "effective": "COMPLETE",
+     "state": "done",
+     "steps": 1,
+     "waits": []
+    }
+   ],
+   "name": "Harbour"
+  },
+  {
+   "blocks_most": [
+    [
+     "SIFT-1",
+     2
+    ],
+    [
+     "gate: plan gate MILL-WAVE-1/owner_ok not passed",
+     2
+    ]
+   ],
+   "edges": [
+    [
+     "BAKE-1",
+     "MILL-1",
+     "plan units/MILL-WAVE-1/wave.stratum.yaml step build_mill after build_bake"
+    ],
+    [
+     "OVEN-1",
+     "MILL-1",
+     "plan units/MILL-WAVE-1/wave.stratum.yaml step build_mill after build_oven"
+    ],
+    [
+     "SACK-1",
+     "MILL-1",
+     "plan units/MILL-WAVE-1/wave.stratum.yaml step build_mill after build_sack"
+    ],
+    [
+     "SIFT-1",
+     "BAKE-1",
+     "plan units/MILL-WAVE-1/wave.stratum.yaml step build_bake after build_sift"
+    ],
+    [
+     "GRIND-1",
+     "SIFT-1",
+     "plan units/MILL-WAVE-1/wave.stratum.yaml step build_sift after build_grind"
+    ]
+   ],
+   "members": [
+    {
+     "code": "MILL-1",
+     "effective": "PLANNED",
+     "state": "waiting",
+     "steps": 3,
+     "waits": [
+      "BAKE-1",
+      "OVEN-1",
+      "SACK-1"
+     ]
+    },
+    {
+     "code": "BAKE-1",
+     "effective": "PLANNED",
+     "state": "waiting",
+     "steps": 2,
+     "waits": [
+      "SIFT-1",
+      "gate: plan gate MILL-WAVE-1/owner_ok not passed"
+     ]
+    },
+    {
+     "code": "OVEN-1",
+     "effective": "IN_PROGRESS",
+     "state": "under way",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "SACK-1",
+     "effective": "PLANNED",
+     "state": "dependency clear",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "SIFT-1",
+     "effective": "PLANNED",
+     "state": "dependency clear",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "GRIND-1",
+     "effective": "COMPLETE",
+     "state": "done, record stale",
+     "steps": 1,
+     "waits": []
+    }
+   ],
+   "name": "Mill"
+  },
+  {
+   "blocks_most": [
+    [
+     "DOCK-1",
+     3
+    ],
+    [
+     "LOOP-A-1",
+     2
+    ],
+    [
+     "LOOP-B-1",
+     2
+    ]
+   ],
+   "edges": [
+    [
+     "LOOP-A-1",
+     "LOOP-ROOT-1",
+     "record beta:docs/features/LOOP-ROOT-1/feature.json depends_on"
+    ],
+    [
+     "DONE-1",
+     "LOOP-ROOT-1",
+     "record beta:docs/features/LOOP-ROOT-1/feature.json depends_on"
+    ],
+    [
+     "LOOP-B-1",
+     "LOOP-A-1",
+     "record beta:docs/features/LOOP-A-1/feature.json depends_on"
+    ],
+    [
+     "LAMP-1",
+     "DONE-1",
+     "record beta:docs/features/DONE-1/feature.json depends_on"
+    ],
+    [
+     "LOOP-A-1",
+     "LOOP-B-1",
+     "record beta:docs/features/LOOP-B-1/feature.json depends_on"
+    ],
+    [
+     "DOCK-1",
+     "LOOP-B-1",
+     "record beta:docs/features/LOOP-B-1/feature.json depends_on"
+    ]
+   ],
+   "members": [
+    {
+     "code": "LOOP-ROOT-1",
+     "effective": "PLANNED",
+     "state": "waiting",
+     "steps": 4,
+     "waits": [
+      "LOOP-A-1"
+     ]
+    },
+    {
+     "code": "LOOP-A-1",
+     "effective": "PLANNED",
+     "state": "waiting",
+     "steps": 3,
+     "waits": [
+      "LOOP-B-1"
+     ]
+    },
+    {
+     "code": "DONE-1",
+     "effective": "COMPLETE",
+     "state": "done",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "LOOP-B-1",
+     "effective": "PLANNED",
+     "state": "waiting",
+     "steps": 2,
+     "waits": [
+      "LOOP-A-1",
+      "DOCK-1"
+     ]
+    },
+    {
+     "code": "LAMP-1",
+     "effective": "COMPLETE",
+     "state": "conflict: committed COMPLETE, local edit PLANNED, pending reconciliation",
+     "steps": 1,
+     "waits": []
+    },
+    {
+     "code": "DOCK-1",
+     "effective": "PLANNED",
+     "state": "dependency clear",
+     "steps": 1,
+     "waits": []
+    }
+   ],
+   "name": "Loops"
+  }
+ ],
+ "version": 1
+}
