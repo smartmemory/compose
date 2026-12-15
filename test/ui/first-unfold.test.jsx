@@ -1,5 +1,5 @@
 /**
- * COMP-EFFORTS-UNFOLD-1: the shared unfold, the Waiting on you band, the rewrite fade, source cites and the three-tab shell.
+ * COMP-EFFORTS-UNFOLD-1: the shared unfold, the Waiting on you band, the rewrite fade, source cites and the Overview host (COMP-OVERVIEW-1: Briefing, Map, Storylines and Decisions are its pages).
  * wsFetch is mocked: no network, no live store, no claude spawn.
  */
 import React from 'react';
@@ -17,7 +17,8 @@ vi.mock('../../src/lib/wsFetch.js', () => ({
   setWorkspaceId() {}, getWorkspaceId: () => null, setAuthMode() {}, getAuthMode: () => 'local',
 }));
 
-import FirstScreen, { tabFromSearch } from '../../src/components/first/FirstScreen.jsx';
+import FirstScreen from '../../src/components/first/FirstScreen.jsx';
+import { overviewPageFromSearch } from '../../lib/view-keys.js';
 import Unfold from '../../src/components/first/shared/Unfold.jsx';
 import SourceCite from '../../src/components/first/shared/SourceCite.jsx';
 import { EffortsContext } from '../../src/components/first/shared/EffortsContext.js';
@@ -114,8 +115,8 @@ describe('rewrite fade and cites', () => {
   it('a polled change rewrites the line in place without a reload', async () => {
     let n = 0;
     routes.handler = baseHandler(() => (n++ < 1 ? payload() : payload({ efforts: [effort({ line: { text: 'core is moving again', cites: [] } })] })));
-    render(<FirstScreen search="" since={null} pollMs={40} />);
-    expect(await screen.findByText('Release 2.0.28')).toBeTruthy();
+    render(<FirstScreen search="?tab=briefing" since={null} pollMs={40} />);
+    expect((await screen.findAllByText('Release 2.0.28')).length).toBeGreaterThan(0);
     await waitFor(() => expect(screen.getByText('core is moving again')).toBeTruthy());
     expect(document.querySelector('.first-rewrite')).toBeTruthy();
   });
@@ -147,7 +148,7 @@ describe('Waiting on you', () => {
       if (url === '/api/fleet/owner-answer') { answered = true; return { reply: 'accepted' }; }
       return baseHandler(() => payload({ waiting: answered ? [] : [ask] }))(url, opts);
     };
-    render(<FirstScreen search="" since={null} pollMs={40} />);
+    render(<FirstScreen search="?tab=review" since={null} pollMs={40} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Go' }));
     await waitFor(() => expect(screen.queryByTestId('ask-q1')).toBeNull());
     const posts = routes.calls.filter((c) => c.url === '/api/fleet/owner-answer');
@@ -155,25 +156,27 @@ describe('Waiting on you', () => {
     expect(JSON.parse(posts[0].opts.body)).toEqual({ id: 'q1', choice: 'go' });
   });
 
-  it('shows asks in all three tabs and says so when none wait', async () => {
+  it('shows asks on Decisions and on the Briefing, Map and Storylines pages, and says so when none wait', async () => {
     const ask = { id: 'q2', title: 'Pick one', line: { text: 'pick', cites: [] }, options: [{ value: 'a', label: 'A' }], src: 'owner-queue', effort: null };
     routes.handler = baseHandler(payload({ waiting: [ask] }));
     render(<FirstScreen search="?tab=map" since={null} pollMs={100000} />);
-    for (const t of ['Map', 'Storylines', 'Briefing']) {
-      fireEvent.click(await screen.findByRole('tab', { name: t }));
+    for (const p of ['map', 'storylines', 'briefing', 'review']) {
+      fireEvent.click(await screen.findByTestId('overview-nav-' + p));
+      await waitFor(() => expect(screen.getByTestId('first-screen').getAttribute('data-page')).toBe(p));
       expect(await screen.findByTestId('ask-q2')).toBeTruthy();
     }
     cleanup();
     routes.handler = baseHandler(payload());
-    render(<FirstScreen search="" since={null} pollMs={100000} />);
+    render(<FirstScreen search="?tab=review" since={null} pollMs={100000} />);
     expect(await screen.findByText('Nothing waits on you.')).toBeTruthy();
   });
 });
 
 describe('FirstScreen', () => {
-  it('reads the tab from ?tab= and defaults to Briefing', () => {
-    expect(tabFromSearch('?tab=map')).toBe('map');
-    expect(tabFromSearch('?tab=nope')).toBe('briefing');
-    expect(tabFromSearch('')).toBe('briefing');
+  it('reads the page from ?tab= (legacy tab links included) and defaults to the Overview home', () => {
+    expect(overviewPageFromSearch('?tab=map')).toBe('map');
+    expect(overviewPageFromSearch('?tab=review')).toBe('review');
+    expect(overviewPageFromSearch('?tab=nope')).toBe('home');
+    expect(overviewPageFromSearch('')).toBe('home');
   });
 });

@@ -56,3 +56,21 @@ test('missing feeds are distinct from empty decisions and zero free seats', () =
   assert.equal(known.seats[0].room, 0);
   assert.deepEqual(known.stale, [{ name: 'Stratum', time: 12345 }]);
 });
+
+test('asks carry the raw owner asks for the answer flow, and are null (not empty) when the asks feed is down', () => {
+  const ask = { id: 'q1', title: 'Cut 2.0.28?', options: [{ value: 'go', label: 'Go' }] };
+  assert.deepEqual(model('ws', { waiting: [ask] }, null).asks, [ask]);
+  assert.deepEqual(model('ws', {}, null).asks, []);
+  assert.equal(model('ws', { waiting: [ask], sources: { asks: { ok: false } } }, null).asks, null);
+});
+
+test('fleet meta: a kept reading is marked stale with its fetch time and the error, never shown as current', () => {
+  const fresh = model('ws', {}, { generated: '2026-12-15T05:00:00Z', sources: {} });
+  assert.equal(fresh.fleetError, null);
+  assert.equal(fresh.fleetStale, false);
+  assert.equal(fresh.fleetFetchedAt, null);
+  const kept = model('ws', {}, { sources: {} }, { error: 'fleet route 503', stale: true, fetchedAt: '2026-12-15T05:00:00Z' });
+  assert.equal(kept.fleetError, 'fleet route 503');
+  assert.equal(kept.fleetStale, true);
+  assert.equal(kept.fleetFetchedAt, '2026-12-15T05:00:00Z');
+});

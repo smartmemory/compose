@@ -251,7 +251,7 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     for (const l of ['Overview: Briefing', 'Overview: Map', 'Overview: Storylines']) expect(await screen.findByText(l)).toBeTruthy();
     expect((await screen.findAllByText('All rooms')).length).toBeGreaterThanOrEqual(2); // the header button and the palette row
     fireEvent.click(screen.getByText('Overview: Storylines'));
-    await waitFor(() => expect(screen.getByRole('tab', { name: 'Storylines' }).getAttribute('aria-selected')).toBe('true'));
+    await waitFor(() => expect(screen.getByTestId('first-screen').getAttribute('data-page')).toBe('storylines'));
   }, 30000);
 
   it('deep links: ?view=process opens Fleet > Process and ?view=design opens Build > Design (one row table)', async () => {

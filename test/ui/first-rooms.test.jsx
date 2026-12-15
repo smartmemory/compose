@@ -1,9 +1,10 @@
 /**
- * first-rooms.test.jsx — COMP-TABS-ROOMS-1: the first screen opens on Briefing, remembers the chosen tab, and every room,
+ * first-rooms.test.jsx — COMP-TABS-ROOMS-1 / COMP-OVERVIEW-1: the first screen is the Overview home, its page rides the URL
+ * (never storage), legacy tab links open their page, and every room,
  * Settings and the seat room sit one click away in the "All rooms" sheet. wsFetch is mocked: no network, no live store.
  */
 import { describe, it, expect, beforeEach, vi } from 'vitest';
-import { render, screen, cleanup, fireEvent } from '@testing-library/react';
+import { render, screen, cleanup, fireEvent, act } from '@testing-library/react';
 import React from 'react';
 
 const routes = { handler: () => null };
@@ -16,7 +17,7 @@ vi.mock('../../src/lib/wsFetch.js', () => ({
   setWorkspaceId() {}, getWorkspaceId: () => null, setAuthMode() {}, getAuthMode: () => 'local',
 }));
 
-import FirstScreen, { initialTab } from '../../src/components/first/FirstScreen.jsx';
+import FirstScreen, { requestOverviewPage } from '../../src/components/first/FirstScreen.jsx';
 import AllRooms from '../../src/components/first/AllRooms.jsx';
 import { resetSourceReads } from '../../src/components/first/shared/useSourceReads.js';
 import { ROOMS, GEAR_VIEW, FIRST_TAB_STORAGE, FIRST_TAB_EVENT, escapeTarget, roomEntryView } from '../../lib/view-keys.js';
@@ -26,40 +27,44 @@ const payload = {
   opening: { text: 'Nothing is moving.', cites: [] }, waiting: [], efforts: [], edges: [], done: [], doneNote: 'first visit', parked: [],
   seats: { line: 'Room left: seat1 40%, seat2 70%', bars: [{ name: 'seat1', room: '40%' }, { name: 'seat2', room: '70%' }, { name: 'seat3', room: '10%' }, { name: 'seat4', room: null }] },
 };
-const tabBtn = (name) => screen.findByRole('tab', { name });
+const pageOf = async () => (await screen.findByTestId('first-screen')).getAttribute('data-page');
 const open = (search = '') => render(<FirstScreen search={search} since={null} pollMs={600000} />);
 
 beforeEach(() => { cleanup(); resetSourceReads(); localStorage.clear(); routes.handler = (u) => (u.startsWith('/api/efforts') ? payload : null); });
 
-describe('the remembered tab', () => {
-  it('fresh storage opens Briefing', async () => {
-    open();
-    expect((await tabBtn('Briefing')).getAttribute('aria-selected')).toBe('true');
-  });
+describe('the Overview page', () => {
+  beforeEach(() => { window.history.replaceState(null, '', '/?view=first'); });
 
-  it('a chosen tab is reopened after a reload', async () => {
-    open();
-    fireEvent.click(await tabBtn('Map'));
-    expect(localStorage.getItem(FIRST_TAB_STORAGE)).toBe('map');
-    cleanup();
-    open();
-    expect((await tabBtn('Map')).getAttribute('aria-selected')).toBe('true');
-  });
-
-  it('a ?tab= link wins once and is not stored; garbage in storage falls back to Briefing', () => {
+  it('opens on the Overview home, whatever an old remembered tab says', async () => {
     localStorage.setItem(FIRST_TAB_STORAGE, 'map');
-    expect(initialTab('?tab=storylines')).toBe('storylines');
-    expect(localStorage.getItem(FIRST_TAB_STORAGE)).toBe('map');
-    localStorage.setItem(FIRST_TAB_STORAGE, 'nope');
-    expect(initialTab('')).toBe('briefing');
+    open('?view=first');
+    expect(await pageOf()).toBe('home');
+    expect(screen.getByTestId('overview-nav-home').getAttribute('aria-current')).toBe('page');
   });
 
-  it('the Cmd-K event switches the mounted tab and remembers it', async () => {
-    open();
-    await tabBtn('Briefing');
-    window.dispatchEvent(new CustomEvent(FIRST_TAB_EVENT, { detail: { tab: 'storylines' } }));
-    expect((await tabBtn('Storylines')).getAttribute('aria-selected')).toBe('true');
-    expect(localStorage.getItem(FIRST_TAB_STORAGE)).toBe('storylines');
+  it('a chosen page goes into the URL, never into storage', async () => {
+    open('?view=first');
+    fireEvent.click(await screen.findByTestId('overview-nav-map'));
+    expect(await pageOf()).toBe('map');
+    expect(new URLSearchParams(window.location.search).get('tab')).toBe('map');
+    expect(localStorage.getItem(FIRST_TAB_STORAGE)).toBeNull();
+  });
+
+  it('a legacy ?tab= link opens its page; an unknown one opens the home', async () => {
+    open('?view=first&tab=storylines');
+    expect(await pageOf()).toBe('storylines');
+    cleanup();
+    open('?view=first&tab=nope');
+    expect(await pageOf()).toBe('home');
+  });
+
+  it('the Cmd-K request switches the mounted page', async () => {
+    open('?view=first');
+    expect(await pageOf()).toBe('home');
+    await act(async () => { requestOverviewPage('storylines'); });
+    expect(await pageOf()).toBe('storylines');
+    await act(async () => { window.dispatchEvent(new CustomEvent(FIRST_TAB_EVENT, { detail: { tab: 'capacity' } })); });
+    expect(await pageOf()).toBe('capacity');
   });
 });
 
