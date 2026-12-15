@@ -14,6 +14,7 @@ import { layout, statuses } from './model.js';
 import { EffortLinks } from './Links.jsx';
 import { effortGraph } from './links.js';
 import { PlanNext } from './PlanNext.jsx';
+import { Initiatives, ScopeChoice } from './Initiatives.jsx';
 
 export function State({ state, iconOnly = false }) {
   const Icon =
@@ -23,6 +24,17 @@ export function State({ state, iconOnly = false }) {
       <Icon size={15} />
       {!iconOnly && statuses[state]}
     </span>
+  );
+}
+
+/** COMP-INITIATIVE-PATHS: the Dependencies page. With no initiative reader (`initiatives` absent) it is the effort view alone. */
+export function Dependencies(props) {
+  if (!props.initiatives) return <PathView {...props} />;
+  return (
+    <>
+      <ScopeChoice initiative={props.initiative} setInitiative={props.setInitiative} />
+      {props.initiative ? <Initiatives {...props} /> : <PathView {...props} />}
+    </>
   );
 }
 
@@ -114,7 +126,8 @@ export function PathView({ data, compact = false, focus, choose, open, go, plan,
   );
 }
 
-function Diagram({ graph, open }) {
+/** `marks` ({nodes, links}: Sets) keeps a set of paths lit; `n.words` replaces the effort state words (Initiatives.jsx). */
+export function Diagram({ graph, open, marks = null }) {
   const [hot, highlight] = useState(null);
 
   const { levels, nodes } = graph;
@@ -123,7 +136,10 @@ function Diagram({ graph, open }) {
   const x = (node) => (node.depth + 0.5) * 205 + 2;
   const y = (node) =>
     height / 2 + (levels[node.depth].indexOf(node) - (levels[node.depth].length - 1) / 2) * 76;
-  const related = (n) => !hot || hot === n.id || n.parents.includes(hot) || n.children.includes(hot);
+  const related = (n) =>
+    hot ? hot === n.id || n.parents.includes(hot) || n.children.includes(hot) : !marks || marks.nodes.has(n.id);
+  const lit = (from, to) => (hot ? hot === from || hot === to : Boolean(marks?.links.has(from + ' > ' + to)));
+  const words = (n) => n.words ?? statuses[n.state];
   return (
     <div className="canvas">
       <div style={{ minWidth: width, height, position: 'relative' }}>
@@ -157,7 +173,7 @@ function Diagram({ graph, open }) {
                 <path
                   key={id + n.id}
                   fill="none"
-                  stroke={hot === id || hot === n.id ? 'var(--accent)' : 'var(--line)'}
+                  stroke={lit(id, n.id) ? 'var(--accent)' : 'var(--line)'}
                   strokeWidth="1.5"
                   markerEnd="url(#arrow)"
                   d={
@@ -172,7 +188,9 @@ function Diagram({ graph, open }) {
           <button
             key={n.id}
             className={'node ' + n.state + (related(n) ? '' : ' dim')}
-            title={n.name + ' · ' + statuses[n.state]}
+            title={n.name + ' · ' + words(n)}
+            aria-label={n.words ? n.name + '. ' + n.words : undefined}
+            data-focus={n.words ? 'node:' + n.id : undefined}
             style={{ left: (x(n) / width) * 100 + '%', top: y(n), width: (158 / width) * 100 + '%' }}
             onFocus={() => highlight(n.id)}
             onBlur={() => highlight(null)}

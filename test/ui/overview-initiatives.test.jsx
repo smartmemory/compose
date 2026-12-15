@@ -1,0 +1,350 @@
+/**
+ * overview-initiatives.test.jsx (COMP-INITIATIVE-PATHS): the Initiatives mode of Dependencies in the real host, over the
+ * reading the real loader makes from the invented world. wsFetch and the workspace context are mocked: no network.
+ */
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import React from 'react';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+
+const net = vi.hoisted(() => ({ by: {}, hold: {}, calls: [], ws: { workspace: { id: 'a', root: '/work/alpha' } } }));
+const reply = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+vi.mock('../../src/lib/wsFetch.js', () => ({
+  wsFetch: async (url) => {
+    const at = net.ws.workspace.id;
+    net.calls.push(url + ' ' + at);
+    if (url.startsWith('/api/efforts')) return reply(net.efforts);
+    if (url !== '/api/initiative-paths') return reply({}, 503);
+    const answer = net.by[at];
+    await net.hold[at];
+    return answer instanceof Error ? reply({ error: answer.message }, 500) : reply(answer);
+  },
+  setWorkspaceId() {}, getWorkspaceId: () => null, setAuthMode() {}, getAuthMode: () => 'local',
+}));
+vi.mock('../../src/contexts/WorkspaceContext.jsx', () => ({ useWorkspace: () => net.ws, WorkspaceProvider: ({ children }) => children }));
+
+import { loadInitiativePaths } from '../../lib/initiative-paths.js';
+import FirstScreen from '../../src/components/first/FirstScreen.jsx';
+import { resetSourceReads } from '../../src/components/first/shared/useSourceReads.js';
+import { InitiativeLinks } from '../../src/components/roadmap/InitiativeLinks.jsx';
+import { resetFleetPoller } from '../../src/lib/fleetPoller.js';
+import { resetInitiativePaths } from '../../src/overview/useInitiativePaths.js';
+import { buildWorld, incompleteWorld } from '../fixtures/initiative-paths/build-world.js';
+
+// ---- 1. Readings and the host -----------------------------------------------------------------------------------------
+let ready;
+let incomplete;
+async function readingOf(world) {
+  const home = mkdtempSync(join(tmpdir(), 'initiative-ui-'));
+  try {
+    const { env, paths } = buildWorld(home, world);
+    return JSON.parse(JSON.stringify(await loadInitiativePaths({ paths: paths(), env, log: () => {} })));
+  } finally { rmSync(home, { recursive: true, force: true }); }
+}
+beforeAll(async () => { ready = await readingOf(); incomplete = await readingOf(incompleteWorld()); }, 60_000);
+
+const none = (state, config) => ({ ...ready, state, config: { ...ready.config, ...config }, trees: [], entries: {} });
+const copy = (over = {}) => ({ ...structuredClone(ready), observedAt: new Date().toISOString(), ...over });
+const piece = (id, name, state) => ({ id, name, state, line: { text: name, cites: [] }, story: null, today: { unit: id } });
+
+beforeEach(() => {
+  resetSourceReads(); resetFleetPoller(); resetInitiativePaths();
+  Object.assign(net, { by: { a: copy() }, hold: {}, calls: [], ws: { workspace: { id: 'a', root: '/work/alpha' } } });
+  net.efforts = {
+    asOf: '2030-01-01T05:00:00Z', since: null, sources: {}, opening: { text: '', cites: [] }, waiting: [], edges: [], done: [], doneNote: '',
+    parked: [], seats: { line: '', bars: [] },
+    efforts: [{ id: 'wave:W1', kind: 'wave', name: 'Release one', state: 'held', line: { text: '', cites: [] }, vis: null, beats: [], next: null,
+      updatedAt: null, pieces: [piece('UNIT-NEXT', 'Docs flip', 'next')] }],
+  };
+});
+afterEach(cleanup);
+
+const PLAN = '/?view=first&tab=plan';
+function openAt(url) {
+  window.history.replaceState(null, '', url);
+  return render(<FirstScreen search={window.location.search} since={null} pollMs={600000} />);
+}
+const back = async () => { await act(async () => { window.history.back(); await new Promise((r) => setTimeout(r, 30)); }); };
+const forward = async () => { await act(async () => { window.history.forward(); await new Promise((r) => setTimeout(r, 30)); }); };
+const button = (name, root = screen) => root.getByRole('button', { name });
+const select = (label, text) => {
+  const el = screen.getByLabelText(label);
+  fireEvent.change(el, { target: { value: [...el.options].find((o) => o.text === text).value } });
+};
+
+// ---- 2. The mode and the URL ------------------------------------------------------------------------------------------
+describe('Initiatives: mode, links and history', () => {
+  it('a plain Dependencies link still opens the effort view, and the mode is one press away', async () => {
+    openAt(PLAN);
+    expect(await screen.findByTestId('plan-scope-picker')).toBeTruthy();
+    expect(screen.queryByTestId('initiatives')).toBeNull();
+    fireEvent.click(button('Initiatives'));
+    expect(await screen.findByTestId('initiative-targets')).toBeTruthy();
+    expect(window.location.search).toBe('?view=first&tab=plan&initiative=all');
+  });
+
+  it('changing the mode keeps the effort scope and its draft', async () => {
+    openAt(PLAN);
+    fireEvent.change(await screen.findByTestId('plan-scope-picker'), { target: { value: 'wave:W1' } });
+    const stepDrawer = async () => {
+      fireEvent.click(screen.getByTestId('overview-nav-work'));
+      fireEvent.click((await screen.findAllByTitle(/Release one/))[0]);
+      const drawer = within(await screen.findByTestId('overview-drawer'));
+      fireEvent.click(drawer.getAllByText('Docs flip')[0]);
+      return drawer;
+    };
+    const drawer = await stepDrawer();
+    fireEvent.click(await drawer.findByText('Add to draft plan'));
+    fireEvent.click(drawer.getByLabelText('Close'));
+    fireEvent.click(screen.getByTestId('overview-nav-plan'));
+    fireEvent.click(button('Initiatives'));
+    await screen.findByTestId('initiatives');
+    fireEvent.click(button('Effort'));
+    expect((await screen.findByTestId('plan-scope-picker')).value).toBe('wave:W1');
+    expect(await (await stepDrawer()).findByText('Remove from draft')).toBeTruthy();
+  });
+
+  it('initiative and target ride the URL; Back and Forward restore them, and a reload opens the same target', async () => {
+    const view = openAt(PLAN + '&initiative=HARBOUR-1');
+    expect(within(await screen.findByTestId('initiative-target')).getByRole('heading', { level: 2 }).textContent).toBe('Port open');
+    select('Target', 'Customs open');
+    expect(window.location.search).toContain('initiative=HARBOUR-1&target=CUSTOMS-1');
+    expect(screen.getByTestId('initiative-longest').textContent).toMatch(/^4 steps2 tied chains/);
+    await back();
+    expect(screen.getByTestId('initiative-longest').textContent).toMatch(/^3 steps/);
+    await forward();
+    expect(screen.getByTestId('initiative-longest').textContent).toMatch(/^4 steps/);
+    view.unmount();
+    openAt('/' + window.location.search);
+    expect(within(await screen.findByTestId('initiative-target')).getByRole('heading', { level: 2 }).textContent).toBe('Customs open');
+  });
+
+  it('leaving for another page drops the pick from the URL, and Back returns to it', async () => {
+    openAt(PLAN + '&initiative=HARBOUR-1');
+    await screen.findByTestId('initiative-target');
+    fireEvent.click(screen.getByTestId('overview-nav-work'));
+    expect(window.location.search).toBe('?view=first&tab=work');
+    await back();
+    expect(await screen.findByTestId('initiative-target')).toBeTruthy();
+  });
+
+  it('a link to a target that is not there says so, shows no other target, and offers the way back', async () => {
+    openAt(PLAN + '&initiative=HARBOUR-1&target=SUNK-1');
+    const notice = await screen.findByTestId('initiative-link-mismatch');
+    expect(notice.textContent).toContain('No target "SUNK-1" in Harbour.');
+    expect(screen.queryByTestId('initiative-target')).toBeNull();
+    fireEvent.click(within(notice).getByRole('button'));
+    expect(await screen.findByTestId('initiative-target')).toBeTruthy();
+    expect(window.location.search).not.toContain('SUNK-1');
+  });
+});
+
+// ---- 3. Answers on the page -------------------------------------------------------------------------------------------
+describe('Initiatives: the answers', () => {
+  it('every tied chain can be read in order, with the step they share and what blocks most', async () => {
+    openAt(PLAN + '&initiative=HARBOUR-1');
+    const panel = within(await screen.findByTestId('initiative-target'));
+    const chains = panel.getByTestId('initiative-every-chain').querySelectorAll('.chains > li');
+    expect([...chains].map((li) => [...li.querySelectorAll('button')].map((b) => b.textContent))).toEqual(ready.trees[0].targets[0].chains);
+    expect(panel.getByTestId('initiative-common').textContent).toBe('On every longest chain: FERRY-1');
+    expect(panel.getByTestId('initiative-blocks-most').textContent).toContain('CRANE-12 open steps wait on it');
+    expect(panel.getByText('Longest remaining chain (steps)')).toBeTruthy();
+  });
+
+  it('no seat or slot reading: none confirmed, capacity says unconfirmed, and possible groups stay a separate answer', async () => {
+    openAt(PLAN + '&initiative=all');
+    const lead = await screen.findByTestId('initiative-lead');
+    expect(lead.textContent).toContain('None confirmed to start together now');
+    expect(screen.getByTestId('initiative-capacity').textContent).toContain('Unconfirmed');
+    expect(screen.getByTestId('initiative-groups').textContent).toContain(ready.together.sets[0].join(', '));
+    expect(screen.getByTestId('initiative-groups').textContent).toContain('DOCK-1 and QUAY-1 share');
+  });
+
+  it('lanes, list and the graph give the same steps with the same four answers', async () => {
+    openAt(PLAN + '&initiative=HARBOUR-1');
+    await screen.findByTestId('initiative-lanes');
+    const rows = (id) => [...screen.getByTestId(id).querySelectorAll('[data-testid^="initiative-step-"]')].map((b) => b.getAttribute('aria-label'));
+    const lanes = rows('initiative-lanes');
+    expect(lanes.length).toBeGreaterThan(4);
+    expect(lanes.every((l) => /Dependencies: .*Files: .*People: /.test(l))).toBe(true);
+    fireEvent.click(button('List'));
+    expect(rows('initiative-list')).toEqual(lanes);
+    fireEvent.click(button('Graph'));
+    expect(rows('initiative-graph')).toEqual(lanes);
+  });
+
+  it('a cycle, a finished target and a target with no record each say so', async () => {
+    openAt(PLAN + '&initiative=loops');
+    expect((await screen.findByTestId('initiative-cycle')).textContent).toContain('Cycle detected.');
+    expect(screen.queryByTestId('initiative-longest')).toBeNull();
+    select('Target', 'Already done');
+    expect(screen.getByTestId('initiative-target').textContent).toContain('Complete. No steps remain.');
+    select('Target', 'Never filed');
+    expect(screen.getByTestId('initiative-target').textContent).toContain('NOWHERE-1 has no record');
+  });
+
+  it('records to check name the local edit, the stale record and the disputed link', async () => {
+    openAt(PLAN + '&initiative=all');
+    const text = (await screen.findByTestId('initiative-reconcile')).textContent;
+    for (const line of [...ready.localEdits, ...ready.stale]) expect(text).toContain(line);
+    expect(text).toContain('Record and plan disagree');
+  });
+});
+
+// ---- 4. The step drawer -----------------------------------------------------------------------------------------------
+describe('Initiatives: the step drawer', () => {
+  it('shows why, what it unlocks and its source; a linked step opens over it, Back and Escape return focus to the row', async () => {
+    openAt(PLAN + '&initiative=HARBOUR-1');
+    const row = await screen.findByTestId('initiative-step-CRANE-1');
+    row.focus();
+    fireEvent.click(row);
+    const drawer = within(await screen.findByTestId('overview-drawer'));
+    expect(drawer.getByTestId('initiative-step-why').textContent).toContain('Blocked');
+    expect(drawer.getByTestId('initiative-step').textContent).toContain('record alpha:docs/features/FERRY-1/feature.json depends_on');
+    fireEvent.click(drawer.getByRole('button', { name: /^FERRY-1/ }));
+    expect(drawer.getAllByRole('heading', { level: 2 }).at(-1).textContent).toBe('FERRY-1');
+    fireEvent.click(drawer.getByRole('button', { name: 'Back' }));
+    expect(drawer.getAllByRole('heading', { level: 2 }).at(-1).textContent).toBe('Crane');
+    fireEvent(screen.getByTestId('overview-drawer'), new Event('cancel', { cancelable: true }));
+    expect(screen.queryByTestId('overview-drawer')).toBeNull();
+    expect(document.activeElement).toBe(screen.getByTestId('initiative-step-CRANE-1'));
+    expect(window.location.search).not.toContain('step=');
+  });
+
+  it('a local edit is named beside the committed status that is used', async () => {
+    openAt(PLAN + '&initiative=HARBOUR-1&step=LAMP-1');
+    fireEvent.click(await screen.findByTestId('initiative-step-LAMP-1'));
+    expect((await screen.findByTestId('initiative-step-record')).textContent).toContain('Committed COMPLETE');
+    expect(screen.getByTestId('initiative-step-local').textContent).toContain('status PLANNED');
+  });
+
+  it('a link to a step that no target waits on opens its initiative with that step in focus', async () => {
+    openAt(PLAN + '&initiative=HARBOUR-1&step=QUAY-1');
+    const row = await screen.findByTestId('initiative-step-QUAY-1');
+    expect(document.activeElement).toBe(row);
+    expect(row.getAttribute('aria-current')).toBe('true');
+    expect(screen.getByTestId('initiative-targets')).toBeTruthy();
+  });
+});
+
+// ---- 5. What could not be read ----------------------------------------------------------------------------------------
+describe('Initiatives: readings that are missing, old or partial', () => {
+  it('no config, an invalid config and an empty one are three different answers', async () => {
+    for (const [doc, id, text] of [
+      [none('unconfigured', { setup: 'Add a file.' }), 'initiatives-unconfigured', 'Add a file.'],
+      [none('invalid', { error: 'trees is not a list' }), 'initiatives-invalid', 'trees is not a list'],
+      [none('empty', {}), 'initiatives-empty', 'lists no initiatives'],
+    ]) {
+      resetInitiativePaths(); net.by.a = doc;
+      openAt(PLAN + '&initiative=all');
+      expect((await screen.findByTestId(id)).textContent).toContain(text);
+      cleanup();
+    }
+  });
+
+  it('a failed refresh keeps the last reading with its time, makes no start claim, and Retry recovers', async () => {
+    openAt(PLAN + '&initiative=HARBOUR-1');
+    await screen.findByTestId('initiative-target');
+    net.by.a = new Error('boom');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    fireEvent.click(screen.getByRole('button', { name: /Refresh/ }));
+    const notice = await screen.findByTestId('initiatives-stale');
+    expect(notice.textContent).toContain('boom');
+    expect(warn.mock.calls.flat().join()).toContain('WARNING the initiative reading failed');
+    warn.mockRestore();
+    expect(screen.getByTestId('initiative-lead').textContent).toContain('Reading out of date');
+    expect(screen.getByTestId('initiative-step-DOCK-1').getAttribute('aria-label')).toContain('Not confirmed');
+    net.by.a = copy();
+    fireEvent.click(within(notice).getByRole('button', { name: 'Retry' }));
+    await waitFor(() => expect(screen.queryByTestId('initiatives-stale')).toBeNull());
+  });
+
+  it('a first read that fails is an error with Retry, and an incomplete one names what is missing', async () => {
+    net.by.a = new Error('down');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    openAt(PLAN + '&initiative=all');
+    expect((await screen.findByTestId('initiatives-unavailable')).textContent).toContain('down');
+    warn.mockRestore();
+    net.by.a = { ...structuredClone(incomplete), observedAt: new Date().toISOString() };
+    fireEvent.click(within(screen.getByTestId('initiatives-unavailable')).getByRole('button', { name: 'Retry' }));
+    expect(await screen.findByTestId('initiatives-incomplete')).toBeTruthy();
+    expect(screen.getByTestId('initiative-warnings').textContent).toContain('origin/never-pushed');
+  });
+
+  it('A, then B, then A: a late answer for a workspace that was left is never shown', async () => {
+    let release;
+    net.hold.a = new Promise((r) => { release = r; });
+    net.by.b = none('unconfigured', { setup: 'B has none.' });
+    const view = openAt(PLAN + '&initiative=all');
+    const to = (id) => {
+      net.ws = { workspace: { id, root: '/work/' + id } };
+      view.rerender(<FirstScreen search={window.location.search} since={null} pollMs={600000} />);
+    };
+    to('b');
+    expect((await screen.findByTestId('initiatives-unconfigured')).textContent).toContain('B has none.');
+    await act(async () => { release(); await new Promise((r) => setTimeout(r, 20)); });
+    expect(screen.getByTestId('initiatives-unconfigured')).toBeTruthy();
+    expect(screen.queryByTestId('initiative-lead')).toBeNull();
+    to('a');
+    expect(await screen.findByTestId('initiative-lead')).toBeTruthy();
+    expect(screen.queryByTestId('initiatives-unconfigured')).toBeNull();
+  });
+});
+
+// ---- 6. The ways in ---------------------------------------------------------------------------------------------------
+describe('Initiatives: the home line and the Roadmap link', () => {
+  it('home has one line that opens the usual target, and Back returns focus to it', async () => {
+    openAt('/?view=first');
+    const line = await screen.findByTestId('home-initiative');
+    expect(line.textContent).toMatch(/^Port open · 3 steps · /);
+    line.focus();
+    fireEvent.click(line);
+    expect(window.location.search).toBe('?view=first&tab=plan&initiative=HARBOUR-1&target=PORT-1');
+    await screen.findByTestId('initiative-target');
+    await back();
+    expect(document.activeElement).toBe(await screen.findByTestId('home-initiative'));
+    expect(window.history.state?.ovPlace).toBeUndefined();
+  });
+
+  it('home says nothing when no initiative is set up, and a short line when the setup is broken', async () => {
+    net.by.a = none('unconfigured', { setup: 'Add a file.' });
+    openAt('/?view=first');
+    await waitFor(() => expect(net.calls.some((c) => c.startsWith('/api/initiative-paths'))).toBe(true));
+    await screen.findByTestId('overview-nav-plan');
+    expect(screen.queryByTestId('home-initiative')).toBeNull();
+    cleanup(); resetInitiativePaths();
+    net.by.a = none('invalid', { error: 'bad' });
+    openAt('/?view=first');
+    expect((await screen.findByTestId('home-initiative')).textContent).toContain('Initiative setup needs attention');
+  });
+
+  it('a Roadmap feature opens in each initiative that holds it, in one history step', async () => {
+    window.history.pushState(null, '', '/?view=roadmap-map&node=feature:DOCK-1&open=block:1');
+    const before = window.history.length;
+    render(<InitiativeLinks id="DOCK-1" />);
+    const links = within(await screen.findByTestId('feature-initiatives')).getAllByRole('button');
+    expect(links.map((b) => b.textContent)).toEqual(['Show in Dependencies: Harbour', 'Show in Dependencies: Loops']);
+    links[0].focus();
+    fireEvent.click(links[0]);
+    expect(window.location.search).toBe('?view=first&tab=plan&initiative=HARBOUR-1&target=PORT-1&step=DOCK-1');
+    expect(window.history.length).toBe(before + 1);
+    cleanup();
+    await back();
+    render(<InitiativeLinks id="DOCK-1" />);
+    await waitFor(() => expect(document.activeElement?.textContent).toBe('Show in Dependencies: Harbour'));
+  });
+
+  it('a feature in no initiative has no link, and a failed reading is a line', async () => {
+    const view = render(<InitiativeLinks id="NOT-IN-ONE-1" />);
+    await waitFor(() => expect(net.calls.length).toBe(1));
+    expect(view.container.textContent).toBe('');
+    cleanup(); resetInitiativePaths();
+    net.by.a = new Error('down');
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    render(<InitiativeLinks id="DOCK-1" />);
+    expect(await screen.findByTestId('feature-initiatives-failed')).toBeTruthy();
+    warn.mockRestore();
+  });
+});

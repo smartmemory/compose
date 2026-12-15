@@ -33,6 +33,9 @@ describe('url-state helpers', () => {
     { name: 'foreign params pass through', state: { view: 'usage' }, search: '?popout=1', url: '?popout=1&view=usage' },
     { name: 'hash written on Day', state: { view: 'day', ribbonHash: H }, search: '', url: `?view=day${H}` },
     { name: 'hash dropped off Day', state: { view: 'process', ribbonHash: H }, search: '?view=day', url: '?view=process' },
+    // COMP-INITIATIVE-PATHS: the initiative pick belongs to the Overview, kept by a same-view write and dropped with the view.
+    { name: 'initiative pick kept on the Overview', state: { view: 'first' }, search: '?view=first&tab=plan&initiative=x&target=T-1&step=S-1', url: '?view=first&tab=plan&initiative=x&target=T-1&step=S-1' },
+    { name: 'initiative pick dropped off the Overview', state: { view: 'process' }, search: '?view=first&tab=plan&initiative=x&target=T-1&step=S-1', url: '?view=process' },
   ];
   it.each(builds)('build: $name', (r) => {
     expect(buildUrl(r.state, r.search)).toBe(r.url);
