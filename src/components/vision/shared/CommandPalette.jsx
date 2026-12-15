@@ -33,6 +33,7 @@ import { LIFECYCLE_PHASE_LABELS, GATE_STEP_LABELS, gateLabel } from '../constant
 import StatusBadge from './StatusBadge.jsx';
 import { useRoadmapFind, LEVEL_WORD, pathLine } from '@/lib/roadmapFind.js';
 import { subscribeUnitIndex } from '@/lib/useUnitIndex.js';
+import { subscribeOverviewWork, matchWork } from '../../../overview/searchBridge.js';
 
 // COMP-USABILITY-S3 (defaults by usab-s3-opus, not owner-set): rows per new section.
 const ROADMAP_CAP = 6;
@@ -54,7 +55,7 @@ export function matchUnits(units, q, cap = UNITS_CAP) {
   return all.map((u, i) => [u, i]).sort(([a, i], [b, j]) => rank(a) - rank(b) || i - j).slice(0, cap).map(([u]) => u);
 }
 
-export default function CommandPalette({ open, onClose, onSelectItem, onSelectGate, onSelectSession, onSelectRoadmapNode, onSelectUnit, backTo = null, onBackTo, onOverview }) {
+export default function CommandPalette({ open, onClose, onSelectItem, onSelectGate, onSelectSession, onSelectRoadmapNode, onSelectUnit, backTo = null, onBackTo, onOverview, onSelectWork }) {
   const { items, gates, sessions } = useVisionStore(useShallow(s => ({ items: s.items, gates: s.gates, sessions: s.sessions })));
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -62,10 +63,26 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
   const find = useRoadmapFind(query, { limit: ROADMAP_CAP, enabled: open });
   const [unitIndex, setUnitIndex] = useState(null);
   useEffect(() => (open ? subscribeUnitIndex(setUnitIndex) : undefined), [open]);
+  // COMP-OVERVIEW-1 (plan section 3): the Overview's efforts and steps, published by its host while it is mounted.
+  const [work, setWork] = useState(null);
+  useEffect(() => (open ? subscribeOverviewWork(setWork) : undefined), [open]);
+  // COMP-OVERVIEW-1: closing (Escape, a click outside, a pick) returns focus to whatever opened the palette.
+  const openerRef = useRef(null);
 
   // Reset on open
   useEffect(() => {
-    if (open) {
+    if (!open) {
+      const el = openerRef.current;
+      openerRef.current = null;
+      if (el && el.isConnected && typeof el.focus === 'function') setTimeout(() => {
+        // a pick that moved focus on purpose (a drawer opening) keeps it; only focus left on nothing goes back
+        const at = document.activeElement;
+        if (el.isConnected && (!at || at === document.body)) el.focus();
+      }, 0);
+      return;
+    }
+    {
+      openerRef.current = typeof document !== 'undefined' ? document.activeElement : null;
       setQuery('');
       setCursor(0);
       setTimeout(() => inputRef.current?.focus(), 0);
@@ -106,6 +123,9 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
 
     const q = query.toLowerCase();
     const matchedOverview = overviewRows.filter((o) => o.label.toLowerCase().includes(q));
+    const matchedWork = onSelectWork ? matchWork(work, query).map((w) => ({
+      type: 'work', id: `work:${w.effort}:${w.step ?? ''}`, label: w.label, sub: w.sub, status: null, work: w,
+    })) : [];
 
     // Items: match title, featureCode, description — cap 5
     const matchedItems = items
@@ -179,6 +199,8 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
 
     return [
       ...matchedOverview,
+      ...(matchedWork.length ? [{ type: 'section', label: 'Work' }] : []),
+      ...matchedWork,
       ...(matchedItems.length ? [{ type: 'section', label: 'Items' }] : []),
       ...matchedItems,
       ...(matchedGates.length ? [{ type: 'section', label: 'Gates' }] : []),
@@ -191,7 +213,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
       ...(matchedUnits.length ? [{ type: 'section', label: 'Units' }] : []),
       ...matchedUnits,
     ];
-  }, [open, query, items, gates, sessions, backTo, find, unitIndex, onOverview]);
+  }, [open, query, items, gates, sessions, backTo, find, unitIndex, onOverview, work, onSelectWork]);
 
   // Selectable results (filter out section headers)
   const selectables = results.filter(r => r.type !== 'section');
@@ -207,7 +229,8 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
     else if (result.type === 'overview') onOverview?.(result.tab);
     else if (result.type === 'roadmap') onSelectRoadmapNode?.(result.match);
     else if (result.type === 'unit') onSelectUnit?.(result.unitId);
-  }, [onSelectGate, onSelectItem, onSelectSession, onBackTo, onOverview, onClose, onSelectRoadmapNode, onSelectUnit]);
+    else if (result.type === 'work') onSelectWork?.(result.work);
+  }, [onSelectGate, onSelectItem, onSelectSession, onBackTo, onOverview, onClose, onSelectRoadmapNode, onSelectUnit, onSelectWork]);
 
   const handleKeyDown = useCallback((e) => {
     if (e.key === 'Escape') { onClose(); return; }
@@ -275,6 +298,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
             return (
               <button
                 key={result.id}
+                data-testid={result.type === 'work' ? `palette-work-${result.work.step ?? result.work.effort}` : undefined}
                 className={cn(
                   'flex w-full items-center gap-3 px-4 py-2 text-left transition-colors',
                   isActive ? 'bg-accent/10' : 'hover:bg-muted/50',
@@ -290,6 +314,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
                 {result.type === 'session' && <Activity className="h-4 w-4 text-blue-400 shrink-0" />}
                 {result.type === 'roadmap' && <MapIcon className="h-4 w-4 text-sky-400 shrink-0" />}
                 {result.type === 'unit' && <Package className="h-4 w-4 text-emerald-400 shrink-0" />}
+                {result.type === 'work' && <Activity className="h-4 w-4 text-violet-400 shrink-0" />}
 
                 {/* Text */}
                 <div className="flex-1 min-w-0">

@@ -213,12 +213,12 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
   });
   afterEach(() => { vi.restoreAllMocks(); window.history.pushState({}, '', '/'); });
 
-  it('fresh load: the first screen with the wordmark, search and All rooms, and no room tabs', async () => {
+  it('fresh load: the first screen with its one search and All rooms, and no room tabs', async () => {
     mockFetch();
     await renderApp();
     expect(await screen.findByTestId('first-screen')).toBeTruthy();
-    expect(screen.getByTestId('first-search')).toBeTruthy();
-    expect(screen.getByTestId('first-all-rooms')).toBeTruthy();
+    expect(await screen.findByTestId('overview-find')).toBeTruthy();
+    expect(screen.getByTestId('overview-nav-rooms')).toBeTruthy();
     expect(screen.queryByTestId('room-tab-day')).toBeNull();
     expect(screen.getByTestId('new-menu-trigger')).toBeTruthy();
     expect(screen.getByTestId('display-menu-trigger')).toBeTruthy();
@@ -228,7 +228,7 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     mockFetch();
     await renderApp();
     await screen.findByTestId('first-screen');
-    fireEvent.click(screen.getByTestId('first-all-rooms'));
+    fireEvent.click(screen.getByTestId('overview-nav-rooms'));
     fireEvent.click(await screen.findByTestId('all-rooms-day'));
     expect(await screen.findByTestId('day-view')).toBeTruthy();
     expect(selectedIds()).toEqual(['room-tab-day']);
@@ -236,7 +236,7 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     expect(screen.getByTestId('room-tab-settings')).toBeTruthy();
     fireEvent.click(screen.getByTestId('back-to-overview'));
     expect(await screen.findByTestId('first-screen')).toBeTruthy();
-    fireEvent.click(screen.getByTestId('first-all-rooms'));
+    fireEvent.click(screen.getByTestId('overview-nav-rooms'));
     fireEvent.click(await screen.findByTestId('all-rooms-day'));
     await screen.findByTestId('day-view');
     fireEvent.keyDown(window, { key: 'Escape' });

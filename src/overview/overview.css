@@ -579,3 +579,10 @@ body:has(.ov dialog[open]) {
   height: 100%;
   overflow-y: auto;
 }
+
+/* COMP-OVERVIEW-1 (plan section 3): the search button opens the shell's palette; its key hint sits at the end. */
+.ov .search kbd:not(.ov-plain *) {
+  margin-left: auto;
+  font-size: 11px;
+  opacity: 0.7;
+}

@@ -17,6 +17,7 @@ import { useWorkspace } from '../../contexts/WorkspaceContext.jsx';
 import { refreshFleet, useFleet } from '../../lib/fleetPoller.js';
 import { Overview } from '../../overview/Overview.jsx';
 import { model } from '../../overview/model.js';
+import { publishOverviewWork } from '../../overview/searchBridge.js';
 import '../../overview/overview.css';
 import '../../overview/details.css';
 import { readLastVisit } from '../cockpit/what/whatRules.js';
@@ -134,7 +135,7 @@ function basename(root) {
   return parts.at(-1) || null;
 }
 
-function OverviewHost({ workspaceName, onOpenRoom, onNavigate, onOpenRooms, search, pollMs, since: sinceProp }) {
+function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onOpenRooms, search, pollMs, since: sinceProp, shell }) {
   const [page, go] = useOverviewPage(search);
   const mode = useShellTheme();
   const since = useMemo(() => {
@@ -159,6 +160,10 @@ function OverviewHost({ workspaceName, onOpenRoom, onNavigate, onOpenRooms, sear
     () => (data ? model(workspaceName || 'Compose', data, fleet.data, fleet) : null),
     [data, fleet, workspaceName],
   );
+  // COMP-OVERVIEW-1 (plan section 3): the shell's one search (Cmd-K) finds this workspace's efforts and steps; the
+  // entry is taken back on unmount, so a workspace switch never leaves the old workspace's work in the search.
+  const work = view?.efforts;
+  useEffect(() => (work ? publishOverviewWork(workspaceKey, work) : undefined), [workspaceKey, work]);
   const renderPage = (p) => {
     if (p === 'review') return <WaitingOnYou waiting={data?.waiting ?? []} />;
     const Tab = VIEW_TABS[p];
@@ -167,6 +172,7 @@ function OverviewHost({ workspaceName, onOpenRoom, onNavigate, onOpenRooms, sear
   if (!view) {
     return (
       <div className={'ov ' + mode} data-testid="first-screen" data-page={page}>
+        <ShellBar shell={shell} onNavigate={onNavigate} onOpenRooms={onOpenRooms} />
         <main className="loading" role="status">
           {loading ? (
             'Reading what is being worked on…'
@@ -196,8 +202,29 @@ function OverviewHost({ workspaceName, onOpenRoom, onNavigate, onOpenRooms, sear
         renderPage={renderPage}
         onNavigate={onNavigate}
         onOpenRooms={onOpenRooms}
+        shell={shell}
       />
     </EffortsContext.Provider>
+  );
+}
+
+/** COMP-OVERVIEW-1 (plan section 3): with the cockpit header gone on the Overview, a reading that has not arrived (or
+ * failed) still keeps the one search, the project switch, the controls, All rooms and Day in reach. */
+function ShellBar({ shell, onNavigate, onOpenRooms }) {
+  if (!shell && !onNavigate && !onOpenRooms) return null;
+  return (
+    <header className="ov-shellbar" data-testid="overview-shellbar">
+      {shell?.project}
+      {shell?.onSearch && (
+        <button className="search" onClick={shell.onSearch} aria-label="Search work (Cmd-K)" data-testid="overview-find">
+          Find work <kbd>⌘K</kbd>
+        </button>
+      )}
+      {onNavigate && <button data-testid="overview-nav-day" onClick={() => onNavigate('day')}>Day</button>}
+      {onOpenRooms && <button data-testid="overview-nav-rooms" onClick={onOpenRooms}>All rooms</button>}
+      {shell?.status}
+      {shell?.controls}
+    </header>
   );
 }
 
@@ -209,11 +236,13 @@ export default function FirstScreen({
   search = typeof window !== 'undefined' ? window.location.search : '',
   pollMs,
   since,
+  shell = null,
 }) {
   const { workspace } = useWorkspace();
   return (
     <OverviewHost
       key={workspace?.id ?? 'none'}
+      workspaceKey={workspace?.id ?? 'none'}
       workspaceName={basename(workspace?.root)}
       onOpenRoom={onOpenRoom}
       onNavigate={onNavigate}
@@ -221,6 +250,7 @@ export default function FirstScreen({
       search={search}
       pollMs={pollMs}
       since={since}
+      shell={shell}
     />
   );
 }

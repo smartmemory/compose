@@ -28,7 +28,8 @@ import { Attention, Efforts, EffortDetail, Detail } from './Work.jsx';
 import { Capacity, Queue } from './Capacity.jsx';
 import { PathView } from './Paths.jsx';
 import { AreaRail } from './Links.jsx';
-import { matches, stamp } from './model.js';
+import { stamp } from './model.js';
+import { OVERVIEW_OPEN_EVENT, takeOverviewOpen } from './searchBridge.js';
 
 const ICONS = {
   home: LayoutGrid,
@@ -54,7 +55,7 @@ export const VIEW_PAGES = ['briefing', 'map', 'storylines'];
  * @param onNavigate (viewKey) => void, the shell's view change (Day)
  * @param onOpenRooms () => void, the shell's All rooms sheet
  */
-export function Overview({ data, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms }) {
+export function Overview({ data, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null }) {
   const [stack, setStack] = useState([]);
   const [state, setState] = useState('all');
   const [focus, choose] = useState('');
@@ -83,6 +84,28 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
     setState(value);
     go('work');
   };
+  // COMP-OVERVIEW-1 (plan section 3): a pick in the shell's search opens that effort or step here (asked before the
+  // mount, it is taken once on mount). Closing returns focus to the search button.
+  useEffect(() => {
+    const reveal = (t) => {
+      if (!t) return;
+      const e = data.efforts.find((x) => x.id === t.effort);
+      const p = e && t.step ? e.pieces.find((x) => x.id === t.step) : null;
+      if (!e || (t.step && !p)) {
+        console.warn('[overview] search pick not in this reading, nothing opened:', t.step || t.effort);
+        return;
+      }
+      const opener = root.current?.querySelector('[data-testid="overview-find"]') ?? null;
+      setStack([{ ...(p ? { kind: 'Step', p, e } : { kind: 'Effort', e }), back: { opener, scroll: 0 } }]);
+    };
+    reveal(takeOverviewOpen());
+    const on = (ev) => {
+      takeOverviewOpen();
+      reveal(ev.detail);
+    };
+    window.addEventListener(OVERVIEW_OPEN_EVENT, on);
+    return () => window.removeEventListener(OVERVIEW_OPEN_EVENT, on);
+  }, [data.efforts]);
   const toggle = (id) => setPlan((ids) => (ids.includes(id) ? ids.filter((x) => x !== id) : [...ids, id]));
   const props = {
     page,
@@ -104,6 +127,7 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
     renderPage,
     onNavigate,
     onOpenRooms,
+    shell,
     closeDrawer: () => setStack([]),
   };
   return (
@@ -193,18 +217,21 @@ function Navigation({ page, go, data, show, filter, plan, area, pick, onNavigate
   );
 }
 
-function Header({ data, refresh, busy, show }) {
+function Header({ data, refresh, busy, show, shell }) {
   return (
     <header>
       <button className="menu" aria-label="Navigation" onClick={() => show({ kind: 'Navigation' })}>
         <Menu />
       </button>
-      <strong>{data.workspace}</strong>
+      {shell?.project ?? <strong>{data.workspace}</strong>}
       <ChevronRight className="sep" />
-      <button className="search" onClick={() => show({ kind: 'Search' })} aria-label="Search work" data-testid="overview-find">
-        <Search />
-        <span>Find work</span>
-      </button>
+      {shell?.onSearch && (
+        <button className="search" onClick={shell.onSearch} aria-label="Search work (Cmd-K)" data-testid="overview-find">
+          <Search />
+          <span>Find work</span>
+          <kbd>⌘K</kbd>
+        </button>
+      )}
       <span className="stamp" title={stamp(data.asOf)}>
         <Clock />
         Read · {stamp(data.asOf)}
@@ -214,6 +241,8 @@ function Header({ data, refresh, busy, show }) {
           <RefreshCw className={busy ? 'spin' : ''} />
         </button>
       )}
+      {shell?.status}
+      {shell?.controls}
     </header>
   );
 }
@@ -315,7 +344,6 @@ function Drawer(props) {
         {stack.map((l, i) => (
           <div key={i} hidden={i !== stack.length - 1}>
             {l.kind === 'Navigation' && <Navigation {...props} />}
-            {l.kind === 'Search' && <Find {...props} />}
             {l.kind === 'Step' && <Detail {...props} {...l} />}
             {l.kind === 'Effort' && (
               <EffortDetail
@@ -357,37 +385,3 @@ function About() {
   );
 }
 
-function Find({ data, open }) {
-  const [q, search] = useState('');
-  const hits = data.efforts.flatMap((e) => [
-    ...(matches(q, e.id, e.name) ? [{ e }] : []),
-    ...(q.trim()
-      ? e.pieces.filter((p) => matches(q, p.id, p.name, p.unit, p.text)).map((p) => ({ p, e }))
-      : []),
-  ]);
-  return (
-    <>
-      <label className="field">
-        <Search />
-        <input
-          autoFocus
-          value={q}
-          onChange={(e) => search(e.target.value)}
-          placeholder="Search efforts, step names and IDs"
-          aria-label="Search terms"
-        />
-      </label>
-      <p className="muted">
-        {hits.length
-          ? hits.length + ' matches' + (hits.length > 50 ? ' · showing first 50' : '')
-          : 'No match. Try a shorter name or ID.'}
-      </p>
-      {hits.slice(0, 50).map(({ e, p }) => (
-        <button className="result" key={e.id + (p?.id || '')} onClick={() => (p ? open(p, e) : open(e))}>
-          {p?.name || e.name}
-          <small>{p?.unit || p?.id || e.id}</small>
-        </button>
-      ))}
-    </>
-  );
-}

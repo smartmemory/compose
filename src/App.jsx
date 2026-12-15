@@ -7,6 +7,7 @@ import ProjectSwitchPopover from './components/ProjectSwitchPopover.jsx';
 import ViewTabs, { ViewSubTabs, ProjectSubTabs, RoomBreadcrumb, RoomPaneSwitcher } from './components/cockpit/ViewTabs.jsx';
 import DayView from './components/ribbon/DayView.jsx';
 import FirstScreen, { requestOverviewPage } from './components/first/FirstScreen.jsx';
+import { requestOverviewOpen } from './overview/searchBridge.js';
 import AllRooms from './components/first/AllRooms.jsx';
 import { parseHash as parseRibbonHash, isRibbonHash } from './components/ribbon/rangeLogic.js';
 import { parseUrl, buildUrl, sameUrlState } from '../lib/url-state.js';
@@ -283,6 +284,8 @@ function CockpitView({
   agentErrors, onStopAgent, untriagedIdeas, cadenceAvailable, onJumpToGate, onNavigate, onOpenFleet, onOpenRoom,
   // COMP-OVERVIEW-1: the Overview's "All rooms" opens the shell's sheet
   onOpenAllRooms,
+  // COMP-OVERVIEW-1 (plan section 3): the shell slots the Overview's header carries (search, project, alerts, controls)
+  overviewShell,
   // COMP-AUDIT-17: view keys reachable by clicks (Settings default-view picker)
   reachableViewKeys,
   // COMP-COCKPIT-PROJECT-MODEL-1: the open project graph ({project, lane} | null) and the project model
@@ -296,7 +299,7 @@ function CockpitView({
       return <DayView onOpenFleet={onOpenFleet} onNavigate={onNavigate} active />;
     case 'first':
       // COMP-OVERVIEW-1: the Overview, the one home. `onOpenRoom` is the day-chart jump of the unfold's fourth layer.
-      return <FirstScreen onOpenRoom={onOpenRoom} onNavigate={onNavigate} onOpenRooms={onOpenAllRooms} />;
+      return <FirstScreen onOpenRoom={onOpenRoom} onNavigate={onNavigate} onOpenRooms={onOpenAllRooms} shell={overviewShell} />;
     case 'dashboard':
       return (
         <div className="flex h-full min-h-0 flex-col overflow-auto">
@@ -1419,6 +1422,38 @@ function AppInner() {
     if (contextSelection?.external && !(activeView === 'graph' && projectFocus?.project)) setContextSelection(null);
   }, [activeView, projectFocus?.project, contextSelection?.external]);
 
+  // COMP-OVERVIEW-1 (plan section 3): on the Overview there is one shell. The cockpit header, its sub-rows and the
+  // left sidebar step aside; the Overview's own header carries the project switch, the one search (this palette), the
+  // alerts and the Launch / New / Display controls, and its rail carries All rooms and Day.
+  const onFirst = activeView === 'first';
+  const headerControls = (
+    <HeaderControls
+      connected={connected}
+      activeBuild={activeBuild}
+      launchOpen={launchOpen}
+      onLaunchOpenChange={setLaunchOpen}
+      onNewFeature={() => setNewFeatureOpen(true)}
+      onNewItem={() => setCreateOpen(true)}
+      display={{
+        isDark,
+        onToggleTheme: toggleTheme,
+        fontSize,
+        minFontSize: MIN_FONT_SIZE,
+        maxFontSize: MAX_FONT_SIZE,
+        defaultFontSize: DEFAULT_FONT_SIZE,
+        onChangeFont: changeFontSize,
+        onResetFont: resetFontSize,
+        onPairDevice: () => setPairDeviceOpen(true),
+      }}
+    />
+  );
+  const overviewShell = {
+    onSearch: () => setPaletteOpen((v) => !v),
+    project: <ProjectSwitchPopover brand={false} projectName={projectName} projectRoot={projectRoot} onSwitch={handleProjectSwitch} />,
+    status: <><AgentStatusPill /><NotifyChip onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={false} /></>,
+    controls: headerControls,
+  };
+
   // ── Render ──────────────────────────────────────────────────────────────
   return (
     <NavigationContext.Provider value={navigationValue}>
@@ -1431,6 +1466,7 @@ function AppInner() {
         {/* HEADER                                                            */}
         {/* ================================================================ */}
         <PanelErrorBoundary zone="header">
+        {!onFirst && (
         <header
           className="h-9 flex items-center px-3 gap-3 shrink-0 justify-between"
           style={{ borderBottom: '1px solid hsl(var(--border))' }}
@@ -1440,13 +1476,6 @@ function AppInner() {
             Compose
           </span>
 
-          {/* COMP-TABS-ROOMS-1: on the first screen the bar is the wordmark, search, "All rooms" and the New / Display menus; inside a room, a way back to Overview */}
-          {activeView === 'first' && (
-            <div className="flex-1 min-w-0 h-full flex items-center gap-2" data-testid="first-bar">
-              <button type="button" data-testid="first-search" className="rounded border border-border px-2 py-0.5 text-[12px] text-muted-foreground hover:text-foreground" onClick={() => setPaletteOpen(v => !v)}>Search ⌘K</button>
-              <button type="button" data-testid="first-all-rooms" className="rounded px-2 py-0.5 text-[12px] font-medium hover:bg-muted" onClick={() => setAllRoomsOpen(true)}>All rooms</button>
-            </div>
-          )}
           {activeView !== 'first' && (
             <button type="button" data-testid="back-to-overview" title="Back to the first screen (Esc)" className="shrink-0 rounded px-2 py-0.5 text-[12px] text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => handleViewChange('first')}>← Overview</button>
           )}
@@ -1471,26 +1500,9 @@ function AppInner() {
           )}
 
           {/* Controls: the inline cluster, or one ⋯ menu on a phone (COMP-COCKPIT-PHONE-HEADER-1) */}
-          <HeaderControls
-            connected={connected}
-            activeBuild={activeBuild}
-            launchOpen={launchOpen}
-            onLaunchOpenChange={setLaunchOpen}
-            onNewFeature={() => setNewFeatureOpen(true)}
-            onNewItem={() => setCreateOpen(true)}
-            display={{
-              isDark,
-              onToggleTheme: toggleTheme,
-              fontSize,
-              minFontSize: MIN_FONT_SIZE,
-              maxFontSize: MAX_FONT_SIZE,
-              defaultFontSize: DEFAULT_FONT_SIZE,
-              onChangeFont: changeFontSize,
-              onResetFont: resetFontSize,
-              onPairDevice: () => setPairDeviceOpen(true),
-            }}
-          />
+          {headerControls}
         </header>
+        )}
         {/* COMP-COCKPIT-WHAT-LINE-1: the counters chip and the agent pill sit in their own thin row under the tabs. With every
             word showing (no `2xl:inline` drop) they need ~500 px, and the tab row has ~220 px left beside its controls at 1440
             (measured 2026-10-31: in the same row the pill painted over REVIEW, FLEET, LIBRARY and the ⌘K hint). */}
@@ -1507,6 +1519,7 @@ function AppInner() {
         )}
         <SecurityBanner onOpenFleet={handleOpenFleet} />
         </PanelErrorBoundary>
+        {!onFirst && (<>
         <RoomBreadcrumb activeView={activeView} availability={availability} projectName={projectName} lastByRoom={lastByRoom.current} onViewChange={handleViewChange} />
         <ProjectSubTabs
           activeView={activeView}
@@ -1516,6 +1529,7 @@ function AppInner() {
           selector={<ProjectSwitchPopover brand={false} projectName={projectName} projectRoot={projectRoot} onSwitch={handleProjectSwitch} />}
         />
         <ViewSubTabs activeView={activeView} availability={availability} onViewChange={handleViewChange} />
+        </>)}
 
         {/* ================================================================ */}
         {/* WORKSPACE                                                         */}
@@ -1525,7 +1539,8 @@ function AppInner() {
           {/* Normal horizontal layout — hidden when agent bar maximized */}
             <div className="flex-1 min-h-0 flex overflow-hidden">
 
-              {/* Sidebar toggle + AttentionQueueSidebar */}
+              {/* Sidebar toggle + AttentionQueueSidebar (not on the Overview, whose rail is the one navigation) */}
+              {!onFirst && (
               <PanelErrorBoundary zone="sidebar">
               <div className="flex h-full shrink-0" style={{ borderRight: '1px solid hsl(var(--border))' }}>
                 <button
@@ -1607,6 +1622,7 @@ function AppInner() {
                 )}
               </div>
               </PanelErrorBoundary>
+              )}
 
               {/* Main content area */}
               <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
@@ -1618,7 +1634,7 @@ function AppInner() {
                 />
                 {/* COMP-UI-DROP-FIRST-1 item 3 (audit #27): the decision timeline strip is gone; it was never given events, so it never drew. */}
                 <div className="relative flex-1 min-h-0 flex flex-col">
-                  <RoomPaneSwitcher activeView={activeView} availability={availability} onViewChange={handleViewChange} />
+                  {!onFirst && <RoomPaneSwitcher activeView={activeView} availability={availability} onViewChange={handleViewChange} />}
                   <PanelErrorBoundary>
                     {projectsMode === 'project' && noProjectLane ? <NoComposeProject lane={noProjectLane} /> : (
                     <CockpitView
@@ -1685,6 +1701,7 @@ function AppInner() {
                       onOpenFleet={handleOpenFleet}
                       onOpenRoom={openRoom}
                       onOpenAllRooms={openAllRooms}
+                      overviewShell={overviewShell}
                       reachableViewKeys={reachableViews(VIEW_KEYS, availability)}
                       projectFocus={projectFocus}
                       projectModel={projectModel}
@@ -1805,6 +1822,8 @@ function AppInner() {
           onSelectUnit={(id) => { openUnit(id); setPaletteOpen(false); }}
           backTo={backTo}
           onBackTo={() => { handleViewChange(backTo.view); setPaletteOpen(false); }}
+          // COMP-OVERVIEW-1 (plan section 3): an effort or step found in the one search opens in the Overview's drawer.
+          onSelectWork={(row) => { setPaletteOpen(false); requestOverviewOpen(row); handleViewChange('first'); }}
           onOverview={(tab) => {
             setPaletteOpen(false);
             if (!tab) { setAllRoomsOpen(true); return; }

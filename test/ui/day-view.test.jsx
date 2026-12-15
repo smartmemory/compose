@@ -77,7 +77,7 @@ describe('Day front page (COMP-COCKPIT-RIBBON-TOP-1)', () => {
     await screen.findByTestId('first-screen');
     expect(screen.queryByTestId('room-breadcrumb')).toBeNull();
     // The All rooms sheet re-opens Ideas, and the breadcrumb's Day part is a way back too.
-    fireEvent.click(screen.getByTestId('first-all-rooms'));
+    fireEvent.click(screen.getByTestId('overview-nav-rooms'));
     fireEvent.click(await screen.findByTestId('all-rooms-ideas'));
     await waitFor(() => expect(screen.getByTestId('crumb-room').textContent).toBe('Ideas'));
     fireEvent.click(screen.getByTestId('crumb-day'));
