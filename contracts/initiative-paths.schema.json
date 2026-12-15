@@ -1,0 +1,1249 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "compose/contracts/initiative-paths.schema.json",
+  "title": "Initiative paths (COMP-INITIATIVE-PATHS): GET /api/initiative-paths",
+  "description": "Configured initiative trees read from the roadmap records, build plans, jobs and briefs: which entries are clear by dependency, which file scopes overlap, the longest remaining chains to each target and what blocks it. A chain length is a step count, never a time. The response makes no \"now\" claim: current capacity is judged in the page from the seat and fleet readings. A source that failed is named in warnings, never shown as empty.",
+  "_source": "Written with lib/initiative-paths.js and lib/initiative-paths-sources.js; served by server/initiative-paths-routes.js and printed by `compose initiative-paths --json`.",
+  "_roadmap": "COMP-INITIATIVE-PATHS",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "state",
+    "observedAt",
+    "title",
+    "config",
+    "sources",
+    "warnings",
+    "entries",
+    "blockers",
+    "trees",
+    "disputed",
+    "stale",
+    "localEdits",
+    "problems",
+    "unproven",
+    "notes",
+    "running",
+    "together",
+    "pairs",
+    "across",
+    "complete",
+    "parity"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "state": {
+      "enum": [
+        "ready",
+        "empty",
+        "unconfigured",
+        "invalid",
+        "unavailable"
+      ],
+      "description": "ready: at least one tree. empty: a valid config with no trees. unconfigured: no config for this workspace. invalid: the config is present and wrong. unavailable: the config could not be read."
+    },
+    "observedAt": {
+      "type": "string",
+      "description": "When this reading was made. Never a record or commit time."
+    },
+    "title": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "config": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "origin",
+        "label",
+        "modifiedAt",
+        "error",
+        "setup"
+      ],
+      "properties": {
+        "origin": {
+          "enum": [
+            "project",
+            "ops",
+            null
+          ]
+        },
+        "label": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Workspace-relative name of the config file."
+        },
+        "modifiedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The config file modification time."
+        },
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "setup": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What to add when the workspace has no config."
+        }
+      }
+    },
+    "sources": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/source"
+      }
+    },
+    "warnings": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/warning"
+      }
+    },
+    "entries": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/$defs/entry"
+      }
+    },
+    "blockers": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/blocker"
+      }
+    },
+    "trees": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/tree"
+      }
+    },
+    "disputed": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/edge"
+      }
+    },
+    "stale": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "localEdits": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "problems": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "unproven": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "from",
+          "to",
+          "why"
+        ],
+        "properties": {
+          "from": {
+            "type": "string"
+          },
+          "to": {
+            "type": "string"
+          },
+          "why": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "notes": {
+      "type": "array",
+      "items": {
+        "type": "string",
+        "description": "People lines the config states for the whole page."
+      }
+    },
+    "running": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "together": {
+      "$ref": "#/$defs/together"
+    },
+    "pairs": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/pair"
+      }
+    },
+    "across": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "a",
+          "b",
+          "links",
+          "known",
+          "of"
+        ],
+        "properties": {
+          "a": {
+            "type": "string"
+          },
+          "b": {
+            "type": "string"
+          },
+          "links": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "known": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "of": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    },
+    "complete": {
+      "type": "boolean",
+      "description": "True when every configured source, plan and job was read."
+    },
+    "parity": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The normalized comparison block (parity.version 1). Field for field the output of the ops `initiative_graph.py print --json`."
+    }
+  },
+  "$defs": {
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "refs",
+        "workingTree",
+        "records"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "refs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "ref",
+              "sha",
+              "committedAt",
+              "error"
+            ],
+            "properties": {
+              "ref": {
+                "type": "string"
+              },
+              "sha": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "committedAt": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Commit time of the ref."
+              },
+              "error": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "workingTree": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "read",
+            "error",
+            "head"
+          ],
+          "properties": {
+            "read": {
+              "type": "boolean"
+            },
+            "error": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "head": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "records": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "warning": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "source",
+        "what",
+        "lost"
+      ],
+      "properties": {
+        "source": {
+          "type": "string"
+        },
+        "what": {
+          "type": "string"
+        },
+        "lost": {
+          "type": "string",
+          "description": "What is missing because of it."
+        }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "from",
+        "to",
+        "origin"
+      ],
+      "properties": {
+        "from": {
+          "type": "string",
+          "description": "The prerequisite."
+        },
+        "to": {
+          "type": "string",
+          "description": "The dependent."
+        },
+        "origin": {
+          "type": "string",
+          "description": "Where the link is recorded."
+        }
+      }
+    },
+    "constraint": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "role",
+        "text",
+        "evidence",
+        "blocks",
+        "later",
+        "person",
+        "unavailable",
+        "observedAt"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "hold",
+            "decision",
+            "reviewer",
+            "designer",
+            "other"
+          ]
+        },
+        "role": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": "string"
+        },
+        "blocks": {
+          "type": "boolean"
+        },
+        "later": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The slice it applies to when it does not hold the start."
+        },
+        "person": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unavailable": {
+          "type": "boolean"
+        },
+        "observedAt": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Modification time of the file that states it."
+        }
+      }
+    },
+    "scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "files",
+        "source",
+        "why",
+        "reason"
+      ],
+      "properties": {
+        "files": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "why": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "enum": [
+            "known",
+            "no_brief",
+            "no_list",
+            "unqualified"
+          ]
+        }
+      }
+    },
+    "reason": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "text",
+        "source",
+        "at"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "dependency",
+            "file",
+            "people",
+            "record"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "title",
+        "trees",
+        "status",
+        "effective",
+        "state",
+        "kind",
+        "done",
+        "priority",
+        "record",
+        "local",
+        "plan",
+        "stale",
+        "waits",
+        "later",
+        "unlocks",
+        "scope",
+        "overlaps",
+        "people",
+        "job",
+        "start"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "trees": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "status": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The recorded status."
+        },
+        "effective": {
+          "type": "string",
+          "description": "The status used: the plan step state when a plan holds the entry."
+        },
+        "state": {
+          "type": "string",
+          "description": "The state words."
+        },
+        "kind": {
+          "enum": [
+            "out",
+            "conflict",
+            "running",
+            "open"
+          ]
+        },
+        "done": {
+          "type": "boolean"
+        },
+        "priority": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "record": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source",
+                "path",
+                "where",
+                "committedAt",
+                "modifiedAt"
+              ],
+              "properties": {
+                "source": {
+                  "type": "string"
+                },
+                "path": {
+                  "type": "string"
+                },
+                "where": {
+                  "type": "string"
+                },
+                "committedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "modifiedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "local": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "fields",
+                "modifiedAt"
+              ],
+              "properties": {
+                "fields": {
+                  "type": "object"
+                },
+                "modifiedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "plan": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "wave",
+                "step",
+                "state",
+                "file",
+                "running",
+                "modifiedAt"
+              ],
+              "properties": {
+                "wave": {
+                  "type": "string"
+                },
+                "step": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": "string"
+                },
+                "file": {
+                  "type": "string"
+                },
+                "running": {
+                  "type": "boolean"
+                },
+                "modifiedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "waits": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "later": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unlocks": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "scope": {
+          "$ref": "#/$defs/scope"
+        },
+        "overlaps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "code",
+              "path"
+            ],
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "people": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/constraint"
+          }
+        },
+        "job": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "job",
+                "what",
+                "state",
+                "started",
+                "modifiedAt",
+                "stillOpen"
+              ],
+              "properties": {
+                "job": {
+                  "type": "string"
+                },
+                "what": {
+                  "type": "string"
+                },
+                "state": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "started": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "modifiedAt": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "stillOpen": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "start": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "answer",
+            "reasons"
+          ],
+          "properties": {
+            "answer": {
+              "enum": [
+                "not_open",
+                "running",
+                "waiting",
+                "blocked",
+                "not_confirmed",
+                "candidate"
+              ]
+            },
+            "reasons": {
+              "type": "array",
+              "items": {
+                "$ref": "#/$defs/reason"
+              }
+            }
+          }
+        }
+      }
+    },
+    "blocker": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "dependent",
+        "evidence",
+        "holder",
+        "gate",
+        "holdsStart"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "dependent": {
+          "type": "string"
+        },
+        "evidence": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "holder": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "gate": {
+          "type": "boolean"
+        },
+        "holdsStart": {
+          "type": "boolean"
+        }
+      }
+    },
+    "top": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step",
+        "count",
+        "why"
+      ],
+      "properties": {
+        "step": {
+          "type": "string"
+        },
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "why": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "target": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "name",
+        "end",
+        "why",
+        "state",
+        "steps",
+        "chains",
+        "shape",
+        "cycles",
+        "common",
+        "blocksMost",
+        "scope",
+        "holds",
+        "stillOpen",
+        "gates",
+        "noRecord"
+      ],
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "end": {
+          "type": "string"
+        },
+        "why": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "enum": [
+            "open",
+            "complete",
+            "cycle",
+            "missing"
+          ]
+        },
+        "steps": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "chains": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "shape": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "cycles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "common": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "On every longest chain."
+          }
+        },
+        "blocksMost": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/top"
+          }
+        },
+        "scope": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "description": "Every open step the target waits on, with the target."
+          }
+        },
+        "holds": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "entry",
+              "text",
+              "evidence"
+            ],
+            "properties": {
+              "entry": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              },
+              "evidence": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "stillOpen": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "entry",
+              "text"
+            ],
+            "properties": {
+              "entry": {
+                "type": "string"
+              },
+              "text": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "gates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "noRecord": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "tree": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "key",
+        "name",
+        "note",
+        "members",
+        "edges",
+        "clear",
+        "conflicts",
+        "longest",
+        "targets",
+        "defaultTarget",
+        "end",
+        "endNote",
+        "blocksMost"
+      ],
+      "properties": {
+        "key": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "edges": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/edge"
+          }
+        },
+        "clear": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "conflicts": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "longest": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "targets": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/target"
+          }
+        },
+        "defaultTarget": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "end": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "endNote": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "blocksMost": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/top"
+          }
+        }
+      }
+    },
+    "together": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason",
+        "sets",
+        "clashes",
+        "waitingOnRunning",
+        "unknownScope",
+        "runningUnknown",
+        "candidates"
+      ],
+      "properties": {
+        "reason": {
+          "enum": [
+            null,
+            "running_scope_unknown",
+            "too_few_candidates",
+            "every_pair_shares_a_file"
+          ]
+        },
+        "sets": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "clashes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "a",
+              "b",
+              "path"
+            ],
+            "properties": {
+              "a": {
+                "type": "string"
+              },
+              "b": {
+                "type": "string"
+              },
+              "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "waitingOnRunning": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "unknownScope": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "runningUnknown": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "candidates": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "pair": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "a",
+        "b",
+        "verdict",
+        "why"
+      ],
+      "properties": {
+        "a": {
+          "type": "string"
+        },
+        "b": {
+          "type": "string"
+        },
+        "verdict": {
+          "enum": [
+            "independent",
+            "linked",
+            "no_recorded_link",
+            "not_confirmed"
+          ]
+        },
+        "why": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}
