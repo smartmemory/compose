@@ -10,7 +10,12 @@ const NO_FLEET = 'no fleet reading';
 /** One source cell ({value, error, ts, stale} as server/fleet-routes.js serves it) as a figure state. */
 function cell(source, missing) {
   if (!source) return { at: null, stale: false, error: missing };
-  return { at: source.ts ?? null, stale: Boolean(source.stale), error: source.error ?? null };
+  return { at: toMs(source.ts), stale: Boolean(source.stale), error: source.error ?? null };
+}
+
+/** The fleet route stamps its sources in epoch ms; sm_status stamps its inner sources in epoch seconds (a float). */
+function toMs(ts) {
+  return typeof ts === 'number' && ts > 0 && ts < 1e12 ? Math.round(ts * 1000) : (ts ?? null);
 }
 
 /**
