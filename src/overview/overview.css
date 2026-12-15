@@ -361,6 +361,20 @@ body:has(.ov dialog[open]) {
 .ov .effortLinks code:not(.ov-plain *) {
   font-size: 11px;
   overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+}
+/* fix r2: a link row is a follow button plus its citations, side by side in markup, never a button inside a button */
+.ov .linkRow .linkOpen:not(.ov-plain *) {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.ov .linkRow .evidence:not(.ov-plain *) {
+  max-width: 100%;
 }
 .ov .areaGroup h3:not(.ov-plain *) {
   margin: 18px 0 6px;

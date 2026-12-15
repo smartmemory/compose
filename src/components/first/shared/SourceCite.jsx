@@ -1,31 +1,84 @@
-/** SourceCite.jsx — COMP-EFFORTS-UNFOLD-1 (N8): a sentence that shows its source on hover, focus or click. No cites = plain text. */
-import { useState } from 'react';
+/**
+ * SourceCite.jsx — COMP-EFFORTS-UNFOLD-1 (N8): a sentence that shows its source on hover, focus or click. No cites = plain text.
+ * COMP-OVERVIEW-1 fix r2 (Astra Q4): the source panel stays inside the window on every width (measured after it opens
+ * and again after layout settles), wraps long paths, scrolls by keyboard when tall, and a click or tap pins it open so
+ * touch users can read and scroll it; hover alone never closes a pinned panel. A cite that drifted shows its note, and
+ * one that no source states any more says "unavailable", never a wrong line.
+ */
+import { useLayoutEffect, useRef, useState } from 'react';
 import { readCite } from './useSourceReads.js';
+
+const EDGE_PX = 8;
+
+/** Shift a panel left so its right edge stays EDGE_PX inside the window; never past the window's left edge. */
+export function clampShift(rect, viewportWidth) {
+  const over = rect.right - (viewportWidth - EDGE_PX);
+  if (over <= 0) return 0;
+  return -Math.min(over, Math.max(0, rect.left - EDGE_PX));
+}
+
+function Read({ c, r }) {
+  if (!r.ok) return <>Source {c} could not be read: {r.why}</>;
+  const d = r.data;
+  return (
+    <>
+      <span className="text-foreground whitespace-pre-wrap">{d.text}</span>
+      {d.path ? <span> ({d.path}{d.line ? ':' + d.line : ''})</span> : null}
+      {d.provenance ? <span className="block">From {d.provenance}.</span> : null}
+      {d.note ? <span className="block" data-testid="source-cite-note">Note: {d.note}.</span> : null}
+    </>
+  );
+}
 
 export default function SourceCite({ text, cites = [], className = '', as: Tag = 'span' }) {
   const [open, setOpen] = useState(false);
+  const [pinned, setPinned] = useState(false);
   const [reads, setReads] = useState(null);
+  const [shift, setShift] = useState(0);
+  const pop = useRef(null);
+  const wrap = useRef(null);
   const show = () => {
     setOpen(true);
     if (!reads) Promise.all(cites.map(async (c) => ({ c, r: await readCite(c) }))).then(setReads);
   };
+  const close = () => { setOpen(false); setPinned(false); };
+  // measure after open, after the read lands and once more after animation and layout settle
+  useLayoutEffect(() => {
+    if (!open || !pop.current || typeof window === 'undefined') return undefined;
+    const place = () => {
+      if (!pop.current) return;
+      pop.current.style.transform = '';
+      setShift(clampShift(pop.current.getBoundingClientRect(), window.innerWidth));
+    };
+    place();
+    const t = setTimeout(place, 250);
+    window.addEventListener('resize', place);
+    return () => { clearTimeout(t); window.removeEventListener('resize', place); };
+  }, [open, reads]);
   if (!cites.length) return <Tag className={className}>{text}</Tag>;
+  const inside = (el) => !!(el && wrap.current?.contains(el));
   return (
-    <Tag className={'relative ' + className} onMouseEnter={show} onMouseLeave={() => setOpen(false)}>
+    <Tag ref={wrap} className={'relative ' + className} onMouseEnter={show} onMouseLeave={() => { if (!pinned) setOpen(false); }}>
       <span
         role="button" tabIndex={0} className="cursor-help underline decoration-dotted decoration-muted-foreground/40 underline-offset-2"
-        aria-label={'Source of: ' + text} data-testid="source-cite"
-        onFocus={show} onBlur={() => setOpen(false)}
-        onClick={() => (open ? setOpen(false) : show())}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open ? setOpen(false) : show(); } }}
+        aria-label={'Source of: ' + text} aria-expanded={open} data-testid="source-cite"
+        onFocus={show} onBlur={(e) => { if (!pinned && !inside(e.relatedTarget)) setOpen(false); }}
+        onClick={() => { if (pinned) close(); else { setPinned(true); show(); } }}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (pinned) close(); else { setPinned(true); show(); } }
+          if (e.key === 'Escape') close();
+        }}
       >{text}</span>
       {open && (
-        <span role="tooltip" data-testid="source-cite-pop" className="absolute left-0 top-full z-20 mt-1 block w-max max-w-[32rem] rounded border border-border bg-background p-2 text-[11px] leading-snug text-muted-foreground shadow-lg">
+        <span
+          ref={pop} role="tooltip" tabIndex={0} data-testid="source-cite-pop"
+          onBlur={(e) => { if (!inside(e.relatedTarget)) close(); }}
+          onKeyDown={(e) => { if (e.key === 'Escape') close(); }}
+          style={shift ? { transform: 'translateX(' + shift + 'px)' } : undefined}
+          className="absolute left-0 top-full z-20 mt-1 block w-max max-w-[min(32rem,calc(100vw-1rem))] max-h-[60vh] overflow-y-auto rounded border border-border bg-background p-2 text-[11px] leading-snug text-muted-foreground shadow-lg [overflow-wrap:anywhere]"
+        >
           {reads == null ? 'Reading the source…' : reads.map(({ c, r }) => (
-            <span key={c} className="block">
-              {r.ok ? <><span className="text-foreground">{r.data.text}</span>{r.data.path ? <span> ({r.data.path}{r.data.line ? ':' + r.data.line : ''})</span> : null}</>
-                : <>Source {c} could not be read: {r.why}</>}
-            </span>
+            <span key={c} className="block"><Read c={c} r={r} /></span>
           ))}
         </span>
       )}

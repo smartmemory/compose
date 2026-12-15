@@ -3,6 +3,7 @@
 import React from 'react';
 import { Folder, LayoutGrid } from 'lucide-react';
 import { State } from './Paths.jsx';
+import SourceCite from '../components/first/shared/SourceCite.jsx';
 import { areaName, cyclic, effortGraph, linkWhy, ownerHolds, trace, unresolvedOf } from './links.js';
 
 // ---- 1. Area rail ---------------------------------------------------------------------------------------------------
@@ -51,9 +52,8 @@ export function Evidence({ edges }) {
   return (
     <small className="evidence">
       {items.map((v) => (
-        <code key={v.label + v.cite} title={v.label ?? ''}>
-          {(v.label ? v.label + ' · ' : '') + v.cite}
-        </code>
+        // fix r2 (Astra Q1, Q4): each citation opens the line that states it now, wrapped and inside the window
+        <SourceCite key={v.label + v.cite} as="code" text={(v.label ? v.label + ' · ' : '') + v.cite} cites={[v.cite]} />
       ))}
     </small>
   );
@@ -72,14 +72,16 @@ export function EffortLinks({ e, data, open }) {
     const x = effortOf(id);
     const where = x.area && x.area !== e.area ? areaName(data.areas, x.area) ?? x.area : null;
     return (
-      <button key={id} className="itemLine" data-testid={'overview-link-' + id} onClick={() => open(x)}>
-        <State state={x.state} />
-        <span>
-          {x.name}
-          {where && <small>in {where}</small>}
-          <Evidence edges={edges} />
-        </span>
-      </button>
+      <div key={id} className="itemLine linkRow">
+        <button className="linkOpen" data-testid={'overview-link-' + id} onClick={() => open(x)}>
+          <State state={x.state} />
+          <span>
+            {x.name}
+            {where && <small>in {where}</small>}
+          </span>
+        </button>
+        <Evidence edges={edges} />
+      </div>
     );
   };
   const far = (way) => trace(graph, e.id, way).filter((t) => t.depth > 1);
@@ -135,14 +137,16 @@ export function StepLinks({ p, e, data, open }) {
                 const { parent, item } = find(id);
                 const other = parent && parent.id !== e.id ? parent.name : null;
                 return item ? (
-                  <button key={id} className="itemLine" onClick={() => open(item, parent)}>
-                    <State state={item.state} />
-                    <span>
-                      {item.name}
-                      {other && <small>in {other}</small>}
-                      <Evidence edges={[x]} />
-                    </span>
-                  </button>
+                  <div key={id} className="itemLine linkRow">
+                    <button className="linkOpen" onClick={() => open(item, parent)}>
+                      <State state={item.state} />
+                      <span>
+                        {item.name}
+                        {other && <small>in {other}</small>}
+                      </span>
+                    </button>
+                    <Evidence edges={[x]} />
+                  </div>
                 ) : (
                   <p key={id}>
                     {id} <Evidence edges={[x]} />

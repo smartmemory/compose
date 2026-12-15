@@ -98,7 +98,8 @@ describe('COMP-OVERVIEW-1 work areas and links', () => {
     const pre = within(drawer).getByTestId('overview-link-feature:F-A');
     expect(pre.textContent).toMatch(/Feature A/);
     expect(pre.textContent).toMatch(/in Bug fixes/);
-    expect(pre.textContent).toMatch(/roadmap depends_on · feature:W-1/);
+    expect(pre.closest('.linkRow').textContent).toMatch(/roadmap depends_on · feature:W-1/);
+    expect(pre.querySelector('[data-testid="source-cite"]')).toBeNull(); // fix r2: no control nested in the follow button
     fireEvent.click(pre);
     await waitFor(() => expect(within(visible(drawer)).getByRole('heading', { level: 2, name: 'Feature A' })).toBeTruthy());
     expect(within(visible(drawer)).getByText('Unlocks')).toBeTruthy();

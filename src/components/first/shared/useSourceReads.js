@@ -16,7 +16,12 @@ async function cached(kind, key, url, ttl) {
   let value;
   try {
     const res = await wsFetch(url);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
+    if (!res.ok) {
+      // the server's own words (a drifted cite says "unavailable: ..."), never just a status code
+      let said = null;
+      try { said = (await res.json())?.error ?? null; } catch { said = null; }
+      throw new Error(said ? String(said).slice(0, 400) : 'HTTP ' + res.status);
+    }
     value = { ok: true, data: await res.json() };
   } catch (e) {
     const why = String(e?.message ?? e);
@@ -27,7 +32,8 @@ async function cached(kind, key, url, ttl) {
   return value;
 }
 
-export const readCite = (c) => cached('cite', c, '/api/efforts/cite?c=' + encodeURIComponent(c), Infinity);
+// a source can drift while the page is open: a cite is read again after TTL_MS, like a record
+export const readCite = (c) => cached('cite', c, '/api/efforts/cite?c=' + encodeURIComponent(c), TTL_MS);
 export const readRecord = (id) => cached('record', id, '/api/units/' + encodeURIComponent(id) + '/record', TTL_MS);
 
 /** `{loading, record, why}` for a unit id; a null id is "no unit", said in words by the caller. */
