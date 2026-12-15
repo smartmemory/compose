@@ -22,6 +22,7 @@ import { TEST_RECORDS_FILE, FEATURE_FLAGS } from '../lib/roadmap-map.js';
 import { loadScreenSources, readScreenLevel, readBlockIdeas, localSourcePath, findInTree, SORTS, MAX_QUERY } from '../lib/roadmap-screen-read.js';
 import { liveRecordsConfig, ensureLiveRecords, recordsFileId, UnsupportedRoadmapError } from '../lib/roadmap-live-records.js';
 import { RecordsWriteRefused } from '../lib/roadmap-safe-write.js';
+import { collectRecordLinks } from '../lib/roadmap-unit-links.js';
 import { checkEntryId, EntryReadError, guardedFile, roadmapLines, entryAt, planOf, wavesOf, absUnder } from '../lib/roadmap-entry-read.js';
 import { checkUnitId, waveOf, waveStepOf } from '../lib/unit-record.js';
 import { loadFeaturesDir } from '../lib/project-paths.js';
@@ -118,29 +119,8 @@ export function roadmapUnitLinks(src) {
       source_path: localSourcePath(src, rec.source),
     };
   };
-  const collect = () => {
-    const all = new Map();
-    return {
-      put(key, rec, via) { if (key) { const k = String(key); if (!all.has(k)) all.set(k, []); all.get(k).push(entryOf(rec, via)); } },
-      done() {
-        const out = {};
-        for (const [k, list] of all) {
-          const features = new Set(list.map((e) => e.feature));
-          out[k] = features.size > 1
-            ? { ...list[0], ambiguous: list.map(({ id, level, feature, source }) => ({ id, level, feature, source })) }
-            : list[0];
-        }
-        return out;
-      },
-    };
-  };
-  const units = collect();
-  const records = collect();
   const tasks = [...map.tasksOf.values()].flat();
-  for (const f of map.features) { units.put(f.id, f, 'feature'); records.put(f.id, f, 'feature'); }
-  for (const t of tasks) { units.put(t.id, t, 'task'); records.put(t.id, t, 'task'); }
-  for (const t of tasks) for (const u of t.units ?? []) units.put(u, t, 'task units');
-  return { units: units.done(), records: records.done() };
+  return collectRecordLinks(map.features, tasks, entryOf);
 }
 
 /** The configured roadmap's path relative to its workspace, for the `source` of a line read. */

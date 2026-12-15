@@ -20,6 +20,7 @@ import { homedir } from 'node:os';
 import { buildEfforts } from '../lib/efforts.js';
 import { createEffortSummarizer } from '../lib/effort-summaries.js';
 import { createSourceFileCache, readEffortsSources, resolveCite } from '../lib/efforts-sources.js';
+import { roadmapPathsOf } from '../lib/efforts-links-sources.js';
 import { resolveOwnerQueueFile } from '../lib/owner-gates.js';
 import { createSourceCache } from './fleet-routes.js';
 import { isLoopbackRequest } from './loopback-guard.js';
@@ -42,6 +43,7 @@ export function effortsPaths(env = process.env, targetRoot = getTargetRoot()) {
     stratumRoot: env.STRATUM_STATE_ROOT || join(home, '.stratum', 'ts', 'flows'),
     claimsDir: env.WAVE_CLAIMS_DIR || join(home, '.claude', 'session-state', 'wave-claims'),
     ownerQueueFile: resolveOwnerQueueFile(env),
+    ...roadmapPathsOf(targetRoot), // COMP-OVERVIEW-1: recordsFile, recordsRoot, featuresDir (read-only)
   };
 }
 

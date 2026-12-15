@@ -5,7 +5,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { cpSync, mkdtempSync, readFileSync, rmSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, unlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,7 +45,8 @@ test('the model fits contracts/efforts.schema.json', async () => {
   try {
     const { doc } = await model(s.paths, { loadSeats: async () => ({ seats: [{ label: 'seat1', five_h: { used_pct: 40 }, seven_d: { used_pct: 70 } }] }) });
     assert.ok(validate(doc), JSON.stringify(validate.errors));
-    assert.deepEqual(doc.seats, { line: 'Room left: seat1 30', bars: [{ name: 'seat1', room: 30 }] });
+    // COMP-OVERVIEW-1: both windows, labelled, and the reader's status; room (the tighter window) kept for older readers
+    assert.deepEqual(doc.seats, { line: 'Room left: seat1 5h 60% left, 7d 30% left', bars: [{ name: 'seat1', room: 30, id: 'seat1', fiveH: { left: 60, resetsAt: null }, sevenD: { left: 30, resetsAt: null }, status: 'active' }] });
   } finally { s.done(); }
 });
 
@@ -110,16 +111,22 @@ test('releasePairs keeps repo pairs only: a sha, held:<why>, and yes/no for publ
   assert.deepEqual(releasePairs('VERDICT: LOCAL-PATH steps=929 pass=929 core=19db7d063a19 pypi=no retry_fix=in').map((p) => [p.repo, p.state]), [['core', 'done'], ['pypi', 'wait']]);
 });
 
-test('rule 3: other active units group under their work-map block, named from work-map.md', async () => {
+test('rule 3 (COMP-OVERVIEW-1): a mapped unit with no recorded feature is its own effort in its work-map area', async () => {
   const s = sandbox();
   try {
     const { doc } = await model(s.paths);
-    const compose = effort(doc, 'block:5');
-    assert.equal(compose.name, 'Compose');
-    assert.deepEqual(compose.pieces.map((p) => p.id).sort(), ['COMP-PREPUSH-TOUCHED-TESTS-1', 'COMP-ROADMAP-SM-MIRROR-1']);
-    assert.equal(effort(doc, 'block:4').name, 'Maya joining Meet calls');
-    // units already in a wave are not repeated in a block
-    assert.ok(!doc.efforts.some((e) => e.kind === 'block' && e.pieces.some((p) => p.id === 'DESK-CARD-ENVELOPE-1')));
+    // No roadmap records in this sandbox: each Compose unit is its own effort in area 5, named from work-map.md.
+    for (const id of ['COMP-PREPUSH-TOUCHED-TESTS-1', 'COMP-ROADMAP-SM-MIRROR-1']) {
+      const e = effort(doc, 'unit:' + id);
+      assert.equal(e.kind, 'unit');
+      assert.equal(e.area, '5');
+      assert.deepEqual(e.pieces.map((p) => p.id), [id]);
+    }
+    assert.equal(doc.areas.find((a) => a.id === '5').name, 'Compose');
+    assert.equal(doc.areas.find((a) => a.id === '4').name, 'Maya joining Meet calls');
+    // no block is repeated as its own effort, no catch-all bucket, and a unit already in a wave is not repeated
+    assert.ok(!doc.efforts.some((e) => e.kind === 'block' || /outside the work map/.test(e.name)));
+    assert.ok(!doc.efforts.some((e) => e.kind !== 'wave' && e.pieces.some((p) => p.id === 'DESK-CARD-ENVELOPE-1')));
   } finally { s.done(); }
 });
 
@@ -296,4 +303,159 @@ test('routes: GET /api/efforts and /cite, loopback only, absent in remote mode',
     assert.equal(st.body.passesToday, 1);
     assert.equal((await get(port, '/api/efforts/summaries/status', 'evil.example:80')).status, 403);
   } finally { await app.locals.effortSummarizerFor(s.paths.targetRoot).idle(); server.close(); s.done(); }
+});
+
+// ---- COMP-OVERVIEW-1 (plan section 1): area -> effort -> step, and links between efforts ----------------------------
+const feat = (id, parent, depends_on = [], title = id + ' title') => [id, { id, level: 'feature', parent, depends_on, title, status: 'IN_PROGRESS', source: { file: 'ROADMAP.md', line: 1 } }];
+/** A synthetic source set: areas A and B, a wave in A, features in both, a stray unit, a conflict and stamps. */
+function linkedSrc(over = {}) {
+  const features = new Map([
+    feat('A-F1-1', 'A', ['B-F2-1']),                 // half of a cycle
+    feat('B-F2-1', 'B', ['A-F1-1', 'A-F1-1', 'NOPE-9', 'C-F9-1']), // repeated ref, a missing one, an outside one
+    feat('A-F3-1', 'B'),                             // the roadmap says B, the work map says A: a conflict
+    feat('C-F9-1', 'U', [], 'Out of scope feature'),
+    feat('A-W-U1', 'A'),
+  ]);
+  return {
+    now: NOW, since: null, settings: {}, sources: Object.fromEntries(['ledger', 'waves', 'stratum', 'verdicts', 'asks', 'seats', 'blocks'].map((n) => [n, { ok: true }])), ledger: [], asks: [], parked: [], seats: null,
+    blocks: { A: { units: ['A-*'] }, B: { units: ['B-*'] } }, blockNames: { A: 'Area A', B: 'Area B' },
+    mapRows: [{ key: 'A', name: 'Area A' }, { key: 'B', name: 'Area B' }, { key: 'E', name: 'Empty area' }],
+    waves: [{ id: 'A-WAVE-1', name: 'the A wave', mtimeMs: NOW, claims: null, flow: null, steps: [
+      { id: 's1', unit: 'A-W-U1', after: [], title: null }, { id: 's2', unit: 'A-W-U2', after: ['s1'], title: null }] }],
+    releases: [],
+    units: ['A-F1-1', 'B-F2-1', 'A-F3-1', 'B-LONE-1', 'Z-STRAY-1'].map((id) => ({ id, title: null, verdict: null })),
+    roadmap: { features, tasks: [] },
+    featureDeps: new Map([['B-F2-1', { deps: ['A-F1-1'], file: 'x', lineNo: 1 }]]),
+    stamps: new Map([['A-W-U2', [{ id: 'A-W-U2', blocked_on: 'A-W-U1' }, { id: 'A-W-U2', blocked_on: 'the owner signing the DPA' }]]]),
+    unitIds: ['A-F1-1', 'B-F2-1', 'A-F3-1', 'B-LONE-1', 'Z-STRAY-1', 'A-W-U1', 'A-W-U2'],
+    ...over,
+  };
+}
+const edgesOf = (doc, kind) => doc.edges.filter((e) => e.kind === kind);
+
+test('areas: work-map areas in order, a healthy empty area, then Unassigned with each reason', () => {
+  const doc = buildEfforts(linkedSrc());
+  assert.ok(validate(doc), JSON.stringify(validate.errors));
+  assert.deepEqual(doc.areas.map((a) => [a.id, a.efforts]), [['A', 2], ['B', 2], ['E', 0], ['unassigned', 2]]);
+  assert.equal(doc.areas.find((a) => a.id === 'E').cite, 'map:E');
+  assert.equal(effort(doc, 'A-WAVE-1').area, 'A');                       // explicit membership by glob
+  assert.equal(effort(doc, 'feature:A-F1-1').area, 'A');                 // recorded feature block
+  assert.equal(effort(doc, 'unit:B-LONE-1').area, 'B');                  // mapped unit, no feature: its own effort
+  assert.equal(effort(doc, 'unit:B-LONE-1').kind, 'unit');
+  const conflict = effort(doc, 'feature:A-F3-1');
+  assert.equal(conflict.area, 'unassigned');
+  assert.match(conflict.areaWhy, /roadmap places A-F3-1 in block B; the work map places A-F3-1 in block A/);
+  assert.match(effort(doc, 'unit:Z-STRAY-1').areaWhy, /no work-map block and no recorded feature/);
+  assert.equal(doc.efforts.filter((e) => e.pieces.some((p) => p.today.unit === 'Z-STRAY-1')).length, 1); // shown once
+});
+
+test('areas: an unreadable work map is null, never an empty map; every effort says why it is unplaced', () => {
+  const doc = buildEfforts(linkedSrc({ sources: { blocks: { ok: false, why: 'ENOENT' } }, mapRows: null }));
+  assert.equal(doc.areas, null);
+  assert.ok(doc.efforts.every((e) => e.area === 'unassigned' && /work map could not be read \(ENOENT\)/.test(e.areaWhy)));
+});
+
+test('a wave or release with units in two areas and no explicit membership is unassigned, both named', () => {
+  const src = linkedSrc({ waves: [{ id: 'MIX-WAVE-1', name: 'mixed', mtimeMs: NOW, claims: null, flow: null, steps: [
+    { id: 'a', unit: 'A-X-1', after: [], title: null }, { id: 'b', unit: 'B-X-1', after: [], title: null }] }] });
+  const e = effort(buildEfforts(src), 'MIX-WAVE-1');
+  assert.equal(e.area, 'unassigned');
+  assert.equal(e.areaWhy, 'its units sit in blocks A, B');
+});
+
+test('links: a linked pair in different areas, prerequisite to dependent, repeated evidence folded, nothing lost', () => {
+  const doc = buildEfforts(linkedSrc());
+  const dep = edgesOf(doc, 'depends_on').filter((e) => e.to === 'feature:B-F2-1');
+  assert.equal(dep.length, 1);                                            // record (twice) + feature.json = one edge
+  assert.equal(dep[0].from, 'feature:A-F1-1');
+  assert.deepEqual([dep[0].fromArea, dep[0].toArea], ['A', 'B']);
+  assert.deepEqual(dep[0].evidence, [{ label: 'roadmap depends_on', cite: 'feature:B-F2-1' }, { label: 'feature.json depends_on', cite: 'feature:B-F2-1' }]);
+  const keys = doc.edges.map((e) => e.from + '>' + e.to + '>' + e.kind);
+  assert.equal(new Set(keys).size, keys.length);                         // unique counts
+});
+
+test('links: a cycle keeps both edges and invents no order', () => {
+  const doc = buildEfforts(linkedSrc());
+  const pairs = edgesOf(doc, 'depends_on').map((e) => e.from + '>' + e.to).sort();
+  assert.deepEqual(pairs, ['feature:A-F1-1>feature:B-F2-1', 'feature:B-F2-1>feature:A-F1-1']);
+});
+
+test('links: a wave keeps its step order and an exact stamp reference; free text stays an explanation', () => {
+  const doc = buildEfforts(linkedSrc());
+  assert.deepEqual(edgesOf(doc, 'after').map((e) => [e.from, e.to]), [['A-WAVE-1#s1', 'A-WAVE-1#s2']]);
+  const w = edgesOf(doc, 'waits_on');
+  assert.deepEqual(w.map((e) => [e.from, e.to, e.evidence[0].cite]), [['A-WAVE-1#s1', 'A-WAVE-1#s2', 'stamp:A-W-U2']]);
+  const s2 = effort(doc, 'A-WAVE-1').pieces.find((p) => p.id === 'A-WAVE-1#s2');
+  assert.deepEqual(s2.waits, [{ text: 'the owner signing the DPA', source: 'stamp blocked_on', cite: 'stamp:A-W-U2' }]);
+  assert.ok(!doc.edges.some((e) => /DPA/.test(e.from + e.to)));
+});
+
+test('links: missing, outside and ambiguous references are named, never drawn and never guessed', () => {
+  const src = linkedSrc();
+  src.roadmap.tasks = [{ id: 'T-1', level: 'task', parent: 'A-F1-1', units: ['A-DUP-1'] }, { id: 'T-2', level: 'task', parent: 'B-F2-1', units: ['A-DUP-1'] }];
+  src.units.push({ id: 'A-DUP-1', title: null, verdict: null });
+  const doc = buildEfforts(src);
+  const of = (ref) => doc.links.filter((l) => l.ref === ref);
+  assert.deepEqual(of('NOPE-9').map((l) => [l.from, l.reason]), [['feature:B-F2-1', 'missing']]);
+  assert.deepEqual(of('C-F9-1').map((l) => [l.reason, l.title, l.status]), [['outside', 'Out of scope feature', 'IN_PROGRESS']]);
+  const dup = effort(doc, 'unit:A-DUP-1');                                // recorded under two features: not picked
+  assert.equal(dup.area, 'unassigned');
+  assert.match(dup.areaWhy, /more than one feature: A-F1-1, B-F2-1/);
+  assert.ok(validate(doc), JSON.stringify(validate.errors));
+});
+
+test('sources: roadmap records, feature.json lists and lane stamps are read, and their cites resolve', async () => {
+  const s = sandbox();
+  try {
+    const recordsFile = join(s.root, 'target', '.compose', 'data', 'roadmap-records.json');
+    writeFileSync(join(s.root, 'target', 'ROADMAP.md'), '# Roadmap\n\n### COMP-ROADMAP-SM-MIRROR-1 — mirror\n');
+    writeFileSync(recordsFile, JSON.stringify({ records: [{ id: 'COMP-ROADMAP-SM-MIRROR-1', level: 'feature', parent: '5', depends_on: ['COMP-PREPUSH-TOUCHED-TESTS-1'], title: 'Mirror', status: 'PLANNED', source: { file: 'ROADMAP.md', line: 3 } },
+      { id: 'COMP-PREPUSH-TOUCHED-TESTS-1', level: 'feature', parent: '5', depends_on: [], title: 'Prepush', status: 'PLANNED', source: { file: '../outside.md', line: 1 } }] }));
+    const featuresDir = join(s.root, 'target', 'features');
+    const fdir = join(featuresDir, 'COMP-PREPUSH-TOUCHED-TESTS-1');
+    mkdirSync(fdir, { recursive: true });
+    writeFileSync(join(fdir, 'feature.json'), '{\n  "code": "COMP-PREPUSH-TOUCHED-TESTS-1",\n  "depends_on": ["COMP-ROADMAP-SM-MIRROR-1"]\n}\n');
+    mkdirSync(join(s.paths.opsRoot, 'queues'), { recursive: true });
+    writeFileSync(join(s.paths.opsRoot, 'queues', 'lead-units.json'), '{\n  "units": {\n    "COMP-ROADMAP-SM-MIRROR-1": {\n      "blocked_on": "waits on the owner"\n    }\n  }\n}\n');
+    const paths = { ...s.paths, recordsFile, recordsRoot: join(s.root, 'target'), featuresDir };
+    const { doc } = await model(paths);
+    assert.ok(validate(doc), JSON.stringify(validate.errors));
+    assert.equal(doc.sources.roadmap.ok, true);
+    assert.equal(doc.sources.stamps.ok, true);
+    const pair = edgesOf(doc, 'depends_on').map((e) => e.from + '>' + e.to + ':' + e.evidence.map((x) => x.label).join('+')).sort();
+    assert.deepEqual(pair, ['feature:COMP-PREPUSH-TOUCHED-TESTS-1>feature:COMP-ROADMAP-SM-MIRROR-1:roadmap depends_on',
+      'feature:COMP-ROADMAP-SM-MIRROR-1>feature:COMP-PREPUSH-TOUCHED-TESTS-1:feature.json depends_on']);
+    const mirror = effort(doc, 'feature:COMP-ROADMAP-SM-MIRROR-1');
+    assert.deepEqual(mirror.pieces[0].waits, [{ text: 'waits on the owner', source: 'stamp blocked_on', cite: 'stamp:COMP-ROADMAP-SM-MIRROR-1' }]);
+    // cites: the record's roadmap line; a record whose source leaves the workspace falls back to its feature.json line
+    const r1 = resolveCite('feature:COMP-ROADMAP-SM-MIRROR-1', paths);
+    assert.deepEqual([r1.line, r1.text], [3, '### COMP-ROADMAP-SM-MIRROR-1 — mirror']);
+    const r2 = resolveCite('feature:COMP-PREPUSH-TOUCHED-TESTS-1', paths);
+    assert.deepEqual([r2.path, r2.line], [join(fdir, 'feature.json'), 3]);
+    const r3 = resolveCite('stamp:COMP-ROADMAP-SM-MIRROR-1', paths);
+    assert.equal(r3.line, 3);
+    assert.equal(resolveCite('stamp:NOPE-1', paths).status, 404);
+    assert.equal(resolveCite('feature:../etc', paths).status, 400);
+  } finally { s.done(); }
+});
+
+test('seats: retired only when the reader says so, uncertain when it says something else, windows labelled', async () => {
+  const s = sandbox();
+  try {
+    const seats = [{ id: 'max', label: 'Claude Max', status: 'missing', retired: true, retire_state: 'retired', five_h: { used_pct: 0 }, seven_d: null },
+      { id: 'seat2', label: 'seat2', status: 'ok', retired: false, retire_state: 'retiring', five_h: { used_pct: 10, resets_at: '2026-12-14T05:00:00Z' }, seven_d: { used_pct: 50 } },
+      { id: 'seat3', label: 'seat3', status: 'stale', five_h: { used_pct: 20 }, seven_d: { used_pct: 30 } },
+      { id: 'seat4', label: 'seat4', status: 'ok', retired: false, retire_state: '', five_h: { used_pct: 5 }, seven_d: { used_pct: 95 } }];
+    const { doc } = await model(s.paths, { loadSeats: async () => ({ seats }) });
+    assert.ok(validate(doc), JSON.stringify(validate.errors));
+    const by = Object.fromEntries(doc.seats.bars.map((b) => [b.id, b]));
+    assert.equal(by.max.status, 'retired');
+    assert.deepEqual([by.seat2.status, by.seat2.statusWhy], ['uncertain', 'the usage reader says retire state retiring']);
+    assert.deepEqual([by.seat3.status, by.seat3.statusWhy], ['uncertain', 'the usage reader says stale']);
+    assert.equal(by.seat4.status, 'active');
+    assert.deepEqual(by.seat2.fiveH, { left: 90, resetsAt: '2026-12-14T05:00:00Z' });
+    assert.deepEqual(by.seat4.sevenD, { left: 5, resetsAt: null });
+    assert.match(doc.seats.line, /seat4 5h 95% left, 7d 5% left/);
+    assert.match(doc.seats.line, /Retired: Claude Max$/);
+  } finally { s.done(); }
 });
