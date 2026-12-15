@@ -222,6 +222,91 @@ test('reading a bound workspace that was evicted writes nothing; the first write
   assert.ok(fs.existsSync(stateFile));
 });
 
+const MANUAL_STATE = {
+  items: [
+    { id: 'manual-1', type: 'task', title: 'made by hand', status: 'planned', files: [], slug: 'made-by-hand' },
+    { id: 'manual-2', type: 'task', title: 'also by hand', status: 'planned', files: [], slug: 'also-by-hand' },
+  ],
+  connections: [{ id: 'conn-1', fromId: 'manual-1', toId: 'manual-2', type: 'informs' }],
+  gates: [{ id: 'gate-1', status: 'resolved', outcome: 'approve' }],
+};
+
+/** Make reads of one file fail as a failing disk would, until the returned function is called. */
+function failReads(t, file) {
+  const read = fs.readFileSync;
+  const mocked = t.mock.method(fs, 'readFileSync', (target, ...rest) => {
+    if (target === file) throw Object.assign(new Error('EIO: i/o error, read'), { code: 'EIO' });
+    return read(target, ...rest);
+  });
+  return () => mocked.mock.restore();
+}
+
+function assertManualStateAndSeed(stateFile) {
+  const state = JSON.parse(fs.readFileSync(stateFile));
+  assert.deepEqual(state.items.filter(item => item.id.startsWith('manual-')).map(item => item.id), ['manual-1', 'manual-2']);
+  assert.deepEqual(state.connections, MANUAL_STATE.connections);
+  assert.deepEqual(state.gates.map(gate => gate.id), ['gate-1']);
+  assert.ok(state.items.some(item => item.lifecycle?.featureCode === 'SEED-1'), 'seeding ran after the successful load');
+}
+
+for (const fault of ['read error', 'truncated file']) {
+  test(`a ${fault} while a read-only workspace is opened for writing loses nothing, and a retry works`, { timeout: 30000 }, async t => {
+    const dir = tempDir(t, 'id-promote');
+    const [a, b, c] = ['a', 'b', 'c'].map(name => makeWorkspace(path.join(dir, name), `promote-${name}`));
+    const { runtime, url } = await startRuntime(t, { maxWorkspaces: 2 });
+    for (const root of [a, b, c]) runtime.switch(root);
+    const stateFile = path.join(a, '.compose/data/vision-state.json');
+    write(stateFile, MANUAL_STATE);
+    assert.equal((await call(url, '/api/vision/items', { id: 'promote-a' })).status, 200);
+    const context = runtime.get(a);
+    assert.equal(context.readOnly, true);
+
+    const good = fs.readFileSync(stateFile);
+    if (fault === 'truncated file') fs.writeFileSync(stateFile, good.subarray(0, good.length - 20));
+    const before = snapshot(a);
+    const repair = fault === 'read error' ? failReads(t, stateFile) : () => fs.writeFileSync(stateFile, good);
+    const patch = { method: 'PATCH', body: { ui: { theme: 'dark' } }, id: 'promote-a' };
+    const refused = await call(url, '/api/settings', patch);
+    assert.equal(refused.status, 500);
+    assert.equal(refused.body.code, 'VisionStateUnreadable');
+    assert.throws(() => runtime.switch(a), { code: 'VisionStateUnreadable' });
+    assert.equal(runtime.active, runtime.get(c), 'a failed switch leaves the active workspace alone');
+    assert.equal(context.readOnly, true);
+    assert.equal(context.store.readOnly, true);
+    assert.deepEqual([...context.store.items.keys()], ['manual-1', 'manual-2'], 'the loaded state is kept, without seeds');
+    assert.deepEqual([context.store.connections.size, context.store.gates.size], [1, 1]);
+    if (fault === 'read error') repair();
+    assert.deepEqual(snapshot(a), before, 'the failed promotion wrote something');
+    if (fault === 'truncated file') repair();
+
+    assert.equal((await call(url, '/api/settings', patch)).status, 200);
+    assert.equal(context.readOnly, false);
+    assertManualStateAndSeed(stateFile);
+  });
+}
+
+test('a workspace whose saved state cannot be read is not opened, so nothing is seeded over it', { timeout: 30000 }, async t => {
+  const dir = tempDir(t, 'id-unreadable');
+  const [a, b] = ['a', 'b'].map(name => makeWorkspace(path.join(dir, name), `unreadable-${name}`));
+  const { runtime, url } = await startRuntime(t);
+  runtime.switch(b);
+  runtime.bind(a);
+  const stateFile = path.join(a, '.compose/data/vision-state.json');
+  write(stateFile, MANUAL_STATE);
+  const before = snapshot(a);
+  const repair = failReads(t, stateFile);
+  assert.throws(() => runtime.switch(a), { code: 'VisionStateUnreadable' });
+  for (const [method, body] of [['GET'], ['PATCH', { ui: { theme: 'dark' } }]]) {
+    const response = await call(url, '/api/settings', { method, body, id: 'unreadable-a' });
+    assert.equal(response.status, 500, method);
+    assert.equal(response.body.code, 'VisionStateUnreadable');
+  }
+  repair();
+  assert.deepEqual(snapshot(a), before);
+  runtime.switch(a);
+  assertManualStateAndSeed(stateFile);
+});
+
 test('a bound link that is re-pointed does not carry its binding to the new directory', { timeout: 30000 }, async t => {
   const dir = tempDir(t, 'id-link');
   const first = makeWorkspace(path.join(dir, 'first'), 'link-id'), second = makeWorkspace(path.join(dir, 'second'), 'link-id');

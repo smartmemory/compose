@@ -20,6 +20,9 @@ import { VisionStore } from '../../server/vision-store.js';
 import { resolvePort } from '../../lib/resolve-port.js';
 import { probeServer } from '../../lib/server-probe.js';
 
+/** Port 1 is never a Compose server. Without it VisionWriter posts these fixtures to whatever server runs on the default port. */
+const CLOSED_PORT = 1;
+
 describe('STRAT-COMP-4 Integration', () => {
   let tmpDir;
 
@@ -38,7 +41,7 @@ describe('STRAT-COMP-4 Integration', () => {
   describe('featureCode round-trip', () => {
     it('CLI-created item is findable by server getItemByFeatureCode', async () => {
       const dataDir = fs.mkdtempSync(path.join(tmpDir, 'fc-'));
-      const writer = new VisionWriter(dataDir);
+      const writer = new VisionWriter(dataDir, { port: CLOSED_PORT });
       const store = new VisionStore(dataDir);
 
       // CLI creates item
@@ -67,7 +70,7 @@ describe('STRAT-COMP-4 Integration', () => {
       const dataDir = fs.mkdtempSync(path.join(tmpDir, 'gs-'));
 
       // VisionWriter path
-      const writer = new VisionWriter(dataDir);
+      const writer = new VisionWriter(dataDir, { port: CLOSED_PORT });
       const gateId1 = await writer.createGate('f1', 's1', 'item1');
       await writer.resolveGate(gateId1, 'approve');
       const state1 = JSON.parse(fs.readFileSync(path.join(dataDir, 'vision-state.json'), 'utf-8'));
@@ -139,7 +142,7 @@ describe('STRAT-COMP-4 Integration', () => {
       };
       fs.writeFileSync(path.join(dataDir, 'vision-state.json'), JSON.stringify(legacy));
 
-      const writer = new VisionWriter(dataDir);
+      const writer = new VisionWriter(dataDir, { port: CLOSED_PORT });
       const oldItem = await writer.findFeatureItem('FEAT-OLD');
       const newItem = await writer.findFeatureItem('FEAT-NEW');
 

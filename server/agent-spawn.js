@@ -37,6 +37,12 @@ function deriveAgentType(prompt) {
 
 export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), broadcastMessage, requireSensitiveToken, registry, sessionManager, healthMonitor, worktreeGC }) {
   const _agents = new Map();
+  /** Record an agent change. A failed save must not stop the process handling, so its message is returned for the caller to report. */
+  const record = (change) => {
+    if (!registry) return undefined;
+    try { change(registry); return undefined; }
+    catch (err) { return err.message; }
+  };
   // POST /api/agent/spawn — spawn a hidden Claude subagent
   app.post('/api/agent/spawn', requireSensitiveToken, (req, res) => {
     const { prompt, id, profile, template } = req.body || {};
@@ -77,9 +83,7 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
     // Register with persistent registry + broadcast spawn event
     const agentType = deriveAgentType(prompt);
     const parentSessionId = sessionManager?.currentSession?.id ?? null;
-    if (registry) {
-      registry.register(agentId, { parentSessionId, agentType, prompt, pid: proc.pid });
-    }
+    const persistError = record(r => r.register(agentId, { parentSessionId, agentType, prompt, pid: proc.pid }));
     broadcastMessage({
       type: 'agentSpawned',
       agentId,
@@ -117,9 +121,7 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
           agent.status = 'killed';
           agent.terminalReason = terminalReason;
           agent.exitCode = code;
-          if (registry) {
-            registry.updateStatus(agentId, 'killed', terminalReason);
-          }
+          const persistError = record(r => r.updateStatus(agentId, 'killed', terminalReason));
           broadcastMessage({
             type: 'agentComplete',
             agentId,
@@ -127,6 +129,7 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
             status: 'killed',
             terminalReason,
             output: agent.output,
+            ...(persistError && { persistError }),
           });
           broadcastMessage({
             type: 'agentRelay',
@@ -141,15 +144,14 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
       }
       agent.status = code === 0 ? 'complete' : 'failed';
       agent.exitCode = code;
-      if (registry) {
-        registry.complete(agentId, { status: agent.status, exitCode: code });
-      }
+      const persistError = record(r => r.complete(agentId, { status: agent.status, exitCode: code }));
       broadcastMessage({
         type: 'agentComplete',
         agentId,
         agentType,
         status: agent.status,
         output: agent.output,
+        ...(persistError && { persistError }),
       });
       broadcastMessage({
         type: 'agentRelay',
@@ -168,7 +170,7 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
     });
 
     console.log(`[vision] Agent ${agentId} spawned (PID ${proc.pid})`);
-    res.status(201).json({ agentId, pid: proc.pid, status: 'running' });
+    res.status(201).json({ agentId, pid: proc.pid, status: 'running', ...(persistError && { persistError }) });
   });
 
   // GET /api/agent/:id — poll agent status + output
@@ -182,6 +184,7 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
       stderr: agent.stderr,
       exitCode: agent.exitCode,
       startedAt: agent.startedAt,
+      ...(registry?.saveError && { persistError: registry.saveError.message }),
     });
   });
 

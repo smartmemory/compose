@@ -46,28 +46,49 @@ export class VisionStore {
     this.items = new Map();
     this.connections = new Map();
     this.gates = new Map();
-    this._load();
+    /** Why the state file could not be read, or null. While set the maps are NOT the saved state: do not seed or save them. */
+    this.loadError = null;
+    try { this._load(this._dataDir, this._dataFile); }
+    catch (err) {
+      this.loadError = err;
+      console.error('[vision] Failed to load state, starting empty:', err.message);
+    }
   }
 
   /**
-   * Re-target the store at a different data directory.
-   * Clears all in-memory state and reloads from the new location.
+   * Re-target the store at a different data directory, all or nothing: a state file that cannot be read or parsed throws
+   * and leaves the store on its previous directory with its previous state. A missing file is an empty state.
    */
   reloadFrom(dataDir) {
-    this._dataDir = dataDir;
-    this._dataFile = path.join(dataDir, 'vision-state.json');
-    this.items.clear();
-    this.connections.clear();
-    this.gates.clear();
-    this._load();
+    this._load(dataDir, path.join(dataDir, 'vision-state.json'));
+    this.loadError = null;
   }
 
-  /** Load state from disk */
-  _load() {
+  /** Load state from disk, replacing the maps only once the whole file has been read. */
+  _load(dataDir, dataFile) {
+    const { items, connections, gates, migrated, missing } = this._read(dataFile);
+    this._dataDir = dataDir;
+    this._dataFile = dataFile;
+    for (const [current, loaded] of [[this.items, items], [this.connections, connections], [this.gates, gates]]) {
+      current.clear();
+      for (const [id, value] of loaded) current.set(id, value);
+    }
+    if (migrated && !this.readOnly) this._save();
+    console.log(missing
+      ? '[vision] No saved state found, starting fresh'
+      : `[vision] Loaded ${this.items.size} items, ${this.connections.size} connections from ${this._dataFile}`);
+  }
+
+  /** Read a state file into new maps. Touches neither the store nor the file. Throws `VisionStateUnreadable`. */
+  _read(dataFile) {
+    const items = new Map(), connections = new Map(), gates = new Map();
+    let migrated = false;
     try {
-      const raw = fs.readFileSync(this._dataFile, 'utf-8');
-      const data = JSON.parse(raw);
-      let migrated = false;
+      const data = JSON.parse(fs.readFileSync(dataFile, 'utf-8'));
+      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('not a state object');
+      for (const key of ['items', 'connections', 'gates']) {
+        if (data[key] != null && !Array.isArray(data[key])) throw new Error(`${key} is not a list`);
+      }
       if (Array.isArray(data.items)) {
         for (const item of data.items) {
           // Migration: legacy featureCode → lifecycle.featureCode (shared impl)
@@ -89,11 +110,11 @@ export class VisionStore {
             item.group = derived;
             migrated = true;
           }
-          this.items.set(item.id, item);
+          items.set(item.id, item);
         }
       }
       if (Array.isArray(data.connections)) {
-        for (const conn of data.connections) this.connections.set(conn.id, conn);
+        for (const conn of data.connections) connections.set(conn.id, conn);
       }
       if (Array.isArray(data.gates)) {
         const seenGateIds = new Set();
@@ -112,18 +133,14 @@ export class VisionStore {
             const normalized = normalizeGateOutcome(gate.outcome);
             if (normalized !== gate.outcome) { gate.outcome = normalized; migrated = true; }
           }
-          this.gates.set(gate.id, gate);
+          gates.set(gate.id, gate);
         }
       }
-      if (migrated && !this.readOnly) this._save();
-      console.log(`[vision] Loaded ${this.items.size} items, ${this.connections.size} connections from ${this._dataFile}`);
     } catch (err) {
-      if (err.code === 'ENOENT') {
-        console.log('[vision] No saved state found, starting fresh');
-      } else {
-        console.error('[vision] Failed to load state, starting fresh:', err.message);
-      }
+      if (err.code === 'ENOENT') return { items, connections, gates, migrated: false, missing: true };
+      throw Object.assign(new Error(`vision-state.json cannot be read (${err.message}); it was left unchanged. Repair or move ${dataFile}, then retry`, { cause: err }), { code: 'VisionStateUnreadable' });
     }
+    return { items, connections, gates, migrated, missing: false };
   }
 
   /** Save state to disk atomically (temp file + rename).

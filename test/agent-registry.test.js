@@ -2,12 +2,28 @@
  * Unit tests for server/agent-registry.js
  */
 import { test, describe, before, after } from 'node:test';
+import http from 'node:http';
+import { once } from 'node:events';
+import express from 'express';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readFileSync, readdirSync, openSync, closeSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, readdirSync, openSync, closeSync, chmodSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 import { AgentRegistry } from '../server/agent-registry.js';
+import { attachAgentSpawnRoutes } from '../server/agent-spawn.js';
+import { pollUntil } from './helpers/poll-until.js';
+
+/** A registry in its own directory. `lock()` makes every save there fail, `unlock()` lets them succeed again. */
+function lockable(t, options) {
+  const dir = mkdtempSync(join(tmpdir(), 'agent-registry-fail-'));
+  const file = join(dir, 'agents.json');
+  const own = new AgentRegistry(dir, options);
+  const unlock = () => chmodSync(dir, 0o755);
+  t.after(() => { unlock(); own.close(); rmSync(dir, { recursive: true, force: true }); });
+  return { dir, file, own, unlock, lock: () => chmodSync(dir, 0o555), saved: () => JSON.parse(readFileSync(file, 'utf8')) };
+}
+const SAVE_FAILED = { code: 'AgentRegistrySaveFailed' };
 
 describe('AgentRegistry', () => {
   let tmpDir;
@@ -37,6 +53,85 @@ describe('AgentRegistry', () => {
       closeSync(reader);
       rmSync(dir, { recursive: true, force: true });
     }
+  });
+
+  test('a failed save throws, leaves the old file, and a retry persists the change', t => {
+    const { file, own, lock, unlock, saved } = lockable(t, { retryMs: 60_000 });
+    own.register('worker', { prompt: 'one' });
+    const old = readFileSync(file, 'utf8');
+    lock();
+    assert.throws(() => own.complete('worker', { status: 'complete', exitCode: 0 }), SAVE_FAILED);
+    assert.throws(() => own.updateStatus('worker', 'killed', 'manual_stop'), SAVE_FAILED);
+    assert.throws(() => own.register('late', {}), SAVE_FAILED);
+    assert.throws(() => own.prune(0), SAVE_FAILED);
+    assert.equal(own.saveError.code, SAVE_FAILED.code);
+    assert.equal(readFileSync(file, 'utf8'), old);
+    unlock();
+    own.flush();
+    assert.equal(own.saveError, null);
+    assert.deepEqual(saved(), []);
+  });
+
+  test('a failed completion is saved by the automatic retry, or by close', async t => {
+    for (const [retryMs, finish] of [[5, own => pollUntil(() => !own.saveError, 'the automatic retry')], [60_000, own => own.close()]]) {
+      const { own, lock, unlock, saved } = lockable(t, { retryMs });
+      own.register('worker', {});
+      lock();
+      assert.throws(() => own.complete('worker', { status: 'complete', exitCode: 0 }), SAVE_FAILED);
+      assert.equal(saved()[0].status, 'running');
+      unlock();
+      await finish(own);
+      assert.equal(saved()[0].status, 'complete');
+    }
+  });
+
+  test('a file that could not be loaded is not replaced by the next save', t => {
+    const { dir, file, own } = lockable(t);
+    own.register('earlier', {});
+    const old = readFileSync(file, 'utf8');
+    chmodSync(file, 0o000);
+    const next = new AgentRegistry(dir, { retryMs: 60_000 });
+    t.after(() => next.close());
+    assert.throws(() => next.register('later', {}), SAVE_FAILED);
+    chmodSync(file, 0o644);
+    assert.equal(readFileSync(file, 'utf8'), old);
+    next.flush();
+    assert.deepEqual(new AgentRegistry(dir).getAll().map(a => a.agentId), ['earlier', 'later']);
+
+    writeFileSync(file, '[{"agentId":');
+    const afterCorruption = new AgentRegistry(dir);
+    afterCorruption.register('fresh', {});
+    const aside = readdirSync(dir).find(name => name.startsWith('agents.json.corrupt-'));
+    assert.equal(readFileSync(join(dir, aside), 'utf8'), '[{"agentId":');
+    assert.deepEqual(new AgentRegistry(dir).getAll().map(a => a.agentId), ['fresh']);
+  });
+
+  test('the spawn route reports a failed save and still follows the process to its end', async t => {
+    const { dir, own, lock, unlock, saved } = lockable(t, { retryMs: 5 });
+    writeFileSync(join(dir, 'claude'), '#!/bin/sh\nexit 0\n', { mode: 0o755 });
+    const oldPath = process.env.PATH;
+    process.env.PATH = `${dir}:${oldPath}`;
+    t.after(() => { process.env.PATH = oldPath; });
+    const messages = [];
+    const app = express();
+    app.use(express.json());
+    attachAgentSpawnRoutes(app, { projectRoot: dir, registry: own, broadcastMessage: m => messages.push(m), requireSensitiveToken: (_req, _res, next) => next() });
+    const server = http.createServer(app).listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => { server.closeAllConnections(); server.close(); });
+    const url = `http://127.0.0.1:${server.address().port}/api/agent`;
+
+    lock();
+    const response = await fetch(`${url}/spawn`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'worker', prompt: 'fixture' }) });
+    assert.equal(response.status, 201);
+    assert.match((await response.json()).persistError, /agents\.json was not saved/);
+    await pollUntil(() => messages.some(m => m.type === 'agentComplete'), 'agent completion');
+    assert.match(messages.find(m => m.type === 'agentComplete').persistError, /agents\.json was not saved/);
+    assert.match((await (await fetch(`${url}/worker`)).json()).persistError, /agents\.json was not saved/);
+    unlock();
+    await pollUntil(() => !own.saveError, 'the automatic retry');
+    assert.deepEqual(saved().map(a => [a.agentId, a.status]), [['worker', 'complete']]);
+    assert.equal((await (await fetch(`${url}/worker`)).json()).persistError, undefined);
   });
 
   test('register creates a running agent record', () => {

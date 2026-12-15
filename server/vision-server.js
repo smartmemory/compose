@@ -260,7 +260,7 @@ export class VisionServer {
     // TODO: Load lifecycle config (silenceKillMs, defaultTimeoutMs, memoryLimitMB,
     // gcIntervalMs, gcMaxAgeMs) from .compose/compose.json and pass to HealthMonitor
     // and WorktreeGC constructors. Defaults work fine for V1.
-    const agentRegistry = new AgentRegistry(getDataDir());
+    const agentRegistry = this._agentRegistry = new AgentRegistry(getDataDir());
     this._healthMonitor = new HealthMonitor({
       broadcastMessage: (msg) => this.broadcastMessage(msg),
     });
@@ -565,6 +565,7 @@ export class VisionServer {
     if (this._stratumSync) this._stratumSync.stop();
     if (this._healthMonitor) this._healthMonitor.destroy();
     if (this._worktreeGC) this._worktreeGC.stop();
+    this._agentRegistry?.close();
     for (const client of this.clients) {
       client.close();
     }

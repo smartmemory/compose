@@ -105,14 +105,19 @@ export class WorkspaceRuntime {
     seedSubPackages(scanSubPackages(), store);
   }
 
-  /** Turn a context opened for a read into a full one, before its first write or before it becomes active. */
+  /**
+   * Turn a context opened for a read into a full one, before its first write or before it becomes active. Throws when the
+   * saved state cannot be read: nothing is seeded or saved, and the context stays read-only with its state, so a retry works.
+   */
   makeWritable(context) {
     if (!context.readOnly) return;
     prepareProject(context.binding.targetRoot);
     withProjectContext(context.binding, () => {
       context.store.readOnly = false;
-      context.store.reloadFrom(context.binding.dataDir);
-      this.seed(context.store);
+      try {
+        context.store.reloadFrom(context.binding.dataDir);
+        this.seed(context.store);
+      } catch (err) { context.store.readOnly = true; throw err; }
     });
     context.readOnly = false;
   }
@@ -146,6 +151,8 @@ export class WorkspaceRuntime {
       const router = express.Router();
       const fileWatcher = new FileWatcherServer({ projectRoot: binding.targetRoot });
       const store = new VisionStore(binding.dataDir, { readOnly });
+      // Opening on an empty store would show a workspace with nothing in it, and seeding would save that over the file.
+      if (store.loadError) throw store.loadError;
       const sessionManager = new SessionManager({
         projectRoot: binding.targetRoot,
         sessionsFile: path.join(binding.dataDir, 'sessions.json'),
@@ -254,7 +261,8 @@ export class WorkspaceRuntime {
         this.contexts.set(this.key(context.binding.targetRoot), context);
       } else if (context && !readOnly) this.makeWritable(context);
     } catch (error) {
-      return res.status(error.code === 'WorkspaceCapacityExceeded' ? 409 : 400).json({ error: error.message, code: error.code ?? 'WorkspaceUnavailable' });
+      const status = { WorkspaceCapacityExceeded: 409, VisionStateUnreadable: 500 }[error.code] ?? 400;
+      return res.status(status).json({ error: error.message, code: error.code ?? 'WorkspaceUnavailable' });
     }
     if (!context) return res.status(409).json({ error: 'No workspace selected', code: 'WorkspaceUnset', root: null });
     this.touch(context);
