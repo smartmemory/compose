@@ -86,6 +86,18 @@ describe('COMP-OVERVIEW-1 Overview host', () => {
     expect(within(drawer).queryByText('Core landing')).toBeNull();
   });
 
+  it('flags missing data and dependency cycles in words', async () => {
+    const w = efforts.efforts[0];
+    routes.efforts = {
+      ...efforts, sources: { ledger: { ok: true }, asks: { ok: false } },
+      edges: [{ from: 'UNIT-HELD', to: 'UNIT-NEXT' }, { from: 'UNIT-NEXT', to: 'UNIT-HELD' }, { from: 'UNIT-A', to: 'UNIT-HELD' }],
+      efforts: [{ ...w, pieces: [piece('UNIT-A', 'Contract', 'done'), ...w.pieces] }],
+    };
+    open('?view=first&tab=plan');
+    expect((await screen.findByText(/Incomplete sources/)).textContent).toBe('Incomplete sources · asks');
+    expect((await screen.findByText(/Cannot order/)).textContent).toBe('Cannot order 2 linked items. Check for cycles in the source.');
+  });
+
   it('a legacy ?tab=map link opens the Map page inside the Overview', async () => {
     open('?view=first&tab=map');
     expect((await screen.findByTestId('first-screen')).getAttribute('data-page')).toBe('map');
