@@ -89,6 +89,7 @@ describe('citation panel', () => {
       expect(pop.style.transform).toBe('translateX(-94px)');
       await act(async () => { await vi.advanceTimersByTimeAsync(300); window.dispatchEvent(new Event('resize')); });
       expect(screen.getByTestId('source-cite-pop').style.transform).toBe('translateX(-94px)');
+      expect(screen.getByTestId('source-cite-pop').style.maxWidth).toBe(''); // 512 fits the 584 px span: not narrowed
       HTMLElement.prototype.getBoundingClientRect = real;
     } finally { vi.useRealTimers(); }
   });
@@ -104,5 +105,40 @@ describe('citation panel', () => {
     expect(onDialogKey).not.toHaveBeenCalled(); // stopped: the drawer's own Escape never sees it
     fireEvent.keyDown(cite, { key: 'Escape' }); // closed panel: Escape goes on to the drawer
     expect(onDialogKey).toHaveBeenCalledWith(false);
+  });
+  it('real-use regression: a drawer narrower than the panel narrows the panel to its span, then keeps it inside', async () => {
+    vi.useFakeTimers();
+    const real = HTMLElement.prototype.getBoundingClientRect;
+    try {
+      // the drawer clips at 940..1440; an unnarrowed panel is 512 wide from 974; narrowed, it is maxWidth wide
+      HTMLElement.prototype.getBoundingClientRect = function () {
+        if (this.getAttribute('data-testid') === 'source-cite-pop') {
+          const m = /translateX\((-?\d+)px\)/.exec(this.style.transform || ''); const dx = m ? Number(m[1]) : 0;
+          const w = this.style.maxWidth ? parseInt(this.style.maxWidth, 10) : 512;
+          return { left: 974 + dx, right: 974 + w + dx, top: 0, bottom: 90, width: w, height: 90, x: 974 + dx, y: 0 };
+        }
+        if (this.getAttribute('data-testid') === 'drawer') return { left: 940, right: 1440, top: 0, bottom: 900, width: 500, height: 900, x: 940, y: 0 };
+        return real.call(this);
+      };
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 });
+      render(<div data-testid="drawer" style={{ overflowY: 'auto', overflowX: 'hidden' }}><SourceCite text="roadmap depends_on" cites={[DEP]} /></div>);
+      fireEvent.click(screen.getByTestId('source-cite'));
+      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+      const pop = screen.getByTestId('source-cite-pop');
+      expect(pop.style.maxWidth).toBe('484px'); // 500 - 2 * 8
+      // 974 + 484 = 1458 > 1432: shifted back by 26, so it spans 948..1432, inside the drawer
+      expect(pop.style.transform).toBe('translateX(-26px)');
+    } finally { HTMLElement.prototype.getBoundingClientRect = real; vi.useRealTimers(); }
+  });
+  it('real-use regression: Escape inside the panel closes it and hands focus back to the citation without reopening it', async () => {
+    render(<SourceCite text="roadmap depends_on" cites={[DEP]} />);
+    const cite = screen.getByTestId('source-cite');
+    cite.focus();
+    fireEvent.keyDown(cite, { key: 'Enter' });
+    const pop = await screen.findByTestId('source-cite-pop');
+    pop.focus();
+    fireEvent.keyDown(pop, { key: 'Escape' });
+    expect(document.activeElement).toBe(cite);
+    expect(screen.queryByTestId('source-cite-pop')).toBeNull();
   });
 });

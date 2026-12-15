@@ -52,14 +52,16 @@ export default function SourceCite({ text, cites = [], className = '', as: Tag =
   const [pinned, setPinned] = useState(false);
   const [reads, setReads] = useState(null);
   const [shift, setShift] = useState(0);
+  const [maxW, setMaxW] = useState(null); // px: the visible span less both margins, when a container is narrower than the panel
   const pop = useRef(null);
   const wrap = useRef(null);
+  const quiet = useRef(false); // focus handed back by Escape must not reopen the panel
   const applied = useRef(0); // the shift on the panel now, so a re-measure works from the unshifted box
   const show = () => {
     setOpen(true);
     if (!reads) Promise.all(cites.map(async (c) => ({ c, r: await readCite(c) }))).then(setReads);
   };
-  const close = () => { setOpen(false); setPinned(false); applied.current = 0; setShift(0); };
+  const close = () => { setOpen(false); setPinned(false); applied.current = 0; setShift(0); setMaxW(null); };
   // measure after open, after the read lands and once more after animation and layout settle
   useLayoutEffect(() => {
     if (!open || !pop.current || typeof window === 'undefined') return undefined;
@@ -67,8 +69,11 @@ export default function SourceCite({ text, cites = [], className = '', as: Tag =
     // shift, so React never put it back and the panel ran off the right edge. Measure from the unshifted box instead.
     const place = () => {
       if (!pop.current) return;
-      const r = pop.current.getBoundingClientRect();
       const span = visibleSpan(pop.current, window.innerWidth);
+      const room = Math.max(120, Math.floor(span.right - span.left - 2 * EDGE_PX));
+      // a panel wider than the span cannot be shifted inside it: narrow it first (it wraps), then measure
+      if (pop.current.getBoundingClientRect().width > room) { pop.current.style.maxWidth = room + 'px'; setMaxW(room); }
+      const r = pop.current.getBoundingClientRect();
       const next = clampShift({ left: r.left - applied.current, right: r.right - applied.current }, span.right, span.left);
       applied.current = next;
       setShift(next);
@@ -85,7 +90,7 @@ export default function SourceCite({ text, cites = [], className = '', as: Tag =
       <span
         role="button" tabIndex={0} className="cursor-help underline decoration-dotted decoration-muted-foreground/40 underline-offset-2"
         aria-label={'Source of: ' + text} aria-expanded={open} data-testid="source-cite"
-        onFocus={show} onBlur={(e) => { if (!pinned && !inside(e.relatedTarget)) setOpen(false); }}
+        onFocus={() => { if (quiet.current) { quiet.current = false; return; } show(); }} onBlur={(e) => { if (!pinned && !inside(e.relatedTarget)) setOpen(false); }}
         onClick={() => { if (pinned) close(); else { setPinned(true); show(); } }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (pinned) close(); else { setPinned(true); show(); } }
@@ -96,8 +101,8 @@ export default function SourceCite({ text, cites = [], className = '', as: Tag =
         <span
           ref={pop} role="tooltip" tabIndex={0} data-testid="source-cite-pop"
           onBlur={(e) => { if (!inside(e.relatedTarget)) close(); }}
-          onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); wrap.current?.querySelector('[data-testid="source-cite"]')?.focus(); } }}
-          style={shift ? { transform: 'translateX(' + shift + 'px)' } : undefined}
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); quiet.current = true; wrap.current?.querySelector('[data-testid="source-cite"]')?.focus(); quiet.current = false; } }}
+          style={shift || maxW ? { ...(shift ? { transform: 'translateX(' + shift + 'px)' } : {}), ...(maxW ? { maxWidth: maxW + 'px' } : {}) } : undefined}
           className="absolute left-0 top-full z-20 mt-1 block w-max max-w-[min(32rem,calc(100vw-1rem))] max-h-[60vh] overflow-y-auto rounded border border-border bg-background p-2 text-[11px] leading-snug text-muted-foreground shadow-lg [overflow-wrap:anywhere]"
         >
           {reads == null ? 'Reading the source…' : reads.map(({ c, r }) => (
