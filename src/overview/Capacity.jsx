@@ -1,6 +1,65 @@
 import React, { useState } from 'react';
 import { ArrowRight, AlertCircle, Search } from 'lucide-react';
 import { matches, stamp } from './model.js';
+import { seatRows } from './seats.js';
+
+/** One window's remaining share, or "unavailable" when the reader printed none for it. */
+function Window({ w, tag, seat }) {
+  if (w.left == null) {
+    return (
+      <span className="win" data-testid={'seat-' + tag} aria-label={seat + ' ' + tag + ' remaining unavailable'}>
+        <small className="muted">unavailable</small>
+      </span>
+    );
+  }
+  const low = w.left <= 10;
+  return (
+    <span className="win" data-testid={'seat-' + tag} aria-label={seat + ' ' + tag + ' remaining ' + w.left + '%'}
+      title={w.resetsAt ? 'resets ' + stamp(w.resetsAt) : undefined}>
+      <span className="meter">
+        <i className={low ? 'held' : 'moving'} style={{ width: w.left + '%' }} />
+      </span>
+      <b className={low ? 'held' : ''}>{w.left}%</b>
+    </span>
+  );
+}
+
+// COMP-OVERVIEW-1 (plan section 4): 5h and 7d remaining per seat, by seat id; retired seats are not active capacity.
+function Seats({ bars }) {
+  const rows = seatRows(bars);
+  if (!rows) return <p data-testid="overview-seats-unavailable">Seat data unavailable</p>;
+  return (
+    <>
+      <div className="seat windows sub">
+        <span>Seat</span>
+        <span>5h left</span>
+        <span>7d left</span>
+      </div>
+      {rows.active.map((s) => (
+        <div className="seat windows" key={s.key} data-testid="overview-seat" data-seat={s.title} data-status={s.status}>
+          <span>
+            {s.title}
+            {s.label && <small className="muted"> {s.label}</small>}
+            {s.why && (
+              <small className="caution" data-testid="overview-seat-uncertain">
+                {' '}
+                status uncertain: {s.why}
+              </small>
+            )}
+          </span>
+          <Window w={s.fiveH} tag="5h" seat={s.title} />
+          <Window w={s.sevenD} tag="7d" seat={s.title} />
+        </div>
+      ))}
+      {!rows.active.length && <p>No active seats reported</p>}
+      {rows.retired.length > 0 && (
+        <small className="muted" data-testid="overview-seats-retired">
+          Retired, not counted: {rows.retired.map((s) => s.title + (s.label ? ' (' + s.label + ')' : '')).join(', ')}
+        </small>
+      )}
+    </>
+  );
+}
 
 export function Capacity({ data, go, compact = false, refresh, busy: refreshing }) {
   const { seats, active, max, openJobs, busy, agents, launchable } = data;
@@ -15,24 +74,7 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
           </button>
         )}
       </div>
-      <div className="pair sub">
-        <span>Seats</span>
-        <span>Remaining</span>
-      </div>
-      {seats?.map(({ name, room }) => {
-        const v = Number.parseFloat(room),
-          ok = Number.isFinite(v) && v >= 0 && v <= 100;
-        return (
-          <div className="seat" key={name}>
-            <span>{name}</span>
-            <span className="meter">
-              <i className={ok && v <= 10 ? 'held' : 'moving'} style={{ width: ok ? v + '%' : 0 }} />
-            </span>
-            <b className={ok && v <= 10 ? 'held' : ''}>{ok ? v + '%' : 'N/A'}</b>
-          </div>
-        );
-      })}
-      {!seats?.length && <p>Seat data unavailable</p>}
+      <Seats bars={seats} />
       <div className="fleet">
         <div className="pair">
           <span>Stratum slots used</span>
@@ -95,7 +137,7 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
       {!compact && (
         <>
           <p className="muted">
-            Seat percentages are remaining quota. Stratum counts concurrent jobs. Cadence checks eligibility
+            Seat percentages are remaining quota, per window (5 hours and 7 days). Stratum counts concurrent jobs. Cadence checks eligibility
             separately.
           </p>
           {openJobs == null && (

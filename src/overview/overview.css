@@ -546,6 +546,22 @@ body:has(.ov dialog[open]) {
 .ov .seat > *:not(.ov-plain *) {
   align-self: center;
 }
+/* COMP-OVERVIEW-1 (plan section 4): two windows per seat, each a meter and its number. */
+.ov .seat.windows:not(.ov-plain *) {
+  grid-template-columns: minmax(110px, 1.3fr) 1fr 1fr;
+  height: auto;
+  min-height: 31px;
+}
+.ov .seat.windows.sub:not(.ov-plain *) {
+  font-size: 12px;
+  color: var(--muted, inherit);
+}
+.ov .seat .win:not(.ov-plain *) {
+  display: grid;
+  grid-template-columns: 1fr 36px;
+  gap: 6px;
+  align-items: center;
+}
 .ov .seat b:not(.ov-plain *) {
   text-align: right;
 }
