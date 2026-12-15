@@ -26,7 +26,7 @@ import { runningNow } from './fleetLogic.js';
 import { useAgentState } from './what/useAgentState.js';
 import SourceNote from './SourceNote.jsx';
 
-export function AgentStatusPill() {
+export function AgentStatusPill({ wrap = false }) {
   const agentState = useAgentState();
   const fleetSrc = useFleet();
   const fleet = fleetSrc.error ? null : fleetSrc.data; // retained data after a failed refresh is not a current count
@@ -36,7 +36,7 @@ export function AgentStatusPill() {
   const agentText = `Compose agent: ${now.composeLabel}`;
   const fleetText = `Fleet: ${now.fleetKnown ? now.text || 'quiet' : now.text || 'unknown'}`;
   return (
-    <span data-testid="header-agent-pill" className="flex min-w-0 shrink items-center gap-1.5 text-[11px] font-medium">
+    <span data-testid="header-agent-pill" className={wrap ? "flex min-w-0 flex-col items-start gap-1 text-[12px] font-medium" : "flex min-w-0 shrink items-center gap-1.5 text-[11px] font-medium"}>
       <span
         className="w-1.5 h-1.5 rounded-full shrink-0"
         style={{
@@ -46,7 +46,7 @@ export function AgentStatusPill() {
       />
       <span
         data-testid="header-agent-status"
-        className="min-w-0 truncate"
+        className={wrap ? "min-w-0 [overflow-wrap:anywhere]" : "min-w-0 truncate"}
         style={{ color: working ? 'var(--color-category-writing)' : 'hsl(var(--muted-foreground))' }}
         title={agentText}
         aria-label={agentText}
@@ -56,12 +56,68 @@ export function AgentStatusPill() {
       {fleetSrc.error ? <SourceNote source="Fleet" state={fleetSrc} compact /> : (
         <span
           data-testid="header-agent-fleet"
-          className={`min-w-0 truncate ${now.fleetKnown ? '' : 'opacity-60'}`}
+          className={`min-w-0 ${wrap ? '[overflow-wrap:anywhere]' : 'truncate'} ${now.fleetKnown ? '' : 'opacity-60'}`}
           style={{ color: fleetBusy ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))' }}
           title={fleetText}
           aria-label={fleetText}
         >
           {fleetText}
+        </span>
+      )}
+    </span>
+  );
+}
+
+/**
+ * COMP-OVERVIEW-1 fix r2 (Astra Q4): the agent and fleet detail behind one labelled "Status" control. The button always
+ * says "Status" plus a short state; a failure (fleet unreadable, agent error) is written on the button itself in the
+ * caution colour, never only inside the panel. The panel holds the full, wrapped lines.
+ */
+export function statusSummary(now, fleetError, agentState) {
+  const agentFailed = /fail|error/i.test(String(now.composeLabel ?? '')) || /fail|error/i.test(String(agentState?.status ?? ''));
+  if (fleetError && agentFailed) return { text: 'agent failed · fleet unreadable', failing: true };
+  if (fleetError) return { text: 'fleet unreadable', failing: true };
+  if (agentFailed) return { text: 'agent failed', failing: true };
+  if (now.composeWorking) return { text: 'agent working', failing: false };
+  if (now.fleetKnown && now.busy + now.jobs > 0) return { text: now.busy + ' busy', failing: false };
+  if (!now.fleetKnown) return { text: 'fleet unknown', failing: false };
+  return { text: 'quiet', failing: false };
+}
+
+export function StatusControl() {
+  const agentState = useAgentState();
+  const fleetSrc = useFleet();
+  const fleet = fleetSrc.error ? null : fleetSrc.data;
+  const now = React.useMemo(() => runningNow(fleet, agentState), [fleet, agentState]);
+  const sum = statusSummary(now, !!fleetSrc.error, agentState);
+  const [open, setOpen] = React.useState(false);
+  const root = React.useRef(null);
+  React.useEffect(() => {
+    if (!open) return undefined;
+    const away = (e) => { if (!root.current?.contains(e.target)) setOpen(false); };
+    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
+  }, [open]);
+  return (
+    <span ref={root} className="relative shrink-0" data-testid="header-status-root">
+      <button
+        type="button" aria-haspopup="dialog" aria-expanded={open} data-testid="header-status"
+        data-failing={sum.failing ? 'true' : 'false'}
+        aria-label={'Status: ' + sum.text + '. Agent and fleet detail'}
+        onClick={() => setOpen((v) => !v)}
+        className="flex items-center gap-1.5 whitespace-nowrap text-[12px]"
+        style={sum.failing ? { color: 'hsl(var(--destructive))' } : undefined}
+      >
+        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: sum.failing ? 'hsl(var(--destructive))' : now.composeWorking || (now.fleetKnown && now.busy + now.jobs > 0) ? 'hsl(var(--primary))' : 'hsl(var(--success))' }} />
+        <span>Status</span>
+        <span data-testid="header-status-summary" className="status-summary">· {sum.text}</span>
+      </button>
+      {open && (
+        <span role="dialog" aria-label="Agent and fleet status" data-testid="header-status-panel"
+          className="absolute right-0 top-full z-50 mt-1 block w-72 max-w-[calc(100vw-1rem)] rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-md max-sm:fixed max-sm:inset-x-2 max-sm:top-16 max-sm:w-auto">
+          <AgentStatusPill wrap />
         </span>
       )}
     </span>

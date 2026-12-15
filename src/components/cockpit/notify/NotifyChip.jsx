@@ -65,7 +65,11 @@ export function focusGateRow(gateId) {
   globalThis.window?.dispatchEvent(new CustomEvent(FOCUS_GATE_EVENT, { detail: { gateId } }));
 }
 
-export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false }) {
+/**
+ * COMP-OVERVIEW-1 fix r2 (Astra Q4): `chipless` keeps the tray and its open event but draws no chip, so the Overview's
+ * home shows one alerts count (Attention's, which opens this tray) and the header does not repeat it.
+ */
+export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false, chipless = false }) {
   const nav = useNavigation();
   const { loading, collected, chip, notify } = useNotifySources();
   const [open, setOpen] = React.useState(false);
@@ -120,7 +124,7 @@ export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false 
 
   return (
     <div ref={rootRef} className="relative shrink-0" data-testid="notify-chip-root">
-      <button
+      {!chipless && <button
         type="button"
         data-testid="notify-chip"
         data-state={loading ? 'loading' : chip.state}
@@ -132,7 +136,7 @@ export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false 
         onClick={() => setOpen((v) => !v)}
       >
         <span aria-hidden="true">●</span> {label}
-      </button>
+      </button>}
       {open && (
         <div
           data-testid="notify-tray"

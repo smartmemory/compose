@@ -35,7 +35,7 @@ import NotificationBar, { notify } from './components/cockpit/NotificationBar.js
 import PairDeviceModal from './components/cockpit/PairDeviceModal.jsx';
 import OpsStrip from './components/cockpit/OpsStrip.jsx';
 import { HeaderControls } from './components/cockpit/HeaderOverflowMenu.jsx';
-import { AgentStatusPill } from './components/cockpit/HeaderStatus.jsx';
+import { AgentStatusPill, StatusControl } from './components/cockpit/HeaderStatus.jsx';
 import NotifyChip, { focusGateRow } from './components/cockpit/notify/NotifyChip.jsx';
 import { gateStateFor, isPendingGate } from './components/cockpit/notify/gatePublishers.js';
 import SecurityBanner from './components/cockpit/notify/SecurityBanner.jsx';
@@ -704,6 +704,8 @@ function AppInner() {
   // COMP-COCKPIT-FLEET-PROJECTS-2: the project-less lane a project room is showing ("No Compose project for <lane>").
   const [noProjectLane, setNoProjectLane] = useState(null);
   const [switchRefused, setSwitchRefused] = useState(null);
+  // COMP-OVERVIEW-1 fix r2: the last refused or failed switch, in words, for the Overview's home ({name, why, at} | null)
+  const [switchNotice, setSwitchNotice] = useState(null);
   // COMP-COCKPIT-PROJECT-MODEL-1: a lane or project link opens that project's merged graph (a read, never a switch).
   const projectFocus = useProjectFocus();
   const { model: projectModel } = useProjectModel();
@@ -722,7 +724,12 @@ function AppInner() {
         body: JSON.stringify({ path: newPath }),
       });
       const data = await r.json();
-      if (!data.ok) { console.warn('[compose] project switch refused by the server'); return false; }
+      if (!data.ok) {
+        console.warn('[compose] project switch refused by the server');
+        setSwitchNotice({ name: newPath, why: 'refused by the server' + (data.error ? ': ' + String(data.error).slice(0, 200) : ''), at: Date.now() });
+        return false;
+      }
+      setSwitchNotice(null);
       // Refresh cached workspace id BEFORE setting projectRoot — the latter
       // triggers a remount of views keyed by projectRoot (e.g., DesignView),
       // and their mount effects fire wsFetch immediately. Updating the cache
@@ -740,6 +747,7 @@ function AppInner() {
       return true;
     } catch (error) {
       console.warn(`[compose] project switch failed: ${error?.name ?? 'error'}`);
+      setSwitchNotice({ name: newPath, why: 'the request failed (' + (error?.name ?? 'error') + ')', at: Date.now() });
       return false;
     }
   }, [refreshWorkspace]);
@@ -1426,8 +1434,11 @@ function AppInner() {
   // left sidebar step aside; the Overview's own header carries the project switch, the one search (this palette), the
   // alerts and the Launch / New / Display controls, and its rail carries All rooms and Day.
   const onFirst = activeView === 'first';
-  const headerControls = (
+  // fix r2 (Astra Q4): the Overview header folds the expert actions into More controls (`collapsed`); a room keeps its
+  // inline cluster, which already folds into one menu on a phone.
+  const headerControlsFor = (collapsed) => (
     <HeaderControls
+      collapsed={collapsed}
       connected={connected}
       activeBuild={activeBuild}
       launchOpen={launchOpen}
@@ -1450,8 +1461,15 @@ function AppInner() {
   const overviewShell = {
     onSearch: () => setPaletteOpen((v) => !v),
     project: <ProjectSwitchPopover brand={false} projectName={projectName} projectRoot={projectRoot} onSwitch={handleProjectSwitch} />,
-    status: <><AgentStatusPill /><NotifyChip onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={false} /></>,
-    controls: headerControls,
+    // fix r2 (Astra Q4): agent and fleet detail behind one labelled Status control; the alert chip is drawn on every
+    // Overview page but home, where Attention's one count opens the same tray (`alertsTray`, no chip)
+    status: <StatusControl />,
+    alerts: <NotifyChip onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={false} />,
+    alertsTray: <NotifyChip chipless onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={false} />,
+    controls: headerControlsFor(true),
+    // fix r2: a refused or failed project switch is said on the Overview itself, not only in the hidden sidebar
+    switchRefused: switchNotice,
+    onDismissSwitch: () => setSwitchNotice(null),
   };
 
   // ── Render ──────────────────────────────────────────────────────────────
@@ -1500,7 +1518,7 @@ function AppInner() {
           )}
 
           {/* Controls: the inline cluster, or one ⋯ menu on a phone (COMP-COCKPIT-PHONE-HEADER-1) */}
-          {headerControls}
+          {headerControlsFor(false)}
         </header>
         )}
         {/* COMP-COCKPIT-WHAT-LINE-1: the counters chip and the agent pill sit in their own thin row under the tabs. With every

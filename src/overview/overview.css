@@ -626,3 +626,46 @@ body:has(.ov dialog[open]) {
   font-size: 11px;
   opacity: 0.7;
 }
+
+/* COMP-OVERVIEW-1 fix r2 (Astra Q4): a header that never clips. The time stays whole, Status and More controls keep
+   their size; on phone the summary text of a healthy Status is dropped (a failing one stays), the time takes row two. */
+.ov header .stamp:not(.ov-plain *) {
+  flex-shrink: 0;
+  overflow: visible;
+}
+.ov header .stamp span:not(.ov-plain *) {
+  white-space: nowrap;
+}
+.ov header [data-testid='header-status']:not(.ov-plain *) {
+  padding: 6px 10px;
+}
+.ov .focusOrder:not(.ov-plain *) {
+  font-size: 13px;
+}
+.ov .sortHelp:not(.ov-plain *) {
+  display: inline;
+}
+.ov .sortHelp summary:not(.ov-plain *) {
+  display: inline;
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+.ov .sortHelp[open] p:not(.ov-plain *) {
+  margin-top: 6px;
+}
+.ov .effortId:not(.ov-plain *) {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 620px) {
+  .ov header [data-failing='false'] .status-summary:not(.ov-plain *) {
+    display: none;
+  }
+  .ov header [data-testid='header-status']:not(.ov-plain *) {
+    padding: 6px 8px;
+  }
+}
+/* fix r2 (correction 5): raw jobs diagnostics on demand, wrapped inside the card. */
+.jobsDiag summary { cursor: pointer; font-size: 12px; }
+.jobsDiag pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12rem; overflow: auto; font-size: 11px; margin: 4px 0 0; }

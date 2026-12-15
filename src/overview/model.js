@@ -18,6 +18,13 @@ export const lower = (text) => String(text ?? '').toLowerCase();
 export const matches = (query, ...parts) => lower(parts.join(' ')).includes(lower(query.trim()));
 export const time = (iso) =>
   new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+/** fix r2 (Astra Q4): the header's readable time: "21:30" today, else "15 Dec 21:30"; the full stamp is its title. */
+export function shortStamp(iso, now = Date.now()) {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return 'unknown';
+  const time = d.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return new Date(now).toDateString() === d.toDateString() ? time : d.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' }) + ' ' + time;
+}
 export const stamp = (iso) =>
   new Date(iso).toLocaleString('en-GB', {
     day: 'numeric',
@@ -97,6 +104,10 @@ export function model(workspace, a, f, meta = {}) {
     agents: stratum?.jobs?.map(({ session, label }) => ({ session, label })),
     busy: Array.isArray(sessions) ? sessions.filter((s) => s.busy).length : null,
     openJobs: Array.isArray(jobs) ? jobs.length : null,
+    // fix r2 (correction 5): the raw reason the jobs count is missing, shown only on demand under one plain line.
+    jobsError: Array.isArray(jobs)
+      ? null
+      : sources?.sm_status?.error ?? status?.jobs?.error ?? (sources?.sm_status ? 'the status reading has no jobs list' : 'no status reading yet'),
     schedulerAt: scheduler?.generatedAt,
     launchable: scheduler?.readiness?.launchable,
     queue: scheduler?.ready?.map(({ id, lane, title, decision, blocker }) => ({

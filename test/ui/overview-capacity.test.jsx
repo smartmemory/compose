@@ -76,7 +76,14 @@ describe('COMP-OVERVIEW-1 Capacity recovery', () => {
     render(<FirstScreen search="?view=first&tab=capacity" since={null} pollMs={600000} />);
     expect(await screen.findByText(/3 launchable/)).toBeTruthy();
     expect(time('slots')).toBe('unavailable: stratum refused (exit 4)');
-    expect(time('jobs')).toBe('unavailable: jobs feed down');
+    expect(time('jobs')).toBe('unavailable: see diagnostics');
+    // fix r2 (correction 5): one plain line, the raw reason only on demand.
+    expect(screen.getByTestId('overview-jobs-unavailable').textContent).toBe('Jobs unavailable');
+    const diag = screen.getByTestId('overview-jobs-diagnostics');
+    expect(diag.open).toBe(false);
+    expect(diag.querySelector('summary').textContent).toBe('Show diagnostics');
+    expect(diag.querySelector('pre').textContent).toBe('jobs feed down');
+    expect(page().textContent).not.toMatch(/Jobs feed unavailable|did not provide a count/);
     expect(time('queue')).toMatch(/^last known 15 Dec/);
     expect(time('busy')).toMatch(/^read 15 Dec/);
     expect(page().textContent).toMatch(/Stratum slots used.*Unknown/);

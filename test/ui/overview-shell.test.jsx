@@ -68,9 +68,46 @@ describe('COMP-OVERVIEW-1 one shell on the Overview', () => {
       { name: 'no second search box', got: screen.queryAllByRole('textbox').length, want: 0 },
     ];
     for (const r of rows) expect(r.got, r.name).toEqual(r.want);
-    for (const id of ['overview-nav-rooms', 'overview-nav-day', 'new-menu-trigger', 'display-menu-trigger']) {
+    for (const id of ['overview-nav-rooms', 'overview-nav-day']) {
       expect(screen.getByTestId(id), id).toBeTruthy();
     }
+    // fix r2 (Astra Q4): every expert action is kept, folded into More controls; navigation is not in there
+    const header = screen.getByTestId('overview-find').closest('header');
+    expect(within(header).getByTestId('header-controls-collapsed')).toBeTruthy();
+    expect(within(header).queryByTestId('header-run-label')).toBeNull();
+    fireEvent.click(within(header).getByTestId('header-overflow-trigger'));
+    const panel = await screen.findByTestId('header-overflow-panel');
+    for (const id of ['new-menu-trigger', 'display-menu-trigger', 'launch-popover-toggle']) {
+      expect(within(panel).getByTestId(id), id).toBeTruthy();
+    }
+    expect(within(panel).queryByTestId('overview-nav-rooms')).toBeNull();
+    expect(within(panel).queryByTestId('overview-nav-day')).toBeNull();
+  }, 30000);
+
+  it('home header: project, search, refresh, a whole readable time, one labelled Status; alerts counted once, in Attention', async () => {
+    await renderApp();
+    const header = screen.getByTestId('overview-find').closest('header');
+    expect(within(header).getByLabelText('Refresh data')).toBeTruthy();
+    expect(within(header).getByTestId('overview-stamp').textContent).toMatch(/^Read (\d{1,2} \w{3} )?\d{2}:\d{2}$/);
+    const status = within(header).getByTestId('header-status');
+    expect(status.textContent).toMatch(/^Status/);
+    // agent and fleet detail are behind the control, not loose in the header
+    expect(within(header).queryByTestId('header-agent-status')).toBeNull();
+    fireEvent.click(status);
+    expect(within(await screen.findByTestId('header-status-panel')).getByTestId('header-agent-status').textContent).toMatch(/Compose agent/);
+    // home: no alert chip in the header; Attention's one count opens the tray
+    expect(within(header).queryByTestId('notify-chip')).toBeNull();
+    expect(screen.getAllByTestId('overview-alerts').length).toBe(1);
+    fireEvent.click(screen.getByTestId('overview-alerts'));
+    expect(await screen.findByTestId('notify-tray')).toBeTruthy();
+  }, 30000);
+
+  it('alert access is kept off home: the header carries the alert chip on other Overview pages', async () => {
+    await renderApp();
+    fireEvent.click(screen.getByTestId('overview-nav-work'));
+    const header = screen.getByTestId('overview-find').closest('header');
+    await waitFor(() => expect(within(header).getByTestId('notify-chip')).toBeTruthy());
+    expect(screen.queryByTestId('overview-alerts')).toBeNull();
   }, 30000);
 
   it('the one search finds a step by ID and an effort by name, opens each in the drawer, and Escape returns focus', async () => {
@@ -106,4 +143,21 @@ describe('COMP-OVERVIEW-1 one shell on the Overview', () => {
     fireEvent.keyDown(window, { key: 'k', metaKey: true });
     await waitFor(() => expect(screen.queryByPlaceholderText(/Search items/)).toBeNull());
   }, 30000);
+  it('fix r2 (correction 6): a refused project switch is said on the Overview home, and can be dismissed', async () => {
+    const base = global.fetch;
+    global.fetch = vi.fn(async (url, opts) => {
+      if (String(url).includes('/api/project/switch')) return ok({ ok: false, error: 'not a compose project' });
+      return base(url, opts);
+    });
+    await renderApp();
+    fireEvent.click(screen.getByTestId('project-btn'));
+    const input = await screen.findByTestId('project-input');
+    fireEvent.change(input, { target: { value: '/work/beta' } });
+    fireEvent.keyDown(input, { key: 'Enter' });
+    const note = await screen.findByTestId('overview-switch-refused');
+    expect(note.getAttribute('role')).toBe('alert');
+    expect(note.textContent).toMatch(/Project not switched: refused by the server: not a compose project/);
+    fireEvent.click(within(note).getByRole('button'));
+    expect(screen.queryByTestId('overview-switch-refused')).toBeNull();
+  });
 });

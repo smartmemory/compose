@@ -26,7 +26,7 @@ import { Capacity, Queue } from './Capacity.jsx';
 import { PathView } from './Paths.jsx';
 import { planScope } from './readiness.js';
 import { AreaRail } from './Links.jsx';
-import { stamp } from './model.js';
+import { shortStamp, stamp } from './model.js';
 import { OVERVIEW_OPEN_EVENT, takeOverviewOpen } from './searchBridge.js';
 
 const ICONS = {
@@ -156,6 +156,16 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
               )}
             </p>
           )}
+          {shell?.switchRefused && (
+            <p className="caution" role="alert" data-testid="overview-switch-refused">
+              Project not switched: {shell.switchRefused.why}. Still showing {data.workspace}.{' '}
+              {shell.onDismissSwitch && (
+                <button className="ghost" onClick={shell.onDismissSwitch}>
+                  Dismiss
+                </button>
+              )}
+            </p>
+          )}
           {!!data.missing.length && <p className="caution">Incomplete sources · {data.missing.join(', ')}</p>}
           <Content {...props} />
         </main>
@@ -220,7 +230,7 @@ function Navigation({ page, go, data, show, filter, plan, area, pick, onNavigate
   );
 }
 
-function Header({ data, refresh, busy, show, shell }) {
+function Header({ page, data, refresh, busy, show, shell }) {
   return (
     <header>
       <button className="menu" aria-label="Navigation" onClick={() => show({ kind: 'Navigation' })}>
@@ -235,16 +245,18 @@ function Header({ data, refresh, busy, show, shell }) {
           <kbd>⌘K</kbd>
         </button>
       )}
-      <span className="stamp" title={stamp(data.asOf)}>
+      <span className="stamp" title={'Read ' + stamp(data.asOf)} data-testid="overview-stamp">
         <Clock />
-        Read · {stamp(data.asOf)}
+        <span>Read {shortStamp(data.asOf)}</span>
       </span>
       {refresh && (
         <button title="Refresh data" aria-label="Refresh data" disabled={busy} onClick={refresh}>
           <RefreshCw className={busy ? 'spin' : ''} />
         </button>
       )}
+      {/* fix r2 (Astra Q4): one labelled Status control; alerts once (home: Attention's count opens this tray) */}
       {shell?.status}
+      {page === 'home' ? shell?.alertsTray : shell?.alerts}
       {shell?.controls}
     </header>
   );

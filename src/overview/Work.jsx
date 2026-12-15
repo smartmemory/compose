@@ -96,12 +96,21 @@ export function Efforts({ data, compact = false, open, filter, state, area = '',
           ))}
       </div>
       {compact && (
-        <p className="muted" data-testid="overview-focus-order">
-          {(where ? 'Up to five efforts in ' + where + '. ' : 'Up to five efforts across the workspace. Pick an area to narrow it. ') + FOCUS_ORDER_NOTE}
-        </p>
+        // fix r2 (Astra Q4): one short line; the long sorting explanation sits behind a labelled help disclosure
+        <div className="muted focusOrder" data-testid="overview-focus-order">
+          <span>{where ? 'Up to five efforts in ' + where + '.' : 'Up to five efforts across the workspace. Pick an area to narrow it.'}</span>{' '}
+          <details className="sortHelp">
+            <summary aria-label="How this list is sorted">How it is sorted</summary>
+            <p>{FOCUS_ORDER_NOTE}</p>
+          </details>
+        </div>
       )}
       {compact &&
-        focusEfforts(listed, area).map((e) => <EffortRow key={e.id} e={e} open={open} />)}
+        (() => {
+          const shown = focusEfforts(listed, area);
+          const tw = twins(shown);
+          return shown.map((e) => <EffortRow key={e.id} e={e} open={open} twin={tw.has(e.id)} />);
+        })()}
       {!compact && area && pick && (
         <button className="ghost" onClick={() => pick('')}>
           Show all areas
@@ -115,9 +124,10 @@ export function Efforts({ data, compact = false, open, filter, state, area = '',
             </h3>
             {g.unavailable && <p className="caution">Work map unavailable: work is not grouped by area.</p>}
             {!g.efforts.length && <p className="muted">No active work in this area.</p>}
-            {g.efforts.map((e) => (
-              <EffortRow key={e.id} e={e} open={open} />
-            ))}
+            {(() => {
+              const tw = twins(g.efforts);
+              return g.efforts.map((e) => <EffortRow key={e.id} e={e} open={open} twin={tw.has(e.id)} />);
+            })()}
           </div>
         ))}
       {!results.length && (
@@ -138,7 +148,21 @@ export function Efforts({ data, compact = false, open, filter, state, area = '',
   );
 }
 
-function EffortRow({ e, open }) {
+/**
+ * fix r2 (Astra Q4): efforts whose names read the same once cut to one line ("Codex-built backlog batch of core product
+ * bugs (2…") are told apart: each such row shows its recorded id under the name. Ids of the twins in `list`.
+ */
+export const TWIN_PREFIX = 40;
+export function twins(list) {
+  const by = new Map();
+  for (const e of list) {
+    const k = String(e.name ?? '').slice(0, TWIN_PREFIX).toLowerCase();
+    by.set(k, [...(by.get(k) ?? []), e.id]);
+  }
+  return new Set([...by.values()].filter((ids) => ids.length > 1).flat());
+}
+
+function EffortRow({ e, open, twin = false }) {
   const total = e.pieces.length;
   const c = stepCounts(e);
   const parts = [total + ' step' + (total === 1 ? '' : 's')];
@@ -152,6 +176,7 @@ function EffortRow({ e, open }) {
     <button className="effort" onClick={() => open(e)} title={e.name + ' · ' + keys} data-testid={'overview-effort-' + e.id}>
       <span className="effortTitle">
         <strong>{e.name}</strong>
+        {twin && <small className="effortId" data-testid="overview-effort-id">{e.id.replace(/^(feature|unit|wave|release):/, '')}</small>}
         <small data-testid="overview-step-counts">{parts.join(' · ')}</small>
         {e.areaWhy && <small className="muted">Unassigned: {e.areaWhy}</small>}
       </span>

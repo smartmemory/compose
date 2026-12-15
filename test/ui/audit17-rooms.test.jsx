@@ -220,7 +220,9 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     expect(await screen.findByTestId('overview-find')).toBeTruthy();
     expect(screen.getByTestId('overview-nav-rooms')).toBeTruthy();
     expect(screen.queryByTestId('room-tab-day')).toBeNull();
-    expect(screen.getByTestId('new-menu-trigger')).toBeTruthy();
+    // COMP-OVERVIEW-1 fix r2 (Astra Q4): the expert actions are folded into More controls, all of them kept
+    fireEvent.click(screen.getByTestId('header-overflow-trigger'));
+    expect(await screen.findByTestId('new-menu-trigger')).toBeTruthy();
     expect(screen.getByTestId('display-menu-trigger')).toBeTruthy();
   }, 30000);
 

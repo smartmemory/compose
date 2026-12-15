@@ -15,7 +15,8 @@ import DisplayMenu from './DisplayMenu.jsx';
  */
 
 /** ⋯ button plus a panel fixed 8 px inside both screen edges. `children` is `(close) => nodes`. */
-export default function HeaderOverflowMenu({ children }) {
+/** `anchored`: at desktop width the panel drops from the button, right-aligned, instead of spanning the screen. */
+export default function HeaderOverflowMenu({ children, anchored = false }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
   const close = useCallback(() => setOpen(false), []);
@@ -38,7 +39,9 @@ export default function HeaderOverflowMenu({ children }) {
       {open && (
         <div
           role="menu"
-          className="fixed left-2 right-2 top-10 z-50 max-h-[calc(100vh-3rem)] overflow-y-auto rounded-md border border-border bg-popover shadow-lg p-1 space-y-1"
+          className={(anchored
+            ? 'absolute right-0 top-full mt-1 w-72 max-w-[calc(100vw-1rem)] max-sm:fixed max-sm:left-2 max-sm:right-2 max-sm:top-16 max-sm:w-auto'
+            : 'fixed left-2 right-2 top-10') + ' z-50 max-h-[calc(100vh-3rem)] overflow-y-auto rounded-md border border-border bg-popover shadow-lg p-1 space-y-1'}
           data-testid="header-overflow-panel"
         >
           {children(close)}
@@ -72,12 +75,17 @@ function LaunchControl({ activeBuild, open, onOpenChange, inline = false, onDone
   );
 }
 
-export function HeaderControls({ connected, activeBuild, launchOpen, onLaunchOpenChange, onNewFeature, onNewItem, display }) {
+/**
+ * COMP-OVERVIEW-1 fix r2 (Astra Q4): `collapsed` folds Batch build, Launch, New and Display into "More controls" at every
+ * width, so the Overview header never clips them; the disconnected mark and environment health stay visible beside it.
+ * Navigation never goes in here.
+ */
+export function HeaderControls({ connected, activeBuild, launchOpen, onLaunchOpenChange, onNewFeature, onNewItem, display, collapsed = false }) {
   const phone = usePhoneLayout();
 
-  if (phone) {
+  if (phone || collapsed) {
     return (
-      <div className="flex items-center gap-1 shrink-0" data-testid="header-controls-phone">
+      <div className="flex items-center gap-1 shrink-0" data-testid={phone ? 'header-controls-phone' : 'header-controls-collapsed'}>
         {!connected && (
           <span
             className="w-2 h-2 rounded-full bg-destructive animate-pulse shrink-0"
@@ -88,7 +96,7 @@ export function HeaderControls({ connected, activeBuild, launchOpen, onLaunchOpe
           />
         )}
         <EnvironmentHealthPanel />
-        <HeaderOverflowMenu>
+        <HeaderOverflowMenu anchored={collapsed && !phone}>
           {(close) => (
             <>
               <BuildAllGsdControl inline />

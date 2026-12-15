@@ -118,9 +118,14 @@ describe('App landing (COMP-AUDIT-17)', () => {
   it('header is labelled: Run, New and Display menus', async () => {
     mockFetch();
     await renderApp();
+    // COMP-OVERVIEW-1 fix r2 (Astra Q4): on the Overview the expert actions sit under More controls, all of them kept
+    await screen.findByTestId('overview-find', {}, { timeout: 10000 });
+    fireEvent.click(screen.getByTestId('header-overflow-trigger'));
+    await screen.findByTestId('header-overflow-panel');
     expect(await screen.findByTestId('new-menu-trigger')).toBeTruthy();
     expect(screen.getByTestId('display-menu-trigger')).toBeTruthy();
-    expect(screen.getByText('Run')).toBeTruthy();
-    expect(screen.getByText(/Launch/)).toBeTruthy();
+    // the "Run" group label belongs to the inline header in a room; under More controls the run actions are listed directly
+    expect(screen.queryByTestId('header-run-label')).toBeNull();
+    expect(screen.getByTestId('launch-popover-toggle').textContent).toMatch(/Launch/);
   }, 30000);
 });

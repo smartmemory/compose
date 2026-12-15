@@ -15,6 +15,9 @@ function When({ t, k }) {
   );
 }
 
+// fix r2 (correction 5): the raw jobs error lives under "Show diagnostics", so the time label stays one short phrase.
+const jobsTime = (t) => (t?.error ? { ...t, error: 'see diagnostics' } : t);
+
 /** One window's remaining share, or "unavailable" when the reader printed none for it. */
 function Window({ w, tag, seat }) {
   if (w.left == null) {
@@ -118,18 +121,24 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
         </button>
         <div className="pair">
           <span>
-            Open jobs{!compact && <When t={data.times?.jobs} k="jobs" />}
+            Open jobs{!compact && <When t={jobsTime(data.times?.jobs)} k="jobs" />}
           </span>
           {openJobs == null ? (
-            <span className="caution">
+            <span className="caution" data-testid="overview-jobs-unavailable">
               <AlertCircle />
-              Unavailable
+              Jobs unavailable
             </span>
           ) : (
             openJobs
           )}
         </div>
       </div>
+      {openJobs == null && data.jobsError && (
+        <details className="jobsDiag" data-testid="overview-jobs-diagnostics">
+          <summary>Show diagnostics</summary>
+          <pre>{data.jobsError}</pre>
+        </details>
+      )}
       {data.stale.map((s) => (
         <small className="caution" key={s.name}>
           {s.name} · last known {s.time ? stamp(s.time) : 'reading'}
@@ -146,7 +155,6 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
       {(data.fleetError || openJobs == null || data.stale.length > 0 || active == null || launchable == null) && (
         <div className="recovery">
           <small>
-            {openJobs == null ? 'Jobs feed unavailable. ' : ''}
             Check for a newer reading.
           </small>
           {refresh && (
@@ -165,9 +173,6 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
             Seat percentages are remaining quota, per window (5 hours and 7 days). Stratum counts concurrent jobs. Cadence checks eligibility
             separately.
           </p>
-          {openJobs == null && (
-            <p className="caution">The jobs feed did not provide a count. Check Fleet before scheduling.</p>
-          )}
           <h3>Stratum jobs by session</h3>
           {agents?.length ? (
             Object.entries(
