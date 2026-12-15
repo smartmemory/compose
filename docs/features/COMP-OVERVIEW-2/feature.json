@@ -1,0 +1,20 @@
+{
+  "code": "COMP-OVERVIEW-2",
+  "description": "Replace the old Compose navigation shell across rooms after COMP-OVERVIEW-1. Keep one navigation model with project and feature context, history, expert controls and approvals.",
+  "status": "PLANNED",
+  "phase": "COMP-OVERVIEW: Compose home and room navigation",
+  "created": "2026-12-15",
+  "updated": "2026-12-15",
+  "position": 2,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-OVERVIEW-1",
+      "note": "Use the integrated default Overview and shared navigation as the starting point for the other rooms."
+    }
+  ]
+}

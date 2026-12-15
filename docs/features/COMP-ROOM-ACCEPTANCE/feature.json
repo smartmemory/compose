@@ -1,0 +1,56 @@
+{
+  "code": "COMP-ROOM-ACCEPTANCE",
+  "description": "depends_on all nine room entries. Walk a connected project from idea through review and back, plus history, capacity and optional app handoffs. Include keyboard, assistive tech, phone, themes, real workspace switching, task timing and wrong turns. Embedded app interiors require separate scope. Each room starts with a connected walkthrough and information/action inventory, then desktop and phone prototypes, peer review and an agreed brief before implementation. Preserve existing tools and links. Validate empty, unavailable and populated states. Priority not set by the owner (Astra recommendation). Came from COMP-OVERVIEW-2.",
+  "status": "PLANNED",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-15",
+  "updated": "2026-12-15",
+  "position": 10,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-DAY"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-ROADMAP"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-FLEET"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-PROJECT"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-IDEAS"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-BUILD"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-REVIEW"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-LIBRARY"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-SETTINGS"
+    },
+    {
+      "kind": "surfaced_by",
+      "to_code": "COMP-OVERVIEW-2",
+      "note": "Came from COMP-OVERVIEW-2"
+    }
+  ]
+}
