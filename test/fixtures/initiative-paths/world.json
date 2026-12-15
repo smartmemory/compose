@@ -426,6 +426,7 @@
   "ops/units/SACK-1/brief.md": "# Sack\n\n## Files\n- `forge/sack.js` · part of the work\n\n## Notes\n- `compose/not/listed.js`\n",
   ".claude/session-state/wave-claims/MILL-WAVE-1.json": {
    "wave": "MILL-WAVE-1",
+   "wave_file": "~/ops/units/MILL-WAVE-1/wave.stratum.yaml",
    "run_id": "mill-run-0001",
    "claims": {
     "build_oven": {
@@ -442,6 +443,7 @@
   },
   ".claude/session-state/wave-claims/OLD-WAVE-1.json": {
    "wave": "OLD-WAVE-1",
+   "wave_file": "~/ops/units/OLD-WAVE-1/wave.stratum.yaml",
    "run_id": "old-run-00001",
    "claims": {}
   },

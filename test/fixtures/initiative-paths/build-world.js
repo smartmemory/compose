@@ -38,10 +38,14 @@ function buildRepo(dir, { main, held, tree }) {
   put(dir, tree);
 }
 
+/** A claims record names its plan file by full path: `~/` in the world becomes the built home. */
+const atHome = (home, files) => Object.fromEntries(Object.entries(files).map(([path, body]) => [path,
+  typeof body?.wave_file === 'string' ? { ...body, wave_file: body.wave_file.replace(/^~\//, home + '/') } : body]));
+
 /** Build `world` under `home`; returns {home, env, paths(workspace)}: what the loader needs to read it. */
 export function buildWorld(home, world = readWorld()) {
   for (const [path, repo] of Object.entries(world.repos)) buildRepo(join(home, path), repo);
-  put(home, world.home);
+  put(home, atHome(home, world.home));
   return {
     home, env: { HOME: home, PATH: process.env.PATH },
     paths: (workspace = 'work/alpha', over = {}) => ({

@@ -443,6 +443,7 @@
  ],
  "problems": [
   "GONE-1: named as a prerequisite but has no feature.json record.",
+  "DOCK-1: recorded in alpha and beta. The alpha record is used.",
   "An invented note about the records."
  ],
  "stale": [
