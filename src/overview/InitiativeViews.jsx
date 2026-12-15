@@ -261,6 +261,7 @@ const NO_SETS = {
   running_scope_unknown: (t) => 'No group can be checked: running ' + t.runningUnknown.join(', ') + ' has an unknown file scope.',
   too_few_candidates: () => 'No group: fewer than two clear steps have a known file scope.',
   every_pair_shares_a_file: () => 'No group: every pair of clear steps shares a file.',
+  no_pair_confirmed: () => 'No group: every pair of clear steps shares a file or has a link that is not ruled out.',
 };
 
 /** The groups dependencies and files allow across all work. They are possible groups, never a start claim. */
@@ -278,6 +279,12 @@ export function PossibleGroups({ reading, shown }) {
         <details>
           <summary>{plural(t.clashes.length, 'pair')} of clear steps share files</summary>
           <ul>{t.clashes.map((c) => <li key={c.a + c.b}>{c.a} and {c.b} share <code>{c.path}</code> (overlapping work, no order implied)</li>)}</ul>
+        </details>
+      )}
+      {t.unconfirmed.length > 0 && (
+        <details data-testid="initiative-unconfirmed-pairs">
+          <summary>{plural(t.unconfirmed.length, 'pair')} not confirmed as independent</summary>
+          <ul>{t.unconfirmed.map((p) => <li key={p.a + ' ' + p.b}>{p.a} and {p.b}. {p.why}</li>)}</ul>
         </details>
       )}
       {t.unknownScope.length > 0 && (

@@ -70,7 +70,7 @@ test('an edge exists only from a record, a plan or a config link; "related" and 
   assert.ok(edges.includes('DOCK-1>FERRY-1') && edges.includes('CRANE-1>FERRY-1') && edges.includes('DOCK-1>NEW-1'));
   assert.ok(!edges.includes('BUOY-1>FERRY-1') && !edges.includes('TIDE-1>BUOY-1'));
   assert.ok(doc.trees.every((t) => t.edges.every((e) => e.origin)), 'every edge says where it is recorded');
-  assert.deepEqual(doc.unproven, [{ from: 'TIDE-1', to: 'BUOY-1', why: 'a guess' }]);
+  assert.deepEqual(doc.unproven, [{ from: 'TIDE-1', to: 'BUOY-1', why: 'a guess' }, { from: 'SACK-1 (the whole sack)', to: 'HELD-1', why: 'a hunch, nothing recorded' }]);
 });
 
 test('a record link that the same wave contradicts is listed as disputed and not drawn', () => {
@@ -132,7 +132,7 @@ test('independence is transitive, and no recorded link is not the same as indepe
 });
 
 test('greedy sets keep the printed order and name the clash that kept an entry out', () => {
-  assert.deepEqual(doc.together.sets[0], ['CRANE-1', 'DOCK-1', 'HELD-1', 'ROPE-1', 'WICK-1', 'SACK-1']);
+  assert.deepEqual(doc.together.sets[0], ['CRANE-1', 'DOCK-1', 'HELD-1', 'ROPE-1', 'WICK-1']);
   assert.deepEqual(doc.together.clashes, [{ a: 'DOCK-1', b: 'QUAY-1', path: 'compose/src/dock/' }]);
 });
 

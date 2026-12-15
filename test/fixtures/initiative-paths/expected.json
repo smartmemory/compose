@@ -409,8 +409,18 @@
     "DOCK-1",
     "HELD-1",
     "ROPE-1",
-    "WICK-1",
+    "WICK-1"
+   ],
+   [
+    "QUAY-1",
     "SACK-1"
+   ]
+  ],
+  "unconfirmed": [
+   [
+    "HELD-1",
+    "SACK-1",
+    "HELD-1 may wait on SACK-1 (the whole sack), which is not proven: a hunch, nothing recorded."
    ]
   ],
   "unknown": [

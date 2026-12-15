@@ -354,6 +354,11 @@
      "dependent": "BUOY-1",
      "prerequisite": "TIDE-1",
      "why": "a guess"
+    },
+    {
+     "dependent": "HELD-1",
+     "prerequisite": "SACK-1 (the whole sack)",
+     "why": "a hunch, nothing recorded"
     }
    ],
    "record_problems": [

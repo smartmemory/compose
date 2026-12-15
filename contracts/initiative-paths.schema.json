@@ -1206,6 +1206,7 @@
         "reason",
         "sets",
         "clashes",
+        "unconfirmed",
         "waitingOnRunning",
         "unknownScope",
         "runningUnknown",
@@ -1217,7 +1218,8 @@
             null,
             "running_scope_unknown",
             "too_few_candidates",
-            "every_pair_shares_a_file"
+            "every_pair_shares_a_file",
+            "no_pair_confirmed"
           ]
         },
         "sets": {
@@ -1247,6 +1249,30 @@
                 "type": "string"
               },
               "path": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "unconfirmed": {
+          "type": "array",
+          "description": "Pairs of candidates whose independence is in doubt: an unproven link, a link a record and a plan disagree on, or a plan not proven to be this project's. Never in a set.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "a",
+              "b",
+              "why"
+            ],
+            "properties": {
+              "a": {
+                "type": "string"
+              },
+              "b": {
+                "type": "string"
+              },
+              "why": {
                 "type": "string"
               }
             }
