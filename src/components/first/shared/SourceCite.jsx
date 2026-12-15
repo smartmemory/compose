@@ -10,11 +10,28 @@ import { readCite } from './useSourceReads.js';
 
 const EDGE_PX = 8;
 
-/** Shift a panel left so its right edge stays EDGE_PX inside the window; never past the window's left edge. */
-export function clampShift(rect, viewportWidth) {
-  const over = rect.right - (viewportWidth - EDGE_PX);
+/**
+ * Shift a panel left so its right edge stays EDGE_PX inside the bound (the window, or a clipping container's right
+ * edge); never past the bound's left edge. `rect` is the panel's unshifted box.
+ */
+export function clampShift(rect, rightBound, leftBound = 0) {
+  const over = rect.right - (rightBound - EDGE_PX);
   if (over <= 0) return 0;
-  return -Math.min(over, Math.max(0, rect.left - EDGE_PX));
+  return -Math.min(over, Math.max(0, rect.left - (leftBound + EDGE_PX)));
+}
+
+/** The visible horizontal span for a panel: the window, narrowed by every ancestor that clips its overflow. */
+export function visibleSpan(el, viewportWidth) {
+  let left = 0;
+  let right = viewportWidth;
+  for (let n = el?.parentElement; n && n !== document.body; n = n.parentElement) {
+    const ox = getComputedStyle(n).overflowX;
+    if (ox === 'visible') continue;
+    const b = n.getBoundingClientRect();
+    left = Math.max(left, b.left);
+    right = Math.min(right, b.right);
+  }
+  return { left, right };
 }
 
 function Read({ c, r }) {
@@ -37,18 +54,24 @@ export default function SourceCite({ text, cites = [], className = '', as: Tag =
   const [shift, setShift] = useState(0);
   const pop = useRef(null);
   const wrap = useRef(null);
+  const applied = useRef(0); // the shift on the panel now, so a re-measure works from the unshifted box
   const show = () => {
     setOpen(true);
     if (!reads) Promise.all(cites.map(async (c) => ({ c, r: await readCite(c) }))).then(setReads);
   };
-  const close = () => { setOpen(false); setPinned(false); };
+  const close = () => { setOpen(false); setPinned(false); applied.current = 0; setShift(0); };
   // measure after open, after the read lands and once more after animation and layout settle
   useLayoutEffect(() => {
     if (!open || !pop.current || typeof window === 'undefined') return undefined;
+    // Real use (fix r2 session) found the 250 ms re-measure cleared the transform in the DOM and then set the same
+    // shift, so React never put it back and the panel ran off the right edge. Measure from the unshifted box instead.
     const place = () => {
       if (!pop.current) return;
-      pop.current.style.transform = '';
-      setShift(clampShift(pop.current.getBoundingClientRect(), window.innerWidth));
+      const r = pop.current.getBoundingClientRect();
+      const span = visibleSpan(pop.current, window.innerWidth);
+      const next = clampShift({ left: r.left - applied.current, right: r.right - applied.current }, span.right, span.left);
+      applied.current = next;
+      setShift(next);
     };
     place();
     const t = setTimeout(place, 250);
@@ -66,14 +89,14 @@ export default function SourceCite({ text, cites = [], className = '', as: Tag =
         onClick={() => { if (pinned) close(); else { setPinned(true); show(); } }}
         onKeyDown={(e) => {
           if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); if (pinned) close(); else { setPinned(true); show(); } }
-          if (e.key === 'Escape') close();
+          if (e.key === 'Escape' && open) { e.preventDefault(); e.stopPropagation(); close(); }
         }}
       >{text}</span>
       {open && (
         <span
           ref={pop} role="tooltip" tabIndex={0} data-testid="source-cite-pop"
           onBlur={(e) => { if (!inside(e.relatedTarget)) close(); }}
-          onKeyDown={(e) => { if (e.key === 'Escape') close(); }}
+          onKeyDown={(e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); close(); wrap.current?.querySelector('[data-testid="source-cite"]')?.focus(); } }}
           style={shift ? { transform: 'translateX(' + shift + 'px)' } : undefined}
           className="absolute left-0 top-full z-20 mt-1 block w-max max-w-[min(32rem,calc(100vw-1rem))] max-h-[60vh] overflow-y-auto rounded border border-border bg-background p-2 text-[11px] leading-snug text-muted-foreground shadow-lg [overflow-wrap:anywhere]"
         >

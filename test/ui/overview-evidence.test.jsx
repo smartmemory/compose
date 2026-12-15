@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, act } from '@testing-library/react';
 
 const routes = { byCite: {} };
 vi.mock('../../src/lib/wsFetch.js', () => ({
@@ -66,5 +66,43 @@ describe('citation panel', () => {
     render(<SourceCite text="gone" cites={['feature:A-1#depends_on:GONE-1@roadmap']} />);
     fireEvent.click(screen.getByTestId('source-cite'));
     expect(await screen.findByText(/could not be read: unavailable: no source states that A-1 depends on GONE-1/)).toBeTruthy();
+  });
+  it('real-use regression: the settle re-measure keeps the shift (the panel stays inside), and a clipping container narrows the bound', async () => {
+    vi.useFakeTimers();
+    try {
+      const real = HTMLElement.prototype.getBoundingClientRect;
+      // the panel's unshifted box runs to 1486 in a 1440 window; its shift is read back from the inline transform
+      HTMLElement.prototype.getBoundingClientRect = function () {
+        if (this.getAttribute('data-testid') === 'source-cite-pop') {
+          const m = /translateX\((-?\d+)px\)/.exec(this.style.transform || ''); const dx = m ? Number(m[1]) : 0;
+          return { left: 974 + dx, right: 1486 + dx, top: 0, bottom: 90, width: 512, height: 90, x: 974 + dx, y: 0 };
+        }
+        if (this.getAttribute('data-testid') === 'clip') return { left: 800, right: 1400, top: 0, bottom: 900, width: 600, height: 900, x: 800, y: 0 };
+        return real.call(this);
+      };
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: 1440 });
+      render(<div data-testid="clip" style={{ overflowX: 'auto' }}><SourceCite text="roadmap depends_on" cites={[DEP]} /></div>);
+      fireEvent.click(screen.getByTestId('source-cite'));
+      await act(async () => { await vi.advanceTimersByTimeAsync(300); });
+      const pop = screen.getByTestId('source-cite-pop');
+      // bound = the clipping container's right edge 1400 - 8: shift -94, kept after the 250 ms re-measure
+      expect(pop.style.transform).toBe('translateX(-94px)');
+      await act(async () => { await vi.advanceTimersByTimeAsync(300); window.dispatchEvent(new Event('resize')); });
+      expect(screen.getByTestId('source-cite-pop').style.transform).toBe('translateX(-94px)');
+      HTMLElement.prototype.getBoundingClientRect = real;
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('real-use regression: Escape closes the open panel only, not the drawer around it', async () => {
+    const onDialogKey = vi.fn();
+    render(<div onKeyDown={(e) => onDialogKey(e.defaultPrevented)}><SourceCite text="roadmap depends_on" cites={[DEP]} /></div>);
+    const cite = screen.getByTestId('source-cite');
+    fireEvent.click(cite);
+    expect(screen.getByTestId('source-cite-pop')).toBeTruthy();
+    fireEvent.keyDown(cite, { key: 'Escape' });
+    expect(screen.queryByTestId('source-cite-pop')).toBeNull();
+    expect(onDialogKey).not.toHaveBeenCalled(); // stopped: the drawer's own Escape never sees it
+    fireEvent.keyDown(cite, { key: 'Escape' }); // closed panel: Escape goes on to the drawer
+    expect(onDialogKey).toHaveBeenCalledWith(false);
   });
 });
