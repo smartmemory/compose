@@ -107,4 +107,30 @@ describe('COMP-OVERVIEW-1 Overview host', () => {
     expect((await screen.findByTestId('first-screen')).getAttribute('data-page')).toBe('plan');
     expect(screen.getByTestId('overview-nav-plan').getAttribute('aria-current')).toBe('page');
   });
+  it('fix r1 (plan section 4): a checked model line shows in step detail with its source; a title fallback shows the source title', async () => {
+    const w = efforts.efforts[0];
+    routes.efforts = {
+      ...efforts,
+      efforts: [{ ...w, summary: 'titles', pieces: [
+        { ...piece('UNIT-HELD', 'Core landing', 'held'), summary: 'model',
+          line: { text: 'Core waits on the schema review before it lands.', cites: ['units/UNIT-HELD/report.md:12'] } },
+        { ...piece('UNIT-NEXT', 'Docs flip', 'next'), summary: 'titles',
+          line: { text: 'UNIT-NEXT Docs flip', cites: ['roadmap:UNIT-NEXT'] } },
+      ] }],
+    };
+    open('?view=first&tab=work');
+    fireEvent.click((await screen.findAllByTitle(/Release 2\.0\.28/))[0]);
+    let drawer = await screen.findByTestId('overview-drawer');
+    fireEvent.click(within(drawer).getByText('Core landing'));
+    drawer = await screen.findByTestId('overview-drawer');
+    const model = await within(drawer).findByLabelText('Source of: Core waits on the schema review before it lands.');
+    expect(model.textContent).toBe('Core waits on the schema review before it lands.');
+    expect(within(drawer).getByText('units/UNIT-HELD/report.md:12')).toBeTruthy();
+    fireEvent.click(within(drawer).getByText('Back'));
+    fireEvent.click(await within(await screen.findByTestId('overview-drawer')).findByText('Docs flip'));
+    drawer = await screen.findByTestId('overview-drawer');
+    expect((await within(drawer).findByLabelText('Source of: UNIT-NEXT Docs flip')).textContent).toBe('UNIT-NEXT Docs flip');
+    expect(within(drawer).getByText('roadmap:UNIT-NEXT')).toBeTruthy();
+    expect(within(drawer).queryByLabelText('Source of: Core waits on the schema review before it lands.')).toBeNull();
+  });
 });
