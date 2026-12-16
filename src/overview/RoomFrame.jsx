@@ -106,7 +106,7 @@ function PlaceRow({ activeView, availability, onNavigate, tabs, panel, focus, se
   const { room, label, views } = placeOf(activeView, availability);
   return (
     <div className="room-place" data-testid="room-place">
-      <h1 data-testid="room-name">{label}</h1>
+      <h1 data-testid="room-name" tabIndex={-1}>{label}</h1>
       {views.length > 0 && (
         <PaneSwitcher
           panes={views.map((key) => ({ key, label: SUB_LABELS[key] ?? key, testId: 'sub-tab-' + key }))}
@@ -413,8 +413,20 @@ export function useRoomPlace(bodyRef, view, workspace) {
     const moved = now.current !== view;
     now.current = view;
     const kept = moved && back.current ? places.current.get(view) : null;
-    return kept ? restoreRoom(bodyRef, kept.used, [...kept.scroll.values()]) : undefined;
+    if (kept) return restoreRoom(bodyRef, kept.used, [...kept.scroll.values()]);
+    if (!moved) return undefined;
+    const timer = setTimeout(() => focusArrival(view), 0);
+    return () => clearTimeout(timer);
   }, [bodyRef, view]);
+}
+
+/** The pressed control went with the screen it was on: go on from the room's name, or the Overview's current page. */
+function focusArrival(view) {
+  const lost = () => document.activeElement === document.body || document.activeElement?.closest('[data-testid="first-screen-kept"]');
+  const starts = view === 'first'
+    ? ['[data-testid="first-screen"] [data-testid^="overview-nav-"][aria-current]', '[data-testid="first-screen"] .menu']
+    : ['.room-place h1'];
+  for (const start of starts) if (lost()) document.querySelector(start)?.focus({ preventScroll: true });
 }
 
 /** Put scroll and focus back, again and again until the room has them or the person acts. -> stop() */

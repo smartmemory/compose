@@ -98,6 +98,9 @@ import { requestRoomFocus } from './components/cockpit/roomFocus.js';
 import UnitRecordPanel from './components/shared/UnitRecordPanel.jsx';
 import { useWorkspace } from './contexts/WorkspaceContext.jsx';
 
+/** The track an item is listed and filtered under, by the Graph's own rule: an item with no group goes by its type. */
+const trackName = (item) => itemTrack(item) || item.type || 'other';
+
 /*
  * COMP-UI-1 — Cockpit shell (flat layout)
  *
@@ -920,7 +923,7 @@ function AppInner() {
     let result = items;
     if (selectedPhase) result = result.filter(i => i.phase === selectedPhase);
     if (selectedTrack) {
-      result = result.filter(i => itemTrack(i) === selectedTrack);
+      result = result.filter(i => trackName(i) === selectedTrack);
     }
     if (searchQuery) {
       const q = searchQuery.toLowerCase();
@@ -1406,7 +1409,7 @@ function AppInner() {
   const ensureItemVisible = useCallback((itemId) => {
     const item = items.find(i => i.id === itemId);
     if (!item) return;
-    const trackOfItem = itemTrack(item);
+    const trackOfItem = trackName(item);
     // If selectedTrack is filtering out this item, clear it
     if (selectedTrack && trackOfItem && selectedTrack !== trackOfItem) {
       setSelectedTrack(null);
@@ -1508,7 +1511,7 @@ function AppInner() {
   const openOverviewPage = (page) => { requestOverviewPage(page); handleViewChange('first'); };
 
   // The side panel's sections: what the old left sidebar held, each behind its own named control.
-  const itemTracks = [...new Set(items.map((i) => itemTrack(i) || i.type || 'other'))].sort(); // the Graph's own rule
+  const itemTracks = [...new Set(items.map(trackName))].sort();
   const itemFilters = [searchQuery, selectedPhase, selectedTrack, visibleTracks].filter(Boolean).length;
   const panelTabs = switching ? [] : [
     {

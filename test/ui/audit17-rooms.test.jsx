@@ -238,9 +238,12 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     fireEvent.click(await screen.findByTestId('all-rooms-day'));
     expect(await screen.findByTestId('day-view')).toBeTruthy();
     expect(roomName()).toBe('Day');
+    // the pressed control went with the Overview, so focus goes on from the room's name, and on the way back from the page
+    await waitFor(() => expect(document.activeElement?.dataset.testid).toBe('room-name'));
     expect(screen.queryByTestId('pane-switcher')).toBeNull();
     fireEvent.click(screen.getByTestId('overview-nav-home'));
     expect(await screen.findByTestId('first-screen')).toBeTruthy();
+    await waitFor(() => expect(document.activeElement?.dataset.testid).toBe('overview-nav-home'));
     fireEvent.click(screen.getByTestId('overview-nav-rooms'));
     fireEvent.click(await screen.findByTestId('all-rooms-day'));
     await screen.findByTestId('day-view');
@@ -315,6 +318,23 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     await renderApp();
     await waitFor(() => expect(roomName()).toBe('Roadmap'));
     expect(screen.getByTestId('sub-tab-tree').getAttribute('aria-selected')).toBe('true');
+  }, 30000);
+
+  it('every track the Items panel offers finds its items, one named by its type included', async () => {
+    const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
+    const item = (id, more) => ({ id, title: id, type: 'feature', phase: 'planning', status: 'planned', ...more });
+    useVisionStore.setState({ items: [item('LOOSE-1'), item('GROUPED-1', { group: 'Alpha' })] });
+    window.history.pushState({}, '', '/?view=tree');
+    mockFetch();
+    await renderApp();
+    expect(await screen.findByText('LOOSE-1')).toBeTruthy();
+    const track = screen.queryByTestId('items-track') ?? (fireEvent.click(screen.getByTestId('panel-items')), screen.getByTestId('items-track'));
+    expect([...track.options].map((o) => o.value)).toEqual(['', 'alpha', 'feature']);
+    for (const [value, here, gone] of [['feature', 'LOOSE-1', 'GROUPED-1'], ['alpha', 'GROUPED-1', 'LOOSE-1']]) {
+      fireEvent.change(track, { target: { value } });
+      await waitFor(() => expect(screen.queryByText(gone), value).toBeNull());
+      expect(screen.getByText(here), value).toBeTruthy();
+    }
   }, 30000);
 
   it('clicking a room and a view navigates and re-opens the room on its last view', async () => {

@@ -9,6 +9,8 @@
 - **A saved link to an optional tool that is missing stays on that tool.** Wiki, Operations, Cadence and Stratum say they are being checked or unavailable, with Retry and a way back to the Overview. Before, the link opened the first screen. **Behaviour change.**
 - **Switching the workspace shows neither workspace's records in between.** The room is replaced by "Opening ..." until the new workspace's own records arrive, its filters, focus and selection are cleared, and a switch that fails says so and can be retried.
 - **The Overview keeps its place.** Opening a room and coming back returns to the same page and scroll position instead of reading everything again.
+- **Every track the Items panel offers finds its items.** An item with no track of its own is listed under its type, and choosing that name now filters to it; before, it matched nothing.
+- **The keyboard continues from the room you arrive in.** When the control you pressed is gone after moving, focus goes to the room's name, or to the current page in the Overview.
 - Removed `ViewTabs.jsx`; the frame is `src/overview/RoomFrame.jsx`.
 
 ### COMP-OVERVIEW-3: a wave listed in the work map shows in its area

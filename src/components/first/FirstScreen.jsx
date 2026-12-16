@@ -188,7 +188,7 @@ function useKeptPlace(root) {
     const el = root.current;
     const { used, name, scroll } = kept.current;
     for (const [box, top] of scroll) if (box.isConnected) box.scrollTop = top;
-    const again = used?.isConnected ? used : name && el.querySelector('[data-testid="' + CSS.escape(name) + '"]');
+    const again = used?.isConnected ? used : name && [...el.querySelectorAll('[data-testid]')].find((e) => nameOf(e) === name);
     if (again && namesOverview()) again.focus({ preventScroll: true });
     const onUse = (e) => { kept.current.used = e.target; kept.current.name = nameOf(e.target); };
     const onScroll = (e) => { if (e.target instanceof Element) kept.current.scroll.set(e.target, e.target.scrollTop); };
