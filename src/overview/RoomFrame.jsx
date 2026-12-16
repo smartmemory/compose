@@ -316,25 +316,6 @@ export function ItemsPanel({
 }
 
 // ---- 4. Screens in place of a room ----------------------------------------------------------------------------------------
-/** The Overview before its first reading, or when it could not get one: the same rail and header. */
-export function OverviewPending({ mode, page, go, workspace, shell, onNavigate, onOpenRooms, hidden = false, children }) {
-  const [nav, setNav] = useState(false);
-  const closeNav = useCallback(() => setNav(false), []);
-  const open = (p) => { closeNav(); go(p); };
-  const navigation = { current: page, go: open, filter: () => open('work'), onNavigate, onOpenRooms };
-  return (
-    <div className={'ov ' + mode} data-testid={hidden ? 'first-screen-kept' : 'first-screen'} data-page={page}>
-      <aside>{!hidden && <Navigation {...navigation} />}</aside>
-      <div className="workspace">
-        {/* no page named: with no counts on the home page yet, the alerts keep their own chip */}
-        {!hidden && <Header shell={shell} workspace={workspace} show={() => setNav(true)} />}
-        <main className="loading" role="status">{children}</main>
-      </div>
-      {nav && <NavDrawer mode={mode} onClose={closeNav}><Navigation {...navigation} closeDrawer={closeNav} /></NavDrawer>}
-    </div>
-  );
-}
-
 /** -> 'yes' | 'unknown' | 'no' for a view that comes from an optional package; every other view is 'yes'. */
 export const toolState = (view, availability) => (PACKAGE_GATED_VIEWS.includes(view) ? (availability?.[view] ?? 'unknown') : 'yes');
 

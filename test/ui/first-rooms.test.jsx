@@ -45,7 +45,7 @@ describe('the Overview page', () => {
   it('a chosen page goes into the URL, never into storage', async () => {
     open('?view=first');
     await screen.findByTestId('overview-nav-plan');
-    await waitFor(() => expect(screen.queryByText(/^Reading what is being worked on/)).toBeNull()); // the rail is there before the first reading
+    await waitFor(() => expect(screen.queryByText(/^Reading what is being worked on/)).toBeNull()); // a page is there to read
     fireEvent.click(screen.getByTestId('overview-nav-plan'));
     expect(await pageOf()).toBe('plan');
     expect(new URLSearchParams(window.location.search).get('tab')).toBe('plan');

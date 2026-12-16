@@ -251,7 +251,7 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
   it('the Overview is kept while a room is open: the same page comes back without a new start', async () => {
     await renderApp();
     await screen.findByTestId('overview-nav-plan');
-    await waitFor(() => expect(screen.queryByText(/^Reading what is being worked on/)).toBeNull()); // the rail is drawn again with the first reading
+    await waitFor(() => expect(screen.queryByText(/^Reading what is being worked on/)).toBeNull()); // the first reading is in
     fireEvent.click(screen.getByTestId('overview-nav-plan'));
     await waitFor(() => expect(screen.getByTestId('first-screen').dataset.page).toBe('plan'));
     const kept = screen.getByTestId('first-screen');

@@ -54,8 +54,9 @@ const MAIN_PAGES = ['home', 'work', 'plan', 'review', 'capacity', 'queue'];
  * @param setInitiative (pick | null) => void, the host's change (pushes the URL)
  * @param hidden    true while a room is shown: the page is kept, its rail and header are not drawn twice
  * @param asked     counts the pages asked for from a room: such a page opens as a fresh one (no drawer, Work unfiltered, at its top)
+ * @param pending   with `data` null: why there is no reading yet, said inside the same rail and header; the first reading does not redraw them
  */
-export function Overview({ data, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0 }) {
+export function Overview({ data, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, pending = null }) {
   const [stack, setStack] = useState([]);
   const [initiativeView, setInitiativeView] = useState(null);
   const [state, setState] = useState('all');
@@ -66,8 +67,8 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
   const root = useRef(null);
   // An area that a refresh no longer reports is dropped, never kept as a silent empty scope.
   useEffect(() => {
-    if (area && !data.areas?.some((a) => a.id === area)) pick('');
-  }, [data.areas, area]);
+    if (data && area && !data.areas?.some((a) => a.id === area)) pick('');
+  }, [data, area]);
   // Each layer remembers where its opener was, so Back (and Close) return scroll and focus to it.
   const show = (layer) =>
     setStack((old) => [
@@ -108,10 +109,12 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
   };
   // COMP-OVERVIEW-1 (plan section 3): a pick in the shell's search opens that effort or step here (asked before the
   // mount, it is taken once on mount). Closing returns focus to the search button.
+  const efforts = data?.efforts;
   useEffect(() => {
+    if (!efforts) return undefined;
     const reveal = (t) => {
       if (!t) return;
-      const e = data.efforts.find((x) => x.id === t.effort);
+      const e = efforts.find((x) => x.id === t.effort);
       const p = e && t.step ? e.pieces.find((x) => x.id === t.step) : null;
       if (!e || (t.step && !p)) {
         console.warn('[overview] search pick not in this reading, nothing opened:', t.step || t.effort);
@@ -127,8 +130,8 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
     };
     window.addEventListener(OVERVIEW_OPEN_EVENT, on);
     return () => window.removeEventListener(OVERVIEW_OPEN_EVENT, on);
-  }, [data.efforts]);
-  const scope = planScope(data, focus, area);
+  }, [efforts]);
+  const scope = data ? planScope(data, focus, area) : null;
   const plan = (scope && drafts[scope.key]) || [];
   const toggle = (id) => {
     if (!scope) return;
@@ -140,7 +143,8 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
   const props = {
     page,
     data,
-    refresh,
+    workspace: data?.workspace ?? workspace,
+    refresh: data ? refresh : null,
     busy,
     error,
     open,
@@ -171,8 +175,10 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
     <div ref={root} className={'ov ' + mode} data-testid={hidden ? 'first-screen-kept' : 'first-screen'} data-page={page}>
       <aside>{!hidden && <Navigation {...props} />}</aside>
       <div className="workspace">
-        {!hidden && <Header {...props} />}
-        <main>
+        {/* with no counts on the home page yet, the alerts keep their own chip */}
+        {!hidden && <Header {...props} page={data ? page : null} />}
+        {!data && <main className="loading" role="status">{pending}</main>}
+        {data && <main>
           <div className="title">
             <h1>{OVERVIEW_PAGE_LABELS[page] ?? OVERVIEW_PAGE_LABELS.home}</h1>
             {page === 'home' && <Attention {...props} />}
@@ -199,7 +205,7 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
           )}
           {!!data.missing.length && <p className="caution">Incomplete sources · {data.missing.join(', ')}</p>}
           <Content {...props} />
-        </main>
+        </main>}
       </div>
       {!!stack.length && <Drawer {...props} stack={stack} setStack={setStack} />}
     </div>

@@ -25,7 +25,6 @@ import { useWorkspace } from '../../contexts/WorkspaceContext.jsx';
 import { refreshFleet, useFleet } from '../../lib/fleetPoller.js';
 import { useWorkspaceFleet } from '../../overview/fleetReading.js';
 import { Overview } from '../../overview/Overview.jsx';
-import { OverviewPending } from '../../overview/RoomFrame.jsx';
 import { withCurrent } from '../../overview/Initiatives.jsx';
 import { model } from '../../overview/model.js';
 import { pushUrl, restorePlace, takePlace } from '../../overview/place.js';
@@ -248,30 +247,24 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
   const work = view?.efforts;
   useEffect(() => (work ? publishOverviewWork(workspaceKey, work) : undefined), [workspaceKey, work]);
   const renderPage = (p) => (p === 'review' ? <WaitingOnYou waiting={data?.waiting ?? []} /> : null);
-  if (!view) {
-    return (
-      <div ref={root} className="contents">
-        <OverviewPending mode={mode} page={page} go={go} workspace={workspaceName} shell={shell} onNavigate={onNavigate} onOpenRooms={onOpenRooms} hidden={hidden}>
-          {loading ? (
-            'Reading what is being worked on…'
-          ) : (
-            <p className="caution" role="alert">
-              What is being worked on could not be read: {error}.{' '}
-              <button className="ghost" disabled={busy} onClick={refresh}>
-                Retry
-              </button>
-            </p>
-          )}
-        </OverviewPending>
-      </div>
-    );
-  }
+  const pending = view ? null : loading ? (
+    'Reading what is being worked on…'
+  ) : (
+    <p className="caution" role="alert">
+      What is being worked on could not be read: {error}.{' '}
+      <button className="ghost" disabled={busy} onClick={refresh}>
+        Retry
+      </button>
+    </p>
+  );
   return (
     <EffortsContext.Provider value={ctx}>
       <style>{FIRST_CSS}</style>
       <div ref={root} className="contents">
       <Overview
         data={view}
+        pending={pending}
+        workspace={workspaceName}
         page={page}
         go={go}
         mode={mode}
