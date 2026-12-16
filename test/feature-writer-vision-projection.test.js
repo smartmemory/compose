@@ -133,8 +133,8 @@ describe('setFeatureStatus → vision-state projection', () => {
     const root = newProject();
     writeFeature(root, 'FWVP-6', 'PLANNED');
     writeRoadmap(root, [['FWVP-6', 'PLANNED']]);
-    // Corrupt vision-state so the writer's _load returns empty and findFeatureItem
-    // returns null (no throw) — and even a parse failure must not bubble.
+    // Corrupt vision-state makes the writer's _load throw (COMP-VISION-PERSIST-1): that must not bubble, and the
+    // unreadable file must not be replaced by an empty state.
     writeFileSync(join(root, '.compose', 'data', 'vision-state.json'), '{ not json');
 
     const res = await setFeatureStatus(root, { code: 'FWVP-6', status: 'IN_PROGRESS' });
@@ -144,5 +144,6 @@ describe('setFeatureStatus → vision-state projection', () => {
     const fj = JSON.parse(readFileSync(join(root, 'docs', 'features', 'FWVP-6', 'feature.json'), 'utf-8'));
     assert.equal(fj.status, 'IN_PROGRESS');
     assert.ok(existsSync(join(root, 'ROADMAP.md')));
+    assert.equal(readFileSync(join(root, '.compose', 'data', 'vision-state.json'), 'utf-8'), '{ not json');
   });
 });

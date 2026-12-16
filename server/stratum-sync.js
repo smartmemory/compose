@@ -20,6 +20,7 @@
  */
 
 import { queryFlows } from './stratum-client.js';
+import { sendWriteError } from './vision-store.js';
 
 // Poll cadence. 60s is plenty for a flow list (slower than any build step) and
 // keeps periodic process-spawn activity low enough not to fight host sleep.
@@ -228,8 +229,7 @@ export function attachStratumRoutes(app, { store, scheduleBroadcast, broadcastMe
       scheduleBroadcast();
       res.json({ ok: true, itemId, flowId, item });
     } catch (err) {
-      const status = err.message.includes('not found') ? 404 : 400;
-      res.status(status).json({ error: err.message });
+      sendWriteError(res, err, err.message.includes('not found') ? 404 : 400);
     }
   });
 
@@ -265,7 +265,7 @@ export function attachStratumRoutes(app, { store, scheduleBroadcast, broadcastMe
 
       res.json({ ok: true, itemId: req.params.itemId });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      sendWriteError(res, err, 500);
     }
   });
 }

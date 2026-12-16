@@ -42,8 +42,8 @@ export class WorkspaceRuntime {
    * Whether a retained workspace still has work that eviction would destroy.
    * The active workspace is never evictable. Everything else is judged on
    * signals the runtime can see: live vision/file sockets, an open session, a
-   * running build (`active-build.json`) and running spawned agents
-   * (`agents.json`). `isBusy` lets the host add its own signal.
+   * running build (`active-build.json`), running spawned agents
+   * (`agents.json`) and changes a failed save left only in memory. `isBusy` lets the host add its own signal.
    */
   busy(context) {
     if (context === this.active) return true;
@@ -54,6 +54,8 @@ export class WorkspaceRuntime {
     if (context.visionServer?._healthMonitor?.hasActiveProcesses) return true;
     if (hasDesignWork(context.binding.targetRoot)) return true;
     if (hasPersistedWork(context.binding.dataDir)) return true;
+    // COMP-VISION-PERSIST-1: this is the only copy of those changes until a retry saves them.
+    if (context.visionServer?.hasUnsavedChanges) return true;
     return Boolean(this.isBusy?.(context));
   }
 
@@ -99,10 +101,12 @@ export class WorkspaceRuntime {
   /** Whether a root is bound and its path still leads to the directory that was bound (a re-pointed link is not). */
   isBound(root) { return this.bound.has(this.key(root)); }
 
-  /** Seed the stores from the workspace's feature files. Writes vision-state.json. */
+  /** Seed the stores from the workspace's feature files. Writes vision-state.json; if that fails the seeded state stays in memory, unsaved. */
   seed(store) {
-    seedFeatures(scanFeatures(), store);
-    seedSubPackages(scanSubPackages(), store);
+    store.derived(() => {
+      seedFeatures(scanFeatures(), store);
+      seedSubPackages(scanSubPackages(), store);
+    });
   }
 
   /**
@@ -118,6 +122,8 @@ export class WorkspaceRuntime {
         context.store.reloadFrom(context.binding.dataDir);
         this.seed(context.store);
       } catch (err) { context.store.readOnly = true; throw err; }
+      // Opened for a read some time ago: other writers may have registered agents since.
+      context.visionServer._agentRegistry.reload();
     });
     context.readOnly = false;
   }
@@ -131,7 +137,7 @@ export class WorkspaceRuntime {
     // Validate the destination before evicting any retained state.
     const binding = prepareProject(root, { create: !readOnly });
     if (!existing && this.contexts.size >= this.maxWorkspaces && !this.evictIdle()) {
-      throw Object.assign(new Error(`Workspace capacity reached (${this.maxWorkspaces}); every retained workspace is busy (open sockets, a live session, a running build or agent)`), { code: 'WorkspaceCapacityExceeded' });
+      throw Object.assign(new Error(`Workspace capacity reached (${this.maxWorkspaces}); every retained workspace is busy (open sockets, a live session, a running build or agent, unsaved changes)`), { code: 'WorkspaceCapacityExceeded' });
     }
     if (config) binding.config = config;
     else if (binding.config.capabilities?.stratum) {
@@ -261,7 +267,7 @@ export class WorkspaceRuntime {
         this.contexts.set(this.key(context.binding.targetRoot), context);
       } else if (context && !readOnly) this.makeWritable(context);
     } catch (error) {
-      const status = { WorkspaceCapacityExceeded: 409, VisionStateUnreadable: 500 }[error.code] ?? 400;
+      const status = { WorkspaceCapacityExceeded: 409, VisionStateUnreadable: 500, VisionStateNotSaved: 500 }[error.code] ?? 400;
       return res.status(status).json({ error: error.message, code: error.code ?? 'WorkspaceUnavailable' });
     }
     if (!context) return res.status(409).json({ error: 'No workspace selected', code: 'WorkspaceUnset', root: null });

@@ -74,8 +74,11 @@ async function main(argv) {
     let moduleOwned = 0;
     withProjectContext({ ...binding, dataDir }, () => {
       const store = new VisionStore(dataDir);
-      moduleOwned = seedFeatures(scanFeatures(), store).moduleOwned ?? 0;
-      seedSubPackages(scanSubPackages(), store);
+      if (store.loadError) throw store.loadError;
+      store.batch(() => {
+        moduleOwned = seedFeatures(scanFeatures(), store).moduleOwned ?? 0;
+        seedSubPackages(scanSubPackages(), store);
+      });
     });
     const after = storeCounts(join(dataDir, 'vision-state.json'));
     console.log(JSON.stringify({ root: target, store: storeFile, dryRun, before, after, moduleOwned }));

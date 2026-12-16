@@ -27,6 +27,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { writeFeatureGroupToDisk } from './feature-scan.js';
 import { ArtifactManager } from './artifact-manager.js';
+import { sendWriteError } from './vision-store.js';
 import { recordIteration, checkCumulativeBudget, readBudget } from '../lib/budget-ledger.js';
 import { SchemaValidator, loadSchema } from './schema-validator.js';
 import { appendPhaseHistory } from './lifecycle-phase-history.js';
@@ -50,6 +51,7 @@ import { randomUUID } from 'node:crypto';
 import { getTargetRoot, resolveProjectPath } from './project-root.js';
 import { resolveFeaturesPathFromConfig } from '../lib/project-paths.js';
 import { isManagedBuildItem, applyVerifiedProjection } from './completion-projection.js';
+import { currentGuardState } from '../lib/completion-gate.js';
 import { getCompletions } from '../lib/completion-writer.js';
 import { isFeatureCode } from '../lib/feature-code.js';
 import { anchorBoundary } from '../lib/checkpoint/checkpoint-writer.js';
@@ -58,7 +60,7 @@ import { addOpenLoop, resolveOpenLoop, listOpenLoops } from './open-loops-store.
 import {
   TERMINAL,
   guardedTransition, ensureGuard, projectFeatureStatus,
-  verifyCompletionEvidence, guardTestCommand, isGuardInfraError,
+  verifyCompletionEvidence, guardTestCommand, isGuardInfraError, guardErrorType, resourceId,
 } from './lifecycle-guard.js';
 import {
   transitionsOf, skippableOf, completablePhaseOf, getMode, resolveMode,
@@ -100,6 +102,31 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
   const guardFailure = (res, g, from, to) => isGuardInfraError(g)
     ? res.status(503).json({ error: 'guard unavailable', from, to, guardError: g.error })
     : res.status(422).json({ error: 'transition refused by guard', from, to, verdict: g.verdict, guardError: g.error });
+
+  // COMP-VISION-PERSIST-1: the guard's ledger moves before the item is saved. When that save fails the item goes back, so a
+  // retry asks the guard for a step it has already taken. If the ledger stands on the requested phase, the step was allowed
+  // and only the item is behind: carry on and save it. A ledger standing anywhere else stays a refusal.
+  const guardStep = async (item, from, to, extra = {}) => {
+    const mode = modeOf(item), { featureCode } = item.lifecycle;
+    const g = await guardedTransition({ featureCode, from, to, workspaceRoot: projectRoot, resolvedBy: 'agent', mode, ...extra });
+    if (g.applied || guardErrorType(g.error) !== 'stale_from_state') return g;
+    const ledger = await currentGuardState(resourceId(featureCode, projectRoot, mode));
+    if (ledger.state !== to) return g;
+    console.warn(`[vision-routes] the guard already moved ${featureCode} from ${from} to ${to}; saving the item that was left behind`);
+    return { applied: true, currentState: to };
+  };
+
+  // COMP-BUDGET: charge a finished loop to its feature, once the finish is saved (a refused report must not be charged).
+  const chargeIteration = (item, iter) => {
+    const { featureCode } = item.lifecycle;
+    if (!featureCode) return;
+    const timeMs = Date.now() - new Date(iter.startedAt).getTime();
+    try {
+      recordIteration(path.join(projectRoot, '.compose'), featureCode, { iterations: iter.count, actions: iter.totalActions ?? 0, timeMs });
+    } catch (err) {
+      console.error(`[vision-routes] loop ${iter.loopId} of ${featureCode} is missing from the budget ledger: ${err.message}`);
+    }
+  };
 
   // COMP-MCP-ENFORCE Slice 4: opt-in loopback REST auth on vision MUTATION
   // endpoints (lifecycle transitions, iterations, gate resolve, item CRUD,
@@ -155,7 +182,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       scheduleBroadcast();
       res.status(201).json(item);
     } catch (err) {
-      res.status(400).json({ error: err.message });
+      sendWriteError(res, err, 400);
     }
   });
 
@@ -203,8 +230,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       scheduleBroadcast();
       res.json(item);
     } catch (err) {
-      const status = err.message.includes('not found') ? 404 : 400;
-      res.status(status).json({ error: err.message });
+      sendWriteError(res, err, err.message.includes('not found') ? 404 : 400);
     }
   });
 
@@ -225,7 +251,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         itemId: req.params.id, featureCode, cwd: projectRoot, consultGuard: true,
         evidence: { commitSha: commitSha || undefined, ledgerRef: ledgerRef || undefined, source: 'rest' },
       });
-      if (!r.ok) return res.status(422).json({ error: 'completion projection refused', reasons: r.reasons });
+      if (!r.ok) return res.status(422).json({ error: 'completion projection refused', reasons: r.reasons, code: r.code });
       scheduleBroadcast();
       res.json({ ok: true, itemId: req.params.id, verified_by: r.verified_by });
     } catch (err) {
@@ -240,7 +266,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       scheduleBroadcast();
       res.json({ ok: true });
     } catch (err) {
-      res.status(404).json({ error: err.message });
+      sendWriteError(res, err, 404);
     }
   });
 
@@ -251,7 +277,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       scheduleBroadcast();
       res.status(201).json(conn);
     } catch (err) {
-      res.status(400).json({ error: err.message });
+      sendWriteError(res, err, 400);
     }
   });
 
@@ -262,7 +288,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       scheduleBroadcast();
       res.json({ ok: true });
     } catch (err) {
-      res.status(404).json({ error: err.message });
+      sendWriteError(res, err, 404);
     }
   });
 
@@ -369,8 +395,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       emitStatusSnapshot(broadcastMessage, store, featureCode, now);
       res.json(lifecycle);
     } catch (err) {
-      const status = err.message.includes('not found') ? 404 : 400;
-      res.status(status).json({ error: err.message });
+      sendWriteError(res, err, err.message.includes('not found') ? 404 : 400);
     }
   });
 
@@ -401,8 +426,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       broadcastMessage({ type: 'branchLineageUpdate', itemId: req.params.id, ...body });
       res.json({ ok: true, branch_lineage: body });
     } catch (err) {
-      const status = err.message.includes('not found') ? 404 : 400;
-      res.status(status).json({ error: err.message });
+      sendWriteError(res, err, err.message.includes('not found') ? 404 : 400);
     }
   });
 
@@ -418,7 +442,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
 
       // COMP-MCP-ENFORCE: verdict-gate the transition (fail-closed) before mutating.
       if (guardEnabled()) {
-        const g = await guardedTransition({ featureCode: item.lifecycle.featureCode, from, to: targetPhase, workspaceRoot: projectRoot, resolvedBy: 'agent', mode: modeOf(item) });
+        const g = await guardStep(item, from, targetPhase);
         if (!g.applied) return guardFailure(res, g, from, targetPhase);
       }
 
@@ -442,8 +466,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       anchorBoundary(projectRoot, { item, trigger: 'phase-transition' });
       res.json({ from, to: targetPhase, outcome });
     } catch (err) {
-      const status = err.message.includes('not found') ? 404 : 400;
-      res.status(status).json({ error: err.message });
+      sendWriteError(res, err, err.message.includes('not found') ? 404 : 400);
     }
   });
 
@@ -460,7 +483,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
 
       // COMP-MCP-ENFORCE: verdict-gate the skip (fail-closed) before mutating.
       if (guardEnabled()) {
-        const g = await guardedTransition({ featureCode: item.lifecycle.featureCode, from, to: targetPhase, workspaceRoot: projectRoot, resolvedBy: 'agent', mode: modeOf(item) });
+        const g = await guardStep(item, from, targetPhase);
         if (!g.applied) return guardFailure(res, g, from, targetPhase);
       }
 
@@ -483,8 +506,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       anchorBoundary(projectRoot, { item, trigger: 'phase-transition' });
       res.json({ from, to: targetPhase, outcome: 'skipped', reason });
     } catch (err) {
-      const status = err.message.includes('not found') ? 404 : 400;
-      res.status(status).json({ error: err.message });
+      sendWriteError(res, err, err.message.includes('not found') ? 404 : 400);
     }
   });
 
@@ -501,7 +523,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       // is unreachable — consistent with advance/skip/complete. Authorized
       // bypass remains stratum_guard_override (Slice 3).
       if (guardEnabled()) {
-        const g = await guardedTransition({ featureCode: item.lifecycle.featureCode, from, to: 'killed', workspaceRoot: projectRoot, resolvedBy: 'agent', mode: modeOf(item) });
+        const g = await guardStep(item, from, 'killed');
         if (!g.applied) return res.status(422).json({ error: 'kill refused by guard', from, to: 'killed', verdict: g.verdict, guardError: g.error });
       }
 
@@ -511,8 +533,10 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       item.lifecycle.killReason = reason;
       // COMP-OBS-TIMELINE: populate phaseHistory + emit phase_transition DecisionEvent
       appendPhaseHistory(item, { from, to: 'killed', outcome: 'killed', timestamp: now });
-      store.updateLifecycle(req.params.id, item.lifecycle);
-      store.updateItem(req.params.id, { status: 'killed' });
+      store.batch(() => {
+        store.updateLifecycle(req.params.id, item.lifecycle);
+        store.updateItem(req.params.id, { status: 'killed' });
+      });
       // COMP-MCP-ENFORCE Slice 2: project kill → KILLED onto feature.json
       // (closes the COMP-PARITY-7 gap — kill previously wrote vision-state only).
       // COMP-ROADMAP-PLAN: skipped for tracksFeatureJson:false modes (no feature.json).
@@ -528,8 +552,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       anchorBoundary(projectRoot, { item, trigger: 'phase-transition' });
       res.json({ phase: from, reason });
     } catch (err) {
-      const status = err.message.includes('not found') ? 404 : 400;
-      res.status(status).json({ error: err.message });
+      sendWriteError(res, err, err.message.includes('not found') ? 404 : 400);
     }
   });
 
@@ -546,6 +569,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
 
       const featureCode = item.lifecycle.featureCode;
       const completionResult = { partial: false };
+      let transitionSaved = true;
       const { commit_sha, tests_pass, files_changed, notes, repo } = req.body || {};
       let evidenceRoot = projectRoot;
       if (repo !== undefined) {
@@ -600,11 +624,15 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         item.lifecycle.currentPhase = 'complete';
         item.lifecycle.completedAt = now;
         appendPhaseHistory(item, { from: completable, to: 'complete', outcome: 'approved', timestamp: now });
-        store.updateLifecycle(req.params.id, item.lifecycle);
         const failures = [...(gated.failures || [])];
-        if (store.lastSaveOk === false) {
-          // The projection reached disk; this lifecycle write did not. Report it
-          // as a partial like any other projection failure (Codex r2 #3).
+        try {
+          store.updateLifecycle(req.params.id, item.lifecycle);
+        } catch (err) {
+          if (err.code !== 'VisionStateNotSaved') throw err;
+          // The projection reached disk; this lifecycle write did not, and the
+          // store put the lifecycle back. Report it as a partial like any other
+          // projection failure (Codex r2 #3), and announce no transition below.
+          transitionSaved = false;
           failures.push({ step: 'lifecycle-persist', message: 'vision-state could not be persisted after the lifecycle transition', recover: 'restart the server or re-run compose validate --fix' });
         }
         if (failures.length > 0) {
@@ -626,18 +654,21 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
           if (!ev.ok) {
             return res.status(422).json({ error: 'completion evidence not satisfied', reasons: ev.reasons });
           }
-          const g = await guardedTransition({ featureCode: item.lifecycle.featureCode, from: completable, to: 'complete', workspaceRoot: projectRoot, commitSha: commit_sha, resolvedBy: 'agent', mode: modeOf(item) });
+          const g = await guardStep(item, completable, 'complete', { commitSha: commit_sha });
           if (!g.applied) return res.status(422).json({ error: 'completion refused by guard', from: completable, to: 'complete', verdict: g.verdict, guardError: g.error });
         }
         now = new Date().toISOString();
         item.lifecycle.currentPhase = 'complete';
         item.lifecycle.completedAt = now;
         appendPhaseHistory(item, { from: completable, to: 'complete', outcome: 'approved', timestamp: now });
-        store.updateLifecycle(req.params.id, item.lifecycle);
-        store.updateItem(req.params.id, { status: 'complete' });
+        store.batch(() => {
+          store.updateLifecycle(req.params.id, item.lifecycle);
+          store.updateItem(req.params.id, { status: 'complete' });
+        });
       }
 
       scheduleBroadcast();
+      if (!transitionSaved) return res.json({ completedAt: now, ...completionResult });
       broadcastMessage({ type: 'lifecycleTransition', itemId: req.params.id, from: completable, to: 'complete', outcome: 'approved', timestamp: now });
       emitDecisionEvent(broadcastMessage, buildPhaseTransitionEvent({ featureCode: item.lifecycle.featureCode, from: completable, to: 'complete', outcome: 'approved', timestamp: now }));
       // COMP-OBS-DRIFT: emit drift axes before status so STATUS reads fresh drift_axes
@@ -649,8 +680,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
 
       res.json({ completedAt: now, ...completionResult });
     } catch (err) {
-      const status = err.message.includes('not found') ? 404 : 400;
-      res.status(status).json({ error: err.message });
+      sendWriteError(res, err, err.message.includes('not found') ? 404 : 400);
     }
   });
 
@@ -709,8 +739,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       }
       res.json({ completedAt: timestamp, backfill: gated.backfill ?? null, ...gated });
     } catch (err) {
-      const status = err.message.includes('not found') ? 404 : 400;
-      res.status(status).json({ error: err.message });
+      sendWriteError(res, err, err.message.includes('not found') ? 404 : 400);
     }
   });
 
@@ -808,7 +837,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       }
       res.json(item.lifecycle.iterationState);
     } catch (err) {
-      res.status(400).json({ error: err.message });
+      sendWriteError(res, err, 400);
     }
   });
 
@@ -898,18 +927,8 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         }
       }
 
-      // COMP-BUDGET: record iteration in ledger when loop completes
-      if (iter.status === 'complete') {
-        const composeDir = path.join(projectRoot, '.compose');
-        const featureCode = item.lifecycle.featureCode;
-        if (featureCode) {
-          const startMs = new Date(iter.startedAt).getTime();
-          const timeMs = Date.now() - startMs;
-          recordIteration(composeDir, featureCode, { iterations: iter.count, actions: iter.totalActions ?? 0, timeMs });
-        }
-      }
-
       store.updateLifecycle(req.params.id, item.lifecycle);
+      if (iter.status === 'complete') chargeIteration(item, iter);
       scheduleBroadcast();
       if (iter.status === 'complete') {
         const completeMsg = { type: 'iterationComplete', itemId: req.params.id, loopId: iter.loopId, loopType: iter.loopType, outcome: iter.outcome, finalCount: iter.count, timestamp: now };
@@ -952,7 +971,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       if (extensionReason) response.reason = extensionReason;
       res.json(response);
     } catch (err) {
-      res.status(400).json({ error: err.message });
+      sendWriteError(res, err, 400);
     }
   });
 
@@ -980,16 +999,8 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       if (reason !== undefined) iter.abort_reason = reason;
       if (redesignNote !== undefined) iter.redesign_note = redesignNote;
 
-      // COMP-BUDGET: record iteration in ledger on abort
-      const composeDir = path.join(projectRoot, '.compose');
-      const featureCode = item.lifecycle.featureCode;
-      if (featureCode) {
-        const startMs = new Date(iter.startedAt).getTime();
-        const timeMs = Date.now() - startMs;
-        recordIteration(composeDir, featureCode, { iterations: iter.count, actions: iter.totalActions ?? 0, timeMs });
-      }
-
       store.updateLifecycle(req.params.id, item.lifecycle);
+      chargeIteration(item, iter);
       scheduleBroadcast();
       broadcastMessage({ type: 'iterationComplete', itemId: req.params.id, loopId: iter.loopId, loopType: iter.loopType, outcome: 'aborted', finalCount: iter.count, timestamp: now });
       // COMP-OBS-TIMELINE: emit iteration DecisionEvent on abort (outcome maps to 'fail')
@@ -1012,7 +1023,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       }
       res.json({ aborted: true });
     } catch (err) {
-      res.status(400).json({ error: err.message });
+      sendWriteError(res, err, 400);
     }
   });
 
@@ -1045,7 +1056,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       const result = new ArtifactManager(featuresPath(), item.lifecycle?.mode).scaffold(item.lifecycle.featureCode, req.body);
       res.json(result);
     } catch (err) {
-      res.status(400).json({ error: err.message });
+      sendWriteError(res, err, 400);
     }
   });
 
@@ -1064,15 +1075,10 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         // get_pending_gates list and a resolve attempt agree on an expired gate (lib/owner-gates.js isComposeGateExpired).
         const now = Date.now();
         const gateTimeout = resolveGateTimeoutMs();
-        let expired = 0;
-        const gates = store.getPendingGates(itemId).filter((g) => {
-          if (!isComposeGateExpired(g, now, gateTimeout)) return true;
-          g.status = 'expired';
-          expired += 1;
-          return false;
-        });
-        if (expired) store._save();
-        res.json({ gates });
+        const pending = store.getPendingGates(itemId);
+        const expired = new Set(pending.filter((g) => isComposeGateExpired(g, now, gateTimeout)));
+        store.expireGates([...expired]);
+        res.json({ gates: pending.filter((g) => !expired.has(g)) });
       }
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -1142,7 +1148,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       }
       res.status(201).json(gate);
     } catch (err) {
-      res.status(400).json({ error: err.message });
+      sendWriteError(res, err, 400);
     }
   });
 
@@ -1153,8 +1159,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       // Lazy gate expiry
       const gateTimeout = resolveGateTimeoutMs();
       if (gate.status === 'pending' && (Date.now() - new Date(gate.createdAt).getTime()) > gateTimeout) {
-        gate.status = 'expired';
-        store._save();
+        store.expireGates([gate]);
       }
       res.json(gate);
     } catch (err) {
@@ -1194,8 +1199,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       // Lazy expiry parity with GET — expired gates can't be resolved or audited.
       const gateTimeout = resolveGateTimeoutMs();
       if (gate.status === 'pending' && (Date.now() - new Date(gate.createdAt).getTime()) > gateTimeout) {
-        gate.status = 'expired';
-        store._save();
+        store.expireGates([gate]);
         return res.status(409).json({ error: `Gate ${req.params.id} has expired and cannot be resolved` });
       }
       // Idempotent: already-resolved gates return 200. `alreadyResolved` and
@@ -1270,8 +1274,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       }
       res.json({ gateId: req.params.id, gateOutcome: outcome });
     } catch (err) {
-      const status = err.message.includes('not found') ? 404 : 400;
-      res.status(status).json({ error: err.message });
+      sendWriteError(res, err, err.message.includes('not found') ? 404 : 400);
     }
   });
 
@@ -1328,8 +1331,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
 
       res.status(201).json({ loop });
     } catch (err) {
-      const status = err.status || (err.message.includes('not found') ? 404 : 400);
-      res.status(status).json({ error: err.message });
+      sendWriteError(res, err, err.status || (err.message.includes('not found') ? 404 : 400));
     }
   });
 
@@ -1358,8 +1360,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
 
       res.json({ loop });
     } catch (err) {
-      const status = err.status || (err.message.includes('not found') ? 404 : 400);
-      res.status(status).json({ error: err.message });
+      sendWriteError(res, err, err.status || (err.message.includes('not found') ? 404 : 400));
     }
   });
 

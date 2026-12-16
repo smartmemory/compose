@@ -1,6 +1,8 @@
 /**
  * Vision Store — JSON-file-backed storage for vision surface items and connections.
- * Loads from disk on startup, saves after every mutation.
+ * Loads from disk on startup, saves after every mutation. A mutation that cannot be saved is undone and throws
+ * `VisionStateNotSaved`, so memory never holds a change that a restart would lose (COMP-VISION-PERSIST-1). The exception is
+ * what `derived` covers: it can be worked out again, so it stays in memory, marked by `saveError` until a save works.
  */
 
 import { v4 as uuidv4 } from 'uuid';
@@ -14,8 +16,16 @@ export const VALID_PHASES = ['vision', 'specification', 'planning', 'implementat
 
 import { getDataDir as getDefaultDataDir } from './project-root.js';
 import { migrateVisionItemFeatureCode, normalizeGateOutcome } from '../lib/state-migrations.js';
+import { assertUniqueIds, visionStateNotSaved, visionStateUnreadable } from '../lib/vision-state-guard.js';
 
 const DATA_FILE = path.join(getDefaultDataDir(), 'vision-state.json');
+const KINDS = ['items', 'connections', 'gates'];
+
+/** Answer a failed request. A change that did not reach the disk is a 500 with its code, whatever `status` the route uses for bad input. */
+export function sendWriteError(res, err, status) {
+  const unsaved = err.code === 'VisionStateNotSaved' || err.code === 'VisionStateUnreadable';
+  return res.status(unsaved ? 500 : status).json({ error: err.message, ...(unsaved ? { code: err.code } : {}) });
+}
 
 function slugify(title) {
   return title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -37,6 +47,33 @@ function deriveGroup(title, featureCode) {
   return tokens.slice(0, 2).join('-');
 }
 
+/** Bring an item read from disk up to date in place. Returns whether that is worth saving. Throws on a title or feature code that is not text. */
+function upgradeItem(item) {
+  // Migration: legacy featureCode → lifecycle.featureCode (shared impl)
+  let { changed } = migrateVisionItemFeatureCode(item);
+  if (!item.slug && item.title) item.slug = slugify(item.title);
+  if (!item.files) item.files = [];
+  // Group precedence (most-authoritative first):
+  //   1. feature.json `group` field — applied later in seedFeatures()
+  //   2. deriveGroup() heuristic — applied here on every load
+  //   3. previously stored value — overridden when (1) or (2) yields anything
+  // Always re-derive so items track rule changes (e.g. singleton →
+  // first-2-tokens migration). seedFeatures() runs after _load and
+  // overrides this with the feature.json value when present.
+  const derived = deriveGroup(item.title, item.featureCode || item.lifecycle?.featureCode);
+  if (derived && derived !== item.group) {
+    item.group = derived;
+    changed = true;
+  }
+  return changed;
+}
+
+/** Refuse an item that the next load could not read: one such item makes the whole saved state unreadable. Run it before touching a live item. */
+function assertLoadable(item) {
+  try { upgradeItem(JSON.parse(JSON.stringify(item))); }
+  catch (err) { throw new Error(`Invalid item ${item?.id}: title and featureCode must be strings (${err.message})`); }
+}
+
 export class VisionStore {
   /** `readOnly`: loading never writes a migrated file back; the owner clears it and reloads before the first write. */
   constructor(dataDir, { readOnly = false } = {}) {
@@ -48,6 +85,12 @@ export class VisionStore {
     this.gates = new Map();
     /** Why the state file could not be read, or null. While set the maps are NOT the saved state: do not seed or save them. */
     this.loadError = null;
+    /** Why derived changes in memory are not on disk yet, or null. The next save that works writes them. */
+    this.saveError = null;
+    this._saveFailure = null;
+    this._depth = 0;
+    this._changed = false;
+    this._base = JSON.stringify(this.getState());
     try { this._load(this._dataDir, this._dataFile); }
     catch (err) {
       this.loadError = err;
@@ -61,7 +104,6 @@ export class VisionStore {
    */
   reloadFrom(dataDir) {
     this._load(dataDir, path.join(dataDir, 'vision-state.json'));
-    this.loadError = null;
   }
 
   /** Load state from disk, replacing the maps only once the whole file has been read. */
@@ -69,11 +111,14 @@ export class VisionStore {
     const { items, connections, gates, migrated, missing } = this._read(dataFile);
     this._dataDir = dataDir;
     this._dataFile = dataFile;
+    this.loadError = null;
+    this.saveError = null;
     for (const [current, loaded] of [[this.items, items], [this.connections, connections], [this.gates, gates]]) {
       current.clear();
       for (const [id, value] of loaded) current.set(id, value);
     }
-    if (migrated && !this.readOnly) this._save();
+    this._base = JSON.stringify(this.getState());
+    if (migrated && !this.readOnly) this._commitDerived();
     console.log(missing
       ? '[vision] No saved state found, starting fresh'
       : `[vision] Loaded ${this.items.size} items, ${this.connections.size} connections from ${this._dataFile}`);
@@ -85,31 +130,10 @@ export class VisionStore {
     let migrated = false;
     try {
       const data = JSON.parse(fs.readFileSync(dataFile, 'utf-8'));
-      if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('not a state object');
-      for (const key of ['items', 'connections', 'gates']) {
-        if (data[key] != null && !Array.isArray(data[key])) throw new Error(`${key} is not a list`);
-      }
+      assertUniqueIds(data);
       if (Array.isArray(data.items)) {
         for (const item of data.items) {
-          // Migration: legacy featureCode → lifecycle.featureCode (shared impl)
-          if (migrateVisionItemFeatureCode(item).changed) migrated = true;
-          if (!item.slug && item.title) item.slug = slugify(item.title);
-          if (!item.files) item.files = [];
-          // Group precedence (most-authoritative first):
-          //   1. feature.json `group` field — applied later in seedFeatures()
-          //   2. deriveGroup() heuristic — applied here on every load
-          //   3. previously stored value — overridden when (1) or (2) yields anything
-          // Always re-derive so items track rule changes (e.g. singleton →
-          // first-2-tokens migration). seedFeatures() runs after _load and
-          // overrides this with the feature.json value when present.
-          const derived = deriveGroup(item.title, item.featureCode || item.lifecycle?.featureCode);
-          if (derived && derived !== item.group) {
-            item.group = derived;
-            migrated = true;
-          } else if (!item.group && derived) {
-            item.group = derived;
-            migrated = true;
-          }
+          if (upgradeItem(item)) migrated = true;
           items.set(item.id, item);
         }
       }
@@ -138,27 +162,108 @@ export class VisionStore {
       }
     } catch (err) {
       if (err.code === 'ENOENT') return { items, connections, gates, migrated: false, missing: true };
-      throw Object.assign(new Error(`vision-state.json cannot be read (${err.message}); it was left unchanged. Repair or move ${dataFile}, then retry`, { cause: err }), { code: 'VisionStateUnreadable' });
+      throw visionStateUnreadable(dataFile, err);
     }
     return { items, connections, gates, migrated, missing: false };
   }
 
   /** Save state to disk atomically (temp file + rename).
-   *  Returns true when the state reached disk, false when it did not. Existing
-   *  callers ignore the return and keep their prior log-and-continue behavior;
-   *  callers that must not report success on a failed write check it. */
+   *  Returns true when the state reached disk, false when it did not. Only
+   *  `_write` calls it: a mutation goes through `_commit` or `_commitDerived`,
+   *  which decide what a failed save means. */
   _save() {
+    const refusal = this.loadError ? 'the state file could not be read' : this.readOnly ? 'the store is read-only' : null;
+    if (refusal) {
+      this._saveFailure = refusal;
+      console.error(`[vision] Not saved: ${refusal}, so what is in memory must not replace ${this._dataFile}`);
+      return false;
+    }
+    const tmp = path.join(this._dataDir, `vision-state.json.tmp.${Date.now()}`);
     try {
       fs.mkdirSync(this._dataDir, { recursive: true });
       const data = JSON.stringify(this.getState(), null, 2) + '\n';
-      const tmp = path.join(this._dataDir, `vision-state.json.tmp.${Date.now()}`);
       fs.writeFileSync(tmp, data, 'utf-8');
       fs.renameSync(tmp, this._dataFile);
+      this._base = data;
       return true;
     } catch (err) {
+      this._saveFailure = err.message;
       console.error('[vision] Failed to save state:', err.message);
+      try { fs.rmSync(tmp, { force: true }); } catch { /* the failed save is already reported */ }
       return false;
     }
+  }
+
+  /** Save, and on success remember the state as the one a failed change goes back to. */
+  _write() {
+    const base = this._base;
+    this._base = null;
+    if (!this._save()) { this._base = base; return false; }
+    this._base ??= JSON.stringify(this.getState());
+    this.saveError = null;
+    return true;
+  }
+
+  /** Put the change just made in memory on disk, or undo it and throw. Inside a group only the group's end saves. */
+  _commit(what = 'the change') {
+    if (this._depth > 0) { this._changed = true; return; }
+    if (this._write()) return;
+    this._rollback();
+    throw this.loadError ?? visionStateNotSaved(this._dataFile, what, this._saveFailure);
+  }
+
+  /** As `_commit` for changes that can be derived again: a failed save keeps them in memory and marks them unsaved. */
+  _commitDerived() {
+    if (this._depth > 0) { this._changed = true; return; }
+    if (this._write()) return;
+    if (this.loadError) { this._rollback(); throw this.loadError; }
+    this._base = JSON.stringify(this.getState());
+    this.saveError = this._saveFailure;
+    console.error(`[vision] Derived changes are only in memory until the next save of ${this._dataFile} works`);
+  }
+
+  /** Take memory back to `_base`. Records keep their identity: callers hold on to an item across a failed change. */
+  _rollback() {
+    const saved = JSON.parse(this._base);
+    for (const kind of KINDS) {
+      const previous = new Map(this[kind]);
+      this[kind].clear();
+      for (const record of saved[kind]) {
+        const live = previous.get(record.id) ?? {};
+        for (const key of Object.keys(live)) delete live[key];
+        this[kind].set(record.id, Object.assign(live, record));
+      }
+    }
+  }
+
+  /** Run several changes (synchronously) as one save: all of them reach the disk, or none is kept and this throws. */
+  batch(fn) { return this._group(fn, () => this._commit()); }
+
+  /** Run changes (synchronously) that can be derived again, such as seeding from feature files, as one save that never throws. */
+  derived(fn) { return this._group(fn, () => this._commitDerived()); }
+
+  _group(fn, commit) {
+    if (this._depth > 0) return fn();
+    this._depth++;
+    this._changed = false;
+    let result;
+    try { result = fn(); }
+    catch (err) { this._rollback(); throw err; }
+    finally { this._depth--; }
+    if (this._changed) commit();
+    return result;
+  }
+
+  /** Replace the whole state. Throws, with the store as it was, when the file on disk or `state` cannot be used or the save fails. */
+  replaceState(state) {
+    if (this.loadError) throw this.loadError;
+    assertUniqueIds(state);
+    for (const item of state.items ?? []) assertLoadable(item);
+    for (const kind of KINDS) {
+      this[kind].clear();
+      for (const record of state[kind] ?? []) this[kind].set(record.id, record);
+    }
+    this._commit('the replaced state');
   }
 
   /** Get full state snapshot */
@@ -174,6 +279,8 @@ export class VisionStore {
   createItem({ type, title, description = '', confidence = 0, status = 'planned', phase, position, parentId, files, priority, assignedTo, governance, featureCode, group }) {
     if (!VALID_TYPES.includes(type)) throw new Error(`Invalid type: ${type}`);
     if (!title) throw new Error('title required');
+    if (typeof title !== 'string') throw new Error('title must be a string');
+    if (featureCode && typeof featureCode !== 'string') throw new Error('featureCode must be a string');
     if (!VALID_STATUSES.includes(status)) throw new Error(`Invalid status: ${status}`);
     if (confidence < 0 || confidence > 4) throw new Error('confidence must be 0-4');
     if (phase && !VALID_PHASES.includes(phase)) throw new Error(`Invalid phase: ${phase}`);
@@ -202,7 +309,7 @@ export class VisionStore {
     };
 
     this.items.set(item.id, item);
-    this._save();
+    this._commit(`the new item ${item.id}`);
     return item;
   }
 
@@ -211,6 +318,7 @@ export class VisionStore {
     const item = this.items.get(id);
     if (!item) throw new Error(`Item not found: ${id}`);
 
+    if (updates.title !== undefined && typeof updates.title !== 'string') throw new Error('title must be a string');
     if (updates.type !== undefined && !VALID_TYPES.includes(updates.type)) {
       throw new Error(`Invalid type: ${updates.type}`);
     }
@@ -225,27 +333,30 @@ export class VisionStore {
     }
 
     const allowed = ['type', 'title', 'description', 'confidence', 'status', 'phase', 'position', 'parentId', 'summary', 'files', 'featureCode', 'stratumFlowId', 'evidence', 'group', 'priority', 'completion_projection'];
+    // Everything that can fail runs on a copy, so a refused update leaves nothing behind for the next save
+    const next = { ...item };
     for (const key of allowed) {
       if (updates[key] !== undefined) {
-        item[key] = updates[key];
+        next[key] = updates[key];
       }
     }
     // Regenerate slug when title changes
     if (updates.title !== undefined) {
-      item.slug = slugify(updates.title);
+      next.slug = slugify(updates.title);
     }
     // Re-derive group when title or featureCode changes (unless group was explicitly set)
     if ((updates.title !== undefined || updates.featureCode !== undefined) && updates.group === undefined) {
-      item.group = deriveGroup(item.title, item.featureCode || item.lifecycle?.featureCode);
+      next.group = deriveGroup(next.title, next.featureCode || next.lifecycle?.featureCode);
     }
     // Ensure files is always an array
     if (updates.files !== undefined) {
-      item.files = Array.isArray(updates.files) ? updates.files : [];
+      next.files = Array.isArray(updates.files) ? updates.files : [];
     }
-    item.updatedAt = new Date().toISOString();
+    next.updatedAt = new Date().toISOString();
 
-    this.items.set(id, item);
-    this.lastSaveOk = this._save();
+    assertLoadable(next);
+    Object.assign(item, next);
+    this._commit(`the update of item ${id}`);
     return item;
   }
 
@@ -254,6 +365,7 @@ export class VisionStore {
   updateLifecycle(id, lifecycle) {
     const item = this.items.get(id);
     if (!item) throw new Error(`Item not found: ${id}`);
+    assertLoadable({ ...item, lifecycle });
     const priorExt = item.lifecycle?.lifecycle_ext;
     item.lifecycle = lifecycle;
     // Preserve lifecycle_ext across partial-update callers (Wave 6 additive slot).
@@ -267,7 +379,7 @@ export class VisionStore {
     }
     item.updatedAt = new Date().toISOString();
     this.items.set(id, item);
-    this.lastSaveOk = this._save();
+    this._commit(`the lifecycle of item ${id}`);
     return item;
   }
 
@@ -282,7 +394,7 @@ export class VisionStore {
     item.lifecycle.lifecycle_ext[key] = value;
     item.updatedAt = new Date().toISOString();
     this.items.set(id, item);
-    this._save();
+    this._commit(`${key} of item ${id}`);
     return item;
   }
 
@@ -301,21 +413,12 @@ export class VisionStore {
   setFluidExt(id, ext, { touch = true } = {}) {
     const item = this.items.get(id);
     if (!item) throw new Error(`Item not found: ${id}`);
-    const priorExt = item.fluid_ext;
-    const priorUpdatedAt = item.updatedAt;
     item.fluid_ext = ext;
     if (touch) item.updatedAt = new Date().toISOString();
     this.items.set(id, item);
-    if (!this._save()) {
-      // Roll the in-memory change back and fail. Reporting success here would
-      // let the provider append a lifecycle event asserting a change that
-      // vanishes on restart — a log that disagrees with the store is worse than
-      // a write that visibly failed.
-      item.fluid_ext = priorExt;
-      item.updatedAt = priorUpdatedAt;
-      this.items.set(id, item);
-      throw new Error(`[vision] failed to persist fluid_ext for item ${id}`);
-    }
+    // Throws on a failed save. Reporting success here would let the provider append a lifecycle event asserting a change
+    // that vanishes on restart: a log that disagrees with the store is worse than a write that visibly failed.
+    this._commit(`fluid_ext for item ${id}`);
     return item;
   }
 
@@ -325,36 +428,19 @@ export class VisionStore {
    *  on disk to reappear at the next load. */
   deleteItem(id) {
     if (!this.items.has(id)) throw new Error(`Item not found: ${id}`);
-    const removedItem = this.items.get(id);
-    const removedConnections = [];
-    const removedGates = [];
     this.items.delete(id);
 
     // Remove connections referencing this item
     for (const [connId, conn] of this.connections) {
-      if (conn.fromId === id || conn.toId === id) {
-        removedConnections.push([connId, conn]);
-        this.connections.delete(connId);
-      }
+      if (conn.fromId === id || conn.toId === id) this.connections.delete(connId);
     }
 
     // Remove gates associated with this item
     for (const [gateId, gate] of this.gates) {
-      if (gate.itemId === id) {
-        removedGates.push([gateId, gate]);
-        this.gates.delete(gateId);
-      }
+      if (gate.itemId === id) this.gates.delete(gateId);
     }
 
-    if (!this._save()) {
-      // Restore everything the delete removed, then fail. The alternative is an
-      // in-memory state that disagrees with disk and a caller told the record
-      // is gone when the next load will bring it back.
-      this.items.set(id, removedItem);
-      for (const [connId, conn] of removedConnections) this.connections.set(connId, conn);
-      for (const [gateId, gate] of removedGates) this.gates.set(gateId, gate);
-      throw new Error(`[vision] failed to persist deletion of item ${id}`);
-    }
+    this._commit(`deletion of item ${id}`);
     return { ok: true };
   }
 
@@ -373,7 +459,7 @@ export class VisionStore {
     };
 
     this.connections.set(conn.id, conn);
-    this._save();
+    this._commit(`the new connection ${conn.id}`);
     return conn;
   }
 
@@ -381,7 +467,7 @@ export class VisionStore {
   deleteConnection(id) {
     if (!this.connections.has(id)) throw new Error(`Connection not found: ${id}`);
     this.connections.delete(id);
-    this._save();
+    this._commit(`deletion of connection ${id}`);
     return { ok: true };
   }
 
@@ -392,7 +478,7 @@ export class VisionStore {
     gate.policyMode = gate.policyMode ?? 'gate';
     gate.artifactSnapshot = gate.artifactSnapshot ?? null;
     this.gates.set(gate.id, gate);
-    this._save();
+    this._commit(`the new gate ${gate.id}`);
     return gate;
   }
 
@@ -407,8 +493,15 @@ export class VisionStore {
     gate.resolvedBy = resolvedBy ?? 'human';
     gate.comment = comment || null;
     this.gates.set(gateId, gate);
-    this._save();
+    this._commit(`the decision on gate ${gateId}`);
     return gate;
+  }
+
+  /** Mark pending gates whose time has passed. A store opened for reading only shows them as expired and saves nothing. */
+  expireGates(gates) {
+    if (gates.length === 0) return;
+    for (const gate of gates) gate.status = 'expired';
+    if (!this.readOnly) this._commitDerived();
   }
 
   /** Get a gate by flow/step/round composite key */

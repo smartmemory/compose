@@ -18,6 +18,7 @@ import path from 'node:path';
 import { parse as parseYaml } from 'yaml';
 import { getTargetRoot, loadProjectConfig, resolveProjectPath } from './project-root.js';
 import { moduleOwnedCodes } from './project-model.js';
+import { sendWriteError } from './vision-store.js';
 import { relForDisplay } from '../lib/project-paths.js';
 import { featureStatusToVisionStatus } from '../lib/status-projection.js';
 import { narrativeStatusMap } from '../lib/status-source.js';
@@ -769,13 +770,12 @@ export function attachFeatureScanRoutes(app, { store, scheduleBroadcast }) {
   app.post('/api/features/seed', (_req, res) => {
     try {
       const features = scanFeatures();
-      const seeded = seedFeatures(features, store);
       const packages = scanSubPackages();
-      const pkgCount = seedSubPackages(packages, store);
+      const [seeded, pkgCount] = store.batch(() => [seedFeatures(features, store), seedSubPackages(packages, store)]);
       scheduleBroadcast();
       res.json({ ok: true, ...seeded, packages: pkgCount });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      sendWriteError(res, err, 500);
     }
   });
 }

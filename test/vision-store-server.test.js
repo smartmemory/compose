@@ -4,6 +4,8 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { VisionStore } from '../server/vision-store.js';
+import { VisionWriter } from '../lib/vision-writer.js';
+import { LocalFileProvider } from '../lib/tracker/local-provider.js';
 
 let dataDir;
 let store;
@@ -130,6 +132,60 @@ describe('VisionStore.updateLifecycleExt', () => {
 
   it('throws when item does not exist', () => {
     assert.throws(() => store.updateLifecycleExt('nope', 'branch_lineage', {}), /not found/i);
+  });
+});
+
+describe('COMP-VISION-PERSIST-1 — state a map would collapse is not loaded, and never saved over', () => {
+  const item = { id: 'i1', type: 'task', title: 'one', status: 'planned' };
+  const conn = { id: 'c1', fromId: 'i1', toId: 'i1', type: 'informs' };
+  const BAD = {
+    'items[1] has the id i1, which is repeated': { items: [item, { ...item, title: 'two' }] },
+    'items[1] has no id': { items: [item, { title: 'two' }] },
+    'items[0] has no id': { items: [null] },
+    'connections[1] has the id c1, which is repeated': { items: [item], connections: [conn, { ...conn, type: 'blocks' }] },
+    'connections[0] has no id': { items: [item], connections: [{ ...conn, id: '' }] },
+  };
+  const stateFile = () => path.join(dataDir, 'vision-state.json');
+
+  for (const [reason, state] of Object.entries(BAD)) {
+    it(`${reason}: every writer refuses and the bytes stay`, async () => {
+      const bytes = JSON.stringify(state);
+      fs.writeFileSync(stateFile(), bytes);
+      const broken = new VisionStore(dataDir);
+      assert.equal(broken.loadError?.code, 'VisionStateUnreadable');
+      assert.ok(broken.loadError.message.includes(reason), broken.loadError.message);
+      assert.equal(broken._save(), false, 'the maps are not the saved state');
+      assert.equal(fs.readFileSync(stateFile(), 'utf8'), bytes);
+
+      const writer = new VisionWriter(dataDir, { port: 1 });
+      await assert.rejects(writer.ensureFeatureItem('NEW-1', 'new'), { code: 'VisionStateUnreadable' });
+      assert.equal(fs.readFileSync(stateFile(), 'utf8'), bytes);
+    });
+  }
+
+  it('the direct writer does not treat a corrupt file as an empty one', async () => {
+    fs.writeFileSync(stateFile(), '{"items":[');
+    await assert.rejects(new VisionWriter(dataDir, { port: 1 }).ensureFeatureItem('NEW-1', 'new'), { code: 'VisionStateUnreadable' });
+    assert.equal(fs.readFileSync(stateFile(), 'utf8'), '{"items":[');
+  });
+
+  it('the local tracker reports an unreadable state and refuses to replace it or to store repeated ids', async () => {
+    const cwd = fs.mkdtempSync(path.join(os.tmpdir(), 'vision-tracker-'));
+    try {
+      const file = path.join(cwd, '.compose/data/vision-state.json');
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      const tracker = new LocalFileProvider();
+      await tracker.init(cwd, {});
+      await tracker.putVisionState({ items: [item], connections: [conn], gates: [] });
+      const good = fs.readFileSync(file, 'utf8');
+      assert.deepEqual((await tracker.getVisionState()).connections, [conn]);
+      await assert.rejects(tracker.putVisionState({ items: [item, item] }), /which is repeated/);
+      assert.equal(fs.readFileSync(file, 'utf8'), good);
+      fs.writeFileSync(file, '{"items":[');
+      await assert.rejects(tracker.getVisionState(), { code: 'VisionStateUnreadable' });
+      await assert.rejects(tracker.putVisionState({ items: [item] }), { code: 'VisionStateUnreadable' });
+      assert.equal(fs.readFileSync(file, 'utf8'), '{"items":[');
+    } finally { fs.rmSync(cwd, { recursive: true, force: true }); }
   });
 });
 

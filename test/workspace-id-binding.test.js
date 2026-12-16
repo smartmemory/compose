@@ -14,6 +14,7 @@ import { spawn } from 'node:child_process';
 import { once } from 'node:events';
 import express from 'express';
 import { pollUntil } from './helpers/poll-until.js';
+import { AgentRegistry } from '../server/agent-registry.js';
 import { WorkspaceRuntime } from '../server/workspace-runtime.js';
 import { createWorkspaceMiddleware } from '../server/workspace-middleware.js';
 import { getTargetRoot, switchProject } from '../server/project-root.js';
@@ -285,6 +286,109 @@ for (const fault of ['read error', 'truncated file']) {
   });
 }
 
+test('opening a read-only workspace for writing shows the agents others registered meanwhile', { timeout: 30000 }, async t => {
+  const dir = tempDir(t, 'agents-promote');
+  const [a, b, c] = ['a', 'b', 'c'].map(name => makeWorkspace(path.join(dir, name), `agents-${name}`));
+  const { runtime, url } = await startRuntime(t, { maxWorkspaces: 2 });
+  for (const root of [a, b, c]) runtime.switch(root);
+  const tree = async () => (await call(url, '/api/agents/tree', { id: 'agents-a' })).body.agents.map(agent => agent.agentId).sort();
+  assert.deepEqual(await tree(), []);
+  assert.equal(runtime.get(a).readOnly, true);
+
+  const other = new AgentRegistry(path.join(a, '.compose/data'));
+  other.register('from-elsewhere', { prompt: 'fixture' });
+  other.complete('from-elsewhere', { status: 'complete', exitCode: 0 });
+  assert.equal((await call(url, '/api/settings', { method: 'PATCH', body: { ui: { theme: 'dark' } }, id: 'agents-a' })).status, 200);
+  assert.deepEqual(await tree(), ['from-elsewhere']);
+  runtime.get(a).visionServer._agentRegistry.register('from-here', {});
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(a, '.compose/data/agents.json'))).map(agent => agent.agentId), ['from-elsewhere', 'from-here']);
+});
+
+test('a workspace with unsaved agent changes is never evicted by a read, and is evictable again once they are saved', { timeout: 30000 }, async t => {
+  const dir = tempDir(t, 'unsaved-evict');
+  const [a, b, c] = ['a', 'b', 'c'].map(name => makeWorkspace(path.join(dir, name), `unsaved-${name}`));
+  const { runtime, url } = await startRuntime(t, { maxWorkspaces: 2 });
+  for (const root of [a, b, c]) runtime.switch(root);
+  const context = runtime.get(b), registry = context.visionServer._agentRegistry;
+  const data = path.join(b, '.compose/data');
+  fs.chmodSync(data, 0o555);
+  // Cleanup removes the fixture before any later hook runs, so the directory must be writable again by then.
+  const unlock = () => fs.chmodSync(data, 0o755);
+  try { await refuseEviction(); } finally { unlock(); }
+  await pollUntil(() => !registry.saveError, 'the automatic retry', { timeoutMs: 20000 });
+  assert.equal((await call(url, '/api/settings', { id: 'unsaved-a' })).status, 200);
+  assert.equal(runtime.get(b), undefined, 'a saved workspace can be evicted');
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(data, 'agents.json'))).map(agent => [agent.agentId, agent.status]), [['worker', 'complete']]);
+
+  async function refuseEviction() {
+    // Neither change reaches the disk, so nothing on disk says that this workspace still has something to lose.
+    assert.throws(() => registry.register('worker', {}), { code: 'AgentRegistrySaveFailed' });
+    assert.throws(() => registry.complete('worker', { status: 'complete', exitCode: 0 }), { code: 'AgentRegistrySaveFailed' });
+    assert.equal(fs.existsSync(path.join(data, 'agents.json')), false);
+
+    const before = { a: snapshot(a), b: snapshot(b) };
+    for (const method of ['GET', 'HEAD', 'OPTIONS']) {
+      for (const [id, status] of [['unsaved-a', 409], ['unsaved-b', 200]]) {
+        const response = await fetch(`${url}/api/settings`, { method, headers: { Connection: 'close', [ID_HEADER]: id } });
+        const body = await response.text();
+        assert.equal(runtime.get(b), context, `${method} for ${id} evicted the workspace with unsaved changes`);
+        assert.equal(registry.get('worker').status, 'complete');
+        assert.equal(response.status, status, `${method} ${id}`);
+        if (method !== 'HEAD' && status === 409) assert.equal(JSON.parse(body).code, 'WorkspaceCapacityExceeded');
+        assert.deepEqual({ a: snapshot(a), b: snapshot(b) }, before, `${method} for ${id} wrote something`);
+      }
+    }
+  }
+});
+
+test('seeding that cannot be saved keeps the workspace open and marked unsaved, and the next write saves it', { timeout: 30000 }, async t => {
+  const dir = tempDir(t, 'unsaved-seed');
+  const [a, b, c] = ['a', 'b', 'c'].map(name => makeWorkspace(path.join(dir, name), `seed-${name}`));
+  const { runtime, url } = await startRuntime(t, { maxWorkspaces: 2 });
+  runtime.switch(a); runtime.switch(c);
+  const stateFile = path.join(b, '.compose/data/vision-state.json');
+  const write = fs.writeFileSync;
+  const full = t.mock.method(fs, 'writeFileSync', (target, ...rest) => {
+    if (String(target).startsWith(stateFile)) throw Object.assign(new Error('ENOSPC: no space left on device, write'), { code: 'ENOSPC' });
+    return write(target, ...rest);
+  });
+  runtime.switch(b);
+  const context = runtime.get(b);
+  runtime.switch(c);
+  assert.equal(fs.existsSync(stateFile), false);
+  assert.equal(context.visionServer.hasUnsavedChanges, true, 'the seeded items are only in memory, which nothing shows');
+  assert.equal((await call(url, '/api/vision/items', { id: 'seed-a' })).status, 409, 'the only idle workspace holds unsaved items');
+  assert.equal(runtime.get(b), context);
+
+  // A change by a user is different from seeding: it is refused, and the seeded items stay.
+  const body = { type: 'task', title: 'by hand' };
+  const refused = await call(url, '/api/vision/items', { method: 'POST', body, id: 'seed-b' });
+  assert.deepEqual([refused.status, refused.body.code], [500, 'VisionStateNotSaved']);
+  assert.deepEqual((await call(url, '/api/vision/items', { id: 'seed-b' })).body.items.map(item => item.title), ['SEED-1']);
+
+  full.mock.restore();
+  assert.equal((await call(url, '/api/vision/items', { method: 'POST', body, id: 'seed-b' })).status, 201);
+  assert.equal(context.visionServer.hasUnsavedChanges, false);
+  assert.deepEqual(JSON.parse(fs.readFileSync(stateFile)).items.map(item => item.title), ['SEED-1', 'by hand']);
+  assert.equal((await call(url, '/api/vision/items', { id: 'seed-a' })).status, 200);
+  assert.equal(runtime.get(b), undefined, 'a saved workspace can be evicted');
+});
+
+test('reading gates of a read-only workspace shows expired ones without saving them', { timeout: 30000 }, async t => {
+  const dir = tempDir(t, 'gate-expiry');
+  const [a, b] = ['a', 'b'].map(name => makeWorkspace(path.join(dir, name), `expiry-${name}`));
+  const gates = ['one', 'two'].map(stepId => ({ id: `flow:${stepId}:1`, flowId: 'flow', stepId, status: 'pending', createdAt: '2020-01-01T00:00:00.000Z' }));
+  write(path.join(a, '.compose/data/vision-state.json'), { items: [], connections: [], gates });
+  const { runtime, url } = await startRuntime(t);
+  runtime.switch(b);
+  runtime.bind(a);
+  const before = snapshot(a);
+  assert.equal((await call(url, '/api/vision/gates/flow:one:1', { id: 'expiry-a' })).body.status, 'expired');
+  assert.deepEqual(snapshot(a), before, 'GET /gates/:id wrote to the workspace');
+  assert.deepEqual((await call(url, '/api/vision/gates', { id: 'expiry-a' })).body.gates, []);
+  assert.deepEqual(snapshot(a), before, 'GET /gates wrote to the workspace');
+});
+
 test('a workspace whose saved state cannot be read is not opened, so nothing is seeded over it', { timeout: 30000 }, async t => {
   const dir = tempDir(t, 'id-unreadable');
   const [a, b] = ['a', 'b'].map(name => makeWorkspace(path.join(dir, name), `unreadable-${name}`));
@@ -303,6 +407,55 @@ test('a workspace whose saved state cannot be read is not opened, so nothing is 
   }
   repair();
   assert.deepEqual(snapshot(a), before);
+  runtime.switch(a);
+  assertManualStateAndSeed(stateFile);
+});
+
+// ── COMP-VISION-PERSIST-1 (H1): ids that a map would collapse ────────────────────────────────────────────────────────
+
+const COLLAPSING = {
+  'repeated item ids': { ...MANUAL_STATE, items: [...MANUAL_STATE.items, { ...MANUAL_STATE.items[0], title: 'a different item' }] },
+  'a missing item id': { ...MANUAL_STATE, items: [...MANUAL_STATE.items, { type: 'task', title: 'no id', status: 'planned' }] },
+  'repeated connection ids': { ...MANUAL_STATE, connections: [...MANUAL_STATE.connections, { id: 'conn-1', fromId: 'manual-2', toId: 'manual-1', type: 'blocks' }] },
+  'a missing connection id': { ...MANUAL_STATE, connections: [...MANUAL_STATE.connections, { fromId: 'manual-2', toId: 'manual-1', type: 'blocks' }] },
+};
+
+test('production server: startup on a state file with repeated or missing ids is refused and leaves its bytes', { timeout: 120000 }, async t => {
+  for (const name of ['repeated item ids', 'a missing connection id']) {
+    const dir = tempDir(t, 'ids-startup');
+    const root = makeWorkspace(path.join(dir, 'served'), 'ids-startup');
+    const stateFile = path.join(root, '.compose/data/vision-state.json');
+    write(stateFile, JSON.stringify(COLLAPSING[name], null, 4));
+    const bytes = fs.readFileSync(stateFile);
+    await assert.rejects(startServer(t, dir, root), /vision-state\.json cannot be read .*(is repeated|has no id)/s, name);
+    assert.deepEqual(fs.readFileSync(stateFile), bytes, name);
+    assert.deepEqual(fs.readdirSync(path.dirname(stateFile)).filter(file => file.startsWith('vision-state')), ['vision-state.json']);
+  }
+});
+
+test('promotion of a state file with repeated or missing ids is refused, leaves its bytes and can be retried', { timeout: 60000 }, async t => {
+  const dir = tempDir(t, 'ids-promote');
+  const [a, b, c] = ['a', 'b', 'c'].map(name => makeWorkspace(path.join(dir, name), `ids-${name}`));
+  const { runtime, url } = await startRuntime(t, { maxWorkspaces: 2 });
+  for (const root of [a, b, c]) runtime.switch(root);
+  const stateFile = path.join(a, '.compose/data/vision-state.json');
+  write(stateFile, MANUAL_STATE);
+  const good = fs.readFileSync(stateFile);
+  assert.equal((await call(url, '/api/vision/items', { id: 'ids-a' })).status, 200);
+  const context = runtime.get(a);
+  for (const [name, state] of Object.entries(COLLAPSING)) {
+    write(stateFile, JSON.stringify(state));
+    const bytes = fs.readFileSync(stateFile);
+    const refused = await call(url, '/api/vision/items', { method: 'POST', body: { title: 'new', type: 'feature' }, id: 'ids-a' });
+    assert.equal(refused.status, 500, name);
+    assert.equal(refused.body.code, 'VisionStateUnreadable', name);
+    assert.throws(() => runtime.switch(a), { code: 'VisionStateUnreadable' });
+    assert.deepEqual(fs.readFileSync(stateFile), bytes, name);
+    assert.equal(context.readOnly, true);
+    assert.deepEqual([...context.store.items.keys()], ['manual-1', 'manual-2'], 'the earlier state is kept');
+    assert.equal(context.store.items.get('manual-1').title, 'made by hand');
+  }
+  fs.writeFileSync(stateFile, good);
   runtime.switch(a);
   assertManualStateAndSeed(stateFile);
 });

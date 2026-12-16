@@ -55,6 +55,7 @@ async function main(argv) {
     const storeFile = join(project.root, '.compose', 'data', 'vision-state.json');
     copyFileSync(storeFile, backup);
     const store = new VisionStore(join(project.root, '.compose', 'data'));
+    if (store.loadError) throw store.loadError;
     for (const r of plan.remove) store.deleteItem(r.id);
     const after = load(project.root);
     out.backup = backup;
