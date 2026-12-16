@@ -16,7 +16,7 @@ Open a tracker, graph or document in its own window. Keep identity, scope, displ
 - [ ] Open a product graph, an HTML document and a Markdown document independently. Preserve supported navigation, source and reader controls. Show missing or unsupported content with a return path.
 - [ ] Verify that opening, refreshing or closing a window does not launch work or repeat an approval. Handle unavailable sources, changed access and workspace switches without exposing stale content.
 
-## Open checks from the study
+## Product checks illustrated in the study
 
-- [ ] 116 · UX review · Inspect the tracker in a separate window. Open selected views separately. Complete tracker behavior remains open.
-- [ ] 117 · UX review · Read a standalone file or graph. Standalone reading for the selected Wiki article. Arbitrary HTML and Markdown need review.
+- [ ] 116 · Try `monitor/index.html?inspect=pages` in the local study. Open a tracker window. Keep selection through Graph, List, Pipeline, Sessions and Settings, switch projects, reload and check the Graph fallback.
+- [ ] 117 · Try `windows/index.html#reader/md` in the local study. Read a product graph, Markdown or HTML in a separate window. Inspect source, try local files, forget the file and recover from missing or unsupported content.

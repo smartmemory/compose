@@ -6,8 +6,8 @@ The 16 December 2026 inventory assigns each original task to one primary UX plan
 
 | Study result | Tasks | What remains |
 | --- | ---: | --- |
-| Mapped | 105 | Verify the main interaction in the product. |
-| UX review | 2 | Finish the interaction and review the remaining design question in its plan. |
+| Mapped | 107 | Verify the main interaction in the product. |
+| UX review | 0 | Finish the interaction and review the remaining design question in its plan. |
 | Live check | 10 | Verify real behavior with the necessary permissions and data. |
 
 These are study results. All filed plans remain PLANNED.
@@ -201,5 +201,5 @@ These are study results. All filed plans remain PLANNED.
 
 | ID | Original task | Study destination | Primary plan | Next check |
 | --- | --- | --- | --- | --- |
-| 116 | Inspect the tracker in a separate window | Monitor | [COMP-ROOM-WINDOWS](../COMP-ROOM-WINDOWS/plan.md) | UX review |
-| 117 | Read a standalone file or graph | Wiki | [COMP-ROOM-WINDOWS](../COMP-ROOM-WINDOWS/plan.md) | UX review |
+| 116 | Inspect the tracker in a separate window | Monitor | [COMP-ROOM-WINDOWS](../COMP-ROOM-WINDOWS/plan.md) | Mapped |
+| 117 | Read a standalone file or graph | Windows | [COMP-ROOM-WINDOWS](../COMP-ROOM-WINDOWS/plan.md) | Mapped |

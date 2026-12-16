@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Compose separate windows
+
+- Updated the [interaction register](docs/features/COMP-ROOM-ACCEPTANCE/flows.md) and product checks for flows 116, 117. The study covers 107 tasks. Live verification and product acceptance remain separate.
+
 ### Compose phone companion
 
 - Updated the [interaction register](docs/features/COMP-ROOM-ACCEPTANCE/flows.md) and product checks for flows 110, 111, 112, 114. The study covers 105 tasks. Live verification and product acceptance remain separate.
