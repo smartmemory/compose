@@ -1,0 +1,187 @@
+/**
+ * initiative-availability.test.js (COMP-INITIATIVE-PATHS): the one rule for "can start together now", and what a link's
+ * initiative, target and step mean. Pure functions over invented readings.
+ */
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { availability, capacityFor, capacityLine, CURRENT_MS, readyGroup } from '../src/overview/initiativeAvailability.js';
+import { choicesFor, lanesOf, resolvePick } from '../src/overview/initiativePick.js';
+
+const NOW = Date.parse('2030-01-01T12:00:00Z');
+const at = (minutesAgo) => new Date(NOW - minutesAgo * 60_000).toISOString();
+
+const step = (code, over = {}) => ({
+  code, kind: 'open', waits: [], people: [], overlaps: [], scope: { files: ['repo/' + code], reason: null }, start: { answer: 'candidate', reasons: [] }, ...over,
+});
+const pair = (a, b, verdict = 'independent') => ({ a, b, verdict });
+function reading(steps, pairs, over = {}) {
+  return {
+    observedAt: at(1), complete: true, entries: Object.fromEntries(steps.map((s) => [s.code, s])), pairs,
+    together: { sets: [steps.map((s) => s.code)] }, ...over,
+  };
+}
+const two = (a = {}, b = {}, over = {}) => reading([step('A-1', a), step('B-1', b)], [pair('A-1', 'B-1')], over);
+
+const seat = (id, left = 50, status = 'active') => ({ id, name: id, status, fiveH: { left }, sevenD: { left } });
+const room = (over = {}) => ({
+  seats: [seat('s1'), seat('s2')], times: { seats: { at: at(1) }, slots: { at: at(1) } }, active: 1, max: 4, agents: [{ session: 'x' }],
+  slots: [{ id: 'k1', seat: 's1', free: true }, { id: 'k2', seat: 's2', free: true }], ...over,
+});
+const ask = (r, data = room(), over = {}) => availability(r, data, { now: NOW, ...over });
+
+// ---- 1. A confirmed group ---------------------------------------------------------------------------------------------
+test('two clear steps with known separate files and a free slot each on seats with quota are confirmed', () => {
+  const answer = ask(two());
+  assert.equal(answer.confirmed, true);
+  assert.deepEqual(answer.group, ['A-1', 'B-1']);
+  assert.equal(answer.reason, null);
+});
+
+// ---- 2. Capacity ------------------------------------------------------------------------------------------------------
+test('every capacity gap keeps the group unconfirmed and says which gap it is', () => {
+  const cases = [
+    ['one free slot for two steps', { active: 3, agents: [1, 2, 3] }, 'none', /Only 1 of 4 slots free/],
+    ['every slot in use', { active: 4, agents: [1, 2, 3, 4] }, 'none', /All 4 slots are in use/],
+    ['two free slots, one on a spent seat', { seats: [seat('s1'), seat('s2', 0)] }, 'none', /Only 1 free slots on seats with quota/],
+    ['one slot listed twice is one slot', { slots: [{ id: 'k1', seat: 's1', free: true }, { id: 'k1', seat: 's1', free: true }] }, 'none', /Only 1 free/],
+    ['no seat has quota', { seats: [seat('s1', 0)] }, 'none', /No seat has quota left/],
+    ['quota not read', { seats: [{ id: 's1', name: 's1', status: 'active' }] }, 'none', /Only 0 free/],
+    ['a seat with an uncertain status', { seats: [seat('s1', 50, 'uncertain'), seat('s2')] }, 'none', /Only 1 free/],
+    ['no seat reader', { seats: null }, 'unconfirmed', /No active seat/],
+    ['seats read too long ago', { times: { seats: { at: at(60) }, slots: { at: at(1) } } }, 'unconfirmed', /Seat reading is out of date/],
+    ['slots marked stale', { fleetStale: true }, 'unconfirmed', /Slot reading is out of date/],
+    ['slots unavailable', { times: { seats: { at: at(1) }, slots: { error: 'HTTP 503' } } }, 'unconfirmed', /Slot reading unavailable: HTTP 503/],
+    ['the slot count and the job list disagree', { agents: [] }, 'unconfirmed', /disagree/],
+    ['slots not tied to a seat', { slots: undefined }, 'unconfirmed', /which seat/],
+  ];
+  for (const [name, over, state, text] of cases) {
+    const answer = ask(two(), room(over));
+    assert.equal(answer.confirmed, false, name);
+    assert.equal(answer.capacity.state, state, name);
+    assert.match(answer.capacity.text, text, name);
+    assert.deepEqual(answer.group, ['A-1', 'B-1'], name + ': the group itself is still named');
+    assert.equal(answer.reason, state === 'none' ? answer.capacity.text : 'Capacity unconfirmed', name);
+    assert.deepEqual(answer.capacity.facts, [], name + ': nothing is said twice');
+  }
+  assert.equal(capacityFor(2, undefined, NOW).state, 'unconfirmed');
+});
+
+test('without a seat-to-slot match capacity is never confirmed, and each known shortfall is its own fact', () => {
+  const busy = { active: 4, agents: [1, 2, 3, 4] };
+  const tight = { active: 3, agents: [1, 2, 3] };
+  const spentSeats = { seats: [seat('s1', 0), seat('s2', 0)] };
+  const old = { at: at(60) };
+  const cases = [
+    ['enough slots and quota', {}, []],
+    ['every slot in use', busy, ['All 4 slots are in use']],
+    ['too few slots', tight, ['Only 1 of 4 slots free']],
+    ['every seat spent', spentSeats, ['No seat has quota left']],
+    ['both', { ...busy, ...spentSeats }, ['No seat has quota left', 'All 4 slots are in use']],
+    ['seats spent in an old reading', { ...busy, ...spentSeats, times: { seats: old, slots: { at: at(1) } } }, ['All 4 slots are in use']],
+    ['slots short in an old reading', { ...busy, ...spentSeats, times: { seats: { at: at(1) }, slots: old } }, ['No seat has quota left']],
+  ];
+  for (const [name, over, facts] of cases) {
+    const { confirmed, capacity, reason } = ask(two(), room({ ...over, slots: undefined }));
+    assert.equal(confirmed, false, name);
+    assert.equal(capacity.state, 'unconfirmed', name);
+    assert.deepEqual(capacity.facts, facts, name);
+    assert.equal(reason, ['Capacity unconfirmed', ...facts].join('. '), name);
+    const line = capacityLine(capacity);
+    assert.match(line, /^Unconfirmed\. /, name);
+    for (const fact of facts) assert.ok(line.includes(fact), name);
+  }
+});
+
+test('a missing, empty or seatless slot list is unconfirmed with each known shortfall beside it; a list that names seats decides', () => {
+  const busy = { active: 4, agents: [1, 2, 3, 4] };
+  const spentSeats = { seats: [seat('s1', 0), seat('s2', 0)] };
+  const free = (over) => ({ id: 'k1', free: true, ...over });
+  const lists = {
+    missing: undefined, 'not a list': {}, empty: [], 'no seat': [free(), free({ id: 'k2' })], 'a blank seat': [free({ seat: ' ' }), free({ id: 'k2', seat: null })],
+    'no slot id': [{ seat: 's1', free: true }, { seat: 's2', free: true }], 'one slot of two has no seat': [free({ seat: 's1' }), free({ id: 'k2' })], 'an empty row': [null],
+  };
+  for (const [name, slots] of Object.entries(lists)) {
+    for (const [over, facts] of [[{}, []], [busy, ['All 4 slots are in use']], [spentSeats, ['No seat has quota left']], [{ ...busy, ...spentSeats }, ['No seat has quota left', 'All 4 slots are in use']]]) {
+      const { confirmed, capacity, reason } = ask(two(), room({ ...over, slots }));
+      assert.deepEqual([confirmed, capacity.state, capacity.facts], [false, 'unconfirmed', facts], name);
+      assert.match(capacity.text, /which seat each free slot is on/, name);
+      assert.equal(reason, ['Capacity unconfirmed', ...facts].join('. '), name);
+    }
+  }
+  assert.equal(ask(two()).capacity.state, 'free');
+  assert.equal(ask(two(), room(busy)).capacity.state, 'none');
+  assert.equal(ask(two(), room({ slots: [free({ seat: 's1' }), { id: 'k2', seat: 's2', free: false }] })).capacity.text, 'Only 1 free slots on seats with quota');
+});
+
+test('ready steps kept apart by a link that is not confirmed say so', () => {
+  const unproven = (a, b) => reading([step('A-1'), step('B-1')], [pair('A-1', 'B-1', 'not confirmed')], { together: { sets: [], unconfirmed: [{ a, b, why: 'x' }] } });
+  assert.equal(ask(unproven('A-1', 'B-1')).reason, 'Ready steps have links that are not confirmed');
+  assert.equal(ask(unproven('A-1', 'C-1')).reason, 'Ready steps overlap or have no recorded link');
+});
+
+// ---- 3. The group -----------------------------------------------------------------------------------------------------
+test('a person both steps need, an unavailable person, and a pair that is not independent keep steps apart', () => {
+  const needs = (person, more = {}) => ({ people: [{ person, ...more }] });
+  assert.deepEqual(readyGroup(two(needs('R'), needs('R'))), []);
+  assert.equal(ask(two(needs('R'), needs('R'))).reason, 'The same people are needed');
+  assert.deepEqual(readyGroup(two(needs('R'), needs('S'))), ['A-1', 'B-1']);
+  assert.deepEqual(readyGroup(two(needs('R', { unavailable: true }))), []);
+  for (const verdict of ['dependent', 'no recorded link', 'disputed']) {
+    assert.deepEqual(readyGroup(reading([step('A-1'), step('B-1')], [pair('A-1', 'B-1', verdict)])), [], verdict);
+  }
+});
+
+test('an open owner decision is the reason given; a hold for a later slice is not one', () => {
+  const held = { people: [{ kind: 'hold', blocks: true }], start: { answer: 'blocked', reasons: [{ kind: 'people', text: 'owner decision needed' }] } };
+  assert.equal(ask(two(held, held)).reason, 'Decision or hold open');
+  assert.equal(ask(two({ people: [{ kind: 'reviewer', blocks: false, later: 'slice 2' }] })).confirmed, true);
+});
+
+test('an old, failed or incomplete graph reading never confirms a group', () => {
+  assert.equal(ask(two({}, {}, { observedAt: new Date(NOW - CURRENT_MS - 1).toISOString() })).reason, 'Reading out of date');
+  assert.equal(ask(two(), room(), { error: 'HTTP 500' }).reason, 'Reading out of date');
+  assert.equal(ask(two({}, {}, { complete: false })).reason, 'Some sources could not be read');
+  assert.equal(ask(two({}, {}, { observedAt: 'no time' })).confirmed, false);
+});
+
+test('only steps of the target shown are offered as its group', () => {
+  assert.deepEqual(readyGroup(two(), ['A-1']), []);
+});
+
+// ---- 4. What a link means ---------------------------------------------------------------------------------------------
+const tree = (key, targets, members) => ({ key, name: 'The ' + key, defaultTarget: targets[0]?.key ?? null, targets, members });
+const target = (key, scope) => ({ key, end: key, name: key, scope });
+const trees = {
+  entries: Object.fromEntries(['X-1', 'X-2', 'X-3', 'Y-1'].map((c) => [c, step(c)])),
+  trees: [tree('x', [target('X-1', ['X-1', 'X-2'])], ['X-1', 'X-2', 'X-3']), tree('y', [target('Y-1', ['Y-1'])], ['Y-1', 'X-2'])],
+};
+const pick = (initiative, t = null, s = null) => ({ initiative, target: t, step: s });
+
+test('an initiative opens on its usual target; all initiatives open with none picked', () => {
+  assert.equal(resolvePick(trees, pick('x')).target.key, 'X-1');
+  assert.equal(resolvePick(trees, pick('all')).target, null);
+  assert.equal(resolvePick(trees, pick('all')).trees.length, 2);
+});
+
+test('a link to something that is not there says so and never shows another target under its name', () => {
+  const gone = resolvePick(trees, pick('x', 'Y-1'));
+  assert.equal(gone.target, null);
+  assert.match(gone.mismatch.join(), /No target "Y-1" in The x/);
+  assert.match(resolvePick(trees, pick('z')).mismatch.join(), /No initiative "z"/);
+  assert.match(resolvePick(trees, pick('y', null, 'X-3')).mismatch.join(), /"X-3" is not a step of The y/);
+});
+
+test('a feature opens as the target it is, else as a step in each initiative that holds it, with no target when none holds it', () => {
+  assert.deepEqual(choicesFor(trees, 'X-1').map((c) => c.pick), [pick('x', 'X-1')]);
+  assert.deepEqual(choicesFor(trees, 'X-2').map((c) => c.pick), [pick('x', 'X-1', 'X-2'), pick('y', null, 'X-2')]);
+  assert.deepEqual(choicesFor(trees, 'X-3').map((c) => c.pick), [pick('x', null, 'X-3')]);
+  assert.deepEqual(choicesFor(trees, 'NONE-1'), []);
+});
+
+test('steps outside the target, and running work outside the initiative, are kept apart but listed', () => {
+  const r = { ...trees, running: ['Y-1'], entries: { ...trees.entries, 'Y-1': step('Y-1', { kind: 'running' }) } };
+  const shown = resolvePick(r, pick('x'));
+  const { lanes, other } = lanesOf(r, shown.trees, shown.target);
+  assert.deepEqual(lanes.flatMap((l) => l.steps.map((s) => s.code)), ['X-1', 'X-2']);
+  assert.deepEqual(other.map((s) => s.code), ['X-3', 'Y-1']);
+});

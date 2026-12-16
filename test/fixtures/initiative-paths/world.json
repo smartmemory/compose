@@ -1,0 +1,555 @@
+{
+ "note": "Invented inputs. Nothing here is real work. The harbour and the mill exist to exercise one rule each.",
+ "repos": {
+  "work/alpha": {
+   "main": {
+    "docs/features/HARBOUR-1/feature.json": {
+     "code": "HARBOUR-1",
+     "status": "PLANNED",
+     "title": "The harbour",
+     "roadmap": {
+      "kind": "initiative",
+      "priority": "P1"
+     }
+    },
+    "docs/features/DOCK-1/feature.json": {
+     "code": "DOCK-1",
+     "status": "PLANNED",
+     "title": "Dock",
+     "parent": "HARBOUR-1",
+     "roadmap": {
+      "priority": "P1"
+     }
+    },
+    "docs/features/CRANE-1/feature.json": {
+     "code": "CRANE-1",
+     "status": "PLANNED",
+     "title": "Crane",
+     "parent": "HARBOUR-1",
+     "roadmap": {
+      "severity": "HIGH"
+     }
+    },
+    "docs/features/QUAY-1/feature.json": {
+     "code": "QUAY-1",
+     "status": "PLANNED",
+     "parent": "HARBOUR-1"
+    },
+    "docs/features/BUOY-1/feature.json": {
+     "code": "BUOY-1",
+     "status": "PLANNED",
+     "parent": "HARBOUR-1"
+    },
+    "docs/features/PIER-1/feature.json": {
+     "code": "PIER-1",
+     "status": "PLANNED",
+     "parent": "HARBOUR-1"
+    },
+    "docs/features/MOLE-1/feature.json": {
+     "code": "MOLE-1",
+     "status": "PLANNED",
+     "parent": "HARBOUR-1"
+    },
+    "docs/features/SILT-1/feature.json": {
+     "code": "SILT-1",
+     "status": "PLANNED",
+     "parent": "HARBOUR-1"
+    },
+    "docs/features/TIDE-1/feature.json": {
+     "code": "TIDE-1",
+     "status": "IN_PROGRESS",
+     "parent": "HARBOUR-1"
+    },
+    "docs/features/SAIL-1/feature.json": {
+     "code": "SAIL-1",
+     "status": "PLANNED",
+     "parent": "HARBOUR-1"
+    },
+    "docs/features/FERRY-1/feature.json": {
+     "code": "FERRY-1",
+     "status": "PLANNED",
+     "parent": "HARBOUR-1",
+     "depends_on": [
+      "DOCK-1"
+     ],
+     "links": [
+      {
+       "kind": "depends_on",
+       "to_code": "CRANE-1"
+      },
+      {
+       "kind": "related",
+       "to_code": "BUOY-1"
+      }
+     ]
+    },
+    "docs/features/PORT-1/feature.json": {
+     "code": "PORT-1",
+     "status": "PLANNED",
+     "title": "Port open",
+     "parent": "HARBOUR-1",
+     "depends_on": [
+      "FERRY-1"
+     ]
+    },
+    "docs/features/CUSTOMS-1/feature.json": {
+     "code": "CUSTOMS-1",
+     "status": "PLANNED",
+     "parent": "HARBOUR-1",
+     "depends_on": [
+      "GONE-1",
+      "PORT-1"
+     ]
+    },
+    "docs/features/LAMP-1/feature.json": {
+     "code": "LAMP-1",
+     "status": "COMPLETE",
+     "parent": "HARBOUR-1"
+    },
+    "docs/features/WICK-1/feature.json": {
+     "code": "WICK-1",
+     "status": "PLANNED",
+     "parent": "HARBOUR-1",
+     "depends_on": [
+      "LAMP-1"
+     ]
+    },
+    "docs/features/BOLLARD-1/feature.json": {
+     "code": "BOLLARD-1",
+     "status": "PLANNED"
+    },
+    "docs/features/OLD-1/feature.json": {
+     "code": "OLD-1",
+     "status": "PARKED",
+     "parent": "HARBOUR-1"
+    },
+    "docs/features/ANCHOR-1/feature.json": {
+     "code": "ANCHOR-1",
+     "status": "PLANNED",
+     "parent": "HARBOUR-1"
+    },
+    "docs/features/ROPE-1/feature.json": {
+     "code": "ROPE-1",
+     "status": "PLANNED",
+     "parent": "HARBOUR-1"
+    },
+    "docs/features/TOOL-1/feature.json": {
+     "code": "TOOL-1",
+     "status": "COMPLETE"
+    },
+    "docs/features/TOOL-CHILD-1/feature.json": {
+     "code": "TOOL-CHILD-1",
+     "status": "PLANNED",
+     "parent": "TOOL-1"
+    }
+   },
+   "held": {
+    "docs/features/HELD-1/feature.json": {
+     "code": "HELD-1",
+     "status": "PLANNED",
+     "parent": "HARBOUR-1",
+     "depends_on": [
+      "TOOL-1"
+     ]
+    }
+   },
+   "tree": {
+    "docs/features/NEW-1/feature.json": {
+     "code": "NEW-1",
+     "status": "PLANNED",
+     "parent": "HARBOUR-1"
+    },
+    "docs/features/LAMP-1/feature.json": {
+     "code": "LAMP-1",
+     "status": "PLANNED",
+     "parent": "HARBOUR-1"
+    },
+    "docs/features/BOLLARD-1/feature.json": {
+     "code": "BOLLARD-1",
+     "status": "PLANNED",
+     "parent": "HARBOUR-1"
+    }
+   }
+  },
+  "work/beta": {
+   "main": {
+    "docs/features/MILL-1/feature.json": {
+     "code": "MILL-1",
+     "status": "PLANNED",
+     "title": "The mill",
+     "depends_on": [
+      "BAKE-1"
+     ]
+    },
+    "docs/features/GRIND-1/feature.json": {
+     "code": "GRIND-1",
+     "status": "PLANNED"
+    },
+    "docs/features/SIFT-1/feature.json": {
+     "code": "SIFT-1",
+     "status": "PLANNED",
+     "depends_on": [
+      "BAKE-1",
+      "GRIND-1"
+     ]
+    },
+    "docs/features/BAKE-1/feature.json": {
+     "code": "BAKE-1",
+     "status": "PLANNED",
+     "depends_on": [
+      "SIFT-1"
+     ]
+    },
+    "docs/features/OVEN-1/feature.json": {
+     "code": "OVEN-1",
+     "status": "IN_PROGRESS"
+    },
+    "docs/features/SACK-1/feature.json": {
+     "code": "SACK-1",
+     "status": "PLANNED"
+    },
+    "docs/features/LOOP-ROOT-1/feature.json": {
+     "code": "LOOP-ROOT-1",
+     "status": "PLANNED",
+     "depends_on": [
+      "LOOP-A-1",
+      "DONE-1"
+     ]
+    },
+    "docs/features/LOOP-A-1/feature.json": {
+     "code": "LOOP-A-1",
+     "status": "PLANNED",
+     "depends_on": [
+      "LOOP-B-1"
+     ]
+    },
+    "docs/features/LOOP-B-1/feature.json": {
+     "code": "LOOP-B-1",
+     "status": "PLANNED",
+     "depends_on": [
+      "LOOP-A-1",
+      "DOCK-1"
+     ]
+    },
+    "docs/features/DONE-1/feature.json": {
+     "code": "DONE-1",
+     "status": "COMPLETE",
+     "depends_on": [
+      "LAMP-1"
+     ]
+    },
+    "docs/features/DOCK-1/feature.json": {
+     "code": "DOCK-1",
+     "status": "COMPLETE",
+     "title": "A second record of the dock, never used: the first source wins"
+    }
+   },
+   "held": {},
+   "tree": {}
+  }
+ },
+ "home": {
+  "ops/status/initiative-graph.json": {
+   "title": "Invented initiatives",
+   "repo_prefixes": [
+    "compose",
+    "forge"
+   ],
+   "sources": [
+    {
+     "name": "alpha",
+     "repo": "~/work/alpha",
+     "features": "docs/features",
+     "refs": [
+      "origin/main",
+      "held"
+     ]
+    },
+    {
+     "name": "beta",
+     "repo": "~/work/beta"
+    }
+   ],
+   "trees": [
+    {
+     "name": "Harbour",
+     "roots": [
+      "HARBOUR-1"
+     ],
+     "note": "One target with equal chains.",
+     "targets": [
+      {
+       "name": "Port open",
+       "end": "PORT-1",
+       "why": "plan.md:1"
+      },
+      {
+       "name": "Customs open",
+       "end": "CUSTOMS-1"
+      }
+     ]
+    },
+    {
+     "name": "Mill",
+     "roots": [
+      "MILL-1"
+     ],
+     "end": "MILL-1",
+     "end_why": "plan.md:2",
+     "initiative_end": "MILL-1",
+     "initiative_end_note": "the whole mill"
+    },
+    {
+     "id": "loops",
+     "name": "Loops",
+     "roots": [
+      "LOOP-ROOT-1"
+     ],
+     "targets": [
+      {
+       "name": "Loop closed",
+       "end": "LOOP-ROOT-1"
+      },
+      {
+       "name": "Already done",
+       "end": "DONE-1"
+      },
+      {
+       "name": "Never filed",
+       "end": "NOWHERE-1"
+      }
+     ]
+    }
+   ],
+   "pending_links": [
+    {
+     "dependent": "NEW-1",
+     "prerequisite": "DOCK-1",
+     "evidence": "plan.md:3"
+    }
+   ],
+   "unrecorded_prerequisites": [
+    {
+     "dependent": "ANCHOR-1",
+     "what": "a chain is bought",
+     "evidence": "plan.md:4",
+     "holder": "nobody"
+    },
+    {
+     "dependent": "ROPE-1",
+     "what": "the rope is tested",
+     "before": "slice 2",
+     "evidence": "plan.md:5"
+    },
+    {
+     "dependent": "ROPE-1",
+     "what": "the first knot",
+     "before": "slice 1",
+     "inside_unit": true,
+     "evidence": "plan.md:6"
+    }
+   ],
+   "unproven": [
+    {
+     "dependent": "BUOY-1",
+     "prerequisite": "TIDE-1",
+     "why": "a guess"
+    },
+    {
+     "dependent": "HELD-1",
+     "prerequisite": "SACK-1 (the whole sack)",
+     "why": "a hunch, nothing recorded"
+    }
+   ],
+   "record_problems": [
+    "An invented note about the records."
+   ],
+   "people": [
+    "One invented note for the whole page.",
+    {
+     "entries": [
+      "DOCK-1"
+     ],
+     "role": "reviewer",
+     "what": "reads the result",
+     "evidence": "plan.md:7"
+    },
+    {
+     "entries": [
+      "WICK-1"
+     ],
+     "role": "owner decision needed",
+     "what": "the colour is not chosen",
+     "evidence": "plan.md:8"
+    }
+   ],
+   "holds": [
+    {
+     "entry": "CRANE-1",
+     "what": "build hold",
+     "quote": "wait",
+     "evidence": "plan.md:9"
+    }
+   ],
+   "active_work": [
+    {
+     "entry": "SAIL-1",
+     "job": "sail-build",
+     "what": "sewing",
+     "still_open": "the last seam"
+    }
+   ],
+   "agreed_briefs": {
+    "CRANE-1": {
+     "brief": "units/CRANE-1/brief-two.md"
+    },
+    "QUAY-1": {
+     "brief": "units/QUAY-1/brief.md",
+     "files": [
+      "compose/src/dock/quay.js",
+      "compose/CHANGELOG.md"
+     ]
+    }
+   }
+  },
+  "ops/units/DOCK-1/brief.md": "# Dock\n\n## Files\n- `compose/src/dock/` · part of the work\n- `compose/CHANGELOG.md` · part of the work\n\n## Notes\n- `compose/not/listed.js`\n",
+  "ops/units/CRANE-1/brief.md": "# Crane, older\n\n## Files\n- `crane.js` · part of the work\n\n## Notes\n- `compose/not/listed.js`\n",
+  "ops/units/CRANE-1/brief-two.md": "# Crane\n\n## Files\n- `compose/src/crane/*.js` · part of the work\n- `compose/CHANGELOG.md` · part of the work\n\n## Notes\n- `compose/not/listed.js`\n",
+  "ops/units/PIER-1/brief.md": "# Pier\n\n## File list\n- `compose/src/pier.js`\n",
+  "ops/units/MOLE-1/brief.md": "# Mole\n\n## Files\n- `compose/src/mole.js` · part of the work\n- `src/mole.css` · part of the work\n\n## Notes\n- `compose/not/listed.js`\n",
+  "ops/units/SILT-1/brief.md": "# Silt\n\n## Files\n- `compose/src/**/tide.js` · part of the work\n\n## Notes\n- `compose/not/listed.js`\n",
+  "ops/units/TIDE-1/brief.md": "# Tide\n\n## Files\n- `compose/src/tide/tide.js` · part of the work\n\n## Notes\n- `compose/not/listed.js`\n",
+  "ops/units/SAIL-1/brief.md": "# Sail\n\n## Files\n- `forge/sail.js` · part of the work\n\n## Notes\n- `compose/not/listed.js`\n",
+  "ops/units/SAIL-1/sail-build.job.json": {
+   "state": "running",
+   "started": "2030-01-02T03:04"
+  },
+  "ops/units/HELD-1/brief.md": "# Held\n\n## Files\n- `forge/held.js` · part of the work\n\n## Notes\n- `compose/not/listed.js`\n",
+  "ops/units/ROPE-1/brief.md": "# Rope\n\n## Files\n- `forge/rope.js` · part of the work\n\n## Notes\n- `compose/not/listed.js`\n",
+  "ops/units/WICK-1/brief.md": "# Wick\n\n## Files\n- `compose/src/wick.js` · part of the work\n\n## Notes\n- `compose/not/listed.js`\n",
+  "ops/units/OVEN-1/brief.md": "# Oven\n\n## Files\n- `forge/oven.js` · part of the work\n\n## Notes\n- `compose/not/listed.js`\n",
+  "ops/units/SACK-1/brief.md": "# Sack\n\n## Files\n- `forge/sack.js` · part of the work\n\n## Notes\n- `compose/not/listed.js`\n",
+  ".claude/session-state/wave-claims/MILL-WAVE-1.json": {
+   "wave": "MILL-WAVE-1",
+   "wave_file": "~/ops/units/MILL-WAVE-1/wave.stratum.yaml",
+   "run_id": "mill-run-0001",
+   "claims": {
+    "build_oven": {
+     "token": "t-oven",
+     "status": "launched",
+     "label": "oven-job"
+    },
+    "build_sack": {
+     "token": "stale",
+     "status": "launched",
+     "label": "sack-job"
+    }
+   }
+  },
+  ".claude/session-state/wave-claims/OLD-WAVE-1.json": {
+   "wave": "OLD-WAVE-1",
+   "wave_file": "~/ops/units/OLD-WAVE-1/wave.stratum.yaml",
+   "run_id": "old-run-00001",
+   "claims": {}
+  },
+  ".stratum/ts/flows/mill-run-0001.json": {
+   "status": "running",
+   "spec": {
+    "flows": {
+     "entry": "mill",
+     "mill": {
+      "steps": [
+       {
+        "id": "build_grind",
+        "do": "BUILD unit=GRIND-1 brief=units/GRIND-1/brief.md"
+       },
+       {
+        "id": "build_sift",
+        "do": "BUILD unit=SIFT-1 brief=units/SIFT-1/brief.md",
+        "after": [
+         "build_grind"
+        ]
+       },
+       {
+        "id": "owner_ok",
+        "gate": "owner"
+       },
+       {
+        "id": "build_bake",
+        "do": "BUILD unit=BAKE-1 brief=units/BAKE-1/brief.md",
+        "after": [
+         "build_sift",
+         "owner_ok"
+        ]
+       },
+       {
+        "id": "build_oven",
+        "do": "BUILD unit=OVEN-1 brief=units/OVEN-1/brief.md"
+       },
+       {
+        "id": "build_sack",
+        "do": "BUILD unit=SACK-1 brief=units/SACK-1/brief.md"
+       },
+       {
+        "id": "build_mill",
+        "do": "BUILD unit=MILL-1 brief=units/MILL-1/brief.md",
+        "after": [
+         "build_bake",
+         "build_oven",
+         "build_sack"
+        ]
+       }
+      ]
+     }
+    }
+   },
+   "steps": {
+    "build_grind": {
+     "status": "succeeded"
+    },
+    "build_sift": {
+     "status": "ready",
+     "dispatchToken": "t-sift"
+    },
+    "owner_ok": {
+     "status": "waiting"
+    },
+    "build_bake": {
+     "status": "pending"
+    },
+    "build_oven": {
+     "status": "running",
+     "dispatchToken": "t-oven"
+    },
+    "build_sack": {
+     "status": "ready",
+     "dispatchToken": "t-sack"
+    },
+    "build_mill": {
+     "status": "pending"
+    }
+   }
+  },
+  ".stratum/ts/flows/old-run-00001.json": {
+   "status": "completed",
+   "spec": {
+    "flows": {
+     "entry": "old",
+     "old": {
+      "steps": [
+       {
+        "id": "build_sack",
+        "do": "BUILD unit=SACK-1 brief=units/SACK-1/brief.md"
+       }
+      ]
+     }
+    }
+   },
+   "steps": {
+    "build_sack": {
+     "status": "failed"
+    }
+   }
+  }
+ }
+}

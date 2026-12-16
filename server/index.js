@@ -23,6 +23,7 @@ import { attachUnitRecordRoutes } from './unit-record-routes.js';
 import { attachLaunchScopeRoutes } from './launch-scope-routes.js';
 import { attachRibbonRoutes } from './ribbon-routes.js';
 import { attachEffortsRoutes } from './efforts-routes.js';
+import { attachInitiativePathsRoutes } from './initiative-paths-routes.js';
 import { attachDecisionsRoutes } from './decisions-routes.js';
 import { attachStratumUiRoutes, stratumUiAvailable } from './stratum-ui-routes.js';
 import { attachStratumSpecRoutes } from './stratum-spec-routes.js';
@@ -259,6 +260,7 @@ attachLaunchScopeRoutes(app, { remote: remoteMode });
 attachRibbonRoutes(app, { remote: remoteMode });
 // COMP-EFFORTS-MODEL-1: GET /api/efforts (+ /cite), what is being worked on, by name (loopback only, absent in remote mode).
 attachEffortsRoutes(app, { remote: remoteMode });
+attachInitiativePathsRoutes(app, { remote: remoteMode });
 // COMP-COCKPIT-DECISIONS-1: GET /api/decisions (the Decisions pane in Projects › Review; loopback only, absent in remote mode).
 attachDecisionsRoutes(app, { remote: remoteMode });
 // COMPOSE-WIKI-TAB-1: /api/wiki/* proxies the wiki DataClient's calls (wiki-eng only; absent in remote mode).

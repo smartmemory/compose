@@ -1316,6 +1316,21 @@ if (cmd === 'guard' && ['descriptors', 'sign', 'enrol'].includes(args[0])) {
   process.exit(result.status === 'refused' ? 1 : 0)
 }
 
+// COMP-INITIATIVE-PATHS: the same loader, calculation and contract as GET /api/initiative-paths. Reads only.
+if (cmd === 'initiative-paths') {
+  const { root } = resolveCwdWithWorkspace(args)
+  const unknown = args.filter((a) => a !== '--json')
+  if (unknown.length || !args.includes('--json')) {
+    console.error('Usage: compose initiative-paths --json')
+    process.exit(2)
+  }
+  const { effortsPaths } = await import('../server/efforts-routes.js')
+  const { loadInitiativePaths } = await import('../lib/initiative-paths.js')
+  const reading = await loadInitiativePaths({ paths: effortsPaths(process.env, root), log: (line) => console.error(line) })
+  await new Promise((done) => process.stdout.write(JSON.stringify(reading, null, 2) + '\n', done))
+  process.exit(['ready', 'empty'].includes(reading.state) ? 0 : 1)
+}
+
 if (cmd === 'roadmap') {
   const subcmd = args[0]
 

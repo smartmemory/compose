@@ -23,7 +23,9 @@ import {
 import { OVERVIEW_PAGE_LABELS } from '../../lib/view-keys.js';
 import { Attention, Efforts, EffortDetail, Detail } from './Work.jsx';
 import { Capacity, Queue } from './Capacity.jsx';
-import { PathView } from './Paths.jsx';
+import { HomeInitiative } from './Initiatives.jsx';
+import { INITIATIVE_STEP, InitiativeStep } from './InitiativeStep.jsx';
+import { Dependencies, PathView } from './Paths.jsx';
 import { planScope } from './readiness.js';
 import { AreaRail } from './Links.jsx';
 import { shortStamp, stamp } from './model.js';
@@ -47,9 +49,13 @@ const MAIN_PAGES = ['home', 'work', 'plan', 'review', 'capacity', 'queue'];
  * @param renderPage (page) => node, the host's content for the Decisions list
  * @param onNavigate (viewKey) => void, the shell's view change (Day)
  * @param onOpenRooms () => void, the shell's All rooms sheet
+ * @param initiatives the initiative reading (useInitiativePaths, withCurrent); absent = no Initiatives mode
+ * @param initiative {initiative, target, step} shown on Dependencies, null = the effort view (host state, rides the URL)
+ * @param setInitiative (pick | null) => void, the host's change (pushes the URL)
  */
-export function Overview({ data, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null }) {
+export function Overview({ data, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, initiatives = null, initiative = null, setInitiative: pickInitiative }) {
   const [stack, setStack] = useState([]);
+  const [initiativeView, setInitiativeView] = useState(null);
   const [state, setState] = useState('all');
   const [focus, choose] = useState('');
   // COMP-OVERVIEW-1 (plan section 4): one draft per scope (readiness.js planScope), so changing scope never mixes them.
@@ -68,12 +74,24 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
     ]);
   const open = (item, parent) =>
     show(parent ? { kind: 'Step', p: item, e: parent } : { kind: 'Effort', e: item });
-  const go = (next) => {
-    setStack([]);
-    goPage?.(next);
+  const toTop = () => {
     root.current?.querySelector('.workspace')?.scrollTo?.(0, 0);
     root.current?.scrollTo?.(0, 0);
   };
+  const go = (next) => {
+    setStack([]);
+    goPage?.(next);
+    toTop();
+  };
+  const setInitiative = (next) => {
+    setStack([]);
+    pickInitiative?.(next);
+    if (page !== 'plan') toTop();
+  };
+  // Back or Forward to another page or initiative closes a step drawer that belongs to the one left.
+  useEffect(() => {
+    setStack((old) => (old.some((l) => l.kind === INITIATIVE_STEP) ? [] : old));
+  }, [page, initiative]);
   const filter = (value) => {
     setState(value);
     go('work');
@@ -132,6 +150,11 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
     onOpenRooms,
     shell,
     alerts,
+    initiatives,
+    initiative,
+    setInitiative,
+    initiativeView,
+    setInitiativeView,
     closeDrawer: () => setStack([]),
   };
   return (
@@ -272,6 +295,7 @@ function Content(props) {
           <Capacity {...props} compact />
         </div>
         <PathView {...props} compact />
+        <HomeInitiative {...props} />
       </>
     );
   if (page === 'work') return <Efforts {...props} />;
@@ -282,7 +306,7 @@ function Content(props) {
       </div>
     );
   if (page === 'queue') return <Queue data={data} />;
-  if (page === 'plan') return <PathView {...props} />;
+  if (page === 'plan') return <Dependencies {...props} />;
   if (page === 'review')
     return (
       <section className="narrow" data-testid="overview-decisions">
@@ -364,6 +388,7 @@ function Drawer(props) {
                 }}
               />
             )}
+            {l.kind === INITIATIVE_STEP && <InitiativeStep code={l.code} initiatives={props.initiatives} show={props.show} />}
             {l.kind === 'About this view' && <About />}
           </div>
         ))}

@@ -11,19 +11,27 @@
  *   retired page's saved link (`?tab=briefing|map|storylines`, OVERVIEW_PAGE_ALIASES) opens its replacement and the URL
  *   is rewritten in place, on entry and on Back or Forward, so no extra history step is made. Cmd-K asks through
  *   requestOverviewPage.
+ * - initiatives: useInitiativePaths (GET /api/initiative-paths, COMP-INITIATIVE-PATHS); the initiative, target and step shown
+ *   ride the URL beside the Dependencies page, and Back returns scroll and focus (src/overview/place.js).
  * The Decisions page is the existing answer flow (WaitingOnYou).
  */
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { FIRST_TAB_EVENT, OVERVIEW_PAGES, OVERVIEW_PAGE_PARAM, overviewPageFromSearch } from '../../../lib/view-keys.js';
+import {
+  FIRST_TAB_EVENT, initiativeFromSearch, OVERVIEW_PAGES, OVERVIEW_PAGE_PARAM, overviewPageFromSearch, searchWithInitiative,
+} from '../../../lib/view-keys.js';
 import { useWorkspace } from '../../contexts/WorkspaceContext.jsx';
 import { refreshFleet, useFleet } from '../../lib/fleetPoller.js';
 import { useWorkspaceFleet } from '../../overview/fleetReading.js';
 import { Overview } from '../../overview/Overview.jsx';
+import { withCurrent } from '../../overview/Initiatives.jsx';
 import { model } from '../../overview/model.js';
+import { pushUrl, restorePlace, takePlace } from '../../overview/place.js';
 import { publishOverviewWork } from '../../overview/searchBridge.js';
+import { useInitiativePaths } from '../../overview/useInitiativePaths.js';
 import { useNotifySources } from '../cockpit/notify/useNotifySources.js';
 import '../../overview/overview.css';
 import '../../overview/details.css';
+import '../../overview/initiatives.css';
 import { readLastVisit } from '../cockpit/what/whatRules.js';
 import { EffortsContext } from './shared/EffortsContext.js';
 import { FIRST_CSS } from './shared/firstCss.js';
@@ -58,14 +66,16 @@ export function searchWithPage(search, page) {
   return q ? '?' + q : '';
 }
 
-/** Write the page into the URL. False while the URL still names another view (the shell has not moved it yet). */
-function writePage(page, how) {
+/** Write the page, and the initiative shown on Dependencies, into the URL. False while the URL still names another view (the shell has not moved it yet). */
+function writePage({ page, pick }, how) {
   if (typeof window === 'undefined') return true;
   const view = new URLSearchParams(window.location.search).get('view');
   if (view && view !== 'first') return false;
-  const next = searchWithPage(window.location.search, page);
+  const next = searchWithInitiative(searchWithPage(window.location.search, page), pick);
   if (next !== window.location.search) {
-    window.history[how](window.history.state, '', window.location.pathname + next + window.location.hash);
+    const url = window.location.pathname + next + window.location.hash;
+    if (how === 'pushState') pushUrl(url);
+    else window.history.replaceState(window.history.state, '', url);
   }
   return true;
 }
@@ -84,14 +94,27 @@ function useShellTheme() {
   return mode;
 }
 
+/** What a URL shows: its page and, on Dependencies only, its initiative pick. */
+function shownBy(search) {
+  const page = overviewPageFromSearch(search);
+  return { page, pick: page === 'plan' ? initiativeFromSearch(search) : null };
+}
+
+/** -> {page, pick, go(page), choose(pick | null)}. `pick` null is the effort view. */
 function useOverviewPage(search) {
-  const [page, setPage] = useState(() => takePendingPage() ?? overviewPageFromSearch(search));
+  const [at, setAt] = useState(() => {
+    const asked = takePendingPage();
+    return asked ? { page: asked, pick: null } : shownBy(search);
+  });
+  const [place, setPlace] = useState(null);
+  // The page is drawn before this runs, so the control that had focus is there again.
+  useEffect(() => { if (place) restorePlace(place); }, [place]);
   // A page asked for before the mount (Cmd-K from a room) reaches the URL once the shell has moved it to the Overview.
   useEffect(() => {
     let tries = 0;
     let t = null;
     const sync = () => {
-      if (writePage(page, 'replaceState') || ++tries > 20) return;
+      if (writePage(at, 'replaceState') || ++tries > 20) return;
       t = setTimeout(sync, 25);
     };
     sync();
@@ -102,16 +125,17 @@ function useOverviewPage(search) {
     const onAsk = (e) => {
       const p = takePendingPage() ?? e.detail?.tab;
       if (!OVERVIEW_PAGES.includes(p)) return;
-      setPage(p);
-      writePage(p, 'pushState');
+      setAt({ page: p, pick: null });
+      writePage({ page: p, pick: null }, 'pushState');
     };
     const onPop = () => {
       const view = new URLSearchParams(window.location.search).get('view');
       if (view && view !== 'first') return;
       // A history entry that still names a retired page (an alias) is rewritten in place to its replacement.
-      const p = overviewPageFromSearch(window.location.search);
-      setPage(p);
-      writePage(p, 'replaceState');
+      const next = shownBy(window.location.search);
+      setAt(next);
+      writePage(next, 'replaceState');
+      setPlace(takePlace());
     };
     window.addEventListener(FIRST_TAB_EVENT, onAsk);
     window.addEventListener('popstate', onPop);
@@ -122,10 +146,14 @@ function useOverviewPage(search) {
   }, []);
   const go = useCallback((p) => {
     if (!OVERVIEW_PAGES.includes(p)) return;
-    setPage(p);
-    writePage(p, 'pushState');
+    setAt({ page: p, pick: null });
+    writePage({ page: p, pick: null }, 'pushState');
   }, []);
-  return [page, go];
+  const choose = useCallback((pick) => {
+    setAt({ page: 'plan', pick });
+    writePage({ page: 'plan', pick }, 'pushState');
+  }, []);
+  return { ...at, go, choose };
 }
 
 // ---------------------------------------------------------------------------
@@ -138,7 +166,7 @@ function basename(root) {
 }
 
 function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onOpenRooms, search, pollMs, since: sinceProp, shell }) {
-  const [page, go] = useOverviewPage(search);
+  const { page, pick, go, choose } = useOverviewPage(search);
   const mode = useShellTheme();
   const since = useMemo(() => {
     if (sinceProp !== undefined) return sinceProp;
@@ -146,6 +174,7 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
     return t ? new Date(t).toISOString() : null;
   }, [sinceProp]);
   const efforts = useEfforts({ since, pollMs });
+  const initiatives = useInitiativePaths(workspaceKey);
   // fix r1 (Capacity recovery): a kept fleet reading shows only in the workspace that read it (src/overview/fleetReading.js).
   const fleet = useWorkspaceFleet(useFleet(), workspaceKey);
   // COMP-OVERVIEW-1 (plan section 4): the alert chip's own read (one shared loop), so the count matches its tray row for row.
@@ -155,11 +184,11 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
   const refresh = useCallback(async () => {
     setBusy(true);
     try {
-      await Promise.allSettled([efforts.refresh(), refreshFleet()]);
+      await Promise.allSettled([efforts.refresh(), refreshFleet(), initiatives.refresh()]);
     } finally {
       setBusy(false);
     }
-  }, [efforts.refresh]);
+  }, [efforts.refresh, initiatives.refresh]);
   const { data, error, loading, changed, version } = efforts;
   const ctx = useMemo(() => ({ changed, version, openRoom: onOpenRoom }), [changed, version, onOpenRoom]);
   const view = useMemo(
@@ -206,6 +235,9 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
         onOpenRooms={onOpenRooms}
         shell={shell}
         alerts={alerts}
+        initiatives={withCurrent(initiatives)}
+        initiative={pick}
+        setInitiative={choose}
       />
     </EffortsContext.Provider>
   );

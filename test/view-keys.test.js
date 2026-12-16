@@ -9,7 +9,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   ROOMS, VIEW_KEYS, DEFAULT_VIEW, PACKAGE_GATED_VIEWS, VIEW_LABELS,
-  reachableViews, PROJECT_ROOMS, TOP_TABS, projectRooms, hasRibbonHash, escapeTarget, locateView, resolveStoredView, resolveDefaultView, viewFromQuery, roomEntryView, ROOM_ENTRY, viewTrailLabel,
+  initiativeFromSearch, searchWithInitiative, reachableViews, PROJECT_ROOMS, TOP_TABS, projectRooms, hasRibbonHash, escapeTarget, locateView, resolveStoredView, resolveDefaultView, viewFromQuery, roomEntryView, ROOM_ENTRY, viewTrailLabel,
 } from '../lib/view-keys.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -175,5 +175,28 @@ describe('Day front page (COMP-COCKPIT-RIBBON-TOP-1)', () => {
       { name: 'a non-project last view falls back to Project home', got: roomEntryView('projects', {}, 'ops'), want: 'dashboard' },
     ];
     for (const r of rows) assert.deepEqual(r.got, r.want, r.name);
+  });
+});
+
+describe('the Initiatives pick on Dependencies (COMP-INITIATIVE-PATHS)', () => {
+  const pick = { initiative: 'demo', target: 'T-1', step: 'S-1' };
+  const plan = '?view=first&tab=plan';
+  test('reads only on the Dependencies page; its absence is the effort view', () => {
+    const rows = [
+      [plan, null],
+      [plan + '&initiative=demo', { initiative: 'demo', target: null, step: null }],
+      [plan + '&initiative=', { initiative: 'all', target: null, step: null }],
+      [plan + '&initiative=demo&target=T-1&step=S-1', pick],
+      [plan + '&target=T-1', null],
+      ['?view=first&tab=work&initiative=demo', null],
+      ['?view=first&initiative=demo', null],
+    ];
+    for (const [search, want] of rows) assert.deepEqual(initiativeFromSearch(search), want, search);
+  });
+  test('round trip, and null clears every part', () => {
+    const search = searchWithInitiative(plan, pick);
+    assert.deepEqual(initiativeFromSearch(search), pick);
+    assert.equal(searchWithInitiative(search, null), plan);
+    assert.equal(searchWithInitiative(search, { ...pick, step: null }), plan + '&initiative=demo&target=T-1');
   });
 });

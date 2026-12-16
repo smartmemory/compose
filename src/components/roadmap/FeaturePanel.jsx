@@ -12,6 +12,7 @@
 import React, { useEffect, useState } from 'react';
 import EntityLink from '@/components/shared/EntityLink.jsx';
 import { FLAG_SHORT } from '@/lib/roadmapMapClient.js';
+import { InitiativeLinks } from './InitiativeLinks.jsx';
 import { FOCUS } from '@/components/cockpit/ops/looks/lookUi.jsx';
 
 export const ENTRY_ROUTE = '/api/roadmap/map/entry';
@@ -186,6 +187,7 @@ export default function FeaturePanel({ id, node = null, onUnit = null, onClose =
                 {body?.block && <span data-testid="feature-block">block {body.block.id}{body.block.title ? ` ${body.block.title}` : ''}</span>}
               </div>
             </div>
+            <InitiativeLinks id={id} />
             {entry.loading && <div className="text-muted-foreground">loading the roadmap entry…</div>}
             {entry.error && <div className="text-rose-400" data-testid="feature-entry-error">could not read the entry: {entry.error}</div>}
             {body && (
