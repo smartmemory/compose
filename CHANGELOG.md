@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Compose work preparation
+
+- Updated the [interaction register](docs/features/COMP-ROOM-ACCEPTANCE/flows.md) and product checks for flows 014, 078, 097, 098. The study covers 95 tasks. Live verification and product acceptance remain separate.
+
 ### Compose navigation study
 
 - Updated the [shared navigation plan](docs/features/COMP-OVERVIEW-2/plan.md) and [flow register](docs/features/COMP-ROOM-ACCEPTANCE/flows.md) after reviewing global search, the activity strip and pane memory in the private prototype. Product acceptance remains open.

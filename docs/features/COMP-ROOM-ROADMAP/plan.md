@@ -19,7 +19,10 @@ Drill from project to initiative, module and record. Keep Map, Graph, tracker Li
 - [ ] Inspect documents and revisions beside a record. Compare branch lineage and original file changes. Keep the source revision visible, show a conflict if it moved and let the user discard a draft without overwriting the original.
 - [ ] Coordinate the existing Map entry with COMP-ROADMAP-SCREEN-MAP-FINISH-1. Keep the earlier initiative path work available when opening an effort from Monitor.
 
+## Product checks illustrated in the study
+
+- [ ] 014 · Try `delivery/index.html#start/plan` in the local study. Select an effort or area. Inspect both parallel steps and each hold, remove a step, switch scope and return to the same shortlist.
+
 ## Open checks from the study
 
-- [ ] 014 · UX review · Draft a shortlist. Select work for a draft. Exclusion reasons need review.
 - [ ] 101 · UX review · Compare revisions and evidence. Compare scope and delivery revisions. General file diff remains open.

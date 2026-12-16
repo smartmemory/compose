@@ -43,11 +43,11 @@ Astra owns UX specifications and visual acceptance. Fable owns functionality and
 | --- | --- | ---: | ---: | ---: |
 | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Navigation and context across Compose | 9 | 0 | 1 |
 | [COMP-ROOM-DAY](../COMP-ROOM-DAY/plan.md) | Monitor work, decisions and capacity | 16 | 1 | 1 |
-| [COMP-ROOM-ROADMAP](../COMP-ROOM-ROADMAP/plan.md) | Product Planning and dependency maps | 12 | 2 | 0 |
-| [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Fleet operations and resource use | 7 | 1 | 2 |
+| [COMP-ROOM-ROADMAP](../COMP-ROOM-ROADMAP/plan.md) | Product Planning and dependency maps | 13 | 1 | 0 |
+| [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Fleet operations and resource use | 8 | 0 | 2 |
 | [COMP-ROOM-PROJECT](../COMP-ROOM-PROJECT/plan.md) | Navigate a large project | 4 | 1 | 0 |
 | [COMP-ROOM-IDEAS](../COMP-ROOM-IDEAS/plan.md) | Research and ideas before planning | 6 | 0 | 0 |
-| [COMP-ROOM-BUILD](../COMP-ROOM-BUILD/plan.md) | Delivery from selection to recovery | 5 | 2 | 3 |
+| [COMP-ROOM-BUILD](../COMP-ROOM-BUILD/plan.md) | Delivery from selection to recovery | 7 | 0 | 3 |
 | [COMP-ROOM-REVIEW](../COMP-ROOM-REVIEW/plan.md) | Validation, QA and owner decisions | 5 | 0 | 0 |
 | [COMP-ROOM-LIBRARY](../COMP-ROOM-LIBRARY/plan.md) | Journal, evidence and unfinished questions | 1 | 1 | 0 |
 | [COMP-ROOM-SETTINGS](../COMP-ROOM-SETTINGS/plan.md) | Display, preferences and policy | 0 | 2 | 0 |
@@ -58,10 +58,10 @@ Astra owns UX specifications and visual acceptance. Fable owns functionality and
 | [COMP-ROOM-WIKI](../COMP-ROOM-WIKI/plan.md) | Wiki as a knowledge workspace | 8 | 0 | 0 |
 | [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | Phone companion and pairing | 1 | 4 | 1 |
 | [COMP-ROOM-WINDOWS](../COMP-ROOM-WINDOWS/plan.md) | Detached views and readers | 0 | 2 | 0 |
-| **Total** | **117 original tasks** | **91** | **16** | **10** |
+| **Total** | **117 original tasks** | **95** | **12** | **10** |
 
 ## Study access
 
-The private 16 December Compose UX study has a review page at `review/index.html` and a verification report at `verification.md`. Open the local review page and look up a three-digit ID from the [register](flows.md). The number opens the original inventory. The destination opens the interactive example. Study references in each plan are relative to that private study root and are not production addresses.
+The local study on branch `codex/compose-ux-study` uses generated project data. Build it with the instructions in `design/compose-ux/README.md` on that branch. Its preview directory has a review page at `review/index.html` and a text inventory at `inventory/index.html`. Open the local review page and look up a three-digit ID from the [register](flows.md). The number opens the original inventory. The destination opens the interactive example. Study references in each plan are relative to that private study root and are not production addresses.
 
 Keep the offline bundle, captured workspaces, local paths and screenshots outside the product repository. The checked-in plans and task descriptions can be read independently. Sample data, scripted answers and local drafts illustrate intent. Real execution, persistence, source coverage and authorization need independent evidence.

@@ -6,8 +6,8 @@ The 16 December 2026 inventory assigns each original task to one primary UX plan
 
 | Study result | Tasks | What remains |
 | --- | ---: | --- |
-| Mapped | 91 | Verify the main interaction in the product. |
-| UX review | 16 | Finish the interaction and review the remaining design question in its plan. |
+| Mapped | 95 | Verify the main interaction in the product. |
+| UX review | 12 | Finish the interaction and review the remaining design question in its plan. |
 | Live check | 10 | Verify real behavior with the necessary permissions and data. |
 
 These are study results. All filed plans remain PLANNED.
@@ -29,7 +29,7 @@ These are study results. All filed plans remain PLANNED.
 | 011 | Read the key and data boundaries | Monitor | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Mapped |
 | 012 | Check the history of an effort | Monitor | [COMP-ROOM-DAY](../COMP-ROOM-DAY/plan.md) | Mapped |
 | 013 | Read the path as rows | Product planning | [COMP-ROOM-ROADMAP](../COMP-ROOM-ROADMAP/plan.md) | Mapped |
-| 014 | Draft a shortlist | Delivery | [COMP-ROOM-ROADMAP](../COMP-ROOM-ROADMAP/plan.md) | UX review |
+| 014 | Draft a shortlist | Delivery | [COMP-ROOM-ROADMAP](../COMP-ROOM-ROADMAP/plan.md) | Mapped |
 
 ## Day
 
@@ -138,7 +138,7 @@ These are study results. All filed plans remain PLANNED.
 | --- | --- | --- | --- | --- |
 | 076 | Inspect live work from Fleet | Fleet | [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Mapped |
 | 077 | Read progress for one lane | Fleet | [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Mapped |
-| 078 | Check fleet operations | Fleet | [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | UX review |
+| 078 | Check fleet operations | Fleet | [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Mapped |
 | 079 | Trace a session to a feature | Fleet | [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Mapped |
 | 080 | Explain a spike in usage | Fleet | [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Mapped |
 | 081 | Compare seat use with dispatched usage | Fleet | [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Mapped |
@@ -172,8 +172,8 @@ These are study results. All filed plans remain PLANNED.
 | 094 | Check connection and health | Fleet | [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Live check |
 | 095 | Follow a persistent warning | Monitor | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Mapped |
 | 096 | Start a new record | Monitor | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Mapped |
-| 097 | Launch work from the header | Monitor | [COMP-ROOM-BUILD](../COMP-ROOM-BUILD/plan.md) | UX review |
-| 098 | Inspect a filed unit before launch | Monitor | [COMP-ROOM-BUILD](../COMP-ROOM-BUILD/plan.md) | UX review |
+| 097 | Launch work from the header | Monitor | [COMP-ROOM-BUILD](../COMP-ROOM-BUILD/plan.md) | Mapped |
+| 098 | Inspect a filed unit before launch | Delivery | [COMP-ROOM-BUILD](../COMP-ROOM-BUILD/plan.md) | Mapped |
 | 099 | Prepare a batch | Monitor | [COMP-ROOM-BUILD](../COMP-ROOM-BUILD/plan.md) | Live check |
 | 100 | Investigate a selected item | Monitor | [COMP-ROOM-ROADMAP](../COMP-ROOM-ROADMAP/plan.md) | Mapped |
 | 101 | Compare revisions and evidence | Monitor | [COMP-ROOM-ROADMAP](../COMP-ROOM-ROADMAP/plan.md) | UX review |

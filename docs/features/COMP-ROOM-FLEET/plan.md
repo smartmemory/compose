@@ -17,8 +17,11 @@ Connect live lanes, sessions, jobs, ready work, usage and health. Preserve unit 
 - [ ] Compare hourly spend and dispatched usage with provider allowances. Label units, project filters, time zones, five-hour and seven-day windows, remaining amounts and sample times. Never add unlike quantities.
 - [ ] Exercise a stale seat, an exhausted allowance, an unavailable provider and a healthy connection. Follow the warning, refresh the affected reading and keep independent lanes usable. A missing reading cannot advertise a free seat.
 
+## Product checks illustrated in the study
+
+- [ ] 078 · Try `fleet/index.html#queue` in the local study. Follow a Cadence unit or wave step to its filed brief. Compare eligibility with occupancy, limits and a stale seat in Fleet.
+
 ## Open checks from the study
 
 - [ ] 022 · Live check · Explain a lane’s wait. The chain shows causes. Historical wait time is incomplete.
-- [ ] 078 · UX review · Check fleet operations. Sessions, reporting and queue are separate views. Ready-unit dispatch remains open.
 - [ ] 094 · Live check · Check connection and health. Example health, no live connection.
