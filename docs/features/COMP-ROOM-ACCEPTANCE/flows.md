@@ -6,8 +6,8 @@ The 16 December 2026 inventory assigns each original task to one primary UX plan
 
 | Study result | Tasks | What remains |
 | --- | ---: | --- |
-| Mapped | 99 | Verify the main interaction in the product. |
-| UX review | 8 | Finish the interaction and review the remaining design question in its plan. |
+| Mapped | 101 | Verify the main interaction in the product. |
+| UX review | 6 | Finish the interaction and review the remaining design question in its plan. |
 | Live check | 10 | Verify real behavior with the necessary permissions and data. |
 
 These are study results. All filed plans remain PLANNED.
@@ -180,8 +180,8 @@ These are study results. All filed plans remain PLANNED.
 | 102 | Track unfinished questions | Monitor | [COMP-ROOM-LIBRARY](../COMP-ROOM-LIBRARY/plan.md) | Mapped |
 | 103 | Inspect active agents | Fleet | [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Mapped |
 | 104 | Open the colleague panel | Monitor | [COMP-ROOM-ASK](../COMP-ROOM-ASK/plan.md) | Live check |
-| 105 | Set display or connect a phone | Monitor | [COMP-ROOM-SETTINGS](../COMP-ROOM-SETTINGS/plan.md) | UX review |
-| 106 | Configure defaults and policy | Monitor | [COMP-ROOM-SETTINGS](../COMP-ROOM-SETTINGS/plan.md) | UX review |
+| 105 | Set display or connect a phone | Monitor | [COMP-ROOM-SETTINGS](../COMP-ROOM-SETTINGS/plan.md) | Mapped |
+| 106 | Configure defaults and policy | Monitor | [COMP-ROOM-SETTINGS](../COMP-ROOM-SETTINGS/plan.md) | Mapped |
 | 107 | Recover from a rendering failure | Fleet | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Live check |
 | 108 | Move between rooms and panes | Projects | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Mapped |
 | 109 | Trace a shared selection | Monitor | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Mapped |

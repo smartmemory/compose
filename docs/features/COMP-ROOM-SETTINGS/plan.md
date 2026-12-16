@@ -17,7 +17,7 @@ Make defaults and consequences visible before editing appearance, pairing, phase
 - [ ] Inspect phase policy, iteration limits, models and capabilities. Show inherited, locked and unavailable options. Verify effective behavior after saving through the existing controls. Keep prior values on failure.
 - [ ] Reach device pairing and recovery from settings. Distinguish a preview from a connected device. Verify the device lifecycle in the mobile brief.
 
-## Open checks from the study
+## Product checks illustrated in the study
 
-- [ ] 105 · UX review · Set display or connect a phone. Text, contrast, motion and pairing preview. Theme options remain open.
-- [ ] 106 · UX review · Configure defaults and policy. Policy and model defaults are proposed only. No enforcement.
+- [ ] 105 · Try `monitor/index.html?inspect=settings` in the local study. Preview chart and text together. Change appearance, restore saved choices, inspect a preferred start and open the separate phone pairing preview.
+- [ ] 106 · Try `monitor/index.html?inspect=policy` in the local study. Review inherited phase rules, change limits and compare enforcement modes. Preserve the required release gate. Reopen the draft and verify an invalid limit cannot replace it.

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Compose display and policy
+
+- Updated the [interaction register](docs/features/COMP-ROOM-ACCEPTANCE/flows.md) and product checks for flows 105, 106. The study covers 101 tasks. Live verification and product acceptance remain separate.
+
 ### Compose work and evidence
 
 - Updated the [interaction register](docs/features/COMP-ROOM-ACCEPTANCE/flows.md) and product checks for flows 020, 027, 101, 102. The study covers 99 tasks. Live verification and product acceptance remain separate.

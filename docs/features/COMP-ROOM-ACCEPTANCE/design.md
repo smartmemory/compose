@@ -50,7 +50,7 @@ Astra owns UX specifications and visual acceptance. Fable owns functionality and
 | [COMP-ROOM-BUILD](../COMP-ROOM-BUILD/plan.md) | Delivery from selection to recovery | 7 | 0 | 3 |
 | [COMP-ROOM-REVIEW](../COMP-ROOM-REVIEW/plan.md) | Validation, QA and owner decisions | 5 | 0 | 0 |
 | [COMP-ROOM-LIBRARY](../COMP-ROOM-LIBRARY/plan.md) | Journal, evidence and unfinished questions | 2 | 0 | 0 |
-| [COMP-ROOM-SETTINGS](../COMP-ROOM-SETTINGS/plan.md) | Display, preferences and policy | 0 | 2 | 0 |
+| [COMP-ROOM-SETTINGS](../COMP-ROOM-SETTINGS/plan.md) | Display, preferences and policy | 2 | 0 | 0 |
 | [COMP-ROOM-LEARNING](../COMP-ROOM-LEARNING/plan.md) | Learning and self-improvement | 4 | 0 | 0 |
 | [COMP-ROOM-ASK](../COMP-ROOM-ASK/plan.md) | Conversation in context | 4 | 0 | 1 |
 | [COMP-ROOM-STRATUM](../COMP-ROOM-STRATUM/plan.md) | Stratum as a workflow tool | 3 | 0 | 1 |
@@ -58,7 +58,7 @@ Astra owns UX specifications and visual acceptance. Fable owns functionality and
 | [COMP-ROOM-WIKI](../COMP-ROOM-WIKI/plan.md) | Wiki as a knowledge workspace | 8 | 0 | 0 |
 | [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | Phone companion and pairing | 1 | 4 | 1 |
 | [COMP-ROOM-WINDOWS](../COMP-ROOM-WINDOWS/plan.md) | Detached views and readers | 0 | 2 | 0 |
-| **Total** | **117 original tasks** | **99** | **8** | **10** |
+| **Total** | **117 original tasks** | **101** | **6** | **10** |
 
 ## Study access
 
