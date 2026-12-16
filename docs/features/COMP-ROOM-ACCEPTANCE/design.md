@@ -56,9 +56,9 @@ Astra owns UX specifications and visual acceptance. Fable owns functionality and
 | [COMP-ROOM-STRATUM](../COMP-ROOM-STRATUM/plan.md) | Stratum as a workflow tool | 3 | 0 | 1 |
 | [COMP-ROOM-CADENCE](../COMP-ROOM-CADENCE/plan.md) | Cadence as an operations tool | 6 | 0 | 0 |
 | [COMP-ROOM-WIKI](../COMP-ROOM-WIKI/plan.md) | Wiki as a knowledge workspace | 8 | 0 | 0 |
-| [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | Phone companion and pairing | 1 | 4 | 1 |
+| [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | Phone companion and pairing | 5 | 0 | 1 |
 | [COMP-ROOM-WINDOWS](../COMP-ROOM-WINDOWS/plan.md) | Detached views and readers | 0 | 2 | 0 |
-| **Total** | **117 original tasks** | **101** | **6** | **10** |
+| **Total** | **117 original tasks** | **105** | **2** | **10** |
 
 ## Study access
 

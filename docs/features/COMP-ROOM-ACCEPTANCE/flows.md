@@ -6,8 +6,8 @@ The 16 December 2026 inventory assigns each original task to one primary UX plan
 
 | Study result | Tasks | What remains |
 | --- | ---: | --- |
-| Mapped | 101 | Verify the main interaction in the product. |
-| UX review | 6 | Finish the interaction and review the remaining design question in its plan. |
+| Mapped | 105 | Verify the main interaction in the product. |
+| UX review | 2 | Finish the interaction and review the remaining design question in its plan. |
 | Live check | 10 | Verify real behavior with the necessary permissions and data. |
 
 These are study results. All filed plans remain PLANNED.
@@ -190,11 +190,11 @@ These are study results. All filed plans remain PLANNED.
 
 | ID | Original task | Study destination | Primary plan | Next check |
 | --- | --- | --- | --- | --- |
-| 110 | Check status remotely | Phone | [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | UX review |
-| 111 | Work with a roadmap item on a phone | Phone | [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | UX review |
-| 112 | Follow or start a build | Phone | [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | UX review |
+| 110 | Check status remotely | Phone | [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | Mapped |
+| 111 | Work with a roadmap item on a phone | Phone | [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | Mapped |
+| 112 | Follow or start a build | Phone | [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | Mapped |
 | 113 | Capture a thought away from the desk | Phone | [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | Mapped |
-| 114 | Check an agent or a gate | Phone | [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | UX review |
+| 114 | Check an agent or a gate | Phone | [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | Mapped |
 | 115 | Pair a device | Phone | [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | Live check |
 
 ## Separate windows

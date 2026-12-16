@@ -18,10 +18,13 @@ Check status, inspect the roadmap, capture an idea and review work from a phone.
 - [ ] Distinguish spawned agents, interactive sessions and gates. Open evidence before an answer. Return to the originating phone tab with the right pending count.
 - [ ] Pair, expire and revoke a test device using the authorized flow. Verify the disconnected and expired states. Check keyboard, screen reader, touch targets, focus restoration and readable charts at narrow widths.
 
+## Product checks illustrated in the study
+
+- [ ] 110 · Try `mobile/index.html#today` in the local study. Check the owner queue, open jobs, sessions and eligible steps. Select a day in the spend chart, expand the model breakdown and open a ledger entry.
+- [ ] 111 · Try `mobile/index.html#roadmap` in the local study. Filter a list, create a local roadmap draft and edit it in a sheet. Preserve the list filter and identify drafts outside its scope.
+- [ ] 112 · Try `mobile/index.html#builds` in the local study. Inspect the current build and a failed check. Cancel a start, rehearse retrying only the failed step and verify its receipt prevents a duplicate.
+- [ ] 114 · Try `mobile/index.html#agents` in the local study. Distinguish an agent, an interactive prompt draft and a pending gate. Inspect the evidence and return without changing approval.
+
 ## Open checks from the study
 
-- [ ] 110 · UX review · Check status remotely. Condensed status. Full usage is in Fleet.
-- [ ] 111 · UX review · Work with a roadmap item on a phone. Filter and inspect a work item. Create opens the desktop planning form.
-- [ ] 112 · UX review · Follow or start a build. Review scope and save a draft. No remote build.
-- [ ] 114 · UX review · Check an agent or a gate. Inspect a session and its work. Decisions open through Today.
 - [ ] 115 · Live check · Pair a device. Simulated pairing and revocation only.
