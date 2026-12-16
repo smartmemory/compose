@@ -1,6 +1,6 @@
 /**
  * FOH-6 S3 — ColleaguePanel funnel states + conversation flow, and the
- * ViewTabs summon button. The panel NEVER hides a degraded state (funnel, not
+ * room frame's summon button. The panel NEVER hides a degraded state (funnel, not
  * hide — RecallTab's hide-when-disabled is the named anti-pattern) and never
  * offers a degraded plain-chat mode (COLLEAGUE-ALL-IN).
  */
@@ -19,7 +19,7 @@ globalThis.WebSocket = class {
 };
 import { wsFetch } from '../../src/lib/wsFetch.js';
 import ColleaguePanel, { FindingsAccordion, ContextNote } from '../../src/components/colleague/ColleaguePanel.jsx';
-import ViewTabs from '../../src/components/cockpit/ViewTabs.jsx';
+import { RoomFrame } from '../../src/overview/RoomFrame.jsx';
 import { useIdeaboxStore } from '../../src/components/vision/useIdeaboxStore.js';
 
 const READY = {
@@ -424,17 +424,17 @@ describe('write-back chips', () => {
   });
 });
 
-describe('ViewTabs summon button', () => {
+describe('RoomFrame summon button (COMP-OVERVIEW-2, was in the tab row)', () => {
   it('renders iff the colleague is installed; toggles', () => {
     const onToggle = vi.fn();
     const { rerender } = render(
-      <ViewTabs tabs={['ideabox']} activeTab="ideabox" onTabChange={vi.fn()}
+      <RoomFrame activeView="ideabox" availability={{}} shell={{}}
         colleague={{ installed: false, open: false, onToggle }} />,
     );
     expect(screen.queryByTestId('colleague-summon')).toBeNull();
 
     rerender(
-      <ViewTabs tabs={['ideabox']} activeTab="ideabox" onTabChange={vi.fn()}
+      <RoomFrame activeView="ideabox" availability={{}} shell={{}}
         colleague={{ installed: true, open: false, onToggle }} />,
     );
     const btn = screen.getByTestId('colleague-summon');

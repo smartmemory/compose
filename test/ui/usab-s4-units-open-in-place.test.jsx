@@ -117,12 +117,13 @@ describe('the shell panel host', () => {
     expect((await screen.findByTestId('unit-record-panel')).getAttribute('data-unit')).toBe('COMP-X-1');
   }, 30000);
 
-  it('a tab change closes the panel and drops unit=; Back returns to the view with the panel open', async () => {
+  it('a room change closes the panel and drops unit=; Back returns to the view with the panel open', async () => {
     window.history.replaceState(null, '', '/?view=sessions&pane=sessions&unit=COMP-X-1');
     mockFetch();
     await renderApp();
     await screen.findByTestId('unit-record-panel');
-    fireEvent.click(screen.getByTestId('room-tab-library'));
+    fireEvent.click(screen.getByTestId('overview-nav-rooms'));
+    fireEvent.click(await screen.findByTestId('all-rooms-library'));
     await waitFor(() => expect(q().get('view')).not.toBe('sessions'));
     expect(q().get('unit')).toBeNull();
     await waitFor(() => expect(screen.queryByTestId('unit-record-panel')).toBeNull());

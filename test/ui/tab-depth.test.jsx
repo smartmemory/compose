@@ -113,7 +113,7 @@ describe('every room, every view (the depth walk)', () => {
       window.history.pushState({}, '', `/?view=${view}`);
       stubFetch();
       const { container } = render(<WorkspaceProvider><App /></WorkspaceProvider>); // as src/main.jsx mounts it: the Wiki check waits on the provider
-      await waitFor(() => expect(screen.getAllByRole('tab').length).toBeGreaterThan(0));
+      await waitFor(() => expect(screen.queryByTestId('room-name') ?? screen.queryByTestId('first-screen'), view).not.toBeNull());
       // Reached: a view that sits in a views row or switcher is the selected pane once its availability settles.
       const reached = locateView(view)?.sub ? view : null;
       if (reached) await waitFor(() => expect(document.querySelector(`[data-testid="sub-tab-${view}"][aria-selected="true"]`), view).not.toBeNull());

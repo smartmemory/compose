@@ -57,7 +57,7 @@ describe('App: a refused doc request says why', () => {
     expect(window.location.search).toContain('view=tree');
   }, 30000);
 
-  it('M1: availability pending, double-click, then the check settles to no: ends on the first screen with the notice visible', async () => {
+  it('M1: availability pending, double-click, then the check settles to no: the Wiki room says it is unavailable, with the notice visible', async () => {
     mockFetch('pending');
     const { container } = await renderApp('?view=tree');
     await waitFor(() => expect(row(container)).toBeTruthy());
@@ -65,7 +65,8 @@ describe('App: a refused doc request says why', () => {
     fireEvent.doubleClick(row(container));
     expect(screen.queryByText(MSG)).toBeNull(); // still being checked: not yet "unavailable"
     await act(async () => { settleWiki({ available: false }); });
-    expect(await screen.findByTestId('first-screen')).toBeTruthy();
+    expect((await screen.findByTestId('tool-unavailable')).textContent).toMatch(/unavailable|not available/i); // COMP-OVERVIEW-2 (N8): never another room in its place
+    expect(window.location.search).toContain('view=wiki');
     expect(await screen.findByText(MSG)).toBeTruthy();
   }, 30000);
 });
@@ -76,7 +77,8 @@ describe('App: the Sessions pane follows its own view', () => {
     await renderApp('?view=wiki&pane=ledger');
     await waitFor(() => expect(window.location.search).toContain('view=wiki'));
     // Navigate the way a user does (the visionUI command path was removed, COMP-UI-AUDIT-FIXES-1 row 14).
-    fireEvent.click(await screen.findByTestId('room-tab-fleet'));
+    fireEvent.click(await screen.findByTestId('overview-nav-rooms'));
+    fireEvent.click(await screen.findByTestId('all-rooms-fleet'));
     fireEvent.click(await screen.findByTestId('sub-tab-sessions'));
     await waitFor(() => expect(window.location.search).toContain('view=sessions'));
     expect(window.location.search).toContain('pane=fleet');

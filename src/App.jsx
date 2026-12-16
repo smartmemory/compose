@@ -291,6 +291,8 @@ function CockpitView({
   subappHost,
 }) {
   switch (activeView) {
+    case 'first':
+      return null; // the Overview is kept beside this switch, so that a room can open and close over it
     case 'day':
       // COMP-COCKPIT-RIBBON-TOP-1: the front page. Home moved one layer down (`dashboard`, "Project home").
       return <DayView onOpenFleet={onOpenFleet} onNavigate={onNavigate} active />;

@@ -1,5 +1,6 @@
 /**
- * projects-tab.test.jsx — COMP-COCKPIT-PROJECTS-TAB-1: the Projects tab, its sub-row, the breadcrumb and the selector.
+ * projects-tab.test.jsx — COMP-COCKPIT-PROJECTS-TAB-1: the project rooms, their view selector and the project selector
+ * (COMP-OVERVIEW-2 put all of them in one frame).
  * One row table per behaviour. App rows render the whole shell; selector rows render the real popover with the roots mocked.
  */
 import React from 'react';
@@ -31,37 +32,31 @@ describe('Projects tab (COMP-COCKPIT-PROJECTS-TAB-1)', () => {
   });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); window.history.pushState({}, '', '/'); });
 
-  it('each project room: Projects stays active, its sub-tab is selected, the breadcrumb reads Day > Projects > project > room (> view)', async () => {
+  it('each project room: its name, its views in one selector, and the project in the header', async () => {
     stubFetch(); // the vision store fetches on import
     const { default: App } = await import('../../src/App.jsx');
     const rows = [
-      { view: 'dashboard', room: 'home', crumb: ['Day', 'Projects', 'compose', 'Project home'] },
-      { view: 'ideabox', room: 'ideas', crumb: ['Day', 'Projects', 'compose', 'Ideas'] },
-      { view: 'tree', room: 'roadmap', crumb: ['Day', 'Projects', 'compose', 'Roadmap', 'List'], views: ['roadmap-map', 'graph', 'tree'] },
-      { view: 'pipeline', room: 'build', crumb: ['Day', 'Projects', 'compose', 'Build', 'Live build'], views: ['design', 'pipeline', 'pipeline-editor', 'build-history'] },
-      { view: 'validate', room: 'review', crumb: ['Day', 'Projects', 'compose', 'Review', 'Validate'], views: ['validate', 'qa-scope', 'decisions'] },
+      { view: 'dashboard', room: 'home', label: 'Project home' },
+      { view: 'ideabox', room: 'ideas', label: 'Ideas' },
+      { view: 'tree', room: 'roadmap', label: 'Roadmap', views: ['roadmap-map', 'graph', 'tree'] },
+      { view: 'pipeline', room: 'build', label: 'Build', views: ['design', 'pipeline', 'pipeline-editor', 'build-history'] },
+      { view: 'validate', room: 'review', label: 'Review', views: ['validate', 'qa-scope', 'decisions'] },
     ];
     for (const r of rows) {
       cleanup(); localStorage.clear(); sessionStorage.clear(); resetFleetProjects();
       window.history.pushState({}, '', `/?view=${r.view}`);
       stubFetch();
       render(<App />);
-      await waitFor(() => expect(screen.getByTestId('crumb-project').textContent, r.view).toBe('compose'));
-      const crumb = screen.getByTestId('room-breadcrumb');
-      expect(crumb.textContent.replace(/›/g, '|').split('|').map((x) => x.trim()), r.view).toEqual(r.crumb);
-      const topSelected = screen.getAllByRole('tab').filter((t) => t.getAttribute('aria-selected') === 'true' && t.dataset.testid.startsWith('room-tab-')).map((t) => t.dataset.testid);
-      expect(topSelected, r.view).toEqual(['room-tab-projects']);
-      const roomRow = screen.getByTestId('project-sub-tabs');
-      expect([...roomRow.querySelectorAll('[aria-selected="true"]')].map((t) => t.dataset.testid), r.view).toEqual([`sub-tab-${r.room}`]);
-      // TAB-DEPTH-1: no views tab row under Projects, the room's views are the in-page pane switcher
+      await waitFor(() => expect(screen.getByTestId('project-btn').textContent, r.view).toMatch(/compose/));
+      expect(screen.getByTestId('room-name').textContent, r.view).toBe(r.label);
       expect(screen.queryByTestId('sub-tabs'), r.view).toBeNull();
+      expect(screen.queryByTestId('sub-tab-' + r.view)?.getAttribute('aria-selected'), r.view).toBe(r.views ? 'true' : undefined);
       const switcher = screen.queryByTestId('pane-switcher');
       expect(switcher ? [...switcher.querySelectorAll('[role="tab"]')].map((t) => t.dataset.testid.replace('sub-tab-', '')) : undefined, r.view).toEqual(r.views);
-      expect(roomRow.querySelector('[data-testid="project-selector"]').textContent, r.view).toMatch(/compose/);
     }
   }, 120000);
 
-  it('Day, Fleet and Library show no Projects sub-row and no chip', async () => {
+  it('Day, Fleet and Library show none of the old rows and keep the project selector in the header', async () => {
     stubFetch(); // the vision store fetches on import
     const { default: App } = await import('../../src/App.jsx');
     for (const view of ['day', 'process', 'wiki']) {
@@ -69,7 +64,7 @@ describe('Projects tab (COMP-COCKPIT-PROJECTS-TAB-1)', () => {
       window.history.pushState({}, '', `/?view=${view}`);
       stubFetch();
       render(<App />);
-      await screen.findByTestId('room-tab-projects');
+      expect(await screen.findByTestId('project-btn'), view).toBeTruthy();
       expect(screen.queryByTestId('project-sub-tabs'), view).toBeNull();
       expect(screen.queryByTestId('project-chip'), view).toBeNull();
       expect(screen.queryByTestId('room-breadcrumb'), view).toBeNull();

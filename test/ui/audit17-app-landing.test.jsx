@@ -3,7 +3,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, cleanup, act, fireEvent } from '@testing-library/react';
+import { render, screen, waitFor, within, cleanup, act, fireEvent } from '@testing-library/react';
 
 function mockFetch({ opsPages = null } = {}) {
   global.fetch = vi.fn(async (url) => {
@@ -48,13 +48,18 @@ describe('App landing (COMP-AUDIT-17)', () => {
     expect(screen.queryByText(/View not found/i)).toBeNull();
   }, 30000);
 
-  it('stored ops once the check says no falls back to the first screen with one WARNING naming ops', async () => {
+  it('stored ops once the check says no stays on Ops, which says it is unavailable and offers retry and a way back', async () => {
     sessionStorage.setItem('compose:activeView', 'ops');
     mockFetch({ opsPages: [] });
     await renderApp();
+    const gate = await screen.findByTestId('tool-unavailable'); // COMP-OVERVIEW-2 (N8): never another room in its place
+    await waitFor(() => expect(gate.isConnected && gate.textContent).toMatch(/unavailable|not available/i));
+    expect(screen.getByTestId('room-name').textContent).toBe('Fleet');
+    expect(screen.getByTestId('sub-tab-ops').getAttribute('aria-selected')).toBe('true');
+    expect(screen.queryByTestId('first-screen')).toBeNull();
+    expect(within(gate).getByRole('button', { name: /retry/i })).toBeTruthy();
+    fireEvent.click(within(gate).getByRole('button', { name: /overview/i }));
     expect(await screen.findByTestId('first-screen')).toBeTruthy();
-    const warns = console.warn.mock.calls.filter(c => String(c[0]).includes('ops'));
-    expect(warns.length).toBe(1);
   }, 30000);
 
   it('stored ops with pages present stays on Ops', async () => {
