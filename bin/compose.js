@@ -1556,7 +1556,10 @@ if (cmd === 'roadmap') {
   // SM-ROADMAP-RECORDS-1: narrative (section-style) roadmap reader, records writer and converter.
   //   compose roadmap read [--json <out>] [--plan] [--limit n]          read-only counts with method, step-2 orphan plan
   //   compose roadmap file <CODE> --title "..." [--status S] [--priority P] [--severity S] [--target T] [--kind K]
-  //       [--lane L] [--depends A,B] [--blocks C] [--body-file f] [--came-from U] [--source "..."] [--dry-run]
+  //       [--lane L] [--depends A,B] [--blocks C] [--body-file f] [--came-from U] [--source "..."] [--phase "<## heading>"] [--dry-run]
+  //       --phase: an existing phase heading; without it the entry goes under "Unsorted / filed", created once
+  //   compose roadmap rephase --from "<phase>" [--to "<phase>"] [--start <CODE>] [--write]
+  //       repair entries recorded under the wrong phase: one heading added, phase set in their feature.json; dry run unless --write
   //   compose roadmap set-status <CODE> <STATUS> [--note "..."] [--dry-run]   exit 2 on drift (nothing written)
   //   compose roadmap drift                                              every feature.json against its section
   //   compose roadmap mirror-backfill                                    queue every feature record not yet mirrored to SmartMemory (no network, idempotent)
@@ -1564,7 +1567,7 @@ if (cmd === 'roadmap') {
   //       --fill-descriptions: set description from the title (else the first prose sentence) on records whose description is empty or the bare code; never another field
   //       additive records for open entries (feature.json, notes.md for a new folder); ROADMAP.md is only read
   // Paths: --roadmap <ROADMAP.md> and --features <dir> override the workspace's paths.roadmap / paths.features.
-  if (['read', 'file', 'set-status', 'drift', 'narrative-convert', 'mirror-backfill'].includes(subcmd)) {
+  if (['read', 'file', 'rephase', 'set-status', 'drift', 'narrative-convert', 'mirror-backfill'].includes(subcmd)) {
     const val = (f) => { const i = args.indexOf(f); return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : null }
     const { resolveRoadmapPath, loadFeaturesDir } = await import('../lib/project-paths.js')
     const { featuresBase } = await import('../lib/feature-json.js')
@@ -1626,21 +1629,31 @@ if (cmd === 'roadmap') {
         : `mirror off: nothing queued (${b.records} feature records)`)
       process.exit(0)
     }
-    if ((subcmd === 'file' || subcmd === 'set-status') && !explicit && !isNarrativeOwned(cwd)) {
+    if (['file', 'rephase', 'set-status'].includes(subcmd) && !explicit && !isNarrativeOwned(cwd)) {
       console.error(`compose roadmap ${subcmd}: this workspace's roadmap is not narrative-owned; use \`compose roadmap add\``)
       process.exit(1)
     }
     const { fileNarrativeEntry, setNarrativeStatus, narrativeDrift, NarrativeWriteRefused } = await import('../lib/roadmap-narrative-write.js')
     try {
-      if (subcmd === 'file') {
+      for (const f of ['--phase', '--from', '--to', '--start']) {
+        if (args.includes(f) && (!val(f)?.trim() || val(f).startsWith('--'))) { console.error(`compose roadmap ${subcmd}: ${f} needs a value`); process.exit(1) }
+      }
+      if (subcmd === 'rephase') {
+        const { rephaseEntries } = await import('../lib/roadmap-rephase.js')
+        const write = args.includes('--write') && !args.includes('--dry-run')
+        const r = rephaseEntries({ roadmapPath, featuresDir, from: val('--from'), to: val('--to') ?? undefined, start: val('--start') ?? undefined,
+          write, mirrorRoot: write ? (await import('../lib/records-sm-mirror.js')).mirrorRootForRoadmap(roadmapPath) : null })
+        console.log(`${r.wrote ? 'rephased' : 'would rephase'} ${r.changed.length} of ${r.total} feature.json files; ROADMAP.md: ${r.headingChanged ? `one heading at line ${r.line}` : 'no change'}; ids and statuses unchanged`)
+        for (const l of r.left) console.log(`  left ${l.code}: ${l.why}`)
+      } else if (subcmd === 'file') {
         if (!lead) { console.error('usage: compose roadmap file <CODE> --title "..." [--status S] [--priority P] ...'); process.exit(1) }
         const list = (f) => (val(f) ? val(f).split(',').map((s) => s.trim()).filter(Boolean) : [])
         const r = fileNarrativeEntry({ roadmapPath, featuresDir, code: lead, title: val('--title') ?? '', status: val('--status') ?? 'PLANNED',
           priority: val('--priority') ?? '', severity: val('--severity') ?? '', target: val('--target') ?? '', kind: val('--kind') ?? '',
           lane: val('--lane') ?? '', dependsOn: list('--depends'), blocks: list('--blocks'),
-          body: val('--body-file') ? readFileSync(val('--body-file'), 'utf-8') : '', cameFrom: val('--came-from') ?? '', source: val('--source') ?? '',
+          body: val('--body-file') ? readFileSync(val('--body-file'), 'utf-8') : '', cameFrom: val('--came-from') ?? '', source: val('--source') ?? '', phase: val('--phase') ?? '',
           dryRun: args.includes('--dry-run'), mirrorRoot: args.includes('--dry-run') ? null : (await import('../lib/records-sm-mirror.js')).mirrorRootForRoadmap(roadmapPath) })
-        console.log(`${r.dryRun ? 'would file' : 'filed'} ${r.code}: ${r.featureJson} and ROADMAP.md:${r.line} (+${r.addedBytes} bytes, nothing else changed)`)
+        console.log(`${r.dryRun ? 'would file' : 'filed'} ${r.code}: ${r.featureJson} and ROADMAP.md:${r.line} under "${r.phase}" (+${r.addedBytes} bytes, nothing else changed)`)
         if (r.dryRun) process.stdout.write(r.section)
       } else if (subcmd === 'set-status') {
         const to = args[2] && !args[2].startsWith('--') ? args[2] : null

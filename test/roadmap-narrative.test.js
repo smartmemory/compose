@@ -120,7 +120,7 @@ describe('fileNarrativeEntry / setNarrativeStatus / narrativeDrift', () => {
       body: 'What is wrong: x.\n\nExpected: y.', cameFrom: 'UNIT-A-1', date: '2026-12-13' });
     const after = readFileSync(w.roadmapPath, 'utf8');
     assert.ok(after.startsWith(before), 'old bytes are a prefix');
-    assert.ok(after.slice(before.length).startsWith('\n### BUG-NEW-THING-1 — A new bug\n\n**Status:** ' + BT + 'PLANNED' + BT + ' (filed 2026-12-13) · **Priority:** P3'));
+    assert.ok(after.slice(before.length).startsWith('\n## Unsorted / filed\n\n### BUG-NEW-THING-1 — A new bug\n\n**Status:** ' + BT + 'PLANNED' + BT + ' (filed 2026-12-13) · **Priority:** P3'));
     const fj = JSON.parse(readFileSync(r.featureJson, 'utf8'));
     assert.equal(fj.status, 'PLANNED');
     assert.equal(fj.source, 'roadmap-narrative');

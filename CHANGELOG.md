@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+### ROADMAP-MIGRATE-1: `compose roadmap file` files under a real phase
+
+- **A filed entry no longer takes the last heading's phase by accident.** It was appended at the end of ROADMAP.md and recorded the last `## ` heading that is not an entry id, which on the SmartMemory roadmap is a history note. New `--phase "<## heading>"` files at the end of that phase (an unknown phase, an entry id or a heading used twice is refused). Without it the entry goes under `## Unsorted / filed`, created once at the end of the file.
+- **New `compose roadmap rephase --from "<phase>" [--to ...] [--start <CODE>] [--write]`** (`lib/roadmap-rephase.js`) repairs entries already recorded that way: one heading is added and `phase` is set in their feature.json. Ids, statuses and entry order do not change. It is a dry run unless `--write` is given.
+
 ### COMP-OVERVIEW-3: a wave listed in the work map shows in its area
 
 - The efforts model now reads the exact `waves` list of each block in `status/work-map.blocks.json` when it places a wave. A block that lists the wave id is the wave's area, and that beats a wildcard pattern in another block. A wave claimed twice (two blocks list it, or one lists it and another block's `units` holds the same id without a `*`) is Unassigned and the reason names the blocks. A listed block with no work-map row is Unassigned and says so. Waves no block lists, releases and single units place as before; `waves` absent counts as empty and one that is not a list warns once, naming the block (`lib/efforts-areas.js`, `test/efforts.test.js`). No writer, interface or contract change.
