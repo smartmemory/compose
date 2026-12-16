@@ -6,7 +6,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, act, cleanup } from '@testing-library/react';
-import { RoomFrame } from '../../src/overview/RoomFrame.jsx';
+import { RoomFrame, ToolGate } from '../../src/overview/RoomFrame.jsx';
 import AllRooms from '../../src/components/first/AllRooms.jsx';
 import { DialogProvider } from '../../src/components/ui/DialogProvider.jsx';
 import SettingsPanel from '../../src/components/vision/SettingsPanel.jsx';
@@ -140,6 +140,20 @@ describe('<RoomFrame> the side panel (was the left sidebar)', () => {
     expect(shown()).toBeNull();
   });
 
+  it('a phone gets a full-width drawer that leaves the desktop choice alone', () => {
+    localStorage.setItem('compose:sidebarOpen', 'true');
+    const desktop = window.innerWidth;
+    try {
+      window.innerWidth = 390;
+      render(frame({ tabs }));
+      expect(shown()).toBeNull(); // the saved desktop "open" never covers a phone's room
+      fireEvent.click(screen.getByTestId('panel-projects'));
+      expect([shown(), screen.getByTestId('room-panel').tagName, screen.queryByTestId('panel-resize')]).toEqual(['Projects', 'DIALOG', null]);
+      fireEvent.click(screen.getByTestId('panel-close'));
+      expect([shown(), localStorage.getItem('compose:sidebarOpen')]).toEqual([null, 'true']);
+    } finally { window.innerWidth = desktop; }
+  });
+
   it('its width is set from the keyboard and kept', () => {
     localStorage.setItem('compose:sidebarOpen', 'true');
     render(frame({ tabs }));
@@ -150,6 +164,19 @@ describe('<RoomFrame> the side panel (was the left sidebar)', () => {
     cleanup();
     render(frame({ tabs }));
     expect(parseInt(screen.getByTestId('room-panel').style.width, 10)).toBe(after);
+  });
+});
+
+describe('optional tools and a project switch say what is happening (COMP-OVERVIEW-2)', () => {
+  it('a tool being checked, then missing: named, with a retry and a way back', () => {
+    const onRetry = vi.fn(); const onBack = vi.fn();
+    const { rerender } = render(<ToolGate view="cadence" state="unknown" onRetry={onRetry} onBack={onBack} />);
+    expect(screen.getByRole('status').textContent).toMatch(/^Checking whether .+ is available/);
+    rerender(<ToolGate view="cadence" state="no" onRetry={onRetry} onBack={onBack} />);
+    expect(screen.getByRole('alert').textContent).toMatch(/is unavailable/);
+    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
+    expect([onRetry.mock.calls.length, onBack.mock.calls.length]).toEqual([1, 1]);
   });
 });
 
@@ -220,6 +247,21 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     fireEvent.keyDown(window, { key: 'Escape' });
     expect(await screen.findByTestId('first-screen')).toBeTruthy();
   }, 30000);
+
+  it('the Overview is kept while a room is open: the same page comes back without a new start', async () => {
+    await renderApp();
+    await screen.findByTestId('overview-nav-plan');
+    await waitFor(() => expect(screen.queryByText(/^Reading what is being worked on/)).toBeNull()); // the rail is drawn again with the first reading
+    fireEvent.click(screen.getByTestId('overview-nav-plan'));
+    await waitFor(() => expect(screen.getByTestId('first-screen').dataset.page).toBe('plan'));
+    const kept = screen.getByTestId('first-screen');
+    await openRoom('ideas');
+    await waitFor(() => expect(roomName()).toBe('Ideas'));
+    expect(screen.queryByTestId('first-screen')).toBeNull();
+    await act(async () => { fireEvent.keyDown(document.body, { key: 'Escape' }); });
+    const back = await screen.findByTestId('first-screen');
+    expect([back === kept, back.dataset.page]).toEqual([true, 'plan']);
+  });
 
   it('Cmd-K offers the Overview pages (no retired Briefing, Map or Storylines row) and All rooms', async () => {
     mockFetch();

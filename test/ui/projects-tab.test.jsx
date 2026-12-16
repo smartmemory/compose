@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react';
 
 vi.mock('../../src/lib/wsFetch.js', async (orig) => ({ ...(await orig()), wsFetch: vi.fn() }));
 import { wsFetch } from '../../src/lib/wsFetch.js';
@@ -69,6 +69,50 @@ describe('Projects tab (COMP-COCKPIT-PROJECTS-TAB-1)', () => {
       expect(screen.queryByTestId('project-chip'), view).toBeNull();
       expect(screen.queryByTestId('room-breadcrumb'), view).toBeNull();
     }
+  }, 60000);
+
+  it('a project switch shows neither project until the new records are in; a refusal brings the old one back', async () => {
+    let answer; let workspace = 'forge';
+    stubFetch(); // the vision store fetches on import
+    const { default: App } = await import('../../src/App.jsx');
+    const { WorkspaceProvider } = await import('../../src/contexts/WorkspaceContext.jsx');
+    const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
+    wsFetch.mockImplementation(async (url) => {
+      if (String(url).startsWith('/api/fleet/roots')) return ok({ roots: ROOTS });
+      if (String(url) === '/api/project') return ok({ name: 'compose', targetRoot: '/p/forge' });
+      if (String(url) === '/api/project/switch') return new Promise((r) => { answer = (body) => r(ok(body)); });
+      return ok({});
+    });
+    global.fetch = vi.fn(async (url) => (String(url).startsWith('/api/workspace') ? ok({ id: workspace, root: '/p/' + workspace }) : ok({})));
+    const pick = async () => {
+      if (!screen.queryByTestId('project-popover')) fireEvent.click(screen.getByTestId('project-btn')); // a refusal leaves the list open
+      fireEvent.click(await screen.findByTestId('project-row-cadence'));
+      expect((await screen.findByTestId('workspace-loading')).textContent).toMatch(/Opening cadence/);
+      await waitFor(() => expect(answer).toBeTruthy());
+    };
+    window.history.pushState({}, '', '/?view=tree&block=OLD-1');
+    render(<WorkspaceProvider><App /></WorkspaceProvider>);
+    await waitFor(() => expect(screen.getByTestId('project-btn').textContent).toMatch(/compose/));
+    act(() => useVisionStore.setState({ snapshotWorkspace: 'forge', items: [{ id: 'i1', type: 'feature', title: 'Old project record', status: 'planned', phase: 'build' }] }));
+    const visible = (text) => screen.queryAllByText(text).filter((e) => !e.closest('[style*="display: none"]')).length;
+    await waitFor(() => expect(visible(/Old project record/)).toBeGreaterThan(0));
+
+    await pick();
+    expect(visible(/Old project record/), 'asking').toBe(0);
+    await act(async () => { answer({ ok: false, error: 'busy' }); });
+    await waitFor(() => expect(screen.queryByTestId('workspace-loading')).toBeNull());
+    expect(visible(/Old project record/), 'refused').toBeGreaterThan(0);
+    expect(screen.getByTestId('project-btn').textContent).toMatch(/compose/);
+
+    answer = null; workspace = 'cadence';
+    await pick();
+    await act(async () => { answer({ ok: true, name: 'cadence', targetRoot: '/p/cadence' }); });
+    expect(screen.getByTestId('workspace-loading'), 'the old records are still loaded').toBeTruthy();
+    expect(visible(/Old project record/), 'loading').toBe(0);
+    act(() => useVisionStore.setState({ snapshotWorkspace: 'cadence', items: [{ id: 'i2', type: 'feature', title: 'New project record', status: 'planned', phase: 'build' }] }));
+    await waitFor(() => expect(screen.queryByTestId('workspace-loading')).toBeNull());
+    await waitFor(() => expect(visible(/New project record/)).toBeGreaterThan(0));
+    expect([visible(/Old project record/), screen.getByTestId('project-btn').textContent, window.location.search.includes('OLD-1')]).toEqual([0, 'cadence', false]);
   }, 60000);
 
   it('selector rows: shows the current project, lists the known ones, a pick calls the switch (mocked) with that root', async () => {
