@@ -48,6 +48,7 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
     const { prompt, id, profile, template } = req.body || {};
     if (!prompt || typeof prompt !== 'string') return res.status(400).json({ error: 'prompt is required and must be a string' });
 
+    if (id != null && (typeof id !== 'string' || !id)) return res.status(400).json({ error: 'id must be a non-empty string when given' });
     const agentId = id || `agent-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
     if (_agents.has(agentId)) {

@@ -34,6 +34,13 @@ function indexAgents(data) {
   return agents;
 }
 
+/** Throws `InvalidAgentId` unless `id` is a non-empty string: the reader of agents.json refuses any other id. */
+export function assertAgentId(id) {
+  if (typeof id !== 'string' || !id) {
+    throw Object.assign(new TypeError('agentId must be a non-empty string'), { code: 'InvalidAgentId' });
+  }
+}
+
 export class AgentRegistry {
   #agents = new Map();
   /** Changes not on disk yet, in order. Each edits a map of records, and applying one twice gives the same result. */
@@ -53,6 +60,7 @@ export class AgentRegistry {
   }
 
   register(agentId, { parentSessionId, agentType, prompt, pid }) {
+    assertAgentId(agentId);
     const record = {
       agentId,
       parentSessionId: parentSessionId ?? null,

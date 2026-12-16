@@ -7,7 +7,7 @@ import { once } from 'node:events';
 import { spawn, execFileSync } from 'node:child_process';
 import express from 'express';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readFileSync, readdirSync, openSync, closeSync, chmodSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, readdirSync, existsSync, openSync, closeSync, chmodSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -349,5 +349,46 @@ describe('AgentRegistry', () => {
     assert.equal(record.agentType, 'unknown');
     assert.equal(record.pid, null);
     assert.equal(record.prompt, '');
+  });
+
+  test('register refuses an id that is not a non-empty string, before memory or disk change', t => {
+    const { own, file, saved } = lockable(t);
+    own.register('good', { prompt: 'a' });
+    for (const bad of [7, '', {}, [], true]) {
+      assert.throws(() => own.register(bad, { prompt: 'b' }), { code: 'InvalidAgentId' });
+    }
+    assert.deepEqual(own.getAll().map(a => a.agentId), ['good']);
+    assert.deepEqual(saved().map(a => a.agentId), ['good']);
+    own.register('later', { prompt: 'c' });
+    assert.deepEqual(new AgentRegistry(join(file, '..')).getAll().map(a => a.agentId), ['good', 'later']);
+  });
+
+  test('the spawn route answers 400 for a numeric, empty or object id: no process, agents.json unchanged', async t => {
+    const { dir, own, saved } = lockable(t);
+    own.register('good', { prompt: 'a' });
+    const marker = join(dir, 'started');
+    writeFileSync(join(dir, 'claude'), `#!/bin/sh\ntouch ${marker}\nexit 0\n`, { mode: 0o755 });
+    const oldPath = process.env.PATH;
+    process.env.PATH = `${dir}:${oldPath}`;
+    t.after(() => { process.env.PATH = oldPath; });
+    const app = express();
+    app.use(express.json());
+    attachAgentSpawnRoutes(app, { projectRoot: dir, registry: own, broadcastMessage: () => {}, requireSensitiveToken: (_req, _res, next) => next() });
+    const server = http.createServer(app).listen(0, '127.0.0.1');
+    await once(server, 'listening');
+    t.after(() => { server.closeAllConnections(); server.close(); });
+    const url = `http://127.0.0.1:${server.address().port}/api/agent/spawn`;
+    const before = readFileSync(join(dir, 'agents.json'), 'utf8');
+    for (const id of [7, '', {}]) {
+      const response = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, prompt: 'fixture' }) });
+      assert.equal(response.status, 400, JSON.stringify(id));
+    }
+    await new Promise(r => setTimeout(r, 100));
+    assert.equal(existsSync(marker), false, 'no process was started');
+    assert.equal(readFileSync(join(dir, 'agents.json'), 'utf8'), before);
+    const ok = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: 'worker', prompt: 'fixture' }) });
+    assert.equal(ok.status, 201);
+    assert.equal((await ok.json()).persistError, undefined);
+    assert.ok(saved().some(a => a.agentId === 'worker'));
   });
 });
