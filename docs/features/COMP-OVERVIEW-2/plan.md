@@ -4,7 +4,7 @@
 
 Keep Monitor at home. Carry project, selection, history, search and approvals across Compose and optional tools. Preserve saved links and explicit preferences.
 
-**Study reference** · `monitor/index.html?inspect=search` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**Study reference** · `monitor/index.html?inspect=search&find=REP-24` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 010, 011, 052, 091, 092, 095, 096, 107, 108, 109
 
@@ -18,12 +18,17 @@ Keep Monitor at home. Carry project, selection, history, search and approvals ac
 - [ ] Exercise a failed panel and outer recovery independently. Preserve unaffected views and drafts. Do not replay an action on retry, Back or reload.
 - [ ] Open one feature in Stratum, Cadence and Wiki, then return to its originating view. Repeat with one module unavailable. The remaining tools must still work. Make the same entry, availability, return and conversation behavior usable by a future module.
 
-## Open checks from the study
+## Navigation walkthrough
 
-- [ ] 091 · UX review · Find work globally. Example records, agents and tools only. Wiki search is separate.
-- [ ] 095 · UX review · Follow a persistent warning. Header notification opens the warning. Persistent strip behavior needs review.
-- [ ] 107 · Live check · Recover from a rendering failure. Two failure scenarios. Actual crash recovery remains untested.
-- [ ] 108 · UX review · Move between rooms and panes. Saved views restore supported filters and graph layouts. Pane shortcuts remain open.
+The 16 December private study covers the three interactions below. Keep the product acceptance checks open until the connected app preserves the same behavior.
+
+- [ ] 091 · Open global search with Cmd-K or Ctrl-K. Find a feature, an owner question, a unit, a project plan, an idea, a run step, a session and a Wiki document. Verify that every match opens its own detail or destination. Restore query, scope and focus on return. Include an empty result and a newly captured idea. Keep the scope of separately indexed sources visible.
+- [ ] 095 · Follow the activity strip to a decision, its work item, project and stale Fleet reading. Closing a detail leaves unresolved warnings visible. Verify that a confirmed resolution updates all rooms, and that no signals leaves the content unobstructed. On narrow screens keep a route to every signal.
+- [ ] 108 · Use the bracket keys in both directions, including wraparound and the nested Delivery tabs. Leave text editing and dialogs alone. Reopen the previous pane through the header. Preserve the selected lane and range on Monitor and the selected Fleet view. Give direct links precedence. Forget recent panes independently of saved views. A changed workspace must never reopen a previous workspace’s record.
+
+## Open live check
+
+- [ ] 107 · Live check · Recover from a rendering failure. Two failure scenarios are illustrated. Actual crash recovery remains untested.
 
 ## Earlier navigation commitments
 

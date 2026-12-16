@@ -6,8 +6,8 @@ The 16 December 2026 inventory assigns each original task to one primary UX plan
 
 | Study result | Tasks | What remains |
 | --- | ---: | --- |
-| Mapped | 88 | Verify the main interaction in the product. |
-| UX review | 19 | Finish the interaction and review the remaining design question in its plan. |
+| Mapped | 91 | Verify the main interaction in the product. |
+| UX review | 16 | Finish the interaction and review the remaining design question in its plan. |
 | Live check | 10 | Verify real behavior with the necessary permissions and data. |
 
 These are study results. All filed plans remain PLANNED.
@@ -166,11 +166,11 @@ These are study results. All filed plans remain PLANNED.
 
 | ID | Original task | Study destination | Primary plan | Next check |
 | --- | --- | --- | --- | --- |
-| 091 | Find work globally | Monitor | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | UX review |
+| 091 | Find work globally | Monitor | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Mapped |
 | 092 | Understand who needs attention | Monitor | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Mapped |
 | 093 | Resolve a gate in place | Monitor | [COMP-ROOM-REVIEW](../COMP-ROOM-REVIEW/plan.md) | Mapped |
 | 094 | Check connection and health | Fleet | [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Live check |
-| 095 | Follow a persistent warning | Monitor | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | UX review |
+| 095 | Follow a persistent warning | Monitor | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Mapped |
 | 096 | Start a new record | Monitor | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Mapped |
 | 097 | Launch work from the header | Monitor | [COMP-ROOM-BUILD](../COMP-ROOM-BUILD/plan.md) | UX review |
 | 098 | Inspect a filed unit before launch | Monitor | [COMP-ROOM-BUILD](../COMP-ROOM-BUILD/plan.md) | UX review |
@@ -183,7 +183,7 @@ These are study results. All filed plans remain PLANNED.
 | 105 | Set display or connect a phone | Monitor | [COMP-ROOM-SETTINGS](../COMP-ROOM-SETTINGS/plan.md) | UX review |
 | 106 | Configure defaults and policy | Monitor | [COMP-ROOM-SETTINGS](../COMP-ROOM-SETTINGS/plan.md) | UX review |
 | 107 | Recover from a rendering failure | Fleet | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Live check |
-| 108 | Move between rooms and panes | Projects | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | UX review |
+| 108 | Move between rooms and panes | Projects | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Mapped |
 | 109 | Trace a shared selection | Monitor | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Mapped |
 
 ## Mobile app

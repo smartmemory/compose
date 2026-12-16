@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Compose navigation study
+
+- Updated the [shared navigation plan](docs/features/COMP-OVERVIEW-2/plan.md) and [flow register](docs/features/COMP-ROOM-ACCEPTANCE/flows.md) after reviewing global search, the activity strip and pane memory in the private prototype. Product acceptance remains open.
+
 ### Compose UX planning
 
 - Updated the shared navigation and ten room records. Added planned UX work for Learning, conversation, Stratum, Cadence, Wiki, mobile and separate windows.

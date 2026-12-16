@@ -41,7 +41,7 @@ Astra owns UX specifications and visual acceptance. Fable owns functionality and
 
 | Plan | Focus | Mapped | UX review | Live check |
 | --- | --- | ---: | ---: | ---: |
-| [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Navigation and context across Compose | 6 | 3 | 1 |
+| [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Navigation and context across Compose | 9 | 0 | 1 |
 | [COMP-ROOM-DAY](../COMP-ROOM-DAY/plan.md) | Monitor work, decisions and capacity | 16 | 1 | 1 |
 | [COMP-ROOM-ROADMAP](../COMP-ROOM-ROADMAP/plan.md) | Product Planning and dependency maps | 12 | 2 | 0 |
 | [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Fleet operations and resource use | 7 | 1 | 2 |
@@ -58,7 +58,7 @@ Astra owns UX specifications and visual acceptance. Fable owns functionality and
 | [COMP-ROOM-WIKI](../COMP-ROOM-WIKI/plan.md) | Wiki as a knowledge workspace | 8 | 0 | 0 |
 | [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | Phone companion and pairing | 1 | 4 | 1 |
 | [COMP-ROOM-WINDOWS](../COMP-ROOM-WINDOWS/plan.md) | Detached views and readers | 0 | 2 | 0 |
-| **Total** | **117 original tasks** | **88** | **19** | **10** |
+| **Total** | **117 original tasks** | **91** | **16** | **10** |
 
 ## Study access
 
