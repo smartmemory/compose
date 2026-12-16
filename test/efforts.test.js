@@ -514,3 +514,68 @@ test('seats: retired only when the reader says so, uncertain when it says someth
     assert.match(doc.seats.line, /Retired: Claude Max$/);
   } finally { s.done(); }
 });
+
+// ---- COMP-OVERVIEW-3: a wave listed in a block's `waves` shows in that block ----------------------------------------
+const waveOf = (id, unit = null) => ({ id, name: id, mtimeMs: NOW, claims: null, flow: null, steps: unit ? [{ id: 's', unit, after: [], title: null }] : [] });
+const listed = (blocks, waves, over = {}) => linkedSrc({ blocks, waves, ...over });
+const areaOf = (src, id) => { const e = effort(buildEfforts({ ...src, warn: () => {} }), id); return [e.area, e.areaWhy]; };
+
+test('a listed wave with no matching pattern and no placed units goes to its block', () => {
+  const src = listed({ A: { units: ['A-*'] }, B: { units: ['B-*'], waves: ['LISTED-WAVE-1'] } }, [waveOf('LISTED-WAVE-1')]);
+  assert.deepEqual(areaOf(src, 'LISTED-WAVE-1'), ['B', undefined]);
+});
+
+test('a listed wave beats a wildcard pattern in another block', () => {
+  const src = listed({ A: { units: ['A-*'] }, B: { units: ['B-*'], waves: ['A-WAVE-1'] } }, [waveOf('A-WAVE-1')]);
+  assert.deepEqual(areaOf(src, 'A-WAVE-1'), ['B', undefined]);
+});
+
+test('a wave listed in two blocks, or listed in one and an exact unit entry in another, is unassigned naming both', () => {
+  const two = listed({ A: { units: [], waves: ['X-WAVE-1'] }, B: { units: [], waves: ['X-WAVE-1'] } }, [waveOf('X-WAVE-1')]);
+  const [a1, w1] = areaOf(two, 'X-WAVE-1');
+  assert.equal(a1, 'unassigned'); assert.match(w1, /X-WAVE-1/); assert.match(w1, /A/); assert.match(w1, /B/);
+  const exact = listed({ A: { units: [], waves: ['X-WAVE-1'] }, B: { units: ['X-WAVE-1'] } }, [waveOf('X-WAVE-1')]);
+  const [a2, w2] = areaOf(exact, 'X-WAVE-1');
+  assert.equal(a2, 'unassigned'); assert.match(w2, /blocks A, B/);
+  // an exact entry in the SAME block agrees; a wildcard elsewhere does not conflict
+  const same = listed({ A: { units: ['X-WAVE-1'], waves: ['X-WAVE-1'] }, B: { units: ['X-*'] } }, [waveOf('X-WAVE-1')]);
+  assert.deepEqual(areaOf(same, 'X-WAVE-1'), ['A', undefined]);
+});
+
+test('a wave listed in a block with no work-map row is unassigned and says so', () => {
+  const src = listed({ A: { units: ['A-*'] }, Q: { units: [], waves: ['Q-WAVE-1'] } }, [waveOf('Q-WAVE-1')]);
+  const [a, why] = areaOf(src, 'Q-WAVE-1');
+  assert.equal(a, 'unassigned'); assert.match(why, /block Q.*no work-map row/);
+});
+
+test('an unlisted wave keeps its pattern, inherited and mixed-area results', () => {
+  const blocks = { A: { units: ['A-*'], waves: ['OTHER-WAVE-1'] }, B: { units: ['B-*'] } };
+  const src = listed(blocks, [waveOf('A-WAVE-1'), waveOf('NONE-WAVE-1', 'B-X-1'), waveOf('MIX-WAVE-1', 'A-X-1'), waveOf('LOST-WAVE-1')]);
+  src.waves[3].steps = [];
+  assert.deepEqual(areaOf(src, 'A-WAVE-1'), ['A', undefined]);
+  assert.deepEqual(areaOf(src, 'NONE-WAVE-1'), ['B', undefined]);
+  const mixed = listed(blocks, [{ ...waveOf('MIX-WAVE-1'), steps: [{ id: 'a', unit: 'A-X-1', after: [], title: null }, { id: 'b', unit: 'B-X-1', after: [], title: null }] }]);
+  assert.equal(areaOf(mixed, 'MIX-WAVE-1')[1], 'its units sit in blocks A, B');
+  assert.match(areaOf(src, 'LOST-WAVE-1')[1], /no work-map block names LOST-WAVE-1/);
+});
+
+test('waves absent or malformed never throws; malformed warns naming the block', () => {
+  const warns = [];
+  const absent = listed({ A: { units: ['A-*'] } }, [waveOf('A-WAVE-1')]);
+  assert.doesNotThrow(() => buildEfforts({ ...absent, warn: (w) => warns.push(w) }));
+  assert.equal(warns.length, 0);
+  for (const bad of ['LISTED-WAVE-1', { x: 1 }, 7, null]) {
+    const w = [];
+    const src = listed({ A: { units: ['A-*'] }, B: { units: ['B-*'], waves: bad } }, [waveOf('LISTED-WAVE-1')]);
+    const doc = buildEfforts({ ...src, warn: (m) => w.push(m) });
+    assert.equal(effort(doc, 'LISTED-WAVE-1').area, 'unassigned');
+    assert.ok(w.some((m) => /block B/.test(m) && /waves/.test(m)), JSON.stringify(bad) + ' -> ' + JSON.stringify(w));
+  }
+});
+
+test('a release whose id appears in a waves list is unaffected', () => {
+  const src = listed({ A: { units: ['A-*'] }, B: { units: ['B-*'], waves: ['REL-X-1'] } }, [waveOf('A-WAVE-1')],
+    { releases: [{ id: 'REL-X-1', subIds: [], reports: [{ unit: 'A-U-1', file: 'report.md', lineNo: 1, mtimeMs: NOW, line: 'VERDICT: RELEASED 1.0.0 core=abcdef1' }] }] });
+  const rel = buildEfforts({ ...src, warn: () => {} }).efforts.find((e) => e.id === 'REL-X-1');
+  assert.equal(rel.area, 'unassigned');
+});
