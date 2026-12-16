@@ -135,7 +135,8 @@ export class WorkspaceRuntime {
   prepare(root, config, { readOnly = false } = {}) {
     const existing = this.get(root);
     // Validate the destination before evicting any retained state.
-    const binding = prepareProject(root, { create: !readOnly });
+    // The binding holds the real path, as the context key does: a link re-pointed later must not carry saves into its new target.
+    const binding = prepareProject(this.key(root), { create: !readOnly });
     if (!existing && this.contexts.size >= this.maxWorkspaces && !this.evictIdle()) {
       throw Object.assign(new Error(`Workspace capacity reached (${this.maxWorkspaces}); every retained workspace is busy (open sockets, a live session, a running build or agent, unsaved changes)`), { code: 'WorkspaceCapacityExceeded' });
     }
@@ -228,7 +229,7 @@ export class WorkspaceRuntime {
       this.active.visionServer.suspend();
     }
     this.contexts.set(this.key(next.binding.targetRoot), next);
-    this.bind(next.binding.targetRoot);
+    this.bind(root);
     this.active = this.touch(next);
     return next;
   }

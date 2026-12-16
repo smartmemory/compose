@@ -6,6 +6,10 @@
 
 - The efforts model now reads the exact `waves` list of each block in `status/work-map.blocks.json` when it places a wave. A block that lists the wave id is the wave's area, and that beats a wildcard pattern in another block. A wave claimed twice (two blocks list it, or one lists it and another block's `units` holds the same id without a `*`) is Unassigned and the reason names the blocks. A listed block with no work-map row is Unassigned and says so. Waves no block lists, releases and single units place as before; `waves` absent counts as empty and one that is not a list warns once, naming the block (`lib/efforts-areas.js`, `test/efforts.test.js`). No writer, interface or contract change.
 
+### COMP-WORKSPACE-ID-BINDING-1 post-land fix r1: a re-pointed link never sends one workspace's saves into another
+
+- A workspace's binding now holds its real path, the same path its context is keyed on. Before, a link opened as A and re-pointed at B kept saving through the link: reopening A by its real path wrote A's state over B's `vision-state.json`, and B's settings could be written by B's id although B was never opened. The id map keeps the path as given, so a linked root with no `workspaceId` keeps the id of its link name.
+
 ### COMP-VISION-PERSIST-1: a tracker change that was not saved is not acknowledged (review r2 M2)
 
 - A tracker change that cannot be written to disk is no longer acknowledged. The store undoes the change in memory and throws `VisionStateNotSaved`; the write routes answer 500 with that code (the completion projection keeps its 422) and broadcast nothing. State the server derives by itself (seeded items, load migrations, expired gates) is kept, marked unsaved, pins its workspace open, and is written by the next successful save. When the stratum guard ledger moved but the save failed, a retry of the same step catches the item up.

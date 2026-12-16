@@ -476,3 +476,86 @@ test('a bound link that is re-pointed does not carry its binding to the new dire
   assert.equal(response.body.code, 'WorkspaceUnknown');
   assert.deepEqual(snapshot(second), before);
 });
+
+// COMP-WORKSPACE-ID-BINDING-1 post-land fix r1: contexts are keyed by real path, so the binding must hold the real path too.
+function keepState(root, title) {
+  write(path.join(root, '.compose/data/vision-state.json'), {
+    items: [{ id: 'keep-1', type: 'task', title, status: 'planned', files: [], slug: title.toLowerCase() }], connections: [], gates: [],
+  });
+}
+const titles = root => JSON.parse(fs.readFileSync(path.join(root, '.compose/data/vision-state.json'))).items.map(item => item.title).sort();
+const NEW_ITEM = { title: 'NEW', type: 'task' };
+
+/** link -> A is opened and left for C, then the link is re-pointed at B. */
+async function repointedLink(t, name) {
+  const dir = tempDir(t, name);
+  const a = makeWorkspace(path.join(dir, 'a'), 'wsa-id'), b = makeWorkspace(path.join(dir, 'b'), 'wsb-id');
+  const c = makeWorkspace(path.join(dir, 'c'), 'wsc-id');
+  keepState(a, 'A-KEEP'); keepState(b, 'B-KEEP');
+  const link = path.join(dir, 'link');
+  fs.symlinkSync(a, link);
+  const started = await startRuntime(t);
+  return { ...started, dir, a, b, c, link, repoint() { fs.unlinkSync(link); fs.symlinkSync(b, link); } };
+}
+
+test('a link re-pointed after its workspace was left: reopening that workspace by its real path saves into it, never into the new target', { timeout: 30000 }, async t => {
+  const { runtime, url, a, b, c, link, repoint } = await repointedLink(t, 'id-repoint-reopen');
+  runtime.switch(link); runtime.switch(c);
+  repoint();
+  const bBefore = snapshot(b);
+  runtime.switch(a);
+  const added = await call(url, '/api/vision/items', { method: 'POST', body: NEW_ITEM });
+  assert.equal(added.status, 201);
+  assert.deepEqual(snapshot(b), bBefore, 'B is untouched');
+  assert.deepEqual(titles(b), ['B-KEEP']);
+  assert.ok(titles(a).includes('NEW') && titles(a).includes('A-KEEP'), 'the item landed in A beside its own');
+});
+
+test('a link re-pointed while its workspace stays active: a save still lands in that workspace', { timeout: 30000 }, async t => {
+  const { runtime, url, a, b, link, repoint } = await repointedLink(t, 'id-repoint-active');
+  runtime.switch(link);
+  repoint();
+  const bBefore = snapshot(b);
+  const added = await call(url, '/api/vision/items', { method: 'POST', body: NEW_ITEM });
+  assert.equal(added.status, 201);
+  assert.deepEqual(snapshot(b), bBefore, 'B is untouched');
+  assert.ok(titles(a).includes('NEW') && titles(a).includes('A-KEEP'));
+});
+
+test('after a link was re-pointed and its old workspace reopened, the new target (never opened) cannot be written by its id', { timeout: 30000 }, async t => {
+  const { runtime, url, b, c, link, repoint } = await repointedLink(t, 'id-repoint-settings');
+  runtime.switch(link); runtime.switch(c);
+  repoint();
+  runtime.switch(fs.realpathSync(path.join(path.dirname(link), 'a')));
+  const bBefore = snapshot(b);
+  const response = await call(url, '/api/settings', { method: 'PATCH', body: { ui: { theme: 'dark' } }, id: 'wsb-id' });
+  assert.equal(response.status, 400);
+  assert.equal(response.body.code, 'WorkspaceUnknown');
+  assert.deepEqual(snapshot(b), bBefore);
+});
+
+test('a link re-pointed and then switched to opens the new target, and saves land there only', { timeout: 30000 }, async t => {
+  const { runtime, url, a, b, c, link, repoint } = await repointedLink(t, 'id-repoint-switch');
+  runtime.switch(link); runtime.switch(c);
+  repoint();
+  const aBefore = snapshot(a);
+  runtime.switch(link);
+  const added = await call(url, '/api/vision/items', { method: 'POST', body: NEW_ITEM, id: 'wsb-id' });
+  assert.equal(added.status, 201);
+  assert.deepEqual(snapshot(a), aBefore, 'A is untouched');
+  assert.ok(titles(b).includes('NEW') && titles(b).includes('B-KEEP'));
+});
+
+test('a linked root with no workspaceId keeps the id of its link name, and the binding holds the real path', { timeout: 30000 }, async t => {
+  const dir = tempDir(t, 'id-link-name');
+  const target = path.join(dir, 'target-dir');
+  write(path.join(target, '.compose/compose.json'), { version: 1, capabilities: { stratum: false } });
+  const other = makeWorkspace(path.join(dir, 'other'), 'other-id');
+  const link = path.join(dir, 'mylink');
+  fs.symlinkSync(target, link);
+  const { runtime, url } = await startRuntime(t);
+  runtime.switch(link); runtime.switch(other);
+  assert.equal(runtime.get(link).binding.targetRoot, target, 'the binding holds the real path');
+  assert.equal((await call(url, '/api/settings', { id: 'mylink' })).status, 200);
+  assert.equal((await call(url, '/api/settings', { id: 'target-dir' })).status, 400);
+});
