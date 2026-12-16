@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### OPS-SHELL-ENV-KEYS-TO-BWS-1: the cockpit gets the gate's Jev key from the secrets helper
+
+- `scripts/cockpit.sh start` runs the supervisor through `COCKPIT_ENV_EXEC` (default `~/.claude/scripts/fleet_env_exec.py jev-key --` when that file exists, empty turns it off), so `JEV_API_KEY` no longer has to be exported by the shell. The supervisor passes it to the API server only.
+
 ### ROADMAP-MIGRATE-1: `compose roadmap file` files under a real phase
 
 - **A filed entry no longer takes the last heading's phase by accident.** It was appended at the end of ROADMAP.md and recorded the last `## ` heading that is not an entry id, which on the SmartMemory roadmap is a history note. New `--phase "<## heading>"` files at the end of that phase (an unknown phase, an entry id or a heading used twice is refused). Without it the entry goes under `## Unsorted / filed`, created once at the end of the file.

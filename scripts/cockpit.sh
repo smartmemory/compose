@@ -2,6 +2,7 @@
 # On-demand supervised start of the Compose cockpit (API 4001, agent 4002, UI 5195), all on 127.0.0.1.
 # Usage: scripts/cockpit.sh start|stop|status. Works from any source checkout with `node` on PATH.
 # Environment overrides: PORT, AGENT_PORT, VITE_PORT (or COCKPIT_PORTS for all three), COCKPIT_NODE (Node binary),
+# COCKPIT_ENV_EXEC (a command prefix that loads the gate's JEV_API_KEY and execs the rest; empty turns it off),
 # COMPOSE_FLEET_PYTHON (Python 3.12+ for the optional fleet readers), COCKPIT_RUN (pidfile and log dir, default ~/.compose/run).
 # The pinned Node and Python paths below are the maintainer's defaults. They are used only when they exist,
 # otherwise the script falls back to `node` and `python3` on PATH. A path you set yourself that is missing is a warning.
@@ -28,6 +29,12 @@ fi
 PY="${COMPOSE_FLEET_PYTHON:-$HOME/miniconda3/envs/py313/bin/python3}"
 if [ -x "$PY" ]; then COMPOSE_FLEET_PYTHON="$PY"; export COMPOSE_FLEET_PYTHON
 elif [ -n "${COMPOSE_FLEET_PYTHON:-}" ]; then echo "cockpit.sh: WARNING python $PY not found, the fleet readers fall back to $(command -v python3) from PATH" >&2; fi
+
+# The gate's Jev key (lib/gate-jev.js): the wrapper asks the Mac secrets helper for it and execs node, so the pid stays the
+# supervisor's. It warns in $LOG and starts without the key when the helper has none. Split on spaces on purpose.
+if [ -z "${COCKPIT_ENV_EXEC+set}" ] && [ -x "$HOME/.claude/scripts/fleet_env_exec.py" ]; then
+  COCKPIT_ENV_EXEC="$HOME/.claude/scripts/fleet_env_exec.py jev-key --"
+fi
 
 alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }
 sup_pid() { [ -f "$PIDFILE" ] && cat "$PIDFILE"; }
@@ -90,7 +97,8 @@ cmd_start() {
   (
     load_wiki_token; load_sm_key
     cd "$HERE" || exit 1
-    nohup "$NODE" "$ENTRY" < /dev/null > "$LOG" 2>&1 &
+    # shellcheck disable=SC2086
+    nohup ${COCKPIT_ENV_EXEC:-} "$NODE" "$ENTRY" < /dev/null > "$LOG" 2>&1 &
     echo $! > "$PIDFILE"
   )
   local deadline=$((SECONDS+90))
