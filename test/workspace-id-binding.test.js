@@ -557,5 +557,88 @@ test('a linked root with no workspaceId keeps the id of its link name, and the b
   runtime.switch(link); runtime.switch(other);
   assert.equal(runtime.get(link).binding.targetRoot, target, 'the binding holds the real path');
   assert.equal((await call(url, '/api/settings', { id: 'mylink' })).status, 200);
-  assert.equal((await call(url, '/api/settings', { id: 'target-dir' })).status, 400);
+  assert.equal((await call(url, '/api/settings', { id: 'target-dir' })).status, 200, 'the id of the real folder (what /api/workspace hands the browser) works too');
+});
+
+/** A link to a workspace with no workspaceId, and another workspace to start on. */
+function linkFixture(t, name) {
+  const dir = tempDir(t, name);
+  const target = path.join(dir, 'target-dir');
+  write(path.join(target, '.compose/compose.json'), { version: 1, capabilities: { stratum: false } });
+  const link = path.join(dir, 'mylink');
+  fs.symlinkSync(target, link);
+  return { dir, target, link };
+}
+
+async function assertBrowserFlow(url, target, id) {
+  assert.equal((await call(url, '/api/settings', { id })).status, 200, id);
+  assert.equal((await call(url, '/api/vision/items', { method: 'POST', body: { title: 'NEW', type: 'task' }, id })).status, 201);
+  assert.ok(titles(target).includes('NEW'), 'saved in the target files');
+}
+
+test('production server started through a link: the id it hands the browser works', { timeout: 120000 }, async t => {
+  const { dir, target, link } = linkFixture(t, 'id-boot-link');
+  const url = await startServer(t, dir, link);
+  const boot = await call(url, '/api/workspace');
+  await assertBrowserFlow(url, target, boot.body.id);
+  assert.equal((await call(url, '/api/settings', { id: 'mylink' })).status, 200, 'the link-name id still works');
+});
+
+test('production server switched to a link: the id /api/workspace hands the browser works', { timeout: 120000 }, async t => {
+  const { dir, target, link } = linkFixture(t, 'id-switch-link');
+  const start = makeWorkspace(path.join(dir, 'start'), 'start-id');
+  const url = await startServer(t, dir, start);
+  assert.equal((await call(url, '/api/project/switch', { method: 'POST', body: { path: link } })).status, 200);
+  const boot = await call(url, '/api/workspace');
+  assert.equal(boot.body.id, 'target-dir');
+  await assertBrowserFlow(url, target, boot.body.id);
+  assert.equal((await call(url, '/api/settings', { id: 'mylink' })).status, 200, 'the link-name id still works');
+});
+
+test('WebSocket: the id /api/workspace hands the browser is accepted for a workspace opened through a link', { timeout: 120000 }, async t => {
+  const { dir, link } = linkFixture(t, 'id-ws-link');
+  const url = await startServer(t, dir, link);
+  const boot = await call(url, '/api/workspace');
+  for (const id of [boot.body.id, 'mylink']) {
+    const ws = new WebSocket(`ws${url.slice(4)}/ws/vision?workspaceId=${id}`);
+    const outcome = await new Promise(resolve => { ws.onopen = () => resolve('open'); ws.onerror = () => resolve('refused'); });
+    ws.close();
+    assert.equal(outcome, 'open', id);
+  }
+  const bad = new WebSocket(`ws${url.slice(4)}/ws/vision?workspaceId=nobody`);
+  assert.equal(await new Promise(resolve => { bad.onopen = () => resolve('open'); bad.onerror = () => resolve('refused'); }), 'refused');
+});
+
+test('a link opened by name: after it is re-pointed, neither its id nor the old real folder id reaches the new target', { timeout: 30000 }, async t => {
+  const dir = tempDir(t, 'id-repoint-both');
+  const a = path.join(dir, 'a-dir'), b = path.join(dir, 'b-dir');
+  for (const root of [a, b]) write(path.join(root, '.compose/compose.json'), { version: 1, capabilities: { stratum: false } });
+  const link = path.join(dir, 'lnk');
+  fs.symlinkSync(a, link);
+  const { runtime, url } = await startRuntime(t);
+  runtime.switch(link);
+  assert.equal((await call(url, '/api/settings', { id: 'a-dir' })).status, 200);
+  fs.unlinkSync(link); fs.symlinkSync(b, link);
+  const before = snapshot(b);
+  for (const id of ['lnk', 'a-dir', 'b-dir']) {
+    const response = await call(url, '/api/settings', { method: 'PATCH', body: { ui: { theme: 'dark' } }, id });
+    assert.equal(response.status, 400, id);
+    assert.equal(response.body.code, 'WorkspaceUnknown', id);
+  }
+  assert.deepEqual(snapshot(b), before, 'the new target is untouched');
+});
+
+test('a link named foo and a real folder foo opened through another link answer to one id: refused as a collision', { timeout: 30000 }, async t => {
+  const dir = tempDir(t, 'id-link-collision');
+  const x = path.join(dir, 'x-dir'), realFoo = path.join(dir, 'sub', 'foo');
+  for (const root of [x, realFoo]) write(path.join(root, '.compose/compose.json'), { version: 1, capabilities: { stratum: false } });
+  const linkFoo = path.join(dir, 'foo'), other = path.join(dir, 'other-link');
+  fs.symlinkSync(x, linkFoo); fs.symlinkSync(realFoo, other);
+  const { runtime, url } = await startRuntime(t);
+  runtime.switch(linkFoo); runtime.switch(other);
+  const before = [snapshot(x), snapshot(realFoo)];
+  const response = await call(url, '/api/settings', { method: 'PATCH', body: { ui: { theme: 'dark' } }, id: 'foo' });
+  assert.equal(response.status, 409);
+  assert.equal(response.body.code, 'WorkspaceIdCollision');
+  assert.deepEqual([snapshot(x), snapshot(realFoo)], before);
 });

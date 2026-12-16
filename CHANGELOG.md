@@ -6,6 +6,9 @@
 
 - **A filed entry no longer takes the last heading's phase by accident.** It was appended at the end of ROADMAP.md and recorded the last `## ` heading that is not an entry id, which on the SmartMemory roadmap is a history note. New `--phase "<## heading>"` files at the end of that phase (an unknown phase, an entry id or a heading used twice is refused). Without it the entry goes under `## Unsorted / filed`, created once at the end of the file.
 - **New `compose roadmap rephase --from "<phase>" [--to ...] [--start <CODE>] [--write]`** (`lib/roadmap-rephase.js`) repairs entries already recorded that way: one heading is added and `phase` is set in their feature.json. Ids, statuses and entry order do not change. It is a dry run unless `--write` is given.
+### COMP-WORKSPACE-ID-BOOTSTRAP-1 post-land fix r1: a project opened through a differently named link works in the cockpit
+
+- A workspace opened through a link now answers to two ids: the link's name and the real folder's name (what `/api/workspace`, agent hooks and child processes send). Before, only the link name was accepted, so every scoped request returned 400. Both ids still stop answering once the link is re-pointed, and two opened roots answering to one id are refused as a collision (`server/workspace-runtime.js`, `test/workspace-id-binding.test.js`).
 
 ### COMP-OVERVIEW-3: a wave listed in the work map shows in its area
 

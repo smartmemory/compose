@@ -240,7 +240,9 @@ export class WorkspaceRuntime {
     for (const [key, root] of this.bound) {
       let current = null;
       try { current = realpathSync(root); } catch { /* deleted since it was bound: it cannot be served */ }
-      if (current === key && deriveId({ root }).id === id) matches.push(root);
+      // A root answers to the id of the path it was opened by and to the id of the real folder it leads to (what /api/workspace,
+      // agent hooks and child processes derive from the process root); only while the path still leads to the bound folder.
+      if (current === key && (deriveId({ root }).id === id || deriveId({ root: key }).id === id)) matches.push(root);
     }
     if (matches.length > 1) {
       const err = new Error(`Workspace id collision: ${id}`);
