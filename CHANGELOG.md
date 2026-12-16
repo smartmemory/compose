@@ -10,6 +10,12 @@
 
 - A workspace's binding now holds its real path, the same path its context is keyed on. Before, a link opened as A and re-pointed at B kept saving through the link: reopening A by its real path wrote A's state over B's `vision-state.json`, and B's settings could be written by B's id although B was never opened. The id map keeps the path as given, so a linked root with no `workspaceId` keeps the id of its link name.
 
+### COMP-INITIATIVE-PATHS post-merge fix: malformed list fields, reused job names, missing roots (review M1 to M3)
+
+- **A malformed `depends_on` or `links` no longer reads as "no links".** A record whose list field is not a list of codes is named in one WARNING per field (`<field> of <code> is malformed (not a list of codes)`), the reading is marked incomplete, its readable codes are kept, and every pair it is in and its own start read "not confirmed" instead of "independent" or "candidate". A plan step whose `after` is not a list of step ids, and config list fields of the wrong shape (`people`, their `entries`, `agreed_briefs` files, `record_problems`, `repo_prefixes`), are refused or named the same way.
+- **A job state belongs to its entry and its job together.** Two entries that reuse a job name (`build`) no longer share one state, in either listed order: the running one stays running and holds its files, and the finished one reads finished.
+- **A configured root with no `feature.json` record is named once** (`<code> is a configured root but has no feature.json record`), however many trees list it, and the reading is marked incomplete; the members that do have records are kept. A missing target end is not counted, since its target already reads "missing".
+
 ### COMP-VISION-PERSIST-1: a tracker change that was not saved is not acknowledged (review r2 M2)
 
 - A tracker change that cannot be written to disk is no longer acknowledged. The store undoes the change in memory and throws `VisionStateNotSaved`; the write routes answer 500 with that code (the completion projection keeps its 422) and broadcast nothing. State the server derives by itself (seeded items, load migrations, expired gates) is kept, marked unsaved, pins its workspace open, and is written by the next successful save. When the stratum guard ledger moved but the save failed, a retry of the same step catches the item up.
