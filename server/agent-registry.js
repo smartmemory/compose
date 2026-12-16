@@ -3,7 +3,8 @@
  *
  * agents.json is shared: a server, an evicted context and another process can each hold a registry on one directory. So a
  * save never writes the list this instance happens to hold. It takes a lock, reads the file again and applies only the
- * changes this instance made (COMP-VISION-PERSIST-1).
+ * changes this instance made. When that read fails nothing is written: an unusable file stays where it is, and the changes
+ * wait until it has been repaired (COMP-VISION-PERSIST-1).
  *
  * A mutation whose save fails throws `AgentRegistrySaveFailed`. The change is kept in memory (it describes a process that
  * really started or ended), `saveError` says why it is not on disk, and the save is retried until it succeeds.
@@ -12,9 +13,9 @@
  * and spawned agents (compose-explorer, compose-architect, etc.).
  */
 
-import { readFileSync, writeFileSync, mkdirSync, renameSync, rmSync } from 'node:fs';
-import { join, dirname } from 'node:path';
-import { acquireDirLockSync } from '../lib/dir-lock.js';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { replaceFileSync } from '../lib/fenced-file.js';
 
 const MAX_RETRY_MS = 60_000;
 /** A save blocks the event loop while it waits for another writer, so it gives up early and leaves the rest to the retry. */
@@ -141,42 +142,24 @@ export class AgentRegistry {
     return agents;
   }
 
-  /** The saved records by id, or null when there is no file. Throws with `corrupt` set when the content is unusable. */
+  /** The saved records by id, or null when there is no file. Throws when the file cannot be read or used. */
   _read() {
     let raw;
     try { raw = readFileSync(this.#file, 'utf-8'); }
     catch (err) { if (err.code === 'ENOENT') return null; throw err; }
     try { return indexAgents(JSON.parse(raw)); }
-    catch (err) { throw Object.assign(new Error(`agents.json is corrupt: ${err.message}`), { corrupt: true }); }
+    catch (err) { throw new Error(`agents.json is corrupt: ${err.message}. Repair or move ${this.#file}`); }
   }
 
-  /** As _read, but a corrupt file is set aside with its bytes intact, so it can be replaced. */
-  _readForSave() {
-    try { return this._read(); }
-    catch (err) {
-      if (!err.corrupt) throw err;
-      const aside = `${this.#file}.corrupt-${Date.now()}`;
-      renameSync(this.#file, aside);
-      console.warn(`[agent-registry] ${err.message}. Moved to ${aside}; agents known only from it are no longer listed`);
-      return null;
-    }
-  }
-
-  /** Merge into the current file under the lock, then rename: a reader never sees agents.json empty or half written. */
+  /** Merge into the current file and replace it; a writer that was paused meanwhile cannot undo this (lib/fenced-file.js). */
   #publish() {
-    const tmp = `${this.#file}.${process.pid}.tmp`;
-    mkdirSync(dirname(this.#file), { recursive: true });
-    const release = acquireDirLockSync(`${this.#file}.lock`, { timeoutMs: LOCK_TIMEOUT_MS, heartbeat: false });
-    try {
-      const agents = this.#merge(this._readForSave());
-      writeFileSync(tmp, JSON.stringify([...agents.values()], null, 2));
-      renameSync(tmp, this.#file);
-      this.#agents = agents;
-      this.#pending = [];
-    } catch (err) {
-      try { rmSync(tmp, { force: true }); } catch { /* the save error is the one to report */ }
-      throw err;
-    } finally { release(); }
+    let agents;
+    replaceFileSync(this.#file, () => {
+      agents = this.#merge(this._read());
+      return JSON.stringify([...agents.values()], null, 2);
+    }, { timeoutMs: LOCK_TIMEOUT_MS });
+    this.#agents = agents;
+    this.#pending = [];
   }
 
   _save() {

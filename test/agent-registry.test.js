@@ -4,10 +4,10 @@
 import { test, describe, before, after } from 'node:test';
 import http from 'node:http';
 import { once } from 'node:events';
-import { spawn } from 'node:child_process';
+import { spawn, execFileSync } from 'node:child_process';
 import express from 'express';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readFileSync, readdirSync, openSync, closeSync, chmodSync, writeFileSync, mkdirSync } from 'node:fs';
+import { mkdtempSync, rmSync, readFileSync, readdirSync, openSync, closeSync, chmodSync, writeFileSync, mkdirSync, utimesSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
@@ -98,13 +98,6 @@ describe('AgentRegistry', () => {
     assert.equal(readFileSync(file, 'utf8'), old);
     next.flush();
     assert.deepEqual(new AgentRegistry(dir).getAll().map(a => a.agentId), ['earlier', 'later']);
-
-    writeFileSync(file, '[{"agentId":');
-    const afterCorruption = new AgentRegistry(dir);
-    afterCorruption.register('fresh', {});
-    const aside = readdirSync(dir).find(name => name.startsWith('agents.json.corrupt-'));
-    assert.equal(readFileSync(join(dir, aside), 'utf8'), '[{"agentId":');
-    assert.deepEqual(new AgentRegistry(dir).getAll().map(a => a.agentId), ['fresh']);
   });
 
   test('two registries on one directory keep both writers\' agents', t => {
@@ -168,7 +161,7 @@ describe('AgentRegistry', () => {
   test('a save waits for a writer that holds the lock, then reports failure and retries', async t => {
     const { dir, own, saved } = lockable(t, { retryMs: 5 });
     own.register('first', {});
-    mkdirSync(join(dir, 'agents.json.lock'));
+    mkdirSync(join(dir, 'agents.json.lock/another-writer'), { recursive: true });
     assert.throws(() => own.register('second', {}), { ...SAVE_FAILED, message: /timed out/ });
     assert.deepEqual(saved().map(a => a.agentId), ['first']);
     rmSync(join(dir, 'agents.json.lock'), { recursive: true });
@@ -176,21 +169,74 @@ describe('AgentRegistry', () => {
     assert.deepEqual(saved().map(a => a.agentId), ['first', 'second']);
   });
 
-  test('a list with a missing or repeated id is set aside whole instead of being collapsed', t => {
-    const good = { agentId: 'kept', status: 'complete' };
-    for (const bad of [[good, { status: 'running' }], [good, { ...good, status: 'failed' }], [good, null]]) {
-      const { dir, file } = lockable(t);
-      const bytes = JSON.stringify(bad);
+  test('a list that cannot be used is never saved over: it stays in place and the change waits for its repair', t => {
+    const good = { agentId: 'kept', status: 'running' };
+    const unusable = [[good, {}], [good, { status: 'running' }], [good, { ...good, status: 'failed' }], [good, null], { agents: [good] }].map(list => JSON.stringify(list));
+    for (const bytes of [...unusable, '[{"agentId":']) {
+      const { dir, file, saved } = lockable(t);
       writeFileSync(file, bytes);
-      const next = new AgentRegistry(dir);
+      const next = new AgentRegistry(dir, { retryMs: 60_000 });
       t.after(() => next.close());
       assert.deepEqual(next.getAll(), []);
-      assert.equal(readFileSync(file, 'utf8'), bytes, 'loading changes nothing');
-      next.register('fresh', {});
-      const aside = readdirSync(dir).find(name => name.startsWith('agents.json.corrupt-'));
-      assert.equal(readFileSync(join(dir, aside), 'utf8'), bytes);
+      assert.throws(() => next.register('fresh', {}), { ...SAVE_FAILED, message: /agents\.json is corrupt/ });
+      assert.throws(() => next.flush(), SAVE_FAILED);
+      assert.equal(readFileSync(file, 'utf8'), bytes, 'the original stays as it was');
+      assert.deepEqual(readdirSync(dir), ['agents.json'], 'and where it was, with nothing beside it');
+      assert.equal(next.get('fresh').status, 'running', 'the change is still pending');
+
+      writeFileSync(file, JSON.stringify([good]));
+      next.flush();
+      assert.equal(next.saveError, null);
+      assert.deepEqual(saved().map(a => a.agentId), ['kept', 'fresh']);
     }
   });
+
+  // The other writer stops inside its save, as under a debugger or on a suspended machine, until its lock is old enough to
+  // be taken over. It is alive, so it goes on afterwards with what it read before.
+  for (const [moment, fn, hit] of [
+    ['before it writes the new list', 'writeFileSync', "String(args[1]).includes('alpha')"],
+    ['before it puts the new list in place', 'renameSync', "args[1] === join(dir, 'agents.json')"],
+  ]) {
+    test(`a writer paused ${moment} does not undo what was saved after its lock was taken over`, { timeout: 60_000 }, async t => {
+      const { dir, own, saved } = lockable(t, { retryMs: 60_000 });
+      own.register('earlier', {});
+      const script = `
+        import fs from 'node:fs';
+        import { join } from 'node:path';
+        import { syncBuiltinESMExports } from 'node:module';
+        const [dir] = process.argv.slice(1);
+        const real = fs.${fn};
+        fs.${fn} = (...args) => {
+          if (${hit}) {
+            fs.${fn} = real; syncBuiltinESMExports();
+            process.kill(process.pid, 'SIGSTOP');
+          }
+          return real(...args);
+        };
+        syncBuiltinESMExports();
+        const { AgentRegistry } = await import(${JSON.stringify(new URL('../server/agent-registry.js', import.meta.url).href)});
+        const registry = new AgentRegistry(dir);
+        registry.register('alpha', {});
+        console.log(JSON.stringify(registry.getAll().map(a => a.agentId)));`;
+      const child = spawn(process.execPath, ['--input-type=module', '-e', script, dir], { stdio: ['ignore', 'pipe', 'inherit'] });
+      t.after(() => child.kill('SIGKILL'));
+      let out = '';
+      child.stdout.on('data', chunk => { out += chunk; });
+      const exited = once(child, 'exit');
+      await pollUntil(() => execFileSync('ps', ['-o', 'state=', '-p', String(child.pid)], { encoding: 'utf8' }).trim().startsWith('T'), 'the other writer to stop');
+
+      const before = new Date(Date.now() - 21_000);
+      utimesSync(join(dir, 'agents.json.lock'), before, before);
+      own.register('beta', {});
+      assert.deepEqual(saved().map(a => a.agentId), ['earlier', 'beta']);
+
+      child.kill('SIGCONT');
+      assert.deepEqual(await exited, [0, null]);
+      assert.deepEqual(saved().map(a => a.agentId).sort(), ['alpha', 'beta', 'earlier']);
+      assert.deepEqual(JSON.parse(out).sort(), ['alpha', 'beta', 'earlier'], 'the paused writer sees both as well');
+      assert.deepEqual(readdirSync(dir), ['agents.json'], 'no lock or temporary file is left');
+    });
+  }
 
   test('the spawn route reports a failed save and still follows the process to its end', async t => {
     const { dir, own, lock, unlock, saved } = lockable(t, { retryMs: 5 });
