@@ -1,14 +1,14 @@
-import React, { useState, useCallback, useEffect, useMemo, useRef, useReducer } from 'react';
+import React, { Activity, useState, useCallback, useEffect, useMemo, useRef, useReducer } from 'react';
 import AgentStream from './components/AgentStream';
 import PopoutView from './components/PopoutView';
 import ProjectSwitchPopover from './components/ProjectSwitchPopover.jsx';
 
 // Cockpit shell components
-import ViewTabs, { ViewSubTabs, ProjectSubTabs, RoomBreadcrumb, RoomPaneSwitcher } from './components/cockpit/ViewTabs.jsx';
 import DayView from './components/ribbon/DayView.jsx';
 import FirstScreen, { requestOverviewPage } from './components/first/FirstScreen.jsx';
 import { requestOverviewOpen } from './overview/searchBridge.js';
 import AllRooms from './components/first/AllRooms.jsx';
+import { ItemsPanel, RoomFrame, SwitchScreen, ToolGate, menuOpen, toolState, useMenuManners } from './overview/RoomFrame.jsx';
 import { parseHash as parseRibbonHash, isRibbonHash } from './components/ribbon/rangeLogic.js';
 import { parseUrl, buildUrl, sameUrlState } from '../lib/url-state.js';
 import { itemTrack } from './lib/itemTrack.js';
@@ -42,12 +42,9 @@ import SecurityBanner from './components/cockpit/notify/SecurityBanner.jsx';
 
 // Pure state-logic modules
 import {
-  loadSidebarOpen,
-  saveSidebarOpen,
   loadContextOpen,
   saveContextOpen,
 } from './components/cockpit/panelState.js';
-import { PHONE_BELOW_PX, usePhoneLayout } from './components/ribbon/now/usePhoneLayout.js';
 import {
   CONTEXT_HIDDEN_VIEWS,
 } from './components/cockpit/contextPanelState.js';
@@ -58,7 +55,7 @@ import { NavigationContext } from './lib/navigation.jsx';
 import { VisionChangesContext } from './components/vision/VisionChangesContext.js';
 import { useVisionStore } from './components/vision/useVisionStore.js';
 import { useShallow } from 'zustand/react/shallow';
-import AttentionQueueSidebar from './components/vision/AttentionQueueSidebar.jsx';
+import AgentPanel from './components/vision/AgentPanel.jsx';
 import StatusBand from './components/vision/StatusBand.jsx';
 import TreeView from './components/vision/TreeView.jsx';
 import RoadmapMapView from './components/roadmap/RoadmapMapView.jsx';
@@ -107,19 +104,20 @@ import { useWorkspace } from './contexts/WorkspaceContext.jsx';
  * Layout (top -> bottom, left -> right):
  *
  *   +-----------------------------------------------------+
- *   | HEADER: [Compose] [ViewTabs with icons]  [Controls]  |
- *   +---------+----------------------------+---------------+
- *   |         |                            |               |
- *   | SIDEBAR |      MAIN AREA             |   CONTEXT     |
- *   |         |   (direct view rendering)  |    PANEL      |
- *   |         |                            |               |
- *   +---------+----------------------------+---------------+
+ *   | SECURITY BANNER (only when there is one)             |
+ *   +------+----------------------------------------------+
+ *   |      | HEADER: search, status, alerts, More         |
+ *   | RAIL +-----------------------------------+----------+
+ *   |      | place, view selector, side panel  | CONTEXT  |
+ *   |      | MAIN AREA (the view itself)       |  PANEL   |
+ *   +------+-----------------------------------+----------+
  *   |  AGENT BAR  (collapsed | expanded | maximized)       |
  *   +-----------------------------------------------------+
  *   |  NOTIFICATION BAR                                    |
  *   +-----------------------------------------------------+
  *
- * Views are direct children of the content area — no Canvas/VisionTracker
+ * The rail, header and view selector are one frame for every room (overview/RoomFrame.jsx, COMP-OVERVIEW-2); the Overview
+ * draws the same rail and header itself. Views are direct children of the content area — no Canvas/VisionTracker
  * nesting. The vision surface is the primary interface; agent chat is a
  * collapsible bottom panel.
  */
@@ -247,6 +245,9 @@ export default function App() {
 // CockpitView — pure render function, no hooks
 // ---------------------------------------------------------------------------
 
+const SWITCH_WAIT_MS = 15_000;
+const projectNameOf = (path) => String(path ?? '').split(/[\\/]/).filter(Boolean).at(-1) ?? 'the project';
+
 function CockpitView({
   activeView,
   // data
@@ -282,10 +283,6 @@ function CockpitView({
   wikiPane, onWikiPaneChange,
   // COMP-AUDIT-18: Home
   agentErrors, onStopAgent, untriagedIdeas, cadenceAvailable, onJumpToGate, onNavigate, onOpenFleet, onOpenRoom,
-  // COMP-OVERVIEW-1: the Overview's "All rooms" opens the shell's sheet
-  onOpenAllRooms,
-  // COMP-OVERVIEW-1 (plan section 3): the shell slots the Overview's header carries (search, project, alerts, controls)
-  overviewShell,
   // COMP-AUDIT-17: view keys reachable by clicks (Settings default-view picker)
   reachableViewKeys,
   // COMP-COCKPIT-PROJECT-MODEL-1: the open project graph ({project, lane} | null) and the project model
@@ -297,9 +294,6 @@ function CockpitView({
     case 'day':
       // COMP-COCKPIT-RIBBON-TOP-1: the front page. Home moved one layer down (`dashboard`, "Project home").
       return <DayView onOpenFleet={onOpenFleet} onNavigate={onNavigate} active />;
-    case 'first':
-      // COMP-OVERVIEW-1: the Overview, the one home. `onOpenRoom` is the day-chart jump of the unfold's fourth layer.
-      return <FirstScreen onOpenRoom={onOpenRoom} onNavigate={onNavigate} onOpenRooms={onOpenAllRooms} shell={overviewShell} />;
     case 'dashboard':
       return (
         <div className="flex h-full min-h-0 flex-col overflow-auto">
@@ -522,8 +516,7 @@ function AppInner() {
     [opsAvail, stratumAvail, cadenceAvail, wikiTab.availability],
   );
 
-  // Sidebar / context panel visibility
-  const [sidebarOpen, setSidebarOpen] = useState(() => loadSidebarOpen(window.innerWidth < PHONE_BELOW_PX));
+  // Context panel visibility (the side panel is the frame's: RoomFrame.jsx useRoomPanel)
   const [contextOpen, setContextOpen] = useState(loadContextOpen);
 
   // COMP-UI-3: Context selection
@@ -533,12 +526,6 @@ function AppInner() {
   const [contextWidthPx, setContextWidthPx] = useState(() => {
     try { return parseInt(localStorage.getItem('compose:contextWidthPx'), 10) || 420; }
     catch { return 420; }
-  });
-
-  // Sidebar width in pixels (resizable)
-  const [sidebarWidthPx, setSidebarWidthPx] = useState(() => {
-    try { return parseInt(localStorage.getItem('compose:sidebarWidthPx'), 10) || 220; }
-    catch { return 220; }
   });
 
   // ── Vision store (absorbed from VisionTracker) ──────────────────────────
@@ -604,8 +591,8 @@ function AppInner() {
   const hadSessionView = useRef(navAtLoad.hadStored || viewFromQuery(window.location.search) !== null || hasRibbonHash(window.location.hash, parseRibbonHash));
   const [activeView, setActiveView] = useState(() => {
     // COMP-AUDIT-17: on load only what is known on load (every availability is `unknown`).
-    // Any valid view key is kept; a package-gated key is re-checked once its availability
-    // settles (the effect below). Fresh storage or an invalid key lands on Home.
+    // Any valid view key is kept, an optional tool's included: its room says whether it is being checked or unavailable.
+    // Fresh storage or an invalid key lands on Home.
     // COMP-COCKPIT-13: a `?view=<key>` deep link wins over the stored view (the popout check ran in App()).
     // COMP-COCKPIT-RIBBON-TOP-1 tiers: `?view=` > a valid `#ribbon.` hash opens Day > the tab's session view > settings
     // default (effect below) > DEFAULT_VIEW (`day`). The hash picks the view on load only; RIBBON-RANGE-1 alone owns it after.
@@ -621,27 +608,6 @@ function AppInner() {
   const handleContextResizePx = useCallback((px) => {
     setContextWidthPx(px);
     localStorage.setItem('compose:contextWidthPx', String(Math.round(px)));
-  }, []);
-
-  const sidebarDragging = useRef(false);
-  const handleSidebarDragStart = useCallback((e) => {
-    e.preventDefault();
-    sidebarDragging.current = true;
-    const onMove = (ev) => {
-      if (!sidebarDragging.current) return;
-      // Sidebar is on the left; subtract the 16px toggle button width
-      const newWidth = ev.clientX - 16;
-      const clamped = Math.max(160, Math.min(window.innerWidth * 0.4, newWidth));
-      setSidebarWidthPx(clamped);
-      localStorage.setItem('compose:sidebarWidthPx', String(Math.round(clamped)));
-    };
-    const onUp = () => {
-      sidebarDragging.current = false;
-      document.removeEventListener('mousemove', onMove);
-      document.removeEventListener('mouseup', onUp);
-    };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
   }, []);
 
   const [selectedTrack, setSelectedTrack] = useState(() =>
@@ -665,6 +631,19 @@ function AppInner() {
     });
   }, []);
 
+  const handleToggleVisibleTrack = useCallback((track, allTracks) => setVisibleTracks(prev => {
+    const next = new Set(prev ?? allTracks); // null shows every track, so the first press starts from all of them
+    if (next.has(track)) next.delete(track);
+    else next.add(track);
+    return next.size >= allTracks.length ? null : next;
+  }), []);
+  const clearItemFilters = useCallback(() => {
+    setSearchQuery('');
+    setSelectedPhase(null);
+    setSelectedTrack(null);
+    setVisibleTracks(null);
+  }, [setSelectedPhase]);
+
   const [paletteOpen, setPaletteOpen] = useState(false);
   const [allRoomsOpen, setAllRoomsOpen] = useState(false);
   const openAllRooms = useCallback(() => setAllRoomsOpen(true), []);
@@ -686,7 +665,6 @@ function AppInner() {
   // COMP-COCKPIT-5: preselected type for the create dialog (empty-state CTA → 'feature').
   const [createInitialType, setCreateInitialType] = useState('task');
   const [pairDeviceOpen, setPairDeviceOpen] = useState(false);
-  const phoneHeader = usePhoneLayout();
   const [launchOpen, setLaunchOpen] = useState(false);       // PARITY-2: launch popover
   const [newFeatureOpen, setNewFeatureOpen] = useState(false); // PARITY-9: New Feature dialog
 
@@ -716,7 +694,38 @@ function AppInner() {
     workspace: { id: composeWorkspace?.id, root: composeWorkspace?.root },
   }), [selectedItem, focusedFeature, projectFocus?.lane, projectFocus?.project, projectModel, composeWorkspace?.id, composeWorkspace?.root]);
 
+  // COMP-OVERVIEW-2: between the press and the new project's first records nothing of the old project is shown under the new
+  // name ({name, path, phase: asking | loading, failed} | null). A refusal brings the old project back as it was; a success
+  // remounts the rooms (switchEpoch). Only the newest switch may finish (switchToken).
+  const [switching, setSwitching] = useState(null);
+  const [switchEpoch, setSwitchEpoch] = useState(0);
+  const switchToken = useRef(0);
+  const clearProjectPlace = useCallback(() => {
+    setSelectedItemId(null);
+    setContextSelection((c) => (c?.type === 'design-doc' ? c : null)); // the Design room's own document panel stays
+    setSelectedPhase(null);
+    setSelectedTrack(null);
+    setVisibleTracks(null);
+    setHiddenGroups(new Set());
+    setSearchQuery('');
+    setFocusedSessionId(null);
+    setWikiDoc(null);
+    setUnitPanel(null);
+    const params = new URLSearchParams(window.location.search);
+    for (const name of ['unit', 'node', 'open', 'block']) params.delete(name);
+    const q = params.toString().replace(/%3A/gi, ':');
+    window.history.replaceState(window.history.state, '', window.location.pathname + (q ? '?' + q : '') + window.location.hash);
+  }, [setSelectedPhase]);
+
   const handleProjectSwitch = useCallback(async (newPath) => {
+    const token = ++switchToken.current;
+    const refuse = (why) => {
+      if (token !== switchToken.current) return false; // a newer switch is under way and speaks for itself
+      setSwitching(null);
+      setSwitchNotice({ name: newPath, why, at: Date.now() });
+      return false;
+    };
+    setSwitching({ name: projectNameOf(newPath), path: newPath, phase: 'asking', failed: null });
     try {
       const r = await wsFetch('/api/project/switch', {
         method: 'POST',
@@ -726,15 +735,17 @@ function AppInner() {
       const data = await r.json();
       if (!data.ok) {
         console.warn('[compose] project switch refused by the server');
-        setSwitchNotice({ name: newPath, why: 'refused by the server' + (data.error ? ': ' + String(data.error).slice(0, 200) : ''), at: Date.now() });
-        return false;
+        return refuse('refused by the server' + (data.error ? ': ' + String(data.error).slice(0, 200) : ''));
       }
+      if (token !== switchToken.current) return true;
       setSwitchNotice(null);
+      clearProjectPlace();
       // Refresh cached workspace id BEFORE setting projectRoot — the latter
       // triggers a remount of views keyed by projectRoot (e.g., DesignView),
       // and their mount effects fire wsFetch immediately. Updating the cache
       // first guarantees those fetches carry the new X-Compose-Workspace-Id.
       await refreshWorkspace();
+      if (token !== switchToken.current) return true;
       // Clear the global Ideabox state and fetch for the new workspace before
       // the root flips. The reset discards in-flight responses from the old one.
       useIdeaboxStore.getState().resetForProject();
@@ -744,13 +755,33 @@ function AppInner() {
       setProjectName(data.name);
       setProjectRoot(data.targetRoot);
       // Vision store will get new state via WebSocket broadcast
+      setSwitching((at) => at && { ...at, name: data.name || at.name, phase: 'loading' });
       return true;
     } catch (error) {
       console.warn(`[compose] project switch failed: ${error?.name ?? 'error'}`);
-      setSwitchNotice({ name: newPath, why: 'the request failed (' + (error?.name ?? 'error') + ')', at: Date.now() });
-      return false;
+      return refuse('the request failed (' + (error?.name ?? 'error') + ')');
     }
-  }, [refreshWorkspace]);
+  }, [refreshWorkspace, clearProjectPlace]);
+
+  // The switch is over when the workspace answers and the loaded records are its own (the store names whose they are).
+  const recordsOf = useRef(null);
+  if (snapshotWorkspace) recordsOf.current = snapshotWorkspace;
+  const switchPhase = switching && !switching.failed ? switching.phase : null;
+  useEffect(() => {
+    if (switchPhase !== 'loading') return undefined;
+    const fail = (why) => setSwitching((at) => at && { ...at, failed: why });
+    if (workspaceError) {
+      fail('Its workspace could not be read: ' + (workspaceError.message || workspaceError) + '.');
+      return undefined;
+    }
+    if (!recordsOf.current || recordsOf.current === composeWorkspace?.id) {
+      setSwitching(null);
+      setSwitchEpoch((n) => n + 1);
+      return undefined;
+    }
+    const timer = setTimeout(() => fail('Its records did not arrive within ' + SWITCH_WAIT_MS / 1000 + ' seconds.'), SWITCH_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [switchPhase, workspaceError, composeWorkspace?.id, snapshotWorkspace]);
 
   // COMP-COCKPIT-FLEET-PROJECTS-2: a PROJECTS row in a project room. A lane with a Compose project switches the
   // cockpit to it through the one switch above (a no-op when it is already the project); one without shows the
@@ -795,9 +826,9 @@ function AppInner() {
   // ignored while typing, over a dialog or the palette, and when another handler already took it.
   useEffect(() => {
     const onEsc = (e) => {
-      if (e.key !== 'Escape' || e.defaultPrevented) return;
+      if (e.key !== 'Escape' || e.defaultPrevented || menuOpen()) return; // an open menu takes its own Escape first
       const t = e.target;
-      if (t instanceof Element && t.closest('input, textarea, select, [contenteditable="true"], [role="dialog"], [role="menu"], [aria-expanded="true"]')) return;
+      if (t instanceof Element && t.closest('input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="dialog"], [role="menu"], [aria-expanded="true"]')) return;
       if (document.querySelector('[role="dialog"]')) return;
       const target = escapeTarget(activeView);
       if (target) handleViewChange(target);
@@ -805,6 +836,7 @@ function AppInner() {
     window.addEventListener('keydown', onEsc);
     return () => window.removeEventListener('keydown', onEsc);
   }, [activeView, handleViewChange]);
+  useMenuManners();
 
   // ── Layout persistence ───────────────────────────────────────────────────
   const viewAtMount = useRef(activeView);
@@ -854,23 +886,22 @@ function AppInner() {
     if (defaultViewApplied.current || hadSessionView.current) return;
     if (settings?.ui?.defaultView) {
       // COMP-AUDIT-17: applied only if reachable by clicks in the visible tabs and not known-absent; else Home.
-      const { view, fellBackFrom } = resolveDefaultView(settings.ui.defaultView, VIEW_KEYS, availability);
+      const { view, fellBackFrom } = resolveDefaultView(settings.ui.defaultView, VIEW_KEYS);
       if (fellBackFrom) console.warn(`[compose] default view "${fellBackFrom}" is not reachable; showing Day`);
       handleViewChange(view);
       defaultViewApplied.current = true;
     }
   }, [settings]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ── COMP-AUDIT-17: re-check a package-gated view once its availability settles ──
-  // Never "View not found": a key whose check came back `no` (or that is not a
-  // view key at all) falls back to Home with one WARNING naming it.
+  // ── A key that is not a view falls back to Home with one WARNING naming it. An optional tool keeps its own room and says
+  // there whether it is being checked or unavailable (COMP-OVERVIEW-2, ToolGate): never another room in its place. ──
   useEffect(() => {
-    const { view, fellBackFrom } = resolveStoredView(activeView, availability);
+    const { view, fellBackFrom } = resolveStoredView(activeView);
     if (fellBackFrom && view !== activeView) {
-      console.warn(`[compose] view "${fellBackFrom}" is not available; showing Day`);
+      console.warn('[compose] "' + fellBackFrom + '" is not a view; showing Home');
       handleViewChange(view);
     }
-  }, [activeView, availability, handleViewChange]);
+  }, [activeView, handleViewChange]);
 
   // ── Keyboard shortcuts ──────────────────────────────────────────────────
   useEffect(() => {
@@ -1169,12 +1200,10 @@ function AppInner() {
     localStorage.setItem(FONT_SIZE_KEY, DEFAULT_FONT_SIZE);
   }, []);
 
-  const toggleSidebar = useCallback(() => {
-    setSidebarOpen(v => {
-      saveSidebarOpen(!v);
-      return !v;
-    });
-  }, []);
+  const clearSelection = useCallback(() => {
+    setSelectedItemId(null);
+    onContextSelect(null);
+  }, [onContextSelect]);
 
   const toggleContext = useCallback(() => {
     setContextOpen(v => {
@@ -1297,12 +1326,14 @@ function AppInner() {
     setWikiDoc(typeof path === 'string' && path ? { path, ledgerCitation: options?.ledgerCitation === true } : null);
     handleViewChange('wiki');
   }, [handleViewChange, canNavigate]);
-  // COMP-UI-LINKS-4: a doc asked for while the Wiki was still being checked, abandoned because the check came back `no` (the view
-  // fell back to Day), says so once before it is dropped. Leaving the Wiki any other way drops it silently.
+  // COMP-UI-LINKS-4: a doc asked for while the Wiki was still being checked, when the check comes back `no`, says so once before
+  // it is dropped (COMP-OVERVIEW-2: the room stays and says the Wiki is unavailable). Leaving the Wiki drops it silently.
   useEffect(() => {
-    if (activeView === 'wiki') return;
-    if (wikiDoc?.path && wikiTab.availability === 'no') notify(wikiUnavailableMessage(wikiDoc.path), 'warn');
-    if (wikiDoc) setWikiDoc(null);
+    if (!wikiDoc) return;
+    const refused = activeView === 'wiki' && wikiTab.availability === 'no';
+    if (activeView === 'wiki' && !refused) return;
+    if (refused && wikiDoc.path) notify(wikiUnavailableMessage(wikiDoc.path), 'warn');
+    setWikiDoc(null);
   }, [activeView, wikiDoc, wikiTab.availability]);
 
   // COMP-UI-LINKS-1: a cross-room jump (Fleet → a Cadence unit, a room → a Fleet session, a Stratum run → its step). The focus is
@@ -1430,47 +1461,95 @@ function AppInner() {
     if (contextSelection?.external && !(activeView === 'graph' && projectFocus?.project)) setContextSelection(null);
   }, [activeView, projectFocus?.project, contextSelection?.external]);
 
-  // COMP-OVERVIEW-1 (plan section 3): on the Overview there is one shell. The cockpit header, its sub-rows and the
-  // left sidebar step aside; the Overview's own header carries the project switch, the one search (this palette), the
-  // alerts and the Launch / New / Display controls, and its rail carries All rooms and Day.
+  // COMP-OVERVIEW-2: one shell everywhere. The Overview draws its own rail and header; every other view gets the same ones from
+  // RoomFrame, with these slots: the project switch, the one search (the palette), status, alerts and More controls.
   const onFirst = activeView === 'first';
-  // fix r2 (Astra Q4): the Overview header folds the expert actions into More controls (`collapsed`); a room keeps its
-  // inline cluster, which already folds into one menu on a phone.
-  const headerControlsFor = (collapsed) => (
-    <HeaderControls
-      collapsed={collapsed}
-      connected={connected}
-      activeBuild={activeBuild}
-      launchOpen={launchOpen}
-      onLaunchOpenChange={setLaunchOpen}
-      onNewFeature={() => setNewFeatureOpen(true)}
-      onNewItem={() => setCreateOpen(true)}
-      display={{
-        isDark,
-        onToggleTheme: toggleTheme,
-        fontSize,
-        minFontSize: MIN_FONT_SIZE,
-        maxFontSize: MAX_FONT_SIZE,
-        defaultFontSize: DEFAULT_FONT_SIZE,
-        onChangeFont: changeFontSize,
-        onResetFont: resetFontSize,
-        onPairDevice: () => setPairDeviceOpen(true),
-      }}
-    />
-  );
+  const showFirst = onFirst && !switching;
+  // The Overview stays mounted, hidden, once it has been shown: Back or Esc returns to the page, filter and drawer left there.
+  const overviewSeen = useRef(false);
+  overviewSeen.current ||= showFirst;
   const overviewShell = {
     onSearch: () => setPaletteOpen((v) => !v),
-    project: <ProjectSwitchPopover brand={false} projectName={projectName} projectRoot={projectRoot} onSwitch={handleProjectSwitch} />,
+    project: <ProjectSwitchPopover brand={false} projectName={switching?.name ?? projectName} projectRoot={projectRoot} onSwitch={handleProjectSwitch} />,
     // fix r2 (Astra Q4): agent and fleet detail behind one labelled Status control; the alert chip is drawn on every
     // Overview page but home, where Attention's one count opens the same tray (`alertsTray`, no chip)
-    status: <StatusControl />,
-    alerts: <NotifyChip onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={false} />,
+    // while a switch is loading, status and alerts still describe the old project, so they are not drawn
+    status: switching ? null : <StatusControl />,
+    alerts: switching || allRoomsOpen ? null : <NotifyChip onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={activeView === 'day'} />,
     alertsTray: <NotifyChip chipless onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={false} />,
-    controls: headerControlsFor(true),
+    controls: (
+      <HeaderControls
+        collapsed
+        connected={connected}
+        activeBuild={activeBuild}
+        launchOpen={launchOpen}
+        onLaunchOpenChange={setLaunchOpen}
+        onNewFeature={() => setNewFeatureOpen(true)}
+        onNewItem={() => setCreateOpen(true)}
+        display={{
+          isDark,
+          onToggleTheme: toggleTheme,
+          fontSize,
+          minFontSize: MIN_FONT_SIZE,
+          maxFontSize: MAX_FONT_SIZE,
+          defaultFontSize: DEFAULT_FONT_SIZE,
+          onChangeFont: changeFontSize,
+          onResetFont: resetFontSize,
+          onPairDevice: () => setPairDeviceOpen(true),
+        }}
+      />
+    ),
     // fix r2: a refused or failed project switch is said on the Overview itself, not only in the hidden sidebar
     switchRefused: switchNotice,
     onDismissSwitch: () => setSwitchNotice(null),
   };
+  const openOverviewPage = (page) => { requestOverviewPage(page); handleViewChange('first'); };
+
+  // The side panel's sections: what the old left sidebar held, each behind its own named control.
+  const itemTracks = [...new Set(items.map((i) => itemTrack(i) || i.type || 'other'))].sort(); // the Graph's own rule
+  const itemFilters = [searchQuery, selectedPhase, selectedTrack, visibleTracks].filter(Boolean).length;
+  const panelTabs = switching ? [] : [
+    {
+      key: 'projects', label: 'Projects', node: (
+        <FleetProjectsSection
+          mode={projectsMode} projectRoot={projectRoot} noProjectLane={noProjectLane} onSelectProject={handleSelectProject}
+          switchRefused={switchRefused} onViewChange={handleViewChange}
+        />
+      ),
+    },
+    {
+      key: 'items', label: 'Items', first: activeView !== 'design', count: itemFilters, countTitle: 'Filters on', node: (
+        <ItemsPanel
+          query={searchQuery} onQuery={setSearchQuery} phase={selectedPhase} onPhase={setSelectedPhase}
+          track={selectedTrack} onTrack={setSelectedTrack} tracks={itemTracks} visibleTracks={visibleTracks}
+          onToggleTrack={handleToggleVisibleTrack} untriaged={untriagedIdeas} onIdeas={() => handleViewChange('ideabox')}
+          active={itemFilters} onClear={clearItemFilters}
+        />
+      ),
+    },
+    {
+      key: 'agents', label: 'Agents', node: (
+        <>
+          {!connected && <p className="text-[11px] text-destructive">disconnected</p>}
+          <AgentPanel
+            agentActivity={agentActivity} agentErrors={agentErrors} sessionState={sessionState} onSelectItem={handleSelect}
+            onStopAgent={handleStopAgent} spawnedAgents={spawnedAgents} agentRelays={agentRelays}
+          />
+        </>
+      ),
+    },
+  ];
+  if (activeView === 'design' && !switching) {
+    panelTabs.unshift({
+      key: 'decisions', label: 'Decisions', first: true, node: (
+        <DesignSidebar
+          decisions={designDecisions} sessionComplete={designStatus === 'complete'} widthPx="100%"
+          onReviseDecision={(i) => useDesignStore.getState().reviseDecision(i)}
+        />
+      ),
+    });
+  }
+  const tool = toolState(activeView, availability);
 
   // ── Render ──────────────────────────────────────────────────────────────
   return (
@@ -1484,71 +1563,8 @@ function AppInner() {
         {/* HEADER                                                            */}
         {/* ================================================================ */}
         <PanelErrorBoundary zone="header">
-        {!onFirst && (
-        <header
-          className="h-9 flex items-center px-3 gap-3 shrink-0 justify-between"
-          style={{ borderBottom: '1px solid hsl(var(--border))' }}
-        >
-          {/* Logo (the project selector lives in the Projects sub-row) */}
-          <span className="text-xs font-semibold tracking-widest uppercase text-blue-600 dark:text-accent shrink-0">
-            Compose
-          </span>
-
-          {activeView !== 'first' && (
-            <button type="button" data-testid="back-to-overview" title="Back to the first screen (Esc)" className="shrink-0 rounded px-2 py-0.5 text-[12px] text-muted-foreground hover:bg-muted hover:text-foreground" onClick={() => handleViewChange('first')}>← Overview</button>
-          )}
-          {/* View tabs — centred in the header */}
-          {activeView !== 'first' && (
-          <div className={`flex-1 min-w-0 h-full flex items-center${phoneHeader ? ' overflow-x-auto overflow-y-hidden' : ''}`} data-testid="header-tabs">
-            <ViewTabs
-              activeView={activeView}
-              availability={availability}
-              onViewChange={handleViewChange}
-              lastByRoom={lastByRoom.current}
-              focusedFeature={focusedFeature}
-              onClearFocus={() => dispatchFocus({ type: 'clear' })}
-              onOpenPalette={() => setPaletteOpen(v => !v)}
-              colleague={{
-                installed: mayaStatus?.enabled === true,
-                open: colleagueOpen,
-                onToggle: () => setColleagueOpen(v => !v),
-              }}
-            />
-          </div>
-          )}
-
-          {/* Controls: the inline cluster, or one ⋯ menu on a phone (COMP-COCKPIT-PHONE-HEADER-1) */}
-          {headerControlsFor(false)}
-        </header>
-        )}
-        {/* COMP-COCKPIT-WHAT-LINE-1: the counters chip and the agent pill sit in their own thin row under the tabs. With every
-            word showing (no `2xl:inline` drop) they need ~500 px, and the tab row has ~220 px left beside its controls at 1440
-            (measured 2026-10-31: in the same row the pill painted over REVIEW, FLEET, LIBRARY and the ⌘K hint). */}
-        {activeView !== 'first' && (
-        <div
-          data-testid="header-status-strip"
-          className="h-6 flex items-center justify-end gap-4 px-3 shrink-0"
-          style={{ borderBottom: '1px solid hsl(var(--border))' }}
-        >
-          {/* COMP-UI-DROP-FIRST-1 item 1: the "Compose: N items" counters are gone (Compose's own roadmap, a count the Roadmap filters show). */}
-          <AgentStatusPill />
-          <NotifyChip onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={activeView === 'day'} />
-        </div>
-        )}
         <SecurityBanner onOpenFleet={handleOpenFleet} />
         </PanelErrorBoundary>
-        {!onFirst && (<>
-        <RoomBreadcrumb activeView={activeView} availability={availability} projectName={projectName} lastByRoom={lastByRoom.current} onViewChange={handleViewChange} />
-        <ProjectSubTabs
-          activeView={activeView}
-          availability={availability}
-          lastByRoom={lastByRoom.current}
-          onViewChange={handleViewChange}
-          selector={<ProjectSwitchPopover brand={false} projectName={projectName} projectRoot={projectRoot} onSwitch={handleProjectSwitch} />}
-        />
-        <ViewSubTabs activeView={activeView} availability={availability} onViewChange={handleViewChange} />
-        </>)}
-
         {/* ================================================================ */}
         {/* WORKSPACE                                                         */}
         {/* ================================================================ */}
@@ -1557,104 +1573,45 @@ function AppInner() {
           {/* Normal horizontal layout — hidden when agent bar maximized */}
             <div className="flex-1 min-h-0 flex overflow-hidden">
 
-              {/* Sidebar toggle + AttentionQueueSidebar (not on the Overview, whose rail is the one navigation) */}
-              {!onFirst && (
-              <PanelErrorBoundary zone="sidebar">
-              <div className="flex h-full shrink-0" style={{ borderRight: '1px solid hsl(var(--border))' }}>
-                <button
-                  className="w-4 h-full flex items-center justify-center text-[10px] text-muted-foreground hover:text-foreground transition-colors select-none"
-                  onClick={toggleSidebar}
-                  title={sidebarOpen ? 'Collapse sidebar' : 'Expand sidebar'}
-                  aria-expanded={sidebarOpen}
-                  aria-label="Toggle sidebar"
-                  style={{ background: 'hsl(var(--muted) / 0.3)' }}
-                >
-                  {sidebarOpen ? '\u2039' : '\u203A'}
-                </button>
-                {sidebarOpen && (
-                  <div
-                    className="w-1 cursor-col-resize hover:bg-accent/30 active:bg-accent/50 transition-colors flex-shrink-0 order-last"
-                    onMouseDown={handleSidebarDragStart}
-                  />
+              <RoomFrame
+                framed={!showFirst} mode={isDark ? 'dark' : 'light'} activeView={activeView} availability={availability}
+                shell={overviewShell} onPage={openOverviewPage} onNavigate={handleViewChange} onOpenRooms={openAllRooms} tabs={panelTabs}
+                focus={focusedFeature && !switching ? { code: focusedFeature, onClear: () => dispatchFocus({ type: 'clear' }) } : null}
+                selected={selectedItem && !switching ? { label: itemFeatureCode(selectedItem) ?? selectedItem.title, onClear: clearSelection } : null}
+                colleague={{ installed: mayaStatus?.enabled === true, open: colleagueOpen, onToggle: () => setColleagueOpen(v => !v) }}
+                workspace={composeWorkspace?.id ?? null}
+                notice={switchNotice && (
+                  <p className="room-notice" role="alert" data-testid="switch-refused">
+                    Project not switched: {switchNotice.why}. Still showing {projectName}.
+                    <button type="button" onClick={() => setSwitchNotice(null)}>Dismiss</button>
+                  </p>
                 )}
-                {sidebarOpen && (
-                  activeView === 'design'
-                    ? <DesignSidebar
-                        decisions={designDecisions}
-                        sessionComplete={designStatus === 'complete'}
-                        onReviseDecision={(i) => useDesignStore.getState().reviseDecision(i)}
-                        widthPx={sidebarWidthPx}
-                        projects={(
-                          <FleetProjectsSection
-                            mode={projectsMode}
-                            projectRoot={projectRoot}
-                            noProjectLane={noProjectLane}
-                            onSelectProject={handleSelectProject}
-                            switchRefused={switchRefused}
-                            onViewChange={handleViewChange}
-                          />
-                        )}
-                      />
-                    : <AttentionQueueSidebar
-                        storageScope={projectRoot}
-                        items={items}
-                        gates={gates}
-                        onViewChange={handleViewChange}
-                        selectedPhase={selectedPhase}
-                        onPhaseSelect={setSelectedPhase}
-                        selectedTrack={selectedTrack}
-                        onTrackSelect={setSelectedTrack}
-                        visibleTracks={visibleTracks}
-                        onToggleVisibleTrack={(track, allTracks) => setVisibleTracks(prev => {
-                          // First toggle: init from all tracks, then remove the unchecked one
-                          if (!prev) {
-                            const next = new Set(allTracks);
-                            next.delete(track);
-                            return next;
-                          }
-                          const next = new Set(prev);
-                          if (next.has(track)) next.delete(track);
-                          else next.add(track);
-                          // If all are checked again, go back to null (show all)
-                          if (allTracks && next.size >= allTracks.length) return null;
-                          return next;
-                        })}
-                        onShowAllTracks={() => setVisibleTracks(null)}
-                        searchQuery={searchQuery}
-                        onSearchChange={setSearchQuery}
-                        connected={connected}
-                        agentActivity={agentActivity}
-                        agentErrors={agentErrors}
-                        spawnedAgents={spawnedAgents}
-                        agentRelays={agentRelays}
-                        sessionState={sessionState}
-                        onSelectItem={handleSelect}
-                        onStopAgent={handleStopAgent}
-                        widthPx={sidebarWidthPx}
-                        projectsMode={projectsMode}
-                        projectRoot={projectRoot}
-                        noProjectLane={noProjectLane}
-                        onSelectProject={handleSelectProject}
-                        switchRefused={switchRefused}
-                      />
-                )}
-              </div>
-              </PanelErrorBoundary>
-              )}
-
+              >
               {/* Main content area */}
               <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">
                 {/* Wave 6 region ① — Status Band (32px sticky) */}
-                <StatusBand
+                {!switching && <StatusBand
                   featureCode={activeFeatureCode}
                   source={featureCtx.source}
                   snapshot={activeFeatureCode ? (statusSnapshots?.[activeFeatureCode] ?? null) : null}
-                />
+                />}
                 {/* COMP-UI-DROP-FIRST-1 item 3 (audit #27): the decision timeline strip is gone; it was never given events, so it never drew. */}
                 <div className="relative flex-1 min-h-0 flex flex-col">
-                  {!onFirst && <RoomPaneSwitcher activeView={activeView} availability={availability} onViewChange={handleViewChange} />}
+                  {switching && <SwitchScreen name={switching.name} failed={switching.failed} onRetry={() => handleProjectSwitch(switching.path)} />}
+                  {overviewSeen.current && (
+                    <Activity mode={showFirst ? 'visible' : 'hidden'}>
+                      <PanelErrorBoundary zone="overview">
+                        {/* COMP-OVERVIEW-1: the one home. `onOpenRoom` is the day-chart jump of the unfold's fourth layer. */}
+                        <FirstScreen onOpenRoom={openRoom} onNavigate={handleViewChange} onOpenRooms={openAllRooms} shell={showFirst ? overviewShell : null} hidden={!showFirst} />
+                      </PanelErrorBoundary>
+                    </Activity>
+                  )}
+                  {!onFirst && (
+                  <Activity key={switchEpoch} mode={switching ? 'hidden' : 'visible'}>
                   <PanelErrorBoundary>
-                    {projectsMode === 'project' && noProjectLane ? <NoComposeProject lane={noProjectLane} /> : (
+                    {projectsMode === 'project' && noProjectLane ? <NoComposeProject lane={noProjectLane} /> : tool !== 'yes' ? (
+                      <ToolGate view={activeView} state={tool} onRetry={() => window.location.reload()} onBack={() => handleViewChange('first')} />
+                    ) : (
                     <CockpitView
                       activeView={activeView}
                       items={items}
@@ -1718,8 +1675,6 @@ function AppInner() {
                       onNavigate={handleViewChange}
                       onOpenFleet={handleOpenFleet}
                       onOpenRoom={openRoom}
-                      onOpenAllRooms={openAllRooms}
-                      overviewShell={overviewShell}
                       reachableViewKeys={reachableViews(VIEW_KEYS, availability)}
                       projectFocus={projectFocus}
                       projectModel={projectModel}
@@ -1728,7 +1683,9 @@ function AppInner() {
                     />
                     )}
                   </PanelErrorBoundary>
-                  {unitPanel && !(activeView === 'day' && dayHeldUnit === unitPanel) && (
+                  </Activity>
+                  )}
+                  {unitPanel && !switching && !(activeView === 'day' && dayHeldUnit === unitPanel) && (
                     <PanelErrorBoundary key={unitPanel}>
                       <UnitRecordPanel id={unitPanel} onClose={closeUnit} boardNeedsLane
                         onOpenBoard={canNavigate('unit', unitPanel) ? ({ id, lane }) => openRoom('cadence', { kind: 'unit', id, lane }) : null}
@@ -1742,7 +1699,7 @@ function AppInner() {
                   item" column never shows (at 390 px it covered the whole Day page). */}
               <PanelErrorBoundary>
                 <ContextPanel
-                  isOpen={contextOpen && Boolean(contextSelection)}
+                  isOpen={contextOpen && Boolean(contextSelection) && !switching}
                   onToggle={toggleContext}
                   widthPx={contextWidthPx}
                   onResizePx={handleContextResizePx}
@@ -1787,7 +1744,7 @@ function AppInner() {
               </PanelErrorBoundary>
 
               {/* Open Loops Panel — COMP-OBS-LOOPS region ④ */}
-              {activeFeatureCode && (
+              {activeFeatureCode && !switching && (
                 <PanelErrorBoundary zone="open loops panel">
                   <OpenLoopsPanel
                     featureCode={activeFeatureCode}
@@ -1797,13 +1754,14 @@ function AppInner() {
                   />
                 </PanelErrorBoundary>
               )}
+              </RoomFrame>
             </div>
 
           {/* ============================================================== */}
           {/* OPS STRIP (COMP-UX-1d)                                           */}
           {/* ============================================================== */}
           <PanelErrorBoundary zone="ops strip">
-          <OpsStrip activeView={activeView} onSelectFeature={handleOpsSelectFeature} onOpenFleet={handleOpenFleet} onOpenHome={() => handleViewChange('dashboard')} />
+          {!switching && <OpsStrip activeView={activeView} onSelectFeature={handleOpsSelectFeature} onOpenFleet={handleOpenFleet} onOpenHome={() => handleViewChange('dashboard')} />}
           </PanelErrorBoundary>
 
           {/* COMP-UI-DROP-FIRST-1 item 3 (audit #30): the agent bar ("Message Claude...") is gone; it sat idle (no Compose-run sessions). */}
@@ -1846,8 +1804,7 @@ function AppInner() {
             setPaletteOpen(false);
             if (!tab) { setAllRoomsOpen(true); return; }
             // COMP-OVERVIEW-1: an Overview page; taken by the Overview now if it is showing, else when it mounts
-            requestOverviewPage(tab);
-            handleViewChange('first');
+            openOverviewPage(tab);
           }}
         />
         <AllRooms
