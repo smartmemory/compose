@@ -1,10 +1,10 @@
 {
   "code": "COMP-ROOM-BUILD",
-  "description": "Design, Pipeline, editor and build history. Explain template availability, show the active step, failure and recovery. Each room starts with a connected walkthrough and information/action inventory, then desktop and phone prototypes, peer review and an agreed brief before implementation. Preserve existing tools and links. Validate empty, unavailable and populated states. Priority not set by the owner (Astra recommendation). Came from COMP-OVERVIEW-2.",
+  "description": "Prepare a launch from planned work, choose or adapt a workflow, inspect steps and cost, and recover from failure without repeating completed work.",
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-15",
+  "updated": "2026-12-16",
   "position": 6,
   "tags": [
     "cockpit",

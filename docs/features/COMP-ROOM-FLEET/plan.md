@@ -1,0 +1,24 @@
+# COMP-ROOM-FLEET · Fleet operations and resource use
+
+**Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md)
+
+Connect live lanes, sessions, jobs, ready work, usage and health. Preserve unit selection across visual views and explain unknown capacity.
+
+**Study reference** · `fleet/index.html#live` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+
+**Inventory** · 022, 028, 076, 077, 078, 079, 080, 081, 094, 103
+
+**Inspect first** · `src/components/cockpit/OpsView.jsx` (existing), `src/components/usage/UsageView.jsx` (existing)
+
+## Acceptance criteria
+
+- [ ] Read the lane timeline, select a wait and open the full lane, job, agent, session and related feature. Keep the same unit selected when moving between the graph and the record. Preserve access to builder reports and lane notices.
+- [ ] Reconcile the owner queue, sessions, open jobs, ready units and occupied seats at one timestamp. Show why a ready item may still need a resource. Inspect eligibility before a controlled dispatch. Cancel must leave the queue untouched.
+- [ ] Compare hourly spend and dispatched usage with provider allowances. Label units, project filters, time zones, five-hour and seven-day windows, remaining amounts and sample times. Never add unlike quantities.
+- [ ] Exercise a stale seat, an exhausted allowance, an unavailable provider and a healthy connection. Follow the warning, refresh the affected reading and keep independent lanes usable. A missing reading cannot advertise a free seat.
+
+## Open checks from the study
+
+- [ ] 022 · Live check · Explain a lane’s wait. The chain shows causes. Historical wait time is incomplete.
+- [ ] 078 · UX review · Check fleet operations. Sessions, reporting and queue are separate views. Ready-unit dispatch remains open.
+- [ ] 094 · Live check · Check connection and health. Example health, no live connection.

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+### Compose UX planning
+
+- Updated the shared navigation and ten room records. Added planned UX work for Learning, conversation, Stratum, Cadence, Wiki, mobile and separate windows.
+- Linked the [design and acceptance plans](docs/features/COMP-ROOM-ACCEPTANCE/design.md) to [117 existing flows](docs/features/COMP-ROOM-ACCEPTANCE/flows.md). The register distinguishes interactive examples, outstanding design questions and live checks. This filing changes no product behavior.
+
+
 ### ROADMAP-MIGRATE-1: `compose roadmap file` files under a real phase
 
 - **A filed entry no longer takes the last heading's phase by accident.** It was appended at the end of ROADMAP.md and recorded the last `## ` heading that is not an entry id, which on the SmartMemory roadmap is a history note. New `--phase "<## heading>"` files at the end of that phase (an unknown phase, an entry id or a heading used twice is refused). Without it the entry goes under `## Unsorted / filed`, created once at the end of the file.

@@ -1,0 +1,18 @@
+# COMP-ROOM-IDEAS · Research and ideas before planning
+
+**Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md)
+
+Capture evidence and ideas, compare alternatives, discuss and triage them, then follow promotion into a plan without losing the original source.
+
+**Study reference** · `research/index.html#analytics` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+
+**Inventory** · 032, 033, 034, 036, 037, 038
+
+**Inspect first** · `src/components/vision/IdeaboxView.jsx` (existing)
+
+## Acceptance criteria
+
+- [ ] Capture an observation with or without a project. Open the source and discussion, compare related ideas and review value against effort. Keep the existing inbox, filters and lifecycle actions available.
+- [ ] Trace an idea from research into a proposed plan and back. Preview the destination, confirm once and retain the source link. Cancel must keep the idea and discussion intact.
+- [ ] Compare the number of ideas considered, deferred and promoted with the underlying records. Explain the denominator, empty state and duplicate handling. Check that a phone capture can be found on desktop.
+- [ ] Keep research upstream of Product Planning. The current brief covers this experience and the existing idea tools. A separate research service remains a future choice.

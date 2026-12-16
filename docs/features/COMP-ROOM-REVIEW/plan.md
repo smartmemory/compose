@@ -1,0 +1,18 @@
+# COMP-ROOM-REVIEW · Validation, QA and owner decisions
+
+**Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md)
+
+Show evidence and impact with each request. Keep pending work, validation results and decision history distinct across entry points.
+
+**Study reference** · `delivery/index.html?decisions=1#history` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+
+**Inventory** · 030, 061, 062, 063, 093
+
+**Inspect first** · `src/components/vision/DashboardView.jsx` (existing), `src/components/vision/ValidateView.jsx` (existing), `src/components/cockpit/DecisionsPane.jsx` (existing)
+
+## Acceptance criteria
+
+- [ ] Open the same pending gate from the project, Monitor, Delivery and an alert. Show the requested decision, reason, supporting evidence, affected work and remaining uncertainty in place.
+- [ ] Inspect validation, QA and the affected test scope. Follow a failing check to its source. Mark stale, skipped, unavailable and unrun checks distinctly from successful results.
+- [ ] Compare proposed changes with the original. Exercise clarification, revision, refusal and cancel when those options exist. Preserve the existing permission and packaged approval paths. Only an explicit authorized answer may resolve the gate.
+- [ ] Reopen a resolved request and inspect who answered, when and against which revision. Test a stale request and repeated submission. Reconcile the result across entry points without a second answer.

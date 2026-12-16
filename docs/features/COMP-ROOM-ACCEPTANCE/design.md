@@ -1,0 +1,67 @@
+# Compose UX replacement
+
+**Related documents** · [Roadmap](../../../ROADMAP.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md) · [All 117 flows](flows.md) · [Acceptance plan](plan.md) · [Feature record](feature.json)
+
+## Product direction agreed on 16 December 2026
+
+Compose is the umbrella. Forge names the suite. Monitor opens at the existing home address unless a saved link or explicit preference chooses another start. The owner chose replacement and a simpler first view while retaining visual tools, actions, data, history and approvals. There is no trial gate or competing start page.
+
+The order of work starts with Research and ideas, then Product Planning and Delivery. Learning brings observations and proposed improvements back to the relevant work. A person monitoring existing work can jump directly to a decision, blocker or resource constraint. Projects supplies scope throughout. Fleet explains capacity and execution. A workflow may use different stages or tools.
+
+| Starting question | First view | Follow the evidence |
+| --- | --- | --- |
+| What needs me now? | Monitor | Choose a count, select an effort, inspect the step and open the decision. |
+| Can this work proceed in parallel? | Product Planning | Compare initiatives, follow the limiting dependency and check eligibility against Fleet. |
+| Why did this handoff stop? | Delivery | Inspect the run step, follow the unit through Cadence and read the source in Wiki. |
+| Did a change help? | Learning | Follow rework to guidance, compare outcomes and review the next trial or product idea. |
+
+## Navigation and visual behavior
+
+Keep charts and the records behind them together. Start with summaries that reveal the relevant work. Retain Flow, Skyline, Board, the process flow and trend cards, roadmap topology, path rows and document graphs. Explain counts, filters, time windows, sources and unavailable data at the point of use. Keyboard and nonvisual access must reach the same evidence and actions.
+
+Use hierarchy and focused subgraphs for large projects. Preserve a parent map when opening a child, show cross-repository links in context and keep a list alternative. Returning from an inspector restores selection, filters, layout, camera, scroll and keyboard focus in the same workspace. A workspace change clears private state from view.
+
+Follow the existing standalone and embedded decisions D-0018 and D-0019 in the roadmap’s COMP-SUBAPP section. Place actions where the task occurs. Identify the source app and offer a direct way to open it. Product shortcuts in the study illustrate access and do not mandate another row of product tabs. Preserve the existing host, workspace, attention and context work under COMP-SUBAPP. The new briefs cover UX and validation. They do not duplicate the host implementation or authorize changes in sibling repositories.
+
+| Tool | In Compose | Independent purpose |
+| --- | --- | --- |
+| Stratum | Choose, edit and inspect a workflow in Delivery. Review a gate through the existing owner route. | Define and inspect arbitrary workflows, including research and scheduling. |
+| Cadence | Trace planning chains, delivery handoffs and Fleet activity. Keep schedule and limit editing accessible. | Monitor queues and handoffs across independent teams or execution sources. |
+| Wiki | Find source material from any activity, open documents in context and reach the whole library. | Browse and connect all documents, ideas and decisions without requiring a feature or project. |
+
+New modules should provide an entry, an object to open when known, availability and access states, a return path and an appropriate level of conversation. Keep the user in control of any consequential action. Meeting and Maya project integration, a separate research service, Ensemble CRM and common OKF library work remain future or separate scope.
+
+## How to use the plans
+
+The shared shell builds on COMP-OVERVIEW-1. Nine existing room records and seven additional UX records depend on COMP-OVERVIEW-2 for integrated acceptance. Independent tool studies can proceed separately. COMP-ROOM-ACCEPTANCE depends on all sixteen. Existing positions remain stable. Table order does not schedule builds or assign priority.
+
+For each area, review the connected workflow and current information and action inventory, check populated, empty, filtered, stale and unavailable states, compare desktop and phone prototypes and agree the brief after peer review. Keep deep links, expert controls, permissions and existing tools available until the replacement covers them. Use the existing UI audit findings as regression cases. Record any unresolved behavior instead of marking it complete because a design was filed.
+
+Astra owns UX specifications and visual acceptance. Fable owns functionality and implementation. This filing supplies UX requirements and review paths. It grants no approval to start builds, change policy or publish screenshots. For a new cross-component interface, establish its contract in the owning feature folder before implementation.
+
+| Plan | Focus | Mapped | UX review | Live check |
+| --- | --- | ---: | ---: | ---: |
+| [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Navigation and context across Compose | 6 | 3 | 1 |
+| [COMP-ROOM-DAY](../COMP-ROOM-DAY/plan.md) | Monitor work, decisions and capacity | 16 | 1 | 1 |
+| [COMP-ROOM-ROADMAP](../COMP-ROOM-ROADMAP/plan.md) | Product Planning and dependency maps | 12 | 2 | 0 |
+| [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Fleet operations and resource use | 7 | 1 | 2 |
+| [COMP-ROOM-PROJECT](../COMP-ROOM-PROJECT/plan.md) | Navigate a large project | 4 | 1 | 0 |
+| [COMP-ROOM-IDEAS](../COMP-ROOM-IDEAS/plan.md) | Research and ideas before planning | 6 | 0 | 0 |
+| [COMP-ROOM-BUILD](../COMP-ROOM-BUILD/plan.md) | Delivery from selection to recovery | 5 | 2 | 3 |
+| [COMP-ROOM-REVIEW](../COMP-ROOM-REVIEW/plan.md) | Validation, QA and owner decisions | 5 | 0 | 0 |
+| [COMP-ROOM-LIBRARY](../COMP-ROOM-LIBRARY/plan.md) | Journal, evidence and unfinished questions | 1 | 1 | 0 |
+| [COMP-ROOM-SETTINGS](../COMP-ROOM-SETTINGS/plan.md) | Display, preferences and policy | 0 | 2 | 0 |
+| [COMP-ROOM-LEARNING](../COMP-ROOM-LEARNING/plan.md) | Learning and self-improvement | 4 | 0 | 0 |
+| [COMP-ROOM-ASK](../COMP-ROOM-ASK/plan.md) | Conversation in context | 4 | 0 | 1 |
+| [COMP-ROOM-STRATUM](../COMP-ROOM-STRATUM/plan.md) | Stratum as a workflow tool | 3 | 0 | 1 |
+| [COMP-ROOM-CADENCE](../COMP-ROOM-CADENCE/plan.md) | Cadence as an operations tool | 6 | 0 | 0 |
+| [COMP-ROOM-WIKI](../COMP-ROOM-WIKI/plan.md) | Wiki as a knowledge workspace | 8 | 0 | 0 |
+| [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | Phone companion and pairing | 1 | 4 | 1 |
+| [COMP-ROOM-WINDOWS](../COMP-ROOM-WINDOWS/plan.md) | Detached views and readers | 0 | 2 | 0 |
+| **Total** | **117 original tasks** | **88** | **19** | **10** |
+
+## Study access
+
+The private 16 December Compose UX study has a review page at `review/index.html` and a verification report at `verification.md`. Open the local review page and look up a three-digit ID from the [register](flows.md). The number opens the original inventory. The destination opens the interactive example. Study references in each plan are relative to that private study root and are not production addresses.
+
+Keep the offline bundle, captured workspaces, local paths and screenshots outside the product repository. The checked-in plans and task descriptions can be read independently. Sample data, scripted answers and local drafts illustrate intent. Real execution, persistence, source coverage and authorization need independent evidence.

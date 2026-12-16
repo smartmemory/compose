@@ -1,6 +1,33 @@
-# COMP-OVERVIEW-2 · Carry the Overview design through the other rooms
+# COMP-OVERVIEW-2 · Navigation and context across Compose
 
-**Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Depends on COMP-OVERVIEW-1](../COMP-OVERVIEW-1/plan.md)
+**Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Depends on COMP-OVERVIEW-1](../COMP-OVERVIEW-1/plan.md)
+
+Keep Monitor at home. Carry project, selection, history, search and approvals across Compose and optional tools. Preserve saved links and explicit preferences.
+
+**Study reference** · `monitor/index.html?inspect=search` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+
+**Inventory** · 010, 011, 052, 091, 092, 095, 096, 107, 108, 109
+
+**Inspect first** · `src/components/vision/shared/CommandPalette.jsx` (existing)
+
+## Acceptance criteria
+
+- [ ] Open a saved item from global search, an alert and a module link. Show the project and source on each result. Keep one keyboard shortcut for search and make a scoped Wiki search explicit when results are incomplete.
+- [ ] Pin a selection, move to another room and return. Restore the selected object, filters, expanded levels, scroll and focus. Clear the pin explicitly. Keep a missing or inaccessible item visible as an explanation with a safe exit.
+- [ ] From a persistent warning, open the affected record. Return with the warning still visible while unresolved. Restore focus after switching panes by keyboard. Keep help, creation, settings and recovery reachable on narrow screens.
+- [ ] Exercise a failed panel and outer recovery independently. Preserve unaffected views and drafts. Do not replay an action on retry, Back or reload.
+- [ ] Open one feature in Stratum, Cadence and Wiki, then return to its originating view. Repeat with one module unavailable. The remaining tools must still work. Make the same entry, availability, return and conversation behavior usable by a future module.
+
+## Open checks from the study
+
+- [ ] 091 · UX review · Find work globally. Example records, agents and tools only. Wiki search is separate.
+- [ ] 095 · UX review · Follow a persistent warning. Header notification opens the warning. Persistent strip behavior needs review.
+- [ ] 107 · Live check · Recover from a rendering failure. Two failure scenarios. Actual crash recovery remains untested.
+- [ ] 108 · UX review · Move between rooms and panes. Saved views restore supported filters and graph layouts. Pane shortcuts remain open.
+
+## Earlier navigation commitments
+
+The 16 December design updates the destinations and names. The following 15 December safeguards and regression cases still apply. Day opens Monitor, planning includes Roadmap, and Delivery includes Build and Review.
 
 ## Boundary agreed in the 15 December review
 

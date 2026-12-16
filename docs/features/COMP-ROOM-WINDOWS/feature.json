@@ -1,0 +1,24 @@
+{
+  "code": "COMP-ROOM-WINDOWS",
+  "status": "PLANNED",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-16",
+  "position": 17,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-OVERVIEW-2"
+    },
+    {
+      "kind": "surfaced_by",
+      "to_code": "COMP-OVERVIEW-2",
+      "note": "Expanded Compose UX inventory"
+    }
+  ],
+  "description": "Open a tracker, graph or document in its own window. Keep identity, scope, display preferences and return links visible.",
+  "updated": "2026-12-16"
+}

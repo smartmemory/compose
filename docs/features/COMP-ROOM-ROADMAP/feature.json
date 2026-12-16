@@ -1,10 +1,10 @@
 {
   "code": "COMP-ROOM-ROADMAP",
-  "description": "reconcile group, graph and record scopes, follow one dependency to the full graph, keep tracker List. Coordinate with COMP-ROADMAP-SCREEN-MAP-FINISH-1. Each room starts with a connected walkthrough and information/action inventory, then desktop and phone prototypes, peer review and an agreed brief before implementation. Preserve existing tools and links. Validate empty, unavailable and populated states. Priority not set by the owner (Astra recommendation). Came from COMP-OVERVIEW-2.",
+  "description": "Drill from project to initiative, module and record. Keep Map, Graph, tracker List, parallel paths and shareable views. Show why work is excluded from a shortlist.",
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-15",
+  "updated": "2026-12-16",
   "position": 2,
   "tags": [
     "cockpit",

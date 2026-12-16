@@ -1,10 +1,10 @@
 {
   "code": "COMP-ROOM-LIBRARY",
-  "description": "Journal search, source context and links back to work. Check Wiki availability and handoff. Each room starts with a connected walkthrough and information/action inventory, then desktop and phone prototypes, peer review and an agreed brief before implementation. Preserve existing tools and links. Validate empty, unavailable and populated states. Priority not set by the owner (Astra recommendation). Came from COMP-OVERVIEW-2.",
+  "description": "Keep Journal and Changelog distinct. Follow open questions and source documents from a selected feature into Wiki and back.",
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-15",
+  "updated": "2026-12-16",
   "position": 8,
   "tags": [
     "cockpit",

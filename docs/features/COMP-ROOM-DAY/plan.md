@@ -1,0 +1,24 @@
+# COMP-ROOM-DAY · Monitor work, decisions and capacity
+
+**Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md)
+
+Keep work and decisions, dependency planning and fleet capacity visible together. Trace a count through Flow, Skyline or Board to its evidence and return.
+
+**Study reference** · `monitor/index.html#list/3` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+
+**Inventory** · 001, 002, 003, 007, 008, 009, 012, 015, 016, 017, 018, 019, 021, 023, 025, 026, 027, 040
+
+**Inspect first** · `src/components/cockpit/ops/looks/FlowLook.jsx` (existing), `src/components/cockpit/ops/looks/SkylineLook.jsx` (existing)
+
+## Acceptance criteria
+
+- [ ] At the existing home address, compare work and decisions, dependency risks and fleet capacity without choosing a landing tab. Open an effort from a count, then a step, brief and report. Back restores the original count and the file position.
+- [ ] Switch among Flow, Skyline and Board for the same scope. Inspect a unit in Flow and an hour in Skyline, then find their named records. Preserve status, filters, visible time window and access to the visual key.
+- [ ] Compare a day with a week. Expose the baseline used for changes since the last visit. Distinguish missing history from zero events. On a phone, label independent lane scales and open the full chart from a strip.
+- [ ] Separate requests for an owner decision from warnings and historical answers. Open the existing decision surface and return to the same item. A preview never answers a request.
+- [ ] Follow a queue count or spend estimate to Fleet with its time and project scope. Keep stale, unknown, busy and available readings distinct. Preserve the completed Overview redirects.
+
+## Open checks from the study
+
+- [ ] 015 · Live check · Check what changed since the last visit. A fixed example time replaces a real last visit.
+- [ ] 027 · UX review · Read the brief behind a unit. Linked checks and documents only. Original file positions need review.

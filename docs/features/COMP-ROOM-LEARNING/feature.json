@@ -1,0 +1,24 @@
+{
+  "code": "COMP-ROOM-LEARNING",
+  "status": "PLANNED",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-16",
+  "position": 11,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-OVERVIEW-2"
+    },
+    {
+      "kind": "surfaced_by",
+      "to_code": "COMP-OVERVIEW-2",
+      "note": "Expanded Compose UX inventory"
+    }
+  ],
+  "description": "Follow process trends and rework through the evidence, compare guidance and outcomes, then decide whether to keep, revise or retire a change.",
+  "updated": "2026-12-16"
+}

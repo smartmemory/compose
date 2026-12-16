@@ -1,10 +1,10 @@
 {
   "code": "COMP-ROOM-IDEAS",
-  "description": "Ideabox intake and empty states, carry a selected idea into Design with project context. Each room starts with a connected walkthrough and information/action inventory, then desktop and phone prototypes, peer review and an agreed brief before implementation. Preserve existing tools and links. Validate empty, unavailable and populated states. Priority not set by the owner (Astra recommendation). Came from COMP-OVERVIEW-2.",
+  "description": "Capture evidence and ideas, compare alternatives, discuss and triage them, then follow promotion into a plan without losing the original source.",
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-15",
+  "updated": "2026-12-16",
   "position": 5,
   "tags": [
     "cockpit",

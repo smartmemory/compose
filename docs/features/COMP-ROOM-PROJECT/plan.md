@@ -1,0 +1,22 @@
+# COMP-ROOM-PROJECT · Navigate a large project
+
+**Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md)
+
+Orient by project and initiative, then reveal repositories, modules and lanes. Show quiet work and preserve return context across maps.
+
+**Study reference** · `projects/index.html#northwind/map/all/0` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+
+**Inventory** · 020, 029, 031, 035, 044
+
+**Inspect first** · `src/components/cockpit/ops/LiveWorkView.jsx` (existing), `src/components/vision/DashboardView.jsx` (existing), `src/components/vision/ProjectGraphView.jsx` (existing)
+
+## Acceptance criteria
+
+- [ ] Start with the project goal, current activity and next decision. Drill through an initiative to a repository, module, lane and unit. Show cross-repository work once with links to its other contexts. Keep a way back to each level.
+- [ ] Explore multiple related subgraphs side by side. Follow one edge into a focused map and return without changing the other maps. Keep a searchable row view and keyboard path for dense graphs.
+- [ ] Expand quiet work beyond today's activity. Distinguish an inactive lane, a filtered result and a missing feed. Open an older item and return to the same range.
+- [ ] Preview a project switch, then cancel and confirm separately. Distinguish the selected project from the working module. Keep reordering and removal in management controls. Prevent late responses from the old workspace appearing in the new one.
+
+## Open checks from the study
+
+- [ ] 020 · UX review · Look beyond today’s active set. Records include earlier work. No complete quiet-work classification.

@@ -1,10 +1,10 @@
 {
   "code": "COMP-OVERVIEW-2",
-  "description": "Replace the old Compose navigation shell across rooms after COMP-OVERVIEW-1. Keep one navigation model with project and feature context, history, expert controls and approvals.",
+  "description": "Keep Monitor at home. Carry project, selection, history, search and approvals across Compose and optional tools. Preserve saved links and explicit preferences.",
   "status": "PLANNED",
   "phase": "COMP-OVERVIEW: Compose home and room navigation",
   "created": "2026-12-15",
-  "updated": "2026-12-15",
+  "updated": "2026-12-16",
   "position": 3,
   "tags": [
     "cockpit",

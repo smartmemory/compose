@@ -1,0 +1,24 @@
+{
+  "code": "COMP-ROOM-CADENCE",
+  "status": "PLANNED",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-16",
+  "position": 14,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-OVERVIEW-2"
+    },
+    {
+      "kind": "surfaced_by",
+      "to_code": "COMP-OVERVIEW-2",
+      "note": "Expanded Compose UX inventory"
+    }
+  ],
+  "description": "Follow handoffs, dependencies, queues and activity across teams. Support independent operations and preserve the link from a Compose record to its unit.",
+  "updated": "2026-12-16"
+}
