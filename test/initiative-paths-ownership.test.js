@@ -95,6 +95,69 @@ test('a code two sources record is named, and a plan that does not say which one
   assert.ok(other.problems.some((p) => /belongs to beta, and the alpha record is used/.test(p)));
 });
 
+const FAR = 'wave.stratum.yaml';
+const beside = (world, cfg) => { cfg.sources[1].name = cfg.sources[0].name; }; // two repositories under one name
+
+test('two sources of one name stay two sources: a plan in the other one is not applied, and the page says which is which', async () => {
+  const { doc } = await read(withPlan('~/work/beta/units/FAR-WAVE-1/' + FAR, { edit: beside }));
+  assert.equal(doc.entries['CRANE-1'].plan, null);
+  assert.ok(doc.entries['FERRY-1'].waits.includes('CRANE-1'), 'the dependent still waits');
+  assert.ok(doc.problems.includes('CRANE-1: plan FAR-WAVE-1 step build_a belongs to alpha (~/work/beta), and the alpha (~/work/alpha) record is used. Its state, order, gates and brief are not used.'), doc.problems.join('\n'));
+  assert.ok(doc.problems.includes('DOCK-1: recorded in alpha (~/work/alpha) and alpha (~/work/beta). The alpha (~/work/alpha) record is used.'));
+  const own = (await read(withPlan('~/work/alpha/units/FAR-WAVE-1/' + FAR, { edit: beside }))).doc;
+  assert.equal(own.entries['CRANE-1'].plan?.state, 'DONE', 'the plan beside the record used still applies');
+});
+
+test('a listed plan whose source name fits two sources is not applied and is listed as a problem', async () => {
+  const { doc } = await read(withPlan('~/elsewhere/units/FAR-WAVE-1/' + FAR, { edit: (w, cfg) => { beside(w, cfg); cfg.plans = [{ wave: 'FAR-WAVE-1', source: 'alpha' }]; } }));
+  assert.equal(doc.entries['CRANE-1'].plan, null);
+  assert.ok(doc.entries['FERRY-1'].waits.includes('CRANE-1'));
+  assert.ok(doc.problems.includes('CRANE-1: plan FAR-WAVE-1 step build_a does not say which source it belongs to (2 sources are named alpha). Its state, order, gates and brief are not used.'), doc.problems.join('\n'));
+  assert.match(doc.entries['CRANE-1'].start.reasons.map((r) => r.text).join(), /not proven to be this project's/);
+});
+
+/** DOCK-1 is recorded twice, so a plan in the config folder is not applied to it; `next` comes after it in the same plan. */
+const afterRejected = (edit = () => {}) => withPlan('~/ops/units/FAR-WAVE-1/' + FAR, { unit: 'DOCK-1', next: 'QUAY-1', edit: (world, cfg) => {
+  cfg.unproven = [];
+  const steps = world.home['.stratum/ts/flows/far-run-00001.json'].spec.flows.far.steps;
+  steps[2].after = ['build_a'];
+  edit(world, steps);
+} });
+const LOST = 'QUAY-1: plan FAR-WAVE-1 step build_b comes after DOCK-1 (step build_a), which is not applied. That order is not drawn and is not confirmed.';
+
+test('a step after one that is not applied gets no link to it, stays visible and is not confirmed to start', async () => {
+  const { doc, said } = await read(afterRejected());
+  const next = doc.entries['QUAY-1'];
+  assert.equal(doc.entries['DOCK-1'].plan, null);
+  assert.equal(next.plan?.wave, 'FAR-WAVE-1', 'its own plan step still applies');
+  assert.ok(!next.waits.includes('DOCK-1') && doc.trees.every((t) => !t.edges.some((e) => e.from === 'DOCK-1' && e.to === 'QUAY-1')), 'no link is drawn');
+  assert.ok(doc.problems.includes(LOST), doc.problems.join('\n'));
+  assert.ok(said.some((l) => l.includes(LOST.slice(0, -1))));
+  assert.equal(next.start.answer, 'not_confirmed');
+  assert.ok(next.start.reasons.some((r) => r.text === LOST));
+  for (const other of ['DOCK-1', 'CRANE-1', 'ROPE-1']) {
+    assert.equal(doc.pairs.find((p) => [p.a, p.b].sort().join() === [other, 'QUAY-1'].sort().join())?.verdict, 'not_confirmed', other);
+  }
+  assert.ok(!doc.together.sets.flat().includes('QUAY-1'));
+  assert.equal(doc.complete, true, 'every input was read');
+});
+
+test('the judgment does not depend on step order, and a gate beside the lost step still holds the start', async () => {
+  const { doc } = await read(afterRejected((_, steps) => { steps[2].after = ['build_a', 'ok']; steps.reverse(); }));
+  assert.ok(doc.problems.includes(LOST));
+  assert.deepEqual(doc.entries['QUAY-1'].waits.filter((w) => /plan gate|DOCK-1/.test(w)).length, 1);
+  assert.ok(doc.entries['QUAY-1'].waits.some((w) => /plan gate FAR-WAVE-1\/ok/.test(w)));
+});
+
+test('a recorded link is kept when the plan order between its ends runs through a step that is not applied', async () => {
+  const { doc } = await read(afterRejected((world, steps) => {
+    steps.unshift({ id: 'first', do: 'BUILD unit=CRANE-1 brief=units/CRANE-1/brief.md' }); steps[1].after = ['first'];
+    world.repos['work/alpha'].main['docs/features/QUAY-1/feature.json'].depends_on = ['CRANE-1'];
+  }));
+  assert.ok(doc.entries['QUAY-1'].waits.includes('CRANE-1'));
+  assert.ok(!(doc.disputed ?? []).some((d) => d.to === 'QUAY-1'));
+});
+
 test('a claim that does not record its plan file is not applied, and says so', async () => {
   const { doc } = await read(withPlan(null));
   assert.equal(doc.entries['CRANE-1'].plan, null);

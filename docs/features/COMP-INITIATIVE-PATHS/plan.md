@@ -25,6 +25,8 @@ The reference calculation is the ops initiative print. It stays until a separate
 
 - **Whose plan (fix r2, by comp-paths-fix-r2-opus, not owner-set).** A build plan's state, order, gates and brief are used only when the config's `plans` row names it or its units folder is this project's or one of its sources' repository. Otherwise the step keeps its record's answer and the problem is listed.
 - **Links with no proof (fix r2, same default).** An `unproven` row is never drawn. The pairs it may join, through umbrellas and open steps, are "not confirmed" and leave every group.
+- **Which source (fix r3, by comp-paths-fix-r3-opus, not owner-set).** A source is its place in the config. Two sources may share a name; the page then shows each one's repository. A `plans` row whose source name fits more than one source is not applied and is listed.
+- **After a step that is not applied (fix r3, same default).** No link is drawn to it. The later step keeps its own plan state, is not confirmed to start and is in no group, even when the plan says the earlier step is done. A build step that names no unit counts the same until it is done. A recorded link between two steps of that plan is kept.
 - **Disputed running work (fix r2, same default).** Work whose job or plan step runs keeps its files and its place in the running list while its record is in conflict.
 
 ## Acceptance
