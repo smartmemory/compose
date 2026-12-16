@@ -289,3 +289,13 @@ test('a replaced state with an item that cannot be loaded again is refused whole
   assert.deepEqual(stateOf(ctx.store), expected);
   assert.deepEqual(restart(ctx.dataDir), expected);
 });
+
+test('a replaced state with a gate that is not a record leaves memory and disk as they were', { timeout: 20000 }, async t => {
+  const ctx = await setup(t);
+  const expected = stateOf(ctx.store);
+  assert.throws(() => ctx.store.replaceState({ items: [], connections: [], gates: [null] }), /not a gate record/);
+  assert.deepEqual(stateOf(ctx.store), expected);
+  const saved = await ctx.call('POST', '/api/vision/items', { type: 'task', title: 'after' });
+  assert.equal(saved.status, 201);
+  assert.deepEqual(restart(ctx.dataDir), { ...expected, items: [...expected.items, saved.body] });
+});

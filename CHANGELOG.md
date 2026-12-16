@@ -16,6 +16,12 @@
 - **A job state belongs to its entry and its job together.** Two entries that reuse a job name (`build`) no longer share one state, in either listed order: the running one stays running and holds its files, and the finished one reads finished.
 - **A configured root with no `feature.json` record is named once** (`<code> is a configured root but has no feature.json record`), however many trees list it, and the reading is marked incomplete; the members that do have records are kept. A missing target end is not counted, since its target already reads "missing".
 
+### COMP-VISION-PERSIST-1 post-land fix r1: one bad agent id no longer stops every later agent save (review M1 to M3)
+
+- **An agent `id` that is not a non-empty string is refused.** `POST /api/agent/spawn` answers 400 before any process starts, and `AgentRegistry.register` throws `InvalidAgentId` before memory or disk change. A numeric id used to be saved, and the strict reader then refused agents.json, so every later save failed until it was repaired by hand.
+- **`VisionWriter` with no server rejects an unknown item** in `updateItemStatus` and `updateItemPhase` (`ITEM_NOT_FOUND`), as the server route does. Before, it resolved and wrote nothing.
+- **`VisionStore.replaceState` checks gate records before it clears anything.** A `null` gate used to throw after memory was cleared, and the next save dropped the earlier items.
+
 ### COMP-VISION-PERSIST-1: a tracker change that was not saved is not acknowledged (review r2 M2)
 
 - A tracker change that cannot be written to disk is no longer acknowledged. The store undoes the change in memory and throws `VisionStateNotSaved`; the write routes answer 500 with that code (the completion projection keeps its 422) and broadcast nothing. State the server derives by itself (seeded items, load migrations, expired gates) is kept, marked unsaved, pins its workspace open, and is written by the next successful save. When the stratum guard ledger moved but the save failed, a retry of the same step catches the item up.
