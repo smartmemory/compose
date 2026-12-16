@@ -24,6 +24,11 @@ vi.mock('../../src/lib/wsFetch.js', () => ({
   },
   setWorkspaceId() {}, getWorkspaceId: () => null, setAuthMode() {}, getAuthMode: () => 'local',
 }));
+// No reader names slots yet, so `net.slots` stands in for one that does.
+vi.mock('../../src/overview/model.js', async (original) => {
+  const real = await original();
+  return { ...real, model: (...args) => ({ ...real.model(...args), ...(net.slots === undefined ? {} : { slots: net.slots }) }) };
+});
 vi.mock('../../src/contexts/WorkspaceContext.jsx', () => ({ useWorkspace: () => net.ws, WorkspaceProvider: ({ children }) => children }));
 
 import { loadInitiativePaths } from '../../lib/initiative-paths.js';
@@ -54,7 +59,7 @@ const piece = (id, name, state) => ({ id, name, state, line: { text: name, cites
 
 beforeEach(() => {
   resetSourceReads(); resetFleetPoller(); resetInitiativePaths();
-  Object.assign(net, { by: { a: copy() }, hold: {}, calls: [], fleet: null, ws: { workspace: { id: 'a', root: '/work/alpha' } } });
+  Object.assign(net, { by: { a: copy() }, hold: {}, calls: [], fleet: null, slots: undefined, ws: { workspace: { id: 'a', root: '/work/alpha' } } });
   net.efforts = {
     asOf: '2030-01-01T05:00:00Z', since: null, sources: {}, opening: { text: '', cites: [] }, waiting: [], edges: [], done: [], doneNote: '',
     parked: [], seats: { line: '', bars: [] },
@@ -165,7 +170,10 @@ describe('Initiatives: the answers', () => {
     expect(screen.getByTestId('initiative-groups').textContent).toContain('DOCK-1 and QUAY-1 share');
   });
 
-  it('spent seats and full slots are two facts, and capacity stays unconfirmed on the page and on home', async () => {
+  it.each([
+    ['no slot list', undefined], ['an empty slot list', []], ['slots with no seat', [{ id: 'k1', free: true }, { id: 'k2', seat: '', free: true }]],
+  ])('spent seats and full slots are two facts, and capacity stays unconfirmed on the page and on home: %s', async (_, slots) => {
+    net.slots = slots;
     const now = new Date().toISOString();
     const spentSeat = (id) => ({ id, name: id, status: 'active', fiveH: { left: 0 }, sevenD: { left: 40 } });
     Object.assign(net.efforts, { asOf: now, seats: { line: '', bars: [spentSeat('s1'), spentSeat('s2')] } });

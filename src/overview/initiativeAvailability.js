@@ -69,11 +69,13 @@ const slotShortfall = (size, { active, max }) => {
   return max - active < size ? 'Only ' + (max - active) + ' of ' + max + ' slots free' : null;
 };
 
+const hasSeat = (slot) => Boolean(slot?.id) && typeof slot.seat === 'string' && slot.seat.trim() !== '';
+
 /**
  * `data` is the Overview model (model.js). `data.slots`, when a reader names them, is [{id, seat, free}].
  * -> {state: 'free' | 'none' | 'unconfirmed', text, facts}. A seat's quota and the slot count are two readings, so each
  * shortfall is its own line in `facts`. Neither says how many steps can start until free slots are matched to seats:
- * without that match the state is always 'unconfirmed'.
+ * without that match (no list, an empty list, or too few free slots known while one has no seat) the state is 'unconfirmed'.
  */
 export function capacityFor(size, data, now = Date.now()) {
   const seats = seatRows(data?.seats)?.active ?? [];
@@ -82,11 +84,12 @@ export function capacityFor(size, data, now = Date.now()) {
   const facts = [!seatGap && seats.every(spent) ? 'No seat has quota left' : null, slotGap ? null : slotShortfall(size, data)].filter(Boolean);
   const answer = (state, text) => ({ state, text, facts: facts.filter((f) => f !== text) });
   if (seatGap || slotGap) return answer('unconfirmed', seatGap ?? slotGap);
-  if (!Array.isArray(data.slots)) return answer('unconfirmed', 'The reading does not say which seat each free slot is on');
-  if (facts.length) return answer('none', facts[0]);
+  const slots = Array.isArray(data.slots) ? data.slots : [];
   const usable = new Set(seats.filter((s) => s.status === 'active' && hasQuota(s)).map((s) => s.title));
-  const free = new Set(data.slots.filter((s) => s.free === true && s.id && usable.has(s.seat)).map((s) => s.id));
-  return free.size >= size ? answer('free', free.size + ' free slots on seats with quota') : answer('none', 'Only ' + free.size + ' free slots on seats with quota');
+  const free = new Set(slots.filter((s) => hasSeat(s) && s.free === true && usable.has(s.seat)).map((s) => s.id));
+  if (!facts.length && free.size >= size) return answer('free', free.size + ' free slots on seats with quota');
+  if (!slots.length || !slots.every(hasSeat)) return answer('unconfirmed', 'The reading does not say which seat each free slot is on');
+  return answer('none', facts[0] ?? 'Only ' + free.size + ' free slots on seats with quota');
 }
 
 /** The capacity answer in one line: unconfirmed is said first, then each known shortfall by itself. */

@@ -92,6 +92,27 @@ test('without a seat-to-slot match capacity is never confirmed, and each known s
   }
 });
 
+test('a missing, empty or seatless slot list is unconfirmed with each known shortfall beside it; a list that names seats decides', () => {
+  const busy = { active: 4, agents: [1, 2, 3, 4] };
+  const spentSeats = { seats: [seat('s1', 0), seat('s2', 0)] };
+  const free = (over) => ({ id: 'k1', free: true, ...over });
+  const lists = {
+    missing: undefined, 'not a list': {}, empty: [], 'no seat': [free(), free({ id: 'k2' })], 'a blank seat': [free({ seat: ' ' }), free({ id: 'k2', seat: null })],
+    'no slot id': [{ seat: 's1', free: true }, { seat: 's2', free: true }], 'one slot of two has no seat': [free({ seat: 's1' }), free({ id: 'k2' })], 'an empty row': [null],
+  };
+  for (const [name, slots] of Object.entries(lists)) {
+    for (const [over, facts] of [[{}, []], [busy, ['All 4 slots are in use']], [spentSeats, ['No seat has quota left']], [{ ...busy, ...spentSeats }, ['No seat has quota left', 'All 4 slots are in use']]]) {
+      const { confirmed, capacity, reason } = ask(two(), room({ ...over, slots }));
+      assert.deepEqual([confirmed, capacity.state, capacity.facts], [false, 'unconfirmed', facts], name);
+      assert.match(capacity.text, /which seat each free slot is on/, name);
+      assert.equal(reason, ['Capacity unconfirmed', ...facts].join('. '), name);
+    }
+  }
+  assert.equal(ask(two()).capacity.state, 'free');
+  assert.equal(ask(two(), room(busy)).capacity.state, 'none');
+  assert.equal(ask(two(), room({ slots: [free({ seat: 's1' }), { id: 'k2', seat: 's2', free: false }] })).capacity.text, 'Only 1 free slots on seats with quota');
+});
+
 test('ready steps kept apart by a link that is not confirmed say so', () => {
   const unproven = (a, b) => reading([step('A-1'), step('B-1')], [pair('A-1', 'B-1', 'not confirmed')], { together: { sets: [], unconfirmed: [{ a, b, why: 'x' }] } });
   assert.equal(ask(unproven('A-1', 'B-1')).reason, 'Ready steps have links that are not confirmed');
