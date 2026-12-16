@@ -10,6 +10,7 @@ import path from 'node:path';
 import { once } from 'node:events';
 import express from 'express';
 import { VisionStore } from '../server/vision-store.js';
+import { VisionWriter } from '../lib/vision-writer.js';
 import { attachVisionRoutes } from '../server/vision-routes.js';
 import { attachFeatureScanRoutes } from '../server/feature-scan.js';
 import { attachStratumRoutes } from '../server/stratum-sync.js';
@@ -51,6 +52,7 @@ async function setup(t, { capabilities = {} } = {}) {
   };
   const app = express();
   app.use(express.json());
+  app.get('/api/health', (_req, res) => res.json({ ok: true }));
   attachVisionRoutes(app, deps);
   attachFeatureScanRoutes(app, deps);
   attachStratumRoutes(app, deps);
@@ -68,7 +70,8 @@ async function setup(t, { capabilities = {} } = {}) {
     });
     return { status: response.status, body: await response.json() };
   };
-  return { root, dataDir, store, a, b, conn, gate, sent, call };
+  const writer = new VisionWriter(dataDir, { port: server.address().port });
+  return { root, dataDir, store, a, b, conn, gate, sent, call, writer };
 }
 
 const stateOf = store => JSON.parse(JSON.stringify(store.getState()));
@@ -210,4 +213,79 @@ test('a gate that expires while the disk is full is reported expired, and the ex
   assert.equal((await ctx.call('PATCH', `/api/vision/items/${ctx.b.id}`, { status: 'ready' })).status, 200);
   assert.equal(ctx.store.saveError, null);
   assert.equal(restart(ctx.dataDir).gates.find(gate => gate.id === 'old:step:1').status, 'expired');
+});
+
+test('VisionWriter.updateItemPhase rejects when the server could not save the phase', { timeout: 20000 }, async t => {
+  const ctx = await setup(t);
+  const expected = stateOf(ctx.store);
+  const restore = failSaves(t, ctx.dataDir);
+  await assert.rejects(ctx.writer.updateItemPhase(ctx.a.id, 'blueprint'), { status: 500, message: /VisionStateNotSaved/ });
+  restore();
+  assert.deepEqual(restart(ctx.dataDir), expected);
+
+  await ctx.writer.updateItemPhase(ctx.a.id, 'blueprint');
+  assert.equal(itemOf(restart(ctx.dataDir), ctx.a.id).lifecycle.currentPhase, 'blueprint');
+});
+
+test('VisionWriter.updateItemPhase ignores only an answer that the transition is not allowed', { timeout: 20000 }, async t => {
+  const guard = { error: { code: 'TIMEOUT', message: 'stratum did not answer' } };
+  _testOnly_resetGuardCache();
+  _testOnly_setStatusWriter(async () => {});
+  _testOnly_setGuardClient({ register: async () => ({ status: 'registered', checksum: 'c', guard_id: 'g' }), policy: async () => ({ status: 'ok' }), transition: async () => guard });
+  const capabilities = { guard: false };
+  const ctx = await setup(t, { capabilities });
+  const phase = () => ctx.store.items.get(ctx.a.id).lifecycle.currentPhase;
+
+  // Build steps are not all lifecycle phases, and a finished item stays finished.
+  await ctx.writer.updateItemPhase(ctx.a.id, 'not_a_phase');
+  assert.equal(phase(), 'explore_design');
+  await assert.rejects(ctx.writer.updateItemPhase('no-such-item', 'blueprint'), { status: 404 });
+
+  capabilities.guard = true;
+  await assert.rejects(ctx.writer.updateItemPhase(ctx.a.id, 'blueprint'), { status: 503 }, 'a guard that did not answer recorded nothing');
+  Object.assign(guard, { error: undefined, status: 'error', error_type: 'policy_checksum_mismatch', message: 'stale policy' });
+  await assert.rejects(ctx.writer.updateItemPhase(ctx.a.id, 'blueprint'), { status: 422 }, 'a guard that failed on the step refused nothing');
+  Object.assign(guard, { status: 'refused', error_type: undefined, message: undefined, verdict: { ok: false } });
+  await ctx.writer.updateItemPhase(ctx.a.id, 'blueprint');
+  assert.equal(phase(), 'explore_design', 'the guard refused the step');
+
+  capabilities.guard = false;
+  ctx.store.updateLifecycle(ctx.a.id, { ...ctx.a.lifecycle, currentPhase: 'complete' });
+  await ctx.writer.updateItemPhase(ctx.a.id, 'blueprint');
+  assert.equal(phase(), 'complete');
+});
+
+/** Requests the store must refuse: each would leave an item that cannot be loaded again. */
+const patchOf = body => ctx => ['PATCH', `/api/vision/items/${ctx.b.id}`, body];
+const UNLOADABLE = {
+  'a title that is a number': patchOf({ title: 42, status: 'ready' }),
+  'a title that is null': patchOf({ title: null, status: 'ready' }),
+  'a feature code that is a number': patchOf({ featureCode: 42, status: 'ready' }),
+  'a feature code that is a number, with a group': patchOf({ featureCode: 42, group: 'G' }),
+  'a lifecycle for a numeric feature code': ctx => ['POST', `/api/vision/items/${ctx.b.id}/lifecycle/start`, { featureCode: 42 }],
+  'a new item with a numeric feature code and a group': () => ['POST', '/api/vision/items', { type: 'task', title: 'bad', featureCode: 42, group: 'G' }],
+};
+for (const [name, route] of Object.entries(UNLOADABLE)) {
+  test(`${name}: a 400 that leaves no trace after the next save and a restart`, { timeout: 20000 }, async t => {
+    const ctx = await setup(t);
+    const expected = stateOf(ctx.store);
+    const refused = await ctx.call(...route(ctx));
+    assert.equal(refused.status, 400, JSON.stringify(refused.body));
+    assert.deepEqual(stateOf(ctx.store), expected);
+    assert.deepEqual(ctx.sent, []);
+
+    const other = await ctx.call('POST', '/api/vision/items', { type: 'task', title: 'valid' });
+    assert.equal(other.status, 201);
+    const reopened = new VisionStore(ctx.dataDir);
+    assert.equal(reopened.loadError, null);
+    assert.deepEqual(stateOf(reopened), { ...expected, items: [...expected.items, other.body] });
+  });
+}
+
+test('a replaced state with an item that cannot be loaded again is refused whole', { timeout: 20000 }, async t => {
+  const ctx = await setup(t);
+  const expected = stateOf(ctx.store);
+  assert.throws(() => ctx.store.replaceState({ ...expected, items: [...expected.items, { id: 'bad', title: 'x', featureCode: 42 }] }), /must be strings/);
+  assert.deepEqual(stateOf(ctx.store), expected);
+  assert.deepEqual(restart(ctx.dataDir), expected);
 });

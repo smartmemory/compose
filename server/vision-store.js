@@ -47,6 +47,33 @@ function deriveGroup(title, featureCode) {
   return tokens.slice(0, 2).join('-');
 }
 
+/** Bring an item read from disk up to date in place. Returns whether that is worth saving. Throws on a title or feature code that is not text. */
+function upgradeItem(item) {
+  // Migration: legacy featureCode → lifecycle.featureCode (shared impl)
+  let { changed } = migrateVisionItemFeatureCode(item);
+  if (!item.slug && item.title) item.slug = slugify(item.title);
+  if (!item.files) item.files = [];
+  // Group precedence (most-authoritative first):
+  //   1. feature.json `group` field — applied later in seedFeatures()
+  //   2. deriveGroup() heuristic — applied here on every load
+  //   3. previously stored value — overridden when (1) or (2) yields anything
+  // Always re-derive so items track rule changes (e.g. singleton →
+  // first-2-tokens migration). seedFeatures() runs after _load and
+  // overrides this with the feature.json value when present.
+  const derived = deriveGroup(item.title, item.featureCode || item.lifecycle?.featureCode);
+  if (derived && derived !== item.group) {
+    item.group = derived;
+    changed = true;
+  }
+  return changed;
+}
+
+/** Refuse an item that the next load could not read: one such item makes the whole saved state unreadable. Run it before touching a live item. */
+function assertLoadable(item) {
+  try { upgradeItem(JSON.parse(JSON.stringify(item))); }
+  catch (err) { throw new Error(`Invalid item ${item?.id}: title and featureCode must be strings (${err.message})`); }
+}
+
 export class VisionStore {
   /** `readOnly`: loading never writes a migrated file back; the owner clears it and reloads before the first write. */
   constructor(dataDir, { readOnly = false } = {}) {
@@ -106,25 +133,7 @@ export class VisionStore {
       assertUniqueIds(data);
       if (Array.isArray(data.items)) {
         for (const item of data.items) {
-          // Migration: legacy featureCode → lifecycle.featureCode (shared impl)
-          if (migrateVisionItemFeatureCode(item).changed) migrated = true;
-          if (!item.slug && item.title) item.slug = slugify(item.title);
-          if (!item.files) item.files = [];
-          // Group precedence (most-authoritative first):
-          //   1. feature.json `group` field — applied later in seedFeatures()
-          //   2. deriveGroup() heuristic — applied here on every load
-          //   3. previously stored value — overridden when (1) or (2) yields anything
-          // Always re-derive so items track rule changes (e.g. singleton →
-          // first-2-tokens migration). seedFeatures() runs after _load and
-          // overrides this with the feature.json value when present.
-          const derived = deriveGroup(item.title, item.featureCode || item.lifecycle?.featureCode);
-          if (derived && derived !== item.group) {
-            item.group = derived;
-            migrated = true;
-          } else if (!item.group && derived) {
-            item.group = derived;
-            migrated = true;
-          }
+          if (upgradeItem(item)) migrated = true;
           items.set(item.id, item);
         }
       }
@@ -249,6 +258,7 @@ export class VisionStore {
   replaceState(state) {
     if (this.loadError) throw this.loadError;
     assertUniqueIds(state);
+    for (const item of state.items ?? []) assertLoadable(item);
     for (const kind of KINDS) {
       this[kind].clear();
       for (const record of state[kind] ?? []) this[kind].set(record.id, record);
@@ -269,6 +279,8 @@ export class VisionStore {
   createItem({ type, title, description = '', confidence = 0, status = 'planned', phase, position, parentId, files, priority, assignedTo, governance, featureCode, group }) {
     if (!VALID_TYPES.includes(type)) throw new Error(`Invalid type: ${type}`);
     if (!title) throw new Error('title required');
+    if (typeof title !== 'string') throw new Error('title must be a string');
+    if (featureCode && typeof featureCode !== 'string') throw new Error('featureCode must be a string');
     if (!VALID_STATUSES.includes(status)) throw new Error(`Invalid status: ${status}`);
     if (confidence < 0 || confidence > 4) throw new Error('confidence must be 0-4');
     if (phase && !VALID_PHASES.includes(phase)) throw new Error(`Invalid phase: ${phase}`);
@@ -306,6 +318,7 @@ export class VisionStore {
     const item = this.items.get(id);
     if (!item) throw new Error(`Item not found: ${id}`);
 
+    if (updates.title !== undefined && typeof updates.title !== 'string') throw new Error('title must be a string');
     if (updates.type !== undefined && !VALID_TYPES.includes(updates.type)) {
       throw new Error(`Invalid type: ${updates.type}`);
     }
@@ -320,26 +333,29 @@ export class VisionStore {
     }
 
     const allowed = ['type', 'title', 'description', 'confidence', 'status', 'phase', 'position', 'parentId', 'summary', 'files', 'featureCode', 'stratumFlowId', 'evidence', 'group', 'priority', 'completion_projection'];
+    // Everything that can fail runs on a copy, so a refused update leaves nothing behind for the next save
+    const next = { ...item };
     for (const key of allowed) {
       if (updates[key] !== undefined) {
-        item[key] = updates[key];
+        next[key] = updates[key];
       }
     }
     // Regenerate slug when title changes
     if (updates.title !== undefined) {
-      item.slug = slugify(updates.title);
+      next.slug = slugify(updates.title);
     }
     // Re-derive group when title or featureCode changes (unless group was explicitly set)
     if ((updates.title !== undefined || updates.featureCode !== undefined) && updates.group === undefined) {
-      item.group = deriveGroup(item.title, item.featureCode || item.lifecycle?.featureCode);
+      next.group = deriveGroup(next.title, next.featureCode || next.lifecycle?.featureCode);
     }
     // Ensure files is always an array
     if (updates.files !== undefined) {
-      item.files = Array.isArray(updates.files) ? updates.files : [];
+      next.files = Array.isArray(updates.files) ? updates.files : [];
     }
-    item.updatedAt = new Date().toISOString();
+    next.updatedAt = new Date().toISOString();
 
-    this.items.set(id, item);
+    assertLoadable(next);
+    Object.assign(item, next);
     this._commit(`the update of item ${id}`);
     return item;
   }
@@ -349,6 +365,7 @@ export class VisionStore {
   updateLifecycle(id, lifecycle) {
     const item = this.items.get(id);
     if (!item) throw new Error(`Item not found: ${id}`);
+    assertLoadable({ ...item, lifecycle });
     const priorExt = item.lifecycle?.lifecycle_ext;
     item.lifecycle = lifecycle;
     // Preserve lifecycle_ext across partial-update callers (Wave 6 additive slot).
