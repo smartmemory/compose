@@ -1,6 +1,6 @@
 # COMP-OVERVIEW-2 · Navigation and context across Compose
 
-**Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Depends on COMP-OVERVIEW-1](../COMP-OVERVIEW-1/plan.md)
+**Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Depends on COMP-OVERVIEW-1](../COMP-OVERVIEW-1/plan.md) · [Candidate review](../COMP-ROOM-ACCEPTANCE/verification.md)
 
 Keep Monitor at home. Carry project, selection, history, search and approvals across Compose and optional tools. Preserve saved links and explicit preferences.
 
@@ -11,6 +11,8 @@ Keep Monitor at home. Carry project, selection, history, search and approvals ac
 **Inspect first** · `src/components/vision/shared/CommandPalette.jsx` (existing)
 
 ## Acceptance criteria
+
+- [ ] Keep saved Wiki and docs addresses on Wiki when it is absent, with Retry and a way back. Clearing feature focus must leave keyboard focus in the room. Update the cockpit guide and end-to-end checklist when the frame lands. [Candidate review](../COMP-ROOM-ACCEPTANCE/verification.md)
 
 - [ ] Open a saved item from global search, an alert and a module link. Show the project and source on each result. Keep one keyboard shortcut for search and make a scoped Wiki search explicit when results are incomplete.
 - [ ] Pin a selection, move to another room and return. Restore the selected object, filters, expanded levels, scroll and focus. Clear the pin explicitly. Keep a missing or inaccessible item visible as an explanation with a safe exit.
@@ -28,7 +30,7 @@ The 16 December private study covers the three interactions below. Keep the prod
 
 ## Open live check
 
-- [ ] 107 · Live check · Recover from a rendering failure. Two failure scenarios are illustrated. Actual crash recovery remains untested.
+- [ ] 107 · Live check · Retry Wiki Graph after an interrupted import. Reload restored the view but Retry failed. Preserve context and test outer recovery separately. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)
 
 ## Earlier navigation commitments
 

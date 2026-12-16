@@ -12,6 +12,8 @@ Drill from project to initiative, module and record. Keep Map, Graph, tracker Li
 
 ## Acceptance criteria
 
+- [ ] At 320 and 390 px, separate Status and Title in Map. Check the selected item stays readable when switching between Map, Graph and List. [Candidate review](../COMP-ROOM-ACCEPTANCE/verification.md)
+
 - [ ] Start on Map. Switch to Graph and tracker List without losing scope. Search across a large project, reveal ancestors and show the counts hidden by filters. Let a selected node open its own subgraph while the parent remains reachable.
 - [ ] Compare parallel initiatives, highlight shared prerequisites and the limiting chain, then inspect the same relationships as rows. Identify missing edges, cycles and unknown durations. Keep dependency readiness separate from live seat capacity.
 - [ ] In Plan next, select a scope and trace every included or excluded candidate to its reason. Add and remove work in a draft without dispatch. Do not infer that every graph node can run at once.

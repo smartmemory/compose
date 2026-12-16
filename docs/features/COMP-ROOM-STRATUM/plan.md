@@ -20,4 +20,4 @@ Inspect and define arbitrary workflows in Stratum alone or within Compose. Compa
 
 ## Open checks from the study
 
-- [ ] 070 · Live check · Inspect a flow or start another. Browse and sketch workflows. No live run starts.
+- [ ] 070 · Live check · Save and launch a workflow in an authorized setting. Reopen its version from the resulting run. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)

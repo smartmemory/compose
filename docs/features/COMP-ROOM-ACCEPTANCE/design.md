@@ -1,6 +1,6 @@
 # Compose UX replacement
 
-**Related documents** · [Roadmap](../../../ROADMAP.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md) · [All 117 flows](flows.md) · [Acceptance plan](plan.md) · [Feature record](feature.json)
+**Related documents** · [Roadmap](../../../ROADMAP.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md) · [All 117 flows](flows.md) · [Acceptance plan](plan.md) · [Feature record](feature.json) · [Candidate review](verification.md)
 
 ## Product direction agreed on 16 December 2026
 

@@ -12,6 +12,8 @@ Follow process trends and rework through the evidence, compare guidance and outc
 
 ## Acceptance criteria
 
+- [ ] Stack trend cards at 320 and 390 px. Keep the weighted flow readable in a pannable viewport with keyboard source details and matching rows. Preserve counts, denominators, freshness and derived values. [Candidate review](../COMP-ROOM-ACCEPTANCE/verification.md)
+
 - [ ] Keep the visual trend cards and sparklines for waiting share, first-pass quality, review rounds, gate time and reporting coverage. Inspect sample size, denominator, freshness, time range and source behind each value.
 - [ ] Follow work through the weighted flow diagram, including the return to review. Explain edge widths and distinguish recorded, derived and unknown counts. Expose the same information by keyboard and as rows. Missing timing stays unknown.
 - [ ] Compare lanes on matched windows and filters, then drill to individual observations. Trace a recurring failure through the proposed guidance, revision, offer, observed use and later result. An offer alone cannot demonstrate adoption.

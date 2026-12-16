@@ -25,6 +25,6 @@ Prepare a launch from planned work, choose or adapt a workflow, inspect steps an
 
 ## Open checks from the study
 
-- [ ] 051 · Live check · Start from an existing item. Choose Feature or Bug fix, check the plan holds and review the steps. Live eligibility and dispatch need a running service.
-- [ ] 059 · Live check · Investigate or retry a build. Review elapsed time, failures and previous attempts. The attachment retry is a rehearsal. A live retry still needs verification.
-- [ ] 099 · Live check · Prepare a batch. Select Batch and two or more items. No dispatch.
+- [ ] 051 · Live check · Check eligibility, holds and the authorized start receipt after choosing Feature or Bug fix. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)
+- [ ] 059 · Live check · Show whether Retry repeats a build or continues a step. Trace both attempts and preserve the failed evidence. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)
+- [ ] 099 · Live check · Reconcile PLANNED and PARTIAL before confirmation. Show the exact selection, order, holds and external dependencies. Cancel must preserve the draft. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)

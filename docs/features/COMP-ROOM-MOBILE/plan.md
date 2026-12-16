@@ -27,4 +27,4 @@ Check status, inspect the roadmap, capture an idea and review work from a phone.
 
 ## Open checks from the study
 
-- [ ] 115 · Live check · Pair a device. Simulated pairing and revocation only.
+- [ ] 115 · Live check · Verify physical device expiry, revocation, reconnect and pairing again. Explain invalid codes in plain language. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)

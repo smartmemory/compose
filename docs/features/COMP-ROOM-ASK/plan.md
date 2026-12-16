@@ -20,4 +20,4 @@ Ask about a selected object across Compose. Support deeper design discussion, so
 
 ## Open checks from the study
 
-- [ ] 104 · Live check · Open the colleague panel. Illustrative Maya conversation only.
+- [ ] 104 · Live check · Open an installed colleague, check scope and access, then return to the same source. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)

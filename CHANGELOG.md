@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Compose navigation and product checks
+
+- Recorded [candidate review and follow-up checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md) across 18 rooms. Kept ten product checks open, including Wiki recovery and batch selection.
+
 ### Compose separate windows
 
 - Updated the [interaction register](docs/features/COMP-ROOM-ACCEPTANCE/flows.md) and product checks for flows 116, 117. The study covers 107 tasks. Live verification and product acceptance remain separate.

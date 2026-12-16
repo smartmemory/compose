@@ -1,6 +1,6 @@
 # Compose interaction register
 
-**Related documents** · [Design](design.md) · [Acceptance](plan.md) · [Roadmap](../../../ROADMAP.md)
+**Related documents** · [Design](design.md) · [Acceptance](plan.md) · [Roadmap](../../../ROADMAP.md) · [Candidate review](verification.md)
 
 The 16 December 2026 inventory assigns each original task to one primary UX plan. Related views can span several tools. Select the plan ID to see its acceptance criteria. Use the same three-digit ID in the private review to open the original path and the proposed interaction.
 

@@ -24,4 +24,4 @@ Keep work and decisions, dependency planning and fleet capacity visible together
 
 ## Open checks from the study
 
-- [ ] 015 · Live check · Check what changed since the last visit. A fixed example time replaces a real last visit.
+- [ ] 015 · Live check · Check the return count and drawer against an actual landing after leaving Day. Flag stale results and update the open drawer when fresh data arrives. Escape must restore focus to the count. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)

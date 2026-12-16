@@ -23,5 +23,5 @@ Connect live lanes, sessions, jobs, ready work, usage and health. Preserve unit 
 
 ## Open checks from the study
 
-- [ ] 022 · Live check · Explain a lane’s wait. The chain shows causes. Historical wait time is incomplete.
-- [ ] 094 · Live check · Check connection and health. Example health, no live connection.
+- [ ] 022 · Live check · Compare owner and review waits with a connected lane. Keep unrecorded time distinct from idle capacity. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)
+- [ ] 094 · Live check · Verify a connected agent and Fleet against their sources, then disconnect and restore each independently. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)

@@ -12,6 +12,8 @@ Capture evidence and ideas, compare alternatives, discuss and triage them, then 
 
 ## Acceptance criteria
 
+- [ ] At phone widths, show a legible board column with a way to reach adjacent columns and restore the selected idea on return. [Candidate review](../COMP-ROOM-ACCEPTANCE/verification.md)
+
 - [ ] Capture an observation with or without a project. Open the source and discussion, compare related ideas and review value against effort. Keep the existing inbox, filters and lifecycle actions available.
 - [ ] Trace an idea from research into a proposed plan and back. Preview the destination, confirm once and retain the source link. Cancel must keep the idea and discussion intact.
 - [ ] Compare the number of ideas considered, deferred and promoted with the underlying records. Explain the denominator, empty state and duplicate handling. Check that a phone capture can be found on desktop.

@@ -1,0 +1,48 @@
+# Compose visual review · 17 December 2026
+
+[Shared navigation](../COMP-OVERVIEW-2/plan.md) · [UX direction](design.md) · [117 interactions](flows.md) · [Acceptance plan](plan.md)
+
+**Accept the shared navigation design at `2301d2970b14a4dc138e8bb38dd56700dc06f2fa`.** The persistent frame makes rooms discoverable, reserves space for the work and keeps a way back on a phone. This verdict covers the frame only. The room redesigns, product checks below, merge and release remain separate.
+
+## Navigation decisions
+
+- **N7 and N8** · Keep a requested tool visible when unavailable. Both `?view=docs` and `?view=wiki` should resolve to Wiki. With Wiki missing, keep the name, explain why and offer Retry and a way back. The old silent fallback to Overview loses the user's destination. Test both addresses with the tool installed and absent.
+- **N15** · Clearing a feature removes its filter but drops keyboard focus to the page body. Move focus to the adjacent selection control or room heading. Tab must continue in that room.
+- **Documentation** · When the frame lands, update `docs/cockpit.md` and `docs/e2e-checklist.md` together with the new navigation and saved link examples. The present review applies to the candidate.
+
+## What was checked
+
+Reviewed the candidate captures and measurements for 18 rooms at five combinations of width and theme. Dark at 1440 and 768 px, light at 1440, 390 and 320 px. The frame fit across all 90 cases. The build team's return journeys showed feature continuity, row focus, filters and scroll restored on Back, plus isolation during delayed workspace switches. The narrow room contents need further work.
+
+- [Roadmap](../COMP-ROOM-ROADMAP/plan.md) · At 390 px Status overlaps Title. Stack secondary details on the row and retain access to the graph, list, filters and selected item.
+- [Learning](../COMP-ROOM-LEARNING/plan.md) · At 320 and 390 px the Process trend cards clip and the flow is hard to read. Stack the cards. Give the weighted flow a pannable area, keyboard access to sources and an equivalent table. Keep trends, denominators, freshness and derived values.
+- [Ideas](../COMP-ROOM-IDEAS/plan.md) · On narrow screens let a person read one full column and move between columns without losing the selected idea.
+
+Built the packaged candidate separately and exercised it in Chrome on loopback with confined writes, temporary state, example records and locally installed tools. No live work, approvals or provider requests were submitted. Targeted checks passed in 17 UI test files (167 tests) and 59 Node tests. React and bundle size warnings remain. Full release testing, assistive technology and real device coverage remain open.
+
+## Ten product checks
+
+Each row records partial evidence and the remaining test. The [interaction register](flows.md) keeps these ten open.
+
+| ID | Observed on the candidate | Still needed |
+| --- | --- | --- |
+| 015 | First visit showed no history. On return the initial count and drawer showed zero while a follow-up index read included the new landing. A fresh server with the same saved visit mark showed one and the correct row. Escape restored focus. | Label an older count as updating and reconcile the drawer promptly. Retest without restarting the service. |
+| 022 | Lanes timeline → lane drawer → lane page → Back showed owner wait, review, unknown time and landing on dated examples. | Reconcile a connected Cadence lane with recorded waits and actual seat capacity. |
+| 051 | A locally created item opened Feature and Bug fix choices in Tree. Cancel closed the popover without a start request. | Confirm eligibility, plan holds and a receipt through an authorized execution path. |
+| 059 | A saved failure in Build history showed 1m 32s, two steps, a reason and Retry. | Establish what restarts before the user confirms. Follow the new attempt and previous evidence. No retry was launched. |
+| 070 | Stratum opened New pipeline and an existing run in the builder from a local trace. | Verify save, launch, failure and return to the same workflow version. |
+| 094 | Status showed agent idle, Fleet unknown and missing dependencies in Health. | Compare status against a connected source and check recovery after disconnect. |
+| 099 | Build all advertised PLANNED. Confirmation included PARTIAL too. Cancel made no build request. | Show the exact scope, order, holds and external dependencies before confirmation. Match receipts to the reviewed set. |
+| 104 | The optional colleague was absent in this installation. | Exercise an installed colleague, access limits, scope changes and return to source. |
+| 107 | Interrupt the first Wiki Graph import, reconnect and press Retry. The panel crashes again. Reload restores Graph and then explains the missing access. | Recover the module on Retry or provide a safe reload that preserves context. Exercise outer recovery separately. |
+| 115 | A temporary phone browser paired, opened Agents and was revoked. A separate code after 304 seconds returned CodeInvalid with new-code instructions and stayed on Pair. | Explain expiry or invalidity in plain language. Check physical device reconnect after revocation and re-pairing. |
+
+## Implementation handoff
+
+Prioritize incorrect return counts, failed recovery and misleading launch scope. For 015 leave Day, add a landing two seconds later and return after 123 seconds. Compare the first count with the unit index and the open drawer. The cache can return its previous entry during a refresh (`server/fleet-routes.js:305–310`). The index route omits the stale flag (`server/unit-index-routes.js:62–73`) and the client polls every 120 seconds (`src/lib/useUnitIndex.js:14`). Check that timing before attributing a cause.
+
+In the candidate inspect the lazy graph in `src/components/cockpit/WikiView.jsx` and the panel boundary in `src/App.jsx`. Distinguish a load error from missing document access. Check `src/components/cockpit/buildAllGsdControlState.js` for the selection wording and `src/components/vision/PastBuildsView.jsx` for retry scope. These observations establish behavior on this build. Attribution to a specific change requires a baseline comparison.
+
+## Offline design checks
+
+The local study uses generated data. Browser checks followed 117 paired links to 100 distinct study destinations, exercised 13 entry pages and restored selection after three project graphs. Six journeys cover starting work, evidence, settings, phone, windows and recovery. Separate checks exercised Stratum, Cadence and Wiki embedded and from standalone files, a round trip from Learning through all three tools, and Learning comparisons, trials, rework, feedback and saved views. The study has 107 mapped examples and 10 product checks. These counts describe interaction coverage only.
