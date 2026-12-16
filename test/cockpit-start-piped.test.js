@@ -29,7 +29,7 @@ const PORTS = await freePorts(3);
 const run = mkdtempSync(join(tmpdir(), 'cockpit-piped-'));
 const env = {
   ...process.env, COCKPIT_RUN: run, COCKPIT_PORTS: PORTS.join(' '), COCKPIT_ENTRY: STUB, STUB_PORTS: PORTS.join(' '),
-  WIKI_SEALED_DIR: join(run, 'no-sealed'), ANTHROPIC_API_KEY: '', OPENAI_API_KEY: '', GROQ_API_KEY: '', RESEND_API_KEY: '',
+  WIKI_SEALED_DIR: join(run, 'no-sealed'), COCKPIT_ENV_EXEC: '', ANTHROPIC_API_KEY: '', OPENAI_API_KEY: '', GROQ_API_KEY: '', RESEND_API_KEY: '',
 };
 
 const listening = (port) => new Promise((ok) => {

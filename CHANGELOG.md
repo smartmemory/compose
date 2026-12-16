@@ -26,6 +26,10 @@
 
 - Updated the [interaction register](docs/features/COMP-ROOM-ACCEPTANCE/flows.md) and product checks for flows 014, 078, 097, 098. The study covers 95 tasks. Live verification and product acceptance remain separate.
 
+### OPS-SHELL-ENV-KEYS-TO-BWS-1: the cockpit gets the gate's Jev key from the secrets helper
+
+- `scripts/cockpit.sh start` runs the supervisor through `COCKPIT_ENV_EXEC` (default `~/.claude/scripts/fleet_env_exec.py jev-key --` when that file exists, empty turns it off), so `JEV_API_KEY` no longer has to be exported by the shell. The supervisor passes it to the API server only.
+
 ### Compose navigation study
 
 - Updated the [shared navigation plan](docs/features/COMP-OVERVIEW-2/plan.md) and [flow register](docs/features/COMP-ROOM-ACCEPTANCE/flows.md) after reviewing global search, the activity strip and pane memory in the private prototype. Product acceptance remains open.

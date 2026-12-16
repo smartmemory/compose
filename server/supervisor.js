@@ -31,8 +31,8 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 console.log('[supervisor] Target project:', getTargetRoot());
 const wikiCfg = checkWikiConfig(readWikiConfig(getTargetRoot()));
 const smKeyEnv = getSmartmemoryConfig(getTargetRoot()).apiKeyEnv;
-// Secret env vars only the API server keeps: the wiki owner token and the SmartMemory key (COMP-COCKPIT-WIRING-1).
-const API_ONLY_ENV = [wikiCfg.ok ? wikiCfg.tokenEnv : null, typeof smKeyEnv === 'string' ? smKeyEnv : null];
+// Secret env vars only the API server keeps: the wiki owner token, the SmartMemory key (COMP-COCKPIT-WIRING-1) and the gate's Jev key.
+const API_ONLY_ENV = [wikiCfg.ok ? wikiCfg.tokenEnv : null, typeof smKeyEnv === 'string' ? smKeyEnv : null, 'JEV_API_KEY'];
 const PID_FILE = path.join(COMPOSE_HOME, '.compose-supervisor.pid');
 const VITE_BIN = path.join(COMPOSE_HOME, 'node_modules', '.bin', 'vite');
 const IS_SOURCE_CHECKOUT = fs.existsSync(path.join(COMPOSE_HOME, '.git'));
