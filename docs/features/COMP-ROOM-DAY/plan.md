@@ -18,7 +18,10 @@ Keep work and decisions, dependency planning and fleet capacity visible together
 - [ ] Separate requests for an owner decision from warnings and historical answers. Open the existing decision surface and return to the same item. A preview never answers a request.
 - [ ] Follow a queue count or spend estimate to Fleet with its time and project scope. Keep stale, unknown, busy and available readings distinct. Preserve the completed Overview redirects.
 
+## Product checks illustrated in the study
+
+- [ ] 027 · Try `monitor/index.html?inspect=work/0/evidence` in the local study. Open a brief and the latest report at the top of each file. Close the file to restore focus and scroll in the same unit.
+
 ## Open checks from the study
 
 - [ ] 015 · Live check · Check what changed since the last visit. A fixed example time replaces a real last visit.
-- [ ] 027 · UX review · Read the brief behind a unit. Linked checks and documents only. Original file positions need review.

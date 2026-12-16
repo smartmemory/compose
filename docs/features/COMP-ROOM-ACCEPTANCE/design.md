@@ -42,14 +42,14 @@ Astra owns UX specifications and visual acceptance. Fable owns functionality and
 | Plan | Focus | Mapped | UX review | Live check |
 | --- | --- | ---: | ---: | ---: |
 | [COMP-OVERVIEW-2](../COMP-OVERVIEW-2/plan.md) | Navigation and context across Compose | 9 | 0 | 1 |
-| [COMP-ROOM-DAY](../COMP-ROOM-DAY/plan.md) | Monitor work, decisions and capacity | 16 | 1 | 1 |
-| [COMP-ROOM-ROADMAP](../COMP-ROOM-ROADMAP/plan.md) | Product Planning and dependency maps | 13 | 1 | 0 |
+| [COMP-ROOM-DAY](../COMP-ROOM-DAY/plan.md) | Monitor work, decisions and capacity | 17 | 0 | 1 |
+| [COMP-ROOM-ROADMAP](../COMP-ROOM-ROADMAP/plan.md) | Product Planning and dependency maps | 14 | 0 | 0 |
 | [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Fleet operations and resource use | 8 | 0 | 2 |
-| [COMP-ROOM-PROJECT](../COMP-ROOM-PROJECT/plan.md) | Navigate a large project | 4 | 1 | 0 |
+| [COMP-ROOM-PROJECT](../COMP-ROOM-PROJECT/plan.md) | Navigate a large project | 5 | 0 | 0 |
 | [COMP-ROOM-IDEAS](../COMP-ROOM-IDEAS/plan.md) | Research and ideas before planning | 6 | 0 | 0 |
 | [COMP-ROOM-BUILD](../COMP-ROOM-BUILD/plan.md) | Delivery from selection to recovery | 7 | 0 | 3 |
 | [COMP-ROOM-REVIEW](../COMP-ROOM-REVIEW/plan.md) | Validation, QA and owner decisions | 5 | 0 | 0 |
-| [COMP-ROOM-LIBRARY](../COMP-ROOM-LIBRARY/plan.md) | Journal, evidence and unfinished questions | 1 | 1 | 0 |
+| [COMP-ROOM-LIBRARY](../COMP-ROOM-LIBRARY/plan.md) | Journal, evidence and unfinished questions | 2 | 0 | 0 |
 | [COMP-ROOM-SETTINGS](../COMP-ROOM-SETTINGS/plan.md) | Display, preferences and policy | 0 | 2 | 0 |
 | [COMP-ROOM-LEARNING](../COMP-ROOM-LEARNING/plan.md) | Learning and self-improvement | 4 | 0 | 0 |
 | [COMP-ROOM-ASK](../COMP-ROOM-ASK/plan.md) | Conversation in context | 4 | 0 | 1 |
@@ -58,7 +58,7 @@ Astra owns UX specifications and visual acceptance. Fable owns functionality and
 | [COMP-ROOM-WIKI](../COMP-ROOM-WIKI/plan.md) | Wiki as a knowledge workspace | 8 | 0 | 0 |
 | [COMP-ROOM-MOBILE](../COMP-ROOM-MOBILE/plan.md) | Phone companion and pairing | 1 | 4 | 1 |
 | [COMP-ROOM-WINDOWS](../COMP-ROOM-WINDOWS/plan.md) | Detached views and readers | 0 | 2 | 0 |
-| **Total** | **117 original tasks** | **95** | **12** | **10** |
+| **Total** | **117 original tasks** | **99** | **8** | **10** |
 
 ## Study access
 

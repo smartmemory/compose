@@ -23,6 +23,6 @@ Drill from project to initiative, module and record. Keep Map, Graph, tracker Li
 
 - [ ] 014 · Try `delivery/index.html#start/plan` in the local study. Select an effort or area. Inspect both parallel steps and each hold, remove a step, switch scope and return to the same shortlist.
 
-## Open checks from the study
+## Product checks illustrated in the study
 
-- [ ] 101 · UX review · Compare revisions and evidence. Compare scope and delivery revisions. General file diff remains open.
+- [ ] 101 · Try `monitor/index.html?inspect=lineage` in the local study. Select a revision pair and file. Distinguish changed lines, identical content and missing evidence. Keep proposals separate from recorded outcomes.

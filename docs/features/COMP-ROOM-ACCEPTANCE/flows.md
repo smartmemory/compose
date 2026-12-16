@@ -6,8 +6,8 @@ The 16 December 2026 inventory assigns each original task to one primary UX plan
 
 | Study result | Tasks | What remains |
 | --- | ---: | --- |
-| Mapped | 95 | Verify the main interaction in the product. |
-| UX review | 12 | Finish the interaction and review the remaining design question in its plan. |
+| Mapped | 99 | Verify the main interaction in the product. |
+| UX review | 8 | Finish the interaction and review the remaining design question in its plan. |
 | Live check | 10 | Verify real behavior with the necessary permissions and data. |
 
 These are study results. All filed plans remain PLANNED.
@@ -40,14 +40,14 @@ These are study results. All filed plans remain PLANNED.
 | 017 | Read the rhythm in Skyline | Monitor | [COMP-ROOM-DAY](../COMP-ROOM-DAY/plan.md) | Mapped |
 | 018 | Read the names on the Board | Monitor | [COMP-ROOM-DAY](../COMP-ROOM-DAY/plan.md) | Mapped |
 | 019 | Follow a unit without leaving Day | Monitor | [COMP-ROOM-DAY](../COMP-ROOM-DAY/plan.md) | Mapped |
-| 020 | Look beyond today’s active set | Projects | [COMP-ROOM-PROJECT](../COMP-ROOM-PROJECT/plan.md) | UX review |
+| 020 | Look beyond today’s active set | Projects | [COMP-ROOM-PROJECT](../COMP-ROOM-PROJECT/plan.md) | Mapped |
 | 021 | Inspect time across lanes | Monitor | [COMP-ROOM-DAY](../COMP-ROOM-DAY/plan.md) | Mapped |
 | 022 | Explain a lane’s wait | Fleet | [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Live check |
 | 023 | Check consumption while monitoring | Monitor | [COMP-ROOM-DAY](../COMP-ROOM-DAY/plan.md) | Mapped |
 | 024 | Move from daily work to the longer trend | Learning | [COMP-ROOM-LEARNING](../COMP-ROOM-LEARNING/plan.md) | Mapped |
 | 025 | Read Day on a narrow screen | Monitor | [COMP-ROOM-DAY](../COMP-ROOM-DAY/plan.md) | Mapped |
 | 026 | Compare several days | Monitor | [COMP-ROOM-DAY](../COMP-ROOM-DAY/plan.md) | Mapped |
-| 027 | Read the brief behind a unit | Monitor | [COMP-ROOM-DAY](../COMP-ROOM-DAY/plan.md) | UX review |
+| 027 | Read the brief behind a unit | Monitor | [COMP-ROOM-DAY](../COMP-ROOM-DAY/plan.md) | Mapped |
 | 028 | Compare spend by hour | Fleet | [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Mapped |
 
 ## Projects · Project home and Ideas
@@ -176,8 +176,8 @@ These are study results. All filed plans remain PLANNED.
 | 098 | Inspect a filed unit before launch | Delivery | [COMP-ROOM-BUILD](../COMP-ROOM-BUILD/plan.md) | Mapped |
 | 099 | Prepare a batch | Monitor | [COMP-ROOM-BUILD](../COMP-ROOM-BUILD/plan.md) | Live check |
 | 100 | Investigate a selected item | Monitor | [COMP-ROOM-ROADMAP](../COMP-ROOM-ROADMAP/plan.md) | Mapped |
-| 101 | Compare revisions and evidence | Monitor | [COMP-ROOM-ROADMAP](../COMP-ROOM-ROADMAP/plan.md) | UX review |
-| 102 | Track unfinished questions | Monitor | [COMP-ROOM-LIBRARY](../COMP-ROOM-LIBRARY/plan.md) | UX review |
+| 101 | Compare revisions and evidence | Monitor | [COMP-ROOM-ROADMAP](../COMP-ROOM-ROADMAP/plan.md) | Mapped |
+| 102 | Track unfinished questions | Monitor | [COMP-ROOM-LIBRARY](../COMP-ROOM-LIBRARY/plan.md) | Mapped |
 | 103 | Inspect active agents | Fleet | [COMP-ROOM-FLEET](../COMP-ROOM-FLEET/plan.md) | Mapped |
 | 104 | Open the colleague panel | Monitor | [COMP-ROOM-ASK](../COMP-ROOM-ASK/plan.md) | Live check |
 | 105 | Set display or connect a phone | Monitor | [COMP-ROOM-SETTINGS](../COMP-ROOM-SETTINGS/plan.md) | UX review |

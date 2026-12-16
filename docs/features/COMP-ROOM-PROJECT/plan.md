@@ -17,6 +17,6 @@ Orient by project and initiative, then reveal repositories, modules and lanes. S
 - [ ] Expand quiet work beyond today's activity. Distinguish an inactive lane, a filtered result and a missing feed. Open an older item and return to the same range.
 - [ ] Preview a project switch, then cancel and confirm separately. Distinguish the selected project from the working module. Keep reordering and removal in management controls. Prevent late responses from the old workspace appearing in the new one.
 
-## Open checks from the study
+## Product checks illustrated in the study
 
-- [ ] 020 · UX review · Look beyond today’s active set. Records include earlier work. No complete quiet-work classification.
+- [ ] 020 · Try `projects/index.html?inspect=quiet` in the local study. Filter activity by project, lane and date. Expand open work without a stamp, inspect the unit and return to the same date and lane.

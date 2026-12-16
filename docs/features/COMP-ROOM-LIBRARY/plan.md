@@ -16,6 +16,6 @@ Keep Journal and Changelog distinct. Follow open questions and source documents 
 - [ ] Add a question to a focused feature, reopen it in another session and resolve it with a note. Preserve the original text and history. Label an unsaved note or failed write and retain the draft.
 - [ ] Open linked Wiki material from the same context. Handle optional installation, indexing delay, restricted access and disconnection without hiding local journal entries.
 
-## Open checks from the study
+## Product checks illustrated in the study
 
-- [ ] 102 · UX review · Track unfinished questions. Questions stay in this tab.
+- [ ] 102 · Try `monitor/index.html?inspect=work/0/questions` in the local study. Add an item question, resolve it with a note and revisit its dated outcome. Check that other items and the owner gate are unchanged.
