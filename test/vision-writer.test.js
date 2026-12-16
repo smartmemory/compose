@@ -456,4 +456,17 @@ describe('VisionWriter', () => {
     const item = state.items.find(i => i.id === id);
     assert.equal(item.type, 'bug', 'bug mode must create a type:bug item, not type:feature');
   });
+
+  it('direct updateItemStatus and updateItemPhase reject an unknown item and write nothing', async () => {
+    const dir = fs.mkdtempSync(path.join(tmpDir, 'unknown-'));
+    const writer = new VisionWriter(dir, { port: 19990 });
+    const id = await writer.ensureFeatureItem('FEAT-U', 'Known');
+    const file = path.join(dir, 'vision-state.json');
+    const before = fs.readFileSync(file, 'utf-8');
+    await assert.rejects(() => writer.updateItemStatus('no-such-item', 'blocked'), /not found/i);
+    await assert.rejects(() => writer.updateItemPhase('no-such-item', 'design'), /not found/i);
+    assert.equal(fs.readFileSync(file, 'utf-8'), before);
+    await writer.updateItemStatus(id, 'in_progress');
+    assert.equal(JSON.parse(fs.readFileSync(file, 'utf-8')).items[0].status, 'in_progress');
+  });
 });
