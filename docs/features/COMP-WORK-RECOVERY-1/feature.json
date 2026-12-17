@@ -1,0 +1,15 @@
+{
+  "code": "COMP-WORK-RECOVERY-1",
+  "description": "Recover overdue handoffs in Monitor and Delivery. Reconcile an uncertain attempt before another start and verify each result against its assignment.",
+  "status": "PLANNED",
+  "phase": "COMP-WORK: Work ownership and recovery",
+  "created": "2026-12-17",
+  "updated": "2026-12-17",
+  "position": 3,
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-WORK-LINKS-1"
+    }
+  ]
+}

@@ -1,0 +1,492 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:compose:relationship:1",
+  "title": "COMP-WORK-LINKS-1 proposed contract v1",
+  "definitions": {
+    "edge": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "target"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "contributes"
+              ]
+            },
+            "target": {
+              "type": "object",
+              "required": [
+                "project",
+                "feature",
+                "catalogRevision"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "project": {
+                  "type": "string",
+                  "pattern": "\\S",
+                  "not": {
+                    "enum": [
+                      "unknown"
+                    ]
+                  }
+                },
+                "feature": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "catalogRevision": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "target"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "origin",
+                "part_of",
+                "depends_on",
+                "supersedes"
+              ]
+            },
+            "target": {
+              "$ref": "urn:compose:assignment:1#/definitions/work"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "target"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "workflow_step"
+              ]
+            },
+            "target": {
+              "type": "object",
+              "required": [
+                "workflow",
+                "revision",
+                "step"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "workflow": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "revision": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "step": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "kind",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "standalone"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        }
+      ]
+    },
+    "edit": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "value"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "enum": [
+                "add"
+              ]
+            },
+            "value": {
+              "$ref": "#/definitions/edge"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "previousEvent",
+            "previous"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "enum": [
+                "remove"
+              ]
+            },
+            "previousEvent": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "previous": {
+              "$ref": "#/definitions/edge"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "previousEvent",
+            "previous",
+            "value"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "enum": [
+                "replace"
+              ]
+            },
+            "previousEvent": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "previous": {
+              "$ref": "#/definitions/edge"
+            },
+            "value": {
+              "$ref": "#/definitions/edge"
+            }
+          }
+        }
+      ]
+    },
+    "proposal": {
+      "type": "object",
+      "required": [
+        "source",
+        "reason",
+        "edits"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "source": {
+          "$ref": "urn:compose:assignment:1#/definitions/evidence"
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "edits": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/edit"
+          },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "observation": {
+      "type": "object",
+      "required": [
+        "workspace",
+        "project",
+        "lane",
+        "unit",
+        "attempt",
+        "jobMark",
+        "source",
+        "basis",
+        "field",
+        "value",
+        "unresolvedReason"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "workspace": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "project": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "\\S",
+              "not": {
+                "enum": [
+                  "unknown"
+                ]
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lane": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "unit": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "attempt": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "jobMark": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "source": {
+          "$ref": "urn:compose:assignment:1#/definitions/evidence"
+        },
+        "basis": {
+          "enum": [
+            "declared",
+            "mechanical",
+            "text"
+          ]
+        },
+        "field": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "value": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "unresolvedReason": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "if": {
+        "anyOf": [
+          {
+            "properties": {
+              "project": {
+                "type": "null"
+              }
+            }
+          },
+          {
+            "properties": {
+              "attempt": {
+                "type": "null"
+              }
+            }
+          }
+        ]
+      },
+      "then": {
+        "properties": {
+          "unresolvedReason": {
+            "type": "string",
+            "pattern": "\\S"
+          }
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "context",
+        "change"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "$ref": "urn:compose:assignment:1#/definitions/context"
+        },
+        "change": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "op",
+                "proposal"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "op": {
+                  "enum": [
+                    "preview"
+                  ]
+                },
+                "proposal": {
+                  "$ref": "#/definitions/proposal"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "op",
+                "previewDigest",
+                "authorization"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "op": {
+                  "enum": [
+                    "apply"
+                  ]
+                },
+                "previewDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "authorization": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "op",
+                "event",
+                "reason",
+                "previewDigest",
+                "authorization"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "op": {
+                  "enum": [
+                    "reverse"
+                  ]
+                },
+                "event": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "reason": {
+                  "type": "string",
+                  "pattern": "\\S"
+                },
+                "previewDigest": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "authorization": {
+                  "type": "string",
+                  "pattern": "\\S"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "receipt",
+        "previewDigest",
+        "readBack"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "receipt": {
+          "$ref": "urn:compose:assignment:1#/definitions/receipt"
+        },
+        "previewDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "readBack": {
+          "oneOf": [
+            {
+              "$ref": "urn:compose:assignment:1#/definitions/evidence"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "observations"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/observation"
+          }
+        }
+      }
+    }
+  ]
+}

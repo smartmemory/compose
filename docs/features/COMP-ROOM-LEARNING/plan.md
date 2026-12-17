@@ -12,6 +12,7 @@ Follow process trends and rework through the evidence, compare guidance and outc
 
 ## Acceptance criteria
 
+- [ ] Separate time to acceptance, first evidence and verification. Compare late handoffs and recovered attempts over matched periods. Drill down from the flow to receipts. Count a retried delivery once and show missing observations separately. Require review before changing the workflow.
 - [ ] Stack trend cards at 320 and 390 px. Keep the weighted flow readable in a pannable viewport with keyboard source details and matching rows. Preserve counts, denominators, freshness and derived values. [Candidate review](../COMP-ROOM-ACCEPTANCE/verification.md)
 
 - [ ] Keep the visual trend cards and sparklines for waiting share, first-pass quality, review rounds, gate time and reporting coverage. Inspect sample size, denominator, freshness, time range and source behind each value.

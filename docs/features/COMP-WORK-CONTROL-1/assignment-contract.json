@@ -1,0 +1,470 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:compose:assignment:1",
+  "title": "COMP-WORK-CONTROL-1 proposed contract v1",
+  "definitions": {
+    "work": {
+      "type": "object",
+      "required": [
+        "workspace",
+        "project",
+        "work"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "workspace": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "project": {
+          "type": "string",
+          "pattern": "\\S",
+          "not": {
+            "enum": [
+              "unknown"
+            ]
+          }
+        },
+        "work": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "attempt": {
+      "type": "object",
+      "required": [
+        "assignment",
+        "revision",
+        "attempt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "assignment": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "attempt": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "locator",
+        "sha256"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "locator": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        }
+      }
+    },
+    "context": {
+      "type": "object",
+      "required": [
+        "subject",
+        "request",
+        "baseVersion",
+        "idempotencyKey",
+        "actor"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "$ref": "#/definitions/work"
+        },
+        "request": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "baseVersion": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "actor": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "required": [
+        "planId",
+        "step",
+        "base_version"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "planId": {
+          "type": "string",
+          "pattern": "^(?!.*__)[A-Za-z0-9][A-Za-z0-9._-]*(/[A-Za-z0-9][A-Za-z0-9._-]*)*$",
+          "maxLength": 200
+        },
+        "step": {
+          "type": "string",
+          "pattern": "^[^\\s|,](?:[^|,\\n\\r]*[^\\s|,])?$",
+          "maxLength": 200
+        },
+        "base_version": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "required": [
+        "subject",
+        "request",
+        "idempotencyKey",
+        "operationDigest",
+        "actor",
+        "at",
+        "version",
+        "event",
+        "outcome",
+        "reason"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "$ref": "#/definitions/work"
+        },
+        "request": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "idempotencyKey": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "operationDigest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "actor": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "at": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "event": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "outcome": {
+          "enum": [
+            "applied",
+            "rejected",
+            "pending"
+          ]
+        },
+        "reason": {
+          "type": "string",
+          "pattern": "\\S"
+        }
+      }
+    },
+    "transition": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "participant",
+            "routeRevision",
+            "workflowRevision",
+            "input",
+            "plan",
+            "permission",
+            "deliverable",
+            "criteria",
+            "returnTo",
+            "acceptBy",
+            "policyRevision"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "enum": [
+                "offer"
+              ]
+            },
+            "participant": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "routeRevision": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "workflowRevision": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "input": {
+              "$ref": "#/definitions/evidence"
+            },
+            "plan": {
+              "oneOf": [
+                {
+                  "$ref": "#/definitions/plan"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "permission": {
+              "enum": [
+                "review",
+                "plan",
+                "execute"
+              ]
+            },
+            "deliverable": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "criteria": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "pattern": "\\S"
+              },
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "returnTo": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "acceptBy": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "policyRevision": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          },
+          "if": {
+            "properties": {
+              "permission": {
+                "const": "execute"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "plan": {
+                "$ref": "#/definitions/plan"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "transportReceipt"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "enum": [
+                "delivered"
+              ]
+            },
+            "transportReceipt": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "firstStep",
+            "firstEvidenceBy"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "enum": [
+                "accept"
+              ]
+            },
+            "firstStep": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "firstEvidenceBy": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "evidence",
+            "checkAt"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "enum": [
+                "progress"
+              ]
+            },
+            "evidence": {
+              "$ref": "#/definitions/evidence"
+            },
+            "checkAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "reason",
+            "resumeWhen",
+            "checkAt"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "enum": [
+                "block"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "resumeWhen": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "checkAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "result",
+            "checkAt"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "enum": [
+                "submit"
+              ]
+            },
+            "result": {
+              "$ref": "#/definitions/evidence"
+            },
+            "checkAt": {
+              "type": "string",
+              "format": "date-time"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "result",
+            "verification",
+            "decision",
+            "reason"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "enum": [
+                "verify"
+              ]
+            },
+            "result": {
+              "$ref": "#/definitions/evidence"
+            },
+            "verification": {
+              "$ref": "#/definitions/evidence"
+            },
+            "decision": {
+              "enum": [
+                "accept",
+                "correct"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "pattern": "\\S"
+            }
+          }
+        }
+      ]
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "context",
+        "attempt",
+        "change"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "$ref": "#/definitions/context"
+        },
+        "attempt": {
+          "$ref": "#/definitions/attempt"
+        },
+        "change": {
+          "$ref": "#/definitions/transition"
+        }
+      }
+    },
+    {
+      "$ref": "#/definitions/receipt"
+    }
+  ]
+}

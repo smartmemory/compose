@@ -12,6 +12,7 @@ Prepare a launch from planned work, choose or adapt a workflow, inspect steps an
 
 ## Acceptance criteria
 
+- [ ] Lose the reply after an accepted start. Show the original attempt and the check in progress. Disable a second start until the outcome is reconciled. Resume the existing run if found and show the receipt when a replacement is safe.
 - [ ] Start from a planned item, the global launch action or a batch. Show feature code, lifecycle, scope and the selected workflow. Distinguish fix, new work and resume. Explain a missing brief, ineligible filed unit or excluded wave step before confirmation.
 - [ ] Explore available templates, imported definitions and a blank canvas. Follow branches and joins, edit prerequisites and inspect the proposed change before applying it. Use the chosen Stratum definition. No fixed agent sequence or mandatory fleet workflow.
 - [ ] Confirm one controlled launch in an authorized environment. Check refusal, cancellation, duplicate submission and a lost response. Show the existing run if the request already succeeded. Opening a preview or changing tabs must never launch work.

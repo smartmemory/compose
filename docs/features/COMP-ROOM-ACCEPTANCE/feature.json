@@ -4,7 +4,7 @@
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-16",
+  "updated": "2026-12-17",
   "position": 10,
   "tags": [
     "cockpit",
@@ -79,6 +79,10 @@
     {
       "kind": "depends_on",
       "to_code": "COMP-ROOM-WINDOWS"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-WORK-RECOVERY-1"
     }
   ]
 }

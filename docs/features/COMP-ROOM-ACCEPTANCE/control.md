@@ -4,6 +4,10 @@
 
 **Direction requested by the owner on 17 December 2026** · “the end goal is for compose to maintain control.” This document proposes how that should work. It does not authorize a launch or changes to operational data.
 
+## Planned implementation
+
+[Assignment ownership](../COMP-WORK-CONTROL-1/plan.md) → [Scoped relationships](../COMP-WORK-LINKS-1/plan.md) → [Handoff recovery](../COMP-WORK-RECOVERY-1/plan.md) → [Room acceptance](plan.md). The shared work identity comes first. Recovery uses it to distinguish a transferable attempt from duplicate or unrelated observations. Historical remediation stays independently gated.
+
 ## The experience
 
 Open Monitor and answer four questions for any unfinished item. What is it for? Who owns the next action? What will count as a result? When will Compose intervene if nothing happens? The same answers must be available in conversation and in the work inspector.
@@ -75,6 +79,22 @@ Existing Compose contracts and entry points are [records](../../../contracts/rec
 The proposed additions are a project-scoped relationship history and a durable assignment with an explicit next action, delivery state, revision, progress checks and restart reconciliation. Extend existing contracts where appropriate. Keep one authoritative writer. A UI, an agent and a CLI must converge on the same operation. Preserve Stratum's workflow definitions, Cadence's queue and capacity facts, and Wiki evidence links without binding every project to a particular fleet.
 
 The companion operations work belongs with OPS-RULE-OUTCOME-RECORDS-1. Inspect existing unit_link.py, unit_record.py, unit_stamps.py and cadence_list.py before changing them. The queue writer can retain multiple features and a correction reason. The home-link path selects one link, can fold a wave into parentage and caps event history. Until those differences can be reconciled and reversed, leave automated writeback disabled.
+
+## First integration check
+
+Start with one read-only review. The requester supplies the evidence revision and a single return destination. Compose records responsibility and awaits an explicit response. The recipient names the first step. A source comparison or first finding supplies progress. A separate verifier inspects the submitted result. This path needs no executor or legacy data writes. Test a lost acknowledgment, an obsolete reply and a restart against that same request.
+
+When an adapter cannot supply a required fact, expose that limitation in Monitor. Keep control of the request in Compose. The implementation must handle the following boundaries before enabling unattended execution.
+
+| Existing boundary | Contract decision and verification |
+| --- | --- |
+| The local expectation timer runs a command and has broken and expired outcomes (operations expect.py, lines 246–285). | Import observations only. Use fixed internal checks for managed work. Never run arbitrary text from a request. A disabled, expired or broken check returns the obligation to Compose. |
+| The [launcher result](../../../lib/launch-scope.js) projects selected job fields (lines 223–231). Its failure branch also covers missing or malformed output. | Reconcile the executor's launch mark independently. A missing reply, transport error or unparseable result remains uncertain. Only conclusive non-execution permits a fresh start. |
+| The operations plan adapter persists the mark from job metadata and can replay a pending plan write (plan_job_link.py, lines 372–405 and 410–427). | Match the original attempt and mark using durable executor evidence. Reconcile a delayed write through [the existing job linkage](../../../lib/work-plan-job.js) (lines 54–58). Never infer identity from a label or PID. |
+| Multiple recovery consumers share an operations claim (job_wall.py, lines 474–487). | Until an executor supports a fenced transfer, leave recovery with the current holder and keep Compose in observation mode for that effect. A managed attempt has exactly one permitted recovery path. Verify the handover before enabling automatic retry. |
+| [The record store](../../../lib/records.js) (lines 11–17) treats void as final and evidence as distinct from state. | Attach a reference to the assignment receipt. Never reopen a void record from a late event or mark a submitted review verified from telemetry. |
+
+Use fabricated example identifiers in public documentation. Retain actual review messages, file digests and results in the private project evidence directory.
 
 ## Acceptance walkthrough
 

@@ -1,0 +1,15 @@
+{
+  "code": "COMP-WORK-LINKS-1",
+  "description": "Keep typed work relationships and their correction history in Compose. Preview scoped changes, preserve independent work and verify each authorized correction.",
+  "status": "PLANNED",
+  "phase": "COMP-WORK: Work ownership and recovery",
+  "created": "2026-12-17",
+  "updated": "2026-12-17",
+  "position": 2,
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-WORK-CONTROL-1"
+    }
+  ]
+}

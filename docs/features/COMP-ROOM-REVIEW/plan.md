@@ -12,6 +12,7 @@ Show evidence and impact with each request. Keep pending work, validation result
 
 ## Acceptance criteria
 
+- [ ] Follow a request through delivery, acceptance, first evidence, submission and verification on one timeline. Return responsibility to the requester when a verdict arrives. Distinguish an outdated reply from the current attempt and keep both inspectable.
 - [ ] Open the same pending gate from the project, Monitor, Delivery and an alert. Show the requested decision, reason, supporting evidence, affected work and remaining uncertainty in place.
 - [ ] Inspect validation, QA and the affected test scope. Follow a failing check to its source. Mark stale, skipped, unavailable and unrun checks distinctly from successful results.
 - [ ] Compare proposed changes with the original. Exercise clarification, revision, refusal and cancel when those options exist. Preserve the existing permission and packaged approval paths. Only an explicit authorized answer may resolve the gate.

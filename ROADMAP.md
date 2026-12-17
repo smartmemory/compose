@@ -1962,3 +1962,13 @@ Source: smart-memory-ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row nu
 | 15 | COMP-ROOM-WIKI | Find ideas and documents from every stage. Explore sources, properties, decisions, activity and linked subgraphs in Wiki alone or in Compose. | PLANNED |
 | 16 | COMP-ROOM-MOBILE | Check status, inspect the roadmap, capture an idea and review work from a phone. Preserve explicit confirmation and device controls. | PLANNED |
 | 17 | COMP-ROOM-WINDOWS | Open a tracker, graph or document in its own window. Keep identity, scope, display preferences and return links visible. | PLANNED |
+
+---
+
+## COMP-WORK: Work ownership and recovery — PLANNED
+
+| # | Feature | Description | Status |
+|---|---------|-------------|--------|
+| 1 | COMP-WORK-CONTROL-1 | Track each work request through a specific offer, acceptance, first progress and verified return. Preserve one current assignment and next check across restarts. | PLANNED |
+| 2 | COMP-WORK-LINKS-1 | Keep typed work relationships and their correction history in Compose. Preview scoped changes, preserve independent work and verify each authorized correction. | PLANNED |
+| 3 | COMP-WORK-RECOVERY-1 | Recover overdue handoffs in Monitor and Delivery. Reconcile an uncertain attempt before another start and verify each result against its assignment. | PLANNED |
