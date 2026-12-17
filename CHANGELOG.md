@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### Compose work coordination
+
+- Added a [proposal and acceptance walkthrough](docs/features/COMP-ROOM-ACCEPTANCE/control.md) for work ownership, relationship history, missed handoffs and recovery. Product implementation remains open.
+
 ### Compose navigation and product checks
 
 - Recorded [candidate review and follow-up checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md) across 18 rooms. Kept ten product checks open, including Wiki recovery and batch selection.

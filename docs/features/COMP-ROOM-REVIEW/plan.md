@@ -1,6 +1,6 @@
 # COMP-ROOM-REVIEW · Validation, QA and owner decisions
 
-**Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md)
+**Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md) · [Work and handoff control](../COMP-ROOM-ACCEPTANCE/control.md)
 
 Show evidence and impact with each request. Keep pending work, validation results and decision history distinct across entry points.
 

@@ -1,6 +1,6 @@
 # COMP-ROOM-ACCEPTANCE · Walk the complete Compose experience
 
-**Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md) · [Candidate review](verification.md)
+**Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md) · [Candidate review](verification.md) · [Work and handoff control](control.md)
 
 Check all 117 original flows across the shared shell, nine rooms and seven additional UX areas. Record design gaps and live validation separately.
 
@@ -18,3 +18,4 @@ Check all 117 original flows across the shared shell, nine rooms and seven addit
 - [ ] Cover a large multi-repository project, an empty project and an interrupted workspace switch. Verify the selected module, hierarchy, graph focus and access boundaries. Inspect visualizations with real populated data and check the alternative row views.
 - [ ] For every inventory ID record the build, environment, entry, action, observed outcome and return state. Collect keyboard, assistive technology, light and dark theme, narrow phone and desktop evidence. Preserve passing evidence across unchanged cases.
 - [ ] Close the outstanding UX decisions with reviewed interactions. Run live checks against a controlled authorized installation. Record failures and retest the affected paths. An opened link or a successful mockup is insufficient for product acceptance.
+- [ ] Complete the [work and handoff walkthrough](control.md#acceptance-walkthrough), including a missed assignment, restart, stale route and conflicting links.
