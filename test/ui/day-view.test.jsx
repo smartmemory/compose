@@ -57,30 +57,34 @@ describe('Day front page (COMP-COCKPIT-RIBBON-TOP-1)', () => {
     }
   }, 90000);
 
-  it('the Projects tab, the breadcrumb and Esc (one row table, one App render)', async () => {
+  it('a project room\'s frame, All rooms and Esc (one row table, one App render)', async () => {
     stubFetch();
     window.history.pushState({}, '', '/?view=graph');
     const { default: App } = await import('../../src/App.jsx');
     render(<App />);
-    const crumb = await screen.findByTestId('room-breadcrumb');
+    // COMP-OVERVIEW-2: one frame in place of the Projects tab, its sub-row and the breadcrumb
+    await waitFor(() => expect(screen.getByTestId('room-name').textContent).toBe('Roadmap'));
     const rows = [
-      { name: 'breadcrumb parts', got: [...crumb.querySelectorAll('button')].map((b) => [b.dataset.testid, b.textContent]).map(([id, t]) => (id === 'crumb-project' ? [id, 'project'] : [id, t])), want: [['crumb-day', 'Day'], ['crumb-projects', 'Projects'], ['crumb-project', 'project'], ['crumb-room', 'Roadmap']] },
-      { name: 'no chip, no hidden menu', got: [screen.queryByTestId('project-chip'), screen.queryByTestId('project-rooms')], want: [null, null] },
-      { name: 'the Projects sub-row lists the five project rooms in order', got: [...screen.getByTestId('project-sub-tabs').querySelectorAll('[role="tab"]')].map((t) => t.dataset.testid), want: ['sub-tab-home', 'sub-tab-ideas', 'sub-tab-roadmap', 'sub-tab-build', 'sub-tab-review'] },
-      { name: 'top row tabs', got: screen.getAllByRole('tab').filter((t) => t.dataset.testid.startsWith('room-tab-')).map((t) => t.dataset.testid), want: ['room-tab-day', 'room-tab-projects', 'room-tab-fleet', 'room-tab-library', 'room-tab-settings'] },
+      { name: 'no chip, no hidden menu, none of the old rows', got: ['project-chip', 'project-rooms', 'room-breadcrumb', 'project-sub-tabs', 'room-tab-day'].map((id) => screen.queryByTestId(id)), want: [null, null, null, null, null] },
+      { name: 'one selector, this room\'s views only', got: screen.getAllByRole('tab').map((t) => t.dataset.testid), want: ['sub-tab-roadmap-map', 'sub-tab-graph', 'sub-tab-tree'] },
+      { name: 'the header names the project', got: screen.getByTestId('project-btn').textContent.length > 0, want: true },
     ];
     for (const r of rows) expect(r.got, r.name).toEqual(r.want);
-    fireEvent.click(screen.getByTestId('sub-tab-ideas'));
-    await waitFor(() => expect(screen.getByTestId('crumb-room').textContent).toBe('Ideas'));
-    // Esc from a project room's top level goes back to the first screen (COMP-TABS-ROOMS-1); the breadcrumb is gone there.
+    fireEvent.click(screen.getByTestId('overview-nav-rooms'));
+    const sheet = await screen.findByTestId('all-rooms');
+    expect([...sheet.querySelectorAll('[aria-label="Rooms"] button')].map((b) => b.dataset.testid), 'every room is one press away').toEqual([
+      'all-rooms-day', 'all-rooms-fleet', 'all-rooms-library', 'all-rooms-home', 'all-rooms-ideas', 'all-rooms-roadmap', 'all-rooms-build', 'all-rooms-review', 'all-rooms-settings']);
+    fireEvent.click(screen.getByTestId('all-rooms-ideas'));
+    await waitFor(() => expect(screen.getByTestId('room-name').textContent).toBe('Ideas'));
+    // Esc from a project room's top level goes back to the first screen (COMP-TABS-ROOMS-1); the room frame is gone there.
     await act(async () => { fireEvent.keyDown(document.body, { key: 'Escape' }); });
     await screen.findByTestId('first-screen');
-    expect(screen.queryByTestId('room-breadcrumb')).toBeNull();
-    // The All rooms sheet re-opens Ideas, and the breadcrumb's Day part is a way back too.
+    expect(screen.queryByTestId('room-name')).toBeNull();
+    // The All rooms sheet re-opens Ideas, and the rail's Day is a way out too.
     fireEvent.click(screen.getByTestId('overview-nav-rooms'));
     fireEvent.click(await screen.findByTestId('all-rooms-ideas'));
-    await waitFor(() => expect(screen.getByTestId('crumb-room').textContent).toBe('Ideas'));
-    fireEvent.click(screen.getByTestId('crumb-day'));
+    await waitFor(() => expect(screen.getByTestId('room-name').textContent).toBe('Ideas'));
+    fireEvent.click(screen.getByTestId('overview-nav-day'));
     await screen.findByTestId('day-view');
   }, 60000);
 

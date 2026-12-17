@@ -14,8 +14,10 @@
  * - initiatives: useInitiativePaths (GET /api/initiative-paths, COMP-INITIATIVE-PATHS); the initiative, target and step shown
  *   ride the URL beside the Dependencies page, and Back returns scroll and focus (src/overview/place.js).
  * The Decisions page is the existing answer flow (WaitingOnYou).
+ * - COMP-OVERVIEW-2: the shell keeps this screen mounted but hidden behind a room (React Activity: its effects stop, its state
+ *   stays), so Back or Esc returns to the same page, filter, drawer, scroll and focus. `hidden` draws no rail or header.
  */
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FIRST_TAB_EVENT, initiativeFromSearch, OVERVIEW_PAGES, OVERVIEW_PAGE_PARAM, overviewPageFromSearch, searchWithInitiative,
 } from '../../../lib/view-keys.js';
@@ -107,14 +109,33 @@ function useOverviewPage(search) {
     return asked ? { page: asked, pick: null } : shownBy(search);
   });
   const [place, setPlace] = useState(null);
+  const [asked, setAsked] = useState(0);
+  const shown = useRef(null);
+  shown.current = at;
+  const visited = useRef(false);
   // The page is drawn before this runs, so the control that had focus is there again.
   useEffect(() => { if (place) restorePlace(place); }, [place]);
   // A page asked for before the mount (Cmd-K from a room) reaches the URL once the shell has moved it to the Overview.
+  // COMP-OVERVIEW-2: this runs again each time the kept screen is shown: a page asked for from a room wins, then the page a
+  // Back step names, else the page the reader left.
   useEffect(() => {
     let tries = 0;
     let t = null;
+    let next = shown.current;
+    if (visited.current) {
+      const page = takePendingPage();
+      if (page) {
+        next = { page, pick: null };
+        setAsked((n) => n + 1);
+      } else if (namesOverview()) {
+        next = shownBy(window.location.search);
+        setPlace(takePlace());
+      }
+      setAt(next);
+    }
+    visited.current = true;
     const sync = () => {
-      if (writePage(at, 'replaceState') || ++tries > 20) return;
+      if (writePage(next, 'replaceState') || ++tries > 20) return;
       t = setTimeout(sync, 25);
     };
     sync();
@@ -153,7 +174,31 @@ function useOverviewPage(search) {
     setAt({ page: 'plan', pick });
     writePage({ page: 'plan', pick }, 'pushState');
   }, []);
-  return { ...at, go, choose };
+  return { ...at, asked, go, choose };
+}
+
+/** On a Back step the address already names the Overview; on a press the shell writes it after this screen is shown. */
+const namesOverview = () => new URLSearchParams(window.location.search).get('view') === 'first';
+const nameOf = (el) => el.dataset?.testid ?? null;
+
+/** COMP-OVERVIEW-2: the scroll and the last control used, kept while a room covers the screen and put back on a Back step. */
+function useKeptPlace(root) {
+  const kept = useRef({ used: null, name: null, scroll: new Map() });
+  useEffect(() => {
+    const el = root.current;
+    const { used, name, scroll } = kept.current;
+    for (const [box, top] of scroll) if (box.isConnected) box.scrollTop = top;
+    const again = used?.isConnected ? used : name && [...el.querySelectorAll('[data-testid]')].find((e) => nameOf(e) === name);
+    if (again && namesOverview()) again.focus({ preventScroll: true });
+    const onUse = (e) => { kept.current.used = e.target; kept.current.name = nameOf(e.target); };
+    const onScroll = (e) => { if (e.target instanceof Element) kept.current.scroll.set(e.target, e.target.scrollTop); };
+    el.addEventListener('focusin', onUse);
+    el.addEventListener('scroll', onScroll, true);
+    return () => {
+      el.removeEventListener('focusin', onUse);
+      el.removeEventListener('scroll', onScroll, true);
+    };
+  }, [root]);
 }
 
 // ---------------------------------------------------------------------------
@@ -165,8 +210,10 @@ function basename(root) {
   return parts.at(-1) || null;
 }
 
-function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onOpenRooms, search, pollMs, since: sinceProp, shell }) {
-  const { page, pick, go, choose } = useOverviewPage(search);
+function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onOpenRooms, search, pollMs, since: sinceProp, shell, hidden }) {
+  const { page, pick, asked, go, choose } = useOverviewPage(search);
+  const root = useRef(null);
+  useKeptPlace(root);
   const mode = useShellTheme();
   const since = useMemo(() => {
     if (sinceProp !== undefined) return sinceProp;
@@ -200,30 +247,24 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
   const work = view?.efforts;
   useEffect(() => (work ? publishOverviewWork(workspaceKey, work) : undefined), [workspaceKey, work]);
   const renderPage = (p) => (p === 'review' ? <WaitingOnYou waiting={data?.waiting ?? []} /> : null);
-  if (!view) {
-    return (
-      <div className={'ov ' + mode} data-testid="first-screen" data-page={page}>
-        <ShellBar shell={shell} onNavigate={onNavigate} onOpenRooms={onOpenRooms} />
-        <main className="loading" role="status">
-          {loading ? (
-            'Reading what is being worked on…'
-          ) : (
-            <p className="caution" role="alert">
-              What is being worked on could not be read: {error}.{' '}
-              <button className="ghost" disabled={busy} onClick={refresh}>
-                Retry
-              </button>
-            </p>
-          )}
-        </main>
-      </div>
-    );
-  }
+  const pending = view ? null : loading ? (
+    'Reading what is being worked on…'
+  ) : (
+    <p className="caution" role="alert">
+      What is being worked on could not be read: {error}.{' '}
+      <button className="ghost" disabled={busy} onClick={refresh}>
+        Retry
+      </button>
+    </p>
+  );
   return (
     <EffortsContext.Provider value={ctx}>
       <style>{FIRST_CSS}</style>
+      <div ref={root} className="contents">
       <Overview
         data={view}
+        pending={pending}
+        workspace={workspaceName}
         page={page}
         go={go}
         mode={mode}
@@ -238,28 +279,11 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
         initiatives={withCurrent(initiatives)}
         initiative={pick}
         setInitiative={choose}
+        hidden={hidden}
+        asked={asked}
       />
+      </div>
     </EffortsContext.Provider>
-  );
-}
-
-/** COMP-OVERVIEW-1 (plan section 3): with the cockpit header gone on the Overview, a reading that has not arrived (or
- * failed) still keeps the one search, the project switch, the controls, All rooms and Day in reach. */
-function ShellBar({ shell, onNavigate, onOpenRooms }) {
-  if (!shell && !onNavigate && !onOpenRooms) return null;
-  return (
-    <header className="ov-shellbar" data-testid="overview-shellbar">
-      {shell?.project}
-      {shell?.onSearch && (
-        <button className="search" onClick={shell.onSearch} aria-label="Search work (Cmd-K)" data-testid="overview-find">
-          Find work <kbd>⌘K</kbd>
-        </button>
-      )}
-      {onNavigate && <button data-testid="overview-nav-day" onClick={() => onNavigate('day')}>Day</button>}
-      {onOpenRooms && <button data-testid="overview-nav-rooms" onClick={onOpenRooms}>All rooms</button>}
-      {shell?.status}
-      {shell?.controls}
-    </header>
   );
 }
 
@@ -272,6 +296,7 @@ export default function FirstScreen({
   pollMs,
   since,
   shell = null,
+  hidden = false,
 }) {
   const { workspace } = useWorkspace();
   return (
@@ -286,6 +311,7 @@ export default function FirstScreen({
       pollMs={pollMs}
       since={since}
       shell={shell}
+      hidden={hidden}
     />
   );
 }

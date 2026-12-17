@@ -39,8 +39,8 @@ describe('resolveStoredView (load: keep what is known on load)', () => {
     { name: 'ops explicitly unknown', stored: 'ops', avail: { ops: 'unknown' }, view: 'ops', from: null },
     { name: 'stratum unknown', stored: 'stratum', avail: { stratum: 'unknown' }, view: 'stratum', from: null },
     { name: 'unknown then yes', stored: 'cadence', avail: { cadence: 'yes' }, view: 'cadence', from: null },
-    { name: 'unknown then no: ops', stored: 'ops', avail: { ops: 'no' }, view: 'first', from: 'ops' },
-    { name: 'unknown then no: wiki', stored: 'wiki', avail: { wiki: 'no' }, view: 'first', from: 'wiki' },
+    { name: 'unknown then no: ops keeps its room, which says so (COMP-OVERVIEW-2)', stored: 'ops', avail: { ops: 'no' }, view: 'ops', from: null },
+    { name: 'unknown then no: wiki', stored: 'wiki', avail: { wiki: 'no' }, view: 'wiki', from: null },
     { name: 'usage has no predicate', stored: 'usage', avail: { ops: 'no', wiki: 'no' }, view: 'usage', from: null },
     { name: 'other package absent does not matter', stored: 'graph', avail: { ops: 'no' }, view: 'graph', from: null },
   ];
@@ -87,7 +87,7 @@ describe('reachableViews + resolveDefaultView', () => {
       { name: 'a view in a room (was hidden before rooms)', dv: 'pipeline', avail: {}, view: 'pipeline', from: null },
       { name: 'invalid', dv: 'roadmap', avail: {}, view: 'first', from: 'roadmap' },
       { name: 'package tab, still unknown', dv: 'stratum', avail: { stratum: 'unknown' }, view: 'stratum', from: null },
-      { name: 'package tab, absent', dv: 'ops', avail: { ops: 'no' }, view: 'first', from: 'ops' },
+      { name: 'package tab, absent: its own room says so (COMP-OVERVIEW-2)', dv: 'ops', avail: { ops: 'no' }, view: 'ops', from: null },
     ];
     for (const r of rows) assert.deepEqual(resolveDefaultView(r.dv, tabs, r.avail), { view: r.view, fellBackFrom: r.from }, r.name);
   });

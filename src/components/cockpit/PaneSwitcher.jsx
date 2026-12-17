@@ -8,6 +8,7 @@
  *   active    {string}   the active pane key
  *   onChange  {fn}       called with a pane key
  *   label     {string}   aria-label of the group
+ *   keys      {bool?}    false where the content has a switcher of its own, which then owns `[` and `]`
  *   trailing  {node?}    controls that sit beside the pills (Wiki's feature-code input, Ops' builder link)
  */
 import React, { useEffect, useRef, useState } from 'react';
@@ -38,12 +39,13 @@ export function usePaneMemory(roomKey, initial, valid, force = false) {
   return [pane, setPane];
 }
 
-export default function PaneSwitcher({ panes, active, onChange, label, trailing = null }) {
+export default function PaneSwitcher({ panes, active, onChange, label, trailing = null, keys = true }) {
   // The listener reads the latest props from a ref so one `keydown` handler stays attached for the mount.
   const live = useRef({ panes, active, onChange });
   live.current = { panes, active, onChange };
 
   useEffect(() => {
+    if (!keys) return undefined;
     const onKey = (e) => {
       if (e.key !== '[' && e.key !== ']') return;
       if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
@@ -55,7 +57,7 @@ export default function PaneSwitcher({ panes, active, onChange, label, trailing 
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, []);
+  }, [keys]);
 
   if (!panes || panes.length === 0) return null;
   return (
@@ -64,7 +66,7 @@ export default function PaneSwitcher({ panes, active, onChange, label, trailing 
         role="tablist"
         aria-label={label}
         data-testid="pane-switcher"
-        title="[ and ] switch panes"
+        title={keys ? '[ and ] switch panes' : undefined}
         className="inline-flex flex-wrap items-center gap-0.5 rounded-full border border-border bg-muted/40 p-0.5 max-w-full"
       >
         {panes.map((p) => {

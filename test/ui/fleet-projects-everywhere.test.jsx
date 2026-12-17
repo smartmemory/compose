@@ -53,6 +53,8 @@ async function mountApp(view, stub = {}) {
   const calls = stubFetch(stub);
   const { default: App } = await import('../../src/App.jsx');
   render(<App />);
+  // COMP-OVERVIEW-2: PROJECTS is a section of the side panel, one press away in every room
+  fireEvent.click(await screen.findByTestId('panel-projects'));
   await screen.findByTestId('fleet-project-hub');
   // COMP-COCKPIT-PROJECTS-TAB-1: the project selector (`project-btn`) sits only in the Projects sub-row, so a project room
   // gates on it reading the boot project; a Fleet or Library room has no selector and gates on the boot GET /api/project.
@@ -123,11 +125,15 @@ const ROWS = [
     name: 'Fleet: a row picks the Process lane and never switches the project (the room is cross-project)',
     async run() {
       const calls = await mountApp('process');
+      // COMP-OVERVIEW-2: the header's project selector is in every room and reads its list once; the row press reads nothing
+      const rootReads = () => calls.filter(([, u]) => u === '/api/fleet/roots').length;
+      await waitFor(() => expect(rootReads()).toBe(1));
       fireEvent.click(screen.getByTestId('fleet-project-select-main'));
       await waitFor(() => expect(screen.getByTestId('fleet-project-select-main').getAttribute('aria-pressed')).toBe('true'));
-      expect([switches(calls), screen.queryByTestId('no-compose-project'), calls.some(([, u]) => u === '/api/fleet/roots')]).toEqual([[], null, false]);
-      // The cockpit is still bound to the boot project: the Projects tab's selector reads it.
-      fireEvent.click(screen.getByTestId('room-tab-projects'));
+      expect([switches(calls), screen.queryByTestId('no-compose-project'), rootReads()]).toEqual([[], null, 1]);
+      // The cockpit is still bound to the boot project: the header's project selector reads it.
+      fireEvent.click(screen.getByTestId('overview-nav-rooms'));
+      fireEvent.click(await screen.findByTestId('all-rooms-home'));
       await waitFor(() => expect(screen.getByTestId('project-btn').textContent).toContain('boot'));
       expect(switches(calls)).toEqual([]);
     },
@@ -140,7 +146,7 @@ const ROWS = [
       fireEvent.click(screen.getByTestId('fleet-project-select-hub'));
       await waitFor(() => expect(switches(calls)).toEqual([HUB]));
       await waitFor(() => expect(screen.getByTestId('project-btn').textContent).toContain('hub'));
-      expect(listed()).toEqual(['main', 'hub']);
+      await waitFor(() => expect(listed()).toEqual(['main', 'hub']));
     },
   },
   {

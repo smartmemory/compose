@@ -52,8 +52,11 @@ const MAIN_PAGES = ['home', 'work', 'plan', 'review', 'capacity', 'queue'];
  * @param initiatives the initiative reading (useInitiativePaths, withCurrent); absent = no Initiatives mode
  * @param initiative {initiative, target, step} shown on Dependencies, null = the effort view (host state, rides the URL)
  * @param setInitiative (pick | null) => void, the host's change (pushes the URL)
+ * @param hidden    true while a room is shown: the page is kept, its rail and header are not drawn twice
+ * @param asked     counts the pages asked for from a room: such a page opens as a fresh one (no drawer, Work unfiltered, at its top)
+ * @param pending   with `data` null: why there is no reading yet, said inside the same rail and header; the first reading does not redraw them
  */
-export function Overview({ data, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, initiatives = null, initiative = null, setInitiative: pickInitiative }) {
+export function Overview({ data, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, pending = null }) {
   const [stack, setStack] = useState([]);
   const [initiativeView, setInitiativeView] = useState(null);
   const [state, setState] = useState('all');
@@ -64,8 +67,8 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
   const root = useRef(null);
   // An area that a refresh no longer reports is dropped, never kept as a silent empty scope.
   useEffect(() => {
-    if (area && !data.areas?.some((a) => a.id === area)) pick('');
-  }, [data.areas, area]);
+    if (data && area && !data.areas?.some((a) => a.id === area)) pick('');
+  }, [data, area]);
   // Each layer remembers where its opener was, so Back (and Close) return scroll and focus to it.
   const show = (layer) =>
     setStack((old) => [
@@ -92,16 +95,26 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
   useEffect(() => {
     setStack((old) => (old.some((l) => l.kind === INITIATIVE_STEP) ? [] : old));
   }, [page, initiative]);
+  const answered = useRef(asked);
+  useEffect(() => {
+    if (answered.current === asked) return;
+    answered.current = asked;
+    setStack([]);
+    if (page === 'work') setState('all');
+    toTop();
+  }, [asked, page]);
   const filter = (value) => {
     setState(value);
     go('work');
   };
   // COMP-OVERVIEW-1 (plan section 3): a pick in the shell's search opens that effort or step here (asked before the
   // mount, it is taken once on mount). Closing returns focus to the search button.
+  const efforts = data?.efforts;
   useEffect(() => {
+    if (!efforts) return undefined;
     const reveal = (t) => {
       if (!t) return;
-      const e = data.efforts.find((x) => x.id === t.effort);
+      const e = efforts.find((x) => x.id === t.effort);
       const p = e && t.step ? e.pieces.find((x) => x.id === t.step) : null;
       if (!e || (t.step && !p)) {
         console.warn('[overview] search pick not in this reading, nothing opened:', t.step || t.effort);
@@ -117,8 +130,8 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
     };
     window.addEventListener(OVERVIEW_OPEN_EVENT, on);
     return () => window.removeEventListener(OVERVIEW_OPEN_EVENT, on);
-  }, [data.efforts]);
-  const scope = planScope(data, focus, area);
+  }, [efforts]);
+  const scope = data ? planScope(data, focus, area) : null;
   const plan = (scope && drafts[scope.key]) || [];
   const toggle = (id) => {
     if (!scope) return;
@@ -130,7 +143,8 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
   const props = {
     page,
     data,
-    refresh,
+    workspace: data?.workspace ?? workspace,
+    refresh: data ? refresh : null,
     busy,
     error,
     open,
@@ -158,13 +172,13 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
     closeDrawer: () => setStack([]),
   };
   return (
-    <div ref={root} className={'ov ' + mode} data-testid="first-screen" data-page={page}>
-      <aside>
-        <Navigation {...props} />
-      </aside>
+    <div ref={root} className={'ov ' + mode} data-testid={hidden ? 'first-screen-kept' : 'first-screen'} data-page={page}>
+      <aside>{!hidden && <Navigation {...props} />}</aside>
       <div className="workspace">
-        <Header {...props} />
-        <main>
+        {/* with no counts on the home page yet, the alerts keep their own chip */}
+        {!hidden && <Header {...props} page={data ? page : null} />}
+        {!data && <main className="loading" role="status">{pending}</main>}
+        {data && <main>
           <div className="title">
             <h1>{OVERVIEW_PAGE_LABELS[page] ?? OVERVIEW_PAGE_LABELS.home}</h1>
             {page === 'home' && <Attention {...props} />}
@@ -191,14 +205,18 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
           )}
           {!!data.missing.length && <p className="caution">Incomplete sources · {data.missing.join(', ')}</p>}
           <Content {...props} />
-        </main>
+        </main>}
       </div>
       {!!stack.length && <Drawer {...props} stack={stack} setStack={setStack} />}
     </div>
   );
 }
 
-function Navigation({ page, go, data, show, filter, plan, area, pick, onNavigate, onOpenRooms, closeDrawer }) {
+/** COMP-OVERVIEW-2: the one rail, drawn by the Overview and by every room (RoomFrame.jsx). `current` is a page, `day` or `rooms`;
+ * a room has no reading, so it draws no counts, areas or help. */
+export function Navigation({
+  page, current = page, go, data = null, show, filter, plan = [], area, pick, onNavigate, onOpenRooms, closeDrawer = () => {},
+}) {
   const leave = (fn) => () => {
     closeDrawer();
     fn();
@@ -209,13 +227,13 @@ function Navigation({ page, go, data, show, filter, plan, area, pick, onNavigate
       <button
         key={key}
         data-testid={'overview-nav-' + key}
-        aria-current={key === page ? 'page' : undefined}
+        aria-current={key === current ? 'page' : undefined}
         onClick={() => (key === 'work' ? filter('all') : go(key))}
       >
         <Icon />
         {OVERVIEW_PAGE_LABELS[key]}
         {key === 'plan' && plan.length > 0 && <b>{plan.length}</b>}
-        {key === 'review' && !!data.decisions?.length && <b>{data.decisions.length}</b>}
+        {key === 'review' && !!data?.decisions?.length && <b>{data.decisions.length}</b>}
       </button>
     );
   };
@@ -225,41 +243,46 @@ function Navigation({ page, go, data, show, filter, plan, area, pick, onNavigate
       <nav aria-label="Views" className="areas">
         <h3>Views</h3>
         {onNavigate && (
-          <button data-testid="overview-nav-day" onClick={leave(() => onNavigate('day'))}>
+          <button data-testid="overview-nav-day" aria-current={current === 'day' ? 'page' : undefined} onClick={leave(() => onNavigate('day'))}>
             <CalendarDays />
             Day
           </button>
         )}
         {onOpenRooms && (
-          <button data-testid="overview-nav-rooms" onClick={leave(onOpenRooms)}>
+          <button data-testid="overview-nav-rooms" aria-current={current === 'rooms' ? 'page' : undefined} onClick={leave(onOpenRooms)}>
             <Boxes />
             All rooms
           </button>
         )}
       </nav>
-      <AreaRail
-        data={data}
-        area={area}
-        pick={(id) => {
-          closeDrawer();
-          pick(id);
-        }}
-      />
-      <button className="help" onClick={() => show({ kind: 'About this view' })}>
-        <CircleHelp />
-        Reading this view
-      </button>
+      {data && (
+        <AreaRail
+          data={data}
+          area={area}
+          pick={(id) => {
+            closeDrawer();
+            pick(id);
+          }}
+        />
+      )}
+      {data && (
+        <button className="help" onClick={() => show({ kind: 'About this view' })}>
+          <CircleHelp />
+          Reading this view
+        </button>
+      )}
     </>
   );
 }
 
-function Header({ page, data, refresh, busy, show, shell }) {
+/** COMP-OVERVIEW-2: the one header, drawn by the Overview and by every room. A room has no reading, so no time and no refresh. */
+export function Header({ page, data = null, workspace = data?.workspace, refresh, busy, show, shell }) {
   return (
     <header>
       <button className="menu" aria-label="Navigation" onClick={() => show({ kind: 'Navigation' })}>
         <Menu />
       </button>
-      {shell?.project ?? <strong>{data.workspace}</strong>}
+      {shell?.project ?? <strong>{workspace}</strong>}
       <ChevronRight className="sep" />
       {shell?.onSearch && (
         <button className="search" onClick={shell.onSearch} aria-label="Search work (Cmd-K)" data-testid="overview-find">
@@ -268,10 +291,12 @@ function Header({ page, data, refresh, busy, show, shell }) {
           <kbd>⌘K</kbd>
         </button>
       )}
-      <span className="stamp" title={'Read ' + stamp(data.asOf)} data-testid="overview-stamp">
-        <Clock />
-        <span>Read {shortStamp(data.asOf)}</span>
-      </span>
+      {data && (
+        <span className="stamp" title={'Read ' + stamp(data.asOf)} data-testid="overview-stamp">
+          <Clock />
+          <span>Read {shortStamp(data.asOf)}</span>
+        </span>
+      )}
       {refresh && (
         <button title="Refresh data" aria-label="Refresh data" disabled={busy} onClick={refresh}>
           <RefreshCw className={busy ? 'spin' : ''} />

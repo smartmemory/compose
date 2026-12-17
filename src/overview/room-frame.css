@@ -1,0 +1,69 @@
+/* COMP-OVERVIEW-2: the layout of the one frame. The rail and the bar are the Overview's own (`.ov`, overview.css); the
+   place row, the side panel and the messages use the shell's variables, and nothing here reaches inside a room. */
+
+/* ---- 1. Layout ---- */
+.room-frame { display: grid; grid-template-columns: 214px minmax(0, 1fr); flex: 1 1 0; min-width: 0; min-height: 0; height: 100%; }
+.room-frame-bare { grid-template-columns: minmax(0, 1fr); }
+.room-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; }
+.room-body, .room-content { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; position: relative; }
+.ov.room-rail { display: block; height: 100%; min-height: 0; }
+.ov.room-rail > aside { height: 100%; overflow-y: auto; }
+.ov.room-bar { display: block; height: auto; overflow: visible; flex-shrink: 0; position: relative; z-index: 20; }
+/* a room has no reading time, which is what pushes the controls to the right on the Overview */
+.ov.room-bar > header .search { margin-right: auto; }
+.ov.room-nav { display: block; position: absolute; width: 0; height: 0; }
+@media (max-width: 1170px) { .room-frame:not(.room-frame-bare) { grid-template-columns: 184px minmax(0, 1fr); } }
+@media (max-width: 980px) {
+  .room-frame:not(.room-frame-bare) { grid-template-columns: minmax(0, 1fr); }
+  .ov.room-rail { display: none; }
+}
+
+/* ---- 2. The place row ---- */
+.room-place { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; flex-shrink: 0; min-width: 0; padding: 6px 16px; font-size: 13px; border-bottom: 1px solid hsl(var(--border)); }
+.room-place h1 { margin: 0; font-size: 15px; font-weight: 600; }
+.room-place [data-testid='pane-switcher-bar'] { padding: 0; min-width: 0; }
+.room-place-tools { display: flex; flex-wrap: wrap; gap: 4px; margin-left: auto; }
+.room-tool { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 3px 9px; border-radius: 6px; font-size: 12px; color: hsl(var(--muted-foreground)); }
+.room-tool:hover, .room-tool[aria-pressed='true'] { color: hsl(var(--foreground)); background: hsl(var(--muted)); }
+.room-tool b { min-width: 16px; padding: 0 4px; border-radius: 8px; font-size: 11px; text-align: center; color: hsl(var(--accent-foreground)); background: hsl(var(--accent)); }
+.room-tool svg { width: 14px; height: 14px; }
+.room-chip { display: inline-flex; align-items: center; gap: 4px; max-width: 320px; padding: 2px 4px 2px 10px; border: 1px solid hsl(var(--border)); border-radius: 999px; font-size: 12px; }
+.room-chip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.room-chip button { display: grid; place-items: center; width: 20px; height: 20px; flex-shrink: 0; border-radius: 999px; color: hsl(var(--muted-foreground)); }
+.room-chip button:hover { color: hsl(var(--foreground)); background: hsl(var(--muted)); }
+.room-chip svg { width: 12px; height: 12px; }
+.room-notice { display: flex; flex-wrap: wrap; gap: 4px 12px; flex-shrink: 0; margin: 0; padding: 8px 16px; font-size: 13px; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--muted)); }
+.room-notice button { text-decoration: underline; }
+.room-place :focus-visible, .room-panel :focus-visible, .room-panel-drawer :focus-visible, .room-message :focus-visible, .room-panel-resize:focus-visible { outline: 2px solid hsl(var(--ring, var(--accent))); outline-offset: 1px; }
+
+/* ---- 3. The side panel ---- */
+.room-panel { display: flex; flex-direction: column; flex-shrink: 0; min-height: 0; background: hsl(var(--sidebar-background, var(--background))); }
+.room-panel-resize { width: 5px; flex-shrink: 0; cursor: col-resize; touch-action: none; border-left: 1px solid hsl(var(--border)); }
+.room-panel-resize:hover, .room-panel-resize:focus-visible { background: hsl(var(--accent) / 0.4); }
+.room-panel-drawer { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; padding: 0; border: 0; color: hsl(var(--foreground)); background: hsl(var(--background)); }
+.room-panel-drawer[open] { display: flex; flex-direction: column; }
+.room-panel-head { display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; padding: 8px 8px 4px 12px; }
+.room-panel-head h2 { margin: 0; font-size: 13px; font-weight: 600; }
+.room-panel-body { display: flex; flex-direction: column; flex: 1 1 0; min-height: 0; overflow: auto; padding: 4px 12px 12px; }
+.room-items { display: flex; flex-direction: column; align-items: stretch; gap: 12px; font-size: 12px; }
+.room-items > label { display: grid; gap: 4px; }
+.room-items input[type='search'], .room-items select { width: 100%; min-width: 0; height: 30px; padding: 0 8px; border: 1px solid hsl(var(--border)); border-radius: 6px; color: inherit; background: hsl(var(--background)); }
+.room-items fieldset { display: grid; gap: 4px; margin: 0; padding: 0; border: 0; }
+.room-items fieldset label { display: flex; align-items: center; gap: 6px; overflow-wrap: anywhere; }
+.room-items legend { margin-bottom: 4px; }
+
+/* ---- 4. Messages ---- */
+.room-message { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; flex: 1; min-height: 0; padding: 24px; text-align: center; font-size: 14px; }
+.room-message h2 { margin: 0; font-size: 18px; font-weight: 600; }
+.room-message p { margin: 0; max-width: 52ch; color: hsl(var(--muted-foreground)); overflow-wrap: anywhere; }
+.room-message-actions { display: flex; gap: 8px; }
+.room-message-actions button { min-height: 32px; padding: 4px 14px; border: 1px solid hsl(var(--border)); border-radius: 6px; color: hsl(var(--foreground)); }
+.room-message-actions button:hover { background: hsl(var(--muted)); }
+@media (max-width: 767px) {
+  .room-place { padding: 6px 10px; }
+  .room-tool { min-height: 32px; }
+}
+@media (max-width: 360px) {
+  .ov.room-bar > header { gap: 2px; padding-inline: 6px; }
+  .ov.room-bar > header button:not(.ov-plain *), .ov.room-bar > header [data-testid='header-status']:not(.ov-plain *) { padding-inline: 4px; }
+}

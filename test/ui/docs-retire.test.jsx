@@ -6,7 +6,7 @@
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, waitFor, act, cleanup } from '@testing-library/react';
-import ViewTabs, { ViewSubTabs } from '../../src/components/cockpit/ViewTabs.jsx';
+import { RoomFrame } from '../../src/overview/RoomFrame.jsx';
 import {
   ROOMS, VIEW_KEYS, locateView, viewFromQuery, resolveStoredView, resolveDefaultView, migrateNavState,
 } from '../../lib/view-keys.js';
@@ -21,7 +21,7 @@ describe('retired docs key (pure mapping, one row table)', () => {
       { entry: '?view=docs deep link', got: viewFromQuery('?view=docs'), want: 'wiki' },
       { entry: 'stored view=docs', got: resolveStoredView('docs', {}), want: WIKI },
       { entry: 'stored view=docs, wiki present', got: resolveStoredView('docs', { wiki: 'yes' }), want: WIKI },
-      { entry: 'stored view=docs, wiki absent', got: resolveStoredView('docs', { wiki: 'no' }), want: { view: 'first', fellBackFrom: 'wiki' } },
+      { entry: 'stored view=docs, wiki absent', got: resolveStoredView('docs', { wiki: 'no' }), want: WIKI },
       { entry: 'settings defaultView=docs', got: resolveDefaultView('docs', VIEW_KEYS, {}), want: WIKI },
       { entry: 'compose:activeTab=docs', got: migrateNavState({ activeTabRaw: 'docs' }).view, want: 'wiki' },
       { entry: 'compose:activeView=docs', got: migrateNavState({ activeViewRaw: 'docs' }).view, want: 'wiki' },
@@ -43,17 +43,17 @@ describe('Library sub-row has no Docs tab', () => {
     ];
     for (const r of rows) {
       cleanup();
-      render(<ViewSubTabs activeView={r.view} availability={ALL_YES} onViewChange={() => {}} />);
+      render(<RoomFrame activeView={r.view} availability={ALL_YES} shell={{}} />);
       const ids = screen.getAllByRole('tab').map((t) => t.getAttribute('data-testid'));
       expect(ids, r.view).toEqual(r.subs.map((s) => `sub-tab-${s}`));
       expect(screen.queryByTestId('sub-tab-docs'), r.view).toBeNull();
     }
   });
 
-  it('a retired activeView highlights no room and shows no sub-row', () => {
-    render(<ViewTabs activeView="docs" availability={ALL_YES} onViewChange={() => {}} />);
-    const selected = screen.getAllByRole('tab').filter((t) => t.getAttribute('aria-selected') === 'true');
-    expect(selected).toEqual([]);
+  it('a retired activeView names no room and shows no view selector', () => {
+    render(<RoomFrame activeView="docs" availability={ALL_YES} shell={{}} />);
+    expect(screen.getByTestId('room-name').textContent).toBe('');
+    expect(screen.queryAllByRole('tab')).toEqual([]);
   });
 });
 
@@ -71,9 +71,7 @@ async function renderApp() {
   return render(<App />);
 }
 
-const selectedRooms = () => screen.getAllByRole('tab')
-  .filter((t) => t.getAttribute('aria-selected') === 'true' && t.getAttribute('data-testid').startsWith('room-tab-'))
-  .map((t) => t.getAttribute('data-testid'));
+const roomName = () => screen.queryByTestId('room-name')?.textContent ?? null;
 
 describe.skipIf(!linked)('App: every way into docs lands on Library > Wiki', () => {
   beforeEach(async () => {
@@ -86,7 +84,7 @@ describe.skipIf(!linked)('App: every way into docs lands on Library > Wiki', () 
   afterEach(() => { vi.restoreAllMocks(); window.history.pushState({}, '', '/'); });
 
   async function expectLibraryWiki(label) {
-    await waitFor(() => expect(selectedRooms(), label).toEqual(['room-tab-library']));
+    await waitFor(() => expect(roomName(), label).toBe('Library'));
     const sub = await screen.findByTestId('sub-tab-wiki');
     expect(sub.getAttribute('aria-selected'), label).toBe('true');
     expect(screen.queryByTestId('sub-tab-docs'), label).toBeNull();

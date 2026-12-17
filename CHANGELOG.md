@@ -48,6 +48,17 @@
 
 - A workspace opened through a link now answers to two ids: the link's name and the real folder's name (what `/api/workspace`, agent hooks and child processes send). Before, only the link name was accepted, so every scoped request returned 400. Both ids still stop answering once the link is re-pointed, and two opened roots answering to one id are refused as a collision (`server/workspace-runtime.js`, `test/workspace-id-binding.test.js`).
 
+### COMP-OVERVIEW-2: the same navigation in every room
+
+- **Every room now sits in one frame: the rail (or the phone Navigation), one header and at most one view selector.** The room tabs, the breadcrumb, the project tabs, the second view row and the left sidebar are gone as separate layers. The Overview uses the same rail and header. What they held is kept: all rooms are in the All rooms sheet, the project selector, search, alerts, Maya and the menu are in the header, and the views of the open room are the one selector (Roadmap: Map, Graph, List).
+- **The sidebar's sections are a side panel (Projects, Items, Agents, Decisions).** It opens and closes from the header, remembers whether it is open and its width, and can be resized from the keyboard. On a phone it is a full-width drawer and does not change the desktop choice. The Graph's phase and track filters are drawn here; the old sidebar held their state but no control for them.
+- **A saved link to an optional tool that is missing stays on that tool.** Wiki, Operations, Cadence and Stratum say they are being checked or unavailable, with Retry and a way back to the Overview. Before, the link opened the first screen. **Behaviour change.**
+- **Switching the workspace shows neither workspace's records in between.** The room is replaced by "Opening ..." until the new workspace's own records arrive, its filters, focus and selection are cleared, and a switch that fails says so and can be retried.
+- **The Overview keeps its place.** Opening a room and coming back returns to the same page and scroll position instead of reading everything again.
+- **Every track the Items panel offers finds its items.** An item with no track of its own is listed under its type, and choosing that name now filters to it; before, it matched nothing.
+- **The keyboard continues from the room you arrive in.** When the control you pressed is gone after moving, focus goes to the room's name, or to the current page in the Overview.
+- Removed `ViewTabs.jsx`; the frame is `src/overview/RoomFrame.jsx`.
+
 ### COMP-OVERVIEW-3: a wave listed in the work map shows in its area
 
 - The efforts model now reads the exact `waves` list of each block in `status/work-map.blocks.json` when it places a wave. A block that lists the wave id is the wave's area, and that beats a wildcard pattern in another block. A wave claimed twice (two blocks list it, or one lists it and another block's `units` holds the same id without a `*`) is Unassigned and the reason names the blocks. A listed block with no work-map row is Unassigned and says so. Waves no block lists, releases and single units place as before; `waves` absent counts as empty and one that is not a list warns once, naming the block (`lib/efforts-areas.js`, `test/efforts.test.js`). No writer, interface or contract change.

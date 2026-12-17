@@ -99,7 +99,7 @@ describe('the shell writes and reads the URL', () => {
   });
   afterEach(() => { cleanup(); vi.restoreAllMocks(); });
 
-  it('tab clicks push ?view=, back and forward restore it, and the ribbon hash lives on Day only', async () => {
+  it('room presses push ?view=, back and forward restore it, and the ribbon hash lives on Day only', async () => {
     window.history.replaceState(null, '', `/?view=day${H}`);
     mockFetch();
     await renderApp();
@@ -107,13 +107,15 @@ describe('the shell writes and reads the URL', () => {
     expect(view()).toBe('day');
     const start = window.history.length;
 
-    fireEvent.click(screen.getByTestId('room-tab-fleet'));
+    fireEvent.click(screen.getByTestId('overview-nav-rooms'));
+    fireEvent.click(await screen.findByTestId('all-rooms-fleet'));
     await waitFor(() => expect(view()).not.toBe('day'));
     const second = view();
     expect(window.location.hash).toBe('');
     expect(window.history.length).toBe(start + 1);
 
-    fireEvent.click(screen.getByTestId('room-tab-library'));
+    fireEvent.click(screen.getByTestId('overview-nav-rooms'));
+    fireEvent.click(await screen.findByTestId('all-rooms-library'));
     await waitFor(() => expect(view()).not.toBe(second));
     expect(window.history.length).toBe(start + 2);
 

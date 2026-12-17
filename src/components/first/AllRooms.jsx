@@ -3,7 +3,7 @@
  * Alerts, each with a one-line description, plus the seat room line and a bar per seat (words beside every bar, N2).
  * It reads /api/efforts once when it opens (no poll); an unreadable seat source is named, never shown as 0.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ROOMS, PROJECT_ROOMS, GEAR_VIEW, ROOM_BLURBS, roomViews, roomEntryView } from '../../../lib/view-keys.js';
 import { wsFetch } from '../../lib/wsFetch.js';
 
@@ -35,6 +35,7 @@ export function SeatBars({ seats, why = null }) {
 
 export default function AllRooms({ open, onClose, onViewChange, availability = {}, lastByRoom = {}, alerts = null, seatsDoc }) {
   const [seats, setSeats] = useState({ seats: seatsDoc ?? null, why: null });
+  const sheet = useRef(null);
   useEffect(() => {
     if (!open || seatsDoc !== undefined) return undefined;
     let live = true;
@@ -53,10 +54,24 @@ export default function AllRooms({ open, onClose, onViewChange, availability = {
   }, [open, seatsDoc]);
   useEffect(() => {
     if (!open) return undefined;
-    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose?.(); } };
+    const onKey = (e) => { 
+      if (e.key !== 'Escape' || sheet.current?.querySelector('[aria-haspopup][aria-expanded="true"]')) return; // its open menu closes first
+      e.stopPropagation();
+      onClose?.();
+     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
   }, [open, onClose]);
+  // COMP-OVERVIEW-2: a keyboard reader lands in the sheet when it opens and back on the control that opened it when it closes.
+  useEffect(() => {
+    if (!open) return undefined;
+    const opener = document.activeElement;
+    sheet.current?.querySelector('[data-testid="all-rooms-close"]')?.focus();
+    return () => {
+      const now = document.activeElement;
+      if (opener?.isConnected && (!now || now === document.body || !now.isConnected || sheet.current?.contains(now))) opener.focus?.();
+    };
+  }, [open]);
   if (!open) return null;
   const go = (view) => { onViewChange?.(view); onClose?.(); };
   const door = (key, label, blurb, view, off) => (
@@ -71,7 +86,7 @@ export default function AllRooms({ open, onClose, onViewChange, availability = {
     return door(r.key, r.label, ROOM_BLURBS[r.key] ?? '', off ? null : roomEntryView(r.key, availability, lastByRoom[r.key]), off);
   };
   return (
-    <div role="dialog" aria-label="All rooms" data-testid="all-rooms" className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 pt-12" onClick={onClose}>
+    <div ref={sheet} role="dialog" aria-label="All rooms" data-testid="all-rooms" className="fixed inset-0 z-50 flex items-start justify-center bg-black/30 pt-12" onClick={onClose}>
       <div className="max-h-[80vh] w-[520px] max-w-[94vw] overflow-y-auto rounded-lg border border-border bg-background p-4 shadow-lg" onClick={(e) => e.stopPropagation()}>
         <div className="mb-2 flex items-center justify-between">
           <h2 className="text-sm font-semibold">All rooms</h2>
