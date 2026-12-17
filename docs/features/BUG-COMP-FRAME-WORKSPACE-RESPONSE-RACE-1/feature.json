@@ -1,0 +1,10 @@
+{
+  "code": "BUG-COMP-FRAME-WORKSPACE-RESPONSE-RACE-1",
+  "description": "A late workspace response can change the request identity after a newer switch. Came from COMP-OVERVIEW-2 (review-frame.md H2); details in docs/bugs/BUG-COMP-FRAME-WORKSPACE-RESPONSE-RACE-1/description.md. Filed, not holding: internal Compose v1, owner 2026-12-17.",
+  "status": "PLANNED",
+  "phase": "COMP-OVERVIEW: Compose home and room navigation",
+  "created": "2026-12-17",
+  "updated": "2026-12-17",
+  "position": 7,
+  "impact": "high"
+}

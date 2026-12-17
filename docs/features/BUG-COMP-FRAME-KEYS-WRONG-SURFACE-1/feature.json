@@ -1,0 +1,10 @@
+{
+  "code": "BUG-COMP-FRAME-KEYS-WRONG-SURFACE-1",
+  "description": "Keyboard shortcuts change the underlying room and close surfaces out of order. Came from COMP-OVERVIEW-2 (review-frame.md M2); details in docs/bugs/BUG-COMP-FRAME-KEYS-WRONG-SURFACE-1/description.md.",
+  "status": "PLANNED",
+  "phase": "COMP-OVERVIEW: Compose home and room navigation",
+  "created": "2026-12-17",
+  "updated": "2026-12-17",
+  "position": 9,
+  "impact": "medium"
+}

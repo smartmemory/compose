@@ -1,0 +1,10 @@
+{
+  "code": "BUG-COMP-FRAME-FIND-OTHER-WORKSPACE-1",
+  "description": "Find work still exposes A while the header names B. Came from COMP-OVERVIEW-2 (review-frame.md H1); details in docs/bugs/BUG-COMP-FRAME-FIND-OTHER-WORKSPACE-1/description.md. Filed, not holding: internal Compose v1, owner 2026-12-17.",
+  "status": "PLANNED",
+  "phase": "COMP-OVERVIEW: Compose home and room navigation",
+  "created": "2026-12-17",
+  "updated": "2026-12-17",
+  "position": 6,
+  "impact": "high"
+}
