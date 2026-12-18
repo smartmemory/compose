@@ -46,9 +46,15 @@ function corrupt(feed, body) {
     b.waiting = [];
     b.efforts[0].pieces[2].state = 'moving';
     b.seats.bars[1].fiveH.left = 80;
+    b.efforts[1].state = 'held';
+    b.seats.bars[2].status = 'active';
+    b.edges = b.edges.slice().reverse();
+    b.efforts[0].beats = b.efforts[0].beats.slice().reverse();
   } else {
     b.sources.stratum.value.count = 6;
     b.sources.cadence.value.readiness.launchable = 4;
+    b.sources.cadence.value.ready[2].decision = 'launchable';
+    b.sources.cadence.value.ready[2].blocker = null;
   }
   return b;
 }

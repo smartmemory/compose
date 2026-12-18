@@ -8,7 +8,7 @@ test('OV-009-a every queue row is listed with its decision', async ({ page }) =>
   const t = await text(main(page));
   for (const q of want.queue) {
     expect(t).toContain(q.title);
-    expect(t).toMatch(new RegExp(q.decision + '[^]*' + q.title.slice(0, 10) + '|' + q.title.slice(0, 10) + '[^]*' + q.decision));
+    expect(t).toContain(q.decision + ' · ' + q.title);
   }
 });
 

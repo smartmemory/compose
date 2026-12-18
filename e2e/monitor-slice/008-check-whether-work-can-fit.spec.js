@@ -13,7 +13,10 @@ test('OV-008-b each active seat shows its 5h and 7d window; the retired seat is 
   await visit(page, 'capacity');
   await expect(page.getByTestId('overview-seat')).toHaveCount(want.activeSeats.length);
   const t = await text(main(page));
-  expect(t).toContain(String(want.activeSeats[0].fiveH.left === undefined ? '' : want.activeSeats[0].fiveH.used ?? ''));
+  for (const b of want.activeSeats.filter((x) => typeof x.fiveH.left === 'number' && typeof x.sevenD.left === 'number')) {
+    expect(t).toContain(b.fiveH.left + '%');
+    expect(t).toContain(b.sevenD.left + '%');
+  }
   await expect(page.getByTestId('overview-seats-retired')).toBeVisible();
 });
 
