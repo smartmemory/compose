@@ -1,0 +1,26 @@
+{
+  "generated": 1797588000000,
+  "sources": {
+    "stratum": { "value": { "count": 3, "max": 8, "jobs": [{ "session": "lane-a", "label": "job-1" }, { "session": "lane-a", "label": "job-2" }, { "session": "lane-b", "label": "job-3" }] }, "error": null, "ts": 1797587990000, "stale": false },
+    "sm_status": {
+      "value": {
+        "sessions": { "value": [{ "name": "s1", "busy": true }, { "name": "s2", "busy": true }, { "name": "s3", "busy": false }], "error": null, "ts": 1797587990.5 },
+        "jobs": { "value": [{ "label": "job-1" }, { "label": "job-2" }, { "label": "job-3" }, { "label": "job-4" }, { "label": "job-5" }], "error": null, "ts": 1797587990.5 }
+      },
+      "error": null, "ts": 1797587990000, "stale": false
+    },
+    "cadence": {
+      "value": {
+        "generatedAt": "2026-12-18T09:59:00.000Z",
+        "readiness": { "launchable": 2 },
+        "ready": [
+          { "id": "q1", "lane": "shop", "title": "Address form tests", "decision": "launchable", "blocker": null },
+          { "id": "q2", "lane": "shop", "title": "Invoice export check", "decision": "launchable", "blocker": null },
+          { "id": "q3", "lane": "shop", "title": "Payment step build", "decision": "blocked", "blocker": "waits on the sandbox key" },
+          { "id": "q4", "lane": "find", "title": "Docs wording", "decision": "blocked", "blocker": "waits on your decision" }
+        ]
+      },
+      "error": null, "ts": 1797587990000, "stale": false
+    }
+  }
+}

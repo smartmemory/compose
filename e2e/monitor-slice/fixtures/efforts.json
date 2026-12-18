@@ -1,0 +1,459 @@
+{
+  "asOf": "2026-12-18T10:00:00.000Z",
+  "since": null,
+  "sources": {
+    "asks": {
+      "ok": true
+    },
+    "seats": {
+      "ok": true
+    },
+    "ledger": {
+      "ok": true
+    },
+    "waves": {
+      "ok": true
+    },
+    "stratum": {
+      "ok": true
+    },
+    "verdicts": {
+      "ok": true
+    },
+    "blocks": {
+      "ok": true
+    }
+  },
+  "opening": {
+    "text": "One effort is held and one decision waits for you.",
+    "cites": []
+  },
+  "waiting": [
+    {
+      "id": "ask-1",
+      "title": "Approve docs wording",
+      "line": {
+        "text": "Approve the docs wording for the Atlas release",
+        "cites": []
+      },
+      "options": [
+        {
+          "value": "yes",
+          "label": "Approve"
+        },
+        {
+          "value": "no",
+          "label": "Hold"
+        }
+      ],
+      "src": "owner-queue",
+      "effort": "unit:docs"
+    }
+  ],
+  "efforts": [
+    {
+      "id": "wave:alpha",
+      "kind": "wave",
+      "name": "Checkout redesign",
+      "state": "held",
+      "line": {
+        "text": "Checkout redesign is held at step A3, waiting for a payment sandbox key.",
+        "cites": [
+          "ledger:2026-12-17:alpha3"
+        ]
+      },
+      "vis": {
+        "kind": "steps",
+        "nodes": [
+          {
+            "id": "A1",
+            "state": "done"
+          },
+          {
+            "id": "A2",
+            "state": "moving"
+          },
+          {
+            "id": "A3",
+            "state": "held"
+          },
+          {
+            "id": "A4",
+            "state": "next"
+          }
+        ],
+        "total": 4,
+        "done": 1,
+        "running": 1,
+        "ready": 1
+      },
+      "updatedAt": "2026-12-18T09:30:00.000Z",
+      "area": "area-shop",
+      "next": "Get the sandbox key, then resume A3.",
+      "beats": [
+        {
+          "at": "2026-12-16T08:00:00.000Z",
+          "text": "A1 landed",
+          "kind": "done",
+          "cite": "ledger:2026-12-16:alpha1"
+        },
+        {
+          "at": "2026-12-17T14:20:00.000Z",
+          "text": "A2 started",
+          "kind": "moving",
+          "cite": "ledger:2026-12-17:alpha2"
+        },
+        {
+          "at": "",
+          "text": "A3 held for the sandbox key",
+          "kind": "held",
+          "cite": "ledger:2026-12-17:alpha3"
+        }
+      ],
+      "pieces": [
+        {
+          "id": "A1",
+          "name": "Cart totals",
+          "state": "done",
+          "line": {
+            "text": "Cart totals landed.",
+            "cites": [
+              "ledger:2026-12-16:alpha1"
+            ]
+          },
+          "today": {
+            "unit": "U-A1"
+          },
+          "story": null
+        },
+        {
+          "id": "A2",
+          "name": "Address form",
+          "state": "moving",
+          "line": {
+            "text": "Address form is being built.",
+            "cites": [
+              "ledger:2026-12-17:alpha2"
+            ]
+          },
+          "today": {
+            "unit": "U-A2"
+          },
+          "story": null
+        },
+        {
+          "id": "A3",
+          "name": "Payment step",
+          "state": "held",
+          "line": {
+            "text": "Payment step is held for a sandbox key.",
+            "cites": [
+              "ledger:2026-12-17:alpha3"
+            ]
+          },
+          "today": {
+            "unit": "U-A3"
+          },
+          "story": null
+        },
+        {
+          "id": "A4",
+          "name": "Receipt page",
+          "state": "next",
+          "line": {
+            "text": "Receipt page is ready to start.",
+            "cites": []
+          },
+          "today": {
+            "unit": "U-A4"
+          },
+          "story": null
+        }
+      ]
+    },
+    {
+      "id": "unit:billing",
+      "kind": "unit",
+      "name": "Billing cleanup",
+      "state": "moving",
+      "line": {
+        "text": "Billing cleanup is under way.",
+        "cites": []
+      },
+      "vis": {
+        "kind": "steps",
+        "nodes": [
+          {
+            "id": "B1",
+            "state": "moving"
+          },
+          {
+            "id": "B2",
+            "state": "next"
+          }
+        ],
+        "total": 2,
+        "done": 0,
+        "running": 1,
+        "ready": 1
+      },
+      "updatedAt": "2026-12-18T09:00:00.000Z",
+      "area": "area-shop",
+      "next": null,
+      "beats": [],
+      "pieces": [
+        {
+          "id": "B1",
+          "name": "Invoice export",
+          "state": "moving",
+          "line": {
+            "text": "Invoice export is running.",
+            "cites": []
+          },
+          "today": {
+            "unit": "U-B1"
+          },
+          "story": null
+        },
+        {
+          "id": "B2",
+          "name": "Tax rounding",
+          "state": "next",
+          "line": {
+            "text": "Tax rounding is next.",
+            "cites": []
+          },
+          "today": {
+            "unit": "U-B2"
+          },
+          "story": null
+        }
+      ]
+    },
+    {
+      "id": "feature:search",
+      "kind": "feature",
+      "name": "Search tuning",
+      "state": "done",
+      "line": {
+        "text": "Search tuning is finished.",
+        "cites": []
+      },
+      "vis": {
+        "kind": "steps",
+        "nodes": [
+          {
+            "id": "C1",
+            "state": "done"
+          },
+          {
+            "id": "C2",
+            "state": "done"
+          }
+        ],
+        "total": 2,
+        "done": 2,
+        "running": 0,
+        "ready": 0
+      },
+      "updatedAt": "2026-12-15T12:00:00.000Z",
+      "area": "area-find",
+      "next": null,
+      "beats": [
+        {
+          "at": "2026-12-15T12:00:00.000Z",
+          "text": "C2 landed",
+          "kind": "done",
+          "cite": "ledger:2026-12-15:search2"
+        }
+      ],
+      "pieces": [
+        {
+          "id": "C1",
+          "name": "Synonyms",
+          "state": "done",
+          "line": {
+            "text": "Synonyms landed.",
+            "cites": []
+          },
+          "today": {
+            "unit": "U-C1"
+          },
+          "story": null
+        },
+        {
+          "id": "C2",
+          "name": "Ranking",
+          "state": "done",
+          "line": {
+            "text": "Ranking landed.",
+            "cites": []
+          },
+          "today": {
+            "unit": "U-C2"
+          },
+          "story": null
+        }
+      ]
+    },
+    {
+      "id": "unit:docs",
+      "kind": "unit",
+      "name": "Docs refresh",
+      "state": "you",
+      "line": {
+        "text": "Docs refresh needs your decision.",
+        "cites": []
+      },
+      "vis": {
+        "kind": "steps",
+        "nodes": [
+          {
+            "id": "D1",
+            "state": "wait"
+          }
+        ],
+        "total": 1,
+        "done": 0,
+        "running": 0,
+        "ready": 0
+      },
+      "updatedAt": "2026-12-18T08:00:00.000Z",
+      "area": "area-find",
+      "next": null,
+      "beats": [],
+      "pieces": [
+        {
+          "id": "D1",
+          "name": "Release wording",
+          "state": "wait",
+          "line": {
+            "text": "Release wording waits for you.",
+            "cites": []
+          },
+          "today": {
+            "unit": "U-D1"
+          },
+          "story": null
+        }
+      ]
+    }
+  ],
+  "edges": [
+    {
+      "from": "A1",
+      "to": "A2",
+      "label": "needs",
+      "cite": "wave:alpha#A2",
+      "kind": "after"
+    },
+    {
+      "from": "A2",
+      "to": "A3",
+      "label": "needs",
+      "cite": "wave:alpha#A3",
+      "kind": "after"
+    },
+    {
+      "from": "A2",
+      "to": "A4",
+      "label": "needs",
+      "cite": "wave:alpha#A4",
+      "kind": "after"
+    },
+    {
+      "from": "A4",
+      "to": "ghost:Z9",
+      "label": "unlocks",
+      "cite": "wave:alpha#Z9",
+      "kind": "after"
+    }
+  ],
+  "done": [
+    {
+      "at": "2026-12-15T12:00:00.000Z",
+      "text": "Search tuning finished",
+      "effort": "feature:search",
+      "cite": "ledger:2026-12-15:search2"
+    }
+  ],
+  "doneNote": "",
+  "parked": [],
+  "seats": {
+    "line": "2 active seats",
+    "bars": [
+      {
+        "id": "seat1",
+        "name": "Claude Team",
+        "room": 40,
+        "fiveH": {
+          "left": 62,
+          "resetsAt": "2026-12-18T13:00:00.000Z"
+        },
+        "sevenD": {
+          "left": 40,
+          "resetsAt": "2026-12-21T00:00:00.000Z"
+        },
+        "status": "active"
+      },
+      {
+        "id": "seat2",
+        "name": "Claude Team",
+        "room": 8,
+        "fiveH": {
+          "left": 8,
+          "resetsAt": "2026-12-18T12:00:00.000Z"
+        },
+        "sevenD": {
+          "left": 75,
+          "resetsAt": "2026-12-23T00:00:00.000Z"
+        },
+        "status": "active"
+      },
+      {
+        "id": "seat3",
+        "name": "Old seat",
+        "room": 0,
+        "fiveH": {
+          "left": null,
+          "resetsAt": null
+        },
+        "sevenD": {
+          "left": null,
+          "resetsAt": null
+        },
+        "status": "retired"
+      },
+      {
+        "id": "seat4",
+        "name": "Claude Team",
+        "room": 0,
+        "fiveH": {
+          "left": null,
+          "resetsAt": null
+        },
+        "sevenD": {
+          "left": null,
+          "resetsAt": null
+        },
+        "status": "uncertain",
+        "statusWhy": "the usage reader gave no status"
+      }
+    ]
+  },
+  "areas": [
+    {
+      "id": "area-shop",
+      "name": "Shop",
+      "efforts": 2,
+      "cite": "map:shop"
+    },
+    {
+      "id": "area-find",
+      "name": "Find",
+      "efforts": 2,
+      "cite": "map:find"
+    }
+  ],
+  "links": []
+}
