@@ -3,6 +3,7 @@
  * independence, a job state belongs to its entry and job together, and a configured root with no record is named once.
  * Invented work in mkdtemp folders; no live service, no shared store.
  */
+import './helpers/git-env-scrub.js';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';

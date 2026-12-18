@@ -114,7 +114,7 @@ test('production HTTP server switches all workspace services and preserves runni
   assert.ok(!fs.existsSync(path.join(a, 'specs/features/SWITCH-1')));
   assert.equal((await request('/api/agent/spawn', 'POST', { id: 'agent-b', prompt: 'fixture' }, { 'x-compose-token': 'switch-token' })).status, 201);
   await until(() => fs.existsSync(path.join(b, 'spawn-cwd.json')), 'B subprocess');
-  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(b, 'spawn-cwd.json'))), { cwd: fs.realpathSync(b), target: b });
+  assert.deepEqual(JSON.parse(fs.readFileSync(path.join(b, 'spawn-cwd.json'))), { cwd: fs.realpathSync(b), target: fs.realpathSync(b) });
   write(path.join(a, 'release-agent'), '');
   await until(async () => (await request('/api/agent/agent-a', 'GET', undefined, { 'x-compose-workspace-id': 'switch-a' })).body.status === 'complete', 'A completion after B switch');
   const registryA = JSON.parse(fs.readFileSync(path.join(a, '.compose/data/agents.json')));
@@ -122,7 +122,7 @@ test('production HTTP server switches all workspace services and preserves runni
   assert.ok(!fs.readFileSync(path.join(b, '.compose/data/agents.json'), 'utf8').includes('agent-a'));
   // Header-selected A uses A's retained services while B remains the UI default.
   assert.equal((await request('/api/settings', 'GET', undefined, { 'x-compose-workspace-id': 'switch-a' })).body.ui.theme, 'light');
-  assert.equal((await request('/api/project')).body.targetRoot, b);
+  assert.equal((await request('/api/project')).body.targetRoot, fs.realpathSync(b));
   const unprepared = path.join(b, 'child');
   write(path.join(unprepared, '.compose/compose.json'), JSON.stringify({ workspaceId: 'unprepared-child', capabilities: { stratum: false } }));
   // COMP-WORKSPACE-ID-BINDING-1: a nested workspace is addressable by id only after an explicit switch has opened it.
@@ -151,7 +151,7 @@ test('production HTTP server switches all workspace services and preserves runni
   const corrupt = path.join(dir, 'corrupt');
   write(path.join(corrupt, '.compose/compose.json'), '{');
   assert.equal((await request('/api/project/switch', 'POST', { path: corrupt })).status, 400);
-  assert.equal((await request('/api/project')).body.targetRoot, b);
+  assert.equal((await request('/api/project')).body.targetRoot, fs.realpathSync(b));
   assert.equal((await request('/api/settings')).body.ui.theme, 'system');
   assert.equal((await request('/api/project/switch', 'POST', { path: a })).status, 200);
   assert.equal((await request('/api/agent/agent-a')).body.status, 'complete');

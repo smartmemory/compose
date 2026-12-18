@@ -2,6 +2,7 @@
  * initiative-paths-occupancy.test.js (COMP-INITIATIVE-PATHS fix r2, M2 and M3): running work keeps its files while its record is
  * in conflict, and a local edit is found at any depth of features folder. Invented work in an mkdtemp folder.
  */
+import './helpers/git-env-scrub.js';
 import { after, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
