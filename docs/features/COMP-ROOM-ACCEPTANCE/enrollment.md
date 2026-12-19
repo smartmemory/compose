@@ -12,6 +12,10 @@ Use the [source check](../../../scripts/check-idea-source.mjs) before changing p
 node scripts/check-idea-source.mjs /path/to/workspace --review
 ```
 
+Add `--roadmap` to check explicit promotion claims against the current workspace. Without `--review`, the comparison reports counts and revisions. With both flags it also lists IDs, source lines and target outcomes. Keep both revisions and any membership revision with your decisions. Recheck when one changes. Review flags do not change the import guard's exit code.
+
+**Check roadmap** in Ideas uses the [same comparison](../../../lib/fluid/idea-reconciliation.js). Review all IDs on shared lines. A matching code alone cannot establish a promotion. An explicit back link for one ID does not cover another. Missing means absent from this reading. Check the archive and the owning workspace before assuming a feature was lost. A combined parent cannot confirm a child link from its own copy.
+
 1. Keep the report private. It gives the source revision, counts and optional IDs with line numbers for repeated or joint headings. It imports a copy into a new local store, checks a second pass and removes the temporary store. Exit 2 means the readability guard stopped import. Other errors need investigation. A successful rehearsal says nothing about the state of a separate active provider.
 2. Open **Ideas** or **Ideas** on mobile. An empty local store with a source file shows headings separately. Filter by section and compare repeated IDs across sections. The count refers to headings. Multiple headings may describe one idea, and a single heading can reference multiple ideas.
 3. Preserve the original bytes, the provider records and events, open import manifest, preamble and related attachments together before remediation. Make a private working copy. For each repeated ID record the source revision, lines, intended distinct identities, prior links, proposed mapping and evidence. A matching number alone cannot establish a duplicate. Keep separate claims for joint promotions. Recheck decisions if the source revision changes.

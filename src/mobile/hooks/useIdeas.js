@@ -53,7 +53,7 @@ export function useIdeas() {
   const refetch = useCallback(async () => {
     try {
       const data = await apiJSON('/api/ideabox');
-      setSourceReview(data?.sourceReview ?? null);
+      setSourceReview(data?.sourceReview ? { ...data.sourceReview, workspace: data.roadmap?.workspace } : null);
       setIdeas(Array.isArray(data?.ideas) ? data.ideas : []);
       setKilled(Array.isArray(data?.killed) ? data.killed : []);
       setError(null);

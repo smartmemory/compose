@@ -73,6 +73,12 @@ December 20, 2026 · `codex/idea-source-review` from `145220ff` · [rehearsal](e
 
 Chrome covered the desktop and mobile entry points on a temporary copy of the SmartMemory file. Verified search, section filters, pagination, comparison across sections and refresh without writes. [Route checks](../../../test/ideabox-routes.test.js) include a refused write, a compatible source and precedence of an existing store. The source review cannot establish the final cleanup mapping or the completeness of a migrated store. Keep 032 and 034 open.
 
+### Promotion claims
+
+December 20, 2026 · `codex/idea-reconcile` from `2bd80f79` · [repeat the comparison](enrollment.md#check-an-existing-ideabox). The SmartMemory source had 963 full entries and 51 apparent promotion references. Three references named two ideas each. Of 962 distinct IDs, 130 need review. Reasons overlap. Three IDs had distinct originals and two had only references. Of 152 idea and target pairs, 106 matched codes without back links, 10 had only historical references, 34 were absent from this reading and two were ambiguous. Compose had 37 headings and five unclear targets. Both checks left the source intact.
+
+The private trial used temporary handles for both sides of each collision. The trial stored 952 active and 11 killed entries. Reading the projection back changed 101 priorities and 37 group assignments. Retain the originals, all references, discussion and cluster metadata. Keep live activation and flows 032 and 034 open pending mapping review, lossless projection and recovery. See [Ideas](../COMP-ROOM-IDEAS/plan.md).
+
 ## User journeys
 
 ### Overview

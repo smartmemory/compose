@@ -680,7 +680,7 @@ export default function IdeaboxView() {
       {error && <p role="alert">Refresh failed. Showing the last reading. {error}</p>}
       {newIdeaOpen && !sourceReview.blocked && <NewIdeaForm onAdd={addIdea} onClose={() => setNewIdeaOpen(false)} />}
       <IdeaSourceReview key={JSON.stringify([roadmap?.workspace, sourceReview.revision, selectedIdeaId])}
-        review={sourceReview} refresh={hydrate} initialId={selectedIdeaId}>
+        workspace={roadmap?.workspace} review={sourceReview} refresh={hydrate} initialId={selectedIdeaId}>
         {!sourceReview.blocked && <button onClick={() => setNewIdeaOpen(true)}>New idea</button>}
       </IdeaSourceReview>
     </div>

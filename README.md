@@ -99,7 +99,7 @@ Follow the [production readiness checklist](docs/features/COMP-ROOM-ACCEPTANCE/r
 
 In Dependencies → Initiatives, [hold a reading](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md#held-initiative-readings) to compare paths without a refresh changing the evidence. The link lasts up to one hour on the same server. Return to live to check capacity.
 
-If **Ideas** shows **Source review**, inspect the existing file before importing. [Rehearse on a temporary copy](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#check-an-existing-ideabox) and compare repeated IDs across sections. A blocked import keeps the source read-only.
+If **Ideas** shows **Source review**, inspect the existing file before importing. [Rehearse on a temporary copy](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#check-an-existing-ideabox) and compare repeated IDs across sections. Use **Check roadmap** to inspect each idea in a joint promotion, find conflicting statuses and follow a match to the feature. **Code match** only confirms the destination exists. **Links back** means the feature also names that idea. Check child work in the owning workspace. A blocked import keeps the source read-only.
 
 In **Ideas**, choose **Add to backlog** or **Promote** during triage. Review the workspace, project and feature code. Creating a backlog item leaves execution off. Linking an existing feature keeps its status and plan. A change after preview requires another review. Open the feature and follow **From Ideabox** back to its source. For a child roadmap, inspect the idea in the owning workspace. See [idea promotion](docs/features/COMP-ROOM-IDEAS/plan.md).
 

@@ -28,6 +28,7 @@ The [promotion service](../../../lib/fluid/ideabox-ops.js) checks the owning wor
 
 - [x] Walk a narrow board, move to another priority, cancel triage and return from a project-qualified feature after reloading.
 - [x] Show an unmigrated local source separately from records on desktop and mobile. Keep edits blocked on an unreadable source. [Rehearsal](../COMP-ROOM-ACCEPTANCE/readiness.md#source-review-before-import)
+- [x] Compare recorded statuses with section headings and promotion claims on desktop and mobile. Check the current workspace and [hold disputed targets](../../../test/idea-reconciliation.test.js). Keep joint claims distinct. [Results](../COMP-ROOM-ACCEPTANCE/readiness.md#promotion-claims)
 - [ ] Reconcile repeated and jointly promoted IDs on a private copy, with evidence for each decision. Prove import, projection and restore preserve the source before considering activation.
 - [ ] Verify the separate mobile capture surface with the desktop, including a lost response, provider outage and interrupted triage.
 - [ ] Prove the promotion history and recovery path across both real stores. Confirm source-only and missing-record behavior on an upgraded workspace.

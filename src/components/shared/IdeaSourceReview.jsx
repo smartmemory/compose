@@ -1,15 +1,34 @@
 import React, { useMemo, useState } from 'react';
+import { useRead } from '../roadmap/reader/useReader.js';
+import { reconcileIdeas } from '../../../lib/fluid/idea-reconciliation.js';
+import { featureHref } from '../vision/ideaLinks.js';
 import './idea-source-review.css';
 
 const pageSize = 20;
 const color = ['#629ffc', '#44bd9d', '#f0a664', '#b28afb'];
 const label = row => row.section || 'Other';
 
-export default function IdeaSourceReview({ review, refresh, initialId, children }) {
+export default function IdeaSourceReview({ workspace, review, refresh, initialId, children }) {
   const [search, setSearch] = useState(initialId ?? '');
   const [section, setSection] = useState('');
   const [repeats, setRepeats] = useState(false);
   const [page, setPage] = useState(0);
+  const [checking, setChecking] = useState(false);
+  const [issue, setIssue] = useState('');
+  const { data, error } = useRead(workspace, checking ? '' : null);
+  const matches = useMemo(() => {
+    if (!checking || !data || data.workspace !== workspace) return null;
+    const { items } = reconcileIdeas(review, data);
+    const counts = new Map();
+    for (const item of items) {
+      for (const reason of item.reasons) counts.set(reason, (counts.get(reason) ?? 0) + 1);
+    }
+    return {
+      byId: new Map(items.map(item => [item.id, item])),
+      flagged: items.filter(item => item.reasons.length).length,
+      counts: [...counts].sort((a, b) => b[1] - a[1]),
+    };
+  }, [checking, data, review, workspace]);
   const { rows, distinct, repeated, blocked } = review;
   const sections = useMemo(() => {
     const counts = new Map();
@@ -19,12 +38,14 @@ export default function IdeaSourceReview({ review, refresh, initialId, children 
   const query = search.trim().toLowerCase();
   const exact = /^idea-\d+$/.test(query);
   const found = rows.filter(row =>
+    (!matches || !issue || row.ids.some(id => matches.byId.get(id).reasons.includes(issue))) &&
     (!section || section === label(row)) && (!repeats || row.repeated) &&
     (exact ? row.ids.includes(query.toUpperCase()) : (row.ids.join(' ') + ' ' + row.title).toLowerCase().includes(query)));
   const start = page * pageSize;
   function show(id) {
     setPage(0);
     setSection('');
+    setIssue('');
     setRepeats(false);
     setSearch(id);
   }
@@ -32,7 +53,12 @@ export default function IdeaSourceReview({ review, refresh, initialId, children 
     <section className="idea-review" aria-label="Ideabox source">
       <header>
         <strong>Ideabox · Source review</strong>
-        <button type="button" onClick={refresh}>Refresh</button>
+        {workspace && <button type="button" aria-pressed={checking} onClick={() => {
+          setChecking(!checking); setIssue(''); setPage(0);
+        }}>{checking ? 'Close comparison' : 'Check roadmap'}</button>}
+        <button type="button" onClick={() => {
+          setChecking(false); setIssue(''); setPage(0); refresh();
+        }}>Refresh</button>
         {children}
       </header>
       <p role="status">{blocked
@@ -48,6 +74,18 @@ export default function IdeaSourceReview({ review, refresh, initialId, children 
           <i style={{ background: color[i % color.length] }} />{name} ({n})
         </button>)}
       </div>
+      {checking && !matches && <p role="status">{error || (data
+        ? 'Workspace changed. Refresh Ideas before comparing.' : 'Reading roadmap…')}</p>}
+      {matches && <>
+        <p>{matches.flagged} IDs need review · {workspace} · {new Date(data.at).toLocaleString()}</p>
+        <div className="idea-filters" role="group" aria-label="Review reasons">
+          {matches.counts.map(([reason, count]) => <button key={reason} aria-pressed={issue === reason}
+            onClick={() => { setIssue(issue === reason ? '' : reason); setPage(0); }}>
+            {reason} ({count})
+          </button>)}
+        </div>
+        <p className="idea-note">Checking this workspace only. An ID can have several issues. A matching feature code alone cannot prove a promotion.</p>
+      </>}
       <div className="idea-filters">
         <input type="search" aria-label="Find a source heading" placeholder="Find an ID or title"
           value={search} onChange={e => { setPage(0); setSearch(e.target.value); }} />
@@ -66,10 +104,24 @@ export default function IdeaSourceReview({ review, refresh, initialId, children 
         {found.slice(start, start + pageSize).map(row => (
           <li key={row.line}>
             <div>
-              <b>{row.ids.join(' + ')}</b> · {label(row)} · Line {row.line}
-              {row.repeated && <button onClick={() => show(row.id)}>Compare {row.id}</button>}
+              <b>{row.ids.join(' + ')}</b> · {label(row)}
+              {row.receipt ? ' · Promotion reference' : row.status && ' · ' + row.status} · Line {row.line}
+              {row.ids.map(id => (matches ? matches.byId.get(id).entries.length + matches.byId.get(id).receipts.length > 1
+                : id === row.id && row.repeated) && <button key={id} onClick={() => show(id)}>Compare {id}</button>)}
             </div>
             {row.title}
+            {matches && row.ids.map(id => {
+              const item = matches.byId.get(id);
+              const targets = item.targets.filter(target => row.targets?.includes(target.code));
+              if (!item.reasons.length && !targets.length) return null;
+              return <div key={id} className="idea-check">
+                {row.ids.length > 1 && <b>{id}</b>}
+                {item.reasons.map(reason => <span key={reason}>{reason}</span>)}
+                {targets.map(t => t.state === 'found'
+                  ? <a key={t.code} href={'/' + featureHref({ workspace }, t.id)}>{t.id} · {t.status}{t.linked ? ' · Links back' : ' · Code match'}</a>
+                  : <span key={t.code}>{t.code} · {t.state}</span>)}
+              </div>;
+            })}
           </li>
         ))}
       </ol>

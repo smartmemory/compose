@@ -62,7 +62,7 @@ export default function IdeasTab() {
   return (
     <section className="m-ideas-tab" data-testid="mobile-tab-ideas">
       {error && <p role="alert">{error} <button onClick={refetch}>Retry</button></p>}
-      {sourceReview && <IdeaSourceReview key={sourceReview.revision} review={sourceReview} refresh={refetch} />}
+      {sourceReview && <IdeaSourceReview key={JSON.stringify([sourceReview.workspace, sourceReview.revision])} workspace={sourceReview.workspace} review={sourceReview} refresh={refetch} />}
       {!sourceReview?.blocked && <div className="m-ideas-toolbar">
         <button
           type="button"

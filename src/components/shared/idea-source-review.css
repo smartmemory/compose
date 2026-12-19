@@ -38,3 +38,7 @@
 .idea-review li { border-top: 1px solid var(--rule); padding: 10px 0; }
 .idea-review li > div { font-size: 12px; margin-bottom: 3px; }
 .idea-review li button { margin-left: auto; }
+.idea-review .idea-note { font-size: 13px; }
+.idea-review li .idea-check { margin-top: 6px; }
+.idea-review .idea-check span { border: 1px solid var(--rule); padding: 2px 6px; border-radius: 4px; }
+.idea-review .idea-check a { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }

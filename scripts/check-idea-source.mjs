@@ -10,11 +10,17 @@ import { hashMarkdown } from '../lib/fluid/ideabox-manifest.js';
 import { LocalFluidProvider } from '../lib/fluid/local-provider.js';
 import { ensureIdeaboxMigrated, IdeaboxUnreadable } from '../lib/fluid/ideabox-migrate.js';
 import { ideaboxView } from '../lib/fluid/ideabox-view.js';
+import { capture } from '../lib/roadmap-reader/snapshot.js';
+import { withOwnership } from '../lib/roadmap-reader/membership.js';
+import { reconcileIdeas } from '../lib/fluid/idea-reconciliation.js';
 
-const detailed = process.argv[3] === '--review';
-if (process.argv.length !== (detailed ? 4 : 3))
-  throw new Error('Usage: node scripts/check-idea-source.mjs WORKSPACE [--review]');
-const source = resolveIdeaboxPath(resolve(process.argv[2]));
+const options = process.argv.slice(3);
+const detailed = options.includes('--review');
+if (!process.argv[2] || process.argv[2].startsWith('--') ||
+    new Set(options).size !== options.length || options.some(flag => !['--review', '--roadmap'].includes(flag)))
+  throw new Error('Usage: node scripts/check-idea-source.mjs WORKSPACE [--review] [--roadmap]');
+const workspace = resolve(process.argv[2]);
+const source = resolveIdeaboxPath(workspace);
 const bytes = readFileSync(source);
 const revision = hashMarkdown(bytes.toString('utf8'));
 const review = inspectIdeaSource(bytes.toString('utf8'));
@@ -34,6 +40,18 @@ try {
   if (blocked !== !!review?.blocked) throw Error('Inspection and import disagree');
   if (blocked && (await provider.listRecords()).length) throw Error('Refusal left records');
   if (!blocked && (await ensureIdeaboxMigrated(provider, path)).imported.length) throw Error('Retry wrote records');
+  let comparison;
+  if (options.includes('--roadmap')) {
+    const data = withOwnership(workspace, capture(workspace).data);
+    const { items, ...revisions } = reconcileIdeas(review ?? { revision, rows: [] }, data);
+    const counts = {};
+    for (const { reasons } of items)
+      for (const reason of reasons) counts[reason] = (counts[reason] ?? 0) + 1;
+    comparison = {
+      ...revisions, ids: items.length, flagged: items.filter(i => i.reasons.length).length,
+      counts, ...(detailed && { items }),
+    };
+  }
   if (!readFileSync(path).equals(bytes) || !readFileSync(source).equals(bytes)) throw Error('Source changed');
   const { ideas, killed, clusters } = await ideaboxView(provider);
   const rows = review?.rows ?? [];
@@ -51,7 +69,7 @@ try {
     repeatedLeadingIds: review?.repeated ?? 0, multipleIds: review?.rows.filter(r => r.ids.length > 1).length ?? 0,
     repeatedWithinCategory: sameSection.length,
     ...(detailed && { review: Object.fromEntries(inspect) }),
-    blocked, imported: { ideas: ideas.length, killed: killed.length, clusters: clusters.length },
+    comparison, blocked, imported: { ideas: ideas.length, killed: killed.length, clusters: clusters.length },
   }));
   if (blocked) process.exitCode = 2;
 } finally {
