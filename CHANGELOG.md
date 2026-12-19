@@ -137,6 +137,7 @@
 ### COMP-ROOM-LEARNING · Process evidence
 
 - Compare two lanes over the same UTC landing dates. See which observations contributed to the average and inspect excluded rows without losing the selected dates.
+- Check that the lesson history tool is available on the default, core and full MCP surfaces. The lean surface retains its 15 tools.
 
 - Inspect [lesson history](docs/features/COMP-ROOM-LEARNING/design.md#workspace-lesson-history) in Process, CLI or MCP. Follow a Stratum revision from its source observations to later outcomes. Decisions remain visible even when the revision is missing.
 
