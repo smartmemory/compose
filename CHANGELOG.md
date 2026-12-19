@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Apply the same occupied-lane check to the wave summary and cards. Keep unmatched job evidence visible even when Cadence identifies no accounts.
+
 - Show the first wave’s work holds and resource conflicts alongside timed Cadence job evidence in Roadmap. Separate inactive registrations and jobs still awaiting verification.
 
 - Wait for the new initiative reading after leaving a held comparison. Keep earlier start and capacity claims off the page while the request is pending. Keep List and Lanes available after expanding a focused graph back to all steps.

@@ -4,7 +4,7 @@ import { GitBranch, ArrowRight, Activity, RefreshCw } from 'lucide-react';
 import { label, stamp } from './model.js';
 import { parallelAddress } from './navigation.js';
 import { QuotaDetail } from './QuotaDetail.jsx';
-import { wavePlan, proposedWidth, learnFrom } from './waves.js';
+import { wavePlan, proposedWidth, learnFrom, waveOffer } from './waves.js';
 import { useExecution } from './useExecution.js';
 import { Attempts } from './Activity.jsx';
 import { QueueConflicts } from './QueueConflicts.jsx';
@@ -182,14 +182,8 @@ function Wave({ wave, go, live }) {
       </div>
       {wave.items.map(({ row, critical, outside, entries, current, reasons, estimate, deferred, constraints, conflicts }) => {
         const attempt = current.find((r) => ['running', 'requested', 'queued'].includes(r.state)) ?? current[0];
-        const offer = entries.find((e) => e.launchable) ?? entries[0];
-        const blocked =
-          live.free === 0
-            ? 'No free slots'
-            : offer && live.busy.some((j) => j.session === offer.lane)
-              ? 'Lane occupied'
-              : null;
-        const why = reasons[0] || blocked;
+        const { offer, hold } = waveOffer(entries, live);
+        const why = reasons[0] || hold;
         return (
           <button
             key={row.id}

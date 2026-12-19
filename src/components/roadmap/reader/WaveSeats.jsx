@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createCadenceDataClient } from '../../../lib/clients/cadence.js';
+import { waveOffer } from './waves.js';
 import { stamp } from './model.js';
 
 const clock = at => new Date(at).toLocaleTimeString();
@@ -17,7 +18,7 @@ export function WaveSeats({ workspace, waves, live }) {
         const [cadence, data] = await Promise.all([
           import('@cadence/ui'),
           createCadenceDataClient().getSeats({
-            workspace, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(45000)]),
+            workspace, signal: AbortSignal.any([controller.signal, AbortSignal.timeout(55000)]),
           }),
         ]);
         if (!controller.signal.aborted) set({ data, assess: cadence.assessWave, at: Date.now() });
@@ -37,15 +38,17 @@ export function WaveSeats({ workspace, waves, live }) {
 export function SeatAssessment({ sample, workspace, waves, live }) {
   const { data, assess, at } = sample;
   const input = {
-    items: (waves[0]?.items ?? []).map(({ row, reasons }) => ({ workspace, id: row.id, holds: reasons })),
+    items: (waves[0]?.items ?? []).map(({ row, entries, reasons }) => {
+      const { hold } = waveOffer(entries, live);
+      return { workspace, id: row.id, holds: hold ? [...reasons, hold] : reasons };
+    }),
     deferredByConflict: waves.slice(1).reduce((n, wave) => n + wave.items.filter(i => i.conflicts.length).length, 0),
     checkedAt: live.reading?.at ?? null,
     places: live.limits.current,
   };
   const report = assess(data, input, Date.now());
   const reading = data?.occupancy;
-  const valid = report.resources.length > 0 && reading.registry !== 'unavailable';
-  const current = valid && reading.processes && reading.registry === 'read' && !report.issues.includes('Seat sample out of date');
+  const { hasEvidence: valid, current } = report;
   return (
     <details className="ex-seat-report" data-testid="wave-seats">
       <summary>
@@ -59,7 +62,7 @@ export function SeatAssessment({ sample, workspace, waves, live }) {
       {report.issues.length > 0 && <p className="rr-warn">{report.issues.join(' · ')}</p>}
       {valid ? <>
         <small>
-          Shared fleet · {data.source === 'usage_watch' ? report.reserved + ' reserved' : 'Reservations unknown'} · {jobs(reading)}. Checked {stamp(reading.observedAt)}.
+          Shared fleet · {report.resources.length && data.source === 'usage_watch' ? report.reserved + ' reserved' : 'Reservations unknown'} · {jobs(reading)}. Checked {stamp(reading.observedAt)}.
           {' '}Quota decision {reading.quotaAt ? stamp(reading.quotaAt) : 'time unknown'}.
         </small>
         <ul>

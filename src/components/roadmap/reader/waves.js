@@ -116,3 +116,11 @@ export function wavePlan({ data, index, route, observations, handoffs }, reading
     }
   return { plan, path, links, waves, width, history, scope };
 }
+
+// The first-wave summary and every card must use the same offer and lane.
+export function waveOffer(entries = [], live) {
+  const offer = entries.find(e => e.launchable) ?? entries[0];
+  const hold = live.free === 0 ? 'No free slots'
+    : offer?.lane && live.busy?.some(j => j.session === offer.lane) ? 'Lane occupied' : null;
+  return { offer, hold };
+}

@@ -33,3 +33,17 @@ it.skipIf(!__CADENCE_UI__)('shows holds and reservations once, keeps partial evi
   expect(node.container.textContent).not.toContain('Alpha');
   node.unmount();
 });
+
+it.skipIf(!__CADENCE_UI__)('excludes a busy lane and keeps unmatched evidence with no identified seats', () => {
+  const at = Date.now(), now = new Date(at).toISOString();
+  const counts = { confirmed: 2, inactive: 0, unverified: 1 };
+  const data = { seats: [], source: 'cadence', occupancy: { version: 1, registry: 'read', processes: true, observedAt: now, ...counts, unmatched: counts } };
+  const live = { free: 1, busy: [{ session: 'busy' }], reading: { at: now }, limits: { current: 1 } };
+  const waves = [{ items: [{ row: { id: 'A' }, reasons: [], entries: [{ launchable: true, lane: 'busy' }] }] }];
+  const node = render(<SeatAssessment sample={{ data, at, assess: assessWave }} workspace="Product" live={live} waves={waves} />);
+  expect(node.container.querySelector('summary').textContent).toContain('0 of 1');
+  expect(node.container.querySelector('li').textContent).toContain('2 confirmed · 1 unverified');
+  expect(node.container.textContent).toContain('No identified seats');
+  expect(node.container.textContent).toContain('upper bound for this wave 0');
+  node.unmount();
+});
