@@ -23,7 +23,7 @@
         "title": { "type": "string" },
         "description": { "type": "string" },
         "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 4 },
-        "status": { "type": "string", "enum": ["planned", "in_progress", "complete", "blocked", "parked", "killed", "superseded"] },
+        "status": { "type": "string", "enum": ["planned", "ready", "in_progress", "review", "complete", "blocked", "parked", "killed", "superseded"] },
         "phase": { "type": ["string", "null"], "enum": ["vision", "requirements", "specification", "design", "planning", "implementation", "verification", "release", null] },
         "parentId": { "type": ["string", "null"] },
         "files": { "type": "array", "items": { "type": "string" } },

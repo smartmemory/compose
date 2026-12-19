@@ -23,6 +23,7 @@
  *
  * Roadmap: COMP-WORKSPACE-HTTP T3.
  */
+import { ROOT_HEADER, rootBinding } from '../lib/workspace-binding.js';
 import { getTargetRoot } from './project-root.js';
 import { deriveId } from '../lib/discover-workspaces.js';
 import {
@@ -69,6 +70,8 @@ export function createWorkspaceMiddleware({ allowGetFallback = true, resolveKnow
     const headerId = req.headers['x-compose-workspace-id'];
 
     try {
+      const expected = req.headers[ROOT_HEADER];
+      if (!headerId && expected !== undefined) throw unboundWorkspace(null);
       if (!headerId) {
         if (allowGetFallback) {
           req.workspace = { id: null, root: getTargetRoot(), source: 'fallback' };
@@ -80,6 +83,12 @@ export function createWorkspaceMiddleware({ allowGetFallback = true, resolveKnow
       }
       const resolved = resolveKnownWorkspace(headerId);
       if (!resolved) throw unboundWorkspace(headerId);
+      if (expected !== undefined) {
+        if (expected !== rootBinding(resolved.root)) {
+          return res.status(409).json({ code: 'WorkspaceRootMismatch', error: 'Workspace root changed' });
+        }
+        res.setHeader(ROOT_HEADER, expected);
+      }
       req.workspace = resolved;
       next();
     } catch (err) {

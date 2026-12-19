@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -425,4 +425,53 @@ test('roadmap_status_rewrite does NOT plan a fix for a row whose status mis-pars
 
   const res = await reconcileProject(root, { apply: false, classes: ['roadmap_status_rewrite'] });
   assert.equal(res.plan.filter((e) => e.action === 'set_roadmap_row_status').length, 0);
+});
+
+test('dangling repair preserves sibling feature references even if the child is offline', async (t) => {
+  const root = scaffold();
+  const child = scaffold();
+  t.after(() => {
+    rmSync(root, {recursive:true,force:true});
+    rmSync(child, {recursive:true,force:true});
+  });
+  const {basename}=await import('node:path');
+  const ref = {kind:'external',provider:'local',repo:basename(child),to_code:'OTHER-1',expect:'COMPLETE'};
+  addFeature(child,'OTHER-1',{status:'COMPLETE'});
+  addFeature(root,'FEAT-1',{status:'IN_PROGRESS',links:[ref,{kind:'depends_on',to_code:'GONE-1'}]});
+  writeRoadmap(root,[{code:'FEAT-1',status:'IN_PROGRESS'}]);
+  writeVision(root,[visionItem('FEAT-1','in_progress')]);
+  const findings=async()=>kinds((await validateProject(root,{})).findings,'FEAT-1');
+  const before=await findings();
+  assert.equal(before.filter(k=>k==='DANGLING_LINK_FEATURES_TARGET').length,1);
+  assert.ok(!before.includes('XREF_TARGET_MISSING'));
+  await reconcileProject(root,{apply:true,classes:['dangling_link']});
+  assert.deepEqual(readFeatureJson(root,'FEAT-1').links,[ref]);
+  rmSync(child,{recursive:true,force:true});
+  const unavailable=await findings();
+  assert.ok(unavailable.includes('XREF_TARGET_MISSING'));
+  assert.ok(!unavailable.includes('DANGLING_LINK_FEATURES_TARGET'));
+  await reconcileProject(root,{apply:true,classes:['dangling_link']});
+  assert.deepEqual(readFeatureJson(root,'FEAT-1').links,[ref]);
+});
+
+test('valid board progress survives repair inside a compatible roadmap phase', async (t) => {
+  const root = scaffold();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const rows = [
+    { code: 'TEST-1', status: 'PLANNED', board: 'ready' },
+    { code: 'TEST-2', status: 'IN_PROGRESS', board: 'review' },
+    { code: 'TEST-3', status: 'PARTIAL', board: 'review' },
+    { code: 'TEST-4', status: 'SUPERSEDED', board: 'ready' },
+  ];
+  rows.forEach(row => addFeature(root, row.code, row));
+  writeRoadmap(root, rows);
+  writeVision(root, rows.map((row, i) => visionItem(row.code, row.board, i + 1)));
+  const { findings } = await validateProject(root);
+  assert.deepEqual(findings.filter(f => f.kind === 'VISION_STATE_SCHEMA_VIOLATION'), []);
+  assert.deepEqual(findings.filter(f => f.kind === 'STATUS_MISMATCH_FEATUREJSON_VS_VISION_STATE')
+    .map(f => f.feature_code), ['TEST-4']);
+  const repair = await reconcileProject(root, { apply: true, classes: ['status_fj_vision'] });
+  assert.deepEqual(repair.plan.map(p => p.feature_code), ['TEST-4']);
+  const state = JSON.parse(readFileSync(join(root, '.compose/data/vision-state.json')));
+  assert.deepEqual(state.items.map(item => item.status), ['ready', 'review', 'review', 'superseded']);
 });

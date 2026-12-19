@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Preserve sibling repository links during roadmap repairs. Bind status projections to the project folder even when two checkouts share IDs. Keep Ready and In review on the board when they agree with the roadmap. See [combined roadmaps](docs/features/COMP-ROADMAP-COMPOSE/design.md) and the [Map design](docs/features/COMP-ROADMAP-SCREEN-MAP-FINISH-1/design.md).
+
 - Separate current launch capacity from what-if waves. Keep the time, source and warning on unreadable quota windows and reject future occupancy on both Overview and Roadmap (COMP-ROOM-ACCEPTANCE).
 
 - Respect the configured wave cap and show conflicting quota sources without exposing private log paths. A fresh launcher decision and distinct eligible seats are required for a confirmed parallel start (COMP-ROOM-ACCEPTANCE).
