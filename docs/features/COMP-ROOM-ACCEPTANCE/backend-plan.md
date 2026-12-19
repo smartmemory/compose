@@ -4,7 +4,7 @@
 
 ## Delivery approach
 
-Use the [single roadmap model](../COMP-ROOM-ROADMAP/model.md) for project planning. Product membership can be added in Portfolio without changing item identities. Convert legacy data once per project, then validate new writes at the service boundary. Keep read adapters where another system is the authority. Deliver each increment with its API, its consuming UI and a comparison against the original evidence.
+Use the [single roadmap model](../COMP-ROOM-ROADMAP/model.md) for project planning. Define [product membership](../COMP-ROOM-ROADMAP/model.md#products-and-projects) in the workspace and keep project IDs stable across moves. Convert legacy data once per project, then validate new writes at the service boundary. Keep read adapters where another system is the authority. Deliver each increment with its API, its consuming UI and a comparison against the original evidence.
 
 The [inventory](wave-audit.md#backend-inventory) estimates 154 Compose contracts or operations, 10 Stratum, 8 Cadence, 7 SmartMemory and 6 ops. These overlap across flows. They measure neither migration hours nor the number of services to deploy. Start in the existing Compose server. Introduce no separate database or duplicate job dispatcher in 1A.
 
@@ -35,6 +35,7 @@ Use [feature records](../../../contracts/feature-json.schema.json), [roadmap rec
 - [x] Run `node scripts/roadmap-migration-audit.mjs PROJECT_ROOT` (new) against the configured workspace. Save stdout outside the repository. Compare its revision with GET /api/roadmap/reader on the same workspace. The audit lists missing records by lifecycle, schema exceptions, disputed and unresolved links, graph-only links, extra records and skipped entries.
 - [x] Define the canonical profile in [feature-json.schema.json](../../../contracts/feature-json.schema.json) (existing) and the [import preview](../COMP-ROOM-ROADMAP/import-contract.json) (new). Check original spellings, scoped uniqueness, hierarchy, status and dependencies before writes.
 - [x] Classify all 23 active exceptions with source citations. A [read-only rehearsal](../COMP-ROOM-ROADMAP/reader-checks.md#relationship-review) checked 14 proposals against four supporting identities. Nine remain on hold for scope, status or dependency evidence.
+- [x] Validate product roots, project resources and dependencies across canonical projects. Keep technical requirements separate from planning links. Bind the dry run to its project and peers.
 - [ ] Confirm stable project bindings, reconcile the nine held entries and review the remaining project-wide conflicts before any live migration. Compare every proposed ID and alias against the full destination.
 - [ ] Rehearse on a disposable copy. Start with planned and partial items, then parked items on reactivation. Keep closed history indexed unless it needs an editable record. Review group membership, status, explicit empty lists, dependency direction and ambiguous edges independently. A graph-only suggestion needs confirmation before promotion.
 - [ ] Reuse `lib/feature-reconciler.js` (existing) for supported corrections. Require a preview and record the old and proposed versions. Reject changed inputs. Checkpoint each accepted record, resume failures independently and verify that a second pass writes nothing. Reverse only unchanged imported versions using retained preimages.

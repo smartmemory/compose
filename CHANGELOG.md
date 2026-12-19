@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added [product and project membership](docs/features/COMP-ROOM-ROADMAP/model.md#products-and-projects) to the roadmap reader. Define shared resources and cross-project prerequisites, inspect optional links and see declared execution requirements. Map arrows now point to prerequisites. Build order is unchanged.
+
 - Connected Roadmap Overview and Dependencies to [one read-only snapshot](docs/features/COMP-ROOM-ROADMAP/reader-checks.md#relationship-review). Review disputed links beside their source, trace supported paths and export the same project's relationships as JSON. The earlier workspace graph remains under Graph tools.
 
 - Defined [one project roadmap model](docs/features/COMP-ROOM-ROADMAP/model.md) in the existing feature schema. Added a read-only import preview that checks legacy names, hierarchy, status and dependencies before migration.

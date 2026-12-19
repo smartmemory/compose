@@ -91,6 +91,8 @@ At the end of a build, Compose prints each step's status, elapsed time, retries 
 
 Check what you are running with `compose --version`, and diagnose a setup with `compose doctor` (missing optional skills are reported, not fatal).
 
+For a roadmap spanning several products, see [Products and projects](docs/features/COMP-ROOM-ROADMAP/model.md#products-and-projects). The optional workspace manifest selects canonical project records for the read-only map. Existing workspaces keep their current source until configured.
+
 ## Commands
 
 Every command in the dispatch, one line each (generated from `lib/cli-commands.js`, which a test keeps in step with `bin/compose.js`). `compose --help` prints the same list. Details are in [docs/cli.md](docs/cli.md).

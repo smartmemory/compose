@@ -1,5 +1,6 @@
 // The open feature is independent of the path target, so a prerequisite can be inspected in place.
 import React, { useEffect, useRef, useState } from 'react';
+import { Conditions } from './Portfolio.jsx';
 import { LinkReview } from './LinkReview.jsx';
 import { FileText, History, Network, X } from 'lucide-react';
 import { returnToRow } from './navigation.js';
@@ -77,6 +78,7 @@ export function Feature({ workspace, data, go, tab, index, selected: row }) {
         <strong className="rr-highlight">{row.id} · Selected</strong>
         <Relations title="Unlocks" ids={index.next.get(row.id)} {...{ index, open }} />
       </div>
+      <Conditions row={row} open={open} />
       <h3>Source & evidence</h3>
       <small>
         {row.source.file}

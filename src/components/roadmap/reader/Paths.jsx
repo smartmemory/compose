@@ -75,7 +75,10 @@ export function Paths(ctx) {
   return (
     <>
       <div className="rr-line rr-between rr-pad">
-        <h3>{rows ? 'Path as rows' : 'Dependency graph'}</h3>
+        <div>
+          <h3>{rows ? 'Path as rows' : 'Dependency graph'}</h3>
+          {!rows && <small>A → B means A depends on B</small>}
+        </div>
         {!large && (
           <button onClick={() => go({ rows: rows ? '' : 'yes' })}>
             {rows ? <Network /> : <List />}
@@ -101,7 +104,7 @@ export function Paths(ctx) {
       )}
       {rows ? <Rows {...ctx} /> : <Plot {...ctx} />}
       <p className="rr-pad rr-key">
-        Prerequisite → dependent · Highlighted chains count unfinished steps. Comparable durations are unavailable.
+        Highlighted chains count unfinished steps. Comparable durations are unavailable.
         Parallel branches show order only.
       </p>
     </>
@@ -210,7 +213,7 @@ function Plot({ graph, index, go, selected }) {
                   key={e.id}
                   points={e.points}
                   className={graph.edges.has(e.id) ? 'rr-long' : ''}
-                  markerEnd="url(#rrArrow)"
+                  markerStart="url(#rrArrow)"
                 />
               ))}
             </svg>

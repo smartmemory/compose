@@ -4,6 +4,7 @@ import { Search, ChevronRight, ArrowLeft } from 'lucide-react';
 import { network, subgraph, layout } from './network.js';
 import { match } from './model.js';
 import { NetworkCanvas } from './NetworkCanvas.jsx';
+import { Portfolio } from './Portfolio.jsx';
 import { Feature } from './Feature.jsx';
 import './network.css';
 
@@ -20,6 +21,7 @@ export function ProjectMap(ctx) {
   const group = map.groups.get(route.cluster);
   const groups = !group && route.scale !== 'features';
   const scope = useMemo(() => subgraph(map, group?.id), [map, group]);
+  const count = scope.linked.size + scope.isolated.length - scope.external;
   const linkedGroups = useMemo(() => [...map.groups.values()].filter((g) => g.external || g.internal), [map]);
   const plot = useMemo(
     () => (groups ? layout(linkedGroups, map.bundles, true) : layout(scope.nodes, scope.links, false)),
@@ -49,17 +51,20 @@ export function ProjectMap(ctx) {
   };
   const results = route.find?.trim() ? [...index.byId.values()].filter((f) => match(f, route.find)) : null;
   const matches = results && new Set(results.map((f) => (groups ? f.parent : f.id)));
-  const heading = group?.title || (groups ? 'Program dependencies' : 'All dependencies');
+  const heading =
+    group?.title ||
+    (groups ? (data.portfolio ? 'Project dependencies' : 'Program dependencies') : 'All dependencies');
   const cycles = plot.nodes.filter((n) => n.cycle);
   const conflicts = [...index.byId.values()].filter(
     (f) => (!group || f.parent === group.id) && (f.review?.length || f.ambiguous),
   );
   return (
     <div className="net">
+      {groups && data.portfolio && <Portfolio portfolio={data.portfolio} drill={drill} />}
       <div className="rr-line rr-between net-switch">
         <div className="rr-line">
           <select aria-label="Explore group" value={group?.id || ''} onChange={(e) => drill(e.target.value)}>
-            <option value="">Explore a group…</option>
+            <option value="">{data.portfolio ? 'Explore a project…' : 'Explore a group…'}</option>
             {[...map.groups.values()].map((b) => (
               <option key={b.id} value={b.id}>
                 {b.title}
@@ -102,24 +107,24 @@ export function ProjectMap(ctx) {
       )}
       <div className="rr-line net-summary">
         <span>
-          <b>{(scope.linked.size + scope.isolated.length - scope.external).toLocaleString()}</b>{' '}
-          {group?.id === '@archive' ? 'archived prerequisites' : 'items'}
+          <b>{count.toLocaleString()}</b>{' '}
+          {group?.id === '@archive' ? 'archived prerequisites' : count === 1 ? 'item' : 'items'}
           {!group && !!data.references?.length && ' including ' + data.references.length + ' archived prerequisites'}
         </span>
         {group && (
           <span>
-            <b>{scope.external}</b> neighboring items
+            <b>{scope.external}</b> neighboring {scope.external === 1 ? 'item' : 'items'}
           </span>
         )}
         <span>
           <b>{scope.linked.size - scope.external}</b> connected
         </span>
         <span>
-          <b>{scope.links.length}</b> mapped links
+          <b>{scope.links.length}</b> mapped {scope.links.length === 1 ? 'link' : 'links'}
         </span>
         {groups && (
           <span>
-            <b>{map.bundles.reduce((n, b) => n + b.count, 0)}</b> across groups
+            <b>{map.bundles.reduce((n, b) => n + b.count, 0)}</b> across {data.portfolio ? 'projects' : 'groups'}
           </span>
         )}
         <span className="rr-warn">{scope.missing.length} unresolved</span>
@@ -139,7 +144,7 @@ export function ProjectMap(ctx) {
               </p>
               {data.graph.unmatched.map(({ from, to }, i) => (
                 <div key={i}>
-                  {from} → {to}
+                  {to} depends on {from}
                 </div>
               ))}
             </>
@@ -155,7 +160,7 @@ export function ProjectMap(ctx) {
       {group && (
         <button onClick={() => go({ ...reset, scale: 'overview' })}>
           <ArrowLeft />
-          Whole program
+          {data.portfolio ? 'Whole portfolio' : 'Whole program'}
         </button>
       )}
       <div className={'net-grid ' + (selected ? 'net-detail' : '')}>
@@ -170,7 +175,6 @@ export function ProjectMap(ctx) {
             <p className="rr-pad">{heading} · No resolved dependency links in this scope.</p>
           )}
           <div className="rr-line net-legend">
-            <span>Prerequisite → dependent</span>
             {groups ? (
               <span>Select a group to explore it or a line to see its links.</span>
             ) : (
@@ -217,7 +221,7 @@ function GroupLinks({ map, drill, route, openPair, go }) {
   const { groups, index } = map;
   const pair = map.bundles.find((e) => e.from === route.source && e.to === route.dest);
   const independent = [...groups.values()].filter((g) => !g.external && !g.internal);
-  const title = (e) => groups.get(e.from).title + ' → ' + groups.get(e.to).title;
+  const title = (e) => groups.get(e.to).title + ' → ' + groups.get(e.from).title;
   return (
     <>
       {pair && (
@@ -233,7 +237,7 @@ function GroupLinks({ map, drill, route, openPair, go }) {
                 key={JSON.stringify(e)}
                 onClick={() => go({ tab: 'graph', target: e.to, item: e.from, rows: '' })}
               >
-                {e.from} → {e.to}
+                {e.to} depends on {e.from}
                 <ChevronRight />
               </button>
             ))}
@@ -281,7 +285,7 @@ function FeatureLinks({ scope, choose, cycles }) {
         <summary>{scope.links.length} links as rows</summary>
         {scope.links.map((e) => (
           <button key={JSON.stringify(e)} onClick={() => choose(e.to)}>
-            {e.from} → {e.to}
+            {e.to} depends on {e.from}
           </button>
         ))}
       </details>

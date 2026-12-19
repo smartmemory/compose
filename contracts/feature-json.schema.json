@@ -16,6 +16,18 @@
         "items": { "type": "array", "items": { "$ref": "#/definitions/roadmapItem" } }
       }
     },
+    "buildRequirement": {
+      "type": "object", "additionalProperties": false,
+      "required": ["product", "stage", "kind", "name", "constraint"],
+      "properties": {
+        "product": { "$ref": "#/definitions/scopeId" },
+        "project": { "$ref": "#/definitions/scopeId" },
+        "stage": { "enum": ["build", "test", "deploy"] },
+        "kind": { "enum": ["package", "api", "artifact", "capability"] },
+        "name": { "type": "string", "pattern": "\\S" },
+        "constraint": { "type": "string", "pattern": "\\S" }
+      }
+    },
     "roadmapItem": {
       "description": "Canonical write profile of this file. The permissive root still reads legacy files.",
       "allOf": [
@@ -35,7 +47,18 @@
               "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/scopeId" }
             },
             "priority": { "enum": ["P0", "P1", "P2", "P3", "HIGH", "MEDIUM", "LOW", null] },
-            "links": { "items": { "properties": { "kind": { "not": { "const": "blocks" } } } } },
+            "build_requirements": {
+              "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/buildRequirement" }
+            },
+            "links": { "items": {
+              "properties": {
+                "kind": { "not": { "const": "blocks" } },
+                "to_project": { "$ref": "#/definitions/scopeId" },
+                "strength": { "enum": ["hard", "soft"] }
+              },
+              "if": { "properties": { "kind": { "const": "depends_on" } } },
+              "else": { "properties": { "to_project": false, "strength": false } }
+            } },
             "depends_on": false, "phase": false, "name": false, "id": false, "title": false
           }
         }

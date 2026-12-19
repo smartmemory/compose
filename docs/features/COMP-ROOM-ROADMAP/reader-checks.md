@@ -4,6 +4,14 @@
 
 Open Roadmap → Map for Overview or Roadmap → Graph for Dependencies. Program, Records and History use the same snapshot. Map tools opens the earlier map. Existing node links open that view directly. Graph tools opens the separate workspace graph with its overlays and HTML export. List remains available in the room frame.
 
+## Portfolio and arrow checks
+
+A temporary workspace used the [example membership](portfolio.example.json), six canonical records and the real reader API. Chrome displayed four products and six projects at widths of 320, 390, 768 and 1340 pixels. Compose used three products while its example editor had one hard prerequisite, one suggestion and one test constraint. The arrow pointed at Stratum in Overview, the project drill-down and the traced path. Opening its evidence selected the correct API record despite a duplicate code in another project. Build order still put the API first.
+
+On the running SmartMemory snapshot `45e7d6c2e39c`, Chrome found 23 overview arrows. All 383 detailed arrows matched the dependent and prerequisite returned by the API. The portfolio example was isolated. SmartMemory retained its previous configuration.
+
+Repeat the checks with `node --test test/roadmap-portfolio.test.js test/roadmap-model.test.js test/roadmap-relationships.test.js` and `node_modules/.bin/vitest run test/ui/roadmap-arrow-direction.test.jsx`. The API test checks the project-scoped evidence and export. The UI test checks arrowheads, names and ordering.
+
 ## Relationship review
 
 On 19 December 2026 the SmartMemory comparison used source revision `45e7d6c2e39c`. The earlier raw inventory below includes disputed claims. Use these counts for the new map.
@@ -37,7 +45,7 @@ See the [backend plan](../COMP-ROOM-ACCEPTANCE/backend-plan.md) for the repeatab
 
 ### Dependency map
 
-The default view groups the entire project. Arrows point from prerequisites to dependents. Each number on a line counts the underlying links in that direction. Open the line for the feature pairs or select a group to see its internal links and direct neighbors. All features opens the full connected network. Features without mapped links have a separate list. Use Program for the group status list and evidence coverage.
+The default view groups the entire project. Arrows point to prerequisites. A → B means A depends on B. Each number on a line counts the underlying links in that direction. Open the line for the feature pairs or select a group to see its internal links and direct neighbors. All features opens the full connected network. Features without mapped links have a separate list. Use Program for the group status list and evidence coverage.
 
 The preview runs the local reader endpoints against the configured workspace. Reload takes a new snapshot. It does not subscribe to fleet activity. In the checked SmartMemory snapshot 277 of 2,055 features participated in 304 resolved links. Of those links, 69 crossed group boundaries. Another 159 references could not be resolved. This measures links in the source, not the completeness of project planning.
 

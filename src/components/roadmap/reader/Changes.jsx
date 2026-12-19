@@ -10,6 +10,12 @@ const time = (ts) => new Date(ts).toLocaleTimeString(undefined, { hour: '2-digit
 
 export function Changes(ctx) {
   const { data, route, go, report: result } = ctx;
+  if (data.portfolio)
+    return (
+      <p className="rr-pad">
+        Portfolio history requires project IDs on recorded changes. Workspace-only history is unavailable here.
+      </p>
+    );
   if (!result.data) return <p role="status">{result.error || 'Reading recorded changes…'}</p>;
   const { revisions, invalid, hasLog } = result.data;
   return (

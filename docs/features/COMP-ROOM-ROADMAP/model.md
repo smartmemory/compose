@@ -2,13 +2,51 @@
 
 [Roadmap](../../../ROADMAP.md) · [Room plan](plan.md) · [Backend sequence](../COMP-ROOM-ACCEPTANCE/backend-plan.md) · [Feature schema](../../../contracts/feature-json.schema.json) · [Import preview](import-contract.json)
 
-## Project today, product grouping later
+## Products and projects
 
-A project owns one roadmap. A workspace scopes access. Repositories are locations where work happens. One item can span several repositories. Moving code between them leaves the item's identity intact.
+A workspace scopes access. A product groups projects. Each project has one roadmap, a stable ID and an explicit set of resources. The same file can serve multiple projects. A roadmap item belongs to one project and can refer to items in any other project that this workspace has loaded. An item keeps its identity when a product changes name or a repository moves.
 
-A future SmartMemory product could group independent projects for Core, Studio and their shared services. Give a shared component one home project. Other projects should reference the same qualified item. Count it once when aggregating a product, even if several projects use it. Membership belongs in Portfolio, outside individual records. A product rename, a new grouping or membership in two products should require zero changes to item IDs or file locations.
+### Configure membership
 
-This version validates one project at a time. It has no product table or cross-project resolver. A bare dependency code always means the current project. Before enabling cross-project edges, require an explicit target scope, authorized lookup and cycle checks across the participating projects. Preserve local references for standalone use.
+For a workspace with canonical records, put the [membership manifest](../../../contracts/roadmap-portfolio.schema.json) in `.compose/roadmap-portfolio.json`. The [example](portfolio.example.json) illustrates Compose, Stratum, Cadence and SmartMemory in a common workspace. Names, placements and folders are illustrative. Adapt them to the actual checkout. This is a read-only roadmap setting. The [operational roots and lanes](../COMP-COCKPIT-PROJECT-MODEL-1/project-model-contract.json) and [Fluid provider aggregation](../../../lib/fluid/portfolio.js) stay independent.
+
+- Product roots are relative to the workspace. Use `.` for the whole workspace. Omit `projects` to get a single project with the product ID, its whole folder recursively and records in `docs/features`.
+- Define projects explicitly to select resources. Paths are relative to the product. A `repo` or `folder` includes its descendants. A `file` is exact. Repo is a declared directory type. The reader does not run Git discovery. Overlap is allowed. [projectsForPath](../../../lib/roadmap-portfolio.js) returns every matching project. Unassigned files remain unassigned.
+- Explicit projects default to `docs/features/<project-id>`. Set `records` to an existing product-relative directory to use a different location. Each project needs its own directory. Records remain `<CODE>/feature.json` and optional accompanying evidence. Resource lists describe membership. They grant no additional filesystem access.
+- The [reader](../../../lib/roadmap-reader/portfolio.js) checks containment, file types and record identities. Use existing paths without symlinks. A missing directory or invalid binding fails the read. IDs for projects must be unique across the workspace, including case variants. A project can keep its ID while moving between products.
+- Adding this manifest selects the canonical portfolio **in place of** the narrative adapter for the roadmap reader. Rehearse on a copy before activation. Removing it restores the prior read path. Existing workspaces without it continue unchanged. No background conversion runs.
+
+### Read dependencies
+
+**A → B means A depends on B.** An arrow points at the prerequisite. A build would do B first. The graph, link list and traced paths use that convention. The JSON export keeps its existing build-order pairs (`from` prerequisite, `to` dependent) and declares `edgeDirection`. The grouping map counts hard links between projects. Product use and optional advice never inflate those counts.
+
+| Layer | Declaration | Effect |
+| --- | --- | --- |
+| Product | A product's `uses` lists product IDs | Shows architectural context. It creates no item prerequisites. |
+| Roadmap | A dependent item's `links` contains `depends_on`, `to_code`, optional `to_project` and `strength` | Hard by default. Hard edges determine paths and unlocks. Soft links appear under Suggested first. |
+| Execution | An item's `build_requirements` names a product, optional project, stage, kind, name and constraint | A native check supplies evidence at build, test or deploy time. No roadmap status implies the constraint passes. |
+
+For example, a workflow editor can require a Stratum API, benefit from Cadence replay, and separately need an SDK for integration tests. These are example records, not actual release requirements.
+
+```json
+{
+  "code": "EDIT-1",
+  "description": "Workflow editor",
+  "level": "feature",
+  "status": "PLANNED",
+  "links": [
+    { "kind": "depends_on", "to_project": "stratum", "to_code": "API-1" },
+    { "kind": "depends_on", "to_project": "cadence", "to_code": "RUN-1", "strength": "soft" }
+  ],
+  "build_requirements": [
+    { "product": "stratum", "stage": "test", "kind": "package", "name": "stratum-sdk", "constraint": ">=2.0.0" }
+  ]
+}
+```
+
+A bare code resolves locally. In the portfolio response, qualified IDs such as `stratum:API-1` distinguish identical codes and aliases in other projects. The [index](../../../lib/roadmap-model.js) validates all projects together, rejects missing targets and hard cycles across products, and keeps parents local. Cross-workspace lookups remain unavailable. Workspace events without project identity cannot safely supply portfolio history.
+
+The [buildReadiness helper](../../../lib/roadmap-portfolio.js) expects trusted observations already scoped to one work attempt. Only a single fresh pass matching all requirement fields satisfies a check. The native tool interprets the constraint. The reader displays declarations only. Wiring live observations and launch enforcement to Stratum remains separate work.
 
 ## One Map, two modes
 
@@ -37,7 +75,7 @@ The logical model is independent of file locations and rendering. Use the existi
 | What is its status? | Store one item status. An agent running, a job exiting, or an archived reference does not change it. Preserve priority and existing evidence. |
 | How does it appear elsewhere? | The [old roadmap rows](../../../contracts/roadmap-record.schema.json), maps, Markdown summaries and search results become projections. Keep authored prose, original evidence and Git history. Existing readers still use legacy sources until a verified cutover. |
 
-The [index](../../../lib/roadmap-model.js) checks the full project and derives exact lookup and reverse links. For example, a task could have code `TRAJECTORY-LOG-1`, alias `RLM-1a` and parent `RLM-1`. This illustrates the format only. The project must establish whether that legacy item is a task or its own feature.
+The index checks the full project or bound portfolio and derives exact lookup and reverse links. For example, a task could have code `TRAJECTORY-LOG-1`, alias `RLM-1a` and parent `RLM-1`. This illustrates the format only. The project must establish whether that legacy item is a task or its own feature.
 
 ## Migration contract
 
@@ -48,5 +86,7 @@ Run `node scripts/roadmap-migration-audit.mjs PROJECT_ROOT` for the inventory. A
 3. Keep the old ID, source citation, status and prerequisite set. Check the proposed project including all additions. Require a decision for ambiguous identities, disputed links, unresolved targets and graph-only evidence. Never guess a parent from indentation or a suffix.
 4. Rebuild with fresh inputs using `checkPreview`. Reject scope or revision drift, changed proposals, missing exceptions and unknown fields on the envelope. The digest binds the contents for comparison. It grants no authority.
 5. A future writer must check the actual destination is absent, obtain approval against the reviewed digest, persist one receipt per change and verify by reading back. Resume only unfinished changes. Reverse a creation only while its version still matches and no new references rely on it. Retain the evidence and record the reversal.
+
+For a portfolio destination, pass the fourth argument `{config, peers, sourceProject}` to both preview functions. Supply the source project ID, membership manifest and all other canonical project plans. The preview binds the destination ID, membership and peer revisions. Repeat against fresh inputs after any change. Review one source and one destination at a time. The preview rejects a combined portfolio as a source and cannot invent cross-project links, soft advice or technical requirements during import.
 
 This increment supplies validation and dry runs only. It neither applies changes nor enables canonical writes from UI, CLI or MCP. The [reader verification](reader-checks.md) records the original counts.

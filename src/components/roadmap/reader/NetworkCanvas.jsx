@@ -82,6 +82,7 @@ export function NetworkCanvas({ plot, groups, selected, matches, choose, openPai
       <div className="rr-line rr-between net-tools">
         <div className="net-heading">
           <h2>{heading}</h2>
+          <small>A → B means A depends on B</small>
           {!groups && (
             <small>{hovered ? hovered.id + ' · ' + hovered.title : 'Hover or focus a node to see its name'}</small>
           )}
@@ -137,7 +138,7 @@ export function NetworkCanvas({ plot, groups, selected, matches, choose, openPai
                 markerHeight={small ? 24 : 10}
                 refX="10"
                 refY="5"
-                orient="auto"
+                orient="auto-start-reverse"
               >
                 <path d="M0 0L10 5L0 10Z" fill="var(--accent)" />
               </marker>
@@ -182,6 +183,7 @@ function Link({ edge, highlight, groups, small, openPair }) {
   const path = 'M' + points.map((p) => p.x + ',' + p.y).join(' L');
   return (
     <g opacity={highlight && !active ? 0.16 : 1}>
+      <title>{to} depends on {from}</title>
       <path
         d={path}
         stroke={active ? 'var(--link)' : 'var(--accent)'}
@@ -189,7 +191,7 @@ function Link({ edge, highlight, groups, small, openPair }) {
         strokeOpacity={active ? 1 : 0.67}
         strokeWidth={small ? 7 : (active ? 2 : 1) + Math.sqrt(count)}
         strokeLinejoin="round"
-        markerEnd="url(#net-arrow)"
+        markerStart="url(#net-arrow)"
       />
       {groups && (
         <g onClick={() => openPair(edge)} className="net-count">
@@ -216,7 +218,12 @@ function MapNode({ row, scale, small, groups, choose, setHover, active, muted })
           ? 'var(--accent)'
           : 'var(--fill)';
   const name = groups
-    ? title + ' · ' + row.members.length + ' items · ' + row.internal + ' internal links'
+    ? title +
+      ' · ' +
+      row.members.length +
+      (row.members.length === 1 ? ' item · ' : ' items · ') +
+      row.internal +
+      ' internal links'
     : id + ' · ' + title + ' · ' + label(row.status);
   const style = {
     left: (x - width / 2) * scale,
@@ -278,7 +285,7 @@ function Group({ row }) {
     <>
       <strong>{title}</strong>
       <small>
-        {members.length.toLocaleString()} items · {internal} internal
+        {members.length.toLocaleString()} {members.length === 1 ? 'item' : 'items'} · {internal} internal
       </small>
       <span className="rr-meter">
         {[complete, active, blocked, members.length - complete - active - blocked].map((n, i) => (

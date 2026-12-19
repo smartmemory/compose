@@ -140,3 +140,15 @@
 .rr-summary > div:nth-child(3) { color:var(--warn); }
 .rr-dots { display:flex; flex-wrap:wrap; gap:3px; margin-top:6px; }
 .rr-dots i { background:currentColor; width:10px; height:10px; border-radius:2px; }
+
+.rr-products {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(235px,100%), 1fr));
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.rr-products :is(article,details) { min-width: 0; max-width: 100%; }
+.rr-products h3 { font-size: 16px; }
+.rr-products small { margin-block: 5px; }
+.rr-products small svg { display: inline; }
+.rr-products summary { font-size: 13px; }

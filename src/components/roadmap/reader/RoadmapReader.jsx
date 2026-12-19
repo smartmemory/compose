@@ -61,7 +61,7 @@ function Reader({ workspace, data, refresh, classic, entry }) {
   const selected = route.item ? index.byId.get(route.item) : tab === 'graph' ? target : rows[0];
   const [older, setOlder] = useState([]);
   const [before, setBefore] = useState('');
-  const base = useRead(workspace, tab === 'history' ? '/history?cut=' + data.cut : null);
+  const base = useRead(workspace, tab === 'history' && !data.portfolio ? '/history?cut=' + data.cut : null);
   const continuation = useRead(workspace, before ? '/history?cut=' + data.cut + '&before=' + before : null);
   React.useEffect(() => {
     if (!before || !continuation.data) return;
@@ -107,7 +107,7 @@ function Reader({ workspace, data, refresh, classic, entry }) {
     <section className="rr" ref={root} aria-label="Roadmap reader">
       <div className="rr-line rr-between rr-meta">
         <span>
-          <strong>{data.project}</strong> · Read-only workspace snapshot ·{' '}
+          <strong>{data.portfolio ? 'Portfolio · ' + data.workspace : data.project}</strong> · Read-only workspace snapshot ·{' '}
           <time dateTime={data.at}>{stamp(data.at)}</time> ·{' '}
           <code title={data.revision}>{data.revision.slice(0, 9)}</code>
         </span>

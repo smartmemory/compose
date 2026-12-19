@@ -7,6 +7,7 @@
   "properties": {
     "version": { "const": 1 },
     "workspace": { "$ref": "https://compose.smartmemory.dev/contracts/feature-json.schema.json#/definitions/scopeId" },
+    "sourceProject": { "$ref": "https://compose.smartmemory.dev/contracts/feature-json.schema.json#/definitions/scopeId" },
     "project": { "$ref": "https://compose.smartmemory.dev/contracts/feature-json.schema.json#/definitions/scopeId" },
     "sourceRevision": { "$ref": "#/definitions/revision" },
     "catalogRevision": { "$ref": "#/definitions/revision" },
