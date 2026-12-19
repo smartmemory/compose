@@ -1,0 +1,93 @@
+// Navigation belongs to the existing roadmap address. Back also restores the triggering control.
+import { useEffect, useState } from 'react';
+import { wsFetch } from '../../../lib/wsFetch.js';
+
+const keys = [
+  'tab',
+  'group',
+  'q',
+  'status',
+  'item',
+  'target',
+  'rows',
+  'page',
+  'event',
+  'since',
+  'until',
+  'compare',
+  'old',
+  'recent',
+  'feature',
+];
+function readState(workspace) {
+  const p = new URLSearchParams(location.search);
+  if (p.get('rm') !== workspace) return {};
+  return Object.fromEntries(keys.map((k) => [k, p.get('rm_' + k) || '']));
+}
+
+export function useRoute(workspace, root) {
+  const [route, setRoute] = useState(() => readState(workspace));
+  useEffect(() => {
+    const restore = () => {
+      setRoute(readState(workspace));
+      const place = history.state?.reader;
+      requestAnimationFrame(() => {
+        if (!root.current || !place) return;
+        root.current.scrollTop = place.scroll;
+        if (place.key)
+          [...root.current.querySelectorAll('[data-rm]')]
+            .find((el) => el.dataset.rm === place.key)
+            ?.focus({ preventScroll: true });
+      });
+    };
+    window.addEventListener('popstate', restore);
+    return () => window.removeEventListener('popstate', restore);
+  }, [workspace, root]);
+
+  function go(changes, replace = false) {
+    const url = new URL(location.href);
+    url.searchParams.set('rm', workspace);
+    const updated = { ...route, ...changes };
+    for (const key of keys) {
+      if (updated[key]) url.searchParams.set('rm_' + key, updated[key]);
+      else url.searchParams.delete('rm_' + key);
+    }
+    const { reader, ...rest } = history.state ?? {};
+    if (!replace)
+      history.replaceState(
+        { ...rest, reader: { scroll: root.current.scrollTop, key: document.activeElement?.dataset.rm } },
+        '',
+      );
+    history[replace ? 'replaceState' : 'pushState'](rest, '', url);
+    setRoute(updated);
+    if (changes.tab || 'page' in changes || changes.target) root.current.scrollTop = 0;
+  }
+  return [route, go];
+}
+
+// Never display a previous response while a new workspace, document or revision is loading.
+export function useRead(workspace, path) {
+  const [result, set] = useState({});
+  const key = JSON.stringify([workspace, path]);
+  useEffect(() => {
+    if (!workspace || path == null) return;
+    const controller = new AbortController();
+    async function load() {
+      const res = await wsFetch('/api/roadmap/reader' + path, {
+        headers: { 'X-Compose-Workspace-Id': workspace },
+        signal: controller.signal,
+      });
+      if (!res.ok)
+        throw new Error(
+          res.status === 409 ? 'Source changed. Reload the roadmap.' : 'Source unavailable in this workspace.',
+        );
+      const data = await res.json();
+      if (!controller.signal.aborted) set({ key, data });
+    }
+    load().catch((e) => {
+      if (!controller.signal.aborted) set({ key, error: e.message });
+    });
+    return () => controller.abort();
+  }, [workspace, path, key]);
+  return result.key === key ? result : {};
+}

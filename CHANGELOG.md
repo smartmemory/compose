@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added the [read-only roadmap reader](docs/features/COMP-ROOM-ROADMAP/reader-checks.md) to Roadmap → Map. Search a programme, read feature evidence, trace dependencies in a graph or rows, and inspect dated changes without a fleet connection. Existing map links and tools remain available.
+
 - Resequenced the [Compose roadmap](ROADMAP.md#comp-room-compose-room-redesigns--planned) and [118-task wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence). The read-only SmartMemory roadmap experiment precedes Portfolio and Current activity, then Monitor, Control and Plan.
 
 - Added [roadmap history](docs/features/COMP-ROOM-ROADMAP/plan.md#roadmap-history) as flow 118 and mapped its evidence requirements in the [wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md).

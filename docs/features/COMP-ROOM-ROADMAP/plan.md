@@ -14,6 +14,8 @@ Drill from project to initiative, module and record. Keep Map, Graph, tracker Li
 
 ## First delivery · 1A
 
+[First-pass checks and limits](reader-checks.md) · [Scoped history contract](history-contract.json)
+
 - [ ] On one dated SmartMemory cut, find a feature by ID or title (039, 045), inspect its recorded evidence and files (041, 050), trace dependencies and the limiting chain in graph and rows (042, 013, 005), then inspect the dated timeline (118). Record the [experiment results](../COMP-ROOM-ACCEPTANCE/wave-audit.md#1a--understand-the-plan).
 - [ ] Preserve the same record and filters across views. Demonstrate the walk with no fleet service, live activity, launch, graph writes or roadmap edits. Mark missing durations and gaps in evidence explicitly. Defer scenario comparisons and changes to wave 4.
 
@@ -40,7 +42,7 @@ Drill from project to initiative, module and record. Keep Map, Graph, tracker Li
 
 **Flow 118** · [Register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Monitor](../COMP-ROOM-DAY/plan.md) · [Learning](../COMP-ROOM-LEARNING/plan.md) · Study `planning/index.html#changes`
 
-- [ ] **1A · Dated reads.** Document the scoped history read contract in `docs/features/COMP-ROOM-ROADMAP/history-contract.json` (new) against `lib/feature-events.js` (existing) and `roadmap_diff` in `lib/feature-writer.js` (existing). Check event coverage for each writer and record gaps including direct file edits. Preserve original time during import. Distinguish effective, recorded and imported times.
+- [ ] **1A · Dated reads.** Document the scoped history read contract in `docs/features/COMP-ROOM-ROADMAP/history-contract.json` (existing) against `lib/feature-events.js` (existing) and `roadmap_diff` in `lib/feature-writer.js` (existing). Check event coverage for each writer and record gaps including direct file edits. Preserve original time during import. Distinguish effective, recorded and imported times.
 - [ ] **2 · Monitor.** Show the most recent consequential change in Monitor with its time and affected work. Open the same dated scope from the feature or Planning. Show date, time, zone and change before actor and reason. Leave attribution collapsed.
 - [ ] **1A · Read-only Planning.** Offer History beside Graph and List and on each feature. Group events by date. Filter by project, initiative, feature and date. Compare two revisions at the same scope and positions only when both cuts are available and trustworthy. Keep the timeline accessible otherwise. Show added and removed work, priority, phase, status and prerequisites in a visual comparison and equivalent rows. A placement change alone cannot change a dependency.
 - [ ] **Evidence.** Expand an event for before and after, the source, recorded reason, proposer, writer and separate approval where supported. Generic agent labels stay unknown. An unobserved interval is never zero activity. Never reconstruct a complete earlier plan from an incomplete event log.

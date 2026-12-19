@@ -1,0 +1,96 @@
+// The graph, inspector and rows all read the same edges. Ordering is structural, never a time estimate.
+export const stamp = (ts) => new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+export const done = (row) => ['COMPLETE', 'DONE', 'LANDED', 'SHIPPED'].includes(row.status);
+export const label = (token) =>
+  String(token || 'Unknown')
+    .toLowerCase()
+    .replaceAll('_', ' ')
+    .replace(/^./, (c) => c.toUpperCase());
+
+export function catalog(features) {
+  const byId = new Map(features.map((row) => [row.id, row]));
+  const next = new Map(features.map((row) => [row.id, []]));
+  const unresolved = [];
+  for (const row of features) {
+    for (const id of row.depends_on) {
+      if (next.has(id)) next.get(id).push(row.id);
+      else unresolved.push([row.id, id]);
+    }
+  }
+  return { byId, next, unresolved };
+}
+
+// Walk iteratively so a large or cyclic plan cannot overflow the stack.
+function collect(index, target) {
+  const ids = new Set(),
+    missing = new Set(),
+    pending = [target];
+  while (pending.length) {
+    const id = pending.pop();
+    if (ids.has(id)) continue;
+    const row = index.byId.get(id);
+    if (!row) {
+      missing.add(id);
+      continue;
+    }
+    ids.add(id);
+    pending.push(...row.depends_on);
+  }
+  return { ids, missing: [...missing] };
+}
+
+// Longest distance on the DAG. A completed prerequisite ends that remaining branch.
+export function dependencyPlan(index, target) {
+  const { ids, missing } = collect(index, target);
+  const { byId, next } = index;
+  const pending = new Map(),
+    distance = new Map(),
+    ordered = [];
+  let joins = 0;
+  for (const id of ids) {
+    const degree = byId.get(id).depends_on.filter((dep) => ids.has(dep)).length;
+    pending.set(id, degree);
+    if (degree === 0) ordered.push(id);
+    if (degree > 1) joins++;
+  }
+  for (const id of ordered) {
+    const row = byId.get(id);
+    const longest = Math.max(0, ...row.depends_on.map((dep) => distance.get(dep) ?? 0));
+    distance.set(id, done(row) ? 0 : longest + 1);
+    for (const child of next.get(id)) {
+      if (!ids.has(child)) continue;
+      pending.set(child, pending.get(child) - 1);
+      if (pending.get(child) === 0) ordered.push(child);
+    }
+  }
+  const cycle = ordered.length !== ids.size;
+  const conflicts = [...ids].filter((id) => byId.get(id).alternative);
+  const steps = cycle || missing.length || conflicts.length ? null : distance.get(target);
+  const trace = remaining(byId, target, distance, steps);
+  return { ids: cycle ? [...ids] : ordered, missing, cycle, joins, steps, conflicts, ...trace };
+}
+
+// Trace all tied chains without enumerating every possible path.
+function remaining(byId, target, distance, steps) {
+  const longest = new Set(),
+    edges = new Set(),
+    stack = steps ? [target] : [];
+  let tied = false;
+  while (stack.length) {
+    const id = stack.pop();
+    if (longest.has(id)) continue;
+    longest.add(id);
+    if (distance.get(id) === 1) continue;
+    const parents = byId.get(id).depends_on.filter((dep) => distance.get(dep) === distance.get(id) - 1);
+    if (parents.length > 1) tied = true;
+    for (const dep of parents) {
+      stack.push(dep);
+      edges.add(dep + '>' + id);
+    }
+  }
+  return { longest, edges, tied };
+}
+
+export function match(row, query) {
+  return (row.id + ' ' + row.title).toLowerCase().includes(query.trim().toLowerCase());
+}

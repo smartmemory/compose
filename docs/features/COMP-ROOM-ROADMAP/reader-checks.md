@@ -1,0 +1,26 @@
+# Read-only roadmap · 1A first pass
+
+[Room plan](plan.md) · [Wave audit](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence) · [History contract](history-contract.json)
+
+Open Roadmap → Map in a local Compose workspace. The programme groups, records, dependency paths and history share a snapshot. Map tools opens the earlier view. Existing node links open that view directly. Graph and List remain available in the room frame.
+
+## What was checked
+
+On 19 December 2026, the local reader opened SmartMemory's configured narrative roadmap. The roadmap text digest began with `242921d6af6e`. Repeated reads during testing used the same source text. Each load has its own capture time and document manifest. Private captures and source files stay outside the repository.
+
+| Flows | Observed behavior |
+| --- | --- |
+| 039, 045 | Counts reconciled across 23 groups and 2,055 features. Searching within a group, selecting by keyboard, opening paths and going back retained the selected ID and filter. |
+| 041, 050 | The selected roadmap entry contained the requested code at its source line. The displayed design and plan matched their files. An unavailable or redirected document was refused. Changing a document after capture required a new read. |
+| 042, 013, 005 | The same seven feature IDs appeared in the graph and rows in the same order. A separate target showed tied longest chains. A disagreement suppressed the length. Missing links and cycles also return unknown. No durations, seat availability or start times were inferred. |
+| 118 | Dated entries showed time and zone. Expanding revealed source and attribution. A date outside coverage produced an explicit gap. Compared parsed fields at verified revisions. An ambiguous ID and a missing baseline were excluded in the regression checks. |
+
+The local Chrome walkthrough checked the four views at 320, 390, 768 and 1440 pixels in light and dark. All fit the room width. The graph itself scrolls and offers Fit and rows. At narrow widths the detail view has a keyboard return to the selected record or event. The isolated room requested only reads. A separate run of the built Compose shell on a disposable workspace verified the reader, Back and Map tools with the live fleet unavailable.
+
+## Evidence boundaries
+
+- The programme contained 601 linked tasks, 174 unplaced features, 83 excluded source entries and 159 unresolved prerequisite references. Fourteen matching records disagreed with the roadmap about prerequisites. Fourteen additional feature files fell outside the programme. These are different checks. No source data was repaired.
+- For narrative projects, membership and edges come from the configured text. Follow the workspace status preference and disclose missing or different status records. File reads are scoped to named evidence and verified against the manifest. A snapshot is a read over multiple files, without a transactional guarantee across repositories.
+- The history view reads dated feature mutations and up to ten recent committed roadmap revisions. Change pairs cover parsed fields only. It cannot establish an exhaustive history, intent, approval, or a past workspace layout. No historical reconstruction from launch messages.
+- Recheck with `node --test test/roadmap-reader.test.js` and the roadmap map and live records suites. Run the room and roadmap UI suites and `npm run build`. The local pass covered 54 Node tests and 43 UI tests. The production build reported a chunk size warning.
+- Owner walkthrough and independent visual acceptance remain open. The project spend report had no attribution for this unit. Cost is unknown. Do not use this pass alone to forecast later work. The room also has later Monitor and Plan tasks.

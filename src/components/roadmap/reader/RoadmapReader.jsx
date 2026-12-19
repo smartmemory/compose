@@ -1,0 +1,330 @@
+import { inspect } from './navigation.js';
+// COMP-ROOM-ROADMAP · one scoped plan, its dependency paths, evidence and recorded changes.
+import React, { useMemo, useRef, useState } from 'react';
+import { Compass, History, Layers, List, Network, RefreshCw, Search } from 'lucide-react';
+import { stamp, catalog, dependencyPlan, done, label, match } from './model.js';
+import { useRead, useRoute } from './useReader.js';
+import { Feature, Status } from './Feature.jsx';
+import { Paths, Target } from './Paths.jsx';
+import { Changes } from './Changes.jsx';
+import './reader.css';
+
+export default function RoadmapReader({ workspace, classic }) {
+  const [reload, setReload] = useState(0);
+  const { data, error } = useRead(workspace, '?load=' + reload);
+  const refresh = () => setReload((n) => n + 1);
+  if (!data)
+    return (
+      <section className="rr">
+        <div className="rr-panel rr-pad" role="status">
+          {error || (workspace ? 'Reading roadmap records…' : 'Waiting for a workspace…')}
+          {error && <button onClick={refresh}>Retry</button>} {classic}
+        </div>
+      </section>
+    );
+  return <Reader key={data.cut} {...{ workspace, data, refresh, classic }} />;
+}
+
+const tabs = [
+  ['map', Layers, 'Programme'],
+  ['graph', Network, 'Dependency paths'],
+  ['list', List, 'Records'],
+  ['history', History, 'History'],
+];
+
+function Reader({ workspace, data, refresh, classic }) {
+  const root = useRef(null);
+  const [route, go] = useRoute(workspace, root);
+  const index = useMemo(() => catalog(data.features), [data]);
+  const tab = tabs.find(([id]) => id === route.tab)?.[0] || 'map';
+  const rows = useMemo(
+    () =>
+      data.features.filter(
+        (row) =>
+          (!route.group || row.parent === route.group) &&
+          (!route.status || row.status === route.status) &&
+          match(row, route.q || ''),
+      ),
+    [data, route.group, route.status, route.q],
+  );
+  const initial = useMemo(() => suggested(rows, index), [rows, index]);
+  const target = route.target ? index.byId.get(route.target) : route.item ? index.byId.get(route.item) : initial;
+  const graph = useMemo(() => target && dependencyPlan(index, target.id), [index, target]);
+  const selected = route.item ? index.byId.get(route.item) : tab === 'graph' ? target : rows[0];
+  const report = useRead(workspace, tab === 'history' ? '/history?cut=' + data.cut : null);
+  const ctx = { workspace, data, route, go, index, rows, tab, target, graph, selected, report };
+  function navigate(id) {
+    if (id === tab) return;
+    const item = id === 'graph' && !route.item ? target?.id : route.item;
+    const at = rows.findIndex((f) => f.id === item);
+    go({
+      tab: id,
+      target: id === 'graph' ? target?.id : route.target,
+      item,
+      feature: '',
+      event: '',
+      page: id === 'list' && at >= 0 ? Math.floor(at / 40) : route.page,
+    });
+  }
+  return (
+    <section className="rr" ref={root} aria-label="Roadmap reader">
+      <div className="rr-line rr-between rr-meta">
+        <span>
+          <strong>{data.project}</strong> · Read only · <time dateTime={data.at}>{stamp(data.at)}</time> ·{' '}
+          <code title={data.revision}>{data.revision.slice(0, 9)}</code>
+        </span>
+        <div className="rr-line">
+          {classic}
+          <button onClick={refresh}>
+            <RefreshCw />
+            Reload
+          </button>
+        </div>
+      </div>
+      {tab === 'graph' && target && <Target {...ctx} />}
+      <nav className="rr-line rr-tabs" aria-label="Plan views">
+        {tabs.map(([id, Icon, title]) => (
+          <button key={id} data-rm={id} aria-current={id === tab ? 'page' : undefined} onClick={() => navigate(id)}>
+            <Icon />
+            {title}
+          </button>
+        ))}
+      </nav>
+      {route.item && !index.byId.has(route.item) && (
+        <p role="alert">Feature {route.item} is unavailable in this snapshot.</p>
+      )}
+      {tab === 'history' ? <Changes {...ctx} /> : <Plan {...ctx} />}
+    </section>
+  );
+}
+
+function suggested(rows, index) {
+  return rows.find((f) => f.depends_on.length > 1 && !done(f) && dependencyPlan(index, f.id).steps > 1) || rows[0];
+}
+
+function Plan(ctx) {
+  const { data, route, go, tab, selected, target, rows } = ctx;
+  const showGroups = tab === 'map' && !route.group && !route.q && !route.status;
+  const showGraph = tab === 'graph';
+  return (
+    <>
+      {!showGraph && <Filters {...ctx} />}
+      {!showGraph && !showGroups && selected && !rows.includes(selected) && (
+        <p className="rr-key">
+          Selected feature {selected.id} is outside the current filters.{' '}
+          <button onClick={() => go({ q: selected.id, group: '', status: '', page: '' })}>Show in records</button>
+        </p>
+      )}
+      <div className="rr-layout">
+        <div className="rr-panel rr-left">
+          {showGraph ? (
+            target ? (
+              <Paths {...ctx} />
+            ) : (
+              <p className="rr-pad">Choose a feature in Records to see its path.</p>
+            )
+          ) : showGroups ? (
+            <Groups {...ctx} />
+          ) : (
+            <Records {...ctx} />
+          )}
+        </div>
+        {selected && !showGroups ? <Feature {...ctx} key={selected.id} /> : <Coverage {...ctx} />}
+      </div>
+      {!showGroups && !showGraph && (
+        <button onClick={() => go({ group: '', q: '', status: '', tab: 'map', page: '' })}>
+          All {data.blocks.length} groups
+        </button>
+      )}
+    </>
+  );
+}
+
+function Filters({ data, route, go, rows }) {
+  const filter = (change) => go({ page: '', item: '', target: '', ...change }, true);
+  return (
+    <div className="rr-line rr-filters">
+      <label className="rr-search">
+        <Search />
+        <input
+          type="search"
+          aria-label="Search roadmap"
+          placeholder="Find a feature by ID or title"
+          value={route.q || ''}
+          onChange={(e) => filter({ q: e.target.value })}
+        />
+      </label>
+      <select
+        aria-label="Programme group"
+        value={route.group || ''}
+        onChange={(e) => filter({ group: e.target.value })}
+      >
+        <option value="">All groups</option>
+        {data.blocks.map((b) => (
+          <option key={b.id} value={b.id}>
+            {b.title}
+          </option>
+        ))}
+      </select>
+      <select
+        aria-label="Feature status"
+        value={route.status || ''}
+        onChange={(e) => filter({ status: e.target.value })}
+      >
+        <option value="">All statuses</option>
+        {[...new Set(data.features.map((f) => f.status))].sort().map((s) => (
+          <option key={s} value={s}>
+            {label(s)}
+          </option>
+        ))}
+      </select>
+      <span role="status">
+        {rows.length.toLocaleString()} of {data.features.length.toLocaleString()} features
+      </span>
+      {(route.group || route.q || route.status) && (
+        <button onClick={() => filter({ group: '', status: '', q: '' })}>Clear</button>
+      )}
+    </div>
+  );
+}
+
+function Groups({ data, go }) {
+  return (
+    <>
+      <div className="rr-line rr-pad rr-between">
+        <h2>Programme map</h2>
+        <span>{data.blocks.length} groups</span>
+      </div>
+      <div className="rr-line rr-key">
+        <span>Features by status · In progress includes partial</span>
+        {['COMPLETE', 'IN_PROGRESS', 'BLOCKED', 'OTHER'].map((s) => (
+          <Status key={s} value={s} />
+        ))}
+      </div>
+      {data.blocks.map((b) => {
+        const list = data.features.filter((row) => row.parent === b.id);
+        const finished = list.filter(done).length;
+        const active = list.filter((r) => ['IN_PROGRESS', 'PARTIAL'].includes(r.status)).length;
+        const blocked = list.filter((r) => r.status === 'BLOCKED').length;
+        return (
+          <button
+            className="rr-group"
+            data-rm={'group-' + b.id}
+            key={b.id}
+            onClick={() => go({ group: b.id, item: '', target: '', page: '' })}
+          >
+            <span>
+              <strong>{b.title}</strong>
+              <small>
+                {finished} complete · {active} in progress · {blocked} blocked
+              </small>
+            </span>
+            <span className="rr-meter" aria-hidden="true">
+              {[finished, active, blocked, list.length - finished - active - blocked].map((n, i) => (
+                <i key={i} style={{ flex: n }} />
+              ))}
+            </span>
+            <b>{list.length} ›</b>
+          </button>
+        );
+      })}
+    </>
+  );
+}
+
+function Records({ rows, route, go, selected, data }) {
+  const pages = Math.ceil(rows.length / 40);
+  const page = Math.min(pages - 1, Math.max(0, parseInt(route.page, 10) || 0));
+  const block = data.blocks.find((b) => b.id === route.group);
+  return (
+    <>
+      {block && (
+        <div className="rr-pad">
+          <button onClick={() => go({ group: '', tab: 'map', page: '', q: '', status: '' })}>‹ Programme</button> /{' '}
+          {block.title}
+        </div>
+      )}
+      {!rows.length && <p className="rr-pad">No matching features. Try clearing the filters.</p>}
+      {rows.slice(page * 40, page * 40 + 40).map((row) => (
+        <button
+          className="rr-record"
+          key={row.id}
+          data-rm={row.id}
+          aria-pressed={row.id === selected?.id}
+          onClick={() => inspect(go, row.id)}
+        >
+          <span>
+            <small>{row.id}</small>
+            <strong>{row.title}</strong>
+          </span>
+          <Status value={row.status} />
+          <small>{row.depends_on.length} required</small>
+        </button>
+      ))}
+      {pages > 1 && (
+        <div className="rr-line rr-pad rr-between">
+          <button disabled={!page} onClick={() => go({ page: page - 1, item: rows[(page - 1) * 40].id, target: '' })}>
+            Previous
+          </button>
+          {page + 1} / {pages}
+          <button
+            disabled={page + 1 >= pages}
+            onClick={() => go({ page: page + 1, item: rows[(page + 1) * 40].id, target: '' })}
+          >
+            Next
+          </button>
+        </div>
+      )}
+    </>
+  );
+}
+
+function Coverage({ data, index, go }) {
+  const conflicts = data.features.filter((f) => f.alternative);
+  const unplaced = data.features.filter((f) => f.placed_by === 'unplaced' || f.parent === 'Unplaced');
+  return (
+    <aside className="rr-panel rr-pad rr-side">
+      <h2>Snapshot coverage</h2>
+      <strong className="rr-total">{data.features.length.toLocaleString()}</strong> features
+      <p>
+        {data.tasks.length.toLocaleString()} linked tasks · {data.features.filter((f) => f.depends_on.length).length}{' '}
+        features with prerequisites
+      </p>
+      <p>{unplaced.length} features included without a confirmed group.</p>
+      <details>
+        <summary>Record coverage</summary>
+        <p>
+          {data.features.filter((f) => f.files['feature.json']).length} matching feature files.{' '}
+          {data.preferRecord ? 'Recorded status takes precedence when present.' : 'Roadmap status shown.'}
+        </p>
+        <p>
+          {data.extra.length} feature files outside the roadmap · {data.extra.join(', ') || 'None'}
+        </p>
+        <p>{conflicts.length} dependency differences. Paths use roadmap links.</p>
+        {conflicts.map((f) => (
+          <button key={f.id} onClick={() => go({ tab: 'graph', target: f.id, item: f.id })}>
+            {f.id}
+          </button>
+        ))}
+      </details>
+      <details>
+        <summary>{data.skipped.length} excluded source entries</summary>
+        {data.skipped.map((s, i) => (
+          <p key={i}>
+            {s.line && 'Line ' + s.line + ' · '}
+            {s.id} {s.reason} {s.text}
+          </p>
+        ))}
+      </details>
+      <details>
+        <summary>{index.unresolved.length} unresolved links</summary>
+        {index.unresolved.map(([id, to]) => (
+          <button key={id + '>' + to} onClick={() => go({ item: id, target: id, tab: 'graph' })}>
+            {id} requires {to}
+          </button>
+        ))}
+      </details>
+      <p>Open a group or search across the programme to inspect a feature and follow its path.</p>
+    </aside>
+  );
+}

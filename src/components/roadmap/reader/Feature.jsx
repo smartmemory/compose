@@ -1,0 +1,160 @@
+// The open feature is independent of the path target, so a prerequisite can be inspected in place.
+import React, { useEffect, useRef, useState } from 'react';
+import { FileText, History, Network, X } from 'lucide-react';
+import { returnToRow } from './navigation.js';
+import { label } from './model.js';
+import { useRead } from './useReader.js';
+
+export function Status({ value }) {
+  return (
+    <span className="rr-status" data-status={value}>
+      {label(value)}
+    </span>
+  );
+}
+
+export function Feature({ workspace, data, go, tab, index, selected: row }) {
+  const [file, setFile] = useState(null);
+  const block = data.blocks.find((b) => b.id === row.parent);
+  const tasks = data.tasks.filter((t) => t.parent === row.id);
+  const open = (id) => {
+    go({ item: id });
+    requestAnimationFrame(() => document.querySelector('.rr-inspect')?.focus());
+  };
+  return (
+    <aside className="rr-panel rr-pad rr-side rr-inspect" tabIndex={-1} aria-label="Feature detail">
+      <button className="rr-return" onClick={returnToRow}>
+        ↑ Return to {tab === 'graph' ? 'path' : 'records'}
+      </button>
+      <div className="rr-line rr-between">
+        <b>{row.id}</b>
+        <Status value={row.status} />
+      </div>
+      <h2>{row.title}</h2>
+      {row.statusNote && <p className="rr-warn">{row.statusNote}</p>}
+      {row.alternative && (
+        <p className="rr-warn">
+          Links differ. The graph uses the roadmap. Feature record requires {row.alternative.join(', ') || 'none'}.
+        </p>
+      )}
+      {block && (
+        <button onClick={() => go({ tab: 'map', group: block.id, q: '', status: '', page: '', target: '' })}>
+          ‹ {block.title}
+        </button>
+      )}
+      <div className="rr-line">
+        <button className="rr-primary" onClick={() => go({ tab: 'graph', target: row.id, rows: '' })}>
+          <Network />
+          {tab === 'graph' ? 'Set as target' : 'Trace dependencies'}
+        </button>
+        <button
+          onClick={() =>
+            go({ tab: 'history', feature: row.id, event: '', since: '', until: '', compare: '', group: '' })
+          }
+        >
+          <History />
+          History
+        </button>
+      </div>
+      <div className="rr-inset">
+        <Relations title="Requires" ids={row.depends_on} {...{ index, open }} />
+        <strong className="rr-highlight">{row.id} · Selected</strong>
+        <Relations title="Unlocks" ids={index.next.get(row.id)} {...{ index, open }} />
+      </div>
+      <h3>Source & evidence</h3>
+      <small>
+        {row.source.file}
+        {row.source.line && ':' + row.source.line} · {data.revision.slice(0, 9)}
+      </small>
+      {row.source.line && (
+        <button onClick={() => setFile('entry')}>
+          <FileText />
+          Roadmap entry
+        </button>
+      )}
+      {['design.md', 'plan.md', 'blueprint.md', 'report.md', 'feature.json'].map((name) =>
+        row.files[name] ? (
+          <button key={name} onClick={() => setFile(name)}>
+            <FileText />
+            {name}
+          </button>
+        ) : (
+          ['design.md', 'plan.md'].includes(name) && <small key={name}>{name} unavailable</small>
+        ),
+      )}
+      <details>
+        <summary>Linked tasks ({tasks.length})</summary>
+        {tasks.map((t) => (
+          <p key={t.id}>
+            {t.id} · {label(t.status)}
+            <br />
+            {t.title}
+            <small>{t.source?.file}</small>
+          </p>
+        ))}
+      </details>
+      {file && <Document {...{ workspace, file, row, data }} close={() => setFile(null)} />}
+    </aside>
+  );
+}
+
+function Relations({ title, ids, index, open }) {
+  return (
+    <div>
+      <small>
+        {title} · {ids.length}
+      </small>
+      {ids.map((id) =>
+        index.byId.has(id) ? (
+          <button key={id} title={index.byId.get(id).title} onClick={() => open(id)}>
+            {id}
+          </button>
+        ) : (
+          <p key={id} className="rr-warn">
+            {id} · unresolved
+          </p>
+        ),
+      )}
+    </div>
+  );
+}
+
+function Document({ workspace, file, row, data, close }) {
+  const ref = useRef(null);
+  const result = useRead(workspace, '/file?' + new URLSearchParams({ cut: data.cut, id: row.id, name: file }));
+  useEffect(() => {
+    const el = ref.current;
+    el.showModal();
+    return () => el.close();
+  }, []);
+  return (
+    <dialog ref={ref} className="rr-panel rr-doc" aria-label={row.id + ' ' + file} onCancel={close}>
+      <header className="rr-line rr-between rr-pad">
+        <strong>
+          {row.id} · {file}
+        </strong>
+        <button onClick={close}>
+          <X />
+          Close
+        </button>
+      </header>
+      <div className="rr-pad">
+        {result.data ? (
+          <>
+            <small>
+              {result.data.source} · {(result.data.revision || data.revision).slice(0, 12)}
+            </small>
+            <pre>{result.data.text}</pre>
+            {result.data.truncated && (
+              <p>
+                Excerpt only · {result.data.shown} of {result.data.total} lines
+              </p>
+            )}
+          </>
+        ) : (
+          <p role="status">{result.error || 'Reading document…'}</p>
+        )}
+      </div>
+    </dialog>
+  );
+}

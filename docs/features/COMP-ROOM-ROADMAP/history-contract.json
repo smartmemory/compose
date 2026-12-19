@@ -1,0 +1,18 @@
+{
+  "flow": "118",
+  "version": 1,
+  "method": "GET",
+  "path": "/api/roadmap/reader/history",
+  "scope": "Local only. X-Compose-Workspace-Id must match the bound workspace. The cut parameter comes from GET /api/roadmap/reader.",
+  "sources": {
+    "events": "Existing feature-events.jsonl rows with an allowlisted mutation, feature code and timestamp with zone. Preserve event time. Ignore launch records. Actor, reason, from and to are nullable.",
+    "revisions": "Up to ten first-parent commits touching the configured narrative file at the captured Git head. Each verified pair carries base, sha, commit timestamp, author, subject, changes and omitted IDs. No attribution of intent or approval from Git.",
+    "fields": ["title", "status", "priority", "phase", "depends_on"]
+  },
+  "limits": "Parsed fields only. A log event and a commit are separate observations. No event means unknown coverage. Uncommitted edits, import time, effective time and complete prior plans cannot be inferred. No comparison across missing baselines or for ambiguous IDs. A group filter refers to the current placement.",
+  "response": {
+    "200": ["events", "invalid", "hasLog", "revisions"],
+    "404": "Source unavailable",
+    "409": "Wrong workspace or expired cut"
+  }
+}

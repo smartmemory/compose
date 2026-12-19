@@ -1,0 +1,66 @@
+// Timeline dates and filter boundaries use the same local calendar.
+export function day(ts) {
+  const d = new Date(ts);
+  return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
+}
+
+const names = { status: 'Status', priority: 'Priority', phase: 'Phase', title: 'Title', depends_on: 'Prerequisites' };
+
+function summarize(change) {
+  const { before, after } = change;
+  if (!before || !after)
+    return { ...change, title: !before ? 'Added to roadmap' : 'Removed from roadmap', fields: Object.keys(names) };
+  const fields = Object.keys(names).filter((k) => JSON.stringify(before[k]) !== JSON.stringify(after[k]));
+  return { ...change, title: fields.map((key) => names[key]).join(', ') + ' changed', fields };
+}
+
+export function timeline(history) {
+  const commits = history.revisions.flatMap(({ sha, ts, actor, reason, changes }) =>
+    (changes || []).map((c) => ({
+      ...summarize(c),
+      key: sha + '-' + c.id,
+      ts,
+      actor,
+      reason,
+      source: 'Git · ' + sha.slice(0, 9),
+    })),
+  );
+  const events = history.events.map((e, i) => ({
+    ...e,
+    key: 'log-' + i,
+    id: e.code,
+    source: 'Feature log',
+    title: e.tool.replaceAll('_', ' '),
+    fields: ['status'],
+    before: e.from ? { status: e.from } : null,
+    after: e.to ? { status: e.to } : null,
+  }));
+  return [...commits, ...events].sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts));
+}
+
+// Fold contiguous, verified pairs oldest first. Ambiguous IDs never re-enter a comparison.
+export function compare(revisions, old, recent) {
+  const changes = new Map(),
+    ignored = new Set();
+  if (old <= recent || !revisions[old] || !revisions[recent]) return null;
+  for (let i = old - 1; i >= recent; i--) {
+    const rev = revisions[i];
+    if (rev.base !== revisions[i + 1].sha) return null;
+    for (const id of rev.omitted) ignored.add(id);
+    for (const row of rev.changes) {
+      const before = changes.has(row.id) ? changes.get(row.id).before : row.before;
+      changes.set(row.id, { ...row, before });
+    }
+  }
+  const rows = [...changes.values()].filter(
+    (r) => !ignored.has(r.id) && JSON.stringify(r.before) !== JSON.stringify(r.after),
+  );
+  return { rows: rows.map(summarize), ignored: ignored.size };
+}
+
+export function describe(row, fields) {
+  if (!row) return 'No recorded value';
+  return fields
+    .map((k) => names[k] + ': ' + (Array.isArray(row[k]) ? row[k].join(', ') || 'None' : row[k] || 'Unknown'))
+    .join('\n');
+}
