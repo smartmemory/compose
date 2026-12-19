@@ -4,7 +4,7 @@
 import { join } from 'node:path';
 import { realpathSync, readFileSync } from 'node:fs';
 import { deriveId } from '../lib/discover-workspaces.js';
-import { buildMap } from '../lib/roadmap-map.js';
+import { projectMap } from '../lib/roadmap-reader/map.js';
 import { guardedFile } from '../lib/roadmap-entry-read.js';
 import { liveRecordsConfig } from '../lib/roadmap-live-records.js';
 import { screenAnnotations } from '../lib/roadmap-screen-read.js';
@@ -14,45 +14,12 @@ import { captureCut, signature } from './roadmap-cuts.js';
 function project(snapshot, root, documentAt) {
   const { data } = snapshot;
   if (!data.enrollment) throw Error('Enrollment changed');
-  const idByFeature = new Map(),
-    keys = new Set();
-  const identify = (row) => {
-    const id = row.legacyId ?? row.code;
-    if (!id || keys.has(id)) throw Error('Ambiguous legacy map identity');
-    keys.add(id);
-    idByFeature.set(row.id, id);
-    return { ...row, id, canonicalId: row.id };
-  };
-  const features = data.features.map(identify);
-  const archived = data.references.map(identify);
-  const tasks = data.tasks.map((task) => ({ ...task, parent: idByFeature.get(task.parent) ?? task.parent }));
-  const map = buildMap([...data.blocks, ...features, ...tasks], { not_parsed: data.skipped });
-  const unmatched = tasks
-    .filter((t) => !map.featureById.has(t.parent))
-    .map((t) => ({ id: t.id, parent: t.parent, reason: 'Missing current feature' }));
+  const { map, ...metadata } = projectMap(data);
   const live = liveRecordsConfig(root);
-  const scope = {
-    workspace: data.workspace,
-    project: data.project,
-    cut: data.cut,
-    revision: data.revision,
-    at: data.at,
-    blocks: data.blocks.length,
-    features: features.length,
-    tasks: tasks.length,
-    archived: data.references.length,
-    excluded: data.skipped.length,
-    unmatchedTasks: unmatched.length,
-    sourceChanged: data.importSummary?.sourceChanged === true,
-  };
   return {
-    path: data.importSummary?.source,
-    unmatched,
-    scope,
+    ...metadata,
     snapshot,
     document: (id, name) => documentAt(snapshot, id, name),
-    // Archived prerequisites stay reachable without counting as current work.
-    archive: buildMap([{ level: 'block', id: '@archive', title: 'Archived prerequisites' }, ...archived]),
     src: { map, enrolled: true, ...screenAnnotations(live.records), workspaceRoot: root },
   };
 }

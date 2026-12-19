@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Read the selected workspace from the roadmap map command and MCP. Inspect an offline file by naming it explicitly. Display unknown dates honestly in the block summary.
+
 - Keep Map details scoped to their workspace, show evidence-only search results and refresh Map after an external record restore. Short record IDs now resolve only when unique.
 
 - Search across included roadmaps in Portfolio. A nested workspace appears once, with its other parents named. Follow a declared prerequisite into its owning workspace and use Back to return to the same search result and scroll position, including in the expanded view. Distinguish a missing registration from a workspace with no readable records.

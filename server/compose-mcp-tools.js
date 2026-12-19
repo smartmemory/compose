@@ -707,15 +707,10 @@ export async function toolValidateProject(args = {}) {
 // Returns small summaries only (counts + warning/dangling lists) — never the
 // HTML body, which would blow the MCP response token cap.
 // COMP-ROADMAP-MAP-READ-1 — read the roadmap records as a map; never writes.
-export async function toolRoadmapMap({ records, block, feature, flag, limit = 50 } = {}) {
-  const { loadMap, mapLevel, printBlocks, TEST_RECORDS_FILE } = await import('../lib/roadmap-map.js');
-  // COMP-ROADMAP-RECORDS-LOADER-1: no `records` argument = the same records the roadmap screen reads (live when configured).
-  const { resolveRoadmapRecords } = await import('./roadmap-map-routes.js');
-  const file = records ? (path.isAbsolute(records) ? records : path.join(getTargetRoot(), records)) : resolveRoadmapRecords(getTargetRoot()).path;
-  const map = loadMap(file);
-  const out = { records_file: file, test_roadmap: file === TEST_RECORDS_FILE, ...mapLevel(map, { block, feature, flag, limit }) };
-  if (block == null && feature == null) out.print = printBlocks(map);
-  return out;
+export async function toolRoadmapMap({ records, block, feature, flag, limit = 50, offset, revision } = {}) {
+  const root = getTargetRoot();
+  const { readToolMap } = await import('./roadmap-map-tools.js');
+  return readToolMap(root, { records: records && path.resolve(root, records), block, feature, flag, limit, offset, revision });
 }
 
 export async function toolRoadmapGraph({ project, out } = {}) {

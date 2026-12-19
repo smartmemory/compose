@@ -424,3 +424,54 @@ test('the original map and find routes show the enrolled snapshot, even after le
   assert.notEqual(recovered.scope.revision, found.scope.revision);
   await get('?cut=' + found.scope.cut, 'sample', 409);
 });
+
+test('CLI and MCP use the enrolled hierarchy even if the old narrative changes', async (t) => {
+  const { root, review, receipt } = source(t);
+  enroll(root, review, receipt.digest);
+  writeFileSync(join(root, 'docs/ROADMAP.md'), '### FOREIGN-1 — Retired source\n**Status:** BLOCKED\n');
+  const { toolRoadmapMap } = await import('../server/compose-mcp-tools.js');
+  const { withProjectContext, prepareProject } = await import('../server/project-root.js');
+  const { execFileSync } = await import('node:child_process');
+  const { fileURLToPath } = await import('node:url');
+  const { TEST_RECORDS_FILE } = await import('../lib/roadmap-map.js');
+  const cli = (...args) =>
+    JSON.parse(
+      execFileSync(
+        process.execPath,
+        [fileURLToPath(new URL('../bin/compose.js', import.meta.url)), 'roadmap', 'map', '--json', ...args],
+        {
+          cwd: root,
+          env: { ...process.env, COMPOSE_TARGET: root, COMPOSE_NO_UPDATE_CHECK: '1', COMPOSE_NO_PLUGIN_INSTALL: '1' },
+          encoding: 'utf8',
+        },
+      ),
+    );
+  const mcp = (opts) => withProjectContext(prepareProject(root, { create: false }), () => toolRoadmapMap(opts));
+  const snap = capture(root).data;
+  const group = snap.features[0].parent;
+  for (const item of [cli('--block', group), await mcp({ block: group })]) {
+    assert.equal(item.scope?.revision, snap.revision);
+    assert.equal(item.scope.workspace, 'sample');
+    assert.equal(item.scope.sourceChanged, true);
+    assert.equal(item.total, 2);
+    assert.deepEqual(
+      item.children.map((c) => c.canonicalId),
+      snap.features.map((f) => f.id),
+    );
+    assert.equal(item.children[0].status, 'PLANNED');
+  }
+  const first = await mcp({ block: group, limit: 1 });
+  assert.equal(first.next_offset, 1);
+  const next = cli('--block', group, '--offset', String(first.next_offset), '--revision', first.scope.revision);
+  assert.equal(next.next_offset, null);
+  assert.deepEqual(
+    [...first.children, ...next.children].map((row) => row.id),
+    ['FIX-1', 'FIX-2'],
+  );
+  await assert.rejects(mcp({ block: group, offset: 1, revision: 'outdated' }), /revision changed/);
+  await assert.rejects(mcp({ offset: -1 }), /offset/);
+  assert.equal((await mcp({ feature: 'FIX-1' })).node.canonicalId, 'sample:FIX-1');
+  assert.equal(cli('--feature', 'FIX-1').node.canonicalId, 'sample:FIX-1');
+  assert.equal((await mcp({ records: TEST_RECORDS_FILE })).test_roadmap, true);
+  assert.equal(cli('--records', TEST_RECORDS_FILE).level, 'block');
+});

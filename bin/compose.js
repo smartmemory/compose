@@ -1768,14 +1768,20 @@ if (cmd === 'roadmap') {
   // --block: one block and its features; --feature: one feature and its tasks (same node shape). Read-only.
   if (subcmd === 'map') {
     const val = (f) => { const i = args.indexOf(f); return i >= 0 ? args[i + 1] : null }
-    const { loadMap, mapLevel, printBlocks, TEST_RECORDS_FILE } = await import('../lib/roadmap-map.js')
-    const file = val('--records') ?? TEST_RECORDS_FILE
-    if (!val('--records')) console.error(`roadmap map: no --records given; reading the test roadmap ${file}`)
-    const map = loadMap(file)
-    const block = val('--block'), feature = val('--feature')
-    if (!block && !feature && !val('--flag') && !args.includes('--json')) { process.stdout.write(printBlocks(map)); process.exit(0) }
+    const { readToolMap } = await import('../server/roadmap-map-tools.js')
+    const records = val('--records')
+    if (args.includes('--records') && !records) throw Error('Missing --records file')
+    const root = records ? process.cwd() : resolveCwdWithWorkspace(args).root
+    const block = val('--block'), feature = val('--feature'), flag = val('--flag')
     const limit = val('--limit') != null ? Number(val('--limit')) : undefined
-    console.log(JSON.stringify(mapLevel(map, { block, feature, flag: val('--flag'), limit }), null, 1))
+    for (const name of ['--revision','--offset','--limit','--block','--feature','--flag']) {
+      if (args.includes(name) && (!val(name) || val(name).startsWith('--'))) throw Error('Missing value for ' + name)
+    }
+    const offset = Number(val('--offset') ?? 0)
+    const revision = val('--revision') ?? undefined
+    const { print, ...result } = readToolMap(root, { records, block, feature, flag, limit, offset, revision })
+    if (!block && !feature && !flag && !offset && limit == null && !args.includes('--json')) process.stdout.write(print)
+    else console.log(JSON.stringify(result, null, 1))
     process.exit(0)
   }
 

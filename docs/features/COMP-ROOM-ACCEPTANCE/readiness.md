@@ -37,6 +37,8 @@ On December 20, the [flow 039](../COMP-ROOM-ROADMAP/plan.md#finding-records-in-a
 
 To repeat, use the same workspace header for each GET under `/api/roadmap`. Take the `cut` from `reader` and include it on `map`, `map?block=<id>` and `map/find?q=<id>`. Follow `next_offset` to the end of each group. Compare by `canonicalId`, then check `map?block=%40archive` and the root exclusions. Confirm the search type counts include matches beyond the current page. An expired cut must require refresh. Run `test/roadmap-enrollment.test.js` for the isolated change, stale cut, workspace mismatch and original-entry checks and `test/ui/roadmap-search-evidence.test.jsx` for ambiguous names and return navigation.
 
+The running server at `f168fe8f` passed the full SmartMemory comparison. The [command line and MCP](../../../README.md#read-a-roadmap-from-the-command-line) development check compared SmartMemory at the same content revision with no journal change. For Compose the first 50 groups accounted for 302 records. The two MCP pages together matched all 81 groups and 488 features in the CLI and Records. The transfer test in `test/roadmap-enrollment.test.js` also checks that a changed revision ends paging.
+
 The Map and Find results here cover enrolled data. Keep cross-workspace rollout, legacy record-only sources, live assignment proof and planning factors open.
 
 ## User journeys

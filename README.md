@@ -237,6 +237,12 @@ $150 cost ceiling is overridable with `--cost-ceiling-usd`. See the
 
 Per-agent choices, such as `--implementer=devin::fast` or `--route-mode=off`, are covered in [Routing and Devin](docs/routing-and-devin.md).
 
+### Read a roadmap from the command line
+
+Run `compose roadmap map` in a project for a summary. Use `--workspace <id>` when several projects are visible, `--block <id>` to inspect a group, or `--feature <id>` for tasks. Add `--json` for structured output. The MCP tool `roadmap_map` uses the bound workspace. Both read transferred records through the same map projection as the cockpit. Compare the workspace and revision across reads. Each independent capture has its own cut. For large results, set a limit and pass the returned `next_offset` and `scope.revision` to the next request as `--offset` and `--revision` (MCP `offset` and `revision`). Stop when `next_offset` is null.
+
+For offline inspection, pass `--records <file>` or the MCP `records` argument. A project configured with only a records file continues to use it.
+
 ## Run the cockpit
 
 The cockpit is the web UI. From a source checkout, `scripts/cockpit.sh start` runs the API server, the agent server and the Vite UI under `server/supervisor.js`, all bound to `127.0.0.1`, then waits until each port answers. Open `http://127.0.0.1:5195`. The ports are `PORT` (API, default 4001), `AGENT_PORT` (agent server, 4002) and `VITE_PORT` (UI, 5195).

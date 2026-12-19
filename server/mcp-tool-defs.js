@@ -597,10 +597,12 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       properties: {
-        records: { type: 'string', description: 'Records file (contracts/roadmap-record.schema.json). Default: the test roadmap fixture shipped with Compose.' },
+        records: { type: 'string', description: 'Records file (contracts/roadmap-record.schema.json). Default: the current workspace roadmap. An explicit file selects offline records.' },
         block: { type: 'string', description: 'Block id: return that block and its features.' },
         feature: { type: 'string', description: 'Feature code: return that feature and its tasks.' },
         flag: { type: 'string', description: 'Keep only children carrying this drift flag.' },
+        offset: { type: 'integer', minimum: 0, description: 'Start at next_offset from the preceding page.' },
+        revision: { type: 'string', description: 'Pass scope.revision from the first workspace page to reject changes.' },
         limit: { type: 'integer', minimum: 0, description: 'Cap on children (default 50). total/truncated say what was cut.' },
       },
     },
