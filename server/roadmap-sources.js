@@ -13,7 +13,7 @@ function identify(path) {
 }
 
 export function portfolioSources(runtime, raw) {
-  const paths = raw ? JSON.parse(raw) : [];
+  const paths = raw === undefined ? [] : JSON.parse(raw);
   if (!Array.isArray(paths) || paths.length > 63) throw Error('Expected up to 63 Portfolio source directories');
   const sources = paths.map(path => ({ path, ...identify(path) }));
   const comparisonBindings = () => {

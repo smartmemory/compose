@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep Portfolio from loading a different roadmap with the same ID when local source setup fails. Correct the source list and restart to restore comparisons and combined totals. Individual roadmaps remain available (COMP-ROADMAP-COMPOSE).
+
 - Keep filed launches pending when the launcher sends conflicting answers or omits its refusal reason. Diagnostic output cannot clear the original claim for another attempt (COMP-ROOM-BUILD).
 
 - In Roadmap → Portfolio, follow a prerequisite back to its direct dependents. Keep work in different roadmaps distinct even when their codes match. Back restores the selected link and list position (COMP-ROADMAP-COMPOSE).

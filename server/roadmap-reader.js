@@ -9,8 +9,24 @@ import { readerCuts, run, captureCut } from './roadmap-cuts.js';
 import { deriveId } from '../lib/discover-workspaces.js';
 import { realpathSync } from 'node:fs';
 import { bindRoadmaps, comparisonPeers } from '../lib/roadmap-reader/composition.js';
+import { portfolioSources } from './roadmap-sources.js';
 
-export function attachReader(app, { resolveKnownWorkspace = () => null, comparisonBindings = () => [] } = {}) {
+export function attachLocalReader(app, workspaces, env = process.env) {
+  let sources;
+  try {
+    sources = portfolioSources(workspaces, env.COMPOSE_ROADMAP_SOURCES);
+  } catch {
+    // The missing path may have its own configured ID. Basenames and the
+    // default registry cannot prove which workspace the operator selected.
+    console.warn('[compose] Portfolio unavailable. Check COMPOSE_ROADMAP_SOURCES and restart.');
+    sources = { sourceConfigFailed: true };
+  }
+  attachReader(app, sources);
+}
+
+export function attachReader(app, {
+  resolveKnownWorkspace = () => null, comparisonBindings = () => [], sourceConfigFailed = false,
+} = {}) {
   const cuts = readerCuts(app);
   const route = '/api/roadmap/reader';
   const builds = '/api/builds/activity';
@@ -42,6 +58,10 @@ export function attachReader(app, { resolveKnownWorkspace = () => null, comparis
           if (Object.keys(req.query).some(k => k !== 'cut' && k !== 'reading' && !(comparing && k === 'peers'))) return invalid();
           const saved = cuts.get(req.query.cut);
           if (!saved || saved.root !== root || saved.id !== id) return expired();
+          if (sourceConfigFailed) return res.status(503).json({
+            code: 'PORTFOLIO_SOURCE_CONFIG',
+            error: 'Check COMPOSE_ROADMAP_SOURCES and restart the local server.',
+          });
           const gone = () => res.status(410).json({ error: 'The initiative reading is no longer available.' });
           const held = reading && heldInitiative(app, req, reading);
           if (reading && !held) return gone();

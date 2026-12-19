@@ -32,6 +32,13 @@ The combined view showed 753 records with 468 confirmed completions, one blocked
 - [x] Verify keyboard entry and Back with focus restoration, expanded navigation and mobile layout. Exercise child identity and duplicate IDs in [the combined view tests](../../../test/ui/roadmap-composition.test.jsx) (existing).
 - [x] Check the Wiki source. Its two feature directories contained design documents only. The SmartMemory roadmap records at least one Wiki item in SmartMemory. Keep Wiki unavailable as a standalone roadmap until a source is designated. Never infer a second owner from a prefix.
 
+## Source identity on restart
+
+- [x] Reproduce the [startup fallback](../../../test/roadmap-sources.test.js) (existing) with a valid source, a missing directory and a later same-ID registration. Confirm both Portfolio routes report unavailability without leaking a path or returning the substitute. Verify individual reads and the normal registry with the setting omitted.
+- [x] Check the error in Chrome at desktop and phone widths and verify the recovery instructions fit.
+
+On December 20, the branch based on `65c7c564` reproduced the independent review finding. The comparison returned 200 with a conflicting registration after startup discarded the source list. With the correction, both views returned 503 on invalid configuration. A separate read of the local roadmap still succeeded. Chrome showed the warning at 1,390 and 390 pixels with no write requests. This check ran on an isolated server with the existing SmartMemory workspace and an intentionally missing source. The live configuration was unchanged.
+
 ## Direct dependents
 
 - [x] Open a child prerequisite, return to each parent or local record that directly depends on it and exclude unrelated or transitive work. Check duplicates, archived references, separate owners and unresolved assignments in the [combined view tests](../../../test/ui/roadmap-composition.test.jsx) (existing).

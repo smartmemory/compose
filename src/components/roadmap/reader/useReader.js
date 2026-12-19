@@ -143,6 +143,8 @@ export function useRead(workspace, path) {
         headers: { 'X-Compose-Workspace-Id': workspace },
         signal: controller.signal,
       });
+      if (res.status === 503 && (await res.json().catch(() => null))?.code === 'PORTFOLIO_SOURCE_CONFIG')
+        throw new Error('Check COMPOSE_ROADMAP_SOURCES and restart the local server. Your local roadmap is still available.');
       if (!res.ok)
         throw new Error(
           res.status === 410
