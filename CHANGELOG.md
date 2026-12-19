@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added bulk editing in **Roadmap → Grooming**. Review individual changes before approval, keep the whole batch in one receipt, and preview an undo from Grooming. A conflicting record blocks the batch.
+
 - Added **Roadmap → Grooming** to review the backlog by group or item. Compare group sizes, search, filter review flags and follow a record into Planning. Reviewing an item leaves the roadmap unchanged.
 
 - Program dependency cards now show group names at every zoom level. Hover, focus or tap a shortened name to read the full title.

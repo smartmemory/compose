@@ -5,6 +5,7 @@ export function day(ts) {
 }
 
 const names = {
+  class: 'Work class',
   level: 'Level',
   parent: 'Parent',
   build: 'Build requirements',
@@ -38,7 +39,7 @@ export function timeline(history) {
     })),
   );
   const events = history.events.map((e, i) => {
-    if (e.sequence) return { ...summarize(e), key: 'change-' + e.sequence, source: 'Compose · ' + e.operation };
+    if (e.sequence) return { ...summarize(e), key: 'change-' + e.sequence + (e.batch ? '-' + e.id : ''), source: 'Compose · ' + e.operation };
     const field =
       {
         set_feature_status: 'status',

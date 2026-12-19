@@ -18,6 +18,7 @@ import { useRead } from './useReader.js';
 import { inspect } from './navigation.js';
 import { Feature, Status } from './Feature.jsx';
 import './grooming.css';
+import { BulkSelection, UndoBatch } from './BulkEdit.jsx';
 
 const icons = { priority: Flag, duplicates: Copy, placement: FolderSearch, status: ListChecks, age: Clock };
 const notes = {
@@ -32,7 +33,7 @@ const number = (n) => n.toLocaleString('en-US');
 const pageSize = 25;
 
 export function Grooming(ctx) {
-  const { data, route, go, index, workspace } = ctx;
+  const { data, route, go, index, workspace, refresh } = ctx;
   const history = useRead(workspace, '/history?cut=' + data.cut);
   const all = useMemo(
     () => reviewBacklog(data, index, route.project, history.data ? timeline(history.data) : []),
@@ -84,6 +85,10 @@ export function Grooming(ctx) {
               ))}
             </select>
           )}
+          {!list && data.writableProjects?.length > 0 && (
+            <button onClick={() => change({ items: '1' })}>Bulk edit</button>
+          )}
+          <UndoBatch {...{ data, route, refresh }} history={history.data} />
           <button onClick={() => go({ tab: 'work', mode: 'plan', selection: 'backlog', watch: current?.row.id || '' })}>
             Planning <ArrowRight />
           </button>
@@ -149,7 +154,10 @@ export function Grooming(ctx) {
               <button onClick={() => go({ ...reset, project: '' })}>Clear filters</button>
             </div>
           ) : list ? (
-            <Items {...{ route, entries, change, show }} />
+            <Items
+              key={JSON.stringify([route.project, route.bucket, route.check, route.query])}
+              {...{ route, entries, change, show, data, refresh }}
+            />
           ) : (
             <Groups
               groups={groupReview(entries, review.entries)}
@@ -227,7 +235,7 @@ function Groups({ groups, open, filtered }) {
   );
 }
 
-function Items({ entries, route, show, change }) {
+function Items({ entries, route, show, change, data, refresh }) {
   const start = Math.min(
     Math.max(0, parseInt(route.offset, 10) || 0),
     Math.floor((entries.length - 1) / pageSize) * pageSize,
@@ -248,33 +256,39 @@ function Items({ entries, route, show, change }) {
           </button>
         </div>
       </div>
-      {entries.slice(start, end).map(({ row, flags, changed, group }) => (
-        <button
-          className="gr-item"
-          key={row.id}
-          data-rm={'review-' + row.id}
-          aria-pressed={route.item === row.id}
-          onClick={() => show(row.id)}
-        >
-          <span className="rr-line">
-            <b>{row.id}</b>
-            <Status value={row.status} />
-            {row.priority && <small>{row.priority}</small>}
-          </span>
-          <strong>{row.title}</strong>
-          {!route.bucket && <small>{group?.title || 'Unassigned'}</small>}
-          {!!flags.length && (
-            <span className="rr-line gr-tags">
-              {flags.map((key) => (
-                <span key={key}>
-                  {checks[key]}
-                  {key === 'age' ? ' · ' + day(changed) : ''}
+      <BulkSelection {...{ entries, data, refresh }} page={entries.slice(start, end)}>
+        {(checkbox) =>
+          entries.slice(start, end).map(({ row, flags, changed, group }) => (
+            <div className="bulk-row" key={row.id}>
+              {checkbox(row)}
+              <button
+                className="gr-item"
+                data-rm={'review-' + row.id}
+                aria-pressed={route.item === row.id}
+                onClick={() => show(row.id)}
+              >
+                <span className="rr-line">
+                  <b>{row.id}</b>
+                  <Status value={row.status} />
+                  {row.priority && <small>{row.priority}</small>}
                 </span>
-              ))}
-            </span>
-          )}
-        </button>
-      ))}
+                <strong>{row.title}</strong>
+                {!route.bucket && <small>{group?.title || 'Unassigned'}</small>}
+                {!!flags.length && (
+                  <span className="rr-line gr-tags">
+                    {flags.map((key) => (
+                      <span key={key}>
+                        {checks[key]}
+                        {key === 'age' ? ' · ' + day(changed) : ''}
+                      </span>
+                    ))}
+                  </span>
+                )}
+              </button>
+            </div>
+          ))
+        }
+      </BulkSelection>
     </section>
   );
 }

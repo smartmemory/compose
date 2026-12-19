@@ -16,7 +16,7 @@
 ```
 
 4. Run `compose roadmap durability status` from the root and check that `managed` is true. Configure the host writer separately. The host must have a Git identity and a checked-out branch. Use the updated writer on every client.
-5. For each approved write Compose commits only the changed record and its receipt. Review and push these commits through the usual repository workflow. The service never pushes. Keep one writer checkout. If branches diverge, reapply the intended changes through Compose on the current branch. Renumbering events breaks the chain.
+5. For each approved write Compose commits only the changed records and one receipt. A [bulk edit](../COMP-ROOM-ACCEPTANCE/enrollment.md#bulk-editing) has one sequence number across all its records. Review and push these commits through the usual repository workflow. The service never pushes. Keep one writer checkout. If branches diverge, reapply the intended changes through Compose on the current branch. Renumbering events breaks the chain.
 
 ## What to keep
 
@@ -53,6 +53,6 @@ Restore checks the enrollment, journal tip and file checksums. It skips identica
 
 ## Interrupted changes
 
-If an approved change reached disk but its Git commit failed, correct the Git issue and retry the exact request or run `compose roadmap durability recover`. Recovery finishes the matching record and receipt pair. An interrupted intent whose record still equals its original value is discarded. Review an unexpected third value manually. Avoid manually staging the pair, deleting a receipt or resetting the working tree.
+If an approved change reached disk but its Git commit failed, correct the Git issue and retry the exact request or run `compose roadmap durability recover`. Recovery checkpoints the exact changed records and their receipt. A partially installed batch is rolled back to the original records before retry. A fully installed batch is recorded once. An interrupted intent whose record still equals its original value is discarded. Review an unexpected third value manually. Avoid manually staging these files, deleting a receipt or resetting the working tree.
 
 The [recovery tests](../../../test/roadmap-durability.test.js) exercise clean clones, retries, undo, Git hook failures, checksums, partial writes and unrelated staged edits.

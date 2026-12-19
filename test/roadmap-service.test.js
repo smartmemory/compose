@@ -262,3 +262,108 @@ test('a scenario preserves unrelated links and their notes, checks the selected 
   apply(remove);
   assert.deepEqual(JSON.parse(readFileSync(file)).links, item.links);
 });
+
+test('bulk review checks every item, binds the proposal, preserves history and protects undo', (t) => {
+  const { root, preview, apply } = fixture(t);
+  apply(first);
+  apply({ ...first, code: 'ABC-2', request: 'two', values: { description: 'Follow up', priority: 'HIGH' } });
+  const bulk = {
+    workspace: 'example',
+    project: 'app',
+    operation: 'bulk-edit',
+    codes: ['ABC-1', 'ABC-2'],
+    values: { priority: 'P1', commitment: 'active', class: 'fix' },
+    reason: 'Queue repairs',
+    request: 'repairs',
+    revision: capture(root).data.revision,
+  };
+  const before = capture(root).data.revision;
+  const report = preview(bulk);
+  assert.equal(report.changes.length, 2);
+  assert.equal(report.changes[1].before.priority, 'HIGH');
+  assert.equal(report.changes[0].after.class, 'fix');
+  assert.equal(capture(root).data.revision, before);
+  for (const patch of [
+    { codes: ['ABC-1', 'ABC-1'] },
+    { codes: ['ABC-1', 'BAD-1'] },
+    { values: { status: 'COMPLETE' } },
+    { project: 'other' },
+    { values: { priority: 'BAD' } },
+    { values: { commitment: 'active', status: 'PARKED' } },
+  ])
+    assert.throws(() => preview({ ...bulk, ...patch }));
+  assert.throws(() => apply({ ...bulk, codes: ['ABC-2'] }, report.digest), /changed/);
+  assert.throws(() => apply({ ...bulk, reason: 'Different' }, report.digest), /changed/);
+  assert.equal(capture(root).data.revision, before);
+  const result = apply(bulk, report.digest);
+  assert.deepEqual(apply(bulk, report.digest), result);
+  const changed = capture(root);
+  assert.equal(changed.data.features.filter((f) => f.commitment === 'active').length, 2);
+  const changes = timeline({ ...changed.history, revisions: [] }).filter((c) => c.sequence === 3);
+  assert.equal(new Set(changes.map((c) => c.key)).size, 2);
+  assert.ok(changes.every((c) => c.fields.includes('class')));
+  assert.throws(() =>
+    preview({
+      workspace: 'example',
+      project: 'app',
+      operation: 'undo',
+      request: 'old',
+      reason: 'old',
+      code: 'ABC-1',
+      undo: 'one',
+    }),
+  );
+  const undo = {
+    workspace: 'example',
+    project: 'app',
+    operation: 'bulk-undo',
+    undo: bulk.request,
+    reason: 'Reconsider',
+    request: 'reverse',
+  };
+  const undoReport = preview(undo);
+  assert.equal(undoReport.changes[1].after.priority, 'HIGH');
+  apply({ ...first, operation: 'edit', request: 'other', values: { priority: 'LOW' } });
+  assert.throws(() => apply(undo, undoReport.digest), /changed/);
+  assert.equal(capture(root).data.features.find((f) => f.code === 'ABC-2').priority, 'P1');
+});
+
+test('bulk preview skips unchanged records and refuses stale selections before writing', (t) => {
+  const { root, preview, apply } = fixture(t);
+  apply({ ...first, values: { ...first.values, priority: 'P1' } });
+  apply({ ...first, code: 'ABC-2', request: 'two' });
+  const cmd = {
+    workspace: 'example',
+    project: 'app',
+    operation: 'bulk-edit',
+    codes: ['ABC-1', 'ABC-2'],
+    values: { priority: 'P1' },
+    reason: 'Triage',
+    request: 'skip',
+    revision: capture(root).data.revision,
+  };
+  const report = preview(cmd);
+  assert.deepEqual(report.skipped, ['ABC-1']);
+  assert.equal(report.changes.length, 1);
+  apply({ ...first, operation: 'edit', request: 'intervening', values: { priority: 'P2' } });
+  assert.throws(() => apply(cmd, report.digest), /changed/);
+  assert.equal(capture(root).data.features.find((f) => f.code === 'ABC-2').priority, undefined);
+});
+
+test('bulk grouping validates every parent and a draft cannot merge or retire records', (t) => {
+  const { root, preview, apply } = fixture(t);
+  apply(first);
+  apply({ ...first, request: 'more', code: 'ABC-2' });
+  apply({ ...first, request: 'parent', code: 'PLAN-1', values: { description: 'Plan', level: 'initiative' } });
+  const command = {
+    workspace: 'example', project: 'app', request: 'group', operation: 'bulk-edit',
+    codes: ['ABC-1', 'ABC-2'], values: { parent: 'PLAN-1' }, reason: 'Plan together',
+    revision: capture(root).data.revision,
+  };
+  for (const values of [{ parent: 'ABC-2' }, { status: 'SUPERSEDED' }, { aliases: ['OTHER-1'] }])
+    assert.throws(() => preview({ ...command, values }));
+  assert.throws(() => preview({ ...command, codes: Array.from({ length: 101 }, (_, i) => 'ABC-' + i) }));
+  apply(command);
+  const children = capture(root).data.features.filter((f) => f.itemParent === 'app:PLAN-1');
+  assert.deepEqual(children.map((f) => f.code).sort(), command.codes);
+});

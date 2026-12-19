@@ -16,7 +16,16 @@ Bar length compares group totals. Amber shows the flagged portion or, with a fil
 - **Check completion** surfaces open IDs seen in the landed-work register at import and items with status notes. The register alone cannot establish closure.
 - **Change 90+ days ago** uses the newest dated change found in the feature log, Compose events and first page of Git history for this snapshot. Coverage can be partial. Missing dates never count as old. Inspect **History** before acting.
 
-Select an item to see why it was flagged, trace its dependencies or open **Plan work**. Back returns to the filtered view. Grooming does not edit, merge, close or start work.
+Select an item to see why it was flagged, trace its dependencies or open **Plan work**. Back returns to the filtered view. Reviewing flags leaves the backlog unchanged.
+
+## Bulk editing
+
+1. Open **Bulk edit** or a group in **Grooming**. Select individual rows or use **Select page**. You can select up to 100 items across pages of the same writable project. Changing a filter or switching groups clears the selection.
+2. Choose **Bulk edit** and enter a reason. Set a priority or work class, add work to the active plan, or park unstarted items. Features can share a parent initiative. This preserves their IDs, links and history. Changing a parent does not change the imported program group.
+3. Choose **Preview changes**. Inspect each changed field and the separate list of unchanged items. **Cancel** discards the proposal. **Approve changes** saves the batch without starting work. If the roadmap changed, reload and review again.
+4. To reverse a batch, select its change number in Grooming, choose **Undo bulk edit**, then **Preview undo** and **Approve undo**. The server refuses the entire reversal if any affected item changed since the edit. Undo records a new change and preserves the original receipt.
+
+The existing preview and apply routes accept `bulk-edit` and `bulk-undo`. Approval binds the project, request, actor, reason, roadmap state and exact changes. Each batch has a single journal receipt and, with Git durability enabled, one local commit. The journal limit is 2 MiB including the original and new records. Split a selection if the preview exceeds this limit. After a lost response, retry the same request. On recovery a fully installed batch is recorded once and a partial batch is rolled back. Recovery stops on unexpected file contents. See [durability](../COMP-ROOM-ROADMAP/durability.md) for Git recovery.
 
 ## Enroll a project locally
 

@@ -48,6 +48,7 @@ export function Feature({ workspace, data, go, tab, index, selected: row, childr
         <Status value={row.status} />
       </div>
       <h2>{row.title}</h2>
+      {row.class && <small>Work class · {label(row.class)}</small>}
       {review}
       {row.promotedFrom && <small>From Ideabox · {row.promotedFrom}</small>}
       {['PLANNED', 'IN_PROGRESS', 'BLOCKED', 'PARTIAL'].includes(row.status) && (

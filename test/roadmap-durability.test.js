@@ -243,3 +243,58 @@ test('an oversized escaped receipt never strands a pending intent', (t) => {
   assert.equal(journal(root).pending, undefined);
   assert.equal(git(root, 'status', '--porcelain'), '');
 });
+
+test('bulk edits and undo each checkpoint one receipt and all changed files, including interrupted writes', (t) => {
+  const { root, records, command, prepare, clone } = fixture(t);
+  roadmapService(
+    root,
+    'apply',
+    prepare({
+      ...command,
+      code: 'FIX-2',
+      operation: 'create',
+      values: { description: 'Second repair' },
+      request: 'second',
+    }),
+  );
+  const { workspace, project } = command;
+  const draft = {
+    workspace,
+    project,
+    operation: 'bulk-edit',
+    codes: ['FIX-1', 'FIX-2'],
+    request: 'park',
+    values: { priority: 'P1', status: 'PARKED' },
+    reason: 'Defer repairs',
+    revision: capture(root).data.revision,
+  };
+  const edit = prepare(draft);
+  const hook = join(root, '.git/hooks/pre-commit');
+  writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  assert.throws(() => roadmapService(root, 'apply', edit), /Git checkpoint/);
+  rmSync(hook);
+  // Reconstruct an interruption before Git was entered. A failed hook already
+  // added intent-to-add for the receipt, which cannot exist at this point.
+  git(root, 'restore', '--staged', '--', '.compose/roadmap-changes/0000000002.json');
+  const batch = journal(root).events.at(-1);
+  const dir = join(root, '.compose/roadmap-changes');
+  renameSync(join(dir, '0000000002.json'), join(dir, 'pending.json'));
+  const interrupted = join(root, batch.changes[1].path);
+  writeFileSync(interrupted, batch.changes[1].before);
+  assert.equal(capture(root).data.revision, draft.revision);
+  assert.equal(git(root, 'status', '--porcelain'), '');
+  const result = roadmapService(root, 'apply', edit);
+  assert.equal(result.receipt.count, 2);
+  assert.equal(git(root, 'diff', '--name-only', 'HEAD^', 'HEAD').split('\n').length, 3);
+  assert.deepEqual(roadmapService(root, 'apply', edit), result);
+  const restored = clone();
+  const undo = { workspace, project, operation: 'bulk-undo', undo: 'park', reason: 'Restore both', request: 'unpark' };
+  const report = roadmapService(restored, 'preview', undo);
+  assert.equal(report.changes.length, 2);
+  assert.ok(report.changes.every((c) => c.before.status === 'PARKED' && c.after.status === 'PLANNED'));
+  roadmapService(restored, 'apply', { ...undo, digest: report.digest });
+  for (const c of batch.changes)
+    assert.equal(readFileSync(join(restored, records, c.code, 'feature.json'), 'utf8'), c.before);
+  assert.equal(git(restored, 'status', '--porcelain'), '');
+  assert.throws(() => roadmapService(restored, 'preview', { ...undo, request: 'again' }), /changed/);
+});
