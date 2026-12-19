@@ -330,7 +330,7 @@ test('restored accepted and pending launches stay held, refused records allow ne
   assert.equal(claimStart(dest, create('REFUSED', 'retry')), null);
 });
 
-for (const mode of ['legacy', 'corrupt', 'manifest']) {
+for (const mode of ['legacy', 'corrupt', 'manifest', 'offline']) {
   test('restore keeps starts held across processes until verified recovery after ' + mode, async (t) => {
     const { claimStart, finishStart } = await import('../lib/roadmap-launch-receipts.js');
     const { hash } = await import('../lib/roadmap-journal.js');
@@ -354,7 +354,11 @@ for (const mode of ['legacy', 'corrupt', 'manifest']) {
     const { checksum, ...body } = JSON.parse(manifest);
     const ledger = join(bin, 'data/roadmap-starts', hash('before') + '.claim');
     const original = readFileSync(ledger);
-    if (mode === 'legacy') {
+    if (mode === 'offline') {
+      renameSync(bin, bin + '-offline');
+      assert.throws(() => durability(dest, 'restore', bin), { code: 'ENOENT' });
+      renameSync(bin + '-offline', bin);
+    } else if (mode === 'legacy') {
       body.version = 1;
       for (const file of Object.keys(body.files)) if (file.includes('roadmap-starts/')) delete body.files[file];
       writeFileSync(path, JSON.stringify({ ...body, checksum: hash(body) }));
