@@ -43,7 +43,6 @@ import { journal, hash } from '../lib/roadmap-journal.js'
 
 import {
   ideaboxContext,
-  addIdea,
   addDiscussion,
   killIdea,
   promoteIdea,
@@ -57,6 +56,7 @@ import {
 } from '../lib/fluid/ideabox-ops.js'
 import { writeIdeaboxProjection } from '../lib/fluid/render-ideabox.js'
 import { IdeaboxMigrationConflict, IdeaboxUnreadable } from '../lib/fluid/ideabox-migrate.js'
+import { submitIdea } from '../lib/fluid/idea-submission.js'
 import { localIdeaSource } from '../lib/fluid/idea-source.js'
 import { ideaboxView, toClientIdeaWith } from '../lib/fluid/ideabox-view.js'
 import { relForDisplay } from '../lib/project-paths.js'
@@ -199,11 +199,12 @@ export function attachIdeaboxRoutes(app, { getProjectRoot, broadcastMessage }) {
 
   // POST /api/ideabox/ideas
   app.post('/api/ideabox/ideas', async (req, res) => {
-    const { title, description, source, tags, cluster } = req.body || {}
     await send(res, async () => {
       const ctx = await context()
-      const { record } = await addIdea(ctx, { title, body: description, source, tags, cluster })
-      return { body: await toClientIdeaWith(ctx.provider, record) }
+      const header = req.get('X-Compose-Workspace-Id')
+      if (header && header !== deriveId({ root: ctx.cwd }).id) throw new IdeaboxConflict('Workspace changed.')
+      const body = await submitIdea(ctx, req.body || {}, { allowLegacy: true })
+      return { body, broadcast: !body.replayed }
     }, 201)
   })
 

@@ -24,7 +24,7 @@ export const SETUP_TOOLS = new Set([
 ]);
 
 // Independent of phaseScopedTools. Drafts can disclose input digests and submissions can assign work.
-export const WORK_MANAGEMENT = new Set(['work_prepare', 'work_submit', 'roadmap_apply']);
+export const WORK_MANAGEMENT = new Set(['work_prepare', 'work_submit', 'roadmap_apply', 'capture_idea']);
 
 /**
  * Management/approval/completion tools an implementer context must not wield.

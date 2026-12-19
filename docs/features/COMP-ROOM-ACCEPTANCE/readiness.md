@@ -91,6 +91,12 @@ December 20, 2026 · `codex/idea-archive` from `897ed9a1` · [procedure](enrollm
 
 Chrome exercised both filters, file and line details, repeated IDs and a current feature link on desktop and mobile. [Service checks](../../../test/idea-claims.test.js) cover an outdated source, a populated store, child ownership, duplicate or inaccessible archives and superseded work excluded from prerequisites. Keep flows 032, 034 and 038 open for durable capture and reviewed mappings.
 
+### Capture recovery
+
+On December 20, [IE1 tests](../../../test/idea-capture.test.js) sent five concurrent requests to a disposable local project. They produced one idea and one creation event. A retry after editing returned the updated record. Changed input and a different workspace were refused. A separate run recovered one creation across orchestrator MCP, CLI and HTTP. The reviewer profile could not create an idea.
+
+Desktop and 390 px mobile Chrome each lost the first successful response after the real local write. Reloading never submitted the draft. Manual retry reused the ID, preserved source, author and questions and cleared tab storage. These [capture checks](../COMP-ROOM-IDEAS/plan.md#capture-recovery) cover part of 032 and 113. Live SmartMemory writes, restore, discussion and cross-device acceptance remain open.
+
 ## User journeys
 
 ### Overview

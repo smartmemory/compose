@@ -94,11 +94,13 @@ test('CONTRACT: the live partition matches the authored classification', () => {
   // (no canon id) and sit in IMPLEMENTER_DENY.
   // 2026-11-30 COMP-ROADMAP-MAP-READ-1 (+1): roadmap_map is read (loads a records file, writes nothing).
   // Roadmap preview and apply plus work preparation, status and journal submission.
-  assert.equal(TOOLS.length, 63, 'tool count changed — re-review the classification');
+  // COMP-ROOM-IDEAS: capture_idea writes a fluid idea and its Markdown projection.
+  assert.ok(inv.mutating.includes('capture_idea'));
+  assert.equal(TOOLS.length, 64, 'tool count changed — re-review the classification');
   assert.equal(inv.setup.length, 4);
   assert.equal(inv.read.length, 27);
   assert.equal(TOOLS.find(t => t.name === 'get_lesson_history').effect, 'read');
-  assert.equal(inv.mutating.length, 32);
+  assert.equal(inv.mutating.length, 33);
 });
 
 test('CONTRACT: the retired canon override grant is absent from the live MCP surface', () => {

@@ -184,6 +184,14 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         case 'scaffold_feature':         result = toolScaffoldFeature(args); break;
         case 'approve_gate':             result = await toolApproveGate(args); break;
         case 'get_pending_gates':        result = toolGetPendingGates(args); break;
+        case 'capture_idea': {
+          const root = getTargetRoot();
+          if (root !== getStartupRoot()) throw Error('Open the project as the monitored workspace before capturing ideas');
+          const { ideaboxContext } = await import('../lib/fluid/ideabox-ops.js');
+          const { submitIdea } = await import('../lib/fluid/idea-submission.js');
+          result = await submitIdea(await ideaboxContext(root, { origin: 'mcp:compose' }), args);
+          break;
+        }
         case 'work_prepare':             result = workService(getTargetRoot(), 'prepare', args); break;
         case 'work_submit':
           if (getTargetRoot() !== getStartupRoot()) throw Error('Open the project as the monitored workspace before submitting')

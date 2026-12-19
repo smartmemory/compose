@@ -19,6 +19,7 @@ import { Badge } from '@/components/ui/badge.jsx';
 import { Button } from '@/components/ui/button.jsx';
 import { useIdeaboxStore } from './useIdeaboxStore.js';
 import './ideabox.css';
+import { useIdeaCapture, CaptureDetails, CaptureRecovery } from '../shared/IdeaCapture.jsx';
 import IdeaSourceReview from '../shared/IdeaSourceReview.jsx';
 import { featureHref } from './ideaLinks.js';
 import EntityLink, { LinkedText } from '../shared/EntityLink.jsx';
@@ -260,6 +261,8 @@ function IdeaDetailPanel({ idea, onClose, onPromote, onKill, onSetPriority, onAd
           </div>
         )}
 
+        {idea.author && <p className="text-xs">Suggested by {idea.author}</p>}
+        {idea.uncertainty && <p className="text-xs">Open questions · {idea.uncertainty}</p>}
         {idea.source && (
           <div>
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Source</p>
@@ -489,9 +492,10 @@ function GraveyardSection({ killed, onResurrect, onSelect }) {
 // addIdea throws on a refused request, so the error stays on screen and the text is kept.
 // ---------------------------------------------------------------------------
 
-function NewIdeaForm({ onAdd, onClose }) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+function NewIdeaForm({ onAdd, onClose, workspace }) {
+  const capture = useIdeaCapture(workspace);
+  const [title, setTitle] = useState(capture.pending?.title ?? '');
+  const [description, setDescription] = useState(capture.pending?.description ?? '');
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
 
@@ -502,8 +506,7 @@ function NewIdeaForm({ onAdd, onClose }) {
     setSaving(true);
     setError(null);
     try {
-      await onAdd({ title: t, description: description.trim(), source: 'ui' });
-      onClose();
+      if (await capture.send(onAdd, { title: t, description: description.trim(), source: 'ui' })) onClose();
     } catch (err) {
       setError(err?.message || 'Could not save the idea.');
     } finally {
@@ -519,28 +522,32 @@ function NewIdeaForm({ onAdd, onClose }) {
       data-testid="new-idea-form"
       aria-label="New idea"
     >
-      <input
-        autoFocus
-        type="text"
-        value={title}
-        onChange={(e) => setTitle(e.target.value)}
-        placeholder="Idea title"
-        aria-label="Idea title"
-        className="text-xs bg-background text-foreground px-2 py-1 rounded border border-input"
-      />
-      <textarea
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        placeholder="Why it matters (optional)"
-        aria-label="Idea description"
-        rows={2}
-        className="text-xs bg-background text-foreground px-2 py-1 rounded border border-input resize-y"
-      />
+      {!saving && <CaptureRecovery capture={capture} onDiscard={onClose} />}
+      <fieldset disabled={saving || !!capture.pending} className="flex min-w-0 flex-col gap-1.5">
+        <input
+          autoFocus
+          type="text"
+          value={title}
+          onChange={(e) => setTitle(e.target.value)}
+          placeholder="Idea title"
+          aria-label="Idea title"
+          className="text-xs bg-background text-foreground px-2 py-1 rounded border border-input"
+        />
+        <textarea
+          value={description}
+          onChange={(e) => setDescription(e.target.value)}
+          placeholder="Why it matters (optional)"
+          aria-label="Idea description"
+          rows={2}
+          className="text-xs bg-background text-foreground px-2 py-1 rounded border border-input resize-y"
+        />
+        <CaptureDetails capture={capture} />
+      </fieldset>
       {error && <p role="alert" className="text-[11px] text-destructive">{error}</p>}
       <div className="flex items-center gap-2 justify-end">
-        <Button type="button" size="sm" variant="ghost" className="h-6 text-[11px]" onClick={onClose}>Cancel</Button>
+        <Button type="button" size="sm" variant="ghost" className="h-6 text-[11px]" onClick={onClose}>{capture.pending ? 'Close' : 'Cancel'}</Button>
         <Button type="submit" size="sm" className="h-6 text-[11px]" disabled={!title.trim() || saving}>
-          {saving ? 'Saving…' : 'Add idea'}
+          {saving ? 'Saving…' : capture.pending ? 'Retry save' : 'Add idea'}
         </Button>
       </div>
     </form>
@@ -679,7 +686,7 @@ export default function IdeaboxView() {
     <div className="flex-1 min-w-0 overflow-y-auto p-4">
       {other && <p role="alert">Open workspace {other} to inspect this idea.</p>}
       {error && <p role="alert">Refresh failed. Showing the last reading. {error}</p>}
-      {newIdeaOpen && !sourceReview.blocked && <NewIdeaForm onAdd={addIdea} onClose={() => setNewIdeaOpen(false)} />}
+      {newIdeaOpen && !sourceReview.blocked && <NewIdeaForm key={roadmap?.workspace} workspace={roadmap?.workspace} onAdd={addIdea} onClose={() => setNewIdeaOpen(false)} />}
       <IdeaSourceReview key={JSON.stringify([roadmap?.workspace, sourceReview.revision, selectedIdeaId])}
         workspace={roadmap?.workspace} review={sourceReview} refresh={hydrate} initialId={selectedIdeaId}>
         {!sourceReview.blocked && <button onClick={() => setNewIdeaOpen(true)}>New idea</button>}
@@ -753,7 +760,7 @@ export default function IdeaboxView() {
             </Button>
           </div>
 
-          {newIdeaOpen && <NewIdeaForm onAdd={addIdea} onClose={() => setNewIdeaOpen(false)} />}
+          {newIdeaOpen && <NewIdeaForm key={roadmap?.workspace} workspace={roadmap?.workspace} onAdd={addIdea} onClose={() => setNewIdeaOpen(false)} />}
 
           {/* Digest */}
           <div className="flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground">

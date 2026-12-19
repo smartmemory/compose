@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Recover [idea saves](docs/features/COMP-ROOM-IDEAS/plan.md#capture-recovery) after a dropped response on desktop and mobile. The CLI, API and orchestrator MCP tool can reuse the same request key. Source, author and open questions stay with the idea.
+
 - Open historical promotion evidence from [Ideas](docs/features/COMP-ROOM-IDEAS/plan.md) on desktop or mobile. Distinguish an exact idea mention from an archive code match and keep superseded decisions out of dependency checks.
 
 - Preserve imported priority labels, annotated statuses, previous groups and unknown dates through [Ideas export and restore](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#check-an-existing-ideabox). The source check can verify a second import. Multiple promotion fields now stop import before a write. Fenced examples stay examples.

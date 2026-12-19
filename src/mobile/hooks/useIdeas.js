@@ -22,12 +22,13 @@ async function apiJSON(url, opts = {}) {
   try { data = await res.json(); } catch { /* empty body */ }
   if (!res.ok) {
     const msg = (data && data.error) || `HTTP ${res.status}`;
-    throw new Error(msg);
+    throw Object.assign(new Error(msg), { status: res.status });
   }
   return data;
 }
 
 export function useIdeas() {
+  const [workspace, setWorkspace] = useState(null);
   const [sourceReview, setSourceReview] = useState(null);
   const [ideas, setIdeas] = useState([]);
   const [killed, setKilled] = useState([]);
@@ -53,6 +54,7 @@ export function useIdeas() {
   const refetch = useCallback(async () => {
     try {
       const data = await apiJSON('/api/ideabox');
+      setWorkspace(data?.roadmap?.workspace ?? null);
       setSourceReview(data?.sourceReview ? { ...data.sourceReview, workspace: data.roadmap?.workspace } : null);
       setIdeas(Array.isArray(data?.ideas) ? data.ideas : []);
       setKilled(Array.isArray(data?.killed) ? data.killed : []);
@@ -96,7 +98,8 @@ export function useIdeas() {
 
   // ── Mutations (optimistic) ────────────────────────────────────────────────
 
-  const createIdea = useCallback(async ({ title, description, source, tags, cluster }) => {
+  const createIdea = useCallback(async fields => {
+    const { title, description, source, tags, cluster } = fields;
     if (!title || !title.trim()) {
       const err = new Error('title is required');
       pushToast('error', err.message);
@@ -120,18 +123,23 @@ export function useIdeas() {
       const created = await apiJSON('/api/ideabox/ideas', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ title: title.trim(), description, source, tags, cluster }),
+        body: JSON.stringify(fields),
       });
-      // Replace optimistic with real (and let WS refetch reconcile shortly)
-      setIdeas(prev => prev.map(i => (i.id === tempId ? { ...created } : i)));
-      pushToast('ok', 'Idea captured');
+      // A replay may now belong to the killed list. Never move it back.
+      if (created.replayed || !created.id) {
+        setIdeas(prev => prev.filter(i => i.id !== tempId));
+        await refetch();
+      } else {
+        setIdeas(prev => [created, ...prev.filter(i => i.id !== tempId && i.id !== created.id)]);
+      }
+      pushToast('ok', created.replayed ? 'Already saved' : 'Idea captured');
       return created;
     } catch (err) {
       setIdeas(prev => prev.filter(i => i.id !== tempId));
-      pushToast('error', `Capture failed: ${err.message}`);
+      pushToast('error', `Save unconfirmed · ${err.message}`);
       throw err;
     }
-  }, [pushToast]);
+  }, [pushToast, refetch]);
 
   const promote = useCallback(async (id, { featureCode } = {}) => {
     const before = ideasRef.current;
@@ -206,7 +214,7 @@ export function useIdeas() {
     ideas,
     killed,
     loading,
-    sourceReview,
+    sourceReview, workspace,
     error,
     toasts,
     dismissToast,

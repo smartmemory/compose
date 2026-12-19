@@ -391,6 +391,21 @@ export const TOOLS = [
   // Local work service. The host resolves the caller and the bound workspace.
   // -------------------------------------------------------------------------
   {
+    name: 'capture_idea',
+    effect: 'mutating',
+    writes: [],
+    description: 'Save an idea without promoting or starting work. Supply the bound workspace ID and a unique request key. Retry an uncertain submission with identical fields and the same key.',
+    inputSchema: {
+      type: 'object', additionalProperties: false, required: ['workspace', 'requestKey', 'title'],
+      properties: {
+        workspace: { type: 'string' }, requestKey: { type: 'string', pattern: '^[a-zA-Z0-9][a-zA-Z0-9._-]{7,127}$' },
+        title: { type: 'string' }, description: { type: 'string' }, source: { type: 'string' },
+        author: { type: 'string' }, uncertainty: { type: 'string' }, cluster: { type: 'string' },
+        tags: { type: 'array', items: { type: 'string' } },
+      },
+    },
+  },
+  {
     name: 'work_prepare',
     effect: 'read',
     description: 'Prepare a review or set mode to intake to file unassigned work. Start with a description. Resolve missing fields, conflicts or existing work before work_submit. For a new roadmap feature use add_roadmap_entry.',

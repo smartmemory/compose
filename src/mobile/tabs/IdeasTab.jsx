@@ -30,7 +30,7 @@ function sortIdeas(ideas) {
 export default function IdeasTab() {
   const {
     ideas,
-    loading, sourceReview, refetch, error,
+    loading, sourceReview, workspace, refetch, error,
     toasts,
     dismissToast,
     createIdea,
@@ -118,7 +118,7 @@ export default function IdeasTab() {
         </div>
       )}
 
-      <CaptureSheet
+      <CaptureSheet key={workspace} workspace={workspace}
         open={captureOpen && !sourceReview?.blocked}
         onClose={() => setCaptureOpen(false)}
         onSubmit={createIdea}

@@ -22,6 +22,11 @@ Capture evidence and ideas, compare alternatives, discuss and triage them, then 
 - [ ] Keep research upstream of Product Planning. The current brief covers this experience and the existing idea tools. A separate research service remains a future choice.
 
 
+## Capture recovery
+
+- [x] Check concurrent saves, a dropped reply, reload and manual retry on a disposable workspace. Keep the original ID, optional attribution, open questions and subsequent edits. Reject changed input before creating another group. See [IE1 evidence](../COMP-ROOM-ACCEPTANCE/readiness.md#capture-recovery).
+- [ ] Verify the [same contract](design.md#capture-recovery) against an enrolled SmartMemory provider, including a switch between two owners and restoration from backup. Confirm capture on a phone and retrieval on a separate desktop.
+
 ## Implementation and remaining checks
 
 The [promotion service](../../../lib/fluid/ideabox-ops.js) checks the owning workspace, feature destination and idea before accepting the reviewed change. The [promotion dialog](../../../src/components/vision/IdeaboxPromoteDialog.jsx) serves both the board and triage. The [combined roadmap](../COMP-ROADMAP-COMPOSE/design.md) can name a child source, but the user must visit the owner to open the idea. Preserve unverified destinations as text.

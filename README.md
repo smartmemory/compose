@@ -105,6 +105,10 @@ In **Check roadmap**, choose **Archive mentions idea** or **Archive code match**
 
 **Source priority** preserves a label such as P3 or HIGH until you explicitly triage the idea. Editing the title leaves that label alone. For an existing file, run `node scripts/check-idea-source.mjs /path/to/workspace --roundtrip` to compare parsed fields and restore the generated Markdown in a second temporary store.
 
+In **Ideas**, expand **Source, author and open questions** to record the context. If the save response gets lost, reopen the form in the same project and tab and choose **Retry save**. The browser keeps the submitted fields in session storage until confirmation or **Discard local draft**. Discarding a draft leaves any saved record intact. If tab storage is disabled, keep the form open.
+
+For automation, use `compose ideabox add "Example" --request-key intake-001` in the owning workspace. Use a fresh key per idea. The [same request](docs/features/COMP-ROOM-IDEAS/design.md#capture-recovery) can also be retried through the API or the orchestrator's `capture_idea` tool.
+
 In **Ideas**, choose **Add to backlog** or **Promote** during triage. Review the workspace, project and feature code. Creating a backlog item leaves execution off. Linking an existing feature keeps its status and plan. A change after preview requires another review. Open the feature and follow **From Ideabox** back to its source. For a child roadmap, inspect the idea in the owning workspace. See [idea promotion](docs/features/COMP-ROOM-IDEAS/plan.md).
 
 Use [combined roadmaps](docs/features/COMP-ROADMAP-COMPOSE/design.md) in Roadmap → Portfolio to inspect independent workspaces together. Open a record to follow **Depends on** to a prerequisite or **Direct dependents** to the work that uses it. Select **+** beside open items, then **Review shortlist** to trace dependencies across owners or try a different parallel limit. Choices stay in this browser tab. See the [membership example](docs/features/COMP-ROADMAP-META/design.md).

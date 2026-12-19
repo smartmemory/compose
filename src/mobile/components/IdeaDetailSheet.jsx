@@ -64,6 +64,8 @@ export default function IdeaDetailSheet({
             </div>
           ) : null}
 
+          {idea.author && <p className="m-sheet-desc">Suggested by {idea.author}</p>}
+          {idea.uncertainty && <p className="m-sheet-desc">Open questions · {idea.uncertainty}</p>}
           {idea.source ? (
             <div className="m-sheet-section">
               <div className="m-sheet-label">Source</div>

@@ -29,3 +29,11 @@ The [source review](../../../src/components/shared/IdeaSourceReview.jsx) lists t
 Use the [fluid record contract](../../../contracts/fluid-record.schema.json) for the stored priority. A source label outside P0, P1 and P2 remains visible beside an unassigned rank. Preserve it until an explicit triage decision. Keep status wording separate from lifecycle decisions. An imported kill can lack a date. Native kill events still require a timestamp. Preserve a killed item's prior cluster so restoration returns it to the same group.
 
 The [import check](../COMP-ROOM-ACCEPTANCE/enrollment.md#check-an-existing-ideabox) distinguishes an actual group named Unclustered from the generated heading for items without a group. It refuses multiple explicit promotion fields before writes. The source comparison remains read-only.
+
+## Capture recovery
+
+[Capture](plan.md#capture-recovery) belongs to one workspace even when it contributes to a combined roadmap. The [submission service](../../../lib/fluid/idea-submission.js) accepts `workspace`, `requestKey`, `title` and optional `description`, `source`, `cluster`, `tags`, `author` and `uncertainty`. The key must start with a letter or digit and contain 8 to 128 ASCII letters, digits, periods, underscores or hyphens. Use the original values for a retry. The author is attribution supplied by the caller.
+
+Both providers check the [original capture](../../../lib/fluid/idea-capture.js) under their writer lock before resolving a group. The original payload digest stays in record provenance. A match returns the current idea with `replayed: true`. A changed intent conflicts. The receipt lasts as long as the record and its provenance. A Markdown export alone cannot restore it. Unkeyed legacy clients have no retry guarantee.
+
+The [shared form](../../../src/components/shared/IdeaCapture.jsx) stores only a submitted, unconfirmed intent per workspace in this tab. It never resends on page load. Keep fields locked until confirmation, a validation refusal or explicit local discard.
