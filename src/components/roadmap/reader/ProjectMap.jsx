@@ -1,0 +1,287 @@
+// The project overview, group subgraphs and individual paths use the same snapshot and direction.
+import React, { useMemo } from 'react';
+import { Layers, Network, Search, ChevronRight, ArrowLeft } from 'lucide-react';
+import { network, subgraph, layout } from './network.js';
+import { match } from './model.js';
+import { NetworkCanvas } from './NetworkCanvas.jsx';
+import { Feature } from './Feature.jsx';
+import './network.css';
+
+export function ProjectMap(ctx) {
+  const { data, index, route, go } = ctx;
+  const map = useMemo(() => network(data.blocks, index), [data, index]);
+  const group = map.groups.get(route.cluster);
+  const groups = !group && route.scale !== 'features';
+  const scope = useMemo(() => subgraph(map, group?.id), [map, group]);
+  const linkedGroups = useMemo(() => [...map.groups.values()].filter((g) => g.external || g.internal), [map]);
+  const plot = useMemo(
+    () => (groups ? layout(linkedGroups, map.bundles, true) : layout(scope.nodes, scope.links, false)),
+    [groups, linkedGroups, map, scope],
+  );
+  const selected = !groups && index.byId.get(route.item);
+  const reset = { source: '', dest: '', item: '', find: '', target: '', cluster: '', scale: '' };
+  const drill = (id) => go({ ...reset, scale: 'features', cluster: id });
+  const choose = (id) => {
+    if (groups) return drill(id);
+    go({ item: id, find: '', target: id, source: '', dest: '' });
+    requestAnimationFrame(() => document.querySelector('.net .rr-inspect')?.focus());
+  };
+  const openPair = (edge) => {
+    go({ source: edge.from, dest: edge.to, find: '' });
+    requestAnimationFrame(() => document.querySelector('.net-pair')?.focus());
+  };
+  const results = route.find?.trim() ? [...index.byId.values()].filter((f) => match(f, route.find)) : null;
+  const matches = results && new Set(results.map((f) => (groups ? f.parent : f.id)));
+  const heading = group?.title || (groups ? 'Program dependencies' : 'All feature dependencies');
+  const cycles = plot.nodes.filter((n) => n.cycle);
+  const conflicts = scope.nodes.filter((f) => f.alternative);
+  return (
+    <div className="net">
+      <div className="rr-line rr-between net-switch">
+        <div className="rr-line">
+          <button aria-pressed={groups} onClick={() => go(reset)}>
+            <Layers />
+            Groups
+          </button>
+          <button aria-pressed={!groups && !group} onClick={() => drill('')}>
+            <Network />
+            All features
+          </button>
+          <select aria-label="Explore group" value={group?.id || ''} onChange={(e) => drill(e.target.value)}>
+            <option value="">Explore a group…</option>
+            {data.blocks.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.title}
+              </option>
+            ))}
+          </select>
+        </div>
+        <label className="rr-search">
+          <Search />
+          <input
+            type="search"
+            placeholder="Find a feature on the map"
+            aria-label="Find a feature on the map"
+            value={route.find || ''}
+            onChange={(e) => go({ find: e.target.value }, true)}
+          />
+        </label>
+      </div>
+      {results && (
+        <div className="rr-panel net-results">
+          <div role="status">
+            {results.length} matches across the project {results.length > 15 && '· First 15 shown'}
+          </div>
+          {results.length > 15 && (
+            <button
+              onClick={() =>
+                go({ tab: 'list', q: route.find, group: '', status: '', item: '', target: '', page: '' })
+              }
+            >
+              View all matching records
+            </button>
+          )}
+          {results.slice(0, 15).map((f) => (
+            <button
+              key={f.id}
+              onClick={() => {
+                go({ ...reset, scale: 'features', cluster: f.parent, item: f.id, target: f.id });
+                requestAnimationFrame(() => document.querySelector('.net .rr-inspect')?.focus());
+              }}
+            >
+              <b>{f.id}</b>
+              {f.title}
+            </button>
+          ))}
+        </div>
+      )}
+      <div className="rr-line net-summary">
+        <span>
+          <b>{(scope.linked.size + scope.isolated.length - scope.external).toLocaleString()}</b> features
+        </span>
+        {group && (
+          <span>
+            <b>{scope.external}</b> neighboring features
+          </span>
+        )}
+        <span>
+          <b>{scope.linked.size - scope.external}</b> connected
+        </span>
+        <span>
+          <b>{scope.links.length}</b> mapped links
+        </span>
+        {groups && (
+          <span>
+            <b>{map.bundles.reduce((n, b) => n + b.count, 0)}</b> across groups
+          </span>
+        )}
+        <span className="rr-warn">{scope.missing.length} unresolved</span>
+      </div>
+      {selected && !scope.linked.has(selected.id) && (
+        <p className="rr-key">
+          No mapped link to {selected.id} in this view.{' '}
+          <button onClick={() => go({ cluster: '', scale: 'features' })}>Show whole network</button>
+        </p>
+      )}
+      {group && (
+        <button onClick={() => go(reset)}>
+          <ArrowLeft />
+          Whole program
+        </button>
+      )}
+      <div className={'net-grid ' + (selected ? 'net-detail' : '')}>
+        <section className="rr-panel rr-left">
+          {plot.nodes.length ? (
+            <NetworkCanvas
+              key={group?.id || String(groups)}
+              {...{ plot, groups, matches, choose, openPair, heading }}
+              selected={selected?.id}
+            />
+          ) : (
+            <p className="rr-pad">{heading} · No resolved dependency links in this scope.</p>
+          )}
+          <div className="rr-line net-legend">
+            <span>Prerequisite → dependent</span>
+            {groups ? (
+              <span>Select a group to explore it or a line to see its links.</span>
+            ) : (
+              <span>Select a feature to inspect it. Drag to pan.</span>
+            )}
+            {group && scope.external > 0 && <span>Dashed border · Other group</span>}
+            <span className="net-key">
+              <i />
+              Complete <i />
+              In progress <i />
+              Blocked <i />
+              Other
+            </span>
+          </div>
+        </section>
+        {selected && (
+          <div>
+            <button onClick={() => go({ item: '', target: '' })}>Close detail</button>
+            <Feature {...ctx} selected={selected} key={selected.id} />
+          </div>
+        )}
+      </div>
+      {!groups && !!conflicts.length && (
+        <details className="rr-panel rr-pad">
+          <summary>{conflicts.length} linked features with different prerequisites on file</summary>
+          <p>The map follows the roadmap. Select a feature to compare its record.</p>
+          {conflicts.map((f) => (
+            <button key={f.id} onClick={() => choose(f.id)}>
+              {f.id}
+            </button>
+          ))}
+        </details>
+      )}
+      {groups ? (
+        <GroupLinks {...{ map, drill, route, openPair, go }} />
+      ) : (
+        <FeatureLinks {...{ scope, choose, cycles }} />
+      )}
+    </div>
+  );
+}
+
+function GroupLinks({ map, drill, route, openPair, go }) {
+  const { groups, index } = map;
+  const pair = map.bundles.find((e) => e.from === route.source && e.to === route.dest);
+  const independent = [...groups.values()].filter((g) => !g.external && !g.internal);
+  const title = (e) => groups.get(e.from).title + ' → ' + groups.get(e.to).title;
+  return (
+    <>
+      {pair && (
+        <section className="rr-panel rr-pad net-pair" tabIndex={-1} aria-label="Between groups">
+          <div className="rr-line rr-between">
+            <h3>{title(pair)}</h3>
+            <button onClick={() => go({ source: '', dest: '' })}>Close</button>
+          </div>
+          {map.links
+            .filter((e) => index.byId.get(e.from).parent === pair.from && index.byId.get(e.to).parent === pair.to)
+            .map((e) => (
+              <button
+                key={JSON.stringify(e)}
+                onClick={() => go({ tab: 'graph', target: e.to, item: e.from, rows: '' })}
+              >
+                {e.from} → {e.to}
+                <ChevronRight />
+              </button>
+            ))}
+        </section>
+      )}
+      <details className="rr-panel rr-pad">
+        <summary>{map.bundles.length} group connections as rows</summary>
+        {map.bundles.map((e) => (
+          <button key={JSON.stringify(e)} onClick={() => openPair(e)}>
+            {title(e)} · {e.count}
+          </button>
+        ))}
+      </details>
+      {!!independent.length && (
+        <section className="rr-panel rr-pad">
+          <h3>Groups without mapped links · {independent.length}</h3>
+          <div className="net-independent">
+            {independent.map((g) => (
+              <button key={g.id} onClick={() => drill(g.id)}>
+                {g.title}
+                <b>{g.members.length}</b>
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+    </>
+  );
+}
+
+function FeatureLinks({ scope, choose, cycles }) {
+  return (
+    <>
+      {!!cycles.length && (
+        <div className="rr-panel rr-pad rr-warn">
+          Cycle detected ·{' '}
+          {cycles.map((f) => (
+            <button onClick={() => choose(f.id)} key={f.id}>
+              {f.id}
+            </button>
+          ))}
+        </div>
+      )}
+      <details className="rr-panel rr-pad">
+        <summary>{scope.links.length} links as rows</summary>
+        {scope.links.map((e) => (
+          <button key={JSON.stringify(e)} onClick={() => choose(e.to)}>
+            {e.from} → {e.to}
+          </button>
+        ))}
+      </details>
+      <details className="rr-panel rr-pad">
+        <summary>{scope.missing.length} unresolved links</summary>
+        {scope.missing.map(([id, dep]) => (
+          <button key={id + '>' + dep} onClick={() => choose(id)}>
+            {id} requires {dep}
+          </button>
+        ))}
+      </details>
+      <details className="rr-panel rr-pad">
+        <summary>{scope.isolated.length} features without mapped links</summary>
+        <Unlinked key={scope.isolated[0]?.id} {...{ scope, choose }} />
+      </details>
+    </>
+  );
+}
+
+function Unlinked({ scope, choose }) {
+  const [limit, set] = React.useState(40);
+  return (
+    <>
+      {scope.isolated.slice(0, limit).map((f) => (
+        <button key={f.id} onClick={() => choose(f.id)}>
+          {f.id} · {f.title}
+        </button>
+      ))}
+      {limit < scope.isolated.length && <button onClick={() => set(limit + 40)}>Show more</button>}
+    </>
+  );
+}

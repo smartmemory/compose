@@ -51,7 +51,7 @@ Each task appears once, under the wave that delivers its primary outcome. A read
 
 | Order | Tasks | Working result on one dated SmartMemory cut | Boundary |
 | --- | --- | --- | --- |
-| 1 · Roadmap | 039, 045 | Search by ID or title. Drill through the programme, reopen a parent, switch map and list with selection intact. Reconcile included, excluded and unresolved records. | Read the existing catalog and hierarchy. No multi-project polling, layout writes or remapping. |
+| 1 · Roadmap | 039, 045 | Search by ID or title. Drill through the program, reopen a parent, switch map and list with selection intact. Reconcile included, excluded and unresolved records. | Read the existing catalog and hierarchy. No multi-project polling, layout writes or remapping. |
 | 2 · Feature detail | 041, 050 | Open the selected feature, status, design, plan and recorded evidence. Show the actual source and revision. Return to the same filtered selection. | Use scoped files and existing links. Missing Wiki, active jobs or unknown associations cannot block the reader. |
 | 3 · Dependencies | 042, 013, 005 | Follow prerequisites and dependents in graph and rows. Show blockers, joins, parallel branches and tied limiting chains for one target. | Derive from that cut. Use a time-based critical path only with comparable remaining durations. Otherwise label longest chains in steps. Flag cycles and unresolved edges. No seat or launch inference. |
 | 4 · History | 118 | Open a dated timeline from Roadmap or a feature. Show when and what changed, with zone. Reveal actor, reason and approval only on request. | Read existing events through RHD and a scoped UI read (RHR). Compare visually only when both same-scope snapshots are trustworthy. Explain missing coverage and keep the timeline usable. |
@@ -60,7 +60,7 @@ Each task appears once, under the wave that delivers its primary outcome. A read
 
 - [ ] Before porting, pin the study revision, SmartMemory revision or capture time, scope and timezone. Write checks for the eight IDs. Reconcile sample counts, named features, edges and event timestamps with independent source reads.
 - [ ] Compare the same widths against the mockup, including Graph, List, detail, History, keyboard return and narrow layouts. Exercise an unavailable document, an unresolved dependency and a date without adequate history. Verify no launch, approval, editing, scheduling or live feed request is needed.
-- [ ] Have the owner locate the programme, open a chosen feature, explain the limiting path and identify a dated change without either agent guiding navigation. Record pass, failure or unknown for each with evidence. Note where missing inputs limit an answer.
+- [ ] Have the owner locate the program, open a chosen feature, explain the limiting path and identify a dated change without either agent guiding navigation. Record pass, failure or unknown for each with evidence. Note where missing inputs limit an answer.
 - [ ] Record actual slice spend from the project report, review findings, corrections and remaining gaps before extrapolating cost. A missing cost reading stays unknown. Retain passing checks and repeat only affected cases.
 
 ### 1B · Understand the current state
@@ -68,7 +68,7 @@ Each task appears once, under the wave that delivers its primary outcome. A read
 **Eight tasks.** Bind the portfolio to the roadmap first, then attach live observations. Build just the identity and freshness logic shared with wave 2. A disconnected activity source leaves 1A usable.
 
 - [ ] **Portfolio · 031, 029, 035, 044.** Switch project, drill into repositories and modules and return. Identify workspace, project, repository, feature and source revision. Preserve unresolved and shared records outside confirmed totals. No status from another workspace may survive a switch.
-- [ ] **Current activity · 003, 040, 002, 079.** Follow a named feature to the work running against it and back. Distinguish unit, job, run, optional wave, step and immutable attempt. Show responsibility, last verified event and next check. Keep unmapped observations visible and labelled. Do not join by title or folder alone.
+- [ ] **Current activity · 003, 040, 002, 079.** Follow a named feature to the work running against it and back. Distinguish unit, job, run, optional wave, step and immutable attempt. Show responsibility, last verified event and next check. Keep unmapped observations visible and labeled. Do not join by title or folder alone.
 - [ ] **Shared reads.** Reuse RS and VST for canonical records, ED for typed relations, JF and RLY for events, AT and BA for attempts, and OBS for observation time, coverage, last success and error. Evaluate the WK and WR pilot only where an existing handoff is available. Keep ingest, control activation and record repair outside the read path.
 - [ ] Delay a previous project response, reorder two attempts, disconnect after a successful read and restore service without a new event. Show last-known age, stale, failed, denied, confirmed empty and filtered empty distinctly. Reconcile feature, portfolio and activity counts at one cut. Eliminate double counting before widening to Monitor.
 

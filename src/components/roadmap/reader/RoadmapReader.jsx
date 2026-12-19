@@ -1,3 +1,4 @@
+import { ProjectMap } from './ProjectMap.jsx';
 import { inspect } from './navigation.js';
 // COMP-ROOM-ROADMAP · one scoped plan, its dependency paths, evidence and recorded changes.
 import React, { useMemo, useRef, useState } from 'react';
@@ -26,8 +27,8 @@ export default function RoadmapReader({ workspace, classic }) {
 }
 
 const tabs = [
-  ['map', Layers, 'Programme'],
-  ['graph', Network, 'Dependency paths'],
+  ['network', Network, 'Dependency map'],
+  ['map', Layers, 'Program'],
   ['list', List, 'Records'],
   ['history', History, 'History'],
 ];
@@ -36,7 +37,7 @@ function Reader({ workspace, data, refresh, classic }) {
   const root = useRef(null);
   const [route, go] = useRoute(workspace, root);
   const index = useMemo(() => catalog(data.features), [data]);
-  const tab = tabs.find(([id]) => id === route.tab)?.[0] || 'map';
+  const tab = route.tab === 'graph' ? 'graph' : tabs.find(([id]) => id === route.tab)?.[0] || 'network';
   const rows = useMemo(
     () =>
       data.features.filter(
@@ -55,11 +56,13 @@ function Reader({ workspace, data, refresh, classic }) {
   const ctx = { workspace, data, route, go, index, rows, tab, target, graph, selected, report };
   function navigate(id) {
     if (id === tab) return;
-    const item = id === 'graph' && !route.item ? target?.id : route.item;
+    if (id === 'network')
+      return go({ tab: id, scale: '', cluster: '', item: '', target: '', source: '', dest: '', find: '' });
+    const item = route.item;
     const at = rows.findIndex((f) => f.id === item);
     go({
       tab: id,
-      target: id === 'graph' ? target?.id : route.target,
+      target: route.target,
       item,
       feature: '',
       event: '',
@@ -70,7 +73,8 @@ function Reader({ workspace, data, refresh, classic }) {
     <section className="rr" ref={root} aria-label="Roadmap reader">
       <div className="rr-line rr-between rr-meta">
         <span>
-          <strong>{data.project}</strong> · Read only · <time dateTime={data.at}>{stamp(data.at)}</time> ·{' '}
+          <strong>{data.project}</strong> · Read-only workspace snapshot ·{' '}
+          <time dateTime={data.at}>{stamp(data.at)}</time> ·{' '}
           <code title={data.revision}>{data.revision.slice(0, 9)}</code>
         </span>
         <div className="rr-line">
@@ -81,7 +85,7 @@ function Reader({ workspace, data, refresh, classic }) {
           </button>
         </div>
       </div>
-      {tab === 'graph' && target && <Target {...ctx} />}
+
       <nav className="rr-line rr-tabs" aria-label="Plan views">
         {tabs.map(([id, Icon, title]) => (
           <button key={id} data-rm={id} aria-current={id === tab ? 'page' : undefined} onClick={() => navigate(id)}>
@@ -90,10 +94,12 @@ function Reader({ workspace, data, refresh, classic }) {
           </button>
         ))}
       </nav>
+      {tab === 'graph' && <button onClick={() => navigate('network')}>‹ Full dependency map</button>}
+      {tab === 'graph' && target && <Target {...ctx} />}
       {route.item && !index.byId.has(route.item) && (
         <p role="alert">Feature {route.item} is unavailable in this snapshot.</p>
       )}
-      {tab === 'history' ? <Changes {...ctx} /> : <Plan {...ctx} />}
+      {tab === 'network' ? <ProjectMap {...ctx} /> : tab === 'history' ? <Changes {...ctx} /> : <Plan {...ctx} />}
     </section>
   );
 }
@@ -155,7 +161,7 @@ function Filters({ data, route, go, rows }) {
         />
       </label>
       <select
-        aria-label="Programme group"
+        aria-label="Program group"
         value={route.group || ''}
         onChange={(e) => filter({ group: e.target.value })}
       >
@@ -192,7 +198,7 @@ function Groups({ data, go }) {
   return (
     <>
       <div className="rr-line rr-pad rr-between">
-        <h2>Programme map</h2>
+        <h2>Program groups</h2>
         <span>{data.blocks.length} groups</span>
       </div>
       <div className="rr-line rr-key">
@@ -240,7 +246,7 @@ function Records({ rows, route, go, selected, data }) {
     <>
       {block && (
         <div className="rr-pad">
-          <button onClick={() => go({ group: '', tab: 'map', page: '', q: '', status: '' })}>‹ Programme</button> /{' '}
+          <button onClick={() => go({ group: '', tab: 'map', page: '', q: '', status: '' })}>‹ Program</button> /{' '}
           {block.title}
         </div>
       )}
@@ -324,7 +330,7 @@ function Coverage({ data, index, go }) {
           </button>
         ))}
       </details>
-      <p>Open a group or search across the programme to inspect a feature and follow its path.</p>
+      <p>Open a group or search across the program to inspect a feature and follow its path.</p>
     </aside>
   );
 }

@@ -4,6 +4,11 @@ import { wsFetch } from '../../../lib/wsFetch.js';
 
 const keys = [
   'tab',
+  'cluster',
+  'source',
+  'dest',
+  'scale',
+  'find',
   'group',
   'q',
   'status',

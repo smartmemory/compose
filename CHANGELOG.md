@@ -2,7 +2,9 @@
 
 ## [Unreleased]
 
-- Added the [read-only roadmap reader](docs/features/COMP-ROOM-ROADMAP/reader-checks.md) to Roadmap → Map. Search a programme, read feature evidence, trace dependencies in a graph or rows, and inspect dated changes without a fleet connection. Existing map links and tools remain available.
+- Roadmap now opens on a [project-wide dependency map](docs/features/COMP-ROOM-ROADMAP/reader-checks.md#dependency-map). Explore connections between groups, drill into the feature network, or select a target to trace its prerequisites. The Program tab retains group status and coverage.
+
+- Added the [read-only roadmap reader](docs/features/COMP-ROOM-ROADMAP/reader-checks.md) to Roadmap → Map. Search a program, read feature evidence, trace dependencies in a graph or rows, and inspect dated changes without a fleet connection. Existing map links and tools remain available.
 
 - Resequenced the [Compose roadmap](ROADMAP.md#comp-room-compose-room-redesigns--planned) and [118-task wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence). The read-only SmartMemory roadmap experiment precedes Portfolio and Current activity, then Monitor, Control and Plan.
 

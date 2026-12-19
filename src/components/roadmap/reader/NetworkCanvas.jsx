@@ -1,0 +1,290 @@
+// A single scrollable canvas for program groups and feature networks. Keep zoom centered on the current view.
+import React, { useLayoutEffect, useState, useRef } from 'react';
+import { Minus, Plus, Maximize } from 'lucide-react';
+import { done, label } from './model.js';
+
+function useZoom(plot, groups, selected) {
+  const box = useRef(null);
+  const [fit, setFit] = useState(1);
+  const [zoom, setZoom] = useState(null);
+  const scale = zoom ?? fit;
+  const center = useRef(null);
+  useLayoutEffect(() => {
+    const el = box.current;
+    function measure() {
+      const maxHeight = window.innerHeight * 0.64 - 3;
+      setFit(Math.min(1.15, (el.clientWidth - 2) / plot.width, maxHeight / plot.height));
+    }
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [plot]);
+
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!center.current) return;
+    const { x, y } = center.current;
+    el.scrollLeft = x * scale - el.clientWidth / 2;
+    el.scrollTop = y * scale - el.clientHeight / 2;
+    center.current = null;
+  }, [scale]);
+  function resize(value, point) {
+    const el = box.current;
+    const dest = point ?? {
+      x: (el.scrollLeft + el.clientWidth / 2) / scale,
+      y: (el.scrollTop + el.clientHeight / 2) / scale,
+    };
+    if (value === null) {
+      center.current = null;
+      el.scrollLeft = 0;
+      el.scrollTop = 0;
+      setZoom(null);
+      return;
+    }
+    if (value === scale) {
+      el.scrollLeft = dest.x * scale - el.clientWidth / 2;
+      el.scrollTop = dest.y * scale - el.clientHeight / 2;
+    } else center.current = dest;
+    setZoom(value);
+  }
+  useLayoutEffect(() => {
+    if (!selected || groups) return;
+    const node = plot.nodes.find((n) => n.id === selected);
+    if (node) resize(Math.max(1, scale), node);
+  }, [selected, plot, groups]);
+  return { box, scale, resize, fit };
+}
+
+export function NetworkCanvas({ plot, groups, selected, matches, choose, openPair, heading }) {
+  const { box, scale, resize, fit } = useZoom(plot, groups, selected);
+  const [hover, setHover] = useState('');
+  const drag = useRef(null);
+  const hovered = plot.nodes.find((n) => n.id === hover);
+  const highlight = hover || (plot.nodes.some((n) => n.id === selected) ? selected : null);
+  const near = new Set([highlight]);
+  for (const edge of plot.edges) {
+    if (edge.from === highlight || edge.to === highlight) near.add(edge.from).add(edge.to);
+  }
+  const small = !groups && scale < 0.47;
+  const size = { width: plot.width * scale, height: plot.height * scale };
+  const move = (e) => {
+    const start = drag.current;
+    if (!start || !e.buttons) return;
+    if (Math.hypot(e.clientX - start.x, e.clientY - start.y) < 5 && !start.moved) return;
+    box.current.setPointerCapture(e.pointerId);
+    start.moved = true;
+    box.current.scrollLeft = start.left + start.x - e.clientX;
+    box.current.scrollTop = start.top + start.y - e.clientY;
+  };
+  return (
+    <>
+      <div className="rr-line rr-between net-tools">
+        <div className="net-heading">
+          <h2>{heading}</h2>
+          {!groups && (
+            <small>{hovered ? hovered.id + ' · ' + hovered.title : 'Hover or focus a node to see its name'}</small>
+          )}
+        </div>
+        <div className="rr-line">
+          <button aria-label="Zoom out" disabled={scale <= fit} onClick={() => resize(Math.max(fit, scale / 1.5))}>
+            <Minus />
+          </button>
+          <button onClick={() => resize(null)}>
+            <Maximize />
+            Fit
+          </button>
+          <button aria-label="Zoom in" disabled={scale >= 2} onClick={() => resize(Math.min(2, scale * 1.5))}>
+            <Plus />
+          </button>
+          <button aria-label="Actual size" onClick={() => resize(1)}>
+            {Math.round(scale * 100)}%
+          </button>
+        </div>
+      </div>
+      <div
+        className="net-scroll"
+        ref={box}
+        tabIndex={0}
+        aria-label="Dependency map"
+        onPointerDown={(e) => {
+          drag.current =
+            e.pointerType === 'mouse' && e.button === 0
+              ? { x: e.clientX, y: e.clientY, left: box.current.scrollLeft, top: box.current.scrollTop }
+              : null;
+        }}
+        onPointerMove={move}
+        onClickCapture={(e) => {
+          if (e.detail && drag.current?.moved) {
+            e.stopPropagation();
+            drag.current = null;
+          }
+        }}
+      >
+        <div className="net-field" style={size}>
+          <svg
+            aria-hidden="true"
+            width={size.width}
+            height={size.height}
+            viewBox={'0 0 ' + plot.width + ' ' + plot.height}
+          >
+            <defs>
+              <marker
+                id="net-arrow"
+                markerUnits="userSpaceOnUse"
+                viewBox="0 0 10 10"
+                markerWidth={small ? 24 : 10}
+                markerHeight={small ? 24 : 10}
+                refX="10"
+                refY="5"
+                orient="auto"
+              >
+                <path d="M0 0L10 5L0 10Z" fill="var(--accent)" />
+              </marker>
+            </defs>
+            {plot.edges.map((e, i) => (
+              <Link key={i} edge={e} {...{ highlight, groups, small, openPair }} />
+            ))}
+          </svg>
+          {plot.nodes.map((n) => (
+            <MapNode
+              key={n.id}
+              row={n}
+              {...{ scale, small, groups, choose, setHover }}
+              active={n.id === selected}
+              muted={matches ? !matches.has(n.id) : highlight && !near.has(n.id)}
+            />
+          ))}
+        </div>
+      </div>
+      {groups && scale < 0.57 && (
+        <div className="net-group-list">
+          {plot.nodes.map((n) => (
+            <button key={n.id} onClick={() => choose(n.id)}>
+              <b>{n.id}</b>
+              {n.title}
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+}
+
+function Link({ edge, highlight, groups, small, openPair }) {
+  const { points, from, to, count } = edge;
+  const active = highlight === from || highlight === to;
+  const middle = Math.floor(points.length / 2);
+  const mid =
+    points.length % 2
+      ? points[middle]
+      : { x: (points[middle].x + points[middle - 1].x) / 2, y: (points[middle].y + points[middle - 1].y) / 2 };
+  const path = 'M' + points.map((p) => p.x + ',' + p.y).join(' L');
+  return (
+    <g opacity={highlight && !active ? 0.16 : 1}>
+      <path
+        d={path}
+        stroke={active ? 'var(--link)' : 'var(--accent)'}
+        fill="none"
+        strokeOpacity={active ? 1 : 0.67}
+        strokeWidth={small ? 7 : (active ? 2 : 1) + Math.sqrt(count)}
+        strokeLinejoin="round"
+        markerEnd="url(#net-arrow)"
+      />
+      {groups && (
+        <g onClick={() => openPair(edge)} className="net-count">
+          <path d={path} strokeWidth="16" fill="none" stroke="transparent" />
+          <circle cx={mid.x} cy={mid.y} r={11} fill="var(--inset)" stroke="var(--accent)" />
+          <text x={mid.x} y={mid.y + 4} textAnchor="middle" fontSize={12} fill="var(--link)">
+            {count}
+          </text>
+        </g>
+      )}
+    </g>
+  );
+}
+
+function MapNode({ row, scale, small, groups, choose, setHover, active, muted }) {
+  const { id, title, x, y, width, height, cycle, outside } = row;
+  const color = groups
+    ? 'var(--accent)'
+    : row.status === 'BLOCKED'
+      ? 'var(--warn)'
+      : done(row)
+        ? 'var(--good)'
+        : ['IN_PROGRESS', 'PARTIAL'].includes(row.status)
+          ? 'var(--accent)'
+          : 'var(--fill)';
+  const name = groups
+    ? title + ' · ' + row.members.length + ' features · ' + row.internal + ' internal links'
+    : id + ' · ' + title + ' · ' + label(row.status);
+  const style = {
+    left: (x - width / 2) * scale,
+    top: (y - height / 2) * scale,
+    width,
+    height,
+    transform: 'scale(' + scale + ')',
+    '--tone': color,
+  };
+  return (
+    <button
+      className={
+        'net-node ' +
+        (groups ? 'net-group ' : small ? 'net-tiny ' : '') +
+        (outside ? 'net-outside ' : '') +
+        (muted ? 'net-faint' : '')
+      }
+      style={style}
+      title={name}
+      aria-label={name}
+      aria-pressed={active}
+      data-rm={'net-' + id}
+      data-cycle={cycle || undefined}
+      onMouseEnter={() => setHover(id)}
+      onMouseLeave={() => setHover('')}
+      onFocus={(e) => {
+        if (e.target.matches(':focus-visible')) setHover(id);
+      }}
+      onBlur={() => setHover('')}
+      onClick={() => choose(id)}
+    >
+      {groups ? (
+        scale < 0.57 ? (
+          <span className="net-abbrev">{id}</span>
+        ) : (
+          <Group row={row} />
+        )
+      ) : (
+        !small && (
+          <>
+            <strong>{id}</strong>
+            <small>
+              {cycle ? 'Cycle · ' : outside ? 'Other group · ' : ''}
+              {label(row.status)}
+            </small>
+          </>
+        )
+      )}
+    </button>
+  );
+}
+
+function Group({ row }) {
+  const { members, title, internal } = row;
+  const complete = members.filter(done).length;
+  const active = members.filter((f) => ['IN_PROGRESS', 'PARTIAL'].includes(f.status)).length;
+  const blocked = members.filter((f) => f.status === 'BLOCKED').length;
+  return (
+    <>
+      <strong>{title}</strong>
+      <small>
+        {members.length.toLocaleString()} features · {internal} internal
+      </small>
+      <span className="rr-meter">
+        {[complete, active, blocked, members.length - complete - active - blocked].map((n, i) => (
+          <i key={i} style={{ flex: n }} />
+        ))}
+      </span>
+    </>
+  );
+}

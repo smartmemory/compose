@@ -1,0 +1,67 @@
+/* Keep the complete graph scrollable without resizing the surrounding room. */
+.net-heading { flex:1; min-width:min(245px,100%); max-width:100%; }
+.net-heading small { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.rr .net-node[data-cycle] { outline:3px solid var(--warn); outline-offset:1px; }
+.net-switch { margin-bottom:12px; gap:10px; }
+
+.net-switch .rr-search { display:flex; position:relative; width:min(330px,100%); }
+.net-summary { gap:7px 19px; font-size:13px; color:var(--sub); margin-bottom:13px; }
+.net-summary b { color:var(--ink); }
+.net-tools { padding:10px 15px; }
+.net-tools h2 { font-size:17px; }
+.net-tools button { border-color:var(--line); min-height:34px; }
+.net-grid { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; align-items:start; }
+.net-detail { grid-template-columns:minmax(0,1fr) minmax(290px,25%); }
+.net-scroll {
+  overflow:auto; max-height:64dvh; background-color:var(--inset);
+  background-image:radial-gradient(var(--line) .85px, transparent 1px);
+  background-size:19px 19px; border-block:1px solid var(--line); cursor:grab;
+  user-select:none; overscroll-behavior:contain;
+}
+.net-scroll:active { cursor:grabbing; }
+.net-field { position:relative; overflow:clip; margin:auto; }
+.net-count { cursor:pointer; }
+.net-count:hover circle { fill:var(--focus); stroke-width:3px; }
+.rr .net-node {
+  display:flex; flex-direction:column; justify-content:center; align-items:stretch; text-align:left;
+  position:absolute; transform-origin:0 0; background:var(--panel); border:1.5px solid var(--tone);
+  border-left-width:5px; color:var(--ink); font-size:14px; font-weight:500;
+  max-width:none; padding:8px 11px; box-shadow:0 3px 10px #0001; gap:4px;
+}
+.rr .net-node.net-group { border-left-width:1.5px; border-radius:10px; gap:5px; background:linear-gradient(135deg,var(--focus),var(--panel)); }
+.net-node.net-group strong { max-height:2.4em; font-size:15px; line-height:1.2; }
+.net-node strong { min-height:0; max-height:2.7em; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+.rr .net-node.net-tiny { background:var(--tone); border-radius:15px; border:3px solid var(--panel); }
+.rr .net-node.net-outside { border-style:dashed; }
+.rr .net-node:is(:hover,:focus-visible,[aria-pressed=true]) { box-shadow:0 0 0 3px var(--link); }
+.rr .net-node.net-faint:not(:focus-visible) { opacity:.38; }
+.net-legend { padding:13px 15px; color:var(--sub); font-size:12.5px; }
+.net-key { display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap; margin-left:auto; }
+.net-key i { width:8px; height:8px; background:var(--good); border-radius:50%; }
+.net-key i:nth-child(2) { background:var(--accent); }
+.net-key i:nth-child(3) { background:var(--warn); }
+.net-key i:nth-child(4) { background:var(--fill); }
+.net > .rr-panel { margin-block:12px; }
+.net details button,.net .net-pair button,.net .net-results button { display:flex; }
+.net-results { padding:12px; max-height:234px; overflow:auto; }
+.net-independent { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(250px,100%),1fr)); gap:8px; margin-top:12px; }
+.net-independent button { justify-content:space-between; background:var(--inset); }
+@container (width < 870px) {
+  .net-detail { grid-template-columns:minmax(0,1fr); }
+  .net-key { margin-left:0; }
+  .net-tools h2 { font-size:15px; }
+  .net-switch .rr-search { width:100%; }
+}
+.rr .net-switch select { max-width:min(265px,100%); }
+.rr .net-switch > .rr-line { min-width:0; max-width:100%; }
+.rr .net-summary { gap:7px 19px; }
+.rr .net-tools button { border-color:var(--line); }
+.rr .net-node strong { flex-shrink:0; }
+.rr .net-node small { line-height:1.2; }
+.rr .net-node .rr-meter { min-height:6px; height:6px; }
+.rr .net-node .net-abbrev { font-size:56px; text-align:center; font-weight:700; }
+.rr .net-group-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); padding:8px; }
+.rr .net-group-list button { justify-content:start; font-size:13px; }
+.rr .net-group-list b { color:var(--ink); min-width:22px; }
+.rr .net-results button { flex-wrap:wrap; justify-content:start; }
+.rr .net-legend { gap:8px 18px; }

@@ -24,7 +24,7 @@ export function Feature({ workspace, data, go, tab, index, selected: row }) {
   return (
     <aside className="rr-panel rr-pad rr-side rr-inspect" tabIndex={-1} aria-label="Feature detail">
       <button className="rr-return" onClick={returnToRow}>
-        ↑ Return to {tab === 'graph' ? 'path' : 'records'}
+        ↑ Return to {tab === 'graph' ? 'path' : tab === 'network' ? 'map' : 'records'}
       </button>
       <div className="rr-line rr-between">
         <b>{row.id}</b>
