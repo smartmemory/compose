@@ -313,7 +313,7 @@ export function attachProcessRoutes(app, {
   // COMP-COCKPIT-PROJECT-MODEL-1: read-only, from disk on every request (contract: docs/features/COMP-COCKPIT-PROJECT-MODEL-1).
   const modelNow = async () => {
     const [builder, stamps] = await Promise.all([caches.builder.get(), caches.stamps.get()]);
-    return readProjects(projectRoot(), knownLanes(builder, stamps));
+    return readProjects(projectRoot(), knownLanes(builder, stamps), { enrolledView: true });
   };
   app.get(PROJECTS_ROUTE, async (_req, res) => {
     res.set('cache-control', 'no-store');

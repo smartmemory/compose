@@ -119,8 +119,21 @@ export function readProject(rootGiven) {
  * Cross-project rules (design section 1), each failing visibly on the later claimant: a module realpath (or a project
  * root) belongs to one project, an opsLane repeats only inside one project, two projects cannot share a name.
  */
-export function readProjects(hostRoot, known = []) {
-  const { roots, error } = readProjectRoots(hostRoot);
+export function readProjects(hostRoot, known = [], { enrolledView = false } = {}) {
+  let { roots, error } = readProjectRoots(hostRoot);
+  // An enrolled single-project cockpit can display its own declared lanes.
+  // Discovery, fleet settings and seed writers still require explicit host roots.
+  if (enrolledView && roots === null && !error) {
+    const manifest = join(hostRoot, '.compose', 'roadmap-portfolio.json');
+    const local = readComposeConfig(hostRoot).config?.project;
+    if (local?.name && existsSync(manifest)) {
+      const { enrollment, products } = JSON.parse(readFileSync(manifest, 'utf8'));
+      const product = products?.[0];
+      if (enrollment?.project && products?.length === 1 && product.root === '.' &&
+          product.projects?.length === 1 && product.projects[0].id === enrollment.project)
+        roots = [hostRoot];
+    }
+  }
   if (roots === null) return { configured: false, projects: [], laneIndex: {}, unassigned: [...known], errors: error ? [error] : [] };
   const projects = roots.map(readProject);
   const claimed = new Map(); // realpath -> "project" or "project/module"

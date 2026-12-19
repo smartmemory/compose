@@ -136,3 +136,21 @@ test('Ideabox promotion preserves the idea and creates exactly one unselected ba
   assert.equal(planned.commitment, 'backlog');
   assert.equal(history.events.length, 1);
 });
+
+test('an enrolled local view shows only declared lanes and respects explicit host choices',async t=>{
+  const { readProjects } = await import('../server/project-model.js');
+  const {root,review,receipt}=source(t);
+  enroll(root,review,receipt.digest);
+  const file=join(root,'.compose/compose.json');
+  const config=JSON.parse(readFileSync(file));
+  config.project={name:'sample',lanes:[{id:'core'}]};
+  writeFileSync(file,JSON.stringify(config));
+  const options={enrolledView:true};
+  const lanes=['core','shared'];
+  assert.equal(readProjects(root,lanes).configured,false);
+  const scoped=readProjects(root,lanes,options);
+  assert.equal(scoped.laneIndex.core.project,'sample');
+  assert.deepEqual(scoped.unassigned,['shared']);
+  writeFileSync(file,JSON.stringify({...config,projects:{roots:[]}}));
+  assert.deepEqual(readProjects(root,lanes,options).projects,[]);
+});
