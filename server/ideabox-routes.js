@@ -34,6 +34,7 @@
  * `description` is the body, an untriaged priority is an em dash).
  */
 
+import { run } from './roadmap-cuts.js'
 import { requireSensitiveToken } from './security.js'
 import fs from 'node:fs'
 import path from 'node:path'
@@ -135,6 +136,36 @@ export function attachIdeaboxRoutes(app, { getProjectRoot, broadcastMessage }) {
       return null
     }
   }
+
+  // Only compare the source already visible on an empty local board. A
+  // caller can't supply its own IDs, archive path, or a different workspace.
+  app.get('/api/ideabox/claims', async (req, res) => {
+    res.set('Cache-Control', 'private, no-store')
+    const stale = () => res.status(409).json({ error: 'Refresh Ideas before comparing this source.' })
+    const { source } = req.query
+    if (typeof source !== 'string' || !/^[a-f0-9]{64}$/.test(source) || Object.keys(req.query).length !== 1)
+      return res.sendStatus(400)
+    try {
+      const root = getProjectRoot()
+      const workspace = deriveId({ root }).id
+      if (req.get('X-Compose-Workspace-Id') !== workspace) return stale()
+      const read = async () => {
+        if (getProjectRoot() !== root) return null
+        const ctx = await context()
+        if (ctx.provider.name() !== 'local') return null
+        const view = await ideaboxView(ctx.provider)
+        return localIdeaSource(ctx, view)
+      }
+      const ideaReview = await read()
+      if (ideaReview?.revision !== source) return stale()
+      const comparison = await run({ root, ideaReview })
+      if (comparison.workspace !== workspace || (await read())?.revision !== source ||
+          getProjectRoot() !== root || deriveId({ root }).id !== workspace) return stale()
+      return res.json({ ...comparison, at: new Date().toISOString() })
+    } catch {
+      return res.status(503).json({ error: 'Unable to compare the source with this roadmap.' })
+    }
+  })
 
   // Records alone populate the board. A separate review of source headings
   // is available before first import for an empty local store. Never use

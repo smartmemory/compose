@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Open historical promotion evidence from [Ideas](docs/features/COMP-ROOM-IDEAS/plan.md) on desktop or mobile. Distinguish an exact idea mention from an archive code match and keep superseded decisions out of dependency checks.
+
 - Preserve imported priority labels, annotated statuses, previous groups and unknown dates through [Ideas export and restore](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#check-an-existing-ideabox). The source check can verify a second import. Multiple promotion fields now stop import before a write. Fenced examples stay examples.
 
 - Compare [source ideas](docs/features/COMP-ROOM-IDEAS/plan.md) with the current workspace roadmap on desktop and mobile. Flag reused IDs, conflicting promotion references and child-owned records. Distinguish a matching code from a feature that links back.

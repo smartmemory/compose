@@ -133,13 +133,17 @@ export function useRoute(workspace, root, entry) {
 
 // Never display a previous response while a new workspace, document or revision is loading.
 export function useRead(workspace, path) {
+  return useWorkspaceRead(workspace, path == null ? null : '/api/roadmap/reader' + path);
+}
+
+export function useWorkspaceRead(workspace, path) {
   const [result, set] = useState({});
   const key = JSON.stringify([workspace, path]);
   useEffect(() => {
-    if (!workspace || path == null) return;
+    if (!workspace || path == null) { set({}); return; }
     const controller = new AbortController();
     async function load() {
-      const res = await wsFetch('/api/roadmap/reader' + path, {
+      const res = await wsFetch(path, {
         headers: { 'X-Compose-Workspace-Id': workspace },
         signal: controller.signal,
       });
@@ -150,7 +154,7 @@ export function useRead(workspace, path) {
           res.status === 410
             ? 'This held reading has expired or is unavailable in this workspace. Hold a new reading in Dependencies.'
             : res.status === 409
-              ? 'Source changed. Reload the roadmap.'
+              ? (path.startsWith('/api/ideabox/') ? 'Source changed. Refresh Ideas.' : 'Source changed. Reload the roadmap.')
               : 'Source unavailable in this workspace.',
         );
       const data = await res.json();

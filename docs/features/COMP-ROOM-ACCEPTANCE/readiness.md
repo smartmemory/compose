@@ -85,6 +85,12 @@ December 20, 2026 · `codex/idea-projection` from `427753e2` · [procedure](enro
 
 Chrome showed the original P3 label and no assigned rank on both desktop and mobile against an isolated local provider. [Automated checks](../../../test/idea-projection.test.js) cover explicit triage, kill, resurrection, unknown dates, named and synthetic groups, private reports and conflicting promotion fields. These checks do not prove shared-provider recovery. The live SmartMemory source still refuses import. The temporary six-handle assignment, 51 references and separate history require reconciliation. No live data was migrated.
 
+### Archived idea targets
+
+December 20, 2026 · `codex/idea-archive` from `897ed9a1` · [procedure](enrollment.md#check-an-existing-ideabox). Compared 35 idea and target pairs to independently checked archive records and their Markdown sources. Of the 34 pairs missing from the SmartMemory reading, 25 had unique historical entries, including four superseded decisions. Of these 25, 16 mentioned the exact idea ID. The other ten historical pairs were already present as references in the roadmap reading. Nine of those ten mentioned the exact ID. All 130 IDs previously flagged remain under review.
+
+Chrome exercised both filters, file and line details, repeated IDs and a current feature link on desktop and mobile. [Service checks](../../../test/idea-claims.test.js) cover an outdated source, a populated store, child ownership, duplicate or inaccessible archives and superseded work excluded from prerequisites. Keep flows 032, 034 and 038 open for durable capture and reviewed mappings.
+
 ## User journeys
 
 ### Overview

@@ -13,9 +13,7 @@ import { hashMarkdown } from '../lib/fluid/ideabox-manifest.js';
 import { LocalFluidProvider } from '../lib/fluid/local-provider.js';
 import { ensureIdeaboxMigrated, IdeaboxUnreadable } from '../lib/fluid/ideabox-migrate.js';
 import { ideaboxView } from '../lib/fluid/ideabox-view.js';
-import { capture } from '../lib/roadmap-reader/snapshot.js';
-import { withOwnership } from '../lib/roadmap-reader/membership.js';
-import { reconcileIdeas } from '../lib/fluid/idea-reconciliation.js';
+import { compareIdeaClaims } from '../lib/fluid/idea-claims.js';
 
 const options = process.argv.slice(3);
 const detailed = options.includes('--review');
@@ -49,8 +47,7 @@ try {
   }
   let comparison;
   if (options.includes('--roadmap')) {
-    const data = withOwnership(workspace, capture(workspace).data);
-    const { items, ...revisions } = reconcileIdeas(review ?? { revision, rows: [] }, data);
+    const { items, ...revisions } = compareIdeaClaims(workspace, review ?? { revision, rows: [] });
     const counts = {};
     for (const { reasons } of items)
       for (const reason of reasons) counts[reason] = (counts[reason] ?? 0) + 1;

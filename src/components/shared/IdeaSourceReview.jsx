@@ -1,6 +1,5 @@
 import React, { useMemo, useState } from 'react';
-import { useRead } from '../roadmap/reader/useReader.js';
-import { reconcileIdeas } from '../../../lib/fluid/idea-reconciliation.js';
+import { useWorkspaceRead } from '../roadmap/reader/useReader.js';
 import { featureHref } from '../vision/ideaLinks.js';
 import './idea-source-review.css';
 
@@ -15,10 +14,11 @@ export default function IdeaSourceReview({ workspace, review, refresh, initialId
   const [page, setPage] = useState(0);
   const [checking, setChecking] = useState(false);
   const [issue, setIssue] = useState('');
-  const { data, error } = useRead(workspace, checking ? '' : null);
+  const { data, error } = useWorkspaceRead(workspace, checking
+    ? '/api/ideabox/claims?source=' + encodeURIComponent(review.revision) : null);
   const matches = useMemo(() => {
-    if (!checking || !data || data.workspace !== workspace) return null;
-    const { items } = reconcileIdeas(review, data);
+    if (!checking || !data || data.workspace !== workspace || data.source !== review.revision) return null;
+    const { items } = data;
     const counts = new Map();
     for (const item of items) {
       for (const reason of item.reasons) counts.set(reason, (counts.get(reason) ?? 0) + 1);
@@ -85,6 +85,8 @@ export default function IdeaSourceReview({ workspace, review, refresh, initialId
           </button>)}
         </div>
         <p className="idea-note">Checking this workspace only. An ID can have several issues. A matching feature code alone cannot prove a promotion.</p>
+        {data.archive === 'unavailable' && <p role="status">Archive unavailable. Missing codes may still have historical entries.</p>}
+        {data.archive === 'unconfigured' && <p className="idea-note">No archive is configured for these targets.</p>}
       </>}
       <div className="idea-filters">
         <input type="search" aria-label="Find a source heading" placeholder="Find an ID or title"
@@ -116,9 +118,10 @@ export default function IdeaSourceReview({ workspace, review, refresh, initialId
               if (!item.reasons.length && !targets.length) return null;
               return <div key={id} className="idea-check">
                 {row.ids.length > 1 && <b>{id}</b>}
-                {item.reasons.map(reason => <span key={reason}>{reason}</span>)}
+                {item.reasons.filter(reason => !reason.startsWith('Archive ')).map(reason => <span key={reason}>{reason}</span>)}
                 {targets.map(t => t.state === 'found'
                   ? <a key={t.code} href={'/' + featureHref({ workspace }, t.id)}>{t.id} · {t.status}{t.linked ? ' · Links back' : ' · Code match'}</a>
+                  : t.history ? <ArchiveClaim key={t.code} target={t} id={id} />
                   : <span key={t.code}>{t.code} · {t.state}</span>)}
               </div>;
             })}
@@ -126,5 +129,18 @@ export default function IdeaSourceReview({ workspace, review, refresh, initialId
         ))}
       </ol>
     </section>
+  );
+}
+
+function ArchiveClaim({ target, id }) {
+  const { file, line, status, mention, truncated } = target.history;
+  return (
+    <details className="idea-archive">
+      <summary>{target.code} · Archived · {status}</summary>
+      <p>{mention ? <>Mentions <b>{id}</b> on line {mention}.</> :
+        <>Code match only. {truncated ? 'Only part of this entry was checked.' : 'No mention of this idea ID in the entry.'}</>}</p>
+      <p>{file} · Entry starts on line {line}</p>
+      <p>Historical evidence only. Check the original before linking the idea.</p>
+    </details>
   );
 }

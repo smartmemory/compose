@@ -42,3 +42,6 @@
 .idea-review li .idea-check { margin-top: 6px; }
 .idea-review .idea-check span { border: 1px solid var(--rule); padding: 2px 6px; border-radius: 4px; }
 .idea-review .idea-check a { text-decoration: underline; text-underline-offset: 3px; font-weight: 600; }
+.idea-review .idea-archive { flex-basis: 100%; min-width: 0; padding: 6px 10px; background: #629ffc12; border-left: 3px solid #629ffc; }
+.idea-review .idea-archive summary { font-weight: 600; cursor: pointer; padding-block: 5px; }
+.idea-review .idea-archive p { margin: 4px 0; }

@@ -101,6 +101,8 @@ In Dependencies → Initiatives, [hold a reading](docs/features/COMP-ROOM-ACCEPT
 
 If **Ideas** shows **Source review**, inspect the existing file before importing. [Rehearse on a temporary copy](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#check-an-existing-ideabox) and compare repeated IDs across sections. Use **Check roadmap** to inspect each idea in a joint promotion, find conflicting statuses and follow a match to the feature. **Code match** only confirms the destination exists. **Links back** means the feature also names that idea. Check child work in the owning workspace. A blocked import keeps the source read-only.
 
+In **Check roadmap**, choose **Archive mentions idea** or **Archive code match** and expand an archived target to see its status, file and line. A mention is a lead for review. The archive cannot add a feature to the active plan or clear a dependency.
+
 **Source priority** preserves a label such as P3 or HIGH until you explicitly triage the idea. Editing the title leaves that label alone. For an existing file, run `node scripts/check-idea-source.mjs /path/to/workspace --roundtrip` to compare parsed fields and restore the generated Markdown in a second temporary store.
 
 In **Ideas**, choose **Add to backlog** or **Promote** during triage. Review the workspace, project and feature code. Creating a backlog item leaves execution off. Linking an existing feature keeps its status and plan. A change after preview requires another review. Open the feature and follow **From Ideabox** back to its source. For a child roadmap, inspect the idea in the owning workspace. See [idea promotion](docs/features/COMP-ROOM-IDEAS/plan.md).
