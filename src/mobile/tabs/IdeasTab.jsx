@@ -1,6 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { useIdeas, UNTRIAGED } from '../hooks/useIdeas.js';
 import IdeaSourceReview from '../../components/shared/IdeaSourceReview.jsx';
+import IdeaPromotion from '../../components/shared/IdeaPromotion.jsx';
 import IdeaCard from '../components/IdeaCard.jsx';
 import CaptureSheet from '../components/CaptureSheet.jsx';
 import IdeaDetailSheet from '../components/IdeaDetailSheet.jsx';
@@ -34,14 +35,21 @@ export default function IdeasTab() {
     toasts,
     dismissToast,
     createIdea,
-    promote,
+    roadmap, previewPromotion, promoteIdea,
     kill,
     setPriority,
   } = useIdeas();
 
   const [filter, setFilter] = useState('all');
   const [captureOpen, setCaptureOpen] = useState(false);
-  const [detailIdea, setDetailIdea] = useState(null);
+  const [detail, setDetail] = useState(null);
+  const [promotion, setPromotion] = useState(null);
+  const detailIdea = detail?.workspace === workspace ? detail?.idea : null;
+
+  function openReview(idea) {
+    setDetail(null);
+    setPromotion({ idea, workspace });
+  }
 
   const visibleIdeas = useMemo(() => {
     let list = ideas;
@@ -110,9 +118,9 @@ export default function IdeasTab() {
             <IdeaCard
               key={idea.id}
               idea={idea}
-              onTap={(i) => setDetailIdea(i)}
+              onTap={(idea) => setDetail({ idea, workspace })}
               onSwipeLeft={(i) => kill(i.id)}
-              onSwipeRight={(i) => promote(i.id)}
+              onSwipeRight={openReview}
             />
           ))}
         </div>
@@ -125,11 +133,17 @@ export default function IdeasTab() {
         existingClusters={existingClusters}
       />
 
+      {promotion && promotion.workspace === workspace && !sourceReview && (
+        <IdeaPromotion mobile idea={promotion.idea} roadmap={roadmap}
+          previewPromotion={previewPromotion} promoteIdea={promoteIdea}
+          onClose={() => setPromotion(null)} />
+      )}
+
       <IdeaDetailSheet
         idea={detailIdea}
-        open={!!detailIdea}
-        onClose={() => setDetailIdea(null)}
-        onPromote={(id) => promote(id)}
+        open={!!detailIdea && !promotion && !sourceReview}
+        onClose={() => setDetail(null)}
+        onPromote={() => openReview(detailIdea)}
         onKill={(id) => kill(id)}
         onSetPriority={(id, p) => setPriority(id, p)}
       />

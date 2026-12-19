@@ -9,7 +9,8 @@
  * "Untriaged" maps to the dash.
  */
 
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useMemo, useEffect, useRef, useState } from 'react';
+import { ideaPromotionRequests } from '../../components/shared/ideaPromotionRequests.js';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { createReconnectingWS } from '../../lib/wsReconnect.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
@@ -28,7 +29,7 @@ async function apiJSON(url, opts = {}) {
 }
 
 export function useIdeas() {
-  const [workspace, setWorkspace] = useState(null);
+  const [roadmap, setRoadmap] = useState(null);
   const [sourceReview, setSourceReview] = useState(null);
   const [ideas, setIdeas] = useState([]);
   const [killed, setKilled] = useState([]);
@@ -54,7 +55,7 @@ export function useIdeas() {
   const refetch = useCallback(async () => {
     try {
       const data = await apiJSON('/api/ideabox');
-      setWorkspace(data?.roadmap?.workspace ?? null);
+      setRoadmap(data?.roadmap ?? null);
       setSourceReview(data?.sourceReview ? { ...data.sourceReview, workspace: data.roadmap?.workspace } : null);
       setIdeas(Array.isArray(data?.ideas) ? data.ideas : []);
       setKilled(Array.isArray(data?.killed) ? data.killed : []);
@@ -141,26 +142,7 @@ export function useIdeas() {
     }
   }, [pushToast, refetch]);
 
-  const promote = useCallback(async (id, { featureCode } = {}) => {
-    const before = ideasRef.current;
-    // Optimistic: tag as PROMOTED locally; WS refetch will reconcile to canonical
-    setIdeas(prev => prev.map(i => (i.id === id ? { ...i, _promoting: true } : i)));
-    try {
-      const result = await apiJSON(`/api/ideabox/ideas/${encodeURIComponent(id)}/promote`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ featureCode: featureCode || '' }),
-      });
-      pushToast('ok', `Promoted${result?.featureCode ? ` → ${result.featureCode}` : ''}`);
-      // refetch to pick up canonical status string
-      refetch();
-      return result;
-    } catch (err) {
-      setIdeas(before);
-      pushToast('error', `Promote failed: ${err.message}`);
-      throw err;
-    }
-  }, [pushToast, refetch]);
+  const promotion = useMemo(() => ideaPromotionRequests(apiJSON, refetch), [refetch]);
 
   const kill = useCallback(async (id, { reason } = {}) => {
     const before = ideasRef.current;
@@ -214,13 +196,13 @@ export function useIdeas() {
     ideas,
     killed,
     loading,
-    sourceReview, workspace,
+    sourceReview, roadmap, workspace: roadmap?.workspace,
     error,
     toasts,
     dismissToast,
     refetch,
     createIdea,
-    promote,
+    ...promotion,
     kill,
     setPriority,
   };

@@ -30,6 +30,10 @@ Use the [fluid record contract](../../../contracts/fluid-record.schema.json) for
 
 The [import check](../COMP-ROOM-ACCEPTANCE/enrollment.md#check-an-existing-ideabox) distinguishes an actual group named Unclustered from the generated heading for items without a group. It refuses multiple explicit promotion fields before writes. The source comparison remains read-only.
 
+## Mobile promotion
+
+Swiping right and selecting **Promote** both open the [same dialog](../../../src/components/shared/IdeaPromotion.jsx). A canceled pointer gesture has no effect. Cancel dismisses the review and returns to the list. The [request helper](../../../src/components/shared/ideaPromotionRequests.js) requires the reviewed feature code and digest before submitting. Verify the workspace shown by the preview against the one that opened the idea. From the phone receipt, open the full roadmap with the qualified feature identity. [Acceptance evidence](../COMP-ROOM-ACCEPTANCE/readiness.md#mobile-promotion)
+
 ## Capture recovery
 
 [Capture](plan.md#capture-recovery) belongs to one workspace even when it contributes to a combined roadmap. The [submission service](../../../lib/fluid/idea-submission.js) accepts `workspace`, `requestKey`, `title` and optional `description`, `source`, `cluster`, `tags`, `author` and `uncertainty`. The key must start with a letter or digit and contain 8 to 128 ASCII letters, digits, periods, underscores or hyphens. Use the original values for a retry. The author is attribution supplied by the caller.

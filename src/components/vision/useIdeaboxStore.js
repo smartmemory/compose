@@ -11,6 +11,7 @@
  */
 
 import { create } from 'zustand';
+import { ideaPromotionRequests } from '../shared/ideaPromotionRequests.js';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
 
@@ -135,22 +136,7 @@ export const useIdeaboxStore = create((set, get) => {
       return result;
     },
 
-    previewPromotion: (ideaId, featureCode) =>
-      apiFetch(`/api/ideabox/ideas/${encodeURIComponent(ideaId)}/promote/preview`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ featureCode }),
-      }),
-
-    promoteIdea: async (ideaId, featureCode = '', digest) => {
-      const result = await apiFetch(`/api/ideabox/ideas/${encodeURIComponent(ideaId)}/promote`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ featureCode, digest }),
-      });
-      await get().hydrate();
-      return result;
-    },
+    ...ideaPromotionRequests(apiFetch, () => get().hydrate()),
 
     killIdea: async (ideaId, reason = '') => {
       const result = await apiFetch(`/api/ideabox/ideas/${ideaId}/kill`, {

@@ -244,13 +244,13 @@ Each ID appears once under its finish wave. The source column points to the orig
 | 036 | Compare one idea with related ideas | live | M | `src/components/vision/IdeaboxTriagePanel.jsx:86` | ID, IE2, IL1, IL2 | Keep the comparison set and a per-item outcome after interruption. |
 | 037 | Inspect the source and discussion | live | M | `src/components/vision/IdeaboxView.jsx:500` | ID, IE2, IE3, DI | Bind discussion, evidence and priority to the same idea. |
 | 038 | See how ideas become work | live | M | `src/components/vision/IdeaboxAnalytics.jsx:36` | ID, IC | Show cohort and denominator, including unresolved promotions. |
-| 034 | Triage an idea through its lifecycle | live | L | `src/components/vision/IdeaboxPromoteDialog.jsx:103` | IL1, IL2, IL3, IT1, IT3, IC, VST | Retain source links through promotion, cancellation and restoration. |
+| 034 | Triage an idea through its lifecycle | live | L | `src/components/shared/IdeaPromotion.jsx:103` | IL1, IL2, IL3, IT1, IT3, IC, VST | Retain source links through promotion, cancellation and restoration. |
 | 048 | Pressure-test an idea or feature | live | M | `src/components/vision/ChallengeModal.jsx:239` | AC, AM2, IT1, IT2, IT4, DI, CN1, AP, VST | Separate a prompt and resolution from a reviewed proposed change. |
 | 049 | Recover earlier context | live | M | `src/components/cockpit/ContextItemDetail.jsx:43` | SM | Label retrieval scope, source and offline versus verified no hits. |
 | 053 | Start or resume design | live | L | `src/components/vision/DesignView.jsx:17` | DS1, DS2, DS3, DS4, DV1, DV2, DI | Resume the exact conversation and distinguish a draft from a decision. |
 | 054 | Revisit the reasoning | live | M | `src/components/vision/DesignSidebar.jsx:23` | DS3, DI | Keep evidence and rejected alternatives on their original revision. |
 | 111 | Work with a roadmap item on a phone | live | L | `src/mobile/tabs/RoadmapTab.jsx:29` | IT1, IT2, IT3, IT4, IC, VST | Keep the same item identity through mobile creation and return. |
-| 113 | Capture a thought away from the desk | live | M | `src/mobile/tabs/IdeasTab.jsx:29` | ID, IE1, IE2, IC | Recover a mobile capture once and show it on desktop. |
+| 113 | Capture a thought away from the desk | live | M | `src/mobile/tabs/IdeasTab.jsx:29` | ID, IE1, IE2, IL1, IC | Recover a mobile capture once and show it on desktop. |
 
 ## Backend inventory
 
@@ -410,7 +410,7 @@ Owner means the proposed system responsible for the guarantee. Compose owns host
 | IE1 | POST ideabox/ideas | Compose | changed | M | 032, 113 | Verify [capture recovery](readiness.md#capture-recovery), source, author and uncertainty across providers. | `server/ideabox-routes.js:201` |
 | IE2 | PATCH ideabox/ideas/:id | Compose | changed | M | 033, 036, 037, 113 | Reject conflicting edits to scores, priority or discussion metadata. | `server/ideabox-routes.js:212` |
 | IE3 | POST ideabox/ideas/:id/discuss | Compose | changed | M | 032, 037 | Confirm the posted message once and preserve the original idea link. | `server/ideabox-routes.js:275` |
-| IL1 | POST ideabox/ideas/:id/promote | Compose | changed | M | 034, 036 | Review with POST ideabox/ideas/:id/promote/preview and submit its digest. [Owner and source checks](readiness.md#idea-promotion-and-return). Reversible history remains open. | `server/ideabox-routes.js:235` |
+| IL1 | POST ideabox/ideas/:id/promote | Compose | changed | M | 034, 036, 113 | [Mobile and desktop](readiness.md#mobile-promotion) review with POST ideabox/ideas/:id/promote/preview and submit its digest. [Owner and source checks](readiness.md#idea-promotion-and-return). Reversible history remains open. | `server/ideabox-routes.js:235` |
 | IL2 | POST ideabox/ideas/:id/kill | Compose | changed | M | 034, 036 | Retain source, reason, resulting feature and reversible history. | `server/ideabox-routes.js:257` |
 | IL3 | POST ideabox/ideas/:id/resurrect | Compose | changed | M | 034 | Retain source, reason, resulting feature and reversible history. | `server/ideabox-routes.js:266` |
 | IC | capture and promotion receipt record | Compose | new | M | 032, 034, 038, 096, 111, 113 | Look up by destination and client request ID before submitting again. Link evidence and result. | `S:design/compose-ux/SPECIFICATIONS.md:66` |

@@ -91,6 +91,12 @@ December 20, 2026 · `codex/idea-archive` from `897ed9a1` · [procedure](enrollm
 
 Chrome exercised both filters, file and line details, repeated IDs and a current feature link on desktop and mobile. [Service checks](../../../test/idea-claims.test.js) cover an outdated source, a populated store, child ownership, duplicate or inaccessible archives and superseded work excluded from prerequisites. Keep flows 032, 034 and 038 open for durable capture and reviewed mappings.
 
+### Mobile promotion
+
+December 20, 2026 · On an isolated enrolled project, a 390 px Chrome session captured an idea. A second 1440 px browser context found it by workspace and ID. A preview for a feature owned by a child returned 409 identifying the owner. No promotion request followed.
+
+In a separate run, canceling a right swipe review returned to the list without promoting. After a priority change, confirming from detail returned 409. Reviewing again succeeded and the feature link opened the exact project and code with a link to the idea. Desktop capture, promotion and return also passed. The [gesture checks](../../../test/ui/mobile-ideabox.test.jsx) include a canceled drag and the extra click a swipe can produce. Paired devices, live provider writes and recovery after a lost promotion receipt remain open for 034 and 113.
+
 ### Capture recovery
 
 On December 20, [IE1 tests](../../../test/idea-capture.test.js) sent five concurrent requests to a disposable local project. They produced one idea and one creation event. A retry after editing returned the updated record. Changed input and a different workspace were refused. A separate run recovered one creation across orchestrator MCP, CLI and HTTP. The reviewer profile could not create an idea.

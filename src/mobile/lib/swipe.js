@@ -34,10 +34,21 @@ export function useSwipe(elementRef, options = {}) {
     let activeId = null;
     let active = false;
     let lastDx = 0;
+    let dragged = false;
+
+    // A browser can synthesize a click after pointerup. Consume that click
+    // only for the drag that produced it, leaving keyboard activation intact.
+    function onClick(ev) {
+      if (dragged && ev.detail !== 0) {
+        ev.preventDefault();
+        ev.stopPropagation();
+      }
+    }
 
     function onDown(ev) {
       // Primary pointer only
       if (ev.button !== undefined && ev.button !== 0) return;
+      dragged = false;
       activeId = ev.pointerId;
       startX = ev.clientX;
       startY = ev.clientY;
@@ -50,6 +61,7 @@ export function useSwipe(elementRef, options = {}) {
       if (!active || ev.pointerId !== activeId) return;
       const dx = ev.clientX - startX;
       const dy = ev.clientY - startY;
+      if (Math.max(Math.abs(dx), Math.abs(dy)) > 12) dragged = true;
       // If vertical drag dominates, abandon horizontal swipe
       if (axis === 'x' && Math.abs(dy) > Math.abs(dx) && Math.abs(dy) > 12) {
         active = false;
@@ -62,7 +74,7 @@ export function useSwipe(elementRef, options = {}) {
 
     function finish(ev) {
       if (!active || (ev && ev.pointerId !== activeId)) return;
-      const dx = lastDx;
+      const dx = ev.type === 'pointercancel' ? 0 : lastDx;
       active = false;
       try { el.releasePointerCapture(activeId); } catch { /* */ }
       activeId = null;
@@ -77,12 +89,14 @@ export function useSwipe(elementRef, options = {}) {
       cbRef.current.onDragEnd?.(dx, fired);
     }
 
+    el.addEventListener('click', onClick, true);
     el.addEventListener('pointerdown', onDown);
     el.addEventListener('pointermove', onMove);
     el.addEventListener('pointerup', finish);
     el.addEventListener('pointercancel', finish);
 
     return () => {
+      el.removeEventListener('click', onClick, true);
       el.removeEventListener('pointerdown', onDown);
       el.removeEventListener('pointermove', onMove);
       el.removeEventListener('pointerup', finish);

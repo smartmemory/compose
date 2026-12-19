@@ -4,6 +4,7 @@ import { render, screen, fireEvent, act, waitFor, within } from '@testing-librar
 import IdeasTab from '../../src/mobile/tabs/IdeasTab.jsx';
 
 const SAMPLE = {
+  roadmap: { workspace: 'test-mobile', portfolio: true },
   ideas: [
     { id: 'IDEA-1', num: 1, title: 'Fix the login flow', description: '', priority: 'P0', status: 'NEW', tags: ['auth'], cluster: 'Onboarding' },
     { id: 'IDEA-2', num: 2, title: 'Add dark mode', description: 'Toggle in settings', priority: 'P1', status: 'NEW', tags: [], cluster: null },
@@ -33,6 +34,13 @@ function defaultFetch(url, opts = {}) {
       status: 201,
       json: () => Promise.resolve(created),
     });
+  }
+  if (url === '/api/ideabox/ideas/IDEA-1/promote/preview' && opts.method === 'POST') {
+    const { featureCode } = JSON.parse(opts.body);
+    return Promise.resolve({ ok: true, status: 200, json: async () => ({
+      workspace: 'test-mobile', project: 'client', featureCode, action: 'create',
+      digest: 'reviewed-destination', title: SAMPLE.ideas[0].title,
+    }) });
   }
   if (/\/api\/ideabox\/ideas\/[^/]+\/promote$/.test(url) && opts.method === 'POST') {
     return Promise.resolve({
@@ -158,7 +166,26 @@ describe('<IdeasTab>', () => {
     });
   });
 
-  it('detail sheet promote button calls /promote endpoint', async () => {
+  it('a canceled drag takes no action and a swipe opens only the review', async () => {
+    await renderAndLoad();
+    const card = screen.getAllByTestId('idea-card')[0];
+    function drag(end, x) {
+      for (const [type, clientX] of [['pointerdown', 140], ['pointermove', x], [end, x]]) {
+        fireEvent(card, new MouseEvent(type, { bubbles: true, clientX }));
+      }
+    }
+    drag('pointercancel', 20);
+    expect(fetchCalls.filter(c => c.method !== 'GET')).toHaveLength(0);
+    expect(screen.getAllByTestId('idea-card')).toHaveLength(4);
+    drag('pointerup', 250);
+    fireEvent.click(card, { detail: 1 });
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(fetchCalls.filter(c => c.method !== 'GET')).toHaveLength(0);
+  });
+
+  it('detail promotion sends only the reviewed destination after explicit confirmation', async () => {
     await renderAndLoad();
     const cards = screen.getAllByTestId('idea-card');
     await act(async () => {
@@ -170,9 +197,20 @@ describe('<IdeasTab>', () => {
       fireEvent.click(screen.getByTestId('detail-promote'));
     });
 
+    const write = () => fetchCalls.filter(c => c.url.endsWith('/promote'));
+    expect(write()).toHaveLength(0);
+    fireEvent.change(screen.getByPlaceholderText('e.g. COMP-UI-5'), { target: { value: 'IDEA-1-FIX' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(await screen.findByText('test-mobile / client')).toBeTruthy();
+    expect(write()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(write()).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Add to backlog' }));
     await waitFor(() => {
       const promote = fetchCalls.find(c => c.url === '/api/ideabox/ideas/IDEA-1/promote' && c.method === 'POST');
       expect(promote).toBeTruthy();
+      expect(write()).toHaveLength(1);
+      expect(JSON.parse(promote.body)).toEqual({ featureCode: 'IDEA-1-FIX', digest: 'reviewed-destination' });
     });
   });
 
