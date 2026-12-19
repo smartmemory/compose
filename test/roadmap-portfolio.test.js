@@ -7,6 +7,7 @@ import { join, dirname } from 'node:path';
 import { membership, projectsForPath, buildReadiness } from '../lib/roadmap-portfolio.js';
 import { portfolioIndex } from '../lib/roadmap-model.js';
 import { previewImport, checkPreview } from '../lib/roadmap-import.js';
+import { exportRelationships } from '../lib/roadmap-reader/relationships.js';
 import { capture } from '../lib/roadmap-reader/snapshot.js';
 import { attachReader } from '../server/roadmap-reader.js';
 import { depsOf } from '../lib/initiative-paths.js';
@@ -211,4 +212,66 @@ test('a migration preview pins the source project, destination, resource members
   assert.throws(() => previewImport(ui, source, choices, { ...destination, sourceProject: 'other' }), /scope/);
   choices.get('ADD-1').links.push(dep('engine', 'BASE-1'));
   assert.throws(() => previewImport(ui, source, choices, destination), /Unverified/);
+});
+
+test('execution assignments are many-to-many and independent of roadmap order and identity', (t) => {
+  const { root, write } = workspace(t);
+  const assignments = [
+    { project: 'ui', code: 'SHIP-1', workstream: 'delivery', lane: 'shared', work: 'JOB-1' },
+    { project: 'engine', code: 'BASE-1', workstream: 'delivery', lane: 'shared', work: 'JOB-1' },
+    { project: 'ui', code: 'SHIP-1', workstream: 'quality', lane: 'review', work: 'JOB-2' },
+  ];
+  const execution = {
+    workstreams: [{ id: 'delivery' }, { id: 'quality' }],
+    lanes: [{ id: 'shared' }, { id: 'review' }],
+    assignments,
+  };
+  const manifest = { ...config, execution };
+  const index = portfolioIndex('sample', manifest, plans());
+  assert.equal(index.execution.forItem('ui:SHIP-1').length, 2);
+  assert.equal(index.execution.forItem('api:BASE-1').length, 0);
+  for (const group of [
+    index.execution.forLane('shared'),
+    index.execution.forWork('JOB-1'),
+    index.execution.forStream('delivery'),
+  ])
+    assert.deepEqual(
+      group.map((a) => a.project),
+      ['ui', 'engine'],
+    );
+  write('.compose/roadmap-portfolio.json', manifest);
+  const before = capture(root).data;
+  assert.deepEqual(before.execution, execution);
+  assert.deepEqual(exportRelationships(before).execution, execution);
+  assignments[0].lane = 'review';
+  write('.compose/roadmap-portfolio.json', manifest);
+  const after = capture(root).data;
+  assert.notEqual(before.revision, after.revision);
+  assert.deepEqual(before.features, after.features);
+  for (const invalid of [
+    { lane: 'unknown' },
+    { project: 'api' },
+    { workstream: 'unknown' },
+    { code: 'BASE-1a', project: 'engine' },
+  ]) {
+    const bad = structuredClone(manifest);
+    Object.assign(bad.execution.assignments[0], invalid);
+    assert.throws(() => portfolioIndex('sample', bad, plans()));
+  }
+});
+
+test('inventory preserves same-code homes and reports broken resources independently', async (t) => {
+  const { inventory } = await import('../lib/roadmap-inventory.js');
+  const { root } = workspace(t);
+  const data = inventory(root, config);
+  assert.deepEqual(data.faults, []);
+  assert.deepEqual(data.collisions, [{ code: 'BASE-1', projects: ['api', 'engine'] }]);
+  assert.equal(data.projects.find((p) => p.project === 'ui').resources[0].git, true);
+  rmSync(join(root, 'app/shared/readme.md'));
+  const partial = inventory(root, config);
+  assert.equal(partial.faults[0].project, 'ui');
+  assert.deepEqual(
+    partial.projects.map((p) => p.records),
+    data.projects.map((p) => p.records),
+  );
 });

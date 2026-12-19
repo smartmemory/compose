@@ -16,6 +16,24 @@ For a workspace with canonical records, put the [membership manifest](../../../c
 - The [reader](../../../lib/roadmap-reader/portfolio.js) checks containment, file types and record identities. Use existing paths without symlinks. A missing directory or invalid binding fails the read. IDs for projects must be unique across the workspace, including case variants. A project can keep its ID while moving between products.
 - Adding this manifest selects the canonical portfolio **in place of** the narrative adapter for the roadmap reader. Rehearse on a copy before activation. Removing it restores the prior read path. Existing workspaces without it continue unchanged. No background conversion runs.
 
+### Workstreams and lanes
+
+The optional workspace-level `execution` object registers `workstreams` and `lanes` by stable ID and optional name. Its `assignments` are explicit joins. A routing edit can change who handles work while leaving the item, its parent, and its prerequisites in place. Reuse a work ID across multiple links to represent one contribution to multiple items. Missing assignments mean unknown routing. They do not report idle seats.
+
+```json
+{
+  "workstreams": [{"id":"release"}],
+  "lanes": [{"id":"engineering"}, {"id":"review"}],
+  "assignments": [
+    {"project":"compose","code":"EDIT-1","workstream":"release","lane":"engineering","work":"JOB-1"},
+    {"project":"stratum","code":"API-1","workstream":"release","lane":"engineering","work":"JOB-1"},
+    {"project":"compose","code":"EDIT-1","workstream":"release","lane":"review","work":"JOB-2"}
+  ]
+}
+```
+
+The [assignment index](../../../lib/roadmap-execution.js) validates qualified references, supports multiple lanes per item and never infers project membership from queue routing. The older Projects launcher keeps its routing preferences. To inventory a source tree before activation, run `node scripts/roadmap-inventory.mjs WORKSPACE MANIFEST` and redirect stdout to a private file. The [inventory](../../../lib/roadmap-inventory.js) reports relative paths, source revisions, duplicate codes across project scopes, missing records and resource faults without changing the tree. Faults produce a nonzero exit.
+
 ### Read dependencies
 
 **A → B means A depends on B.** An arrow points at the prerequisite. A build would do B first. The graph, link list and traced paths use that convention. The JSON export keeps its existing build-order pairs (`from` prerequisite, `to` dependent) and declares `edgeDirection`. The grouping map counts hard links between projects. Product use and optional advice never inflate those counts.

@@ -8,12 +8,37 @@
   "required": ["version", "products"],
   "properties": {
     "version": { "const": 1 },
+    "execution": { "$ref": "#/definitions/execution" },
     "products": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/product" } }
   },
   "definitions": {
     "id": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$" },
     "name": { "type": "string", "pattern": "\\S" },
     "path": { "type": "string", "minLength": 1, "maxLength": 1024 },
+    "execution": {
+      "type": "object", "additionalProperties": false,
+      "properties": {
+        "workstreams": { "$ref": "#/definitions/routes" },
+        "lanes": { "$ref": "#/definitions/routes" },
+        "assignments": { "type": "array", "uniqueItems": true, "items": {
+          "type": "object", "additionalProperties": false, "required": ["project", "code"],
+          "anyOf": [{"required": ["workstream"]}, {"required": ["lane"]}, {"required": ["work"]}],
+          "properties": {
+            "project": { "$ref": "#/definitions/id" },
+            "code": { "$ref": "#/definitions/id" },
+            "workstream": { "$ref": "#/definitions/id" },
+            "lane": { "$ref": "#/definitions/id" },
+            "work": { "$ref": "#/definitions/id" }
+          }
+        } }
+      }
+    },
+    "routes": {
+      "type": "array", "items": {
+        "type": "object", "additionalProperties": false, "required": ["id"],
+        "properties": { "id": { "$ref": "#/definitions/id" }, "name": { "$ref": "#/definitions/name" } }
+      }
+    },
     "product": {
       "type": "object", "additionalProperties": false, "required": ["id", "root"],
       "properties": {

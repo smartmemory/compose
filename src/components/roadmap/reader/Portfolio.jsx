@@ -78,3 +78,22 @@ export function Conditions({ row, open }) {
     </>
   );
 }
+
+// These are declared assignments. The activity view supplies live attempt evidence separately.
+export function Assignments({ execution, row }) {
+  const links = execution?.assignments?.filter((a) => a.project === row.project && a.code === row.code);
+  if (!links?.length) return null;
+  const name = (list, id) => list?.find((r) => r.id === id)?.name ?? id;
+  return (
+    <section className="rr-inset" aria-label="Work assignments">
+      <strong>Work assignments</strong>
+      {links.map(({ workstream, lane, work }) => (
+        <p key={JSON.stringify([workstream, lane, work])}>
+          {work && <b>{work}</b>}
+          {workstream && <small>Workstream · {name(execution.workstreams, workstream)}</small>}
+          {lane && <small>Lane · {name(execution.lanes, lane)}</small>}
+        </p>
+      ))}
+    </section>
+  );
+}
