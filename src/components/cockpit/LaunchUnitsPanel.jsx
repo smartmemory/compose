@@ -102,9 +102,10 @@ function ResultView({ entry, result, onBack, onClose }) {
   if (result.ok) {
     return (
       <div className="space-y-1.5" data-testid="launch-result-ok">
-        <div className="text-[11px] text-foreground">Started <span className="font-mono">{result.job.label}</span></div>
+        <div className="text-[11px] text-foreground">Launcher accepted <span className="font-mono">{result.job.label}</span></div>
         <div className="text-[10px] text-muted-foreground">{[result.job.session && `session ${result.job.session}`, result.job.account && `on ${result.job.account}`].filter(Boolean).join(' · ')}</div>
-        <button type="button" className={BTN} onClick={() => setLive(!live)} aria-expanded={live} data-testid="launch-live-toggle">{live ? 'Hide' : 'Show'} its live state</button>
+        <p className="text-[11px] text-muted-foreground">The exact execution attempt is still unverified. The unit record can include other attempts.</p>
+        <button type="button" className={BTN} onClick={() => setLive(!live)} aria-expanded={live} data-testid="launch-live-toggle">{live ? 'Hide' : 'Show'} unit record</button>
         {live ? <div className="max-h-64 overflow-y-auto"><UnitRecord id={entry.id} /></div> : null}
         <div className="flex justify-end"><button type="button" className={BTN} onClick={onClose} data-testid="launch-close">Close</button></div>
       </div>

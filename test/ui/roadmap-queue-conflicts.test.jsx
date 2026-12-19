@@ -24,3 +24,16 @@ it('prioritizes duplicate starts and allows inspection of historical lane eviden
   expect(screen.getByText('ops · landed · PLAN-3')).toBeTruthy();
   expect(screen.queryByRole('button')).toBeNull();
 });
+
+it('distinguishes acceptance from unverified nearby work', async () => {
+  const { Receipt } = await import('../../src/components/roadmap/reader/LaunchControl.jsx');
+  const at = '2026-12-19T14:00:00Z';
+  render(
+    <Receipt
+      receipt={{ at, state: 'accepted', job: 'first', request: 'r1', unit: 'ONE', feature: 'A' }}
+      attempts={[{ at, unit: 'ONE', feature: 'A', job: 'second', state: 'running' }]}
+    />,
+  );
+  expect(screen.getByText(/still unverified/)).toBeTruthy();
+  expect(screen.queryByText(/second/)).toBeNull();
+});

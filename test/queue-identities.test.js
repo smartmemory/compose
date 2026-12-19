@@ -110,3 +110,35 @@ test('a mapped identity and its embedded ID must agree before starting work', as
   write('two', { A: { state: 'ready' } });
   assert.equal((await read()).sources.readable, false);
 });
+
+test('Process and the unit index retain the same original and supplemental evidence', async (t) => {
+  const { readStamps } = await import('../server/process-routes.js');
+  const { buildUnitIndex } = await import('../lib/unit-index.js');
+  const { queuesDir, write } = setup(t);
+  const original = write('one', { A: { state: 'landed' } });
+  const path = join(queuesDir, 'new.json');
+  const sources = {
+    queuesDir,
+    extra: [
+      ['one', path],
+      ['one', original],
+    ],
+  };
+  for (const [raw, expected] of [
+    ['{"units":{"A":{"state":"ready"}}}', 2],
+    ['{"units":{}}', 1],
+    ['{', 1],
+  ]) {
+    writeFileSync(path, raw);
+    const { units, coverage } = await buildUnitIndex({ ...sources, warn: () => {} });
+    const { lanes } = await readStamps(sources);
+    assert.equal(lanes.one.value.rows, expected);
+    assert.equal(units.length, expected);
+    assert.equal(units[0].state, 'landed');
+    for (const w of [lanes.one.warnings, coverage.one.warnings]) {
+      assert.match(w.join(' '), /Multiple sources/);
+      assert.ok(!w.join(' ').includes(queuesDir));
+      if (raw === '{') assert.match(w.join(' '), /not JSON/);
+    }
+  }
+});

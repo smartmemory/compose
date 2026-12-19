@@ -32,7 +32,8 @@ import { homedir } from 'node:os';
 import express from 'express';
 import { createSourceCache } from './fleet-routes.js';
 import { DEFAULT_OPS_STATUS_DIR, NAME_RE, resolveOpsStatusDir } from './ops-status-routes.js';
-import { freshness, laneRows, laneTimeSplit, parseKpiHistory } from '../lib/process-metrics.js';
+import { queueSources, laneEvidence } from '../lib/queue-sources.js';
+import { freshness, laneTimeSplit, parseKpiHistory } from '../lib/process-metrics.js';
 import { PublishRefused, buildPointer, detectSourceCheckout } from '../lib/process-publish.js';
 import { COMPOSE_HOME, getTargetRoot } from './project-root.js';
 import { localCaller } from './wiki-routes.js';
@@ -133,21 +134,17 @@ export async function readBuilderOutput(dir, { now = Date.now() } = {}) {
 export async function readStamps({ queuesDir, extra }, note = () => {}) {
   let names;
   try { names = (await readdir(queuesDir)).filter((n) => n.endsWith('-units.json')).sort(); } catch { throw new Error('queues dir not found'); }
-  const files = names.map((n) => [n.slice(0, -'-units.json'.length), join(queuesDir, n)]);
-  for (const [lane, path] of extra) { const i = files.findIndex(([l]) => l === lane); if (i >= 0) files.splice(i, 1); files.push([lane, path]); }
+  const groups = await laneEvidence(queueSources(queuesDir, names, extra));
   const lanes = {};
-  for (const [lane, path] of files) {
-    let doc;
-    try { doc = JSON.parse(await readFile(path, 'utf8')); } catch (e) {
-      const error = e?.code === 'ENOENT' ? `${lane}: stamp file not found` : `${lane}: not JSON`;
-      lanes[lane] = { value: null, error, warnings: [], timeSplit: null };
+  for (const [lane, { rows, skipped, error, warnings: sourceWarnings }] of groups) {
+    if (error) {
+      lanes[lane] = { value: null, error, warnings: sourceWarnings, timeSplit: null };
       note(lane, 0, error);
       continue;
     }
-    const { rows, skipped, error } = laneRows(doc);
-    if (error) { lanes[lane] = { value: null, error: `${lane}: ${error}`, warnings: [], timeSplit: null }; note(lane, 0, `${lane}: ${error}`); continue; }
     const split = laneTimeSplit(rows);
     const warnings = skipped ? [`${skipped} rows skipped (not an object)`] : [];
+    warnings.push(...sourceWarnings);
     lanes[lane] = { value: { rows: rows.length }, error: null, warnings, timeSplit: split };
     note(lane, skipped + split.byRule['U-e'], null, { skipped, rejected: split.byRule['U-e'] });
   }

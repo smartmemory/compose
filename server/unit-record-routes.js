@@ -9,11 +9,12 @@
  */
 import { lstat, open, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { basename, dirname, join, sep, resolve } from 'node:path';
+import { dirname, join, sep } from 'node:path';
 import YAML from 'yaml';
 import { createSourceCache } from './fleet-routes.js';
 import { resolveProcessSources } from './process-routes.js';
 import { ledgerPath } from './decisions-routes.js';
+import {queueSources} from '../lib/queue-sources.js';
 import { queueIdentities } from '../lib/queue-identities.js';
 import { laneRows } from '../lib/process-metrics.js';
 import { parseLedger } from '../lib/decisions-ledger.js';
@@ -31,12 +32,7 @@ const why = (e) => (e?.code === 'ENOENT' ? 'not found' : `unreadable (${String(e
 /** Every lane's raw stamp rows -> `Map(id -> {row, lane})` with duplicate identities excluded across lanes. */
 export async function readStampRows({ queuesDir, extra = [] }) {
   const names = (await readdir(queuesDir)).filter((n) => n.endsWith('-units.json')).sort();
-  // Supplemental lanes cannot shadow a default lane, even when they contain no rows.
-  const files = names.map(n => [n.slice(0, -'-units.json'.length), join(queuesDir,n), 'queues/' + n]);
-  for (const [index,[lane,path]] of extra.entries()) {
-    if (!files.some(([l,p])=>l===lane && resolve(p)===resolve(path)))
-      files.push([lane,path,'extra ' + (index+1) + '/' + basename(path)]);
-  }
+  const files = queueSources(queuesDir, names, extra);
   const identities = queueIdentities();
   const faults = [];
   for (const [lane, path, source] of files) {

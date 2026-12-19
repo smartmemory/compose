@@ -298,3 +298,34 @@ test('bulk edits and undo each checkpoint one receipt and all changed files, inc
   assert.equal(git(restored, 'status', '--porcelain'), '');
   assert.throws(() => roadmapService(restored, 'preview', { ...undo, request: 'again' }), /changed/);
 });
+
+test('restored accepted and pending launches stay held, refused records allow new approval and restore resumes safely', async (t) => {
+  const { launchReceipts, claimStart, finishStart } = await import('../lib/roadmap-launch-receipts.js');
+  const { root, clone } = fixture(t);
+  const create = (unit, request = unit) => ({
+    unit,
+    workspace: 'sample',
+    request,
+    digest: 'preview',
+    feature: 'app:' + unit,
+    lane: 'lane-' + unit,
+  });
+  for (const id of ['PENDING', 'REFUSED', 'ACCEPTED']) claimStart(root, create(id));
+  finishStart(root, 'REFUSED', { state: 'refused', reason: 'hold' });
+  finishStart(root, 'ACCEPTED', { state: 'accepted', job: 'job', session: 'lane-ACCEPTED' });
+  const bin = join(root, '..', 'private-launches');
+  const { checksum } = durability(root, 'backup', bin);
+  const dest = clone();
+  const marker = join(dest, '.compose/data/roadmap-starts/restore.pending');
+  mkdirSync(join(dest, '.compose/data/roadmap-starts'), { recursive: true });
+  writeFileSync(marker, checksum);
+  assert.throws(() => claimStart(dest, create('NEW')), /restore/);
+  const result = durability(dest, 'restore', bin);
+  assert.equal(result.launchClaims, 3);
+  assert.equal(existsSync(marker), false);
+  assert.deepEqual(launchReceipts(dest), launchReceipts(root));
+  assert.equal(durability(dest, 'restore', bin).restored, 0);
+  for (const unit of ['PENDING', 'ACCEPTED'])
+    assert.throws(() => claimStart(dest, create(unit, 'second-' + unit)), /previous/);
+  assert.equal(claimStart(dest, create('REFUSED', 'retry')), null);
+});
