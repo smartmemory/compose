@@ -1,5 +1,5 @@
 // Navigation belongs to the existing roadmap address. Back also restores the triggering control.
-import { useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { wsFetch } from '../../../lib/wsFetch.js';
 
 const keys = [
@@ -30,11 +30,27 @@ function readState(workspace) {
   return Object.fromEntries(keys.map((k) => [k, p.get('rm_' + k) || '']));
 }
 
-export function useRoute(workspace, root) {
-  const [route, setRoute] = useState(() => readState(workspace));
+export function useRoute(workspace, root, entry) {
+  const loadRoute = () => {
+    const route = readState(workspace);
+    if (entry === 'graph' && !route.scale) route.scale = 'features';
+    return route;
+  };
+  const [route, setRoute] = useState(loadRoute);
+  const initial = React.useRef(entry);
+  useEffect(() => {
+    if (initial.current === entry) return;
+    initial.current = entry;
+    setRoute((previous) => ({
+      ...previous,
+      tab: 'network',
+      scale: entry === 'graph' ? 'features' : 'overview',
+      cluster: entry === 'graph' ? previous.cluster : '',
+    }));
+  }, [entry]);
   useEffect(() => {
     const restore = () => {
-      setRoute(readState(workspace));
+      setRoute(loadRoute());
       const place = history.state?.reader;
       requestAnimationFrame(() => {
         if (!root.current || !place) return;
@@ -47,7 +63,7 @@ export function useRoute(workspace, root) {
     };
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
-  }, [workspace, root]);
+  }, [workspace, root, entry]);
 
   function go(changes, replace = false) {
     const url = new URL(location.href);

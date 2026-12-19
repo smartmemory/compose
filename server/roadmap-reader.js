@@ -1,5 +1,6 @@
 // Local, workspace-bound reads only. The client must present its original cut for follow-up reads.
 import { Worker } from 'node:worker_threads';
+import { projectRoadmap, exportRelationships } from '../lib/roadmap-reader/relationships.js';
 import { documentAt } from '../lib/roadmap-reader/snapshot.js';
 
 function run(workerData) {
@@ -18,7 +19,7 @@ export function attachReader(app) {
   const cuts = new Map(),
     loading = new Map();
   const route = '/api/roadmap/reader';
-  app.get([route, route + '/history', route + '/file'], async (req, res) => {
+  app.get([route, route + '/history', route + '/file', route + '/export'], async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     const { id, root } = req.workspace ?? {};
     if (!root || !id || req.get('X-Compose-Workspace-Id') !== id) return res.sendStatus(409);
@@ -29,7 +30,9 @@ export function attachReader(app) {
         if (!loading.has(root))
           loading.set(
             root,
-            run({ root }).finally(() => loading.delete(root)),
+            run({ root })
+              .then((snapshot) => ({ ...snapshot, data: projectRoadmap(snapshot.data) }))
+              .finally(() => loading.delete(root)),
           );
         const snapshot = await loading.get(root);
         cuts.set(snapshot.data.cut, { root, id, snapshot });
@@ -39,6 +42,10 @@ export function attachReader(app) {
       const entry = cuts.get(req.query.cut);
       if (!entry || entry.root !== root || entry.id !== id) return expired();
       const { snapshot } = entry;
+      if (req.path === route + '/export') {
+        res.attachment('roadmap-relationships.json');
+        return res.json(exportRelationships(snapshot.data));
+      }
       if (req.path === route + '/history') {
         // Only continue from a baseline this cut already returned. Client input never selects a Git ref.
         const { before } = req.query;

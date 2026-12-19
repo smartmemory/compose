@@ -1,6 +1,6 @@
 // The project overview, group subgraphs and individual paths use the same snapshot and direction.
 import React, { useMemo } from 'react';
-import { Layers, Network, Search, ChevronRight, ArrowLeft } from 'lucide-react';
+import { Search, ChevronRight, ArrowLeft } from 'lucide-react';
 import { network, subgraph, layout } from './network.js';
 import { match } from './model.js';
 import { NetworkCanvas } from './NetworkCanvas.jsx';
@@ -33,27 +33,31 @@ export function ProjectMap(ctx) {
     go({ item: id, find: '', target: id, source: '', dest: '' });
     requestAnimationFrame(() => document.querySelector('.net .rr-inspect')?.focus());
   };
+  const reviewRef = React.useRef(null);
+  function showReview() {
+    reviewRef.current.open = true;
+    reviewRef.current.querySelector('summary').focus();
+    reviewRef.current.scrollIntoView({ block: 'nearest' });
+  }
+  function inspectMatch(f) {
+    go({ ...reset, scale: 'features', cluster: f.parent, item: f.id, target: f.id });
+    requestAnimationFrame(() => document.querySelector('.net .rr-inspect')?.focus());
+  }
   const openPair = (edge) => {
     go({ source: edge.from, dest: edge.to, find: '' });
     requestAnimationFrame(() => document.querySelector('.net-pair')?.focus());
   };
   const results = route.find?.trim() ? [...index.byId.values()].filter((f) => match(f, route.find)) : null;
   const matches = results && new Set(results.map((f) => (groups ? f.parent : f.id)));
-  const heading = group?.title || (groups ? 'Program dependencies' : 'All feature dependencies');
+  const heading = group?.title || (groups ? 'Program dependencies' : 'All dependencies');
   const cycles = plot.nodes.filter((n) => n.cycle);
-  const conflicts = scope.nodes.filter((f) => f.alternative || f.graphDifference || f.ambiguous);
+  const conflicts = [...index.byId.values()].filter(
+    (f) => (!group || f.parent === group.id) && (f.review?.length || f.ambiguous),
+  );
   return (
     <div className="net">
       <div className="rr-line rr-between net-switch">
         <div className="rr-line">
-          <button aria-pressed={groups} onClick={() => go(reset)}>
-            <Layers />
-            Groups
-          </button>
-          <button aria-pressed={!groups && !group} onClick={() => drill('')}>
-            <Network />
-            All features
-          </button>
           <select aria-label="Explore group" value={group?.id || ''} onChange={(e) => drill(e.target.value)}>
             <option value="">Explore a group…</option>
             {[...map.groups.values()].map((b) => (
@@ -67,8 +71,8 @@ export function ProjectMap(ctx) {
           <Search />
           <input
             type="search"
-            placeholder="Find a feature on the map"
-            aria-label="Find a feature on the map"
+            placeholder="Find an item on the map"
+            aria-label="Find an item on the map"
             value={route.find || ''}
             onChange={(e) => go({ find: e.target.value }, true)}
           />
@@ -89,13 +93,7 @@ export function ProjectMap(ctx) {
             </button>
           )}
           {results.slice(0, 15).map((f) => (
-            <button
-              key={f.id}
-              onClick={() => {
-                go({ ...reset, scale: 'features', cluster: f.parent, item: f.id, target: f.id });
-                requestAnimationFrame(() => document.querySelector('.net .rr-inspect')?.focus());
-              }}
-            >
+            <button key={f.id} onClick={() => inspectMatch(f)}>
               <b>{f.id}</b>
               {f.title}
             </button>
@@ -105,12 +103,12 @@ export function ProjectMap(ctx) {
       <div className="rr-line net-summary">
         <span>
           <b>{(scope.linked.size + scope.isolated.length - scope.external).toLocaleString()}</b>{' '}
-          {group?.id === '@archive' ? 'archived prerequisites' : 'features'}
+          {group?.id === '@archive' ? 'archived prerequisites' : 'items'}
           {!group && !!data.references?.length && ' including ' + data.references.length + ' archived prerequisites'}
         </span>
         {group && (
           <span>
-            <b>{scope.external}</b> neighboring features
+            <b>{scope.external}</b> neighboring items
           </span>
         )}
         <span>
@@ -125,6 +123,7 @@ export function ProjectMap(ctx) {
           </span>
         )}
         <span className="rr-warn">{scope.missing.length} unresolved</span>
+        {!!conflicts.length && <button onClick={showReview}>Review links for {conflicts.length} records</button>}
       </div>
       {groups && data.graph && (
         <details className="rr-key">
@@ -135,8 +134,8 @@ export function ProjectMap(ctx) {
           ) : (
             <>
               <p>
-                {data.graph.added} links from {data.graph.source}. {data.graph.ignored} unreadable rows.{' '}
-                {data.graph.unmatched.length} pairs outside open scope.
+                {data.graph.added} candidates from {data.graph.source} excluded from paths. {data.graph.ignored}{' '}
+                unreadable rows. {data.graph.unmatched.length} pairs outside open scope.
               </p>
               {data.graph.unmatched.map(({ from, to }, i) => (
                 <div key={i}>
@@ -154,7 +153,7 @@ export function ProjectMap(ctx) {
         </p>
       )}
       {group && (
-        <button onClick={() => go(reset)}>
+        <button onClick={() => go({ ...reset, scale: 'overview' })}>
           <ArrowLeft />
           Whole program
         </button>
@@ -175,7 +174,7 @@ export function ProjectMap(ctx) {
             {groups ? (
               <span>Select a group to explore it or a line to see its links.</span>
             ) : (
-              <span>Select a feature to inspect it. Drag to pan.</span>
+              <span>Select an item to inspect it. Drag to pan.</span>
             )}
             {group && scope.external > 0 && <span>Dashed border · Other group</span>}
             <span className="net-key">
@@ -194,12 +193,12 @@ export function ProjectMap(ctx) {
           </div>
         )}
       </div>
-      {!groups && !!conflicts.length && (
-        <details className="rr-panel rr-pad">
-          <summary>{conflicts.length} linked features with conflicting or duplicate records</summary>
-          <p>Select a feature to inspect its source. Conflicting links do not yield a path estimate.</p>
+      {!!conflicts.length && (
+        <details ref={reviewRef} className="rr-panel rr-pad">
+          <summary>{conflicts.length} records needing link review</summary>
+          <p>Select an item to inspect its source. Conflicting links do not yield a path estimate.</p>
           {conflicts.map((f) => (
-            <button key={f.id} onClick={() => choose(f.id)}>
+            <button key={f.id} onClick={() => inspectMatch(f)}>
               {f.id}
             </button>
           ))}
@@ -295,7 +294,7 @@ function FeatureLinks({ scope, choose, cycles }) {
         ))}
       </details>
       <details className="rr-panel rr-pad">
-        <summary>{scope.isolated.length} features without mapped links</summary>
+        <summary>{scope.isolated.length} items without mapped links</summary>
         <Unlinked key={scope.isolated[0]?.id} {...{ scope, choose }} />
       </details>
     </>

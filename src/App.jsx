@@ -350,10 +350,9 @@ function CockpitView({
       );
     // COMP-ROADMAP-SCREEN-MAP-FINISH-1: the roadmap records map; the tracker List above is unchanged.
     case 'roadmap-map':
-      return <RoadmapRoom />;
-    case 'graph':
-      if (projectFocus?.project) return <ProjectGraphView project={projectFocus.project} lane={projectFocus.lane} model={projectModel} onSelectItem={onProjectItemSelect} />;
-      return (
+    case 'graph': {
+      if (activeView === 'graph' && projectFocus?.project) return <ProjectGraphView project={projectFocus.project} lane={projectFocus.lane} model={projectModel} onSelectItem={onProjectItemSelect} />;
+      const tools = (
         <GraphView
           items={items}
           connections={connections}
@@ -375,6 +374,10 @@ function CockpitView({
           focusActive={!!filterCode}
         />
       );
+      // Keep explicit workspace feature focus and project-specific deep links intact.
+      if (activeView === 'graph' && filterCode) return tools;
+      return <RoadmapRoom entry={activeView} graphTools={tools} />;
+    }
     case 'pipeline':
       return (
         <PipelineView

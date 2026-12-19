@@ -1,3 +1,4 @@
+import { ExportRelationships } from './LinkReview.jsx';
 import { ProjectMap } from './ProjectMap.jsx';
 import { inspect } from './navigation.js';
 // COMP-ROOM-ROADMAP · one scoped plan, its dependency paths, evidence and recorded changes.
@@ -10,7 +11,7 @@ import { Paths, Target } from './Paths.jsx';
 import { Changes } from './Changes.jsx';
 import './reader.css';
 
-export default function RoadmapReader({ workspace, classic }) {
+export default function RoadmapReader({ workspace, classic, entry }) {
   const [reload, setReload] = useState(0);
   const { data, error } = useRead(workspace, '?load=' + reload);
   const refresh = () => setReload((n) => n + 1);
@@ -23,21 +24,27 @@ export default function RoadmapReader({ workspace, classic }) {
         </div>
       </section>
     );
-  return <Reader key={data.cut} {...{ workspace, data, refresh, classic }} />;
+  return <Reader key={data.cut} {...{ workspace, data, refresh, classic, entry }} />;
 }
 
 const tabs = [
-  ['network', Network, 'Dependency map'],
+  ['overview', Compass, 'Overview'],
+  ['dependencies', Network, 'Dependencies'],
   ['map', Layers, 'Program'],
   ['list', List, 'Records'],
   ['history', History, 'History'],
 ];
 
-function Reader({ workspace, data, refresh, classic }) {
+function Reader({ workspace, data, refresh, classic, entry }) {
   const root = useRef(null);
-  const [route, go] = useRoute(workspace, root);
+  const [address, go] = useRoute(workspace, root, entry);
   const index = useMemo(() => catalog([...data.features, ...(data.references ?? [])]), [data]);
-  const tab = route.tab === 'graph' ? 'graph' : tabs.find(([id]) => id === route.tab)?.[0] || 'network';
+  const route = { ...address };
+  for (const key of ['item', 'target', 'feature'])
+    if (address[key]) route[key] = index.resolve(address[key])?.id ?? address[key];
+  const tab = ['graph', 'map', 'list', 'history'].includes(route.tab) ? route.tab : 'network';
+  const mode = route.scale === 'features' || route.cluster ? 'dependencies' : 'overview';
+  const activeTab = tab === 'network' || tab === 'graph' ? mode : tab;
   const rows = useMemo(
     () =>
       data.features.filter(
@@ -75,9 +82,16 @@ function Reader({ workspace, data, refresh, classic }) {
   }, [base, older, before, continuation.error]);
   const ctx = { workspace, data, route, go, index, rows, tab, target, graph, selected, report };
   function navigate(id) {
+    if (id === 'overview' || id === 'dependencies')
+      return go({
+        tab: 'network',
+        scale: id === 'overview' ? 'overview' : 'features',
+        cluster: '',
+        source: '',
+        dest: '',
+        target: '',
+      });
     if (id === tab) return;
-    if (id === 'network')
-      return go({ tab: id, scale: '', cluster: '', item: '', target: '', source: '', dest: '', find: '' });
     const item = route.item;
     const at = rows.findIndex((f) => f.id === item);
     go({
@@ -98,6 +112,7 @@ function Reader({ workspace, data, refresh, classic }) {
           <code title={data.revision}>{data.revision.slice(0, 9)}</code>
         </span>
         <div className="rr-line">
+          <ExportRelationships workspace={workspace} data={data} />
           {classic}
           <button onClick={refresh}>
             <RefreshCw />
@@ -108,13 +123,18 @@ function Reader({ workspace, data, refresh, classic }) {
 
       <nav className="rr-line rr-tabs" aria-label="Plan views">
         {tabs.map(([id, Icon, title]) => (
-          <button key={id} data-rm={id} aria-current={id === tab ? 'page' : undefined} onClick={() => navigate(id)}>
+          <button
+            key={id}
+            data-rm={id}
+            aria-current={id === activeTab ? 'page' : undefined}
+            onClick={() => navigate(id)}
+          >
             <Icon />
             {title}
           </button>
         ))}
       </nav>
-      {tab === 'graph' && <button onClick={() => navigate('network')}>‹ Full dependency map</button>}
+      {tab === 'graph' && <button onClick={() => navigate('dependencies')}>‹ Full dependency map</button>}
       {tab === 'graph' && target && <Target {...ctx} />}
       {route.item && !index.byId.has(route.item) && (
         <p role="alert">Feature {route.item} is unavailable in this snapshot.</p>
@@ -137,7 +157,7 @@ function Plan(ctx) {
       {!showGraph && <Filters {...ctx} />}
       {!showGraph && !showGroups && selected && !rows.includes(selected) && (
         <p className="rr-key">
-          Selected feature {selected.id} is outside the current filters.{' '}
+          Selected item {selected.id} is outside the current filters.{' '}
           <button onClick={() => go({ q: selected.id, group: '', status: '', page: '' })}>Show in records</button>
         </p>
       )}
@@ -147,7 +167,7 @@ function Plan(ctx) {
             target ? (
               <Paths {...ctx} />
             ) : (
-              <p className="rr-pad">Choose a feature in Records to see its path.</p>
+              <p className="rr-pad">Choose an item in Records to see its path.</p>
             )
           ) : showGroups ? (
             <Groups {...ctx} />
@@ -175,7 +195,7 @@ function Filters({ data, route, go, rows }) {
         <input
           type="search"
           aria-label="Search roadmap"
-          placeholder="Find a feature by ID or title"
+          placeholder="Find an item by ID or title"
           value={route.q || ''}
           onChange={(e) => filter({ q: e.target.value })}
         />
@@ -193,7 +213,7 @@ function Filters({ data, route, go, rows }) {
         ))}
       </select>
       <select
-        aria-label="Feature status"
+        aria-label="Item status"
         value={route.status || ''}
         onChange={(e) => filter({ status: e.target.value })}
       >
@@ -205,7 +225,7 @@ function Filters({ data, route, go, rows }) {
         ))}
       </select>
       <span role="status">
-        {rows.length.toLocaleString()} of {data.features.length.toLocaleString()} features
+        {rows.length.toLocaleString()} of {data.features.length.toLocaleString()} items
       </span>
       {(route.group || route.q || route.status) && (
         <button onClick={() => filter({ group: '', status: '', q: '' })}>Clear</button>
@@ -222,7 +242,7 @@ function Groups({ data, go }) {
         <span>{data.blocks.length} groups</span>
       </div>
       <div className="rr-line rr-key">
-        <span>Features by status · In progress includes partial</span>
+        <span>Items by status · In progress includes partial</span>
         {['COMPLETE', 'IN_PROGRESS', 'BLOCKED', 'OTHER'].map((s) => (
           <Status key={s} value={s} />
         ))}
@@ -270,7 +290,7 @@ function Records({ rows, route, go, selected, data }) {
           {block.title}
         </div>
       )}
-      {!rows.length && <p className="rr-pad">No matching features. Try clearing the filters.</p>}
+      {!rows.length && <p className="rr-pad">No matching items. Try clearing the filters.</p>}
       {rows.slice(page * 40, page * 40 + 40).map((row) => (
         <button
           className="rr-record"
@@ -306,17 +326,20 @@ function Records({ rows, route, go, selected, data }) {
 }
 
 function Coverage({ data, index, go }) {
-  const conflicts = data.features.filter((f) => f.alternative || f.graphDifference || f.ambiguous);
+  const taskCount = data.features[0]?.itemLevel
+    ? data.features.filter((row) => row.itemLevel === 'task').length
+    : data.tasks.length;
+  const conflicts = data.features.filter((f) => f.review?.length || f.ambiguous);
   const unplaced = data.features.filter((f) => f.placed_by === 'unplaced' || f.parent === 'Unplaced');
   return (
     <aside className="rr-panel rr-pad rr-side">
       <h2>Snapshot coverage</h2>
-      <strong className="rr-total">{data.features.length.toLocaleString()}</strong> features
+      <strong className="rr-total">{data.features.length.toLocaleString()}</strong> items
       <p>
-        {data.tasks.length.toLocaleString()} linked tasks · {data.features.filter((f) => f.depends_on.length).length}{' '}
-        features with prerequisites
+        {taskCount.toLocaleString()} linked tasks · {data.features.filter((f) => f.depends_on.length).length} items
+        with prerequisites
       </p>
-      <p>{unplaced.length} features included without a confirmed group.</p>
+      <p>{unplaced.length} items included without a confirmed group.</p>
       <details>
         <summary>Record coverage</summary>
         <p>
@@ -335,14 +358,14 @@ function Coverage({ data, index, go }) {
             {data.graph.unsupported
               ? 'Graph format unsupported.'
               : data.graph.added +
-                ' added graph links · ' +
+                ' legacy graph candidates · ' +
                 data.graph.unmatched.length +
                 ' outside open scope · ' +
                 data.graph.ignored +
                 ' unreadable rows'}
           </p>
         )}
-        <p>{conflicts.length} conflicting or duplicate records. Affected paths have no length estimate.</p>
+        <p>{conflicts.length} records needing review. Affected paths have no length estimate.</p>
         {conflicts.map((f) => (
           <button key={f.id} onClick={() => go({ tab: 'graph', target: f.id, item: f.id })}>
             {f.id}

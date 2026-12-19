@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Connected Roadmap Overview and Dependencies to [one read-only snapshot](docs/features/COMP-ROOM-ROADMAP/reader-checks.md#relationship-review). Review disputed links beside their source, trace supported paths and export the same project's relationships as JSON. The earlier workspace graph remains under Graph tools.
+
 - Defined [one project roadmap model](docs/features/COMP-ROOM-ROADMAP/model.md) in the existing feature schema. Added a read-only import preview that checks legacy names, hierarchy, status and dependencies before migration.
 
 - Expanded [roadmap coverage](docs/features/COMP-ROOM-ROADMAP/reader-checks.md#backend-verification) to include suffixed entries, archive evidence, typed and open graph links, and older Git history. Added a [read-only migration audit](docs/features/COMP-ROOM-ACCEPTANCE/backend-plan.md) and source-aware snapshot revisions.

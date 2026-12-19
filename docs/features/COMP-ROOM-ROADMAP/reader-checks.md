@@ -2,7 +2,24 @@
 
 [Room plan](plan.md) · [Wave audit](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence) · [History contract](history-contract.json)
 
-Open Roadmap → Map in a local Compose workspace. The program groups, records, dependency paths and history share a snapshot. Map tools opens the earlier view. Existing node links open that view directly. Graph and List remain available in the room frame.
+Open Roadmap → Map for Overview or Roadmap → Graph for Dependencies. Program, Records and History use the same snapshot. Map tools opens the earlier map. Existing node links open that view directly. Graph tools opens the separate workspace graph with its overlays and HTML export. List remains available in the room frame.
+
+## Relationship review
+
+On 19 December 2026 the SmartMemory comparison used source revision `45e7d6c2e39c`. The earlier raw inventory below includes disputed claims. Use these counts for the new map.
+
+- The same 2,117 current entries and 70 archived prerequisites yielded 383 mapped links among 371 connected entries. Of those links, 170 cross groups. The export lists 27 unresolved references separately.
+- Review covers 241 candidate pairs. There are 171 additional graph claims, 43 record-only claims, 11 roadmap-only claims, nine involving duplicate IDs and seven retired prerequisites. The review control counts affected records including ambiguous IDs (162), not pairs. Open a record to inspect its evidence. Only the intersection of conflicting declarations is mapped. A path affected by missing or disputed evidence shows an unknown length.
+- All 23 active entries without matching records received a classification. The private import preview checked 14 proposed additions against four supporting identities. Nine still require evidence or scope decisions. Original spellings remain aliases in the proposals. The full destination check, approval and migration remain open.
+
+Chrome verified the 383 drawn dependencies and downloaded pairs against the API, a held link with an unknown path length, Back, selection after reload and widths of 320, 390, 768 and 1440 pixels. Opening the older workspace graph exceeded 23 seconds in one run. A separate check verified opening it and returning to the roadmap. Rendering performance remains open. The production build completed with a chunk size warning. Focused checks covered 45 Node and 62 UI tests. The source roadmap and HTML graph retained their checksums. Server startup updated the derived vision cache.
+
+### Repeat the comparison
+
+1. Run the [inventory](../COMP-ROOM-ACCEPTANCE/backend-plan.md#1a--inventory-and-controlled-import) on the target workspace. Preserve its raw claims separately. Keep private snapshots and proposals outside the repo.
+2. Read `GET /api/roadmap/reader` with the selected workspace's `X-Compose-Workspace-Id`. Compare the source revision with the inventory. Use Export links or `GET /api/roadmap/reader/export?cut=<cut>` with that same header. An expired or wrong-workspace request must return 409.
+3. Compare every resolved prerequisite/dependent pair with the JSON dependencies. Check that the review set is disjoint, that unresolved IDs remain visible and that the Overview bundles reconcile to the detailed links. The download covers the whole project even during drill-down.
+4. Check group drill-down, a held link, path length, Back, narrow widths, and return from Graph tools. Keep the workspace HTML export separate. Do not save over source evidence.
 
 ## Backend verification
 

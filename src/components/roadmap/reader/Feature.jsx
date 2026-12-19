@@ -1,5 +1,6 @@
 // The open feature is independent of the path target, so a prerequisite can be inspected in place.
 import React, { useEffect, useRef, useState } from 'react';
+import { LinkReview } from './LinkReview.jsx';
 import { FileText, History, Network, X } from 'lucide-react';
 import { returnToRow } from './navigation.js';
 import { label } from './model.js';
@@ -16,7 +17,9 @@ export function Status({ value }) {
 export function Feature({ workspace, data, go, tab, index, selected: row }) {
   const [file, setFile] = useState(null);
   const block = data.blocks.find((b) => b.id === row.parent);
-  const tasks = data.tasks.filter((t) => t.parent === row.id);
+  const children = row.itemLevel
+    ? data.features.filter((item) => item.itemParent === row.id)
+    : data.tasks.filter((t) => t.parent === row.id);
   const open = (id) => {
     go({ item: id });
     requestAnimationFrame(() => document.querySelector('.rr-inspect')?.focus());
@@ -31,26 +34,25 @@ export function Feature({ workspace, data, go, tab, index, selected: row }) {
         <Status value={row.status} />
       </div>
       <h2>{row.title}</h2>
+      {row.itemLevel && (
+        <div className="rr-line">
+          <small>{label(row.itemLevel)}</small>
+          {row.itemParent && <button onClick={() => open(row.itemParent)}>Parent · {row.itemParent}</button>}
+          {row.aliases?.length > 0 && <small>Also known as {row.aliases.join(', ')}</small>}
+        </div>
+      )}
       {row.archived && <p>Archived completion · Earlier dependencies are outside this map.</p>}
       {row.ambiguous && (
         <p className="rr-warn">Duplicate roadmap ID. Check the source before relying on this path.</p>
       )}
-      {row.graphDifference && (
-        <p className="rr-warn">
-          The open graph also lists {row.graphDifference.join(', ')}. These links are excluded pending reconciliation.
-        </p>
-      )}
+      <LinkReview {...{ row, open, index }} />
       {row.dependencySource && (
         <small>
           Prerequisites from {row.dependencySource === 'graph' ? data.graph.source : row.dependencySource}
         </small>
       )}
       {row.statusNote && <p className="rr-warn">{row.statusNote}</p>}
-      {row.alternative && (
-        <p className="rr-warn">
-          Links differ. The graph uses the roadmap. Feature record requires {row.alternative.join(', ') || 'none'}.
-        </p>
-      )}
+
       {block && (
         <button onClick={() => go({ tab: 'map', group: block.id, q: '', status: '', page: '', target: '' })}>
           ‹ {block.title}
@@ -97,10 +99,19 @@ export function Feature({ workspace, data, go, tab, index, selected: row }) {
         ),
       )}
       <details>
-        <summary>Linked tasks ({tasks.length})</summary>
-        {tasks.map((t) => (
+        <summary>
+          {row.itemLevel ? 'Child items' : 'Linked tasks'} ({children.length})
+        </summary>
+        {children.map((t) => (
           <p key={t.id}>
-            {t.id} · {label(t.status)}
+            {t.itemLevel ? (
+              <button onClick={() => open(t.id)}>
+                {label(t.itemLevel)} · {t.id}
+              </button>
+            ) : (
+              t.id
+            )}{' '}
+            · {label(t.status)}
             <br />
             {t.title}
             <small>{t.source?.file}</small>

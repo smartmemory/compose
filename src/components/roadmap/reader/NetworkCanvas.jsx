@@ -216,7 +216,7 @@ function MapNode({ row, scale, small, groups, choose, setHover, active, muted })
           ? 'var(--accent)'
           : 'var(--fill)';
   const name = groups
-    ? title + ' · ' + row.members.length + ' features · ' + row.internal + ' internal links'
+    ? title + ' · ' + row.members.length + ' items · ' + row.internal + ' internal links'
     : id + ' · ' + title + ' · ' + label(row.status);
   const style = {
     left: (x - width / 2) * scale,
@@ -278,7 +278,7 @@ function Group({ row }) {
     <>
       <strong>{title}</strong>
       <small>
-        {members.length.toLocaleString()} features · {internal} internal
+        {members.length.toLocaleString()} items · {internal} internal
       </small>
       <span className="rr-meter">
         {[complete, active, blocked, members.length - complete - active - blocked].map((n, i) => (

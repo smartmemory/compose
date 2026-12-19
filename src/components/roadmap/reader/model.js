@@ -17,7 +17,8 @@ export function catalog(features) {
       else unresolved.push([row.id, id]);
     }
   }
-  return { byId, next, unresolved };
+  const aliases = new Map(features.flatMap((row) => (row.aliases ?? []).map((id) => [id, row])));
+  return { byId, next, unresolved, resolve: (id) => byId.get(id) ?? aliases.get(id) };
 }
 
 // Walk iteratively so a large or cyclic plan cannot overflow the stack.
@@ -65,7 +66,11 @@ export function dependencyPlan(index, target) {
   }
   const cycle = ordered.length !== ids.size;
   const conflicts = [...ids].filter(
-    (id) => byId.get(id).alternative || byId.get(id).graphDifference || byId.get(id).ambiguous,
+    (id) =>
+      byId.get(id).review?.length ||
+      byId.get(id).alternative ||
+      byId.get(id).graphDifference ||
+      byId.get(id).ambiguous,
   );
   const steps = cycle || missing.length || conflicts.length ? null : distance.get(target);
   const trace = remaining(byId, target, distance, steps);
@@ -94,5 +99,5 @@ function remaining(byId, target, distance, steps) {
 }
 
 export function match(row, query) {
-  return (row.id + ' ' + row.title).toLowerCase().includes(query.trim().toLowerCase());
+  return [row.id, row.title, ...(row.aliases ?? [])].join(' ').toLowerCase().includes(query.trim().toLowerCase());
 }

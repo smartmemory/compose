@@ -22,7 +22,7 @@ The 19 December SmartMemory read found 1,788 matching status records among 2,117
 
 | Missing status records | Count | Treatment |
 | --- | ---: | --- |
-| Planned or partial | 23 | Classify first. Nine are list entries and 14 are headings. Eleven of the headings have feature directories. All 23 use suffixes rejected by the [current code rule](../../../lib/feature-code.js). |
+| Planned or partial | 23 | Classified for preview. Nine are list entries and 14 are headings. Eleven of the headings have feature directories. All 23 use suffixes rejected by the [current code rule](../../../lib/feature-code.js). |
 | Parked | 27 | Preserve identity and evidence. Normalize when reactivated or needed by a current link. |
 | Complete, superseded or killed | 279 | Keep historical evidence searchable. Only promote a record if a current workflow requires it. |
 
@@ -34,7 +34,8 @@ Use [feature records](../../../contracts/feature-json.schema.json), [roadmap rec
 
 - [x] Run `node scripts/roadmap-migration-audit.mjs PROJECT_ROOT` (new) against the configured workspace. Save stdout outside the repository. Compare its revision with GET /api/roadmap/reader on the same workspace. The audit lists missing records by lifecycle, schema exceptions, disputed and unresolved links, graph-only links, extra records and skipped entries.
 - [x] Define the canonical profile in [feature-json.schema.json](../../../contracts/feature-json.schema.json) (existing) and the [import preview](../COMP-ROOM-ROADMAP/import-contract.json) (new). Check original spellings, scoped uniqueness, hierarchy, status and dependencies before writes.
-- [ ] Classify the current items, confirm stable project bindings and resolve conflicts before any live migration.
+- [x] Classify all 23 active exceptions with source citations. A [read-only rehearsal](../COMP-ROOM-ROADMAP/reader-checks.md#relationship-review) checked 14 proposals against four supporting identities. Nine remain on hold for scope, status or dependency evidence.
+- [ ] Confirm stable project bindings, reconcile the nine held entries and review the remaining project-wide conflicts before any live migration. Compare every proposed ID and alias against the full destination.
 - [ ] Rehearse on a disposable copy. Start with planned and partial items, then parked items on reactivation. Keep closed history indexed unless it needs an editable record. Review group membership, status, explicit empty lists, dependency direction and ambiguous edges independently. A graph-only suggestion needs confirmation before promotion.
 - [ ] Reuse `lib/feature-reconciler.js` (existing) for supported corrections. Require a preview and record the old and proposed versions. Reject changed inputs. Checkpoint each accepted record, resume failures independently and verify that a second pass writes nothing. Reverse only unchanged imported versions using retained preimages.
 - [ ] Compare old and new reads per project. Check ID sets, counts by status, edge sets, cycles, unknowns, evidence links, dated history and legacy URLs. Preserve exclusions with reasons. Change the read preference only after reconciliation, retain rollback and discontinue dual authority.
