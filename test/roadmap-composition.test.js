@@ -392,3 +392,48 @@ test('receipt-only history remains accessible without a fabricated roadmap statu
   );
   assert.deepEqual(issues, [{ code, reason: 'missing-status' }]);
 });
+
+test('a parent keeps plan references inspectable without changing legacy build inputs or rollup ownership', (t) => {
+  const { suite, put, read } = fixture(t);
+  const path = join(suite, 'ROADMAP.md');
+  const text =
+    readFileSync(path, 'utf8').trimEnd() +
+    '\n' +
+    [
+      '| [PLAN-1](docs/features/PLAN-1/plan.md) | First | PLANNED |',
+      '| PLAN-2 (plan: ops `units/PLAN-2/plan.md`) | Second | PLANNED |',
+      '| [PLAN-3](docs/features/OTHER/plan.md) | Wrong owner | PLANNED |',
+      '| [PLAN-4](https://example.org/PLAN-4/plan.md) | External | PLANNED |',
+      '| PLAN-5 (plan: ops `units/OTHER/plan.md`) | Unrelated | PLANNED |',
+    ].join('\n');
+  put(path, text);
+  assert.ok(
+    parseRoadmap(text)
+      .slice(-5)
+      .every((r) => r.code.startsWith('_anon_')),
+  );
+  const { data } = capture(suite, { readOnly: true });
+  assert.equal(data.skipped.length, 3);
+  assert.deepEqual(
+    data.features.filter((r) => r.id.startsWith('PLAN-')).map((r) => r.id),
+    ['PLAN-1', 'PLAN-2'],
+  );
+  const cli = getRoadmap(suite, { status: 'PLANNED' });
+  assert.deepEqual(
+    cli.rows.filter((r) => r.code.startsWith('PLAN-')).map((r) => r.code),
+    ['PLAN-1', 'PLAN-2'],
+  );
+  const {
+    workspaces: [parent],
+  } = read();
+  assert.deepEqual(
+    parent.unclassified.map((r) => r.id),
+    ['UNKNOWN-2', 'PLAN-1', 'PLAN-2'],
+  );
+  assert.deepEqual(
+    parent.rows.map((r) => r.id),
+    ['PARENT-1'],
+  );
+  assert.equal(parent.rollup.total, 4);
+  assert.equal(readFileSync(path, 'utf8'), text);
+});
