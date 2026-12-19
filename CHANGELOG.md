@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Stop a status projection when a running server refuses its workspace or disappears after a read. A blocked or unverified required dependency now flags an incorrect Ready status for review.
+
 - Preserve sibling repository links during roadmap repairs. Bind status projections to the project folder even when two checkouts share IDs. Keep Ready and In review on the board when they agree with the roadmap. See [combined roadmaps](docs/features/COMP-ROADMAP-COMPOSE/design.md) and the [Map design](docs/features/COMP-ROADMAP-SCREEN-MAP-FINISH-1/design.md).
 
 - Separate current launch capacity from what-if waves. Keep the time, source and warning on unreadable quota windows and reject future occupancy on both Overview and Roadmap (COMP-ROOM-ACCEPTANCE).

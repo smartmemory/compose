@@ -475,3 +475,26 @@ test('valid board progress survives repair inside a compatible roadmap phase', a
   const state = JSON.parse(readFileSync(join(root, '.compose/data/vision-state.json')));
   assert.deepEqual(state.items.map(item => item.status), ['ready', 'review', 'review', 'superseded']);
 });
+
+test('ready cannot hide a blocked, unverified or nonlocal prerequisite', async t => {
+  const root = scaffold();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const rows = [
+    { code:'TEST-1', status:'BLOCKED' },
+    { code:'TEST-2', status:'PLANNED', target:'TEST-1' },
+    { code:'TEST-3', status:'PLANNED', target:'TEST-MISSING' },
+    { code:'TEST-4', status:'COMPLETE' },
+    { code:'TEST-5', status:'PLANNED', target:'TEST-4' },
+    { code:'TEST-6', status:'PLANNED', target:'TEST-4', to_project:'other' },
+    { code:'TEST-7', status:'PLANNED', target:'TEST-1', strength:'soft' },
+  ];
+  for (const {code,status,target,to_project,strength} of rows) addFeature(root,code,{
+    status,links: target ? [{kind:'depends_on',to_code:target,to_project,strength}] : []
+  });
+  writeRoadmap(root, rows);
+  writeVision(root,rows.map((row,i)=>visionItem(row.code,row.target?'ready':row.status.toLowerCase(),i+1)));
+  const result=await reconcileProject(root,{apply:true,classes:['status_fj_vision']});
+  assert.deepEqual(result.plan.map(row=>row.feature_code).sort(),['TEST-2','TEST-3','TEST-6']);
+  assert.deepEqual(JSON.parse(readFileSync(join(root,'.compose/data/vision-state.json'))).items.map(row=>row.status),
+    ['blocked','planned','planned','complete','ready','planned','ready']);
+});
