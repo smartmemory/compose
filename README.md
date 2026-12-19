@@ -123,7 +123,7 @@ Use the diagonal arrows in a visual’s toolbar for full screen. Escape or the i
 
 Open **Roadmap → Work** to [monitor a feature, explore parallel stages and inspect available controls](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md). Browsing and trying a scenario leave the plan unchanged. Work filing and review requests require a configured local project and role.
 
-In **Fleet → Process**, inspect the flow diagram by keyboard or open its source rows. Under **Time split per lane**, choose **Inspect** to see which observations contributed minutes and why others were excluded. See [delivery evidence](docs/features/COMP-ROOM-LEARNING/design.md) for the read-only reconciliation command.
+In **Fleet → Process**, inspect the flow diagram by keyboard or open its source rows. Use **Compare lanes** for paired stage times over matching UTC landing dates. Check the included counts and inspect either lane. Under **Time split per lane**, choose **Inspect** to see which observations contributed minutes and why others were excluded. See [delivery evidence](docs/features/COMP-ROOM-LEARNING/design.md) for the read-only reconciliation command.
 
 Choose **Load lesson history** in Fleet → Process to inspect local Stratum guidance and filter later results by run and step. Use `compose lesson-history` or MCP `get_lesson_history` for [the same workspace snapshot](docs/features/COMP-ROOM-LEARNING/design.md#workspace-lesson-history). Requires Stratum with `learn evidence` support.
 

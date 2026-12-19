@@ -13,6 +13,7 @@ import TimeSplitBars from './process/TimeSplitBars.jsx';
 import DetailsDrawer from './process/DetailsDrawer.jsx';
 import FlowDag from './process/FlowDag.jsx';
 import LessonHistory from './process/LessonHistory.jsx';
+import LaneComparison from './process/LaneComparison.jsx';
 
 /**
  * ProcessView — the read-only Process tab (COMP-COCKPIT-13 U2, layout COMP-COCKPIT-13-POLISH): how unit work has
@@ -126,6 +127,7 @@ export default function ProcessView() {
           </Card>
         )}
       </>)}
+      <LaneComparison stamps={stamps} order={order} selected={selected} stale={!!error}/>
       <LessonHistory />
       <div className="process-bottom grid items-start gap-3">
         {!stamps || stamps.value == null

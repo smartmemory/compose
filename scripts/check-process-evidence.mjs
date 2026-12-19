@@ -1,11 +1,13 @@
 // Reconcile the live local Process reading without saving unit IDs or queue data.
-// Usage: node scripts/check-process-evidence.mjs [port] [lane]
+// Usage: node scripts/check-process-evidence.mjs [port] [lane|*] [from through]
 import assert from 'node:assert/strict';
 import { BUCKETS, RULES } from '../lib/process-metrics.js';
 
-const [, , port = '4001', selected] = process.argv;
-if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535 || process.argv.length > 4)
-  throw Error('Expected a local port and optional lane');
+const [, , port = '4001', choice, from, through] = process.argv;
+if (!/^[1-9]\d{0,4}$/.test(port) || Number(port) > 65535 || process.argv.length > 4 && process.argv.length !== 6)
+  throw Error('Expected a local port, optional lane and optional UTC date pair');
+const selected = choice === '*' ? null : choice;
+const range = from !== undefined ? {from, through} : {};
 const url = 'http://127.0.0.1:' + port + '/api/process';
 
 async function read(params) {
@@ -17,7 +19,9 @@ async function read(params) {
 }
 
 async function reconcile(lane, reading) {
-  const { revision, timeSplit, value } = reading;
+  const { revision } = reading;
+  let { timeSplit, value } = reading;
+  let window;
   if (reading.error || !revision || !timeSplit) throw Error('Lane evidence unavailable');
   const counts = { known: 0, unknown: 0, outside: 0 };
   const rules = Object.fromEntries(RULES.map(k => [k, 0]));
@@ -27,16 +31,30 @@ async function reconcile(lane, reading) {
   let page = 0;
   let stale = false;
   do {
-    const result = await read({ lane, revision, page: ++page });
+    const result = await read({ lane, revision, page: ++page, ...range });
     assert.equal(result.lane, lane);
     assert.equal(result.revision, revision);
     assert.equal(result.page, page);
+    if (from !== undefined) {
+      assert.equal(result.window.from, from);
+      assert.equal(result.window.through, through);
+      window ??= result.window;
+      assert.deepEqual(result.window, window);
+      timeSplit = window.timeSplit;
+      value = {rows:window.count};
+      assert.ok(window.count + window.undated <= reading.value.rows);
+    }
     assert.equal(result.total, value.rows);
     assert.ok(Number.isInteger(result.size) && result.size > 0);
     assert.equal(result.rows.length, Math.min(result.size, result.total - seen));
     stale ||= result.stale;
     for (const row of result.rows) {
       seen++;
+      if (window) {
+        assert.ok(Number.isFinite(row.landed));
+        const date = new Date(row.landed).toISOString().slice(0, 10);
+        assert.ok(date >= from && date <= through);
+      }
       assert.ok(Object.hasOwn(counts, row.status));
       counts[row.status]++;
       if (row.status === 'known') {
@@ -62,7 +80,7 @@ async function reconcile(lane, reading) {
   for (const [status, n] of Object.entries(counts)) assert.equal(n, timeSplit[status]);
   assert.deepEqual(rules, timeSplit.byRule);
   assert.deepEqual(minutes, timeSplit.minutes);
-  return { lane, revision, pages: page, ...counts, reversed, stale, warnings: reading.warnings.length };
+  return { lane, revision, ...range, undated:window?.undated, pages: page, ...counts, reversed, stale, warnings: reading.warnings.length };
 }
 
 const { stamps } = (await read()).sources;

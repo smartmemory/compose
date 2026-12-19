@@ -41,3 +41,10 @@ See [design and recovery](design.md) and the [real data check](../COMP-ROOM-ACCE
 - [x] Inspect guidance, receipt, origins and the three observed results in src/components/cockpit/process/LessonHistory.jsx (new). Keep standalone decisions visible and reset history on failure or scope change.
 - [x] Run test/lesson-evidence.test.js and test/ui/lesson-history.test.jsx (new) against a disposable engine store. Check actual workspace snapshots separately.
 - [ ] Link verifiable use to a later attempt, trial window and comparable population. Preserve unresolved offers and show missing evidence.
+
+## Compare lanes
+
+- [x] Match two lane samples by UTC landing date and preserve source warnings, unknown counts and observation identity in [Process evidence](../../../server/process-evidence.js) (existing).
+- [x] Show paired means, exclusions, full screen and dated row inspection in [Compare lanes](../../../src/components/cockpit/process/LaneComparison.jsx) (new). Test stale revisions and invalid dates in [browser component tests](../../../test/ui/lane-comparison.test.jsx) (new) and [route tests](../../../test/process-evidence.test.js) (existing).
+- [x] Recompute date membership, counts, exclusion rules and minutes on every page using [the reconciliation script](../../../scripts/check-process-evidence.mjs) (existing).
+- [ ] Compare equivalent work populations and repeat the checks for quality, rework and gate measures. Record historical coverage and input changes before attributing a trend.

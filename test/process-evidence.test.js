@@ -101,3 +101,32 @@ test('process evidence stays off remote servers',async t=>{
   const {get}=await serve(t,true);
   assert.equal((await get({lane:'one'})).status,404);
 });
+
+test('matched UTC landing dates share evidence filters, preserve exclusions and reject malformed ranges', async t => {
+  const {get, save} = await serve(t);
+  save({
+    FIRST:{...ready, landed_at:'2026-12-19T00:00:00Z', ready_at:'2026-12-18T23:59:00Z',
+      dispatched_at:'2026-12-18T23:59:00Z', author_done_at:'2026-12-19T00:00:00Z'},
+    LAST:{...ready, landed_at:'2026-12-20T07:59:59+08:00'},
+    NEXT:{...ready, landed_at:'2026-12-20T00:00:00Z'},
+    MISSING:{...ready, landed_at:null},
+  });
+  const reading = (await (await get()).json()).sources.stamps.value.lanes.one;
+  const q = {lane:'one', revision:reading.revision,from:'2026-12-19',through:'2026-12-19'};
+  const {rows,window} = await (await get(q)).json();
+  assert.deepEqual(rows.map(r=>r.id),['FIRST','LAST','SAME']);
+  assert.equal(window.count,3);
+  assert.equal(window.undated,1);
+  assert.equal(window.timeSplit.known,2);
+  assert.equal(window.timeSplit.unknown,1);
+  assert.equal(window.timeSplit.minutes.authoring,31);
+  const filtered = await (await get({...q,filter:'unknown',q:'sam'})).json();
+  assert.deepEqual(filtered.window,window);
+  assert.deepEqual(filtered.rows.map(r=>r.id),['SAME']);
+  for (const from of ['2026-12-20','2026-02-30','', '2026-12-18T10:00Z'])
+    assert.equal((await get({...q,from})).status,400);
+  assert.equal((await get({lane:q.lane,revision:q.revision,through:q.through})).status,400);
+  const empty = await (await get({...q,from:'2020-01-01',through:'2020-01-02'})).json();
+  assert.equal(empty.window.count,0);
+  assert.equal(empty.window.timeSplit.known,0);
+});

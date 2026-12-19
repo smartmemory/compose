@@ -35,3 +35,13 @@ The local [Process panel](../../../src/components/cockpit/process/LessonHistory.
 The [HTTP route](../../../server/lesson-evidence.js), CLI and MCP use the [same service](../../../lib/lesson-evidence.js). Stratum STRAT-LEARN-EVIDENCE-1 supplies `stratum.lesson-evidence.v1`. The service checks root, schema, unique revisions and offer references and removes private fields. Local guidance and decisions can still contain sensitive material. Do not publish snapshots. The API adds the observation time and workspace ID. Refresh replaces the prior snapshot, including on failure.
 
 An active receipt is current selection evidence. A decision belongs to a lesson group and can survive a missing revision. The outcome describes the run and step after the first matching offer. A matching repeated failure takes precedence over success on a retry. The date is the deciding event, or the offer when the result is unknown. Compose handles ship internally. Adoption, effectiveness and the reason for a change in trend require additional evidence.
+
+## Compare two lanes
+
+Use [Compare lanes](../../../src/components/cockpit/process/LaneComparison.jsx) in Fleet → Process. Pick two available stamp lanes and inclusive UTC landing dates. The initial range covers today and the previous 29 days. Lane choices stay fixed while inspecting. A missing or changed reading prevents mixed results. Expand the chart for more room.
+
+The [evidence endpoint](../../../server/process-evidence.js) accepts paired `from` and `through` dates in YYYY-MM-DD form. The window precedes search, exclusion filters and pagination. Each revision covers all observations, sources and warnings for one lane. Refresh either revision to invalidate the comparison. A cached reading stays labeled. A row without a usable landing date cannot enter any range.
+
+Each stage is the sum of minutes divided by included observations. Within a stage the two bars share a scale. Durations can overlap. Do not add stages or treat unknown as zero. Repeated observations count separately. Same dates alone cannot control for differences in work or establish improvement.
+
+Use `node scripts/check-process-evidence.mjs 4001 '*' 2026-10-01 2026-12-19` to check all available lane pages. Retry an expired lane by replacing the asterisk with its name. The check prints counts, revision and warning information without the unit IDs.

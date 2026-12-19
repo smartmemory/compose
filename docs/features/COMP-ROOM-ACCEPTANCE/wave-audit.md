@@ -424,7 +424,7 @@ Owner means the proposed system responsible for the guarantee. Compose owns host
 
 | Key | Route, store or record | Owner | Status | Size | Task IDs | Required guarantee or integration | Evidence |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| PR | GET process and process/evidence | Compose | changed | M | 024, 064, 065, 066 | Time split now supports revision-bound observation pages. Align historical cohorts, units, denominators, evidence and freshness across measures. | `server/process-routes.js:287` |
+| PR | GET process and process/evidence | Compose | changed | M | 024, 064, 065, 066 | Time split supports revision-bound observation pages and [matched date windows](work-views.md#lane-comparison). Align historical cohorts, units, denominators, evidence and freshness across measures. | `server/process-routes.js:287` |
 | LT | process stamps and trend history | ops tools | changed | L | 064, 065, 066 | Record review returns, gate and landing boundaries by unit. Publish missing coverage, cohort and derived splits. | `lib/process-metrics.js:1` |
 | LE | guidance and trial record | Compose | new | XL | 064, 065, 066 | Trace recurrence, guidance revision, approval, offer, actual use, review date, later sample and reversal with evidence. | `S:design/compose-ux/SPECIFICATIONS.md:137` |
 | FB | product feedback evidence link | SmartMemory | new | M | 066 | Associate dated interviews or field observations with the tested release separately from technical verification. | `S:design/compose-ux/README.md:23` |

@@ -43,7 +43,7 @@ function Observation({ row }) {
   );
 }
 
-export default function TimeEvidence({ lane, reading, stale }) {
+export default function TimeEvidence({ lane, reading, stale, from, through }) {
   const { revision, timeSplit: split, warnings } = reading;
   const [filter, select] = useState(split.unknown ? 'unknown' : 'all');
   const [query, search] = useState('');
@@ -51,7 +51,7 @@ export default function TimeEvidence({ lane, reading, stale }) {
   const [retry, refresh] = useState(0);
   const status = useRef(null);
   const [result, show] = useState(null);
-  const params = new URLSearchParams({lane, revision, filter, page, q:query}).toString();
+  const params = new URLSearchParams({lane, revision, filter, page, q:query, ...(from && {from, through})}).toString();
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(() => {
@@ -63,7 +63,8 @@ export default function TimeEvidence({ lane, reading, stale }) {
       if (res.status === 409) throw Error('The time reading changed. Wait for the chart to refresh.');
       if (!res.ok) throw Error('Evidence unavailable. Check the stamp source.');
       const data = await res.json();
-      if (data.lane !== lane || data.revision !== revision || data.page !== page || !Array.isArray(data.rows))
+      if (data.lane !== lane || data.revision !== revision || data.page !== page || !Array.isArray(data.rows)
+          || data.window?.from !== from || data.window?.through !== through)
         throw Error('Evidence does not match this lane reading.');
       if (!controller.signal.aborted) show({params, data});
     }
@@ -71,7 +72,7 @@ export default function TimeEvidence({ lane, reading, stale }) {
       if (!controller.signal.aborted) show({params, error:e.message});
     }).finally(() => clearTimeout(timer));
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [params, lane, revision, page, retry]);
+  }, [params, lane, revision, page, retry, from, through]);
   const { data, error } = result?.params === params ? result : {};
   function move(next) {
     status.current?.focus();

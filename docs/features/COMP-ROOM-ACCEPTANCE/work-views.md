@@ -184,3 +184,9 @@ On December 20, [Process](../COMP-ROOM-LEARNING/design.md#workspace-lesson-histo
 To repeat, open each workspace separately. Run `compose lesson-history` at its root, compare with MCP `get_lesson_history` and choose **Load lesson history** in Fleet → Process. Inspect switch state, issues, decision counts and references before drawing conclusions. Keep raw text private. A missing installation or root mismatch blocks the read. Do not reset local state, reapply a lesson or enable delivery to populate a graph.
 
 A separate local workflow exercise produced a real contract failure, an applied revision and three later runs. Filtering isolated a repeated failure, a successful step and an unresolved offer. Browser checks at 1440 and 390 pixels fit the available width. No live lesson was applied or retired. Independently measured use, a matched baseline and a trial review are still outstanding.
+
+## Lane comparison
+
+On December 20 the [paired date check](../COMP-ROOM-LEARNING/design.md#compare-two-lanes) covered October 1 through December 19, 2026 UTC. Across 21 readable stamp lanes, 479 pages accounted for 4,699 dated observations. Of those, 1,526 contributed minutes, 655 had unknown timing and 2,518 were outside the split. Another 960 lacked a usable landing date. The check reconciled exclusion counts and stage totals without modifying queues. These are observations, not unique work items.
+
+The main and Wiki samples included 551 of 1,757 and 70 of 328 respectively. Chrome verified both date selectors, Wiki inspection and full screen with return, plus 1440 and 390 pixel layouts. Review timing coverage before comparing results. Wiki's lane here measures activity and does not establish a standalone roadmap owner.
