@@ -93,6 +93,8 @@ Check what you are running with `compose --version`, and diagnose a setup with `
 
 For a roadmap spanning several products, see [Products and projects](docs/features/COMP-ROOM-ROADMAP/model.md#products-and-projects). The optional workspace manifest selects canonical project records for the read-only map. Existing workspaces keep their current source until configured. [Controlled changes](docs/features/COMP-ROOM-ROADMAP/model.md#controlled-changes) require a separate host policy.
 
+Open **Roadmap → Work** to [monitor a feature, explore parallel stages and inspect available controls](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md). Browsing and trying a scenario leave the plan unchanged. Work filing and review requests require a configured local project and role.
+
 ## Commands
 
 Every command in the dispatch, one line each (generated from `lib/cli-commands.js`, which a test keeps in step with `bin/compose.js`). `compose --help` prints the same list. Details are in [docs/cli.md](docs/cli.md).

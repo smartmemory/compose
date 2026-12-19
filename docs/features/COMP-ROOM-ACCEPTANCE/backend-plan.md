@@ -2,6 +2,10 @@
 
 [Roadmap](../../../ROADMAP.md) · [Acceptance](plan.md) · [Wave audit and task dependencies](wave-audit.md#backend-inventory) · [Roadmap measurements](../COMP-ROOM-ROADMAP/reader-checks.md)
 
+## Local data foundation
+
+The [Work walkthrough](work-views.md) covers the implemented Monitor, Planning and Control views and their acceptance checks. The [model](../COMP-ROOM-ROADMAP/model.md) and [activity contract](activity.md) describe source enrollment and verified observations. The checklists below also cover live rollout and the wider product. Local verification leaves those items open.
+
 ## Delivery approach
 
 Use the [single roadmap model](../COMP-ROOM-ROADMAP/model.md) for project planning. Define [product membership](../COMP-ROOM-ROADMAP/model.md#products-and-projects) in the workspace and keep project IDs stable across moves. Convert legacy data once per project, then validate new writes at the service boundary. Keep read adapters where another system is the authority. Deliver each increment with its API, its consuming UI and a comparison against the original evidence.
@@ -46,7 +50,7 @@ Use [feature records](../../../contracts/feature-json.schema.json), [roadmap rec
 
 [Local implementation and repeatable checks](activity.md) cover the shared activity endpoint, launch scope and portfolio views. The wider rollout still requires verification with an upgraded external producer.
 
-- [ ] Version [work records](../../../contracts/records.schema.json), [relations](../COMP-WORK-LINKS-1/relationship-contract.json) and [launch events](../../../contracts/launch-events.schema.json). Define the shared observation contract in `docs/features/COMP-ROOM-ACCEPTANCE/observation-contract.json` (new) before changing producers. Resolve portfolio scope in `server/workspace-routes.js` (existing) before joining work. Keep shared work and disputed links out of confirmed totals.
+- [ ] Version [work records](../../../contracts/records.schema.json), [relations](../COMP-WORK-LINKS-1/relationship-contract.json) and [launch events](../../../contracts/launch-events.schema.json). Verify producers against the [shared observation contract](observation-contract.json). Resolve portfolio scope in `server/workspace-routes.js` (existing) before joining work. Keep shared work and disputed links out of confirmed totals.
 - [ ] Repair the ops feed and replay first. Bind immutable project, optional wave, job, run, step and attempt identities end to end. Reconcile each attempt against Stratum and the unit receipt. Quarantine ambiguous legacy events. Never assign the latest attempt by arrival order.
 - [ ] Serve the same evidence from `server/unit-record-routes.js` and `server/build-routes.js` (existing). Distinguish stale, failed, denied, filtered and verified empty. Test a project switch with a delayed reply, repeated events, out-of-order attempts, a disconnect and recovery without a new event. Roadmap browsing must continue throughout.
 
@@ -57,10 +61,11 @@ Use [feature records](../../../contracts/feature-json.schema.json), [roadmap rec
 
 ## 3 · Control
 
-- [ ] Integrate the separate work-control pilot against [assignment](../COMP-WORK-CONTROL-1/assignment-contract.json) and [recovery](../COMP-WORK-RECOVERY-1/recovery-contract.json) contracts. Route UI, CLI and MCP requests through one validated Compose service. Check authority, expected version and workflow capabilities before durable submission.
+- [x] Integrate the separate work-control pilot against [assignment](../COMP-WORK-CONTROL-1/assignment-contract.json) and [recovery](../COMP-WORK-RECOVERY-1/recovery-contract.json) contracts. Route UI, CLI and MCP requests through one validated Compose service. Check authority, expected version and workflow capabilities before durable submission.
 - [ ] Prove one start, receipt lookup after lost acknowledgment, safe duplicate submission, retry lineage and recovery. Keep the current launcher until proven. Stratum handles workflow and provider differences. The host must not assume every workflow follows one fleet's steps.
 
 ## 4 · Planning writes and final acceptance
 
-- [ ] Build reversible scenarios, research promotion, dependency editing and priority changes on the same service. Separate layout changes from semantic changes. Reject invalid links and stale submissions. Preserve before and after, effective time when known, actor and recorded rationale when available.
+- [x] Build reversible scenarios, dependency editing and priority changes on the same service. Separate layout changes from semantic changes. Reject invalid links and stale submissions. Preserve before and after, effective time when known, actor and recorded rationale when available.
+- [ ] Connect research promotion to validated roadmap creation and retain the original evidence.
 - [ ] Complete the [118-flow walkthrough](flows.md), including independent sub-app use, return navigation, permissions, saved preferences and connected host checks. Record deployment and live read-back separately from local results.

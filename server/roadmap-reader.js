@@ -1,4 +1,5 @@
 // Local, workspace-bound reads only. The client must present its original cut for follow-up reads.
+import { writableProjects } from '../lib/roadmap-service.js';
 import { Worker } from 'node:worker_threads';
 import { projectRoadmap, exportRelationships } from '../lib/roadmap-reader/relationships.js';
 import { documentAt } from '../lib/roadmap-reader/snapshot.js';
@@ -37,7 +38,7 @@ export function attachReader(app) {
         const snapshot = await loading.get(root);
         cuts.set(snapshot.data.cut, { root, id, snapshot });
         if (cuts.size > 6) cuts.delete(cuts.keys().next().value);
-        return res.json(snapshot.data);
+        return res.json({ ...snapshot.data, writableProjects: writableProjects(root, snapshot.data) });
       }
       const entry = cuts.get(req.query.cut);
       if (!entry || entry.root !== root || entry.id !== id) return expired();

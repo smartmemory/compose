@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added [Monitoring, Planning and Control](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md) to Roadmap → Work. Keep the selected project and feature across views, preview reversible priority and prerequisite edits, and file linked work or request review where authorized.
+
 - Integrated the [local work pilot](docs/features/COMP-WORK-CONTROL-1/local-operations.md) from the work-control branch with the current Monitor and Work screens. Link choices and intake read the enrolled portfolio where available. Automatic mailbox processing needs explicit host configuration.
 
 - Added [Portfolio and Current activity](docs/features/COMP-ROOM-ACCEPTANCE/activity.md). Reconcile launch observations with unit and Stratum evidence, preserve unverified coverage and exclude duplicate unit identities from launch selection.

@@ -68,6 +68,8 @@
     "presets/**",
     "pipelines/**",
     "contracts/**",
+    "docs/features/COMP-ROOM-ROADMAP/import-contract.json",
+    "docs/features/COMP-ROOM-ACCEPTANCE/observation-contract.json",
     "docs/features/COMP-WORK-CONTROL-1/assignment-contract.json",
     "docs/features/COMP-WORK-CONTROL-1/intake-contract.json",
     "docs/features/COMP-WORK-LINKS-1/relationship-contract.json",

@@ -233,3 +233,32 @@ test(
     assert.equal(events[0].after.title, 'Read a plan');
   },
 );
+
+test('a scenario preserves unrelated links and their notes, checks the selected revision and rejects stale writes', (t) => {
+  const { root, apply, preview, file } = fixture(t);
+  apply(first);
+  const second = { ...first, request: 'two', code: 'ABC-2' };
+  apply(second);
+  const item = JSON.parse(readFileSync(file));
+  item.links.push({ kind: 'related', to_code: 'ABC-2', note: 'Retain this' });
+  writeFileSync(file, JSON.stringify(item));
+  const command = {
+    ...first,
+    operation: 'edit',
+    revision: capture(root).data.revision,
+    request: 'three',
+    values: { priority: 'P0', dependencyEdit: { action: 'add', project: 'app', code: 'ABC-2' } },
+  };
+  const p = preview(command);
+  assert.deepEqual(p.after.links, [...item.links, { kind: 'depends_on', to_code: 'ABC-2' }]);
+  apply(command, p.digest);
+  assert.throws(() => preview({ ...command, request: 'four' }), /revision changed/);
+  const remove = {
+    ...command,
+    revision: capture(root).data.revision,
+    request: 'five',
+    values: { dependencyEdit: { action: 'remove', project: 'app', code: 'ABC-2' } },
+  };
+  apply(remove);
+  assert.deepEqual(JSON.parse(readFileSync(file)).links, item.links);
+});

@@ -78,6 +78,13 @@ export function Feature({ workspace, data, go, tab, index, selected: row }) {
           </button>
         )}
       </div>
+      {!row.archived && (
+        <button
+          onClick={() => go({ tab: 'work', mode: 'plan', watch: row.id, project: row.project ?? data.project })}
+        >
+          Plan work
+        </button>
+      )}
       <div className="rr-inset">
         <Relations title="Requires" ids={row.depends_on} {...{ index, open }} />
         <strong className="rr-highlight">{row.id} · Selected</strong>

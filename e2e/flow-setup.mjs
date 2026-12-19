@@ -6,7 +6,7 @@
  * returns the teardown. A setup failure exits 3 (`setup_exit_codes`), so Compose reports
  * FLOW_SETUP_ERROR instead of FLOW_FAILED.
  */
-import { writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 
@@ -63,6 +63,17 @@ async function build() {
     },
   };
   writeFileSync(path.join(sb.ws, 'pipelines', `${SEED_NAME}.stratum.yaml`), `${MARKER}\n${YAML.stringify(seed)}`);
+  // The same feature code in two projects must remain distinct throughout the Work views.
+  const products = ['client', 'engine'].map(id => ({ id, root: id, name: id }));
+  writeFileSync(path.join(sb.ws, '.compose', 'roadmap-portfolio.json'), JSON.stringify({ version: 1, products }));
+  for (const { id } of products) {
+    const dir = path.join(sb.ws, id, 'docs/features/FLOW-1');
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(path.join(dir, 'feature.json'), JSON.stringify({
+      code: 'FLOW-1', description: id + ' upgrade', level: 'feature', status: 'PLANNED',
+      links: id === 'client' ? [{ kind: 'depends_on', to_project: 'engine', to_code: 'FLOW-1' }] : [],
+    }));
+  }
   server = await startServer(sb, taken);
   cockpit = await startCockpit(sb, server, taken);
   process.env.FLOW_COCKPIT_URL = cockpit.base;

@@ -35,8 +35,8 @@ const roadmapChange = (apply) => ({
     properties: {
       workspace: { type: 'string' }, project: { type: 'string' }, code: { type: 'string' },
       operation: { enum: ['create', 'edit', 'import', 'undo'] }, reason: { type: 'string' }, request: { type: 'string' },
-      undo: { type: 'string' }, sourceId: { type: 'string' },
-      values: { type: 'object', description: 'description, priority, level, parent, status, dependencies [{to_code,to_project?,strength?,note?}], build_requirements, aliases (import only).' },
+      revision: { type: 'string' }, undo: { type: 'string' }, sourceId: { type: 'string' },
+      values: { type: 'object', description: 'description, priority, level, parent, status, dependencies [{to_code,to_project?,strength?,note?}], dependencyEdit {action: add or remove, project, code}, build_requirements, aliases (import only).' },
       ...(apply ? { digest: { type: 'string' } } : {}),
     },
   },

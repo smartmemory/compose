@@ -1,3 +1,4 @@
+import { WorkViews } from './WorkViews.jsx';
 import { ActivityView, PortfolioView } from './Activity.jsx';
 import { useActivity } from './observations.js';
 import { Activity, Boxes } from 'lucide-react';
@@ -38,6 +39,7 @@ const tabs = [
   ['history', History, 'History'],
   ['portfolio', Boxes, 'Portfolio'],
   ['activity', Activity, 'Current activity'],
+  ['work', Layers, 'Work'],
 ];
 
 function Reader({ workspace, data, refresh, classic, entry }) {
@@ -47,7 +49,7 @@ function Reader({ workspace, data, refresh, classic, entry }) {
   const route = { ...address };
   for (const key of ['item', 'target', 'feature', 'center'])
     if (address[key]) route[key] = index.resolve(address[key])?.id ?? address[key];
-  const tab = ['graph', 'map', 'list', 'history', 'portfolio', 'activity'].includes(route.tab)
+  const tab = ['graph', 'map', 'list', 'history', 'portfolio', 'activity', 'work'].includes(route.tab)
     ? route.tab
     : 'network';
   const mode = route.scale === 'features' || route.cluster ? 'dependencies' : 'overview';
@@ -87,8 +89,22 @@ function Reader({ workspace, data, refresh, classic, entry }) {
       error: continuation.error,
     };
   }, [base, older, before, continuation.error]);
-  const observations = useActivity(data, ['portfolio', 'activity'].includes(tab));
-  const ctx = { observations, workspace, data, route, go, index, rows, tab, target, graph, selected, report };
+  const observations = useActivity(data, ['portfolio', 'activity', 'work'].includes(tab));
+  const ctx = {
+    refresh,
+    observations,
+    workspace,
+    data,
+    route,
+    go,
+    index,
+    rows,
+    tab,
+    target,
+    graph,
+    selected,
+    report,
+  };
   function navigate(id) {
     if (id === 'overview' || id === 'dependencies')
       return go({
@@ -117,8 +133,8 @@ function Reader({ workspace, data, refresh, classic, entry }) {
     <section className="rr" ref={root} aria-label="Roadmap reader">
       <div className="rr-line rr-between rr-meta">
         <span>
-          <strong>{data.portfolio ? 'Portfolio · ' + data.workspace : data.project}</strong> · Read-only workspace
-          snapshot · <time dateTime={data.at}>{stamp(data.at)}</time> ·{' '}
+          <strong>{data.portfolio ? 'Portfolio · ' + data.workspace : data.project}</strong> · Workspace snapshot ·{' '}
+          <time dateTime={data.at}>{stamp(data.at)}</time> ·{' '}
           <code title={data.revision}>{data.revision.slice(0, 9)}</code>
         </span>
         <div className="rr-line">
@@ -149,7 +165,9 @@ function Reader({ workspace, data, refresh, classic, entry }) {
       {route.item && !index.byId.has(route.item) && (
         <p role="alert">Feature {route.item} is unavailable in this snapshot.</p>
       )}
-      {tab === 'portfolio' ? (
+      {tab === 'work' ? (
+        <WorkViews {...ctx} />
+      ) : tab === 'portfolio' ? (
         <PortfolioView {...ctx} />
       ) : tab === 'activity' ? (
         <ActivityView {...ctx} />
