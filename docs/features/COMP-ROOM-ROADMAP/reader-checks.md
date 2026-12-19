@@ -4,6 +4,12 @@
 
 Open Roadmap → Map for Overview or Roadmap → Graph for Dependencies. Program, Records and History use the same snapshot. Map tools opens the earlier map. Existing node links open that view directly. Graph tools opens the separate workspace graph with its overlays and HTML export. List remains available in the room frame.
 
+## Full-size rehearsal
+
+The [full rehearsal](model.md#rehearse-the-entire-roadmap) on 19 December 2026 supersedes the earlier limited preview for verification scope. Both reads of the isolated destination returned 2,187 items including 101 aliases. Baseline dependencies numbered 383. A second simulation with eight disputed and six additional links returned 397. The private ledger retains every one of the original 241 candidates, 27 unresolved references and six new proposals. Of those 274, 190 were excluded with evidence, 70 were held, and 14 were simulated. Source status was retained throughout. The simulation is unsuitable for live activation while source conflicts and incomplete memberships remain.
+
+All nine earlier exceptions received proposed classifications. The complete source ledger retains evidence for 601 work candidates, 37 skipped entries and 14 outside records. Of the work candidates, 494 share an identifier with a feature. Explicit work associations must precede any promotion. The temporary tree was removed on completion.
+
 ## Portfolio and arrow checks
 
 A temporary workspace used the [example membership](portfolio.example.json), six canonical records and the real reader API. Chrome displayed four products and six projects at widths of 320, 390, 768 and 1340 pixels. Compose used three products while its example editor had one hard prerequisite, one suggestion and one test constraint. The arrow pointed at Stratum in Overview, the project drill-down and the traced path. Opening its evidence selected the correct API record despite a duplicate code in another project. Build order still put the API first.

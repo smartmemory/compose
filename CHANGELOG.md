@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added a [full roadmap migration rehearsal](docs/features/COMP-ROOM-ROADMAP/model.md#rehearse-the-entire-roadmap) with evidence-bound decisions, disposable writes, two independent reads and a source drift check.
+
 - Separated [workstreams and lanes](docs/features/COMP-ROOM-ROADMAP/model.md#workstreams-and-lanes) from project membership. Added explicit work assignments to roadmap detail and exports and a read-only inventory command for source projects.
 
 - Added [product and project membership](docs/features/COMP-ROOM-ROADMAP/model.md#products-and-projects) to the roadmap reader. Define shared resources and cross-project prerequisites, inspect optional links and see declared execution requirements. Map arrows now point to prerequisites. Build order is unchanged.

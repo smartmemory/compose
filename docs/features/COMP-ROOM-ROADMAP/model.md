@@ -95,6 +95,12 @@ The logical model is independent of file locations and rendering. Use the existi
 
 The index checks the full project or bound portfolio and derives exact lookup and reverse links. For example, a task could have code `TRAJECTORY-LOG-1`, alias `RLM-1a` and parent `RLM-1`. This illustrates the format only. The project must establish whether that legacy item is a task or its own feature.
 
+## Rehearse the entire roadmap
+
+Run `node scripts/roadmap-rehearsal.mjs PROJECT_ROOT [DECISIONS.json]` with stdout directed to private storage outside the source. The [rehearsal](../../../lib/roadmap-rehearsal.js) validates a full-size proposed graph and writes it to a temporary directory. The command compares identities, aliases, status, parents, descriptions, link sets and revision stability before cleaning up. It checks the original source revision again. It has no apply flag.
+
+A decisions file pins `sourceRevision`. Each optional `records` entry names an original `id`, an evidence citation and optional proposed code, level, parent or description. Each optional `links` entry gives the prerequisite in `from`, the dependent in `to`, evidence and a disposition of `propose`, `hold` or `exclude`. Proposals can add a cited edge to the simulation. Unknown targets, conflicting identities, cycles and stale inputs fail validation. Omitted claims stay on hold. Exclusions remain in the review ledger. Simulations cannot approve a status change or a write. Keep the original documents, log, custom metadata and memberships until a complete migration has passed read-back.
+
 ## Migration contract
 
 Run `node scripts/roadmap-migration-audit.mjs PROJECT_ROOT` for the inventory. Add `--preview` to list current items still requiring decisions. Both commands print private JSON to stdout. The command supplies no classifications, so every candidate stays on hold.
