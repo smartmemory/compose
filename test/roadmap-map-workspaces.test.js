@@ -107,4 +107,26 @@ test('a portfolio resolves equal short names to different plans and never opens 
   await get('map/entry', { cut, id: 'api:../SHIP-1', part: 'plan' }, 400);
   write('ui/docs/features/SHIP-1/plan.md', 'Revised');
   await get('map/entry', { cut, id: 'ui:SHIP-1', part: 'plan' }, 409);
+  assert.equal((await get('map/entry', { id: 'ui:SHIP-1', part: 'plan' })).plan.text, 'Revised');
+});
+
+test('a phase named @archive opens its own features and adding a plan expires the cut', async (t) => {
+  const { get, write } = await workspace(t);
+  write('docs/features/A-1/feature.json', {
+    code: 'A-1',
+    description: 'Archived design',
+    status: 'PLANNED',
+    phase: '@archive',
+  });
+  const { cut } = await get('reader');
+  const page = await get('map', { cut, block: '@archive' });
+  assert.deepEqual(
+    page.children.map((f) => f.id),
+    ['A-1'],
+  );
+  const query = { id: 'A-1', part: 'plan' };
+  assert.equal((await get('map/entry', { cut, ...query })).plan.exists, false);
+  write('docs/features/A-1/plan.md', 'New plan');
+  await get('map', { cut }, 409);
+  assert.equal((await get('map/entry', query)).plan.text, 'New plan');
 });

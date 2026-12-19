@@ -30,3 +30,21 @@ it('preserves a recorded block status and never calls an empty group complete', 
   expect(screen.getByText('No features')).toBeTruthy();
   expect(screen.queryByText('All complete')).toBeNull();
 });
+
+it('keeps missing task evidence unknown in details, independently of feature counts', async () => {
+  const { BlockPanelView } = await import('../../src/components/roadmap/BlockPanel.jsx');
+  const node = {
+    level: 'block',
+    id: 'review',
+    title: 'Review',
+    status: null,
+    children: 2,
+    by_status: { PLANNED: 2 },
+    open_tasks: null,
+    taskEvidenceUnavailable: true,
+  };
+  render(<BlockPanelView id="review" node={node} />);
+  expect(screen.getByTestId('block-open').textContent).toMatch(/unavailable/i);
+  expect(screen.getByTestId('block-drift-section').textContent).toMatch(/unavailable/i);
+  expect(screen.getByTestId('block-feature-count').textContent).toBe('2 features');
+});

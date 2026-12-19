@@ -46,3 +46,13 @@ test('worktree serves the linked Inter typeface without exposing the sibling che
     assert.ok(!config.server.fs.allow.includes(dirname(dirname(dirname(dirname(files))))));
   }
 });
+
+test('the dev cache stays in the checkout even when dependency installation is shared', async () => {
+  const { realpathSync } = await import('node:fs');
+  const { relative, resolve, basename } = await import('node:path');
+  const home = realpathSync(ROOT);
+  const cache = resolve(ROOT, config.cacheDir ?? 'node_modules/.vite');
+  const physical = join(realpathSync(dirname(cache)), basename(cache));
+  assert.ok(!relative(home,physical).startsWith('..'), 'shared cache can replace another checkout’s optimized React');
+  assert.equal(anymatch(ignored,join(cache,'deps/react.js'),{dot:true}),true);
+});

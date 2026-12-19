@@ -22,6 +22,9 @@ const fontFiles = realpathSync(path.resolve(__dirname, 'node_modules/@fontsource
 const apiPort = Number(process.env.VITE_API_PORT) || Number(process.env.PORT) || 4001
 
 export default defineConfig({
+  // Linked worktrees share packages, but their optimized React chunks refer
+  // to different checkout roots. Never replace another running app's cache.
+  cacheDir: path.join(__dirname, '.vite'),
   plugins: [react()],
   define: { __STRATUM_UI__: JSON.stringify(Boolean(stratumUi)), __CADENCE_UI__: JSON.stringify(Boolean(cadenceUi)), __WIKI_COMPONENTS__: JSON.stringify(Boolean(wikiComponents)) },
   resolve: {
@@ -57,7 +60,7 @@ export default defineConfig({
     // throwing the Wiki tab back to Search and the graph's view away. Anchored to this root: the watcher matches with `dot`
     // on absolute paths, so a bare `**/.worktrees/**` would also blind a dev server started inside a worktree to its own
     // sources. test/vite-watch.test.js pins the list.
-    watch: { ignored: ['**/node_modules/**', '**/dist/**', '**/.compose/**', '**/docs/**', `${__dirname}/.worktrees/**`] },
+    watch: { ignored: [`${__dirname}/.vite/**`, '**/node_modules/**', '**/dist/**', '**/.compose/**', '**/docs/**', `${__dirname}/.worktrees/**`] },
     // The API port follows PORT, as server/index.js and server/supervisor.js do (COMP-UI-AUDIT-FIXES-1):
     // a hardcoded 4001 sent a second dev server's calls to the owner's live API.
     proxy: {

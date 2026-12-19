@@ -309,7 +309,10 @@ export default function RoadmapMapView() {
   const featureId = place.node?.level === 'feature' ? place.node.id : null;
   // COMP-USABILITY-S6: the block panel is the address's own `node=block:<id>` too.
   const blockId = place.node?.level === 'block' ? place.node.id : null;
-  const panelOpen = Boolean(record || featureId || blockId);
+  // A narrow layout replaces the table with the detail panel. Leave the
+  // table and its error visible if a saved block no longer resolves.
+  const showBlock = blockId && !levels[ROOT]?.error && gone?.id !== blockId;
+  const panelOpen = Boolean(record || featureId || showBlock);
   const returnFocus = useRef(null);
   const wasOpen = useRef(false);
   useLayoutEffect(() => {
@@ -527,7 +530,7 @@ export default function RoadmapMapView() {
       <UnitRecordPanel id={record.id} initialFile={record.file} folderPath={record.folderPath} onClose={closeRecord}
         onShowDay={onShowDay} onOpenBoard={onOpenBoard} boardNeedsLane className="w-[420px] shrink-0 border-l border-sky-500" />
     )}
-    {blockId && !record && !featureId && (
+    {showBlock && !record && !featureId && (
       <BlockPanel key={blockId} id={blockId} node={nodeRow} onClose={closeRecord}
         onUnit={(u) => (nav?.openUnit ? nav.openUnit(u.id) : openRecord({ id: u.id, source_path: null }))}
         onDrift={(kind) => driftOnBlock(nodeRow, kind)}

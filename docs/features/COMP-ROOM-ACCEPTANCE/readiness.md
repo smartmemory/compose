@@ -49,6 +49,8 @@ The December 20 folder-source comparison used the Compose checkout at `de3df2c6`
 
 Chrome exercised the Map component with real Compose records at 1,360 and 390 pixels. Search for COMP-ROADMAP-COMPOSE, press Enter, read its plan, then use Back and Forward. On the narrow layout Escape returned focus to search and the panel fit without horizontal overflow. This isolated check did not mount the initiative service. Keep the complete shell journey, external file imports, cross-workspace rollout, live assignment proof and planning factors open.
 
+The full candidate shell also passed a read-only Chrome check against the local SmartMemory API at de3df2c6. Keyboard search opened RLM-1a and its original text. Back and Forward kept one snapshot across all Map requests. A missing block stayed visible at 390 pixels. All Map requests returned 200 and the journal was unchanged. This covers one navigation path only.
+
 ## User journeys
 
 ### Overview

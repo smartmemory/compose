@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Refresh Map details when a plan changes. Distinguish missing task evidence from zero tasks, keep missing block links visible on phones, and isolate the development cache for each checkout.
+
 - Open Map tools on projects organized by feature folder or portfolio. Show group completion, keep each project’s plan separate, and fit the details on a phone. Reuse one roadmap revision through search and paging.
 
 - Resume an interrupted archive when the saved batch matches exactly. Preserve standalone roadmap links, refuse indirect record destinations and recheck the original bytes before replacing an edited record.

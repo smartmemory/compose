@@ -202,6 +202,8 @@ describe('the Map reads and writes its place through the address', () => {
     window.history.replaceState(null, '', '/?view=roadmap-map&node=block:99');
     const { container } = renderMap();
     await waitFor(() => expect(container.querySelector('[data-map-gone="99"]')?.textContent).toBe('99 is not on the roadmap now'));
+    expect(container.querySelector('[data-panel-open]')).toBeNull();
+    expect(container.querySelector('[data-testid="block-panel"]')).toBeNull();
   });
 });
 

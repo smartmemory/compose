@@ -187,7 +187,7 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
     try {
       const c = req.roadmapSnapshot ?? sources();
       res.set('cache-control', 'no-store');
-      const src = block === '@archive' && c.archive ? {...c.src,map:c.archive} : c.src;
+      const src = block === '@archive' && c.archive && !c.src.map.blockById.has(block) ? {...c.src,map:c.archive} : c.src;
       const level = readScreenLevel(src, { block, feature, flag, q, sort, offset, limit });
       if (level.level === 'task' && c.scope?.taskEvidenceUnavailable) level.total = null;
       c.notParsed ??= notParsedOf(c.src.map.meta);

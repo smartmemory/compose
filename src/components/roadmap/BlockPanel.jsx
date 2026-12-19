@@ -116,7 +116,7 @@ export function BlockPanelView({ id, node = null, look, now, offsetMin, onUnit =
               <div className="flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">
                 <span data-testid="block-status">{statusWord(node.status)}</span>
                 <span data-testid="block-feature-count">{countWord(node.children ?? 0, 'features')}</span>
-                <span data-testid="block-open">{node.open_tasks ?? 0} open</span>
+                <span data-testid="block-open">{node.taskEvidenceUnavailable ? 'Task evidence unavailable' : (node.open_tasks ?? 0) + ' open'}</span>
               </div>
             </div>
             <Section label="Features by status" testId="block-by-status">
@@ -148,7 +148,7 @@ export function BlockPanelView({ id, node = null, look, now, offsetMin, onUnit =
             </Section>
           </>
         )}
-        {node && <Section label="Drift" testId="block-drift-section"><DriftLinks flags={node.flags} onDrift={onDrift} /></Section>}
+        {node && <Section label="Drift" testId="block-drift-section">{node.taskEvidenceUnavailable ? 'Unavailable' : <DriftLinks flags={node.flags} onDrift={onDrift} />}</Section>}
       </div>
       <div className="flex flex-wrap gap-2 items-center px-3 py-2 border-t border-border" data-testid="block-secondary">
         {onShowDay
