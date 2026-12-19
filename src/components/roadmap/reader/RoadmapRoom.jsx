@@ -62,7 +62,7 @@ export default function RoadmapRoom({ entry = 'roadmap-map', graphTools }) {
         <button className="self-start text-sm px-4 py-2" onClick={toggle}>
           ‹ Roadmap reader
         </button>
-        <RoadmapMapView />
+        <RoadmapMapView key={workspace?.id} />
       </>
     );
   return (

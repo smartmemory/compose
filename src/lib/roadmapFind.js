@@ -17,8 +17,9 @@ export const LEVEL_WORD = { block: 'block', feature: 'feature', task: 'unit' };
 
 // 2. The read
 /** One find: `{q, total, limit, more, matches}`; text over FIND_MAX_QUERY characters is cut before it is sent. */
-export async function fetchRoadmapFind(text, { limit } = {}) {
+export async function fetchRoadmapFind(text, { limit, cut } = {}) {
   const q = new URLSearchParams({ q: String(text ?? '').trim().slice(0, FIND_MAX_QUERY) });
+  if (cut) q.set('cut', cut);
   if (limit) q.set('limit', String(limit));
   const res = await wsFetch(`/api/roadmap/map/find?${q}`);
   const body = await res.json().catch(() => ({}));
@@ -30,7 +31,7 @@ export async function fetchRoadmapFind(text, { limit } = {}) {
  * The find for a typed text, debounced: `{status: 'idle'|'loading'|'ok'|'error', q, body, error}`. Empty text is idle and
  * sends nothing; an answer for an older text is dropped.
  */
-export function useRoadmapFind(text, { limit, enabled = true } = {}) {
+export function useRoadmapFind(text, { limit, cut, enabled = true } = {}) {
   const q = enabled ? String(text ?? '').trim() : '';
   const [state, setState] = useState({ status: 'idle', q: '', body: null, error: null });
   useEffect(() => {
@@ -38,7 +39,7 @@ export function useRoadmapFind(text, { limit, enabled = true } = {}) {
     let live = true;
     setState((s) => ({ ...s, status: 'loading', q }));
     const t = setTimeout(() => {
-      fetchRoadmapFind(q, { limit }).then(
+      fetchRoadmapFind(q, { limit, cut }).then(
         (body) => live && setState({ status: 'ok', q, body, error: null }),
         (e) => {
           if (!live) return;
@@ -47,7 +48,7 @@ export function useRoadmapFind(text, { limit, enabled = true } = {}) {
         });
     }, FIND_DEBOUNCE_MS);
     return () => { live = false; clearTimeout(t); };
-  }, [q, limit]);
+  }, [q, limit, cut]);
   return state;
 }
 

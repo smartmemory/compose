@@ -56,4 +56,4 @@ Converge on [one Map with Overview and Dependencies](model.md#one-map-two-modes)
 
 A combined Portfolio searches the parent and each included workspace once. Open a result by workspace and ID, then use Back to return to the same result, including in the expanded view. In Records, an ambiguous alias opens a choice of projects. Only feature rows participate in selection. Task evidence, archived prerequisites and excluded lines have their own sections. A possible task assignment remains a suggestion.
 
-See the [read checks](../COMP-ROOM-ACCEPTANCE/readiness.md#roadmap-search) for flow 039. The read contract covers the enrolled workspace. Multi-workspace membership still requires its own review before activation.
+See the [read checks](../COMP-ROOM-ACCEPTANCE/readiness.md#roadmap-search) for flow 039. [Catalog route tests](../../../test/roadmap-map-workspaces.test.js) (new) cover standalone feature folders and qualified projects alongside the enrolled workspace. [Group display checks](../../../test/ui/roadmap-map-progress.test.jsx) (new) distinguish completion counts from recorded status. Multi-workspace membership still requires its own review before activation.

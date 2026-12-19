@@ -32,8 +32,9 @@ async function getJson(url) {
 }
 
 /** One page of one level: no block/feature = blocks; block = its features; feature = its tasks. */
-export function fetchRoadmapLevel({ block, feature, flag, q: text, sort = 'file', offset = 0, limit = PAGE_SIZE } = {}) {
+export function fetchRoadmapLevel({ block, feature, flag, q: text, sort = 'file', offset = 0, limit = PAGE_SIZE, cut } = {}) {
   const q = new URLSearchParams({ sort, offset: String(offset), limit: String(limit) });
+  if (cut) q.set('cut', cut);
   if (flag) q.set('flag', flag);
   if (text && text.trim()) q.set('q', text.trim());
   if (feature) q.set('feature', feature);
@@ -42,8 +43,8 @@ export function fetchRoadmapLevel({ block, feature, flag, q: text, sort = 'file'
 }
 
 /** The per-cluster idea counts of one block. */
-export function fetchBlockIdeas(block) {
-  return getJson(`/api/roadmap/map/ideas?${new URLSearchParams({ block })}`);
+export function fetchBlockIdeas(block, cut) {
+  return getJson(`/api/roadmap/map/ideas?${new URLSearchParams({ block, ...(cut && {cut}) })}`);
 }
 
 /** The query for the level below a node. */

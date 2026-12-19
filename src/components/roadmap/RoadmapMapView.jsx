@@ -1,3 +1,5 @@
+import { MapProgress } from './MapProgress.jsx';
+import './roadmap-map.css';
 import { wsFetch } from '@/lib/wsFetch.js';
 import ExpandVisual from '../ExpandVisual.jsx';
 /**
@@ -50,13 +52,13 @@ const GRID = 'grid grid-cols-[minmax(0,1fr)_5.5rem_9rem_3.5rem_10rem_3rem] items
 // With the record panel open beside it the Map is ~420 px narrower: the side columns shrink so the title column stays readable.
 const GRID_NARROW = 'grid grid-cols-[minmax(0,1fr)_4.5rem_7rem_3rem_6rem_2.5rem] items-start gap-1.5';
 
-function IdeaList({ block }) {
+function IdeaList({ block, cut }) {
   const [state, setState] = useState({ loading: true });
   React.useEffect(() => {
     let live = true;
-    fetchBlockIdeas(block).then((b) => live && setState({ body: b }), (e) => live && setState({ error: String(e.message ?? e) }));
+    fetchBlockIdeas(block,cut).then((b) => live && setState({ body: b }), (e) => live && setState({ error: String(e.message ?? e) }));
     return () => { live = false; };
-  }, [block]);
+  }, [block,cut]);
   if (state.loading) return <div className="pl-8 py-1 text-[11px] text-muted-foreground">loading ideas…</div>;
   if (state.error) return <div className="pl-8 py-1 text-[11px] text-rose-400">{state.error}</div>;
   return (
@@ -111,26 +113,26 @@ export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas, on
           <button type="button" onClick={() => onRecord(node)} data-record-for={node.id} aria-pressed={recordOpen}
             title={`show the record of ${node.id} beside the map`}
             className="flex flex-wrap items-start gap-x-1 min-w-0 flex-1 text-left rounded hover:text-sky-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500">
-            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{node.id}</span>
+            {node.id !== node.title && <span className="max-w-full [overflow-wrap:anywhere] font-mono text-[11px] text-muted-foreground">{node.id}</span>}
             <span className="min-w-[8rem] flex-1 line-clamp-2 break-words underline-offset-2 hover:underline" data-map-title="">{node.title}</span>
           </button>
         ) : isFeature ? (
           <button type="button" onClick={() => onFeature(node)} data-feature-for={node.id} aria-pressed={recordOpen}
             title={`read the roadmap entry of ${node.id} beside the map`}
             className="flex flex-wrap items-start gap-x-1 min-w-0 flex-1 text-left rounded hover:text-sky-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500">
-            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{node.id}</span>
+            {node.id !== node.title && <span className="max-w-full [overflow-wrap:anywhere] font-mono text-[11px] text-muted-foreground">{node.id}</span>}
             <span className="min-w-[8rem] flex-1 line-clamp-2 break-words underline-offset-2 hover:underline" title={node.title} data-map-title="">{node.title}</span>
           </button>
         ) : isBlock ? (
           <button type="button" onClick={() => onBlock(node)} data-block-for={node.id} aria-pressed={recordOpen}
             title={`show what is moving, stuck and waiting in block ${node.id} beside the map`}
             className="flex flex-wrap items-start gap-x-1 min-w-0 flex-1 text-left rounded hover:text-sky-400 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500">
-            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{node.id}</span>
+            {node.id !== node.title && <span className="max-w-full [overflow-wrap:anywhere] font-mono text-[11px] text-muted-foreground">{node.id}</span>}
             <span className="min-w-[8rem] flex-1 line-clamp-2 break-words font-medium underline-offset-2 hover:underline" title={node.title} data-map-title="">{node.title}</span>
           </button>
         ) : (
           <>
-            <span className="shrink-0 font-mono text-[11px] text-muted-foreground">{node.id}</span>
+            {node.id !== node.title && <span className="max-w-full [overflow-wrap:anywhere] font-mono text-[11px] text-muted-foreground">{node.id}</span>}
             <span className={cn('min-w-[8rem] flex-1 line-clamp-2 break-words', node.level === 'block' && 'font-medium')} title={node.title} data-map-title="">{node.title}</span>
           </>
         )}
@@ -138,9 +140,11 @@ export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas, on
       </div>
         {node.level !== 'block' && <div className="pl-5"><SourceLine node={node} noOpen={isTask} /></div>}
       </div>
-      <span className={cn('text-[11px]', STATUS_TONE[node.status])}>{node.status.toLowerCase().replace('_', ' ')}</span>
+      {isBlock && !node.status ? <MapProgress node={node} /> : <span className={cn('text-[11px]', STATUS_TONE[node.status])}>{node.status ? node.status.toLowerCase().replaceAll('_', ' ') : 'No status'}</span>}
       <span className="text-[11px] text-muted-foreground truncate" title={byStatus.map(([s, n]) => `${s} ${n}`).join(', ')}>
-        {isTask && node.verdict
+        {isBlock && !node.status && node.taskEvidenceUnavailable
+          ? byStatus.filter(([s])=>s !== 'COMPLETE').map(([s,n])=>n+' '+s.toLowerCase().replaceAll('_',' ')).join(' · ') || ''
+          : isTask && node.verdict
           ? <button type="button" onClick={() => onRecord(node, REPORT_FILE)} data-verdict-for={node.id} title={`open the report of ${node.id} beside the map`}
               className="max-w-full truncate text-left text-sky-400 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500 rounded">{node.verdict}</button>
           : node.level === 'task' ? (node.verdict ?? 'no verdict') : node.taskEvidenceUnavailable && node.level === 'feature' ? 'Task evidence unavailable' : `${countWord(node.children, CHILD_WORD[node.level])}${byStatus.length ? ': ' : ''}${byStatus.slice(0, 3).map(([s, n]) => `${SHORT[s] ?? s} ${n}`).join(' ')}`}
@@ -198,8 +202,8 @@ export function useMapPlace() {
 export const parentKeyOf = (row) => (row?.level === 'feature' ? `block:${row.parent}` : row?.level === 'task' ? `feature:${row.parent}` : null);
 
 /** The records lookup (the one Day reads): id -> { feature, block }, to find the path of a row not loaded yet. */
-async function fetchPathOf(row) {
-  const res = await wsFetch('/api/roadmap/map/units');
+async function fetchPathOf(row, cut) {
+  const res = await wsFetch('/api/roadmap/map/units' + (cut ? '?cut=' + encodeURIComponent(cut) : ''));
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || `roadmap lookup ${res.status}`);
   const e = body.records?.[row.id];
@@ -221,8 +225,8 @@ export function NotParsedLine({ notParsed }) {
       </summary>
       <ul className="mt-1 max-h-48 overflow-auto font-mono text-[10px]" data-not-parsed-list="">
         {(notParsed.items ?? []).map((r) => (
-          <li key={`${r.line}:${r.reason}`} className="truncate" title={r.text ?? ''}>
-            line {r.line} · {r.reason} · {r.id ?? '(no id)'}{r.text ? ` · ${r.text}` : ''}
+          <li key={`${r.line}:${r.id}:${r.reason}`} className="truncate" title={r.text ?? ''}>
+            {r.line ? 'line '+r.line+' · ' : ''}{r.reason} · {r.id ?? '(no id)'}{r.text ? ` · ${r.text}` : ''}
           </li>
         ))}
       </ul>
@@ -246,7 +250,13 @@ export default function RoadmapMapView() {
   const [target, setTarget] = useState(null); // node whose children are filtered; null = blocks
   const [flag, setFlag] = useState('');
   const [text, setText] = useState('');
-  const find = useRoadmapFind(text);
+  const cut = levels[ROOT]?.scope?.cut;
+  const loaded = levels[ROOT]?.total != null || !!levels[ROOT]?.error;
+  const recordsOnly = levels[ROOT]?.scope?.taskEvidenceUnavailable && !levels[ROOT].scope.source;
+  const result = useRoadmapFind(text, { cut, enabled: loaded });
+  const find = text.trim() && (!loaded || result.q !== text.trim())
+    ? { status: 'loading', q: text.trim(), body: null }
+    : result;
   const [findActive, setFindActive] = useState(0);
   useEffect(() => { setFindActive(0); }, [find.body]);
   const prevTarget = React.useRef(null);
@@ -263,7 +273,7 @@ export default function RoadmapMapView() {
   }, [flag, targetKey, setFilter]);
 
   // Every open row in the address has its children loaded (a reload, Back, a Graph -> Map switch, a pasted link).
-  useEffect(() => { for (const r of place.open) open(r); }, [place.open, open]);
+  useEffect(() => { if (loaded) for (const r of place.open) open(r); }, [place.open, open, loaded]);
 
   /** True when row `key` is `ancestor` or sits under it (by the loaded rows' parents). */
   const under = useCallback((key, ancestor) => {
@@ -300,6 +310,18 @@ export default function RoadmapMapView() {
   // COMP-USABILITY-S6: the block panel is the address's own `node=block:<id>` too.
   const blockId = place.node?.level === 'block' ? place.node.id : null;
   const panelOpen = Boolean(record || featureId || blockId);
+  const returnFocus = useRef(null);
+  const wasOpen = useRef(false);
+  useLayoutEffect(() => {
+    const map = mapRef.current;
+    if (panelOpen && loaded && map && !map.getClientRects().length) {
+      map.nextElementSibling?.querySelector('button[aria-label^="Close"]')?.focus();
+    } else if (!panelOpen && wasOpen.current) {
+      const previous = returnFocus.current;
+      (previous?.isConnected ? previous : map?.querySelector('[data-roadmap-search]'))?.focus({preventScroll:true});
+    }
+    wasOpen.current = panelOpen;
+  }, [panelOpen, loaded, featureId, blockId, record?.id]);
   const openNow = useRef(false);
   openNow.current = panelOpen;
   const takeAnchor = useCallback(() => {
@@ -373,7 +395,7 @@ export default function RoadmapMapView() {
   const [holder, setHolder] = useState(null); // the level key whose pages must hold the arriving node's row
   useEffect(() => {
     if (!nodeKey) { arrived.current = null; setGone(null); setHolder(null); return undefined; }
-    if (arrived.current === nodeKey) return undefined;
+    if (!loaded || arrived.current === nodeKey) return undefined;
     arrived.current = nodeKey;
     setGone(null);
     setHolder(null);
@@ -392,7 +414,7 @@ export default function RoadmapMapView() {
       return undefined;
     }
     let live = true;
-    fetchPathOf(node).then((path) => {
+    fetchPathOf(node,cut).then((path) => {
       if (!live) return;
       if (path === null) setGone({ id: node.id, why: 'is not on the roadmap now' });
       else fill(path);
@@ -401,8 +423,8 @@ export default function RoadmapMapView() {
       console.warn(`[roadmap-map] WARNING the place of ${nodeKey} could not be looked up: ${e.message ?? e}`);
       setGone({ id: node.id, why: `could not be placed: the roadmap lookup could not be read (${e.message ?? e})` });
     });
-    return () => { live = false; };
-  }, [nodeKey]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once per arriving node
+    return () => { live = false; arrived.current = null; };
+  }, [nodeKey,loaded,cut]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once per arriving node
 
   // The node's row: page its level until it shows (a feature past the first 50 of a block), else say it is gone.
   useEffect(() => {
@@ -440,7 +462,7 @@ export default function RoadmapMapView() {
           <React.Fragment key={keyOf(n)}>
             <MapRow node={n} depth={depth} expanded={expanded.has(keyOf(n))} onToggle={toggle}
               ideasOpen={ideasOpen.has(n.id)} onIdeas={toggleIdeas} onRecord={openRecord} onFeature={openFeature} onBlock={openBlock} recordOpen={keyOf(n) === nodeKey || (n.level === 'task' && record?.id === n.id)} grid={panelOpen ? GRID_NARROW : GRID} />
-            {n.level === 'block' && ideasOpen.has(n.id) && <IdeaList block={n.id} />}
+            {n.level === 'block' && ideasOpen.has(n.id) && <IdeaList block={n.id} cut={cut} />}
             {expanded.has(keyOf(n)) && renderLevel(keyOf(n), n, depth + 1)}
           </React.Fragment>
         ))}
@@ -460,17 +482,20 @@ export default function RoadmapMapView() {
   const filtered = Boolean(flag);
   const targetLevel = levels[targetKey];
   return (
-    <div data-visual="panel" className="flex-1 flex min-h-0 min-w-0">
-    <div ref={mapRef} className="flex-1 flex flex-col min-h-0 min-w-0" data-roadmap-map="">
-      <div className="flex items-center gap-3 px-3 py-2 border-b border-border text-[11px]">
+    <div data-visual="panel" data-panel-open={(panelOpen && (loaded || !featureId)) || undefined} className="roadmap-map-shell flex-1 flex min-h-0 min-w-0">
+    <div ref={mapRef} onFocusCapture={e => { returnFocus.current = e.target; }} className="flex-1 flex flex-col min-h-0 min-w-0" data-roadmap-map="" data-records-only={recordsOnly || undefined}>
+      <div data-map-toolbar="" className="flex items-center gap-3 px-3 py-2 border-b border-border text-[11px]">
         <span className="font-medium">Roadmap map</span>
         <ExpandVisual name="Roadmap map" />
         <span className="text-muted-foreground">{root?.total != null ? countWord(root.total, 'blocks') : ''}</span>
         <div className="flex-1" />
-        <label className="text-muted-foreground" htmlFor="roadmap-map-find">Find:</label>
+        <div className="map-find-control">
+        <label className="text-muted-foreground" htmlFor="roadmap-map-find">Find</label>
         <input id="roadmap-map-find" type="search" value={text} onChange={(e) => setText(e.target.value)} onKeyDown={onFindKey}
           placeholder="id or title, whole roadmap" aria-label="find an id or title on the whole roadmap" aria-controls="roadmap-map-find-results"
           maxLength={200} data-roadmap-search="" className="h-6 w-56 rounded border border-border bg-background px-1.5 text-[11px]" />
+        </div>
+        {!recordsOnly && <div className="map-filter-control">
         <span className="text-muted-foreground" data-filter-scope="" title="The drift filter applies to the level you opened last">
           {filtered ? `${targetLevel?.total ?? '…'} match in ` : 'Filter '}{target ? `${target.id} ${CHILD_WORD[target.level]}` : 'blocks'}:
         </span>
@@ -479,19 +504,22 @@ export default function RoadmapMapView() {
           <option value="">all drift</option>
           {FLAG_KEYS.map((f) => <option key={f} value={f}>{FLAG_SHORT[f]}</option>)}
         </select>
-        <label className="text-muted-foreground" htmlFor="roadmap-map-sort">Sort:</label>
+        </div>}
+        <div className="map-sort-control">
+        <label className="text-muted-foreground" htmlFor="roadmap-map-sort">Sort</label>
         <select id="roadmap-map-sort" value={sort} onChange={(e) => { go({ node: null, open: [] }); setSort(e.target.value); }}
           className="h-6 rounded border border-border bg-background px-1 text-[11px]">
           {Object.entries(SORT_LABELS).map(([k, l]) => <option key={k} value={k}>{l}</option>)}
         </select>
+        </div>
       </div>
       <div id="roadmap-map-find-results">
         <RoadmapFindResults find={find} active={findActive} onChoose={chooseMatch} onHover={setFindActive} />
       </div>
       <NotParsedLine notParsed={root?.not_parsed} />
       {gone && <div className="px-3 py-1 border-b border-border text-[11px] text-amber-400" data-map-gone={gone.id}>{gone.id} {gone.why}</div>}
-      <div className={cn(panelOpen ? GRID_NARROW : GRID, 'px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground border-b border-border')}>
-        <span className="pl-5">id, title</span><span>status</span><span>below / verdict</span><span className="text-right">open</span><span>drift</span><span className="text-right">ideas</span>
+      <div data-map-header="" className={cn(panelOpen ? GRID_NARROW : GRID, 'px-2 py-1 text-[10px] uppercase tracking-wide text-muted-foreground border-b border-border')}>
+        <span className="pl-5">id, title</span><span>status</span><span>{recordsOnly ? 'Breakdown' : 'below / verdict'}</span><span className="text-right">open</span><span>drift</span><span className="text-right">ideas</span>
       </div>
       <ScrollArea className="flex-1">{renderLevel(ROOT, null, 0)}</ScrollArea>
     </div>
@@ -506,8 +534,8 @@ export default function RoadmapMapView() {
         onShowDay={nav?.openView ? () => showBlockOnDay(blockId, nav.openView) : null}
         className="w-[420px] shrink-0 border-l border-sky-500" />
     )}
-    {featureId && !record && (
-      <FeaturePanel key={featureId} id={featureId} node={nodeRow} onUnit={openRecord} onClose={closeRecord}
+    {featureId && !record && loaded && (
+      <FeaturePanel key={featureId} id={featureId} cut={cut} node={nodeRow} onUnit={openRecord} onClose={closeRecord}
         className="w-[420px] shrink-0 border-l border-sky-500" />
     )}
     </div>

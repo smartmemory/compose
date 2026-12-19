@@ -1,6 +1,7 @@
 // Both readers bind to the same bounded set of workspace snapshots. Only the
 // legacy map may reuse a recent read without a cut. Records refreshes on demand.
 import { Worker } from 'node:worker_threads';
+import { resolveFeaturesPath } from '../lib/project-paths.js';
 import { join } from 'node:path';
 import { setImmediate } from 'node:timers/promises';
 import { fileVersion as version } from '../lib/roadmap-reader/file-version.js';
@@ -20,10 +21,9 @@ export function run(workerData) {
 }
 
 export function signature(root, pointer = join(root, '.compose/roadmap-portfolio.json')) {
-  if (!version(pointer)) return null;
-  const live = liveRecordsConfig(root);
-  if (!live) return null;
-  return [pointer, join(root, '.compose/compose.json'), join(root, '.compose/roadmap-changes'), live.source]
+  const config = join(root, '.compose/compose.json');
+  const source = liveRecordsConfig(root)?.source ?? resolveFeaturesPath(root);
+  return [pointer, config, join(root, '.compose/roadmap-changes'), join(root, '.compose/roadmap.json'), source]
     .map(version)
     .join('|');
 }
@@ -31,7 +31,7 @@ export function signature(root, pointer = join(root, '.compose/roadmap-portfolio
 // Journal and source stamps alone cannot detect checkout or backup restores.
 // Yield between batches so a large workspace cannot monopolize the server.
 async function unchanged(entry) {
-  if (!entry.snapshot.data.enrollment) return false;
+  if (!entry.snapshot.recordVersions) return false;
   let checked = 0;
   for (const [file, stamp] of entry.snapshot.recordVersions) {
     if (version(file) !== stamp) return false;

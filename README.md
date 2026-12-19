@@ -237,6 +237,12 @@ $150 cost ceiling is overridable with `--cost-ceiling-usd`. See the
 
 Per-agent choices, such as `--implementer=devin::fast` or `--route-mode=off`, are covered in [Routing and Devin](docs/routing-and-devin.md).
 
+### Browse the roadmap by group
+
+Open Roadmap and choose **Map tools**. Search by ID or title and press Enter to reveal the containing group. Open a feature to read its plan. Back returns to the map. On narrow screens the details take the available width and Escape returns focus to the map.
+
+For projects organized by feature folders, group bars count features marked complete. A group can have a name without a status. Missing task evidence stays unknown. In a portfolio the project ID distinguishes records that share a short code. A changed snapshot requires a reload before you can continue paging.
+
 ### Read a roadmap from the command line
 
 Run `compose roadmap map` in a project for a summary. Use `--workspace <id>` when several projects are visible, `--block <id>` to inspect a group, or `--feature <id>` for tasks. Add `--json` for structured output. The MCP tool `roadmap_map` uses the bound workspace. Both read transferred records through the same map projection as the cockpit. Compare the workspace and revision across reads. Each independent capture has its own cut. For large results, set a limit and pass the returned `next_offset` and `scope.revision` to the next request as `--offset` and `--revision` (MCP `offset` and `revision`). Stop when `next_offset` is null.

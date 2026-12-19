@@ -45,7 +45,9 @@ To repeat, use the same workspace header for each GET under `/api/roadmap`. Take
 
 The running server at `f168fe8f` passed the full SmartMemory comparison. The [command line and MCP](../../../README.md#read-a-roadmap-from-the-command-line) development check compared SmartMemory at the same content revision with no journal change. For Compose the first 50 groups accounted for 302 records. The two MCP pages together matched all 81 groups and 488 features in the CLI and Records. The transfer test in `test/roadmap-enrollment.test.js` also checks that a changed revision ends paging.
 
-The Map and Find results here cover enrolled data. Keep cross-workspace rollout, legacy record-only sources, live assignment proof and planning factors open.
+The December 20 folder-source comparison used the Compose checkout at `de3df2c6` and an isolated HTTP server. Records and Map agreed on every title, status and group across 81 groups and 488 features. All 48 excluded entries stayed separate. The SmartMemory comparison still matched 25 groups, 2,144 features, 616 tasks, 70 archived references and 40 exclusions. For folder-only data the task count is unknown.
+
+Chrome exercised the Map component with real Compose records at 1,360 and 390 pixels. Search for COMP-ROADMAP-COMPOSE, press Enter, read its plan, then use Back and Forward. On the narrow layout Escape returned focus to search and the panel fit without horizontal overflow. This isolated check did not mount the initiative service. Keep the complete shell journey, external file imports, cross-workspace rollout, live assignment proof and planning factors open.
 
 ## User journeys
 

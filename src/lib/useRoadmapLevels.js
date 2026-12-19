@@ -14,6 +14,7 @@ export const keyOf = (node) => `${node.level}:${node.id}`;
 
 export function useRoadmapLevels(sort = 'file') {
   const [levels, setLevels] = useState({});
+  const cut = useRef(null);
   const gen = useRef(0);
   const filters = useRef({}); // level key -> { flag, q }
   const seq = useRef({});     // level key -> latest request number, so a slow old filter answer cannot overwrite a newer one
@@ -23,12 +24,13 @@ export function useRoadmapLevels(sort = 'file') {
     const n = (seq.current[key] = (seq.current[key] ?? 0) + 1);
     setLevels((prev) => ({ ...prev, [key]: { ...(prev[key] ?? { children: [], total: null, next_offset: null }), loading: true, error: null } }));
     try {
-      const body = await fetchRoadmapLevel({ ...query, ...(filters.current[key] ?? {}), sort, offset });
+      const body = await fetchRoadmapLevel({ ...query, ...(filters.current[key] ?? {}), sort, offset, cut: cut.current });
       if (g !== gen.current || n !== seq.current[key]) return;
+      if (body.scope?.cut) cut.current = body.scope.cut;
       setLevels((prev) => {
         const old = offset > 0 ? prev[key]?.children ?? [] : [];
         return { ...prev, [key]: { children: old.concat(body.children), total: body.total, next_offset: body.next_offset, loading: false, error: null,
-          not_parsed: body.not_parsed ?? null } }; // COMP-ROADMAP-RECORDS-LOADER-1: block level only
+          scope: body.scope, not_parsed: body.not_parsed ?? null } }; // COMP-ROADMAP-RECORDS-LOADER-1: block level only
       });
     } catch (e) {
       if (g !== gen.current || n !== seq.current[key]) return;
@@ -37,6 +39,7 @@ export function useRoadmapLevels(sort = 'file') {
   }, [sort]);
 
   useEffect(() => {
+    cut.current = null;
     gen.current += 1;
     filters.current = {};
     seq.current = {};

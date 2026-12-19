@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Open Map tools on projects organized by feature folder or portfolio. Show group completion, keep each project’s plan separate, and fit the details on a phone. Reuse one roadmap revision through search and paging.
+
 - Resume an interrupted archive when the saved batch matches exactly. Preserve standalone roadmap links, refuse indirect record destinations and recheck the original bytes before replacing an edited record.
 
 - Keep child and unclassified entries in place during narrative conversion and archiving. Show the reason in the CLI, include status and description edits in preview receipts, and check archive contents before removing source text.

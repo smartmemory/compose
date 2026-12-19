@@ -1,9 +1,10 @@
-// Project an enrolled roadmap into the original block/feature/task routes.
+// Project the workspace catalog into the original block/feature/task routes.
 // The address keeps historical IDs. Status, placement and titles come from
 // the exact same snapshot as Records. Never rebuild from a retired source.
 import { join } from 'node:path';
 import { realpathSync, readFileSync } from 'node:fs';
 import { deriveId } from '../lib/discover-workspaces.js';
+import { resolveFeaturesPath } from '../lib/project-paths.js';
 import { projectMap } from '../lib/roadmap-reader/map.js';
 import { guardedFile } from '../lib/roadmap-entry-read.js';
 import { liveRecordsConfig } from '../lib/roadmap-live-records.js';
@@ -13,15 +14,27 @@ import { captureCut, signature } from './roadmap-cuts.js';
 
 function project(snapshot, root, documentAt) {
   const { data } = snapshot;
-  if (!data.enrollment) throw Error('Enrollment changed');
+  if (!snapshot.recordVersions) throw Error('Roadmap source changed');
   const { map, ...metadata } = projectMap(data);
   const live = liveRecordsConfig(root);
   return {
     ...metadata,
     snapshot,
     document: (id, name) => documentAt(snapshot, id, name),
-    src: { map, enrolled: true, ...screenAnnotations(live.records), workspaceRoot: root },
+    src: {
+      map,
+      projected: true,
+      ...(live ? screenAnnotations(live.records) : { ideas: new Map(), notSure: new Map() }),
+      workspaceRoot: root,
+    },
   };
+}
+
+function usesRecordFolders(root) {
+  const file = join(root, '.compose/compose.json');
+  if (!version(file)) return false;
+  const config = JSON.parse(readFileSync(guardedFile(file, root), 'utf8'));
+  return !config.paths?.roadmap && !config.roadmap?.records && !!version(resolveFeaturesPath(root));
 }
 
 // Coalesce concurrent reads. Any canonical commit, pending intent or legacy
@@ -33,7 +46,9 @@ export function mapSnapshots(getRoot) {
     const pointer = join(root, '.compose/roadmap-portfolio.json');
     const stale = () => res.status(409).json({ error: 'The roadmap changed. Reload the map.' });
     try {
-      if (!version(pointer) || !JSON.parse(readFileSync(guardedFile(pointer, root), 'utf8')).enrollment) {
+      // Keep configured file imports on their original route. A portfolio or
+      // folder-owned roadmap already has a reader and must not fall back to a fixture.
+      if (!version(pointer) && !usesRecordFolders(root)) {
         if (req.query.cut !== undefined) return stale();
         return next();
       }
@@ -59,7 +74,7 @@ export function mapSnapshots(getRoot) {
       req.roadmapSnapshot = entry.view;
       return next();
     } catch {
-      return res.status(503).json({ error: 'Canonical roadmap unavailable. Check enrollment and reload.' });
+      return res.status(503).json({ error: 'Roadmap unavailable. Check the workspace source and reload.' });
     }
   };
 }

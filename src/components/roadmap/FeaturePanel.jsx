@@ -9,6 +9,7 @@
  * units are in; and its drift. Secondary row: "copy path", "open on Mac" (the old way out, unchanged).
  * Read-only: no edit, status, kill or delete control, and nothing here writes.
  */
+import { markdownToPlain } from '@/lib/markdownPlain.js';
 import { wsFetch } from '@/lib/wsFetch.js';
 import React, { useEffect, useState } from 'react';
 import EntityLink from '@/components/shared/EntityLink.jsx';
@@ -22,31 +23,31 @@ const BTN = `rounded-md border px-2 py-0.5 text-xs hover:bg-muted ${FOCUS}`;
 const LINK = `text-left text-sky-400 hover:underline rounded ${FOCUS}`;
 
 // 1. Reads -------------------------------------------------------------------------------------------------------------------
-async function getJson(url) {
-  const res = await wsFetch(url);
+async function getJson(url,cut) {
+  const res = await wsFetch(url + (cut ? '&cut='+encodeURIComponent(cut) : ''));
   const body = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, body };
 }
 
 /** The feature's entry, plan line, waves and drift: `{body}` or `{gone}` (not on the roadmap) or `{error}`. */
-export async function fetchFeatureEntry(id) {
-  const r = await getJson(`${ENTRY_ROUTE}?id=${encodeURIComponent(id)}`);
+export async function fetchFeatureEntry(id,cut) {
+  const r = await getJson(`${ENTRY_ROUTE}?id=${encodeURIComponent(id)}`,cut);
   if (r.ok) return { body: r.body };
   if (r.status === 404 && r.body.not_on_roadmap) return { gone: true };
   return { error: r.body.error || `entry read ${r.status}` };
 }
 
 /** The feature's tasks from the Map route (one page of up to UNITS_LIMIT). */
-export async function fetchFeatureUnits(id) {
-  const r = await getJson(`/api/roadmap/map?feature=${encodeURIComponent(id)}&limit=${UNITS_LIMIT}`);
+export async function fetchFeatureUnits(id,cut) {
+  const r = await getJson(`/api/roadmap/map?feature=${encodeURIComponent(id)}&limit=${UNITS_LIMIT}`,cut);
   if (!r.ok) throw new Error(r.body.error || `units read ${r.status}`);
   if (r.body.scope?.taskEvidenceUnavailable) return { children: [], total: null, unavailable: true };
   return { children: r.body.children ?? [], total: r.body.total ?? (r.body.children ?? []).length };
 }
 
 /** The feature's plan text: `{plan}` or throws. */
-export async function fetchFeaturePlan(id) {
-  const r = await getJson(`${ENTRY_ROUTE}?id=${encodeURIComponent(id)}&part=plan`);
+export async function fetchFeaturePlan(id,cut) {
+  const r = await getJson(`${ENTRY_ROUTE}?id=${encodeURIComponent(id)}&part=plan`,cut);
   if (!r.ok) throw new Error(r.body.error || `plan read ${r.status}`);
   return r.body.plan;
 }
@@ -102,14 +103,14 @@ function UnitsList({ units, onUnit }) {
   );
 }
 
-function PlanLine({ id, plan }) {
+function PlanLine({ id, plan, cut }) {
   const [state, setState] = useState(null); // null | {loading} | {plan} | {error}
-  useEffect(() => { setState(null); }, [id]);
+  useEffect(() => { setState(null); }, [id,cut]);
   if (!plan?.exists) return <div className="text-muted-foreground" data-testid="feature-no-plan">{plan?.why ?? 'no plan file'}</div>;
   const show = () => {
     if (state?.plan) { setState(null); return; }
     setState({ loading: true });
-    fetchFeaturePlan(id).then((p) => setState({ plan: p }), (e) => setState({ error: String(e.message ?? e) }));
+    fetchFeaturePlan(id,cut).then((p) => setState({ plan: p }), (e) => setState({ error: String(e.message ?? e) }));
   };
   return (
     <div className="space-y-1">
@@ -155,17 +156,17 @@ function DriftLine({ flags }) {
  * `id` the feature; `node` its Map row when the click came from one (title and status show before the read returns);
  * `onUnit(task)` opens a unit's record in this panel's place; `onClose` the ✕ and Escape.
  */
-export default function FeaturePanel({ id, node = null, onUnit = null, onClose = null, className = '' }) {
+export default function FeaturePanel({ id, cut, node = null, onUnit = null, onClose = null, className = '' }) {
   const [entry, setEntry] = useState({ loading: true });
   const [units, setUnits] = useState({});
   useEffect(() => {
     let live = true;
     setEntry({ loading: true });
     setUnits({});
-    fetchFeatureEntry(id).then((r) => live && setEntry(r), (e) => live && setEntry({ error: String(e.message ?? e) }));
-    fetchFeatureUnits(id).then((b) => live && setUnits({ body: b }), (e) => live && setUnits({ error: String(e.message ?? e) }));
+    fetchFeatureEntry(id,cut).then((r) => live && setEntry(r), (e) => live && setEntry({ error: String(e.message ?? e) }));
+    fetchFeatureUnits(id,cut).then((b) => live && setUnits({ body: b }), (e) => live && setUnits({ error: String(e.message ?? e) }));
     return () => { live = false; };
-  }, [id]);
+  }, [id,cut]);
   const body = entry.body;
   const title = body?.title ?? node?.title ?? null;
   const status = body?.status ?? node?.status ?? null;
@@ -184,10 +185,10 @@ export default function FeaturePanel({ id, node = null, onUnit = null, onClose =
         ) : (
           <>
             <div className="space-y-0.5">
-              {title && <div className="text-sm font-medium break-words" data-testid="feature-title">{title}</div>}
+              {title && <div className="text-sm font-medium break-words" data-testid="feature-title">{markdownToPlain(title) || title}</div>}
               <div className="flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">
                 <span data-testid="feature-status">{statusWord(status)}</span>
-                {body?.block && <span data-testid="feature-block">block {body.block.id}{body.block.title ? ` ${body.block.title}` : ''}</span>}
+                {body?.block && <span data-testid="feature-block">block {body.block.id}{body.block.title && body.block.title !== body.block.id ? ` ${body.block.title}` : ''}</span>}
               </div>
             </div>
             <InitiativeLinks id={id} />
@@ -202,9 +203,9 @@ export default function FeaturePanel({ id, node = null, onUnit = null, onClose =
             <Section label="Units" testId="feature-units-section"><UnitsList units={units} onUnit={onUnit} /></Section>
             {body && (
               <>
-                <Section label="Plan" testId="feature-plan"><PlanLine id={id} plan={body.plan} /></Section>
-                <Section label="Wave" testId="feature-wave"><WaveLine waves={body.waves} /></Section>
-                <Section label="Drift" testId="feature-drift-section"><DriftLine flags={body.flags} /></Section>
+                <Section label="Plan" testId="feature-plan"><PlanLine id={id} plan={body.plan} cut={cut} /></Section>
+                <Section label="Wave" testId="feature-wave">{body.scope?.taskEvidenceUnavailable ? 'Unavailable' : <WaveLine waves={body.waves} />}</Section>
+                <Section label="Drift" testId="feature-drift-section">{body.scope?.taskEvidenceUnavailable ? 'Unavailable' : <DriftLine flags={body.flags} />}</Section>
               </>
             )}
           </>
