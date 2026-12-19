@@ -46,11 +46,13 @@ export function Combination({ family, route, go }) {
   const [expanded, expand] = React.useState(false);
   const open = (branch, record = '') => go({ branch, record, match: '', part: '' });
   const query = route.match?.trim().toLowerCase();
-  const rows =
-    current?.rows.filter((r) => !query || [r.id, r.title, r.group, r.status].join(' ').toLowerCase().includes(query)) ??
-    [];
+  const unclassified = current?.unclassified ?? [];
+  const visible = [...(current?.rows ?? []), ...unclassified];
+  const rows = visible.filter(
+    (r) => !query || [r.id, r.title, r.group, r.status].join(' ').toLowerCase().includes(query),
+  );
   const page = Math.max(0, Math.min(Number.parseInt(route.part, 10) || 0, Math.ceil(rows.length / 8) - 1));
-  const record = current?.rows.find((r) => r.id === route.record);
+  const record = visible.find((r) => r.id === route.record);
   const body = (
     <>
       <div className="rr-line rr-between">
@@ -105,7 +107,12 @@ export function Combination({ family, route, go }) {
                 <>
                   <div className="rr-line rr-between">
                     <strong>
-                      {current.children.length ? 'Integration items' : 'Local records'} · {rows.length}
+                      {unclassified.length
+                        ? 'Parent records'
+                        : current.children.length
+                          ? 'Integration items'
+                          : 'Local records'}{' '}
+                      · {rows.length}
                     </strong>
                     <input
                       type="search"
@@ -115,6 +122,12 @@ export function Combination({ family, route, go }) {
                       onChange={(e) => go({ match: e.target.value, part: '', record: '' }, true)}
                     />
                   </div>
+                  {!!unclassified.length && (
+                    <small>
+                      {current.rows.length} integration items · {unclassified.length} awaiting classification, excluded
+                      from totals
+                    </small>
+                  )}
                   {route.record &&
                     (record ? (
                       <section className="rc-record">
@@ -127,6 +140,11 @@ export function Combination({ family, route, go }) {
                         <small>
                           {record.group} · {record.source}
                         </small>
+                        {unclassified.includes(record) && (
+                          <p className="rr-warn">
+                            Ownership unresolved. Check whether this belongs here or links to a child workspace.
+                          </p>
+                        )}
                         {record.note && <p className="rr-warn">{record.note}</p>}
                         <p>{record.title}</p>
                         {record.uncertain && <p className="rr-warn">Check the source record before planning.</p>}
@@ -134,7 +152,7 @@ export function Combination({ family, route, go }) {
                           <div className="rr-line">
                             Depends on{' '}
                             {record.depends_on.map((id) =>
-                              current.rows.some((r) => r.id === id) ? (
+                              visible.some((r) => r.id === id) ? (
                                 <button key={id} onClick={() => open(current.id, id)}>
                                   {id}
                                 </button>
@@ -159,7 +177,13 @@ export function Combination({ family, route, go }) {
                       <span>
                         {r.id} · {r.title}
                       </span>
-                      <span>{r.uncertain ? label(r.status) + ' · Check source' : label(r.status)}</span>
+                      <span>
+                        {unclassified.includes(r)
+                          ? 'Check ownership'
+                          : r.uncertain
+                            ? label(r.status) + ' · Check source'
+                            : label(r.status)}
+                      </span>
                     </button>
                   ))}
                   {rows.length > 8 && (

@@ -40,3 +40,32 @@ it('opens a child by workspace and record ID and keeps launch actions out of the
   expect(screen.getByText('Local records · 0')).toBeTruthy();
   expect(screen.queryByRole('button', { name: /Launch|Approve|Edit/ })).toBeNull();
 });
+
+it('keeps unresolved ownership visible during search and drill-down', () => {
+  const root = 'suite';
+  const family = {
+    root,
+    issues: [],
+    workspaces: [
+      {
+        id: root,
+        rollup: { total: 0, done: 0, blocked: 0, uncertain: 0, unavailable: 1 },
+        children: ['missing'],
+        rows: [],
+        links: [],
+        unclassified: [{ id: 'PLAN-1', status: 'PLANNED', title: 'Offline access', depends_on: [] }],
+      },
+    ],
+  };
+  function Browser() {
+    const [route, set] = React.useState({});
+    return <Combination route={route} family={family} go={(changes) => set({ ...route, ...changes })} />;
+  }
+  render(<Browser />);
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Offline' } });
+  const open = screen.getByRole('button', { name: /PLAN-1/ });
+  expect(open.textContent).toContain('Check ownership');
+  fireEvent.click(open);
+  expect(screen.getByText(/Ownership unresolved/)).toBeTruthy();
+  expect(screen.getByText(/excluded from totals/)).toBeTruthy();
+});

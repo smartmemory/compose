@@ -8,3 +8,13 @@
 - [x] Exercise the combined Portfolio view with real child sources in an isolated parent at desktop and mobile widths.
 - [ ] Verify membership and classify outstanding parent rows before enabling the real parent. Keep unresolved rows visible.
 - [ ] Enforce integration ownership across all writers, resolve parent-to-child references for other consumers and check independent application navigation.
+
+## Parent reconciliation
+
+- [x] Preserve explicit matching plan references in the read-only CLI, snapshot and history while leaving automatic build selection unchanged.
+- [x] Keep unclassified rows searchable and separate from the rollup. Do not infer ownership from a code prefix.
+- [ ] Review actual ownership, verify the missing Wiki source, then compare the independent workspace totals and unresolved rows before publishing membership.
+
+On December 20 a disposable Forge parent based on `58299cee` read 22 table rows. Nine matched child records by ID and status. Five were Compose benchmark entries and four were Stratum entries. The rehearsal counted only three explicit integration rows in the parent. Ten were left for review. Three of those had previously appeared as anonymous because of a local plan link or a plan annotation. No live parent configuration changed.
+
+The combined view showed 753 records with 468 confirmed completions, one blocked and four to check. Wiki was unavailable. The ten parent rows awaiting classification were visible outside those totals. Chromium at 1370 and 390 pixels checked search and detail, full-screen navigation, Back, unavailable sources and horizontal overflow. Repeat with [the composition tests](../../../test/roadmap-composition.test.js) and [the UI checks](../../../test/ui/roadmap-composition.test.jsx) (existing).
