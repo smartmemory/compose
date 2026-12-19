@@ -21,8 +21,8 @@ after(() => homes.forEach((h) => rmSync(h, { recursive: true, force: true })));
 function built(world) { const home = mkdtempSync(join(tmpdir(), 'initiative-route-')); homes.push(home); return buildWorld(home, world); }
 const read = (b, paths) => loadInitiativePaths({ paths, env: b.env, log: () => {} });
 
-const get = (port, headers = {}) => new Promise((done, fail) => {
-  http.get({ host: '127.0.0.1', port, path: INITIATIVE_PATHS_ROUTE, headers }, (res) => {
+const get = (port, headers = {}, search = '') => new Promise((done, fail) => {
+  http.get({ host: '127.0.0.1', port, path: INITIATIVE_PATHS_ROUTE + search, headers }, (res) => {
     let body = ''; res.on('data', (c) => { body += c; }); res.on('end', () => done({ status: res.statusCode, headers: res.headers, body }));
   }).on('error', fail);
 });
@@ -148,4 +148,36 @@ test('compose initiative-paths --json prints the same reading; anything else is 
   assert.deepEqual(doc.trees.map((t) => t.key), same.trees.map((t) => t.key));
   assert.equal((await run()).code, 2);
   assert.equal((await run('--json', '--ref=x')).code, 2);
+});
+
+test('hold the full answer across changes without substituting live data, another workspace or an expired reading', async () => {
+  const b = built();
+  let now = Date.now();
+  let paths = b.paths();
+  await served({ env: b.env, deps: { paths: () => paths, now: () => now, warn: () => {} } }, async (port) => {
+    const live = await get(port);
+    const doc = JSON.parse(live.body);
+    assert.equal(doc.state, 'ready');
+    assert.ok(doc.trees.some(t => t.targets.some(target => target.chains.length > 1)));
+    assert.ok(doc.blockers.length);
+    const revision = live.headers['x-compose-initiative-revision'];
+    assert.match(revision, /^[a-f0-9]{32}$/);
+    const readAt = (query = '?revision=' + revision) => get(port, {}, query);
+    for (const q of ['?revision=', '?revision=head', '?revision=' + revision + '&revision=' + revision, '?root=elsewhere']) {
+      assert.equal((await readAt(q)).status, 400);
+    }
+    put(b.home, { 'work/alpha/.compose/initiative-graph.json': '{bad config' });
+    now += 1000;
+    assert.equal(JSON.parse((await get(port)).body).state, 'invalid');
+    const replay = await readAt();
+    assert.equal(replay.status, 200);
+    assert.equal(replay.headers['cache-control'], 'no-store');
+    assert.equal(replay.headers['x-compose-initiative-revision'], revision);
+    assert.equal(replay.body, live.body);
+    paths = { ...paths, targetRoot: join(b.home, 'work/other') };
+    assert.equal((await readAt()).status, 410);
+    paths = b.paths();
+    now += 3600001;
+    assert.equal((await readAt()).status, 410);
+  });
 });

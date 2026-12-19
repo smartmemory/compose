@@ -165,7 +165,7 @@ export function TargetIndex({ trees, choose }) {
 // ---- 4. Two initiatives side by side ----------------------------------------------------------------------------------
 const coverage = (x) => 'Files known for ' + x.known + ' of ' + x.of + ' open steps';
 
-function Answers({ x }) {
+function Answers({ x, held }) {
   return (
     <dl className="answersApart">
       <dt>Dependencies</dt>
@@ -178,7 +178,7 @@ function Answers({ x }) {
       <dt>People</dt>
       <dd>{x.people.length ? 'Recorded on both: ' + x.people.map((p) => p.role + ': ' + p.text).join(', ') + '.' : 'No person or decision is recorded on both.'}</dd>
       <dt>Capacity</dt>
-      <dd>Not judged per pair. See Capacity at the top of the page.</dd>
+      <dd>{held ? 'Return to live to check capacity.' : 'Not judged per pair. See Capacity at the top of the page.'}</dd>
     </dl>
   );
 }
@@ -201,7 +201,7 @@ function Pairs({ x, reading, open }) {
 }
 
 /** What is recorded between each two initiatives: named links first, then why each judgment reads as it does. */
-export function Between({ reading, open }) {
+export function Between({ reading, open, held }) {
   const rows = comparisons(reading);
   if (!rows.length) return null;
   return (
@@ -211,6 +211,10 @@ export function Between({ reading, open }) {
         <div key={x.key} data-testid={'initiative-between-' + x.a + '-' + x.b}>
           <h3>{x.name}</h3>
           <p><b>{x.links.length ? plural(x.links.length, 'recorded link') : 'No recorded link'}</b> · {coverage(x)}</p>
+          <p>
+            {plural(x.unique, 'distinct step')} · {x.shared.length} shared
+            {x.shared.length > 0 && <> (counted once) {x.shared.map((code) => <Code key={code} code={code} open={open} />)}</>}
+          </p>
           {x.links.length > 0 && (
             <ul className="pairs">
               {x.links.map((l) => <li key={l.from + l.to + l.origin}><Code code={l.from} open={open} /> before <Code code={l.to} open={open} /><small>Source: {l.origin}</small></li>)}
@@ -218,7 +222,7 @@ export function Between({ reading, open }) {
           )}
           <details>
             <summary>Why, and each pair of steps</summary>
-            <Answers x={x} />
+            <Answers x={x} held={held} />
             <Pairs {...{ x, reading, open }} />
           </details>
         </div>

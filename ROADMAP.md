@@ -1945,7 +1945,7 @@ Source: smart-memory-ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row nu
 
 | # | Feature | Description | Status |
 |---|---------|-------------|--------|
-| 1 | COMP-ROOM-ROADMAP | Understand the plan through roadmap search, evidence, dependencies and dated history. Compare approved planning factors, paths and overlapping work. Initiative comparisons and production acceptance remain open. | PARTIAL |
+| 1 | COMP-ROOM-ROADMAP | Understand the plan through roadmap search, evidence, dependencies and dated history. Compare approved planning factors, paths and overlapping work. Hold initiative readings and inspect tied chains. Cross-workspace shortlists and production acceptance remain open. | PARTIAL |
 | 2 | COMP-ROOM-PROJECT | 1B Understand the current state. Connect Portfolio and Current activity through shared project, work and attempt identity. Keep repository and module drill-down, freshness and return context. | PLANNED |
 | 3 | COMP-ROOM-DAY | 1B Connect named work to the roadmap. 2 Monitor decisions, dependency risk and capacity through Flow, Skyline, Board and Lanes. Enable answers in 3. | PLANNED |
 | 4 | COMP-ROOM-FLEET | 1B Match sessions to features. 2 Monitor lanes, jobs, ready work, usage, health and limiting capacity. Distinguish stale, missing and current readings. | PLANNED |

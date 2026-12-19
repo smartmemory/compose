@@ -200,3 +200,12 @@ describe('the Initiatives pick on Dependencies (COMP-INITIATIVE-PATHS)', () => {
     assert.equal(searchWithInitiative(search, { ...pick, step: null }), plan + '&initiative=demo&target=T-1');
   });
 });
+
+test('a held initiative keeps its target, focus and layout until leaving the mode', () => {
+  const pick = { initiative: 'tree', target: 'T-1', step: 'S-1', revision: '1'.repeat(32), layout: 'graph' };
+  const query = searchWithInitiative('?view=first&other=a', pick);
+  assert.deepEqual(initiativeFromSearch(query), pick);
+  assert.equal(searchWithInitiative(query, null), '?view=first&other=a&tab=plan');
+  assert.equal(initiativeFromSearch(query + '&ipRevision=bad').revision, '');
+  assert.equal(initiativeFromSearch(query.replace(pick.revision, '')).revision, '');
+});

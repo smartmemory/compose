@@ -241,3 +241,19 @@ test('fresh occupancy is insufficient without actual admission and distinct elig
     assert.equal(answer.capacity.state,'unconfirmed');
   }
 });
+
+test('a future graph reading cannot justify a start even with fresh seat data', () => {
+  const answer = ask(two({}, {}, { observedAt: at(-1) }));
+  assert.equal(answer.confirmed, false);
+  assert.equal(answer.reason, 'Reading out of date');
+});
+
+test('shared steps count once and stay traceable to both initiatives', async () => {
+  const { comparisons } = await import('../src/overview/initiativePick.js');
+  const trees = [{ key: 'a', members: ['A-1', 'B-1'] }, { key: 'b', members: ['B-1', 'C-1'] }];
+  const doc = reading([step('A-1'), step('B-1'), step('C-1')], [], { trees, running: [], across: [{ a: 'a', b: 'b' }] });
+  const [row] = comparisons(doc);
+  assert.equal(row.unique, 3);
+  assert.deepEqual(row.shared, ['B-1']);
+  assert.equal(lanesOf(doc, trees).lanes.flatMap(l => l.steps).length, 3);
+});

@@ -66,3 +66,12 @@ The [PF contract](../COMP-ROOM-ACCEPTANCE/wave-audit.md#backend-inventory) uses 
 - [x] Compare drafts and recorded values in [Planning](../../../src/components/roadmap/reader/PlanningFactors.jsx) (new). Show overlaps, reset, inspect one date, keep proposals out of dispatch and preserve the chosen path measure across reloads. Exercise [UI tests](../../../test/ui/roadmap-planning-factors.test.jsx) (new).
 - [x] Check all tied paths by unfinished steps or remaining minutes in [scheduling tests](../../../test/roadmap-schedule.test.js) (existing). Separate conflicts in proposed waves without changing launcher permissions.
 - [ ] Carry one revision across comparison of two initiatives, shortlist, lanes and the full map. Keep dated estimates distinct from measured time and verify a real planning decision followed by a completed attempt.
+
+## Initiative reading and comparison
+
+[Design](design.md) · [Checks and limits](../COMP-ROOM-ACCEPTANCE/work-views.md#held-initiative-readings)
+
+- [x] Preserve the exact source reading across graph, list, lanes and target selection in [Dependencies](../../../src/overview/Initiatives.jsx) (existing). A missing reading must be explicit.
+- [x] Follow configured targets beyond their root to recorded links and external conditions. Keep context-only work out of start candidates. Check [the path calculation](../../../lib/initiative-paths.js) (existing) against inherited cases.
+- [x] Compare two initiatives with distinct and shared counts. Inspect both paths in a narrow layout and return from the evidence drawer.
+- [ ] Match each work identity and its planning inputs to the appropriate source revision before carrying a selection to a shortlist or combined workspace.

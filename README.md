@@ -97,6 +97,8 @@ Use [Roadmap → Grooming](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#revi
 
 Follow the [production readiness checklist](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md) with `node scripts/compose-readiness.mjs`. Use [queue review](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md#reconcile-queue-identities) to inspect repeated IDs before dispatch.
 
+In Dependencies → Initiatives, [hold a reading](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md#held-initiative-readings) to compare paths without a refresh changing the evidence. The link lasts up to one hour on the same server. Return to live to check capacity.
+
 Use [combined roadmaps](docs/features/COMP-ROADMAP-COMPOSE/design.md) in Roadmap → Portfolio to inspect independent workspaces together. See the [membership example](docs/features/COMP-ROADMAP-META/design.md).
 
 See [dispatch recovery](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#restore-dispatch-protections) before restoring an enrolled roadmap or resuming launches on another machine.

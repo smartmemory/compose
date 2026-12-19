@@ -8,7 +8,7 @@
  * 1. The shared reading
  * 2. The hook
  */
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { wsFetch } from '../lib/wsFetch.js';
 
 export const INITIATIVE_PATHS_URL = '/api/initiative-paths';
@@ -31,14 +31,18 @@ function publish(reading, state) {
 
 async function read(reading) {
   try {
-    const res = await wsFetch(INITIATIVE_PATHS_URL);
+    const { revision } = reading;
+    const url = revision == null ? INITIATIVE_PATHS_URL : INITIATIVE_PATHS_URL + '?revision=' + encodeURIComponent(revision);
+    const res = await wsFetch(url);
     if (!res.ok) throw new Error((await res.json().catch(() => null))?.error || 'HTTP ' + res.status);
     const data = await res.json();
     if (typeof data?.state !== 'string') throw new Error('the answer is not an initiative reading');
-    if (current === reading) publish(reading, { data, error: null, loading: false });
+    const id = res.headers?.get?.('X-Compose-Initiative-Revision');
+    if (revision != null && (!id || id !== revision)) throw new Error('The requested initiative reading could not be verified.');
+    if (revision != null || current === reading) publish(reading, { data, id, error: null, loading: false });
   } catch (e) {
     const why = String(e?.message ?? e);
-    if (current !== reading) return;
+    if (reading.revision == null && current !== reading) return;
     console.warn('[initiative-paths] WARNING the initiative reading failed (' + why + '): ' + (reading.state.data ? 'showing the last one' : 'nothing to show yet'));
     publish(reading, { ...reading.state, error: why, loading: false });
   }
@@ -57,23 +61,30 @@ export function resetInitiativePaths() {
 
 // ---- 2. The hook ------------------------------------------------------------------------------------------------------
 /** -> {data, error, loading, refresh}. `error` beside `data` means the reading shown is the last good one. */
-export function useInitiativePaths(workspace, { pollMs = INITIATIVE_POLL_MS } = {}) {
-  const [held, hold] = useState(() => ({ workspace, state: readingFor(workspace).state }));
+export function useInitiativePaths(workspace, { pollMs = INITIATIVE_POLL_MS, revision } = {}) {
+  // Never replace another consumer's live reading when inspecting history.
+  const held = useMemo(() => revision == null ? null : {
+    workspace, revision, state: EMPTY, inflight: null, listeners: new Set(),
+  }, [workspace, revision]);
+  const [last, show] = useState(() => {
+    const reading = held ?? readingFor(workspace);
+    return { reading, state: reading.state };
+  });
   useEffect(() => {
-    const reading = readingFor(workspace);
-    const listen = (state) => hold({ workspace, state });
+    const reading = held ?? readingFor(workspace);
+    const listen = (state) => show({ reading, state });
     listen(reading.state);
     reading.listeners.add(listen);
     load(reading);
-    const t = setInterval(() => {
+    const t = held ? null : setInterval(() => {
       if (typeof document === 'undefined' || document.visibilityState !== 'hidden') load(reading);
     }, pollMs);
     return () => {
       reading.listeners.delete(listen);
-      clearInterval(t);
+      if (t != null) clearInterval(t);
     };
-  }, [workspace, pollMs]);
-  const refresh = useCallback(() => load(readingFor(workspace)), [workspace]);
-  // The first render after a switch still holds the last workspace's reading: it is not shown.
-  return { ...(held.workspace === workspace ? held.state : EMPTY), refresh };
+  }, [workspace, pollMs, held]);
+  const refresh = useCallback(() => load(held ?? readingFor(workspace)), [workspace, held]);
+  const matches = held ? last.reading === held : last.reading.workspace === workspace && last.reading.revision == null;
+  return { ...(matches ? last.state : EMPTY), held: !!held, refresh };
 }

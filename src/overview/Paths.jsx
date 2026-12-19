@@ -158,7 +158,7 @@ export function Diagram({ graph, open, marks = null, place = null }) {
   if (place) links.sort((a, b) => a.on - b.on); // a lit link is drawn over the others
   return (
     <div className="canvas">
-      <div style={{ minWidth: width, height, position: 'relative' }}>
+      <div style={{ minWidth: place?.minWidth ?? width, height, position: 'relative' }}>
         <svg
           viewBox={'0 0 ' + width + ' ' + height}
           preserveAspectRatio="none"

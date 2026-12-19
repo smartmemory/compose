@@ -42,7 +42,7 @@ function Linked({ reading, code, origin, show }) {
   );
 }
 
-function Why({ entry, current }) {
+function Why({ entry, current, held }) {
   const { answer, reasons } = entry.start;
   return (
     <section data-testid="initiative-step-why">
@@ -50,7 +50,7 @@ function Why({ entry, current }) {
       {answer === 'running' && <p>Under way{entry.job ? ': ' + entry.job.what + ' (job ' + entry.job.job + ', started ' + at(entry.job.started) + ')' : ''}.</p>}
       {answer === 'not_open' && <p>Not open: {entry.state}.</p>}
       {answer === 'candidate' && (
-        <p>{current ? 'Its recorded dependencies, files and people do not hold it. Free capacity is a separate answer on the page.' : 'This reading is out of date, so no start claim is made. Refresh first.'}</p>
+        <p>{held ? 'This is a held reading. Return to live to check whether this step can start.' : current ? 'Its recorded dependencies, files and people do not hold it. Free capacity is a separate answer on the page.' : 'This reading is out of date, so no start claim is made. Refresh first.'}</p>
       )}
       {reasons.length > 0 && (
         <ul className="reasons">
@@ -159,7 +159,7 @@ export function InitiativeStep({ code, initiatives, show }) {
     <div data-testid="initiative-step">
       <h2>{entry.title ?? code}</h2>
       {entry.title && <code>{code}</code>}
-      <Why entry={entry} current={initiatives.current} />
+      <Why entry={entry} current={initiatives.current} held={initiatives.held} />
       <h3>Prerequisites</h3>
       {!links.before.length && !links.blockers.length && <p className="muted">None recorded.</p>}
       {links.before.map((x) => <Linked key={x.from + x.origin} reading={reading} code={x.from} origin={x.origin} show={next} />)}

@@ -221,7 +221,7 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
     return t ? new Date(t).toISOString() : null;
   }, [sinceProp]);
   const efforts = useEfforts({ since, pollMs });
-  const initiatives = useInitiativePaths(workspaceKey);
+  const initiatives = useInitiativePaths(workspaceKey, { revision: pick?.revision });
   // fix r1 (Capacity recovery): a kept fleet reading shows only in the workspace that read it (src/overview/fleetReading.js).
   const fleet = useWorkspaceFleet(useFleet(), workspaceKey);
   // COMP-OVERVIEW-1 (plan section 4): the alert chip's own read (one shared loop), so the count matches its tray row for row.

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Hold an initiative reading across Lanes, Graph and List. Trace a target and its prerequisites on desktop or phone, including external conditions and targets outside the initiative root. Shared steps count once. Return to live before checking current capacity.
+
 - Open every missing estimate from a dependency path and return to the same row. Include planning factors from roadmap-backed records. Keep incomplete history visible without counting it against work that remains after a completed prerequisite.
 
 - Compare recorded and proposed effort in Roadmap planning, switch dependency paths between steps and minutes, and inspect calendar overlaps. Preview and approve versioned planning inputs from the UI, CLI, HTTP or MCP. Proposed waves account for shared people and files without reserving capacity.

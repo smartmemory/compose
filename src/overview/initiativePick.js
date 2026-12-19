@@ -82,14 +82,6 @@ export const plural = (n, word) => n + ' ' + word + (n === 1 ? '' : 's');
 /** A blocker that is not a roadmap entry: "gate: ..." or "unrecorded: ...". */
 export const isEntry = (reading, code) => Object.hasOwn(reading.entries, code);
 
-const CARD_TITLE = 44;
-
-/** A title short enough for a graph card, cut at a word. The drawer has the full wording. */
-export function shortTitle(title) {
-  if (title.length <= CARD_TITLE) return title;
-  return title.slice(0, CARD_TITLE).replace(/\s+\S*$/, '').replace(/[,;:…]$/, '') + '…';
-}
-
 /** When something that waits on a slice bites. A later slice and the unit's own first step never hold the start. */
 export const laterWords = (slice) => 'Applies to ' + slice + ' only, does not hold the start';
 
@@ -154,6 +146,10 @@ export function comparisons(reading) {
   return reading.across.map((x) => {
     const [a, b] = [tree(x.a), tree(x.b)];
     const between = (p) => (a.members.includes(p.a) && b.members.includes(p.b)) || (a.members.includes(p.b) && b.members.includes(p.a));
-    return { ...x, key: x.a + ' ' + x.b, name: a.name + ' and ' + b.name, people: sharedPeople(reading, a.members, b.members), pairs: reading.pairs.filter(between) };
+    const left = new Set(a.members);
+    const right = new Set(b.members);
+    const shared = [...left].filter((code) => right.has(code));
+    const unique = left.size + right.size - shared.length;
+    return { ...x, shared, unique, key: x.a + ' ' + x.b, name: a.name + ' and ' + b.name, people: sharedPeople(reading, a.members, b.members), pairs: reading.pairs.filter(between) };
   });
 }

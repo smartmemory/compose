@@ -47,8 +47,9 @@ const targetId = (tree, target) => JSON.stringify([tree.key, target.key]);
 function Controls({ reading, shown, view, setView, setInitiative }) {
   const pick = (initiative, target = null) => setInitiative({ initiative, target, step: null });
   const onTarget = (id) => {
-    const [, target] = JSON.parse(id);
-    pick(shown.tree?.key ?? ALL_INITIATIVES, target);
+    const [tree, target] = JSON.parse(id);
+    const repeated = reading.trees.filter((t) => t.targets.some((item) => item.key === target)).length > 1;
+    pick(repeated ? tree : shown.tree?.key ?? ALL_INITIATIVES, target);
   };
   return (
     <div className="initiativeControls">
@@ -116,7 +117,7 @@ function Notices({ initiatives, shown, setInitiative }) {
           The last refresh failed ({error}). Showing the reading from {stamp(data.observedAt)}, with no start claim. <Retry initiatives={initiatives} />
         </p>
       )}
-      {!error && !initiatives.current && (
+      {!initiatives.held && !error && !initiatives.current && (
         <p className="caution block" data-testid="initiatives-old">This reading is from {stamp(data.observedAt)}, so it makes no start claim. <Retry initiatives={initiatives} /></p>
       )}
       {!data.complete && <p className="caution block" data-testid="initiatives-incomplete">Some sources could not be read, so this graph is not complete. The notes below name them.</p>}
@@ -154,10 +155,10 @@ function Next({ reading, shown, current, open }) {
   );
 }
 
-function Lead({ reading, shown, answer, current, open }) {
+function Lead({ reading, shown, answer, current, open, held }) {
   return (
     <section className="lead" data-testid="initiative-lead">
-      <h2>{answer.confirmed ? answer.group.length + ' steps can start together now' : 'None confirmed to start together now'}</h2>
+      <h2>{held ? 'At the time of this reading' : answer.confirmed ? answer.group.length + ' steps can start together now' : 'None confirmed to start together now'}</h2>
       {answer.confirmed
         ? <p>{answer.group.join(', ')}. Nothing is launched from here.</p>
         : <p>{answer.reason}.{answer.group.length > 0 && ' Ready by their records: ' + answer.group.join(', ') + '.'}</p>}
@@ -222,7 +223,7 @@ function useFocusedStep(step, ready) {
   const root = useRef(null);
   useEffect(() => {
     if (!step || !ready) return;
-    // A view not on screen (the graph on a phone, its list on a desktop) cannot take focus, so the next place is tried.
+    // A view not on screen (such as the collapsed step list) cannot take focus, so the next place is tried.
     const places = [...(root.current?.querySelectorAll('[data-focus]') ?? [])].filter((el) => ['step:' + step, 'node:' + step].includes(el.dataset.focus));
     const landed = places.find((el) => {
       el.focus({ preventScroll: true });
@@ -257,38 +258,64 @@ function Selected({ reading, shown, current, open }) {
 function Graphs({ initiatives, data, show, setInitiative, initiative, initiativeView, setInitiativeView }) {
   const reading = initiatives.data;
   const [usual] = useState(() => (onPhone() ? 'list' : 'lanes'));
-  const view = initiativeView ?? usual;
+  const view = initiative.layout ?? initiativeView ?? usual;
   const shown = resolvePick(reading, initiative);
   const root = useFocusedStep(shown.step, true);
   const { current } = initiatives;
   const open = (code) => show({ kind: INITIATIVE_STEP, code });
   const codes = shown.target?.scope ?? shown.trees.flatMap((t) => t.members);
-  const answer = availability(reading, data, { codes, error: initiatives.error });
+  const answer = initiatives.held
+    ? { confirmed: false, group: [], reason: 'Live capacity and start decisions are excluded' }
+    : availability(reading, data, { codes, error: initiatives.error });
+  const select = (next) => setInitiative(initiatives.held ? { ...next, revision: initiative.revision, layout: view } : next);
+  const switchView = (layout) => {
+    setInitiativeView(layout);
+    if (initiatives.held || initiative.scoped) setInitiative({ ...initiative, layout });
+  };
   const common = { reading, shown, current, open };
   // The target list is replaced by the target's panel, so focus goes to the target choice that stays.
   const chooseTarget = (tree, t) => {
-    setInitiative({ initiative: tree.key, target: t.key, step: null });
+    select({ initiative: tree.key, target: t.key, step: null });
     root.current?.querySelector('[data-focus="target-select"]')?.focus();
   };
   return (
     <div ref={root}>
-      <Controls {...{ reading, shown, view, setInitiative }} setView={setInitiativeView} />
-      <Notices {...{ initiatives, shown, setInitiative }} />
+      <Controls {...{ reading, shown, view }} setInitiative={select} setView={switchView} />
+      <Notices {...{ initiatives, shown }} setInitiative={select} />
       <Selected {...common} />
+      {view === 'graph' && <InitiativeGraph {...common} scoped={!!initiative.scoped}
+        setScoped={(scoped) => setInitiative({ ...initiative, scoped, layout: 'graph' })} />}
       <div className="initiativeTop">
         <div>
-          <Lead {...common} answer={answer} />
-          <Capacity answer={answer} data={data} />
+          <Lead {...common} answer={answer} held={initiatives.held} />
+          {!initiatives.held && <Capacity answer={answer} data={data} />}
         </div>
         {shown.target
           ? <TargetPanel key={shown.targetTree.key + shown.target.key} target={shown.target} open={open} />
           : <TargetIndex trees={shown.trees} choose={chooseTarget} />}
       </div>
-      {view === 'graph' ? <InitiativeGraph {...common} /> : <StepGroups {...common} as={view} />}
-      {!shown.tree && !shown.target && <Between reading={reading} open={open} />}
+      {view !== 'graph' && <StepGroups {...common} as={view} />}
+      {!shown.tree && !shown.target && <Between reading={reading} open={open} held={initiatives.held} />}
       <PossibleGroups reading={reading} shown={shown} />
       <Reconcile reading={reading} />
       <Sources reading={reading} />
+    </div>
+  );
+}
+
+function ReadingBar({ initiatives, initiative, setInitiative, initiativeView }) {
+  const { held, data, id } = initiatives;
+  if (!held && !id) return null;
+  const layout = initiative.layout ?? initiativeView ?? (onPhone() ? 'list' : 'lanes');
+  const change = () => setInitiative({ ...initiative, revision: held ? undefined : id, layout: held && !initiative.scoped ? undefined : layout });
+  return (
+    <div className="initiativeReading" data-testid="initiative-reading">
+      <span role="status">
+        <strong>{held ? 'Held reading' : 'Live reading'}</strong>
+        {data && <> · <time dateTime={data.observedAt}>{stamp(data.observedAt)}</time></>}
+        {held && <> · Temporary snapshot. Refresh keeps this reading.</>}
+      </span>
+      <button className="ghost" onClick={change}>{held ? 'Return to live' : 'Hold reading'}</button>
     </div>
   );
 }
@@ -297,6 +324,7 @@ export function Initiatives(props) {
   const { initiatives } = props;
   return (
     <section data-visual="panel" className="paths initiatives" data-testid="initiatives">
+      <ReadingBar {...props} />
       <NoGraph initiatives={initiatives} />
       {initiatives.data?.state === 'ready' && <ExpandVisual name="Initiatives" />}
       {initiatives.data?.state === 'ready' && <Graphs {...props} />}
@@ -307,7 +335,8 @@ export function Initiatives(props) {
 /** The hook's state with its one derived fact: may this reading back a start claim right now? */
 export const withCurrent = (initiatives, now = Date.now()) => ({
   ...initiatives,
-  current: !initiatives.error && Boolean(initiatives.data) && now - Date.parse(initiatives.data.observedAt) <= CURRENT_MS,
+  current: !initiatives.held && !initiatives.error && Boolean(initiatives.data)
+    && Date.parse(initiatives.data.observedAt) <= now && now - Date.parse(initiatives.data.observedAt) <= CURRENT_MS,
 });
 
 // ---- 6. The home line -------------------------------------------------------------------------------------------------

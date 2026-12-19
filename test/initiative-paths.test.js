@@ -261,3 +261,26 @@ test('a second reading with the same cache sees a change on disk', async () => {
   put(home, { 'ops/units/PIER-1/brief.md': '# Pier\n\n## Files\n- `compose/src/pier-two.js`\n' });
   assert.deepEqual((await read()).entries['PIER-1'].scope.files, ['compose/src/pier-two.js']);
 });
+
+test('configured targets outside the root retain their blockers and prerequisites without expanding start authority', async () => {
+  const { doc: answer } = await readingOf(changed((world, cfg) => {
+    const files = world.repos['work/alpha'].main;
+    for (const [code, depends_on] of [['EXIT-1', ['OUTSIDE-1']], ['OUTSIDE-1', []], ['END-1', []]]) {
+      files['docs/features/' + code + '/feature.json'] = { code, status: 'PLANNED', depends_on };
+    }
+    cfg.trees[0].targets.push({ name: 'Other target', end: 'EXIT-1' });
+    cfg.trees[0].initiative_end = 'END-1';
+    cfg.unrecorded_prerequisites.push({ dependent: 'EXIT-1', what: 'External confirmation', evidence: 'plan.md' });
+  }));
+  assert.ok(validate(answer), JSON.stringify(validate.errors));
+  const shown = tree('HARBOUR-1', answer);
+  assert.ok(shown.members.includes('EXIT-1'));
+  assert.ok(shown.members.includes('END-1'));
+  assert.ok(shown.edges.some(e => e.from === 'OUTSIDE-1' && e.to === 'EXIT-1'));
+  assert.ok(answer.blockers.some(b => b.dependent === 'EXIT-1' && b.what === 'External confirmation'));
+  const x = target('HARBOUR-1', 'EXIT-1', answer);
+  assert.equal(x.chains.length, 2);
+  assert.equal(entry('EXIT-1', answer).start.answer, 'waiting');
+  assert.match(reasons('OUTSIDE-1', answer), /outside the initiative roots/);
+  assert.ok(!answer.together.candidates.includes('OUTSIDE-1'));
+});

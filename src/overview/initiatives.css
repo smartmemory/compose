@@ -392,10 +392,12 @@
   .ov .choice button:not(.ov-plain *) {
     min-height: 41px;
   }
-  /* The phone has no diagram: the list carries the same steps and links. */
-  .ov .choice button[data-focus="initiative-view:graph"]:not(.ov-plain *),
-  .ov .graphKey:not(.ov-plain *) {
-    display: none;
+  /* List remains the phone default. A selected diagram scrolls inside its own frame. */
+  .ov .initiatives .canvas:not(.ov-plain *) {
+    display: block;
+    max-width: 100%;
+    max-height: 52dvh;
+    overscroll-behavior-inline: contain;
   }
   .ov .next li:not(.ov-plain *) {
     grid-template-columns: minmax(0, 1fr);
@@ -440,4 +442,26 @@
   .ov .chainPanel:not(.ov-plain *) {
     padding: 16px 14px;
   }
+}
+
+.ov .initiativeReading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  justify-content: space-between;
+  padding-block: 10px;
+  margin-bottom: 14px;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.9em;
+}
+.ov .initiativeGraphActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-bottom: 8px;
+}
+.ov .initiativeGraphActions button[aria-pressed="true"] {
+  background-color: var(--accentBg);
+  color: var(--accent);
 }

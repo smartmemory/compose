@@ -525,3 +525,32 @@ it('draws a prerequisite with no record only while an open step waits on it, nev
   const graph = graphOf({ entries, blockers: [] }, { trees: [{ members: Object.keys(entries), edges }] });
   expect(graph.pieces.map((p) => p.id)).toEqual(['OPEN', 'LOST-1']);
 });
+
+it('a held graph keeps its selection, suppresses live capacity and can show only the target and its prerequisites', async () => {
+  const { Initiatives, withCurrent } = await import('../../src/overview/Initiatives.jsx');
+  const data = copy();
+  const revision = 'd'.repeat(32);
+  function Page() {
+    const [pick, choose] = React.useState({
+      initiative: 'HARBOUR-1', target: 'CUSTOMS-1', step: null, revision, layout: 'graph',
+    });
+    const initiatives = withCurrent({ held: true, id: revision, data });
+    return <Initiatives initiatives={initiatives} initiative={pick} setInitiative={choose} setInitiativeView={() => {}} />;
+  }
+  render(<Page />);
+  expect(screen.queryByTestId('initiative-capacity')).toBeNull();
+  expect(screen.getByTestId('initiative-lead').textContent).toContain('Live capacity and start decisions are excluded');
+  const nodes = () => [...screen.getByTestId('initiative-graph').querySelectorAll('.canvas .node')].map((el) => el.dataset.focus.slice(5));
+  const original = nodes();
+  fireEvent.click(button('Target and prerequisites only'));
+  const target = data.trees[0].targets.find((t) => t.key === 'CUSTOMS-1');
+  expect(nodes().length).toBeLessThan(original.length);
+  expect(nodes()).toContain(target.end);
+  expect(nodes().every((id) => target.scope.includes(id))).toBe(true);
+  fireEvent.click(button('List'));
+  expect(screen.getByTestId('initiative-list')).toBeTruthy();
+  fireEvent.click(button('Graph'));
+  expect(button('Target and prerequisites only').getAttribute('aria-pressed')).toBe('true');
+  fireEvent.click(button('Target and prerequisites only'));
+  expect(nodes()).toEqual(original);
+});

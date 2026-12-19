@@ -173,7 +173,7 @@ function groupReason(reading, codes) {
 
 function readingGap(reading, { error, now }) {
   if (error) return 'Reading out of date';
-  if (!(now - Date.parse(reading.observedAt) <= CURRENT_MS)) return 'Reading out of date';
+  if (Date.parse(reading.observedAt) > now || !(now - Date.parse(reading.observedAt) <= CURRENT_MS)) return 'Reading out of date';
   return reading.complete ? null : 'Some sources could not be read';
 }
 

@@ -13,7 +13,7 @@ import React from 'react';
 import { CheckCircle2, CircleDashed, CircleDot, CirclePause, CircleHelp, Clock3 } from 'lucide-react';
 import { layout } from './model.js';
 import { Diagram } from './Paths.jsx';
-import { isEntry, lanesOf, onChains, plural, shortTitle, START_WORDS, timingWords } from './initiativePick.js';
+import { isEntry, lanesOf, onChains, plural, START_WORDS, timingWords } from './initiativePick.js';
 
 // ---- 1. Words for one step --------------------------------------------------------------------------------------------
 const ICONS = { running: CircleDot, waiting: Clock3, blocked: CirclePause, not_confirmed: CircleHelp, candidate: CircleDashed, not_open: CheckCircle2 };
@@ -110,7 +110,7 @@ const NODE_STATES = { running: 'moving', waiting: 'wait', blocked: 'held', not_c
 const cardBody = (icon, title, below) => (
   <>
     {icon}
-    <strong>{shortTitle(title)}</strong>
+    <strong>{title}</strong>
     <small>{below}</small>
   </>
 );
@@ -220,25 +220,54 @@ export function placesOf(graph) {
     // Odd hops are the flat runs across a column, the others bend in the space between two columns.
     return points.slice(1).reduce((d, p, i) => d + (i % 2 ? 'L' + p.join(' ') : curve(points[i], p)), 'M' + points[0].join(' '));
   };
-  return { width: levels.length * PITCH.x + 5, height, x, y, path, card: CARD.height };
+  // Fit two columns on a phone without scaling type. Wider paths keep horizontal scrolling.
+  return { width: levels.length * PITCH.x + 5, minWidth: levels.length === 2 ? 306 : undefined, height, x, y, path, card: CARD.height };
 }
 
 // ---- 5. Graph: the view -----------------------------------------------------------------------------------------------
-export function InitiativeGraph({ reading, shown, current, open }) {
+// Scroll the canvas only. Moving the page would steal the controls and keyboard focus.
+function centerStep(root, id, reveal = false) {
+  const canvas = root?.querySelector('.canvas');
+  if (!canvas) return;
+  const nodes = [...canvas.querySelectorAll('[data-focus]')];
+  const step = nodes.find((node) => node.dataset.focus === 'node:' + id);
+  if (!step) return;
+  canvas.scrollLeft = step.offsetLeft - canvas.clientWidth / 2;
+  canvas.scrollTop = step.offsetTop - canvas.clientHeight / 2;
+  if (reveal) canvas.scrollIntoView?.({ block: 'center' });
+}
+
+export function InitiativeGraph({ reading, shown, current, open, scoped, setScoped }) {
+  const root = React.useRef(null);
+  const end = shown.target?.end;
+  const only = scoped && !!shown.target?.scope.length;
+  const focus = only ? end : shown.step ?? end;
+  React.useLayoutEffect(() => {
+    if (focus) centerStep(root.current, focus);
+  }, [focus, only, shown.tree?.key]);
   const { pieces, edges, done } = graphOf(reading, shown, current);
   const answers = [...new Set(pieces.map((p) => p.answer).filter(Boolean))];
-  const graph = layout({ pieces }, edges);
+  const included = only ? new Set(shown.target.scope) : null;
+  const graph = layout({ pieces: only ? pieces.filter((p) => included.has(p.id)) : pieces }, edges);
   const marks = chainMarks(shown.target);
   return (
-    <div data-testid="initiative-graph">
+    <div ref={root} data-testid="initiative-graph">
+      {!!shown.target?.scope.length && (
+        <div className="initiativeGraphActions">
+          <button className="ghost" aria-pressed={only} onClick={() => setScoped(!only)}>Target and prerequisites only</button>
+          {graph.levels.some((level) => level.some((node) => node.id === end)) && (
+            <button className="ghost" onClick={() => centerStep(root.current, end, true)}>Center target</button>
+          )}
+        </div>
+      )}
       {graph.levels.length > 0
         ? <Diagram graph={graph} open={(n) => open(n.id)} marks={marks} place={placesOf(graph)} />
         : <p className="muted">No recorded links between the open steps.</p>}
       <p className="graphKey answers">{answers.map((a) => <Answer key={a} answer={a} />)}</p>
       <p className="muted graphKey">
         {marks && 'Highlighted: every longest chain to ' + shown.target.name + '. '}
-        {done > 0 && plural(done, 'finished, parked or group entry').replace('entrys', 'entries') + ' left out. '}
-        Columns follow recorded links, not dates.
+        {!only && done > 0 && plural(done, 'finished, parked or group entry').replace('entrys', 'entries') + ' left out. '}
+        Arrows point from prerequisites to the work they unblock. Columns show order, not dates.
       </p>
       {graph.unresolved.length > 0 && (
         <p className="caution">Cycle detected: {graph.unresolved.map((n) => n.id).join(', ')} cannot be placed in order.</p>
@@ -249,9 +278,10 @@ export function InitiativeGraph({ reading, shown, current, open }) {
           {graph.loose.map((n) => <button className="itemLine" key={n.id} data-focus={'node:' + n.id} onClick={() => open(n.id)}>{n.name}<small>{n.words}</small></button>)}
         </details>
       )}
-      <div className="smallPath">
+      <details>
+        <summary>Read the graph as steps</summary>
         <StepGroups {...{ reading, shown, current, open }} as="list" />
-      </div>
+      </details>
     </div>
   );
 }
