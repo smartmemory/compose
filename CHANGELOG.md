@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- [Find an idea](docs/features/COMP-ROOM-IDEAS/plan.md#finding-ideas) by its source, author, open questions or comments on desktop and phone. Filter the board by all current status groups and clear a search with no matches.
+
 - Check [promoted ideas](docs/features/COMP-ROOM-IDEAS/design.md#promotion-destinations) against their owning roadmap. Review missing or conflicting links, then follow a confirmed destination back to its source.
 
 - Compare [matrix scores](docs/features/COMP-ROOM-IDEAS/plan.md#matrix-and-analytics) with workspace totals in Ideas. Expand all groups and sources and see how many promoted ideas lack a recorded link.

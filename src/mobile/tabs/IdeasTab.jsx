@@ -1,4 +1,5 @@
 import React, { useMemo, useState } from 'react';
+import { searchIdeas, matchedField } from '../../components/shared/ideaSearch.js';
 import { useIdeas, UNTRIAGED } from '../hooks/useIdeas.js';
 import IdeaSourceReview from '../../components/shared/IdeaSourceReview.jsx';
 import IdeaPromotion from '../../components/shared/IdeaPromotion.jsx';
@@ -40,6 +41,8 @@ export default function IdeasTab() {
     setPriority,
   } = useIdeas();
 
+  const [query, setQuery] = useState({ workspace: null, text: '' });
+  const search = query.workspace === workspace ? query.text : '';
   const [filter, setFilter] = useState('all');
   const [captureOpen, setCaptureOpen] = useState(false);
   const [detail, setDetail] = useState(null);
@@ -52,14 +55,14 @@ export default function IdeasTab() {
   }
 
   const visibleIdeas = useMemo(() => {
-    let list = ideas;
+    let list = searchIdeas(ideas, search);
     if (filter === 'untriaged') {
       list = list.filter(i => !i.priority || i.priority === UNTRIAGED || i.priority === '');
     } else if (filter !== 'all') {
       list = list.filter(i => i.priority === filter);
     }
     return sortIdeas(list);
-  }, [ideas, filter]);
+  }, [ideas, filter, search]);
 
   const existingClusters = useMemo(() => {
     const seen = new Set();
@@ -72,13 +75,18 @@ export default function IdeasTab() {
       {error && <p role="alert">{error} <button onClick={refetch}>Retry</button></p>}
       {sourceReview && <IdeaSourceReview key={JSON.stringify([sourceReview.workspace, sourceReview.revision])} workspace={sourceReview.workspace} review={sourceReview} refresh={refetch} />}
       {!sourceReview?.blocked && <div className="m-ideas-toolbar">
-        <button
-          type="button"
-          className="m-sheet-btn m-sheet-btn-primary m-capture-btn"
-          onClick={() => setCaptureOpen(true)}
-          data-testid="open-capture"
-          aria-label="Capture new idea"
-        >+ Capture</button>
+        <div className="m-idea-search">
+          <button
+            type="button"
+            className="m-sheet-btn m-sheet-btn-primary m-capture-btn"
+            onClick={() => setCaptureOpen(true)}
+            data-testid="open-capture"
+            aria-label="Capture new idea"
+          >+ Capture</button>
+          {!sourceReview && <input type="search" value={search} className="m-sheet-input"
+            onChange={e => setQuery({ workspace, text: e.target.value })}
+            aria-label="Search ideas" placeholder="Ideas, sources, comments…" />}
+        </div>
         {!sourceReview && <div className="m-filter-chips" role="tablist" aria-label="Priority filter">
           {FILTERS.map(f => (
             <button
@@ -109,7 +117,10 @@ export default function IdeasTab() {
           <div className="m-empty-body">
             {ideas.length === 0
               ? 'Tap Capture to add your first idea.'
-              : 'Try All to see everything.'}
+              : <button className="m-sheet-btn" onClick={() => {
+                setFilter('all');
+                setQuery({ workspace, text: '' });
+              }}>Clear filters</button>}
           </div>
         </div>
       ) : (
@@ -118,6 +129,7 @@ export default function IdeasTab() {
             <IdeaCard
               key={idea.id}
               idea={idea}
+              match={matchedField(idea, search)}
               onTap={(idea) => setDetail({ idea, workspace })}
               onSwipeLeft={(i) => kill(i.id)}
               onSwipeRight={openReview}

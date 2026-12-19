@@ -12,7 +12,7 @@ function priorityLabel(p) {
   return 'Untriaged';
 }
 
-export default function IdeaCard({ idea, onTap, onSwipeLeft, onSwipeRight }) {
+export default function IdeaCard({ idea, match, onTap, onSwipeLeft, onSwipeRight }) {
   const rootRef = useRef(null);
   const [dx, setDx] = useState(0);
   const [intent, setIntent] = useState(null); // 'kill' | 'promote' | null
@@ -83,6 +83,7 @@ export default function IdeaCard({ idea, onTap, onSwipeLeft, onSwipeRight }) {
         <h3 className="m-idea-title" data-testid={`idea-title-${idea.id}`}>
           {idea.title}
         </h3>
+        {match && match !== 'title' && <small>Matched in {match}</small>}
         {idea.priorityLabel && <div style={{ overflowWrap: 'anywhere' }}>Source priority · {idea.priorityLabel}</div>}
         {tags.length > 0 ? (
           <div className="m-idea-tags">

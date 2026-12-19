@@ -82,7 +82,8 @@ const TAG_BTN = 'cursor-pointer hover:underline focus-visible:underline focus-vi
 import IdeaboxTriagePanel from './IdeaboxTriagePanel.jsx';
 import IdeaboxPromoteDialog from './IdeaboxPromoteDialog.jsx';
 import IdeaboxMatrixView from './IdeaboxMatrixView.jsx';
-import { ideaState, matrixRows } from './ideaMetrics.js';
+import { searchIdeas, matchedField } from '../shared/ideaSearch.js';
+import { ideaStatusKey, statusOptions, ideaState, matrixRows } from './ideaMetrics.js';
 import IdeaboxAnalytics from './IdeaboxAnalytics.jsx';
 
 // ---------------------------------------------------------------------------
@@ -146,7 +147,7 @@ function PriorityBadge({ priority }) {
 // IdeaCard
 // ---------------------------------------------------------------------------
 
-function IdeaCard({ idea, selected, onClick, onDragStart, onDragEnd }) {
+function IdeaCard({ idea, match, selected, onClick, onDragStart, onDragEnd }) {
   return (
     <div
       draggable
@@ -175,6 +176,7 @@ function IdeaCard({ idea, selected, onClick, onDragStart, onDragEnd }) {
       <button type="button" className="text-left text-[13px] text-foreground font-medium leading-snug mb-1 line-clamp-2">
         {idea.title}
       </button>
+      {match && match !== 'title' && <p className="text-xs text-muted-foreground">Matched in {match}</p>}
       {idea.priorityLabel && <div className="mb-1 text-xs break-words">Source priority · {idea.priorityLabel}</div>}
       {(idea.promotedTo || promotedFeature(idea.status)) &&
         <div className="mb-1 text-xs text-muted-foreground">Feature · <Destination idea={idea} /></div>}
@@ -227,7 +229,7 @@ function IdeaDetailPanel({ workspace, idea, onClose, onPromote, onKill, onSetPri
   if (!idea) return null;
 
   return (
-    <div className="idea-detail w-80 border-l border-border flex flex-col shrink-0 overflow-hidden">
+    <div className="idea-detail [overflow-wrap:anywhere] w-80 border-l border-border flex flex-col shrink-0 overflow-hidden">
       {/* Header */}
       <div className="px-3 py-2 border-b border-border flex items-center gap-2">
         <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 font-mono">
@@ -586,22 +588,11 @@ export default function IdeaboxView() {
   // ── Filtered ideas ────────────────────────────────────────────────────────
 
   const filteredIdeas = useMemo(() => {
-    return ideas.filter(idea => {
-      if (filters.tag && !idea.tags?.includes(filters.tag)) return false;
-      if (filters.status) {
-        // Status may be plain (NEW, DISCUSSING) or annotated (PROMOTED (→ FEAT-X))
-        // Use prefix match so "PROMOTED" filter catches all promoted statuses
-        const ideaStatusPrefix = (idea.status || '').split(/\s+/)[0];
-        if (ideaStatusPrefix !== filters.status) return false;
-      }
-      if (filters.priority && idea.priority !== filters.priority) return false;
-      if (filters.search) {
-        const q = filters.search.toLowerCase();
-        const haystack = `${idea.title} ${idea.description} ${idea.id} ${(idea.tags || []).join(' ')} ${idea.cluster || ''}`.toLowerCase();
-        if (!haystack.includes(q)) return false;
-      }
-      return true;
-    });
+    return searchIdeas(ideas, filters.search).filter(idea =>
+      (!filters.tag || idea.tags?.includes(filters.tag)) &&
+      (!filters.status || ideaStatusKey(idea) === filters.status) &&
+      (!filters.priority || idea.priority === filters.priority)
+    );
   }, [ideas, filters]);
 
   // ── Group by cluster, then sort by priority within each cluster ───────────
@@ -795,9 +786,7 @@ export default function IdeaboxView() {
             className="text-[11px] bg-muted text-foreground px-2 py-1 rounded border border-border/50 cursor-pointer h-6"
           >
             <option value="">All statuses</option>
-            <option value="NEW">New</option>
-            <option value="DISCUSSING">Discussing</option>
-            <option value="PROMOTED">Promoted</option>
+            {statusOptions.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
           </select>
 
           {/* Priority filter */}
@@ -819,7 +808,7 @@ export default function IdeaboxView() {
             <Search className="w-3 h-3 text-muted-foreground/60 shrink-0" />
             <input
               type="text"
-              placeholder="Search…"
+              aria-label="Search ideas" placeholder="Ideas, sources, comments…"
               value={filters.search}
               onChange={e => updateFilters({ search: e.target.value })}
               className="flex-1 text-[11px] bg-transparent text-foreground outline-none placeholder:text-muted-foreground/40 min-w-0"
@@ -827,9 +816,9 @@ export default function IdeaboxView() {
           </div>
 
           {/* Clear */}
-          {(filters.tag || filters.status || filters.priority || filters.search) && (
+          {(filters.tag || filters.status || filters.priority || filters.search || (viewMode === 'matrix' && group)) && (
             <button
-              onClick={() => useIdeaboxStore.getState().clearFilters()}
+              onClick={() => { useIdeaboxStore.getState().clearFilters(); setGroup(''); }}
               className="text-[10px] text-muted-foreground/60 hover:text-foreground transition-colors"
             >
               Clear
@@ -859,7 +848,10 @@ export default function IdeaboxView() {
             />
           )}
 
-          {viewMode === 'cards' && filteredIdeas.length === 0 && !loading && !error && (
+          {viewMode === 'cards' && ideas.length > 0 && !filteredIdeas.length && !loading && !error && (
+            <p role="status" className="text-sm text-center py-8">No ideas match. Clear the filters to see all {ideas.length} on the board.</p>
+          )}
+          {viewMode === 'cards' && !ideas.length && !loading && !error && (
             <div className="flex flex-col items-center justify-center py-16 text-center gap-2">
               <Lightbulb className="w-8 h-8 text-muted-foreground/30" />
               <p className="text-sm text-muted-foreground">No ideas yet.</p>
@@ -914,6 +906,7 @@ export default function IdeaboxView() {
                           <IdeaCard
                             key={idea.id}
                             idea={idea}
+                            match={matchedField(idea, filters.search)}
                             selected={selectedIdeaId === idea.id}
                             onClick={setSelectedIdea}
                             onDragStart={handleDragStart}

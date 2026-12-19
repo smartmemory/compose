@@ -28,3 +28,15 @@ December 20, 2026 · Flow 038 on `codex/idea-outcomes`, based on `1e056983`. The
 3. Import the same two isolated copies used above into a disposable enrolled workspace without original promotion receipts. Six of 37 Compose records and 148 of 963 SmartMemory records had a promoted status. Expand all review rows at 390 px. Every one retained its idea link and none linked to a feature on that unrelated roadmap. These are counts for the copies. The exercise does not measure missing features in production.
 
 [Resolver tests](../../../test/idea-outcomes.test.js) cover identical short codes across projects, changed workspaces, aliases, conflicting sources, one-way links and unclassified parent work. [Historical claims](readiness.md#promotion-claims) are separate. This view compares current records with a dated roadmap reading. It cannot establish the order of earlier decisions, delivery or an outcome after release. Remote provider acceptance remains open.
+
+## Capture and find an idea
+
+December 20, 2026 · Flows 032, 037 and 113 on `codex/idea-lookup`, based on `ff75353f`. Chrome used separate 390 px and 1360 px contexts, an isolated enrolled workspace, an HTTP server and a local store. Repeat with distinct words in each field and a second unrelated idea.
+
+1. On the phone layout, capture an idea with a tag, group, source, author and open question. On desktop, clear a search with no matches. Search by author, part of the question, source, group and ID separately. Each found the captured idea alone. Combine tag and status, open the card by keyboard and compare the five fields with the original submission.
+2. Choose P1, add a comment and close detail. Clear the previous filters. The combination of a word from the comment and P1 returned the same card. Read the two records over HTTP, stop the server and start a new process against the same workspace.
+3. Compare both API records including their revisions with the earlier reading. They were identical. In a new phone context clear an empty result and search the comment with P1 selected. One card appeared with a discussion match. The detail retained source, author, question and comment. Changing to P2 updated the stored rank and left the discussion identical.
+
+In a second check, filter each [workspace copy](#matrix-and-analytics) by every board status. All seven filters agreed with the API. Compose had 36 non-killed ideas including one in Other. SmartMemory had 952, including 19 in Other, three parked and one on hold. Each board also located a known source without writing anything. The killed list remains separate.
+
+See [search tests](../../../test/idea-search.test.js), [capture recovery](readiness.md#capture-recovery), [comment retries and conflict handling](readiness.md#editing-an-idea) and [mobile approval](readiness.md#mobile-promotion). Phone checks used Chrome on the same computer. They do not verify remote provider persistence, pairing on a physical phone, production data cleanup or live writes.

@@ -53,3 +53,9 @@ The [promotion service](../../../lib/fluid/ideabox-ops.js) checks the owning wor
 - [x] Verify [flow 033](../COMP-ROOM-ACCEPTANCE/idea-comparison.md#matrix-and-analytics) from keyboard scoring to selected detail and full-screen Analytics. Compare both workspace copies with the server.
 - [x] Keep [group scope](design.md#matrix-and-analytics) separate from current status across the workspace. Preserve complete source labels and count missing promotion links.
 - [x] For [flow 038](../COMP-ROOM-ACCEPTANCE/idea-comparison.md#promotion-destinations), distinguish a recorded promotion from an accessible destination in the owning roadmap. Preserve unresolved evidence.
+
+## Finding ideas
+
+- [x] Verify [capture and lookup](../COMP-ROOM-ACCEPTANCE/idea-comparison.md#capture-and-find-an-idea) across a local server restart with separate phone and desktop browser contexts. Keep discussion, attribution and rank attached to one handle.
+- [x] Compare [board status filters](design.md#finding-ideas) with both imported copies. Preserve unknown labels and distinguish no matches from an empty workspace.
+- [ ] Repeat on paired devices against an isolated workspace on the shared provider.

@@ -71,7 +71,7 @@ December 20, 2026 · [COMP-ROOM-IDEAS](../COMP-ROOM-IDEAS/plan.md) · local bran
 
 December 20, 2026 · `codex/idea-source-review` from `145220ff` · [rehearsal](enrollment.md#check-an-existing-ideabox). The SmartMemory copy contained 894 Ideas headings, 95 under Promoted Ideas and 25 under Killed Ideas. Across these 1,014 headings, 962 leading IDs were distinct. Of 51 repeated leading IDs, 46 appeared once each under Ideas and Promoted Ideas. Five repeated within a section. Three headings named multiple IDs. No identity or status was inferred. The guard refused the import without writing records. The Compose copy yielded 36 ideas, one killed idea and nine clusters. A second pass imported nothing. Both original files were byte-identical after the check.
 
-Chrome covered the desktop and mobile entry points on a temporary copy of the SmartMemory file. Verified search, section filters, pagination, comparison across sections and refresh without writes. [Route checks](../../../test/ideabox-routes.test.js) include a refused write, a compatible source and precedence of an existing store. The source review cannot establish the final cleanup mapping or the completeness of a migrated store. Keep 032 and 034 open.
+Chrome covered the desktop and mobile entry points on a temporary copy of the SmartMemory file. Verified search, section filters, pagination, comparison across sections and refresh without writes. [Route checks](../../../test/ideabox-routes.test.js) include a refused write, a compatible source and precedence of an existing store. The source review cannot establish the final cleanup mapping or the completeness of a migrated store. See the later [capture checks](idea-comparison.md#capture-and-find-an-idea). Flow 034 remains open.
 
 ### Promotion claims
 
@@ -89,7 +89,7 @@ Chrome showed the original P3 label and no assigned rank on both desktop and mob
 
 December 20, 2026 · `codex/idea-archive` from `897ed9a1` · [procedure](enrollment.md#check-an-existing-ideabox). Compared 35 idea and target pairs to independently checked archive records and their Markdown sources. Of the 34 pairs missing from the SmartMemory reading, 25 had unique historical entries, including four superseded decisions. Of these 25, 16 mentioned the exact idea ID. The other ten historical pairs were already present as references in the roadmap reading. Nine of those ten mentioned the exact ID. All 130 IDs previously flagged remain under review.
 
-Chrome exercised both filters, file and line details, repeated IDs and a current feature link on desktop and mobile. [Service checks](../../../test/idea-claims.test.js) cover an outdated source, a populated store, child ownership, duplicate or inaccessible archives and superseded work excluded from prerequisites. Keep flows 032, 034 and 038 open for durable capture and reviewed mappings.
+Chrome exercised both filters, file and line details, repeated IDs and a current feature link on desktop and mobile. [Service checks](../../../test/idea-claims.test.js) cover an outdated source, a populated store, child ownership, duplicate or inaccessible archives and superseded work excluded from prerequisites. These source checks left capture and mapping open. See the subsequent [workflow checks](idea-comparison.md). Historical mappings still need review.
 
 ### Editing an idea
 
@@ -152,12 +152,12 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] flow 029 Orient to the project
 - [ ] flow 030 Review a pending project gate
 - [ ] flow 031 Switch the working project
-- [ ] flow 032 Capture or find an idea
+- [x] flow 032 Capture or find an idea · [evidence](idea-comparison.md#capture-and-find-an-idea)
 - [x] flow 033 Compare value and effort · [evidence](idea-comparison.md#matrix-and-analytics)
 - [ ] flow 034 Triage an idea through its lifecycle
 - [ ] flow 035 Move from project to module
 - [ ] flow 036 Compare one idea with related ideas
-- [ ] flow 037 Inspect the source and discussion
+- [x] flow 037 Inspect the source and discussion · [evidence](idea-comparison.md#capture-and-find-an-idea)
 - [x] flow 038 See how ideas become work · [evidence](idea-comparison.md#promotion-destinations)
 
 ### Projects · Roadmap
@@ -266,7 +266,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] flow 110 Check status remotely
 - [ ] flow 111 Work with a roadmap item on a phone
 - [ ] flow 112 Follow or start a build
-- [ ] flow 113 Capture a thought away from the desk
+- [x] flow 113 Capture a thought away from the desk · [evidence](idea-comparison.md#capture-and-find-an-idea)
 - [ ] flow 114 Check an agent or a gate
 - [ ] flow 115 Pair a device (connected check)
 

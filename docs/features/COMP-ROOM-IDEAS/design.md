@@ -55,3 +55,7 @@ The [matrix](../../../src/components/vision/IdeaboxMatrixView.jsx) and [Analytic
 ## Promotion destinations
 
 [Analytics](../../../src/components/vision/IdeaDestinations.jsx) compares the promoted subset with a workspace-bound `GET /api/roadmap/reader` on request. Use the project from the promotion receipt for a portfolio. Compare the stored target through the [shared index](../../../lib/fluid/idea-reconciliation.js) with [ownership holds](../../../lib/roadmap-reader/membership.js) intact. A code match without a reverse link can be inspected but still needs review. A conflicting source, disputed record or child reference cannot establish a destination. Changing the workspace or promoted cohort clears the check. Recheck after a membership or roadmap change. [Acceptance](../COMP-ROOM-ACCEPTANCE/idea-comparison.md#promotion-destinations)
+
+## Finding ideas
+
+[Search](../../../src/components/shared/ideaSearch.js) matches case-insensitive text within one field or one comment on a loaded idea. A card names the matching field when the title alone cannot explain the result. Desktop and phone keep priority independent of search. Status filters on the board and matrix share the [Analytics categories](../../../src/components/vision/ideaMetrics.js). Unrecognized labels remain in detail under their original spelling. The board excludes killed ideas. Search on the phone is scoped to the current workspace. [Checks](plan.md#finding-ideas)

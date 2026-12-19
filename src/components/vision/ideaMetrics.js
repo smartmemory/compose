@@ -5,9 +5,15 @@ const states = new Map([
   ['DEFERRED', 'Deferred'], ['PARKED', 'Parked'], ['HOLD', 'On hold'],
 ]);
 
-export function ideaState(idea) {
+export function ideaStatusKey(idea) {
   const token = String(idea.status ?? '').trim().split(/[\s(:]/, 1)[0];
-  return states.get(token) ?? 'Other';
+  return states.has(token) ? token : 'OTHER';
+}
+
+export const statusOptions = [...states, ['OTHER', 'Other']];
+
+export function ideaState(idea) {
+  return states.get(ideaStatusKey(idea)) ?? 'Other';
 }
 
 export function scored(idea) {

@@ -239,10 +239,10 @@ Each ID appears once under its finish wave. The source column points to the orig
 | 043 | Organize or take the graph away | live | L | `src/components/vision/GraphView.jsx:599` | GL1, GL2, AG1, GX, GS, IT1, IT4, VST | Separate layout from edits and label export scope and revision. |
 | 046 | Inspect and change an item | live | XL | `src/components/cockpit/ContextItemDetail.jsx:43` | IT1, IT2, IT4, CN1, CN2, LC1, ED, EC, EW1, EW2, EW3, VST, RS, RHE | Preserve item edits. Add scoped link preview, conflict checks and read-back. |
 | 096 | Start a new record | live | L | `src/components/cockpit/HeaderOverflowMenu.jsx:19` | FS, IT1, IT3, IC, VST | Choose destination and type before writing, then locate the created record. |
-| 032 | Capture or find an idea | live | M | `src/components/vision/IdeaboxView.jsx:544` | ID, IE1, IE3, IC | Preserve origin, uncertainty and the captured ID across a lost reply. |
+| 032 | Capture or find an idea | live | M | `src/components/vision/IdeaboxView.jsx:546` | ID, IE1, IE3, IC | Preserve origin, uncertainty and the captured ID across a lost reply. |
 | 033 | Compare value and effort | live | M | `src/components/vision/IdeaboxMatrixView.jsx:140` | ID, IE2 | Name both scales and distinguish [unscored ideas](idea-comparison.md#matrix-and-analytics). |
 | 036 | Compare one idea with related ideas | live | M | `src/components/vision/IdeaboxTriagePanel.jsx:86` | ID, IE2, IL1, IL2 | Keep the comparison set and a per-item outcome after interruption. |
-| 037 | Inspect the source and discussion | live | M | `src/components/vision/IdeaboxView.jsx:544` | ID, IE2, IE3, DI | Bind discussion, evidence and priority to the same idea. |
+| 037 | Inspect the source and discussion | live | M | `src/components/vision/IdeaboxView.jsx:546` | ID, IE2, IE3, DI | Bind [discussion, evidence and priority](idea-comparison.md#capture-and-find-an-idea) to the same idea. |
 | 038 | See how ideas become work | live | M | `src/components/vision/IdeaboxAnalytics.jsx:46` | ID, IC | Keep [cohort and destination evidence](idea-comparison.md#promotion-destinations) separate. Check the owning workspace through GET roadmap/reader. |
 | 034 | Triage an idea through its lifecycle | live | L | `src/components/shared/IdeaPromotion.jsx:103` | IL1, IL2, IL3, IT1, IT3, IC, VST | Retain source links through promotion, cancellation and restoration. |
 | 048 | Pressure-test an idea or feature | live | M | `src/components/vision/ChallengeModal.jsx:239` | AC, AM2, IT1, IT2, IT4, DI, CN1, AP, VST | Separate a prompt and resolution from a reviewed proposed change. |
@@ -250,7 +250,7 @@ Each ID appears once under its finish wave. The source column points to the orig
 | 053 | Start or resume design | live | L | `src/components/vision/DesignView.jsx:17` | DS1, DS2, DS3, DS4, DV1, DV2, DI | Resume the exact conversation and distinguish a draft from a decision. |
 | 054 | Revisit the reasoning | live | M | `src/components/vision/DesignSidebar.jsx:23` | DS3, DI | Keep evidence and rejected alternatives on their original revision. |
 | 111 | Work with a roadmap item on a phone | live | L | `src/mobile/tabs/RoadmapTab.jsx:29` | IT1, IT2, IT3, IT4, IC, VST | Keep the same item identity through mobile creation and return. |
-| 113 | Capture a thought away from the desk | live | M | `src/mobile/tabs/IdeasTab.jsx:31` | ID, IE1, IE2, IL1, IC | Recover a mobile capture once and show it on desktop. |
+| 113 | Capture a thought away from the desk | live | M | `src/mobile/tabs/IdeasTab.jsx:32` | ID, IE1, IE2, IL1, IC | Recover a mobile capture once and show it on desktop. |
 
 ## Backend inventory
 
