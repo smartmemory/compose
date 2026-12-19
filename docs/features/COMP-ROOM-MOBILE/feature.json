@@ -3,7 +3,7 @@
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-16",
-  "position": 16,
+  "position": 11,
   "tags": [
     "cockpit",
     "ux"
@@ -19,6 +19,6 @@
       "note": "Expanded Compose UX inventory"
     }
   ],
-  "description": "Check status, inspect the roadmap, capture an idea and review work from a phone. Preserve explicit confirmation and device controls.",
-  "updated": "2026-12-16"
+  "description": "2 Read status on a phone. 3 Control pairing, builds and gates with explicit confirmation. 4 Plan and capture ideas on mobile.",
+  "updated": "2026-12-19"
 }

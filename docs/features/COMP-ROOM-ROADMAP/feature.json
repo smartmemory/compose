@@ -1,11 +1,11 @@
 {
   "code": "COMP-ROOM-ROADMAP",
-  "description": "Drill from project to initiative, module and record. Keep Map, Graph, tracker List, parallel paths and shareable views. Show why work is excluded from a shortlist.",
+  "description": "1A Understand the plan. Measure read-only SmartMemory roadmap search, feature evidence, dependencies and dated history. Compare revisions where evidence permits. Editing and scenarios ship in 4.",
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-16",
-  "position": 2,
+  "updated": "2026-12-19",
+  "position": 1,
   "tags": [
     "cockpit",
     "ux"

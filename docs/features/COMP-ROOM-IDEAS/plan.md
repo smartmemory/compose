@@ -4,6 +4,8 @@
 
 Capture evidence and ideas, compare alternatives, discuss and triage them, then follow promotion into a plan without losing the original source.
 
+**[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 4 Plan (032, 033, 036, 037, 038, 034).
+
 **Study reference** · `research/index.html#analytics` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 032, 033, 034, 036, 037, 038

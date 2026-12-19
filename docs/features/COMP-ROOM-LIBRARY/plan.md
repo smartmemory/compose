@@ -4,6 +4,8 @@
 
 Keep Journal and Changelog distinct. Follow open questions and source documents from a selected feature into Wiki and back.
 
+**[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 3 Control (102, 090).
+
 **Study reference** · `monitor/index.html?inspect=journal/all` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 090, 102

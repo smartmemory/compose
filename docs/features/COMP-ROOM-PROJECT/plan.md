@@ -4,6 +4,8 @@
 
 Orient by project and initiative, then reveal repositories, modules and lanes. Show quiet work and preserve return context across maps.
 
+**[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 1B Understand the current state (031, 029, 035, 044) · 2 Monitor (020).
+
 **Study reference** · `projects/index.html#northwind/map/all/0` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 020, 029, 031, 035, 044
@@ -11,6 +13,8 @@ Orient by project and initiative, then reveal repositories, modules and lanes. S
 **Inspect first** · `src/components/cockpit/ops/LiveWorkView.jsx` (existing), `src/components/vision/DashboardView.jsx` (existing), `src/components/vision/ProjectGraphView.jsx` (existing)
 
 ## Acceptance criteria
+
+- [ ] **1B · Portfolio and Current activity.** Reuse the 1A record selection. Follow project → repository → module → feature → active attempt and back. Check cross-project collisions, unmapped work, stale data and recovery before counting work. A live read failure leaves the roadmap available.
 
 - [ ] Start with the project goal, current activity and next decision. Drill through an initiative to a repository, module, lane and unit. Show cross-repository work once with links to its other contexts. Keep a way back to each level.
 - [ ] Explore multiple related subgraphs side by side. Follow one edge into a focused map and return without changing the other maps. Keep a searchable row view and keyboard path for dense graphs.

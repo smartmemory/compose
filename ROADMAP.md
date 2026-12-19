@@ -1945,23 +1945,23 @@ Source: smart-memory-ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row nu
 
 | # | Feature | Description | Status |
 |---|---------|-------------|--------|
-| 1 | COMP-ROOM-DAY | Keep work and decisions, dependency planning and fleet capacity visible together. Trace a count through Flow, Skyline or Board to its evidence and return. | PLANNED |
-| 2 | COMP-ROOM-ROADMAP | Drill from project to initiative, module and record. Keep Map, Graph, tracker List, parallel paths and shareable views. Show why work is excluded from a shortlist. | PLANNED |
-| 3 | COMP-ROOM-FLEET | Connect live lanes, sessions, jobs, ready work, usage and health. Preserve unit selection across visual views and explain unknown capacity. | PLANNED |
-| 4 | COMP-ROOM-PROJECT | Orient by project and initiative, then reveal repositories, modules and lanes. Show quiet work and preserve return context across maps. | PLANNED |
-| 5 | COMP-ROOM-IDEAS | Capture evidence and ideas, compare alternatives, discuss and triage them, then follow promotion into a plan without losing the original source. | PLANNED |
-| 6 | COMP-ROOM-BUILD | Prepare a launch from planned work, choose or adapt a workflow, inspect steps and cost, and recover from failure without repeating completed work. | PLANNED |
-| 7 | COMP-ROOM-REVIEW | Show evidence and impact with each request. Keep pending work, validation results and decision history distinct across entry points. | PLANNED |
-| 8 | COMP-ROOM-LIBRARY | Keep Journal and Changelog distinct. Follow open questions and source documents from a selected feature into Wiki and back. | PLANNED |
-| 9 | COMP-ROOM-SETTINGS | Make defaults and consequences visible before editing appearance, pairing, phase policy, models or limits. Keep advanced controls and recovery accessible. | PLANNED |
-| 10 | COMP-ROOM-ACCEPTANCE | Check all 117 original flows across the shared shell, nine rooms and seven additional UX areas. Record design gaps and live validation separately. | PLANNED |
-| 11 | COMP-ROOM-LEARNING | Follow process trends and rework through the evidence, compare guidance and outcomes, then decide whether to keep, revise or retire a change. | PLANNED |
-| 12 | COMP-ROOM-ASK | Ask about a selected object across Compose. Support deeper design discussion, source review and revision history where the work warrants it. | PLANNED |
-| 13 | COMP-ROOM-STRATUM | Inspect and define arbitrary workflows in Stratum alone or within Compose. Compare runs, inspect dependencies and preserve the original definition. | PLANNED |
-| 14 | COMP-ROOM-CADENCE | Follow handoffs, dependencies, queues and activity across teams. Support independent operations and preserve the link from a Compose record to its unit. | PLANNED |
-| 15 | COMP-ROOM-WIKI | Find ideas and documents from every stage. Explore sources, properties, decisions, activity and linked subgraphs in Wiki alone or in Compose. | PLANNED |
-| 16 | COMP-ROOM-MOBILE | Check status, inspect the roadmap, capture an idea and review work from a phone. Preserve explicit confirmation and device controls. | PLANNED |
-| 17 | COMP-ROOM-WINDOWS | Open a tracker, graph or document in its own window. Keep identity, scope, display preferences and return links visible. | PLANNED |
+| 1 | COMP-ROOM-ROADMAP | 1A Understand the plan. Measure read-only SmartMemory roadmap search, feature evidence, dependencies and dated history. Compare revisions where evidence permits. Editing and scenarios ship in 4. | PLANNED |
+| 2 | COMP-ROOM-PROJECT | 1B Understand the current state. Connect Portfolio and Current activity through shared project, work and attempt identity. Keep repository and module drill-down, freshness and return context. | PLANNED |
+| 3 | COMP-ROOM-DAY | 1B Connect named work to the roadmap. 2 Monitor decisions, dependency risk and capacity through Flow, Skyline, Board and Lanes. Enable answers in 3. | PLANNED |
+| 4 | COMP-ROOM-FLEET | 1B Match sessions to features. 2 Monitor lanes, jobs, ready work, usage, health and limiting capacity. Distinguish stale, missing and current readings. | PLANNED |
+| 5 | COMP-ROOM-CADENCE | 2 Monitor handoffs, chains, queues and activity. Preserve unit scope in independent and embedded views. | PLANNED |
+| 6 | COMP-ROOM-STRATUM | 2 Monitor workflow runs, dependencies and gates. 3 Control workflow definitions and connections independently or within Compose. | PLANNED |
+| 7 | COMP-ROOM-BUILD | 2 Inspect running steps and cost. 3 Control execution with reviewed launches, versioned workflows and recovery that preserves completed work. | PLANNED |
+| 8 | COMP-ROOM-REVIEW | 2 Read evidence and decision history. 3 Control validation, test scope and gate responses against the reviewed revision. | PLANNED |
+| 9 | COMP-ROOM-LEARNING | 2 Monitor delivery trends, rework and observed outcomes. Trace guidance back to evidence and keep review decisions explicit. | PLANNED |
+| 10 | COMP-ROOM-WIKI | 2 Follow documents, decisions, sources, properties, activity and linked subgraphs in Wiki and Compose. Basic feature files are readable in 1A. | PLANNED |
+| 11 | COMP-ROOM-MOBILE | 2 Read status on a phone. 3 Control pairing, builds and gates with explicit confirmation. 4 Plan and capture ideas on mobile. | PLANNED |
+| 12 | COMP-ROOM-WINDOWS | 2 Inspect trackers, graphs and documents in separate windows with identity, scope, display preferences and return links. | PLANNED |
+| 13 | COMP-ROOM-LIBRARY | 3 Control follow-up notes and open questions. Keep Journal and Changelog distinct and trace sources back to Wiki. | PLANNED |
+| 14 | COMP-ROOM-SETTINGS | 3 Control appearance, pairing, phase policy, models and limits. Keep defaults, consequences, advanced controls and recovery accessible. | PLANNED |
+| 15 | COMP-ROOM-ASK | 3 Open a scoped conversation from work. 4 Plan with source review, design discussion and revision history. | PLANNED |
+| 16 | COMP-ROOM-IDEAS | 4 Plan from captured ideas and evidence. Compare, discuss, triage and promote without losing the original source. | PLANNED |
+| 17 | COMP-ROOM-ACCEPTANCE | Check each release in order, then close all 118 flows and handoff recovery. [Wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence) · 1A Understand the plan → 1B Understand the current state → 2 Monitor → 3 Control → 4 Plan. | PLANNED |
 
 ---
 

@@ -1,11 +1,11 @@
 {
   "code": "COMP-ROOM-PROJECT",
-  "description": "Orient by project and initiative, then reveal repositories, modules and lanes. Show quiet work and preserve return context across maps.",
+  "description": "1B Understand the current state. Connect Portfolio and Current activity through shared project, work and attempt identity. Keep repository and module drill-down, freshness and return context.",
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-16",
-  "position": 4,
+  "updated": "2026-12-19",
+  "position": 2,
   "tags": [
     "cockpit",
     "ux"

@@ -3,7 +3,7 @@
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-16",
-  "position": 15,
+  "position": 10,
   "tags": [
     "cockpit",
     "ux"
@@ -19,6 +19,6 @@
       "note": "Expanded Compose UX inventory"
     }
   ],
-  "description": "Find ideas and documents from every stage. Explore sources, properties, decisions, activity and linked subgraphs in Wiki alone or in Compose.",
-  "updated": "2026-12-16"
+  "description": "2 Follow documents, decisions, sources, properties, activity and linked subgraphs in Wiki and Compose. Basic feature files are readable in 1A.",
+  "updated": "2026-12-19"
 }

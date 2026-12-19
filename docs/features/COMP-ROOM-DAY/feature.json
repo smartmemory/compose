@@ -1,11 +1,11 @@
 {
   "code": "COMP-ROOM-DAY",
-  "description": "Keep work and decisions, dependency planning and fleet capacity visible together. Trace a count through Flow, Skyline or Board to its evidence and return.",
+  "description": "1B Connect named work to the roadmap. 2 Monitor decisions, dependency risk and capacity through Flow, Skyline, Board and Lanes. Enable answers in 3.",
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-16",
-  "position": 1,
+  "updated": "2026-12-19",
+  "position": 3,
   "tags": [
     "cockpit",
     "ux"

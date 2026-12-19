@@ -3,7 +3,7 @@
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-16",
-  "position": 14,
+  "position": 5,
   "tags": [
     "cockpit",
     "ux"
@@ -19,6 +19,6 @@
       "note": "Expanded Compose UX inventory"
     }
   ],
-  "description": "Follow handoffs, dependencies, queues and activity across teams. Support independent operations and preserve the link from a Compose record to its unit.",
-  "updated": "2026-12-16"
+  "description": "2 Monitor handoffs, chains, queues and activity. Preserve unit scope in independent and embedded views.",
+  "updated": "2026-12-19"
 }

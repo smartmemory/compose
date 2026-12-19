@@ -1,11 +1,11 @@
 {
   "code": "COMP-ROOM-REVIEW",
-  "description": "Show evidence and impact with each request. Keep pending work, validation results and decision history distinct across entry points.",
+  "description": "2 Read evidence and decision history. 3 Control validation, test scope and gate responses against the reviewed revision.",
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-16",
-  "position": 7,
+  "updated": "2026-12-19",
+  "position": 8,
   "tags": [
     "cockpit",
     "ux"

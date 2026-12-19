@@ -4,6 +4,8 @@
 
 Follow handoffs, dependencies, queues and activity across teams. Support independent operations and preserve the link from a Compose record to its unit.
 
+**[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 2 Monitor (047, 071, 072, 073, 074, 075).
+
 **Study reference** · `modules/index.html#cadence/chains/0/1700` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 047, 071, 072, 073, 074, 075

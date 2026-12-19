@@ -1,11 +1,11 @@
 {
   "code": "COMP-ROOM-LIBRARY",
-  "description": "Keep Journal and Changelog distinct. Follow open questions and source documents from a selected feature into Wiki and back.",
+  "description": "3 Control follow-up notes and open questions. Keep Journal and Changelog distinct and trace sources back to Wiki.",
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-16",
-  "position": 8,
+  "updated": "2026-12-19",
+  "position": 13,
   "tags": [
     "cockpit",
     "ux"

@@ -2,7 +2,9 @@
 
 **Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md) · [Candidate review](verification.md) · [Work and handoff control](control.md)
 
-Check all 117 original flows across the shared shell, nine rooms and seven additional UX areas. Record design gaps and live validation separately.
+Check all 118 flows across the shared shell and room plans. Record design gaps and live validation separately.
+
+**[Delivery order](wave-audit.md#wave-sequence)** · Check every increment independently. Final sign-off follows the room plans and work recovery. Shell tasks retain their existing COMP-OVERVIEW-2 owner.
 
 **Study reference** · `review/index.html` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
@@ -11,6 +13,12 @@ Check all 117 original flows across the shared shell, nine rooms and seven addit
 **Inspect first** · `src/overview/Overview.jsx` (existing)
 
 ## Acceptance criteria
+
+- [ ] **1A · Understand the plan.** Run the [eight-task read-only experiment](wave-audit.md#1a--understand-the-plan) with real SmartMemory records. Record unassisted task outcomes, fidelity, cost and evidence gaps before using it to estimate later work.
+- [ ] **1B · Understand the current state.** Verify Portfolio and Current activity against the same project, including a failed read, an old response and a return to a different project.
+- [ ] **2 · Monitor.** Exercise the 55 monitoring entry points across Monitor, Fleet, Cadence and Stratum. Defer their actions to the assigned waves.
+- [ ] **3 · Control.** Reconcile launches, approvals and recovery against the exact attempt and receipt. Preserve completed branches.
+- [ ] **4 · Plan.** Verify authoring, relationship edits, planning scenarios and history read-back without implicit dispatch.
 
 - [ ] Verify flow 118 across Monitor, Product Planning and Learning. Preserve the original 117 checks and the ten open connected checks.
 

@@ -4,6 +4,8 @@
 
 Follow process trends and rework through the evidence, compare guidance and outcomes, then decide whether to keep, revise or retire a change.
 
+**[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 2 Monitor (024, 064, 065, 066).
+
 **Study reference** · `learning/index.html#lessons/pair/18/21` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 024, 064, 065, 066

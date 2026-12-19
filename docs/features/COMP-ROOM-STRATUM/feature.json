@@ -3,7 +3,7 @@
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-16",
-  "position": 13,
+  "position": 6,
   "tags": [
     "cockpit",
     "ux"
@@ -19,6 +19,6 @@
       "note": "Expanded Compose UX inventory"
     }
   ],
-  "description": "Inspect and define arbitrary workflows in Stratum alone or within Compose. Compare runs, inspect dependencies and preserve the original definition.",
-  "updated": "2026-12-16"
+  "description": "2 Monitor workflow runs, dependencies and gates. 3 Control workflow definitions and connections independently or within Compose.",
+  "updated": "2026-12-19"
 }

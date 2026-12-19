@@ -4,6 +4,10 @@
 
 **19 December addition** · [Flow 118](../COMP-ROOM-ROADMAP/plan.md#roadmap-history) puts the date, time and change first. Actor and reason are available on demand. Earlier counts describe the original review.
 
+## Delivery order agreed on 19 December 2026
+
+[1A Understand the plan → 1B Understand the current state → 2 Monitor → 3 Control → 4 Plan](wave-audit.md#wave-sequence). Read-only Roadmap, Feature detail, Dependencies and History come first on real SmartMemory records. Portfolio and Current activity introduce shared identity and fresh or stale readings. Build the approved rooms incrementally in the accepted shell. The order of delivery is independent of the default landing page and the user journey below.
+
 ## Product direction agreed on 16 December 2026
 
 Compose is the umbrella. Forge names the suite. Monitor opens at the existing home address unless a saved link or explicit preference chooses another start. The owner chose replacement and a simpler first view while retaining visual tools, actions, data, history and approvals. There is no trial gate or competing start page.

@@ -1,11 +1,11 @@
 {
   "code": "COMP-ROOM-IDEAS",
-  "description": "Capture evidence and ideas, compare alternatives, discuss and triage them, then follow promotion into a plan without losing the original source.",
+  "description": "4 Plan from captured ideas and evidence. Compare, discuss, triage and promote without losing the original source.",
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-16",
-  "position": 5,
+  "updated": "2026-12-19",
+  "position": 16,
   "tags": [
     "cockpit",
     "ux"

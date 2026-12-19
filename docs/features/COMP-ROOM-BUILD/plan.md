@@ -4,6 +4,8 @@
 
 Prepare a launch from planned work, choose or adapt a workflow, inspect steps and cost, and recover from failure without repeating completed work.
 
+**[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 2 Monitor (056, 060) · 3 Control (055, 057, 058, 051, 097, 098, 099, 059).
+
 **Study reference** · `delivery/index.html#studio` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 051, 055, 056, 057, 058, 059, 060, 097, 098, 099

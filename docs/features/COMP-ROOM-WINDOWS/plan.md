@@ -4,6 +4,8 @@
 
 Open a tracker, graph or document in its own window. Keep identity, scope, display preferences and return links visible.
 
+**[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 2 Monitor (116, 117).
+
 **Study reference** · `monitor/index.html?inspect=pages` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 116, 117

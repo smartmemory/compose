@@ -4,6 +4,8 @@
 
 Show evidence and impact with each request. Keep pending work, validation results and decision history distinct across entry points.
 
+**[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 2 Monitor (063) · 3 Control (030, 061, 062, 093).
+
 **Study reference** · `delivery/index.html?decisions=1#history` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 030, 061, 062, 063, 093

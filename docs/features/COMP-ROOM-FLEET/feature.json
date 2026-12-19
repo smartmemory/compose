@@ -1,11 +1,11 @@
 {
   "code": "COMP-ROOM-FLEET",
-  "description": "Connect live lanes, sessions, jobs, ready work, usage and health. Preserve unit selection across visual views and explain unknown capacity.",
+  "description": "1B Match sessions to features. 2 Monitor lanes, jobs, ready work, usage, health and limiting capacity. Distinguish stale, missing and current readings.",
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-16",
-  "position": 3,
+  "updated": "2026-12-19",
+  "position": 4,
   "tags": [
     "cockpit",
     "ux"

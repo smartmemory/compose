@@ -1,8 +1,8 @@
-# Compose wave audit · 18 December 2026
+# Compose wave audit · 19 December 2026
 
 [118 tasks](flows.md) · [Acceptance plan](plan.md) · [Prior connected checks](verification.md) · [Backend inventory](#backend-inventory) · [What the screens cannot establish](#what-the-screens-cannot-establish)
 
-**Adopt the full design at the current home address, then wire monitoring, build and execution, then planning.** Keep the existing controls available wherever they already work. Build the read side of an operation before enabling its write side. The first useful test is one real piece of work that can be followed from a named mark through an attempt to the actual evidence and back.
+**Read the roadmap first.** [1A Understand the plan](#1a--understand-the-plan) → [1B Understand the current state](#1b--understand-the-current-state) → [2 Monitor](#2--monitor) → [3 Control](#3--control) → [4 Plan](#4--plan). Start with the eight-task SmartMemory experiment. Retain the accepted frame, links, preferences, approvals and visual fidelity as rooms are rebuilt.
 
 **117 original tasks have a main implementation path. Zero require a candidate just to find that original capability.** This is a reuse count. The redesigned screens are a separate deliverable. The study still runs on fictional records. This source review does not establish end-to-end acceptance for any redesign. Ten specific checks remain open, including a reproducible recovery failure.
 
@@ -10,7 +10,7 @@
 
 [Wave sizes](#wave-sequence) · [Task register](#task-register) · [Open connected checks](#open-connected-checks)
 
-**19 December addendum · [Flow 118](../COMP-ROOM-ROADMAP/plan.md#roadmap-history).** The original 117 remain unchanged in scope. The new history screen is example-only. Show the date, time and change first. Place attribution, reason and approvals behind the selected change. The source check for this addition uses Compose `f8075078`. Other comparisons below retain their original pins.
+**19 December addition · [Flow 118](../COMP-ROOM-ROADMAP/plan.md#roadmap-history).** The original 117 remain unchanged in scope. The new history screen is example-only. Show the date, time and change first. Place attribution, reason and approvals behind the selected change. The source check for this addition uses Compose `f8075078`. The interactive example is in study commit `65e938e9`. Other source comparisons retain their original pins from 18 December.
 
 ## Scope and evidence
 
@@ -22,67 +22,126 @@ Read-only source comparison. No build, data migration, action, deployment or new
 | Accepted frame · `2301d2970b14` | `git rev-list --left-right --count origin/main...2301d297` returned `18 0`. `git diff 2301d297 origin/main -- src` was empty. Already included. The acceptance boundary is the frame (verification.md:5,15 and src/overview/RoomFrame.jsx:2–11). |
 | P · Work pilot `1af14407` | Same comparison returned `0 9`. `git diff --shortstat origin/main 1af14407` returned 72 files, +6819, −40. Handoff detail and graphical link editing extend 002, 046 and 056 (P:src/overview/Handoffs.jsx:83–86, P:src/overview/Relationships.jsx:38,154–170). The local editor is guarded and the monitor can be disabled (P:server/work-control-routes.js:8–18,42–49). |
 | S · UX study `02309927` | Same comparison returned `17 18`. `git diff --shortstat origin/main...02309927` returned 216 files, +14765. Study paths start at `design/compose-ux/`. S:README.md:3,13–23,43–57 and S:SPECIFICATIONS.md:5 distinguish examples from production. Keep generated examples and private captures outside the app. |
-| O · smart-memory-ops `972af8c677` | Source adapters use this revision. The owner decisions are in the 18 December entries of `status/compose-current.md` at 16:40, 17:00, 17:10 and 17:20 SGT. Full fidelity, all rooms visible, unwired controls inert or a small “Coming soon” notice, owner-only use. Ordering remains a recommendation. |
+| O · smart-memory-ops `972af8c677` | Source adapters use this revision. The owner decisions are in the 18 December entries of `status/compose-current.md` at 16:40, 17:00, 17:10 and 17:20 SGT. Full fidelity, all rooms visible, unwired controls inert or a small “Coming soon” notice, owner-only use. The 19 December decision below supersedes that proposed order and the earlier all-rooms port. |
+
+**Delivery basis.** See the 19 December order and delivery method in smart-memory-ops (working copy), `status/compose-current.md:84–88`. Keep the existing shell and data adapters where useful. Implement new rooms from the approved mockups, retaining the old views as wiring references. Expose unfinished destinations safely with unavailable states or a small coming-soon notice. Demonstration data stays outside the product. Review each slice for fidelity at 320, 390, 768 and 1440 px, light and dark, keyboard and assistive access. Retain the eight frame regression cases from `2251093f`.
 
 **How to read the counts.** For each original intent, take the first applicable status. **Live** in this audit means a main implementation backed by real project, tool or local state, including a local interaction that needs no server. **Candidate** means a real path only on the candidate or pilot. **Example** means only a simulation. **Absent** means no implementation found in those cuts. A working subset counts once under its original intent, with limitations named in the row. For instance, 059 has real history and a restart control. It lacks a demonstrated safe retry of one attempt. Asterisked rows need connected checks. An unavailable optional installation does not erase its code path.
 
 **Design delta.** Read the final column as outstanding work for the approved design, even on live rows. P adds limited real-data paths above. Treat every S-only visualization, value, branch, confirmation and state transition as an example until its corresponding check passes. The original study linked 117 tasks to 100 destinations (verification.md, “Offline design checks”). Equating destinations or the 107 mapped examples to live tasks would mix three different measures.
 
-## Step 0 · XL
-
-- [ ] **S · Preserve entry and navigation.** Start on remote main. Keep the frame, home URL, deep links, explicit landing choices, history, workspace identity and tool availability states. No competing preview entry.
-- [ ] **XL · Port the approved room content.** Reuse native components where they meet the study. Mount all rooms, detail states and return paths from the start. Preserve Flow, Skyline, Board, Lanes, graph and list, weighted rework, trends and guidance history. Share accessible controls and tokens. Keep Stratum, Cadence and Wiki independently usable (S:SHARED-COMPONENTS.md:7–18).
-- [ ] **L · Separate presentation from fixtures.** Register capability per task and action. An unconnected panel displays its name and unavailable state with no invented totals, marks or sample records. Guard keyboard, menus, deep links, phone and popouts as well as buttons. A coming-soon control sends no request. Keep real legacy operations accessible with their existing safeguards.
-- [ ] **L · Check parity.** Exercise all original paths and the 75 panel exceptions. Compare dark and light at 1440, 768, 390 and 320 px, keyboard and assistive access. Recheck the eight frame regressions in `git show --stat 2251093f` covering Back filters, cross-workspace find, narrow usage, key scope, panel boundary, Wiki probe, double activation and delayed responses. Include genuine empty, denied, stale, offline and recovered states.
-
-The four step 0 work packages sit outside the task counts. S means a direct reuse or local change, M a scoped adapter or state transition, L a multi-source or cross-room change, XL a new end-to-end contract or consequential execution flow. Sizes estimate remaining integration and verification. Shared backend sizes overlap task sizes. Do not add them together.
-
 ## Wave sequence
 
+**Owner decision · 19 December 2026.** 1A replaces the proposed Monitor experiment. Start with real SmartMemory roadmap records in a fixed, read-only scope. After 1A, connect the portfolio and live work in 1B. Reuse those readings in Monitor, confirm execution commands in Control, then enable plan changes in Plan. The product still opens on Monitor by default. A saved link or explicit preference still wins.
+
 | Finish wave | Tasks | S | M | L | XL | Live | Candidate | Example | Absent |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 · Monitoring | 50 | 4 | 26 | 20 | 0 | 50 | 0 | 0 | 0 |
-| 2 · Build/execution | 20 | 0 | 3 | 12 | 5 | 20 | 0 | 0 | 0 |
-| 3 · Planning | 26 | 0 | 13 | 12 | 1 | 25 | 0 | 1 | 0 |
-| Other | 22 | 2 | 12 | 8 | 0 | 22 | 0 | 0 | 0 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1A · Understand the plan | 8 | 1 | 2 | 5 | 0 | 7 | 0 | 1 | 0 |
+| 1B · Understand the current state | 8 | 0 | 6 | 2 | 0 | 8 | 0 | 0 | 0 |
+| 2 · Monitor | 62 | 5 | 32 | 25 | 0 | 62 | 0 | 0 | 0 |
+| 3 · Control | 22 | 0 | 4 | 13 | 5 | 22 | 0 | 0 | 0 |
+| 4 · Plan | 18 | 0 | 10 | 7 | 1 | 18 | 0 | 0 | 0 |
 | Total | 118 | 6 | 54 | 52 | 6 | 117 | 0 | 1 | 0 |
 
-**1a · Foundations first (L).** Start with backend keys RS, VST, JF, RLY, AT, WK, WR and OBS, then UI, UR, BA, HY and EV1–EV2. Reuse Compose records for asks, decisions, jobs and units, Vision for items, gates and links, and the ops event source. Leave owner orders in live-state (lib/records.js:3–8, server/vision-store.js:21–22, lib/live-state.js:3–13, O:claude/scripts/ev_emit.py:373–388). The optional mirror covers asks and decisions (lib/records-sm-mirror.js:4–7). Reconcile handoffs using the pilot. Do not create a second master store.
+Each task appears once, under the wave that delivers its primary outcome. A read can ship earlier than its action. Sizes cover the remaining integration and checks across the full task. S is direct reuse, M a scoped adapter, L a cross-source interaction and XL a substantial execution or editing contract. Shared work overlaps those estimates. The backend inventory describes the finished product. Its full set of keys is never an entry requirement for a wave.
 
-- [ ] Establish workspace, project, repo, work, optional wave, step, run, immutable attempt, parent/successor and source event IDs. Distinguish missing and inapplicable fields. Keep shared, unmapped and ambiguous observations outside project totals. Preserve the original raw locator and time.
-- [ ] Agree one observation shape with scope, source, revision, cursor, coverage, observed time, last successful read and error. Key client state by workspace, project, view, selection and attempt. Discard superseded responses, retain dated safe results and recover without a new event. A disk error and an empty read currently both produce null (server/vision-server.js:216–228).
-- [ ] Reproduce late workspace reads, duplicate events, parallel branches with identical names, missing evidence and the 015 stale return count. Reconcile the list, selected record and drawer against the same cut. Check that the read path cannot launch, take over or reply. See P:docs/features/COMP-ROOM-ACCEPTANCE/plan.md:29–31.
+### 1A · Understand the plan
 
-- [ ] Start preserving dated roadmap changes in 1a (RHE, RHD, RHS). A successful visit needs a comparable baseline. Add a scoped read in 1c (RHR) for the latest relevant change in 015. Delaying capture until Planning loses history. Unattributed imports remain visible with the limits of the record.
+**Measured experiment · eight tasks, one roadmap room, no live feed.** Use the [approved study](design.md#study-access) and [Roadmap plan](../COMP-ROOM-ROADMAP/plan.md). Keep the accepted frame and expose unfinished destinations with honest unavailable states. Build the room from the mockups, using prior UI code as a wiring reference. Share controls as the first room needs them. The former XL step to port every room before real use is retired.
 
-**1b · Build reader (L).** Join 001, 002, 012, 019, 027, 056, 060, 067–069 and 079. Show purpose, responsibility, last verified progress, next check, evidence and contradictory states. Include read-only previews of gates, history and phone builds from 007, 030, 059, 093 and 112. Keep each ID counted under the wave that finishes it.
+| Order | Tasks | Working result on one dated SmartMemory cut | Boundary |
+| --- | --- | --- | --- |
+| 1 · Roadmap | 039, 045 | Search by ID or title. Drill through the programme, reopen a parent, switch map and list with selection intact. Reconcile included, excluded and unresolved records. | Read the existing catalog and hierarchy. No multi-project polling, layout writes or remapping. |
+| 2 · Feature detail | 041, 050 | Open the selected feature, status, design, plan and recorded evidence. Show the actual source and revision. Return to the same filtered selection. | Use scoped files and existing links. Missing Wiki, active jobs or unknown associations cannot block the reader. |
+| 3 · Dependencies | 042, 013, 005 | Follow prerequisites and dependents in graph and rows. Show blockers, joins, parallel branches and tied limiting chains for one target. | Derive from that cut. Use a time-based critical path only with comparable remaining durations. Otherwise label longest chains in steps. Flag cycles and unresolved edges. No seat or launch inference. |
+| 4 · History | 118 | Open a dated timeline from Roadmap or a feature. Show when and what changed, with zone. Reveal actor, reason and approval only on request. | Read existing events through RHD and a scoped UI read (RHR). Compare visually only when both same-scope snapshots are trustworthy. Explain missing coverage and keep the timeline usable. |
 
-**1c · Context and return (L).** Wire the four work views and equivalent rows, decision impacts and the small dependency graph, then the queue, real seat constraints, usage and mobile status. Verify selection through tool, file, day change and Back. A user can now find what is stuck, why and who can act. Do not wait for a portfolio optimizer.
+**Minimum sources.** Use the scoped roadmap and item readers (MAP1, MAP2, MI2, IT1, IT2), file reader FI, recorded links and IP where present. Derive the row view from the same graph even if the current effort feed is unavailable. RHE is the existing event source. Its writer changes, historical backfill, new snapshot index RHS, richer planning factors PF, live sessions and independent tool installs are outside this experiment. Preserve the input cut and record discrepancies separately. Do not edit source data to make a test pass.
 
-**2 · Build and execution (XL).** First bind design, workflow versions, checks, QA and gate evidence to that same attempt. Then test drafts, responses and status reconciliation. Last enable launch, batch, retry, stop and abort individually after exact scope, authority, idempotency and read-back are proven. Use one validator across UI, CLI and MCP (P:docs/features/COMP-WORK-CONTROL-1/api-mcp.md:44–53). Keep the current launcher until a controlled comparison passes. No launcher cutover follows from this audit.
+- [ ] Before porting, pin the study revision, SmartMemory revision or capture time, scope and timezone. Write checks for the eight IDs. Reconcile sample counts, named features, edges and event timestamps with independent source reads.
+- [ ] Compare the same widths against the mockup, including Graph, List, detail, History, keyboard return and narrow layouts. Exercise an unavailable document, an unresolved dependency and a date without adequate history. Verify no launch, approval, editing, scheduling or live feed request is needed.
+- [ ] Have the owner locate the programme, open a chosen feature, explain the limiting path and identify a dated change without either agent guiding navigation. Record pass, failure or unknown for each with evidence. Note where missing inputs limit an answer.
+- [ ] Record actual slice spend from the project report, review findings, corrections and remaining gaps before extrapolating cost. A missing cost reading stays unknown. Retain passing checks and repeat only affected cases.
 
-**3 · Planning (XL).** Finish 118 with a dated timeline, a fixed-position comparison, feature history and an optional decision trail. Link subsequent evidence from 064. Start with the shared identity and read-only edges, then project hierarchy, multiple graphs, bottlenecks and alternatives. Run intake, promotion and relationship edits only after scope and conflict handling are reliable. A plan is a proposal. It cannot dispatch by dragging, ranking or exporting. The full portfolio can follow execution. The minimal dependency and eligibility read needed to launch must precede execution.
+### 1B · Understand the current state
 
-**Other · Parallel and downstream work.** Bring navigation, preferences, access checks and safe fallback forward into step 0. Integrate Wiki reading and independent tool returns with their first consuming wave. Learning trends can reuse recorded stamps early. Guidance evaluation needs linked later outcomes. Optional Maya, physical phone and detached-window acceptance can proceed against their own installed sources. Readiness of each source limits that capability only.
+**Eight tasks.** Bind the portfolio to the roadmap first, then attach live observations. Build just the identity and freshness logic shared with wave 2. A disconnected activity source leaves 1A usable.
 
-**Forced order and owner input.** Identity and freshness precede aggregate counts. An attempt and its evidence precede any verdict. Scope preview and reconciliation precede side effects. Recorded estimates precede a time-based critical path. A measured cohort precedes an improvement claim. No owner decision blocks this audit. Confirm the utility order and authorize the build separately. Reserve real launches, destructive actions, production data remediation and acceptance of each wave for their applicable decisions. The owner can evaluate a wave by using it on daily work.
+- [ ] **Portfolio · 031, 029, 035, 044.** Switch project, drill into repositories and modules and return. Identify workspace, project, repository, feature and source revision. Preserve unresolved and shared records outside confirmed totals. No status from another workspace may survive a switch.
+- [ ] **Current activity · 003, 040, 002, 079.** Follow a named feature to the work running against it and back. Distinguish unit, job, run, optional wave, step and immutable attempt. Show responsibility, last verified event and next check. Keep unmapped observations visible and labelled. Do not join by title or folder alone.
+- [ ] **Shared reads.** Reuse RS and VST for canonical records, ED for typed relations, JF and RLY for events, AT and BA for attempts, and OBS for observation time, coverage, last success and error. Evaluate the WK and WR pilot only where an existing handoff is available. Keep ingest, control activation and record repair outside the read path.
+- [ ] Delay a previous project response, reorder two attempts, disconnect after a successful read and restore service without a new event. Show last-known age, stale, failed, denied, confirmed empty and filtered empty distinctly. Reconcile feature, portfolio and activity counts at one cut. Eliminate double counting before widening to Monitor.
+
+### 2 · Monitor
+
+Use the same 1B readings for all four monitoring destinations. The 55 tasks below count **entry points** in [flows.md](flows.md). The wave table counts **finished tasks**, including supporting reads. These totals overlap. An early read remains available while a mutation waits for its own wave.
+
+| Destination | Read coverage | In 1B | Finish in 2 | Finish in 3 | Finish in 4 |
+| --- | ---: | --- | --- | --- | --- |
+| Monitor | 32 | 002, 040 | 001, 011, 012, 015, 016, 017, 018, 019, 021, 023, 025, 026, 027, 091, 092, 095, 100, 101, 109, 116 | 007, 090, 093, 097, 099, 102, 104, 105, 106 | 096 |
+| Fleet | 13 | 079 | 008, 009, 022, 028, 076, 077, 078, 080, 081, 094, 103, 107 | None | None |
+| Cadence | 6 | None | 047, 071, 072, 073, 074, 075 | None | None |
+| Stratum | 4 | None | 067, 068, 069 | 070 | None |
+| Total | 55 | 3 | 41 | 10 | 1 |
+
+Read all 55 by Monitor. Three already have a 1B path. Of the 62 tasks finishing in wave 2, 41 belong to these four destinations and 21 cover linked evidence, other tools and navigation. The 11 later finishes retain read-only context in Monitor. Their buttons remain inert until their own wave. These are four destinations to check independently, not one 62-task build.
+
+- [ ] Monitor shows the actual work, decisions and risk. Compare Flow, Skyline, Board and Lanes, preserve weekly coverage, narrow screens, source timestamps and return focus. Verify 015 against a fresh index and the saved visit mark.
+- [ ] Fleet explains the queue, limiting allowance, usage, sessions and unknown capacity. Cadence ties waits, diary and chains to the scoped unit. Stratum follows an exact run through parallel attempts, evidence and joins. Verify 022 and 094 against connected sources.
+- [ ] Connect feature tabs, revision comparison, decision records, Wiki, phone and detached reads as their sources become available. Preserve Learning trends, weighted rework, guidance history and later outcomes. Do not infer that guidance caused improvement. Independent integrations cannot delay the core monitoring views.
+- [ ] Use the same attempt and evidence for read-only previews of pending gates, launch scope, past failures and recovery. Inspecting the work cannot answer, start, interrupt, retry or abort it.
+
+### 3 · Control
+
+- [ ] Read the exact workflow version, effective capabilities and required checks before enabling drafts, workflow configuration, responses, pairing, interventions or other writes. Keep the independent Stratum editor and connection choices available. Check authority and consent again at submission.
+- [ ] Require one reviewed scope, an idempotent request and a durable receipt across UI, CLI and MCP. Test stale scope, lost acknowledgement, duplicate submission, parallel passes and unchanged approvals before exposing each action. Keep assignment, typed work links and recovery in their [existing dependency order](control.md#planned-implementation).
+- [ ] Confirm a single start and its result before batch, retry, stop or abort. Verify 051, 059, 070 and 099 individually. Keep the current launcher until cutover is separately proven. Execution uses the recorded plan revision. No roadmap edits are necessary to run filed work.
+
+### 4 · Plan
+
+- [ ] Compare initiatives, people, calendars, release constraints, competing files and alternatives. Keep shortlists and scenarios reversible. Show exclusions and unknown estimates. The single-target read in 1A remains independent of these tools.
+- [ ] Enable creation, research, promotion, prioritization, graph organization, relationship editing and mobile changes. Preview semantic changes separately from layout. Reject stale writes and invalid links. Confirm the exact resulting revision through the History view with its timestamp, source and recorded reason where available.
+- [ ] Complete the [acceptance walkthrough](plan.md) across all 118 tasks. Preserve 104, 107 and 115 as connected checks on their respective hosts. Keep approvals, private data boundaries and the return path through every tool.
+
+**Dependencies and scope.** The arrows in the release order describe usable increments. No whole-room prerequisite should make a reader wait for that room's later editor. The existing frame and final integration links stay in force. The owner has settled the order. This filing grants no additional launch, production cleanup, merge or release authority.
 
 ## Task register
 
-Each row gives the original task, current entry point and the keys for its [backend contracts](#backend-inventory). The keys include shared prerequisites. Existing code anchors in the inventory identify the source. New contracts cite the nearest consumer or design requirement. “Local” needs only the shell. Wave headings identify the finish wave.
+Each ID appears once under its finish wave. The source column points to the original implementation. Backend keys include later enhancements and shared dependencies, as detailed in the [inventory](#backend-inventory). A local interaction needs only the shell. See [the register](flows.md) for each primary room plan.
 
-### 1 · Monitoring
+### 1A · Understand the plan tasks
+
+| ID | Original task | Main path | Size | Source on main | Backend keys | Remaining work |
+| --- | --- | --- | --- | --- | --- | --- |
+| 039 | Find a record in the whole roadmap | live | L | `src/components/roadmap/RoadmapMapView.jsx:231` | MAP1, MAP2, MI1, MI2, MI3, PF | Reconcile counts at each hierarchy level and retain unresolved records. |
+| 045 | Scan and compare records | live | M | `src/components/vision/TreeView.jsx:149` | IT1, IT2, VST | Share filters and selection with graph. Stack details on phones. |
+| 041 | Follow feature evidence | live | L | `src/components/roadmap/RoadmapMapView.jsx:231` | MI1, MI2, MI3, ED, WD1, WD2, CP, RS, WX | Identify the feature revision behind work, initiative and docs. |
+| 050 | Read feature documents in context | live | M | `src/components/vision/ContextFilesTab.jsx:39` | FI, WD1, WD2, WX | Resolve the exact path and revision or fall back to the file. |
+| 042 | Read dependency topology | live | L | `src/components/vision/GraphView.jsx:599` | IT1, GL1, IP, VST | Preserve groups, filters, zoom, legend and accessible rows. |
+| 013 | Read the path as rows | live | S | `src/overview/Paths.jsx:41` | EF1, EF2, OBS | Render rows from the same scoped dependency graph, preserving edge order and selection. No live effort read is required. |
+| 005 | Find the limiting chain | live | L | `src/overview/InitiativeChains.jsx:127` | IP, PF | Show recorded prerequisites, ties and joins. Use remaining steps when durations are missing. Scenario inputs wait for wave 4. |
+| 118 | See when and how the roadmap changed | example | L | `lib/feature-writer.js:619` | RHE, RHD, RHS, RHR, DE, OBS, ED, MAP1 | Start with dated events and zone. Expand for source, actor and reason. Compare only two compatible, verifiable cuts. |
+
+### 1B · Understand the current state tasks
+
+| ID | Original task | Main path | Size | Source on main | Backend keys | Remaining work |
+| --- | --- | --- | --- | --- | --- | --- |
+| 031 | Switch the working project | live | M | `src/components/ProjectSwitchPopover.jsx:12` | WS, PJ, FC, PSW, PCU | Reject old replies and restore only in-scope focus. |
+| 029 | Orient to the project | live | M | `src/components/vision/DashboardView.jsx:202` | PJ, IT1, BH, GT1, GT2, BA, ABS, HIS, VST, AT, OBS, JF, RS, RLY | Show project scope, real recent work and the revision under review. |
+| 035 | Move from project to module | live | M | `src/components/vision/ProjectsHome.jsx:84` | PJ, PG, PSW, PCU | Drill project to lane to module with a reversible path. |
+| 044 | Read a multi-module project | live | L | `src/components/vision/ProjectGraphView.jsx:27` | PG, PD | Open multiple subgraphs without losing parent selection or module identity. |
+| 003 | Trace a single effort | live | M | `src/overview/Paths.jsx:31` | EF1, EF2, ED, OBS, RS | Follow typed links both ways and retain unresolved ends. |
+| 040 | Inspect a block on Day | live | M | `src/components/roadmap/RoadmapMapView.jsx:231` | MI1, MI2, UI, OBS | Carry a block filter to Day and back without widening scope. |
+| 002 | Find the work behind a number | live | L | `src/overview/Work.jsx:42` | EF1, EF2, UR, WK, EV1, EV2, AT, WR, OBS, JF, RS, RLY | Open the exact attempt and restore drawer position. |
+| 079 | Trace a session to a feature | live | M | `src/components/vision/SessionsView.jsx:27` | SE1, SE2, ED, CF, RS | Explain unmatched sessions instead of guessing from labels. |
+
+### 2 · Monitor tasks
 
 | ID | Original task | Main path | Size | Source on main | Backend keys | Remaining work |
 | --- | --- | --- | --- | --- | --- | --- |
 | 001 | Read the situation | live | L | `src/overview/Overview.jsx:59` | EF1, EF2, UI, FL, OG, US1, US2, RS, JF, WR, OBS, MR, RLY, WK | Combine decision, work and limiting allowance at one observation time. |
-| 002 | Find the work behind a number | live | L | `src/overview/Work.jsx:42` | EF1, EF2, UR, WK, EV1, EV2, AT, WR, OBS, JF, RS, RLY | Open the exact attempt and restore drawer position. |
-| 003 | Trace a single effort | live | M | `src/overview/Paths.jsx:31` | EF1, EF2, ED, OBS, RS | Follow typed links both ways and retain unresolved ends. |
-| 008 | Check whether work can fit | live | L | `src/overview/Capacity.jsx:79` | US1, FL, CS, QE, OBS, JF, RLY | Show the binding limit separately from dispatch eligibility. |
-| 009 | Explain the queue | live | M | `src/overview/Capacity.jsx:200` | FL, QE, BT, JF, OBS, CS, RLY | Explain holds, decision time and the next evaluation. |
 | 011 | Read the key and data boundaries | live | S | `src/overview/Overview.jsx:271` | Local | Keep a keyboard-readable legend and mark uncovered periods. |
 | 012 | Check the history of an effort | live | M | `src/overview/History.jsx:19` | EF1, EF2, RB, EV1, EV2, HY, OBS | Link each milestone to its source and distinguish inferred dates. |
-| 013 | Read the path as rows | live | S | `src/overview/Paths.jsx:41` | EF1, EF2, OBS | Use the same edge order and selection in the list. |
 | 015 | Check what changed since the last visit | live * | L | `src/components/ribbon/DayView.jsx:170` | UI, VS, OBS, RHE, RHD, RHR | Reconcile the visit mark and index before reporting a delta. |
 | 016 | Locate a bottleneck in Flow | live | L | `src/components/cockpit/ops/looks/FlowLook.jsx:65` | UI, BT, LH, OBS | Keep lane and time grouping, named marks and a list alternative. |
 | 017 | Read the rhythm in Skyline | live | L | `src/components/cockpit/ops/looks/SkylineLook.jsx:97` | UI, LH, OBS | Expose bucket bounds and members, including partial intervals. |
@@ -90,106 +149,44 @@ Each row gives the original task, current entry point and the keys for its [back
 | 019 | Follow a unit without leaving Day | live | M | `src/components/cockpit/ops/looks/UnitRecord.jsx:186` | UR, UI, UF, WK, OBS, JF, RS, RLY | Restore the same unit, mark and day across all looks. |
 | 020 | Look beyond today’s active set | live | M | `src/components/cockpit/ops/LiveWorkView.jsx:467` | UI, MAP1, MAP2, OBS | Distinguish quiet, filtered and unreadable lanes. |
 | 021 | Inspect time across lanes | live | L | `src/components/ribbon/DayRibbon.jsx:116` | RB, LQ, LH, OBS | Keep overlaps and unknown spans through range changes. |
-| 022 | Explain a lane’s wait | live * | L | `src/components/ribbon/lane/LaneDrawer.jsx:17` | RB, LH, CS, OBS | Join a recorded wait to the correct lane and allowance window. |
-| 023 | Check consumption while monitoring | live | M | `src/components/ribbon/DayView.jsx:86` | US1, US2, FL, OBS, JF, RLY | Keep meter time and limit when opening Usage. |
-| 024 | Move from daily work to the longer trend | live | S | `src/components/ribbon/DayView.jsx:86` | PR, OP, OBS | Carry the selected lane and date to the longer trend. |
 | 025 | Read Day on a narrow screen | live | M | `src/components/ribbon/now/DayPhone.jsx:53` | RB, UI, US1, US2, OBS | Expose labels and equivalent full charts on a narrow screen. |
 | 026 | Compare several days | live | L | `src/components/cockpit/ops/LiveWorkView.jsx:467` | UI, LH, OBS | Report coverage per day. A landing-only week cannot show queue history. |
 | 027 | Read the brief behind a unit | live | M | `src/components/cockpit/ops/looks/UnitRecord.jsx:186` | UF, UR, WK, OBS, JF, RS, RLY | Pin brief and report to the attempt, with distinct missing and denied states. |
+| 091 | Find work globally | live | L | `src/components/vision/shared/CommandPalette.jsx:58` | EF1, EF2, MAP1, MAP2, IT1, OBS, VST | Group results by scope and kind and never reuse a hit after switching project. |
+| 092 | Understand who needs attention | live | M | `src/components/cockpit/notify/InboxDrawer.jsx:132` | NS, OG, GT1, GT2, CF, FL, OA, MR, VST, JF, OBS, RLY | Separate read, cleared, answered and still blocking. |
+| 095 | Follow a persistent warning | live | S | `src/components/cockpit/OpsStrip.jsx:21` | FL, IT1, BU, NS, GT1, GT2, OA, JF, OBS, VST, RLY | Link the warning to its precise source and preserve return focus. |
+| 100 | Investigate a selected item | live | L | `src/components/cockpit/ContextItemDetail.jsx:43` | IT1, IT2, SE1, FI, SM, BA, AG1, AG2, HY, ABS, VST, AT, OBS, JF, RS, RLY | Keep tabs synchronized to one item, with per-source failure states. |
+| 008 | Check whether work can fit | live | L | `src/overview/Capacity.jsx:79` | US1, FL, CS, QE, OBS, JF, RLY | Show the binding limit separately from dispatch eligibility. |
+| 009 | Explain the queue | live | M | `src/overview/Capacity.jsx:200` | FL, QE, BT, JF, OBS, CS, RLY | Explain holds, decision time and the next evaluation. |
+| 022 | Explain a lane’s wait | live * | L | `src/components/ribbon/lane/LaneDrawer.jsx:17` | RB, LH, CS, OBS | Join a recorded wait to the correct lane and allowance window. |
+| 023 | Check consumption while monitoring | live | M | `src/components/ribbon/DayView.jsx:86` | US1, US2, FL, OBS, JF, RLY | Keep meter time and limit when opening Usage. |
 | 028 | Compare spend by hour | live | M | `src/components/usage/UsageChart.jsx:13` | UH, UA, FL, JF, OBS, RLY | Compare closed hours in one timezone and label the open hour. |
-| 029 | Orient to the project | live | M | `src/components/vision/DashboardView.jsx:202` | PJ, IT1, BH, GT1, GT2, BA, ABS, HIS, VST, AT, OBS, JF, RS, RLY | Show project scope, real recent work and the revision under review. |
-| 031 | Switch the working project | live | M | `src/components/ProjectSwitchPopover.jsx:12` | WS, PJ, FC, PSW, PCU | Reject old replies and restore only in-scope focus. |
-| 040 | Inspect a block on Day | live | M | `src/components/roadmap/RoadmapMapView.jsx:231` | MI1, MI2, UI, OBS | Carry a block filter to Day and back without widening scope. |
+| 076 | Inspect live work from Fleet | live | M | `src/components/cockpit/OpsView.jsx:20` | UI, BT, UR, OBS, WK, JF, RS, RLY | Reuse Day records and preserve the Fleet return point. |
+| 077 | Read progress for one lane | live | L | `src/components/cockpit/OpsView.jsx:20` | OP, CH, OBS, BT | Connect notices, landed rows and graph to the same lane snapshot. |
+| 078 | Check fleet operations | live | L | `src/components/vision/SessionsView.jsx:27` | FL, CF, OG, QE, CS, JF, OBS, MR, RLY | Keep warnings, owner questions and readiness distinct. |
+| 080 | Explain a spike in usage | live | L | `src/components/usage/UsageView.jsx:140` | UD, UH, UA, SE1, FL, JF, OBS, RLY | Reconcile cost by model, session and selected interval. |
+| 081 | Compare seat use with dispatched usage | live | L | `src/components/usage/UsageView.jsx:140` | FL, US1, US2, UD, UA, JF, OBS, RLY | Show the unmatched remainder and distinguish failed reads from zero. |
+| 094 | Check connection and health | live * | M | `src/components/cockpit/EnvironmentHealthPanel.jsx:99` | HE, AV, SE2, HR, OBS, CV, WV | Retain last successful observation through disconnect and recovery. |
+| 103 | Inspect active agents | live | M | `src/components/AgentStream.jsx:408` | AG1, AG2, SE1, SE2, AS, AI, AM1, AM2, AX, AXI, LOG, AP | Associate relays and errors with the right agent and attempt. |
 | 047 | Follow the report into Cadence | live | M | `src/components/roadmap/RoadmapMapView.jsx:231` | MI1, MI2, UR, BT, WK, OBS, JF, RS, RLY | Require a unique unit match before opening the board. |
-| 056 | Inspect a running step | live | L | `src/components/vision/PipelineView.jsx:27` | BA, SR2, AT, EV1, EV2, WR, HY, LOG, ABS, OBS, JF, RS, WK, RLY | Join the selected step to its attempt, inputs, report and checks. |
-| 060 | Investigate a costly or failing step | live | L | `src/components/cockpit/ContextStepDetail.jsx:223` | BA, SR2, AT, UA, BU, AG1, AG2, ABS, OBS, JF, RS, RLY | Explain checks, usage and prior attempts before offering recovery. |
-| 063 | Trace a past decision | live | M | `src/components/cockpit/DecisionsPane.jsx:122` | DE, WD1, WD2, WX | Restore filtered history and link the original line and superseding decision. |
-| 067 | Find a run | live | M | `src/components/cockpit/StratumView.jsx:109` | SR1, SR2, AT, OBS, JF, RS, RLY | Retain run filters and surface unavailable or orphaned runs. |
-| 068 | Explain a step | live | L | `src/components/cockpit/StratumView.jsx:109` | SR1, SR2, AT, OBS, JF, RS, RLY | Follow branches and joins to an exact attempt with equivalent rows. |
-| 069 | Trace a blocked approval | live | M | `src/components/cockpit/StratumView.jsx:109` | SG, GT1, GT2, VST | Require an exact gate match or show the scoped gate list. |
 | 071 | Find a unit and its blocker | live | M | `src/components/cockpit/CadenceView.jsx:98` | BT, UR, WK, OBS, JF, RS, RLY | Carry unit scope and show the recorded blocker and its source. |
 | 072 | Trace dependencies in a plan | live | L | `src/components/cockpit/CadenceView.jsx:98` | CH, LH, BT | Replay the chain at a chosen instant without implying staffing. |
 | 073 | Reconstruct what happened | live | M | `src/components/cockpit/CadenceView.jsx:98` | CY, LH, DE | Order dated events and return to current time without rewriting history. |
 | 074 | Check what is active now | live | M | `src/components/cockpit/CadenceView.jsx:98` | CL, BT, CF, OBS | Distinguish a recorded active unit from a stale heartbeat. |
 | 075 | Cross from work to resources | live | M | `src/components/cockpit/CadenceView.jsx:98` | CF, FL, UR, JF, OBS, WK, RLY, RS | Preserve identity across sessions, jobs, seats, questions and unit. |
-| 076 | Inspect live work from Fleet | live | M | `src/components/cockpit/OpsView.jsx:20` | UI, BT, UR, OBS, WK, JF, RS, RLY | Reuse Day records and preserve the Fleet return point. |
-| 077 | Read progress for one lane | live | L | `src/components/cockpit/OpsView.jsx:20` | OP, CH, OBS, BT | Connect notices, landed rows and graph to the same lane snapshot. |
-| 078 | Check fleet operations | live | L | `src/components/vision/SessionsView.jsx:27` | FL, CF, OG, QE, CS, JF, OBS, MR, RLY | Keep warnings, owner questions and readiness distinct. |
-| 079 | Trace a session to a feature | live | M | `src/components/vision/SessionsView.jsx:27` | SE1, SE2, ED, CF, RS | Explain unmatched sessions instead of guessing from labels. |
-| 080 | Explain a spike in usage | live | L | `src/components/usage/UsageView.jsx:140` | UD, UH, UA, SE1, FL, JF, OBS, RLY | Reconcile cost by model, session and selected interval. |
-| 081 | Compare seat use with dispatched usage | live | L | `src/components/usage/UsageView.jsx:140` | FL, US1, US2, UD, UA, JF, OBS, RLY | Show the unmatched remainder and distinguish failed reads from zero. |
-| 091 | Find work globally | live | L | `src/components/vision/shared/CommandPalette.jsx:58` | EF1, EF2, MAP1, MAP2, IT1, OBS, VST | Group results by scope and kind and never reuse a hit after switching project. |
-| 092 | Understand who needs attention | live | M | `src/components/cockpit/notify/InboxDrawer.jsx:132` | NS, OG, GT1, GT2, CF, FL, OA, MR, VST, JF, OBS, RLY | Separate read, cleared, answered and still blocking. |
-| 094 | Check connection and health | live * | M | `src/components/cockpit/EnvironmentHealthPanel.jsx:99` | HE, AV, SE2, HR, OBS, CV, WV | Retain last successful observation through disconnect and recovery. |
-| 095 | Follow a persistent warning | live | S | `src/components/cockpit/OpsStrip.jsx:21` | FL, IT1, BU, NS, GT1, GT2, OA, JF, OBS, VST, RLY | Link the warning to its precise source and preserve return focus. |
-| 100 | Investigate a selected item | live | L | `src/components/cockpit/ContextItemDetail.jsx:43` | IT1, IT2, SE1, FI, SM, BA, AG1, AG2, HY, ABS, VST, AT, OBS, JF, RS, RLY | Keep tabs synchronized to one item, with per-source failure states. |
-| 103 | Inspect active agents | live | M | `src/components/AgentStream.jsx:408` | AG1, AG2, SE1, SE2, AS, AI, AM1, AM2, AX, AXI, LOG, AP | Associate relays and errors with the right agent and attempt. |
-| 110 | Check status remotely | live | L | `src/mobile/tabs/StatusTab.jsx:11` | FL, US1, US2, OG, HE, NS, CF, JF, OBS, MR, RLY | Reconcile remote totals with the same dated desktop selection. |
-
-### 2 · Build/execution
-
-| ID | Original task | Main path | Size | Source on main | Backend keys | Remaining work |
-| --- | --- | --- | --- | --- | --- | --- |
-| 007 | Answer an owner question | live | L | `src/overview/Overview.jsx:337` | OG, OA, GT1, GT2, EV1, EV2, RS, MR, VST | Read in wave 1. Refresh authority and blocked work before replying. |
-| 030 | Review a pending project gate | live | L | `src/components/vision/DashboardView.jsx:410` | GT1, GT2, GA, AR, RV, VST | Present the artifact delta and recheck the pending revision. |
-| 051 | Start from an existing item | live * | XL | `src/components/vision/StartBuildPopover.jsx:19` | LC1, LC3, BS, LP, LR, LS, RS | Bind the selected item to an eligible plan, confirm and find the receipt. |
-| 053 | Start or resume design | live | L | `src/components/vision/DesignView.jsx:17` | DS1, DS2, DS3, DS4, DV1, DV2, DI | Resume the exact conversation and distinguish a draft from a decision. |
-| 054 | Revisit the reasoning | live | M | `src/components/vision/DesignSidebar.jsx:23` | DS3, DI | Keep evidence and rejected alternatives on their original revision. |
-| 055 | Start from a template | live | L | `src/components/vision/TemplateSelector.jsx:17` | PT, DR1, DR2, DA1, DA2, PS1, PS2, PS4 | Preview the resolved steps and separate draft approval from a run. |
-| 057 | Author a workflow in Compose | live | XL | `src/components/vision/PipelineEditor.jsx:44` | PS1, PS2, PS3, PS4, PV1, PV2, RC | Keep graph, list and YAML equivalent. Validate dependencies and effective runner. |
-| 058 | Check a proposed pipeline change | live | L | `src/components/vision/PipelineChatPane.jsx:99` | PC1, PC2, PC3, PC4, PS1, PS2, PS3, PV1, PV2 | Compare against the correct base and revalidate before applying a diff. |
-| 059 | Investigate or retry a build | live * | XL | `src/components/vision/PastBuildsView.jsx:139` | BH, BS, RT, LR, RX, LS, HIS, AT, RS, JF, RLY | Keep history readable first. Preview exactly what restarts and follow its successor. |
-| 061 | Check correctness | live | L | `src/components/vision/ValidateView.jsx:26` | VA, RV, LOG | Show severity, revision and required checks still missing. |
-| 062 | Determine what needs testing | live | M | `src/components/vision/QaScopeView.jsx:39` | QA, RV | Keep affected, adjacent and unmapped files separate from tests actually run. |
-| 070 | Inspect a flow or start another | live * | L | `src/components/cockpit/StratumBuilderPane.jsx:33` | SS, SV1, SV2, SV3, PV1, PV2, RC | Keep version on round trip and verify save, failure and return independently. |
-| 093 | Resolve a gate in place | live | L | `src/components/cockpit/notify/GateControls.jsx:31` | GT1, GT2, GA, EV1, EV2, RV, OG, VST, MR | Revalidate target, authority and evidence before accepting an outcome. |
-| 097 | Launch work from the header | live | XL | `src/components/cockpit/LaunchPopover.jsx:27` | BS, LP, LR, LS, RS | Preview new, fix and resume separately with exact scope and holds. |
-| 098 | Inspect a filed unit before launch | live | L | `src/components/cockpit/LaunchUnitsPanel.jsx:127` | LL, LQ, LP, LU, LR, LS, RS | Match the selected filed step and reconcile refusal or receipt. |
-| 099 | Prepare a batch | live * | XL | `src/components/cockpit/BuildAllGsdControl.jsx:28` | BS, LP, LR, LS, RS | Compare displayed and accepted membership including PARTIAL and external dependencies. |
+| 056 | Inspect a running step | live | L | `src/components/vision/PipelineView.jsx:27` | BA, SR2, AT, EV1, EV2, WR, HY, LOG, ABS, OBS, JF, RS, WK, RLY | Join the selected step to its attempt, inputs, report and checks. |
+| 060 | Investigate a costly or failing step | live | L | `src/components/cockpit/ContextStepDetail.jsx:223` | BA, SR2, AT, UA, BU, AG1, AG2, ABS, OBS, JF, RS, RLY | Explain checks, usage and prior attempts before offering recovery. |
+| 067 | Find a run | live | M | `src/components/cockpit/StratumView.jsx:109` | SR1, SR2, AT, OBS, JF, RS, RLY | Retain run filters and surface unavailable or orphaned runs. |
+| 068 | Explain a step | live | L | `src/components/cockpit/StratumView.jsx:109` | SR1, SR2, AT, OBS, JF, RS, RLY | Follow branches and joins to an exact attempt with equivalent rows. |
+| 069 | Trace a blocked approval | live | M | `src/components/cockpit/StratumView.jsx:109` | SG, GT1, GT2, VST | Require an exact gate match or show the scoped gate list. |
+| 063 | Trace a past decision | live | M | `src/components/cockpit/DecisionsPane.jsx:122` | DE, WD1, WD2, WX | Restore filtered history and link the original line and superseding decision. |
 | 101 | Compare revisions and evidence | live | L | `src/components/vision/ItemDetailPanel.jsx:423` | LC1, LC2, AR, RV | Display actual base and head, changed files and evidence for each. |
-| 102 | Track unfinished questions | live | M | `src/components/vision/OpenLoopsPanel.jsx:175` | OL1, OL2, OL3, DI | Preserve the resolution reason without answering a gate. |
-| 112 | Follow or start a build | live | L | `src/mobile/tabs/BuildsTab.jsx:14` | BA, BH, BS, LP, LR, AB, HY, LS, ABS, HIS, AT, OBS, RS, JF, RLY | Read current and past runs first. Use the same confirmed launch path. |
-| 114 | Check an agent or a gate | live | L | `src/mobile/tabs/AgentsTab.jsx:14` | AG1, AG2, AM1, AM2, GT1, GT2, GA, AS, AI, AX, AXI, AP, VST | Keep prompts separate from approvals and reconcile after reconnect. |
-
-### 3 · Planning
-
-| ID | Original task | Main path | Size | Source on main | Backend keys | Remaining work |
-| --- | --- | --- | --- | --- | --- | --- |
-| 004 | Compare parallel work | live | L | `src/overview/Initiatives.jsx:295` | IP, PF | Keep one revision and selection across lanes, rows and graph. |
-| 005 | Find the limiting chain | live | L | `src/overview/InitiativeChains.jsx:127` | IP, PF | Show ties, joins and units of measure. Fall back to steps. |
-| 006 | Compare two initiatives | live | M | `src/overview/InitiativeChains.jsx:204` | IP, PF | Compare at one cut and count a shared step once. |
-| 014 | Draft a shortlist | live | L | `src/overview/PlanNext.jsx:26` | IP, PF, QE, CS | Explain exclusions and keep scenarios reversible and private. |
-| 032 | Capture or find an idea | live | M | `src/components/vision/IdeaboxView.jsx:500` | ID, IE1, IE3, IC | Preserve origin, uncertainty and the captured ID across a lost reply. |
-| 033 | Compare value and effort | live | M | `src/components/vision/IdeaboxMatrixView.jsx:135` | ID, IE2 | Name both scales and distinguish unscored ideas. |
-| 034 | Triage an idea through its lifecycle | live | L | `src/components/vision/IdeaboxPromoteDialog.jsx:103` | IL1, IL2, IL3, IT1, IT3, IC, VST | Retain source links through promotion, cancellation and restoration. |
-| 035 | Move from project to module | live | M | `src/components/vision/ProjectsHome.jsx:84` | PJ, PG, PSW, PCU | Drill project to lane to module with a reversible path. |
-| 036 | Compare one idea with related ideas | live | M | `src/components/vision/IdeaboxTriagePanel.jsx:86` | ID, IE2, IL1, IL2 | Keep the comparison set and a per-item outcome after interruption. |
-| 037 | Inspect the source and discussion | live | M | `src/components/vision/IdeaboxView.jsx:500` | ID, IE2, IE3, DI | Bind discussion, evidence and priority to the same idea. |
-| 038 | See how ideas become work | live | M | `src/components/vision/IdeaboxAnalytics.jsx:36` | ID, IC | Show cohort and denominator, including unresolved promotions. |
-| 039 | Find a record in the whole roadmap | live | L | `src/components/roadmap/RoadmapMapView.jsx:231` | MAP1, MAP2, MI1, MI2, MI3, PF | Reconcile counts at each hierarchy level and retain unresolved records. |
-| 041 | Follow feature evidence | live | L | `src/components/roadmap/RoadmapMapView.jsx:231` | MI1, MI2, MI3, ED, WD1, WD2, CP, RS, WX | Identify the feature revision behind work, initiative and docs. |
-| 042 | Read dependency topology | live | L | `src/components/vision/GraphView.jsx:599` | IT1, GL1, IP, VST | Preserve groups, filters, zoom, legend and accessible rows. |
-| 043 | Organize or take the graph away | live | L | `src/components/vision/GraphView.jsx:599` | GL1, GL2, AG1, GX, GS, IT1, IT4, VST | Separate layout from edits and label export scope and revision. |
-| 044 | Read a multi-module project | live | L | `src/components/vision/ProjectGraphView.jsx:27` | PG, PD | Open multiple subgraphs without losing parent selection or module identity. |
-| 045 | Scan and compare records | live | M | `src/components/vision/TreeView.jsx:149` | IT1, IT2, VST | Share filters and selection with graph. Stack details on phones. |
-| 046 | Inspect and change an item | live | XL | `src/components/cockpit/ContextItemDetail.jsx:43` | IT1, IT2, IT4, CN1, CN2, LC1, ED, EC, EW1, EW2, EW3, VST, RS, RHE | Preserve item edits. Add scoped link preview, conflict checks and read-back. |
-| 048 | Pressure-test an idea or feature | live | M | `src/components/vision/ChallengeModal.jsx:239` | AC, AM2, IT1, IT2, IT4, DI, CN1, AP, VST | Separate a prompt and resolution from a reviewed proposed change. |
-| 049 | Recover earlier context | live | M | `src/components/cockpit/ContextItemDetail.jsx:43` | SM | Label retrieval scope, source and offline versus verified no hits. |
-| 050 | Read feature documents in context | live | M | `src/components/vision/ContextFilesTab.jsx:39` | FI, WD1, WD2, WX | Resolve the exact path and revision or fall back to the file. |
-| 052 | Follow one feature into all three apps | live | M | `src/components/cockpit/ContextItemDetail.jsx:43` | WD1, SR2, BT, ED, WQ, AV, CV, WV, WX, AT, OBS, RS, JF, RLY | Show only valid scoped destinations and preserve the return trail. |
-| 096 | Start a new record | live | L | `src/components/cockpit/HeaderOverflowMenu.jsx:19` | FS, IT1, IT3, IC, VST | Choose destination and type before writing, then locate the created record. |
-| 111 | Work with a roadmap item on a phone | live | L | `src/mobile/tabs/RoadmapTab.jsx:29` | IT1, IT2, IT3, IT4, IC, VST | Keep the same item identity through mobile creation and return. |
-| 113 | Capture a thought away from the desk | live | M | `src/mobile/tabs/IdeasTab.jsx:29` | ID, IE1, IE2, IC | Recover a mobile capture once and show it on desktop. |
-| 118 | See when and how the roadmap changed | example | L | `lib/feature-writer.js:619` | RHE, RHD, RHS, RHR, DE, OBS, ED, MAP1 | Compare two dated cuts. Show timestamp, zone, affected item and delta. Keep attribution, source and decision on request. |
-
-### Other
-
-| ID | Original task | Main path | Size | Source on main | Backend keys | Remaining work |
-| --- | --- | --- | --- | --- | --- | --- |
-| 010 | Move to a room | live | S | `src/overview/RoomFrame.jsx:62` | Local | Preserve the requested room even while its tool is offline. |
+| 024 | Move from daily work to the longer trend | live | S | `src/components/ribbon/DayView.jsx:86` | PR, OP, OBS | Carry the selected lane and date to the longer trend. |
 | 064 | Assess whether delivery is improving | live | L | `src/components/cockpit/ProcessView.jsx:59` | PR, LT, LE, FL, LO, LG, LD, OBS, JF, RLY, RHE, RHR | Preserve five aligned sparklines, denominators and stale readings. Link to trials. |
 | 065 | See where work comes back | live | L | `src/components/cockpit/ProcessView.jsx:59` | PR, LT, LE, LO, LG, LD, OBS | Keep weighted rework loop, source table and unmeasured splits. |
 | 066 | Compare two lanes | live | L | `src/components/cockpit/ProcessView.jsx:59` | PR, LT, LE, FB, FL, LO, LG, LD, OBS, JF, RLY | Align comparable populations and distinguish observed outcomes from attribution. |
+| 010 | Move to a room | live | S | `src/overview/RoomFrame.jsx:62` | Local | Preserve the requested room even while its tool is offline. |
+| 052 | Follow one feature into all three apps | live | M | `src/components/cockpit/ContextItemDetail.jsx:43` | WD1, SR2, BT, ED, WQ, AV, CV, WV, WX, AT, OBS, RS, JF, RLY | Show only valid scoped destinations and preserve the return trail. |
 | 082 | Find a document | live | M | `src/components/cockpit/WikiView.jsx:422` | WQ, WX | Keep scoped search, ranked results and honest index freshness. |
 | 083 | Explore how documents connect | live | L | `src/components/cockpit/WikiView.jsx:422` | WG, WX | Support bounded neighbor expansion, graph recovery and list equivalence. |
 | 084 | Browse a subject | live | M | `src/components/cockpit/WikiView.jsx:422` | WQ, WX | Retain subject, folder and collection context. |
@@ -198,16 +195,62 @@ Each row gives the original task, current entry point and the keys for its [back
 | 087 | Find where material came from | live | M | `src/components/cockpit/WikiView.jsx:422` | WQ, WX, WD1, WD2 | Identify origin, revision and last successful sync. |
 | 088 | Review the record over time | live | M | `src/components/cockpit/WikiView.jsx:422` | WF, WD1, WD2, WX | Preserve window and exact ledger line on return. |
 | 089 | Read the selected document | live | M | `src/components/cockpit/WikiView.jsx:422` | WD1, WD2, WX | Keep document, source and permission boundaries in both shells. |
+| 107 | Recover from a rendering failure | live * | L | `src/App.jsx:132` | HE, AV, AS, OBS, CV, WV, AP | Isolate a failed panel and retry only its read. Keep reduced mode usable. |
+| 108 | Move between rooms and panes | live | S | `src/overview/RoomFrame.jsx:62` | Local | Keep pane shortcuts scoped to the active surface. |
+| 109 | Trace a shared selection | live | M | `src/components/cockpit/HostScopeChip.jsx:30` | AV, ED, CV, WV, RS | Offer follow, clear and restore with explicit scope in each tool. |
+| 110 | Check status remotely | live | L | `src/mobile/tabs/StatusTab.jsx:11` | FL, US1, US2, OG, HE, NS, CF, JF, OBS, MR, RLY | Reconcile remote totals with the same dated desktop selection. |
+| 116 | Inspect the tracker in a separate window | live | M | `src/components/PopoutView.jsx:45` | IT1, IT2, ST1, GT1, GT2, NS, HY, VST, OBS | Restore the precise tracker selection and isolate each window. |
+| 117 | Read a standalone file or graph | live | M | `src/components/PopoutView.jsx:85` | FI, FW | Reopen the requested graph or file safely and remove only its recent entry. |
+
+### 3 · Control tasks
+
+| ID | Original task | Main path | Size | Source on main | Backend keys | Remaining work |
+| --- | --- | --- | --- | --- | --- | --- |
+| 030 | Review a pending project gate | live | L | `src/components/vision/DashboardView.jsx:410` | GT1, GT2, GA, AR, RV, VST | Present the artifact delta and recheck the pending revision. |
+| 061 | Check correctness | live | L | `src/components/vision/ValidateView.jsx:26` | VA, RV, LOG | Show severity, revision and required checks still missing. |
+| 062 | Determine what needs testing | live | M | `src/components/vision/QaScopeView.jsx:39` | QA, RV | Keep affected, adjacent and unmapped files separate from tests actually run. |
+| 007 | Answer an owner question | live | L | `src/overview/Overview.jsx:337` | OG, OA, GT1, GT2, EV1, EV2, RS, MR, VST | Inspect in wave 2. Answer in wave 3. Refresh authority and blocked work before replying. |
+| 093 | Resolve a gate in place | live | L | `src/components/cockpit/notify/GateControls.jsx:31` | GT1, GT2, GA, EV1, EV2, RV, OG, VST, MR | Revalidate target, authority and evidence before accepting an outcome. |
+| 102 | Track unfinished questions | live | M | `src/components/vision/OpenLoopsPanel.jsx:175` | OL1, OL2, OL3, DI | Preserve the resolution reason without answering a gate. |
+| 055 | Start from a template | live | L | `src/components/vision/TemplateSelector.jsx:17` | PT, DR1, DR2, DA1, DA2, PS1, PS2, PS4 | Preview the resolved steps and separate draft approval from a run. |
+| 057 | Author a workflow in Compose | live | XL | `src/components/vision/PipelineEditor.jsx:44` | PS1, PS2, PS3, PS4, PV1, PV2, RC | Keep graph, list and YAML equivalent. Validate dependencies and effective runner. |
+| 058 | Check a proposed pipeline change | live | L | `src/components/vision/PipelineChatPane.jsx:99` | PC1, PC2, PC3, PC4, PS1, PS2, PS3, PV1, PV2 | Compare against the correct base and revalidate before applying a diff. |
+| 070 | Inspect a flow or start another | live * | L | `src/components/cockpit/StratumBuilderPane.jsx:33` | SS, SV1, SV2, SV3, PV1, PV2, RC | Keep version on round trip and verify save, failure and return independently. |
+| 051 | Start from an existing item | live * | XL | `src/components/vision/StartBuildPopover.jsx:19` | LC1, LC3, BS, LP, LR, LS, RS | Bind the selected item to an eligible plan, confirm and find the receipt. |
+| 097 | Launch work from the header | live | XL | `src/components/cockpit/LaunchPopover.jsx:27` | BS, LP, LR, LS, RS | Preview new, fix and resume separately with exact scope and holds. |
+| 098 | Inspect a filed unit before launch | live | L | `src/components/cockpit/LaunchUnitsPanel.jsx:127` | LL, LQ, LP, LU, LR, LS, RS | Match the selected filed step and reconcile refusal or receipt. |
+| 099 | Prepare a batch | live * | XL | `src/components/cockpit/BuildAllGsdControl.jsx:28` | BS, LP, LR, LS, RS | Compare displayed and accepted membership including PARTIAL and external dependencies. |
+| 059 | Investigate or retry a build | live * | XL | `src/components/vision/PastBuildsView.jsx:139` | BH, BS, RT, LR, RX, LS, HIS, AT, RS, JF, RLY | Keep history readable first. Preview exactly what restarts and follow its successor. |
+| 112 | Follow or start a build | live | L | `src/mobile/tabs/BuildsTab.jsx:14` | BA, BH, BS, LP, LR, AB, HY, LS, ABS, HIS, AT, OBS, RS, JF, RLY | Read current and past runs first. Use the same confirmed launch path. |
+| 114 | Check an agent or a gate | live | L | `src/mobile/tabs/AgentsTab.jsx:14` | AG1, AG2, AM1, AM2, GT1, GT2, GA, AS, AI, AX, AXI, AP, VST | Keep prompts separate from approvals and reconcile after reconnect. |
 | 090 | Find a change or add a note | live | M | `src/components/vision/JournalView.jsx:38` | JR, JW | Separate a saved note from a change or approval. |
 | 104 | Open the colleague panel | live * | L | `src/components/colleague/ColleaguePanel.jsx:274` | MY1, MY2, MY3, MY4, DI | Prove installed scope, disconnection, consent and write-back separately. |
 | 105 | Set display or connect a phone | live | M | `src/components/cockpit/DisplayMenu.jsx:8` | ST1, ST2, PA | Keep local appearance separate from device enrollment. |
 | 106 | Configure defaults and policy | live | L | `src/components/vision/SettingsPanel.jsx:46` | ST1, ST2, ST3, PO, RC | Show inheritance and effective restrictions independently of stored defaults. |
-| 107 | Recover from a rendering failure | live * | L | `src/App.jsx:132` | HE, AV, AS, OBS, CV, WV, AP | Isolate a failed panel and retry only its read. Keep reduced mode usable. |
-| 108 | Move between rooms and panes | live | S | `src/overview/RoomFrame.jsx:62` | Local | Keep pane shortcuts scoped to the active surface. |
-| 109 | Trace a shared selection | live | M | `src/components/cockpit/HostScopeChip.jsx:30` | AV, ED, CV, WV, RS | Offer follow, clear and restore with explicit scope in each tool. |
 | 115 | Pair a device | live * | L | `src/mobile/pages/PairPage.jsx:53` | PA, PDV | Test reconnect, expiry and revocation against the paired device. |
-| 116 | Inspect the tracker in a separate window | live | M | `src/components/PopoutView.jsx:45` | IT1, IT2, ST1, GT1, GT2, NS, HY, VST, OBS | Restore the precise tracker selection and isolate each window. |
-| 117 | Read a standalone file or graph | live | M | `src/components/PopoutView.jsx:85` | FI, FW | Reopen the requested graph or file safely and remove only its recent entry. |
+
+### 4 · Plan tasks
+
+| ID | Original task | Main path | Size | Source on main | Backend keys | Remaining work |
+| --- | --- | --- | --- | --- | --- | --- |
+| 004 | Compare parallel work | live | L | `src/overview/Initiatives.jsx:295` | IP, PF | Keep one revision and selection across lanes, rows and graph. |
+| 006 | Compare two initiatives | live | M | `src/overview/InitiativeChains.jsx:204` | IP, PF | Compare at one cut and count a shared step once. |
+| 014 | Draft a shortlist | live | L | `src/overview/PlanNext.jsx:26` | IP, PF, QE, CS | Explain exclusions and keep scenarios reversible and private. |
+| 043 | Organize or take the graph away | live | L | `src/components/vision/GraphView.jsx:599` | GL1, GL2, AG1, GX, GS, IT1, IT4, VST | Separate layout from edits and label export scope and revision. |
+| 046 | Inspect and change an item | live | XL | `src/components/cockpit/ContextItemDetail.jsx:43` | IT1, IT2, IT4, CN1, CN2, LC1, ED, EC, EW1, EW2, EW3, VST, RS, RHE | Preserve item edits. Add scoped link preview, conflict checks and read-back. |
+| 096 | Start a new record | live | L | `src/components/cockpit/HeaderOverflowMenu.jsx:19` | FS, IT1, IT3, IC, VST | Choose destination and type before writing, then locate the created record. |
+| 032 | Capture or find an idea | live | M | `src/components/vision/IdeaboxView.jsx:500` | ID, IE1, IE3, IC | Preserve origin, uncertainty and the captured ID across a lost reply. |
+| 033 | Compare value and effort | live | M | `src/components/vision/IdeaboxMatrixView.jsx:135` | ID, IE2 | Name both scales and distinguish unscored ideas. |
+| 036 | Compare one idea with related ideas | live | M | `src/components/vision/IdeaboxTriagePanel.jsx:86` | ID, IE2, IL1, IL2 | Keep the comparison set and a per-item outcome after interruption. |
+| 037 | Inspect the source and discussion | live | M | `src/components/vision/IdeaboxView.jsx:500` | ID, IE2, IE3, DI | Bind discussion, evidence and priority to the same idea. |
+| 038 | See how ideas become work | live | M | `src/components/vision/IdeaboxAnalytics.jsx:36` | ID, IC | Show cohort and denominator, including unresolved promotions. |
+| 034 | Triage an idea through its lifecycle | live | L | `src/components/vision/IdeaboxPromoteDialog.jsx:103` | IL1, IL2, IL3, IT1, IT3, IC, VST | Retain source links through promotion, cancellation and restoration. |
+| 048 | Pressure-test an idea or feature | live | M | `src/components/vision/ChallengeModal.jsx:239` | AC, AM2, IT1, IT2, IT4, DI, CN1, AP, VST | Separate a prompt and resolution from a reviewed proposed change. |
+| 049 | Recover earlier context | live | M | `src/components/cockpit/ContextItemDetail.jsx:43` | SM | Label retrieval scope, source and offline versus verified no hits. |
+| 053 | Start or resume design | live | L | `src/components/vision/DesignView.jsx:17` | DS1, DS2, DS3, DS4, DV1, DV2, DI | Resume the exact conversation and distinguish a draft from a decision. |
+| 054 | Revisit the reasoning | live | M | `src/components/vision/DesignSidebar.jsx:23` | DS3, DI | Keep evidence and rejected alternatives on their original revision. |
+| 111 | Work with a roadmap item on a phone | live | L | `src/mobile/tabs/RoadmapTab.jsx:29` | IT1, IT2, IT3, IT4, IC, VST | Keep the same item identity through mobile creation and return. |
+| 113 | Capture a thought away from the desk | live | M | `src/mobile/tabs/IdeasTab.jsx:29` | ID, IE1, IE2, IC | Recover a mobile capture once and show it on desktop. |
 
 ## Backend inventory
 

@@ -3,7 +3,7 @@
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-16",
-  "position": 11,
+  "position": 9,
   "tags": [
     "cockpit",
     "ux"
@@ -19,6 +19,6 @@
       "note": "Expanded Compose UX inventory"
     }
   ],
-  "description": "Follow process trends and rework through the evidence, compare guidance and outcomes, then decide whether to keep, revise or retire a change.",
-  "updated": "2026-12-16"
+  "description": "2 Monitor delivery trends, rework and observed outcomes. Trace guidance back to evidence and keep review decisions explicit.",
+  "updated": "2026-12-19"
 }

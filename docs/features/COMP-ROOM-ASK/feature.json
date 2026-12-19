@@ -3,7 +3,7 @@
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-16",
-  "position": 12,
+  "position": 15,
   "tags": [
     "cockpit",
     "ux"
@@ -19,6 +19,6 @@
       "note": "Expanded Compose UX inventory"
     }
   ],
-  "description": "Ask about a selected object across Compose. Support deeper design discussion, source review and revision history where the work warrants it.",
-  "updated": "2026-12-16"
+  "description": "3 Open a scoped conversation from work. 4 Plan with source review, design discussion and revision history.",
+  "updated": "2026-12-19"
 }

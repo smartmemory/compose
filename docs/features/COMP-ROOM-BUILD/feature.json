@@ -1,11 +1,11 @@
 {
   "code": "COMP-ROOM-BUILD",
-  "description": "Prepare a launch from planned work, choose or adapt a workflow, inspect steps and cost, and recover from failure without repeating completed work.",
+  "description": "2 Inspect running steps and cost. 3 Control execution with reviewed launches, versioned workflows and recovery that preserves completed work.",
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-16",
-  "position": 6,
+  "updated": "2026-12-19",
+  "position": 7,
   "tags": [
     "cockpit",
     "ux"

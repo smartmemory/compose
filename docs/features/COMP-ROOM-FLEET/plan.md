@@ -4,6 +4,8 @@
 
 Connect live lanes, sessions, jobs, ready work, usage and health. Preserve unit selection across visual views and explain unknown capacity.
 
+**[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 1B Understand the current state (079) · 2 Monitor (022, 028, 076, 077, 078, 080, 081, 094, 103).
+
 **Study reference** · `fleet/index.html#live` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 022, 028, 076, 077, 078, 079, 080, 081, 094, 103

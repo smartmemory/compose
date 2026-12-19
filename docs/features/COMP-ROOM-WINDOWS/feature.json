@@ -3,7 +3,7 @@
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-16",
-  "position": 17,
+  "position": 12,
   "tags": [
     "cockpit",
     "ux"
@@ -19,6 +19,6 @@
       "note": "Expanded Compose UX inventory"
     }
   ],
-  "description": "Open a tracker, graph or document in its own window. Keep identity, scope, display preferences and return links visible.",
-  "updated": "2026-12-16"
+  "description": "2 Inspect trackers, graphs and documents in separate windows with identity, scope, display preferences and return links.",
+  "updated": "2026-12-19"
 }

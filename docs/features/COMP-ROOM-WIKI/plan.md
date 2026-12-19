@@ -4,6 +4,8 @@
 
 Find ideas and documents from every stage. Explore sources, properties, decisions, activity and linked subgraphs in Wiki alone or in Compose.
 
+**[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 2 Monitor (082, 083, 084, 085, 086, 087, 088, 089).
+
 **Study reference** · `modules/index.html#wiki/ledger/7/Northwind` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 082, 083, 084, 085, 086, 087, 088, 089

@@ -1,11 +1,11 @@
 {
   "code": "COMP-ROOM-ACCEPTANCE",
-  "description": "Check all 117 original flows across the shared shell, nine rooms and seven additional UX areas. Record design gaps and live validation separately.",
+  "description": "Check each release in order, then close all 118 flows and handoff recovery. [Wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence) · 1A Understand the plan → 1B Understand the current state → 2 Monitor → 3 Control → 4 Plan.",
   "status": "PLANNED",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-17",
-  "position": 10,
+  "updated": "2026-12-19",
+  "position": 17,
   "tags": [
     "cockpit",
     "ux"

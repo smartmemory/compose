@@ -6,6 +6,8 @@
 
 ## Planned implementation
 
+[Delivery order](wave-audit.md#wave-sequence) · The 1A reader is independent of assignment and recovery. Use scoped work references for the read paths in 1B and Monitor. Enable commands and handoff recovery in 3 Control. Enable roadmap relationship changes in 4 Plan. The following dependency chain governs control internals only.
+
 [Assignment ownership](../COMP-WORK-CONTROL-1/plan.md) → [Scoped relationships](../COMP-WORK-LINKS-1/plan.md) → [Handoff recovery](../COMP-WORK-RECOVERY-1/plan.md) → [Room acceptance](plan.md). The shared work identity comes first. Recovery uses it to distinguish a transferable attempt from duplicate or unrelated observations. Historical remediation stays independently gated.
 
 ## The experience

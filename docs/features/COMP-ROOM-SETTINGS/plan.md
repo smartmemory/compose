@@ -4,6 +4,8 @@
 
 Make defaults and consequences visible before editing appearance, pairing, phase policy, models or limits. Keep advanced controls and recovery accessible.
 
+**[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 3 Control (105, 106).
+
 **Study reference** · `monitor/index.html?inspect=settings` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 105, 106

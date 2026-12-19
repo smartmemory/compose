@@ -4,6 +4,8 @@
 
 Ask about a selected object across Compose. Support deeper design discussion, source review and revision history where the work warrants it.
 
+**[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 3 Control (104) · 4 Plan (048, 049, 053, 054).
+
 **Study reference** · `planning/index.html?ask=design#map/open/REP-24` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 048, 049, 053, 054, 104

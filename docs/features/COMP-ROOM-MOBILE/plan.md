@@ -4,6 +4,8 @@
 
 Check status, inspect the roadmap, capture an idea and review work from a phone. Preserve explicit confirmation and device controls.
 
+**[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 2 Monitor (110) · 3 Control (112, 114, 115) · 4 Plan (111, 113).
+
 **Study reference** · `mobile/index.html#today` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 110, 111, 112, 113, 114, 115
