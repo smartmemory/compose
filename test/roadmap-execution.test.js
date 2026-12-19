@@ -331,3 +331,39 @@ test('lookup by request survives restart, ignores queue availability, and never 
   assert.equal((await second.get()).status,409);
   assert.throws(()=>launchReceipts(root));
 });
+
+test('an enrolled task is import evidence and cannot grant a launch link or restore a revoked assignment', () => {
+  const data = {
+    enrollment:{project:'p'}, features:[row('A'),row('B')],
+    tasks:[
+      {parent:'p:A',units:['candidate'],decision:'no explicit filing or brief link'},
+      {parent:'p:A',units:['shared','held'],decision:'shared unit'},
+      {parent:'p:A',units:['removed'],decision:'verified'},
+      {parent:'p:A',units:['approved'],decision:'verified'},
+      {parent:'p:A',units:['legacy']},
+    ],
+    execution:{assignments:[{project:'p',code:'A',work:'approved'}]},
+  };
+  const links = executionLinks(data);
+  assert.deepEqual([...links.byWork.keys()],['approved']);
+  assert.deepEqual([...links.byFeature.get('p:A')],['approved']);
+  const filed = id => ({id,launchable:true,workKind:'review'});
+  for (const id of ['candidate','shared','held','removed','legacy'])
+    assert.match(entryHold(filed(id),'p:A',links),/Missing or shared/);
+  assert.equal(entryHold(filed('approved'),'p:A',links),null);
+  const changed = executionLinks(data,{},[{...filed('approved'),roadmapId:'B'}]);
+  assert.match(entryHold(filed('approved'),'p:A',changed),/Missing or shared/);
+  const standalone = executionLinks({features:data.features,tasks:[{parent:'p:A',units:['native']}]});
+  assert.equal(entryHold(filed('native'),'p:A',standalone),null);
+});
+
+test('the assignment audit keeps partial queue references and duplicates separate from assignments', async () => {
+  const {checkAssignments} = await import('../scripts/check-roadmap-assignments.mjs');
+  const data = { enrollment:{project:'p'}, features:[row('A')], tasks:[{parent:'p:A',units:['candidate']}],
+    execution:{assignments:[{project:'p',code:'A',work:'approved'}]} };
+  const report = checkAssignments(data,{units:[{id:'candidate',feature:['A']},{id:'approved',roadmap_id:'p:A'},
+    {id:'approved',feature:'B'},{id:'unknown'},{},null]});
+  assert.deepEqual(report,{assignedUnits:1, sharedAssignments:0, importRows:1,heldAtImport:1,
+    queue:{rows:5,skipped:1,duplicateIds:1,missingIds:1,noFeature:2,explicit:3,assigned:2,matched:1,unmatchedDeclaration:1,assignmentToReview:1}});
+  assert.throws(()=>checkAssignments(data,{}),/queue/);
+});

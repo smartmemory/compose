@@ -157,7 +157,7 @@ export function Feature({ workspace, data, go, tab, index, selected: row, childr
             .filter((t) => t.parent === row.id)
             .map((t) => (
               <p key={t.id}>
-                {t.id} · {t.decision === 'verified' ? 'Verified assignment' : 'Possible match only'}
+                {t.id} · {t.decision === 'verified' ? 'Verified at import' : 'Possible match only'}
               </p>
             ))}
         </details>

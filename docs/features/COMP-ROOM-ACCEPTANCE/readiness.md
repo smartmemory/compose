@@ -21,6 +21,8 @@ Run `node scripts/compose-readiness.mjs` from Compose. It checks the original ID
 
 ## Starting evidence
 
+- On December 20 the [assignment audit](enrollment.md#verify-current-execution-assignments) matched all 71 SmartMemory assigned units. The shared execution lookup previously also included possible matches from 545 held task rows. It now uses current assignments for the enrolled baseline and retains historical matches for inspection. [Five independent sources](../COMP-ROADMAP-COMPOSE/plan.md#independent-owners-and-queue-evidence) retained their ordering when combined. Wiki still needs a designated source.
+
 - The [original review](verification.md) records prototype and product checks separately. The [wave audit](wave-audit.md) is a dated baseline. Mapping a route or finding a source file leaves its acceptance open.
 - At `98251a53`, [backlog and execution checks](work-views.md#review-a-wave) included a read-only SmartMemory browser walk and isolated approval checks. Live execution, deployment and outcome attribution remain open.
 - The December 19 read-only migration check at that revision found 2,144 SmartMemory items, two status review notes and 20 ambiguous identities. The Compose reader found 431 items and three unresolved prerequisites. These are reader counts, distinct from the full Compose feature registry. Compare fresh readings with `node scripts/roadmap-migration-audit.mjs PROJECT_ROOT`.

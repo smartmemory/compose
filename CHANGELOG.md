@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep possible matches and former assignments in roadmap history without letting them grant execution links. Inspect [current assignment coverage](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#verify-current-execution-assignments) without changing the queue.
+
 - Isolate Git in the roadmap durability tests. Identify the read-only Portfolio status projection in the completion audit.
 
 - Keep Portfolio from loading a different roadmap with the same ID when local source setup fails. Correct the source list and restart to restore comparisons and combined totals. Individual roadmaps remain available (COMP-ROADMAP-COMPOSE).

@@ -39,3 +39,9 @@ Prepare a launch from planned work, choose or adapt a workflow, inspect steps an
 - [ ] 051 · Live check · Check eligibility, holds and the authorized start receipt after choosing Feature or Bug fix. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)
 - [ ] 059 · Live check · Show whether Retry repeats a build or continues a step. Trace both attempts and preserve the failed evidence. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)
 - [ ] 099 · Live check · Reconcile PLANNED and PARTIAL before confirmation. Show the exact selection, order, holds and external dependencies. Cancel must preserve the draft. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)
+
+## Execution link provenance
+
+- [x] Keep enrolled task history out of the shared [execution lookup](../../../lib/roadmap-dispatch.js) (existing). Preserve native tasks, approved assignments, filed links and ambiguous holds.
+- [x] Reproduce a held match and a removed assignment in the [execution tests](../../../test/roadmap-execution.test.js) (existing). Reconcile real enrolled assignments with [the read-only audit](../../../scripts/check-roadmap-assignments.mjs) (new).
+- [ ] Verify a separately authorized live dispatch through the full attempt and recovery lifecycle.

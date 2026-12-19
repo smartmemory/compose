@@ -121,7 +121,7 @@ Use **Grooming** to review work classes, merge duplicates or promote whole group
 
 Use the diagonal arrows in a visual’s toolbar for full screen. Escape or the inward arrows return to the same view. In embedded browsers, the visual can fill the available frame.
 
-Open **Roadmap → Work** to [monitor a feature, explore parallel stages and inspect available controls](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md). Browsing and trying a scenario leave the plan unchanged. Work filing and review requests require a configured local project and role.
+Open **Roadmap → Work** to [monitor a feature, explore parallel stages and inspect available controls](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md). [Check current assignments](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#verify-current-execution-assignments) separately from historical matches. Browsing and trying a scenario leave the plan unchanged. Work filing and review requests require a configured local project and role.
 
 In **Fleet → Process**, inspect the flow diagram by keyboard or open its source rows. Use **Compare lanes** for paired stage times over matching UTC landing dates. Check the included counts and inspect either lane. Under **Time split per lane**, choose **Inspect** to see which observations contributed minutes and why others were excluded. See [delivery evidence](docs/features/COMP-ROOM-LEARNING/design.md) for the read-only reconciliation command.
 

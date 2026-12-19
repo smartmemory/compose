@@ -80,3 +80,9 @@ On December 20, the branch based on `94093c17` compared the displayed links for 
 - [x] Open the [owner review](../../../src/components/roadmap/reader/OwnerReview.jsx) (new) through the existing project switcher. Confirm a [previously opened workspace](../../../test/workspace-switch-runtime.test.js) (existing) is required for an ID switch. Check [return and stale recovery](../COMP-ROOM-ACCEPTANCE/work-views.md#owner-readiness-from-portfolio).
 - [x] Compare a held initiative with the current owner records through the existing [composition route](../../../server/roadmap-reader.js). Verify [physical identity and changed estimates](../../../test/initiative-portfolio.test.js) (new), [scoped selection](../../../test/ui/roadmap-initiative-review.test.jsx) (new) and [real workspace counts](../COMP-ROOM-ACCEPTANCE/work-views.md#initiative-review-in-portfolio).
 - [ ] Verify mutable external planning inputs, real admission and a completed authorized attempt.
+
+## Independent owners and queue evidence
+
+- [x] Compare SmartMemory, Compose, Stratum, Cadence and Choir via [check-roadmap-combination](../../../scripts/check-roadmap-combination.mjs) (existing). On December 20 each matched its own dependency levels, blocked items and review flags in the combined index. Wiki remained unavailable when included as a sixth source.
+- [x] Review the Wiki queue against the [enrolled assignments](../COMP-ROOM-ACCEPTANCE/enrollment.md#verify-current-execution-assignments). Of 340 rows, 156 declared WIKI-1 and 184 lacked a feature. No queue ID matched a current SmartMemory execution assignment. The queue describes activity and cannot designate a standalone roadmap.
+- [ ] Confirm the future Wiki source with the owner before publishing parent membership. Do not duplicate or move the SmartMemory records to populate it.

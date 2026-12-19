@@ -79,7 +79,7 @@ export function EvidenceMatches({ data, index, route, go, hasFeatures = false })
               )}
               <small>
                 {owner ? owner.id : 'No matching parent'} ·{' '}
-                {task.decision === 'verified' ? 'Verified assignment' : 'Possible match only'}
+                {task.decision === 'verified' ? 'Verified at import' : 'Possible match only'}
                 {units.length ? ' · ' + units.join(', ') : ''}
               </small>
             </>
