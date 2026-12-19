@@ -59,16 +59,25 @@
 .rr .net-node strong { flex-shrink:0; }
 .rr .net-node small { line-height:1.2; }
 .rr .net-node .rr-meter { min-height:6px; height:6px; }
-/* Size against the unscaled content box. Graph zoom scales the entire card. */
-.rr .net-node.net-group { container-type:inline-size; }
-.rr .net-node .net-abbrev {
-  font-size:clamp(24px, calc(142cqi / var(--key-length)), 56px);
-  font-weight:700; line-height:1.1;
-  text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+/* Lay out compact labels in screen pixels so graph zoom never scales the type below 12px. */
+.rr .net-node.net-group strong { display:-webkit-box; }
+.rr .net-node.net-compact {
+  container-type:inline-size; min-height:0; padding:2px 5px; overflow:hidden; text-align:center; border-radius:6px;
 }
+.rr .net-node.net-compact strong {
+  font-size:clamp(12px,11.5cqi,15px); line-height:1.14; text-wrap:balance;
+  max-height:none; -webkit-line-clamp:var(--lines);
+}
+.rr .net-preview {
+  position:fixed; inset:auto; margin:0; width:max-content; max-width:min(300px,calc(100vw - 16px));
+  max-height:calc(100dvh - 16px); overflow:auto; overflow-wrap:anywhere; padding:12px;
+  color:var(--ink); background:var(--panel); border:1px solid var(--line); border-radius:8px;
+  font-size:14px; line-height:1.4; box-shadow:0 4px 20px #0004; z-index:10;
+}
+.rr .net-preview[role=tooltip] { pointer-events:none; }
+.rr .net-preview button { margin-top:8px; }
 .rr .net-group-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); padding:8px; }
 .rr .net-group-list button { justify-content:start; font-size:13px; }
-.rr .net-group-list b { color:var(--ink); min-width:22px; }
 .rr .net-results button { flex-wrap:wrap; justify-content:start; }
 .rr .net-legend { gap:8px 18px; }
 

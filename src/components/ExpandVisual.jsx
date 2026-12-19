@@ -35,7 +35,7 @@ export default function ExpandVisual({ name }) {
       if (document.fullscreenElement !== panel && !fallback) close(true);
     };
     const onKey = (e) => {
-      if (e.key !== 'Escape' || panel.querySelector('dialog[open]')) return;
+      if (e.key !== 'Escape' || panel.querySelector('dialog[open], [popover]:popover-open')) return;
       e.stopPropagation();
       e.preventDefault();
       close(true);

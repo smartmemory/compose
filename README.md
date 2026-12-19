@@ -243,7 +243,7 @@ The cockpit opens on the **Overview**: attention, efforts by area, dependencies 
 
 Run `compose roadmap durability status` from an enrolled workspace root to check Git tracking and journal health. See [roadmap history and recovery](docs/features/COMP-ROOM-ROADMAP/durability.md) for local commits, portable history, private backups and fresh-clone recovery.
 
-Choose **Project → Roadmap** for Map, Graph and List. **Graph tools** opens the workspace graph with group filters and agent and idea overlays. **Compact** starts on for workspaces with 150 or more non-document items. It packs visible groups and keeps manual adjustments separate from the original positions. Turn it off to use the saved arrangement. **Fit** shows the whole graph.
+Choose **Project → Roadmap** for Map, Graph and List. On the dependency map, hover, focus or tap a shortened group name to see its full title. **Graph tools** opens the workspace graph with group filters and agent and idea overlays. **Compact** starts on for workspaces with 150 or more non-document items. It packs visible groups and keeps manual adjustments separate from the original positions. Turn it off to use the saved arrangement. **Fit** shows the whole graph.
 
 In the roadmap reader, **Parallel paths** shows the longest unblocked chains by remaining steps. Select a stage, group or target to narrow the view. Amber marks critical steps. A → B means A depends on B. Dashed cards keep outside prerequisites visible. Blocked paths and records that need review have their own lists. The stages describe dependency order only. Timing, available seats and approval are separate.
 

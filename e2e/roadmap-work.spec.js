@@ -70,28 +70,54 @@ test('full screen keeps the real roadmap canvas, zoom and keyboard focus', async
   expect(await canvas.evaluate((el) => el.isConnected)).toBe(true);
 });
 
-test('compact group keys fit inside their cards without wrapping or clipping', async ({ page }) => {
+test('compact cards show names and reveal clipped titles on hover and focus', async ({ page }) => {
   await page.goto(process.env.FLOW_COCKPIT_URL + '/?view=roadmap-map');
   const graph = page.locator('.net-scroll');
   await expect(graph).toBeVisible({ timeout: 30000 });
   await page.setViewportSize({ width: 280, height: 740 });
-  const keys = graph.locator('.net-abbrev');
-  await expect(keys).toHaveCount(3);
-  await expect(graph.locator('[data-rm="net-workspace"] .net-abbrev')).toHaveText('workspace');
-  for (const key of await keys.all()) {
-    const bounds = await key.evaluate((el) => {
+  const card = (id) => graph.locator('[data-rm="net-' + id + '"]');
+  const name = 'Workspace planning and delivery across multiple independent repositories';
+  await expect(graph.locator('.net-group strong')).toHaveCount(3);
+  await expect(card('workspace').locator('strong')).toHaveText(name);
+  for (const title of ['Client', 'Engine']) {
+    const label = card(title.toLowerCase()).locator('strong');
+    await expect(label).toHaveText(title);
+    const bounds = await label.evaluate((el) => {
       const range = document.createRange();
       range.selectNodeContents(el);
       const text = range.getBoundingClientRect();
-      const card = el.closest('button').getBoundingClientRect();
+      const box = el.closest('button').getBoundingClientRect();
       return {
         lines: range.getClientRects().length,
-        inside: text.left >= card.left && text.right <= card.right && text.top >= card.top && text.bottom <= card.bottom,
+        inside: text.left >= box.left && text.right <= box.right && text.top >= box.top && text.bottom <= box.bottom,
         clipped: el.scrollWidth > el.clientWidth,
       };
     });
     expect(bounds).toEqual({ lines: 1, inside: true, clipped: false });
   }
+  const tip = page.getByRole('tooltip').filter({ hasText: name });
+  await card('workspace').hover();
+  await expect(tip).toBeInViewport({ ratio: 1 });
+  await card('client').hover();
+  await expect(tip).toHaveCount(0);
+  await page.keyboard.press('Tab');
+  await card('workspace').focus();
+  await expect(tip).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tip).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 900 });
   await expect(graph.locator('.net-group strong')).toHaveCount(3);
+  await expect(card('workspace').locator('strong')).toHaveText(name);
+});
+
+test.describe('narrow touch map', () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 740 } });
+  test('a clipped card offers the complete title before drilling into the group', async ({ page }) => {
+    await page.goto(process.env.FLOW_COCKPIT_URL + '/?view=roadmap-map');
+    const graph = page.locator('.net-scroll');
+    await graph.locator('[data-rm="net-workspace"]').tap({ timeout: 30000 });
+    await expect(page.locator('.net-preview')).toContainText('multiple independent repositories');
+    await page.getByRole('button', { name: 'Open group' }).tap();
+    await expect(page.getByLabel('Explore group')).toHaveValue('workspace');
+  });
 });

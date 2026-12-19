@@ -1,13 +1,15 @@
 // A single scrollable canvas for program groups and feature networks. Keep zoom centered on the current view.
 import React, { useLayoutEffect, useState, useRef } from 'react';
 import { Minus, Plus, Maximize } from 'lucide-react';
+import { GroupPreview, clippedTitle } from './GroupPreview.jsx';
 import { done, label } from './model.js';
 
 function useZoom(plot, groups, selected) {
   const box = useRef(null);
   const [fit, setFit] = useState(1);
   const [zoom, setZoom] = useState(null);
-  const scale = zoom ?? fit;
+  // Keep names readable on entry. Explicit Fit still shows the whole map.
+  const scale = zoom === 'fit' ? fit : zoom ?? (groups ? Math.max(0.49, fit) : fit);
   const center = useRef(null);
   useLayoutEffect(() => {
     const el = box.current;
@@ -43,7 +45,7 @@ function useZoom(plot, groups, selected) {
       center.current = null;
       el.scrollLeft = 0;
       el.scrollTop = 0;
-      setZoom(null);
+      setZoom('fit');
       return;
     }
     if (value === scale) {
@@ -63,6 +65,7 @@ function useZoom(plot, groups, selected) {
 export function NetworkCanvas({ plot, groups, selected, matches, choose, openPair, heading }) {
   const { box, scale, resize, fit } = useZoom(plot, groups, selected);
   const [hover, setHover] = useState('');
+  const [preview, setPreview] = useState(null);
   const drag = useRef(null);
   const singleProject = React.useMemo(
     () => new Set(plot.nodes.map((node) => node.project)).size === 1,
@@ -160,18 +163,19 @@ export function NetworkCanvas({ plot, groups, selected, matches, choose, openPai
               key={n.id}
               row={n}
               singleProject={singleProject}
-              {...{ scale, small, groups, choose, setHover }}
+              {...{ scale, small, groups, choose, setPreview, setHover }}
+              hovered={n.id === hover}
               active={n.id === selected}
               muted={matches ? !matches.has(n.id) : highlight && !near.has(n.id)}
             />
           ))}
         </div>
       </div>
+      {preview && <GroupPreview {...{ preview, setPreview, choose }} />}
       {groups && scale < 0.57 && (
         <div className="net-group-list">
           {plot.nodes.map((n) => (
             <button key={n.id} onClick={() => choose(n.id)}>
-              <b>{n.id}</b>
               {n.title}
             </button>
           ))}
@@ -224,7 +228,7 @@ function Link({ edge, highlight, groups, small, openPair }) {
   );
 }
 
-function MapNode({ row, singleProject, scale, small, groups, choose, setHover, active, muted }) {
+function MapNode({ row, singleProject, scale, small, groups, choose, setPreview, setHover, hovered, active, muted }) {
   const { id, title, x, y, width, height, cycle, outside } = row;
   const color = groups
     ? 'var(--accent)'
@@ -243,44 +247,60 @@ function MapNode({ row, singleProject, scale, small, groups, choose, setHover, a
       row.internal +
       ' internal links'
     : id + ' · ' + title + ' · ' + (row.status === 'PLANNED' ? 'Not started' : label(row.status));
+  const compact = groups && scale < 0.85;
   const style = {
     left: (x - width / 2) * scale,
     top: (y - height / 2) * scale,
-    width,
-    height,
-    transform: 'scale(' + scale + ')',
+    width: compact ? width * scale : width,
+    height: compact ? height * scale : height,
+    transform: compact ? undefined : 'scale(' + scale + ')',
+    '--lines': compact ? Math.max(1, Math.min(3, Math.floor((height * scale - 8) / 14))) : undefined,
     '--tone': color,
   };
+  function highlight(node) {
+    setHover(id);
+    if (groups && clippedTitle(node)) setPreview({ node, row });
+  }
+  function leave() {
+    setHover('');
+    if (groups) setPreview((current) => (current?.touch ? current : null));
+  }
   return (
     <button
       className={
         'net-node ' +
         (groups ? 'net-group ' : small ? 'net-tiny ' : '') +
+        (compact ? 'net-compact ' : '') +
         (outside ? 'net-outside ' : '') +
         (muted ? 'net-faint' : '')
       }
       style={style}
-      title={name}
+      title={groups ? undefined : name}
       aria-label={name}
       aria-pressed={active}
       data-rm={'net-' + id}
       data-cycle={cycle || undefined}
-      onMouseEnter={() => setHover(id)}
-      onMouseLeave={() => setHover('')}
-      onFocus={(e) => {
-        if (e.target.matches(':focus-visible')) setHover(id);
+      // Resizing or entering full screen can move a card under a stationary pointer.
+      onPointerMove={(e) => {
+        if (!hovered && !e.buttons && e.pointerType !== 'touch') highlight(e.currentTarget);
       }}
-      onBlur={() => setHover('')}
-      onClick={() => choose(id)}
+      onPointerLeave={leave}
+      onFocus={(e) => {
+        if (e.currentTarget.matches(':focus-visible')) highlight(e.currentTarget);
+      }}
+      onBlur={leave}
+      onClick={(e) => {
+        const touch = e.nativeEvent.pointerType === 'touch' || e.nativeEvent.sourceCapabilities?.firesTouchEvents;
+        if (groups && touch && clippedTitle(e.currentTarget)) {
+          setPreview({ node: e.currentTarget, row, touch: true });
+          return;
+        }
+        setPreview(null);
+        choose(id);
+      }}
     >
       {groups ? (
-        scale < 0.57 ? (
-          <span className="net-abbrev" style={{ '--key-length': String(id).length }}>
-            {id}
-          </span>
-        ) : (
-          <Group row={row} />
-        )
+        compact ? <strong>{title}</strong> : <Group row={row} />
       ) : (
         !small && (
           <>

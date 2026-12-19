@@ -63,9 +63,12 @@ async function build() {
     },
   };
   writeFileSync(path.join(sb.ws, 'pipelines', `${SEED_NAME}.stratum.yaml`), `${MARKER}\n${YAML.stringify(seed)}`);
-  // Same feature code in three projects, one item per stage. The longest
-  // project key would wrap at compact zoom if drawn like a one-letter ID.
-  const products = ['client', 'engine', 'workspace'].map(id => ({ id, root: id, name: id }));
+  // Distinct names and keys catch compact cards that substitute internal IDs.
+  const products = [
+    { id: 'client', name: 'Client' },
+    { id: 'engine', name: 'Engine' },
+    { id: 'workspace', name: 'Workspace planning and delivery across multiple independent repositories' },
+  ].map(product => ({ ...product, root: product.id }));
   writeFileSync(path.join(sb.ws, '.compose', 'roadmap-portfolio.json'), JSON.stringify({ version: 1, products }));
   for (const { id } of products) {
     const dir = path.join(sb.ws, id, 'docs/features/FLOW-1');

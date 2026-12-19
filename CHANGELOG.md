@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Fixed compact dependency map labels spilling out of their cards at low zoom and in narrow panes.
+- Program dependency cards now show group names at every zoom level. Hover, focus or tap a shortened name to read the full title.
 
 - Added opt-in Git commits for approved roadmap changes and their numbered receipts. Added portable lifecycle and handoff exports, private backup and restore, and recovery after a failed Git commit.
 
