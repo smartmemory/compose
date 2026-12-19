@@ -329,3 +329,60 @@ test('restored accepted and pending launches stay held, refused records allow ne
     assert.throws(() => claimStart(dest, create(unit, 'second-' + unit)), /previous/);
   assert.equal(claimStart(dest, create('REFUSED', 'retry')), null);
 });
+
+for (const mode of ['legacy', 'corrupt', 'manifest']) {
+  test('restore keeps starts held across processes until verified recovery after ' + mode, async (t) => {
+    const { claimStart, finishStart } = await import('../lib/roadmap-launch-receipts.js');
+    const { hash } = await import('../lib/roadmap-journal.js');
+    const { root, clone } = fixture(t);
+    const claim = {
+      unit: 'UNIT',
+      workspace: 'sample',
+      request: 'before',
+      digest: 'old',
+      feature: 'app:UNIT',
+      lane: 'lane-UNIT',
+    };
+    claimStart(root, claim);
+    finishStart(root, 'before', { state: 'accepted', job: 'job', session: claim.lane });
+    writeFileSync(join(root, '.compose/data/records.json'), '{"version":1}');
+    const bin = join(root, '..', 'private-hold');
+    durability(root, 'backup', bin);
+    const dest = clone();
+    const path = join(bin, 'manifest.json');
+    const manifest = readFileSync(path);
+    const { checksum, ...body } = JSON.parse(manifest);
+    const ledger = join(bin, 'data/roadmap-starts', hash('before') + '.claim');
+    const original = readFileSync(ledger);
+    if (mode === 'legacy') {
+      body.version = 1;
+      for (const file of Object.keys(body.files)) if (file.includes('roadmap-starts/')) delete body.files[file];
+      writeFileSync(path, JSON.stringify({ ...body, checksum: hash(body) }));
+      assert.equal(durability(dest, 'restore', bin).launchClaims, null);
+      assert.equal(readFileSync(join(dest, '.compose/data/records.json'), 'utf8'), '{"version":1}');
+    } else {
+      if (mode === 'manifest') writeFileSync(path, '{');
+      else writeFileSync(ledger, 'corrupt');
+      assert.throws(() => durability(dest, 'restore', bin), mode === 'manifest' ? SyntaxError : /Corrupt backup/);
+    }
+    assert.match(durability(dest, 'status').launchHold, /unverified/);
+    assert.throws(() => durability(dest, 'backup', join(root, '..', 'unsafe-copy')), /restore/);
+    const mod = new URL('../lib/roadmap-launch-receipts.js', import.meta.url).href;
+    const script =
+      'import {claimStart} from ' +
+      JSON.stringify(mod) +
+      ';try{claimStart(process.argv[1],JSON.parse(process.argv[2]))}catch(e){console.log(e.message)}';
+    const retry = { ...claim, request: 'after', digest: 'new' };
+    assert.match(
+      execFileSync(process.execPath, ['--input-type=module', '-e', script, dest, JSON.stringify(retry)], {
+        encoding: 'utf8',
+      }),
+      /unverified/,
+    );
+    writeFileSync(path, manifest);
+    writeFileSync(ledger, original);
+    assert.equal(durability(dest, 'restore', bin).launchHold, null);
+    assert.equal(durability(dest, 'status').launchHold, null);
+    assert.throws(() => claimStart(dest, retry), /previous/);
+  });
+}

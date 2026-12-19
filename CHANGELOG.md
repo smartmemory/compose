@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Process, the unit index and readiness now preserve supplemental queue evidence. Both launch views distinguish an accepted request from a verified attempt. Private backups include durable launch receipts and preserve holds after recovery.
+- Process, the unit index and readiness now preserve supplemental queue evidence. Both launch views distinguish an accepted request from a verified attempt. Private backups include durable launch receipts and preserve holds after recovery. Version 1 restores and failed verification keep starts on hold until a matching version 2 restore succeeds.
 
 - Readiness now groups duplicate unit IDs by launch risk and shows the contributing lanes and declared work links. Ambiguous work links, incomplete queue reads and mismatched queue paths block the affected launches. The original Launch button and Roadmap Control now check the same workspace, current plan, full brief, declared links and wave before sharing one durable start claim. Added a [release checklist](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md) with checks for gaps in both the flow register and backend audit.
 
