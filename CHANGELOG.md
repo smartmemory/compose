@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep child and unclassified entries in place during narrative conversion and archiving. Show the reason in the CLI, include status and description edits in preview receipts, and check archive contents before removing source text.
+
 - Pause recovery when a pending edit crosses an ownership change. Include archived prerequisites and long feature IDs in the same membership checks.
 
 - Keep combined roadmap edits in the owning workspace. Review a mixed selection together, see where to edit child records, and request a fresh preview after membership changes. This also covers bulk undo and the roadmap launch preview.

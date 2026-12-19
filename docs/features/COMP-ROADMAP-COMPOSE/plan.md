@@ -10,6 +10,7 @@
 - [x] Restrict parent edits, group changes, consolidation and undo in the approved [service](../../../lib/roadmap-service.js) (existing). Pin membership in previews and retain replay of committed decisions. Exercise this through [HTTP and MCP](../../../test/roadmap-service.test.js) (existing).
 - [x] Explain child ownership in [scenarios and selection](../../../test/ui/roadmap-ownership.test.jsx) (new) while preserving planning across owners.
 - [x] Refuse parent changes in local feature writes and completion preflight. Prevent a parent from using a standalone launch approval in [launch tests](../../../test/launch-scope.test.js) (existing).
+- [x] Check ownership at [explicit source and destination paths](../../../lib/roadmap-reader/legacy-access.js) (new) for filing, status changes, conversion and archive operations. Preserve child rows, pointer stubs, embedded list items and earlier archive passes in [lifecycle tests](../../../test/roadmap-lifecycle-ownership.test.js) (new).
 - [ ] Cover remaining lifecycle and external writers, resolve parent-to-child references for other consumers and check independent application navigation.
 
 ## Parent reconciliation

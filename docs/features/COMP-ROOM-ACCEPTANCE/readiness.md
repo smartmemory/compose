@@ -33,6 +33,10 @@ Run `node scripts/compose-readiness.mjs` from Compose. It checks the original ID
 
 - [Parent writer checks](../COMP-ROADMAP-COMPOSE/plan.md) exercised scoped edits, a transfer after preview, receipt replay, recovery and mixed-owner selection with disposable workspaces. These checks do not authorize the ten unclassified Forge rows or establish a real project release.
 
+### Narrative lifecycle checks
+
+On December 20 a read-only SmartMemory scan found 2,070 narrative entries, including 1,752 clean open entries, and no pending conversions. These are source classifications, separate from the enrolled feature total. The [ownership rehearsal](../../../test/roadmap-lifecycle-ownership.test.js) used a disposable copy. Copy the narrative, archive, feature records and plans into a temporary workspace. Omit ten clean open records in the copy. Declare five as integrations, five as child links and four closed entries as integrations. Compare conversion preview paths with actual writes and their SHA-256 receipts. The run recreated five records and archived four of 1,538 parsed sections, leaving 1,534. Repeating both operations produced no more moves or conversions. Hashes of the real roadmap and five archive inputs were unchanged. No parent membership was published. This checks local lifecycle behavior only.
+
 ### Roadmap search
 
 On December 20, the [flow 039](../COMP-ROOM-ROADMAP/plan.md#finding-records-in-a-combined-roadmap) development check compared every Map page with one read-only SmartMemory Records snapshot. All 25 groups, 2,144 feature identities, titles, statuses, parent groups and 616 task placements agreed. The archive had 70 prerequisites. The separate list of 40 excluded entries stayed out of the totals. Find returned an exact hit for the formerly absent indented ID. Archive and exclusion searches returned evidence separately. Chrome at 1,320 and 390 pixels opened a task and an archived prerequisite and returned to the result by keyboard. The combined Portfolio check at `63af8848` used a disposable parent, including an unavailable child.

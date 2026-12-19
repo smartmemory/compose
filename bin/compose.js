@@ -1733,6 +1733,7 @@ if (cmd === 'roadmap') {
     const s = res.summary
     console.log(`moved=${s.moved} by status: ${Object.entries(s.movedByStatus).map(([k, v]) => `${k} ${v}`).join(', ') || 'none'}`)
     console.log(`pointer stubs removed=${s.stubsRemoved}; stayed (closed, open child)=${s.kept.length}`)
+    for (const row of s.held) console.log('  stays: ' + row.code + ' line ' + row.line + '. ' + row.reason)
     for (const k of s.kept) console.log(`  stays: ${k.code} ${k.status} line ${k.line} children: ${k.children.join(', ')}`)
     console.log(`roadmap lines before=${s.linesBefore} after=${s.linesAfter}`)
     if (!res.written) { console.log(res.rec ? `nothing to move; records regenerated: records=${res.rec.records} rejects=${res.rec.rejects} pointers=${res.rec.pointers}` : 'dry run, nothing written'); process.exit(0) }
