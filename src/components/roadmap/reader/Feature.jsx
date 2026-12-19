@@ -31,6 +31,20 @@ export function Feature({ workspace, data, go, tab, index, selected: row }) {
         <Status value={row.status} />
       </div>
       <h2>{row.title}</h2>
+      {row.archived && <p>Archived completion · Earlier dependencies are outside this map.</p>}
+      {row.ambiguous && (
+        <p className="rr-warn">Duplicate roadmap ID. Check the source before relying on this path.</p>
+      )}
+      {row.graphDifference && (
+        <p className="rr-warn">
+          The open graph also lists {row.graphDifference.join(', ')}. These links are excluded pending reconciliation.
+        </p>
+      )}
+      {row.dependencySource && (
+        <small>
+          Prerequisites from {row.dependencySource === 'graph' ? data.graph.source : row.dependencySource}
+        </small>
+      )}
       {row.statusNote && <p className="rr-warn">{row.statusNote}</p>}
       {row.alternative && (
         <p className="rr-warn">
@@ -69,7 +83,7 @@ export function Feature({ workspace, data, go, tab, index, selected: row }) {
       {row.source.line && (
         <button onClick={() => setFile('entry')}>
           <FileText />
-          Roadmap entry
+          {row.archived ? 'Archive entry' : 'Roadmap entry'}
         </button>
       )}
       {['design.md', 'plan.md', 'blueprint.md', 'report.md', 'feature.json'].map((name) =>

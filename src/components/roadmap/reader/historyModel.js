@@ -4,7 +4,15 @@ export function day(ts) {
   return [d.getFullYear(), String(d.getMonth() + 1).padStart(2, '0'), String(d.getDate()).padStart(2, '0')].join('-');
 }
 
-const names = { status: 'Status', priority: 'Priority', phase: 'Phase', title: 'Title', depends_on: 'Prerequisites' };
+const names = {
+  link: 'Link',
+  value: 'Recorded value',
+  status: 'Status',
+  priority: 'Priority',
+  phase: 'Phase',
+  title: 'Title',
+  depends_on: 'Prerequisites',
+};
 
 function summarize(change) {
   const { before, after } = change;
@@ -25,16 +33,26 @@ export function timeline(history) {
       source: 'Git · ' + sha.slice(0, 9),
     })),
   );
-  const events = history.events.map((e, i) => ({
-    ...e,
-    key: 'log-' + i,
-    id: e.code,
-    source: 'Feature log',
-    title: e.tool.replaceAll('_', ' '),
-    fields: ['status'],
-    before: e.from ? { status: e.from } : null,
-    after: e.to ? { status: e.to } : null,
-  }));
+  const events = history.events.map((e, i) => {
+    const field =
+      {
+        set_feature_status: 'status',
+        record_completion: 'status',
+        set_feature_priority: 'priority',
+        add_feature_link: 'link',
+        remove_feature_link: 'link',
+      }[e.tool] || 'value';
+    return {
+      ...e,
+      key: 'log-' + i,
+      id: e.code,
+      source: 'Feature log',
+      title: e.tool.replaceAll('_', ' '),
+      fields: [field],
+      before: e.from ? { [field]: e.from } : null,
+      after: e.to ? { [field]: e.to } : null,
+    };
+  });
   return [...commits, ...events].sort((a, b) => Date.parse(b.ts) - Date.parse(a.ts));
 }
 

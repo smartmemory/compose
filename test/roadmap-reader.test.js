@@ -70,6 +70,8 @@ test('039/045/041/050/118 · one scoped read, evidence and dated revisions witho
   assert.deepEqual(snapshot.features[0].depends_on, ['BASE-1']);
   const prefix = '?cut=' + snapshot.cut;
   const report = await (await read('/history' + prefix)).json();
+  assert.equal((await read('/history' + prefix + '&before=HEAD')).status, 400);
+  assert.equal(report.next, null);
   assert.equal(report.events.length, 1);
   assert.equal(report.invalid, 1);
   assert.equal(report.revisions.length, 2);

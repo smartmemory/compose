@@ -40,11 +40,25 @@ export function attachReader(app) {
       if (!entry || entry.root !== root || entry.id !== id) return expired();
       const { snapshot } = entry;
       if (req.path === route + '/history') {
-        entry.history ??= run({ path: snapshot.path, head: snapshot.head }).catch((e) => {
-          entry.history = null;
-          throw e;
-        });
-        return res.json({ ...snapshot.history, revisions: await entry.history });
+        // Only continue from a baseline this cut already returned. Client input never selects a Git ref.
+        const { before } = req.query;
+        entry.pages ??= new Map();
+        entry.cursors ??= new Set();
+        if (before !== undefined && !entry.cursors.has(before)) return res.sendStatus(400);
+        if (!entry.pages.has(before)) {
+          entry.pages.set(
+            before,
+            run({ path: snapshot.path, head: before ?? snapshot.head }).catch((e) => {
+              entry.pages.delete(before);
+              throw e;
+            }),
+          );
+        }
+        const revisions = await entry.pages.get(before);
+        if (before && revisions[0]?.sha !== before) return expired();
+        const next = revisions.length === 10 ? revisions.at(-1).sha : null;
+        if (next) entry.cursors.add(next);
+        return res.json({ ...(before ? {} : snapshot.history), revisions, next });
       }
       const file = documentAt(snapshot, req.query.id, req.query.name);
       if (file?.changed) return expired();

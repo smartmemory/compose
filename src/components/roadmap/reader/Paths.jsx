@@ -88,7 +88,7 @@ export function Paths(ctx) {
       )}
       {!!graph.conflicts.length && (
         <p className="rr-pad rr-warn">
-          Dependency records disagree for {graph.conflicts.join(', ')}. Showing roadmap links only.
+          Conflicting links or duplicate entries for {graph.conflicts.join(', ')}. No reliable path length.
         </p>
       )}
       {graph.cycle && (

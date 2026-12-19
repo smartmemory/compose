@@ -4,7 +4,7 @@
 
 Check all 118 flows across the shared shell and room plans. Record design gaps and live validation separately.
 
-**[Delivery order](wave-audit.md#wave-sequence)** · Check every increment independently. Final sign-off follows the room plans and work recovery. Shell tasks retain their existing COMP-OVERVIEW-2 owner.
+[Backend plan and data migration](backend-plan.md) · **[Delivery order](wave-audit.md#wave-sequence)** · Check every increment independently. Final sign-off follows the room plans and work recovery. Shell tasks retain their existing COMP-OVERVIEW-2 owner.
 
 **Study reference** · `review/index.html` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 

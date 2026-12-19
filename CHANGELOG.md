@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Expanded [roadmap coverage](docs/features/COMP-ROOM-ROADMAP/reader-checks.md#backend-verification) to include suffixed entries, archive evidence, typed and open graph links, and older Git history. Added a [read-only migration audit](docs/features/COMP-ROOM-ACCEPTANCE/backend-plan.md) and source-aware snapshot revisions.
+
 - Roadmap now opens on a [project-wide dependency map](docs/features/COMP-ROOM-ROADMAP/reader-checks.md#dependency-map). Explore connections between groups, drill into the feature network, or select a target to trace its prerequisites. The Program tab retains group status and coverage.
 
 - Added the [read-only roadmap reader](docs/features/COMP-ROOM-ROADMAP/reader-checks.md) to Roadmap → Map. Search a program, read feature evidence, trace dependencies in a graph or rows, and inspect dated changes without a fleet connection. Existing map links and tools remain available.

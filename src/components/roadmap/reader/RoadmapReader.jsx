@@ -36,7 +36,7 @@ const tabs = [
 function Reader({ workspace, data, refresh, classic }) {
   const root = useRef(null);
   const [route, go] = useRoute(workspace, root);
-  const index = useMemo(() => catalog(data.features), [data]);
+  const index = useMemo(() => catalog([...data.features, ...(data.references ?? [])]), [data]);
   const tab = route.tab === 'graph' ? 'graph' : tabs.find(([id]) => id === route.tab)?.[0] || 'network';
   const rows = useMemo(
     () =>
@@ -52,7 +52,27 @@ function Reader({ workspace, data, refresh, classic }) {
   const target = route.target ? index.byId.get(route.target) : route.item ? index.byId.get(route.item) : initial;
   const graph = useMemo(() => target && dependencyPlan(index, target.id), [index, target]);
   const selected = route.item ? index.byId.get(route.item) : tab === 'graph' ? target : rows[0];
-  const report = useRead(workspace, tab === 'history' ? '/history?cut=' + data.cut : null);
+  const [older, setOlder] = useState([]);
+  const [before, setBefore] = useState('');
+  const base = useRead(workspace, tab === 'history' ? '/history?cut=' + data.cut : null);
+  const continuation = useRead(workspace, before ? '/history?cut=' + data.cut + '&before=' + before : null);
+  React.useEffect(() => {
+    if (!before || !continuation.data) return;
+    setOlder((pages) => [...pages, continuation.data]);
+    setBefore('');
+  }, [before, continuation.data]);
+  const report = useMemo(() => {
+    if (!base.data) return base;
+    const pages = [base.data, ...older];
+    const revisions = pages.flatMap((p, i) => (i === pages.length - 1 ? p.revisions : p.revisions.slice(0, -1)));
+    const next = pages.at(-1).next;
+    return {
+      data: { ...base.data, revisions },
+      more: next ? () => setBefore(next) : null,
+      loading: !!before,
+      error: continuation.error,
+    };
+  }, [base, older, before, continuation.error]);
   const ctx = { workspace, data, route, go, index, rows, tab, target, graph, selected, report };
   function navigate(id) {
     if (id === tab) return;
@@ -286,7 +306,7 @@ function Records({ rows, route, go, selected, data }) {
 }
 
 function Coverage({ data, index, go }) {
-  const conflicts = data.features.filter((f) => f.alternative);
+  const conflicts = data.features.filter((f) => f.alternative || f.graphDifference || f.ambiguous);
   const unplaced = data.features.filter((f) => f.placed_by === 'unplaced' || f.parent === 'Unplaced');
   return (
     <aside className="rr-panel rr-pad rr-side">
@@ -306,7 +326,23 @@ function Coverage({ data, index, go }) {
         <p>
           {data.extra.length} feature files outside the roadmap · {data.extra.join(', ') || 'None'}
         </p>
-        <p>{conflicts.length} dependency differences. Paths use roadmap links.</p>
+        <p>
+          {data.references?.length ?? 0} completed prerequisites from {data.archiveCount ?? 0} archives.{' '}
+          {data.archiveUnavailable && 'Archive coverage unavailable.'}
+        </p>
+        {data.graph && (
+          <p>
+            {data.graph.unsupported
+              ? 'Graph format unsupported.'
+              : data.graph.added +
+                ' added graph links · ' +
+                data.graph.unmatched.length +
+                ' outside open scope · ' +
+                data.graph.ignored +
+                ' unreadable rows'}
+          </p>
+        )}
+        <p>{conflicts.length} conflicting or duplicate records. Affected paths have no length estimate.</p>
         {conflicts.map((f) => (
           <button key={f.id} onClick={() => go({ tab: 'graph', target: f.id, item: f.id })}>
             {f.id}

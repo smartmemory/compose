@@ -9,7 +9,14 @@ import './network.css';
 
 export function ProjectMap(ctx) {
   const { data, index, route, go } = ctx;
-  const map = useMemo(() => network(data.blocks, index), [data, index]);
+  const map = useMemo(
+    () =>
+      network(
+        data.references?.length ? [...data.blocks, { id: '@archive', title: 'Archived prerequisites' }] : data.blocks,
+        index,
+      ),
+    [data, index],
+  );
   const group = map.groups.get(route.cluster);
   const groups = !group && route.scale !== 'features';
   const scope = useMemo(() => subgraph(map, group?.id), [map, group]);
@@ -34,7 +41,7 @@ export function ProjectMap(ctx) {
   const matches = results && new Set(results.map((f) => (groups ? f.parent : f.id)));
   const heading = group?.title || (groups ? 'Program dependencies' : 'All feature dependencies');
   const cycles = plot.nodes.filter((n) => n.cycle);
-  const conflicts = scope.nodes.filter((f) => f.alternative);
+  const conflicts = scope.nodes.filter((f) => f.alternative || f.graphDifference || f.ambiguous);
   return (
     <div className="net">
       <div className="rr-line rr-between net-switch">
@@ -49,7 +56,7 @@ export function ProjectMap(ctx) {
           </button>
           <select aria-label="Explore group" value={group?.id || ''} onChange={(e) => drill(e.target.value)}>
             <option value="">Explore a group…</option>
-            {data.blocks.map((b) => (
+            {[...map.groups.values()].map((b) => (
               <option key={b.id} value={b.id}>
                 {b.title}
               </option>
@@ -97,7 +104,9 @@ export function ProjectMap(ctx) {
       )}
       <div className="rr-line net-summary">
         <span>
-          <b>{(scope.linked.size + scope.isolated.length - scope.external).toLocaleString()}</b> features
+          <b>{(scope.linked.size + scope.isolated.length - scope.external).toLocaleString()}</b>{' '}
+          {group?.id === '@archive' ? 'archived prerequisites' : 'features'}
+          {!group && !!data.references?.length && ' including ' + data.references.length + ' archived prerequisites'}
         </span>
         {group && (
           <span>
@@ -117,6 +126,27 @@ export function ProjectMap(ctx) {
         )}
         <span className="rr-warn">{scope.missing.length} unresolved</span>
       </div>
+      {groups && data.graph && (
+        <details className="rr-key">
+          <summary>Link sources and coverage</summary>
+          <p>Roadmap entries and typed feature links take precedence. Completed archive entries end a branch.</p>
+          {data.graph.unsupported ? (
+            <p>Open graph format unavailable.</p>
+          ) : (
+            <>
+              <p>
+                {data.graph.added} links from {data.graph.source}. {data.graph.ignored} unreadable rows.{' '}
+                {data.graph.unmatched.length} pairs outside open scope.
+              </p>
+              {data.graph.unmatched.map(({ from, to }, i) => (
+                <div key={i}>
+                  {from} → {to}
+                </div>
+              ))}
+            </>
+          )}
+        </details>
+      )}
       {selected && !scope.linked.has(selected.id) && (
         <p className="rr-key">
           No mapped link to {selected.id} in this view.{' '}
@@ -166,8 +196,8 @@ export function ProjectMap(ctx) {
       </div>
       {!groups && !!conflicts.length && (
         <details className="rr-panel rr-pad">
-          <summary>{conflicts.length} linked features with different prerequisites on file</summary>
-          <p>The map follows the roadmap. Select a feature to compare its record.</p>
+          <summary>{conflicts.length} linked features with conflicting or duplicate records</summary>
+          <p>Select a feature to inspect its source. Conflicting links do not yield a path estimate.</p>
           {conflicts.map((f) => (
             <button key={f.id} onClick={() => choose(f.id)}>
               {f.id}

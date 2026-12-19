@@ -42,6 +42,15 @@ export function Changes(ctx) {
         {hasLog ? 'Git and feature log entries can overlap. ' : 'Feature log unavailable. '}
         {invalid > 0 && invalid + ' unreadable entries. '}Gaps may include unrecorded edits.
       </p>
+      <div className="rr-line rr-key">
+        Git compares committed roadmap text. Record-only edits appear only when logged.
+        {result.more && (
+          <button disabled={result.loading} onClick={result.more}>
+            {result.loading ? 'Reading older revisions…' : 'Load older revisions'}
+          </button>
+        )}
+        {result.error && <span role="alert">{result.error}</span>}
+      </div>
       {route.compare ? <Compare {...ctx} revisions={revisions} /> : <Timeline {...ctx} history={result.data} />}
     </>
   );
@@ -143,7 +152,7 @@ function Timeline({ history, route, go, index, data }) {
               </button>
             )}
             <details>
-              <summary>Who changed it and why</summary>
+              <summary>Author and recorded context</summary>
               <p>
                 {current.actor || 'Actor unknown'} · {current.source}
               </p>

@@ -254,6 +254,8 @@ Each ID appears once under its finish wave. The source column points to the orig
 
 ## Backend inventory
 
+[Backend build order and one-time migration](backend-plan.md) · [Local 1A implementation evidence](../COMP-ROOM-ROADMAP/reader-checks.md#backend-verification). The original inventory below remains the planning baseline.
+
 One entry per shared contract or changed operation, with its consuming task IDs across all waves. Changed HTTP operations have individual keys. Unchanged related reads can share a key. Related operations can share one requirement. Proposed reads and writes without an existing URI are described by intent so the implementer can extend the current service. Sizes describe integration complexity per entry. Related operations share work. HTTP names are relative to /api/. File suffixes after a comma are additional line numbers. New means added to the main integration contract, including pilot-only work. Changed means extend or verify the stated guarantee before reuse. Existing means wire through without a planned service change. These are estimates, not claims that an upstream implementation lacks every field.
 
 Owner means the proposed system responsible for the guarantee. Compose owns host adapters and its local checkpoints. Stratum owns runtime semantics. Cadence owns scheduling facts. Ops tools own producer evidence. SmartMemory owns retrieval and knowledge-side evidence here. Wiki and Maya integrations are split by that boundary. Tool anchors on the Compose side establish the consumer contract only. Upstream deployment and exact implementation effort are unknown.

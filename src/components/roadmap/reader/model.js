@@ -64,7 +64,9 @@ export function dependencyPlan(index, target) {
     }
   }
   const cycle = ordered.length !== ids.size;
-  const conflicts = [...ids].filter((id) => byId.get(id).alternative);
+  const conflicts = [...ids].filter(
+    (id) => byId.get(id).alternative || byId.get(id).graphDifference || byId.get(id).ambiguous,
+  );
   const steps = cycle || missing.length || conflicts.length ? null : distance.get(target);
   const trace = remaining(byId, target, distance, steps);
   return { ids: cycle ? [...ids] : ordered, missing, cycle, joins, steps, conflicts, ...trace };
