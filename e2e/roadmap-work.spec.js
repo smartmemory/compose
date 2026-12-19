@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-test('work keeps one project-qualified feature through reload and clears it on a project change', async ({
-  page,
-}) => {
+test('work keeps one project-qualified feature through reload and clears it on a project change', async ({ page }) => {
   const escaped = [];
   await page.route(/^https?:\/\/(127\.0\.0\.1|localhost):(4001|4002)\//, (route) => {
     escaped.push(route.request().url());
@@ -38,6 +36,10 @@ test('work keeps one project-qualified feature through reload and clears it on a
   await button('Active plan · 0').click();
   await expect(reader.getByText(/No open items explicitly selected/)).toBeVisible();
   await expect(reader.getByText('engine upgrade')).toHaveCount(0);
+  await button('Explore parallel paths').click();
+  await expect(reader.getByText('No open selections in this scope')).toBeVisible();
+  await expect(reader.locator('.lp-card')).toHaveCount(0);
+  await button('Back to planning').click();
   await button('Backlog · 1').click();
   await page.reload();
   await expect(button('Backlog · 1')).toHaveAttribute('aria-pressed', 'true');
@@ -163,5 +165,47 @@ test('grooming preserves project identity, reasons and review position without w
   await page.goBack();
   await expect(reader.getByLabel('Feature detail')).toContainText('engine:FLOW-1');
   await expect(review.getByLabel('Search backlog')).toHaveValue('engine upgrade');
+  expect(writes).toEqual([]);
+});
+
+test('grooming can plan across projects, follow external inputs and return without writes', async ({ page }) => {
+  const writes = [];
+  page.on('request', (req) => {
+    if (req.method() !== 'GET' && /^\/api\/(roadmap|work-control)\b/.test(new URL(req.url()).pathname))
+      writes.push(req.url());
+  });
+  await page.goto(process.env.FLOW_COCKPIT_URL + '/?view=roadmap-map');
+  const reader = page.locator('.rr');
+  const button = (name) => reader.getByRole('button', { name, exact: true });
+  await button('Grooming').click({ timeout: 30000 });
+  await button('Items').click();
+  const check = (project) => reader.getByLabel('Select ' + project + ':FLOW-1', { exact: true });
+  await check('client').check();
+  await check('workspace').check();
+  await button('Plan selection').click();
+  await expect(reader.getByText('3 remaining steps')).toBeVisible();
+  await expect(reader.getByText('1 outside scope')).toBeVisible();
+  await page.reload();
+  const engine = reader.locator('[data-rm="lane-engine:FLOW-1"]');
+  await expect(engine).toContainText('engine upgrade');
+  await expect(engine).toHaveAttribute('data-outside', 'true');
+  await engine.click();
+  await expect(reader.getByLabel('Selected step')).toContainText('Unlocks');
+  await button('Set as target').click();
+  await expect(reader.getByText('1 remaining step')).toBeVisible();
+  await button('All selected paths').click();
+  await expect(reader.getByText('3 remaining steps')).toBeVisible();
+  await button('Planning board').click();
+  await expect(button('Grooming selection · 2')).toHaveAttribute('aria-pressed', 'true');
+  const board = reader.getByLabel('Parallel planning stages');
+  await expect(board.getByText('Stage 2 · 1')).toBeVisible();
+  await expect(board.getByText('Stage 3 · 1')).toBeVisible();
+  await expect(board.getByText('engine upgrade')).toHaveCount(0);
+  await button('Explore parallel paths').click();
+  await expect(engine).toBeVisible();
+  await button('Back to grooming').click();
+  await expect(check('client')).toBeChecked();
+  await expect(check('workspace')).toBeChecked();
+  await expect(check('engine')).not.toBeChecked();
   expect(writes).toEqual([]);
 });

@@ -93,7 +93,7 @@ Check what you are running with `compose --version`, and diagnose a setup with `
 
 For a roadmap spanning several products, see [Products and projects](docs/features/COMP-ROOM-ROADMAP/model.md#products-and-projects). The optional workspace manifest selects canonical project records for the read-only map. Existing workspaces keep their current source until configured. [Controlled changes](docs/features/COMP-ROOM-ROADMAP/model.md#controlled-changes) require a separate host policy.
 
-Use [Roadmap → Grooming](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#review-the-backlog) to inspect groups and check possible duplicates, priorities, placement, completion evidence and older changes. Select items in a writable project to [preview, approve or undo a bulk edit](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#bulk-editing).
+Use [Roadmap → Grooming](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#review-the-backlog) to inspect groups and check possible duplicates, priorities, placement, completion evidence and older changes. Choose [Plan selection](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#plan-a-selection) to see dependencies, critical paths and parallel starts across projects. Select items in a writable project to [preview, approve or undo a bulk edit](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#bulk-editing).
 
 [Promote ideas into Backlog and select the active plan](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md) before starting delivery.
 

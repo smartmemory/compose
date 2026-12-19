@@ -139,6 +139,9 @@ function Reader({ workspace, data, refresh, classic, entry }) {
     const row = index.byId.get(item);
     if (id === tab && id !== 'network') return;
     if (id === 'lanes') {
+      if (tab === 'grooming' && route.picks) return go(parallelAddress('', '', route.project, 'picked'));
+      if (tab === 'work' && route.mode === 'plan' && ['active', 'backlog', 'picked'].includes(route.selection))
+        return go(parallelAddress('', '', route.project, route.selection));
       const cluster = tab === 'network' ? route.cluster : tab === 'map' || tab === 'list' ? route.group : '';
       return go(parallelAddress(item, cluster, ['work', 'activity', 'portfolio'].includes(tab) ? route.project : ''));
     }

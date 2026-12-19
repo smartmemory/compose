@@ -5,24 +5,59 @@ import { match } from './model.js';
 import { Status } from './Feature.jsx';
 import { parallelAddress } from './navigation.js';
 
-export function PathBrowser({ cluster, data, route, plan, go, aim }) {
+export function PathBrowser({ cluster, data, route, plan, go, aim, path }) {
   return (
     <>
       <div className="rr-line rr-between lp-filters">
         <div className="rr-line">
-          <select aria-label="Path scope" value={cluster} onChange={(e) => go(parallelAddress('', e.target.value))}>
-            <option value="">Whole roadmap</option>
-            {cluster && !data.blocks.some((g) => g.id === cluster) && (
-              <option value={cluster}>Unavailable group · {cluster}</option>
-            )}
-            {data.blocks.map((g) => (
-              <option key={g.id} value={g.id}>
-                {g.title}
-              </option>
-            ))}
-          </select>
-          {route.project && <button onClick={() => go(parallelAddress())}>Project · {route.project} ×</button>}
+          {plan.scoped ? (
+            <>
+              <strong>
+                {route.cohort === 'picked'
+                  ? 'Grooming selection'
+                  : route.cohort === 'active'
+                    ? 'Active plan'
+                    : 'Backlog'}
+              </strong>
+              {route.project && <small>{route.project}</small>}
+              {route.cohort === 'picked' && (
+                <button onClick={() => go({ tab: 'grooming', items: '1', item: '', target: '', cohort: '' })}>
+                  Back to grooming
+                </button>
+              )}
+              <button
+                onClick={() =>
+                  go({ tab: 'work', mode: 'plan', selection: route.cohort, watch: '', target: '', cohort: '' })
+                }
+              >
+                {route.cohort === 'picked' ? 'Planning board' : 'Back to planning'}
+              </button>
+              <button onClick={() => go(parallelAddress())}>Whole roadmap</button>
+            </>
+          ) : (
+            <select aria-label="Path scope" value={cluster} onChange={(e) => go(parallelAddress('', e.target.value))}>
+              <option value="">Whole roadmap</option>
+              {cluster && !data.blocks.some((g) => g.id === cluster) && (
+                <option value={cluster}>Unavailable group · {cluster}</option>
+              )}
+              {data.blocks.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.title}
+                </option>
+              ))}
+            </select>
+          )}
+          {!plan.scoped && route.project && (
+            <button onClick={() => go(parallelAddress())}>Project · {route.project} ×</button>
+          )}
           <small>{plan.total.toLocaleString()} open</small>
+          {plan.scoped && (!plan.total || !!plan.unavailable) && (
+            <small role="status" className="rr-warn">
+              {plan.unavailable
+                ? plan.unavailable + ' no longer open or available in this scope'
+                : 'No open selections in this scope'}
+            </small>
+          )}
         </div>
         <label className="rr-search">
           <Search />
@@ -35,7 +70,32 @@ export function PathBrowser({ cluster, data, route, plan, go, aim }) {
           />
         </label>
       </div>
+      {plan.scoped && (
+        <small>Selected work by stage. The execution order below also includes outside prerequisites.</small>
+      )}
       <Stages {...{ plan, go, route, aim }} />
+      {plan.scoped && !path.blocked && path.columns.length > 0 && (
+        <div>
+          <div className="rr-line">
+            <button
+              aria-expanded={route.stage === 'starts'}
+              onClick={() => go({ stage: route.stage === 'starts' ? '' : 'starts', find: '' })}
+            >
+              {path.columns[0].length > 1 ? 'Parallel starts' : 'First step'} · {path.columns[0].length}
+            </button>
+            <small>No open prerequisites · Check capacity and approval before starting.</small>
+          </div>
+          {route.stage === 'starts' && (
+            <StageList
+              title="First stage"
+              results={path.columns[0]}
+              aim={aim}
+              plan={plan}
+              close={() => go({ stage: '' })}
+            />
+          )}
+        </div>
+      )}
     </>
   );
 }
@@ -56,6 +116,7 @@ function Stages({ plan, route, go, aim }) {
         {groups.map((g) => (
           <button
             key={g.key}
+            aria-label={g.label + ' ' + g.items.length.toLocaleString() + (g.items.length === 1 ? ' item' : ' items')}
             disabled={!g.items.length}
             aria-pressed={active === g}
             data-kind={g.key}
@@ -79,7 +140,7 @@ function Stages({ plan, route, go, aim }) {
   );
 }
 
-function StageList({ title, results, aim, close }) {
+function StageList({ title, results, aim, close, plan }) {
   const [limit, set] = useState(20);
   return (
     <section className="rr-panel lp-list">
@@ -91,7 +152,7 @@ function StageList({ title, results, aim, close }) {
       </div>
       {results.slice(0, limit).map((row) => (
         <button key={row.id} onClick={() => aim(row.id)}>
-          <b>{row.id}</b> {row.title}
+          <b>{row.id}</b> {row.title} {plan && !plan.inside(row) && <small>Outside selection</small>}
         </button>
       ))}
       {results.length > limit && <button onClick={() => set(limit + 40)}>Show more</button>}

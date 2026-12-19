@@ -13,6 +13,8 @@ const keys = [
   'stage',
   'mode',
   'selection',
+  'picks',
+  'cohort',
   'project',
   'watch',
   'cluster',

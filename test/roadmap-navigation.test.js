@@ -7,6 +7,7 @@ import {
   readSelection,
   changeSelection,
   parallelAddress,
+  pickedIds,
   focusAddress,
 } from '../src/components/roadmap/reader/navigation.js';
 
@@ -64,4 +65,11 @@ test('switching room carries watch-only and history-only links into the roadmap'
     assert.equal(params.has('rm_tab'), false);
     assert.equal(params.has('rm_find'), false);
   }
+});
+
+test('a grooming link keeps exact identities and rejects truncated or oversized drafts', () => {
+  assert.deepEqual(pickedIds('["client:FLOW-1","engine:FLOW-1"]'), new Set(['client:FLOW-1','engine:FLOW-1']));
+  for (const value of ['[', '{}', '["one",null]', JSON.stringify(Array(101).fill('item'))])
+    assert.equal(pickedIds(value).size, 0);
+  assert.equal(parallelAddress().cohort, '');
 });

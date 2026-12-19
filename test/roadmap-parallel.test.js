@@ -67,10 +67,7 @@ test('cycles, unavailable and disputed branches never yield a misleading critica
   assert.equal(traceLanes(plan, 'waiting').blocked, true);
   assert.equal(plan.blocked.length, 2);
   assert.equal(plan.check.length, 5);
-  assert.equal(
-    plan.total,
-    plan.stages.flatMap((s) => s.items).length + plan.blocked.length + plan.check.length,
-  );
+  assert.equal(plan.total, plan.stages.flatMap((s) => s.items).length + plan.blocked.length + plan.check.length);
 });
 test('longest paths include every tied target without enumerating combinations', () => {
   const rows = [];
@@ -82,4 +79,46 @@ test('longest paths include every tied target without enumerating combinations',
   assert.equal(all.critical.size, 800);
   assert.equal(all.columns.length, 400);
   assert.equal(all.edges.length, 399 * 4);
+});
+
+test('picked work includes shorter chains, independent items and shared prerequisites only once', () => {
+  const picks = new Set(['ship', 'a', 'after', 'waiting', 'needs', 'shipped', 'gone']);
+  const plan = parallelPlan(index, '', 'app', '', picks);
+  const path = traceLanes(plan);
+  assert.equal(plan.total, 5);
+  assert.equal(plan.unavailable, 2);
+  assert.deepEqual(
+    plan.blocked.map((r) => r.id),
+    ['waiting'],
+  );
+  assert.deepEqual(
+    plan.check.map((r) => r.id),
+    ['needs'],
+  );
+  assert.deepEqual(
+    path.columns.map((c) => c.map((r) => r.id)),
+    [['foundation', 'after', 'c'], ['a', 'b'], ['ship']],
+  );
+  assert.deepEqual(path.critical, new Set(['foundation', 'a', 'b', 'ship']));
+  assert.equal(path.outside, 3);
+  assert.equal(traceLanes(plan, 'waiting').blocked, true);
+  assert.equal(traceLanes(plan, 'needs').columns.length, 0);
+  assert.equal(traceLanes(parallelPlan(index, '', '', '', new Set())).columns.length, 0);
+});
+
+test('commitment filters preserve external dependencies and independent one-step plans', () => {
+  const idx = catalog([item('one'), item('two'), item('ship', ['two'], { commitment: 'active' })]);
+  const active = traceLanes(parallelPlan(idx, '', '', '', 'active'));
+  assert.equal(active.outside, 1);
+  assert.deepEqual(
+    active.columns.flat().map((r) => r.id),
+    ['two', 'ship'],
+  );
+  const backlog = traceLanes(parallelPlan(idx, '', '', '', 'backlog'));
+  assert.deepEqual(
+    backlog.columns.flat().map((r) => r.id),
+    ['one', 'two'],
+  );
+  assert.equal(backlog.tied, true);
+  assert.equal(backlog.outside, 0);
 });

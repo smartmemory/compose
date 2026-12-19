@@ -4,7 +4,8 @@ import { Coverage, Scope, Attempts, Unverified } from './Activity.jsx';
 import { projectSummary } from './observations.js';
 import { useHandoffs } from '../../../overview/useHandoffs.js';
 import { label, stamp, match } from './model.js';
-import { parallelAddress } from './navigation.js';
+import { matchesScope } from './parallel.js';
+import { parallelAddress, pickedIds } from './navigation.js';
 import { ordering } from './schedule.js';
 import { Scenario, Intake, ReviewRequest } from './ChangesForm.jsx';
 import './work-views.css';
@@ -229,14 +230,20 @@ function Planning(ctx) {
   const all = [...plan.layers.flatMap(([, rows]) => rows), ...plan.blocked, ...plan.check];
   const active = all.filter((f) => f.commitment === 'active').length;
   const selection = route.selection || 'all';
-  const groups = [
-    ...plan.layers.map(([n, items]) => ['Stage ' + n, items]),
-    ['Blocked path', plan.blocked],
-    ['Needs review', plan.check],
-  ].map(([title, rows]) => [
-    title,
-    rows.filter((f) => selection === 'all' || (f.commitment ?? 'backlog') === selection),
-  ]);
+  const picked = pickedIds(route.picks);
+  const scope = selection === 'picked' ? picked : selection;
+  const filter = (rows) => rows.filter((f) => matchesScope(f, scope));
+  const stages = plan.layers.map(([n, items]) => ['Stage ' + n, filter(items)]).filter(([, items]) => items.length);
+  const blocked = filter(plan.blocked);
+  const check = filter(plan.check);
+  const groups = [...stages, ['Blocked path', blocked], ['Needs review', check]];
+  const pickedCount = all.filter((f) => picked.has(f.id)).length;
+  const explore = () =>
+    go(
+      selection === 'all'
+        ? parallelAddress(row?.id, '', route.project)
+        : parallelAddress('', '', route.project, selection),
+    );
   return (
     <>
       {row && <Scenario key={row.id} {...{ row, data, index, go, refresh }} />}
@@ -244,18 +251,25 @@ function Planning(ctx) {
         <p className="rr-line" aria-label="Delivery process">
           <a href="?view=ideabox">Ideabox</a> → Backlog → Planned → Build → Review → Landed → Verify and learn
         </p>
-        <button onClick={() => go(parallelAddress(row?.id, '', route.project))}>
+        <button onClick={explore}>
           <GitBranch />
           Explore parallel paths
         </button>
-        <button onClick={() => go({tab:'grooming', bucket:'', check:'', query:'', items:'', offset:''})}>
-          Review backlog
-        </button>
+        {selection === 'picked' ? (
+          <button onClick={() => go({ tab: 'grooming', items: '1', item: '' })}>Back to grooming</button>
+        ) : (
+          <button
+            onClick={() => go({ tab: 'grooming', bucket: '', check: '', query: '', items: '', offset: '', picks: '' })}
+          >
+            Review backlog
+          </button>
+        )}
         <nav className="rr-line" aria-label="Delivery commitment">
           {[
             ['all', 'All open', plan.total],
             ['active', 'Active plan', active],
             ['backlog', 'Backlog', plan.total - active],
+            ...(picked.size || selection === 'picked' ? [['picked', 'Grooming selection', pickedCount]] : []),
           ].map(([id, title, count]) => (
             <button key={id} aria-pressed={selection === id} onClick={() => go({ selection: id })}>
               {title} · {count.toLocaleString()}
@@ -276,6 +290,8 @@ function Planning(ctx) {
             </>
           ) : selection === 'active' ? (
             'Active plan'
+          ) : selection === 'picked' ? (
+            'Grooming selection'
           ) : (
             'Backlog'
           )}
@@ -286,8 +302,11 @@ function Planning(ctx) {
         </small>
         <div className="rr-line">
           <small>
-            All open · {plan.layers.length} {plan.layers.length === 1 ? 'stage' : 'stages'} · {plan.blocked.length} on
-            blocked paths · {plan.check.length} need review
+            {stages.length} {stages.length === 1 ? 'stage' : 'stages'} represented · {blocked.length} on blocked paths ·{' '}
+            {check.length} need review
+            {selection === 'picked' && pickedCount < picked.size && (
+              <span className="rr-warn"> · {picked.size - pickedCount} no longer open or available in this scope</span>
+            )}
           </small>
         </div>
         <div className="rw-board" tabIndex={0} aria-label="Parallel planning stages">

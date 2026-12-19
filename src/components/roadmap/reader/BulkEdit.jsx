@@ -1,7 +1,8 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
-import { ArrowRight, Pencil, Undo2 } from 'lucide-react';
+import { ArrowRight, GitBranch, Pencil, Undo2 } from 'lucide-react';
 import { post, useCommand } from './useRoadmapCommand.js';
 import { label } from './model.js';
+import { parallelAddress, pickedIds } from './navigation.js';
 import './bulk.css';
 
 const names = { priority: 'Priority', class: 'Work class', commitment: 'Plan', status: 'Status', parent: 'Parent' };
@@ -290,33 +291,28 @@ export function UndoBatch({ data, history, route, refresh }) {
   );
 }
 
-export function BulkSelection({ entries, page, data, refresh, children }) {
-  const [rows, setRows] = useState([]);
+export function BulkSelection({ entries, page, data, refresh, route, go, children }) {
   const [open, setOpen] = useState(false);
-  const ids = new Set(rows.map((r) => r.id));
+  const ids = pickedIds(route.picks);
+  const rows = entries.map((e) => e.row).filter((r) => ids.has(r.id));
+  const setRows = (next) => go({ picks: next.length ? JSON.stringify(next.map((r) => r.id)) : '' }, true);
   const writable = (r) => data.writableProjects?.includes(r.project) && !!r.code;
-  const project = rows[0]?.project ?? page.find(({ row }) => writable(row))?.row.project;
-  const candidates = page.map((e) => e.row).filter((r) => r.project === project && writable(r));
+  const project = rows[0]?.project;
+  const sameProject = rows.every((r) => r.project === project);
+  const editable = rows.length > 0 && sameProject && rows.every(writable);
+  const candidates = page.map((e) => e.row);
   const available = candidates.filter((r) => !ids.has(r.id));
-  const checkbox = (row) =>
-    writable(row) && (
-      <label className="bulk-box">
-        <input
-          type="checkbox"
-          aria-label={'Select ' + row.id}
-          checked={ids.has(row.id)}
-          disabled={!!rows.length && (row.project !== project || (rows.length >= 100 && !ids.has(row.id)))}
-          onChange={() => setRows(ids.has(row.id) ? rows.filter((r) => r.id !== row.id) : [...rows, row])}
-        />
-      </label>
-    );
-  if (!entries.some(({ row }) => writable(row)))
-    return (
-      <>
-        <small className="bulk-read">Read only · No writable items in this view.</small>
-        {children(() => null)}
-      </>
-    );
+  const checkbox = (row) => (
+    <label className="bulk-box">
+      <input
+        type="checkbox"
+        aria-label={'Select ' + row.id}
+        checked={ids.has(row.id)}
+        disabled={rows.length >= 100 && !ids.has(row.id)}
+        onChange={() => setRows(ids.has(row.id) ? rows.filter((r) => r.id !== row.id) : [...rows, row])}
+      />
+    </label>
+  );
   return (
     <>
       <div className="rr-line rr-between bulk-bar">
@@ -324,30 +320,41 @@ export function BulkSelection({ entries, page, data, refresh, children }) {
           <button
             disabled={!candidates.length || rows.length + available.length > 100}
             onClick={() =>
-              setRows(
-                available.length ? [...rows, ...available] : rows.filter((r) => !candidates.some((c) => c.id === r.id)),
-              )
+              setRows(available.length ? [...rows, ...available] : rows.filter((r) => !candidates.includes(r)))
             }
           >
             {available.length ? 'Select page' : 'Clear page'}
-            {page.some((e) => e.row.project !== project) && project ? ' · ' + project : ''}
           </button>
           {rows.length > 0 && (
             <>
               <small>
-                {rows.length} of 100 selected · {project}
+                {rows.length} of 100 selected · {sameProject ? project : 'Multiple projects'}
               </small>
               <button onClick={() => setRows([])}>Clear</button>
             </>
           )}
         </div>
-        <button className="rr-primary" disabled={!rows.length} onClick={() => setOpen(true)}>
-          <Pencil />
-          Bulk edit
-        </button>
+        <div className="rr-line">
+          {rows.length > 0 && !editable && <small>{sameProject ? 'Read only' : 'Edit one project at a time'}</small>}
+          <button
+            className="rr-primary"
+            data-rm="plan-selection"
+            disabled={!rows.length}
+            onClick={() =>
+              go({ ...parallelAddress('', '', route.project, 'picked'), picks: JSON.stringify(rows.map((r) => r.id)) })
+            }
+          >
+            <GitBranch /> Plan selection
+          </button>
+          {entries.some(({ row }) => writable(row)) && (
+            <button disabled={!editable} onClick={() => setOpen(true)}>
+              <Pencil /> Bulk edit
+            </button>
+          )}
+        </div>
       </div>
       {children(checkbox)}
-      {open && <Editor {...{ data, rows, refresh }} close={() => setOpen(false)} />}
+      {open && editable && <Editor {...{ data, rows, refresh }} close={() => setOpen(false)} />}
     </>
   );
 }

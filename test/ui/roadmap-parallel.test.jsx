@@ -29,9 +29,7 @@ const data = {
 };
 function View() {
   const [route, set] = useState(parallelAddress('', 'one'));
-  return (
-    <ParallelPaths {...{ index, data, route }} go={(changes) => set((old) => ({ ...old, ...changes }))} />
-  );
+  return <ParallelPaths {...{ index, data, route }} go={(changes) => set((old) => ({ ...old, ...changes }))} />;
 }
 afterEach(cleanup);
 const button = (name) => screen.getByRole('button', { name });
@@ -62,4 +60,37 @@ it('lets a user investigate blocked and unknown records without presenting eithe
   fireEvent.click(button(/held Build held/));
   expect(screen.getByText('Blocked path')).toBeTruthy();
   expect(within(screen.getByLabelText('Selected step')).getByText('Blocked')).toBeTruthy();
+});
+
+it('shows independent starts including outside inputs but excludes blocked and uncertain picks', () => {
+  const route = {
+    ...parallelAddress('', '', '', 'picked'),
+    picks: JSON.stringify(['a', 'short', 'held', 'missing', 'gone']),
+  };
+  function Draft() {
+    const [view, set] = useState(route);
+    return <ParallelPaths {...{ index, data }} route={view} go={(changes) => set((old) => ({ ...old, ...changes }))} />;
+  }
+  render(<Draft />);
+  expect(screen.getByText('1 no longer open or available in this scope')).toBeTruthy();
+  expect(button(/Blocked 1/)).toBeTruthy();
+  expect(button(/Needs review 1/)).toBeTruthy();
+  fireEvent.click(button('Parallel starts · 2'));
+  expect(button('base Build base Outside selection')).toBeTruthy();
+  expect(button('short Build short')).toBeTruthy();
+  fireEvent.click(button('Close'));
+  fireEvent.click(button('Critical only'));
+  expect(screen.queryByRole('button', { name: /short ·/ })).toBeNull();
+  expect(button(/base · Build base/)).toBeTruthy();
+});
+
+it('keeps a full backlog navigable without rendering every card or dropping later rows', () => {
+  const items = Array.from({ length: 270 }, (_, n) => row('repo:' + String(n).padStart(3, '0')));
+  const route = parallelAddress('', '', '', 'backlog');
+  render(<ParallelPaths data={data} index={catalog(items)} route={route} />);
+  expect(button('Parallel starts · 270')).toBeTruthy();
+  expect(screen.getByText(/Large path shown as rows/)).toBeTruthy();
+  expect(screen.queryByRole('button', { name: /repo:040/ })).toBeNull();
+  fireEvent.click(button('Show more in stage 1'));
+  expect(button(/repo:040/)).toBeTruthy();
 });

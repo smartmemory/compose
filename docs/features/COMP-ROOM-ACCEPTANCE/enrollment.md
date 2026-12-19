@@ -18,6 +18,17 @@ Bar length compares group totals. Amber shows the flagged portion or, with a fil
 
 Select an item to see why it was flagged, trace its dependencies or open **Plan work**. Back returns to the filtered view. Reviewing flags leaves the backlog unchanged.
 
+## Plan a selection
+
+Open **Grooming → Items** or a group. Check up to 100 items across pages and choose **Plan selection**. You can include multiple projects and read-only items. The address keeps the selected IDs and filters. Reload uses the current roadmap, so a completed or unavailable selection can drop out of the open count.
+
+- **Planning board** groups selected items by stage. A jump from stage 1 to stage 4 means the intermediate steps are outside the selection. Choose **Explore parallel paths** to see those inputs. The same action respects **Active plan** and **Backlog**.
+- **Parallel starts** lists the first steps with no unfinished prerequisites, including inputs from other projects. A single starting point appears as **First step**. Check capacity, approvals and other execution constraints before starting work.
+- **Execution order** includes the unblocked branches and their prerequisites. A dashed card falls outside the selection. Arrows point to prerequisites. **Critical only** highlights every longest chain by unfinished steps. Duration and available seats are separate questions.
+- Open **Blocked** or **Needs review** to investigate excluded work. Select a card for its direct prerequisites and what it unlocks. **Set as target** isolates that item's paths. **All selected paths** restores the wider view.
+
+Planning leaves the roadmap unchanged. Use **Back to grooming** to revise your selection. To commit it, use **Bulk edit** in one writable project and preview the move to **Active plan** before approval.
+
 ## Bulk editing
 
 1. Open **Bulk edit** or a group in **Grooming**. Select individual rows or use **Select page**. You can select up to 100 items across pages of the same writable project. Changing a filter or switching groups clears the selection.

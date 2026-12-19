@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added **Plan selection** in Roadmap Grooming. See the selected items on the Planning board, follow their unfinished dependencies across projects, compare all longest paths and inspect work that can start in parallel. Active plan and Backlog retain their scope in Parallel paths.
+
 - Added bulk editing in **Roadmap → Grooming**. Review individual changes before approval, keep the whole batch in one receipt, and preview an undo from Grooming. A conflicting record blocks the batch.
 
 - Added **Roadmap → Grooming** to review the backlog by group or item. Compare group sizes, search, filter review flags and follow a record into Planning. Reviewing an item leaves the roadmap unchanged.

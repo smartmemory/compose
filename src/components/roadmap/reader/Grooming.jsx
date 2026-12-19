@@ -28,7 +28,7 @@ const notes = {
   status: 'Open items with a landed ID at import or a status note. Verify the outcome.',
   age: 'The most recent change found in the loaded history is at least ' + ageDays + ' days old.',
 };
-const reset = { bucket: '', items: '', check: '', query: '', offset: '', item: '' };
+const reset = { picks: '', bucket: '', items: '', check: '', query: '', offset: '', item: '' };
 const number = (n) => n.toLocaleString('en-US');
 const pageSize = 25;
 
@@ -46,7 +46,8 @@ export function Grooming(ctx) {
   const selected = index.byId.get(route.item);
   const current = selected && all.entries.find((e) => e.row.id === route.item);
   const bucket = data.blocks.find((b) => b.id === route.bucket);
-  const change = (params, replace = false) => go({ item: '', offset: '', ...params }, replace);
+  const change = (params, replace = false) =>
+    go({ item: '', offset: '', ...(!('offset' in params) && { picks: '' }), ...params }, replace);
   const list = route.items === '1' || !!route.bucket;
   const show = (id) => inspect(go, id);
   const ageWaiting = check === 'age' && !history.data;
@@ -89,7 +90,16 @@ export function Grooming(ctx) {
             <button onClick={() => change({ items: '1' })}>Bulk edit</button>
           )}
           <UndoBatch {...{ data, route, refresh }} history={history.data} />
-          <button onClick={() => go({ tab: 'work', mode: 'plan', selection: 'backlog', watch: current?.row.id || '' })}>
+          <button
+            onClick={() =>
+              go({
+                tab: 'work',
+                mode: 'plan',
+                selection: route.picks ? 'picked' : 'backlog',
+                watch: route.picks ? '' : current?.row.id || '',
+              })
+            }
+          >
             Planning <ArrowRight />
           </button>
         </div>
@@ -156,7 +166,7 @@ export function Grooming(ctx) {
           ) : list ? (
             <Items
               key={JSON.stringify([route.project, route.bucket, route.check, route.query])}
-              {...{ route, entries, change, show, data, refresh }}
+              {...{ route, entries, change, show, data, refresh, go }}
             />
           ) : (
             <Groups
@@ -235,7 +245,7 @@ function Groups({ groups, open, filtered }) {
   );
 }
 
-function Items({ entries, route, show, change, data, refresh }) {
+function Items({ entries, route, show, change, data, refresh, go }) {
   const start = Math.min(
     Math.max(0, parseInt(route.offset, 10) || 0),
     Math.floor((entries.length - 1) / pageSize) * pageSize,
@@ -256,7 +266,7 @@ function Items({ entries, route, show, change, data, refresh }) {
           </button>
         </div>
       </div>
-      <BulkSelection {...{ entries, data, refresh }} page={entries.slice(start, end)}>
+      <BulkSelection {...{ entries, data, refresh, route, go }} page={entries.slice(start, end)}>
         {(checkbox) =>
           entries.slice(start, end).map(({ row, flags, changed, group }) => (
             <div className="bulk-row" key={row.id}>

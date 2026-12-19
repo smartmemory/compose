@@ -65,7 +65,20 @@ export const focusAddress = (row, lens = 'direct') => ({
   dest: '',
 });
 
-export const parallelAddress = (id = '', cluster = '', project = '') => ({
+// Only exact, project-qualified IDs from the current snapshot are eligible.
+// A malformed or oversized deep link must never widen the plan.
+export function pickedIds(value) {
+  try {
+    const ids = JSON.parse(value || '[]');
+    if (Array.isArray(ids) && ids.length <= 100 && ids.every((id) => typeof id === 'string' && id)) return new Set(ids);
+  } catch {
+    // A truncated URL is an empty selection.
+  }
+  return new Set();
+}
+
+export const parallelAddress = (id = '', cluster = '', project = '', cohort = '') => ({
+  cohort,
   tab: 'lanes',
   target: id,
   item: id,
