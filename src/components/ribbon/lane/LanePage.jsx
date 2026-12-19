@@ -1,3 +1,4 @@
+import ExpandVisual from '../../ExpandVisual.jsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import { ChainGraph, DataClientProvider, NavProvider } from '@cadence/ui';
 import '@cadence/ui/styles.css';
@@ -101,8 +102,9 @@ export default function LanePage({ lane, from, to, now, onBack, client }) {
   const landed = rows.filter((r) => r.landedAt || r.deployedAt);
   useEffect(() => { document.querySelector('[data-testid="lane-page-back"]')?.focus(); }, []);
   return (
-    <div className="absolute inset-0 z-20 bg-background overflow-y-auto p-3" data-testid="lane-page">
+    <div className="absolute inset-0 z-20 bg-background overflow-y-auto p-3" data-visual="panel" data-testid="lane-page">
       <nav aria-label="breadcrumb" className="text-[12px] text-muted-foreground mb-2">
+        <ExpandVisual name="Lane" />
         <button type="button" data-testid="lane-page-back" onClick={onBack} className="hover:underline focus-visible:underline outline-none">Day</button>
         <span> › {lane.lane} lane</span>
       </nav>

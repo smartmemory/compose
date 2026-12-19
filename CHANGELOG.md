@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Expand graphs, charts, boards and embedded tools in place. Escape restores the view and keyboard focus. Expanded trend charts include dated readings.
+
 - Show explicitly configured lanes in an enrolled single-project workspace, including Flow and Skyline. Preserve explicit host roots and unassigned lanes.
 
 - Included the enrollment CLI, registered work-control in command help, and isolated roadmap history tests from parent Git settings.

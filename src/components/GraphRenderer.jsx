@@ -1,3 +1,4 @@
+import ExpandVisual from './ExpandVisual.jsx';
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import cytoscape from 'cytoscape';
 import cytoscapeDagre from 'cytoscape-dagre';
@@ -597,7 +598,7 @@ export default function GraphRenderer({
 
   // --- Graph view ---
   return (
-    <div className="w-full h-full relative" style={{ background: 'hsl(var(--background))' }}>
+    <div data-visual="panel" className="w-full h-full relative" style={{ background: 'hsl(var(--background))' }}>
       {/* Header */}
       {(title || subtitle) && (
         <div
@@ -614,6 +615,7 @@ export default function GraphRenderer({
 
       {/* Controls toolbar */}
       <div className="absolute top-2 right-3 z-[2] flex items-center" style={{ gap: '4px' }}>
+        <ExpandVisual name="Graph" />
         <select
           value={layoutKey}
           onChange={(e) => setLayoutKey(e.target.value)}

@@ -1,3 +1,4 @@
+import ExpandVisual from '../ExpandVisual.jsx';
 /**
  * EventTimeline.jsx — Chronological timeline of feature lifecycle events.
  * Hydrates from session history + gates, live-updates via store.
@@ -101,9 +102,10 @@ export default function EventTimeline({ featureCode, itemId, onSelectItem }) {
   }
 
   return (
-    <div className="flex flex-col h-full">
+    <div data-visual="panel" className="flex flex-col h-full">
       {/* Filter chips */}
       <div className="flex flex-wrap gap-1 px-2 py-2 border-b border-border">
+        <ExpandVisual name="Event timeline" />
         {CATEGORIES.map(cat => (
           <button
             key={cat}

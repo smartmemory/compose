@@ -1,3 +1,4 @@
+import ExpandVisual from '../ExpandVisual.jsx';
 import { itemTrack } from '../../lib/itemTrack.js';
 import { itemFeatureCode } from '../cockpit/focusedFeature.js';
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
@@ -1119,7 +1120,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
   // ─── Render ─────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex-1 flex flex-col min-h-0" style={{ background: '#0f172a' }}>
+    <div data-visual="panel" className="flex-1 flex flex-col min-h-0" style={{ background: '#0f172a' }}>
       {/* Toolbar */}
       <div className="shrink-0" style={{ background: '#1e293b', borderBottom: '1px solid #334155' }}>
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-1.5">
@@ -1136,6 +1137,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
             </span>
           </div>
           <div className="flex flex-wrap items-center gap-1">
+            <ExpandVisual name="Dependency graph" />
             <GroupsPopover items={items} hiddenGroups={hiddenGroups} onToggleGroup={onToggleGroup} />
             <FilterBtn active={grouped} onClick={() => setGrouped(!grouped)}>Group</FilterBtn>
             <FilterBtn active={showAgentTopology} onClick={() => setShowAgentTopology(v => !v)} title="Show/hide agent topology">Agents</FilterBtn>

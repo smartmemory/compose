@@ -1,3 +1,4 @@
+import ExpandVisual from '../components/ExpandVisual.jsx';
 // Focus one recorded dependency graph. The list keeps every prerequisite readable on small screens.
 import React, { useState } from 'react';
 import {
@@ -58,9 +59,10 @@ export function PathView({ data, compact = false, focus, choose, open, go, plan,
     );
   const graph = layout(effort, data.edges);
   return (
-    <section className="paths">
+    <section data-visual="panel" className="paths">
       <div className="sectionHead">
         <h2>{compact ? 'Dependency path' : 'Recorded dependencies'}</h2>
+        <ExpandVisual name="Dependency path" />
         <select
           aria-label="Select effort for dependency path"
           value={effort.id}

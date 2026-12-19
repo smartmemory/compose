@@ -31,7 +31,7 @@ export function trendOf(history, key) {
 }
 
 /** Spark line over every recorded day, oldest left; `testId` carries `data-points` (recorded days with a value). */
-export function Sparkline({ points, color, testId, title }) {
+export function Sparkline({ points, color, testId, title, unit = '' }) {
   const known = points.filter((p) => p.value !== null);
   const vals = known.map((p) => p.value);
   const lo = Math.min(...vals);
@@ -55,6 +55,7 @@ export function Sparkline({ points, color, testId, title }) {
             <polyline key={i} points={s.join(' ')} fill="none" stroke={color} strokeWidth="1.5" vectorEffect="non-scaling-stroke" strokeLinejoin="round" />
           ))}
         </svg>
+        <TrendValues {...{points,x,y,unit}} />
         <span className="absolute h-[5px] w-[5px] rounded-full" aria-hidden="true"
           style={{ left: `calc(${x(lastIdx)}% - 2.5px)`, top: `calc(${y(points[lastIdx].value)}% - 2.5px)`, background: color }} />
       </>) : null}
@@ -75,4 +76,30 @@ export function Delta({ delta, better, testId, unit = '' }) {
       {arrow} {Math.abs(value)} <span className="text-muted-foreground">{days}d</span>
     </span>
   );
+}
+
+// Keep every sample on the line. Thin only printed labels as the viewport shrinks.
+function TrendValues({points,x,y,unit}) {
+  const ref = React.useRef(null);
+  const [width,setWidth] = React.useState(0);
+  React.useEffect(()=>{
+    if (typeof ResizeObserver==='undefined') return;
+    const observer=new ResizeObserver(([entry])=>setWidth(entry.contentRect.width));
+    observer.observe(ref.current);
+    return ()=>observer.disconnect();
+  },[]);
+  const n = points.length;
+  const count = Math.min(n, Math.max(2, Math.floor(width / 72) + 1));
+  const ticks = new Set(Array.from({length:count},(_,i)=>Math.round(i*(n-1)/Math.max(count-1,1))));
+  return <div ref={ref} className="trend-readings">
+    {width>0 && points.map(({date,value},i)=>{
+      const text = value===null?'Gap':value+unit;
+      return <React.Fragment key={i}>
+        <span style={{left:x(i)+'%',top:value===null?'50%':y(value)+'%'}} title={date+' · '+text} data-gap={value===null || undefined}>
+          {ticks.has(i) && <span className="trend-value">{text}</span>}
+        </span>
+        {ticks.has(i) && <time style={{left:x(i)+'%'}} dateTime={date} title={date}>{date?.slice(5)}</time>}
+      </React.Fragment>;
+    })}
+  </div>;
 }

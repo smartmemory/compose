@@ -1,3 +1,4 @@
+import ExpandVisual from '../ExpandVisual.jsx';
 import { useCallback, useMemo, useState } from 'react';
 import { DataClientProvider, NavProvider, RunsList, RunDetail, GatesInbox } from '@smartmemory/stratum-ui';
 import '@smartmemory/stratum-ui/styles.css';
@@ -68,8 +69,9 @@ function StratumRoom({ client, host }) {
   return (
     <DataClientProvider client={dataClient} host={scoped.host}>
       <NavProvider nav={nav}>
-        <div className="h-full flex flex-col min-h-0" data-testid="stratum-view">
-          <PaneSwitcher panes={PANES} active={tab} onChange={openPane} label="Stratum panes" trailing={tab === 'runs' && !run.id ? scoped.chip : null} />
+        <div className="h-full flex flex-col min-h-0" data-visual="panel" data-testid="stratum-view">
+          <PaneSwitcher panes={PANES} active={tab} onChange={openPane} label="Stratum panes" trailing={<>{tab === 'runs' && !run.id ? scoped.chip : null}<ExpandVisual name="Stratum" />
+          </>} />
           <div className="flex-1 min-h-0 overflow-auto">
             {!run.id && tab === 'runs' && (
               <RunsList

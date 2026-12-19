@@ -1,3 +1,4 @@
+import ExpandVisual from '../ExpandVisual.jsx';
 import React from 'react';
 import { cn } from '@/lib/utils.js';
 import { CheckCircle2, Circle, ArrowRight } from 'lucide-react';
@@ -28,7 +29,8 @@ export default function PhaseTimeline({ currentPhase, compact = false }) {
     );
   }
   return (
-    <div className="space-y-1.5">
+    <div data-visual="panel" className="space-y-1.5">
+      <ExpandVisual name="Lifecycle" />
       {PHASES.map((phase, idx) => {
         const done = currentIdx > idx;
         const active = currentIdx === idx;

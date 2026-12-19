@@ -1,3 +1,4 @@
+import ExpandVisual from '../ExpandVisual.jsx';
 /**
  * IdeaboxAnalytics — collapsible analytics section in the IdeaboxView header (Item 189).
  *
@@ -98,9 +99,10 @@ export default function IdeaboxAnalytics({ ideas, killed }) {
       </button>
 
       {open && (
-        <div className="mt-2 space-y-3 border border-border/30 rounded-lg p-3 bg-muted/10">
+        <div data-visual="panel" className="mt-2 space-y-3 border border-border/30 rounded-lg p-3 bg-muted/10">
 
           {/* Status funnel */}
+          <ExpandVisual name="Idea analytics" />
           <div>
             <p className="text-[9px] uppercase tracking-wider text-muted-foreground mb-1.5 font-semibold">
               Status Funnel

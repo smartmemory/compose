@@ -12,13 +12,17 @@ function useZoom(plot, groups, selected) {
   useLayoutEffect(() => {
     const el = box.current;
     function measure() {
-      const maxHeight = window.innerHeight * 0.64 - 3;
+      const maxHeight = window.innerHeight * (el.closest('[data-expanded-visual]') ? 0.78 : 0.64) - 3;
       setFit(Math.min(1.15, (el.clientWidth - 2) / plot.width, maxHeight / plot.height));
     }
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(el);
-    return () => observer.disconnect();
+    window.addEventListener('resize', measure);
+    return () => {
+      window.removeEventListener('resize', measure);
+      observer.disconnect();
+    };
   }, [plot]);
 
   useLayoutEffect(() => {

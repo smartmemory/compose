@@ -1,3 +1,4 @@
+import ExpandVisual from '../components/ExpandVisual.jsx';
 import React, { useState } from 'react';
 import { ArrowRight, AlertCircle, Search } from 'lucide-react';
 import { matches, stamp } from './model.js';
@@ -80,9 +81,10 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
   const { seats, active, max, openJobs, busy, agents, launchable } = data;
   const blocked = data.queue?.filter((x) => x.decision === 'blocked').length;
   return (
-    <section className="capacity">
+    <section data-visual="panel" className="capacity">
       <div className="sectionHead">
         <h2>{compact ? 'Capacity' : 'Seat allowance'}</h2>
+        <ExpandVisual name="Capacity" />
         {compact && (
           <button className="ghost" onClick={() => go('capacity')}>
             Fleet <ArrowRight />

@@ -1,3 +1,4 @@
+import ExpandVisual from '../ExpandVisual.jsx';
 /**
  * UsageView — Usage statistics page (COMP-OBS-STATS-1, slice 1).
  *
@@ -142,8 +143,9 @@ export default function UsageView({ client = defaultUsageClient, now, initialSco
   const [scope, setScope] = useState(initialScope);
   if (scope === 'fleet') {
     return (
-      <div className="flex flex-col h-full min-h-0 overflow-auto p-4 gap-4" data-testid="usage-view">
+      <div data-visual="panel" className="flex flex-col h-full min-h-0 overflow-auto p-4 gap-4" data-testid="usage-view">
         <header className="flex items-start justify-between gap-4">
+          <ExpandVisual name="Fleet usage" />
           <div>
             <h2 className="text-base font-semibold text-foreground">Usage</h2>
             <p className="text-[11px] text-muted-foreground max-w-2xl">
@@ -186,8 +188,9 @@ function ComposeUsage({ client, now, scopeToggle }) {
   const cur = state.data?.current;
   const prev = state.data?.previous;
   return (
-    <div className="flex flex-col h-full min-h-0 overflow-auto p-4 gap-4" data-testid="usage-view">
+    <div data-visual="panel" className="flex flex-col h-full min-h-0 overflow-auto p-4 gap-4" data-testid="usage-view">
       <header className="flex items-start justify-between gap-4">
+        <ExpandVisual name="Usage" />
         <div>
           <h2 className="text-base font-semibold text-foreground">Usage</h2>
           <p className="text-[11px] text-muted-foreground max-w-2xl">

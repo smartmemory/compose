@@ -1,3 +1,4 @@
+import ExpandVisual from '../components/ExpandVisual.jsx';
 /**
  * Initiatives.jsx (COMP-INITIATIVE-PATHS): the Initiatives mode of Dependencies, its scope choice and the home line.
  *
@@ -295,8 +296,9 @@ function Graphs({ initiatives, data, show, setInitiative, initiative, initiative
 export function Initiatives(props) {
   const { initiatives } = props;
   return (
-    <section className="paths initiatives" data-testid="initiatives">
+    <section data-visual="panel" className="paths initiatives" data-testid="initiatives">
       <NoGraph initiatives={initiatives} />
+      {initiatives.data?.state === 'ready' && <ExpandVisual name="Initiatives" />}
       {initiatives.data?.state === 'ready' && <Graphs {...props} />}
     </section>
   );

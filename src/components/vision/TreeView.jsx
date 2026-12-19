@@ -1,3 +1,4 @@
+import ExpandVisual from '../ExpandVisual.jsx';
 import { itemFeatureCode } from '../cockpit/focusedFeature.js';
 import React, { useState, useMemo, useCallback, useContext } from 'react';
 import { cn } from '@/lib/utils.js';
@@ -334,9 +335,10 @@ export default function TreeView({ items, connections, selectedItemId, onSelect,
   const withChildren = tree.filter(r => r._children.length > 0).length;
 
   return (
-    <div className="flex-1 flex flex-col min-h-0">
+    <div data-visual="panel" className="flex-1 flex flex-col min-h-0">
       {/* Toolbar */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-border">
+        <ExpandVisual name="Tree" />
         {/* Search */}
         <div className="relative flex-1 max-w-[180px]">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />

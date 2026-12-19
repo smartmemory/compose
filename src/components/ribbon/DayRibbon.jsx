@@ -1,3 +1,4 @@
+import ExpandVisual from '../ExpandVisual.jsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
   alertTip, axisTicks, causePhrase, clientToSvgX, clock, dayLaneState, etaAt, etaWord, fmtDur, isLive, isPaused, layoutLanes, resetTicks, seatShort,
@@ -539,10 +540,11 @@ export default function DayRibbon({
   const lagging = Number.isFinite(toMs(data?.asOf)) && toMs(now) - toMs(data.asOf) > ASOF_LAG_MS;
 
   return (
-    <div className="day-ribbon flex h-full min-h-0 flex-col rounded-xl border border-border bg-card" data-testid="day-ribbon"
+    <div className="day-ribbon flex h-full min-h-0 flex-col rounded-xl border border-border bg-card" data-visual="panel" data-testid="day-ribbon"
       onMouseOver={onOver} onMouseMove={onOver} onMouseOut={() => setTip(null)} onFocus={onFocusIn} onBlur={() => setTip(null)}>
       <style>{RIBBON_CSS}</style>
       <div className="flex flex-wrap items-baseline justify-between gap-2 px-3.5 pt-2.5">
+        <ExpandVisual name="Day ribbon" />
         {/* M8: the window is said once, here, in 24-hour words; a click opens the start and end pickers. */}
         <h3 className="m-0 text-[length:var(--type-label)] font-bold uppercase tracking-[0.09em] text-muted-foreground" data-testid="ribbon-title">
           {onTitleClick

@@ -1,3 +1,4 @@
+import ExpandVisual from '../ExpandVisual.jsx';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
   DataClientProvider, NavProvider, OwnerAsks, SessionsPanel, JobsPanel, GatePanel, ReadyUnits, VitalsPanel, LedgerTail,
@@ -49,8 +50,9 @@ function LegacyFleet({ fleet }) {
   }
   const up = READERS.filter(([n]) => readerUp(data, n));
   return (
-    <div className="flex-1 min-h-0 overflow-auto p-3 flex flex-col gap-2" data-testid="fleet-view">
+    <div className="flex-1 min-h-0 overflow-auto p-3 flex flex-col gap-2" data-visual="panel" data-testid="fleet-view">
       <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+          <ExpandVisual name="Fleet" />
         <span>Read-only. Act in chat.</span>
         <span data-testid="fleet-readers">readers up: {up.map(([, l]) => l).join(', ') || 'none'}</span>
         {data?.generated && <span>as of {new Date(data.generated).toLocaleTimeString()}</span>}
@@ -84,8 +86,9 @@ export function CadenceFleet({ client }) {
   return (
     <DataClientProvider client={dataClient}>
       <NavProvider nav={nav}>
-        <div className="flex-1 min-h-0 overflow-auto cb-root" data-testid="fleet-view" data-fleet-source="cadence">
+        <div className="flex-1 min-h-0 overflow-auto cb-root" data-visual="panel" data-testid="fleet-view" data-fleet-source="cadence">
           <div className="flex items-center gap-3 px-3 pt-2 text-[10px] text-muted-foreground">
+          <ExpandVisual name="Fleet" />
             <span>Read-only. Act in chat.</span>
             {scope && (
               <span data-testid="fleet-scope">

@@ -1,3 +1,4 @@
+import ExpandVisual from '../ExpandVisual.jsx';
 /**
  * IdeaboxView — main view for the ideabox feature.
  *
@@ -621,7 +622,7 @@ export default function IdeaboxView() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div className="flex-1 flex flex-row overflow-hidden">
+    <div data-visual="panel" className="flex-1 flex flex-row overflow-hidden">
       {/* Main content */}
       <div className="flex-1 flex flex-col overflow-hidden min-w-0">
         {/* Header */}
@@ -633,6 +634,7 @@ export default function IdeaboxView() {
               <RefreshCw className="w-3 h-3 text-muted-foreground animate-spin" />
             )}
             <div className="flex-1" />
+            <ExpandVisual name="Ideabox" />
             {/* View mode toggle */}
             <div className="flex items-center gap-0.5 border border-border/50 rounded-md p-0.5">
               <button

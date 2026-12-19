@@ -1,3 +1,4 @@
+import ExpandVisual from '../ExpandVisual.jsx';
 import React, { useMemo, useState, useCallback } from 'react';
 import { TYPE_COLORS, STATUS_COLORS, CONFIDENCE_LABELS } from './constants.js';
 
@@ -242,8 +243,9 @@ export default function ConnectionGraph({ item, items, connections, onSelect }) 
   const displayedGc = gcFlatItems.slice(0, MAX_PER_ROW - (gcOverflows.size > 0 ? 1 : 0));
 
   return (
-    <div className="space-y-1">
+    <div data-visual="chart" className="space-y-1">
       <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Graph</p>
+      <ExpandVisual name="Related items" />
       <div className="relative connection-graph-wrap">
         <svg width={svgWidth} height={svgHeight} className="w-full" viewBox={`0 0 ${svgWidth} ${svgHeight}`}>
           {/* Connection lines */}

@@ -1,3 +1,4 @@
+import ExpandVisual from '../ExpandVisual.jsx';
 import { useCallback, useMemo, useState } from 'react';
 import { DataClientProvider, NavProvider, SeatStrip, UnitBelt, ChainDags, DiaryFeed, LiveLanes } from '@cadence/ui';
 import '@cadence/ui/styles.css';
@@ -66,8 +67,9 @@ function CadenceRoom({ client, host }) {
   return (
     <DataClientProvider client={dataClient} host={scoped.host}>
       <NavProvider nav={nav}>
-        <div className="h-full flex flex-col min-h-0" data-testid="cadence-view">
-          <PaneSwitcher panes={SCREENS} active={view} onChange={(v) => go({ view: v, unit: null, unitLane: null })} label="Cadence panes" trailing={view === 'belt' ? scoped.chip : null} />
+        <div className="h-full flex flex-col min-h-0" data-visual="panel" data-testid="cadence-view">
+          <PaneSwitcher panes={SCREENS} active={view} onChange={(v) => go({ view: v, unit: null, unitLane: null })} label="Cadence panes" trailing={<>{view === 'belt' ? scoped.chip : null}<ExpandVisual name="Cadence" />
+          </>} />
           <div className="flex-1 min-h-0 overflow-auto">
             <SeatStrip />
             {view === 'belt' && (

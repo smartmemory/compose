@@ -1,3 +1,4 @@
+import ExpandVisual from '../../ExpandVisual.jsx';
 import React from 'react';
 import { StateBadge } from './ProcessBadge.jsx';
 import { TONES } from './processTones.js';
@@ -49,9 +50,10 @@ function Tile({ id, title, tone, stale, staleId, empty, emptyId, onDetails, chil
   const t = TONES[tone] ?? TONES.neutral;
   const days = trend ? trend.points.filter((p) => p.value !== null).length : 0;
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-3" data-testid={`process-${id}`}>
+    <section className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-3" data-visual="trend" data-testid={`process-${id}`}>
       <div className="flex min-h-[20px] items-center justify-between gap-2">
         <h3 className="truncate text-[11px] font-medium text-muted-foreground">{title}</h3>
+        {trend && days > 0 && <ExpandVisual name={title} />}
         {stale ? <StateBadge state="stale" tip={staleText(stale)} tipTestId={staleId} tipStyle={warn} align={align} /> : null}
         {empty !== undefined ? (
           <StateBadge state="missing" tip={empty ?? NOT_REPORTED} tipTestId={emptyId} tipStyle={empty ? undefined : warn} align={align} />
@@ -62,7 +64,7 @@ function Tile({ id, title, tone, stale, staleId, empty, emptyId, onDetails, chil
         {trend ? <Delta delta={trend.delta} better={BETTER[trendKey]} unit={TREND_UNIT[trendKey]} testId={`delta-${id}`} /> : null}
       </div>
       {trend && days > 0 ? (
-        <Sparkline points={trend.points} color={t.bar.background} testId={`spark-${id}`}
+        <Sparkline unit={TREND_UNIT[trendKey]} points={trend.points} color={t.bar.background} testId={`spark-${id}`}
           title={`${TREND_WHAT[trendKey]}, ${days} recorded day${days === 1 ? '' : 's'} (daily history)`} />
       ) : null}
       <div className="h-1 w-full rounded" style={empty !== undefined ? TONES.missing.bar : t.bar} aria-hidden="true" />

@@ -1,3 +1,4 @@
+import ExpandVisual from '../components/ExpandVisual.jsx';
 // COMP-OVERVIEW-1 (plan section 2): what the retired Storylines and unfold layers gave an effort and a step, kept in the
 // Overview's drawer: the effort's history (its recorded moments, each with a time and its source) with a route to the Day
 // chart, and a step's jump to the day chart focused on its unit (the unfold's fourth layer, through the shell's openRoom).
@@ -19,8 +20,9 @@ export const historyOf = (beats) =>
 export function EffortHistory({ e, onNavigate }) {
   const moments = historyOf(e.beats);
   return (
-    <section className="ov-history" data-testid="overview-effort-history" aria-label={'History of ' + e.name}>
+    <section data-visual="panel" className="ov-history" data-testid="overview-effort-history" aria-label={'History of ' + e.name}>
       <h3>History</h3>
+      <ExpandVisual name="History" />
       {!moments.length && <p className="muted">No moments are recorded for this effort yet.</p>}
       {!!moments.length && (
         <ol>

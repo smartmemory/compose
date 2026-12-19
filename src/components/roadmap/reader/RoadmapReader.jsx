@@ -1,3 +1,4 @@
+import ExpandVisual from '../../ExpandVisual.jsx';
 import { WorkViews } from './WorkViews.jsx';
 import { ActivityView, PortfolioView } from './Activity.jsx';
 import { useActivity } from './observations.js';
@@ -130,7 +131,7 @@ function Reader({ workspace, data, refresh, classic, entry }) {
     });
   }
   return (
-    <section className="rr" ref={root} aria-label="Roadmap reader">
+    <section data-visual="panel" className="rr" ref={root} aria-label="Roadmap reader">
       <div className="rr-line rr-between rr-meta">
         <span>
           <strong>{data.portfolio ? 'Portfolio · ' + data.workspace : data.project}</strong> · Workspace snapshot ·{' '}
@@ -138,6 +139,7 @@ function Reader({ workspace, data, refresh, classic, entry }) {
           <code title={data.revision}>{data.revision.slice(0, 9)}</code>
         </span>
         <div className="rr-line">
+          {tab !== 'network' && <ExpandVisual name="Roadmap" />}
           <ExportRelationships workspace={workspace} data={data} />
           {classic}
           <button onClick={refresh}>

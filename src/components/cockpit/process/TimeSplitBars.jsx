@@ -1,3 +1,4 @@
+import ExpandVisual from '../../ExpandVisual.jsx';
 import React from 'react';
 import { Tip } from './ProcessBadge.jsx';
 import Coverage from '@/components/shared/Coverage.jsx';
@@ -56,9 +57,10 @@ export default function TimeSplitBars({ stamps, order = null }) {
   const all = stamps.value.lanes ?? {};
   const lanes = order ? order.filter((n) => Object.hasOwn(all, n)).map((n) => [n, all[n]]) : Object.entries(all);
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-3" data-testid="process-p6">
+    <section className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-3" data-visual="panel" data-testid="process-p6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 className="text-sm font-semibold">Time split per lane</h3>
+        <ExpandVisual name="Time split per lane" />
         <span className="text-[11px] text-muted-foreground">from unit stamps</span>
         {BUCKETS.map(([k, l]) => (
           <span key={k} className="flex items-center gap-1 text-[11px] text-muted-foreground">

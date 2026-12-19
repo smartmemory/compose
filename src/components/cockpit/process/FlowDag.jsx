@@ -1,3 +1,4 @@
+import ExpandVisual from '../../ExpandVisual.jsx';
 import React from 'react';
 import { ROW_SPECS, cellInfo } from './processTones.js';
 
@@ -98,9 +99,10 @@ export default function FlowDag({ name, label, summary, pace }) {
   const width = (e) => (e.kind === 'not-in-data' ? 1.5 : 2 + (10 * (e.count ?? 0)) / max);
   const id = (k) => `flow-${name}-${k}`;
   return (
-    <section className="flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-card p-3" data-testid={`process-flow-${name}`}>
+    <section className="flex min-w-0 flex-col gap-1 rounded-lg border border-border bg-card p-3" data-visual="chart" data-testid={`process-flow-${name}`}>
       <div className="flex flex-wrap items-baseline gap-x-2">
         <h3 className="text-[13px] font-semibold">Flow of work · {label}</h3>
+        <ExpandVisual name="Flow of work" />
         <span className="text-[11px] text-muted-foreground">edge width = units · dashed = split not recorded · hover a box or line for its source</span>
       </div>
       <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={`Flow of work for ${label}`}>

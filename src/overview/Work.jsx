@@ -1,3 +1,4 @@
+import ExpandVisual from '../components/ExpandVisual.jsx';
 import React, { useState } from 'react';
 import { ArrowRight, ChevronRight, CircleCheck, CirclePause, Search } from 'lucide-react';
 import { count, matches, statuses } from './model.js';
@@ -47,7 +48,7 @@ export function Efforts({ data, compact = false, open, filter, state, area = '',
   const where = area ? areaName(data.areas, area) ?? area : null;
   const groups = byArea(results, data.areas).filter((g) => !area || g.id === area);
   return (
-    <section className="efforts">
+    <section data-visual="panel" className="efforts">
       <div className="sectionHead">
         <h2>
           {compact ? 'Work in focus' : 'All work'}
@@ -57,6 +58,7 @@ export function Efforts({ data, compact = false, open, filter, state, area = '',
             {results.length}
           </span>
         </h2>
+        <ExpandVisual name="Work" />
         {compact ? (
           <button className="ghost" onClick={() => filter('all')}>
             All work <ArrowRight />

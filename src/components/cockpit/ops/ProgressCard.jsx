@@ -1,3 +1,4 @@
+import ExpandVisual from '../../ExpandVisual.jsx';
 import React from 'react';
 import Freshness from '@/components/shared/Freshness.jsx';
 import SourceNote from '../SourceNote.jsx';
@@ -23,8 +24,9 @@ export default function ProgressCard({ data, fetchedAt, source = null }) {
   const pct = p.planned ? Math.round((p.landed / p.planned) * 100) : 0;
   const eta = etaText(data.eta);
   return (
-    <section className="rounded-md border p-4 space-y-2" aria-label="Progress">
+    <section data-visual="panel" className="rounded-md border p-4 space-y-2" aria-label="Progress">
       <div className="flex items-baseline justify-between gap-3">
+        <ExpandVisual name="Delivery progress" />
         <div className="text-lg font-semibold" data-testid="ops-progress-text">{p.landed} of {p.planned} landed</div>
         <Freshness ts={fetchedAt - (data.ageS ?? 0) * 1000} staleAfterS={OPS_STALE_AFTER_S} />
       </div>

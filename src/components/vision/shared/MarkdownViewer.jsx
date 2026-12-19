@@ -1,3 +1,4 @@
+import ExpandVisual from '../../ExpandVisual.jsx';
 import React, { useState, useEffect, useRef, useId } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -58,11 +59,14 @@ export function MermaidBlock({ code }) {
     return <div className="text-[11px] text-muted-foreground py-2">Rendering diagram...</div>;
   }
   return (
-    <div
+    <div data-visual="diagram">
+      <ExpandVisual name="Diagram" />
+      <div
       ref={containerRef}
       className="my-3 overflow-x-auto"
       dangerouslySetInnerHTML={{ __html: svg }}
-    />
+      />
+    </div>
   );
 }
 

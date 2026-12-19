@@ -1,3 +1,4 @@
+import ExpandVisual from '../ExpandVisual.jsx';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WikiDataProvider, FeatureHub, Features, Search, Decisions, Sources, AreaDocs, Ledger, wikiPath } from '@wiki/components';
 import './wiki-tab.css';
@@ -315,7 +316,7 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
   const checking = !workspace && availability === 'unknown';
   return (
     <WikiDataProvider client={dataClient} host={scoped.host}>
-      <div className="wiki-tab h-full flex flex-col min-h-0" data-testid="wiki-view">
+      <div className="wiki-tab h-full flex flex-col min-h-0" data-visual="panel" data-testid="wiki-view">
         <PaneSwitcher
           panes={PANES}
           active={pane}
@@ -323,6 +324,7 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
           label="Wiki panes"
           trailing={(
             <>
+              <ExpandVisual name="Wiki" />
               <form onSubmit={submit}>
                 <input
                   aria-label="Feature code"

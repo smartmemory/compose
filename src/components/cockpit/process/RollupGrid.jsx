@@ -1,3 +1,4 @@
+import ExpandVisual from '../../ExpandVisual.jsx';
 import React, { useState } from 'react';
 import { StateBadge, Tip } from './ProcessBadge.jsx';
 import { TONES, rowCells } from './processTones.js';
@@ -78,9 +79,10 @@ export default function RollupGrid({ table, names, order, pages, selected, onSel
   // Tips on the right half open leftwards so a hidden tip never widens the page.
   const side = (ci) => (ci >= Math.floor(cols.length / 2) ? 'right' : 'left');
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-3" data-testid="process-rollup">
+    <section className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-3" data-visual="panel" data-testid="process-rollup">
       <div className="flex flex-wrap items-center gap-2">
         <h3 className="text-sm font-semibold">Lane comparison</h3>
+        <ExpandVisual name="Lane comparison" />
         <span className={NOTE}>{expanded ? "the builder's master process table, verbatim" : 'colour = rank within the row, best to worst; hover a cell for the exact text; click a lane to select it'}</span>
         <button type="button" onClick={() => setExpanded((v) => !v)} aria-expanded={expanded} data-testid="process-rollup-expand"
           className="ml-auto rounded border border-border px-2 py-0.5 text-[11px] hover:bg-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-ring">

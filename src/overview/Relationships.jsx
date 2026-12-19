@@ -1,3 +1,4 @@
+import ExpandVisual from '../components/ExpandVisual.jsx';
 // A filing records intent. Only a confirmed, authorized edit changes the active graph.
 import React, { useEffect, useId, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronRight, GitFork, RotateCcw } from 'lucide-react';
@@ -37,11 +38,12 @@ function Diagram({ work, edges, children }) {
 
 export function Relationships({ handoffs }) {
   const [open, setOpen] = useState(false);
-  return <section aria-label="Work relationships" className="relationships">
+  return <section aria-label="Work relationships" data-visual="panel" className="relationships">
     <button className="ghost" aria-expanded={open} onClick={() => setOpen(!open)}>
       <GitFork size={16} aria-hidden="true" /> Work relationships
       {open ? <ChevronDown size={16} /> : <ChevronRight size={16} />}
     </button>
+    {open && <ExpandVisual name="Work relationships" />}
     {open && (handoffs.stale ? <p role="alert">Refresh the workspace before editing.</p> :
       <Browser workspace={handoffs.workspace} refresh={handoffs.refresh} />)}
   </section>;

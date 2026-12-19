@@ -45,3 +45,27 @@ test('work keeps one project-qualified feature through reload and clears it on a
   expect(writes).toEqual([]);
   expect(escaped).toEqual([]);
 });
+
+test('full screen keeps the real roadmap canvas, zoom and keyboard focus', async ({ page }) => {
+  await page.goto(process.env.FLOW_COCKPIT_URL + '/?view=roadmap-map');
+  const reader = page.locator('.rr');
+  const toggle = reader.getByRole('button', { name: 'Full screen · Roadmap' });
+  const zoom = reader.getByRole('button', { name: 'Actual size' });
+  await reader.getByRole('button', { name: 'Zoom in' }).click({ timeout: 30000 });
+  const scale = await zoom.innerText();
+  const canvas = await reader.locator('.net-scroll').elementHandle();
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  await expect(reader).toHaveAttribute('data-expanded-visual', /^(native|window)$/);
+  await expect(reader.getByRole('button', { name: 'Exit full screen' })).toBeVisible();
+  await expect(zoom).toHaveText(scale);
+  expect(await canvas.evaluate((el) => el.isConnected)).toBe(true);
+  await page.keyboard.press('Escape');
+  await expect(toggle).toBeFocused();
+  await expect(reader).not.toHaveAttribute('data-expanded-visual', /.+/);
+  await expect(zoom).toHaveText(scale);
+  await toggle.click();
+  await reader.getByRole('button', { name: 'Exit full screen' }).click();
+  await expect(toggle).toBeVisible();
+  expect(await canvas.evaluate((el) => el.isConnected)).toBe(true);
+});

@@ -1,3 +1,4 @@
+import ExpandVisual from '../ExpandVisual.jsx';
 /**
  * DecisionTimelineStrip.jsx — Horizontal decision timeline strip.
  *
@@ -25,9 +26,10 @@ export default function DecisionTimelineStrip({ events = [], currentFeatureCode,
     <div
       className="w-full overflow-x-auto whitespace-nowrap border-b border-border/30 bg-background/95 backdrop-blur-sm"
       style={{ height: 72, minHeight: 72, maxHeight: 72, position: 'sticky', top: 32, zIndex: 20 }}
-      data-decision-timeline-strip
+      data-visual="panel" data-decision-timeline-strip
     >
       <div className="flex items-center gap-2 px-3 h-full">
+        <ExpandVisual name="Decisions" />
         {filtered.map(event => (
           <DecisionCard key={event.id} event={event} now={now} />
         ))}

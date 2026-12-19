@@ -1,3 +1,4 @@
+import ExpandVisual from '../../ExpandVisual.jsx';
 // The project overview, group subgraphs and individual paths use the same snapshot and direction.
 import React, { useMemo } from 'react';
 import { Search, ChevronRight, ArrowLeft } from 'lucide-react';
@@ -83,6 +84,7 @@ export function ProjectMap(ctx) {
       {groups && data.portfolio && !data.enrollment && <Portfolio portfolio={data.portfolio} drill={drill} />}
       <div className="rr-line rr-between net-switch">
         <div className="rr-line">
+          <ExpandVisual name="Roadmap" />
           <select aria-label="Explore group" value={group?.id || ''} onChange={(e) => drill(e.target.value)}>
             <option value="">{data.portfolio && !data.enrollment ? 'Explore a project…' : 'Explore a group…'}</option>
             {[...map.groups.values()].map((b) => (

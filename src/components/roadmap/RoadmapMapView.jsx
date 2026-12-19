@@ -1,3 +1,4 @@
+import ExpandVisual from '../ExpandVisual.jsx';
 /**
  * RoadmapMapView.jsx — the roadmap map page (COMP-ROADMAP-SCREEN-TWO-WAYS-1 Way B, carried forward by COMP-ROADMAP-SCREEN-MAP-FINISH-1)
  * on GET /api/roadmap/map.
@@ -458,10 +459,11 @@ export default function RoadmapMapView() {
   const filtered = Boolean(flag);
   const targetLevel = levels[targetKey];
   return (
-    <div className="flex-1 flex min-h-0 min-w-0">
+    <div data-visual="panel" className="flex-1 flex min-h-0 min-w-0">
     <div ref={mapRef} className="flex-1 flex flex-col min-h-0 min-w-0" data-roadmap-map="">
       <div className="flex items-center gap-3 px-3 py-2 border-b border-border text-[11px]">
         <span className="font-medium">Roadmap map</span>
+        <ExpandVisual name="Roadmap map" />
         <span className="text-muted-foreground">{root?.total != null ? countWord(root.total, 'blocks') : ''}</span>
         <div className="flex-1" />
         <label className="text-muted-foreground" htmlFor="roadmap-map-find">Find:</label>

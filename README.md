@@ -95,6 +95,8 @@ For a roadmap spanning several products, see [Products and projects](docs/featur
 
 [Promote ideas into Backlog and select the active plan](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md) before starting delivery.
 
+Use the diagonal arrows in a visual’s toolbar for full screen. Escape or the inward arrows return to the same view. In embedded browsers, the visual can fill the available frame.
+
 Open **Roadmap → Work** to [monitor a feature, explore parallel stages and inspect available controls](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md). Browsing and trying a scenario leave the plan unchanged. Work filing and review requests require a configured local project and role.
 
 ## Commands

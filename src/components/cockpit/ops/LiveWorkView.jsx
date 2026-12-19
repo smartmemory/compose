@@ -1,3 +1,4 @@
+import ExpandVisual from '../../ExpandVisual.jsx';
 /**
  * LiveWorkView.jsx — Fleet > Ops > Live work (COMP-PLAN-LOOK-1): the one live-work view. One data block (lookData.js, from
  * GET /api/units/index) drawn three ways, Flow | Skyline | Board, for one day or the week. Every block opens its issue
@@ -436,8 +437,9 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
   else body = <Look data={data} day={current} items={items} ui={ui} />;
 
   return (
-    <div ref={rootRef} onKeyDown={onKeyDown} className="h-full min-h-0 flex flex-col gap-1.5" data-testid="live-work" data-look={look} data-day={current ?? ''}>
+    <div ref={rootRef} onKeyDown={onKeyDown} className="h-full min-h-0 flex flex-col gap-1.5" data-visual="panel" data-testid="live-work" data-look={look} data-day={current ?? ''}>
       <div className="flex flex-wrap items-center gap-3 shrink-0">
+        <ExpandVisual name="Live work" />
         <Toggle value={look} options={LOOKS} onChange={setLook} label="Look" testPrefix="look-btn" />
         {data && <Toggle value={current} options={dayOptions} onChange={setDay} label="Day" testPrefix="look-day" />}
       </div>
