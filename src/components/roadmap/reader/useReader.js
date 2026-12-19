@@ -5,6 +5,8 @@ import { wsFetch } from '../../../lib/wsFetch.js';
 const keys = [
   'tab',
   'cluster',
+  'center',
+  'lens',
   'source',
   'dest',
   'scale',
@@ -45,6 +47,8 @@ export function useRoute(workspace, root, entry) {
       ...previous,
       tab: 'network',
       scale: entry === 'graph' ? 'features' : 'overview',
+      center: '',
+      lens: '',
       cluster: entry === 'graph' ? previous.cluster : '',
     }));
   }, [entry]);

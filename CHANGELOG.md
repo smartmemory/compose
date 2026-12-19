@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added [focused dependency graphs](docs/features/COMP-ROOM-ROADMAP/reader-checks.md#focused-network) for neighbors, prerequisites, downstream work and contained items. A focused map can be reopened by URL.
+
 - Added [validated roadmap writes](docs/features/COMP-ROOM-ROADMAP/model.md#controlled-changes) for configured portfolios. The local API and MCP share guarded previews, per-record import, retry, rollback and project history.
 
 - Added a [full roadmap migration rehearsal](docs/features/COMP-ROOM-ROADMAP/model.md#rehearse-the-entire-roadmap) with evidence-bound decisions, disposable writes, two independent reads and a source drift check.

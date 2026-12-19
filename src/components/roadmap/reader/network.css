@@ -65,3 +65,8 @@
 .rr .net-group-list b { color:var(--ink); min-width:22px; }
 .rr .net-results button { flex-wrap:wrap; justify-content:start; }
 .rr .net-legend { gap:8px 18px; }
+
+.net-focus,.net-children { padding:8px 0 12px; gap:8px; overflow-wrap:anywhere; }
+.net-focus b { color:var(--link); }
+.rr .net-focus button[aria-pressed=true] { border-color:var(--accent); color:var(--link); background:var(--focus); }
+.net-children { max-height:10rem; overflow:auto; }

@@ -1,7 +1,7 @@
 // The project overview, group subgraphs and individual paths use the same snapshot and direction.
 import React, { useMemo } from 'react';
 import { Search, ChevronRight, ArrowLeft } from 'lucide-react';
-import { network, subgraph, layout } from './network.js';
+import { network, subgraph, layout, focusGraph } from './network.js';
 import { match } from './model.js';
 import { NetworkCanvas } from './NetworkCanvas.jsx';
 import { Portfolio } from './Portfolio.jsx';
@@ -18,9 +18,14 @@ export function ProjectMap(ctx) {
       ),
     [data, index],
   );
+  const center = index.byId.get(route.center);
+  const lens = ['needs', 'impact', 'family'].includes(route.lens) ? route.lens : 'direct';
   const group = map.groups.get(route.cluster);
-  const groups = !group && route.scale !== 'features';
-  const scope = useMemo(() => subgraph(map, group?.id), [map, group]);
+  const groups = !center && !group && route.scale !== 'features';
+  const scope = useMemo(
+    () => focusGraph(map, center?.id, lens) ?? subgraph(map, group?.id),
+    [map, group, center, lens],
+  );
   const count = scope.linked.size + scope.isolated.length - scope.external;
   const linkedGroups = useMemo(() => [...map.groups.values()].filter((g) => g.external || g.internal), [map]);
   const plot = useMemo(
@@ -28,7 +33,17 @@ export function ProjectMap(ctx) {
     [groups, linkedGroups, map, scope],
   );
   const selected = !groups && index.byId.get(route.item);
-  const reset = { source: '', dest: '', item: '', find: '', target: '', cluster: '', scale: '' };
+  const reset = {
+    center: '',
+    lens: '',
+    source: '',
+    dest: '',
+    item: '',
+    find: '',
+    target: '',
+    cluster: '',
+    scale: '',
+  };
   const drill = (id) => go({ ...reset, scale: 'features', cluster: id });
   const choose = (id) => {
     if (groups) return drill(id);
@@ -52,11 +67,12 @@ export function ProjectMap(ctx) {
   const results = route.find?.trim() ? [...index.byId.values()].filter((f) => match(f, route.find)) : null;
   const matches = results && new Set(results.map((f) => (groups ? f.parent : f.id)));
   const heading =
+    (center && 'Focus · ' + center.id) ||
     group?.title ||
     (groups ? (data.portfolio ? 'Project dependencies' : 'Program dependencies') : 'All dependencies');
   const cycles = plot.nodes.filter((n) => n.cycle);
   const conflicts = [...index.byId.values()].filter(
-    (f) => (!group || f.parent === group.id) && (f.review?.length || f.ambiguous),
+    (f) => (center ? scope.ids.has(f.id) : !group || f.parent === group.id) && (f.review?.length || f.ambiguous),
   );
   return (
     <div className="net">
@@ -109,9 +125,12 @@ export function ProjectMap(ctx) {
         <span>
           <b>{count.toLocaleString()}</b>{' '}
           {group?.id === '@archive' ? 'archived prerequisites' : count === 1 ? 'item' : 'items'}
-          {!group && !!data.references?.length && ' including ' + data.references.length + ' archived prerequisites'}
+          {!center &&
+            !group &&
+            !!data.references?.length &&
+            ' including ' + data.references.length + ' archived prerequisites'}
         </span>
-        {group && (
+        {((group && !center) || scope.external > 0) && (
           <span>
             <b>{scope.external}</b> neighboring {scope.external === 1 ? 'item' : 'items'}
           </span>
@@ -151,13 +170,52 @@ export function ProjectMap(ctx) {
           )}
         </details>
       )}
+      {route.center && !center && <p role="status">This focus is unavailable. Showing the containing map.</p>}
+      {center && (
+        <section className="net-focus rr-line rr-between" aria-label="Focused network">
+          <div className="rr-line">
+            <b>{center.id}</b>
+            {[
+              ['direct', 'Neighbors'],
+              ['needs', 'Prerequisites'],
+              ['impact', 'Downstream'],
+              ['family', 'Inside this item'],
+            ].map(([id, name]) => (
+              <button
+                key={id}
+                aria-pressed={lens === id}
+                onClick={() => go({ lens: id, item: center.id, target: center.id })}
+              >
+                {name}
+              </button>
+            ))}
+          </div>
+          <button onClick={() => go({ center: '', lens: '', item: center.id, target: center.id })}>
+            <ArrowLeft />
+            Back to {group?.title || 'all dependencies'}
+          </button>
+        </section>
+      )}
+      {center && lens === 'family' && (
+        <div className="net-children rr-line">
+          <strong>Contains</strong>
+          {[...scope.ids].slice(1).map((id) => (
+            <button key={id} onClick={() => choose(id)}>
+              {id}
+            </button>
+          ))}
+          {scope.ids.size === 1 && <span>No recorded children</span>}
+        </div>
+      )}
       {selected && !scope.linked.has(selected.id) && (
         <p className="rr-key">
           No mapped link to {selected.id} in this view.{' '}
-          <button onClick={() => go({ cluster: '', scale: 'features' })}>Show whole network</button>
+          <button onClick={() => go({ cluster: '', center: '', lens: '', scale: 'features' })}>
+            Show whole network
+          </button>
         </p>
       )}
-      {group && (
+      {group && !center && (
         <button onClick={() => go({ ...reset, scale: 'overview' })}>
           <ArrowLeft />
           {data.portfolio ? 'Whole portfolio' : 'Whole program'}
@@ -167,7 +225,7 @@ export function ProjectMap(ctx) {
         <section className="rr-panel rr-left">
           {plot.nodes.length ? (
             <NetworkCanvas
-              key={group?.id || String(groups)}
+              key={center ? center.id + lens : group?.id || String(groups)}
               {...{ plot, groups, matches, choose, openPair, heading }}
               selected={selected?.id}
             />
@@ -180,7 +238,7 @@ export function ProjectMap(ctx) {
             ) : (
               <span>Select an item to inspect it. Drag to pan.</span>
             )}
-            {group && scope.external > 0 && <span>Dashed border · Other group</span>}
+            {scope.external > 0 && <span>Dashed border · Outside this scope</span>}
             <span className="net-key">
               <i />
               Complete <i />
@@ -192,7 +250,18 @@ export function ProjectMap(ctx) {
         </section>
         {selected && (
           <div>
-            <button onClick={() => go({ item: '', target: '' })}>Close detail</button>
+            <div className="rr-line rr-between">
+              {center?.id !== selected.id && (
+                <button
+                  className="rr-main"
+                  data-rm="focus"
+                  onClick={() => go({ center: selected.id, lens: 'direct', target: selected.id, scale: 'features' })}
+                >
+                  Focus network
+                </button>
+              )}
+              <button onClick={() => go({ item: '', target: '' })}>Close detail</button>
+            </div>
             <Feature {...ctx} selected={selected} key={selected.id} />
           </div>
         )}

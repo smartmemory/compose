@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { catalog } from '../src/components/roadmap/reader/model.js';
-import { network, subgraph, layout } from '../src/components/roadmap/reader/network.js';
+import { network, subgraph, layout, focusGraph } from '../src/components/roadmap/reader/network.js';
 
 test('a group drill-down keeps inbound, outbound, internal and unresolved edges distinct', () => {
   const blocks = ['alpha', 'beta', 'other', 'empty'].map((id) => ({ id, title: id }));
@@ -52,4 +52,29 @@ test('independent records remain accessible without drawing invented dependencie
   assert.deepEqual(subgraph(map).isolated, rows);
   assert.equal(map.bundles.length, 0);
   assert.deepEqual(layout([], [], true).nodes, []);
+});
+
+test('a focused graph keeps shared siblings out of impact and parent links out of prerequisites', () => {
+  const data = [
+    ['root', []],
+    ['client', ['root'], 'root'],
+    ['other', ['root']],
+    ['release', ['client', 'unknown']],
+    ['task', [], 'client'],
+    ['leaf', ['release']],
+  ].map(([id, depends_on, itemParent]) => ({ id, parent: 'p', depends_on, itemParent }));
+  const map = network([{ id: 'p' }], catalog(data));
+  const focus = (mode) => focusGraph(map, 'client', mode);
+  assert.deepEqual([...focus('direct').ids], ['client', 'root', 'release']);
+  assert.deepEqual([...focus('impact').ids], ['client', 'release', 'leaf']);
+  assert.deepEqual([...focus('needs').ids], ['client', 'root']);
+  assert.deepEqual(focus('impact').missing, [['release', 'unknown']]);
+  assert.equal(focus('family').external, 2);
+  assert.deepEqual(
+    focus('family').isolated.map((i) => i.id),
+    ['task'],
+  );
+  assert.equal(focus('family').links.length, 2);
+  assert.equal(focusGraph(map, 'unknown', 'needs'), null);
+  assert.equal(map.links.length, 4);
 });

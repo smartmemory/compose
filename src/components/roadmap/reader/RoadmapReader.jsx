@@ -40,7 +40,7 @@ function Reader({ workspace, data, refresh, classic, entry }) {
   const [address, go] = useRoute(workspace, root, entry);
   const index = useMemo(() => catalog([...data.features, ...(data.references ?? [])]), [data]);
   const route = { ...address };
-  for (const key of ['item', 'target', 'feature'])
+  for (const key of ['item', 'target', 'feature', 'center'])
     if (address[key]) route[key] = index.resolve(address[key])?.id ?? address[key];
   const tab = ['graph', 'map', 'list', 'history'].includes(route.tab) ? route.tab : 'network';
   const mode = route.scale === 'features' || route.cluster ? 'dependencies' : 'overview';
@@ -87,6 +87,8 @@ function Reader({ workspace, data, refresh, classic, entry }) {
         tab: 'network',
         scale: id === 'overview' ? 'overview' : 'features',
         cluster: '',
+        center: '',
+        lens: '',
         source: '',
         dest: '',
         target: '',
@@ -107,8 +109,8 @@ function Reader({ workspace, data, refresh, classic, entry }) {
     <section className="rr" ref={root} aria-label="Roadmap reader">
       <div className="rr-line rr-between rr-meta">
         <span>
-          <strong>{data.portfolio ? 'Portfolio · ' + data.workspace : data.project}</strong> · Read-only workspace snapshot ·{' '}
-          <time dateTime={data.at}>{stamp(data.at)}</time> ·{' '}
+          <strong>{data.portfolio ? 'Portfolio · ' + data.workspace : data.project}</strong> · Read-only workspace
+          snapshot · <time dateTime={data.at}>{stamp(data.at)}</time> ·{' '}
           <code title={data.revision}>{data.revision.slice(0, 9)}</code>
         </span>
         <div className="rr-line">

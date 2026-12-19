@@ -83,3 +83,9 @@ The local Chrome walkthrough checked the four views at 320, 390, 768 and 1440 pi
 A disposable destination started with 2,173 projected records. Fourteen individually reviewed missing records were previewed, imported, read back and replayed with the same request IDs. One incoming edge needed its missing target and was withheld from the starting projection. Revisit that edge after the target exists. The destination reached 2,187 records. Reversing all 14 in reverse order restored the exact initial feature projection with 28 history entries. Source roadmap and HTML hashes were unchanged. This checks the mechanics of a staged import. The outstanding evidence holds and live cutover remain separate.
 
 Run `node --test test/roadmap-service.test.js` for a real HTTP to MCP round trip, workspace and actor checks, cross-record drift, duplicate submissions, preimage rollback, pending receipt recovery, invalid graph rejection and scoped history.
+
+## Focused network
+
+From Dependencies, select a node or search result and choose **Focus network**. Neighbors includes the first hop in either direction. Prerequisites and Downstream follow the two directions separately. Inside this item follows the recorded hierarchy and marks adjacent items outside the family. The anchor stays in the URL while inspecting another item. Browser Back restores the previous view. A shared prerequisite alone cannot put a sibling into downstream work.
+
+The local browser check compared all 383 mapped SmartMemory links to the reader response, independently walked the three dependency scopes, restored a focused URL through Back and reload and checked widths from 320 to 1,360 pixels. The isolated four-product run also checked the project boundary, export and evidence drawer. Run `node --test test/roadmap-network.test.js` for hierarchy, sibling, unresolved and cyclic cases.

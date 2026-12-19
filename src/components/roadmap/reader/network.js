@@ -102,3 +102,49 @@ function draw(graph, ids, rows, groups) {
   }
   return { ...bounds, nodes, edges };
 }
+
+// Focus only changes visibility. Walk each direction independently so a shared dependency
+// does not pull unrelated sibling branches into the selected item's impact.
+export function focusGraph(map, center, mode) {
+  const { index } = map;
+  if (!index.byId.has(center)) return null;
+  const ids = new Set([center]);
+  const children = new Map();
+  if (mode === 'family') {
+    for (const row of index.byId.values()) {
+      if (!row.itemParent) continue;
+      if (!children.has(row.itemParent)) children.set(row.itemParent, []);
+      children.get(row.itemParent).push(row.id);
+    }
+  }
+  function walk(neighbors) {
+    const seen = new Set([center]);
+    for (const id of seen) {
+      for (const adjacent of neighbors(id) ?? []) {
+        if (!index.byId.has(adjacent)) continue;
+        ids.add(adjacent);
+        if (mode !== 'direct') seen.add(adjacent);
+      }
+    }
+  }
+  if (mode === 'family') walk((id) => children.get(id));
+  else {
+    if (mode !== 'impact') walk((id) => index.byId.get(id).depends_on);
+    if (mode !== 'needs') walk((id) => index.next.get(id));
+  }
+  const links = map.links.filter(({ from, to }) =>
+    mode === 'family' ? ids.has(from) || ids.has(to) : ids.has(from) && ids.has(to),
+  );
+  const linked = new Set(links.flatMap((e) => [e.from, e.to]));
+  const isolated = [...ids].filter((id) => !linked.has(id)).map((id) => index.byId.get(id));
+  const nodes = [...linked].map((id) => ({ ...index.byId.get(id), outside: !ids.has(id) }));
+  return {
+    links,
+    linked,
+    isolated,
+    nodes,
+    ids,
+    external: nodes.filter((n) => n.outside).length,
+    missing: map.missing.filter(([id]) => ids.has(id)),
+  };
+}

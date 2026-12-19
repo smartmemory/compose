@@ -180,10 +180,19 @@ function Link({ edge, highlight, groups, small, openPair }) {
     points.length % 2
       ? points[middle]
       : { x: (points[middle].x + points[middle - 1].x) / 2, y: (points[middle].y + points[middle - 1].y) / 2 };
-  const path = 'M' + points.map((p) => p.x + ',' + p.y).join(' L');
+  // Smooth interior bends without moving the arrow endpoint or its final tangent.
+  let path = 'M' + points[0].x + ',' + points[0].y;
+  for (let i = 1; i < points.length - 1; i++) {
+    const p = points[i],
+      next = points[i + 1];
+    path += ' Q' + p.x + ',' + p.y + ' ' + (p.x + next.x) / 2 + ',' + (p.y + next.y) / 2;
+  }
+  path += ' L' + points.at(-1).x + ',' + points.at(-1).y;
   return (
     <g opacity={highlight && !active ? 0.16 : 1}>
-      <title>{to} depends on {from}</title>
+      <title>
+        {to} depends on {from}
+      </title>
       <path
         d={path}
         stroke={active ? 'var(--link)' : 'var(--accent)'}
