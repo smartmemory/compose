@@ -103,6 +103,8 @@ Use [combined roadmaps](docs/features/COMP-ROADMAP-COMPOSE/design.md) in Roadmap
 
 To compare independent roadmaps without publishing a hierarchy, open each project on the same local server. In **Roadmap → Portfolio → Compare roadmaps**, choose the other workspaces and run the comparison. The link remembers workspace names. The shortlist stays in this tab. Reopen projects after a server restart.
 
+To include a roadmap for planning without switching projects, start the local server with `COMPOSE_ROADMAP_SOURCES` set to a JSON array of absolute workspace directories, for example `["/work/compose","/work/cadence"]`. **Compare roadmaps** marks these sources **planning only**. Choose **Switch project** separately to use an owning workspace for readiness. See [local source setup](docs/features/COMP-ROADMAP-COMPOSE/design.md#local-planning-sources) for limits and removal.
+
 For a snapshot of an initiative, open **Dependencies → Initiatives → Hold reading → Review in Portfolio**. Include other open workspaces with **Compare roadmaps**. Expand a section to see matching records, holds and missing sources. Add individual items or the planning group to a private shortlist. **Back to Dependencies** returns to the held reading while it remains available.
 
 In **Review shortlist**, choose the workspace to check. Switching projects is explicit. The readiness view rechecks the owning roadmap and shows the selected items with their prerequisites. Use the return button to reopen the combined selection. A changed owner or unavailable tab selection requires another review. Execution still requires the existing approval process.

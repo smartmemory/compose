@@ -53,3 +53,11 @@ The existing composition and comparison reads accept an optional `reading` revis
 The [review panel](../../../src/components/roadmap/reader/InitiativeReview.jsx) separates open planning choices from held work and unresolved sources. A missing file list is a visible planning caveat. Adding steps requires an explicit action. The draft is private to the tab and the held scope. A removed or changed match cannot be accepted by refreshing the draft. A workspace readiness review has its own revision checks. Returning to Portfolio reopens the held selection while the reading is retained.
 
 The dependency schedule uses owner records. External plans, file scope, people, approvals and live capacity can change independently of those records. The held reading cannot authorize or launch work.
+
+## Local planning sources
+
+Use the local server environment variable `COMPOSE_ROADMAP_SOURCES` for roadmaps that should appear without opening each project and initializing its board. Supply a JSON array of up to 63 absolute directory paths. Only include projects whose roadmap contents may be visible to users of this local instance. Omit the variable to restore the default behavior. Restart after changing the list. An invalid list disables the extra sources and logs a warning. The remote server ignores this setting.
+
+The reader pins each directory and workspace ID at startup. A moved directory, changed ID or collision cannot supply a substitute for an existing reference. A configured parent can use a source through explicit child membership. Independent comparisons still require an explicit selection. Opening the same workspace separately enables owner checks after a refresh.
+
+Configuration adds no project switch destination, write binding, running service or ownership declaration. The [reader configuration](../../../server/roadmap-sources.js) passes the sources only to Portfolio. Normal workspace operations still use the existing workspace registry.

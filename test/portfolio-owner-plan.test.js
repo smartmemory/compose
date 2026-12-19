@@ -38,4 +38,5 @@ test('owner preview is private, exact, revision-bound and recoverable when a rea
   assert.equal(read({revision:'r3'}).source,'parent');
   assert.equal(readOwnerPlan(route.batch,data,{ getItem: () => null }).ids,undefined);
   assert.throws(()=>saveOwnerPlan(groups[1],family,4,null));
+  assert.throws(()=>saveOwnerPlan({...groups[1],owner:{...child,portfolioOnly:true}},family,4,store));
 });

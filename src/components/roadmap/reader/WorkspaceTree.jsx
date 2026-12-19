@@ -42,6 +42,7 @@ function Branch({ item, open, active, shared }) {
   const summary = item.unavailable
     ? 'Unavailable'
     : [
+        item.portfolioOnly && 'Planning only',
         done + ' of ' + total + ' done',
         blocked && blocked + ' blocked',
         uncertain && uncertain + ' to check',

@@ -31,6 +31,7 @@ import { attachStratumSpecRoutes } from './stratum-spec-routes.js';
 import { attachCadenceUiRoutes } from './cadence-ui-routes.js';
 import { attachWikiRoutes } from './wiki-routes.js';
 import { attachRoadmapChanges } from './roadmap-changes.js';
+import { portfolioSources } from './roadmap-sources.js';
 import { attachReader } from './roadmap-reader.js';
 import { attachRoadmapMapRoutes } from './roadmap-map-routes.js';
 import { loopbackGuard, guardUpgrade } from './loopback-guard.js';
@@ -280,7 +281,17 @@ attachDecisionsRoutes(app, { remote: remoteMode });
 attachWikiRoutes(app, { remote: remoteMode });
 // COMP-ROADMAP-SCREEN-TWO-WAYS-1: GET /api/roadmap/map (+ /ideas), the roadmap records a level and a page at a time (loopback only).
 attachRoadmapMapRoutes(app, { remote: remoteMode, getRoot: getTargetRoot });
-if (!remoteMode) { attachReader(app, {resolveKnownWorkspace: id => workspaces.resolveKnownWorkspace(id), comparisonBindings: () => workspaces.comparisonBindings()}); attachRoadmapChanges(app); }
+if (!remoteMode) {
+  let sources;
+  try {
+    sources = portfolioSources(workspaces, process.env.COMPOSE_ROADMAP_SOURCES);
+  } catch {
+    console.warn('[compose] Extra Portfolio sources unavailable. Check COMPOSE_ROADMAP_SOURCES and restart.');
+    sources = portfolioSources(workspaces);
+  }
+  attachReader(app, sources);
+  attachRoadmapChanges(app);
+}
 // COMP-RECORDS-SM-DRAIN-1: this process holds the SmartMemory key, so it sends the records mirror queue (startup root and
 // COMPOSE_RECORDS_ROOT; each only while its own block has the mirror on). GET /api/records/mirror/status (loopback only).
 attachRecordsMirrorDrain(app, { remote: remoteMode, startupRoot: getStartupRoot() });

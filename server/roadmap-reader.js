@@ -48,6 +48,11 @@ export function attachReader(app, { resolveKnownWorkspace = () => null, comparis
           const physical = realpathSync(root);
           if (physical !== (saved.snapshot.root ?? saved.snapshot.physicalRoot)) return expired();
           const peers = () => comparisonPeers(physical, comparisonBindings());
+          const choices = () => {
+            const available = peers();
+            const planningOnly = [...available.values()].filter(w => w.portfolioOnly).map(w => w.id);
+            return { peers: [...available.keys()], ...(planningOnly.length && { planningOnly }) };
+          };
           const bind = () => {
             const family = bindRoadmaps(root, resolveKnownWorkspace);
             if (!comparing) return !family.length && held
@@ -60,11 +65,11 @@ export function attachReader(app, { resolveKnownWorkspace = () => null, comparis
           };
           const composition = bind();
           if (!composition) return invalid();
-          if (!composition.length) return res.json({ workspaces: [], peers: [...peers().keys()] });
+          if (!composition.length) return res.json({ workspaces: [], ...choices() });
           if (composition[0].id !== saved.snapshot.data.workspace) return expired();
           const result = await run({ composition, held });
           if (held && heldInitiative(app, req, reading) !== held) return gone();
-          if (held && !comparing && !composition[0].member) result.peers = [...peers().keys()];
+          if (held && !comparing && !composition[0].member) Object.assign(result, choices());
           if (
             cuts.get(req.query.cut) !== saved || realpathSync(root) !== physical ||
             result.workspaces[0].revision !== saved.snapshot.data.revision ||

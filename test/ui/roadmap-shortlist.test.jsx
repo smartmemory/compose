@@ -96,3 +96,12 @@ it('leaves external dependencies in Portfolio and offers only the requested owne
     });
   } finally { sessionStorage.removeItem(key); }
 });
+
+it('allows planning without offering an owner switch for a read-only source', () => {
+  const workspaces = family.workspaces.map(w => ({ ...w, portfolioOnly:w.id === 'right', revision:'owner-' + w.id }));
+  render(<Combination family={{...family,workspaces}} route={{match:'ABC'}} go={() => {}} onRoadmapSwitch={() => {}} />);
+  click('Add to shortlist · right / ABC');
+  click('Review shortlist · 1');
+  expect(screen.getByText(/right · 1 for planning only/)).toBeTruthy();
+  expect(screen.queryByRole('button',{name:/Switch to right/})).toBeNull();
+});

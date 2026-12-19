@@ -29,7 +29,7 @@ export function ownerGroups(family, index, picks, holds) {
 
 const prefix = 'compose.portfolio.review.v1.';
 export function saveOwnerPlan({ owner, ids }, family, width, store = sessionStorage) {
-  if (!owner.revision || !ids.length) throw Error('Owner selection unavailable');
+  if (owner.portfolioOnly || !owner.revision || !ids.length) throw Error('Owner selection unavailable');
   const batch = crypto.randomUUID();
   const peers = family.comparison ? family.workspaces.slice(1).map(w => w.id).join(',') : '';
   store.setItem(prefix + batch, JSON.stringify({

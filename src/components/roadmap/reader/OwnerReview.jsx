@@ -24,7 +24,8 @@ export function OwnerDestinations({ family, index, picks, holds, width, go, refr
       const { owner, ids, outside } = group;
       const remote = owner.id !== family.root;
       return <div key={owner.id}>
-        {!!ids.length && <button className="rr-primary" disabled={temporary || (remote && !onRoadmapSwitch)}
+        {!!ids.length && owner.portfolioOnly && <small>{owner.id} · {ids.length} for planning only. Open this workspace with Switch project to check readiness.</small>}
+        {!!ids.length && !owner.portfolioOnly && <button className="rr-primary" disabled={temporary || (remote && !onRoadmapSwitch)}
           data-rm={'review-owner-' + owner.id} onClick={() => review(group)}>
           {remote ? 'Switch to ' + owner.id + ' and review' : 'Review in ' + owner.id} · {ids.length}
         </button>}

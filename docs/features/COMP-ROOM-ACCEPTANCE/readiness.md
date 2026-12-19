@@ -448,3 +448,4 @@ The first launch recheck confirmed shared checks for both filed-unit routes. Rem
 - [x] Carry exact owner IDs through [readiness, parallel paths and return](work-views.md#owner-readiness-from-portfolio). Keep external dependencies, stale sources and lost selections out of the local wave proposal.
 - [x] Match a [held initiative reading](work-views.md#initiative-review-in-portfolio) against both current roadmaps. Keep missing sources, changed records and held steps out of new selections.
 - [ ] Verify current planning inputs, admission and an approved owner-side execution before closing flow 014 or QE.
+- [x] Verify [read-only planning across two real roadmaps](work-views.md#local-planning-sources), without activating the second workspace or exposing an owner action for it.

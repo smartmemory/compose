@@ -250,12 +250,16 @@ export class WorkspaceRuntime {
 
   // A single pass counts physical names and aliases. Offer a physical identity
   // only if no other open workspace can answer to it.
-  comparisonBindings() {
+  comparisonBindings(extras = new Map()) {
     const counts = new Map();
     const bindings = [...this.boundIdentities()];
+    const opened = new Set(bindings.map(b => b.physical));
+    for (const entry of extras.values()) if (!opened.has(entry.physical)) bindings.push(entry);
     for (const { id, alias } of bindings)
       for (const name of new Set([id, alias])) counts.set(name, (counts.get(name) ?? 0) + 1);
-    return bindings.filter(b => counts.get(b.id) === 1).map(b => ({ id: b.id, root: b.physical }));
+    return bindings.filter(b => counts.get(b.id) === 1).map(b => ({
+      id: b.id, root: b.physical, ...(b.portfolioOnly && { portfolioOnly: true }),
+    }));
   }
 
   /** The one bound root with this id, or null. Never looks at ancestors, descendants or siblings of a bound root. */

@@ -24,7 +24,7 @@ export function CombinedRoadmap(ctx) {
     {from && <button onClick={leave}>Close initiative review</button>}</p>;
   if (!result.data) return null;
   if (result.data.peers || !result.data.workspaces.length)
-    return <RoadmapComparison {...ctx} reading={reading} local={reading && result.data} key={JSON.stringify([workspace, ctx.route.peers, from])} choices={result.data.peers ?? []}>
+    return <RoadmapComparison {...ctx} reading={reading} local={reading && result.data} planningOnly={result.data.planningOnly} key={JSON.stringify([workspace, ctx.route.peers, from])} choices={result.data.peers ?? []}>
       {family => <Combination {...ctx} family={family} />}
     </RoadmapComparison>;
   return <Combination key={JSON.stringify([workspace, from])} {...ctx} family={result.data} />;

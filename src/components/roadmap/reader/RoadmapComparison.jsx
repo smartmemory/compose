@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { useRead } from './useReader.js';
 
-export function RoadmapComparison({ workspace, route, go, data, choices, children, reading, local }) {
+export function RoadmapComparison({ workspace, route, go, data, choices, children, reading, local, planningOnly = [] }) {
   const selected = route.peers ? route.peers.split(',') : [];
   const [pending, setPending] = useState(selected);
   const path = selected.length
@@ -30,7 +30,7 @@ export function RoadmapComparison({ workspace, route, go, data, choices, childre
               return <label key={id}>
                 <input type="checkbox" checked={active} disabled={!active && pending.length >= 63}
                   onChange={() => setPending(active ? pending.filter(k => k !== id) : [...pending, id])} />
-                {id}{unavailable.includes(id) && ' (unavailable)'}
+                {id}{planningOnly.includes(id) && ' (planning only)'}{unavailable.includes(id) && ' (unavailable)'}
               </label>;
             })}
           </fieldset>

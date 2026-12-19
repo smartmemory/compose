@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- **COMP-ROADMAP-COMPOSE**. Include local roadmaps for planning without opening their editors or initializing their boards. A planning-only source stays out of owner readiness.
+
 - Review a held Dependencies reading in Portfolio. Check which steps match the owning roadmaps, why others are held and which can enter a private planning shortlist.
 
 - Open a private Portfolio selection in its owning workspace for readiness, planning and parallel paths. Recheck ownership and source revisions before showing waves. Keep cross-workspace prerequisites in Portfolio.
