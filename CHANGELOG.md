@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Recover [idea saves](docs/features/COMP-ROOM-IDEAS/plan.md#capture-recovery) after a dropped response on desktop and mobile. The CLI, API and orchestrator MCP tool can reuse the same request key. Source, author and open questions stay with the idea.
+- Recover [idea saves](docs/features/COMP-ROOM-IDEAS/plan.md#capture-recovery) after a dropped response on desktop and mobile. The desktop form includes the owning workspace and a fresh key for each new idea. The CLI, API and orchestrator MCP tool can reuse the same request key. Source, author and open questions stay with the idea.
 
 - Open historical promotion evidence from [Ideas](docs/features/COMP-ROOM-IDEAS/plan.md) on desktop or mobile. Distinguish an exact idea mention from an archive code match and keep superseded decisions out of dependency checks.
 

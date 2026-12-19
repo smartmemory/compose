@@ -38,7 +38,8 @@ describe('F12: Settings renders after settings arrive late', () => {
 });
 
 describe('F6: New idea on the desktop Ideas view', () => {
-  const reset = () => useIdeaboxStore.setState({ ideas: [], killed: [], loading: false, error: null, selectedIdeaId: null, filters: { tag: '', status: '', priority: '', search: '' } });
+  const roadmap = { workspace: 'test-ideas', portfolio: false };
+  const reset = () => useIdeaboxStore.setState({ roadmap, ideas: [], killed: [], loading: false, error: null, selectedIdeaId: null, filters: { tag: '', status: '', priority: '', search: '' } });
 
   it('posts the idea to /api/ideabox/ideas and closes', async () => {
     reset();
@@ -46,7 +47,7 @@ describe('F6: New idea on the desktop Ideas view', () => {
     vi.stubGlobal('fetch', vi.fn(async (url, init = {}) => {
       calls.push({ url: String(url), method: init.method || 'GET', body: init.body });
       if (init.method === 'POST') return new Response(JSON.stringify({ id: 'IDEA-1', title: 'A new idea' }), { status: 201 });
-      return new Response(JSON.stringify({ ideas: [], killed: [] }), { status: 200 });
+      return new Response(JSON.stringify({ roadmap, ideas: [], killed: [] }), { status: 200 });
     }));
     render(<IdeaboxView />);
     fireEvent.click(screen.getByTestId('new-idea-button'));
@@ -55,14 +56,17 @@ describe('F6: New idea on the desktop Ideas view', () => {
     await waitFor(() => expect(screen.queryByTestId('new-idea-form')).toBeNull());
     const post = calls.find(c => c.method === 'POST');
     expect(post.url).toContain('/api/ideabox/ideas');
-    expect(JSON.parse(post.body)).toEqual({ title: 'A new idea', description: '', source: 'ui' });
+    expect(JSON.parse(post.body)).toEqual({
+      title: 'A new idea', description: '', source: 'ui',
+      workspace: 'test-ideas', requestKey: expect.stringMatching(/^[a-f0-9]{32}$/),
+    });
   });
 
   it('a refused create keeps the form and shows the server error', async () => {
     reset();
     vi.stubGlobal('fetch', vi.fn(async (_url, init = {}) => (init.method === 'POST'
       ? new Response(JSON.stringify({ error: 'title required' }), { status: 400 })
-      : new Response(JSON.stringify({ ideas: [], killed: [] }), { status: 200 }))));
+      : new Response(JSON.stringify({ roadmap, ideas: [], killed: [] }), { status: 200 }))));
     render(<IdeaboxView />);
     fireEvent.click(screen.getByTestId('new-idea-button'));
     fireEvent.change(screen.getByLabelText('Idea title'), { target: { value: 'x' } });
