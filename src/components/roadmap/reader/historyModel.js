@@ -1,3 +1,4 @@
+import { summarizeFactors } from './planningFactors.js';
 // Timeline dates and filter boundaries use the same local calendar.
 export function day(ts) {
   const d = new Date(ts);
@@ -14,6 +15,7 @@ const names = {
   status: 'Status',
   commitment: 'Plan selection',
   priority: 'Priority',
+  planningFactors: 'Planning factors',
   phase: 'Phase',
   title: 'Title',
   depends_on: 'Prerequisites',
@@ -39,7 +41,12 @@ export function timeline(history) {
     })),
   );
   const events = history.events.map((e, i) => {
-    if (e.sequence) return { ...summarize(e), key: 'change-' + e.sequence + (e.batch ? '-' + e.id : ''), source: 'Compose · ' + e.operation };
+    if (e.sequence)
+      return {
+        ...summarize(e),
+        key: 'change-' + e.sequence + (e.batch ? '-' + e.id : ''),
+        source: 'Compose · ' + e.operation,
+      };
     const field =
       {
         set_feature_status: 'status',
@@ -85,6 +92,10 @@ export function compare(revisions, old, recent) {
 export function describe(row, fields) {
   if (!row) return 'No recorded value';
   return fields
-    .map((k) => names[k] + ': ' + (Array.isArray(row[k]) ? row[k].join(', ') || 'None' : row[k] || 'Unknown'))
+    .map((k) =>
+      k === 'planningFactors'
+        ? summarizeFactors(row[k]).join('\n') || 'Planning factors unknown'
+        : names[k] + ': ' + (Array.isArray(row[k]) ? row[k].join(', ') || 'None' : row[k] || 'Unknown'),
+    )
     .join('\n');
 }

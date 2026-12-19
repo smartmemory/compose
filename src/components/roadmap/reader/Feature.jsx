@@ -1,3 +1,4 @@
+import { FactorSummary } from './PlanningFactors.jsx';
 // The open feature is independent of the path target, so a prerequisite can be inspected in place.
 import React, { useEffect, useRef, useState } from 'react';
 import { Assignments, Conditions } from './Portfolio.jsx';
@@ -68,6 +69,7 @@ export function Feature({ workspace, data, go, tab, index, selected: row, childr
       {row.dependencySource && (
         <small>Prerequisites from {row.dependencySource === 'graph' ? data.graph.source : row.dependencySource}</small>
       )}
+      {row.planningFactors && <details><summary>Planning factors</summary><FactorSummary value={row.planningFactors}/></details>}
       {row.statusNote && <p className="rr-warn">{row.statusNote}</p>}
 
       {block && (

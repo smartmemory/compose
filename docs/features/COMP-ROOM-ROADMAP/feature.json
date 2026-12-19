@@ -1,10 +1,10 @@
 {
   "code": "COMP-ROOM-ROADMAP",
-  "description": "1A Understand the plan. Measure read-only SmartMemory roadmap search, feature evidence, dependencies and dated history. Compare revisions where evidence permits. Editing and scenarios ship in 4.",
-  "status": "PLANNED",
+  "description": "Understand the plan through roadmap search, evidence, dependencies and dated history. Compare approved planning factors, paths and overlapping work. Initiative comparisons and production acceptance remain open.",
+  "status": "PARTIAL",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-19",
+  "updated": "2026-12-20",
   "position": 1,
   "tags": [
     "cockpit",

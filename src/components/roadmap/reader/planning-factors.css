@@ -1,0 +1,126 @@
+.pf-editor {
+  min-width: 0;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+  background: var(--inset);
+}
+.pf-editor summary {
+  cursor: pointer;
+  color: var(--link);
+  font-weight: 600;
+}
+.pf-editor[open] summary {
+  margin-bottom: 12px;
+}
+.pf-fields,
+.pf-overlaps {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(235px, 100%), 1fr));
+  gap: 12px;
+}
+.ra .pf-fields label {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  font-size: 13px;
+}
+.ra .pf-editor input,
+.ra .pf-editor select {
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+}
+.pf-editor small,
+.pf-summary small {
+  display: block;
+  overflow-wrap: anywhere;
+  margin: 6px 0;
+}
+.pf-compare {
+  margin: 12px 0;
+  font-variant-numeric: tabular-nums;
+}
+.pf-compare > div {
+  display: grid;
+  grid-template-columns: 5em 1fr auto;
+  gap: 10px;
+  align-items: center;
+}
+.pf-bar,
+.pf-bar i {
+  height: 8px;
+  border-radius: 6px;
+  display: block;
+  background: var(--panel);
+}
+.pf-bar i {
+  background: var(--sub);
+}
+.pf-compare div:nth-child(2) i {
+  background: var(--accent);
+}
+.pf-dates {
+  display: flex;
+  overflow: auto;
+  gap: 6px;
+  margin-block: 8px;
+}
+.pf-dates button {
+  flex-shrink: 0;
+}
+.pf-overlaps {
+  max-height: 22rem;
+  overflow: auto;
+}
+.rr .pf-overlaps button {
+  display: block;
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.pf-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+  margin-top: 10px;
+}
+.rr .pf-week button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: center;
+  gap: 3px;
+  padding: 5px 0;
+  background: var(--panel);
+  min-width: 0;
+  color: var(--sub);
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+}
+.rr .pf-week button[aria-pressed='true'] {
+  border-color: var(--accent);
+  color: var(--ink);
+  background: var(--focus);
+}
+.pf-week strong {
+  color: var(--ink);
+  font-size: 15px;
+}
+.pf-level {
+  display: flex;
+  align-items: end;
+  height: 32px;
+  width: 65%;
+}
+.pf-level i {
+  display: block;
+  width: 100%;
+  border-radius: 4px 4px 0 0;
+  background: var(--link);
+  opacity: 0.55;
+}
+.pf-week [aria-pressed='true'] i {
+  background: var(--accent);
+  opacity: 1;
+}

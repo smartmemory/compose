@@ -1334,6 +1334,20 @@ if (cmd === 'initiative-paths') {
 if (cmd === 'roadmap') {
   const subcmd = args[0]
 
+  if (subcmd === 'preview' || subcmd === 'apply') {
+    try {
+      if (args.length !== 1 || process.stdin.isTTY) throw Error('Pipe one roadmap command as JSON on stdin')
+      const { roadmapService } = await import('../lib/roadmap-service.js')
+      const command = JSON.parse(readFileSync(0, 'utf8'))
+      const result = roadmapService(process.cwd(), subcmd, command)
+      await new Promise(done => process.stdout.write(JSON.stringify(result) + '\n', done))
+    } catch (error) {
+      console.error('Roadmap ' + subcmd + ' failed: ' + error.message)
+      process.exitCode = 1
+    }
+    process.exit(process.exitCode ?? 0)
+  }
+
   if (subcmd === 'durability') {
     const { durability } = await import('../lib/roadmap-durability.js')
     try {

@@ -42,3 +42,25 @@ test('planning includes outside prerequisites and separates disputed, waiting an
   assert.deepEqual(ids(result.blocked), ['hold', 'wait']);
   assert.equal(result.total, 12);
 });
+
+test('remaining effort traces all tied paths, cuts completed branches and never substitutes original estimates', async () => {
+  const { dependencyPlan } = await import('../src/components/roadmap/reader/model.js');
+  const item = (id, depends_on, remainingMinutes, status = 'PLANNED') => ({
+    id, depends_on, status, planningFactors: { version: 1, remainingMinutes, estimateMinutes: 100 },
+  });
+  const rows = [item('base', [], 5), item('short', ['base'], 5), item('a', [], 60), item('b', [], 60),
+    item('old', []), item('complete', ['old'], undefined, 'COMPLETE'),
+    item('join', ['a','b','short','complete'], 0), item('end',['join'],10)];
+  const graph = () => dependencyPlan(catalog(rows), 'end');
+  assert.equal(graph().steps,4);
+  assert.equal(graph().effort.minutes,70);
+  assert.equal(graph().effort.tied,true);
+  assert.deepEqual([...graph().effort.edges].sort(), ['a>join','b>join','join>end']);
+  rows[1].planningFactors.remainingMinutes = undefined;
+  assert.equal(graph().effort.minutes,null);
+  assert.deepEqual(graph().effort.unknown,['short']);
+  rows[1].depends_on = ['end'];
+  assert.equal(graph().effort.minutes,null);
+  rows[1].depends_on = ['missing'];
+  assert.equal(graph().effort.minutes,null);
+});

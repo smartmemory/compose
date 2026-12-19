@@ -336,7 +336,7 @@ The local checkout and remote main matched at `15bec1a8`. After restarting the A
 - [ ] contract MI2 GET roadmap/map/entry
 - [ ] contract MI3 GET roadmap/map/ideas
 - [ ] contract IP GET initiative-paths
-- [ ] contract PF planning factor and scenario input record
+- [x] contract PF planning factor and scenario input record · [evidence](work-views.md#planning-factors)
 - [ ] contract IT1 GET vision/items
 - [ ] contract IT2 GET vision/items/:id
 - [ ] contract IT3 POST vision/items

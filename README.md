@@ -249,6 +249,21 @@ Run `compose roadmap map` in a project for a summary. Use `--workspace <id>` whe
 
 For offline inspection, pass `--records <file>` or the MCP `records` argument. A project configured with only a records file continues to use it. Only offline records return a reusable `records_file`. Workspace reads identify their source in `scope.source`. A null task count means evidence is unavailable.
 
+### Preview and approve a roadmap edit
+
+In the bound workspace root, pipe a single JSON command to `compose roadmap preview`. The host must already allow edits for the project. For example, replace the placeholders with the actual IDs, revision and a unique request. Read the current record first. An edit replaces the entire [planning factors](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md#planning-factors) object.
+
+```json
+{
+  "workspace": "example", "project": "app", "code": "SHIP-1",
+  "operation": "edit", "request": "plan-20261220-001",
+  "revision": "<current revision>", "reason": "Account for the release check",
+  "values": { "planningFactors": { "version": 1, "remainingMinutes": 45, "risk": "medium" } }
+}
+```
+
+Review the returned before and after values. Only after approval, add the returned `digest` to the original command and pipe it to `compose roadmap apply`. Retry an uncertain result using the identical command and digest. The UI, HTTP and MCP clients share the same validation and receipt. Editing the plan never starts work.
+
 ## Run the cockpit
 
 The cockpit is the web UI. From a source checkout, `scripts/cockpit.sh start` runs the API server, the agent server and the Vite UI under `server/supervisor.js`, all bound to `127.0.0.1`, then waits until each port answers. Open `http://127.0.0.1:5195`. The ports are `PORT` (API, default 4001), `AGENT_PORT` (agent server, 4002) and `VITE_PORT` (UI, 5195).

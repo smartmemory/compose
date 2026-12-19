@@ -14,6 +14,7 @@ const keys = [
   'items',
   'offset',
   'critical',
+  'measure',
   'stage',
   'mode',
   'selection',

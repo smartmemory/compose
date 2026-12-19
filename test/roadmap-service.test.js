@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { spawnSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
@@ -231,6 +232,27 @@ test(
     const { events } = await (await fetch(url + 'reader/history?cut=' + cut, { headers })).json();
     assert.equal(events.length, 1);
     assert.equal(events[0].after.title, 'Read a plan');
+    const factors = {version:1,remainingMinutes:90,people:['Alex'],risk:'medium'};
+    const command = {...first, operation:'edit', request:'factors', values:{planningFactors:factors}};
+    const cli = (op, body) => {
+      const result = spawnSync(process.execPath,[resolve(import.meta.dirname,'../bin/compose.js'),'roadmap',op],{
+        cwd:root, input:JSON.stringify(body),encoding:'utf8',env:{...process.env,HOME:parent}
+      });
+      assert.equal(result.status,0,result.stderr);
+      return JSON.parse(result.stdout);
+    };
+    const review=await call('roadmap_preview',command);
+    assert.deepEqual(cli('preview',command),review);
+    assert.deepEqual(await (await post('preview', command)).json(),review);
+    const confirmation = {...command,digest:review.digest};
+    const savedFactors=cli('apply',confirmation);
+    assert.deepEqual(await call('roadmap_apply',confirmation),savedFactors);
+    assert.deepEqual(await (await post('apply',confirmation)).json(),savedFactors);
+    const stored = await (await fetch(url+'reader',{headers})).json();
+    assert.deepEqual(stored.features[0].planningFactors, factors);
+    const changes=await (await fetch(url+'reader/history?cut='+stored.cut,{headers})).json();
+    assert.deepEqual(changes.events.at(-1).after.planningFactors, factors);
+
     writeFileSync(join(root,'.compose/roadmap.json'),JSON.stringify({workspaces:[{id:'child',links:['app:ABC-1']}]}));
     const snapshot = await (await fetch(url + 'reader', { headers })).json();
     assert.match(snapshot.features.find(row=>row.id==='app:ABC-1').ownershipHold,/owned by child/);
@@ -633,4 +655,37 @@ test('archived child prerequisites and full length codes use the same ownership 
   assert.throws(()=>ownership(root), /Invalid/);
   declare('x'.repeat(129),id);
   assert.throws(()=>ownership(root), /Invalid/);
+});
+
+test('factor changes are versioned, reversible and validated before writing', t => {
+  const {root, file, apply, preview} = fixture(t);
+  apply(first);
+  const original = readFileSync(file, 'utf8');
+  const revision = capture(root).data.revision;
+  const factors = {version:1, estimateMinutes:240, remainingMinutes:60, people:['Jules'], files:['ui/src/main.js'],
+    risk:'high', release:'hold', start:'2027-01-01', end:'2027-01-05'};
+  const change = {...first, request:'edit-factors', operation:'edit', revision, values:{planningFactors:factors}};
+  const report = preview(change);
+  assert.deepEqual(report.after.planningFactors, factors);
+  assert.equal(readFileSync(file,'utf8'),original);
+  for (const bad of [{version:2}, {version:1}, {...factors, end:'2026-11-01'}, {...factors, start:'2027-02-29'},
+    {...factors, estimateMinutes:-1}, {...factors, remainingMinutes:1.5}, {...factors, files:['../a']},
+    {...factors, files:['/a']}, {...factors, files:['a/../b']}, {...factors, files:['a//b']},
+    {...factors, people:['Jules','jules']}, {...factors, people:[' ']}, {...factors, people:[]},
+    {...factors, release:'go'}, {...factors, risk:1}, {...factors, launch:true}]) {
+    assert.throws(()=>preview({...change,values:{planningFactors:bad}}),undefined,JSON.stringify(bad));
+  }
+  assert.throws(()=>apply({...change,values:{planningFactors:{...factors,remainingMinutes:30}}},report.digest));
+  const receipt=apply(change,report.digest);
+  assert.deepEqual(apply(change,report.digest),receipt);
+  const read = capture(root);
+  assert.notEqual(read.data.revision,revision);
+  assert.deepEqual(read.data.features[0].planningFactors, factors);
+  assert.equal(read.data.features[0].status,'PLANNED');
+  assert.equal(read.data.features[0].commitment,'backlog');
+  assert.throws(()=>preview({...change, request:'stale'}),/revision changed/);
+  const undo = {...first, operation:'undo', request:'undo-factors',undo:change.request};
+  delete undo.values;
+  apply(undo);
+  assert.equal(readFileSync(file, 'utf8'), original);
 });

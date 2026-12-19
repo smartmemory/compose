@@ -1,3 +1,4 @@
+import { factorKeys } from './planningFactors.js';
 // A what-if schedule. Each row keeps the original hard dependency order and can
 // move later for conflicts. A proposed place in a wave never authorizes a start.
 import {
@@ -93,9 +94,18 @@ export function wavePlan({ data, index, route, observations, handoffs }, reading
       const item = details(row);
       const after = row.depends_on.reduce((n, id) => Math.max(n, placed.get(id) ?? 0), 0);
       const keys = new Set(item.constraints);
+      // Planning assumptions never become launcher claims.
+      for (const key of factorKeys(row)) keys.add(key);
       for (const e of item.entries) if (e.lane) keys.add('lane ' + e.lane);
       let slot = Math.max(after, firstFree);
-      while (waves[slot] && (full.has(slot) || [...keys].some((k) => waves[slot].keys.has(k)))) slot++;
+      const conflicts = new Set();
+      while (waves[slot]) {
+        const shared = [...keys].filter(k => waves[slot].keys.has(k));
+        if (!shared.length && !full.has(slot)) break;
+        for (const key of shared) conflicts.add(key);
+        slot++;
+      }
+      item.conflicts = [...conflicts];
       const wave = (waves[slot] ??= { number: slot + 1, items: [], keys: new Set() });
       item.deferred = slot > after;
       wave.items.push(item);

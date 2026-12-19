@@ -1,3 +1,4 @@
+import { PlanCalendar } from './PlanningFactors.jsx';
 import React, { useMemo, useState } from 'react';
 import { Execution, Learning } from './Execution.jsx';
 import { LaunchControl } from './LaunchControl.jsx';
@@ -280,6 +281,7 @@ function Planning(ctx) {
   return (
     <>
       {row && <Scenario key={row.id} {...{ row, data, index, go, refresh }} />}
+      <PlanCalendar rows={filter(all)} focus={focus} />
       <section className="rr-panel rr-pad">
         <p className="rr-line" aria-label="Delivery process">
           <a href="?view=ideabox">Ideabox</a> → Backlog → Planned → Build → Review → Landed → Verify and learn

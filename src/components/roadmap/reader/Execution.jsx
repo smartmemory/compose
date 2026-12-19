@@ -99,7 +99,7 @@ export function Execution(ctx) {
         <QuotaDetail bars={live.seats} />
         <QueueConflicts reading={live.reading} />
         <p>
-          Preview only. Waves prioritize critical paths and separate shared lanes, repositories and work units.
+          Preview only. Waves prioritize critical paths and separate shared lanes, repositories, work units, people and files. Release and calendar notes are advisory.
           Undeclared conflicts and seat availability still need confirmation.
         </p>
         {(!live.reading?.complete ||
@@ -176,7 +176,7 @@ function Wave({ wave, go, live }) {
           <Activity /> Monitor wave
         </button>
       </div>
-      {wave.items.map(({ row, critical, outside, entries, current, reasons, estimate, deferred, constraints }) => {
+      {wave.items.map(({ row, critical, outside, entries, current, reasons, estimate, deferred, constraints, conflicts }) => {
         const attempt = current.find((r) => ['running', 'requested', 'queued'].includes(r.state)) ?? current[0];
         const offer = entries.find((e) => e.launchable) ?? entries[0];
         const blocked =
@@ -212,7 +212,14 @@ function Wave({ wave, go, live }) {
                 ? [offer.lane, offer.engine, offer.model].filter(Boolean).join(' · ')
                 : [...constraints].join(' · ') || 'Unassigned'}
             </small>
-            {deferred && <small>Moved later for capacity or shared work</small>}
+            {deferred && <small>{conflicts.length ? 'Shared · ' + conflicts.join(' · ') : 'Moved later for capacity or shared work'}</small>}
+            {row.planningFactors && (
+              <small>
+                {row.planningFactors.remainingMinutes == null ? 'Remaining effort unknown' : row.planningFactors.remainingMinutes + ' min left'}
+                {row.planningFactors.release === 'hold' && ' · Release on hold'}
+                {row.planningFactors.risk && ' · ' + label(row.planningFactors.risk) + ' risk'}
+              </small>
+            )}
             {estimate?.median && (
               <small>
                 {minutes(estimate.median)} median · {estimate.samples.length} {estimate.type || 'project'} jobs

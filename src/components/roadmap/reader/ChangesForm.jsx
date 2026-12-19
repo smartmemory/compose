@@ -1,9 +1,15 @@
+import { PlanningFactors, FactorSummary, Effort } from './PlanningFactors.jsx';
+import { factorForm, readForm } from './planningFactors.js';
 import { openForPlanning } from '../../../../lib/roadmap-reader/commitment.js';
 import React, { useState } from 'react';
 import { post, useCommand } from './useRoadmapCommand.js';
 import { catalog, dependencyPlan, label, match } from './model.js';
 
 export function Scenario({ row, data, index, go, refresh }) {
+  const [form, setForm] = useState(() => factorForm(row.planningFactors));
+  const { value, error } = readForm(form);
+  const factorsChanged =
+    Boolean(error) || JSON.stringify(factorForm(value)) !== JSON.stringify(factorForm(row.planningFactors));
   const [selection, select] = useState(row.commitment ?? 'backlog');
   const [priority, change] = useState(row.priority ?? '');
   const [query, search] = useState('');
@@ -16,14 +22,15 @@ export function Scenario({ row, data, index, go, refresh }) {
     : target
       ? [...row.depends_on, target]
       : row.depends_on;
-  const draft = { ...row, depends_on: next };
+  const draft = { ...row, depends_on: next, planningFactors: value };
   const old = dependencyPlan(index, row.id);
-  const proposed = dependencyPlan(catalog([...index.byId.values()].map((f) => (f === row ? draft : f))), row.id);
+  const proposed = dependencyPlan(catalog([...index.byId.values()].map((f) => (f.id === row.id ? draft : f))), row.id);
   const writable = !row.ownershipHold && data.writableProjects?.includes(row.project);
   const unlock = () => go({ tab: 'graph', target: row.id, item: row.id, scale: 'features' });
   const preview = (undo) =>
     run(async () => {
       const values = {};
+      if (factorsChanged) values.planningFactors = value;
       if (selection !== (row.commitment ?? 'backlog')) values.commitment = selection;
       if (priority !== (row.priority ?? '')) values.priority = priority || null;
       if (target) {
@@ -80,6 +87,9 @@ export function Scenario({ row, data, index, go, refresh }) {
                   <h3>{label(k)}</h3>
                   <p>{item.commitment === 'active' ? 'Active plan' : 'Backlog'}</p>
                   <p>{item.priority ?? 'No priority'}</p>
+                  {(state.report.before?.planningFactors || state.report.after?.planningFactors) && (
+                    <FactorSummary value={item.planningFactors} />
+                  )}
                   {item.links
                     .filter((l) => l.kind === 'depends_on')
                     .map((l) => (
@@ -153,9 +163,19 @@ export function Scenario({ row, data, index, go, refresh }) {
               </button>
             ))}
           </div>
+          <PlanningFactors
+            form={form}
+            update={setForm}
+            error={error}
+            proposed={proposed}
+            current={old}
+            changed={factorsChanged}
+            reset={() => setForm(factorForm(row.planningFactors))}
+          />
           <div className="rw-comparison">
             <section>
               <strong>Current · {old.steps ?? 'Unknown'} steps</strong>
+              <Effort graph={old} />
               <small>
                 {row.commitment === 'active' ? 'Active plan' : 'Backlog'} · {row.priority ?? 'No priority'} ·{' '}
                 {row.depends_on.length} prerequisites
@@ -163,6 +183,7 @@ export function Scenario({ row, data, index, go, refresh }) {
             </section>
             <section>
               <strong>Proposed · {proposed.steps ?? 'Unknown'} steps</strong>
+              <Effort graph={proposed} />
               <small>
                 {selection === 'active' ? 'Active plan' : 'Backlog'} · {priority || 'No priority'} · {next.length}{' '}
                 prerequisites
@@ -175,9 +196,7 @@ export function Scenario({ row, data, index, go, refresh }) {
             </section>
           </div>
           {proposed.steps == null && (
-            <p className="rr-warn">
-              Check cycles, missing targets or disputed evidence before applying this scenario.
-            </p>
+            <p className="rr-warn">Check cycles, missing targets or disputed evidence before applying this scenario.</p>
           )}
           {writable ? (
             <div className="rr-line">
@@ -192,7 +211,11 @@ export function Scenario({ row, data, index, go, refresh }) {
                 disabled={
                   state.busy ||
                   !reason.trim() ||
-                  (!target && selection === (row.commitment ?? 'backlog') && priority === (row.priority ?? '')) ||
+                  !!error ||
+                  (!target &&
+                    !factorsChanged &&
+                    selection === (row.commitment ?? 'backlog') &&
+                    priority === (row.priority ?? '')) ||
                   proposed.steps == null ||
                   (!!target && !index.byId.has(target))
                 }
@@ -202,9 +225,27 @@ export function Scenario({ row, data, index, go, refresh }) {
               </button>
             </div>
           ) : (
-            <small>Local scenario only. {row.ownershipHold || 'This workspace has no enabled roadmap writer for the project.'}</small>
+            <small>
+              Local scenario only.{' '}
+              {row.ownershipHold || 'This workspace has no enabled roadmap writer for the project.'}
+            </small>
           )}
-          <button onClick={() => go({ mode: 'control' })}>Inspect control options</button>
+          <div className="rr-line rr-between">
+            <button
+              onClick={() => {
+                setForm(factorForm(row.planningFactors));
+                select(row.commitment ?? 'backlog');
+                change(row.priority ?? '');
+                search('');
+                choose('');
+                explain('');
+                clear();
+              }}
+            >
+              Reset scenario
+            </button>
+            <button onClick={() => go({ mode: 'control' })}>Inspect control options</button>
+          </div>
         </>
       )}
       {state.error && <p role="alert">{state.error}</p>}
@@ -250,8 +291,7 @@ export function Intake({ data, row, handoffs }) {
   const file = () =>
     run(async () => {
       const { receipt } = await post(data.workspace, 'work-control/submit', state.approved);
-      if (receipt.idempotencyKey !== state.approved.command.context.idempotencyKey)
-        throw Error('Unconfirmed receipt');
+      if (receipt.idempotencyKey !== state.approved.command.context.idempotencyKey) throw Error('Unconfirmed receipt');
       await handoffs.refresh();
       return { receipt };
     });

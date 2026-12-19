@@ -92,11 +92,45 @@ export function dependencyPlan(index, target) {
   );
   const steps = cycle || missing.length || conflicts.length ? null : distance.get(target);
   const trace = remaining(byId, target, distance, steps);
-  return { ids: cycle ? [...ids] : ordered, missing, cycle, joins, steps, conflicts, ...trace };
+  const effort = remainingEffort(byId, target, ordered, steps);
+  return { effort, ids: cycle ? [...ids] : ordered, missing, cycle, joins, steps, conflicts, ...trace };
+}
+
+// Parallel branches contribute their maximum, not their sum. Stop at completed
+// work. A total estimate, seat reading or past job duration cannot fill a gap.
+function remainingEffort(byId, target, ordered, steps) {
+  const unknown = [];
+  const unavailable = { minutes: null, unknown };
+  if (steps == null) return unavailable;
+  const active = new Set([target]);
+  for (const id of active) {
+    const row = byId.get(id);
+    if (done(row)) continue;
+    if (
+      !Number.isSafeInteger(row.planningFactors?.remainingMinutes) ||
+      row.invalidRecord ||
+      ['PARKED', 'KILLED', 'SUPERSEDED'].includes(row.status)
+    )
+      unknown.push(id);
+    for (const parent of row.depends_on) active.add(parent);
+  }
+  if (unknown.length) return unavailable;
+  const distance = new Map();
+  for (const id of ordered) {
+    if (!active.has(id)) continue;
+    const row = byId.get(id);
+    const start = row.depends_on.reduce((max, dep) => Math.max(max, distance.get(dep) ?? 0), 0);
+    distance.set(id, done(row) ? 0 : start + row.planningFactors.remainingMinutes);
+  }
+  return {
+    minutes: distance.get(target),
+    unknown,
+    ...remaining(byId, target, distance, steps, (row) => row.planningFactors.remainingMinutes),
+  };
 }
 
 // Trace all tied chains without enumerating every possible path.
-function remaining(byId, target, distance, steps) {
+function remaining(byId, target, distance, steps, weight = () => 1) {
   const longest = new Set(),
     edges = new Set(),
     stack = steps ? [target] : [];
@@ -105,8 +139,9 @@ function remaining(byId, target, distance, steps) {
     const id = stack.pop();
     if (longest.has(id)) continue;
     longest.add(id);
-    if (distance.get(id) === 1) continue;
-    const parents = byId.get(id).depends_on.filter((dep) => distance.get(dep) === distance.get(id) - 1);
+    const row = byId.get(id);
+    const required = distance.get(id) - weight(row);
+    const parents = row.depends_on.filter((dep) => distance.get(dep) === required && !done(byId.get(dep)));
     if (parents.length > 1) tied = true;
     for (const dep of parents) {
       stack.push(dep);

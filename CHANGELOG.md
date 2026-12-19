@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Compare recorded and proposed effort in Roadmap planning, switch dependency paths between steps and minutes, and inspect calendar overlaps. Preview and approve versioned planning inputs from the UI, CLI, HTTP or MCP. Proposed waves account for shared people and files without reserving capacity.
+
 - Verify the GitHub issue code before writing, including legacy issue titles. Keep held edits out of published roadmaps and protect combined tables during CLI regeneration. Check concurrent plan reads for two workspaces sharing a feature code.
 
 - Keep GitHub tracker edits with the workspace that owns the feature. Show held changes during sync, preserve their retry budget and continue syncing independent work. Protect combined roadmap tables from regeneration.

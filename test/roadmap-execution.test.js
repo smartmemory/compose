@@ -253,3 +253,13 @@ test('operational width never borrows the what-if maximum when current admission
   assert.deepEqual(cap(5,11,'free'),{planned:12,current:1});
   assert.deepEqual(cap(2,1,'free'),{planned:12,current:2});
 });
+
+test('planning factors separate simultaneous file or person use without changing dispatch authority', () => {
+  const item = (id, factors, product = 'suite') => row(id, {product, planningFactors: { version: 1, ...factors }});
+  const items = [item('A',{people:['Jules'],files:['app/a']}),item('B',{people:['jules']}),
+    item('C',{files:['app/a']}),item('D',{files:['app/a']},'other')];
+  const {waves} = plan(items,4);
+  assert.deepEqual(waves.map(w=>w.items.map(i=>i.row.code)),[['A','D'],['B','C']]);
+  assert.deepEqual(waves[1].items.map(i=>i.conflicts),[['person jules'],['file suite/app/a']]);
+  assert.equal(waves.flatMap(w=>w.items).every(i=>!i.constraints.size),true);
+});

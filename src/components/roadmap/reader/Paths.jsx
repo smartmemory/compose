@@ -5,7 +5,8 @@ import { Compass, GitFork, List, Network, Target as Bullseye, Layers, Merge } fr
 import { Status } from './Feature.jsx';
 import { inspect } from './navigation.js';
 
-export function Target({ target, graph, go, index }) {
+export function Target({ target, graph, go, index, route }) {
+  const weighted = route?.measure === 'effort' && graph.effort?.minutes != null;
   const count = index.next.get(target.id).length;
   return (
     <div className="rr-panel rr-target">
@@ -38,8 +39,14 @@ export function Target({ target, graph, go, index }) {
             <Network />
             Longest remaining chain
           </small>
-          <strong>{graph.steps == null ? 'Unknown' : graph.steps + ' steps'}</strong>
-          {graph.tied ? 'Multiple paths tie' : 'By dependency order'}
+          <strong>
+            {weighted ? graph.effort.minutes + ' min' : graph.steps == null ? 'Unknown' : graph.steps + ' steps'}
+          </strong>
+          {(weighted ? graph.effort : graph).tied
+            ? 'Multiple paths tie'
+            : weighted
+              ? 'By remaining effort'
+              : 'By dependency order'}
         </div>
         <div>
           <small>
@@ -71,6 +78,9 @@ export function Target({ target, graph, go, index }) {
 export function Paths(ctx) {
   const { route, go, graph } = ctx;
   const large = graph.ids.length > 100;
+  const effort = graph.effort;
+  const weighted = route.measure === 'effort' && effort?.minutes != null;
+  const view = weighted ? { ...ctx, graph: { ...graph, ...effort } } : ctx;
   const rows = route.rows || large;
   return (
     <>
@@ -102,9 +112,25 @@ export function Paths(ctx) {
       {!!graph.missing.length && (
         <p className="rr-pad rr-warn">Unresolved prerequisites · {graph.missing.join(', ')}</p>
       )}
-      {rows ? <Rows {...ctx} /> : <Plot {...ctx} />}
+      <div className="rr-line rr-pad">
+        <button aria-pressed={!weighted} onClick={() => go({ measure: '' })}>
+          Steps
+        </button>
+        <button aria-pressed={weighted} disabled={effort?.minutes == null} onClick={() => go({ measure: 'effort' })}>
+          Remaining effort
+        </button>
+        {!!effort?.unknown.length && (
+          <small>
+            {effort.unknown.length} missing or unverified · {effort.unknown.slice(0, 3).join(', ')}
+            {effort.unknown.length > 3 && '…'}
+          </small>
+        )}
+      </div>
+      {rows ? <Rows {...view} /> : <Plot {...view} />}
       <p className="rr-pad rr-key">
-        Highlighted chains count unfinished steps. Comparable durations are unavailable.
+        {weighted
+          ? 'Highlighted chains have the most remaining minutes, assuming independent work runs in parallel. This excludes wait time and calendars.'
+          : 'Highlighted chains count unfinished steps.'}
         Parallel branches show order only.
       </p>
     </>

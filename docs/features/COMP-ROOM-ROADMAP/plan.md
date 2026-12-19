@@ -57,3 +57,12 @@ Converge on [one Map with Overview and Dependencies](model.md#one-map-two-modes)
 A combined Portfolio searches the parent and each included workspace once. Open a result by workspace and ID, then use Back to return to the same result, including in the expanded view. In Records, an ambiguous alias opens a choice of projects. Only feature rows participate in selection. Task evidence, archived prerequisites and excluded lines have their own sections. A possible task assignment remains a suggestion.
 
 See the [read checks](../COMP-ROOM-ACCEPTANCE/readiness.md#roadmap-search) for flow 039. [Catalog route tests](../../../test/roadmap-map-workspaces.test.js) (new) cover standalone feature folders and qualified projects alongside the enrolled workspace. [Group display checks](../../../test/ui/roadmap-map-progress.test.jsx) (new) distinguish completion counts from recorded status. Multi-workspace membership still requires its own review before activation.
+
+## Planning factors and scenarios
+
+The [PF contract](../COMP-ROOM-ACCEPTANCE/wave-audit.md#backend-inventory) uses the [feature schema](../../../contracts/feature-json.schema.json) (existing). Keep independent work in its owning project. Review a draft at one revision, then use the existing command and receipt. See [work views](../COMP-ROOM-ACCEPTANCE/work-views.md#planning-factors) and the [release checklist](../COMP-ROOM-ACCEPTANCE/readiness.md).
+
+- [x] Validate the version, original estimate, remaining work, risk, people, product-relative files, release state and calendar window in [the model](../../../lib/roadmap-model.js) (existing). Check unchanged bytes on preview, exact undo, stale revisions and receipt replay via HTTP, CLI and MCP in [service tests](../../../test/roadmap-service.test.js) (existing).
+- [x] Compare drafts and recorded values in [Planning](../../../src/components/roadmap/reader/PlanningFactors.jsx) (new). Show overlaps, reset, inspect one date, keep proposals out of dispatch and preserve the chosen path measure across reloads. Exercise [UI tests](../../../test/ui/roadmap-planning-factors.test.jsx) (new).
+- [x] Check all tied paths by unfinished steps or remaining minutes in [scheduling tests](../../../test/roadmap-schedule.test.js) (existing). Separate conflicts in proposed waves without changing launcher permissions.
+- [ ] Carry one revision across comparison of two initiatives, shortlist, lanes and the full map. Keep dated estimates distinct from measured time and verify a real planning decision followed by a completed attempt.

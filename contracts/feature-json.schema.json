@@ -28,6 +28,76 @@
         "constraint": { "type": "string", "pattern": "\\S" }
       }
     },
+    "planningFactors": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version"
+      ],
+      "minProperties": 2,
+      "properties": {
+        "version": {
+          "const": 1
+        },
+        "estimateMinutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5256000
+        },
+        "remainingMinutes": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 5256000
+        },
+        "people": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "maxItems": 64,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100,
+            "pattern": "^(?!\\s)(?!.*\\s$)[^\\u0000-\\u001f\\u007f,]+$"
+          }
+        },
+        "files": {
+          "type": "array",
+          "uniqueItems": true,
+          "minItems": 1,
+          "maxItems": 128,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 384,
+            "pattern": "^(?!\\s)(?!.*\\s$)[^\\u0000-\\u001f\\u007f,]+$"
+          }
+        },
+        "risk": {
+          "enum": [
+            "low",
+            "medium",
+            "high"
+          ]
+        },
+        "release": {
+          "enum": [
+            "clear",
+            "hold"
+          ]
+        },
+        "start": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+        },
+        "end": {
+          "type": "string",
+          "format": "date",
+          "pattern": "^[1-9]\\d{3}-\\d{2}-\\d{2}$"
+        }
+      }
+    },
     "roadmapItem": {
       "description": "Canonical write profile of this file. The permissive root still reads legacy files.",
       "allOf": [
@@ -46,6 +116,7 @@
             "repositories": {
               "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/scopeId" }
             },
+            "planningFactors": { "$ref": "#/definitions/planningFactors" },
             "commitment": { "enum": ["backlog", "active"] },
             "priority": { "enum": ["P0", "P1", "P2", "P3", "HIGH", "MEDIUM", "LOW", null] },
             "build_requirements": {
