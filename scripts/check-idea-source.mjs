@@ -2,6 +2,9 @@
 // Rehearse first import from an immutable input copy. Report counts and optional line references.
 // This does not test an existing provider's overlays or authorize a migration.
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { isDeepStrictEqual } from 'node:util';
+import { parseIdeabox, serializeIdeabox } from '../lib/ideabox.js';
+import { renderIdeaboxFrom } from '../lib/fluid/render-ideabox.js';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { resolveIdeaboxPath } from '../lib/project-paths.js';
@@ -17,8 +20,8 @@ import { reconcileIdeas } from '../lib/fluid/idea-reconciliation.js';
 const options = process.argv.slice(3);
 const detailed = options.includes('--review');
 if (!process.argv[2] || process.argv[2].startsWith('--') ||
-    new Set(options).size !== options.length || options.some(flag => !['--review', '--roadmap'].includes(flag)))
-  throw new Error('Usage: node scripts/check-idea-source.mjs WORKSPACE [--review] [--roadmap]');
+    new Set(options).size !== options.length || options.some(flag => !['--review', '--roadmap', '--roundtrip'].includes(flag)))
+  throw new Error('Usage: node scripts/check-idea-source.mjs WORKSPACE [--review] [--roadmap] [--roundtrip]');
 const workspace = resolve(process.argv[2]);
 const source = resolveIdeaboxPath(workspace);
 const bytes = readFileSync(source);
@@ -40,6 +43,10 @@ try {
   if (blocked !== !!review?.blocked) throw Error('Inspection and import disagree');
   if (blocked && (await provider.listRecords()).length) throw Error('Refusal left records');
   if (!blocked && (await ensureIdeaboxMigrated(provider, path)).imported.length) throw Error('Retry wrote records');
+  let roundtrip;
+  if (options.includes('--roundtrip')) {
+    roundtrip = blocked ? { skipped: 'blocked' } : await verifyProjection(provider, path);
+  }
   let comparison;
   if (options.includes('--roadmap')) {
     const data = withOwnership(workspace, capture(workspace).data);
@@ -69,9 +76,42 @@ try {
     repeatedLeadingIds: review?.repeated ?? 0, multipleIds: review?.rows.filter(r => r.ids.length > 1).length ?? 0,
     repeatedWithinCategory: sameSection.length,
     ...(detailed && { review: Object.fromEntries(inspect) }),
-    comparison, blocked, imported: { ideas: ideas.length, killed: killed.length, clusters: clusters.length },
+    roundtrip, comparison, blocked, imported: { ideas: ideas.length, killed: killed.length, clusters: clusters.length },
   }));
   if (blocked) process.exitCode = 2;
+  else if (roundtrip && !roundtrip.ok) process.exitCode = 3;
 } finally {
   rmSync(root, { recursive: true, force: true });
+}
+
+// Compare every parsed field by identity. Never print bodies, labels, notes or
+// titles on a mismatch. A stable projection alone cannot prove the first import.
+async function verifyProjection(provider, path) {
+  const markdown = await renderIdeaboxFrom(provider, { outPath: path });
+  const before = parseIdeabox(bytes.toString('utf8'));
+  const after = parseIdeabox(markdown);
+  const rows = source => [...source.ideas, ...source.killed];
+  const index = new Map(rows(after).map(row => [row.id, row]));
+  const changed = [];
+  for (const row of rows(before)) {
+    const other = index.get(row.id);
+    index.delete(row.id);
+    const fields = other ? [...new Set([...Object.keys(row), ...Object.keys(other)])]
+      .filter(k => !isDeepStrictEqual(row[k], other[k])) : ['missing'];
+    if (fields.length) changed.push({ id: row.id, fields });
+  }
+  for (const id of index.keys()) changed.push({ id, fields: ['unexpected'] });
+  const identities = rows(before).length === rows(after).length &&
+    new Set(rows(after).map(i => i.id)).size === rows(after).length;
+  const clusters = isDeepStrictEqual(before.clusters, after.clusters);
+  const stable = serializeIdeabox(after) === markdown;
+  const restore = join(root, 'test_compose_restore');
+  mkdirSync(restore);
+  const copy = join(restore, 'ideabox.md');
+  writeFileSync(copy, markdown, { mode: 0o600 });
+  const second = await new LocalFluidProvider().init(restore);
+  await ensureIdeaboxMigrated(second, copy);
+  const restored = await renderIdeaboxFrom(second, { outPath: copy }) === markdown;
+  const ok = identities && !changed.length && clusters && stable && restored;
+  return { ok, identities, clusters, stable, restored, changed: changed.length, ...(detailed && { differences: changed }) };
 }

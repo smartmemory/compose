@@ -219,6 +219,9 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
                   {currentIdea.title}
                 </h3>
 
+                {currentIdea.priorityLabel && (
+                  <p className="mb-2 text-xs break-words">Source priority · {currentIdea.priorityLabel}</p>
+                )}
                 {currentIdea.description && (
                   <p className="text-[12px] text-muted-foreground leading-relaxed mb-2">
                     {currentIdea.description}

@@ -172,6 +172,7 @@ function IdeaCard({ idea, selected, onClick, onDragStart, onDragEnd }) {
       <button type="button" className="text-left text-[13px] text-foreground font-medium leading-snug mb-1 line-clamp-2">
         {idea.title}
       </button>
+      {idea.priorityLabel && <div className="mb-1 text-xs break-words">Source priority · {idea.priorityLabel}</div>}
       {(idea.promotedTo || promotedFeature(idea.status)) &&
         <div className="mb-1 text-xs text-muted-foreground">Feature · <Destination idea={idea} /></div>}
 

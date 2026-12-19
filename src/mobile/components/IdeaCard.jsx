@@ -83,6 +83,7 @@ export default function IdeaCard({ idea, onTap, onSwipeLeft, onSwipeRight }) {
         <h3 className="m-idea-title" data-testid={`idea-title-${idea.id}`}>
           {idea.title}
         </h3>
+        {idea.priorityLabel && <div style={{ overflowWrap: 'anywhere' }}>Source priority · {idea.priorityLabel}</div>}
         {tags.length > 0 ? (
           <div className="m-idea-tags">
             {tags.map(t => (

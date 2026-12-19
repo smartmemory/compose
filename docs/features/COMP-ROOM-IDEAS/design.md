@@ -23,3 +23,9 @@ Separate writes can still leave an incomplete link. After an interrupted submiss
 ## An empty local store can have a source
 
 The [source review](../../../src/components/shared/IdeaSourceReview.jsx) lists the parser's own declarations by heading, section and line. It is separate from editable records. Do not count it in the funnel, make it a planning input or mix it with a populated or shared provider. The [rehearsal](../COMP-ROOM-ACCEPTANCE/enrollment.md#check-an-existing-ideabox) uses a temporary store. A readability refusal keeps the original file intact.
+
+## Source evidence
+
+Use the [fluid record contract](../../../contracts/fluid-record.schema.json) for the stored priority. A source label outside P0, P1 and P2 remains visible beside an unassigned rank. Preserve it until an explicit triage decision. Keep status wording separate from lifecycle decisions. An imported kill can lack a date. Native kill events still require a timestamp. Preserve a killed item's prior cluster so restoration returns it to the same group.
+
+The [import check](../COMP-ROOM-ACCEPTANCE/enrollment.md#check-an-existing-ideabox) distinguishes an actual group named Unclustered from the generated heading for items without a group. It refuses multiple explicit promotion fields before writes. The source comparison remains read-only.

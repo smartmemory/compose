@@ -79,6 +79,12 @@ December 20, 2026 · `codex/idea-reconcile` from `2bd80f79` · [repeat the compa
 
 The private trial used temporary handles for both sides of each collision. The trial stored 952 active and 11 killed entries. Reading the projection back changed 101 priorities and 37 group assignments. Retain the originals, all references, discussion and cluster metadata. Keep live activation and flows 032 and 034 open pending mapping review, lossless projection and recovery. See [Ideas](../COMP-ROOM-IDEAS/plan.md).
 
+### Idea restoration
+
+December 20, 2026 · `codex/idea-projection` from `427753e2` · [procedure](enrollment.md#check-an-existing-ideabox). The prepared SmartMemory copy (952 active, 11 killed, 152 groups) and Compose (36 active, one killed, nine groups) had zero changed parsed fields. Both serialized to identical Markdown after reimport into a second empty local store. The 101 priority and 37 grouping differences above were resolved in rehearsal. A further three entries lacked a kill date. Rewriting preserves that absence.
+
+Chrome showed the original P3 label and no assigned rank on both desktop and mobile against an isolated local provider. [Automated checks](../../../test/idea-projection.test.js) cover explicit triage, kill, resurrection, unknown dates, named and synthetic groups, private reports and conflicting promotion fields. These checks do not prove shared-provider recovery. The live SmartMemory source still refuses import. The temporary six-handle assignment, 51 references and separate history require reconciliation. No live data was migrated.
+
 ## User journeys
 
 ### Overview
