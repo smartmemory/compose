@@ -19,6 +19,7 @@ import { Badge } from '@/components/ui/badge.jsx';
 import { Button } from '@/components/ui/button.jsx';
 import { useIdeaboxStore } from './useIdeaboxStore.js';
 import './ideabox.css';
+import IdeaSourceReview from '../shared/IdeaSourceReview.jsx';
 import { featureHref } from './ideaLinks.js';
 import EntityLink, { LinkedText } from '../shared/EntityLink.jsx';
 
@@ -553,7 +554,7 @@ export default function IdeaboxView() {
   const {
     ideas, killed, loading, error, selectedIdeaId, filters,
     hydrate, setPriority, killIdea, resurrectIdea,
-    roadmap, setSelectedIdea: select, updateFilters, addDiscussion, updateIdea, addIdea,
+    roadmap, sourceReview, setSelectedIdea: select, updateFilters, addDiscussion, updateIdea, addIdea,
   } = useIdeaboxStore();
   const [setSelectedIdea, other] = useIdeaAddress(roadmap, select);
   const [newIdeaOpen, setNewIdeaOpen] = useState(false);
@@ -672,6 +673,18 @@ export default function IdeaboxView() {
   }, [dragIdeaId, setPriority]);
 
   // ── Render ────────────────────────────────────────────────────────────────
+
+  if (sourceReview) return (
+    <div className="flex-1 min-w-0 overflow-y-auto p-4">
+      {other && <p role="alert">Open workspace {other} to inspect this idea.</p>}
+      {error && <p role="alert">Refresh failed. Showing the last reading. {error}</p>}
+      {newIdeaOpen && !sourceReview.blocked && <NewIdeaForm onAdd={addIdea} onClose={() => setNewIdeaOpen(false)} />}
+      <IdeaSourceReview key={JSON.stringify([roadmap?.workspace, sourceReview.revision, selectedIdeaId])}
+        review={sourceReview} refresh={hydrate} initialId={selectedIdeaId}>
+        {!sourceReview.blocked && <button onClick={() => setNewIdeaOpen(true)}>New idea</button>}
+      </IdeaSourceReview>
+    </div>
+  );
 
   return (
     <div data-visual="panel" className="ideas-room min-w-0 flex-1 flex flex-row overflow-hidden">
@@ -846,7 +859,7 @@ export default function IdeaboxView() {
             />
           )}
 
-          {viewMode === 'cards' && filteredIdeas.length === 0 && !loading && (
+          {viewMode === 'cards' && filteredIdeas.length === 0 && !loading && !error && (
             <div className="flex flex-col items-center justify-center py-16 text-center gap-2">
               <Lightbulb className="w-8 h-8 text-muted-foreground/30" />
               <p className="text-sm text-muted-foreground">No ideas yet.</p>

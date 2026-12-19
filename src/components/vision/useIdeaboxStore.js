@@ -85,7 +85,7 @@ export const useIdeaboxStore = create((set, get) => {
 
   return {
     // ── State ───────────────────────────────────────────────────────────────
-    roadmap: null,
+    roadmap: null, sourceReview: null,
     ideas: [],
     killed: [],
     clusters: [],
@@ -107,7 +107,7 @@ export const useIdeaboxStore = create((set, get) => {
       try {
         const data = await apiFetch('/api/ideabox');
         if (generation !== projectGeneration) return;
-        set({ roadmap: data.roadmap ?? null, ideas: data.ideas || [], killed: data.killed || [], clusters: data.clusters || [], loading: false });
+        set({ sourceReview: data.sourceReview ?? null, roadmap: data.roadmap ?? null, ideas: data.ideas || [], killed: data.killed || [], clusters: data.clusters || [], loading: false });
       } catch (err) {
         if (generation !== projectGeneration) return;
         set({ error: err.message, loading: false });
@@ -117,7 +117,7 @@ export const useIdeaboxStore = create((set, get) => {
     resetForProject: () => {
       projectGeneration++;
       set({
-        roadmap: null, ideas: [], killed: [], clusters: [], loading: false, error: null,
+        roadmap: null, sourceReview: null, ideas: [], killed: [], clusters: [], loading: false, error: null,
         selectedIdeaId: null,
         filters: { tag: '', status: '', priority: '', search: '' },
       });

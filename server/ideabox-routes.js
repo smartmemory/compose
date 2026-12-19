@@ -56,6 +56,7 @@ import {
 } from '../lib/fluid/ideabox-ops.js'
 import { writeIdeaboxProjection } from '../lib/fluid/render-ideabox.js'
 import { IdeaboxMigrationConflict, IdeaboxUnreadable } from '../lib/fluid/ideabox-migrate.js'
+import { localIdeaSource } from '../lib/fluid/idea-source.js'
 import { ideaboxView, toClientIdeaWith } from '../lib/fluid/ideabox-view.js'
 import { relForDisplay } from '../lib/project-paths.js'
 
@@ -135,11 +136,9 @@ export function attachIdeaboxRoutes(app, { getProjectRoot, broadcastMessage }) {
     }
   }
 
-  // GET /api/ideabox — served from the records, per the feature's acceptance
-  // criterion. NOT from `docs/product/ideabox.md`: that file is a local
-  // projection, and on a store shared across machines (the SmartMemory
-  // provider) a write on one machine never regenerates another's copy, so
-  // reading it would serve an indefinitely stale view of a current store.
+  // Records alone populate the board. A separate review of source headings
+  // is available before first import for an empty local store. Never use
+  // a machine's projection to infer the state of a shared provider.
   app.get('/api/ideabox', async (_req, res) => {
     try {
       const ctx = await context()
@@ -160,7 +159,8 @@ export function attachIdeaboxRoutes(app, { getProjectRoot, broadcastMessage }) {
           // A missing receipt must not block the entire idea list.
         }
       }
-      res.json({ ...view, roadmap: { workspace, portfolio } })
+      const sourceReview = localIdeaSource(ctx, view)
+      res.json({ ...view, roadmap: { workspace, portfolio }, ...(sourceReview && { sourceReview }) })
     } catch (err) {
       res.status(500).json({ error: err.message })
     }

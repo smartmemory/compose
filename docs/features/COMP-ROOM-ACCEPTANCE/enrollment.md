@@ -4,6 +4,20 @@ An idea can stay in Ideabox. Promotion creates one feature with an origin link a
 
 Selection is separate from progress. An open record with no explicit selection belongs to the backlog. A legacy PLANNED value means unstarted. Running work remains visible in Monitoring even if nobody has selected it for the current plan. The enrolled writer requires an earlier selection to change PLANNED to IN_PROGRESS. Recording a selection never launches work. Filing, job admission, review, landing and subsequent verification remain separate actions with their existing evidence and approvals. See [work views](work-views.md) and [activity](activity.md).
 
+## Check an existing Ideabox
+
+Use the [source check](../../../scripts/check-idea-source.mjs) before changing providers or capturing an idea in an upgraded workspace. Run it from Compose with the workspace root as the argument.
+
+```sh
+node scripts/check-idea-source.mjs /path/to/workspace --review
+```
+
+1. Keep the report private. It gives the source revision, counts and optional IDs with line numbers for repeated or joint headings. It imports a copy into a new local store, checks a second pass and removes the temporary store. Exit 2 means the readability guard stopped import. Other errors need investigation. A successful rehearsal says nothing about the state of a separate active provider.
+2. Open **Ideas** or **Ideas** on mobile. An empty local store with a source file shows headings separately. Filter by section and compare repeated IDs across sections. The count refers to headings. Multiple headings may describe one idea, and a single heading can reference multiple ideas.
+3. Preserve the original bytes, the provider records and events, open import manifest, preamble and related attachments together before remediation. Make a private working copy. For each repeated ID record the source revision, lines, intended distinct identities, prior links, proposed mapping and evidence. A matching number alone cannot establish a duplicate. Keep separate claims for joint promotions. Recheck decisions if the source revision changes.
+4. Rehearse the corrected copy again. Compare titles, descriptions, grouping, priority, scores, discussions, killed reasons and promotion links against both the original source and the existing records. Retain unknowns. Require a verified restore and a reviewed mapping before replacing any live state. Do not run render as an import repair.
+5. On interruption, stop edits and retain both copies and the manifest. If live recovery is required, restore the complete matched set in isolation and compare counts and identities before switching readers back. Never replay an old projection over shared records.
+
 ## Review the backlog
 
 Open **Roadmap → Grooming** or **Work → Planning → Review backlog**. This view uses the same open work as Planning and excludes selections in the active plan. Choose a project if several are available. Select a group to narrow the counts or choose **Items** to work across groups. Search matches group names, titles, IDs and aliases.

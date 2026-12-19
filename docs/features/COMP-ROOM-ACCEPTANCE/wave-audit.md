@@ -406,7 +406,7 @@ Owner means the proposed system responsible for the guarantee. Compose owns host
 | EW1 | POST work-control/prepare | Compose | new | L | 046 | Resolve endpoints, check graph validity and produce an exact before and after comparison. | `P:server/work-control-routes.js:25,26` |
 | EW2 | POST work-control/submit | Compose | new | L | 046 | Validate actor and digest against the current version and persist the link once. | `P:server/work-control-routes.js:25,26` |
 | EW3 | POST work-control/status | Compose | new | L | 046 | Recover a submission by request key and show the actual resulting edge. | `P:server/work-control-routes.js:25,26` |
-| ID | GET ideabox | Compose | existing | S | 032, 033, 036, 037, 038, 113 | Reuse idea inventory and expose missing measurements as unknown. | `server/ideabox-routes.js:139` |
+| ID | GET ideabox | Compose | existing | S | 032, 033, 036, 037, 038, 113 | Keep unimported [source headings](readiness.md#source-review-before-import) separate from records. Expose missing measurements as unknown. | `server/ideabox-routes.js:141` |
 | IE1 | POST ideabox/ideas | Compose | changed | M | 032, 113 | Persist creation key, source, author and uncertainty. | `server/ideabox-routes.js:149` |
 | IE2 | PATCH ideabox/ideas/:id | Compose | changed | M | 033, 036, 037, 113 | Reject conflicting edits to scores, priority or discussion metadata. | `server/ideabox-routes.js:159` |
 | IE3 | POST ideabox/ideas/:id/discuss | Compose | changed | M | 032, 037 | Confirm the posted message once and preserve the original idea link. | `server/ideabox-routes.js:207` |

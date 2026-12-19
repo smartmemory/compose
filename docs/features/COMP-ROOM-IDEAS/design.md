@@ -19,3 +19,7 @@ The [HTTP routes](../../../server/ideabox-routes.js) expose a preview at `POST /
 The record carries `promotedFrom` and the idea carries a typed `promoted_to` link. The [reader](../../../src/components/roadmap/reader/Feature.jsx) opens the original idea by workspace and handle. The reverse path uses the receipt's project and exact code to reopen Records even after the feature leaves backlog. A missing portfolio receipt leaves the code visible without guessing its project. Older status text is a fallback for legacy ideas.
 
 Separate writes can still leave an incomplete link. After an interrupted submission, reload both records and review the same destination. Preserve the journal and recover a pending roadmap operation before retrying. The [remaining checks](plan.md#implementation-and-remaining-checks) track interruption recovery and independent provider verification.
+
+## An empty local store can have a source
+
+The [source review](../../../src/components/shared/IdeaSourceReview.jsx) lists the parser's own declarations by heading, section and line. It is separate from editable records. Do not count it in the funnel, make it a planning input or mix it with a populated or shared provider. The [rehearsal](../COMP-ROOM-ACCEPTANCE/enrollment.md#check-an-existing-ideabox) uses a temporary store. A readability refusal keeps the original file intact.

@@ -67,6 +67,12 @@ December 20, 2026 · [COMP-ROOM-IDEAS](../COMP-ROOM-IDEAS/plan.md) · local bran
 
 [Enrollment tests](../../../test/roadmap-enrollment.test.js) cover stale approval, child ownership, changed membership, retries and a single journal event. [Composition tests](../../../test/roadmap-composition.test.js) keep an idea on the correct child when another child has the same feature code. This contributes to 032, 034, 036, 037 and 038. Keep the broader flows open for independent mobile capture, comparison and interruption recovery, live providers, outcome counts and deployment. No test records belong in a real project.
 
+### Source review before import
+
+December 20, 2026 · `codex/idea-source-review` from `145220ff` · [rehearsal](enrollment.md#check-an-existing-ideabox). The SmartMemory copy contained 894 Ideas headings, 95 under Promoted Ideas and 25 under Killed Ideas. Across these 1,014 headings, 962 leading IDs were distinct. Of 51 repeated leading IDs, 46 appeared once each under Ideas and Promoted Ideas. Five repeated within a section. Three headings named multiple IDs. No identity or status was inferred. The guard refused the import without writing records. The Compose copy yielded 36 ideas, one killed idea and nine clusters. A second pass imported nothing. Both original files were byte-identical after the check.
+
+Chrome covered the desktop and mobile entry points on a temporary copy of the SmartMemory file. Verified search, section filters, pagination, comparison across sections and refresh without writes. [Route checks](../../../test/ideabox-routes.test.js) include a refused write, a compatible source and precedence of an existing store. The source review cannot establish the final cleanup mapping or the completeness of a migrated store. Keep 032 and 034 open.
+
 ## User journeys
 
 ### Overview

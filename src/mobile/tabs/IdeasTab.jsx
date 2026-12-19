@@ -1,5 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import { useIdeas, UNTRIAGED } from '../hooks/useIdeas.js';
+import IdeaSourceReview from '../../components/shared/IdeaSourceReview.jsx';
 import IdeaCard from '../components/IdeaCard.jsx';
 import CaptureSheet from '../components/CaptureSheet.jsx';
 import IdeaDetailSheet from '../components/IdeaDetailSheet.jsx';
@@ -29,7 +30,7 @@ function sortIdeas(ideas) {
 export default function IdeasTab() {
   const {
     ideas,
-    loading,
+    loading, sourceReview, refetch, error,
     toasts,
     dismissToast,
     createIdea,
@@ -60,7 +61,9 @@ export default function IdeasTab() {
 
   return (
     <section className="m-ideas-tab" data-testid="mobile-tab-ideas">
-      <div className="m-ideas-toolbar">
+      {error && <p role="alert">{error} <button onClick={refetch}>Retry</button></p>}
+      {sourceReview && <IdeaSourceReview key={sourceReview.revision} review={sourceReview} refresh={refetch} />}
+      {!sourceReview?.blocked && <div className="m-ideas-toolbar">
         <button
           type="button"
           className="m-sheet-btn m-sheet-btn-primary m-capture-btn"
@@ -68,7 +71,7 @@ export default function IdeasTab() {
           data-testid="open-capture"
           aria-label="Capture new idea"
         >+ Capture</button>
-        <div className="m-filter-chips" role="tablist" aria-label="Priority filter">
+        {!sourceReview && <div className="m-filter-chips" role="tablist" aria-label="Priority filter">
           {FILTERS.map(f => (
             <button
               key={f.id}
@@ -81,10 +84,10 @@ export default function IdeasTab() {
               data-testid={`filter-${f.id}`}
             >{f.label}</button>
           ))}
-        </div>
-      </div>
+        </div>}
+      </div>}
 
-      {loading ? (
+      {sourceReview || (error && !ideas.length) ? null : loading ? (
         <div className="m-ideas-list" data-testid="ideas-loading">
           {[0, 1, 2].map(i => (
             <div key={i} className="m-idea-skeleton" aria-hidden="true" />
@@ -116,7 +119,7 @@ export default function IdeasTab() {
       )}
 
       <CaptureSheet
-        open={captureOpen}
+        open={captureOpen && !sourceReview?.blocked}
         onClose={() => setCaptureOpen(false)}
         onSubmit={createIdea}
         existingClusters={existingClusters}

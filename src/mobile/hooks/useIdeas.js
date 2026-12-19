@@ -28,6 +28,7 @@ async function apiJSON(url, opts = {}) {
 }
 
 export function useIdeas() {
+  const [sourceReview, setSourceReview] = useState(null);
   const [ideas, setIdeas] = useState([]);
   const [killed, setKilled] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -52,6 +53,7 @@ export function useIdeas() {
   const refetch = useCallback(async () => {
     try {
       const data = await apiJSON('/api/ideabox');
+      setSourceReview(data?.sourceReview ?? null);
       setIdeas(Array.isArray(data?.ideas) ? data.ideas : []);
       setKilled(Array.isArray(data?.killed) ? data.killed : []);
       setError(null);
@@ -204,6 +206,7 @@ export function useIdeas() {
     ideas,
     killed,
     loading,
+    sourceReview,
     error,
     toasts,
     dismissToast,

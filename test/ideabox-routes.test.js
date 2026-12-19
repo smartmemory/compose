@@ -120,6 +120,48 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('the ideabox REST API — golden flow', () => {
+  it('shows source declarations without writing a partial or conflicting import', async () => {
+    const markdown = [
+      '## Ideas',
+      '### IDEA-7 — provisional',
+      '**Source:** private annotation',
+      '#### IDEA-7 — current',
+      '```markdown',
+      '#### IDEA-99 — example only',
+      '```',
+      '## Promoted Ideas',
+      '#### IDEA-11 + IDEA-12 — combined',
+    ].join('\n');
+    writeFileSync(ideaboxPath(), markdown);
+    const before = broadcasts.length;
+    const { body } = await get('/api/ideabox');
+    assert.equal(body.ideas.length, 0);
+    assert.equal(body.sourceReview.blocked, true);
+    assert.equal(body.sourceReview.distinct, 2);
+    assert.equal(body.sourceReview.repeated, 1);
+    assert.deepEqual(body.sourceReview.rows.map(row => row.line), [2, 4, 9]);
+    assert.deepEqual(body.sourceReview.rows[2].ids, ['IDEA-11', 'IDEA-12']);
+    assert.equal(body.sourceReview.rows[2].section, 'Promoted Ideas');
+    assert.ok(!JSON.stringify(body).includes('private annotation'));
+    assert.equal((await post('/api/ideabox/ideas', { title: 'Cannot overwrite' })).status, 409);
+    assert.equal(readProjection(), markdown);
+    assert.equal((await (await provider()).listRecords()).length, 0);
+    assert.equal(broadcasts.length, before);
+  });
+
+  it('separates a readable initial source from the later typed store', async () => {
+    writeFileSync(ideaboxPath(), '## Ideas\n#### IDEA-1 — First\n');
+    const pending = (await get('/api/ideabox')).body.sourceReview;
+    assert.equal(pending.blocked, false);
+    assert.equal(pending.rows[0].id, 'IDEA-1');
+    assert.equal((await (await provider()).listRecords()).length, 0);
+    assert.equal((await post('/api/ideabox/ideas', { title: 'Second' })).status, 201);
+    writeFileSync(ideaboxPath(), '## Ideas\n#### IDEA-77 — Stale\n');
+    const stored = (await get('/api/ideabox')).body;
+    assert.equal(stored.sourceReview, undefined);
+    assert.deepEqual(stored.ideas.map(i => i.id), ['IDEA-1', 'IDEA-2']);
+  });
+
   it('reviews the real destination, binds the approval and distinguishes linking from creating', async () => {
     const url = '/api/ideabox/ideas/IDEA-1/promote';
     const payload = { featureCode: 'COMP-IDEA-1' };

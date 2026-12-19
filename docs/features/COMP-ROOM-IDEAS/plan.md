@@ -27,5 +27,7 @@ Capture evidence and ideas, compare alternatives, discuss and triage them, then 
 The [promotion service](../../../lib/fluid/ideabox-ops.js) checks the owning workspace, feature destination and idea before accepting the reviewed change. The [promotion dialog](../../../src/components/vision/IdeaboxPromoteDialog.jsx) serves both the board and triage. The [combined roadmap](../COMP-ROADMAP-COMPOSE/design.md) can name a child source, but the user must visit the owner to open the idea. Preserve unverified destinations as text.
 
 - [x] Walk a narrow board, move to another priority, cancel triage and return from a project-qualified feature after reloading.
+- [x] Show an unmigrated local source separately from records on desktop and mobile. Keep edits blocked on an unreadable source. [Rehearsal](../COMP-ROOM-ACCEPTANCE/readiness.md#source-review-before-import)
+- [ ] Reconcile repeated and jointly promoted IDs on a private copy, with evidence for each decision. Prove import, projection and restore preserve the source before considering activation.
 - [ ] Verify the separate mobile capture surface with the desktop, including a lost response, provider outage and interrupted triage.
 - [ ] Prove the promotion history and recovery path across both real stores. Confirm source-only and missing-record behavior on an upgraded workspace.

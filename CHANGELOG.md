@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Show unimported Ideabox headings on desktop and mobile when the local record store is empty. Compare repeated IDs and [rehearse the import](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#check-an-existing-ideabox) without changing project files.
+
 - Review the owning roadmap before promoting an idea, then follow the feature back to its source. Preserve child ownership across combined roadmaps, keep promoted items out of repeat triage and make priority columns reachable on narrow screens. See [Ideas](docs/features/COMP-ROOM-IDEAS/plan.md).
 
 - Exercise phone launch navigation with the real workspace lookup. Keep the isolated lesson history fixture alongside its only UI consumer.
