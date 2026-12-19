@@ -34,6 +34,7 @@
  * `description` is the body, an untriaged priority is an em dash).
  */
 
+import { requireSensitiveToken } from './security.js'
 import fs from 'node:fs'
 import path from 'node:path'
 
@@ -165,10 +166,16 @@ export function attachIdeaboxRoutes(app, { getProjectRoot, broadcastMessage }) {
   })
 
   // POST /api/ideabox/ideas/:id/promote
-  app.post('/api/ideabox/ideas/:id/promote', async (req, res) => {
+  app.post('/api/ideabox/ideas/:id/promote', (req,res,next)=>{
+    const root=getProjectRoot()
+    if(!fs.existsSync(path.join(root,'.compose','roadmap-portfolio.json')))return next()
+    if(!req.workspace || req.workspace.root!==root || req.get('X-Compose-Workspace-Id')!==req.workspace.id)
+      return res.status(409).json({error:'Verify workspace before promoting'})
+    return requireSensitiveToken(req,res,next)
+  },async (req, res) => {
     await send(res, async () => {
       const ctx = await context()
-      const { record, featureCode, featurePath } = await promoteIdea(
+      const { record, featureCode, featurePath, planning } = await promoteIdea(
         ctx, req.params.id, (req.body || {}).featureCode || ''
       )
       // `featureCode` and `featurePath` are a promotion-specific envelope around
@@ -179,6 +186,7 @@ export function attachIdeaboxRoutes(app, { getProjectRoot, broadcastMessage }) {
         body: {
           ...(await toClientIdeaWith(ctx.provider, record)),
           featureCode,
+          ...(planning ? { planning } : {}),
           featurePath: relForDisplay(ctx.cwd, featurePath),
         },
       }

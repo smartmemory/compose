@@ -36,7 +36,7 @@ const roadmapChange = (apply) => ({
       workspace: { type: 'string' }, project: { type: 'string' }, code: { type: 'string' },
       operation: { enum: ['create', 'edit', 'import', 'undo'] }, reason: { type: 'string' }, request: { type: 'string' },
       revision: { type: 'string' }, undo: { type: 'string' }, sourceId: { type: 'string' },
-      values: { type: 'object', description: 'description, priority, level, parent, status, dependencies [{to_code,to_project?,strength?,note?}], dependencyEdit {action: add or remove, project, code}, build_requirements, aliases (import only).' },
+      values: { type: 'object', description: 'description, priority, commitment (active or backlog), level, parent, status, dependencies [{to_code,to_project?,strength?,note?}], dependencyEdit {action: add or remove, project, code}, build_requirements, aliases (import only).' },
       ...(apply ? { digest: { type: 'string' } } : {}),
     },
   },
@@ -535,10 +535,11 @@ export const TOOLS = [
   {
     name: 'get_roadmap',
     effect: 'read',
-    description: 'Read the current roadmap rendered from canon (feature.json) WITHOUT writing. Returns a status summary, the active/blocked convenience lists, and a staleness flag vs on-disk ROADMAP.md. Pass a status/phase filter or a limit to also get a general `rows` list (e.g. {status:"PLANNED", limit:10} for "what to work on next") — structured rows so callers never re-parse the markdown. Narrative-owned workspaces return the hand-authored file verbatim. Read-only — prefer this over reading ROADMAP.md directly.',
+    description: 'Read the current roadmap rendered from canon (feature.json) WITHOUT writing. Returns a status summary, the active/blocked convenience lists, and a staleness flag vs on-disk ROADMAP.md. Pass a status/phase filter or a limit to also get a general `rows` list (e.g. {status:"PLANNED", limit:10} for "what to work on next") — structured rows so callers never re-parse the markdown. Enrolled workspaces read canonical records. Use commitment for delivery selection. PLANNED alone means unstarted. Other narrative-owned workspaces return the hand-authored file verbatim. Read-only — prefer this over reading ROADMAP.md directly.',
     inputSchema: {
       type: 'object',
       properties: {
+        commitment: { type: 'string', enum: ['backlog','active'], description: 'Open records by delivery selection on enrolled roadmaps' },
         status: { type: 'string', description: 'Filter active/blocked + rows by status (comma-separated): PLANNED, IN_PROGRESS, PARTIAL, BLOCKED, COMPLETE, …' },
         phase: { type: 'string', description: 'Filter active/blocked + rows to a single phase (matched against phaseId)' },
         format: { type: 'string', description: '"summary" (default — counts + lists, token-safe) or "markdown" (full rendered text)' },

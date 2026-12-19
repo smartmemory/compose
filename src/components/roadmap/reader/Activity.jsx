@@ -28,6 +28,21 @@ export function Coverage({ observations: o }) {
             Last successful read {stamp(o.last.readAt)} · {o.age}s ago · {label(o.last.coverage)} coverage
           </small>
         )}
+        {o.last?.replayError && <small role="alert">Historical launch evidence unavailable</small>}
+        {o.last?.cadence && (
+          <small>
+            Cadence ·{' '}
+            {o.last.cadence.status === 'unavailable' ? (
+              'unavailable'
+            ) : (
+              <>
+                {o.last.cadence.status === 'stale' ? 'Last known · ' : ''}
+                {stamp(o.last.cadence.at)} · Account readings · {o.last.cadence.open} open · {o.last.cadence.closed}{' '}
+                closed · {o.last.cadence.unknown} unknown. Free seats unverified.
+              </>
+            )}
+          </small>
+        )}
         {o.last?.coverage === 'partial' && (
           <small>Totals exclude unverified events. Missing reports cannot establish idle capacity.</small>
         )}
@@ -184,6 +199,9 @@ export function Attempts({ rows, index, go }) {
             {r.unit} · {r.step} · Attempt {r.attempt} · Gate retry {r.retry}
           </p>
           <small>
+            {r.recovered && 'Reconciled from history · '}
+            {r.cadenceListed != null &&
+              (r.cadenceListed ? 'Listed by Cadence at launch · ' : 'Absent from Cadence list at launch · ')}
             Observed {stamp(r.at)} · {r.responsible} · Next check {stamp(r.checkAt)}
           </small>
           <details>

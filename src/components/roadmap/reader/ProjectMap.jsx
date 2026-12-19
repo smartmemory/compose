@@ -69,18 +69,22 @@ export function ProjectMap(ctx) {
   const heading =
     (center && 'Focus · ' + center.id) ||
     group?.title ||
-    (groups ? (data.portfolio ? 'Project dependencies' : 'Program dependencies') : 'All dependencies');
+    (groups
+      ? data.portfolio && !data.enrollment
+        ? 'Project dependencies'
+        : 'Program dependencies'
+      : 'All dependencies');
   const cycles = plot.nodes.filter((n) => n.cycle);
   const conflicts = [...index.byId.values()].filter(
     (f) => (center ? scope.ids.has(f.id) : !group || f.parent === group.id) && (f.review?.length || f.ambiguous),
   );
   return (
     <div className="net">
-      {groups && data.portfolio && <Portfolio portfolio={data.portfolio} drill={drill} />}
+      {groups && data.portfolio && !data.enrollment && <Portfolio portfolio={data.portfolio} drill={drill} />}
       <div className="rr-line rr-between net-switch">
         <div className="rr-line">
           <select aria-label="Explore group" value={group?.id || ''} onChange={(e) => drill(e.target.value)}>
-            <option value="">{data.portfolio ? 'Explore a project…' : 'Explore a group…'}</option>
+            <option value="">{data.portfolio && !data.enrollment ? 'Explore a project…' : 'Explore a group…'}</option>
             {[...map.groups.values()].map((b) => (
               <option key={b.id} value={b.id}>
                 {b.title}
@@ -143,12 +147,14 @@ export function ProjectMap(ctx) {
         </span>
         {groups && (
           <span>
-            <b>{map.bundles.reduce((n, b) => n + b.count, 0)}</b> across {data.portfolio ? 'projects' : 'groups'}
+            <b>{map.bundles.reduce((n, b) => n + b.count, 0)}</b> across{' '}
+            {data.portfolio && !data.enrollment ? 'projects' : 'groups'}
           </span>
         )}
         <span className="rr-warn">{scope.missing.length} unresolved</span>
         {!!conflicts.length && <button onClick={showReview}>Review links for {conflicts.length} records</button>}
       </div>
+      {group && !center && <GroupCounts rows={group.members} />}
       {groups && data.graph && (
         <details className="rr-key">
           <summary>Link sources and coverage</summary>
@@ -218,7 +224,7 @@ export function ProjectMap(ctx) {
       {group && !center && (
         <button onClick={() => go({ ...reset, scale: 'overview' })}>
           <ArrowLeft />
-          {data.portfolio ? 'Whole portfolio' : 'Whole program'}
+          {data.portfolio && !data.enrollment ? 'Whole portfolio' : 'Whole program'}
         </button>
       )}
       <div className={'net-grid ' + (selected ? 'net-detail' : '')}>
@@ -385,5 +391,26 @@ function Unlinked({ scope, choose }) {
       ))}
       {limit < scope.isolated.length && <button onClick={() => set(limit + 40)}>Show more</button>}
     </>
+  );
+}
+
+function GroupCounts({ rows }) {
+  const open = rows.filter((f) => ['PLANNED', 'IN_PROGRESS', 'PARTIAL', 'BLOCKED'].includes(f.status));
+  const typed = open.filter((f) => f.bug);
+  const selected = open.filter((f) => f.commitment === 'active');
+  const landed = open.filter((f) => f.landedWork);
+  return (
+    <details className="rr-key">
+      <summary>
+        {open.length} open · {selected.length} in active plan · {typed.length} labeled as bugs ·{' '}
+        {rows.length - open.length} other statuses
+      </summary>
+      <p>
+        {rows.filter((f) => f.placed_by === 'prefix').length} grouped by naming or section rules. Counts cover this
+        group only. Bug labels come from explicit record types. A matching ID in the landed-work register does not
+        close an item.
+      </p>
+      {!!landed.length && <p>{landed.length} open IDs also occur in the landed-work register at import.</p>}
+    </details>
   );
 }

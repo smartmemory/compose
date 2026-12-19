@@ -46,6 +46,7 @@
             "repositories": {
               "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/scopeId" }
             },
+            "commitment": { "enum": ["backlog", "active"] },
             "priority": { "enum": ["P0", "P1", "P2", "P3", "HIGH", "MEDIUM", "LOW", null] },
             "build_requirements": {
               "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/buildRequirement" }

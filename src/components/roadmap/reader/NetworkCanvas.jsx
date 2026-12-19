@@ -233,7 +233,7 @@ function MapNode({ row, scale, small, groups, choose, setHover, active, muted })
       (row.members.length === 1 ? ' item · ' : ' items · ') +
       row.internal +
       ' internal links'
-    : id + ' · ' + title + ' · ' + label(row.status);
+    : id + ' · ' + title + ' · ' + (row.status === 'PLANNED' ? 'Not started' : label(row.status));
   const style = {
     left: (x - width / 2) * scale,
     top: (y - height / 2) * scale,
@@ -276,7 +276,7 @@ function MapNode({ row, scale, small, groups, choose, setHover, active, muted })
             <strong>{id}</strong>
             <small>
               {cycle ? 'Cycle · ' : outside ? 'Other group · ' : ''}
-              {label(row.status)}
+              {row.status === 'PLANNED' ? 'Not started' : label(row.status)}
             </small>
           </>
         )

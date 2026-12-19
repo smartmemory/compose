@@ -35,7 +35,7 @@ export function Changes(ctx) {
           </button>
         </div>
       </div>
-      {data.portfolio ? (
+      {data.portfolio && !data.enrollment ? (
         <p className="rr-key">
           Recorded project changes since this workspace enabled history. Earlier and outside edits may be missing.
         </p>

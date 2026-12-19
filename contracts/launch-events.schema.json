@@ -38,7 +38,7 @@
       "type":"object", "additionalProperties":false,
       "required":["version","workspace","project","code","run","step","attempt","responsible","checkAt"],
       "properties":{
-        "version":{"const":1},
+        "version":{"const":1}, "origin":{"enum":["ops","wave"]},
         "workspace":{"$ref":"#/definitions/name"}, "project":{"$ref":"#/definitions/name"},
         "code":{"$ref":"#/definitions/name"}, "wave":{"$ref":"#/definitions/name"},
         "run":{"type":"string","pattern":"^[a-zA-Z0-9-]{1,80}$"},

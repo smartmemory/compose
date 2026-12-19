@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added [Ideabox promotion, backlog selection and local enrollment](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md). Planning and MCP share the active plan. Monitoring reconciles explicit ops launches, Stratum waves and Cadence readings.
+
 - Added [Monitoring, Planning and Control](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md) to Roadmap → Work. Keep the selected project and feature across views, preview reversible priority and prerequisite edits, and file linked work or request review where authorized.
 
 - Integrated the [local work pilot](docs/features/COMP-WORK-CONTROL-1/local-operations.md) from the work-control branch with the current Monitor and Work screens. Link choices and intake read the enrolled portfolio where available. Automatic mailbox processing needs explicit host configuration.

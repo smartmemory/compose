@@ -47,7 +47,7 @@ function Reader({ workspace, data, refresh, classic, entry }) {
   const [address, go] = useRoute(workspace, root, entry);
   const index = useMemo(() => catalog([...data.features, ...(data.references ?? [])]), [data]);
   const route = { ...address };
-  for (const key of ['item', 'target', 'feature', 'center'])
+  for (const key of ['item', 'target', 'feature', 'center', 'watch'])
     if (address[key]) route[key] = index.resolve(address[key])?.id ?? address[key];
   const tab = ['graph', 'map', 'list', 'history', 'portfolio', 'activity', 'work'].includes(route.tab)
     ? route.tab
@@ -258,7 +258,7 @@ function Filters({ data, route, go, rows }) {
         <option value="">All statuses</option>
         {[...new Set(data.features.map((f) => f.status))].sort().map((s) => (
           <option key={s} value={s}>
-            {label(s)}
+            {s === 'PLANNED' ? 'Not started' : label(s)}
           </option>
         ))}
       </select>
@@ -372,10 +372,15 @@ function Coverage({ data, index, go }) {
   return (
     <aside className="rr-panel rr-pad rr-side">
       <h2>Snapshot coverage</h2>
+      {data.importSummary?.sourceChanged && (
+        <p role="status">The original roadmap changed after import. Review those edits separately.</p>
+      )}
       <strong className="rr-total">{data.features.length.toLocaleString()}</strong> items
       <p>
-        {taskCount.toLocaleString()} linked tasks · {data.features.filter((f) => f.depends_on.length).length} items
-        with prerequisites
+        {data.enrollment
+          ? data.execution.assignments.length.toLocaleString() + ' verified assignments'
+          : taskCount.toLocaleString() + ' linked tasks'}{' '}
+        · {data.features.filter((f) => f.depends_on.length).length} items with prerequisites
       </p>
       <p>{unplaced.length} items included without a confirmed group.</p>
       <details>

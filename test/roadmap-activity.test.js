@@ -188,3 +188,55 @@ test('duplicate unit ids across lane files stay outside the launchable index', a
   assert.equal(byId.size, 3);
   assert.deepEqual(faults, ['duplicate unit identity']);
 });
+
+test('verified wave joins by run, step, unit and label with separate Cadence coverage; contradictory claims stay unverified', (t) => {
+  const { root, events, event, flow, read } = setup(t);
+  const prev = process.env.COMPOSE_ACTIVITY_SOURCES;
+  t.after(() => {
+    if (prev === undefined) delete process.env.COMPOSE_ACTIVITY_SOURCES;
+    else process.env.COMPOSE_ACTIVITY_SOURCES = prev;
+  });
+  const paths = { root, claims: join(root, 'claims'), cadence: join(root, 'cadence.json') };
+  process.env.COMPOSE_ACTIVITY_SOURCES = JSON.stringify(paths);
+  const e = event(1);
+  e.scope.origin = 'wave';
+  const { unit, label, session, mark, scope } = e;
+  scope.responsible = session;
+  const job = {
+    unit,
+    label,
+    session,
+    mark,
+    scope,
+    roadmap_id: 'READ-1',
+    roadmap: { unit, roadmap_id: 'READ-1', source: 'flag' },
+    brief: 'job.md',
+    wave: { decision: 'pass', why: 'wave proof run1:review' },
+    cadence_list: { unit, listed: true },
+  };
+  write(join(root, 'smart-memory-ops/units', unit, label + '.job.json'), job);
+  write(events, e);
+  const claim = { unit, label, brief: job.brief };
+  const file = join(paths.claims, 'A.json');
+  write(file, { wave: 'A', run_id: 'run1', claims: { review: claim } });
+  write(flow, { id: 'run1', steps: { review: { attempts: [{ attempt: 1, at, result: { unit } }] } } });
+  write(paths.cadence, {
+    v: 1,
+    readings: {
+      monitors: { ok: true, as_of: now / 1000 },
+      usage_watch: {
+        ok: true,
+        as_of: now / 1000,
+        data: { accounts: { a: { state: 'closed' }, b: { state: 'no_reading' } } },
+      },
+    },
+  });
+  const r = read();
+  assert.equal(r.rows[0].evidence, 'unit + Stratum wave');
+  assert.equal(r.rows[0].cadenceListed, true);
+  assert.equal(r.cadence.unknown, 1);
+  assert.equal(r.cadence.open, 0);
+  assert.equal(read(data, now + 16 * 60000).cadence.status, 'stale');
+  write(file, { wave: 'A', run_id: 'run1', claims: { review: { ...claim, label: 'other' } } });
+  assert.equal(read().status, 'unverified');
+});

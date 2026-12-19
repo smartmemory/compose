@@ -11,6 +11,7 @@ const names = {
   link: 'Link',
   value: 'Recorded value',
   status: 'Status',
+  commitment: 'Plan selection',
   priority: 'Priority',
   phase: 'Phase',
   title: 'Title',

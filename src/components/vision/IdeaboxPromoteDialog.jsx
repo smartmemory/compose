@@ -148,8 +148,14 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
     if (submitting) return;
     setSubmitting(true);
     try {
-      await promoteIdea(idea.id, featureCode.trim().toUpperCase());
-      setResult({ featureCode: featureCode.trim().toUpperCase() });
+      const promoted = await promoteIdea(idea.id, featureCode.trim().toUpperCase());
+      const code = promoted?.featureCode || featureCode.trim().toUpperCase();
+      const { workspace, project } = promoted?.planning || {};
+      const link = workspace && project ? '?' + new URLSearchParams({
+        view: 'roadmap-map', rm: workspace, rm_tab: 'work', rm_project: project, rm_mode: 'plan',
+        rm_selection: 'backlog', rm_watch: project + ':' + code,
+      }) : null;
+      setResult({ featureCode: code, link });
       setStep(4); // completion step
     } catch (err) {
       setFeatureCodeError(err.message || 'Failed to promote');
@@ -167,7 +173,7 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Lightbulb className="w-4 h-4 text-amber-400" />
-            Promote to Feature
+            Add to backlog
           </DialogTitle>
         </DialogHeader>
 
@@ -269,13 +275,13 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
           {step === 2 && (
             <div className="space-y-2">
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
-                Generated plan.md stub
+                Draft outline
               </p>
               <pre className="text-[10px] font-mono text-muted-foreground bg-muted/40 border border-border/40 rounded p-3 overflow-auto max-h-48 whitespace-pre-wrap leading-relaxed">
                 {planPreview}
               </pre>
               <p className="text-[10px] text-muted-foreground/60">
-                This stub will be created when you run the promote workflow from the CLI.
+                The backlog item keeps the idea link. This outline is a preview. Select the item in Planning when you want to build it.
               </p>
             </div>
           )}
@@ -284,7 +290,7 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
           {step === 3 && (
             <div className="space-y-3">
               <p className="text-[12px] text-muted-foreground">
-                Promote <span className="text-foreground font-medium">{idea.id}</span> to feature{' '}
+                Promote <span className="text-foreground font-medium">{idea.id}</span> to backlog item{' '}
                 <span className="font-mono text-accent font-semibold">{featureCode}</span>?
               </p>
               <p className="text-[11px] text-muted-foreground/70">
@@ -299,11 +305,12 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
               <div className="w-10 h-10 rounded-full bg-emerald-400/20 flex items-center justify-center">
                 <Check className="w-5 h-5 text-emerald-400" />
               </div>
-              <p className="text-sm font-semibold text-foreground">Promoted!</p>
+              <p className="text-sm font-semibold text-foreground">Added to backlog</p>
               <p className="text-[12px] text-muted-foreground">
-                {idea.id} is now linked to feature{' '}
+                {idea.id} is now linked to backlog item{' '}
                 <span className="font-mono text-accent font-semibold">{result.featureCode}</span>
               </p>
+              {result.link && <a href={result.link}>Open in Backlog</a>}
               <Button size="sm" onClick={onClose} className="mt-1">Close</Button>
             </div>
           )}
@@ -327,7 +334,7 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
               </Button>
             ) : (
               <Button size="sm" onClick={handleConfirm} disabled={submitting}>
-                {submitting ? 'Promoting…' : 'Promote'}
+                {submitting ? 'Adding…' : 'Add to backlog'}
               </Button>
             )}
           </DialogFooter>

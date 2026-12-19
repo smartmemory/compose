@@ -63,7 +63,7 @@ function Picker({ row, summary, focus, go }) {
                 {row.id} · {row.title}
               </strong>
               <small>
-                {label(row.status)} · {row.priority ?? 'No priority'}
+                {row.status === 'PLANNED' ? 'Not started' : label(row.status)} · {row.priority ?? 'No priority'}
               </small>
             </>
           ) : (
@@ -225,17 +225,52 @@ function HandoffRows({ data, handoffs: h, row, route, focus, mode }) {
 function Planning(ctx) {
   const { index, route, data, row, focus, go, refresh } = ctx;
   const plan = useMemo(() => ordering(index, route.project, data.project), [index, route.project, data.project]);
+  const all = [...plan.layers.flatMap(([, rows]) => rows), ...plan.blocked, ...plan.check];
+  const active = all.filter((f) => f.commitment === 'active').length;
+  const selection = route.selection || 'all';
   const groups = [
     ...plan.layers.map(([n, items]) => ['Stage ' + n, items]),
     ['Blocked path', plan.blocked],
     ['Needs review', plan.check],
-  ];
+  ].map(([title, rows]) => [
+    title,
+    rows.filter((f) => selection === 'all' || (f.commitment ?? 'backlog') === selection),
+  ]);
   return (
     <>
       {row && <Scenario key={row.id} {...{ row, data, index, go, refresh }} />}
       <section className="rr-panel rr-pad">
+        <p className="rr-line" aria-label="Delivery process">
+          <a href="?view=ideabox">Ideabox</a> → Backlog → Planned → Build → Review → Landed → Verify and learn
+        </p>
+        <nav className="rr-line" aria-label="Delivery commitment">
+          {[
+            ['all', 'All open', plan.total],
+            ['active', 'Active plan', active],
+            ['backlog', 'Backlog', plan.total - active],
+          ].map(([id, title, count]) => (
+            <button key={id} aria-pressed={selection === id} onClick={() => go({ selection: id })}>
+              {title} · {count.toLocaleString()}
+            </button>
+          ))}
+        </nav>
+        <small>
+          Select a backlog item for the active plan before starting a build. Planning alone never launches work.
+          Backlog includes items without a recorded selection. Stages account for prerequisites outside this filter.
+        </small>
+        {selection === 'active' && !active && (
+          <p role="status">No open items explicitly selected. Choose a feature to preview adding it to the plan.</p>
+        )}
         <h2>
-          Parallel work · {plan.total.toLocaleString()} open {plan.total === 1 ? 'item' : 'items'}
+          {selection === 'all' ? (
+            <>
+              Parallel work · {plan.total.toLocaleString()} open {plan.total === 1 ? 'item' : 'items'}
+            </>
+          ) : selection === 'active' ? (
+            'Active plan'
+          ) : (
+            'Backlog'
+          )}
         </h2>
         <small>
           Each stage adds one unfinished prerequisite step. Items at the same stage can be independent. Capacity,
@@ -243,8 +278,8 @@ function Planning(ctx) {
         </small>
         <div className="rr-line">
           <small>
-            {plan.layers.length} {plan.layers.length === 1 ? 'stage' : 'stages'} · {plan.blocked.length} on blocked
-            paths · {plan.check.length} need review
+            All open · {plan.layers.length} {plan.layers.length === 1 ? 'stage' : 'stages'} · {plan.blocked.length} on
+            blocked paths · {plan.check.length} need review
           </small>
         </div>
         <div className="rw-board" tabIndex={0} aria-label="Parallel planning stages">
@@ -268,7 +303,8 @@ function Column({ title, items, focus, row }) {
       {items.slice(0, limit).map((f) => (
         <button key={f.id} aria-pressed={row?.id === f.id} onClick={() => focus(f.id)}>
           <b>
-            {f.id} · {f.priority ?? label(f.status)}
+            {f.id} · {f.priority ?? (f.status === 'PLANNED' ? 'Not started' : label(f.status))}
+            {f.commitment === 'active' ? ' · Active plan' : ''}
           </b>
           {f.title}
         </button>

@@ -10,7 +10,7 @@ import { useRead } from './useReader.js';
 export function Status({ value }) {
   return (
     <span className="rr-status" data-status={value}>
-      {label(value)}
+      {value === 'PLANNED' ? 'Not started' : label(value)}
     </span>
   );
 }
@@ -35,6 +35,10 @@ export function Feature({ workspace, data, go, tab, index, selected: row }) {
         <Status value={row.status} />
       </div>
       <h2>{row.title}</h2>
+      {row.promotedFrom && <small>From Ideabox · {row.promotedFrom}</small>}
+      {['PLANNED', 'IN_PROGRESS', 'BLOCKED', 'PARTIAL'].includes(row.status) && (
+        <small>Delivery · {row.commitment === 'active' ? 'Active plan' : 'Backlog'}</small>
+      )}
       {row.itemLevel && (
         <div className="rr-line">
           <small>{label(row.itemLevel)}</small>
@@ -93,6 +97,10 @@ export function Feature({ workspace, data, go, tab, index, selected: row }) {
       <Assignments execution={data.execution} row={row} />
       <Conditions row={row} open={open} />
       <h3>Source & evidence</h3>
+      {row.landedWork && (
+        <small>Same ID recorded in the landed-work register at import. Verify issue closure separately.</small>
+      )}
+      {row.bug && <small>Record type · Bug</small>}
       <small>
         {row.source.file}
         {row.source.line && ':' + row.source.line} · {data.revision.slice(0, 9)}
@@ -133,6 +141,18 @@ export function Feature({ workspace, data, go, tab, index, selected: row }) {
           </p>
         ))}
       </details>
+      {data.enrollment && data.tasks.some((t) => t.parent === row.id) && (
+        <details>
+          <summary>Work evidence</summary>
+          {data.tasks
+            .filter((t) => t.parent === row.id)
+            .map((t) => (
+              <p key={t.id}>
+                {t.id} · {t.decision === 'verified' ? 'Verified assignment' : 'Possible match only'}
+              </p>
+            ))}
+        </details>
+      )}
       {file && <Document {...{ workspace, file, row, data }} close={() => setFile(null)} />}
     </aside>
   );

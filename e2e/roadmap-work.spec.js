@@ -35,6 +35,13 @@ test('work keeps one project-qualified feature through reload and clears it on a
   await expect(reader.getByText('Stage 1 · 1')).toBeVisible();
   await expect(reader.getByText('engine upgrade')).toBeVisible();
   await expect(reader.getByText(/client upgrade/)).toHaveCount(0);
+  await button('Active plan · 0').click();
+  await expect(reader.getByText(/No open items explicitly selected/)).toBeVisible();
+  await expect(reader.getByText('engine upgrade')).toHaveCount(0);
+  await button('Backlog · 1').click();
+  await page.reload();
+  await expect(button('Backlog · 1')).toHaveAttribute('aria-pressed', 'true');
+  await expect(reader.getByText('engine upgrade')).toBeVisible();
   expect(writes).toEqual([]);
   expect(escaped).toEqual([]);
 });

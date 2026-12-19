@@ -1,3 +1,4 @@
+import { openForPlanning } from '../../../../lib/roadmap-reader/commitment.js';
 import React, { useState } from 'react';
 import { wsFetch } from '../../../lib/wsFetch.js';
 import { catalog, dependencyPlan, label, match } from './model.js';
@@ -27,6 +28,7 @@ function useCommand() {
   return [state, run, () => set({})];
 }
 export function Scenario({ row, data, index, go, refresh }) {
+  const [selection, select] = useState(row.commitment ?? 'backlog');
   const [priority, change] = useState(row.priority ?? '');
   const [query, search] = useState('');
   const [target, choose] = useState('');
@@ -46,6 +48,7 @@ export function Scenario({ row, data, index, go, refresh }) {
   const preview = (undo) =>
     run(async () => {
       const values = {};
+      if (selection !== (row.commitment ?? 'backlog')) values.commitment = selection;
       if (priority !== (row.priority ?? '')) values.priority = priority || null;
       if (target) {
         const other = index.byId.get(target);
@@ -99,6 +102,7 @@ export function Scenario({ row, data, index, go, refresh }) {
               return (
                 <section key={k}>
                   <h3>{label(k)}</h3>
+                  <p>{item.commitment === 'active' ? 'Active plan' : 'Backlog'}</p>
                   <p>{item.priority ?? 'No priority'}</p>
                   {item.links
                     .filter((l) => l.kind === 'depends_on')
@@ -122,6 +126,15 @@ export function Scenario({ row, data, index, go, refresh }) {
       ) : (
         <>
           <div className="rr-line">
+            {openForPlanning(row) && (
+              <label>
+                Plan selection{' '}
+                <select value={selection} onChange={(e) => select(e.target.value)}>
+                  <option value="backlog">Backlog</option>
+                  <option value="active">Active plan</option>
+                </select>
+              </label>
+            )}
             <label>
               Priority{' '}
               <select value={priority} onChange={(e) => change(e.target.value)}>
@@ -168,13 +181,15 @@ export function Scenario({ row, data, index, go, refresh }) {
             <section>
               <strong>Current · {old.steps ?? 'Unknown'} steps</strong>
               <small>
-                {row.priority ?? 'No priority'} · {row.depends_on.length} prerequisites
+                {row.commitment === 'active' ? 'Active plan' : 'Backlog'} · {row.priority ?? 'No priority'} ·{' '}
+                {row.depends_on.length} prerequisites
               </small>
             </section>
             <section>
               <strong>Proposed · {proposed.steps ?? 'Unknown'} steps</strong>
               <small>
-                {priority || 'No priority'} · {next.length} prerequisites
+                {selection === 'active' ? 'Active plan' : 'Backlog'} · {priority || 'No priority'} · {next.length}{' '}
+                prerequisites
               </small>
               {target && (
                 <button onClick={() => choose('')}>
@@ -201,7 +216,7 @@ export function Scenario({ row, data, index, go, refresh }) {
                 disabled={
                   state.busy ||
                   !reason.trim() ||
-                  (!target && priority === (row.priority ?? '')) ||
+                  (!target && selection === (row.commitment ?? 'backlog') && priority === (row.priority ?? '')) ||
                   proposed.steps == null ||
                   (!!target && !index.byId.has(target))
                 }
