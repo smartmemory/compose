@@ -16,7 +16,7 @@ it('inspects a real offer and its sources, filters later runs and clears mismatc
   const original = globalThis.fetch;
   let server;
   try {
-    const ids = JSON.parse(execFileSync(process.execPath,['test/helpers/lesson-runs.mjs',parent],{encoding:'utf8'}));
+    const ids = JSON.parse(execFileSync(process.execPath,['test/ui/lesson-runs.mjs',parent],{encoding:'utf8'}));
     vi.stubEnv('STRATUM_STATE_ROOT',join(parent,'flows'));
     vi.stubEnv('STRATUM_GUARDS_DIR',join(parent,'guards'));
     const { attachLessonEvidence } = createRequire(join(process.cwd(),'package.json'))('./server/lesson-evidence.js');

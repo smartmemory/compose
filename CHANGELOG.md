@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Exercise phone launch navigation with the real workspace lookup. Keep the isolated lesson history fixture alongside its only UI consumer.
+
 - Keep possible matches and former assignments in roadmap history without letting them grant execution links. Inspect [current assignment coverage](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#verify-current-execution-assignments) without changing the queue.
 
 - Isolate Git in the roadmap durability tests. Identify the read-only Portfolio status projection in the completion audit.

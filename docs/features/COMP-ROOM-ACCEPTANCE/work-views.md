@@ -190,3 +190,30 @@ A separate local workflow exercise produced a real contract failure, an applied 
 On December 20 the [paired date check](../COMP-ROOM-LEARNING/design.md#compare-two-lanes) covered October 1 through December 19, 2026 UTC. Across 21 readable stamp lanes, 479 pages accounted for 4,699 dated observations. Of those, 1,526 contributed minutes, 655 had unknown timing and 2,518 were outside the split. Another 960 lacked a usable landing date. The check reconciled exclusion counts and stage totals without modifying queues. These are observations, not unique work items.
 
 The main and Wiki samples included 551 of 1,757 and 70 of 328 respectively. Chrome verified both date selectors, Wiki inspection and full screen with return, plus 1440 and 390 pixel layouts. Review timing coverage before comparing results. Wiki's lane here measures activity and does not establish a standalone roadmap owner.
+
+## Local verification of learning history
+
+On December 20 the local API and browser ran Compose `7e13b24b` against SmartMemory. The standalone Stratum CLI at `cc7b432` and Compose MCP returned the same scoped readings as the direct service for both workspaces. The local HTTP reading for SmartMemory matched the CLI with `--workspace=SmartMemory`. The explicit selector matters when several projects are discoverable. Neither workspace gained an offer, revision or decision. Separate browser checks at 1440 and 390 pixels exercised refresh and lane inspection. The installed date check reproduced the 479 pages and all three observation counts above.
+
+### Post-land review coverage
+
+The post-land review index is useful for investigating repeated findings. It cannot prove that a worker saw guidance. On December 20 at 05:55 Singapore time a read-only comparison of the two ops indexes found these limits.
+
+| Check | Entries or units |
+| --- | ---: |
+| Indexed batch groups and individual credits reviews | 2,208 |
+| Available reports within the expected directory | 2,195 |
+| Single-unit reports with a recognized final verdict | 1,701 |
+| Single-report unit IDs with one queue occurrence | 1,298 |
+| Also present elsewhere in the indexes | 761 |
+| Remaining unique candidates | 537 |
+| Different or missing post-land timestamp | 400 |
+| Same timestamp and matching clean or returned verdict | 137 |
+
+To repeat the comparison privately, use the operations checkout selected for the project.
+
+1. Read `batch/groups.json` groups and `batch/credits-reviews.json` units. Preserve occurrence counts over both indexes. Exclude plan reviews. Follow only regular, direct report files under `batch/groups`. Keep missing and out-of-scope reports separate.
+2. Apply the last-line rule from `batch_review.py` and the verdict parser in `report_blocks.py`. Exclude invalid or unknown results and keep group-level results separate from individual units. Take the unit portion before the date separator in each indexed row.
+3. Require one single-unit report, one matching ID across the project's unit queues and one occurrence across all indexed rows. Never use the containing folder to assign a feature.
+4. Compare the report modification time in UTC seconds with `postland_review_done_at` using the producer's stamp convention. Check for exactly one post-land review at that time with the same recognized verdict. Count differences separately. Copying a report can change its modification time. Do not repair stamps from this check.
+5. Keep the result diagnostic. A reliable longitudinal comparison needs a durable review ID, unit scope, report revision, original decision time and independently recorded use of the specific guidance revision. No historical judgment or assignment should be inferred from this sample.

@@ -1,9 +1,10 @@
 // Run only in a child with a disposable flow store, guards and workspace.
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { realpathSync, mkdirSync } from 'node:fs';
 import { resolveStratumBin } from '../../lib/stratum-engine.js';
 
 const root = realpathSync(process.argv[2]);
+if (!basename(root).startsWith('test_lesson_ui_')) throw Error('Expected an isolated lesson history test directory');
 const ws = join(root,'test-history');
 const store = join(root,'flows');
 mkdirSync(ws);

@@ -57,6 +57,8 @@ The local checkout and remote main matched at `15bec1a8`. After restarting the A
 
 ### Learning evidence
 
+[Local verification](work-views.md#local-verification-of-learning-history) checked the installed workspace and recorded post-land review coverage. Only 137 of 537 unique candidates agreed on both time and verdict. Treat this as a source reconciliation check. Retain all other observations for investigation and leave causal claims open.
+
 On December 20 the [Process reconciliation](work-views.md#process-time-evidence) checked all 21 readable lanes and exposed the causes of excluded times. The comparison covers observed workload and a cross-check against the chart. [Lesson history](work-views.md#lesson-history) now shows current receipts, source observations, offer outcomes and group decisions. [Lane comparison](work-views.md#lane-comparison) reconciled 21 lanes over matching UTC dates. Equivalent work populations, receipt attribution, approval history and measured adoption remain open for 064–066 and PR, LT, LE, LO, LG and LD.
 
 ## User journeys
