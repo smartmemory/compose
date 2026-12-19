@@ -1,4 +1,5 @@
 // COMP-ROOM-ROADMAP · real workspace files, commit history, HTTP and dependency traversal.
+import './helpers/git-env-scrub.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, rmSync, writeFileSync, symlinkSync, existsSync } from 'node:fs';

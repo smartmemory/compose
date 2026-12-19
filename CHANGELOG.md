@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Included the enrollment CLI, registered work-control in command help, and isolated roadmap history tests from parent Git settings.
+
 - Added [Ideabox promotion, backlog selection and local enrollment](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md). Planning and MCP share the active plan. Monitoring reconciles explicit ops launches, Stratum waves and Cadence readings.
 
 - Added [Monitoring, Planning and Control](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md) to Roadmap → Work. Keep the selected project and feature across views, preview reversible priority and prerequisite edits, and file linked work or request review where authorized.

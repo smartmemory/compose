@@ -1,4 +1,5 @@
 // Verify the reader against real project files, including provenance and archived edges.
+import './helpers/git-env-scrub.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
