@@ -71,9 +71,14 @@ export function useInitiativePaths(workspace, { pollMs = INITIATIVE_POLL_MS, rev
     return { reading, state: reading.state };
   });
   useEffect(() => {
-    const reading = held ?? readingFor(workspace);
+    // Switching workspaces also retires an old live request when the new
+    // workspace opens directly on a held link.
+    const live = readingFor(workspace);
+    const reading = held ?? live;
     const listen = (state) => show({ reading, state });
-    listen(reading.state);
+    // Returning to live must wait for the new request. The cached answer
+    // from before Hold may still look fresh enough to suggest a start.
+    show((prior) => prior.reading === reading ? prior : { reading, state: EMPTY });
     reading.listeners.add(listen);
     load(reading);
     const t = held ? null : setInterval(() => {

@@ -554,3 +554,19 @@ it('a held graph keeps its selection, suppresses live capacity and can show only
   fireEvent.click(button('Target and prerequisites only'));
   expect(nodes()).toEqual(original);
 });
+
+it('keeps the live layout switch usable after widening a target graph', async () => {
+  openAt(PLAN + '&initiative=HARBOUR-1&target=CUSTOMS-1');
+  fireEvent.click(await screen.findByRole('button', { name: 'Graph' }));
+  const scope = () => button('Target and prerequisites only');
+  fireEvent.click(scope());
+  expect(window.location.search).toContain('ipScope=target');
+  fireEvent.click(scope());
+  expect(window.location.search).not.toContain('ipView');
+  expect(scope().getAttribute('aria-pressed')).toBe('false');
+  fireEvent.click(button('List'));
+  expect(screen.queryByTestId('initiative-list')).toBeTruthy();
+  fireEvent.click(button('Lanes'));
+  expect(screen.queryByTestId('initiative-lanes')).toBeTruthy();
+  expect(window.location.search).toContain('target=CUSTOMS-1');
+});

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Wait for the new initiative reading after leaving a held comparison. Keep earlier start and capacity claims off the page while the request is pending. Keep List and Lanes available after expanding a focused graph back to all steps.
+
 - Hold an initiative reading across Lanes, Graph and List. Trace a target and its prerequisites on desktop or phone, including external conditions and targets outside the initiative root. Shared steps count once. Return to live before checking current capacity.
 
 - Open every missing estimate from a dependency path and return to the same row. Include planning factors from roadmap-backed records. Keep incomplete history visible without counting it against work that remains after a completed prerequisite.

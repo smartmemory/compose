@@ -272,6 +272,10 @@ function Graphs({ initiatives, data, show, setInitiative, initiative, initiative
     setInitiativeView(layout);
     if (initiatives.held || initiative.scoped) setInitiative({ ...initiative, layout });
   };
+  const setScoped = (scoped) => {
+    setInitiativeView('graph');
+    setInitiative({ ...initiative, scoped, layout: scoped || initiatives.held ? 'graph' : undefined });
+  };
   const common = { reading, shown, current, open };
   // The target list is replaced by the target's panel, so focus goes to the target choice that stays.
   const chooseTarget = (tree, t) => {
@@ -283,8 +287,7 @@ function Graphs({ initiatives, data, show, setInitiative, initiative, initiative
       <Controls {...{ reading, shown, view }} setInitiative={select} setView={switchView} />
       <Notices {...{ initiatives, shown }} setInitiative={select} />
       <Selected {...common} />
-      {view === 'graph' && <InitiativeGraph {...common} scoped={!!initiative.scoped}
-        setScoped={(scoped) => setInitiative({ ...initiative, scoped, layout: 'graph' })} />}
+      {view === 'graph' && <InitiativeGraph {...common} scoped={!!initiative.scoped} setScoped={setScoped} />}
       <div className="initiativeTop">
         <div>
           <Lead {...common} answer={answer} held={initiatives.held} />
@@ -303,11 +306,14 @@ function Graphs({ initiatives, data, show, setInitiative, initiative, initiative
   );
 }
 
-function ReadingBar({ initiatives, initiative, setInitiative, initiativeView }) {
+function ReadingBar({ initiatives, initiative, setInitiative, initiativeView, setInitiativeView }) {
   const { held, data, id } = initiatives;
   if (!held && !id) return null;
   const layout = initiative.layout ?? initiativeView ?? (onPhone() ? 'list' : 'lanes');
-  const change = () => setInitiative({ ...initiative, revision: held ? undefined : id, layout: held && !initiative.scoped ? undefined : layout });
+  const change = () => {
+    if (held) setInitiativeView(layout);
+    setInitiative({ ...initiative, revision: held ? undefined : id, layout: held && !initiative.scoped ? undefined : layout });
+  };
   return (
     <div className="initiativeReading" data-testid="initiative-reading">
       <span role="status">
