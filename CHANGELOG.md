@@ -5,6 +5,8 @@
 - Added read-only combined roadmaps in Portfolio (COMP-ROADMAP-META, COMP-ROADMAP-COMPOSE). Registered workspaces retain their own records. Shared children count once and missing sources stay visible. The CLI and feature mirror report unreadable records. A moved feature appears once in generated roadmaps even when an older phase still names it.
 - Restored 57 local roadmap rows to the feature registry, preserving their original placement and status. Documented historical scopes for COMP-SUBAPP-HOST-1, COMP-SUBAPP-STRAT-AUTHOR-1, COMP-SUBAPP-VERB-ROOMS-1, FORGE-ONTOLOGY-READY-1 and COMP-UI-AUDIT-FIXES-1. No historical completion was inferred.
 
+- Process, the unit index and readiness now preserve supplemental queue evidence. Both launch views distinguish an accepted request from a verified attempt. Private backups include durable launch receipts and preserve holds after recovery. Version 1 restores, inaccessible work stores, offline backup directories and failed verification keep starts on hold until a matching version 2 restore succeeds.
+
 - Readiness now groups duplicate unit IDs by launch risk and shows the contributing lanes and declared work links. Ambiguous work links, incomplete queue reads and mismatched queue paths block the affected launches. The original Launch button and Roadmap Control now check the same workspace, current plan, full brief, declared links and wave before sharing one durable start claim. Added a [release checklist](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md) with checks for gaps in both the flow register and backend audit.
 
 - Added work class review, reversible duplicate merges and whole-group planning and promotion to **Roadmap → Grooming**.

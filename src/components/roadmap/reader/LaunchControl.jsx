@@ -12,11 +12,7 @@ import { useExecution } from './useExecution.js';
 import { post, useCommand } from './useRoadmapCommand.js';
 import { stamp, label } from './model.js';
 
-function Receipt({ receipt, attempts }) {
-  const related = attempts.filter(
-    (a) =>
-      a.unit === receipt.unit && a.feature === receipt.feature && Date.parse(a.at) >= Date.parse(receipt.at) - 1000,
-  );
+export function Receipt({ receipt }) {
   return (
     <div role="status">
       <b>
@@ -28,12 +24,9 @@ function Receipt({ receipt, attempts }) {
       {receipt.state === 'pending' && (
         <p className="rr-warn">Outcome unconfirmed. Check the existing job before any new launch.</p>
       )}
-      {related.map((a) => (
-        <p key={a.job + a.at}>
-          {a.fresh ? '' : 'Last known · '}
-          {a.job} · {a.state} · {a.responsible} · {stamp(a.at)}
-        </p>
-      ))}
+      {receipt.state === 'accepted' && (
+        <p>Launcher accepted the request. The exact execution attempt is still unverified.</p>
+      )}
     </div>
   );
 }
@@ -103,7 +96,7 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
       </div>
       <small>{live.capacity} The launcher selects a seat and applies its gates.</small>
       {receipts.map((receipt) => (
-        <Receipt key={receipt.request} {...{ receipt, attempts }} />
+        <Receipt key={receipt.request} receipt={receipt} />
       ))}
       {disputed.map((d) => (
         <div key={d.id} className="rr-warn">
