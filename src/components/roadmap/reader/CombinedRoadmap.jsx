@@ -2,10 +2,10 @@ import React from 'react';
 import { Maximize2, X } from 'lucide-react';
 import { label, stamp } from './model.js';
 import { useRead } from './useReader.js';
-import { WorkspaceTree, workspaceMatches, Requirement } from './WorkspaceTree.jsx';
+import { WorkspaceTree, workspaceMatches, Requirement, Dependents } from './WorkspaceTree.jsx';
 import { useShortlist } from './useShortlist.js';
 import { Pick, Shortlist } from './Shortlist.jsx';
-import { summaryTitle, workKey } from './shortlist.js';
+import { combinedIndex, summaryTitle, workKey } from './shortlist.js';
 import { RoadmapComparison } from './RoadmapComparison.jsx';
 import { initiativeFromSearch, searchWithInitiative } from '../../../../lib/view-keys.js';
 import { InitiativeReview } from './InitiativeReview.jsx';
@@ -56,6 +56,8 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
   const combinedSearch = !!(query && (family.comparison || current?.children.length));
   const page = Math.max(0, Math.min(Number.parseInt(route.part, 10) || 0, Math.ceil(rows.length / 8) - 1));
   const record = visible.find((r) => r.id === route.record);
+  const needsIndex = !!record || (selection.shown && selection.draft.picks.length > 0);
+  const graph = React.useMemo(() => needsIndex ? combinedIndex(family) : null, [needsIndex, family]);
   const body = (
     <>
       <div className="rr-line rr-between">
@@ -80,7 +82,7 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
           : family.comparison ? 'Each workspace shows its own totals. Search across all selected roadmaps.'
           : 'Totals include child roadmaps. Shared workspaces count once. Select a workspace to inspect its records.'}</p>
       {family.initiative && <InitiativeReview {...{family, selection, go, open}} />}
-      {family.revision && <Shortlist {...{ go, refresh, onRoadmapSwitch }} selection={selection} family={family} open={open}
+      {family.revision && <Shortlist {...{ go, refresh, onRoadmapSwitch, graph }} selection={selection} family={family} open={open}
         selected={record && workKey(current.id, record.id)} />}
       <div className="rc-layout">
         <WorkspaceTree independent={family.comparison} root={root} current={current} index={index} open={open} />
@@ -160,11 +162,12 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
                         {record.depends_on.length > 0 && (
                           <div className="rr-line">
                             Depends on{' '}
-                            {record.depends_on.map((id) => (
+                            {[...new Set(record.depends_on)].map((id) => (
                               <Requirement key={id} id={id} current={current} visible={visible} open={open} />
                             ))}
                           </div>
                         )}
+                        <Dependents graph={graph} id={workKey(current.id, record.id)} open={open} />
                       </section>
                     ) : (
                       <p role="status">This reference has no matching record in {current.id}.</p>

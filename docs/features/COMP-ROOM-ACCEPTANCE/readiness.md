@@ -434,6 +434,8 @@ The local checkout and remote main matched at `15bec1a8`. After restarting the A
 
 ## Combined roadmap check · December 20
 
+- [x] Verify [direct dependents](../COMP-ROADMAP-COMPOSE/plan.md#direct-dependents) on real SmartMemory and Compose comparisons. Exercise cross-owner navigation with a test parent. Actual membership and owner-side execution remain open.
+
 On the record coverage branch based on `3370c768`, the [combined view](../COMP-ROADMAP-COMPOSE/design.md) read a private copy of the parent source with registered real Compose, Stratum, Cadence, Choir and Wiki checkouts. Of 527 named Compose table entries, 488 have local records after restoring 57 rows. The other 39 reference Stratum. The migration reproduced the original table exactly before the two membership records were updated. No changes were made to the operational queues or parent roadmap.
 
 A temporary declaration classified three integration rows and nine child references. Seven parent rows still need classification. The comparison read 488 Compose, 149 Stratum, 93 Cadence and 20 Choir records. Wiki had no readable roadmap. This provisional selection is not a production total. The browser exercised search, expansion, child detail, Back, the missing source and narrow layout at 390 pixels. The [contract checks](../../../test/roadmap-composition.test.js) also cover a parent with links alone, a shared descendant, same-code work, drift and unavailable registrations. Deployment, writer enforcement and full lifecycle validation remain open.

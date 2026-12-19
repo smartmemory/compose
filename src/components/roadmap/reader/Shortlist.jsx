@@ -2,7 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { Check, Plus, X } from 'lucide-react';
 import { LaneDiagram } from './LaneDiagram.jsx';
 import { WaveSeats } from './WaveSeats.jsx';
-import { combinedIndex, shortlistPlan, workKey } from './shortlist.js';
+import { shortlistPlan, workKey } from './shortlist.js';
 import { isOpen } from './schedule.js';
 import './parallel.css';
 import { OwnerDestinations } from './OwnerReview.jsx';
@@ -37,10 +37,9 @@ export function Shortlist({ selection, family, open, selected, ...navigation }) 
   );
 }
 
-function Preview({ selection, family, open, selected, ...navigation }) {
+function Preview({ selection, family, open, selected, graph: index, ...navigation }) {
   const { draft, stale, update, toggle, view, changeView } = selection;
   const { picks, width } = draft;
-  const index = useMemo(() => combinedIndex(family), [family]);
   const { path, plan, waves, holds } = useMemo(() => shortlistPlan(index, picks, width), [index, picks, width]);
   const inspect = id => {
     const row = index.byId.get(id);

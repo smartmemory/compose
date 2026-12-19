@@ -127,3 +127,26 @@ export function Requirement({ id, current, visible, open }) {
     );
   return <span>{id} · outside this view</span>;
 }
+
+export function Dependents({ graph, id, open }) {
+  const next = graph.next.get(id);
+  if (!next?.length) return null;
+  return (
+    <div key={id} className="rc-impact" role="group" aria-label="Direct dependents">
+      <strong>Direct dependents · {next.length}</strong>
+      <small>In the roadmaps shown here</small>
+      <div className="rc-impact-list">
+        {next.map(key => {
+          const row = graph.byId.get(key);
+          return (
+            <button key={key} data-rm={'dependent-' + key} onClick={() => open(row.workspace, row.localId)}>
+              <span>{row.localId.startsWith(row.workspace + ':') ? row.localId : key}</span>
+              <small>{row.uncertain ? 'Check source' : row.release ? 'Release hold' : label(row.status)}</small>
+              <span>{row.title}</span>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

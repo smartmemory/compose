@@ -99,7 +99,7 @@ Follow the [production readiness checklist](docs/features/COMP-ROOM-ACCEPTANCE/r
 
 In Dependencies → Initiatives, [hold a reading](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md#held-initiative-readings) to compare paths without a refresh changing the evidence. The link lasts up to one hour on the same server. Return to live to check capacity.
 
-Use [combined roadmaps](docs/features/COMP-ROADMAP-COMPOSE/design.md) in Roadmap → Portfolio to inspect independent workspaces together. Select **+** beside open items, then **Review shortlist** to trace dependencies across owners or try a different parallel limit. Choices stay in this browser tab. See the [membership example](docs/features/COMP-ROADMAP-META/design.md).
+Use [combined roadmaps](docs/features/COMP-ROADMAP-COMPOSE/design.md) in Roadmap → Portfolio to inspect independent workspaces together. Open a record to follow **Depends on** to a prerequisite or **Direct dependents** to the work that uses it. Select **+** beside open items, then **Review shortlist** to trace dependencies across owners or try a different parallel limit. Choices stay in this browser tab. See the [membership example](docs/features/COMP-ROADMAP-META/design.md).
 
 To compare independent roadmaps without publishing a hierarchy, open each project on the same local server. In **Roadmap → Portfolio → Compare roadmaps**, choose the other workspaces and run the comparison. The link remembers workspace names. The shortlist stays in this tab. Reopen projects after a server restart.
 

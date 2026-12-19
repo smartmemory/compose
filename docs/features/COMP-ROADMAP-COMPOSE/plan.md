@@ -32,6 +32,13 @@ The combined view showed 753 records with 468 confirmed completions, one blocked
 - [x] Verify keyboard entry and Back with focus restoration, expanded navigation and mobile layout. Exercise child identity and duplicate IDs in [the combined view tests](../../../test/ui/roadmap-composition.test.jsx) (existing).
 - [x] Check the Wiki source. Its two feature directories contained design documents only. The SmartMemory roadmap records at least one Wiki item in SmartMemory. Keep Wiki unavailable as a standalone roadmap until a source is designated. Never infer a second owner from a prefix.
 
+## Direct dependents
+
+- [x] Open a child prerequisite, return to each parent or local record that directly depends on it and exclude unrelated or transitive work. Check duplicates, archived references, separate owners and unresolved assignments in the [combined view tests](../../../test/ui/roadmap-composition.test.jsx) (existing).
+- [x] Verify keyboard drill-down, Back, focus, scroll position and narrow layouts against two real independent roadmap readings.
+
+On December 20, the branch based on `94093c17` compared the displayed links for the most referenced prerequisite in each independent source with a separate count by owner in the comparison response. SmartMemory matched 10 direct dependents at 1,390 pixels. Compose matched 16 at 390 pixels. Enter opened the last link in each list and Back restored focus and scroll. Chrome sent only reads. The cross-owner link check used a test parent. Real parent classification remains open.
+
 ## Ownership and recovery checks
 
 - [x] Check the active parent and child sources without publishing a membership file. A December 20 read of the parent used the same nine child references and three parent items as the disposable rehearsal. The 753 counted items agreed. The ten other parent rows still need an explicit disposition. None matched a skipped child ID.

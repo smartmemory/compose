@@ -90,6 +90,8 @@ export function useRoute(workspace, root, entry) {
         root.current.scrollTop = place.scroll;
         const dialog = root.current.querySelector('dialog[open]');
         if (dialog && place.dialogScroll != null) dialog.scrollTop = place.dialogScroll;
+        const dependents = (dialog ?? root.current).querySelector('.rc-impact-list');
+        if (dependents && place.impactScroll != null) dependents.scrollTop = place.impactScroll;
         if (place.key)
           [...(dialog ?? root.current).querySelectorAll('[data-rm]')]
             .find((el) => el.dataset.rm === place.key)
@@ -116,6 +118,7 @@ export function useRoute(workspace, root, entry) {
           reader: {
             scroll: root.current.scrollTop,
             dialogScroll: root.current.querySelector('dialog[open]')?.scrollTop,
+            impactScroll: root.current.querySelector('.rc-impact-list')?.scrollTop,
             key: document.activeElement?.dataset.rm,
           },
         },

@@ -158,3 +158,34 @@ it('shows peers as siblings, searches across owners and keeps equal codes separa
   expect(screen.getByRole('button', { name: /peer ·/ }).getAttribute('aria-pressed')).toBe('true');
   expect(screen.getByRole('button', { name: 'Close record' })).toBeTruthy();
 });
+
+it('traces direct dependents back to their owners without treating inclusion or equal codes as dependencies', () => {
+  const record = (id, title, depends_on = []) => ({ id, title, status: 'PLANNED', depends_on });
+  const workspace = (id, children, rows) => ({
+    id, children, rows, links: [], rollup: { total: rows.length, done: 0, blocked: 0, uncertain: 0, unavailable: 0 },
+  });
+  const suite = workspace('suite', ['web', 'cli'], [
+    record('RELEASE', 'Publish the new version', ['AUTH', 'AUTH']),
+    record('LATER', 'Notify customers', ['RELEASE']),
+    record('OTHER', 'Unrelated'),
+  ]);
+  suite.links = [{ workspace: 'web', code: 'AUTH', status: 'COMPLETE' }];
+  suite.unclassified = [record('CHECK', 'Unverified ownership', ['AUTH'])];
+  const web = workspace('web', [], [record('MOBILE', 'Mobile login', ['AUTH'])]);
+  web.references = [{ ...record('AUTH', 'Web sign in'), status: 'COMPLETE', archived: true }];
+  const cli = workspace('cli', [], [record('AUTH', 'Shell sign in'), record('LOGIN', 'Shell login', ['AUTH'])]);
+  const family = { root: 'suite', workspaces: [suite, web, cli], issues: [] };
+  function View() {
+    const [route, set] = React.useState({ branch: 'web', record: 'AUTH' });
+    return <Combination family={family} route={route} go={(patch) => set({ ...route, ...patch })} />;
+  }
+  render(<View />);
+  const impact = screen.getByRole('group', { name: /Direct dependents/ });
+  expect(impact.querySelectorAll('button')).toHaveLength(2);
+  expect(impact.textContent).toContain('web / MOBILE');
+  fireEvent.click(screen.getByRole('button', { name: /suite \/ RELEASE.*Publish the new version/ }));
+  expect(screen.getByText('RELEASE · Planned')).toBeTruthy();
+  expect(screen.getByRole('button', { name: /suite \/ LATER.*Notify customers/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: 'web / AUTH · Complete' }));
+  expect(screen.getByText('Web sign in')).toBeTruthy();
+});

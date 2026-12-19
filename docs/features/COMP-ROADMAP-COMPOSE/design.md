@@ -10,6 +10,8 @@ Open the children on the same local server to bind their IDs. In the parent, cho
 
 The server checks the parent's snapshot and workspace header on `GET /api/roadmap/reader/composition?cut=…`. The [reader](../../../lib/roadmap-reader/composition.js) resolves only registered workspaces. It reads the existing records without recovering pending writes. The [view](../../../src/components/roadmap/reader/CombinedRoadmap.jsx) never submits a change. A missing or ambiguous registration, malformed child declaration or unavailable source remains visible. A child status wins over a parent reference. Drift and unclassified parent rows require review. No source file is synchronized.
 
+Open a record and follow **Depends on** to the prerequisite. **Direct dependents** shows records that explicitly require this item within the available roadmaps. The list includes completed work and can open from an archived prerequisite. It uses the [same index as the shortlist](../../../src/components/roadmap/reader/shortlist.js). Each link carries the workspace and local record ID. A shared child appears once. Membership, an identical code elsewhere and an unclassified parent row do not establish a dependency. Missing or inaccessible sources can make the list incomplete. Back restores the selected link and position.
+
 The parent view excludes unclassified rows only from its combined totals. Existing standalone views preserve all records. General cross-workspace graph editing and shared milestones remain open.
 
 ## Editing in a combined workspace
