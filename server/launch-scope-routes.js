@@ -10,6 +10,7 @@
  *                             launcher's JSON or its refusal verbatim
  * The argv comes only from server reads (`lib/launch-scope.js`); the browser sends a target, never a path, flag or value.
  */
+import { attachRoadmapDispatch } from './roadmap-dispatch.js';
 import { execFile } from 'node:child_process';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -60,7 +61,7 @@ export function runFile(file, args, { timeout, env }) {
 }
 
 /** The child env: the server's, minus Compose's own API token (the launcher never needs it). */
-const childEnv = (env) => { const e = { ...env }; delete e.COMPOSE_API_TOKEN; return e; };
+const childEnv = (env) => { const e = { ...env }; delete e.COMPOSE_API_TOKEN; delete e.COMPOSE_SM_KEY; return e; };
 
 // 2. Reads -------------------------------------------------------------------------------------------------------------
 
@@ -68,7 +69,7 @@ const childEnv = (env) => { const e = { ...env }; delete e.COMPOSE_API_TOKEN; re
  * The brief text, or null (no brief). The folder and the brief must be plain (no symlink) and resolve inside `unitsDir`, the same
  * rule as the record route: the launcher reads the path this builds, so a link must not point it at another file. Throws otherwise.
  */
-async function readBrief(unitsDir, id) {
+async function readBrief(unitsDir, id, full = false) {
   const dir = join(unitsDir, id); const path = join(dir, 'brief.md');
   let st;
   try { st = await lstat(dir); } catch (e) { if (e?.code === 'ENOENT') return null; throw e; }
@@ -77,7 +78,8 @@ async function readBrief(unitsDir, id) {
   if (!st.isFile() || st.isSymbolicLink()) throw new Error('brief.md is not a plain file');
   const [real, base] = await Promise.all([realpath(path), realpath(unitsDir)]);
   if (!real.startsWith(base + sep)) throw new Error('brief resolves outside the units directory');
-  return (await readFile(path)).subarray(0, BRIEF_CAP).toString('utf8');
+  const content = await readFile(path);
+  return (full ? content : content.subarray(0, BRIEF_CAP)).toString('utf8');
 }
 
 async function readJson(path) {
@@ -111,7 +113,7 @@ async function holdFor(cfg, entry, run) {
   const r = await run(cfg.python, [join(cfg.scriptsDir, 'cadence_list.py'), 'check', entry.id, '--work-kind', 'author', '--json'], { timeout: HOLD_TIMEOUT_MS });
   try {
     const doc = JSON.parse(r.stdout);
-    return { decision: String(doc.decision ?? (r.code === 2 ? 'hold' : 'pass')), line: String(doc.line ?? doc.why ?? '').slice(0, 600) };
+    return { decision: String(r.code === 2 ? 'hold' : r.code === 0 ? doc.decision ?? 'unknown' : 'unknown'), line: String(doc.line ?? doc.why ?? '').slice(0, 600) };
   } catch { return { decision: 'unknown', line: `cadence_list check gave no reading (exit ${r.code}): ${(r.stderr || r.stdout).trim().slice(0, 300)}` }; }
 }
 
@@ -123,6 +125,9 @@ export async function loadLaunchables(cfg, { run, withHolds = true }) {
   let rows;
   try {
     const r = await readStampRows(cfg.sources);
+    // readStampRows already excludes every disputed ID. Other faults can hide a second owner.
+    sources.disputed = r.faults.filter(f => f === 'duplicate unit identity').length;
+    sources.readable = sources.disputed === r.faults.length;
     rows = r.byId; sources.stamps = r.faults.length ? `partial (${r.faults.join('; ').slice(0, 200)})` : 'ok';
   } catch (e) { sources.stamps = `unreadable: ${why(e)}`; return { entries: [], sources, readOnly: true }; }
   const entries = [];
@@ -134,7 +139,9 @@ export async function loadLaunchables(cfg, { run, withHolds = true }) {
     if (w) { try { wave = await readWaveStep(cfg, w, id); } catch (e) { wave = { step: null, state: { choosable: false, why: `wave file unreadable: ${why(e)}` } }; } }
     let priorJobs = [];
     try { priorJobs = (await readdir(join(cfg.unitsDir, id))).filter((n) => n.endsWith('.job.json')).map((n) => n.slice(0, -'.job.json'.length)); } catch (e) { if (e?.code !== 'ENOENT') priorJobs = [`unreadable folder: ${why(e)}`]; }
-    entries.push(unitEntry({ id, row, lane, brief, wave, priorJobs }));
+    const entry = unitEntry({ id, row, lane, brief, wave, priorJobs });
+    if (typeof row.roadmap_id === 'string') entry.roadmapId = row.roadmap_id;
+    entries.push(entry);
   }
   const readOnly = Boolean(launcher);
   if (readOnly) for (const e of entries) if (e.launchable) Object.assign(e, { launchable: false, why: launcher });
@@ -152,6 +159,17 @@ export function attachLaunchScopeRoutes(app, {
 } = {}) {
   if (remote) return false;
   let inFlight = false;
+  attachRoadmapDispatch(app, {
+    cfg, guard, env: childEnv(env),
+    brief: id => readBrief(cfg.unitsDir, id, true),
+    load: () => loadLaunchables(cfg, { run }),
+    execute: argv => run(argv[0], argv.slice(1), { timeout: LAUNCH_TIMEOUT_MS }),
+    async exclusive(fn) {
+      if (inFlight) throw Error('A launch is already in progress');
+      inFlight = true;
+      try { return await fn(); } finally { inFlight = false; }
+    },
+  });
   const fail = (res, status, error) => res.status(status).json({ error });
   const resolvePlan = async (target) => {
     const { entries, readOnly, sources } = await loadLaunchables(cfg, { run, withHolds: false });

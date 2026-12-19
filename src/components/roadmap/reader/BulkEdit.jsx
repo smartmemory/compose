@@ -5,10 +5,32 @@ import { label } from './model.js';
 import { parallelAddress, pickedIds } from './navigation.js';
 import './bulk.css';
 
-const names = { priority: 'Priority', class: 'Work class', commitment: 'Plan', status: 'Status', parent: 'Parent' };
+const names = {
+  supersededBy: 'Merged into',
+  links: 'Links',
+  repositories: 'Repositories',
+  build_requirements: 'Build requirements',
+  priority: 'Priority',
+  class: 'Work class',
+  commitment: 'Plan',
+  status: 'Status',
+  parent: 'Parent',
+};
 const priorities = ['P0', 'P1', 'P2', 'P3', 'HIGH', 'MEDIUM', 'LOW'];
 const classes = ['code', 'plan/doc', 'fix', 'review', 'merge'];
 function display(key, value) {
+  if (Array.isArray(value))
+    return (
+      value
+        .map((v) =>
+          typeof v === 'string'
+            ? v
+            : v.kind && v.to_code
+              ? [v.kind, v.strength, v.to_project, v.to_code].filter(Boolean).join(' ')
+              : JSON.stringify(v),
+        )
+        .join(', ') || 'None'
+    );
   if (value == null) return 'None';
   if (key === 'commitment') return value === 'active' ? 'Active plan' : 'Backlog';
   if (key === 'status') return value === 'PLANNED' ? 'Not started' : label(value);
@@ -27,7 +49,7 @@ function Preview({ report }) {
           <li key={code}>
             <b>{code}</b> {before.title}
             {Object.keys(names)
-              .filter((key) => before[key] !== after[key])
+              .filter((key) => JSON.stringify(before[key]) !== JSON.stringify(after[key]))
               .map((key) => (
                 <div className="rr-line" key={key}>
                   <small>{names[key]}</small>
@@ -50,23 +72,30 @@ function Preview({ report }) {
   );
 }
 
-function Editor({ data, rows, undo, close, refresh }) {
+function Editor({ data, rows, undo, close, refresh, groups, merge }) {
   const dialog = useRef(null);
   const [state, run, clear] = useCommand();
   const [priority, setPriority] = useState('');
   const [workClass, setClass] = useState('');
   const [action, setAction] = useState('');
   const [parent, setParent] = useState('');
+  const [keep, setKeep] = useState('');
   const [reason, setReason] = useState('');
   const project = undo?.project ?? rows[0].project;
   const parents = data.features.filter((f) => f.project === project && f.itemLevel === 'initiative' && !f.archived);
-  const values = {
-    ...(priority && { priority: priority === 'unset' ? null : priority }),
-    ...(workClass && { class: workClass }),
-    ...(action === 'active' && { commitment: 'active' }),
-    ...(action === 'park' && { status: 'PARKED' }),
-    ...(parent && { parent: parent === 'none' ? null : parent }),
-  };
+  const values = groups
+    ? { commitment: 'active' }
+    : merge
+      ? keep
+        ? { consolidateInto: keep }
+        : {}
+      : {
+          ...(priority && { priority: priority === 'unset' ? null : priority }),
+          ...(workClass && { class: workClass }),
+          ...(action === 'active' && { commitment: 'active' }),
+          ...(action === 'park' && { status: 'PARKED' }),
+          ...(parent && { parent: parent === 'none' ? null : parent }),
+        };
   const preview = () =>
     run(async () => {
       const cmd = {
@@ -81,7 +110,7 @@ function Editor({ data, rows, undo, close, refresh }) {
             }
           : {
               operation: 'bulk-edit',
-              codes: rows.map((r) => r.code),
+              ...(groups ? { groups } : { codes: rows.map((r) => r.code) }),
               values,
               reason: reason.trim(),
               revision: data.revision,
@@ -113,7 +142,11 @@ function Editor({ data, rows, undo, close, refresh }) {
         : 'Review changes'
       : undo
         ? 'Undo bulk edit'
-        : 'Edit ' + rows.length + ' selected';
+        : groups
+          ? 'Promote ' + rows.length + ' items to the active plan'
+          : merge
+            ? 'Merge duplicates'
+            : 'Edit ' + rows.length + ' selected';
   return (
     <dialog
       className="bulk-dialog"
@@ -141,50 +174,75 @@ function Editor({ data, rows, undo, close, refresh }) {
         <>
           <small>{project} · Unchanged fields keep their current values.</small>
           <fieldset disabled={state.busy}>
-            <label>
-              Priority
-              <select value={priority} onChange={(e) => setPriority(e.target.value)}>
-                <option value="">Keep current</option>
-                {priorities.map((p) => (
-                  <option key={p}>{p}</option>
-                ))}
-                <option value="unset">Clear priority</option>
-              </select>
-            </label>
-            <label>
-              Work class
-              <select value={workClass} onChange={(e) => setClass(e.target.value)}>
-                <option value="">Keep current</option>
-                {classes.map((c) => (
-                  <option key={c} value={c}>
-                    {label(c)}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Planning
-              <select value={action} onChange={(e) => setAction(e.target.value)}>
-                <option value="">Keep in backlog</option>
-                <option value="active">Add to active plan</option>
-                <option value="park" disabled={rows.some((r) => r.status !== 'PLANNED')}>
-                  Park unstarted work
-                </option>
-              </select>
-            </label>
-            {rows.every((r) => r.itemLevel === 'feature') && (parents.length > 0 || rows.some((r) => r.itemParent)) && (
-              <label>
-                Parent initiative
-                <select value={parent} onChange={(e) => setParent(e.target.value)}>
-                  <option value="">Keep current</option>
-                  <option value="none">Remove parent</option>
-                  {parents.map((r) => (
-                    <option key={r.id} value={r.code}>
-                      {r.code} · {r.title}
+            {merge ? (
+              <>
+                <label>
+                  Keep this record
+                  <select value={keep} onChange={(e) => setKeep(e.target.value)}>
+                    <option value="">Choose the surviving record</option>
+                    {rows.map((r) => (
+                      <option key={r.id} value={r.code}>
+                        {r.code} · {r.title}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <small>
+                  The retained item keeps its title, priority and class. Other items remain in history as superseded.
+                  Review combined dependencies and any redirected links.
+                </small>
+              </>
+            ) : groups ? (
+              <small>Includes all backlog items in the selected groups, even when filters are active.</small>
+            ) : (
+              <>
+                <label>
+                  Priority
+                  <select value={priority} onChange={(e) => setPriority(e.target.value)}>
+                    <option value="">Keep current</option>
+                    {priorities.map((p) => (
+                      <option key={p}>{p}</option>
+                    ))}
+                    <option value="unset">Clear priority</option>
+                  </select>
+                </label>
+                <label>
+                  Work class
+                  <select value={workClass} onChange={(e) => setClass(e.target.value)}>
+                    <option value="">Keep current</option>
+                    {classes.map((c) => (
+                      <option key={c} value={c}>
+                        {label(c)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <label>
+                  Planning
+                  <select value={action} onChange={(e) => setAction(e.target.value)}>
+                    <option value="">Keep in backlog</option>
+                    <option value="active">Add to active plan</option>
+                    <option value="park" disabled={rows.some((r) => r.status !== 'PLANNED')}>
+                      Park unstarted work
                     </option>
-                  ))}
-                </select>
-              </label>
+                  </select>
+                </label>
+                {rows.every((r) => r.itemLevel === 'feature') &&
+                  (parents.length > 0 || rows.some((r) => r.itemParent)) && (
+                    <label>
+                      Parent initiative
+                      <select value={parent} onChange={(e) => setParent(e.target.value)}>
+                        <option value="">Keep current</option>
+                        <option value="none">Remove parent</option>
+                        {parents.map((r) => (
+                          <option key={r.id} value={r.code}>
+                            {r.code} · {r.title}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+              </>
             )}
             <label>
               Reason for change
@@ -293,7 +351,7 @@ export function UndoBatch({ data, history, route, refresh }) {
 
 export function BulkSelection({ entries, page, data, refresh, route, go, children }) {
   const [open, setOpen] = useState(false);
-  const ids = pickedIds(route.picks);
+  const ids = pickedIds(route.picks, data);
   const rows = entries.map((e) => e.row).filter((r) => ids.has(r.id));
   const setRows = (next) => go({ picks: next.length ? JSON.stringify(next.map((r) => r.id)) : '' }, true);
   const writable = (r) => data.writableProjects?.includes(r.project) && !!r.code;
@@ -346,6 +404,11 @@ export function BulkSelection({ entries, page, data, refresh, route, go, childre
           >
             <GitBranch /> Plan selection
           </button>
+          {editable &&
+            rows.length > 1 &&
+            rows.every((r) => r.status === 'PLANNED' && r.itemLevel === rows[0].itemLevel) && (
+              <button onClick={() => setOpen('merge')}>Merge duplicates</button>
+            )}
           {entries.some(({ row }) => writable(row)) && (
             <button disabled={!editable} onClick={() => setOpen(true)}>
               <Pencil /> Bulk edit
@@ -354,7 +417,50 @@ export function BulkSelection({ entries, page, data, refresh, route, go, childre
         </div>
       </div>
       {children(checkbox)}
-      {open && editable && <Editor {...{ data, rows, refresh }} close={() => setOpen(false)} />}
+      {open && editable && (
+        <Editor merge={open === 'merge'} {...{ data, rows, refresh }} close={() => setOpen(false)} />
+      )}
+    </>
+  );
+}
+
+// Group membership comes from the snapshot, never the current page or search results.
+export function GroupSelection({ route, go, data, refresh, children }) {
+  const [open, setOpen] = useState(false);
+  const ids = pickedIds(route.picks, data);
+  const rows = data.features.filter((r) => ids.has(r.id));
+  const picked = route.picks?.startsWith('{') ? [...new Set(rows.map((r) => r.parent))] : [];
+  const toggle = (id) => {
+    const groups = picked.includes(id) ? picked.filter((g) => g !== id) : [...picked, id];
+    go(
+      { picks: groups.length ? JSON.stringify({ groups, project: route.project, revision: data.revision }) : '' },
+      true,
+    );
+  };
+  const editable =
+    rows.length &&
+    rows.every((r) => r.project === rows[0].project && r.code && data.writableProjects?.includes(r.project));
+  return (
+    <>
+      {picked.length > 0 && (
+        <div className="rr-line bulk-bar">
+          <strong>
+            {picked.length} whole {picked.length === 1 ? 'group' : 'groups'} · {rows.length.toLocaleString()} backlog
+            items
+          </strong>
+          <button onClick={() => go({ picks: '' }, true)}>Clear</button>
+          <button onClick={() => go(parallelAddress('', '', route.project, 'picked'))}>Plan selection</button>
+          {editable ? (
+            <button className="rr-primary" onClick={() => setOpen(true)}>
+              Promote groups
+            </button>
+          ) : (
+            <small>Promote one writable project at a time.</small>
+          )}
+        </div>
+      )}
+      {React.cloneElement(children, { toggle, picked })}
+      {open && editable && <Editor {...{ data, rows, refresh }} groups={picked} close={() => setOpen(false)} />}
     </>
   );
 }

@@ -5,7 +5,7 @@
 .gr .gr-sub { gap:3px; margin:5px 0 0; }
 .gr .gr-sub button { font-size:13px; padding:4px 7px; }
 .gr .gr-sub button+button { color:var(--flag); }
-.gr-checks { margin-top:13px; display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:8px; }
+.gr-checks { margin-top:13px; display:grid; grid-template-columns:repeat(6,minmax(0,1fr)); gap:8px; }
 .rr .gr-checks button {
   display:grid; grid-template-columns:auto 1fr; grid-template-rows:1fr auto; align-content:start; align-items:start; gap:6px;
   background:var(--panel); border-color:var(--line); color:var(--sub); font-size:13px; padding:12px;
@@ -43,7 +43,7 @@
   .gr-checks { grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px; }
   .rr .gr-checks button { grid-template-columns:auto 1fr auto; grid-template-rows:auto; align-items:center; padding:7px 9px; min-height:42px; }
   .gr-checks button b { grid-column:auto; font-size:17px; }
-  .gr-checks button:last-child { grid-column:1/-1; }
+
 }
 @container (width < 550px) {
   .gr .gr-grid { grid-template-columns:minmax(0,1fr) 55px 42px 14px; padding:11px; gap:7px; }

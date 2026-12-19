@@ -1,4 +1,5 @@
 // Restore the active item even when the detail pane stacks below a narrow list.
+import { groupSelection } from '../../../../lib/roadmap-group-selection.js';
 export function returnToRow() {
   const parent = document.querySelector('.rr');
   const row =
@@ -67,9 +68,10 @@ export const focusAddress = (row, lens = 'direct') => ({
 
 // Only exact, project-qualified IDs from the current snapshot are eligible.
 // A malformed or oversized deep link must never widen the plan.
-export function pickedIds(value) {
+export function pickedIds(value, data) {
   try {
     const ids = JSON.parse(value || '[]');
+    if (ids?.groups) return new Set(groupSelection(data, ids).map((r) => r.id));
     if (Array.isArray(ids) && ids.length <= 100 && ids.every((id) => typeof id === 'string' && id)) return new Set(ids);
   } catch {
     // A truncated URL is an empty selection.

@@ -88,6 +88,33 @@ test('review, cancel, approve and undo a cross-page selection on an isolated roa
     await expect(dialog.getByText(/2 items restored/)).toBeVisible();
     expect(original.map((_, i) => read(i + 10))).toEqual(original);
     expect(journal(root).events).toHaveLength(2);
+    await button('Return to grooming').click();
+    await button('Groups').click();
+    await region.getByRole('checkbox', { name: /Select entire group/ }).check();
+    await button('Plan selection').click();
+    await expect(page.getByText('26 open', { exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Back to grooming' }).click();
+    await button('Promote groups').click();
+    await dialog.getByLabel('Reason for change').fill('Quarterly delivery');
+    await button('Preview changes').click();
+    await expect(dialog.getByRole('listitem')).toHaveCount(26);
+    await button('Cancel').click();
+    await button('Items').click();
+    await region.getByRole('checkbox').nth(0).check();
+    await region.getByRole('checkbox').nth(1).check();
+    await button('Merge duplicates').click();
+    await dialog.getByLabel('Keep this record').selectOption({ index: 1 });
+    await dialog.getByLabel('Reason for change').fill('Consolidate the same outcome');
+    await button('Preview changes').click();
+    await expect(dialog.getByText('Merged into')).toBeVisible();
+    await button('Approve changes').click();
+    await expect(dialog.getByText(/2 items updated/)).toBeVisible();
+    await button('Return to grooming').click();
+    await button('Undo bulk edit #3').click();
+    await button('Preview undo').click();
+    await button('Approve undo').click();
+    await expect(dialog.getByText(/2 items restored/)).toBeVisible();
+    expect(original.map((_, i) => read(i + 10))).toEqual(original);
   } finally {
     for (const key of ['COMPOSE_ROADMAP_POLICY', 'COMPOSE_API_TOKEN', 'VITE_COMPOSE_API_TOKEN']) {
       if (saved[key] === undefined) delete process.env[key];

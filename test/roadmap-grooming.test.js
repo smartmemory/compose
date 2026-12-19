@@ -106,3 +106,19 @@ test('group drill-down keeps cross-group matches and reports the group denominat
     { id: 'a', title: 'Hardening', total: 2, count: 1, flagged: 1 },
   ]);
 });
+
+test('work class review explains explicit signals and never classifies a group by its name', () => {
+  const reviewSet = review([
+    item('one', { bug: true, class: 'code' }),
+    item('two', { title: 'Review permissions', class: 'review' }),
+    item('three', { title: 'Document the launch' }),
+    item('four'),
+  ]);
+  const flagged = filterReview(reviewSet, { check: 'classification' });
+  assert.deepEqual(
+    flagged.map((e) => e.row.id),
+    ['one', 'three'],
+  );
+  assert.match(flagged[0].reasons.classification, /Bug filing suggests fix/);
+  assert.equal(flagged[0].row.class, 'code');
+});

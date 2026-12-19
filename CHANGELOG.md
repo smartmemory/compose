@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Added work class review, reversible duplicate merges and whole-group planning and promotion to **Roadmap → Grooming**.
+- Added **Readiness & waves** to compare dependency order with shared resources and fleet capacity. Monitor one wave, review a filed unit in **Control** and use **Learning** to compare verified attempt outcomes and elapsed times.
+
 - Added **Plan selection** in Roadmap Grooming. See the selected items on the Planning board, follow their unfinished dependencies across projects, compare all longest paths and inspect work that can start in parallel. Active plan and Backlog retain their scope in Parallel paths.
 
 - Added bulk editing in **Roadmap → Grooming**. Review individual changes before approval, keep the whole batch in one receipt, and preview an undo from Grooming. A conflicting record blocks the batch.

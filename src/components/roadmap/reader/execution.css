@@ -1,0 +1,15 @@
+.ex-summary { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(138px,100%),1fr)); gap:8px; margin:12px 0; }
+.rr .ex-summary > * { min-width:0; padding:11px; display:grid; gap:5px; text-align:left; background:var(--inset); border-radius:9px; position:relative; overflow:hidden; }
+.ex-summary b { font-size:18px; font-variant-numeric:tabular-nums; }
+.ex-summary i { height:3px; background:var(--accent); position:absolute; bottom:0; }
+.ex-waves { display:flex; overflow:auto; align-items:start; gap:10px; padding:2px 2px 14px; }
+.ex-waves article { flex:none; width:min(310px,95%); border-radius:12px; background:var(--inset); padding:10px; }
+.rr .ex-card { width:100%; display:grid; text-align:left; justify-content:stretch; white-space:normal; overflow-wrap:anywhere; gap:6px; background:var(--panel); color:var(--ink); padding:12px; margin-top:9px; border:1px solid var(--line); border-left:3px solid var(--accent); }
+.rr .ex-card[data-critical=true] { border-left-color:var(--warn); }
+.rr .ex-card[data-outside=true] { border-style:dashed; }
+.rr .ex-card:is(:hover,:focus-visible) { outline:2px solid var(--link); }
+.ex-card small { font-weight:450; }
+.ex-ok { color:var(--good); }
+.ex .rr-pad>*+* { margin-top:10px; }
+.ex .rr-pad { overflow-wrap:anywhere; }
+.ex details summary { cursor:pointer; }

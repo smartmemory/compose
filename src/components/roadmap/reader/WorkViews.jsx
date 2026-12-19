@@ -1,5 +1,7 @@
 import React, { useMemo, useState } from 'react';
-import { Activity, GitBranch, SlidersHorizontal } from 'lucide-react';
+import { Execution, Learning } from './Execution.jsx';
+import { LaunchControl } from './LaunchControl.jsx';
+import { Activity, GitBranch, SlidersHorizontal, Layers, ChartColumn } from 'lucide-react';
 import { Coverage, Scope, Attempts, Unverified } from './Activity.jsx';
 import { projectSummary } from './observations.js';
 import { useHandoffs } from '../../../overview/useHandoffs.js';
@@ -13,7 +15,9 @@ import './work-views.css';
 const modes = [
   ['monitor', Activity, 'Monitoring'],
   ['plan', GitBranch, 'Planning'],
+  ['waves', Layers, 'Readiness & waves'],
   ['control', SlidersHorizontal, 'Control'],
+  ['learning', ChartColumn, 'Learning'],
 ];
 export function WorkViews(ctx) {
   const { data, route, go, observations } = ctx;
@@ -28,7 +32,11 @@ export function WorkViews(ctx) {
       <div className="rr-line rr-between">
         <nav aria-label="Work views" className="rr-line">
           {modes.map(([id, Icon, title]) => (
-            <button key={id} onClick={() => go({ mode: id })} aria-current={id === mode ? 'page' : undefined}>
+            <button
+              key={id}
+              onClick={() => go({ mode: id, wave: '', ...(['waves', 'learning'].includes(id) ? { watch: '' } : {}) })}
+              aria-current={id === mode ? 'page' : undefined}
+            >
               <Icon />
               {title}
             </button>
@@ -36,7 +44,7 @@ export function WorkViews(ctx) {
         </nav>
         <Scope {...ctx} />
       </div>
-      <Picker {...scoped} />
+      {!['waves', 'learning'].includes(mode) && <Picker {...scoped} />}
       {route.watch && !row ? (
         <p role="alert">
           This feature is outside the current project or snapshot.{' '}
@@ -46,6 +54,10 @@ export function WorkViews(ctx) {
         <Monitor key={route.project + ':' + route.watch} {...scoped} />
       ) : mode === 'plan' ? (
         <Planning {...scoped} />
+      ) : mode === 'waves' ? (
+        <Execution {...scoped} />
+      ) : mode === 'learning' ? (
+        <Learning {...scoped} />
       ) : (
         <Control {...scoped} />
       )}
@@ -123,7 +135,10 @@ function Picker({ row, summary, focus, go }) {
 }
 function Monitor(ctx) {
   const { row, summary, observations: o, go } = ctx;
-  const attempts = summary.rows.filter((r) => !row || row.id === r.feature);
+  const wave = pickedIds(ctx.route.wave);
+  const attempts = summary.rows.filter(
+    (r) => (!ctx.route.wave || wave.has(r.feature)) && (!row || row.id === r.feature),
+  );
   const current = attempts.filter((r) => r.current && r.fresh);
   const states = [
     ['running', 'Running'],
@@ -138,6 +153,24 @@ function Monitor(ctx) {
   const shown = filter ? current.filter((r) => r.state === filter) : attempts;
   return (
     <>
+      {ctx.route.wave && (
+        <div className="rr-panel rr-pad">
+          <div className="rr-line rr-between">
+            <h3>Monitoring wave · {wave.size} planned</h3>
+            <button onClick={() => go({ mode: 'waves', watch: '', wave: '' })}>Back to waves</button>
+            <button onClick={() => go({ wave: '', watch: '' })}>All attempts</button>
+          </div>
+          {[...wave].map((id) => {
+            const r = ctx.index.byId.get(id),
+              a = attempts.find((v) => v.feature === id && v.current);
+            return (
+              <button key={id} onClick={() => go({ watch: id, wave: '' })}>
+                {r?.title ?? id} · {a ? (a.fresh ? '' : 'Last known · ') + label(a.state) : 'No verified attempt'}
+              </button>
+            );
+          })}
+        </div>
+      )}
       <Coverage observations={o} />
       <section className="rr-panel rr-pad">
         <div className="rr-line rr-between">
@@ -166,7 +199,7 @@ function Monitor(ctx) {
         {!shown.length && <p>No verified attempts in this selection.</p>}
       </section>
       <Attempts {...ctx} rows={shown} />
-      <HandoffRows {...ctx} />
+      {!ctx.route.wave && <HandoffRows {...ctx} />}
       {row && (
         <button className="rr-primary" onClick={() => go({ mode: 'plan' })}>
           Plan this feature
@@ -230,7 +263,7 @@ function Planning(ctx) {
   const all = [...plan.layers.flatMap(([, rows]) => rows), ...plan.blocked, ...plan.check];
   const active = all.filter((f) => f.commitment === 'active').length;
   const selection = route.selection || 'all';
-  const picked = pickedIds(route.picks);
+  const picked = pickedIds(route.picks, data);
   const scope = selection === 'picked' ? picked : selection;
   const filter = (rows) => rows.filter((f) => matchesScope(f, scope));
   const stages = plan.layers.map(([n, items]) => ['Stage ' + n, filter(items)]).filter(([, items]) => items.length);
@@ -251,12 +284,17 @@ function Planning(ctx) {
         <p className="rr-line" aria-label="Delivery process">
           <a href="?view=ideabox">Ideabox</a> → Backlog → Planned → Build → Review → Landed → Verify and learn
         </p>
+        <button onClick={() => go({ mode: 'waves', selection, watch: '', wave: '' })}>
+          <Layers /> Preview waves
+        </button>
         <button onClick={explore}>
           <GitBranch />
           Explore parallel paths
         </button>
         {selection === 'picked' ? (
-          <button onClick={() => go({ tab: 'grooming', items: '1', item: '' })}>Back to grooming</button>
+          <button onClick={() => go({ tab: 'grooming', items: route.picks?.startsWith('{') ? '' : '1', item: '' })}>
+            Back to grooming
+          </button>
         ) : (
           <button
             onClick={() => go({ tab: 'grooming', bucket: '', check: '', query: '', items: '', offset: '', picks: '' })}
@@ -373,6 +411,7 @@ function Control(ctx) {
         )}
         <small>Filing leaves work unassigned. Execution stays with the existing launcher and approval process.</small>
       </section>
+      {row && <LaunchControl key={row.id} {...ctx} />}
       <HandoffRows {...ctx} />
     </>
   );

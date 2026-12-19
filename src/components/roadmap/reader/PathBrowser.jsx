@@ -21,7 +21,17 @@ export function PathBrowser({ cluster, data, route, plan, go, aim, path }) {
               </strong>
               {route.project && <small>{route.project}</small>}
               {route.cohort === 'picked' && (
-                <button onClick={() => go({ tab: 'grooming', items: '1', item: '', target: '', cohort: '' })}>
+                <button
+                  onClick={() =>
+                    go({
+                      tab: 'grooming',
+                      items: route.picks?.startsWith('{') ? '' : '1',
+                      item: '',
+                      target: '',
+                      cohort: '',
+                    })
+                  }
+                >
                   Back to grooming
                 </button>
               )}
@@ -31,6 +41,9 @@ export function PathBrowser({ cluster, data, route, plan, go, aim, path }) {
                 }
               >
                 {route.cohort === 'picked' ? 'Planning board' : 'Back to planning'}
+              </button>
+              <button onClick={() => go({ tab: 'work', mode: 'waves', selection: route.cohort, watch: '', wave: '' })}>
+                Preview waves
               </button>
               <button onClick={() => go(parallelAddress())}>Whole roadmap</button>
             </>

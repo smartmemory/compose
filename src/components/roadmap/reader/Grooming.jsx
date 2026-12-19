@@ -8,6 +8,7 @@ import {
   Flag,
   FolderSearch,
   ListChecks,
+  Tags,
   Search,
   X,
 } from 'lucide-react';
@@ -18,10 +19,18 @@ import { useRead } from './useReader.js';
 import { inspect } from './navigation.js';
 import { Feature, Status } from './Feature.jsx';
 import './grooming.css';
-import { BulkSelection, UndoBatch } from './BulkEdit.jsx';
+import { BulkSelection, UndoBatch, GroupSelection } from './BulkEdit.jsx';
 
-const icons = { priority: Flag, duplicates: Copy, placement: FolderSearch, status: ListChecks, age: Clock };
+const icons = {
+  classification: Tags,
+  priority: Flag,
+  duplicates: Copy,
+  placement: FolderSearch,
+  status: ListChecks,
+  age: Clock,
+};
 const notes = {
+  classification: 'Compare the work class with the filing, identifier and title. Suggestions require review.',
   priority: 'No priority recorded. Review importance before planning.',
   duplicates: 'Repeated IDs or matching titles within a project. Compare the records before deciding.',
   placement: 'Missing placement, a missing parent or open work inside a parked group.',
@@ -169,11 +178,13 @@ export function Grooming(ctx) {
               {...{ route, entries, change, show, data, refresh, go }}
             />
           ) : (
-            <Groups
-              groups={groupReview(entries, review.entries)}
-              filtered={!!check || !!route.query?.trim()}
-              open={(id) => change({ bucket: id, items: '1' })}
-            />
+            <GroupSelection {...{ route, go, data, refresh }}>
+              <Groups
+                groups={groupReview(entries, review.entries)}
+                filtered={!!check || !!route.query?.trim()}
+                open={(id) => change({ bucket: id, items: '1' })}
+              />
+            </GroupSelection>
           )}
         </div>
         {selected && (
@@ -218,7 +229,7 @@ export function Grooming(ctx) {
   );
 }
 
-function Groups({ groups, open, filtered }) {
+function Groups({ groups, open, filtered, toggle, picked }) {
   const largest = Math.max(...groups.map((g) => g.total));
   return (
     <section aria-label="Backlog groups">
@@ -229,17 +240,27 @@ function Groups({ groups, open, filtered }) {
         <span>Items</span>
       </div>
       {groups.map((g) => (
-        <button className="gr-grid" key={g.id} data-rm={'bucket-' + g.id} onClick={() => open(g.id)}>
-          <span>{g.title}</span>
-          <span className="gr-bar" aria-hidden="true">
-            <i style={{ width: (100 * g.total) / largest + '%' }}>
-              <i style={{ width: (100 * (filtered ? g.count : g.flagged)) / g.total + '%' }} />
-            </i>
-          </span>
-          <span>{number(filtered ? g.count : g.flagged)}</span>
-          <b>{number(g.total)}</b>
-          <ChevronRight />
-        </button>
+        <div className="bulk-row" key={g.id}>
+          <label className="bulk-box">
+            <input
+              type="checkbox"
+              aria-label={'Select entire group ' + g.title}
+              checked={picked.includes(g.id)}
+              onChange={() => toggle(g.id)}
+            />
+          </label>
+          <button className="gr-grid" data-rm={'bucket-' + g.id} onClick={() => open(g.id)}>
+            <span>{g.title}</span>
+            <span className="gr-bar" aria-hidden="true">
+              <i style={{ width: (100 * g.total) / largest + '%' }}>
+                <i style={{ width: (100 * (filtered ? g.count : g.flagged)) / g.total + '%' }} />
+              </i>
+            </span>
+            <span>{number(filtered ? g.count : g.flagged)}</span>
+            <b>{number(g.total)}</b>
+            <ChevronRight />
+          </button>
+        </div>
       ))}
     </section>
   );

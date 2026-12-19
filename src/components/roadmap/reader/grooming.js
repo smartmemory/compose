@@ -7,9 +7,22 @@ export const checks = {
   priority: 'No priority',
   duplicates: 'Possible duplicates',
   placement: 'Check placement',
+  classification: 'Check work class',
   status: 'Check completion',
   age: 'Change ' + ageDays + '+ days ago',
 };
+
+// Suggest a review only for explicit evidence. A program name never establishes a work class.
+export function classConcern(row) {
+  const title = row.title?.trim() ?? '';
+  const bug = row.bug || /^BUG-/i.test(row.code ?? '') || /^(bug|fix|regression|hotfix)[: -]/i.test(title);
+  const doc = /^(document|documentation|docs)[: -]/i.test(title);
+  const review = /^review[: -]/i.test(title);
+  const hints = [bug && 'fix', doc && 'plan/doc', review && 'review'].filter(Boolean);
+  if (!hints.length || (hints.length === 1 && hints[0] === row.class)) return '';
+  const evidence = row.bug ? 'Bug filing' : /^BUG-/i.test(row.code ?? '') ? 'BUG identifier' : 'Title';
+  return evidence + ' suggests ' + hints.join(' or ') + '. Recorded class: ' + (row.class || 'none') + '.';
+}
 
 function titleKey(row, project) {
   const text = row.title
@@ -49,6 +62,8 @@ export function reviewBacklog(data, index, project, events) {
     const peers = (titles.get(titleKey(row, data.project)) ?? []).filter((other) => other.id !== row.id);
     const changed = latest.get(row.id);
     const reasons = {};
+    const concern = classConcern(row);
+    if (concern) reasons.classification = concern;
     if (!String(row.priority ?? '').trim()) reasons.priority = 'No priority is recorded.';
     if (row.ambiguous || peers.length)
       reasons.duplicates = [

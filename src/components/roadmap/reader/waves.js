@@ -1,0 +1,87 @@
+// A what-if schedule. Each row keeps the original hard dependency order and can
+// move later for conflicts. A proposed place in a wave never authorizes a start.
+import {
+  deliveryHold,
+  entryHold,
+  executionLinks,
+  occupiedKeys,
+  resourceHold,
+} from '../../../../lib/roadmap-dispatch.js';
+import { parallelPlan, traceLanes } from './parallel.js';
+import { pickedIds } from './navigation.js';
+
+export function learnFrom(rows, index) {
+  const buckets = new Map();
+  for (const r of rows) {
+    const type = index.byId.get(r.feature)?.class;
+    if (r.state !== 'ended' || !Number.isFinite(r.durationMs) || r.durationMs <= 0) continue;
+    for (const kind of type ? [type, null] : [null]) {
+      const key = JSON.stringify([r.project, kind]);
+      if (!buckets.has(key)) buckets.set(key, { project: r.project, type: kind, samples: [] });
+      buckets.get(key).samples.push(r);
+    }
+  }
+  for (const group of buckets.values()) {
+    const times = group.samples.map((r) => r.durationMs).sort((a, b) => a - b);
+    const mid = Math.floor(times.length / 2);
+    if (times.length >= 3) group.median = (times[mid] + times[Math.floor((times.length - 1) / 2)]) / 2;
+  }
+  return buckets;
+}
+
+export function wavePlan({ data, index, route, observations, handoffs }, reading) {
+  const scope = route.selection === 'picked' ? pickedIds(route.picks, data) : route.selection || 'active';
+  const plan = parallelPlan(index, '', route.project, data.project, scope);
+  const path = traceLanes(plan);
+  const links = executionLinks(data, handoffs, reading?.entries);
+  const attempts = observations.rows;
+  const resources = occupiedKeys(data, links, attempts);
+  const offers = new Map((reading?.entries ?? []).map((e) => [e.id, e]));
+  const history = learnFrom(attempts, index);
+  const width = Math.min(32, Math.max(1, parseInt(route.width, 10) || 3));
+  const waves = [],
+    placed = new Map(),
+    full = new Set();
+  let firstFree = 0;
+  const details = (row) => {
+    const units = [...(links.byFeature.get(row.id) ?? [])];
+    const entries = units.map((id) => offers.get(id)).filter(Boolean);
+    const current = attempts.filter((a) => a.feature === row.id && a.current);
+    const constraints = resources.keys.get(row.id) ?? new Set();
+    const specific = history.get(JSON.stringify([row.project, row.class]));
+    const estimate = specific?.median ? specific : history.get(JSON.stringify([row.project, null]));
+    const reasons = [deliveryHold(row, links, current), resourceHold(row.id, resources)];
+    if (row.depends_on.some((id) => plan.level.has(id))) reasons.push('Waiting for prerequisites');
+    if (!reading?.complete) reasons.push('Launch reading unavailable');
+    else if (!entries.length) reasons.push(units.length ? 'No eligible filed unit' : 'No linked unit');
+    else if (!entries.some((e) => !entryHold(e, row.id, links))) reasons.push(entryHold(entries[0], row.id, links));
+    return {
+      row,
+      current,
+      units,
+      entries,
+      constraints,
+      estimate,
+      critical: path.critical.has(row.id),
+      outside: !plan.inside(row),
+      reasons: reasons.filter(Boolean),
+    };
+  };
+  for (const column of path.columns)
+    for (const row of column) {
+      const item = details(row);
+      const after = row.depends_on.reduce((n, id) => Math.max(n, placed.get(id) ?? 0), 0);
+      const keys = new Set(item.constraints);
+      for (const e of item.entries) if (e.lane) keys.add('lane ' + e.lane);
+      let slot = Math.max(after, firstFree);
+      while (waves[slot] && (full.has(slot) || [...keys].some((k) => waves[slot].keys.has(k)))) slot++;
+      const wave = (waves[slot] ??= { number: slot + 1, items: [], keys: new Set() });
+      item.deferred = slot > after;
+      wave.items.push(item);
+      for (const key of keys) wave.keys.add(key);
+      placed.set(row.id, slot + 1);
+      if (wave.items.length >= width) full.add(slot);
+      while (full.has(firstFree)) firstFree++;
+    }
+  return { plan, path, links, waves, width, history, scope };
+}

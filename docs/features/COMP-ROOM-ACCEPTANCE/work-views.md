@@ -4,11 +4,24 @@
 
 Open **Roadmap → Work**. Choose a project or search across projects. Selecting a feature keeps its qualified ID in the address through Monitoring, Planning and Control. Reload restores the selection. Changing project clears it. **Focus network** opens the same feature in the graph. Existing Map tools, Graph tools and their deep links remain available.
 
-## What the three views mean
+## Work views
 
 - **Monitoring** shows the latest verified attempts by state. Select a column to filter, or include earlier attempts for context. A dash means the reader cannot establish a current count. The coverage summary covers the entire workspace. Check the evidence time before acting. Handoffs have their own reading and can be stale independently.
 - **Planning** follows required roadmap links across project boundaries before filtering the resulting stages. A stage is one unfinished prerequisite step deeper than the preceding stage. Blocked paths and unresolved paths have their own columns. Priority orders peers within a stage. Time, available seats, build requirements and approvals remain separate decisions.
 - **Control** shows declared requirements, linked work and the next recorded handoff action. A configured participant can preview a filing against the selected feature, check the deliverable and acceptance criteria, then file it unassigned. A separate review request needs the request role and a permitted reviewer. Automatic delivery requires the host's explicit monitor setting. The existing launcher and approval process still govern starts.
+
+- **Readiness & waves** stages the active plan, backlog, all open work or a [grooming selection](enrollment.md#plan-a-selection). Each card opens Control for one feature.
+- **Learning** shows verified attempt outcomes and the timing samples used for estimates. Retries and recovered records can overlap the outcome categories. A finished attempt alone cannot prove delivery.
+
+## Review a wave
+
+1. From Planning choose **Preview waves**. Set a parallel limit between 1 and 32. The initial value of three is a planning assumption. Waves follow hard prerequisites, include outside inputs and separate known shared repositories, lanes and units. Review held work separately. Missing assignments can hide conflicts.
+2. Compare the proposed limit with free Stratum slots. A slot count cannot establish which seat has quota. Cadence and the launcher still decide whether an author job can start. **Monitor wave** follows the selected feature IDs. Check coverage and timestamps before interpreting an empty result.
+3. Open a card to inspect the active plan decision, declared requirements and work links. File work or request a handoff if necessary. To start a locally filed unit, choose **Preview launch**, review the exact unit, model, session, report and destination, then **Approve and launch**. This can spend agent quota. A new preview is required after two minutes or when the approved inputs change.
+4. If a response is lost, choose **Check receipts**. A pending receipt blocks another start of the unit, feature or lane. Investigate the original job before any manual recovery. A confirmed refusal allows a fresh preview after the hold clears. An accepted receipt proves launcher acceptance only. Verify the attempt in Monitoring.
+5. Check **Learning** for elapsed time from verified ops jobs with a zero exit code. Estimates use the median of at least three timed jobs for the same project and work class. When that sample is too small the card labels the project baseline, also requiring three samples. These estimates never reorder dependencies.
+
+The local server reads launch choices and receipts at `GET /api/roadmap/execution`. Its token-protected `POST` routes under that address are `preview` and `start`. They require the bound workspace, current roadmap revision, project write access and an unambiguous unit link. Start rechecks the launcher inputs and stores a claim under `.compose/data/roadmap-starts` before calling the existing launcher. Preserve this local operational state across restarts. It is separate from the roadmap edit journal.
 
 ### Changing the plan
 

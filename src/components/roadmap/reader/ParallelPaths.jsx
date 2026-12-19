@@ -16,9 +16,9 @@ export function ParallelPaths({ index, data, route, go }) {
         cluster,
         route.project,
         data.project,
-        route.cohort === 'picked' ? pickedIds(route.picks) : route.cohort,
+        route.cohort === 'picked' ? pickedIds(route.picks,data) : route.cohort,
       ),
-    [index, cluster, route.project, data.project, route.cohort, route.picks],
+    [index, cluster, route.project, data, route.cohort, route.picks],
   );
   const target = index.byId.get(route.target);
   const selected = index.byId.get(route.item);

@@ -12,6 +12,7 @@ Bar length compares group totals. Amber shows the flagged portion or, with a fil
 
 - **No priority** identifies missing priority values.
 - **Possible duplicates** includes ambiguous roadmap IDs and matching backlog titles within a project. The title check ignores case, punctuation and spacing. Check the source and related records before deciding.
+- **Check work class** compares the recorded class with a bug filing, BUG identifier or an explicit title prefix such as Fix, Docs or Review. Inspect the evidence before changing a class. A group name never determines it.
 - **Check placement** covers unassigned records, missing parents and open items in parked groups. A group name does not determine whether an item is a bug.
 - **Check completion** surfaces open IDs seen in the landed-work register at import and items with status notes. The register alone cannot establish closure.
 - **Change 90+ days ago** uses the newest dated change found in the feature log, Compose events and first page of Git history for this snapshot. Coverage can be partial. Missing dates never count as old. Inspect **History** before acting.
@@ -19,6 +20,10 @@ Bar length compares group totals. Amber shows the flagged portion or, with a fil
 Select an item to see why it was flagged, trace its dependencies or open **Plan work**. Back returns to the filtered view. Reviewing flags leaves the backlog unchanged.
 
 ## Plan a selection
+
+Check a whole group to include all of its backlog items, even those hidden by filters. Choose **Plan selection** to trace prerequisites or **Promote groups** to review a move into the active plan within one writable project. Group selection uses the reviewed revision. Reselect after a revision change. The 100-item limit applies to individual picks. The 2 MiB journal limit still applies to every batch, including whole groups.
+
+Choose [Preview waves](work-views.md#review-a-wave) to compare the plan with available resources. A proposed wave never starts a job.
 
 Open **Grooming → Items** or a group. Check up to 100 items across pages and choose **Plan selection**. You can include multiple projects and read-only items. The address keeps the selected IDs and filters. Reload uses the current roadmap, so a completed or unavailable selection can drop out of the open count.
 
@@ -35,6 +40,8 @@ Planning leaves the roadmap unchanged. Use **Back to grooming** to revise your s
 2. Choose **Bulk edit** and enter a reason. Set a priority or work class, add work to the active plan, or park unstarted items. Features can share a parent initiative. This preserves their IDs, links and history. Changing a parent does not change the imported program group.
 3. Choose **Preview changes**. Inspect each changed field and the separate list of unchanged items. **Cancel** discards the proposal. **Approve changes** saves the batch without starting work. If the roadmap changed, reload and review again.
 4. To reverse a batch, select its change number in Grooming, choose **Undo bulk edit**, then **Preview undo** and **Approve undo**. The server refuses the entire reversal if any affected item changed since the edit. Undo records a new change and preserves the original receipt.
+
+For duplicates, select two or more unstarted backlog records at the same level in one project. Use **Merge duplicates** and choose which ID to keep. Review inherited links, repositories, build requirements, redirected children and dependent records. The other IDs retain their history as superseded records. Cross-project redirects, assigned duplicates, changes to active consumers and invalid dependency graphs require separate review. A single undo restores the original records together.
 
 The existing preview and apply routes accept `bulk-edit` and `bulk-undo`. Approval binds the project, request, actor, reason, roadmap state and exact changes. Each batch has a single journal receipt and, with Git durability enabled, one local commit. The journal limit is 2 MiB including the original and new records. Split a selection if the preview exceeds this limit. After a lost response, retry the same request. On recovery a fully installed batch is recorded once and a partial batch is rolled back. Recovery stops on unexpected file contents. See [durability](../COMP-ROOM-ROADMAP/durability.md) for Git recovery.
 

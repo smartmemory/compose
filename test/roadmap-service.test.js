@@ -367,3 +367,97 @@ test('bulk grouping validates every parent and a draft cannot merge or retire re
   const children = capture(root).data.features.filter((f) => f.itemParent === 'app:PLAN-1');
   assert.deepEqual(children.map((f) => f.code).sort(), command.codes);
 });
+
+test('approved consolidation preserves provenance, rewires inputs and consumers, and undoes exactly', (t) => {
+  const { root, apply, preview } = fixture(t);
+  apply(first);
+  const add = (code, deps = []) =>
+    apply({
+      ...first,
+      code,
+      request: code,
+      values: { description: code, dependencies: deps.map((to_code) => ({ to_code })) },
+    });
+  add('BASE-1');
+  add('OTHER-1', ['BASE-1']);
+  add('CHILD-1', ['OTHER-1']);
+  const snap = () => capture(root).data;
+  const before = snap();
+  const cmd = {
+    workspace: 'example',
+    project: 'app',
+    request: 'merge',
+    reason: 'Same outcome',
+    operation: 'bulk-edit',
+    revision: before.revision,
+    codes: ['ABC-1', 'OTHER-1'],
+    values: { consolidateInto: 'ABC-1' },
+  };
+  const plan = preview(cmd);
+  assert.equal(plan.changes.length, 3);
+  assert.equal(before.revision, snap().revision);
+  assert.throws(() => apply({ ...cmd, values: { consolidateInto: 'OTHER-1' } }, plan.digest), /changed/);
+  assert.throws(() => preview({ ...cmd, values: { consolidateInto: 'OTHER-1', status: 'PARKED' } }));
+  apply(cmd, plan.digest);
+  const rows = snap().features;
+  assert.deepEqual(rows.find((r) => r.code === 'ABC-1').depends_on, ['app:BASE-1']);
+  assert.deepEqual(rows.find((r) => r.code === 'CHILD-1').depends_on, ['app:ABC-1']);
+  assert.equal(rows.find((r) => r.code === 'OTHER-1').status, 'SUPERSEDED');
+  apply({
+    workspace: 'example',
+    project: 'app',
+    request: 'undo-merge',
+    reason: 'Restore',
+    operation: 'bulk-undo',
+    undo: 'merge',
+  });
+  assert.deepEqual(
+    snap().features.map((r) => [r.id, r.status, r.depends_on]),
+    before.features.map((r) => [r.id, r.status, r.depends_on]),
+  );
+});
+test('whole group promotion exceeds a page and 100 picks but stays scoped, reversible and revision-bound', (t) => {
+  const { root, preview, apply } = fixture(t);
+  for (let i = 0; i < 105; i++) {
+    const code = 'GROUP-' + i,
+      dir = join(root, 'docs/features', code);
+    mkdirSync(dir);
+    writeFileSync(
+      join(dir, 'feature.json'),
+      JSON.stringify({
+        code,
+        description: 'Grouped work',
+        level: 'feature',
+        status: i === 0 ? 'COMPLETE' : 'PLANNED',
+        links: [],
+      }),
+    );
+  }
+  const before = capture(root).data;
+  const cmd = {
+    workspace: 'example',
+    project: 'app',
+    request: 'promote',
+    reason: 'Next group',
+    operation: 'bulk-edit',
+    revision: before.revision,
+    groups: ['app'],
+    values: { commitment: 'active' },
+  };
+  assert.throws(() => preview({ ...cmd, groups: ['other'] }));
+  assert.throws(() => preview({ ...cmd, values: { status: 'PARKED' } }));
+  const proposal = preview(cmd);
+  assert.equal(proposal.changes.length, 104);
+  apply(cmd, proposal.digest);
+  assert.equal(capture(root).data.features.filter((r) => r.commitment === 'active').length, 104);
+  assert.throws(() => preview({ ...cmd, request: 'stale' }), /revision/);
+  apply({
+    workspace: 'example',
+    project: 'app',
+    request: 'undo-group',
+    reason: 'Restore',
+    operation: 'bulk-undo',
+    undo: 'promote',
+  });
+  assert.equal(capture(root).data.features.filter((r) => r.commitment === 'active').length, 0);
+});

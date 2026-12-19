@@ -1,0 +1,203 @@
+import test from 'node:test';
+import { createHash, randomUUID } from 'node:crypto';
+import express from 'express';
+import { attachLaunchScopeRoutes, launchConfig } from '../server/launch-scope-routes.js';
+import { opsEvidence } from '../lib/roadmap-signals.js';
+import assert from 'node:assert/strict';
+import { mkdtempSync, realpathSync, rmSync, mkdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { catalog } from '../src/components/roadmap/reader/model.js';
+import { wavePlan, learnFrom } from '../src/components/roadmap/reader/waves.js';
+import { executionLinks, entryHold, deliveryHold, occupiedKeys, resourceHold } from '../lib/roadmap-dispatch.js';
+import { launchReceipts, claimStart, finishStart } from '../lib/roadmap-launch-receipts.js';
+import { pickedIds } from '../src/components/roadmap/reader/navigation.js';
+const row = (code, extra = {}) => ({
+  id: 'p:' + code,
+  project: 'p',
+  product: 'suite',
+  parent: 'g',
+  code,
+  title: code,
+  status: 'PLANNED',
+  commitment: 'active',
+  depends_on: [],
+  ...extra,
+});
+const plan = (features, width = 2) =>
+  wavePlan(
+    {
+      data: { project: 'p', features },
+      index: catalog(features),
+      observations: { rows: [] },
+      route: { width, selection: 'active' },
+    },
+    { entries: [], complete: true },
+  );
+
+test('waves place prerequisites first, respect limits and separate shared repositories', () => {
+  const items = [
+    row('A', { repositories: ['client'] }),
+    row('B', { repositories: ['client'] }),
+    row('C'),
+    row('D', { depends_on: ['p:A', 'p:B'] }),
+    row('E', { status: 'BLOCKED' }),
+    row('F', { depends_on: ['unknown'] }),
+  ];
+  const { waves, plan: ordered } = plan(items);
+  assert.deepEqual(
+    waves.map((w) => w.items.map((i) => i.row.code)),
+    [['A', 'C'], ['B'], ['D']],
+  );
+  assert.equal(ordered.blocked.length, 1);
+  assert.equal(ordered.check.length, 1);
+  assert.equal(plan(items, 1).waves.length, 4);
+  assert.equal(waves[1].items[0].deferred, true);
+  assert.ok(waves[2].items[0].reasons.includes('Waiting for prerequisites'));
+});
+test('ambiguous links, existing assignments, stale runs and controller holds never become cleared work', () => {
+  const data = {
+    features: [row('A'), row('B')],
+    execution: {
+      assignments: [
+        { project: 'p', code: 'A', lane: 'web', work: 'u' },
+        { project: 'p', code: 'B', lane: 'web' },
+      ],
+    },
+  };
+  const entry = { id: 'u', launchable: true, workKind: 'author' };
+  const links = executionLinks(data, {
+    roadmapProject: 'p',
+    records: [{ work: 'other', features: ['B'], state: 'accepted' }],
+  });
+  assert.match(deliveryHold(data.features[1], links, []), /assignment/);
+  assert.match(resourceHold('p:A', occupiedKeys(data, links, [])), /web/);
+  assert.match(entryHold(entry, 'p:A', links), /Cadence/);
+  entry.hold = { decision: 'pass' };
+  assert.equal(entryHold(entry, 'p:A', links), null);
+  const disputed = executionLinks(data, {}, [{ ...entry, roadmapId: 'B' }]);
+  assert.match(entryHold(entry, 'p:A', disputed), /shared/);
+  assert.match(
+    deliveryHold(data.features[0], links, [{ feature: 'p:A', state: 'running', current: true, fresh: false }]),
+    /Last known/,
+  );
+  assert.match(deliveryHold({ ...data.features[0], commitment: 'backlog' }, links, []), /approval/);
+});
+test('whole groups are revision bound and never silently expand after reload', () => {
+  const data = {
+    revision: 'now',
+    features: [row('A', { commitment: 'backlog' }), row('B'), row('C', { commitment: 'backlog', status: 'PARKED' })],
+  };
+  const picks = JSON.stringify({ revision: 'now', groups: ['g'] });
+  assert.deepEqual([...pickedIds(picks, data)], ['p:A']);
+  assert.equal(pickedIds(picks, { ...data, revision: 'later' }).size, 0);
+});
+test('learning uses timed outcomes within each project, withholding tiny samples and excluding failed jobs', () => {
+  const index = catalog([row('A', { class: 'fix' }), row('B')]);
+  const attempts = [1, 8, 3, 10].map((n) => ({ feature: 'p:A', state: 'ended', project: 'p', durationMs: n * 60000 }));
+  attempts.push(
+    { feature: 'p:B', state: 'ended', project: 'p', durationMs: 60000 },
+    { feature: 'p:A', state: 'failed', project: 'p', durationMs: 60000 },
+    { feature: 'q:A', state: 'ended', project: 'q', durationMs: 60000 },
+  );
+  const learned = learnFrom(attempts, index);
+  assert.equal(learned.get('["p","fix"]').median, 330000);
+  assert.equal(learned.get('["p",null]').median, 180000);
+  assert.equal(learned.get('["q",null]').median, undefined);
+});
+test('a lost launch reply retains the original claim, a refusal permits a new approval, an accepted unit cannot run twice', (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'test_compose_start_')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const proposal = { request: 'r', lane: 'one', feature: 'p:A', unit: 'unit', digest: 'abc' };
+  assert.equal(claimStart(root, proposal), null);
+  assert.equal(claimStart(root, proposal).state, 'pending');
+  assert.throws(() => claimStart(root, { ...proposal, request: 'two' }), /previous/);
+  assert.throws(() => claimStart(root, { ...proposal, digest: 'changed' }), /changed/);
+  assert.throws(() => claimStart(root, { ...proposal, request: 'lane', feature: 'p:B', unit: 'other' }), /previous/);
+  finishStart(root, 'r', { state: 'refused', reason: 'no seats' });
+  const next = { ...proposal, request: 'new', digest: 'def' };
+  assert.equal(claimStart(root, next), null);
+  const receipt = finishStart(root, 'new', { state: 'accepted', job: 'execution' });
+  assert.deepEqual(claimStart(root, next), receipt);
+  assert.throws(() => claimStart(root, { ...next, request: 'duplicate' }), /previous/);
+  assert.equal(launchReceipts(root).length, 2);
+});
+
+test('ops elapsed time requires a verified zero exit and a positive interval', (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'test_compose_estimate_')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const unit = 'UNIT-1',
+    label = 'check',
+    mark = 'example';
+  mkdirSync(join(root, unit));
+  const started_ts = Math.floor(Date.now() / 1000) - 120;
+  const job = {
+    session: 'review',
+    started_ts,
+    roadmap_id: 'A',
+    roadmap: { source: 'row', unit, roadmap_id: 'A' },
+    exit_file: join(root, unit, label + '.exit'),
+  };
+  const scope = {
+    origin: 'ops',
+    code: 'A',
+    step: 'launch',
+    attempt: 1,
+    responsible: 'review',
+    run: createHash('sha256').update(mark).digest('hex'),
+  };
+  for (const code of ['stopped', 'aborted', '77', '1', '0']) {
+    writeFileSync(job.exit_file, code + ' ' + (started_ts + 90));
+    const proof = opsEvidence({ scope, unit, label, mark }, job, { units: root });
+    assert.ok(proof.ended);
+    assert.equal(proof.durationMs, code === '0' ? 90000 : undefined);
+  }
+});
+
+test('execution routes bind the workspace and replay recorded decisions even after expiry without another dispatch', async (t) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'test_compose_receipt_')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const saved = process.env.COMPOSE_API_TOKEN;
+  const token = (process.env.COMPOSE_API_TOKEN = randomUUID());
+  t.after(() => {
+    if (saved === undefined) delete process.env.COMPOSE_API_TOKEN;
+    else process.env.COMPOSE_API_TOKEN = saved;
+  });
+  const env = { HOME: root };
+  const queuesDir = join(root, 'ops', 'queues');
+  mkdirSync(queuesDir, { recursive: true });
+  const app = express();
+  app.use(express.json(), (req, res, next) => {
+    req.workspace = { id: 'example', root };
+    next();
+  });
+  attachLaunchScopeRoutes(app, { env, cfg: launchConfig(env, { queuesDir }) });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((resolve) => server.once('listening', resolve));
+  t.after(() => server.close());
+  const headers = { 'Content-Type': 'application/json', 'X-Compose-Workspace-Id': 'example', 'x-compose-token': token };
+  const url = 'http://127.0.0.1:' + server.address().port + '/api/roadmap/execution';
+  const body = {
+    workspace: 'example',
+    revision: 'old',
+    feature: 'app:A',
+    unit: 'TEST-1',
+    request: 'one',
+    expires: 1,
+    digest: 'review',
+  };
+  const post = (change = {}, h = headers) =>
+    fetch(url + '/start', { method: 'POST', headers: h, body: JSON.stringify({ ...body, ...change }) });
+  assert.equal((await post({}, {})).status, 401);
+  assert.equal((await post({}, { ...headers, 'X-Compose-Workspace-Id': 'other' })).status, 409);
+  assert.match((await (await post()).json()).error, /expired/);
+  claimStart(root, body);
+  assert.equal((await (await post()).json()).state, 'pending');
+  assert.equal((await post({ unit: 'TEST-2' })).status, 409);
+  assert.equal((await post({ argv: [] })).status, 409);
+  finishStart(root, body.request, { state: 'refused', reason: 'hold' });
+  assert.equal((await (await post()).json()).state, 'refused');
+  const result = await (await fetch(url, { headers })).json();
+  assert.equal(result.receipts.length, 1);
+  assert.equal(result.receipts[0].reason, 'hold');
+});

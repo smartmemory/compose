@@ -59,7 +59,7 @@ export function Scope({ data, route, go }) {
     <select
       aria-label="Activity project"
       value={route.project || ''}
-      onChange={(e) => go({ project: e.target.value, watch: '', job: '' })}
+      onChange={(e) => go({ project: e.target.value, watch: '', job: '',wave:'' })}
     >
       <option value="">All projects</option>
       {projectsFor(data).map((p) => (

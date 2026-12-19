@@ -15,6 +15,8 @@ const keys = [
   'selection',
   'picks',
   'cohort',
+  'width',
+  'wave',
   'project',
   'watch',
   'cluster',
