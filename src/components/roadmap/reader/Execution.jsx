@@ -8,6 +8,7 @@ import { wavePlan, proposedWidth, learnFrom } from './waves.js';
 import { useExecution } from './useExecution.js';
 import { Attempts } from './Activity.jsx';
 import { QueueConflicts } from './QueueConflicts.jsx';
+import { WaveSeats } from './WaveSeats.jsx';
 import './execution.css';
 
 const minutes = (ms) => Math.max(1, Math.round(ms / 60000)) + ' min';
@@ -16,6 +17,7 @@ const scopes = { all: 'All open', active: 'Active plan', backlog: 'Backlog', pic
 export function Execution(ctx) {
   const { data, route, go, observations, handoffs } = ctx;
   const live = useExecution(data.workspace, proposedWidth(route));
+  const [seatCheck, recheckSeats] = useState(0);
   const result = wavePlan(ctx, live.reading, live.limits);
   const { waves, plan, width, path } = result;
   const [page, setPage] = useState(0);
@@ -26,6 +28,7 @@ export function Execution(ctx) {
     go({ ...changes, wave: '', watch: '' });
   };
   const refresh = () => {
+    recheckSeats(n => n + 1);
     live.refresh();
     observations.refresh();
     handoffs.refresh();
@@ -91,11 +94,12 @@ export function Execution(ctx) {
           </div>
         </div>
         <small>
-          <strong>Can start now · {live.limits.current ?? 'Unconfirmed'}</strong>{' '}
+          <strong>Launcher limit · {live.limits.current ?? 'Unconfirmed'}</strong>{' '}
           {live.limits.current === 0 ? 'No open places.' : live.limits.current == null ? 'Awaiting launcher confirmation.' : ''}{' '}
           What-if limit {live.limits.planned} · {live.reading?.waveLimit ? 'Wave cap ' + live.reading.waveLimit.max + ' (' + live.reading.waveLimit.source + ')' : 'Wave cap unavailable, using a planning limit of 3'}.{' '}
           {live.capacity}
         </small>
+        <WaveSeats key={JSON.stringify([data.workspace, seatCheck])} workspace={data.workspace} waves={waves} live={live} />
         <QuotaDetail bars={live.seats} />
         <QueueConflicts reading={live.reading} />
         <p>

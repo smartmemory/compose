@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Show the first wave’s work holds and resource conflicts alongside timed Cadence job evidence in Roadmap. Separate inactive registrations and jobs still awaiting verification.
+
 - Wait for the new initiative reading after leaving a held comparison. Keep earlier start and capacity claims off the page while the request is pending. Keep List and Lanes available after expanding a focused graph back to all steps.
 
 - Hold an initiative reading across Lanes, Graph and List. Trace a target and its prerequisites on desktop or phone, including external conditions and targets outside the initiative root. Shared steps count once. Return to live before checking current capacity.

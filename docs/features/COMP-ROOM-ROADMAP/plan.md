@@ -75,3 +75,8 @@ The [PF contract](../COMP-ROOM-ACCEPTANCE/wave-audit.md#backend-inventory) uses 
 - [x] Follow configured targets beyond their root to recorded links and external conditions. Keep context-only work out of start candidates. Check [the path calculation](../../../lib/initiative-paths.js) (existing) against inherited cases.
 - [x] Compare two initiatives with distinct and shared counts. Inspect both paths in a narrow layout and return from the evidence drawer.
 - [ ] Match each work identity and its planning inputs to the appropriate source revision before carrying a selection to a shortlist or combined workspace.
+
+## Shared capacity
+
+- [x] Compare the first proposed wave with one fleet reading in [Readiness](../../../src/components/roadmap/reader/WaveSeats.jsx) (new). Verify holds, missing evidence, reservations and empty selection in [seat checks](../../../test/ui/roadmap-wave-seats.test.jsx) (new).
+- [ ] Prove a [combined roadmap](../COMP-ROADMAP-COMPOSE/design.md) shortlist with a shared descendant, two equal codes and one common fleet. Verify owning-workspace dependencies and actual slot assignments at the point of launch.

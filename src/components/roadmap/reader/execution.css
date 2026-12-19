@@ -19,3 +19,7 @@
 .ex-conflicts ul { list-style: none; padding: 0; margin-bottom: 0; }
 .ex-conflicts li { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(260px,100%),1fr)); gap: 8px; border-top: 1px solid var(--line); padding: 10px 0; }
 .ex-conflicts li > div { display: grid; gap: 3px; align-content: start; min-width: 0; }
+.ex-seat-report { padding: 10px 12px; background: var(--inset); border-radius: 8px; }
+.ex-seat-report summary { font-weight: 600; }
+.ex-seat-report ul { padding: 0; list-style: none; }
+.ex-seat-report li { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(210px,100%),1fr)); gap: 4px 12px; padding: 7px 0; border-bottom: 1px solid var(--line); font-variant-numeric: tabular-nums; }

@@ -9,8 +9,8 @@ import { wsFetch } from '../wsFetch.js';
 
 const BASE = '/api/cadence-ui';
 
-async function getJson(path) {
-  const res = await wsFetch(`${BASE}${path}`, { headers: { accept: 'application/json' } });
+async function getJson(path, options) {
+  const res = await wsFetch(`${BASE}${path}`, { signal: options?.signal, headers: { accept: 'application/json', ...(options?.workspace ? { 'X-Compose-Workspace-Id': options.workspace } : {}) } });
   if (!res.ok) {
     const body = await res.json().catch(() => undefined);
     throw new Error(body?.error?.message ?? `${path}: HTTP ${res.status}`);
@@ -29,7 +29,7 @@ function queryString(query) {
 export function createCadenceDataClient() {
   return {
     getBelt: () => getJson('/belt'),
-    getSeats: () => getJson('/seats'),
+    getSeats: (options) => getJson('/seats', options),
     getChains: () => getJson('/chains'),
     getAttention: () => getJson('/attention'),
     getOutage: () => getJson('/outage'), // COMP-COCKPIT-NOTIFY-CHIP-1: outage_watch's state, for the header chip

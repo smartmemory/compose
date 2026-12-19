@@ -103,6 +103,8 @@ Use [combined roadmaps](docs/features/COMP-ROADMAP-COMPOSE/design.md) in Roadmap
 
 See [dispatch recovery](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#restore-dispatch-protections) before restoring an enrolled roadmap or resuming launches on another machine.
 
+In **Work → Readiness & waves**, expand [the first wave](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md#shared-fleet-evidence) to compare work holds, conflicts and seat evidence from Cadence.
+
 Use **Grooming** to review work classes, merge duplicates or promote whole groups. In [Work → Readiness & waves](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md#review-a-wave), set a parallel limit, inspect bottlenecks and follow a wave into Monitoring. Control requires separate approval to launch each eligible unit. Learning shows the samples behind planning estimates.
 
 [Promote ideas into Backlog and select the active plan](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md) before starting delivery.

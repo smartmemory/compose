@@ -263,7 +263,7 @@ The local checkout and remote main matched at `15bec1a8`. After restarting the A
 - [ ] contract LQ GET launch-queue
 - [ ] contract QE scheduling assessment record
 - [ ] contract BT cadence-ui/belt
-- [ ] contract CS cadence-ui/seats
+- [x] contract CS cadence-ui/seats · [evidence](work-views.md#shared-fleet-evidence)
 - [ ] contract CH cadence-ui/chains
 - [ ] contract CY cadence-ui/diary
 - [ ] contract CL cadence-ui/live

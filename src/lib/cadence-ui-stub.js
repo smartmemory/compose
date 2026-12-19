@@ -17,3 +17,4 @@ export const LedgerTail = () => null;
 export const JobsPanel = () => null;
 export const SessionsPanel = () => null;
 export const GatePanel = () => null;
+export const assessWave = null;

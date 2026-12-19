@@ -90,6 +90,6 @@ describe('attachCadenceUiRoutes', () => {
     // The four fixed ops commands, plus the two read-only reads the Cadence plan view makes since COMP-PLAN-STEP-STATE-1
     // (process liveness `ps`, and the plan store's list; `--root` is the fixture path, normalised away).
     const shapes = new Set(ran.map((a) => (a[2] === 'cadence' ? a.slice(1).join(' ') : `${a[1].split('/').pop()} ${a.slice(2).join(' ')}`.replace(/--root \S+/, '--root <fixtures>'))));
-    assert.deepEqual([...shapes].sort(), ['-axo pid=,lstart=', '-m cadence page --json', 'jobs.py list --json', 'owner_queue.py list --json', 'usage_watch.py status --json', 'work-plan-cli.js list --full --json --root <fixtures>']);
+    assert.deepEqual([...shapes].sort(), ['-axo pid=,lstart=', '-m cadence page --json', 'jobs.py list --json --diagnostics', 'owner_queue.py list --json', 'usage_watch.py status --json', 'work-plan-cli.js list --full --json --root <fixtures>']);
   });
 });
