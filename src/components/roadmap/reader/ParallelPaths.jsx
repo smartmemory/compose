@@ -16,9 +16,9 @@ export function ParallelPaths({ index, data, route, go }) {
         cluster,
         route.project,
         data.project,
-        route.cohort === 'picked' ? pickedIds(route.picks,data) : route.cohort,
+        route.cohort === 'shortlist' ? route.ownerIds ?? new Set() : route.cohort === 'picked' ? pickedIds(route.picks,data) : route.cohort,
       ),
-    [index, cluster, route.project, data, route.cohort, route.picks],
+    [index, cluster, route.project, data, route.cohort, route.picks, route.ownerIds],
   );
   const target = index.byId.get(route.target);
   const selected = index.byId.get(route.item);
@@ -92,6 +92,7 @@ export function ParallelPaths({ index, data, route, go }) {
 
 // Show aggregate facts about the full trace even when shorter branches are hidden.
 function PathHeader({ target, route, path, depth, plan, criticalOnly, children }) {
+  const count = path.columns.reduce((n, column) => n + column.length, 0);
   return (
     <div className="rr-line rr-between lp-head">
       <div>
@@ -113,7 +114,7 @@ function PathHeader({ target, route, path, depth, plan, criticalOnly, children }
               </b>
               <span>
                 {criticalOnly ? path.critical.size + ' of ' : ''}
-                {path.columns.flat().length} items
+                {count} {count === 1 ? 'item' : 'items'}
               </span>
               <span>
                 <GitMerge /> {path.joins} {path.joins === 1 ? 'join' : 'joins'}

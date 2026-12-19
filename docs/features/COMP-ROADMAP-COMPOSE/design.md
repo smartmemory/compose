@@ -35,3 +35,11 @@ A workspace without a parent configuration offers **Compare roadmaps**. Choose o
 The [reader](../../../server/roadmap-reader.js) offers eligible workspace IDs on the empty composition response. Its local read-only comparison route accepts the same workspace header and snapshot token with a comma-separated list of up to 63 distinct peer IDs. The [runtime](../../../server/workspace-runtime.js) checks previously opened physical roots and aliases in one pass. A workspace cannot compare with itself. Ambiguous identities, moved shortcuts and configured parents are excluded. The reader checks bindings again before returning. An expired snapshot requires a refresh.
 
 The address includes the workspace names so Back and refresh can restore the comparison. Item selections stay in tab storage. **End comparison** closes the view. Reopening it in this tab can restore those selections. Changes to the set or the source revisions require review.
+
+## Check readiness in the owning workspace
+
+**Review shortlist** offers a button for each workspace with eligible selections. A switch uses the existing local project switch action with an already opened workspace ID. No workspace path comes from the shortlist. The selected IDs remain in tab storage. The review link carries a random lookup key. Opening a feature or monitoring a wave still uses the normal feature and wave links.
+
+The owning reader rechecks workspace identity, record revision, membership revision and exact feature IDs. An unavailable tab selection or a changed owner requires another review. The parallel limit is a proposal. The owning workspace checks its own resources and may reduce that limit. Cross-workspace order and shared resources remain visible in Portfolio. Local waves cannot reserve work across owners.
+
+Only eligible picks transfer. The local scheduler calculates their prerequisites. Direct or indirect prerequisites owned elsewhere keep the affected target in Portfolio. The return control reopens the original shortlist, which checks all source revisions. Neither direction creates approvals, modifies features or starts a job.

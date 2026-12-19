@@ -12,7 +12,7 @@ import { WaveSeats } from './WaveSeats.jsx';
 import './execution.css';
 
 const minutes = (ms) => Math.max(1, Math.round(ms / 60000)) + ' min';
-const scopes = { all: 'All open', active: 'Active plan', backlog: 'Backlog', picked: 'Grooming selection' };
+const scopes = { all: 'All open', active: 'Active plan', backlog: 'Backlog', picked: 'Grooming selection', shortlist: 'Portfolio shortlist' };
 
 export function Execution(ctx) {
   const { data, route, go, observations, handoffs } = ctx;
@@ -53,6 +53,7 @@ export function Execution(ctx) {
             Scope{' '}
             <select value={selection} onChange={(e) => update({ selection: e.target.value })}>
               {Object.entries(scopes)
+                .filter(([id]) => id !== 'shortlist' || route.ownerIds)
                 .filter(([id]) => id !== 'picked' || route.picks || selection === 'picked')
                 .map(([id, name]) => (
                   <option key={id} value={id}>

@@ -50,7 +50,7 @@ export function waveCapacity(route, reading, free, capacity) {
 }
 
 export function wavePlan({ data, index, route, observations, handoffs }, reading, limits) {
-  const scope = route.selection === 'picked' ? pickedIds(route.picks, data) : route.selection || 'active';
+  const scope = route.selection === 'shortlist' ? route.ownerIds ?? new Set() : route.selection === 'picked' ? pickedIds(route.picks, data) : route.selection || 'active';
   const plan = parallelPlan(index, '', route.project, data.project, scope);
   const path = traceLanes(plan);
   const links = executionLinks(data, handoffs, reading?.entries, reading?.disputes);

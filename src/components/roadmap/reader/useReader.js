@@ -6,6 +6,8 @@ const keys = [
   'tab',
   'branch',
   'peers',
+  'batch',
+  'reviewShortlist',
   'record',
   'match',
   'part',

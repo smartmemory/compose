@@ -13,11 +13,11 @@ function restore(key) {
   return { picks: [], width: 3 };
 }
 
-export function useShortlist(family) {
+export function useShortlist(family, review = false) {
   const key = (family.comparison ? 'compose.portfolio.comparison.v1.' : 'compose.portfolio.shortlist.v1.') + family.root;
   const [draft, set] = useState(() => restore(key));
   const [temporary, warn] = useState(false);
-  const [shown, show] = useState(false);
+  const [shown, show] = useState(review);
   const [view, changeView] = useState('Paths');
   const stale = !!draft.picks.length && draft.revision !== family.revision;
   const update = next => {

@@ -231,7 +231,14 @@ catch (err) {
 // Accessors always select the current context; old requests retain their own router.
 const activeVision = () => workspaces.active.visionServer;
 app.post('/api/project/switch', (req, res) => {
-  const { path: projectPath } = req.body || {};
+  let { path: projectPath } = req.body || {};
+  if (req.body?.workspaceId !== undefined) {
+    if (remoteMode || projectPath !== undefined || typeof req.body.workspaceId !== 'string')
+      return res.status(400).json({ error: 'Choose one open workspace.' });
+    const target = workspaces.comparisonBindings().find(w => w.id === req.body.workspaceId);
+    if (!target) return res.status(409).json({ error: 'Workspace unavailable. Reopen the project and refresh Portfolio.' });
+    projectPath = target.root;
+  }
   if (typeof projectPath !== 'string' || !projectPath) return res.status(400).json({ error: 'path is required' });
   try {
     const { binding } = workspaces.switch(projectPath);

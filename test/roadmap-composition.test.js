@@ -543,7 +543,16 @@ test('incoming links find archived child evidence even without an active child c
   assert.equal(family.workspaces[0].links[0].status, 'COMPLETE');
   assert.equal(family.workspaces[0].rollup.total, 2);
   assert.equal(plan(family).holds.size, 0);
-  assert.equal(capture(left).data.references.length, 0);
+  const local = capture(left).data;
+  assert.equal(local.references.length, 0);
+  const child = family.workspaces.find(w => w.id === 'left');
+  assert.notEqual(child.revision, local.revision);
+  assert.equal(child.ownerRevision, local.revision);
+  const { saveOwnerPlan, readOwnerPlan } = await import('../src/components/roadmap/reader/ownerPlan.js');
+  const records = new Map();
+  const store = { setItem: records.set.bind(records), getItem: records.get.bind(records) };
+  const { batch } = saveOwnerPlan({ owner: child, ids: ['LEFT-1'] }, family, 3, store);
+  assert.deepEqual([...readOwnerPlan(batch,local,store).ids], ['LEFT-1']);
   mkdirSync(join(left,'docs/features/OLD-1'));
   put(join(left,'docs/features/OLD-1/feature.json'), { code: 'OLD-1', status: 'PLANNED', description: 'Reopened' });
   const changed = read();

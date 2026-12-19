@@ -252,7 +252,7 @@ const SWITCH_WAIT_MS = 15_000;
 const projectNameOf = (path) => String(path ?? '').split(/[\\/]/).filter(Boolean).at(-1) ?? 'the project';
 
 function CockpitView({
-  activeView,
+  activeView, onRoadmapSwitch,
   // data
   items, filteredItems, phaseFilteredItems, phaseFilteredGates,
   connections, filteredConnections, sessions, activeBuild, pipelineDraft,
@@ -376,7 +376,7 @@ function CockpitView({
       );
       // Keep explicit workspace feature focus and project-specific deep links intact.
       if (activeView === 'graph' && filterCode) return tools;
-      return <RoadmapRoom entry={activeView} graphTools={tools} />;
+      return <RoadmapRoom onRoadmapSwitch={onRoadmapSwitch} entry={activeView} graphTools={tools} />;
     }
     case 'pipeline':
       return (
@@ -725,7 +725,7 @@ function AppInner() {
     window.history.replaceState(window.history.state, '', window.location.pathname + (q ? '?' + q : '') + window.location.hash);
   }, [setSelectedPhase]);
 
-  const handleProjectSwitch = useCallback(async (newPath) => {
+  const handleProjectSwitch = useCallback(async (newPath, roadmapPlace) => {
     const token = ++switchToken.current;
     const refuse = (why) => {
       if (token !== switchToken.current) return false; // a newer switch is under way and speaks for itself
@@ -733,12 +733,12 @@ function AppInner() {
       setSwitchNotice({ name: newPath, why, at: Date.now() });
       return false;
     };
-    setSwitching({ name: projectNameOf(newPath), path: newPath, phase: 'asking', failed: null });
+    setSwitching({ name: projectNameOf(newPath), path: newPath, roadmapPlace, phase: 'asking', failed: null });
     try {
       const r = await wsFetch('/api/project/switch', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ path: newPath }),
+        body: JSON.stringify(roadmapPlace ? { workspaceId: newPath } : { path: newPath }),
       });
       const data = await r.json();
       if (!data.ok) {
@@ -748,6 +748,16 @@ function AppInner() {
       if (token !== switchToken.current) return true;
       setSwitchNotice(null);
       clearProjectPlace();
+      if (roadmapPlace) {
+        // The switch is explicit. Leave all other workspace-specific filters behind.
+        const url = new URL(window.location.href);
+        for (const key of [...url.searchParams.keys()])
+          if (key.startsWith('rm_') || key === 'rmTools') url.searchParams.delete(key);
+        url.searchParams.set('rm', newPath);
+        for (const [key, value] of Object.entries(roadmapPlace))
+          if (value) url.searchParams.set('rm_' + key, value);
+        window.history.replaceState(window.history.state, '', url);
+      }
       // Refresh cached workspace id BEFORE setting projectRoot — the latter
       // triggers a remount of views keyed by projectRoot (e.g., DesignView),
       // and their mount effects fire wsFetch immediately. Updating the cache
@@ -1607,7 +1617,7 @@ function AppInner() {
                 />}
                 {/* COMP-UI-DROP-FIRST-1 item 3 (audit #27): the decision timeline strip is gone; it was never given events, so it never drew. */}
                 <div className="relative flex-1 min-h-0 flex flex-col">
-                  {switching && <SwitchScreen name={switching.name} failed={switching.failed} onRetry={() => handleProjectSwitch(switching.path)} />}
+                  {switching && <SwitchScreen name={switching.name} failed={switching.failed} onRetry={() => handleProjectSwitch(switching.path, switching.roadmapPlace)} />}
                   {overviewSeen.current && (
                     <Activity mode={showFirst ? 'visible' : 'hidden'}>
                       <PanelErrorBoundary zone="overview">
@@ -1623,6 +1633,7 @@ function AppInner() {
                       <ToolGate view={activeView} state={tool} onRetry={() => window.location.reload()} onBack={() => handleViewChange('first')} />
                     ) : (
                     <CockpitView
+                      onRoadmapSwitch={handleProjectSwitch}
                       activeView={activeView}
                       items={items}
                       filteredItems={filteredItems}

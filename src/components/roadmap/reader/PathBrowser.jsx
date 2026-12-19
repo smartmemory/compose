@@ -13,7 +13,7 @@ export function PathBrowser({ cluster, data, route, plan, go, aim, path }) {
           {plan.scoped ? (
             <>
               <strong>
-                {route.cohort === 'picked'
+                {route.cohort === 'shortlist' ? 'Portfolio shortlist' : route.cohort === 'picked'
                   ? 'Grooming selection'
                   : route.cohort === 'active'
                     ? 'Active plan'

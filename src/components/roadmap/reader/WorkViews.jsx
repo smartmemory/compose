@@ -265,7 +265,7 @@ function Planning(ctx) {
   const active = all.filter((f) => f.commitment === 'active').length;
   const selection = route.selection || 'all';
   const picked = pickedIds(route.picks, data);
-  const scope = selection === 'picked' ? picked : selection;
+  const scope = selection === 'shortlist' ? route.ownerIds ?? new Set() : selection === 'picked' ? picked : selection;
   const filter = (rows) => rows.filter((f) => matchesScope(f, scope));
   const stages = plan.layers.map(([n, items]) => ['Stage ' + n, filter(items)]).filter(([, items]) => items.length);
   const blocked = filter(plan.blocked);
@@ -309,6 +309,7 @@ function Planning(ctx) {
             ['all', 'All open', plan.total],
             ['active', 'Active plan', active],
             ['backlog', 'Backlog', plan.total - active],
+            ...(route.ownerIds ? [['shortlist', 'Portfolio shortlist', all.filter(f => route.ownerIds.has(f.id)).length]] : []),
             ...(picked.size || selection === 'picked' ? [['picked', 'Grooming selection', pickedCount]] : []),
           ].map(([id, title, count]) => (
             <button key={id} aria-pressed={selection === id} onClick={() => go({ selection: id })}>
@@ -330,6 +331,8 @@ function Planning(ctx) {
             </>
           ) : selection === 'active' ? (
             'Active plan'
+          ) : selection === 'shortlist' ? (
+            'Portfolio shortlist'
           ) : selection === 'picked' ? (
             'Grooming selection'
           ) : (

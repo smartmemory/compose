@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Open a private Portfolio selection in its owning workspace for readiness, planning and parallel paths. Recheck ownership and source revisions before showing waves. Keep cross-workspace prerequisites in Portfolio.
+
 - Compare independent roadmaps directly from Portfolio. Search across open projects and inspect work together without changing ownership. Keep valid parent snapshots usable when an integration item was archived.
 
 - Resolve archived prerequisites in the owning roadmap even when only a parent requested them. Keep reopened items on hold and exclude historical evidence from workload counts.

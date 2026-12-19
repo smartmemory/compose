@@ -12,7 +12,7 @@ function toolsAt(entry) {
   return { classic: p.has('node') || p.has('open') || tool === 'map', legacy: tool === 'graph' };
 }
 
-export default function RoadmapRoom({ entry = 'roadmap-map', graphTools }) {
+export default function RoadmapRoom({ entry = 'roadmap-map', graphTools, onRoadmapSwitch }) {
   const { workspace, error } = useWorkspace();
   const [legacy, setLegacy] = useState(() => toolsAt(entry).legacy);
   const [classic, setClassic] = useState(() => toolsAt(entry).classic);
@@ -70,6 +70,7 @@ export default function RoadmapRoom({ entry = 'roadmap-map', graphTools }) {
       key={workspace?.id}
       workspace={workspace?.id}
       entry={entry}
+      onRoadmapSwitch={onRoadmapSwitch}
       classic={
         <>
           {entry === 'roadmap-map' && <button onClick={toggle}>Map tools</button>}

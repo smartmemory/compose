@@ -21,9 +21,9 @@ export function CombinedRoadmap(ctx) {
   return <Combination key={workspace} {...ctx} family={result.data} />;
 }
 
-export function Combination({ family, route, go }) {
+export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
   const { root, workspaces, issues } = family;
-  const selection = useShortlist(family);
+  const selection = useShortlist(family, route.reviewShortlist === '1');
   const index = new Map(workspaces.map((w) => [w.id, w]));
   const current = index.get(route.branch || root);
   const modal = React.useRef(null);
@@ -69,7 +69,7 @@ export function Combination({ family, route, go }) {
       </div>
       <p>{family.comparison ? 'Each workspace shows its own totals. Search across all selected roadmaps.'
           : 'Totals include child roadmaps. Shared workspaces count once. Select a workspace to inspect its records.'}</p>
-      {family.revision && <Shortlist selection={selection} family={family} open={open}
+      {family.revision && <Shortlist {...{ go, refresh, onRoadmapSwitch }} selection={selection} family={family} open={open}
         selected={record && workKey(current.id, record.id)} />}
       <div className="rc-layout">
         <WorkspaceTree independent={family.comparison} root={root} current={current} index={index} open={open} />

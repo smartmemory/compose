@@ -263,3 +263,19 @@ test('planning factors separate simultaneous file or person use without changing
   assert.deepEqual(waves[1].items.map(i=>i.conflicts),[['person jules'],['file suite/app/a']]);
   assert.equal(waves.flatMap(w=>w.items).every(i=>!i.constraints.size),true);
 });
+
+test('a Portfolio review keeps exact qualified selections, prerequisites and an empty missing draft', () => {
+  const features = [row('A'), row('B',{ depends_on: ['p:A'] }), row('C')];
+  const check = ownerIds => wavePlan({
+    data: {project:'p',features}, index: catalog(features), observations: { rows: [] },
+    route: {width: 3, selection:'shortlist',ownerIds},
+  }, {entries:[],complete:true});
+  for (const ids of [undefined, new Set(), new Set(['B']), new Set(['other:B'])]) {
+    assert.equal(check(ids).plan.total, 0);
+    assert.equal(check(ids).waves.length, 0);
+  }
+  const result = check(new Set(['p:B']));
+  assert.equal(result.plan.total, 1);
+  assert.equal(result.path.outside, 1);
+  assert.deepEqual(result.waves.flatMap(w => w.items.map(i => i.row.id)), ['p:A','p:B']);
+});

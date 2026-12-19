@@ -57,3 +57,9 @@ The combined view showed 753 records with 468 confirmed completions, one blocked
 
 - [x] Compare opened independent workspaces through the existing [reader](../../../server/roadmap-reader.js) and [runtime](../../../server/workspace-runtime.js). Exclude parents, unknown IDs, collisions and moved or repeated physical roots. Verify the [runtime checks](../../../test/roadmap-composition-runtime.test.js).
 - [x] Add the [Portfolio chooser](../../../src/components/roadmap/reader/RoadmapComparison.jsx) (new). Exercise search across equal codes, drill-down, Back, reload, closing and shortlist restoration in [the independent comparison](../COMP-ROOM-ACCEPTANCE/work-views.md#independent-roadmaps).
+
+## Owner readiness
+
+- [x] Bind [tab selections](../../../src/components/roadmap/reader/ownerPlan.js) (new) to exact IDs, workspace, source and membership revisions. Verify [owner checks](../../../test/portfolio-owner-plan.test.js) (new), including a changed assignment and identical local codes.
+- [x] Open the [owner review](../../../src/components/roadmap/reader/OwnerReview.jsx) (new) through the existing project switcher. Confirm a [previously opened workspace](../../../test/workspace-switch-runtime.test.js) (existing) is required for an ID switch. Check [return and stale recovery](../COMP-ROOM-ACCEPTANCE/work-views.md#owner-readiness-from-portfolio).
+- [ ] Verify the handoff against a held initiative reading, real admission and a completed authorized attempt.

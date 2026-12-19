@@ -62,6 +62,9 @@ test('combined Map reads keep identical feature codes bound to the originating w
   const cuts = await Promise.all(names.map(async (id) => (await get(id, 'reader')).cut));
   const graph = await get(names[0], 'reader/composition?cut=' + cuts[0]);
   assert.equal(graph.workspaces[0].rollup.total, 3);
+  const parent = await get(names[0], 'reader');
+  assert.match(parent.membershipRevision, /^[a-f0-9]{64}$/);
+  assert.equal(graph.workspaces[0].membershipRevision, parent.membershipRevision);
   const choices = await get(names[1], 'reader/composition?cut=' + cuts[1]);
   assert.deepEqual(choices.peers, [names[2]]);
   const compare = 'reader/comparison?cut=' + cuts[1] + '&peers=';

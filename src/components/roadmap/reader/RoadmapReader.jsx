@@ -18,9 +18,11 @@ import { useRead, useRoute } from './useReader.js';
 import { Feature, Status } from './Feature.jsx';
 import { Paths, Target } from './Paths.jsx';
 import { Changes } from './Changes.jsx';
+import { readOwnerPlan } from './ownerPlan.js';
+import { OwnerReview } from './OwnerReview.jsx';
 import './reader.css';
 
-export default function RoadmapReader({ workspace, classic, entry }) {
+export default function RoadmapReader({ workspace, classic, entry, onRoadmapSwitch }) {
   const [reload, setReload] = useState(0);
   const { data, error } = useRead(workspace, '?load=' + reload);
   const refresh = () => setReload((n) => n + 1);
@@ -33,7 +35,7 @@ export default function RoadmapReader({ workspace, classic, entry }) {
         </div>
       </section>
     );
-  return <Reader key={data.cut} {...{ workspace, data, refresh, classic, entry }} />;
+  return <Reader key={data.cut} {...{ workspace, data, refresh, classic, entry, onRoadmapSwitch }} />;
 }
 
 const tabs = [
@@ -49,12 +51,16 @@ const tabs = [
   ['work', Layers, 'Work'],
 ];
 
-function Reader({ workspace, data, refresh, classic, entry }) {
+function Reader({ workspace, data, refresh, classic, entry, onRoadmapSwitch }) {
   const root = useRef(null);
   const [tools, setTools] = useState(false);
   const [address, writeRoute] = useRoute(workspace, root, entry);
   const index = useMemo(() => catalog([...data.features, ...(data.references ?? [])]), [data]);
   const route = readSelection(address, index);
+  const batch = useMemo(() => address.batch && readOwnerPlan(address.batch, data), [address.batch, data]);
+  route.ownerIds = batch?.ids;
+  const reviewing = (route.tab === 'work' && route.selection === 'shortlist') ||
+    (route.tab === 'lanes' && route.cohort === 'shortlist');
   function go(changes, replace) {
     const next = changeSelection(route, changes, index, data.project);
     const dest = changes.tab ?? tab;
@@ -122,6 +128,7 @@ function Reader({ workspace, data, refresh, classic, entry }) {
   }, [base, older, before, continuation.error]);
   const observations = useActivity(data, ['portfolio', 'activity', 'work'].includes(tab));
   const ctx = {
+    onRoadmapSwitch,
     refresh,
     observations,
     workspace,
@@ -143,6 +150,8 @@ function Reader({ workspace, data, refresh, classic, entry }) {
     if (id === tab && id !== 'network') return;
     if (id === 'lanes') {
       if (tab === 'grooming' && route.picks) return go(parallelAddress('', '', route.project, 'picked'));
+      if (tab === 'work' && route.selection === 'shortlist')
+        return go(parallelAddress('', '', route.project, 'shortlist'));
       if (tab === 'work' && route.mode === 'plan' && ['active', 'backlog', 'picked'].includes(route.selection))
         return go(parallelAddress('', '', route.project, route.selection));
       const cluster = tab === 'network' ? route.cluster : tab === 'map' || tab === 'list' ? route.group : '';
@@ -236,7 +245,8 @@ function Reader({ workspace, data, refresh, classic, entry }) {
           )}
         </p>
       )}
-      {tab === 'grooming' ? (
+      {reviewing && <OwnerReview {...ctx} batch={batch} />}
+      {reviewing && !batch?.ids ? null : tab === 'grooming' ? (
         <Grooming {...ctx} />
       ) : tab === 'lanes' ? (
         <ParallelPaths {...ctx} />

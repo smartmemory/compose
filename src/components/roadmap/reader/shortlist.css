@@ -24,3 +24,7 @@
   .rc-waves { display: grid; grid-template-columns: minmax(0, 1fr); max-height: 48dvh; }
   .rc-waves section { width: 100%; }
 }
+
+.rc-owners { display:grid; gap:7px; padding-top:10px; border-top:1px solid var(--line); }
+.rc-owners div { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
+.rc-owners button { overflow-wrap:anywhere; }

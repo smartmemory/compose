@@ -126,6 +126,9 @@ test('production HTTP server switches all workspace services and preserves runni
   const unprepared = path.join(b, 'child');
   write(path.join(unprepared, '.compose/compose.json'), JSON.stringify({ workspaceId: 'unprepared-child', capabilities: { stratum: false } }));
   // COMP-WORKSPACE-ID-BINDING-1: a nested workspace is addressable by id only after an explicit switch has opened it.
+  assert.equal((await request('/api/project/switch', 'POST', { workspaceId: 'unprepared-child' })).status, 409);
+  assert.equal((await request('/api/project/switch', 'POST', { workspaceId: 'switch-b', path: unprepared })).status, 400);
+  assert.equal((await request('/api/project')).body.targetRoot, fs.realpathSync(b));
   const refused = await request('/api/settings', 'PATCH', { ui: { theme: 'dark' } }, { 'x-compose-workspace-id': 'unprepared-child' });
   assert.equal(refused.status, 400); assert.equal(refused.body.code, 'WorkspaceUnknown');
   assert.ok(!fs.existsSync(path.join(unprepared, '.compose/data')), 'a refused id prepares nothing');
@@ -134,6 +137,8 @@ test('production HTTP server switches all workspace services and preserves runni
   assert.equal((await request('/api/settings', 'PATCH', { ui: { theme: 'dark' } }, { 'x-compose-workspace-id': 'unprepared-child' })).status, 200);
   assert.equal(JSON.parse(fs.readFileSync(path.join(unprepared, '.compose/data/settings.json'))).ui.theme, 'dark');
   assert.equal(JSON.parse(fs.readFileSync(path.join(b, '.compose/data/settings.json'))).ui.theme, 'system');
+  assert.equal((await request('/api/project/switch', 'POST', { workspaceId: 'switch-a' })).body.targetRoot, fs.realpathSync(a));
+  assert.equal((await request('/api/project/switch', 'POST', { workspaceId: 'switch-b' })).body.targetRoot, fs.realpathSync(b));
   const wsA = new WebSocket(`ws://127.0.0.1:${port}/ws/vision?workspaceId=switch-a`);
   sockets.push(wsA);
   const aFrames = []; wsA.on('message', msg => aFrames.push(JSON.parse(msg)));

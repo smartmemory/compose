@@ -71,3 +71,28 @@ it('requires review on source change, excludes missing owners and never makes an
   expect(panel().getByText('1 additional prerequisite')).toBeTruthy();
   expect(screen.queryByRole('button',{name:/Launch|Approve|Edit/})).toBeNull();
 });
+
+it('leaves external dependencies in Portfolio and offers only the requested owner IDs for review', () => {
+  const next = {...family, workspaces:family.workspaces.map(w => ({...w, revision:'owner-' + w.id}))};
+  const changes = [];
+  render(<Combination family={next} route={{}} go={() => {}} onRoadmapSwitch={(...args) => changes.push(args)} />);
+  click('Add to shortlist · test-portfolio / GO');
+  click('Review shortlist · 1');
+  expect(screen.getByText(/GO stays in Portfolio/)).toBeTruthy();
+  expect(screen.queryByRole('button',{name:/Review in test-portfolio/})).toBeNull();
+  cleanup();
+  sessionStorage.setItem(storage, JSON.stringify({ revision:next.revision,width:2,picks:['right / ABC'] }));
+  render(<Combination family={next} route={{reviewShortlist:'1'}} go={() => {}} onRoadmapSwitch={(...args) => changes.push(args)} />);
+  click('Switch to right and review · 1');
+  expect(changes.length).toBe(1);
+  const [owner, place] = changes[0];
+  expect(owner).toBe('right');
+  expect(place.selection).toBe('shortlist');
+  expect(JSON.stringify(place)).not.toContain('ABC');
+  const key = 'compose.portfolio.review.v1.' + place.batch;
+  try {
+    expect(JSON.parse(sessionStorage.getItem(key))).toEqual({
+      owner:'right',revision:'owner-right',ids:['ABC'],source:root,peers:'',
+    });
+  } finally { sessionStorage.removeItem(key); }
+});

@@ -5,6 +5,7 @@ import { WaveSeats } from './WaveSeats.jsx';
 import { combinedIndex, shortlistPlan, workKey } from './shortlist.js';
 import { isOpen } from './schedule.js';
 import './parallel.css';
+import { OwnerDestinations } from './OwnerReview.jsx';
 import './shortlist.css';
 
 export function Pick({ selection, workspace, row }) {
@@ -20,7 +21,7 @@ export function Pick({ selection, workspace, row }) {
   );
 }
 
-export function Shortlist({ selection, family, open, selected }) {
+export function Shortlist({ selection, family, open, selected, ...navigation }) {
   const { draft, shown, show, temporary } = selection;
   if (!draft.picks.length)
     return <small>Use + beside an open record to compare work across roadmaps in this tab.</small>;
@@ -31,12 +32,12 @@ export function Shortlist({ selection, family, open, selected }) {
       </button>
       <small role="status">{selection.stale ? 'Sources changed · Review required' :
         temporary ? 'Storage unavailable · Kept in this view only' : 'Private to this tab'}</small>
-      {shown && <Preview {...{ selection, family, open, selected }} />}
+      {shown && <Preview {...navigation} {...{ selection, family, open, selected }} />}
     </div>
   );
 }
 
-function Preview({ selection, family, open, selected }) {
+function Preview({ selection, family, open, selected, ...navigation }) {
   const { draft, stale, update, toggle, view, changeView } = selection;
   const { picks, width } = draft;
   const index = useMemo(() => combinedIndex(family), [family]);
@@ -74,6 +75,7 @@ function Preview({ selection, family, open, selected }) {
             <button aria-expanded={fleet} onClick={() => compare(!fleet)}>{fleet ? 'Hide fleet' : 'Compare with shared fleet'}</button>
             {fleet && <button onClick={() => refresh(n => n + 1)}>Check seats again</button>}
           </div>
+          <OwnerDestinations {...navigation} {...{ family, index, picks, holds, width }} temporary={selection.temporary} />
           {fleet && <WaveSeats key={reading} workspace={family.root} waves={waves} />}
         </>}
       </>}
