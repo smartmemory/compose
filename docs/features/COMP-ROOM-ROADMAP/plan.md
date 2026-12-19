@@ -51,3 +51,9 @@ Converge on [one Map with Overview and Dependencies](model.md#one-map-two-modes)
 - [ ] **1A · Read-only Planning.** Offer History beside Graph and List and on each feature. Group events by date. Filter by project, initiative, feature and date. Compare two revisions at the same scope and positions only when both cuts are available and trustworthy. Keep the timeline accessible otherwise. Show added and removed work, priority, phase, status and prerequisites in a visual comparison and equivalent rows. A placement change alone cannot change a dependency.
 - [ ] **Evidence.** Expand an event for before and after, the source, recorded reason, proposer, writer and separate approval where supported. Generic agent labels stay unknown. An unobserved interval is never zero activity. Never reconstruct a complete earlier plan from an incomplete event log.
 - [ ] **Return.** Preserve selection, comparison range and focus through a detail round trip, keyboard navigation and narrow layouts. Keep local drafts distinct. Link later outcomes in Learning without implying causation or rewriting the plan.
+
+## Finding records in a combined roadmap
+
+A combined Portfolio searches the parent and each included workspace once. Open a result by workspace and ID, then use Back to return to the same result, including in the expanded view. In Records, an ambiguous alias opens a choice of projects. Only feature rows participate in selection. Task evidence, archived prerequisites and excluded lines have their own sections. A possible task assignment remains a suggestion.
+
+See the [read checks](../COMP-ROOM-ACCEPTANCE/readiness.md#roadmap-search) for flow 039. The read contract covers the enrolled workspace. Multi-workspace membership still requires its own review before activation.

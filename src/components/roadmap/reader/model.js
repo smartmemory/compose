@@ -22,8 +22,18 @@ export function catalog(features) {
       else unresolved.push([row.id, id]);
     }
   }
-  const aliases = new Map(features.flatMap((row) => (row.aliases ?? []).map((id) => [id, row])));
-  return { byId, next, children, unresolved, resolve: (id) => byId.get(id) ?? aliases.get(id) };
+  const aliases = new Map(),
+    ambiguous = new Set();
+  for (const row of features) {
+    for (const alias of row.aliases ?? []) {
+      if (byId.has(alias) || ambiguous.has(alias)) continue;
+      if (aliases.has(alias) && aliases.get(alias).id !== row.id) {
+        ambiguous.add(alias);
+        aliases.delete(alias);
+      } else aliases.set(alias, row);
+    }
+  }
+  return { byId, next, children, unresolved, ambiguous, resolve: (id) => byId.get(id) ?? aliases.get(id) };
 }
 
 // Walk iteratively so a large or cyclic plan cannot overflow the stack.
@@ -72,10 +82,7 @@ export function dependencyPlan(index, target) {
   const cycle = ordered.length !== ids.size;
   const conflicts = [...ids].filter(
     (id) =>
-      byId.get(id).review?.length ||
-      byId.get(id).alternative ||
-      byId.get(id).graphDifference ||
-      byId.get(id).ambiguous,
+      byId.get(id).review?.length || byId.get(id).alternative || byId.get(id).graphDifference || byId.get(id).ambiguous,
   );
   const steps = cycle || missing.length || conflicts.length ? null : distance.get(target);
   const trace = remaining(byId, target, distance, steps);

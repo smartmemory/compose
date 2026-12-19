@@ -1,26 +1,13 @@
 // Local, workspace-bound reads only. The client must present its original cut for follow-up reads.
 import { writableProjects } from '../lib/roadmap-service.js';
-import { Worker } from 'node:worker_threads';
-import { projectRoadmap, exportRelationships } from '../lib/roadmap-reader/relationships.js';
+import { exportRelationships } from '../lib/roadmap-reader/relationships.js';
 import { documentAt } from '../lib/roadmap-reader/snapshot.js';
 
-function run(workerData) {
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(new URL('../lib/roadmap-reader/worker.js', import.meta.url), {
-      workerData,
-      execArgv: [],
-    });
-    worker.once('message', resolve);
-    worker.once('error', reject);
-    worker.once('exit', () => reject(new Error('Reader exited')));
-  });
-}
-
+import { readerCuts, run, captureCut } from './roadmap-cuts.js';
 import { bindRoadmaps } from '../lib/roadmap-reader/composition.js';
 
 export function attachReader(app, { resolveKnownWorkspace = () => null } = {}) {
-  const cuts = new Map(),
-    loading = new Map();
+  const cuts = readerCuts(app);
   const route = '/api/roadmap/reader';
   const builds = '/api/builds/activity';
   const units = '/api/units/:id/activity';
@@ -59,16 +46,7 @@ export function attachReader(app, { resolveKnownWorkspace = () => null } = {}) {
           return res.json(result);
         }
         if (req.path === route) {
-          if (!loading.has(root))
-            loading.set(
-              root,
-              run({ root })
-                .then((snapshot) => ({ ...snapshot, data: projectRoadmap(snapshot.data) }))
-                .finally(() => loading.delete(root)),
-            );
-          const snapshot = await loading.get(root);
-          cuts.set(snapshot.data.cut, { root, id, snapshot });
-          if (cuts.size > 6) cuts.delete(cuts.keys().next().value);
+          const { snapshot } = await captureCut(app, root, id);
           return res.json({ ...snapshot.data, writableProjects: writableProjects(root, snapshot.data) });
         }
         const entry = cuts.get(req.query.cut);

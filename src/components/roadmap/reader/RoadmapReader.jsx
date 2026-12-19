@@ -1,3 +1,4 @@
+import { EvidenceMatches } from './EvidenceMatches.jsx';
 import ExpandVisual from '../../ExpandVisual.jsx';
 import { Grooming } from './Grooming.jsx';
 import { WorkViews } from './WorkViews.jsx';
@@ -77,7 +78,9 @@ function Reader({ workspace, data, refresh, classic, entry }) {
     }
     writeRoute(next, replace);
   }
-  const tab = ['graph', 'map', 'list', 'history', 'portfolio', 'activity', 'work', 'lanes', 'grooming'].includes(route.tab)
+  const tab = ['graph', 'map', 'list', 'history', 'portfolio', 'activity', 'work', 'lanes', 'grooming'].includes(
+    route.tab,
+  )
     ? route.tab
     : 'network';
   const mode = route.scale === 'features' || route.cluster ? 'dependencies' : 'overview';
@@ -216,7 +219,22 @@ function Reader({ workspace, data, refresh, classic, entry }) {
       {tab === 'graph' && <button onClick={() => navigate('dependencies')}>‹ Full dependency map</button>}
       {tab === 'graph' && target && <Target {...ctx} />}
       {route.item && !index.byId.has(route.item) && (
-        <p role="alert">Feature {route.item} is unavailable in this snapshot.</p>
+        <p role="alert">
+          {index.ambiguous.has(route.item) ? (
+            <>
+              {route.item} matches multiple records.{' '}
+              <button
+                onClick={() =>
+                  go({ tab: 'list', item: '', target: '', q: route.item, status: '', group: '', page: '' })
+                }
+              >
+                Choose a project
+              </button>
+            </>
+          ) : (
+            <>Feature {route.item} is unavailable in this snapshot.</>
+          )}
+        </p>
       )}
       {tab === 'grooming' ? (
         <Grooming {...ctx} />
@@ -250,7 +268,7 @@ function Plan(ctx) {
   return (
     <>
       {!showGraph && <Filters {...ctx} />}
-      {!showGraph && !showGroups && selected && !rows.includes(selected) && (
+      {!showGraph && !showGroups && selected && !selected.archived && !rows.includes(selected) && (
         <p className="rr-key">
           Selected item {selected.id} is outside the current filters.{' '}
           <button onClick={() => go({ q: selected.id, group: '', status: '', page: '' })}>Show in records</button>
@@ -290,7 +308,7 @@ function Filters({ data, route, go, rows }) {
         <input
           type="search"
           aria-label="Search roadmap"
-          placeholder="Find an item by ID or title"
+          placeholder="Find an ID, title, task or unit"
           value={route.q || ''}
           onChange={(e) => filter({ q: e.target.value })}
         />
@@ -365,7 +383,7 @@ function Groups({ data, go }) {
   );
 }
 
-function Records({ rows, route, go, selected, data }) {
+function Records({ rows, route, go, selected, data, index }) {
   const pages = Math.ceil(rows.length / 40);
   const page = Math.min(pages - 1, Math.max(0, parseInt(route.page, 10) || 0));
   const block = data.blocks.find((b) => b.id === route.group);
@@ -377,7 +395,8 @@ function Records({ rows, route, go, selected, data }) {
           {block.title}
         </div>
       )}
-      {!rows.length && <p className="rr-pad">No matching items. Try clearing the filters.</p>}
+      <EvidenceMatches data={data} index={index} route={route} go={go} hasFeatures={!!rows.length} />
+      {!rows.length && !route.q?.trim() && <p className="rr-pad">No matching items. Try clearing the filters.</p>}
       {rows.slice(page * 40, page * 40 + 40).map((row) => (
         <button
           className="rr-record"

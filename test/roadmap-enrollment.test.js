@@ -322,3 +322,95 @@ test('an explicit mapping preserves work identity and uses the enrolled record f
   bind();
   assert.throws(() => openLocalWork(root), /does not match/);
 });
+
+test('the original map and find routes show the enrolled snapshot, even after legacy edits', async (t) => {
+  const { default: express } = await import('express');
+  const { once } = await import('node:events');
+  const { attachRoadmapMapRoutes } = await import('../server/roadmap-map-routes.js');
+  const { root, review, receipt, config } = source(t);
+  enroll(root, review, receipt.digest);
+  const prior = process.env.COMPOSE_ROADMAP_POLICY;
+  t.after(() => {
+    if (prior == null) delete process.env.COMPOSE_ROADMAP_POLICY;
+    else process.env.COMPOSE_ROADMAP_POLICY = prior;
+  });
+  process.env.COMPOSE_ROADMAP_POLICY = JSON.stringify({
+    root,
+    workspace: 'sample',
+    actor: 'planner',
+    projects: { sample: { records: config.products[0].projects[0].records } },
+  });
+  const app = express();
+  const { attachReader } = await import('../server/roadmap-reader.js');
+  app.use((req, res, next) => {
+    req.workspace = { root, id: 'sample' };
+    next();
+  });
+  attachRoadmapMapRoutes(app, { getRoot: () => root, warn: () => {} });
+  attachReader(app);
+  const server = app.listen(0, '127.0.0.1');
+  t.after(async () => {
+    server.closeAllConnections();
+    await new Promise((resolve) => server.close(resolve));
+  });
+  await once(server, 'listening');
+  const get = async (path, workspace = 'sample', status = 200) => {
+    const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/roadmap/map' + path, {
+      headers: { 'X-Compose-Workspace-Id': workspace },
+    });
+    assert.equal(response.status, status);
+    return response.json();
+  };
+  const records = await fetch('http://127.0.0.1:' + server.address().port + '/api/roadmap/reader', {
+    headers: { 'X-Compose-Workspace-Id': 'sample' },
+  });
+  assert.equal(records.status, 200);
+  const { cut, revision } = await records.json();
+  const one = await get('');
+  assert.equal(one.scope.cut, cut);
+  assert.equal(one.scope.revision, revision);
+  assert.equal((await get('/find?q=FIX-1&cut=' + encodeURIComponent(cut))).scope.cut, cut);
+  assert.equal(one.scope.workspace, 'sample');
+  assert.equal(one.scope.features, 2);
+  assert.equal(
+    one.children.reduce((n, b) => n + b.children, 0),
+    2,
+  );
+  await get('/find?q=FIX-1', 'other', 409);
+  writeFileSync(join(root, 'docs/ROADMAP.md'), '### FIX-1 — Wrong title\n**Status:** BLOCKED\n');
+  const create = {
+    workspace: 'sample',
+    project: 'sample',
+    code: 'POST-1',
+    operation: 'create',
+    request: 'add',
+    reason: 'Track after transfer',
+    values: { description: 'Additional item' },
+  };
+  const { digest } = roadmapService(root, 'preview', create);
+  roadmapService(root, 'apply', { ...create, digest });
+  const found = await get('/find?q=POST-1');
+  assert.equal(found.total, 1);
+  assert.equal(found.matches[0].canonicalId, 'sample:POST-1');
+  assert.deepEqual(found.counts, { block: 0, feature: 1, task: 0 });
+  assert.equal(found.evidence.archived.total, 0);
+  assert.equal((await get('/find?q=sample%3APOST-1')).matches[0].rank, 'exact');
+  assert.equal((await get('/entry?id=FIX-1&part=plan')).scope.cut, found.scope.cut);
+  writeFileSync(join(root, 'docs/features/FIX-1/plan.md'), 'New plan');
+  await get('/entry?id=FIX-1&part=plan&cut=' + found.scope.cut, 'sample', 409);
+  assert.equal(found.scope.features, 3);
+  assert.equal(found.scope.sourceChanged, true);
+  assert.notEqual(found.scope.revision, one.scope.revision);
+  const group = await get('?block=' + encodeURIComponent(found.matches[0].path[0].id));
+  assert.ok(group.children.some((row) => row.id === 'POST-1'));
+  const entry = await get('/entry?id=FIX-1');
+  assert.equal(entry.status, 'PLANNED');
+  assert.match(entry.entry.text, /Keep source/);
+  assert.doesNotMatch(entry.entry.text, /Wrong title/);
+  const units = await get('/units');
+  assert.equal(units.scope.revision, found.scope.revision);
+  assert.ok(units.records['POST-1']);
+  const current = await get('?cut=' + encodeURIComponent(found.scope.cut));
+  assert.equal(current.scope.cut, found.scope.cut);
+  await get('?cut=' + encodeURIComponent(one.scope.cut), 'sample', 409);
+});

@@ -1,3 +1,4 @@
+import { mapSnapshots, evidenceHits } from './roadmap-map-snapshot.js';
 /**
  * roadmap-map-routes.js — `GET /api/roadmap/map` and `GET /api/roadmap/map/ideas` (COMP-ROADMAP-SCREEN-TWO-WAYS-1).
  *
@@ -8,7 +9,8 @@
  * A new route file, not an extension: no `/api/roadmap*` route existed, and the nearest template
  * (`server/unit-index-routes.js`) reads unit stamp files, a different source with its own cache and lane filter.
  *
- * The records file (COMP-ROADMAP-RECORDS-LOADER-1): when the project names its roadmap (`paths.roadmap` in
+ * Enrolled workspaces use the same snapshot as Records, including frozen evidence.
+ * Otherwise the records file (COMP-ROADMAP-RECORDS-LOADER-1): when the project names its roadmap (`paths.roadmap` in
  * `<project>/.compose/compose.json`) the live loader (lib/roadmap-live-records.js) builds `roadmap.records` (default
  * `.compose/data/roadmap-records.json`) from it on demand; else `roadmap.records` is read as it is; else, only under a
  * test runner or with no project root, the test roadmap fixture (TEST_RECORDS_FILE); else the read is a 404 naming the
@@ -114,6 +116,7 @@ export function roadmapUnitLinks(src) {
     const f = map.featureById.get(feature);
     return {
       id: rec.id, level: rec.level, via, title: rec.title ?? null, status: rec.status ?? null,
+      ...(f?.canonicalId && {canonicalId: f.canonicalId}),
       feature, featureTitle: f?.title ?? null, block: f?.parent ?? null,
       source: rec.source?.file ? `${rec.source.file}${rec.source.line ? `:${rec.source.line}` : ''}` : null,
       source_path: localSourcePath(src, rec.source),
@@ -136,6 +139,7 @@ function sameFile(a, b) {
 /** Returns true when mounted, false when skipped (remote mode). */
 export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => process.cwd(), warn = console.warn } = {}) {
   if (remote) return false;
+  app.get([ROADMAP_MAP_ROUTE, ROADMAP_FIND_ROUTE, ROADMAP_ENTRY_ROUTE, ROADMAP_IDEAS_ROUTE, ROADMAP_UNITS_ROUTE], mapSnapshots(getRoot));
   let cached = null; // { path, id, workspaceRoot, src, notParsed?, links? }
   function sources() {
     const { path, rebuilt, workspace } = resolveRoadmapRecords(getRoot(), { warn });
@@ -155,17 +159,18 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
   app.get(ROADMAP_MAP_ROUTE, (req, res) => {
     const { block, feature, flag, q, sort, offset, limit } = req.query;
     for (const [k, v] of [['block', block], ['feature', feature]]) {
-      if (v !== undefined && (typeof v !== 'string' || !ID_RE.test(v))) return bad(res, `${k} must match ${ID_RE}`);
+      if (v !== undefined && (typeof v !== 'string' || !(ID_RE.test(v) || (req.roadmapSnapshot && k === 'block' && ['@records','@archive'].includes(v))))) return bad(res, `${k} must match ${ID_RE}`);
     }
     if (q !== undefined && (typeof q !== 'string' || q.length > MAX_QUERY)) return bad(res, `q must be text of at most ${MAX_QUERY} characters`);
     if (flag !== undefined && (typeof flag !== 'string' || (flag !== '' && !FEATURE_FLAGS.includes(flag)))) return bad(res, `flag must be one of ${FEATURE_FLAGS.join(', ')}`);
     if (sort !== undefined && !SORTS.includes(sort)) return bad(res, `sort must be one of ${SORTS.join(', ')}`);
     try {
-      const c = sources();
+      const c = req.roadmapSnapshot ?? sources();
       res.set('cache-control', 'no-store');
-      const level = readScreenLevel(c.src, { block, feature, flag, q, sort, offset, limit });
+      const src = block === '@archive' && c.archive ? {...c.src,map:c.archive} : c.src;
+      const level = readScreenLevel(src, { block, feature, flag, q, sort, offset, limit });
       c.notParsed ??= notParsedOf(c.src.map.meta);
-      res.json({ records_file: c.path, ...level, ...(level.level === 'block' ? { not_parsed: c.notParsed } : {}) });
+      res.json({ ...(c.scope && { scope: c.scope }), records_file: c.path, ...level, ...(level.level === 'block' ? { not_parsed: c.notParsed } : {}) });
     } catch (e) {
       const msg = String(e?.message ?? e);
       res.status(errStatus(e, /^roadmap (map|screen):/.test(msg) ? 400 : 500)).json({ error: msg });
@@ -173,12 +178,12 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
   });
 
   // COMP-PLAN-LOOK-1 fix r1: the whole unit -> record lookup in one read, for the Live work join (built once per records file).
-  app.get(ROADMAP_UNITS_ROUTE, (_req, res) => {
+  app.get(ROADMAP_UNITS_ROUTE, (req, res) => {
     try {
-      const c = sources();
+      const c = req.roadmapSnapshot ?? sources();
       c.links ??= roadmapUnitLinks(c.src);
       res.set('cache-control', 'no-store');
-      res.json({ records_file: c.path, count: Object.keys(c.links.units).length, units: c.links.units, records: c.links.records });
+      res.json({ ...(c.scope && { scope: c.scope, unmatched: c.unmatched }), records_file: c.path, count: Object.keys(c.links.units).length, units: c.links.units, records: c.links.records });
     } catch (e) {
       res.status(errStatus(e, 500)).json({ error: String(e?.message ?? e) });
     }
@@ -191,9 +196,10 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
     if (q !== undefined && (typeof q !== 'string' || q.length > MAX_QUERY)) return bad(res, `q must be text of at most ${MAX_QUERY} characters`);
     if (limit !== undefined && typeof limit !== 'string') return bad(res, 'limit must be a whole number');
     try {
-      const out = findInTree(sources().src, q ?? '', { limit });
+      const c = req.roadmapSnapshot ?? sources();
+      const out = findInTree(c.src, q ?? '', { limit });
       res.set('cache-control', 'no-store');
-      res.json(out);
+      res.json(c.scope ? { ...out, scope: c.scope, evidence: evidenceHits(c, out) } : out);
     } catch (e) {
       const msg = String(e?.message ?? e);
       res.status(errStatus(e, /^roadmap (map|screen):/.test(msg) ? 400 : 500)).json({ error: msg });
@@ -216,11 +222,12 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
     } else if (typeof line !== 'string' || !/^[1-9][0-9]{0,6}$/.test(line)) return bad(res, 'line must be a whole number');
     if (line !== undefined && part === 'plan') return bad(res, 'part=plan needs an id');
     try {
-      const c = sources();
+      const c = req.roadmapSnapshot ?? sources();
       res.set('cache-control', 'no-store');
       const root = getRoot();
       const live = liveRecordsConfig(root, { warn });
       const readEntry = (n, opts) => {
+        if (c.scope?.sourceChanged) throw new EntryReadError(409,'Original source changed. Inspect the saved roadmap evidence.');
         if (!live) throw new EntryReadError(404, NO_TEXT_ROADMAP);
         const real = guardedFile(live.source, dirname(live.source));
         return entryAt(roadmapLines(real), n, opts);
@@ -230,13 +237,22 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
         c.notParsed ??= notParsedOf(c.src.map.meta);
         const item = c.notParsed.items.find((r) => r.line === n);
         if (!item) return res.status(404).json({ error: `line ${n} is not one the roadmap reported as not parsed` });
-        return res.json({ line: n, not_parsed: { id: item.id ?? null, reason: item.reason }, entry: readEntry(n, { sourceRel: live && relSource(live) }) });
+        return res.json({ ...(c.scope && {scope: c.scope}), line: n, not_parsed: { id: item.id ?? null, reason: item.reason }, entry: readEntry(n, { sourceRel: live && relSource(live) }) });
       }
-      const f = c.src.map.featureById.get(id);
+      const f = c.src.map.featureById.get(id) ?? c.archive?.featureById.get(id);
       if (!f) return res.status(404).json({ error: 'not on the roadmap', id, not_on_roadmap: true });
       const featuresDir = root ? absUnder(root, loadFeaturesDir(root)) : null;
-      if (part === 'plan') return res.json({ id, plan: planOf(featuresDir, id, { withText: true }) });
-      const block = c.src.map.blockById.get(f.parent);
+      if (part === 'plan') {
+        const plan = planOf(featuresDir, id, { withText: true });
+        if (c.snapshot) {
+          const doc = c.document(f.canonicalId, 'plan.md');
+          if (doc?.changed || Boolean(doc) !== plan.exists)
+            return res.status(409).json({ error: 'Plan changed. Reload the roadmap.' });
+          return res.json({ scope: c.scope, id, canonicalId: f.canonicalId, plan });
+        }
+        return res.json({ id, plan });
+      }
+      const block = (f.archived && c.archive || c.src.map).blockById.get(f.parent);
       const out = {
         id, title: f.title ?? null, status: f.status ?? null, block: block ? { id: block.id, title: block.title ?? null } : null,
         flags: c.src.map.flagsOf.get(id) ?? [],
@@ -245,9 +261,17 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
         entry: null, entry_missing: null,
       };
       try {
-        if (!f.source?.line) throw new EntryReadError(404, 'the record names no roadmap line');
-        if (live && !sameFile(absUnder(live.workspace, f.source.file), live.source)) throw new EntryReadError(409, `the entry is in ${f.source.file}, not the configured roadmap`);
-        out.entry = readEntry(f.source.line, { mustName: id, sourceRel: f.source.file });
+        if (c.snapshot) {
+          out.scope = c.scope;
+          out.canonicalId = f.canonicalId;
+          if (f.archived) out.archived = true;
+          out.entry = c.document(f.canonicalId, 'entry');
+          if (!out.entry) out.entry_missing = 'No original entry in this snapshot';
+        } else {
+          if (!f.source?.line) throw new EntryReadError(404, 'the record names no roadmap line');
+          if (live && !sameFile(absUnder(live.workspace, f.source.file), live.source)) throw new EntryReadError(409, `the entry is in ${f.source.file}, not the configured roadmap`);
+          out.entry = readEntry(f.source.line, { mustName: id, sourceRel: f.source.file });
+        }
       } catch (e) {
         if (!(e instanceof EntryReadError)) throw e;
         out.entry_missing = e.message;
@@ -267,10 +291,11 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
     const { block } = req.query;
     if (typeof block !== 'string' || !ID_RE.test(block)) return bad(res, 'block is required');
     try {
-      const out = readBlockIdeas(sources().src, block);
+      const c = req.roadmapSnapshot ?? sources();
+      const out = readBlockIdeas(c.src, block);
       if (!out) return res.status(404).json({ error: `no idea clusters for block ${block}` });
       res.set('cache-control', 'no-store');
-      res.json(out);
+      res.json(c.scope ? {...out,scope: c.scope} : out);
     } catch (e) {
       res.status(errStatus(e, 500)).json({ error: String(e?.message ?? e) });
     }

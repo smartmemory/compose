@@ -4,6 +4,8 @@
 
 - Search across included roadmaps in Portfolio. A nested workspace appears once, with its other parents named. Follow a declared prerequisite into its owning workspace and use Back to return to the same search result and scroll position, including in the expanded view. Distinguish a missing registration from a workspace with no readable records.
 
+- Align Map, Find and Records for enrolled roadmaps. Search for task evidence and archived prerequisites, see excluded lines separately, and choose a project when a short name matches more than one record. See [roadmap search](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md#roadmap-search).
+
 - Stop a status projection when a running server refuses its workspace or disappears after a read. A blocked or unverified required dependency now flags an incorrect Ready status for review.
 
 - Preserve sibling repository links during roadmap repairs. Bind status projections to the project folder even when two checkouts share IDs. Keep Ready and In review on the board when they agree with the roadmap. See [combined roadmaps](docs/features/COMP-ROADMAP-COMPOSE/design.md) and the [Map design](docs/features/COMP-ROADMAP-SCREEN-MAP-FINISH-1/design.md).

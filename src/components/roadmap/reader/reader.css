@@ -152,3 +152,8 @@
 .rr-products small { margin-block: 5px; }
 .rr-products small svg { display: inline; }
 .rr-products summary { font-size: 13px; }
+.rr-evidence { padding:12px 15px; background:var(--inset); border-bottom:1px solid var(--line); overflow-wrap:anywhere; }
+.rr-evidence section { margin-top:14px; }
+.rr-evidence section > div { display:grid; grid-template-columns:minmax(0,1fr); margin:4px 0; }
+.rr-evidence button { text-align:left; justify-content:flex-start; white-space:normal; }
+.rr-evidence small { color:var(--sub); margin-inline:8px; }

@@ -31,6 +31,14 @@ Run `node scripts/compose-readiness.mjs` from Compose. It checks the original ID
 - Restored the SmartMemory backup into a disposable clone. Compared 2,144 features, 616 tasks and 70 references with the original. Repeating restore wrote zero files. Verify launch claims separately before relying on a recovery to resume dispatch.
 - At `58299cee` the temporary parent combined the three integration records with 488 Compose, 149 Stratum, 93 Cadence and 20 Choir rows. Wiki remained unavailable. Membership and seven unresolved parent classifications still require reconciliation in the real workspace. Preserve the [nested roadmap contract](../COMP-ROADMAP-COMPOSE/feature.json). Check standalone child access, parent integration items, explicit links, rollups, unavailable children and authority boundaries before counting portfolio coverage.
 
+### Roadmap search
+
+On December 20, the [flow 039](../COMP-ROOM-ROADMAP/plan.md#finding-records-in-a-combined-roadmap) development check compared every Map page with one read-only SmartMemory Records snapshot. All 25 groups, 2,144 feature identities, titles, statuses, parent groups and 616 task placements agreed. The archive had 70 prerequisites. The separate list of 40 excluded entries stayed out of the totals. Find returned an exact hit for the formerly absent indented ID. Archive and exclusion searches returned evidence separately. Chrome at 1,320 and 390 pixels opened a task and an archived prerequisite and returned to the result by keyboard. The combined Portfolio check at `63af8848` used a disposable parent, including an unavailable child.
+
+To repeat, use the same workspace header for each GET under `/api/roadmap`. Take the `cut` from `reader` and include it on `map`, `map?block=<id>` and `map/find?q=<id>`. Follow `next_offset` to the end of each group. Compare by `canonicalId`, then check `map?block=%40archive` and the root exclusions. Confirm the search type counts include matches beyond the current page. An expired cut must require refresh. Run `test/roadmap-enrollment.test.js` for the isolated change, stale cut, workspace mismatch and original-entry checks and `test/ui/roadmap-search-evidence.test.jsx` for ambiguous names and return navigation.
+
+The Map and Find results here cover enrolled data. Keep cross-workspace rollout, legacy record-only sources, live assignment proof and planning factors open.
+
 ## User journeys
 
 ### Overview
