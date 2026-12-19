@@ -82,8 +82,10 @@ export function useRoute(workspace, root, entry) {
       requestAnimationFrame(() => {
         if (!root.current || !place) return;
         root.current.scrollTop = place.scroll;
+        const dialog = root.current.querySelector('dialog[open]');
+        if (dialog && place.dialogScroll != null) dialog.scrollTop = place.dialogScroll;
         if (place.key)
-          [...root.current.querySelectorAll('[data-rm]')]
+          [...(dialog ?? root.current).querySelectorAll('[data-rm]')]
             .find((el) => el.dataset.rm === place.key)
             ?.focus({ preventScroll: true });
       });
@@ -103,7 +105,14 @@ export function useRoute(workspace, root, entry) {
     const { reader, ...rest } = history.state ?? {};
     if (!replace)
       history.replaceState(
-        { ...rest, reader: { scroll: root.current.scrollTop, key: document.activeElement?.dataset.rm } },
+        {
+          ...rest,
+          reader: {
+            scroll: root.current.scrollTop,
+            dialogScroll: root.current.querySelector('dialog[open]')?.scrollTop,
+            key: document.activeElement?.dataset.rm,
+          },
+        },
         '',
       );
     history[replace ? 'replaceState' : 'pushState'](rest, '', url);

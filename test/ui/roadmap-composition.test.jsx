@@ -1,7 +1,8 @@
 import React from 'react';
 import { it, expect, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 import { Combination } from '../../src/components/roadmap/reader/CombinedRoadmap.jsx';
+import { useRoute } from '../../src/components/roadmap/reader/useReader.js';
 afterEach(cleanup);
 
 it('opens a child by workspace and record ID and keeps launch actions out of the combined view', () => {
@@ -100,4 +101,39 @@ it('searches each included workspace once, preserves equal codes and follows onl
   fireEvent.click(screen.getByRole('button', { name: /RELEASE-1/ }));
   fireEvent.click(screen.getByRole('button', { name: /web.*AUTH-1.*Blocked/ }));
   expect(screen.getByText('Sign in from the web')).toBeTruthy();
+});
+
+it('restores the expanded roadmap scroll and focus independently of the page on Back', async () => {
+  function View() {
+    const root = React.useRef(null);
+    const [, go] = useRoute('suite', root);
+    return (
+      <section ref={root}>
+        <dialog open>
+          <button data-rm="child-web/ABC" onClick={() => go({ record: 'ABC' })}>
+            Inspect result
+          </button>
+        </dialog>
+      </section>
+    );
+  }
+  const original = { state: history.state, url: location.href };
+  try {
+    render(<View />);
+    const dialog = screen.getByRole('dialog');
+    const result = screen.getByRole('button', { name: 'Inspect result' });
+    dialog.parentNode.scrollTop = 45;
+    dialog.scrollTop = 810;
+    result.focus();
+    fireEvent.click(result);
+    result.blur();
+    dialog.scrollTop = 0;
+    dialog.parentNode.scrollTop = 0;
+    history.back();
+    await waitFor(() => expect(document.activeElement).toBe(result));
+    expect(dialog.parentNode.scrollTop).toBe(45);
+    expect(dialog.scrollTop).toBe(810);
+  } finally {
+    history.replaceState(original.state, '', original.url);
+  }
 });

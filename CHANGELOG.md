@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Search across included roadmaps in Portfolio. A nested workspace appears once, with its other parents named. Follow a declared prerequisite into its owning workspace and use Back to return to the search. Distinguish a missing registration from a workspace with no readable records.
+- Search across included roadmaps in Portfolio. A nested workspace appears once, with its other parents named. Follow a declared prerequisite into its owning workspace and use Back to return to the same search result and scroll position, including in the expanded view. Distinguish a missing registration from a workspace with no readable records.
 
 - Stop a status projection when a running server refuses its workspace or disappears after a read. A blocked or unverified required dependency now flags an incorrect Ready status for review.
 
