@@ -1,6 +1,6 @@
 # COMP-ROOM-ROADMAP · Product Planning and dependency maps
 
-**Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md)
+**Related documents** · [Canonical model and migration](model.md) · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md)
 
 Drill from project to initiative, module and record. Keep Map, Graph, tracker List, parallel paths and shareable views. Show why work is excluded from a shortlist.
 
@@ -11,6 +11,10 @@ Drill from project to initiative, module and record. Keep Map, Graph, tracker Li
 **Inventory** · 004, 005, 006, 013, 014, 039, 041, 042, 043, 045, 046, 050, 100, 101, 118
 
 **Inspect first** · `src/overview/Initiatives.jsx` (existing), `src/overview/PlanNext.jsx` (existing), `src/components/roadmap/RoadmapMapView.jsx` (existing), `lib/feature-events.js` (existing), `lib/feature-writer.js` (existing)
+
+## Map and Graph
+
+Converge on [one Map with Overview and Dependencies](model.md#one-map-two-modes). First reconcile relationships, then converge navigation and preserve tools. Treat HTML as export only after migration. Existing routes remain until their replacements pass the same checks.
 
 ## First delivery · 1A
 

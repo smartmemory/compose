@@ -1,0 +1,48 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:compose:roadmap-import:1",
+  "title": "Roadmap import preview, never a grant or an instruction to write",
+  "type": "object", "additionalProperties": false,
+  "required": ["version", "workspace", "project", "sourceRevision", "catalogRevision", "changes", "held", "digest"],
+  "properties": {
+    "version": { "const": 1 },
+    "workspace": { "$ref": "https://compose.smartmemory.dev/contracts/feature-json.schema.json#/definitions/scopeId" },
+    "project": { "$ref": "https://compose.smartmemory.dev/contracts/feature-json.schema.json#/definitions/scopeId" },
+    "sourceRevision": { "$ref": "#/definitions/revision" },
+    "catalogRevision": { "$ref": "#/definitions/revision" },
+    "digest": { "$ref": "#/definitions/revision" },
+    "changes": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false,
+        "required": ["source", "before", "after"],
+        "properties": {
+          "source": {
+            "type": "object", "additionalProperties": false, "required": ["id", "file", "line"],
+            "properties": {
+              "id": { "type": "string", "minLength": 1 },
+              "file": { "type": "string", "minLength": 1 },
+              "line": { "type": "integer", "minimum": 1 }
+            }
+          },
+          "before": { "const": null, "description": "First import only creates missing records." },
+          "after": { "$ref": "https://compose.smartmemory.dev/contracts/feature-json.schema.json#/definitions/roadmapItem" }
+        }
+      }
+    },
+    "held": {
+      "type": "array",
+      "items": {
+        "type": "object", "additionalProperties": false, "required": ["id", "reasons"],
+        "properties": {
+          "id": { "type": "string", "minLength": 1 },
+          "reasons": {
+            "type": "array", "minItems": 1, "uniqueItems": true,
+            "items": { "enum": ["classification", "code", "duplicate", "conflict", "unresolved", "graph-only", "already-present"] }
+          }
+        }
+      }
+    }
+  },
+  "definitions": { "revision": { "type": "string", "pattern": "^[a-f0-9]{64}$" } }
+}

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Defined [one project roadmap model](docs/features/COMP-ROOM-ROADMAP/model.md) in the existing feature schema. Added a read-only import preview that checks legacy names, hierarchy, status and dependencies before migration.
+
 - Expanded [roadmap coverage](docs/features/COMP-ROOM-ROADMAP/reader-checks.md#backend-verification) to include suffixed entries, archive evidence, typed and open graph links, and older Git history. Added a [read-only migration audit](docs/features/COMP-ROOM-ACCEPTANCE/backend-plan.md) and source-aware snapshot revisions.
 
 - Roadmap now opens on a [project-wide dependency map](docs/features/COMP-ROOM-ROADMAP/reader-checks.md#dependency-map). Explore connections between groups, drill into the feature network, or select a target to trace its prerequisites. The Program tab retains group status and coverage.

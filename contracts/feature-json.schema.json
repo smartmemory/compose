@@ -2,6 +2,46 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://compose.smartmemory.dev/contracts/feature-json.schema.json",
   "title": "feature.json",
+  "_source": "docs/features/COMP-ROOM-ROADMAP/model.md",
+  "_roadmap": "COMP-ROOM-ROADMAP",
+  "definitions": {
+    "scopeId": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,159}$" },
+    "roadmap": {
+      "description": "One project in a workspace. The items are the feature records themselves.",
+      "type": "object", "additionalProperties": false,
+      "required": ["workspace", "project", "items"],
+      "properties": {
+        "workspace": { "$ref": "#/definitions/scopeId" },
+        "project": { "$ref": "#/definitions/scopeId" },
+        "items": { "type": "array", "items": { "$ref": "#/definitions/roadmapItem" } }
+      }
+    },
+    "roadmapItem": {
+      "description": "Canonical write profile of this file. The permissive root still reads legacy files.",
+      "allOf": [
+        { "$ref": "#" },
+        {
+          "type": "object",
+          "required": ["code", "level", "description", "status", "links"],
+          "properties": {
+            "description": { "pattern": "\\S" },
+            "level": { "enum": ["initiative", "feature", "phase", "task"] },
+            "parent": { "$ref": "#/properties/code" },
+            "aliases": {
+              "type": "array", "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,158}[A-Za-z0-9]$" }
+            },
+            "repositories": {
+              "type": "array", "uniqueItems": true, "items": { "$ref": "#/definitions/scopeId" }
+            },
+            "priority": { "enum": ["P0", "P1", "P2", "P3", "HIGH", "MEDIUM", "LOW", null] },
+            "links": { "items": { "properties": { "kind": { "not": { "const": "blocks" } } } } },
+            "depends_on": false, "phase": false, "name": false, "id": false, "title": false
+          }
+        }
+      ]
+    }
+  },
   "description": "Per-feature state record at docs/features/<CODE>/feature.json. Codifies the de facto union of fields produced today by typed writers and runtime code. Intentionally permissive (additionalProperties: true) until COMP-MCP-VALIDATE-SCHEMA-TIGHTEN follow-up.",
   "type": "object",
   "additionalProperties": true,

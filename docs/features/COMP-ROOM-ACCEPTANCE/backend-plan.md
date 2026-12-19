@@ -2,9 +2,9 @@
 
 [Roadmap](../../../ROADMAP.md) · [Acceptance](plan.md) · [Wave audit and task dependencies](wave-audit.md#backend-inventory) · [Roadmap measurements](../COMP-ROOM-ROADMAP/reader-checks.md)
 
-## Decision proposed for implementation
+## Delivery approach
 
-Use structured records for data Compose controls. Convert legacy data once per project, then validate new writes at the service boundary. Keep read adapters where another system is the authority. Deliver each increment with its API, its consuming UI and a comparison against the original evidence.
+Use the [single roadmap model](../COMP-ROOM-ROADMAP/model.md) for project planning. Product membership can be added in Portfolio without changing item identities. Convert legacy data once per project, then validate new writes at the service boundary. Keep read adapters where another system is the authority. Deliver each increment with its API, its consuming UI and a comparison against the original evidence.
 
 The [inventory](wave-audit.md#backend-inventory) estimates 154 Compose contracts or operations, 10 Stratum, 8 Cadence, 7 SmartMemory and 6 ops. These overlap across flows. They measure neither migration hours nor the number of services to deploy. Start in the existing Compose server. Introduce no separate database or duplicate job dispatcher in 1A.
 
@@ -33,7 +33,8 @@ Three of the 23 also occur in the 83 duplicate or conflicting entries. Resolve t
 Use [feature records](../../../contracts/feature-json.schema.json), [roadmap records](../../../contracts/roadmap-record.schema.json) and [history](../COMP-ROOM-ROADMAP/history-contract.json). The [reader API](../../../server/roadmap-reader.js) is local and read-only. The rest of the host still performs normal startup reconciliation.
 
 - [x] Run `node scripts/roadmap-migration-audit.mjs PROJECT_ROOT` (new) against the configured workspace. Save stdout outside the repository. Compare its revision with GET /api/roadmap/reader on the same workspace. The audit lists missing records by lifecycle, schema exceptions, disputed and unresolved links, graph-only links, extra records and skipped entries.
-- [ ] Define the import and alias contract in `docs/features/COMP-ROOM-ROADMAP/import-contract.json` (new) before building a writer. Distinguish independently tracked features from child work. Preserve case, dots, historical spellings, and exact source references. Resolve collisions across repositories before writing. Test lookups on case-insensitive filesystems. Never infer parentage from a prefix alone.
+- [x] Define the canonical profile in [feature-json.schema.json](../../../contracts/feature-json.schema.json) (existing) and the [import preview](../COMP-ROOM-ROADMAP/import-contract.json) (new). Check original spellings, scoped uniqueness, hierarchy, status and dependencies before writes.
+- [ ] Classify the current items, confirm stable project bindings and resolve conflicts before any live migration.
 - [ ] Rehearse on a disposable copy. Start with planned and partial items, then parked items on reactivation. Keep closed history indexed unless it needs an editable record. Review group membership, status, explicit empty lists, dependency direction and ambiguous edges independently. A graph-only suggestion needs confirmation before promotion.
 - [ ] Reuse `lib/feature-reconciler.js` (existing) for supported corrections. Require a preview and record the old and proposed versions. Reject changed inputs. Checkpoint each accepted record, resume failures independently and verify that a second pass writes nothing. Reverse only unchanged imported versions using retained preimages.
 - [ ] Compare old and new reads per project. Check ID sets, counts by status, edge sets, cycles, unknowns, evidence links, dated history and legacy URLs. Preserve exclusions with reasons. Change the read preference only after reconciliation, retain rollback and discontinue dual authority.
