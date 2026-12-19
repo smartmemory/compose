@@ -3,7 +3,7 @@
  * and pass its refusal through verbatim. Stub launchers only: an injected `run` (counts calls) and, for the no-shell proof, stub
  * Python scripts run through the real execFile path. Never a real job.
  */
-import { after, before, beforeEach, describe, it } from 'node:test';
+import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -109,23 +109,27 @@ describe('launch-scope routes (stub launcher)', () => {
     return { status: r.status, body: await r.json() };
   };
   const launches = () => calls.filter((c) => !c.args[0].endsWith('cadence_list.py'));
-  before(async () => {
+  let held;
+  beforeEach(async () => {
+    held = false;
     root = mkdtempSync(join(tmpdir(), 'launch-scope-'));
     ops = makeOps(root);
     const run = async (file, args) => {
       calls.push({ file, args });
+      if (args[0].endsWith('cadence_list.py') && !held) return { code: 0, stdout: JSON.stringify({decision:'pass'}), stderr:'' };
       if (args[0].endsWith('cadence_list.py')) return { code: 2, stdout: JSON.stringify({ decision: 'hold', line: `cadence_list: ${args[2]} hold: not on the list yet; next refresh due about 05:44 CST` }), stderr: '' };
       return answer;
     };
     const app = express(); app.use(express.json());
-    attachLaunchScopeRoutes(app, { cfg: ops.cfg, run, guard, log: () => {} });
+    attachLaunchScopeRoutes(app, { standalone:true, cfg: ops.cfg, run, guard, log: () => {} });
     server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
     base = `http://127.0.0.1:${server.address().port}`;
   });
-  after(() => { server?.close(); rmSync(root, { recursive: true, force: true }); });
+  afterEach(() => { server?.close(); rmSync(root, { recursive: true, force: true }); });
   beforeEach(() => { calls = []; answer = { code: 0, stdout: '{"label":"ready-sonnet","session":"lead-x","account":"seat2"}', stderr: '' }; });
 
   it('lists ready units, launchable only with a model and work kind; the Cadence line is the gate own words', async () => {
+    held = true;
     const { status, body } = await get('/api/launch/list');
     assert.equal(status, 200);
     const by = Object.fromEntries(body.entries.map((e) => [e.id, e]));
@@ -157,9 +161,57 @@ describe('launch-scope routes (stub launcher)', () => {
   it('a wave step launches through wave_plan.py launch', async () => {
     const plan = await get('/api/launch/plan?kind=wave&wave=W-1&step=s1');
     assert.equal(plan.status, 200);
-    await post({ kind: 'wave', wave: 'W-1', step: 's1', planHash: plan.body.planHash });
+    answer.stdout=JSON.stringify({label:'waveu-sonnet',session:'lead-x'});
+    assert.equal((await post({ kind: 'wave', wave: 'W-1', step: 's1', planHash: plan.body.planHash })).status,200);
     assert.deepEqual(launches()[0].args.slice(0, 5), [join(ops.cfg.scriptsDir, 'wave_plan.py'), 'launch', 'W-1', '--step', 's1']);
     assert.equal((await get('/api/launch/plan?kind=wave&wave=W-1&step=s2')).status, 409, 'an unissued step has no plan');
+  });
+
+  const choose = async () => ({kind:'unit', id:'READY-1', planHash:(await get('/api/launch/plan?kind=unit&id=READY-1')).body.planHash});
+  it('checks holds at preview and again before launch',async()=>{
+    const chosen=await choose();
+    held=true;
+    assert.equal((await get('/api/launch/plan?kind=unit&id=READY-1')).status,409);
+    assert.equal((await post(chosen)).status,409);
+    assert.equal(launches().length,0);
+  });
+  it('binds the entire brief, even when only the last line changes',async()=>{
+    const path=join(ops.units,'READY-1','brief.md');
+    const text=BRIEF()+'x'.repeat(70000);
+    writeFileSync(path,text);
+    const chosen=await choose();
+    writeFileSync(path,text+'change');
+    assert.equal((await post(chosen)).status,409);
+    assert.equal(launches().length,0);
+  });
+  it('binds the whole wave and its issued step',async()=>{
+    const plan=await get('/api/launch/plan?kind=wave&wave=W-1&step=s1');
+    const path=join(ops.units,'W-1','wave.stratum.yaml');
+    writeFileSync(path,readFileSync(path,'utf8')+'# changed');
+    assert.equal((await post({kind:'wave',wave:'W-1',step:'s1',planHash:plan.body.planHash})).status,409);
+    assert.equal(launches().length,0);
+  });
+  it('replays a receipt and blocks a second start with another approval',async()=>{
+    const a=await choose(), b=await choose();
+    const first=await post(a);
+    assert.equal(first.status,200);
+    assert.deepEqual(await post(a),first);
+    assert.equal((await post(b)).status,409);
+    assert.equal(launches().length,1);
+  });
+  it('leaves unmatched launcher output pending even after a fresh preview',async()=>{
+    answer.stdout=JSON.stringify({label:'other',session:'lead-x'});
+    const a=await choose();
+    assert.equal((await post(a)).status,409);
+    assert.equal((await post(a)).status,409);
+    assert.equal((await post(await choose())).status,409);
+    assert.equal(launches().length,1);
+  });
+  it('cannot treat a linked unit as standalone',async()=>{
+    const a=await choose();
+    writeFileSync(join(ops.cfg.queuesDir,'lead-x-units.json'),JSON.stringify({units:{'READY-1':{state:'ready',feature:'ABC'}}}));
+    assert.equal((await post(a)).status,409);
+    assert.equal(launches().length,0);
   });
 
   it('a gate refusal is passed through verbatim with no retry', async () => {
@@ -227,7 +279,7 @@ describe('launch-scope execFile path (stub python launchers)', () => {
       const app = express(); app.use(express.json());
       let seen;
       const run = async (f, a, o) => { const r = await runFile(f, a, { ...o, env: process.env }); seen = r; return r; };
-      attachLaunchScopeRoutes(app, { cfg, run, guard: (_q, _s, n) => n(), log: () => {} });
+      attachLaunchScopeRoutes(app, { standalone:true, cfg, run, guard: (_q, _s, n) => n(), log: () => {} });
       const server = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
       const base = `http://127.0.0.1:${server.address().port}`;
       try {

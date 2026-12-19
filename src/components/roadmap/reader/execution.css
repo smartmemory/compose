@@ -13,3 +13,9 @@
 .ex .rr-pad>*+* { margin-top:10px; }
 .ex .rr-pad { overflow-wrap:anywhere; }
 .ex details summary { cursor:pointer; }
+.ex-conflicts { padding-block: 4px; }
+.ex-conflicts summary { font-weight: 600; }
+.ex-conflicts input { min-width: 0; max-width: 100%; }
+.ex-conflicts ul { list-style: none; padding: 0; margin-bottom: 0; }
+.ex-conflicts li { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(260px,100%),1fr)); gap: 8px; border-top: 1px solid var(--line); padding: 10px 0; }
+.ex-conflicts li > div { display: grid; gap: 3px; align-content: start; min-width: 0; }

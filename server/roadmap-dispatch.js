@@ -1,5 +1,5 @@
 // Workspace-bound planning client for the existing local ops launcher.
-import { realpathSync } from 'node:fs';
+import { realpathSync, existsSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { capture } from '../lib/roadmap-reader/snapshot.js';
 import { projectRoadmap } from '../lib/roadmap-reader/relationships.js';
@@ -9,7 +9,7 @@ import { readActivity } from '../lib/roadmap-activity.js';
 import { openLocalWork } from '../lib/work-control-host.js';
 import { entryHold, executionLinks, deliveryHold, occupiedKeys, resourceHold } from '../lib/roadmap-dispatch.js';
 import { launchReceipts, claimStart, finishStart } from '../lib/roadmap-launch-receipts.js';
-import { buildArgv, planWords, parseLauncherResult } from '../lib/launch-scope.js';
+import { buildArgv, planWords, parseLauncherResult, matchesTarget } from '../lib/launch-scope.js';
 import { resolveFleetReaders, readStratum } from './fleet-routes.js';
 
 function workspace(req, cfg) {
@@ -20,7 +20,12 @@ function workspace(req, cfg) {
 }
 
 function checkFeature(data, body, root, entries) {
-  const row = data.features.find((r) => r.id === body.feature);
+  const work = openLocalWork(root, { system: true });
+  const handoffs = work && { roadmapProject: work.roadmapProject, records: work.monitoring().records };
+  const links = executionLinks(data, handoffs ?? {}, entries);
+  const choices = links.byWork.get(body.unit);
+  const feature = body.feature ?? (choices?.size === 1 ? [...choices][0] : null);
+  const row = data.features.find((r) => r.id === feature);
   if (!row || !writableProjects(root, data).includes(row.project))
     throw Error('No authorized project for this feature');
   const records = new Map([...data.features, ...data.references].map((f) => [f.id, f]));
@@ -33,9 +38,6 @@ function checkFeature(data, body, root, entries) {
     })
   )
     throw Error('Unfinished or uncertain dependency');
-  const work = openLocalWork(root, { system: true });
-  const handoffs = work && { roadmapProject: work.roadmapProject, records: work.monitoring().records };
-  const links = executionLinks(data, handoffs ?? {}, entries);
   // Check every disputed observation, including units beyond the ten displayed examples.
   let unresolved = false;
   const activity = readActivity(root, data, Date.now(), (unit, kind) => {
@@ -53,30 +55,53 @@ function checkFeature(data, body, root, entries) {
   return { row, links };
 }
 
-async function proposal(root, body, ctx) {
-  const { cfg, load, brief, env } = ctx;
-  const { entries, sources } = await load();
-  if (!sources.readable) throw Error('Unit queue is incomplete');
-  const entry = entries.find((e) => e.id === body.unit);
-  if (!entry) throw Error('No filed unit available');
+async function authorize(root, body, env, entries, entry) {
   const fleet = await readStratum(resolveFleetReaders(env), env);
   if (!Number.isInteger(fleet.max) || fleet.count !== fleet.jobs.length || fleet.count >= fleet.max)
     throw Error('No confirmed free fleet slot');
   if (fleet.jobs.some((j) => j.session === entry.lane || j.label === entry.label)) throw Error('Lane already occupied');
-  const content = await brief(entry.id);
-  if (!content) throw Error('Launch brief unavailable');
   const data = projectRoadmap(capture(root).data);
-  if (data.workspace !== body.workspace || data.revision !== body.revision)
+  if (data.workspace !== body.workspace || (body.revision !== undefined && data.revision !== body.revision))
     throw Error('Roadmap changed. Reload before starting.');
   const { row, links } = checkFeature(data, body, root, entries);
   const hold = entryHold(entry, row.id, links);
   if (hold) throw Error(hold);
+  return { workspace: data.workspace, revision: data.revision, feature: row.id, requirements: row.build_requirements };
+}
+
+async function proposal(root, body, ctx, target) {
+  const { cfg, load, env } = ctx;
+  const { entries, sources } = await load();
+  if (!sources.readable) throw Error('Unit queue is incomplete');
+  const matches = entries.filter((e) => (target ? matchesTarget(e, target) : e.id === body.unit));
+  if (!matches.length) throw Object.assign(Error('No filed unit available'), { status: 404 });
+  if (matches.length !== 1) throw Error('Ambiguous launch target');
+  const [entry] = matches;
+  if (!entry.launchable) throw Error(entry.why || 'Unit unavailable');
+  if (body.unit && body.unit !== entry.id) throw Error('Launch target changed');
+  let binding;
+  if (body.standalone) {
+    if (
+      entry.roadmapId ||
+      entry.features?.length ||
+      existsSync(root + '/.compose/compose.json') ||
+      existsSync(root + '/.compose/roadmap-portfolio.json')
+    )
+      throw Error('A bound roadmap is required');
+    if (entry.workKind === 'author' && entry.hold?.decision !== 'pass')
+      throw Error(entry.hold?.line || 'Cadence clearance unavailable');
+    binding = { workspace: 'standalone', revision: null, feature: entry.id };
+  } else binding = await authorize(root, { ...body, unit: entry.id }, env, entries, entry);
+  const content = await ctx.brief(entry.id);
+  if (!content || hash(content) !== entry.approvalBrief) throw Error('Launch brief changed. Preview again.');
   const argv = buildArgv(entry, cfg);
   const words = planWords(entry, argv);
   const summary = {
-    workspace: data.workspace,
-    revision: data.revision,
-    feature: row.id,
+    workspace: binding.workspace,
+    revision: binding.revision,
+    feature: binding.feature,
+    label: entry.label,
+    ...(body.standalone ? { standalone: true } : {}),
     unit: entry.id,
     model: entry.model,
     lane: entry.lane,
@@ -84,8 +109,17 @@ async function proposal(root, body, ctx) {
     request: body.request ?? randomUUID(),
     expires: body.expires ?? Date.now() + 120000,
   };
-  const digest = hash([summary, argv, content, entry.roadmapId, entry.hold?.decision, row.build_requirements]);
-  return { summary: { ...summary, digest }, argv, words };
+  const digest = hash([
+    summary,
+    argv,
+    content,
+    entry.roadmapId,
+    entry.features,
+    entry.hold?.decision,
+    binding.requirements,
+    entry.approvalWave,
+  ]);
+  return { summary: { ...summary, digest }, argv, words, entry };
 }
 
 async function start(root, input, ctx) {
@@ -103,21 +137,72 @@ async function start(root, input, ctx) {
   if (!Number.isSafeInteger(input.expires) || input.expires < Date.now() || input.expires > Date.now() + 120000)
     throw Error('Preview expired. Check readiness again.');
   const { summary, argv } = await proposal(root, input, ctx);
-  if (summary.digest !== input.digest || summary.expires < Date.now()) throw Error('Launch changed. Preview again.');
+  if (summary.digest !== input.digest || summary.expires < Date.now())
+    throw Error('The launch plan changed. Choose again.');
   const same = claimStart(root, summary);
   if (same) return same;
   const result = await ctx.execute(argv);
   const answer = parseLauncherResult(result);
-  if (answer.ok) return finishStart(root, input.request, { state: 'accepted', job: answer.job.label });
+  if (answer.ok) {
+    if (answer.job.label !== summary.label || answer.job.session !== summary.lane)
+      throw Error('Launcher identity mismatch. Check the pending receipt.');
+    return finishStart(root, input.request, {
+      state: 'accepted',
+      job: answer.job.label,
+      session: answer.job.session,
+      account: answer.job.account,
+    });
+  }
   // Only an explicit refusal permits a fresh proposal. Timeouts and malformed responses are indeterminate.
   const refused = result.stdout
     .trim()
     .split('\n')
     .reverse()
     .find((l) => l.trim().startsWith('{'));
-  if (refused && JSON.parse(refused).refused === true)
-    return finishStart(root, input.request, { state: 'refused', reason: answer.refusal.reason });
+  if (result.code !== 0 && !result.signal && refused && JSON.parse(refused).refused === true)
+    return finishStart(root, input.request, { state: 'refused', reason: answer.refusal.reason, code: result.code });
   return launchReceipts(root).find((r) => r.request === input.request);
+}
+
+// The original filed-unit client sends only the target and an opaque approval digest.
+// Evicting a preview requires a new confirmation. Execution claims survive server restarts.
+export function filedPlans(ctx) {
+  const approvals = new Map();
+  function binding(req) {
+    if (!req.workspace && ctx.standalone) return { root: realpathSync(ctx.cfg.cwd), body: { standalone: true } };
+    return { root: workspace(req, ctx.cfg), body: { workspace: req.workspace.id } };
+  }
+  return {
+    async preview(req, target) {
+      const { root, body } = binding(req);
+      const { summary, entry, words, argv } = await proposal(root, body, ctx, target);
+      if (approvals.size >= 256) approvals.delete(approvals.keys().next().value);
+      approvals.set(summary.digest, { summary, root, target });
+      return { entry, words, argv: argv.slice(1), planHash: summary.digest };
+    },
+    async launch(req, target, digest) {
+      const { root, body } = binding(req);
+      const saved = approvals.get(digest);
+      if (!saved) {
+        await proposal(root, body, ctx, target);
+        throw Error('Preview expired. Choose again.');
+      }
+      if (
+        saved.root !== root ||
+        hash(saved.target) !== hash(target) ||
+        saved.summary.workspace !== (body.workspace ?? 'standalone') ||
+        !!saved.summary.standalone !== !!body.standalone
+      )
+        throw Error('Start request changed');
+      const receipt = await ctx.exclusive(() => start(root, saved.summary, ctx));
+      const { unit } = receipt;
+      if (receipt.state === 'accepted')
+        return { ok: true, unit, job: { label: receipt.job, session: receipt.session, account: receipt.account } };
+      if (receipt.state === 'refused')
+        return { ok: false, unit, refusal: { reason: receipt.reason, code: receipt.code } };
+      throw Error('Start pending. Check the receipt before retrying.');
+    },
+  };
 }
 
 export function attachRoadmapDispatch(app, ctx) {
@@ -131,13 +216,14 @@ export function attachRoadmapDispatch(app, ctx) {
       reading ??= ctx.load().finally(() => {
         reading = null;
       });
-      const { entries, sources } = await reading;
+      const { entries, sources, disputes } = await reading;
       res.json({
         workspace: req.workspace.id,
         at: new Date().toISOString(),
         entries,
         complete: sources.readable === true,
         disputed: sources.disputed,
+        disputes,
         receipts: launchReceipts(root),
       });
     } catch {

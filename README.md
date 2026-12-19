@@ -95,6 +95,8 @@ For a roadmap spanning several products, see [Products and projects](docs/featur
 
 Use [Roadmap → Grooming](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#review-the-backlog) to inspect groups and check possible duplicates, priorities, placement, completion evidence and older changes. Choose [Plan selection](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#plan-a-selection) to see dependencies, critical paths and parallel starts across projects. Select items in a writable project to [preview, approve or undo a bulk edit](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#bulk-editing).
 
+Follow the [production readiness checklist](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md) with `node scripts/compose-readiness.mjs`. Use [queue review](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md#reconcile-queue-identities) to inspect repeated IDs before dispatch.
+
 Use **Grooming** to review work classes, merge duplicates or promote whole groups. In [Work → Readiness & waves](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md#review-a-wave), set a parallel limit, inspect bottlenecks and follow a wave into Monitoring. Control requires separate approval to launch each eligible unit. Learning shows the samples behind planning estimates.
 
 [Promote ideas into Backlog and select the active plan](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md) before starting delivery.

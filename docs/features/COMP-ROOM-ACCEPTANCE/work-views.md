@@ -23,6 +23,8 @@ Open **Roadmap → Work**. Choose a project or search across projects. Selecting
 
 The local server reads launch choices and receipts at `GET /api/roadmap/execution`. Its token-protected `POST` routes under that address are `preview` and `start`. They require the bound workspace, current roadmap revision, project write access and an unambiguous unit link. Start rechecks the launcher inputs and stores a claim under `.compose/data/roadmap-starts` before calling the existing launcher. Preserve this local operational state across restarts. It is separate from the roadmap edit journal.
 
+The original Launch panel uses the same checks and claim ledger. A preview expires after two minutes or when the server restarts. Check the receipt after a lost reply. A changed brief, wave step or link requires a new preview. A mismatched job or session stays pending. A duplicate ID remains unavailable until only one source row remains, even when all copies show the same state.
+
 ### Changing the plan
 
 With a feature selected, try changing priority or adding or removing one prerequisite. Compare the current and proposed path lengths. Drafts stay local. Changing graph layout never edits the plan. An enrolled project with a [host write policy](../COMP-ROOM-ROADMAP/model.md#controlled-changes) also offers a server preview. Review the before and after values and rationale, then confirm the exact request. Keep its receipt. Reload to see the new revision in History. Preview undo from the receipt before leaving, or use its request ID with the same service later.
@@ -42,3 +44,9 @@ A lost response may follow a successful change. Retry the same request, or inspe
 The December 19 checks exercised editing, undo, history, filing and a review request in isolation. A separate temporary run used the Stratum engine with test job data and confirmed the same attempt before and after step completion. A read-only SmartMemory snapshot showed 1,751 open planning items. Its 14,010 legacy launch events lacked scope. The live reader could not confirm running jobs or free seats from them.
 
 Production enrollment still needs reconciliation of held links and a fresh backup and comparison. Check the actual producer and clock before relying on live activity. Work monitor activation, launcher replacement, the broader Learning walkthrough and deployment have separate acceptance criteria in the [backend plan](backend-plan.md).
+
+## Reconcile queue identities
+
+Open **Readiness & waves → Review duplicate unit IDs**. The first view shows IDs with at least one ready, undispatched row on the host. Compare each lane, recorded state, dispatch or landing evidence and declared roadmap links. Use **All duplicates** and search for a unit, lane or feature to review older records. The counts describe host queues across projects.
+
+A ready row can coexist with a previous dispatch or landing. Verify that record with its queue maintainer before changing anything. Compose retains the evidence and excludes every copy from launch choices. Correct the authoritative queue, then choose **Check again**. A single surviving row must still pass normal approval and launch checks. When a queue cannot be read, Compose cannot rule out another copy and holds new starts. See the [release checklist](readiness.md).

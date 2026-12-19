@@ -6,11 +6,13 @@
  *   GET  /api/launch/plan     ?kind=unit&id= | ?kind=wave&wave=&step=   the argv that WOULD run, its plain words and planHash;
  *                             starts nothing
  *   POST /api/launch          {kind, id | wave+step, planHash} behind the sensitive token: re-reads everything, rebuilds the
- *                             argv, refuses if the hash differs, then runs it ONCE with execFile (no shell) and returns the
- *                             launcher's JSON or its refusal verbatim
+ *                             approval, refuses if the contents differ, then shares the durable start claim and returns the
+ *                             job identity or the launcher's explicit refusal
  * The argv comes only from server reads (`lib/launch-scope.js`); the browser sends a target, never a path, flag or value.
  */
-import { attachRoadmapDispatch } from './roadmap-dispatch.js';
+import { declaredLink } from '../lib/unit-index.js';
+import { hash } from '../lib/roadmap-journal.js';
+import { attachRoadmapDispatch, filedPlans } from './roadmap-dispatch.js';
 import { execFile } from 'node:child_process';
 import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
@@ -21,14 +23,13 @@ import { readStampRows } from './unit-record-routes.js';
 import { requireSensitiveToken } from './security.js';
 import { checkUnitId, waveStepOf } from '../lib/unit-record.js';
 import {
-  briefHeader, buildArgv, isReadyRow, LAUNCHERS, matchesTarget, parseLauncherResult, parseTarget, planHash, planWords,
+  briefHeader, isReadyRow, LAUNCHERS, parseTarget,
   unitEntry, waveStepState,
 } from '../lib/launch-scope.js';
 
 export const LAUNCH_LIST_ROUTE = '/api/launch/list';
 export const LAUNCH_PLAN_ROUTE = '/api/launch/plan';
 export const LAUNCH_ROUTE = '/api/launch';
-const BRIEF_CAP = 64 * 1024;
 const HOLD_TIMEOUT_MS = 15_000;
 const LAUNCH_TIMEOUT_MS = 180_000;
 const why = (e) => (e?.code === 'ENOENT' ? 'not found' : String(e?.code ?? e?.message ?? e).slice(0, 160));
@@ -69,7 +70,7 @@ const childEnv = (env) => { const e = { ...env }; delete e.COMPOSE_API_TOKEN; de
  * The brief text, or null (no brief). The folder and the brief must be plain (no symlink) and resolve inside `unitsDir`, the same
  * rule as the record route: the launcher reads the path this builds, so a link must not point it at another file. Throws otherwise.
  */
-async function readBrief(unitsDir, id, full = false) {
+async function readBrief(unitsDir, id) {
   const dir = join(unitsDir, id); const path = join(dir, 'brief.md');
   let st;
   try { st = await lstat(dir); } catch (e) { if (e?.code === 'ENOENT') return null; throw e; }
@@ -78,8 +79,7 @@ async function readBrief(unitsDir, id, full = false) {
   if (!st.isFile() || st.isSymbolicLink()) throw new Error('brief.md is not a plain file');
   const [real, base] = await Promise.all([realpath(path), realpath(unitsDir)]);
   if (!real.startsWith(base + sep)) throw new Error('brief resolves outside the units directory');
-  const content = await readFile(path);
-  return (full ? content : content.subarray(0, BRIEF_CAP)).toString('utf8');
+  return readFile(path, 'utf8');
 }
 
 async function readJson(path) {
@@ -89,13 +89,14 @@ async function readJson(path) {
 /** `{step, state}` for a unit's wave step, read from the wave file, wave_plan's claims file and Stratum's run file. */
 async function readWaveStep(cfg, waveId, unitId) {
   if (!checkUnitId(waveId).ok) return { step: null, state: { choosable: false, why: 'wave id not in the checked form' } };
-  const doc = YAML.parse(await readFile(join(cfg.unitsDir, waveId, 'wave.stratum.yaml'), 'utf8'));
+  const raw = await readFile(join(cfg.unitsDir, waveId, 'wave.stratum.yaml'), 'utf8');
+  const doc = YAML.parse(raw);
   const step = waveStepOf(doc, unitId)?.step ?? null;
   if (!step) return { step: null, state: null };
   const claims = await readJson(join(cfg.claimsDir, `${waveId}.json`));
   const runId = claims?.run_id;
   const run = runId && /^[A-Za-z0-9-]{1,80}$/.test(runId) ? await readJson(join(cfg.stratumRoot, `${runId}.json`)) : null;
-  return { step, state: waveStepState({ claims, run, step }) };
+  return { step, approval:hash([raw,runId,run?.steps?.[step]?.dispatchToken]), state: waveStepState({ claims, run, step }) };
 }
 
 /** Both launcher scripts present as files: `null`, or the cause. */
@@ -122,12 +123,13 @@ export async function loadLaunchables(cfg, { run, withHolds = true }) {
   const sources = {};
   const launcher = await launcherProblem(cfg);
   sources.launcher = launcher ?? 'ok';
-  let rows;
+  let rows, disputes;
   try {
     const r = await readStampRows(cfg.sources);
     // readStampRows already excludes every disputed ID. Other faults can hide a second owner.
-    sources.disputed = r.faults.filter(f => f === 'duplicate unit identity').length;
-    sources.readable = sources.disputed === r.faults.length;
+    disputes = r.disputes.filter(d => checkUnitId(d.id).ok);
+    sources.disputed = disputes.length;
+    sources.readable = r.disputes.length === r.faults.length;
     rows = r.byId; sources.stamps = r.faults.length ? `partial (${r.faults.join('; ').slice(0, 200)})` : 'ok';
   } catch (e) { sources.stamps = `unreadable: ${why(e)}`; return { entries: [], sources, readOnly: true }; }
   const entries = [];
@@ -140,14 +142,19 @@ export async function loadLaunchables(cfg, { run, withHolds = true }) {
     let priorJobs = [];
     try { priorJobs = (await readdir(join(cfg.unitsDir, id))).filter((n) => n.endsWith('.job.json')).map((n) => n.slice(0, -'.job.json'.length)); } catch (e) { if (e?.code !== 'ENOENT') priorJobs = [`unreadable folder: ${why(e)}`]; }
     const entry = unitEntry({ id, row, lane, brief, wave, priorJobs });
-    if (typeof row.roadmap_id === 'string') entry.roadmapId = row.roadmap_id;
+    Object.defineProperties(entry, {
+      approvalBrief: { value:hash(brief) }, approvalWave: { value:wave?.approval??null },
+    });
+    Object.assign(entry, declaredLink(row));
+    if (entry.launchable && (!sources.readable || cfg.sources.extra?.some(([name,path])=>name===lane && path!==join(cfg.queuesDir,lane+'-units.json'))))
+      Object.assign(entry, { launchable:false, why: sources.readable ? 'Supplemental queue cannot be launched using the default path' : 'Queue identity check incomplete' });
     entries.push(entry);
   }
   const readOnly = Boolean(launcher);
   if (readOnly) for (const e of entries) if (e.launchable) Object.assign(e, { launchable: false, why: launcher });
   if (withHolds) await Promise.all(entries.map(async (e) => { e.hold = await holdFor(cfg, e, run); }));
   entries.sort((a, b) => Number(b.launchable) - Number(a.launchable) || a.id.localeCompare(b.id));
-  return { entries, sources, readOnly };
+  return { entries, sources, readOnly, disputes };
 }
 
 // 3. Routes ------------------------------------------------------------------------------------------------------------
@@ -155,13 +162,13 @@ export async function loadLaunchables(cfg, { run, withHolds = true }) {
 /** Returns true when mounted, false when skipped (remote mode). `run` is injectable so tests use a stub launcher. */
 export function attachLaunchScopeRoutes(app, {
   remote = false, env = process.env, cfg = launchConfig(env), run = (f, a, o) => runFile(f, a, { ...o, env: childEnv(env) }),
-  guard = requireSensitiveToken, log = console.log,
+  guard = requireSensitiveToken, log = console.log, standalone = false,
 } = {}) {
   if (remote) return false;
   let inFlight = false;
-  attachRoadmapDispatch(app, {
-    cfg, guard, env: childEnv(env),
-    brief: id => readBrief(cfg.unitsDir, id, true),
+  const ctx = {
+    cfg, guard, standalone, env: childEnv(env),
+    brief: id => readBrief(cfg.unitsDir, id),
     load: () => loadLaunchables(cfg, { run }),
     execute: argv => run(argv[0], argv.slice(1), { timeout: LAUNCH_TIMEOUT_MS }),
     async exclusive(fn) {
@@ -169,16 +176,11 @@ export function attachLaunchScopeRoutes(app, {
       inFlight = true;
       try { return await fn(); } finally { inFlight = false; }
     },
-  });
-  const fail = (res, status, error) => res.status(status).json({ error });
-  const resolvePlan = async (target) => {
-    const { entries, readOnly, sources } = await loadLaunchables(cfg, { run, withHolds: false });
-    const entry = entries.find((e) => matchesTarget(e, target));
-    if (!entry) return { status: 404, error: `not on the launchable list: ${target.kind === 'unit' ? target.id : `${target.wave} / ${target.step}`}` };
-    if (!entry.launchable) return { status: 409, error: entry.why, readOnly, sources };
-    const argv = buildArgv(entry, cfg);
-    return { entry, argv, hash: planHash(argv) };
   };
+  attachRoadmapDispatch(app,ctx);
+  const plans=filedPlans(ctx);
+  const fail = (res, status, error) => res.status(status).json({ error });
+  const problem=(res,e)=>fail(res,e.status??409,e.code?'Launch check unavailable':String(e.message).slice(0,300));
 
   app.get(LAUNCH_LIST_ROUTE, async (_req, res) => {
     res.set('cache-control', 'no-store');
@@ -190,11 +192,7 @@ export function attachLaunchScopeRoutes(app, {
     const q = req.query.kind === 'wave' ? { kind: 'wave', wave: req.query.wave, step: req.query.step } : { kind: req.query.kind, id: req.query.id };
     const t = parseTarget(q, { needHash: false });
     if (!t.ok) return fail(res, t.status, t.why);
-    try {
-      const p = await resolvePlan(t.target);
-      if (p.error) return fail(res, p.status, p.error);
-      res.json({ entry: p.entry, words: planWords(p.entry, p.argv), argv: p.argv.slice(1), planHash: p.hash });
-    } catch (e) { fail(res, 500, String(e?.message ?? e).slice(0, 300)); }
+    try { res.json(await plans.preview(req,t.target)); } catch(e){problem(res,e);}
   });
 
   app.post(LAUNCH_ROUTE, guard, async (req, res) => {
@@ -202,17 +200,11 @@ export function attachLaunchScopeRoutes(app, {
     const t = parseTarget(req.body);
     if (!t.ok) return fail(res, t.status, t.why);
     if (inFlight) return fail(res, 429, 'a launch from this Compose is already running; wait for its answer');
-    inFlight = true;
     try {
-      const p = await resolvePlan(t.target);
-      if (p.error) return fail(res, p.status, p.error);
-      if (p.hash !== t.planHash) return fail(res, 409, 'the plan changed since you chose it; choose again');
-      log(`[launch-scope] running ${p.argv.slice(1, 3).join(' ')} for ${p.entry.id}`);
-      const r = await run(p.argv[0], p.argv.slice(1), { timeout: LAUNCH_TIMEOUT_MS });
-      const out = parseLauncherResult(r);
-      log(`[launch-scope] ${p.entry.id}: ${out.ok ? `launched ${out.job.label}` : `refused (exit ${out.refusal.code})`}`);
-      res.status(out.ok ? 200 : 422).json({ ...out, unit: p.entry.id });
-    } catch (e) { fail(res, 500, String(e?.message ?? e).slice(0, 300)); } finally { inFlight = false; }
+      const out = await plans.launch(req,t.target,t.planHash);
+      log(`[launch-scope] ${out.unit}: ${out.ok ? 'accepted' : 'refused'}`);
+      res.status(out.ok ? 200 : 422).json(out);
+    } catch(e) { problem(res,e); }
   });
   return true;
 }

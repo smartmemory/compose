@@ -33,7 +33,7 @@ export function wavePlan({ data, index, route, observations, handoffs }, reading
   const scope = route.selection === 'picked' ? pickedIds(route.picks, data) : route.selection || 'active';
   const plan = parallelPlan(index, '', route.project, data.project, scope);
   const path = traceLanes(plan);
-  const links = executionLinks(data, handoffs, reading?.entries);
+  const links = executionLinks(data, handoffs, reading?.entries, reading?.disputes);
   const attempts = observations.rows;
   const resources = occupiedKeys(data, links, attempts);
   const offers = new Map((reading?.entries ?? []).map((e) => [e.id, e]));
@@ -52,9 +52,11 @@ export function wavePlan({ data, index, route, observations, handoffs }, reading
     const estimate = specific?.median ? specific : history.get(JSON.stringify([row.project, null]));
     const reasons = [deliveryHold(row, links, current), resourceHold(row.id, resources)];
     if (row.depends_on.some((id) => plan.level.has(id))) reasons.push('Waiting for prerequisites');
+    if (!entries.length && links.conflicts.has(row.id)) reasons.unshift('Duplicate queue identity');
     if (!reading?.complete) reasons.push('Launch reading unavailable');
-    else if (!entries.length) reasons.push(units.length ? 'No eligible filed unit' : 'No linked unit');
-    else if (!entries.some((e) => !entryHold(e, row.id, links))) reasons.push(entryHold(entries[0], row.id, links));
+    else if (!entries.length) {
+      if (!links.conflicts.has(row.id)) reasons.push(units.length ? 'No eligible filed unit' : 'No linked unit');
+    } else if (!entries.some((e) => !entryHold(e, row.id, links))) reasons.push(entryHold(entries[0], row.id, links));
     return {
       row,
       current,

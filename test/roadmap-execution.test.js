@@ -201,3 +201,25 @@ test('execution routes bind the workspace and replay recorded decisions even aft
   assert.equal(result.receipts.length, 1);
   assert.equal(result.receipts[0].reason, 'hold');
 });
+
+test('a disputed queue-only link explains the feature hold without authorizing a start', () => {
+  const features = [row('ONE')],
+    data = { project: 'p', features };
+  const disputes = [
+    {
+      id: 'WORK',
+      occurrences: [
+        { targets: ['ONE'], state: 'landed' },
+        { targets: ['ONE'], state: 'ready' },
+      ],
+    },
+  ];
+  const links = executionLinks(data, {}, [], disputes);
+  assert.deepEqual(links.conflicts.get('p:ONE'), disputes);
+  assert.equal(links.byWork.has('WORK'), false);
+  const { waves } = wavePlan(
+    { data, index: catalog(features), observations: { rows: [] }, route: { selection: 'active' } },
+    { entries: [], complete: true, disputes },
+  );
+  assert.deepEqual(waves[0].items[0].reasons, ['Duplicate queue identity']);
+});

@@ -1,0 +1,411 @@
+# Compose production readiness
+
+[Acceptance plan](plan.md) · [Feature](feature.json) · [Flow register](flows.md) · [Contract audit](wave-audit.md#backend-inventory) · [Backend plan](backend-plan.md) · [Current work views](work-views.md)
+
+The release test is an actual project moving from idea to delivered work with a measured follow-up. Compose owns the project decisions. Stratum owns execution, Cadence owns scheduling and Wiki owns documents. Existing approvals and deep links survive each change. Conversation and future extensions stay outside this release.
+
+## Release checklist
+
+- [ ] phase 1 Data integrity. Reconcile project and work identities across SmartMemory and Compose, preserve disputed records, compare migration output, prove backup and restore.
+- [ ] phase 2 Live integration. Reconcile immutable attempts across producers, recover after disconnects, and verify usable capacity with current seat allowances.
+- [ ] phase 3 Monitoring. Compare Flow, Skyline, Board, Lanes, decisions and drill-downs with the same scoped attempts, including stale, empty and restricted readings.
+- [ ] phase 4 Planning and control. Walk from idea through approval, dependencies and waves to an authorized job. Verify a lost response, duplicate submission, retry and recovery through the shared service.
+- [ ] phase 5 Delivery and learning. Follow review, gates, release evidence, a guidance revision and subsequent adoption through comparable outcomes.
+- [ ] phase 6 Sub-apps. Verify Stratum, Cadence and Wiki independently and inside Compose, including provider choices, shared context and return navigation.
+- [ ] phase 7 UX. Close each journey below, with keyboard, mobile, graphical, history, saved preference and failure checks where relevant.
+- [ ] phase 8 Production. Verify the exact installed release, its rollback, a complete project lifecycle and independent read-back in both workspaces. Record what was shipped separately from checks on a branch.
+
+## How to maintain this record
+
+Run `node scripts/compose-readiness.mjs` from Compose. It checks the original IDs and names, the main source and plan for each flow, both directions of every backend dependency and the checklist below. End each completed line with a local link in the form ` · [evidence](report.md#check)` to a dated report. Include scope, revision, action, observed result and remaining limits. Keep private data out of git. Use `--require-complete` to fail on outstanding checks. Keep prior evidence when reopening an item.
+
+## Starting evidence
+
+- The [original review](verification.md) records prototype and product checks separately. The [wave audit](wave-audit.md) is a dated baseline. Mapping a route or finding a source file leaves its acceptance open.
+- At `98251a53`, [backlog and execution checks](work-views.md#review-a-wave) included a read-only SmartMemory browser walk and isolated approval checks. Live execution, deployment and outcome attribution remain open.
+- The December 19 read-only migration check at that revision found 2,144 SmartMemory items, two status review notes and 20 ambiguous identities. The Compose reader found 431 items and three unresolved prerequisites. These are reader counts, distinct from the full Compose feature registry. Compare fresh readings with `node scripts/roadmap-migration-audit.mjs PROJECT_ROOT`.
+
+### December 20 local checks on the readiness branch
+
+- Independent review of the change from `98251a53` exposed a shadowed queue, different eligibility and replay rules in the two launch routes, and missing feature explanations. Recheck the queue, execution, unit record and launch scope tests together. The isolated workspace check used the installed Stratum reader, changed the linked feature and brief separately, and confirmed the original Launch route respected a pending Roadmap Control claim. No paid job was started. A live start and attempt attribution remain open.
+- Restored the SmartMemory backup into a disposable clone. Compared 2,144 features, 616 tasks and 70 references with the original. Repeating restore wrote zero files. Verify launch claims separately before relying on a recovery to resume dispatch.
+- Preserve the [nested roadmap contract](../COMP-ROADMAP-COMPOSE/feature.json). Check standalone child access, parent integration items, explicit links, rollups, unavailable children and authority boundaries before counting portfolio coverage.
+
+## User journeys
+
+### Overview
+
+- [ ] flow 001 Read the situation
+- [ ] flow 002 Find the work behind a number
+- [ ] flow 003 Trace a single effort
+- [ ] flow 004 Compare parallel work
+- [ ] flow 005 Find the limiting chain
+- [ ] flow 006 Compare two initiatives
+- [ ] flow 007 Answer an owner question
+- [ ] flow 008 Check whether work can fit
+- [ ] flow 009 Explain the queue
+- [ ] flow 010 Move to a room
+- [ ] flow 011 Read the key and data boundaries
+- [ ] flow 012 Check the history of an effort
+- [ ] flow 013 Read the path as rows
+- [ ] flow 014 Draft a shortlist
+
+### Day
+
+- [ ] flow 015 Check what changed since the last visit (connected check)
+- [ ] flow 016 Locate a bottleneck in Flow
+- [ ] flow 017 Read the rhythm in Skyline
+- [ ] flow 018 Read the names on the Board
+- [ ] flow 019 Follow a unit without leaving Day
+- [ ] flow 020 Look beyond today’s active set
+- [ ] flow 021 Inspect time across lanes
+- [ ] flow 022 Explain a lane’s wait (connected check)
+- [ ] flow 023 Check consumption while monitoring
+- [ ] flow 024 Move from daily work to the longer trend
+- [ ] flow 025 Read Day on a narrow screen
+- [ ] flow 026 Compare several days
+- [ ] flow 027 Read the brief behind a unit
+- [ ] flow 028 Compare spend by hour
+
+### Projects · Project home and Ideas
+
+- [ ] flow 029 Orient to the project
+- [ ] flow 030 Review a pending project gate
+- [ ] flow 031 Switch the working project
+- [ ] flow 032 Capture or find an idea
+- [ ] flow 033 Compare value and effort
+- [ ] flow 034 Triage an idea through its lifecycle
+- [ ] flow 035 Move from project to module
+- [ ] flow 036 Compare one idea with related ideas
+- [ ] flow 037 Inspect the source and discussion
+- [ ] flow 038 See how ideas become work
+
+### Projects · Roadmap
+
+- [ ] flow 039 Find a record in the whole roadmap
+- [ ] flow 040 Inspect a block on Day
+- [ ] flow 041 Follow feature evidence
+- [ ] flow 042 Read dependency topology
+- [ ] flow 043 Organize or take the graph away
+- [ ] flow 044 Read a multi-module project
+- [ ] flow 045 Scan and compare records
+- [ ] flow 046 Inspect and change an item
+- [ ] flow 047 Follow the report into Cadence
+- [ ] flow 048 Pressure-test an idea or feature
+- [ ] flow 049 Recover earlier context
+- [ ] flow 050 Read feature documents in context
+- [ ] flow 051 Start from an existing item (connected check)
+- [ ] flow 052 Follow one feature into all three apps
+
+### Projects · Build
+
+- [ ] flow 053 Start or resume design
+- [ ] flow 054 Revisit the reasoning
+- [ ] flow 055 Start from a template
+- [ ] flow 056 Inspect a running step
+- [ ] flow 057 Author a workflow in Compose
+- [ ] flow 058 Check a proposed pipeline change
+- [ ] flow 059 Investigate or retry a build (connected check)
+- [ ] flow 060 Investigate a costly or failing step
+
+### Projects · Review
+
+- [ ] flow 061 Check correctness
+- [ ] flow 062 Determine what needs testing
+- [ ] flow 063 Trace a past decision
+
+### Fleet · Process
+
+- [ ] flow 064 Assess whether delivery is improving
+- [ ] flow 065 See where work comes back
+- [ ] flow 066 Compare two lanes
+
+### Fleet · Stratum
+
+- [ ] flow 067 Find a run
+- [ ] flow 068 Explain a step
+- [ ] flow 069 Trace a blocked approval
+- [ ] flow 070 Inspect a flow or start another (connected check)
+
+### Fleet · Cadence
+
+- [ ] flow 071 Find a unit and its blocker
+- [ ] flow 072 Trace dependencies in a plan
+- [ ] flow 073 Reconstruct what happened
+- [ ] flow 074 Check what is active now
+- [ ] flow 075 Cross from work to resources
+
+### Fleet · Ops, Sessions and Usage
+
+- [ ] flow 076 Inspect live work from Fleet
+- [ ] flow 077 Read progress for one lane
+- [ ] flow 078 Check fleet operations
+- [ ] flow 079 Trace a session to a feature
+- [ ] flow 080 Explain a spike in usage
+- [ ] flow 081 Compare seat use with dispatched usage
+
+### Library · Wiki
+
+- [ ] flow 082 Find a document
+- [ ] flow 083 Explore how documents connect
+- [ ] flow 084 Browse a subject
+- [ ] flow 085 Gather evidence for a feature
+- [ ] flow 086 Read the source of a decision
+- [ ] flow 087 Find where material came from
+- [ ] flow 088 Review the record over time
+- [ ] flow 089 Read the selected document
+
+### Library · Journal
+
+- [ ] flow 090 Find a change or add a note
+
+### Shell · Navigation and actions
+
+- [ ] flow 091 Find work globally
+- [ ] flow 092 Understand who needs attention
+- [ ] flow 093 Resolve a gate in place
+- [ ] flow 094 Check connection and health (connected check)
+- [ ] flow 095 Follow a persistent warning
+- [ ] flow 096 Start a new record
+- [ ] flow 097 Launch work from the header
+- [ ] flow 098 Inspect a filed unit before launch
+- [ ] flow 099 Prepare a batch (connected check)
+- [ ] flow 100 Investigate a selected item
+- [ ] flow 101 Compare revisions and evidence
+- [ ] flow 102 Track unfinished questions
+- [ ] flow 103 Inspect active agents
+- [ ] flow 104 Open the colleague panel (connected check)
+- [ ] flow 105 Set display or connect a phone
+- [ ] flow 106 Configure defaults and policy
+- [ ] flow 107 Recover from a rendering failure (connected check)
+- [ ] flow 108 Move between rooms and panes
+- [ ] flow 109 Trace a shared selection
+
+### Mobile app
+
+- [ ] flow 110 Check status remotely
+- [ ] flow 111 Work with a roadmap item on a phone
+- [ ] flow 112 Follow or start a build
+- [ ] flow 113 Capture a thought away from the desk
+- [ ] flow 114 Check an agent or a gate
+- [ ] flow 115 Pair a device (connected check)
+
+### Separate windows
+
+- [ ] flow 116 Inspect the tracker in a separate window
+- [ ] flow 117 Read a standalone file or graph
+
+### Product planning
+
+- [ ] flow 118 See when and how the roadmap changed
+
+## Backend guarantees
+
+### Identity, stores and observations
+
+- [ ] contract RS records.json and records.schema.json
+- [ ] contract JF job registry → event log
+- [ ] contract AT normalized run step attempt record
+- [ ] contract WK work journal projection
+- [ ] contract WR GET work-control
+- [ ] contract OBS source observation record
+- [ ] contract EV1 GET evidence
+- [ ] contract EV2 GET evidence/:id
+- [ ] contract ED typed work ↔ feature ↔ evidence relation record
+- [ ] contract WS GET workspace
+- [ ] contract EF1 GET efforts
+- [ ] contract EF2 GET efforts/cite
+- [ ] contract UI GET units/index
+- [ ] contract VS last-visit checkpoint (local)
+- [ ] contract UR GET units/:id/record
+- [ ] contract UF GET units/:id/file
+- [ ] contract RB GET ribbon
+- [ ] contract LH historical lane, queue and wait observations
+- [ ] contract OP GET ops-status/index and ops-status/:name/data
+
+### Fleet, decisions and capacity
+
+- [ ] contract FL GET fleet
+- [ ] contract OG GET fleet/owner-gates
+- [ ] contract OA POST fleet/owner-answer
+- [ ] contract GT1 GET vision/gates
+- [ ] contract GT2 GET vision/gates/:id
+- [ ] contract GA POST vision/gates/:id/resolve
+- [ ] contract NS notify/state read and write
+- [ ] contract DE GET decisions and decisions/ledger-line
+- [ ] contract US1 GET usage/seats
+- [ ] contract US2 GET usage/credit
+- [ ] contract UH GET usage/hourly
+- [ ] contract UD GET usage/stats
+- [ ] contract UA usage allocation record
+- [ ] contract LQ GET launch-queue
+- [ ] contract QE scheduling assessment record
+- [ ] contract BT cadence-ui/belt
+- [ ] contract CS cadence-ui/seats
+- [ ] contract CH cadence-ui/chains
+- [ ] contract CY cadence-ui/diary
+- [ ] contract CL cadence-ui/live
+- [ ] contract CF cadence-ui/sessions, jobs, gates, vitals, attention, outage, review
+- [ ] contract SE1 GET session/history
+- [ ] contract SE2 GET session/current
+- [ ] contract AG1 POST agent/activity
+- [ ] contract AG2 POST agent/error
+- [ ] contract AS GET agent/stream and agent/session/status
+- [ ] contract AM1 POST agent/session
+- [ ] contract AM2 POST agent/message
+- [ ] contract AC POST agent/spawn
+
+### Build, review and execution
+
+- [ ] contract BA GET build/state
+- [ ] contract BH GET builds
+- [ ] contract SR1 GET stratum-ui/runs
+- [ ] contract SR2 GET stratum-ui/runs/:id
+- [ ] contract SG stratum-ui/gates
+- [ ] contract SS stratum-ui/runs/:id/spec
+- [ ] contract SV1 GET stratum-ui/specs
+- [ ] contract SV2 GET stratum-ui/specs/:name
+- [ ] contract SV3 POST stratum-ui/specs/:name
+- [ ] contract PV1 POST stratum-ui/validate
+- [ ] contract PV2 POST stratum-ui/plan
+- [ ] contract RC runner capability and effective connection read
+- [ ] contract PT GET pipeline/templates and templates/:id/spec
+- [ ] contract DR1 POST pipeline/draft
+- [ ] contract DR2 GET pipeline/draft
+- [ ] contract DA1 POST pipeline/draft/approve
+- [ ] contract DA2 POST pipeline/draft/reject
+- [ ] contract PS1 GET pipeline/specs
+- [ ] contract PS2 GET pipeline/spec
+- [ ] contract PS3 POST pipeline/save
+- [ ] contract PS4 POST pipeline/save-as-template
+- [ ] contract PC1 GET pipeline/chat
+- [ ] contract PC2 DELETE pipeline/chat
+- [ ] contract PC3 POST pipeline/chat/cancel
+- [ ] contract PC4 POST pipeline/chat
+- [ ] contract DS1 POST design/start
+- [ ] contract DS2 POST design/message
+- [ ] contract DS3 GET design/session
+- [ ] contract DS4 GET design/stream
+- [ ] contract DV1 POST design/complete
+- [ ] contract DV2 POST design/revise
+- [ ] contract VA GET validate
+- [ ] contract QA GET qa-scope
+- [ ] contract RV revision and release evidence record
+- [ ] contract AR GET vision/items/:id/artifacts
+- [ ] contract RT retry scope preview
+- [ ] contract LL GET launch/list
+- [ ] contract LP GET launch/plan
+- [ ] contract LU POST launch
+- [ ] contract BS POST build/start
+- [ ] contract LR execution receipt store
+
+### Planning, research and links
+
+- [ ] contract RHE feature-events.jsonl change record and writers
+- [ ] contract RHD roadmap_diff MCP reader
+- [ ] contract RHS dated roadmap snapshot and coverage index
+- [ ] contract RHR scoped roadmap history read for the UI
+- [ ] contract PJ GET projects and fleet/roots
+- [ ] contract PG GET projects/:name/graph
+- [ ] contract PD GET projects/:name/doc
+- [ ] contract MAP1 GET roadmap/map
+- [ ] contract MAP2 GET roadmap/map/find
+- [ ] contract MI1 GET roadmap/map/units
+- [ ] contract MI2 GET roadmap/map/entry
+- [ ] contract MI3 GET roadmap/map/ideas
+- [ ] contract IP GET initiative-paths
+- [ ] contract PF planning factor and scenario input record
+- [ ] contract IT1 GET vision/items
+- [ ] contract IT2 GET vision/items/:id
+- [ ] contract IT3 POST vision/items
+- [ ] contract IT4 PATCH vision/items/:id
+- [ ] contract CN1 POST vision/connections
+- [ ] contract CN2 DELETE vision/connections/:id
+- [ ] contract GL1 GET graph/layout
+- [ ] contract GL2 POST graph/layout
+- [ ] contract LC1 GET vision/items/:id/lifecycle
+- [ ] contract LC2 POST vision/items/:id/lifecycle/branch-lineage
+- [ ] contract LC3 POST vision/items/:id/lifecycle/start
+- [ ] contract EC POST work-control/editor
+- [ ] contract EW1 POST work-control/prepare
+- [ ] contract EW2 POST work-control/submit
+- [ ] contract EW3 POST work-control/status
+- [ ] contract ID GET ideabox
+- [ ] contract IE1 POST ideabox/ideas
+- [ ] contract IE2 PATCH ideabox/ideas/:id
+- [ ] contract IE3 POST ideabox/ideas/:id/discuss
+- [ ] contract IL1 POST ideabox/ideas/:id/promote
+- [ ] contract IL2 POST ideabox/ideas/:id/kill
+- [ ] contract IL3 POST ideabox/ideas/:id/resurrect
+- [ ] contract IC capture and promotion receipt record
+- [ ] contract FS POST features/scaffold
+- [ ] contract DI record discussion and proposal history
+- [ ] contract OL1 GET vision/items/:id/loops
+- [ ] contract OL2 POST vision/items/:id/loops
+- [ ] contract OL3 POST vision/items/:id/loops/:loopId/resolve
+
+### Learning, knowledge and optional services
+
+- [ ] contract PR GET process
+- [ ] contract LT process stamps and trend history
+- [ ] contract LE guidance and trial record
+- [ ] contract FB product feedback evidence link
+- [ ] contract SM GET smartmemory/recall
+- [ ] contract WQ POST wiki/query/:name
+- [ ] contract WF POST wiki/query/ledger
+- [ ] contract WG POST wiki/query/graph
+- [ ] contract WD1 GET wiki/note
+- [ ] contract WD2 POST wiki/query/doc_by_path
+- [ ] contract WX Wiki index identity and visibility record
+- [ ] contract FI GET files and file
+- [ ] contract JR GET journal and changelog
+- [ ] contract JW POST journal
+- [ ] contract MY1 GET maya/status
+- [ ] contract MY2 POST maya/message
+- [ ] contract MY3 POST maya/identity
+- [ ] contract MY4 POST maya/writeback-retry
+
+### Shell, policy and devices
+
+- [ ] contract HE GET environment-health
+- [ ] contract AV GET stratum-ui/available
+- [ ] contract CV GET cadence-ui/available
+- [ ] contract WV GET wiki/available and identity
+- [ ] contract ST1 GET settings
+- [ ] contract ST2 PATCH settings
+- [ ] contract ST3 POST settings/reset
+- [ ] contract PO effective policy read
+- [ ] contract PA POST auth/pair/init, status and complete
+- [ ] contract PDV POST auth/refresh, GET auth/devices and DELETE devices/:id
+
+### Panel actions, event transport and recovery
+
+- [ ] contract HY /ws/vision initial state and updates
+- [ ] contract FW file watcher subscription
+- [ ] contract BU GET lifecycle/budget
+- [ ] contract CP GET completions and POST vision/items/:id/completion-projection
+- [ ] contract FC POST fleet/projects
+- [ ] contract HR POST environment-health/repair-hooks
+- [ ] contract AB POST build/abort
+- [ ] contract AI GET agent/:id, agents and agents/tree
+- [ ] contract AX POST agent/:id/stop
+- [ ] contract AXI POST agent/interrupt
+- [ ] contract LOG tool invocation and delivery evidence
+- [ ] contract VST vision-state.json
+- [ ] contract MR optional SmartMemory mirror queue
+- [ ] contract AP agent/proxy/stream, session, message, interrupt and session/status
+- [ ] contract RLY ops event envelope
+- [ ] contract PSW POST project/switch
+- [ ] contract PCU GET project
+- [ ] contract GX GET export/roadmap-graph
+- [ ] contract GS POST export/roadmap-graph/save
+- [ ] contract ABS active-build.json
+- [ ] contract HIS build history record
+
+### Additional operations for the proposed records
+
+- [ ] contract RX retry commit operation
+- [ ] contract LS execution status lookup
+- [ ] contract LO guidance exposure and outcome record
+- [ ] contract LG guidance history read
+- [ ] contract LD guidance review operation

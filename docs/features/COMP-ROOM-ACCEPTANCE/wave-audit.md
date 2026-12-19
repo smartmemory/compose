@@ -1,6 +1,6 @@
 # Compose wave audit · 19 December 2026
 
-[118 tasks](flows.md) · [Acceptance plan](plan.md) · [Prior connected checks](verification.md) · [Backend inventory](#backend-inventory) · [What the screens cannot establish](#what-the-screens-cannot-establish)
+[Production readiness checklist](readiness.md) · [118 tasks](flows.md) · [Acceptance plan](plan.md) · [Prior connected checks](verification.md) · [Backend inventory](#backend-inventory) · [What the screens cannot establish](#what-the-screens-cannot-establish)
 
 **Read the roadmap first.** [1A Understand the plan](#1a--understand-the-plan) → [1B Understand the current state](#1b--understand-the-current-state) → [2 Monitor](#2--monitor) → [3 Control](#3--control) → [4 Plan](#4--plan). Start with the eight-task SmartMemory experiment. Retain the accepted frame, links, preferences, approvals and visual fidelity as rooms are rebuilt.
 

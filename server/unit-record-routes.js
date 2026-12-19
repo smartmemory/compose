@@ -9,11 +9,12 @@
  */
 import { lstat, open, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join, sep } from 'node:path';
+import { basename, dirname, join, sep, resolve } from 'node:path';
 import YAML from 'yaml';
 import { createSourceCache } from './fleet-routes.js';
 import { resolveProcessSources } from './process-routes.js';
 import { ledgerPath } from './decisions-routes.js';
+import { queueIdentities } from '../lib/queue-identities.js';
 import { laneRows } from '../lib/process-metrics.js';
 import { parseLedger } from '../lib/decisions-ledger.js';
 import {
@@ -29,28 +30,29 @@ const why = (e) => (e?.code === 'ENOENT' ? 'not found' : `unreadable (${String(e
 
 /** Every lane's raw stamp rows -> `Map(id -> {row, lane})` with duplicate identities excluded across lanes. */
 export async function readStampRows({ queuesDir, extra = [] }) {
-  let names = [];
-  try { names = (await readdir(queuesDir)).filter((n) => n.endsWith('-units.json')).sort(); } catch (e) { if (e?.code !== 'ENOENT') throw e; }
-  const files = names.map((n) => [n.slice(0, -'-units.json'.length), join(queuesDir, n)]);
-  for (const [lane, path] of extra) { const i = files.findIndex(([l]) => l === lane); if (i >= 0) files.splice(i, 1); files.push([lane, path]); }
-  const byId = new Map(), disputed = new Set();
+  const names = (await readdir(queuesDir)).filter((n) => n.endsWith('-units.json')).sort();
+  // Supplemental lanes cannot shadow a default lane, even when they contain no rows.
+  const files = names.map(n => [n.slice(0, -'-units.json'.length), join(queuesDir,n), 'queues/' + n]);
+  for (const [index,[lane,path]] of extra.entries()) {
+    if (!files.some(([l,p])=>l===lane && resolve(p)===resolve(path)))
+      files.push([lane,path,'extra ' + (index+1) + '/' + basename(path)]);
+  }
+  const identities = queueIdentities();
   const faults = [];
-  for (const [lane, path] of files) {
+  for (const [lane, path, source] of files) {
     let doc;
     try { doc = JSON.parse(await readFile(path, 'utf8')); } catch (e) { faults.push(`${lane}: ${e instanceof SyntaxError ? 'not JSON' : why(e)}`); continue; }
-    const { rows, error } = laneRows(doc);
+    const { rows, skipped, error } = laneRows(doc);
     if (error) { faults.push(`${lane}: ${error}`); continue; }
-    for (const row of rows) if (row?.id != null) {
-      const id = String(row.id);
-      if (disputed.has(id)) continue;
-      if (byId.has(id)) {
-        disputed.add(id);
-        byId.delete(id);
-        faults.push('duplicate unit identity');
-      } else byId.set(id, { row, lane });
-    }
+    if (doc.units && !Array.isArray(doc.units) &&
+        Object.entries(doc.units).some(([id, row]) => row?.id != null && row.id !== id))
+      faults.push(lane + ': inconsistent unit identity');
+    if (skipped || rows.some(r => r.id == null || !String(r.id).trim())) faults.push(lane + ': missing unit identity');
+    for (const row of rows) if (row.id != null) identities.add(String(row.id), { row, lane, source });
   }
-  return { byId, faults };
+  const disputes = identities.report();
+  for (const entry of disputes) faults.push('duplicate unit identity');
+  return { byId: identities.byId, faults, disputes };
 }
 
 /** The ledger parsed once per (mtime, size); `{entries}` or throws. */
@@ -127,6 +129,8 @@ export async function loadUnitRecord(id, { unitsDir, stamps, landFile, ledger, n
   const stamp = await leg(sources, 'stamps', async () => {
     const e = await stamps(); if (!e.value) throw new Error(e.error ?? 'stamps unavailable');
     if (e.value.faults.length) sources.stamps = `partial (${e.value.faults.join('; ').slice(0, 200)})`;
+    const conflict = e.value.disputes?.find(entry => entry.id === id);
+    if (conflict) sources.stamps = 'Disputed unit identity in ' + conflict.occurrences.map(r=>r.lane).join(', ');
     return e.value.byId.get(id) ?? null;
   }, null);
   const landRows = await leg(sources, 'land outcomes', async () => parseLandTsv(await readFile(landFile, 'utf8')).filter((r) => r.unit === id), []);

@@ -42,8 +42,9 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
   const live = useExecution(data.workspace);
   const [state, run, clear] = useCommand();
   const { reading } = live;
-  const links = executionLinks(data, handoffs, reading?.entries);
+  const links = executionLinks(data, handoffs, reading?.entries, reading?.disputes);
   const units = links.byFeature.get(row.id) ?? new Set();
+  const disputed = links.conflicts.get(row.id) ?? [];
   const attempts = observations.rows;
   const entries = (reading?.entries ?? []).filter((e) => units.has(e.id));
   const receipts = (reading?.receipts ?? []).filter((r) => r.feature === row.id);
@@ -104,6 +105,16 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
       {receipts.map((receipt) => (
         <Receipt key={receipt.request} {...{ receipt, attempts }} />
       ))}
+      {disputed.map((d) => (
+        <div key={d.id} className="rr-warn">
+          <b>{d.id} held for duplicate queue rows</b>
+          {d.occurrences.map((r, i) => (
+            <p key={i}>
+              {r.lane} · {r.state} · {r.source}
+            </p>
+          ))}
+        </div>
+      ))}
       {hold && <p className="rr-warn">{hold}</p>}
       {state.error && <p role="alert">{state.error} Check receipts before preparing another start.</p>}
       {state.words ? (
@@ -133,7 +144,7 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
         </>
       ) : (
         <>
-          {!entries.length && !live.loading && (
+          {!entries.length && !disputed.length && !live.loading && (
             <p>
               {units.size
                 ? 'No eligible filed launch was found.'

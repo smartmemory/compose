@@ -1,10 +1,10 @@
 {
   "code": "COMP-ROOM-ACCEPTANCE",
-  "description": "Check each release in order, then close all 118 flows and handoff recovery. [Wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence) · 1A Understand the plan → 1B Understand the current state → 2 Monitor → 3 Control → 4 Plan.",
-  "status": "PLANNED",
+  "description": "Check each release in order, then close all 118 flows and handoff recovery. [Wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence) · 1A Understand the plan → 1B Understand the current state → 2 Monitor → 3 Control → 4 Plan. [Production readiness](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md)",
+  "status": "PARTIAL",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-19",
+  "updated": "2026-12-20",
   "position": 17,
   "tags": [
     "cockpit",

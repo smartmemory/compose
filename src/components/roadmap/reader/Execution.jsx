@@ -6,6 +6,7 @@ import { parallelAddress } from './navigation.js';
 import { wavePlan, learnFrom } from './waves.js';
 import { useExecution } from './useExecution.js';
 import { Attempts } from './Activity.jsx';
+import { QueueConflicts } from './QueueConflicts.jsx';
 import './execution.css';
 
 const minutes = (ms) => Math.max(1, Math.round(ms / 60000)) + ' min';
@@ -91,9 +92,7 @@ export function Execution(ctx) {
         <small>
           {live.capacity} {live.free != null && width > live.free && 'The proposed limit exceeds current free slots.'}
         </small>
-        {!!live.reading?.disputed && (
-          <small className="rr-warn">{live.reading.disputed} duplicate unit IDs excluded from launch choices.</small>
-        )}
+        <QueueConflicts reading={live.reading} />
         <p>
           Preview only. Waves prioritize critical paths and separate shared lanes, repositories and work units.
           Undeclared conflicts and seat availability still need confirmation.
