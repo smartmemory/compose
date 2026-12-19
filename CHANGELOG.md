@@ -2,18 +2,6 @@
 
 ## [Unreleased]
 
-- **COMP-ROADMAP-COMPOSE**. Include local roadmaps for planning without opening their editors or initializing their boards. A planning-only source stays out of owner readiness.
-
-- Review a held Dependencies reading in Portfolio. Check which steps match the owning roadmaps, why others are held and which can enter a private planning shortlist.
-
-- Open a private Portfolio selection in its owning workspace for readiness, planning and parallel paths. Recheck ownership and source revisions before showing waves. Keep cross-workspace prerequisites in Portfolio.
-
-- Compare independent roadmaps directly from Portfolio. Search across open projects and inspect work together without changing ownership. Keep valid parent snapshots usable when an integration item was archived.
-
-- Resolve archived prerequisites in the owning roadmap even when only a parent requested them. Keep reopened items on hold and exclude historical evidence from workload counts.
-
-- Compare work from multiple roadmaps in one private shortlist. Inspect critical paths, resource conflicts and one shared fleet reading. Review changes to the source roadmaps before reusing a selection.
-
 - Apply the same occupied-lane check to the wave summary and cards. Keep unmatched job evidence visible even when Cadence identifies no accounts.
 
 - Show the first wave’s work holds and resource conflicts alongside timed Cadence job evidence in Roadmap. Separate inactive registrations and jobs still awaiting verification.
@@ -135,6 +123,20 @@
 - Resequenced the [Compose roadmap](ROADMAP.md#comp-room-compose-room-redesigns--planned) and [118-task wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence). The read-only SmartMemory roadmap experiment precedes Portfolio and Current activity, then Monitor, Control and Plan.
 
 - Added [roadmap history](docs/features/COMP-ROOM-ROADMAP/plan.md#roadmap-history) as flow 118 and mapped its evidence requirements in the [wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md).
+
+### COMP-ROADMAP-COMPOSE · Plan across roadmaps
+
+- Include local roadmaps for planning without opening their editors or initializing their boards. A planning-only source stays out of owner readiness.
+
+- Review a held Dependencies reading in Portfolio. Check which steps match the owning roadmaps, why others are held and which can enter a private planning shortlist.
+
+- Open a private Portfolio selection in its owning workspace for readiness, planning and parallel paths. Recheck ownership and source revisions before showing waves. Keep cross-workspace prerequisites in Portfolio.
+
+- Compare independent roadmaps directly from Portfolio. Search across open projects and inspect work together without changing ownership. Keep valid parent snapshots usable when an integration item was archived.
+
+- Resolve archived prerequisites in the owning roadmap even when only a parent requested them. Keep reopened items on hold and exclude historical evidence from workload counts.
+
+- Compare work from multiple roadmaps in one private shortlist. Inspect critical paths, resource conflicts and one shared fleet reading. Review changes to the source roadmaps before reusing a selection.
 
 ### Compose work coordination
 

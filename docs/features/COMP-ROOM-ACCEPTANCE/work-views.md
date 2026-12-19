@@ -149,3 +149,9 @@ The [route test](../../../test/initiative-portfolio.test.js) changes an estimate
 ## Local planning sources
 
 On December 20, the SmartMemory check used Compose as a local planning source. All 40 initiative records matched at 1390 and 390 pixels. The shortlist covered the same 18 items, with readiness available for one in SmartMemory and a planning-only explanation for the 17 in Compose. The browser issued no write request. A separate rehearsal of normal board initialization on a copy added 94 features and 51 connections and updated 14 features. The [runtime check](../../../test/roadmap-sources.test.js) verifies that planning needs no board initialization.
+
+### Local application check
+
+The running local SmartMemory server at `24de4654` started with Compose as its single additional planning source. Use Roadmap → Portfolio → Compare roadmaps or open `?view=roadmap-map&rm=SmartMemory&rm_tab=portfolio&rm_peers=compose`. The source list is a server startup option. A server started without it requires opening workspaces separately.
+
+Chrome read 2,144 SmartMemory and 488 Compose records, followed a Compose drill-down, and returned to SmartMemory with Back. The combined panel fit 1390 and 390 pixel windows. From Dependencies, the held reading matched 16 steps locally and all 40 with Compose included. Owner readiness opened only for the active SmartMemory workspace. Back to Portfolio restored both sources, and Back to Dependencies restored the original revision. No browser API writes or page errors occurred. This check covers local behavior only. Installation, live admission and an approved attempt remain open.
