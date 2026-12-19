@@ -116,7 +116,7 @@ Each ID appears once under its finish wave. The source column points to the orig
 | 039 | Find a record in the whole roadmap | live | L | `src/components/roadmap/RoadmapMapView.jsx:231` | MAP1, MAP2, MI1, MI2, MI3, PF | [Check counts and task navigation](reader-continuity.md#find-a-record) and retain unresolved records. |
 | 045 | Scan and compare records | live | M | `src/components/vision/TreeView.jsx:149` | IT1, IT2, VST | [Keep selection and filters](reader-continuity.md#scan-and-compare) across List and Graph. Stack details on phones. |
 | 041 | Follow feature evidence | live | L | `src/components/roadmap/RoadmapMapView.jsx:231` | MI1, MI2, MI3, ED, WD1, WD2, CP, RS, WX | Identify the feature revision behind work, initiative and docs. |
-| 050 | Read feature documents in context | live | M | `src/components/vision/ContextFilesTab.jsx:39` | FI, WD1, WD2, WX | Resolve the exact path and revision or fall back to the file. |
+| 050 | Read feature documents in context | live | M | `src/components/vision/ContextFilesTab.jsx:39` | FI, WD1, WD2, WX | [Read the selected version](feature-documents.md#files-in-context) independently of Wiki availability. |
 | 042 | Read dependency topology | live | L | `src/components/vision/GraphView.jsx:599` | IT1, GL1, IP, VST | Preserve groups, filters, zoom, legend and accessible rows. |
 | 013 | Read the path as rows | live | S | `src/overview/Paths.jsx:41` | EF1, EF2, OBS | Render rows from the same scoped dependency graph, preserving edge order and selection. No live effort read is required. |
 | 005 | Find the limiting chain | live | L | `src/overview/InitiativeChains.jsx:127` | IP, PF | Show recorded prerequisites, ties and joins. Use remaining steps when durations are missing. Scenario inputs wait for wave 4. |
@@ -435,7 +435,7 @@ Owner means the proposed system responsible for the guarantee. Compose owns host
 | WD1 | GET wiki/note | Compose | changed | M | 041, 050, 052, 063, 086, 087, 088, 089 | Resolve path, source revision, moved anchors and supersession without leaking restricted text. | `server/wiki-routes.js:265` |
 | WD2 | POST wiki/query/doc_by_path | Compose | changed | M | 041, 050, 063, 086, 087, 088, 089 | Resolve path, source revision, moved anchors and supersession without leaking restricted text. | `server/wiki-routes.js:280` |
 | WX | Wiki index identity and visibility record | SmartMemory | changed | M | 041, 050, 052, 063, 082, 083, 084, 085, 086, 087, 088, 089 | Supply index cut, last successful sync, scope, access and partial coverage to the Compose proxy. | `S:design/compose-ux/SPECIFICATIONS.md:170` |
-| FI | GET files and file | Compose | existing | S | 050, 100, 117 | Use scoped file reader. Re-resolve when the requested path is no longer valid. | `server/file-watcher.js:162,127` |
+| FI | GET files and file | Compose | changed | S | 050, 100, 117 | [List by configured feature folder](feature-documents.md#file-service) and verify the selected version before reading. | `server/file-watcher.js:165,128` |
 | JR | GET journal and changelog | Compose | existing | S | 090 | Keep source kind, feature and date on each entry. | `server/journal-routes.js:58,70` |
 | JW | POST journal | Compose | changed | S | 090 | Return durable note identity for confirmation after a lost reply. | `server/journal-routes.js:83` |
 | MY1 | GET maya/status | SmartMemory | changed | M | 104 | Distinguish absent integration from offline, missing binding and ready. | `server/maya-routes.js:353` |

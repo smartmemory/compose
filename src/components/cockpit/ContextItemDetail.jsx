@@ -210,7 +210,7 @@ export default function ContextItemDetail({ itemId, onSelect, onClose, onOpenFil
           <ContextErrorLog featureCode={featureCode} errors={agentErrors} items={items} />
         )}
         {effectiveTab === 'files' && (
-          <ContextFilesTab featureCode={featureCode} onOpenFile={onOpenFile} />
+          <ContextFilesTab key={JSON.stringify([workspaceId, featureCode])} featureCode={featureCode} onOpenFile={onOpenFile} />
         )}
         {effectiveTab === 'recall' && (
           <RecallTab featureCode={featureCode} workspaceId={workspaceId} />

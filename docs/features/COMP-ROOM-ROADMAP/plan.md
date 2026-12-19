@@ -60,6 +60,11 @@ A combined Portfolio searches the parent and each included workspace once. Open 
 
 See the [read checks](../COMP-ROOM-ACCEPTANCE/readiness.md#roadmap-search) for flow 039. [Catalog route tests](../../../test/roadmap-map-workspaces.test.js) (new) cover standalone feature folders and qualified projects alongside the enrolled workspace. [Group display checks](../../../test/ui/roadmap-map-progress.test.jsx) (new) distinguish completion counts from recorded status. Multi-workspace membership still requires its own review before activation.
 
+## Feature documents
+
+- [x] Follow a feature to its plan and unit. Restore the feature on Back. Verify [the tracker Files tab and direct read](../COMP-ROOM-ACCEPTANCE/feature-documents.md) at phone and desktop widths with the [HTTP contract](../../../test/feature-documents.test.js) (new). Keep Wiki and file reads independent.
+- [ ] Verify live Wiki matches and access changes against the same workspace and index revision.
+
 ## Planning factors and scenarios
 
 The [PF contract](../COMP-ROOM-ACCEPTANCE/wave-audit.md#backend-inventory) uses the [feature schema](../../../contracts/feature-json.schema.json) (existing). Keep independent work in its owning project. Review a draft at one revision, then use the existing command and receipt. See [work views](../COMP-ROOM-ACCEPTANCE/work-views.md#planning-factors) and the [release checklist](../COMP-ROOM-ACCEPTANCE/readiness.md).

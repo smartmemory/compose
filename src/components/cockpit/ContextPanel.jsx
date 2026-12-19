@@ -48,7 +48,7 @@ export default function ContextPanel({
 
   return (
     <div
-      className="flex shrink-0 h-full"
+      className="flex shrink-0 min-w-0 max-w-full h-full"
       style={{ borderLeft: '1px solid hsl(var(--border))' }}
       data-context-panel-open={isOpen}
     >
@@ -63,7 +63,7 @@ export default function ContextPanel({
       {/* Toggle tab */}
       <button
         className={[
-          'w-4 h-full flex items-center justify-center',
+          'w-4 max-sm:w-8 shrink-0 h-full flex items-center justify-center',
           'text-[10px] text-muted-foreground hover:text-foreground',
           'transition-colors select-none',
         ].join(' ')}
@@ -79,7 +79,7 @@ export default function ContextPanel({
       {/* Panel body */}
       {isOpen && (
         <div
-          className="flex flex-col h-full overflow-hidden"
+          className="flex flex-col h-full min-w-0 overflow-hidden"
           style={{ width: `${widthPx}px` }}
         >
           {React.Children.toArray(children).length > 0 ? (

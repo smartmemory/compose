@@ -1,14 +1,6 @@
-/**
- * ContextFilesTab — file list from the feature's docs folder.
- *
- * Fetches from /api/files, filters to docs/features/{featureCode}/.
- *
- * Props:
- *   featureCode {string}  feature code to determine folder path
- *   onOpenFile  {fn}      called with file path when a file is clicked
- */
-import React, { useState, useEffect, useMemo } from 'react';
-import { FileText, Folder } from 'lucide-react';
+// Files for the selected feature, with an independent reader when Wiki is unavailable.
+import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
+import { FileText } from 'lucide-react';
 import { wsFetch } from '../../lib/wsFetch.js';
 
 /**
@@ -20,104 +12,127 @@ export function primaryDocPath(item) {
   return files.find((f) => f.split('/').pop() === 'design.md') ?? files[0] ?? null;
 }
 
-function formatBytes(bytes) {
-  if (!bytes) return '—';
-  if (bytes < 1024) return `${bytes}B`;
-  if (bytes < 1048576) return `${(bytes / 1024).toFixed(1)}KB`;
-  return `${(bytes / 1048576).toFixed(1)}MB`;
+function useFiles(url) {
+  const [result, set] = useState(null);
+  useEffect(() => {
+    if (!url) return;
+    const controller = new AbortController();
+    wsFetch(url, { signal: controller.signal }).then(async (response) => {
+      if (!response.ok) throw new Error(String(response.status));
+      const data = await response.json();
+      if (!controller.signal.aborted) set({ url, data });
+    }).catch((error) => {
+      if (!controller.signal.aborted) set({ url, error: error.message || 'unavailable' });
+    });
+    return () => controller.abort();
+  }, [url]);
+  return result?.url === url ? result : null;
 }
 
-function relativeTime(ts) {
-  if (!ts) return '';
-  const diff = Date.now() - new Date(ts).getTime();
-  if (diff < 60000) return 'just now';
-  if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
-  if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`;
-  return `${Math.floor(diff / 86400000)}d ago`;
+function FileLabel({ file }) {
+  const date = file.modified && new Date(file.modified);
+  return (
+    <span className="[overflow-wrap:anywhere]">
+      <span>{file.name}</span>
+      <small className="block text-muted-foreground">
+        {Number.isFinite(file.size) && (file.size < 1024 ? file.size + ' B' : (file.size / 1024).toFixed(1) + ' KB')}
+        {date && Number.isFinite(date.getTime()) && <time className="block" dateTime={date.toISOString()}
+          title={date.toLocaleString()}>{date.toLocaleDateString()}</time>}
+      </small>
+    </span>
+  );
+}
+
+function Document({ feature, file, close, refresh }) {
+  const dialog = useRef(null);
+  const { path, revision } = file;
+  const result = useFiles('/api/file?' + new URLSearchParams({ feature, path, revision }));
+  const data = result?.data;
+  useLayoutEffect(() => {
+    const el = dialog.current;
+    const source = document.activeElement;
+    el.showModal();
+    return () => { el.close(); source?.focus(); };
+  }, []);
+  return (
+    <dialog ref={dialog} onCancel={close} aria-label={path}
+      className="m-auto w-[min(52rem,94vw)] max-h-[88dvh] rounded-lg bg-background text-foreground border border-border backdrop:bg-black/50">
+      <div className="sticky top-0 bg-background p-3 flex items-center justify-between gap-3 border-b border-border">
+        <strong className="text-sm break-all">{path}</strong>
+        <button type="button" className="p-2 text-sky-500" onClick={close}>Close</button>
+      </div>
+      <div className="p-4">
+        {!result ? <p role="status">Reading document…</p>
+          : data?.feature === feature && data.path === path && data.revision === revision && typeof data.content === 'string'
+            ? <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm">{data.content}</pre>
+            : <div role="alert">
+                {result.error === '413' ? 'This document exceeds the 1 MB preview limit.'
+                  : result.error === '409' ? 'Document changed. Refresh files before opening it again.'
+                    : 'This version is unavailable.'}
+                <button type="button" className="p-2 underline" onClick={refresh}>Refresh files</button>
+              </div>}
+      </div>
+    </dialog>
+  );
+}
+
+// An older server can still return its unscoped docs list. Only accept exact folder matches.
+function selection(data, feature) {
+  if (!data || (data.feature !== undefined && data.feature !== feature)) return null;
+  const files = Array.isArray(data) ? data : data.files;
+  if (!Array.isArray(files)) return null;
+  const prefix = data.feature ? data.prefix : 'docs/features/' + feature + '/';
+  if (typeof prefix !== 'string' || !prefix || !prefix.endsWith('/')) return null;
+  return files.flatMap((item) => {
+    const path = typeof item === 'string' ? item : item?.path ?? item?.name;
+    if (typeof path !== 'string' || !path.startsWith(prefix)) return [];
+    return [{ path, name: path.slice(prefix.length), revision: item.revision, size: item.size, modified: item.modified ?? item.mtime }];
+  });
 }
 
 export default function ContextFilesTab({ featureCode, onOpenFile }) {
-  const [allFiles, setAllFiles] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-
-    wsFetch('/api/files', { signal: controller.signal })
-      .then(r => r.json())
-      .then(data => {
-        if (controller.signal.aborted) return;
-        setAllFiles(Array.isArray(data) ? data : data.files || []);
-        setLoading(false);
-      })
-      .catch(err => {
-        if (controller.signal.aborted) return;
-        setAllFiles([]);
-        setLoading(false);
-      });
-
-    return () => controller.abort();
-  }, [featureCode]);
-
-  const prefix = `docs/features/${featureCode}/`;
-
-  const filtered = useMemo(() => {
-    return allFiles.filter(f => {
-      const path = typeof f === 'string' ? f : f.path || f.name || '';
-      return path.startsWith(prefix);
-    });
-  }, [allFiles, prefix]);
-
-  if (loading) {
-    return (
-      <div className="p-3 text-[11px] text-muted-foreground italic">
-        Loading files...
-      </div>
-    );
-  }
-
-  if (filtered.length === 0) {
-    return (
-      <div className="p-3 flex flex-col items-center gap-2 text-muted-foreground">
-        <Folder style={{ width: 20, height: 20, opacity: 0.5 }} />
-        <span className="text-[11px] italic">No files in feature folder.</span>
-      </div>
-    );
-  }
-
+  const [load, reload] = useState(0);
+  const [selected, open] = useState(null);
+  const [query, search] = useState('');
+  const [limit, show] = useState(40);
+  const result = useFiles(featureCode && '/api/files?' + new URLSearchParams({ feature: featureCode, load }));
+  const refresh = () => { open(null); reload((n) => n + 1); };
+  if (!featureCode) return <p className="p-3">No feature is linked to this item.</p>;
+  if (!result) return <p role="status" className="p-3">Loading files…</p>;
+  const files = selection(result.data, featureCode);
+  if (!files) return (
+    <div role="alert" className="p-3">
+      {result.error === '404' ? 'Feature folder unavailable.' : 'Could not load feature documents.'}
+      <button type="button" className="p-2 underline" onClick={refresh}>Retry</button>
+    </div>
+  );
+  const hits = files.filter((f) => f.name.toLowerCase().includes(query.trim().toLowerCase()));
   return (
-    <div className="p-2 space-y-0.5">
-      <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground px-1 mb-1">
-        Files ({filtered.length})
-      </p>
-      {filtered.map((f, i) => {
-        const path = typeof f === 'string' ? f : f.path || f.name || '';
-        const name = path.split('/').pop();
-        const size = typeof f === 'object' ? f.size : null;
-        const modified = typeof f === 'object' ? f.modified || f.mtime : null;
-
-        return (
-          <button
-            key={i}
-            onClick={() => onOpenFile?.(path)}
-            className="flex items-center gap-2 w-full px-2 py-1.5 text-left rounded hover:bg-accent/10 transition-colors"
-          >
-            <FileText className="h-3 w-3 shrink-0 text-accent" />
-            <span className="text-xs text-foreground truncate flex-1">{name}</span>
-            {size != null && (
-              <span className="text-[9px] text-muted-foreground tabular-nums shrink-0">
-                {formatBytes(size)}
-              </span>
-            )}
-            {modified && (
-              <span className="text-[9px] text-muted-foreground shrink-0">
-                {relativeTime(modified)}
-              </span>
-            )}
+    <div className="p-2 space-y-1 text-xs">
+      <div className="flex items-center justify-between gap-2">
+        <strong>Files ({files.length})</strong>
+        <button className="p-2 underline" type="button" onClick={refresh}>Refresh</button>
+      </div>
+      {files.length > 10 && <input type="search" aria-label="Filter feature files" placeholder="Find a file"
+        className="w-full p-2 bg-background border border-border rounded" value={query}
+        onChange={(e) => { search(e.target.value); show(40); }} />}
+      {!hits.length && <p role="status">{files.length ? 'No matching files.' : 'No Markdown files in this folder.'}</p>}
+      {hits.slice(0, limit).map((file) => (
+        <div key={file.path} className="flex items-center gap-1 border-t border-border">
+          <button type="button" className="flex flex-1 min-w-0 gap-2 items-center text-left p-2 hover:bg-accent/10"
+            title={file.path} aria-label={file.name} onClick={() => result.data.external || !onOpenFile ? open(file) : onOpenFile(file.path)}>
+            <FileText className="w-4 h-4 shrink-0" />
+            <FileLabel file={file} />
           </button>
-        );
-      })}
+          {file.revision && !result.data.external && onOpenFile &&
+            <button type="button" className="shrink-0 p-2 underline" aria-label={'Read here ' + file.name}
+              onClick={() => open(file)}>Read here</button>}
+        </div>
+      ))}
+      {hits.length > limit && <button type="button" className="p-2 underline" onClick={() => show(limit + 40)}>
+        More files ({hits.length - limit} left)
+      </button>}
+      {selected && <Document feature={featureCode} file={selected} close={() => open(null)} refresh={refresh} />}
     </div>
   );
 }

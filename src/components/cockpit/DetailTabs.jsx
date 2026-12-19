@@ -26,9 +26,9 @@ const ICONS = {
 export default function DetailTabs({ activeTab = 'overview', onTabChange, errorCount = 0, tabs = DETAIL_TABS }) {
   return (
     <div
-      className="flex items-center gap-0 shrink-0"
+      className="flex flex-wrap items-center gap-0 shrink-0"
       style={{
-        height: '28px',
+        minHeight: '28px',
         borderBottom: '1px solid hsl(var(--border))',
         background: 'hsl(var(--muted) / 0.3)',
       }}
@@ -45,7 +45,7 @@ export default function DetailTabs({ activeTab = 'overview', onTabChange, errorC
             role="tab"
             aria-selected={isActive}
             className={[
-              'flex items-center gap-1 px-2 h-full text-[10px] uppercase tracking-wider font-medium transition-colors',
+              'flex items-center gap-1 px-2 min-h-7 max-sm:min-h-9 text-[10px] uppercase tracking-wider font-medium transition-colors',
               'border-b-2 -mb-px',
               'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring',
               isActive

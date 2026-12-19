@@ -337,12 +337,13 @@ export default function TreeView({ items, connections, selectedItemId, onSelect,
   return (
     <div data-visual="panel" className="flex-1 flex flex-col min-h-0">
       {/* Toolbar */}
-      <div className="flex items-center gap-2 px-3 py-2 border-b border-border">
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-border">
         <ExpandVisual name="Tree" />
         {/* Search */}
-        <div className="relative flex-1 max-w-[180px]">
+        <div className="relative flex-1 min-w-[128px] max-w-[180px]">
           <Search className="absolute left-2 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground" />
           <Input
+            aria-label="Search tracker items"
             placeholder="Search items..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
@@ -350,6 +351,7 @@ export default function TreeView({ items, connections, selectedItemId, onSelect,
           />
           {searchQuery && (
             <button
+              aria-label="Clear tracker search"
               onClick={() => setSearchQuery('')}
               className="absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground hover:text-foreground"
             >

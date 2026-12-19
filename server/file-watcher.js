@@ -4,6 +4,7 @@
  * Also serves file content via REST for initial loads.
  */
 
+import { featureDocuments } from './feature-documents.js';
 import { WebSocketServer } from 'ws';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -125,6 +126,8 @@ export class FileWatcherServer {
   attach(httpServer, app, { watch = true } = {}) {
     // REST endpoint: GET /api/file?path=docs/brainstorm.md
     app.get('/api/file', (req, res) => {
+      if (req.query.feature !== undefined)
+        return featureDocuments(res, this.projectRoot, loadProjectConfig(), req.query, true);
       const filePath = req.query.path;
       if (!filePath) return res.status(400).json({ error: 'path required' });
 
@@ -159,8 +162,10 @@ export class FileWatcherServer {
     });
 
     // REST endpoint: GET /api/files — list markdown files in docs/
-    app.get('/api/files', (_req, res) => {
+    app.get('/api/files', (req, res) => {
       const config = loadProjectConfig();
+      if (req.query.feature !== undefined)
+        return featureDocuments(res, this.projectRoot, config, req.query, false);
       const docsPrefix = config.paths?.docs || 'docs';
       // COMP-PATHS-EXTERNAL: list the RESOLVED docs dir (may be relocated).
       const docsDir = resolveDocsPathFromConfig(this.projectRoot, config);
