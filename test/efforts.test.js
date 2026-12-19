@@ -579,3 +579,32 @@ test('a release whose id appears in a waves list is unaffected', () => {
   const rel = buildEfforts({ ...src, warn: () => {} }).efforts.find((e) => e.id === 'REL-X-1');
   assert.equal(rel.area, 'unassigned');
 });
+
+test('window samples survive the efforts schema independently from the summary time', async () => {
+  const s = sandbox();
+  try {
+    const { seatRows } = await import('../server/usage-routes.js');
+    const generated_at = 1793438788;
+    const seats = seatRows({
+      generated_at,
+      accounts: [
+        { id: 'a', status: 'ok', windows: {
+          '5h': { source_age_s: 1201, used_pct: 70, old: true, status: 'stale' },
+          '7d': { source_age_s: -2, used_pct: 0, idle: true },
+        } },
+        { id: 'b', windows: { '5h': 'down', '7d': { resets_at: 1e20, source_age_s: null } } },
+      ],
+    });
+    const { doc } = await model(s.paths, { loadSeats: async () => ({ seats }) });
+    assert.ok(validate(doc), JSON.stringify(validate.errors));
+    const [a, b] = doc.seats.bars;
+    assert.equal(a.fiveH.observedAt, new Date((generated_at - 1201) * 1000).toISOString());
+    assert.equal(a.fiveH.old, true);
+    assert.equal(a.fiveH.issue, 'stale');
+    assert.equal(a.sevenD.observedAt, new Date(generated_at * 1000).toISOString());
+    assert.equal(a.sevenD.idle, true);
+    assert.equal(b.fiveH.left, null);
+    assert.equal(b.sevenD.resetsAt, null);
+    assert.equal(b.sevenD.observedAt, null);
+  } finally { s.done(); }
+});

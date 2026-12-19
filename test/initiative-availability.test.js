@@ -185,3 +185,31 @@ test('steps outside the target, and running work outside the initiative, are kep
   assert.deepEqual(lanes.flatMap((l) => l.steps.map((s) => s.code)), ['X-1', 'X-2']);
   assert.deepEqual(other.map((s) => s.code), ['X-3', 'Y-1']);
 });
+
+test('a recent summary cannot revive a stale or expired quota reading, even for a mapped slot', async () => {
+  const { seatRows } = await import('../server/usage-routes.js');
+  const { seatOf } = await import('../lib/efforts-sources.js');
+  const current = { used_pct: 20, status: 'ok', source_age_s: 12, resets_at: NOW / 1000 + 3600 };
+  for (const [over,expected] of [
+    [{},'free'], [{used_pct:-1},'none'], [{used_pct:101},'none'], [{source_age_s:1e19},'none'], [{old:true},'none'], [{status:'expired'},'none'], [{source_age_s:null},'none'],
+    [{source_age_s:601},'none'], [{source_age_s:-120},'none'], [{resets_at:NOW/1000},'none']
+  ]) {
+    const [account] = seatRows({generated_at:NOW/1000,accounts:[{
+      id:'s1',status:'ok',windows:{'5h':{...current,...over},'7d':current}
+    }]});
+    assert.equal(account.seven_d.observed_at,at(0.2));
+    assert.equal(capacityFor(2,room({seats:[seatOf(account),seat('s2')]}),NOW).state,expected);
+  }
+});
+
+test('future snapshots, conflicting slot assignments and duplicate seat ids cannot establish usable capacity',()=>{
+  const base=room()
+  for(const over of [
+    {times:{...base.times,seats:{at:at(-10)}}},
+    {slots:[...base.slots,{id:'k1',seat:'s1',free:false}]},
+    {slots:[...base.slots,{id:'k1',seat:'s2',free:true}]},
+    {seats:[...base.seats,seat('s1',0)]},
+    {max:3,slots:[...base.slots,{id:'extra',seat:'s3',free:true}]},
+    {max:0}, {active:-1},
+  ])assert.notEqual(capacityFor(2,room(over),NOW).state,'free')
+});

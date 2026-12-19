@@ -615,6 +615,10 @@
                     ],
                     "description": "percent remaining, null = this window has no reading"
                   },
+                  "observedAt": { "type": ["string", "null"] },
+                  "old": { "type": "boolean" },
+                  "idle": { "type": "boolean" },
+                  "issue": { "type": "string" },
                   "resetsAt": {
                     "type": [
                       "string",
@@ -638,6 +642,10 @@
                     ],
                     "description": "percent remaining, null = this window has no reading"
                   },
+                  "observedAt": { "type": ["string", "null"] },
+                  "old": { "type": "boolean" },
+                  "idle": { "type": "boolean" },
+                  "issue": { "type": "string" },
                   "resetsAt": {
                     "type": [
                       "string",

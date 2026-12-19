@@ -41,14 +41,27 @@ export const SEATS_TIMEOUT_MS = 30_000;
 const EMAIL_RE = /\s*\(?[^\s()@]+@[^\s()]+\)?/g;
 
 const pct = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-const iso = (sec) => (typeof sec === 'number' && Number.isFinite(sec) ? new Date(sec * 1000).toISOString() : null);
+const iso = (sec) => (pct(sec) !== null && Math.abs(sec) <= 8.64e12 ? new Date(sec * 1000).toISOString() : null);
 
 /** Pure: usage_watch `status --json` -> one row per account, quota windows only (no per-seat $ exists). */
 export function seatRows(doc) {
   if (!doc || !Array.isArray(doc.accounts)) throw new Error('usage_watch printed no accounts list');
   return doc.accounts.filter((a) => a && typeof a.id === 'string').map((a) => {
-    const w = (k) => ({ used_pct: pct(a.windows?.[k]?.used_pct), resets_at: iso(a.windows?.[k]?.resets_at) });
-    const st = a.windows?.['7d']?.status;
+    const w = (key) => {
+      const raw = a.windows?.[key];
+      const q = raw && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+      const row = { used_pct: pct(q.used_pct), resets_at: iso(q.resets_at) };
+      if (typeof q.status === 'string') row.status = q.status;
+      if ('source_age_s' in q || q.old === true) {
+        const time = typeof doc.generated_at === 'number' ? doc.generated_at : Date.parse(doc.generated_at) / 1000;
+        // Collection can outlast a concurrent poll. Never advance the reading past collection time.
+        const age = pct(q.source_age_s);
+        row.observed_at = age !== null && age >= -30 ? iso(time - Math.max(0, age)) : null;
+        row.old = q.old === true;
+      }
+      if (q.idle === true) row.idle = true;
+      return row;
+    };
     const f = a.fable && typeof a.fable === 'object' ? a.fable : null;
     const cd = a.codex_daily && typeof a.codex_daily === 'object' ? a.codex_daily : null;
     const si = a.seat_idle && typeof a.seat_idle === 'object' ? a.seat_idle : null;
@@ -58,7 +71,7 @@ export function seatRows(doc) {
       vendor: typeof a.vendor === 'string' ? a.vendor : null,
       status: typeof a.status === 'string' ? a.status : null,
       five_h: w('5h'),
-      seven_d: typeof st === 'string' ? { ...w('7d'), status: st } : w('7d'),
+      seven_d: w('7d'),
       today_pts: pct(a.today_pts),
       // COMP-COCKPIT-COST-METER-1: the blocks the cost meter needs, each present only when usage_watch printed it.
       ...(typeof a.retired === 'boolean' ? { retired: a.retired } : {}),

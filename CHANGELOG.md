@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Show separate seat allowances and observation times in Roadmap and Capacity. Planning checks the selected wave width and excludes expired or contradictory readings from confirmed capacity (COMP-ROOM-ACCEPTANCE).
+
 - Added read-only combined roadmaps in Portfolio (COMP-ROADMAP-META, COMP-ROADMAP-COMPOSE). Registered workspaces retain their own records. Shared children count once and missing sources stay visible. The CLI and feature mirror report unreadable records. Earlier completion receipts remain visible even without a roadmap status. A moved feature appears once in generated roadmaps even when an older phase still names it.
 - Restored 57 local roadmap rows to the feature registry, preserving their original placement and status. Documented historical scopes for COMP-SUBAPP-HOST-1, COMP-SUBAPP-STRAT-AUTHOR-1, COMP-SUBAPP-VERB-ROOMS-1, FORGE-ONTOLOGY-READY-1 and COMP-UI-AUDIT-FIXES-1. No historical completion was inferred.
 

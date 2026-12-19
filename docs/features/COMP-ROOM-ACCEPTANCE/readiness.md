@@ -29,7 +29,7 @@ Run `node scripts/compose-readiness.mjs` from Compose. It checks the original ID
 
 - Independent review of the change from `98251a53` exposed a shadowed queue, different eligibility and replay rules in the two launch routes, and missing feature explanations. Recheck the queue, execution, unit record and launch scope tests together. The isolated workspace check used the installed Stratum reader, changed the linked feature and brief separately, and confirmed the original Launch route respected a pending Roadmap Control claim. No paid job was started. A live start and attempt attribution remain open.
 - Restored the SmartMemory backup into a disposable clone. Compared 2,144 features, 616 tasks and 70 references with the original. Repeating restore wrote zero files. Verify launch claims separately before relying on a recovery to resume dispatch.
-- Preserve the [nested roadmap contract](../COMP-ROADMAP-COMPOSE/feature.json). Check standalone child access, parent integration items, explicit links, rollups, unavailable children and authority boundaries before counting portfolio coverage.
+- At `58299cee` the temporary parent combined the three integration records with 488 Compose, 149 Stratum, 93 Cadence and 20 Choir rows. Wiki remained unavailable. Membership and seven unresolved parent classifications still require reconciliation in the real workspace. Preserve the [nested roadmap contract](../COMP-ROADMAP-COMPOSE/feature.json). Check standalone child access, parent integration items, explicit links, rollups, unavailable children and authority boundaries before counting portfolio coverage.
 
 ## User journeys
 
@@ -233,7 +233,7 @@ Run `node scripts/compose-readiness.mjs` from Compose. It checks the original ID
 - [ ] contract GA POST vision/gates/:id/resolve
 - [ ] contract NS notify/state read and write
 - [ ] contract DE GET decisions and decisions/ledger-line
-- [ ] contract US1 GET usage/seats
+- [x] contract US1 GET usage/seats · [evidence](work-views.md#seat-allowance-evidence)
 - [ ] contract US2 GET usage/credit
 - [ ] contract UH GET usage/hourly
 - [ ] contract UD GET usage/stats

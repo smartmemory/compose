@@ -7,10 +7,10 @@
  * 2. Capacity: one distinct free slot per step, on an active seat with quota left
  * 3. The answer: {confirmed, group, reason, capacity}
  */
-import { seatRows } from './seats.js';
+import { seatRows, QUOTA_AGE_MS } from './seats.js';
 
 /** Default by comp-paths-build-opus, not owner-set: a capacity or graph reading older than this makes no "now" claim. */
-export const CURRENT_MS = 10 * 60_000;
+export const CURRENT_MS = QUOTA_AGE_MS;
 
 // ---- 1. The group -----------------------------------------------------------------------------------------------------
 const pairKey = (a, b) => (a < b ? a + ' ' + b : b + ' ' + a);
@@ -50,17 +50,17 @@ function notCurrent(what, t, now) {
   if (!t || t.error) return what + ' unavailable' + (t?.error ? ': ' + t.error : '');
   const at = typeof t.at === 'number' ? t.at : Date.parse(t.at ?? '');
   if (!Number.isFinite(at)) return what + ' has no time';
-  return t.stale || now - at > CURRENT_MS ? what + ' is out of date' : null;
+  return t.stale || at > now || now - at > CURRENT_MS ? what + ' is out of date' : null;
 }
 
-const hasQuota = (row) => row.fiveH.left > 0 && row.sevenD.left > 0; // an unread window is null, so it is not quota
-const spent = (row) => row.fiveH.left === 0 || row.sevenD.left === 0;
+const hasQuota = (row) => [row.fiveH, row.sevenD].every(w => !w.issue && w.left > 0); // an unread window is null, so it is not quota
+const spent = (row) => [row.fiveH,row.sevenD].some(w => !w.issue && w.left === 0);
 
 /** Why the slot count cannot be used, or null. */
 function slotGapOf(data, now) {
   const gap = data?.fleetStale ? 'Slot reading is out of date' : notCurrent('Slot reading', data?.times?.slots, now);
   if (gap) return gap;
-  if (!Number.isInteger(data.active) || !Number.isInteger(data.max)) return 'Slot count unavailable';
+  if (!Number.isInteger(data.active) || !Number.isInteger(data.max) || data.active < 0 || data.max < data.active) return 'Slot count unavailable';
   return Array.isArray(data.agents) && data.agents.length === data.active ? null : 'The slot count and the job list disagree';
 }
 
@@ -78,7 +78,7 @@ const hasSeat = (slot) => Boolean(slot?.id) && typeof slot.seat === 'string' && 
  * without that match (no list, an empty list, or too few free slots known while one has no seat) the state is 'unconfirmed'.
  */
 export function capacityFor(size, data, now = Date.now()) {
-  const seats = seatRows(data?.seats)?.active ?? [];
+  const seats = seatRows(data?.seats, now)?.active ?? [];
   const seatGap = notCurrent('Seat reading', data?.times?.seats, now) ?? (seats.length ? null : 'No active seat in the reading');
   const slotGap = slotGapOf(data, now);
   const facts = [!seatGap && seats.every(spent) ? 'No seat has quota left' : null, slotGap ? null : slotShortfall(size, data)].filter(Boolean);
@@ -86,7 +86,22 @@ export function capacityFor(size, data, now = Date.now()) {
   if (seatGap || slotGap) return answer('unconfirmed', seatGap ?? slotGap);
   const slots = Array.isArray(data.slots) ? data.slots : [];
   const usable = new Set(seats.filter((s) => s.status === 'active' && hasQuota(s)).map((s) => s.title));
+  const ambiguous = new Set();
+  const names = new Set();
+  const bindings = new Map();
+  for (const seat of seats) {
+    if (names.has(seat.title)) usable.delete(seat.title);
+    names.add(seat.title);
+  }
+  for (const slot of slots) {
+    if (!hasSeat(slot)) continue;
+    const prior = bindings.get(slot.id);
+    if (prior && (prior.seat !== slot.seat || prior.free !== slot.free)) ambiguous.add(slot.id);
+    bindings.set(slot.id, slot);
+  }
+  if (ambiguous.size) return answer('unconfirmed','Conflicting slot assignments');
   const free = new Set(slots.filter((s) => hasSeat(s) && s.free === true && usable.has(s.seat)).map((s) => s.id));
+  if (!facts.length && new Set(slots.filter(s => s?.free === true).map(s => s.id)).size > data.max - data.active) return answer('unconfirmed','Free slot readings disagree');
   if (!facts.length && free.size >= size) return answer('free', free.size + ' free slots on seats with quota');
   if (!slots.length || !slots.every(hasSeat)) return answer('unconfirmed', 'The reading does not say which seat each free slot is on');
   return answer('none', facts[0] ?? 'Only ' + free.size + ' free slots on seats with quota');

@@ -3,7 +3,8 @@ import React, { useState } from 'react';
 import { GitBranch, ArrowRight, Activity, RefreshCw } from 'lucide-react';
 import { label, stamp } from './model.js';
 import { parallelAddress } from './navigation.js';
-import { wavePlan, learnFrom } from './waves.js';
+import { QuotaDetail } from './QuotaDetail.jsx';
+import { wavePlan, proposedWidth, learnFrom } from './waves.js';
 import { useExecution } from './useExecution.js';
 import { Attempts } from './Activity.jsx';
 import { QueueConflicts } from './QueueConflicts.jsx';
@@ -14,7 +15,7 @@ const scopes = { all: 'All open', active: 'Active plan', backlog: 'Backlog', pic
 
 export function Execution(ctx) {
   const { data, route, go, observations, handoffs } = ctx;
-  const live = useExecution(data.workspace);
+  const live = useExecution(data.workspace, proposedWidth(route));
   const result = wavePlan(ctx, live.reading);
   const { waves, plan, width, path } = result;
   const [page, setPage] = useState(0);
@@ -92,6 +93,7 @@ export function Execution(ctx) {
         <small>
           {live.capacity} {live.free != null && width > live.free && 'The proposed limit exceeds current free slots.'}
         </small>
+        <QuotaDetail bars={live.seats} />
         <QueueConflicts reading={live.reading} />
         <p>
           Preview only. Waves prioritize critical paths and separate shared lanes, repositories and work units.

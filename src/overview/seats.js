@@ -10,10 +10,23 @@
  */
 
 const pct = (v) => (typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 100 ? v : null);
-const windowOf = (w) => (w && typeof w === 'object' ? { left: pct(w.left), resetsAt: w.resetsAt ?? null } : { left: null, resetsAt: null });
+export const QUOTA_AGE_MS = 10 * 60_000;
+function windowOf(w, now) {
+  const window = { left: pct(w?.left), resetsAt: w?.resetsAt ?? null };
+  if (!w) return window;
+  const observed = Date.parse(w.observedAt);
+  const reset = Date.parse(w.resetsAt);
+  if (Number.isFinite(observed)) window.observedAt = w.observedAt;
+  if (w.idle) window.idle = true;
+  if (w.issue) window.issue = w.issue;
+  else if (w.old || (Number.isFinite(observed) && now - observed > QUOTA_AGE_MS)) window.issue='stale';
+  else if (Object.hasOwn(w,'observedAt') && (!Number.isFinite(observed) || observed > now)) window.issue='unknown time';
+  else if (Number.isFinite(reset) && reset <= now) window.issue='expired';
+  return window;
+}
 
 /** -> {active, retired} | null (the seat reader is down). */
-export function seatRows(bars) {
+export function seatRows(bars, now = Date.now()) {
   if (!Array.isArray(bars)) return null;
   const rows = bars.map((b, i) => {
     const id = typeof b.id === 'string' && b.id ? b.id : null;
@@ -23,8 +36,8 @@ export function seatRows(bars) {
       key: id ?? 'row-' + i + '-' + b.name,
       title: id ?? b.name,
       label: id && b.name && b.name !== id ? b.name : null,
-      fiveH: windowOf(b.fiveH),
-      sevenD: windowOf(b.sevenD),
+      fiveH: windowOf(b.fiveH, now),
+      sevenD: windowOf(b.sevenD, now),
       status,
       why: status === 'uncertain' ? why ?? 'status uncertain' : null,
     };

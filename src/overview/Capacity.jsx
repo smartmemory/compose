@@ -29,13 +29,16 @@ function Window({ w, tag, seat }) {
     );
   }
   const low = w.left <= 10;
+  const hint = [w.issue, w.observedAt && 'Read ' + stamp(w.observedAt),
+    w.idle ? 'Idle' : w.resetsAt && 'Resets ' + stamp(w.resetsAt)].filter(Boolean).join(' · ');
   return (
-    <span className="win" data-testid={'seat-' + tag} aria-label={seat + ' ' + tag + ' remaining ' + w.left + '%'}
-      title={w.resetsAt ? 'resets ' + stamp(w.resetsAt) : undefined}>
+    <span className="win" data-testid={'seat-' + tag} aria-label={seat + ' ' + tag + ' remaining ' + w.left + '%' + (hint ? ', ' + hint : '')}
+      title={hint || undefined}>
       <span className="meter">
         <i className={low ? 'held' : 'moving'} style={{ width: w.left + '%' }} />
       </span>
       <b className={low ? 'held' : ''}>{w.left}%</b>
+      {hint && <small className={w.issue ? 'caution' : 'muted'} style={{gridColumn:'1 / -1'}}>{w.issue && 'Last known · '}{hint}</small>}
     </span>
   );
 }

@@ -7,7 +7,7 @@ import { useEfforts } from '../../first/useEfforts.js';
 import { model } from '../../../overview/model.js';
 import { capacityFor, capacityLine, CURRENT_MS } from '../../../overview/initiativeAvailability.js';
 
-export function useExecution(workspace) {
+export function useExecution(workspace, requested = 1) {
   const [state, set] = useState({});
   const [attempt, reload] = useState(0);
   const fleet = useWorkspaceFleet(useFleet(), workspace);
@@ -47,7 +47,8 @@ export function useExecution(workspace) {
     data.max >= data.active;
   const free = hasSlots ? data.max - data.active : null;
   const slots = fleet.data?.sources?.stratum?.value?.slots;
-  const capacity = capacityFor(1, { ...data, slots, seats: efforts.error ? null : data.seats });
+  const seats = efforts.error ? null : data.seats;
+  const capacity = capacityFor(requested, { ...data, slots, seats });
   const current = state.workspace === workspace ? state : null;
   const reading = current && Math.abs(Date.now() - Date.parse(current.at)) < 120000 ? current : null;
   return {
@@ -55,6 +56,7 @@ export function useExecution(workspace) {
     loading: !current,
     free,
     capacity: capacityLine(capacity),
+    seats,
     busy: hasSlots ? data.agents : [],
     refresh: () => {
       reload((n) => n + 1);
