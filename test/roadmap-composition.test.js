@@ -460,3 +460,17 @@ test('quoted and fenced plan examples stay outside CLI and combined totals, with
   assert.deepEqual(read().workspaces[0].unclassified.map(r=>r.id), ['REAL-1']);
   assert.equal(capture(suite).data.features[0].source.line, text.split('\n').length);
 });
+
+test('distinguish a registered design-only checkout from an unbound child', t => {
+  const { suite,common,define,read }=fixture(t);
+  rmSync(join(common,'docs/features/SHARED-1/feature.json'));
+  rmSync(join(common,'ROADMAP.md'));
+  writeFileSync(join(common,'docs/features/SHARED-1/design.md'),'# A design alone');
+  define(suite,[{id:'common'},{id:'closed'}],['PARENT-1']);
+  const {workspaces}=read();
+  assert.match(workspaces.find(w=>w.id==='common').unavailableReason,/No readable roadmap records/);
+  assert.match(workspaces.find(w=>w.id==='closed').unavailableReason,/Open this workspace/);
+  assert.equal(workspaces[0].rollup.unavailable,2);
+  writeFileSync(join(common,'.compose/compose.json'),JSON.stringify({workspaceId:'common',paths:{features:'docs/features'}}));
+  assert.match(read().workspaces.find(w=>w.id==='common').unavailableReason,/Design documents/);
+});

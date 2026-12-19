@@ -2,7 +2,15 @@ import React from 'react';
 import { Maximize2, X } from 'lucide-react';
 import { label, stamp } from './model.js';
 import { useRead } from './useReader.js';
+import { WorkspaceTree, workspaceMatches, Requirement } from './WorkspaceTree.jsx';
 import './combined.css';
+
+// Keep the original in the record and the search index. The compact list only needs the label.
+function summaryTitle(title) {
+  return String(title ?? '')
+    .replace(/\[([^\]\n]+)\]\([^()\n]+\)/g, '$1')
+    .replace(/\*\*([^*\n]+)\*\*|`([^`\n]+)`/g, '$1$2');
+}
 
 export function CombinedRoadmap(ctx) {
   const { workspace, data } = ctx;
@@ -12,31 +20,6 @@ export function CombinedRoadmap(ctx) {
   return <Combination {...ctx} family={result.data} />;
 }
 
-function Branch({ item, open, active }) {
-  const { total, blocked, done, uncertain, unavailable } = item.rollup;
-  const counts = [done, total - blocked - done - uncertain, blocked, uncertain];
-  return (
-    <button className="rc-branch" data-rm={'branch-' + item.id} aria-pressed={active} onClick={() => open(item.id)}>
-      <span>{item.id}</span>
-      {item.unavailable ? (
-        <span>Unavailable</span>
-      ) : (
-        <>
-          <span className="rr-meter" aria-hidden="true">
-            {counts.map((n, i) => (
-              <i key={i} style={{ width: (total ? (100 * n) / total : 0) + '%' }} />
-            ))}
-          </span>
-          <span>
-            {done} of {total} done{blocked ? ' · ' + blocked + ' blocked' : ''}
-            {uncertain ? ' · ' + uncertain + ' to check' : ''}
-            {unavailable ? ' · partial' : ''}
-          </span>
-        </>
-      )}
-    </button>
-  );
-}
 export function Combination({ family, route, go }) {
   const { root, workspaces, issues } = family;
   const index = new Map(workspaces.map((w) => [w.id, w]));
@@ -44,13 +27,20 @@ export function Combination({ family, route, go }) {
   const modal = React.useRef(null);
   const trigger = React.useRef(null);
   const [expanded, expand] = React.useState(false);
-  const open = (branch, record = '') => go({ branch, record, match: '', part: '' });
+  const detail = React.useRef(null);
+  const open = (branch, record = '') => {
+    if (record && branch === current?.id) go({ record });
+    else go({ branch, record, match: '', part: '' });
+    requestAnimationFrame(() => {
+      const focus = record && detail.current?.querySelector('.rc-record');
+      (focus || detail.current)?.focus();
+    });
+  };
   const query = route.match?.trim().toLowerCase();
   const unclassified = current?.unclassified ?? [];
   const visible = [...(current?.rows ?? []), ...unclassified];
-  const rows = visible.filter(
-    (r) => !query || [r.id, r.title, r.group, r.status].join(' ').toLowerCase().includes(query),
-  );
+  const rows = workspaceMatches(index, current?.id, query);
+  const combinedSearch = !!(query && current?.children.length);
   const page = Math.max(0, Math.min(Number.parseInt(route.part, 10) || 0, Math.ceil(rows.length / 8) - 1));
   const record = visible.find((r) => r.id === route.record);
   const body = (
@@ -75,12 +65,8 @@ export function Combination({ family, route, go }) {
       </div>
       <p>Totals include child roadmaps. Shared workspaces count once. Select a workspace to inspect its records.</p>
       <div className="rc-layout">
-        <nav aria-label="Combined roadmaps">
-          {workspaces.map((item) => (
-            <Branch key={item.id} item={item} open={open} active={current === item} />
-          ))}
-        </nav>
-        <div className="rc-detail">
+        <WorkspaceTree root={root} current={current} index={index} open={open} />
+        <div className="rc-detail" ref={detail} tabIndex={-1} aria-label={current?.id}>
           {!current ? (
             <p role="status">
               This workspace is no longer linked. <button onClick={() => open(root)}>Return to {root}</button>
@@ -102,22 +88,27 @@ export function Combination({ family, route, go }) {
                 </div>
               )}
               {current.unavailable ? (
-                <p role="status">No current roadmap reading. Open this workspace separately and refresh.</p>
+                <p role="status">
+                  <strong>No current roadmap reading for {current.id}.</strong>{' '}
+                  {current.unavailableReason || 'Open this workspace separately and refresh.'}
+                </p>
               ) : (
                 <>
                   <div className="rr-line rr-between">
                     <strong>
-                      {unclassified.length
-                        ? 'Parent records'
-                        : current.children.length
-                          ? 'Integration items'
-                          : 'Local records'}{' '}
+                      {combinedSearch
+                        ? 'Matches across roadmaps'
+                        : unclassified.length
+                          ? 'Parent records'
+                          : current.children.length
+                            ? 'Integration items'
+                            : 'Local records'}{' '}
                       · {rows.length}
                     </strong>
                     <input
                       type="search"
                       aria-label="Find a workspace record"
-                      placeholder="Find a record…"
+                      placeholder={current.children.length ? 'Search included roadmaps…' : 'Find a record…'}
                       value={route.match || ''}
                       onChange={(e) => go({ match: e.target.value, part: '', record: '' }, true)}
                     />
@@ -130,7 +121,7 @@ export function Combination({ family, route, go }) {
                   )}
                   {route.record &&
                     (record ? (
-                      <section className="rc-record">
+                      <section className="rc-record" tabIndex={-1} aria-label={record.id}>
                         <div className="rr-line rr-between">
                           <b>
                             {record.id} · {label(record.status)}
@@ -151,34 +142,30 @@ export function Combination({ family, route, go }) {
                         {record.depends_on.length > 0 && (
                           <div className="rr-line">
                             Depends on{' '}
-                            {record.depends_on.map((id) =>
-                              visible.some((r) => r.id === id) ? (
-                                <button key={id} onClick={() => open(current.id, id)}>
-                                  {id}
-                                </button>
-                              ) : (
-                                <span key={id}>{id} · outside this view</span>
-                              ),
-                            )}
+                            {record.depends_on.map((id) => (
+                              <Requirement key={id} id={id} current={current} visible={visible} open={open} />
+                            ))}
                           </div>
                         )}
                       </section>
                     ) : (
                       <p role="status">This reference has no matching record in {current.id}.</p>
                     ))}
-                  {rows.slice(page * 8, page * 8 + 8).map((r) => (
+                  {rows.slice(page * 8, page * 8 + 8).map(({ workspace, row: r, unclassified: unowned }) => (
                     <button
                       className="rc-item"
-                      key={r.id}
-                      data-rm={'child-' + r.id}
+                      key={workspace + '/' + r.id}
+                      data-rm={'child-' + workspace + '/' + r.id}
                       aria-pressed={record === r}
-                      onClick={() => go({ record: r.id })}
+                      title={r.id + ' · ' + summaryTitle(r.title)}
+                      onClick={() => open(workspace, r.id)}
                     >
                       <span>
-                        {r.id} · {r.title}
+                        {combinedSearch && <b>{workspace} / </b>}
+                        {r.id} · {summaryTitle(r.title)}
                       </span>
                       <span>
-                        {unclassified.includes(r)
+                        {unowned
                           ? 'Check ownership'
                           : r.uncertain
                             ? label(r.status) + ' · Check source'
@@ -208,7 +195,10 @@ export function Combination({ family, route, go }) {
                       </summary>
                       {current.links.map((l) => (
                         <div className="rr-line" key={l.code}>
-                          <button onClick={() => open(l.workspace, l.code)}>
+                          <button
+                            data-rm={'reference-' + l.workspace + '/' + l.code}
+                            onClick={() => open(l.workspace, l.code)}
+                          >
                             {l.workspace} / {l.code}
                           </button>
                           <span>{l.status ? label(l.status) : 'Unresolved'}</span>

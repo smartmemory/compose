@@ -69,3 +69,35 @@ it('keeps unresolved ownership visible during search and drill-down', () => {
   expect(screen.getByText(/Ownership unresolved/)).toBeTruthy();
   expect(screen.getByText(/excluded from totals/)).toBeTruthy();
 });
+
+it('searches each included workspace once, preserves equal codes and follows only the cited child', () => {
+  const rollup = { total: 1, done: 0, blocked: 0, uncertain: 0, unavailable: 0 };
+  const record = (id, title) => ({ id, title, status: 'PLANNED', depends_on: [] });
+  const workspace = (id, children, rows) => ({ id, children, rows, links: [], rollup });
+  const parent = workspace('suite', ['web', 'cli'], [{ ...record('RELEASE-1', 'Release'), depends_on: ['AUTH-1'] }]);
+  parent.links = [{ workspace: 'web', code: 'AUTH-1', status: 'BLOCKED', recorded: 'COMPLETE', drift: true }];
+  const family = {
+    root: 'suite',
+    issues: [],
+    workspaces: [
+      parent,
+      workspace('web', ['docs'], [{ ...record('AUTH-1', 'Sign in from the web'), status: 'BLOCKED' }]),
+      workspace('cli', ['docs'], [record('AUTH-1', 'Sign in from the terminal')]),
+      workspace('docs', [], [record('HELP-1', 'Sign in guide')]),
+    ],
+  };
+  function View() {
+    const [route, set] = React.useState({});
+    return <Combination family={family} route={route} go={(next) => set({ ...route, ...next })} />;
+  }
+  render(<View />);
+  const search = screen.getByRole('searchbox');
+  fireEvent.change(search, { target: { value: 'sign in' } });
+  expect(screen.getAllByRole('button', { name: /Sign in/ })).toHaveLength(3);
+  fireEvent.click(screen.getByRole('button', { name: /cli.*AUTH-1.*Sign in/ }));
+  expect(screen.getByText('Sign in from the terminal')).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /^suite / }));
+  fireEvent.click(screen.getByRole('button', { name: /RELEASE-1/ }));
+  fireEvent.click(screen.getByRole('button', { name: /web.*AUTH-1.*Blocked/ }));
+  expect(screen.getByText('Sign in from the web')).toBeTruthy();
+});

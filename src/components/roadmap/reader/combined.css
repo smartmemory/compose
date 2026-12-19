@@ -17,3 +17,14 @@
 .rc-layout { margin-top:12px; }
 .rc-links { border-top:1px solid var(--line); padding:10px 0; }
 .rc-detail > .rr-line:first-child strong { font-size:18px; }
+.rc-layout nav ul { margin:0; padding:0; list-style:none; min-width:0; }
+.rc-layout nav .rc-branch { width:100%; text-align:left; margin-block:2px; }
+.rc-layout nav .rc-group { margin-left:11px; padding-left:14px; border-left:1px solid var(--line); }
+.rc-group > li { position:relative; }
+.rc-group > li::before { content:''; position:absolute; left:-14px; width:12px; top:24px; border-top:1px solid var(--line); }
+.rc-layout input[type=search] { min-width:0; width:min(245px,100%); }
+@container (max-width:680px) {
+  .rc-layout nav { display:block; }
+  .rc-layout nav > ul > li > .rc-group { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(142px,100%),1fr)); gap:3px; margin:0; padding:0; border:0; }
+  .rc-layout nav > ul > li > .rc-group > li::before { display:none; }
+}

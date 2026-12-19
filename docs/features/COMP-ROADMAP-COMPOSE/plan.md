@@ -18,3 +18,9 @@
 On December 20 a disposable Forge parent based on `58299cee` read 22 table rows. Nine matched child records by ID and status. Five were Compose benchmark entries and four were Stratum entries. The rehearsal counted only three explicit integration rows in the parent. Ten were left for review. Three of those had previously appeared as anonymous because of a local plan link or a plan annotation. No live parent configuration changed.
 
 The combined view showed 753 records with 468 confirmed completions, one blocked and four to check. Wiki was unavailable. The ten parent rows awaiting classification were visible outside those totals. Chromium at 1370 and 390 pixels checked search and detail, full-screen navigation, Back, unavailable sources and horizontal overflow. Repeat with [the composition tests](../../../test/roadmap-composition.test.js) and [the UI checks](../../../test/ui/roadmap-composition.test.jsx) (existing).
+
+## Searching an included roadmap
+
+- [x] Show shared workspaces once. Include children in parent search, distinguish identical record IDs by workspace and follow declared dependencies in [the hierarchy](../../../src/components/roadmap/reader/WorkspaceTree.jsx) (new).
+- [x] Verify keyboard entry and Back with focus restoration, expanded navigation and mobile layout. Exercise child identity and duplicate IDs in [the combined view tests](../../../test/ui/roadmap-composition.test.jsx) (existing).
+- [x] Check the Wiki source. Its two feature directories contained design documents only. The SmartMemory roadmap records at least one Wiki item in SmartMemory. Keep Wiki unavailable as a standalone roadmap until a source is designated. Never infer a second owner from a prefix.
