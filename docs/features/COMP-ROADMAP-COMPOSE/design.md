@@ -43,3 +43,13 @@ The address includes the workspace names so Back and refresh can restore the com
 The owning reader rechecks workspace identity, record revision, membership revision and exact feature IDs. An unavailable tab selection or a changed owner requires another review. The parallel limit is a proposal. The owning workspace checks its own resources and may reduce that limit. Cross-workspace order and shared resources remain visible in Portfolio. Local waves cannot reserve work across owners.
 
 Only eligible picks transfer. The local scheduler calculates their prerequisites. Direct or indirect prerequisites owned elsewhere keep the affected target in Portfolio. The return control reopens the original shortlist, which checks all source revisions. Neither direction creates approvals, modifies features or starts a job.
+
+## Review a held initiative
+
+Hold a reading in Dependencies and choose **Review in Portfolio**. The link carries the revision, initiative, target, focused step and view. A focused step takes precedence, followed by the target and its prerequisites, then the distinct steps of the selected initiatives. A broken link cannot expand the selection. Closing the review restores normal Portfolio choices.
+
+The existing composition and comparison reads accept an optional `reading` revision. The server checks the workspace and retained reading before and after the worker runs. A missing or expired reading returns HTTP 410. The [matcher](../../../lib/roadmap-reader/initiative.js) requires the same physical feature file, exact contents and recorded status. The file identity and digest stay on the server. Duplicate sources, source disputes and unassigned rows require review. In a configured hierarchy, membership still determines which workspace owns each record.
+
+The [review panel](../../../src/components/roadmap/reader/InitiativeReview.jsx) separates open planning choices from held work and unresolved sources. A missing file list is a visible planning caveat. Adding steps requires an explicit action. The draft is private to the tab and the held scope. A removed or changed match cannot be accepted by refreshing the draft. A workspace readiness review has its own revision checks. Returning to Portfolio reopens the held selection while the reading is retained.
+
+The dependency schedule uses owner records. External plans, file scope, people, approvals and live capacity can change independently of those records. The held reading cannot authorize or launch work.

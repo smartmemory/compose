@@ -7,23 +7,32 @@ import { useShortlist } from './useShortlist.js';
 import { Pick, Shortlist } from './Shortlist.jsx';
 import { summaryTitle, workKey } from './shortlist.js';
 import { RoadmapComparison } from './RoadmapComparison.jsx';
+import { initiativeFromSearch, searchWithInitiative } from '../../../../lib/view-keys.js';
+import { InitiativeReview } from './InitiativeReview.jsx';
 import './combined.css';
 
 export function CombinedRoadmap(ctx) {
   const { workspace, data } = ctx;
-  const result = useRead(workspace, '/composition?cut=' + encodeURIComponent(data.cut));
-  if (result.error) return <p role="status">Combined roadmap unavailable. {result.error}</p>;
+  const from = ctx.route.fromInitiative;
+  const pick = from && initiativeFromSearch(from);
+  const reading = pick?.revision;
+  const suffix = from ? '&reading=' + encodeURIComponent(reading || 'invalid') : '';
+  const result = useRead(workspace, '/composition?cut=' + encodeURIComponent(data.cut) + suffix);
+  const leave = () => ctx.go({ fromInitiative: '', reviewShortlist: '', branch: '', record: '' });
+  if (result.error) return <p role="status">Combined roadmap unavailable. {result.error}{' '}
+    {pick && <a href={searchWithInitiative('?view=first', pick)}>Back to Dependencies</a>}{' '}
+    {from && <button onClick={leave}>Close initiative review</button>}</p>;
   if (!result.data) return null;
-  if (!result.data.workspaces.length)
-    return <RoadmapComparison {...ctx} key={JSON.stringify([workspace, ctx.route.peers])} choices={result.data.peers ?? []}>
+  if (result.data.peers || !result.data.workspaces.length)
+    return <RoadmapComparison {...ctx} reading={reading} local={reading && result.data} key={JSON.stringify([workspace, ctx.route.peers, from])} choices={result.data.peers ?? []}>
       {family => <Combination {...ctx} family={family} />}
     </RoadmapComparison>;
-  return <Combination key={workspace} {...ctx} family={result.data} />;
+  return <Combination key={JSON.stringify([workspace, from])} {...ctx} family={result.data} />;
 }
 
 export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
   const { root, workspaces, issues } = family;
-  const selection = useShortlist(family, route.reviewShortlist === '1');
+  const selection = useShortlist(family, route.reviewShortlist === '1', route.fromInitiative);
   const index = new Map(workspaces.map((w) => [w.id, w]));
   const current = index.get(route.branch || root);
   const modal = React.useRef(null);
@@ -67,8 +76,10 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
           </button>
         )}
       </div>
-      <p>{family.comparison ? 'Each workspace shows its own totals. Search across all selected roadmaps.'
+      <p>{family.peers ? 'Showing this roadmap only. Include other open workspaces with Compare roadmaps.'
+          : family.comparison ? 'Each workspace shows its own totals. Search across all selected roadmaps.'
           : 'Totals include child roadmaps. Shared workspaces count once. Select a workspace to inspect its records.'}</p>
+      {family.initiative && <InitiativeReview {...{family, selection, go, open}} />}
       {family.revision && <Shortlist {...{ go, refresh, onRoadmapSwitch }} selection={selection} family={family} open={open}
         selected={record && workKey(current.id, record.id)} />}
       <div className="rc-layout">
@@ -179,7 +190,7 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
                               : label(r.status)}
                         </span>
                       </button>
-                      {family.revision && !unowned && <Pick selection={selection} workspace={workspace} row={r} />}
+                      {family.revision && !family.initiative && !unowned && <Pick selection={selection} workspace={workspace} row={r} />}
                     </div>
                   ))}
                   {rows.length > 8 && (

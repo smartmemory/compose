@@ -103,6 +103,8 @@ Use [combined roadmaps](docs/features/COMP-ROADMAP-COMPOSE/design.md) in Roadmap
 
 To compare independent roadmaps without publishing a hierarchy, open each project on the same local server. In **Roadmap → Portfolio → Compare roadmaps**, choose the other workspaces and run the comparison. The link remembers workspace names. The shortlist stays in this tab. Reopen projects after a server restart.
 
+For a snapshot of an initiative, open **Dependencies → Initiatives → Hold reading → Review in Portfolio**. Include other open workspaces with **Compare roadmaps**. Expand a section to see matching records, holds and missing sources. Add individual items or the planning group to a private shortlist. **Back to Dependencies** returns to the held reading while it remains available.
+
 In **Review shortlist**, choose the workspace to check. Switching projects is explicit. The readiness view rechecks the owning roadmap and shows the selected items with their prerequisites. Use the return button to reopen the combined selection. A changed owner or unavailable tab selection requires another review. Execution still requires the existing approval process.
 
 Before grouping independent workspaces, run `node scripts/check-roadmap-combination.mjs <root> <other-root>` to compare dependency levels, blocked items and review holds. This read-only check reports counts. Inspect any differences before deciding which records a parent owns. Release holds and disputed statuses can intentionally make the combined plan stricter.

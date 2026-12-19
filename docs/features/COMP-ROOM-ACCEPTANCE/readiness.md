@@ -446,4 +446,5 @@ The first launch recheck confirmed shared checks for both filed-unit routes. Rem
 
 - [x] Compare a private [cross-workspace shortlist](work-views.md#combined-shortlists) in Portfolio, trace a shared prerequisite and review the selected wave against one fleet reading.
 - [x] Carry exact owner IDs through [readiness, parallel paths and return](work-views.md#owner-readiness-from-portfolio). Keep external dependencies, stale sources and lost selections out of the local wave proposal.
-- [ ] Reconcile this selection with the initiative reading and an approved owner-side execution before closing flow 014 or QE.
+- [x] Match a [held initiative reading](work-views.md#initiative-review-in-portfolio) against both current roadmaps. Keep missing sources, changed records and held steps out of new selections.
+- [ ] Verify current planning inputs, admission and an approved owner-side execution before closing flow 014 or QE.

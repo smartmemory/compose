@@ -1,0 +1,12 @@
+.rc-reading { margin:12px 0; border:1px solid var(--line); border-radius:10px; background:var(--inset); padding:14px; display:grid; grid-template-columns:minmax(0,1fr); gap:7px; }
+.rc-reading .rc-segments { display:flex; gap:3px; height:7px; border-radius:4px; overflow:hidden; }
+.rc-reading [data-kind] { background:var(--accent); }
+.rc-reading [data-kind="On hold or inactive"] { background:var(--sub); }
+.rc-reading [data-kind="Check source"] { background:#de9d39; }
+.rc-reading summary { cursor:pointer; font-weight:600; padding:7px 0; }
+.rc-reading i { display:inline-block; width:9px; height:9px; border-radius:50%; margin:0 8px; }
+.rc-reading ul { margin:0; padding:0; list-style:none; max-height:42vh; overflow:auto; }
+.rc-reading li { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:8px; align-items:center; border-top:1px solid var(--line); padding:8px 3px; }
+.rc-reading li button { max-width:100%; overflow-wrap:anywhere; white-space:normal; }
+.rc-reading small { display:block; color:var(--sub); }
+.rc-reading a { color:var(--accent); padding:6px 0; }

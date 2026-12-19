@@ -14,7 +14,7 @@ import ExpandVisual from '../components/ExpandVisual.jsx';
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
-import { ALL_INITIATIVES } from '../../lib/view-keys.js';
+import { ALL_INITIATIVES, searchWithInitiative } from '../../lib/view-keys.js';
 import { stamp } from './model.js';
 import { availability, capacityLine, CURRENT_MS, shortReason } from './initiativeAvailability.js';
 import { lanesOf, plural, resolvePick, START_WORDS, targetLine } from './initiativePick.js';
@@ -306,7 +306,7 @@ function Graphs({ initiatives, data, show, setInitiative, initiative, initiative
   );
 }
 
-function ReadingBar({ initiatives, initiative, setInitiative, initiativeView, setInitiativeView }) {
+function ReadingBar({ workspaceId, initiatives, initiative, setInitiative, initiativeView, setInitiativeView }) {
   const { held, data, id } = initiatives;
   if (!held && !id) return null;
   const layout = initiative.layout ?? initiativeView ?? (onPhone() ? 'list' : 'lanes');
@@ -321,6 +321,12 @@ function ReadingBar({ initiatives, initiative, setInitiative, initiativeView, se
         {data && <> · <time dateTime={data.observedAt}>{stamp(data.observedAt)}</time></>}
         {held && <> · Temporary snapshot. Refresh keeps this reading.</>}
       </span>
+      {held && !initiatives.error && workspaceId && data?.state === 'ready' && id === initiative.revision && id && (
+        <a className="ghost" href={'?' + new URLSearchParams({
+          view: 'roadmap-map', rm: workspaceId, rm_tab: 'portfolio',
+          rm_fromInitiative: searchWithInitiative('?view=first', { ...initiative, layout }),
+        })}>Review in Portfolio</a>
+      )}
       <button className="ghost" onClick={change}>{held ? 'Return to live' : 'Hold reading'}</button>
     </div>
   );

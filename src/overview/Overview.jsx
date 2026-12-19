@@ -47,7 +47,7 @@ export function Overview(props) {
   return <OverviewView {...props} refresh={refresh} handoffs={handoffs} />;
 }
 
-export function OverviewView({ data, handoffs, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, pending = null }) {
+export function OverviewView({ data, handoffs, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, workspaceId, pending = null }) {
   const [stack, setStack] = useState([]);
   const [initiativeView, setInitiativeView] = useState(null);
   const [state, setState] = useState('all');
@@ -136,6 +136,7 @@ export function OverviewView({ data, handoffs, refresh, busy, error, page = 'hom
     page,
     data,
     workspace: data?.workspace ?? workspace,
+    workspaceId,
     refresh: data ? refresh : null,
     busy,
     error,

@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { initiativeScope } from './initiativeScope.js';
+import { useMemo, useState } from 'react';
 
 // Keep choices out of copied roadmap links and request URLs. Never store the
 // records or their titles in the browser. The current owner supplies them.
@@ -13,13 +14,16 @@ function restore(key) {
   return { picks: [], width: 3 };
 }
 
-export function useShortlist(family, review = false) {
-  const key = (family.comparison ? 'compose.portfolio.comparison.v1.' : 'compose.portfolio.shortlist.v1.') + family.root;
+export function useShortlist(family, review = false, fromInitiative = '') {
+  const key = fromInitiative ? 'compose.portfolio.held.v1.' + JSON.stringify([family.root, fromInitiative])
+    : (family.comparison ? 'compose.portfolio.comparison.v1.' : 'compose.portfolio.shortlist.v1.') + family.root;
   const [draft, set] = useState(() => restore(key));
   const [temporary, warn] = useState(false);
   const [shown, show] = useState(review);
   const [view, changeView] = useState('Paths');
-  const stale = !!draft.picks.length && draft.revision !== family.revision;
+  const scope = useMemo(() => fromInitiative ? initiativeScope(family, fromInitiative) : null, [family, fromInitiative]);
+  const outside = id => scope && !scope.eligible.has(id);
+  const stale = !!draft.picks.length && (draft.revision !== family.revision || draft.picks.some(outside));
   const update = next => {
     set(next);
     try {
@@ -29,10 +33,10 @@ export function useShortlist(family, review = false) {
   };
   const toggle = id => {
     const remove = draft.picks.includes(id);
-    if (!remove && stale) return;
+    if (!remove && (stale || outside(id))) return;
     const picks = remove ? draft.picks.filter(k => k !== id) : [...draft.picks, id];
     update({ ...draft, picks, revision: remove ? draft.revision : family.revision });
     if (!picks.length) show(false);
   };
-  return { draft, stale, update, toggle, temporary, shown, show, view, changeView };
+  return { fromInitiative, scope, outside, draft, stale, update, toggle, temporary, shown, show, view, changeView };
 }

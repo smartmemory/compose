@@ -22,7 +22,8 @@ test('take only eligible exact owner IDs, keeping holds and cross-owner paths in
 test('owner preview is private, exact, revision-bound and recoverable when a reading changes', () => {
   const records = new Map();
   const store = { setItem: records.set.bind(records), getItem: records.get.bind(records) };
-  const route = saveOwnerPlan(groups[1],family,4,store);
+  const fromInitiative = '?view=first&tab=plan&initiative=all&ipRevision=' + 'a'.repeat(32);
+  const route = saveOwnerPlan(groups[1],{...family, fromInitiative},4,store);
   assert.equal(route.selection,'shortlist');
   assert.equal(route.width,'4');
   assert.ok(!JSON.stringify(route).includes('OK'));
@@ -32,6 +33,8 @@ test('owner preview is private, exact, revision-bound and recoverable when a rea
     {features:[feature('OK'), {...feature('project:OK'),ownershipHold:'child pointer'}]}]) {
     assert.ok(!read(overrides).ids);
   }
+  assert.equal(read().fromInitiative, fromInitiative);
+  assert.equal(read({revision:'r3'}).fromInitiative, fromInitiative);
   assert.equal(read({revision:'r3'}).source,'parent');
   assert.equal(readOwnerPlan(route.batch,data,{ getItem: () => null }).ids,undefined);
   assert.throws(()=>saveOwnerPlan(groups[1],family,4,null));

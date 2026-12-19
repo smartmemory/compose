@@ -62,4 +62,5 @@ The combined view showed 753 records with 468 confirmed completions, one blocked
 
 - [x] Bind [tab selections](../../../src/components/roadmap/reader/ownerPlan.js) (new) to exact IDs, workspace, source and membership revisions. Verify [owner checks](../../../test/portfolio-owner-plan.test.js) (new), including a changed assignment and identical local codes.
 - [x] Open the [owner review](../../../src/components/roadmap/reader/OwnerReview.jsx) (new) through the existing project switcher. Confirm a [previously opened workspace](../../../test/workspace-switch-runtime.test.js) (existing) is required for an ID switch. Check [return and stale recovery](../COMP-ROOM-ACCEPTANCE/work-views.md#owner-readiness-from-portfolio).
-- [ ] Verify the handoff against a held initiative reading, real admission and a completed authorized attempt.
+- [x] Compare a held initiative with the current owner records through the existing [composition route](../../../server/roadmap-reader.js). Verify [physical identity and changed estimates](../../../test/initiative-portfolio.test.js) (new), [scoped selection](../../../test/ui/roadmap-initiative-review.test.jsx) (new) and [real workspace counts](../COMP-ROOM-ACCEPTANCE/work-views.md#initiative-review-in-portfolio).
+- [ ] Verify mutable external planning inputs, real admission and a completed authorized attempt.

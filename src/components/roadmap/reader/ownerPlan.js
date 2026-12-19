@@ -33,7 +33,7 @@ export function saveOwnerPlan({ owner, ids }, family, width, store = sessionStor
   const batch = crypto.randomUUID();
   const peers = family.comparison ? family.workspaces.slice(1).map(w => w.id).join(',') : '';
   store.setItem(prefix + batch, JSON.stringify({
-    owner: owner.id, revision: owner.ownerRevision ?? owner.revision, membership: owner.membershipRevision, ids, source: family.root, peers,
+    owner: owner.id, revision: owner.ownerRevision ?? owner.revision, membership: owner.membershipRevision, ids, source: family.root, peers, fromInitiative: family.fromInitiative || undefined,
   }));
   return { tab: 'work', mode: 'waves', selection: 'shortlist', batch, width: String(width),
     match: '', record: '', branch: '', part: '', picks: '', project: '', item: '', watch: '', wave: '', cluster: '', target: '', cohort: '' };
@@ -46,15 +46,15 @@ export function readOwnerPlan(batch, data, store) {
     const record = JSON.parse((store ?? sessionStorage).getItem(prefix + batch));
     if (!record || record.owner !== data.workspace || typeof record.source !== 'string' ||
         !Array.isArray(record.ids) || !record.ids.length) return unavailable;
-    const { source, peers, revision, ids } = record;
+    const { source, peers, revision, ids, fromInitiative } = record;
     const current = new Map(data.features.map(f => [f.id, f]));
     const invalid = id => {
       const row = current.get(id);
       return !row || row.ownershipHold || !isOpen(row);
     };
     if (!revision || revision !== data.revision || record.membership !== data.membershipRevision || ids.some(invalid))
-      return { source, peers, error: 'The owning roadmap changed. Review the shortlist again before checking readiness.' };
-    return { source, peers, ids: new Set(ids) };
+      return { source, peers, fromInitiative, error: 'The owning roadmap changed. Review the shortlist again before checking readiness.' };
+    return { source, peers, fromInitiative, ids: new Set(ids) };
   } catch {
     return unavailable;
   }

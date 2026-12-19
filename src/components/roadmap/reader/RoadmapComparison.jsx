@@ -1,11 +1,11 @@
 import React, { useState } from 'react';
 import { useRead } from './useReader.js';
 
-export function RoadmapComparison({ workspace, route, go, data, choices, children }) {
+export function RoadmapComparison({ workspace, route, go, data, choices, children, reading, local }) {
   const selected = route.peers ? route.peers.split(',') : [];
   const [pending, setPending] = useState(selected);
   const path = selected.length
-    ? '/comparison?cut=' + encodeURIComponent(data.cut) + '&peers=' + encodeURIComponent(route.peers)
+    ? '/comparison?cut=' + encodeURIComponent(data.cut) + '&peers=' + encodeURIComponent(route.peers) + (reading ? '&reading=' + encodeURIComponent(reading) : '')
     : null;
   const result = useRead(workspace, path);
   const change = list => {
@@ -41,9 +41,9 @@ export function RoadmapComparison({ workspace, route, go, data, choices, childre
           {!!selected.length && <button onClick={() => change([])}>End comparison</button>}
         </div>
       </details>
-      {result.error ? <p role="status">Comparison unavailable. Check the selected workspaces and refresh.</p>
+      {result.error ? <p role="status">Comparison unavailable. {result.error} End comparison to review this workspace.</p>
         : result.data ? children(result.data)
-          : path && <p role="status">Reading selected roadmaps…</p>}
+          : path ? <p role="status">Reading selected roadmaps…</p> : local && children(local)}
     </>
   );
 }

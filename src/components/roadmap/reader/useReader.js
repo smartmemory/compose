@@ -6,6 +6,7 @@ const keys = [
   'tab',
   'branch',
   'peers',
+  'fromInitiative',
   'batch',
   'reviewShortlist',
   'record',
@@ -141,9 +142,11 @@ export function useRead(workspace, path) {
       });
       if (!res.ok)
         throw new Error(
-          res.status === 409
-            ? 'Source changed. Reload the roadmap.'
-            : 'Source unavailable in this workspace.',
+          res.status === 410
+            ? 'This held reading has expired or is unavailable in this workspace. Hold a new reading in Dependencies.'
+            : res.status === 409
+              ? 'Source changed. Reload the roadmap.'
+              : 'Source unavailable in this workspace.',
         );
       const data = await res.json();
       if (!controller.signal.aborted) set({ key, data });

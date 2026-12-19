@@ -1,3 +1,4 @@
+import { heldInitiative } from './initiative-paths-routes.js';
 import { withOwnership } from '../lib/roadmap-reader/membership.js';
 // Local, workspace-bound reads only. The client must present its original cut for follow-up reads.
 import { writableProjects } from '../lib/roadmap-service.js';
@@ -36,15 +37,21 @@ export function attachReader(app, { resolveKnownWorkspace = () => null, comparis
         const comparing = req.path === route + '/comparison';
         if (comparing || req.path === route + '/composition') {
           const invalid = () => res.status(400).json({ error: 'Select distinct independent roadmaps open on this server.' });
-          if (Object.keys(req.query).some(k => k !== 'cut' && !(comparing && k === 'peers'))) return invalid();
+          const { reading } = req.query;
+          if (reading !== undefined && (typeof reading !== 'string' || !/^[a-f0-9]{32}$/.test(reading))) return invalid();
+          if (Object.keys(req.query).some(k => k !== 'cut' && k !== 'reading' && !(comparing && k === 'peers'))) return invalid();
           const saved = cuts.get(req.query.cut);
           if (!saved || saved.root !== root || saved.id !== id) return expired();
+          const gone = () => res.status(410).json({ error: 'The initiative reading is no longer available.' });
+          const held = reading && heldInitiative(app, req, reading);
+          if (reading && !held) return gone();
           const physical = realpathSync(root);
           if (physical !== (saved.snapshot.root ?? saved.snapshot.physicalRoot)) return expired();
           const peers = () => comparisonPeers(physical, comparisonBindings());
           const bind = () => {
             const family = bindRoadmaps(root, resolveKnownWorkspace);
-            if (!comparing) return family;
+            if (!comparing) return !family.length && held
+              ? [{ id: deriveId({ root }).id, root: physical, openedAs: root }] : family;
             if (family.length || typeof req.query.peers !== 'string') return null;
             const ids = req.query.peers.split(',');
             const allowed = peers();
@@ -55,7 +62,9 @@ export function attachReader(app, { resolveKnownWorkspace = () => null, comparis
           if (!composition) return invalid();
           if (!composition.length) return res.json({ workspaces: [], peers: [...peers().keys()] });
           if (composition[0].id !== saved.snapshot.data.workspace) return expired();
-          const result = await run({ composition });
+          const result = await run({ composition, held });
+          if (held && heldInitiative(app, req, reading) !== held) return gone();
+          if (held && !comparing && !composition[0].member) result.peers = [...peers().keys()];
           if (
             cuts.get(req.query.cut) !== saved || realpathSync(root) !== physical ||
             result.workspaces[0].revision !== saved.snapshot.data.revision ||

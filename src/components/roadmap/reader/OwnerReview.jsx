@@ -1,14 +1,14 @@
 import React, { useMemo, useState } from 'react';
 import { ownerGroups, saveOwnerPlan } from './ownerPlan.js';
 
-export function OwnerDestinations({ family, index, picks, holds, width, go, refresh, onRoadmapSwitch, temporary }) {
+export function OwnerDestinations({ family, index, picks, holds, width, go, refresh, onRoadmapSwitch, temporary, fromInitiative }) {
   const groups = useMemo(() => ownerGroups(family, index, picks, holds), [family, index, picks, holds]);
   const [error, report] = useState('');
   if (!go || !groups.length) return null;
   const review = group => {
     let place;
     try {
-      place = saveOwnerPlan(group, family, width);
+      place = saveOwnerPlan(group, { ...family, fromInitiative }, width);
     } catch {
       report('This selection could not be saved in this tab. Keep the preview open and check browser storage.');
       return;
@@ -40,7 +40,7 @@ export function OwnerReview({ batch, data, go, onRoadmapSwitch }) {
   const source = batch?.source;
   const remote = source && source !== data.workspace;
   const back = () => {
-    const place = { tab: 'portfolio', peers: batch?.peers ?? '', reviewShortlist: '1', batch: '',
+    const place = { tab: 'portfolio', fromInitiative: batch?.fromInitiative ?? '', peers: batch?.peers ?? '', reviewShortlist: '1', batch: '',
       item: '', watch: '', wave: '', project: '', target: '', selection: '', cohort: '' };
     if (remote) return onRoadmapSwitch(source, place);
     go(place);

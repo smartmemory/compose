@@ -24,7 +24,7 @@ export function Pick({ selection, workspace, row }) {
 export function Shortlist({ selection, family, open, selected, ...navigation }) {
   const { draft, shown, show, temporary } = selection;
   if (!draft.picks.length)
-    return <small>Use + beside an open record to compare work across roadmaps in this tab.</small>;
+    return selection.scope ? null : <small>Use + beside an open record to compare work across roadmaps in this tab.</small>;
   return (
     <div className="rc-shortlist">
       <button aria-expanded={shown} onClick={() => show(!shown)}>
@@ -49,7 +49,7 @@ function Preview({ selection, family, open, selected, ...navigation }) {
   const [critical, filter] = useState(false);
   const [fleet, compare] = useState(false);
   const [reading, refresh] = useState(0);
-  const missing = picks.some(id => !index.byId.has(id));
+  const missing = picks.some(id => !index.byId.has(id) || selection.outside(id));
   return (
     <section className="lane-plan" aria-label="Shortlist preview">
       <Choices {...{ picks, index, inspect, toggle, holds }} />
@@ -75,7 +75,7 @@ function Preview({ selection, family, open, selected, ...navigation }) {
             <button aria-expanded={fleet} onClick={() => compare(!fleet)}>{fleet ? 'Hide fleet' : 'Compare with shared fleet'}</button>
             {fleet && <button onClick={() => refresh(n => n + 1)}>Check seats again</button>}
           </div>
-          <OwnerDestinations {...navigation} {...{ family, index, picks, holds, width }} temporary={selection.temporary} />
+          <OwnerDestinations {...navigation} {...{ family, index, picks, holds, width }} temporary={selection.temporary} fromInitiative={selection.fromInitiative} />
           {fleet && <WaveSeats key={reading} workspace={family.root} waves={waves} />}
         </>}
       </>}

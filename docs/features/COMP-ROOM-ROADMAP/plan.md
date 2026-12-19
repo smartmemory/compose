@@ -74,7 +74,8 @@ The [PF contract](../COMP-ROOM-ACCEPTANCE/wave-audit.md#backend-inventory) uses 
 - [x] Preserve the exact source reading across graph, list, lanes and target selection in [Dependencies](../../../src/overview/Initiatives.jsx) (existing). A missing reading must be explicit.
 - [x] Follow configured targets beyond their root to recorded links and external conditions. Keep context-only work out of start candidates. Check [the path calculation](../../../lib/initiative-paths.js) (existing) against inherited cases.
 - [x] Compare two initiatives with distinct and shared counts. Inspect both paths in a narrow layout and return from the evidence drawer.
-- [ ] Match each work identity and its planning inputs to the appropriate source revision before carrying a selection to a shortlist or combined workspace.
+- [x] Match the exact feature record and its embedded planning inputs before carrying a [held selection into Portfolio](../COMP-ROOM-ACCEPTANCE/work-views.md#initiative-review-in-portfolio).
+- [ ] Verify external plans, people and file scope again at the approval boundary.
 
 ## Shared capacity
 

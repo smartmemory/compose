@@ -12,6 +12,15 @@ import { isLoopbackRequest } from './loopback-guard.js';
 import { loadInitiativePaths } from '../lib/initiative-paths.js';
 import { createInitiativeCache } from '../lib/initiative-paths-sources.js';
 
+const retained = new WeakMap();
+
+// Only a reading held by this app, this workspace and the same local
+// request context can be compared with current roadmap records.
+export function heldInitiative(app, req, revision) {
+  if (!isLoopbackRequest(req)) return null;
+  return retained.get(app)?.(req.workspace?.id, revision);
+}
+
 export const INITIATIVE_PATHS_ROUTE = '/api/initiative-paths';
 
 /** Returns true when mounted, false when skipped (remote mode). `deps` are for tests. */
@@ -36,14 +45,14 @@ export function attachInitiativePathsRoutes(app, { remote = false, env = process
 
   // Freeze the exact JSON, including warnings and unproven edges. A held
   // reading never reopens the mutable jobs, plans or working tree.
-  function snapshot(key, data) {
+  function snapshot(key, data, evidence) {
     const body = JSON.stringify(data);
-    const size = Buffer.byteLength(body);
+    const size = Buffer.byteLength(body) + Buffer.byteLength(JSON.stringify(evidence ?? {}));
     if (size > maxBytes || data.state !== 'ready') return { body };
     prune();
     while (history.size >= 128 || bytes + size > maxBytes) forget(history.keys().next().value);
     const revision = randomBytes(16).toString('hex');
-    const item = { key, revision, body, size, expires: now() + 3600000 };
+    const item = { key, revision, body, evidence, size, expires: now() + 3600000 };
     bytes += size;
     history.set(revision, item);
     return item;
@@ -51,11 +60,21 @@ export function attachInitiativePathsRoutes(app, { remote = false, env = process
 
   function live(key, paths) {
     if (!running.has(key)) {
-      const read = load({ paths, env, now: now(), cache, log: warn });
-      running.set(key, read.then((data) => snapshot(key, data)).finally(() => running.delete(key)));
+      let evidence;
+      const read = load({ paths, env, now: now(), cache, log: warn, onEvidence: value => { evidence = value; } });
+      running.set(key, read.then((data) => snapshot(key, data, evidence)).finally(() => running.delete(key)));
     }
     return running.get(key);
   }
+
+  retained.set(app, (workspace, revision) => {
+    prune();
+    const item = history.get(revision);
+    if (!item?.evidence) return null;
+    const paths = deps.paths?.() ?? effortsPaths(env, getTargetRoot());
+    if (item.key !== JSON.stringify([workspace, paths.targetRoot, paths.opsRoot])) return null;
+    return item;
+  });
 
   app.get(INITIATIVE_PATHS_ROUTE, async (req, res) => {
     res.set('cache-control', 'no-store');

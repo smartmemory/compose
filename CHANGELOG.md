@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Review a held Dependencies reading in Portfolio. Check which steps match the owning roadmaps, why others are held and which can enter a private planning shortlist.
+
 - Open a private Portfolio selection in its owning workspace for readiness, planning and parallel paths. Recheck ownership and source revisions before showing waves. Keep cross-workspace prerequisites in Portfolio.
 
 - Compare independent roadmaps directly from Portfolio. Search across open projects and inspect work together without changing ownership. Keep valid parent snapshots usable when an integration item was archived.

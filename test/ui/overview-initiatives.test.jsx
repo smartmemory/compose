@@ -535,9 +535,16 @@ it('a held graph keeps its selection, suppresses live capacity and can show only
       initiative: 'HARBOUR-1', target: 'CUSTOMS-1', step: null, revision, layout: 'graph',
     });
     const initiatives = withCurrent({ held: true, id: revision, data });
-    return <Initiatives initiatives={initiatives} initiative={pick} setInitiative={choose} setInitiativeView={() => {}} />;
+    return <Initiatives workspaceId="test" initiatives={initiatives} initiative={pick} setInitiative={choose} setInitiativeView={() => {}} />;
   }
   render(<Page />);
+  const url = new URL(screen.getByRole('link', { name: 'Review in Portfolio' }).href);
+  expect(url.searchParams.get('rm')).toBe('test');
+  expect(url.searchParams.get('rm_tab')).toBe('portfolio');
+  const origin = new URLSearchParams(url.searchParams.get('rm_fromInitiative'));
+  expect(origin.get('ipRevision')).toBe(revision);
+  expect(origin.get('ipView')).toBe('graph');
+  expect(origin.get('target')).toBe('CUSTOMS-1');
   expect(screen.queryByTestId('initiative-capacity')).toBeNull();
   expect(screen.getByTestId('initiative-lead').textContent).toContain('Live capacity and start decisions are excluded');
   const nodes = () => [...screen.getByTestId('initiative-graph').querySelectorAll('.canvas .node')].map((el) => el.dataset.focus.slice(5));
