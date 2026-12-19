@@ -1,0 +1,10 @@
+.ra { display:grid; gap:14px; grid-template-columns:minmax(0,1fr); }
+.ra-projects { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(290px,100%),1fr)); gap:14px; }
+.ra-projects .rr-meter { margin-block:9px; background:var(--fill); }
+.ra-projects p,.ra details,.ra article p { margin-block:9px; }
+.ra .ra-number { padding-left:0; color:var(--ink); font-size:21px; }
+.ra article .rr-line button { padding-left:0; }
+.ra-bars { margin:16px 0; display:grid; gap:8px; }
+.ra-bars > div { display:grid; align-items:center; grid-template-columns:84px minmax(30px,1fr) 57px; gap:6px; }
+.ra-bars span:last-child { text-align:right; }
+.ra-bars .rr-meter i { background:var(--accent); min-width:1px; }

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added [Portfolio and Current activity](docs/features/COMP-ROOM-ACCEPTANCE/activity.md). Reconcile launch observations with unit and Stratum evidence, preserve unverified coverage and exclude duplicate unit identities from launch selection.
+
 - Added [focused dependency graphs](docs/features/COMP-ROOM-ROADMAP/reader-checks.md#focused-network) for neighbors, prerequisites, downstream work and contained items. A focused map can be reopened by URL.
 
 - Added [validated roadmap writes](docs/features/COMP-ROOM-ROADMAP/model.md#controlled-changes) for configured portfolios. The local API and MCP share guarded previews, per-record import, retry, rollback and project history.

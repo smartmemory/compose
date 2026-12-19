@@ -44,6 +44,8 @@ Use [feature records](../../../contracts/feature-json.schema.json), [roadmap rec
 
 ## 1B · Identity and live activity
 
+[Local implementation and repeatable checks](activity.md) cover the shared activity endpoint, launch scope and portfolio views. The wider rollout still requires verification with an upgraded external producer.
+
 - [ ] Version [work records](../../../contracts/records.schema.json), [relations](../COMP-WORK-LINKS-1/relationship-contract.json) and [launch events](../../../contracts/launch-events.schema.json). Define the shared observation contract in `docs/features/COMP-ROOM-ACCEPTANCE/observation-contract.json` (new) before changing producers. Resolve portfolio scope in `server/workspace-routes.js` (existing) before joining work. Keep shared work and disputed links out of confirmed totals.
 - [ ] Repair the ops feed and replay first. Bind immutable project, optional wave, job, run, step and attempt identities end to end. Reconcile each attempt against Stratum and the unit receipt. Quarantine ambiguous legacy events. Never assign the latest attempt by arrival order.
 - [ ] Serve the same evidence from `server/unit-record-routes.js` and `server/build-routes.js` (existing). Distinguish stale, failed, denied, filtered and verified empty. Test a project switch with a delayed reply, repeated events, out-of-order attempts, a disconnect and recovery without a new event. Roadmap browsing must continue throughout.

@@ -72,6 +72,11 @@ export function Feature({ workspace, data, go, tab, index, selected: row }) {
           <History />
           History
         </button>
+        {!row.archived && (
+          <button onClick={() => go({ tab: 'activity', watch: row.id, project: row.project ?? data.project })}>
+            Current activity
+          </button>
+        )}
       </div>
       <div className="rr-inset">
         <Relations title="Requires" ids={row.depends_on} {...{ index, open }} />

@@ -27,20 +27,28 @@ const why = (e) => (e?.code === 'ENOENT' ? 'not found' : `unreadable (${String(e
 
 // 1. Source readers ----------------------------------------------------------------------------------------------------
 
-/** Every lane's raw stamp rows -> `Map(id -> {row, lane})` (the last lane wins, as the extra files do in the index). */
+/** Every lane's raw stamp rows -> `Map(id -> {row, lane})` with duplicate identities excluded across lanes. */
 export async function readStampRows({ queuesDir, extra = [] }) {
   let names = [];
   try { names = (await readdir(queuesDir)).filter((n) => n.endsWith('-units.json')).sort(); } catch (e) { if (e?.code !== 'ENOENT') throw e; }
   const files = names.map((n) => [n.slice(0, -'-units.json'.length), join(queuesDir, n)]);
   for (const [lane, path] of extra) { const i = files.findIndex(([l]) => l === lane); if (i >= 0) files.splice(i, 1); files.push([lane, path]); }
-  const byId = new Map();
+  const byId = new Map(), disputed = new Set();
   const faults = [];
   for (const [lane, path] of files) {
     let doc;
     try { doc = JSON.parse(await readFile(path, 'utf8')); } catch (e) { faults.push(`${lane}: ${e instanceof SyntaxError ? 'not JSON' : why(e)}`); continue; }
     const { rows, error } = laneRows(doc);
     if (error) { faults.push(`${lane}: ${error}`); continue; }
-    for (const row of rows) if (row?.id != null) byId.set(String(row.id), { row, lane });
+    for (const row of rows) if (row?.id != null) {
+      const id = String(row.id);
+      if (disputed.has(id)) continue;
+      if (byId.has(id)) {
+        disputed.add(id);
+        byId.delete(id);
+        faults.push('duplicate unit identity');
+      } else byId.set(id, { row, lane });
+    }
   }
   return { byId, faults };
 }

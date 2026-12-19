@@ -1,3 +1,6 @@
+import { ActivityView, PortfolioView } from './Activity.jsx';
+import { useActivity } from './observations.js';
+import { Activity, Boxes } from 'lucide-react';
 import { ExportRelationships } from './LinkReview.jsx';
 import { ProjectMap } from './ProjectMap.jsx';
 import { inspect } from './navigation.js';
@@ -33,6 +36,8 @@ const tabs = [
   ['map', Layers, 'Program'],
   ['list', List, 'Records'],
   ['history', History, 'History'],
+  ['portfolio', Boxes, 'Portfolio'],
+  ['activity', Activity, 'Current activity'],
 ];
 
 function Reader({ workspace, data, refresh, classic, entry }) {
@@ -42,7 +47,9 @@ function Reader({ workspace, data, refresh, classic, entry }) {
   const route = { ...address };
   for (const key of ['item', 'target', 'feature', 'center'])
     if (address[key]) route[key] = index.resolve(address[key])?.id ?? address[key];
-  const tab = ['graph', 'map', 'list', 'history'].includes(route.tab) ? route.tab : 'network';
+  const tab = ['graph', 'map', 'list', 'history', 'portfolio', 'activity'].includes(route.tab)
+    ? route.tab
+    : 'network';
   const mode = route.scale === 'features' || route.cluster ? 'dependencies' : 'overview';
   const activeTab = tab === 'network' || tab === 'graph' ? mode : tab;
   const rows = useMemo(
@@ -80,7 +87,8 @@ function Reader({ workspace, data, refresh, classic, entry }) {
       error: continuation.error,
     };
   }, [base, older, before, continuation.error]);
-  const ctx = { workspace, data, route, go, index, rows, tab, target, graph, selected, report };
+  const observations = useActivity(data, ['portfolio', 'activity'].includes(tab));
+  const ctx = { observations, workspace, data, route, go, index, rows, tab, target, graph, selected, report };
   function navigate(id) {
     if (id === 'overview' || id === 'dependencies')
       return go({
@@ -141,7 +149,17 @@ function Reader({ workspace, data, refresh, classic, entry }) {
       {route.item && !index.byId.has(route.item) && (
         <p role="alert">Feature {route.item} is unavailable in this snapshot.</p>
       )}
-      {tab === 'network' ? <ProjectMap {...ctx} /> : tab === 'history' ? <Changes {...ctx} /> : <Plan {...ctx} />}
+      {tab === 'portfolio' ? (
+        <PortfolioView {...ctx} />
+      ) : tab === 'activity' ? (
+        <ActivityView {...ctx} />
+      ) : tab === 'network' ? (
+        <ProjectMap {...ctx} />
+      ) : tab === 'history' ? (
+        <Changes {...ctx} />
+      ) : (
+        <Plan {...ctx} />
+      )}
     </section>
   );
 }

@@ -19,7 +19,7 @@ export function attachReader(app) {
   const cuts = new Map(),
     loading = new Map();
   const route = '/api/roadmap/reader';
-  app.get([route, route + '/history', route + '/file', route + '/export'], async (req, res) => {
+  app.get([route, route + '/activity', route + '/history', route + '/file', route + '/export'], async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
     const { id, root } = req.workspace ?? {};
     if (!root || !id || req.get('X-Compose-Workspace-Id') !== id) return res.sendStatus(409);
@@ -42,6 +42,36 @@ export function attachReader(app) {
       const entry = cuts.get(req.query.cut);
       if (!entry || entry.root !== root || entry.id !== id) return expired();
       const { snapshot } = entry;
+      if (req.path === route + '/activity') {
+        const { workspace, project, portfolio, cut, revision, features, execution } = snapshot.data;
+        const activity = {
+          workspace,
+          project,
+          portfolio: !!portfolio,
+          cut,
+          revision,
+          execution,
+          features: features.map(({ id, project, ambiguous, invalidRecord }) => ({
+            id,
+            project,
+            ambiguous,
+            invalidRecord,
+          })),
+        };
+        if (!entry.reading) entry.reading = run({ root, activity }).finally(() => delete entry.reading);
+        const report = await entry.reading;
+        if (cuts.get(cut) !== entry) return expired();
+        const { unit, job } = req.query;
+        if ([unit, job].some((v) => v !== undefined && (typeof v !== 'string' || !v.trim())))
+          return res.sendStatus(400);
+        if (unit || job)
+          return res.json({
+            ...report,
+            filtered: true,
+            rows: report.rows.filter((r) => (!unit || r.unit === unit) && (!job || r.job === job)),
+          });
+        return res.json(report);
+      }
       if (req.path === route + '/export') {
         res.attachment('roadmap-relationships.json');
         return res.json(exportRelationships(snapshot.data));

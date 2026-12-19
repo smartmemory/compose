@@ -1,0 +1,23 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:compose:roadmap-observations:1",
+  "type": "object", "additionalProperties": false,
+  "required": ["version","workspace","cut","revision","readAt","status","coverage","rows","unverified","invalid"],
+  "properties": {
+    "version":{"const":1},
+    "filtered":{"type":"boolean"},
+    "workspace":{"type":"string"},
+    "cut":{"type":"string"},
+    "revision":{"type":"string"},
+    "readAt":{"type":"string","format":"date-time"},
+    "status":{"enum":["ok","empty","unverified","stale","denied","unavailable","failed"]},
+    "coverage":{"enum":["complete","partial","unknown"]},
+    "invalid":{"type":"integer","minimum":0},
+    "rows":{"type":"array","items":{"type":"object","required":["project","feature","unit","job","run","step","attempt","retry","state","at","fresh","current","responsible","checkAt","evidence"],"properties":{
+      "attempt":{"type":"integer","minimum":0},"retry":{"type":"integer","minimum":0},
+      "current":{"type":"boolean"},"fresh":{"type":"boolean"},"at":{"type":"string","format":"date-time"},
+      "evidence":{"enum":["unit + Stratum"]},"state":{"enum":["running","failed","refused","queued","dequeued","requested","ended"]}
+    }}},
+    "unverified":{"type":"array","items":{"type":"object","required":["reason","count","at"],"properties":{"reason":{"type":"string"},"count":{"type":"integer","minimum":1},"at":{"type":["string","null"]}}}}
+  }
+}

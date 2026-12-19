@@ -5,9 +5,9 @@ import { label } from './model.js';
 const icons = { repo: FolderGit2, folder: Folder, file: FileText };
 
 // Product context stays separate from the prerequisite lines on the map.
-export function Portfolio({ portfolio, drill }) {
+export function Portfolio({ portfolio, drill, names: allProducts }) {
   const { products, projects } = portfolio;
-  const names = new Map(products.map((p) => [p.id, p.name]));
+  const names = new Map((allProducts ?? products).map((p) => [p.id, p.name]));
   return (
     <section aria-label="Products and projects" className="rr-products">
       {products.map((product) => (

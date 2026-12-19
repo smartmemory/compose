@@ -1,0 +1,19 @@
+# Portfolio and activity
+
+[Roadmap](../../../ROADMAP.md) · [Backend plan](backend-plan.md) · [Observation contract](observation-contract.json) · [Launch contract](../../../contracts/launch-events.schema.json)
+
+Portfolio shows the scope of the current roadmap revision. Project cards count confirmed identities, with disputed records separate. Resource lists can overlap. Each feature belongs to a single project. On a legacy source there is one source project with unknown product membership.
+
+## Read and verify
+
+Read `GET /api/roadmap/reader/activity?cut=…` with the same workspace header and roadmap cut. Optional exact `unit` and `job` filters select matching verified attempts. Coverage counts cover the whole workspace. A successful read includes the read time and the event time independently. The UI checks every 30 seconds while open. Its two-minute freshness window applies to individual observations. Stale attempts remain inspectable. Disconnect preserves the last dated report. Denial and cut expiry clear it. Empty means an accessible log with no launch events. There is no inference of spare seats, approval or landing.
+
+The [reader](../../../lib/roadmap-activity.js) checks the existing feature log, a matching unit job receipt and Stratum state. By default the latter two roots are `smart-memory-ops/units` and `.stratum/ts/flows` below the workspace. For independent storage set the host environment variable `COMPOSE_ACTIVITY_SOURCES` to JSON with absolute physical `root`, `units` and `flows` paths. The root must match the selected workspace. Clients cannot supply paths.
+
+1. At dispatch pin the workspace, project, code, run, step, optional wave, one-based Stratum attempt, responsible party and checkAt as version 1 scope. Send that same scope, job mark, unit, session, label and zero-based gate retry on each [launch event](../../../lib/launch-events.js), including spool replay. Preserve the original idempotency key. Changing identity requires a new attempt.
+2. The unit's `<label>.job.json` must agree on unit, mark, session, label and scope. The flow ID and step must exist. Bind workspace, project, code, step, optional wave, unit and jobMark in the run's input.roadmap or that attempt's result.roadmap. Active steps require a running flow, ready step and the next Stratum attempt number. Running observations also require an accepted process receipt.
+3. Missing, disputed or shared links, conflicting marks and missing corroboration stay outside confirmed totals. Read the highest attempt and retry numerically, including when its evidence is incomplete. A prior attempt cannot become current by arriving late. Unit IDs repeated across queues are excluded from launch selection.
+
+## Evidence and limits
+
+The December 19 read-only browser check found 14,010 legacy launch events lacking the necessary identity. No confirmed live attempts were inferred. Legacy emitters need to supply scoped receipts before live activity can be attributed. No producer was switched on or historical event rewritten. The isolated Chrome check exercised six projects, feature detail, project switches, filtered empty, disconnect and restoration without another event at widths from 320 to 1,280 pixels. Run `node --test test/roadmap-activity.test.js` for duplicate, out-of-order, conflicting, stale, denied, missing and delayed reads.

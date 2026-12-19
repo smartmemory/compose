@@ -34,11 +34,26 @@
         "replayed": { "description": "Written from the local spool after Compose could not be reached.", "type": "boolean" }
       }
     },
+    "roadmapScope": {
+      "type":"object", "additionalProperties":false,
+      "required":["version","workspace","project","code","run","step","attempt","responsible","checkAt"],
+      "properties":{
+        "version":{"const":1},
+        "workspace":{"$ref":"#/definitions/name"}, "project":{"$ref":"#/definitions/name"},
+        "code":{"$ref":"#/definitions/name"}, "wave":{"$ref":"#/definitions/name"},
+        "run":{"type":"string","pattern":"^[a-zA-Z0-9-]{1,80}$"},
+        "step":{"$ref":"#/definitions/name"}, "attempt":{"type":"integer","minimum":1},
+        "responsible":{"$ref":"#/definitions/name"}, "checkAt":{"$ref":"#/definitions/iso"}
+      }
+    },
     "launchCommon": {
       "type": "object",
       "required": ["label", "mark", "session"],
+      "if": {"required":["scope"]},
+      "then": {"required":["unit","attempt"],"properties":{"unit":{"$ref":"#/definitions/name"},"attempt":{"$ref":"#/definitions/attempt"}}},
       "properties": {
         "label": { "$ref": "#/definitions/name" },
+        "scope":{"$ref":"#/definitions/roadmapScope"},
         "mark": { "description": "detach_job's per-launch mark `<label>:<token>`.", "$ref": "#/definitions/name" },
         "session": { "$ref": "#/definitions/name" },
         "unit": { "$ref": "#/definitions/nullableName" },

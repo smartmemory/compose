@@ -4,6 +4,8 @@ import { wsFetch } from '../../../lib/wsFetch.js';
 
 const keys = [
   'tab',
+  'project',
+  'watch',
   'cluster',
   'center',
   'lens',
