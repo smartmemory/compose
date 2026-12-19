@@ -82,6 +82,7 @@ const TAG_BTN = 'cursor-pointer hover:underline focus-visible:underline focus-vi
 import IdeaboxTriagePanel from './IdeaboxTriagePanel.jsx';
 import IdeaboxPromoteDialog from './IdeaboxPromoteDialog.jsx';
 import IdeaboxMatrixView from './IdeaboxMatrixView.jsx';
+import { ideaState, matrixRows } from './ideaMetrics.js';
 import IdeaboxAnalytics from './IdeaboxAnalytics.jsx';
 
 // ---------------------------------------------------------------------------
@@ -554,21 +555,22 @@ export default function IdeaboxView() {
   const [moveError, setMoveError] = useState('');
   const [dragIdea, setDragIdea] = useState(null);
   const [dragOverLane, setDragOverLane] = useState(null);
+  const [group, setGroup] = useState('');
   const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'matrix'
 
   // ── Digest summary ────────────────────────────────────────────────────────
 
   const digest = useMemo(() => {
-    const newCount = ideas.filter(i => i.status === 'NEW').length;
+    const newCount = ideas.filter(i => ideaState(i) === 'New').length;
     const untriaged = ideas.filter(needsTriage).length;
     const p0Count = ideas.filter(i => i.priority === 'P0').length;
 
     // Top P0 cluster (by count)
-    const clusterCounts = {};
+    const clusterCounts = new Map();
     ideas.filter(i => i.priority === 'P0' && i.cluster).forEach(i => {
-      clusterCounts[i.cluster] = (clusterCounts[i.cluster] || 0) + 1;
+      clusterCounts.set(i.cluster, (clusterCounts.get(i.cluster) || 0) + 1);
     });
-    const topCluster = Object.entries(clusterCounts).sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
+    const topCluster = [...clusterCounts].sort((a, b) => b[1] - a[1])[0]?.[0] ?? null;
 
     return { newCount, untriaged, p0Count, topCluster };
   }, [ideas]);
@@ -603,6 +605,10 @@ export default function IdeaboxView() {
   }, [ideas, filters]);
 
   // ── Group by cluster, then sort by priority within each cluster ───────────
+
+  const matrix = useMemo(() => viewMode === 'matrix' ? matrixRows(filteredIdeas, group) : null,
+    [viewMode, filteredIdeas, group]);
+  useEffect(() => { setGroup(''); }, [roadmap?.workspace]);
 
   const grouped = useMemo(() => {
     const clusterMap = new Map();
@@ -759,11 +765,11 @@ export default function IdeaboxView() {
             {digest.topCluster && (
               <span>top cluster: <span className="text-foreground">{digest.topCluster}</span></span>
             )}
-            <span className="text-muted-foreground/40">{ideas.length} total</span>
+            <span className="text-muted-foreground/40">{ideas.length} on board</span>
           </div>
 
           {/* Analytics section (collapsible) */}
-          <IdeaboxAnalytics ideas={ideas} killed={killed} />
+          <IdeaboxAnalytics ideas={ideas} killed={killed} matrix={matrix} />
         </div>
 
         {/* Filter bar */}
@@ -846,7 +852,7 @@ export default function IdeaboxView() {
           {/* Matrix view */}
           {viewMode === 'matrix' && (
             <IdeaboxMatrixView key={roadmap?.workspace}
-              ideas={filteredIdeas}
+              all={filteredIdeas} ideas={matrix} group={group} setGroup={setGroup}
               selectedIdeaId={selectedIdeaId}
               onSelectIdea={setSelectedIdea}
               onUpdateIdea={updateIdea}

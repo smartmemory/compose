@@ -15,6 +15,7 @@
  */
 
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import { scored } from './ideaMetrics.js';
 import UnscoredIdeas from './UnscoredIdeas.jsx';
 import { cn } from '@/lib/utils.js';
 
@@ -136,14 +137,12 @@ function EffortImpactForm({ idea, onSubmit, onCancel }) {
 // IdeaboxMatrixView
 // ---------------------------------------------------------------------------
 
-export default function IdeaboxMatrixView({ ideas: all, selectedIdeaId, onSelectIdea, onUpdateIdea }) {
-  const [group, setGroup] = useState('');
+export default function IdeaboxMatrixView({ all, ideas, group, setGroup, selectedIdeaId, onSelectIdea, onUpdateIdea }) {
   const groups = useMemo(() => {
     const options = new Map();
     for (const idea of all) options.set(idea.clusterHandle ?? '-', idea.cluster || 'Ungrouped');
     return [...options].sort((a, b) => a[1].localeCompare(b[1]));
   }, [all]);
-  const ideas = useMemo(() => group ? all.filter(i => (i.clusterHandle ?? '-') === group) : all, [all, group]);
   const selected = ideas.find(i => i.id === selectedIdeaId);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
@@ -158,12 +157,12 @@ export default function IdeaboxMatrixView({ ideas: all, selectedIdeaId, onSelect
   }, [ideas]);
 
   const placed = useMemo(
-    () => ideas.filter(i => i.effort && i.impact),
+    () => ideas.filter(scored),
     [ideas],
   );
 
   const unassigned = useMemo(
-    () => ideas.filter(i => !i.effort || !i.impact),
+    () => ideas.filter(i => !scored(i)),
     [ideas],
   );
 
@@ -203,8 +202,8 @@ export default function IdeaboxMatrixView({ ideas: all, selectedIdeaId, onSelect
       </div>
       {selected && (
         <div className="flex items-center gap-2 flex-wrap text-xs">
-          <span className="break-words">{selected.id} · {selected.title} · {selected.impact && selected.effort ? selected.impact + ' impact · ' + selected.effort + ' effort' : 'Unscored'}</span>
-          <button disabled={saving} className="underline py-1" onClick={() => setAssigningIdea(selected)}>{selected.effort && selected.impact ? 'Edit score' : 'Assign score'}</button>
+          <span className="break-words">{selected.id} · {selected.title} · {scored(selected) ? selected.impact + ' impact · ' + selected.effort + ' effort' : 'Unscored'}</span>
+          <button disabled={saving} className="underline py-1" onClick={() => setAssigningIdea(selected)}>{scored(selected) ? 'Edit score' : 'Assign score'}</button>
         </div>
       )}
       {/* Matrix grid */}

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Compare [matrix scores](docs/features/COMP-ROOM-IDEAS/plan.md#matrix-and-analytics) with workspace totals in Ideas. Expand all groups and sources and see how many promoted ideas lack a recorded link.
+
 - Keep a newer priority or score when a second editor submits an older revision. Review full idea titles by group, score ideas and edit placements in the [matrix](docs/features/COMP-ROOM-IDEAS/plan.md#review-and-discussion).
 - Recover a comment after a lost response in desktop and mobile Ideas. CLI, HTTP and orchestrator MCP clients can use the same revisions and comment keys.
 

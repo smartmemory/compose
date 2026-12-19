@@ -47,3 +47,9 @@ The [promotion service](../../../lib/fluid/ideabox-ops.js) checks the owning wor
 - [ ] Reconcile repeated and jointly promoted IDs on a private copy, with evidence for each decision. Prove import, projection and restore preserve the source before considering activation.
 - [ ] Verify the separate mobile capture surface with the desktop, including a lost response, provider outage and interrupted triage.
 - [ ] Prove the promotion history and recovery path across both real stores. Confirm source-only and missing-record behavior on an upgraded workspace.
+
+## Matrix and analytics
+
+- [x] Verify [flow 033](../COMP-ROOM-ACCEPTANCE/idea-comparison.md#matrix-and-analytics) from keyboard scoring to selected detail and full-screen Analytics. Compare both workspace copies with the server.
+- [x] Keep [group scope](design.md#matrix-and-analytics) separate from current status across the workspace. Preserve complete source labels and count missing promotion links.
+- [ ] For flow 038, distinguish a recorded promotion from an accessible destination in the owning roadmap. Preserve unresolved evidence.

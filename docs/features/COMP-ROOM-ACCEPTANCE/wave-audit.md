@@ -239,11 +239,11 @@ Each ID appears once under its finish wave. The source column points to the orig
 | 043 | Organize or take the graph away | live | L | `src/components/vision/GraphView.jsx:599` | GL1, GL2, AG1, GX, GS, IT1, IT4, VST | Separate layout from edits and label export scope and revision. |
 | 046 | Inspect and change an item | live | XL | `src/components/cockpit/ContextItemDetail.jsx:43` | IT1, IT2, IT4, CN1, CN2, LC1, ED, EC, EW1, EW2, EW3, VST, RS, RHE | Preserve item edits. Add scoped link preview, conflict checks and read-back. |
 | 096 | Start a new record | live | L | `src/components/cockpit/HeaderOverflowMenu.jsx:19` | FS, IT1, IT3, IC, VST | Choose destination and type before writing, then locate the created record. |
-| 032 | Capture or find an idea | live | M | `src/components/vision/IdeaboxView.jsx:543` | ID, IE1, IE3, IC | Preserve origin, uncertainty and the captured ID across a lost reply. |
-| 033 | Compare value and effort | live | M | `src/components/vision/IdeaboxMatrixView.jsx:139` | ID, IE2 | Name both scales and distinguish unscored ideas. |
+| 032 | Capture or find an idea | live | M | `src/components/vision/IdeaboxView.jsx:544` | ID, IE1, IE3, IC | Preserve origin, uncertainty and the captured ID across a lost reply. |
+| 033 | Compare value and effort | live | M | `src/components/vision/IdeaboxMatrixView.jsx:140` | ID, IE2 | Name both scales and distinguish [unscored ideas](idea-comparison.md#matrix-and-analytics). |
 | 036 | Compare one idea with related ideas | live | M | `src/components/vision/IdeaboxTriagePanel.jsx:86` | ID, IE2, IL1, IL2 | Keep the comparison set and a per-item outcome after interruption. |
-| 037 | Inspect the source and discussion | live | M | `src/components/vision/IdeaboxView.jsx:543` | ID, IE2, IE3, DI | Bind discussion, evidence and priority to the same idea. |
-| 038 | See how ideas become work | live | M | `src/components/vision/IdeaboxAnalytics.jsx:36` | ID, IC | Show cohort and denominator, including unresolved promotions. |
+| 037 | Inspect the source and discussion | live | M | `src/components/vision/IdeaboxView.jsx:544` | ID, IE2, IE3, DI | Bind discussion, evidence and priority to the same idea. |
+| 038 | See how ideas become work | live | M | `src/components/vision/IdeaboxAnalytics.jsx:45` | ID, IC | Show cohort and denominator. Distinguish missing links from unresolved destinations. |
 | 034 | Triage an idea through its lifecycle | live | L | `src/components/shared/IdeaPromotion.jsx:103` | IL1, IL2, IL3, IT1, IT3, IC, VST | Retain source links through promotion, cancellation and restoration. |
 | 048 | Pressure-test an idea or feature | live | M | `src/components/vision/ChallengeModal.jsx:239` | AC, AM2, IT1, IT2, IT4, DI, CN1, AP, VST | Separate a prompt and resolution from a reviewed proposed change. |
 | 049 | Recover earlier context | live | M | `src/components/cockpit/ContextItemDetail.jsx:43` | SM | Label retrieval scope, source and offline versus verified no hits. |

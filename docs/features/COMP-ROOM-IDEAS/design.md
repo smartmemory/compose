@@ -47,3 +47,7 @@ Swiping right and selecting **Promote** both open the [same dialog](../../../src
 Both providers check the [original capture](../../../lib/fluid/idea-capture.js) under their writer lock before resolving a group. The original payload digest stays in record provenance. A match returns the current idea with `replayed: true`. A changed intent conflicts. The receipt lasts as long as the record and its provenance. A Markdown export alone cannot restore it. Unkeyed legacy clients have no retry guarantee.
 
 The [shared form](../../../src/components/shared/IdeaCapture.jsx) stores only a submitted, unconfirmed intent per workspace in this tab. It never resends on page load. Keep fields locked until confirmation, a validation refusal or explicit local discard.
+
+## Matrix and analytics
+
+The [matrix](../../../src/components/vision/IdeaboxMatrixView.jsx) and [Analytics](../../../src/components/vision/IdeaboxAnalytics.jsx) share [score and group rules](../../../src/components/vision/ideaMetrics.js). A placement requires both an impact and an effort on the displayed scales. The selected group limits the matrix. Workspace status counts include killed records and use one current status per idea. Group bars compare size against the largest group. Promotion shares use each group's own denominator. Source names stay complete. A recorded link still needs a destination check. [Plan](plan.md#matrix-and-analytics)

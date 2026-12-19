@@ -153,7 +153,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] flow 030 Review a pending project gate
 - [ ] flow 031 Switch the working project
 - [ ] flow 032 Capture or find an idea
-- [ ] flow 033 Compare value and effort
+- [x] flow 033 Compare value and effort · [evidence](idea-comparison.md#matrix-and-analytics)
 - [ ] flow 034 Triage an idea through its lifecycle
 - [ ] flow 035 Move from project to module
 - [ ] flow 036 Compare one idea with related ideas
