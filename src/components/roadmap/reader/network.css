@@ -59,7 +59,13 @@
 .rr .net-node strong { flex-shrink:0; }
 .rr .net-node small { line-height:1.2; }
 .rr .net-node .rr-meter { min-height:6px; height:6px; }
-.rr .net-node .net-abbrev { font-size:56px; text-align:center; font-weight:700; }
+/* Size against the unscaled content box. Graph zoom scales the entire card. */
+.rr .net-node.net-group { container-type:inline-size; }
+.rr .net-node .net-abbrev {
+  font-size:clamp(24px, calc(142cqi / var(--key-length)), 56px);
+  font-weight:700; line-height:1.1;
+  text-align:center; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+}
 .rr .net-group-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(220px,100%),1fr)); padding:8px; }
 .rr .net-group-list button { justify-content:start; font-size:13px; }
 .rr .net-group-list b { color:var(--ink); min-width:22px; }

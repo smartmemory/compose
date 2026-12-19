@@ -275,7 +275,9 @@ function MapNode({ row, singleProject, scale, small, groups, choose, setHover, a
     >
       {groups ? (
         scale < 0.57 ? (
-          <span className="net-abbrev">{id}</span>
+          <span className="net-abbrev" style={{ '--key-length': String(id).length }}>
+            {id}
+          </span>
         ) : (
           <Group row={row} />
         )

@@ -69,3 +69,29 @@ test('full screen keeps the real roadmap canvas, zoom and keyboard focus', async
   await expect(toggle).toBeVisible();
   expect(await canvas.evaluate((el) => el.isConnected)).toBe(true);
 });
+
+test('compact group keys fit inside their cards without wrapping or clipping', async ({ page }) => {
+  await page.goto(process.env.FLOW_COCKPIT_URL + '/?view=roadmap-map');
+  const graph = page.locator('.net-scroll');
+  await expect(graph).toBeVisible({ timeout: 30000 });
+  await page.setViewportSize({ width: 280, height: 740 });
+  const keys = graph.locator('.net-abbrev');
+  await expect(keys).toHaveCount(3);
+  await expect(graph.locator('[data-rm="net-workspace"] .net-abbrev')).toHaveText('workspace');
+  for (const key of await keys.all()) {
+    const bounds = await key.evaluate((el) => {
+      const range = document.createRange();
+      range.selectNodeContents(el);
+      const text = range.getBoundingClientRect();
+      const card = el.closest('button').getBoundingClientRect();
+      return {
+        lines: range.getClientRects().length,
+        inside: text.left >= card.left && text.right <= card.right && text.top >= card.top && text.bottom <= card.bottom,
+        clipped: el.scrollWidth > el.clientWidth,
+      };
+    });
+    expect(bounds).toEqual({ lines: 1, inside: true, clipped: false });
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(graph.locator('.net-group strong')).toHaveCount(3);
+});

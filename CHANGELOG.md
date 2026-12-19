@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Fixed compact dependency map labels spilling out of their cards at low zoom and in narrow panes.
+
 - Added opt-in Git commits for approved roadmap changes and their numbered receipts. Added portable lifecycle and handoff exports, private backup and restore, and recovery after a failed Git commit.
 
 - Added Parallel paths to Roadmap and Planning. Explore tied critical paths, parallel work and dependencies outside the selected group. Follow parent and child items and keep the selected feature across the map, records, history and work views.

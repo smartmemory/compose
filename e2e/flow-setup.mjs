@@ -63,15 +63,18 @@ async function build() {
     },
   };
   writeFileSync(path.join(sb.ws, 'pipelines', `${SEED_NAME}.stratum.yaml`), `${MARKER}\n${YAML.stringify(seed)}`);
-  // The same feature code in two projects must remain distinct throughout the Work views.
-  const products = ['client', 'engine'].map(id => ({ id, root: id, name: id }));
+  // Same feature code in three projects, one item per stage. The longest
+  // project key would wrap at compact zoom if drawn like a one-letter ID.
+  const products = ['client', 'engine', 'workspace'].map(id => ({ id, root: id, name: id }));
   writeFileSync(path.join(sb.ws, '.compose', 'roadmap-portfolio.json'), JSON.stringify({ version: 1, products }));
   for (const { id } of products) {
     const dir = path.join(sb.ws, id, 'docs/features/FLOW-1');
     mkdirSync(dir, { recursive: true });
     writeFileSync(path.join(dir, 'feature.json'), JSON.stringify({
       code: 'FLOW-1', description: id + ' upgrade', level: 'feature', status: 'PLANNED',
-      links: id === 'client' ? [{ kind: 'depends_on', to_project: 'engine', to_code: 'FLOW-1' }] : [],
+      links: id === 'engine' ? [] : [
+        { kind: 'depends_on', to_project: id === 'client' ? 'engine' : 'client', to_code: 'FLOW-1' },
+      ],
     }));
   }
   server = await startServer(sb, taken);
