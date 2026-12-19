@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Separate current launch capacity from what-if waves. Keep the time, source and warning on unreadable quota windows and reject future occupancy on both Overview and Roadmap (COMP-ROOM-ACCEPTANCE).
+
 - Respect the configured wave cap and show conflicting quota sources without exposing private log paths. A fresh launcher decision and distinct eligible seats are required for a confirmed parallel start (COMP-ROOM-ACCEPTANCE).
 
 - Show separate seat allowances and observation times in Roadmap and Capacity. Planning checks the selected wave width and excludes expired or contradictory readings from confirmed capacity (COMP-ROOM-ACCEPTANCE).

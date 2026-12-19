@@ -4,7 +4,7 @@ import { wsFetch } from '../../../lib/wsFetch.js';
 import { useFleet, refreshFleet } from '../../../lib/fleetPoller.js';
 import { useWorkspaceFleet } from '../../../overview/fleetReading.js';
 import { useEfforts } from '../../first/useEfforts.js';
-import { waveWidth } from './waves.js';
+import { waveWidth, waveCapacity } from './waves.js';
 import { model } from '../../../overview/model.js';
 import { capacityFor, capacityLine, slotEvidence } from '../../../overview/initiativeAvailability.js';
 
@@ -50,6 +50,7 @@ export function useExecution(workspace, requested = 1) {
     reading,
     loading: !current,
     free,
+    limits: waveCapacity({ width: requested }, reading, free, capacity),
     capacity: capacityLine(capacity),
     seats,
     busy: free !== null ? data.agents : [],

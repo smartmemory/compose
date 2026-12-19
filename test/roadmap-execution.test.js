@@ -242,3 +242,14 @@ test('a proposed wave respects the current concurrency setting and records fallb
   writeFileSync(config,JSON.stringify({wave_concurrency:-2}));
   assert.deepEqual(await limit(),{max:3,source:'default'});
 });
+
+test('operational width never borrows the what-if maximum when current admission is unknown or zero', async () => {
+  const { waveCapacity } = await import('../src/components/roadmap/reader/waves.js');
+  const cap = (free, running, state) => waveCapacity({width:32}, {waveLimit:{max:12,running}}, free, {state});
+  assert.deepEqual(cap(0,undefined,'unconfirmed'),{planned:12,current:0});
+  assert.deepEqual(cap(5,undefined,'free'),{planned:12,current:null});
+  assert.deepEqual(cap(5,12,'free'),{planned:12,current:0});
+  assert.deepEqual(cap(5,1,'unconfirmed'),{planned:12,current:null});
+  assert.deepEqual(cap(5,11,'free'),{planned:12,current:1});
+  assert.deepEqual(cap(2,1,'free'),{planned:12,current:2});
+});

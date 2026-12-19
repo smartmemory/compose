@@ -99,6 +99,7 @@ export function model(workspace, a, f, meta = {}) {
     areas: Array.isArray(a.areas) ? a.areas.map(({ id, name, efforts: n, cite }) => ({ id, name, count: n ?? 0, cite: cite ?? null })) : null,
     links: a.links ?? [],
     seats: a.sources?.seats?.ok === false ? null : a.seats?.bars,
+    ...(Array.isArray(stratum?.slots) ? { slots: stratum.slots } : {}),
     active: stratum?.count,
     max: stratum?.max,
     agents: stratum?.jobs?.map(({ session, label }) => ({ session, label })),

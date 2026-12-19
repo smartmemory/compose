@@ -11,17 +11,15 @@ function WindowReading({ value, name }) {
       {left == null ? (
         <strong>Unavailable</strong>
       ) : (
-        <>
-          <span className="ex-meter">
-            <meter min="0" max="100" value={left} aria-label={name + ' remaining'} /> {left}%
-          </span>
-          <small className={issue || !observedAt ? 'rr-warn' : ''}>
-            {issue && 'Last known · ' + issue + ' · '}
-            {observedAt ? 'Read ' + stamp(observedAt) : 'Sample time unknown'}
-          </small>
-          <small>{idle ? 'Idle' : resetsAt ? 'Resets ' + stamp(resetsAt) : 'Reset unknown'}</small>
-        </>
+        <span className="ex-meter">
+          <meter min="0" max="100" value={left} aria-label={name + ' remaining'} /> {left}%
+        </span>
       )}
+      <small className={issue || !observedAt ? 'rr-warn' : ''}>
+        {issue && 'Last known · ' + issue + ' · '}
+        {observedAt ? 'Read ' + stamp(observedAt) : 'Sample time unknown'}
+      </small>
+      <small>{idle ? 'Idle' : resetsAt ? 'Resets ' + stamp(resetsAt) : 'Reset unknown'}</small>
       {stream && (
         <small className={stream.disagrees ? 'rr-warn' : ''}>
           {stream.source} · {stream.left == null ? 'Unavailable' : stream.left + '% left'} ·{' '}

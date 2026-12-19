@@ -16,7 +16,7 @@ const scopes = { all: 'All open', active: 'Active plan', backlog: 'Backlog', pic
 export function Execution(ctx) {
   const { data, route, go, observations, handoffs } = ctx;
   const live = useExecution(data.workspace, proposedWidth(route));
-  const result = wavePlan(ctx, live.reading);
+  const result = wavePlan(ctx, live.reading, live.limits);
   const { waves, plan, width, path } = result;
   const [page, setPage] = useState(0);
   const start = page * 8 < waves.length ? page * 8 : 0;
@@ -74,7 +74,7 @@ export function Execution(ctx) {
         </div>
         <div className="ex-summary">
           <div>
-            <small>Proposed waves</small>
+            <small>What-if waves</small>
             <b>{waves.length}</b>
           </div>
           <div>
@@ -91,8 +91,10 @@ export function Execution(ctx) {
           </div>
         </div>
         <small>
-          Planned width {width} · {live.reading?.waveLimit ? 'Wave cap ' + live.reading.waveLimit.max + ' (' + live.reading.waveLimit.source + ')' : 'Wave cap unavailable, using a planning limit of 3'}.{' '}
-          {live.capacity} {live.free != null && width > live.free && 'The proposed limit exceeds current free slots.'}
+          <strong>Can start now · {live.limits.current ?? 'Unconfirmed'}</strong>{' '}
+          {live.limits.current === 0 ? 'No open places.' : live.limits.current == null ? 'Awaiting launcher confirmation.' : ''}{' '}
+          What-if limit {live.limits.planned} · {live.reading?.waveLimit ? 'Wave cap ' + live.reading.waveLimit.max + ' (' + live.reading.waveLimit.source + ')' : 'Wave cap unavailable, using a planning limit of 3'}.{' '}
+          {live.capacity}
         </small>
         <QuotaDetail bars={live.seats} />
         <QueueConflicts reading={live.reading} />
@@ -118,7 +120,7 @@ export function Execution(ctx) {
         <>
           <div className="rr-line rr-between">
             <h3>
-              Wave preview · {start + 1}–{Math.min(start + 8, waves.length)} of {waves.length}
+              What-if wave preview · {start + 1}–{Math.min(start + 8, waves.length)} of {waves.length}
             </h3>
             <div className="rr-line">
               {waves.length > 8 && (

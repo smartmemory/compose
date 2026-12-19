@@ -2,6 +2,7 @@ import ExpandVisual from '../components/ExpandVisual.jsx';
 import React, { useState } from 'react';
 import { ArrowRight, AlertCircle, Search } from 'lucide-react';
 import { matches, stamp } from './model.js';
+import { slotEvidence } from './initiativeAvailability.js';
 import { seatRows } from './seats.js';
 import { figureLine } from './figures.js';
 
@@ -21,17 +22,18 @@ const jobsTime = (t) => (t?.error ? { ...t, error: 'see diagnostics' } : t);
 
 /** One window's remaining share, or "unavailable" when the reader printed none for it. */
 function Window({ w, tag, seat }) {
-  if (w.left == null) {
-    return (
-      <span className="win" data-testid={'seat-' + tag} aria-label={seat + ' ' + tag + ' remaining unavailable'}>
-        <small className="muted">unavailable</small>
-      </span>
-    );
-  }
   const low = w.left <= 10;
   const comparison = w.stream && [w.stream.source, w.stream.left == null ? 'unavailable' : w.stream.left+'% left', w.stream.observedAt && stamp(w.stream.observedAt), w.stream.resetsAt && 'Resets '+stamp(w.stream.resetsAt)].filter(Boolean).join(' · ');
   const hint = [w.source, w.issue, w.observedAt && 'Read ' + stamp(w.observedAt),
     w.idle ? 'Idle' : w.resetsAt && 'Resets ' + stamp(w.resetsAt), comparison].filter(Boolean).join(' · ');
+  if (w.left == null) {
+    return (
+      <span className="win" data-testid={'seat-' + tag} aria-label={seat + ' ' + tag + ' remaining unavailable' + (hint ? ', ' + hint : '')}>
+        <small className="muted">unavailable</small>
+        {hint && <small className="caution" style={{gridColumn:'1 / -1'}}>{hint}</small>}
+      </span>
+    );
+  }
   return (
     <span className="win" data-testid={'seat-' + tag} aria-label={seat + ' ' + tag + ' remaining ' + w.left + '%' + (hint ? ', ' + hint : '')}
       title={hint || undefined}>
@@ -84,6 +86,11 @@ function Seats({ bars }) {
 
 export function Capacity({ data, go, compact = false, refresh, busy: refreshing }) {
   const { seats, active, max, openJobs, busy, agents, launchable } = data;
+  const now = Date.now();
+  const slotTime = data.times?.slots;
+  const {gap} = slotEvidence(data,now);
+  const future = slotTime?.at > now;
+  const slotError = future ? 'Slot reading is in the future' : gap;
   const blocked = data.queue?.filter((x) => x.decision === 'blocked').length;
   return (
     <section data-visual="panel" className="capacity">
@@ -105,9 +112,10 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
       <div className="fleet">
         <div className="pair">
           <span>
-            Stratum slots used{!compact && <When t={data.times?.slots} k="slots" />}
+            Stratum slots used{!compact && <When t={future ? {...slotTime,error:slotError} : slotTime} k="slots" />}
           </span>
-          <strong>{active == null ? 'Unknown' : active + ' / ' + max}</strong>
+          <strong>{active == null || future ? 'Unknown' : active + ' / ' + max}</strong>
+          {slotError && active != null && <small className="caution">{future ? 'Check the source clock' : 'Last known · ' + slotError}</small>}
         </div>
         {!compact && (
           <div className="pair">

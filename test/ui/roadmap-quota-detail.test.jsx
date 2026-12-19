@@ -64,3 +64,31 @@ it('keeps both readings and shows why the numbers cannot confirm capacity', () =
   expect(screen.getByText(/Last known · conflicting readings/)).toBeTruthy();
   expect(screen.getByText(/Last known · clock skew/)).toBeTruthy();
 });
+
+it('keeps the source and stale observation when a percentage is missing on either screen', async () => {
+  const { Capacity } = await import('../../src/overview/Capacity.jsx');
+  const { model } = await import('../../src/overview/model.js');
+  const observedAt = new Date(Date.now() - 3600000).toISOString();
+  const win = {
+    left: null,
+    old: true,
+    source: 'poll',
+    observedAt,
+    resetsAt: new Date(Date.now() + 3600000).toISOString(),
+  };
+  const bars = [{ id: 'alpha', status: 'active', fiveH: win, sevenD: win }];
+  render(<QuotaDetail bars={bars} />);
+  fireEvent.click(screen.getByText('Seat allowances · 1 listed'));
+  expect(screen.getAllByText(/stale · Read/)).toHaveLength(2);
+  expect(screen.getAllByText('poll')).toHaveLength(2);
+  cleanup();
+  const data = model(
+    'test',
+    { seats: { bars }, efforts: [], waiting: [] },
+    { sources: { stratum: { ts: Date.now() + 60000, value: { count: 0, max: 2, jobs: [] } } } },
+  );
+  render(<Capacity data={data} go={() => {}} />);
+  expect(screen.getByTestId('seat-5h').textContent).toMatch(/unavailable.*poll.*stale.*Read.*Resets/);
+  expect(screen.getByTestId('capacity-time-slots').textContent).toMatch(/in the future/);
+  expect(screen.queryByText('0 / 2')).toBeNull();
+});

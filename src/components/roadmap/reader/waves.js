@@ -36,7 +36,19 @@ export function waveWidth(route, reading) {
   return Math.min(proposedWidth(route), Number.isSafeInteger(limit) && limit > 0 ? limit : 3);
 }
 
-export function wavePlan({ data, index, route, observations, handoffs }, reading) {
+// The what-if plan remains available while a launcher source is missing.
+// A fresh zero is decisive. Unknown jobs, seats or claims cannot prove a start.
+export function waveCapacity(route, reading, free, capacity) {
+  const planned = waveWidth(route,reading);
+  const {max,running} = reading?.waveLimit ?? {};
+  const known = Number.isSafeInteger(max) && max>0 && Number.isSafeInteger(running) && running>=0;
+  const places = known ? Math.max(0,max-running) : null;
+  if (free===0 || places===0) return {planned,current:0};
+  if (free==null || places==null || capacity?.state!=='free') return {planned,current:null};
+  return {planned,current:Math.min(planned,free,places)};
+}
+
+export function wavePlan({ data, index, route, observations, handoffs }, reading, limits) {
   const scope = route.selection === 'picked' ? pickedIds(route.picks, data) : route.selection || 'active';
   const plan = parallelPlan(index, '', route.project, data.project, scope);
   const path = traceLanes(plan);
@@ -45,7 +57,7 @@ export function wavePlan({ data, index, route, observations, handoffs }, reading
   const resources = occupiedKeys(data, links, attempts);
   const offers = new Map((reading?.entries ?? []).map((e) => [e.id, e]));
   const history = learnFrom(attempts, index);
-  const width = waveWidth(route,reading);
+  const width = limits?.current > 0 ? Math.min(limits.current,waveWidth(route,reading)) : waveWidth(route,reading);
   const waves = [],
     placed = new Map(),
     full = new Set();
