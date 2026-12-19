@@ -1,4 +1,5 @@
 import React from 'react';
+import { matchesType } from './records.js';
 import { inspect } from './navigation.js';
 import { label, match } from './model.js';
 
@@ -29,19 +30,19 @@ export function EvidenceMatches({ data, index, route, go, hasFeatures = false })
   const query = route.q?.trim().toLowerCase();
   if (!query) return null;
   const fits = (row) =>
-    (!route.group || route.group === row?.parent) && (!route.status || route.status === row?.status);
+    matchesType(row, route.recordType) && (!route.group || route.group === row?.parent) && (!route.status || route.status === row?.status);
   const has = (...fields) => fields.join(' ').toLowerCase().includes(query);
   const tasks = (data.tasks ?? []).filter(
     (t) => fits(index.byId.get(t.parent)) && has(t.id, t.title, ...(t.units ?? [])),
   );
   const archived = (data.references ?? []).filter((a) => fits(a) && match(a, query));
-  const skipped = route.group || route.status ? [] : (data.skipped ?? []).filter((s) => has(s.id, s.reason, s.text));
-  const groups = route.group || route.status ? [] : (data.blocks ?? []).filter((g) => has(g.id, g.title));
+  const skipped = route.group || route.status || route.recordType ? [] : (data.skipped ?? []).filter((s) => has(s.id, s.reason, s.text));
+  const groups = route.group || route.status || route.recordType ? [] : (data.blocks ?? []).filter((g) => has(g.id, g.title));
   const n = groups.length + archived.length + tasks.length + skipped.length;
   if (!n) return !hasFeatures && <p className="rr-pad">No matching records. Try clearing the filters.</p>;
   return (
     <details
-      key={JSON.stringify([query, route.group, route.status])}
+      key={JSON.stringify([query, route.group, route.status, route.recordType])}
       className="rr-evidence"
       open={!hasFeatures || !!window.history.state?.reader?.key?.startsWith('found-')}
     >

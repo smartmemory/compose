@@ -37,6 +37,8 @@ const keys = [
   'scale',
   'find',
   'group',
+  'recordGroup',
+  'recordType',
   'q',
   'status',
   'item',
@@ -60,6 +62,7 @@ function readState(workspace) {
 export function useRoute(workspace, root, entry) {
   const loadRoute = () => {
     const route = readState(workspace);
+    if (entry === 'tree' && !route.tab) route.tab = 'list';
     if (entry === 'graph' && !route.scale) route.scale = 'features';
     return route;
   };
@@ -68,9 +71,16 @@ export function useRoute(workspace, root, entry) {
   useEffect(() => {
     if (initial.current === entry) return;
     initial.current = entry;
+    // A history traversal already has the destination URL, including its exact subview.
+    if (new URLSearchParams(location.search).get('view') === entry) {
+      setRoute(loadRoute());
+      return;
+    }
     setRoute((previous) => ({
       ...previous,
-      tab: 'network',
+      tab: entry === 'tree' ? 'list' : 'network',
+      group: previous.tab === 'history' ? previous.recordGroup : previous.group,
+      recordGroup: '',
       item: ['work', 'activity'].includes(previous.tab)
         ? previous.watch || previous.item
         : previous.item || (previous.tab === 'history' ? previous.feature : ''),

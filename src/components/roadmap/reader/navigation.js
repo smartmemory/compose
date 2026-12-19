@@ -4,6 +4,7 @@ export function returnToRow() {
   const parent = document.querySelector('.rr');
   const row =
     parent.querySelector('.rr-left [aria-pressed=true], .rr-event[aria-pressed=true]') ||
+    parent.querySelector('[data-rm=show-selection]') ||
     (parent.querySelector('.rr-tabs')?.offsetWidth
       ? parent.querySelector('.rr-tabs [aria-current]')
       : parent.querySelector('.rr-mobile-head select'));
@@ -39,6 +40,16 @@ export function readSelection(route, index) {
 export function changeSelection(route, changes, index, project) {
   const result = { ...changes };
   const tab = changes.tab ?? route.tab;
+  // Keep rm_group compatible with old History links without losing the Records scope.
+  if (tab === 'history' && route.tab !== 'history') {
+    result.recordGroup = route.group || '';
+    result.group = changes.group || '';
+  } else if (tab !== 'history' && route.tab === 'history') {
+    result.group = changes.group ?? route.recordGroup ?? '';
+    result.recordGroup = '';
+  }
+  if (tab !== 'history' && changes.group === '' && changes.status === '' && 'q' in changes)
+    result.recordType = changes.recordType ?? '';
   if (changes.tab && !('item' in changes)) result.item = route.item;
   if ('watch' in changes) result.item = changes.watch;
   if (tab === 'history' && 'feature' in changes && !('item' in changes)) result.item = changes.feature;

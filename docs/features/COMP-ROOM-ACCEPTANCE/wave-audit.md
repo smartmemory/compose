@@ -113,8 +113,8 @@ Each ID appears once under its finish wave. The source column points to the orig
 
 | ID | Original task | Main path | Size | Source on main | Backend keys | Remaining work |
 | --- | --- | --- | --- | --- | --- | --- |
-| 039 | Find a record in the whole roadmap | live | L | `src/components/roadmap/RoadmapMapView.jsx:231` | MAP1, MAP2, MI1, MI2, MI3, PF | Reconcile counts at each hierarchy level and retain unresolved records. |
-| 045 | Scan and compare records | live | M | `src/components/vision/TreeView.jsx:149` | IT1, IT2, VST | Share filters and selection with graph. Stack details on phones. |
+| 039 | Find a record in the whole roadmap | live | L | `src/components/roadmap/RoadmapMapView.jsx:231` | MAP1, MAP2, MI1, MI2, MI3, PF | [Check counts and task navigation](reader-continuity.md#find-a-record) and retain unresolved records. |
+| 045 | Scan and compare records | live | M | `src/components/vision/TreeView.jsx:149` | IT1, IT2, VST | [Keep selection and filters](reader-continuity.md#scan-and-compare) across List and Graph. Stack details on phones. |
 | 041 | Follow feature evidence | live | L | `src/components/roadmap/RoadmapMapView.jsx:231` | MI1, MI2, MI3, ED, WD1, WD2, CP, RS, WX | Identify the feature revision behind work, initiative and docs. |
 | 050 | Read feature documents in context | live | M | `src/components/vision/ContextFilesTab.jsx:39` | FI, WD1, WD2, WX | Resolve the exact path and revision or fall back to the file. |
 | 042 | Read dependency topology | live | L | `src/components/vision/GraphView.jsx:599` | IT1, GL1, IP, VST | Preserve groups, filters, zoom, legend and accessible rows. |

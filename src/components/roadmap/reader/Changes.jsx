@@ -156,7 +156,7 @@ function Timeline({ history, route, go, index, data }) {
             {index.byId.has(current.id) && (
               <button
                 onClick={() =>
-                  go({ item: current.id, tab: 'list', q: current.id, status: '', group: '', target: '', page: '' })
+                  go({ item: current.id, tab: 'list', target: '' })
                 }
               >
                 Open {current.id}

@@ -157,3 +157,7 @@
 .rr-evidence section > div { display:grid; grid-template-columns:minmax(0,1fr); margin:4px 0; }
 .rr-evidence button { text-align:left; justify-content:flex-start; white-space:normal; }
 .rr-evidence small { color:var(--sub); margin-inline:8px; }
+.rr-tree-row { display:flex; align-items:stretch; border-top:1px solid var(--line); }
+.rr-tree-row > button[aria-expanded] { flex:none; min-width:36px; padding:5px; }
+.rr-tree-row > .rr-record { flex:1; border-top-color:transparent; }
+.rr-tree-row .rr-record > span { min-width:0; }

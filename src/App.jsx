@@ -333,8 +333,8 @@ function CockpitView({
         />
         </div>
       );
-    case 'tree':
-      return (
+    case 'tree': {
+      const tracker = (
         <TreeView
           items={filteredItems}
           connections={filteredConnections}
@@ -348,7 +348,9 @@ function CockpitView({
           focusActive={!!filterCode}
         />
       );
-    // COMP-ROADMAP-SCREEN-MAP-FINISH-1: the roadmap records map; the tracker List above is unchanged.
+      if (filterCode) return tracker;
+      return <RoadmapRoom entry={activeView} listTools={tracker} onRoadmapSwitch={onRoadmapSwitch} />;
+    }
     case 'roadmap-map':
     case 'graph': {
       if (activeView === 'graph' && projectFocus?.project) return <ProjectGraphView project={projectFocus.project} lane={projectFocus.lane} model={projectModel} onSelectItem={onProjectItemSelect} />;

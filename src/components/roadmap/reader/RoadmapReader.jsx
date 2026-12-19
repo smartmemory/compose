@@ -1,4 +1,5 @@
-import { EvidenceMatches } from './EvidenceMatches.jsx';
+import { Records, Filters } from './Records.jsx';
+import { filterRecords } from './records.js';
 import ExpandVisual from '../../ExpandVisual.jsx';
 import { Grooming } from './Grooming.jsx';
 import { WorkViews } from './WorkViews.jsx';
@@ -7,13 +8,13 @@ import { useActivity } from './observations.js';
 import { Activity, Boxes, GitBranch, ListChecks } from 'lucide-react';
 import { ExportRelationships } from './LinkReview.jsx';
 import { ProjectMap } from './ProjectMap.jsx';
-import { inspect, readSelection, changeSelection, parallelAddress } from './navigation.js';
+import { readSelection, changeSelection, parallelAddress } from './navigation.js';
 import { RoadmapTrail } from './RoadmapTrail.jsx';
 import { ParallelPaths } from './ParallelPaths.jsx';
 // COMP-ROOM-ROADMAP · one scoped plan, its dependency paths, evidence and recorded changes.
 import React, { useMemo, useRef, useState } from 'react';
-import { Compass, History, Layers, List, Network, RefreshCw, Search } from 'lucide-react';
-import { stamp, catalog, dependencyPlan, done, label, match } from './model.js';
+import { Compass, History, Layers, List, Network, RefreshCw } from 'lucide-react';
+import { stamp, catalog, dependencyPlan, done } from './model.js';
 import { useRead, useRoute } from './useReader.js';
 import { Feature, Status } from './Feature.jsx';
 import { Paths, Target } from './Paths.jsx';
@@ -63,25 +64,6 @@ function Reader({ workspace, data, refresh, classic, entry, onRoadmapSwitch }) {
     (route.tab === 'lanes' && route.cohort === 'shortlist');
   function go(changes, replace) {
     const next = changeSelection(route, changes, index, data.project);
-    const dest = changes.tab ?? tab;
-    if (next.item && (dest === 'list' || dest === 'map')) {
-      const row = index.byId.get(next.item);
-      if (row && !row.archived) {
-        const filters = { ...route, ...next };
-        if (
-          (filters.group && filters.group !== row.parent) ||
-          (filters.status && filters.status !== row.status) ||
-          !match(row, filters.q || '')
-        ) {
-          Object.assign(next, { group: dest === 'map' ? row.parent : '', status: '', q: '' });
-        }
-        const { group, status, q } = { ...route, ...next };
-        const visible = data.features.filter(
-          (f) => (!group || group === f.parent) && (!status || f.status === status) && match(f, q || ''),
-        );
-        next.page = Math.max(0, Math.floor(visible.indexOf(row) / 40));
-      }
-    }
     writeRoute(next, replace);
   }
   const tab = ['graph', 'map', 'list', 'history', 'portfolio', 'activity', 'work', 'lanes', 'grooming'].includes(
@@ -92,14 +74,8 @@ function Reader({ workspace, data, refresh, classic, entry, onRoadmapSwitch }) {
   const mode = route.scale === 'features' || route.cluster ? 'dependencies' : 'overview';
   const activeTab = tab === 'graph' ? 'dependencies' : tab === 'network' ? mode : tab;
   const rows = useMemo(
-    () =>
-      data.features.filter(
-        (row) =>
-          (!route.group || row.parent === route.group) &&
-          (!route.status || row.status === route.status) &&
-          match(row, route.q || ''),
-      ),
-    [data, route.group, route.status, route.q],
+    () => filterRecords(data.features, route),
+    [data, route.group, route.status, route.recordType, route.q],
   );
   const initial = useMemo(() => suggested(rows, index), [rows, index]);
   const target = route.target ? index.byId.get(route.target) : route.item ? index.byId.get(route.item) : initial;
@@ -146,7 +122,6 @@ function Reader({ workspace, data, refresh, classic, entry, onRoadmapSwitch }) {
   function navigate(id) {
     setTools(false);
     const item = route.item;
-    const row = index.byId.get(item);
     if (id === tab && id !== 'network') return;
     if (id === 'lanes') {
       if (tab === 'grooming' && route.picks) return go(parallelAddress('', '', route.project, 'picked'));
@@ -176,7 +151,6 @@ function Reader({ workspace, data, refresh, classic, entry, onRoadmapSwitch }) {
       item,
       feature: id === 'history' ? item : '',
       ...(id === 'history' ? { group: '', compare: '', since: '', until: '' } : {}),
-      ...(id === 'map' && row ? { group: row.parent, q: '', status: '' } : {}),
       event: '',
     });
   }
@@ -273,7 +247,7 @@ function suggested(rows, index) {
 
 function Plan(ctx) {
   const { data, route, go, tab, selected, target, rows } = ctx;
-  const showGroups = tab === 'map' && !route.group && !route.q && !route.status;
+  const showGroups = tab === 'map' && !route.group && !route.q && !route.status && !route.recordType && !route.item;
   const showGraph = tab === 'graph';
   return (
     <>
@@ -281,7 +255,7 @@ function Plan(ctx) {
       {!showGraph && !showGroups && selected && !selected.archived && !rows.includes(selected) && (
         <p className="rr-key">
           Selected item {selected.id} is outside the current filters.{' '}
-          <button onClick={() => go({ q: selected.id, group: '', status: '', page: '' })}>Show in records</button>
+          <button data-rm="show-selection" onClick={() => go({ q: selected.id, group: '', status: '', page: '' })}>Show in records</button>
         </p>
       )}
       <div className="rr-layout">
@@ -301,51 +275,11 @@ function Plan(ctx) {
         {selected && !showGroups ? <Feature {...ctx} key={selected.id} /> : <Coverage {...ctx} />}
       </div>
       {!showGroups && !showGraph && (
-        <button onClick={() => go({ group: '', q: '', status: '', tab: 'map', page: '' })}>
+        <button onClick={() => go({ group: '', q: '', status: '', tab: 'map', page: '', item: '', target: '' })}>
           All {data.blocks.length} groups
         </button>
       )}
     </>
-  );
-}
-
-function Filters({ data, route, go, rows }) {
-  const filter = (change) => go({ page: '', item: '', target: '', ...change }, true);
-  return (
-    <div className="rr-line rr-filters">
-      <label className="rr-search">
-        <Search />
-        <input
-          type="search"
-          aria-label="Search roadmap"
-          placeholder="Find an ID, title, task or unit"
-          value={route.q || ''}
-          onChange={(e) => filter({ q: e.target.value })}
-        />
-      </label>
-      <select aria-label="Program group" value={route.group || ''} onChange={(e) => filter({ group: e.target.value })}>
-        <option value="">All groups</option>
-        {data.blocks.map((b) => (
-          <option key={b.id} value={b.id}>
-            {b.title}
-          </option>
-        ))}
-      </select>
-      <select aria-label="Item status" value={route.status || ''} onChange={(e) => filter({ status: e.target.value })}>
-        <option value="">All statuses</option>
-        {[...new Set(data.features.map((f) => f.status))].sort().map((s) => (
-          <option key={s} value={s}>
-            {s === 'PLANNED' ? 'Not started' : label(s)}
-          </option>
-        ))}
-      </select>
-      <span role="status">
-        {rows.length.toLocaleString()} of {data.features.length.toLocaleString()} items
-      </span>
-      {(route.group || route.q || route.status) && (
-        <button onClick={() => filter({ group: '', status: '', q: '' })}>Clear</button>
-      )}
-    </div>
   );
 }
 
@@ -389,54 +323,6 @@ function Groups({ data, go }) {
           </button>
         );
       })}
-    </>
-  );
-}
-
-function Records({ rows, route, go, selected, data, index }) {
-  const pages = Math.ceil(rows.length / 40);
-  const page = Math.min(pages - 1, Math.max(0, parseInt(route.page, 10) || 0));
-  const block = data.blocks.find((b) => b.id === route.group);
-  return (
-    <>
-      {block && (
-        <div className="rr-pad">
-          <button onClick={() => go({ group: '', tab: 'map', page: '', q: '', status: '' })}>‹ Program</button> /{' '}
-          {block.title}
-        </div>
-      )}
-      <EvidenceMatches data={data} index={index} route={route} go={go} hasFeatures={!!rows.length} />
-      {!rows.length && !route.q?.trim() && <p className="rr-pad">No matching items. Try clearing the filters.</p>}
-      {rows.slice(page * 40, page * 40 + 40).map((row) => (
-        <button
-          className="rr-record"
-          key={row.id}
-          data-rm={row.id}
-          aria-pressed={row.id === selected?.id}
-          onClick={() => inspect(go, row.id)}
-        >
-          <span>
-            <small>{row.id}</small>
-            <strong>{row.title}</strong>
-          </span>
-          <Status value={row.status} />
-          <small>{row.depends_on.length} required</small>
-        </button>
-      ))}
-      {pages > 1 && (
-        <div className="rr-line rr-pad rr-between">
-          <button disabled={!page} onClick={() => go({ page: page - 1, item: rows[(page - 1) * 40].id, target: '' })}>
-            Previous
-          </button>
-          {page + 1} / {pages}
-          <button
-            disabled={page + 1 >= pages}
-            onClick={() => go({ page: page + 1, item: rows[(page + 1) * 40].id, target: '' })}
-          >
-            Next
-          </button>
-        </div>
-      )}
     </>
   );
 }

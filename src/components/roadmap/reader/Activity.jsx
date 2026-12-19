@@ -182,7 +182,7 @@ export function ActivityView(ctx) {
             {route.watch} · {index.byId.get(route.watch)?.title}
           </strong>
           <button onClick={() => go({ watch: '' })}>Clear feature</button>
-          <button onClick={() => go({ tab: 'list', item: route.watch, group: '', q: '', status: '', page: '' })}>
+          <button onClick={() => go({ tab: 'list', item: route.watch })}>
             Feature detail
           </button>
         </div>
@@ -205,7 +205,7 @@ export function Attempts({ rows, index, go }) {
       {rows.slice(0, limit).map((r) => (
         <article key={JSON.stringify([r.job, r.attempt, r.retry])} className="rr-panel rr-pad">
           <div className="rr-line rr-between">
-            <button onClick={() => go({ tab: 'list', item: r.feature, group: '', q: '', status: '', page: '' })}>
+            <button onClick={() => go({ tab: 'list', item: r.feature })}>
               {r.feature} · {index.byId.get(r.feature)?.title}
               <ChevronRight />
             </button>

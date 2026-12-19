@@ -162,6 +162,10 @@
 
 - Added [roadmap history](docs/features/COMP-ROOM-ROADMAP/plan.md#roadmap-history) as flow 118 and mapped its evidence requirements in the [wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md).
 
+### COMP-ROOM-ROADMAP · Navigation
+
+- Keep the selected roadmap item and filters through Graph, List, History and Current activity. Expand child records, filter by type and return to the same task on a phone. [Navigation checks](docs/features/COMP-ROOM-ACCEPTANCE/reader-continuity.md) cover independent Portfolio selections and tracker links.
+
 ### COMP-ROOM-LEARNING · Process evidence
 
 - Compare two lanes over the same UTC landing dates. See which observations contributed to the average and inspect excluded rows without losing the selected dates.

@@ -119,6 +119,10 @@ Use `compose ideabox show IDEA-1` to read the saved revision. Pass it to `compos
 
 In **Ideas**, choose **Add to backlog** or **Promote** during triage. On a phone, swipe right or open the idea and tap **Promote**. Review the workspace, project and feature code. You can cancel before confirmation. Creating a backlog item leaves execution off. Linking an existing feature keeps its status and plan. A change after preview requires another review. Open the feature and follow **From Ideabox** back to its source. For a child roadmap, inspect the idea in the owning workspace. See [idea promotion](docs/features/COMP-ROOM-IDEAS/plan.md).
 
+In **Roadmap → Records**, search by ID or title and filter by group, status or type. Expand the children of a record to see its hierarchy. Follow **Trace dependencies** for build order. If you open a parent outside your filters, choose **Show in records** to change the search or use Back to keep your original results.
+
+From a filtered roadmap, **List** keeps the current selection. **Tracker list** opens the workspace tracker and its creation tools. On phones, open **Tools** first. Existing tracker links still open the tracker. [Navigation checks](docs/features/COMP-ROOM-ACCEPTANCE/reader-continuity.md) describe which selections travel with the address.
+
 Use [combined roadmaps](docs/features/COMP-ROADMAP-COMPOSE/design.md) in Roadmap → Portfolio to inspect independent workspaces together. Open a record to follow **Depends on** to a prerequisite or **Direct dependents** to the work that uses it. Select **+** beside open items, then **Review shortlist** to trace dependencies across owners or try a different parallel limit. Choices stay in this browser tab. See the [membership example](docs/features/COMP-ROADMAP-META/design.md).
 
 To compare independent roadmaps without publishing a hierarchy, open each project on the same local server. In **Roadmap → Portfolio → Compare roadmaps**, choose the other workspaces and run the comparison. The link remembers workspace names. The shortlist stays in this tab. Reopen projects after a server restart.

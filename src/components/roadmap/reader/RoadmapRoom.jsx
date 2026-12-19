@@ -2,6 +2,7 @@
 import React, { useState, useEffect } from 'react';
 import { useWorkspace } from '../../../contexts/WorkspaceContext.jsx';
 import RoadmapMapView from '../RoadmapMapView.jsx';
+import { recordsList, showRecords } from '../../../../lib/url-state.js';
 import RoadmapReader from './RoadmapReader.jsx';
 
 // On a tab click the shell updates the URL after its children render. Only
@@ -9,16 +10,18 @@ import RoadmapReader from './RoadmapReader.jsx';
 function toolsAt(entry) {
   const p = new URLSearchParams(location.search);
   const tool = p.has('view') && p.get('view') !== entry ? null : p.get('rmTools');
-  return { classic: p.has('node') || p.has('open') || tool === 'map', legacy: tool === 'graph' };
+  return { records: entry === 'tree' && recordsList(p), classic: p.has('node') || p.has('open') || tool === 'map', legacy: tool === 'graph' };
 }
 
-export default function RoadmapRoom({ entry = 'roadmap-map', graphTools, onRoadmapSwitch }) {
+export default function RoadmapRoom({ entry = 'roadmap-map', graphTools, listTools, onRoadmapSwitch }) {
   const { workspace, error } = useWorkspace();
+  const [records, setRecords] = useState(() => toolsAt(entry).records);
   const [legacy, setLegacy] = useState(() => toolsAt(entry).legacy);
   const [classic, setClassic] = useState(() => toolsAt(entry).classic);
   useEffect(() => {
     const restore = () => {
       const next = toolsAt(entry);
+      setRecords(next.records);
       setClassic(next.classic);
       setLegacy(next.legacy);
     };
@@ -26,6 +29,24 @@ export default function RoadmapRoom({ entry = 'roadmap-map', graphTools, onRoadm
     addEventListener('popstate', restore);
     return () => removeEventListener('popstate', restore);
   }, [entry]);
+  function toggleList() {
+    const url = new URL(location.href);
+    if (records) url.searchParams.delete('rmTools');
+    else {
+      showRecords(url.searchParams, workspace.id);
+    }
+    history.pushState(history.state, '', url);
+    setRecords(!records);
+  }
+  if (listTools && !records)
+    return (
+      <>
+        {workspace?.id && !error && (
+          <button className="self-start text-sm px-4 py-2" onClick={toggleList}>Roadmap records</button>
+        )}
+        {listTools}
+      </>
+    );
   function toggleGraph() {
     const url = new URL(location.href);
     if (legacy) url.searchParams.delete('rmTools');
@@ -74,6 +95,7 @@ export default function RoadmapRoom({ entry = 'roadmap-map', graphTools, onRoadm
       classic={
         <>
           {entry === 'roadmap-map' && <button onClick={toggle}>Map tools</button>}
+          {listTools && <button onClick={toggleList}>Tracker list</button>}
           {graphTools && <button onClick={toggleGraph}>Graph tools</button>}
         </>
       }

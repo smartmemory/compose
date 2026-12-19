@@ -54,7 +54,9 @@ Converge on [one Map with Overview and Dependencies](model.md#one-map-two-modes)
 
 ## Finding records in a combined roadmap
 
-A combined Portfolio searches the parent and each included workspace once. Open a result by workspace and ID, then use Back to return to the same result, including in the expanded view. In Records, an ambiguous alias opens a choice of projects. Only feature rows participate in selection. Task evidence, archived prerequisites and excluded lines have their own sections. A possible task assignment remains a suggestion.
+- [x] Walk the [Map and Records paths](../COMP-ROOM-ACCEPTANCE/reader-continuity.md) at 320, 390 and 1,360 px. Follow a title to a task and back. Keep the selected item, query, type, status and group through History and Graph. Verify a planning-only comparison remains separate from the current project. [Navigation checks](../../../test/roadmap-navigation.test.js) (existing) and [pagination checks](../../../test/roadmap-record-tree.test.js) (new).
+
+A combined Portfolio searches the parent and each included workspace once. Open a result by workspace and ID, then use Back to return to the same result, including in the expanded view. In Records, an ambiguous alias opens a choice of projects. Select canonical items by their qualified IDs, including children with a declared task level. Task evidence, archived prerequisites and excluded lines have their own sections. A possible task assignment remains a suggestion.
 
 See the [read checks](../COMP-ROOM-ACCEPTANCE/readiness.md#roadmap-search) for flow 039. [Catalog route tests](../../../test/roadmap-map-workspaces.test.js) (new) cover standalone feature folders and qualified projects alongside the enrolled workspace. [Group display checks](../../../test/ui/roadmap-map-progress.test.jsx) (new) distinguish completion counts from recorded status. Multi-workspace membership still requires its own review before activation.
 
