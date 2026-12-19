@@ -61,13 +61,8 @@ function collect(index, target) {
   return { ids, missing: [...missing] };
 }
 
-// Longest distance on the DAG. A completed prerequisite ends that remaining branch.
-export function dependencyPlan(index, target) {
-  const { ids, missing } = collect(index, target);
-  const { byId, next } = index;
-  const pending = new Map(),
-    distance = new Map(),
-    ordered = [];
+function order({ byId, next }, ids) {
+  const pending = new Map(), ordered = [];
   let joins = 0;
   for (const id of ids) {
     const degree = byId.get(id).depends_on.filter((dep) => ids.has(dep)).length;
@@ -76,14 +71,25 @@ export function dependencyPlan(index, target) {
     if (degree > 1) joins++;
   }
   for (const id of ordered) {
-    const row = byId.get(id);
-    const longest = Math.max(0, ...row.depends_on.map((dep) => distance.get(dep) ?? 0));
-    distance.set(id, done(row) ? 0 : longest + 1);
     for (const child of next.get(id)) {
       if (!ids.has(child)) continue;
       pending.set(child, pending.get(child) - 1);
       if (pending.get(child) === 0) ordered.push(child);
     }
+  }
+  return { ordered, joins };
+}
+
+// Retain the complete topology and its warnings, including historical edges.
+export function dependencyPlan(index, target) {
+  const { ids, missing } = collect(index, target);
+  const { byId } = index;
+  const { ordered, joins } = order(index, ids);
+  const distance = new Map();
+  for (const id of ordered) {
+    const row = byId.get(id);
+    const longest = Math.max(0, ...row.depends_on.map((dep) => distance.get(dep) ?? 0));
+    distance.set(id, done(row) ? 0 : longest + 1);
   }
   const cycle = ordered.length !== ids.size;
   const conflicts = [...ids].filter(
@@ -92,40 +98,39 @@ export function dependencyPlan(index, target) {
   );
   const steps = cycle || missing.length || conflicts.length ? null : distance.get(target);
   const trace = remaining(byId, target, distance, steps);
-  const effort = remainingEffort(byId, target, ordered, steps);
+  const effort = remainingEffort(index, target, new Set(conflicts));
   return { effort, ids: cycle ? [...ids] : ordered, missing, cycle, joins, steps, conflicts, ...trace };
 }
 
 // Parallel branches contribute their maximum, not their sum. Stop at completed
 // work. A total estimate, seat reading or past job duration cannot fill a gap.
-function remainingEffort(byId, target, ordered, steps) {
+function remainingEffort(index, target, conflicts) {
+  const { byId } = index;
   const unknown = [];
   const unavailable = { minutes: null, unknown };
-  if (steps == null) return unavailable;
-  const active = new Set([target]);
-  for (const id of active) {
+  const seen = new Set([target]), active = new Set();
+  for (const id of seen) {
     const row = byId.get(id);
+    if (!row || conflicts.has(id)) return unavailable;
+    if (row.invalidRecord || ['PARKED', 'KILLED', 'SUPERSEDED'].includes(row.status)) unknown.push(id);
+    else if (!done(row) && !Number.isSafeInteger(row.planningFactors?.remainingMinutes)) unknown.push(id);
     if (done(row)) continue;
-    if (
-      !Number.isSafeInteger(row.planningFactors?.remainingMinutes) ||
-      row.invalidRecord ||
-      ['PARKED', 'KILLED', 'SUPERSEDED'].includes(row.status)
-    )
-      unknown.push(id);
-    for (const parent of row.depends_on) active.add(parent);
+    active.add(id);
+    for (const parent of row.depends_on) seen.add(parent);
   }
   if (unknown.length) return unavailable;
+  const { ordered } = order(index, active);
+  if (ordered.length !== active.size) return unavailable;
   const distance = new Map();
   for (const id of ordered) {
-    if (!active.has(id)) continue;
     const row = byId.get(id);
     const start = row.depends_on.reduce((max, dep) => Math.max(max, distance.get(dep) ?? 0), 0);
-    distance.set(id, done(row) ? 0 : start + row.planningFactors.remainingMinutes);
+    distance.set(id, start + row.planningFactors.remainingMinutes);
   }
   return {
-    minutes: distance.get(target),
+    minutes: distance.get(target) ?? 0,
     unknown,
-    ...remaining(byId, target, distance, steps, (row) => row.planningFactors.remainingMinutes),
+    ...remaining(byId, target, distance, active.size, (row) => row.planningFactors.remainingMinutes),
   };
 }
 

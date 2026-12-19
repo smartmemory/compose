@@ -122,7 +122,12 @@ test('record-owned status, conflicting prerequisites and outside files stay dist
     mkdirSync(join(root, 'docs/features', code), { recursive: true });
     writeFileSync(
       join(root, 'docs/features', code, 'feature.json'),
-      JSON.stringify({ code, status: 'BLOCKED', depends_on: ['OLD-1'] }),
+      JSON.stringify({
+        code,
+        status: 'BLOCKED',
+        depends_on: ['OLD-1'],
+        planningFactors: { version: 1, remainingMinutes: 30 },
+      }),
     );
   }
   writeFileSync(
@@ -132,10 +137,21 @@ test('record-owned status, conflicting prerequisites and outside files stay dist
   const { data } = capture(root);
   const index = catalog(data.features);
   assert.deepEqual(data.extra, ['OLD-1']);
+  assert.deepEqual(index.byId.get('SHIP-1').planningFactors, { version: 1, remainingMinutes: 30 });
   assert.equal(index.byId.get('SHIP-1').status, 'BLOCKED');
   assert.deepEqual(index.byId.get('SHIP-1').alternative, ['OLD-1']);
   assert.equal(dependencyPlan(index, 'SHIP-1').steps, null);
   assert.equal(dependencyPlan(index, 'TEST-1').cycle, true);
+
+  writeFileSync(
+    join(root, 'docs/features/SHIP-1/feature.json'),
+    JSON.stringify({ code: 'SHIP-1', status: 'BLOCKED', planningFactors: { version: 1, remainingMinutes: -2 } }),
+  );
+  const invalid = capture(root).data.features.find((item) => item.id === 'SHIP-1');
+  assert.equal(invalid.status, 'BLOCKED');
+  assert.equal(invalid.invalidRecord, true);
+  assert.equal(invalid.planningFactors, undefined);
+  assert.match(invalid.statusNote, /Invalid planning factors/);
 });
 
 test('118 · compare only contiguous pairs, excluding ambiguous records and net zero changes', async () => {

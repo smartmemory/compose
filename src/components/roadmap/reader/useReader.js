@@ -15,6 +15,7 @@ const keys = [
   'offset',
   'critical',
   'measure',
+  'effortGaps',
   'stage',
   'mode',
   'selection',

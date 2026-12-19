@@ -64,3 +64,31 @@ test('remaining effort traces all tied paths, cuts completed branches and never 
   rows[1].depends_on = ['missing'];
   assert.equal(graph().effort.minutes,null);
 });
+
+test('closed work cuts off incomplete history but active gaps still prevent a total', async () => {
+  const { dependencyPlan } = await import('../src/components/roadmap/reader/model.js');
+  const row = (id, depends_on, status = 'PLANNED') => ({
+    id, depends_on, status, planningFactors: { version: 1, remainingMinutes: 30 },
+  });
+  const closed = row('closed', ['past'], 'COMPLETE');
+  const past = row('past', ['missing']);
+  const target = row('target', ['closed', 'open']);
+  const graph = () => dependencyPlan(catalog([closed, past, target, row('open', [])]), 'target');
+  assert.deepEqual(graph().missing, ['missing']);
+  assert.equal(graph().effort.minutes, 60);
+  assert.deepEqual([...graph().effort.edges], ['open>target']);
+  past.depends_on = ['target'];
+  assert.equal(graph().cycle, true);
+  assert.equal(graph().effort.minutes, 60);
+  closed.status = 'PLANNED';
+  assert.equal(graph().effort.minutes, null);
+  past.depends_on = ['missing'];
+  assert.equal(graph().effort.minutes, null);
+  past.depends_on = [];
+  past.ambiguous = true;
+  assert.equal(graph().effort.minutes, null);
+  closed.status = 'COMPLETE';
+  assert.equal(graph().effort.minutes, 60);
+  closed.ambiguous = true;
+  assert.equal(graph().effort.minutes, null);
+});

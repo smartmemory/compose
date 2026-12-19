@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Open every missing estimate from a dependency path and return to the same row. Include planning factors from roadmap-backed records. Keep incomplete history visible without counting it against work that remains after a completed prerequisite.
+
 - Compare recorded and proposed effort in Roadmap planning, switch dependency paths between steps and minutes, and inspect calendar overlaps. Preview and approve versioned planning inputs from the UI, CLI, HTTP or MCP. Proposed waves account for shared people and files without reserving capacity.
 
 - Verify the GitHub issue code before writing, including legacy issue titles. Keep held edits out of published roadmaps and protect combined tables during CLI regeneration. Check concurrent plan reads for two workspaces sharing a feature code.

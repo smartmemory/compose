@@ -111,3 +111,30 @@ it('calendar includes both boundaries, indicates missing windows and opens a sha
   fireEvent.change(input, { target: { value: '2027-02-05' } });
   expect(screen.getByText('0 in scope')).toBeTruthy();
 });
+
+it('lists every unknown and opens its exact project record from the path', () => {
+  const { row, index } = example();
+  for (const item of index.byId.values()) delete item.planningFactors;
+  let patch;
+  const draw = (route) => (
+    <Paths
+      {...{
+        index,
+        route,
+        target: row,
+        graph: dependencyPlan(index, row.id),
+        go: (value) => {
+          patch = value;
+        },
+      }}
+    />
+  );
+  const view = render(draw({ rows: 'yes' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Review 4 missing or unverified estimates' }));
+  view.rerender(draw({ rows: 'yes', ...patch }));
+  const region = screen.getByRole('region', { name: 'Unverified effort' });
+  const choices = region.querySelectorAll('button');
+  expect(choices.length).toBe(4);
+  fireEvent.click(choices[3]);
+  expect(patch).toMatchObject({ project: 'app', tab: 'work', mode: 'plan', watch: 'app:C', item: 'app:C' });
+});

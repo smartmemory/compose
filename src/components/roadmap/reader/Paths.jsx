@@ -101,16 +101,19 @@ export function Paths(ctx) {
       )}
       {!!graph.conflicts.length && (
         <p className="rr-pad rr-warn">
-          Links or identities need review for {graph.conflicts.join(', ')}. No reliable path length.
+          Links or identities need review for {graph.conflicts.join(', ')}. The full step count is unknown.
         </p>
       )}
       {graph.cycle && (
         <p role="alert" className="rr-pad rr-warn">
-          Dependency cycle. Order cannot be established.
+          Dependency cycle. The full graph cannot be ordered.
         </p>
       )}
       {!!graph.missing.length && (
         <p className="rr-pad rr-warn">Unresolved prerequisites · {graph.missing.join(', ')}</p>
+      )}
+      {effort?.minutes != null && graph.steps == null && (
+        <p className="rr-pad">Remaining effort stops at completed work. Earlier history is excluded.</p>
       )}
       <div className="rr-line rr-pad">
         <button aria-pressed={!weighted} onClick={() => go({ measure: '' })}>
@@ -120,17 +123,51 @@ export function Paths(ctx) {
           Remaining effort
         </button>
         {!!effort?.unknown.length && (
-          <small>
-            {effort.unknown.length} missing or unverified · {effort.unknown.slice(0, 3).join(', ')}
-            {effort.unknown.length > 3 && '…'}
-          </small>
+          <button
+            aria-expanded={route.effortGaps === 'yes'}
+            onClick={() => go({ effortGaps: route.effortGaps === 'yes' ? '' : 'yes' })}
+          >
+            {route.effortGaps === 'yes' ? 'Hide' : 'Review'} {effort.unknown.length} missing or unverified estimates
+          </button>
         )}
       </div>
+      {route.effortGaps === 'yes' && !!effort?.unknown.length && (
+        <section className="pf-gaps" aria-label="Unverified effort">
+          <small>Open an item to check its remaining work. Back returns to this path.</small>
+          {effort.unknown.map((id) => {
+            const row = ctx.index.byId.get(id);
+            return (
+              <button
+                key={id}
+                data-rm={'effort:' + id}
+                onClick={() =>
+                  go(
+                    row.archived
+                      ? { item: id }
+                      : { tab: 'work', mode: 'plan', watch: id, item: id, project: row.project ?? '', wave: '' },
+                  )
+                }
+              >
+                <span>
+                  {id} · {row.title}
+                </span>
+                <small>
+                  {row.invalidRecord
+                    ? 'Check record'
+                    : row.planningFactors?.remainingMinutes != null
+                      ? row.status
+                      : 'Remaining work unknown'}
+                </small>
+              </button>
+            );
+          })}
+        </section>
+      )}
       {rows ? <Rows {...view} /> : <Plot {...view} />}
       <p className="rr-pad rr-key">
         {weighted
           ? 'Highlighted chains have the most remaining minutes, assuming independent work runs in parallel. This excludes wait time and calendars.'
-          : 'Highlighted chains count unfinished steps.'}
+          : 'Highlighted chains count unfinished steps.'}{' '}
         Parallel branches show order only.
       </p>
     </>
@@ -152,6 +189,9 @@ function Rows({ graph, index, go, selected }) {
           <small>{id}</small>
           <strong>{f.title}</strong>
           <small>Requires {f.depends_on.join(', ') || 'no recorded prerequisites'}</small>
+          {f.planningFactors?.remainingMinutes != null && (
+            <small>{f.planningFactors.remainingMinutes} min recorded</small>
+          )}
         </span>
         <Status value={f.status} />
         {graph.longest.has(id) && <b>Longest</b>}
