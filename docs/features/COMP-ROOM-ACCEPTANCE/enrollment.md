@@ -4,6 +4,20 @@ An idea can stay in Ideabox. Promotion creates one feature with an origin link a
 
 Selection is separate from progress. An open record with no explicit selection belongs to the backlog. A legacy PLANNED value means unstarted. Running work remains visible in Monitoring even if nobody has selected it for the current plan. The enrolled writer requires an earlier selection to change PLANNED to IN_PROGRESS. Recording a selection never launches work. Filing, job admission, review, landing and subsequent verification remain separate actions with their existing evidence and approvals. See [work views](work-views.md) and [activity](activity.md).
 
+## Review the backlog
+
+Open **Roadmap → Grooming** or **Work → Planning → Review backlog**. This view uses the same open work as Planning and excludes selections in the active plan. Choose a project if several are available. Select a group to narrow the counts or choose **Items** to work across groups. Search matches group names, titles, IDs and aliases.
+
+Bar length compares group totals. Amber shows the flagged portion or, with a filter, the matching portion. An item with multiple flags counts once in the flagged total. Select a reason to filter, then select it again to clear that filter.
+
+- **No priority** identifies missing priority values.
+- **Possible duplicates** includes ambiguous roadmap IDs and matching backlog titles within a project. The title check ignores case, punctuation and spacing. Check the source and related records before deciding.
+- **Check placement** covers unassigned records, missing parents and open items in parked groups. A group name does not determine whether an item is a bug.
+- **Check completion** surfaces open IDs seen in the landed-work register at import and items with status notes. The register alone cannot establish closure.
+- **Change 90+ days ago** uses the newest dated change found in the feature log, Compose events and first page of Git history for this snapshot. Coverage can be partial. Missing dates never count as old. Inspect **History** before acting.
+
+Select an item to see why it was flagged, trace its dependencies or open **Plan work**. Back returns to the filtered view. Grooming does not edit, merge, close or start work.
+
 ## Enroll a project locally
 
 1. Confirm the product root and project boundaries. This import handles one project rooted at the workspace. Keep a private copy of the source records, plans, archive, narrative and links with file hashes.

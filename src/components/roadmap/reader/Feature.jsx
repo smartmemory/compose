@@ -15,7 +15,7 @@ export function Status({ value }) {
   );
 }
 
-export function Feature({ workspace, data, go, tab, index, selected: row }) {
+export function Feature({ workspace, data, go, tab, index, selected: row, children: review }) {
   const [file, setFile] = useState(null);
   const block = data.blocks.find((b) => b.id === row.parent);
   const children = row.itemLevel
@@ -41,13 +41,14 @@ export function Feature({ workspace, data, go, tab, index, selected: row }) {
   return (
     <aside className="rr-panel rr-pad rr-side rr-inspect" tabIndex={-1} aria-label="Feature detail">
       <button className="rr-return" onClick={returnToRow}>
-        ↑ Return to {tab === 'graph' ? 'path' : tab === 'network' ? 'map' : 'records'}
+        ↑ Return to {tab === 'grooming' ? 'grooming' : tab === 'graph' ? 'path' : tab === 'network' ? 'map' : 'records'}
       </button>
       <div className="rr-line rr-between">
         <b>{row.id}</b>
         <Status value={row.status} />
       </div>
       <h2>{row.title}</h2>
+      {review}
       {row.promotedFrom && <small>From Ideabox · {row.promotedFrom}</small>}
       {['PLANNED', 'IN_PROGRESS', 'BLOCKED', 'PARTIAL'].includes(row.status) && (
         <small>Delivery · {row.commitment === 'active' ? 'Active plan' : 'Backlog'}</small>

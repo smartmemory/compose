@@ -4,6 +4,11 @@ import { wsFetch } from '../../../lib/wsFetch.js';
 
 const keys = [
   'tab',
+  'check',
+  'bucket',
+  'query',
+  'items',
+  'offset',
   'critical',
   'stage',
   'mode',
@@ -95,7 +100,7 @@ export function useRoute(workspace, root, entry) {
       );
     history[replace ? 'replaceState' : 'pushState'](rest, '', url);
     setRoute(updated);
-    if (changes.tab || 'page' in changes || changes.target) root.current.scrollTop = 0;
+    if (changes.tab || ('offset' in changes && !replace) || 'page' in changes || changes.target) root.current.scrollTop = 0;
   }
   return [route, go];
 }

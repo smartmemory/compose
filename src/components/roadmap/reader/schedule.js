@@ -2,6 +2,7 @@
 import { done } from './model.js';
 
 const retired = (row) => ['SUPERSEDED', 'KILLED', 'PARKED'].includes(row.status);
+export const isOpen = (row) => !done(row) && !retired(row);
 const disputed = (row) =>
   row.ambiguous || row.invalidRecord || row.review?.length || row.alternative || row.graphDifference;
 export function ordering(index, project, defaultProject) {
@@ -13,7 +14,7 @@ export function ordering(index, project, defaultProject) {
     unknown = new Set(),
     included = [];
   for (const row of index.byId.values()) {
-    const eligible = !done(row) && !retired(row);
+    const eligible = isOpen(row);
     if (eligible && (!project || (row.project ?? defaultProject) === project)) included.push(row);
     if (disputed(row) || retired(row)) {
       unknown.add(row.id);

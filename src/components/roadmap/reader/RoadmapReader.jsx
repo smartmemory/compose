@@ -1,8 +1,9 @@
 import ExpandVisual from '../../ExpandVisual.jsx';
+import { Grooming } from './Grooming.jsx';
 import { WorkViews } from './WorkViews.jsx';
 import { ActivityView, PortfolioView } from './Activity.jsx';
 import { useActivity } from './observations.js';
-import { Activity, Boxes, GitBranch } from 'lucide-react';
+import { Activity, Boxes, GitBranch, ListChecks } from 'lucide-react';
 import { ExportRelationships } from './LinkReview.jsx';
 import { ProjectMap } from './ProjectMap.jsx';
 import { inspect, readSelection, changeSelection, parallelAddress } from './navigation.js';
@@ -40,6 +41,7 @@ const tabs = [
   ['lanes', GitBranch, 'Parallel paths'],
   ['map', Layers, 'Program'],
   ['list', List, 'Records'],
+  ['grooming', ListChecks, 'Grooming'],
   ['history', History, 'History'],
   ['portfolio', Boxes, 'Portfolio'],
   ['activity', Activity, 'Current activity'],
@@ -75,7 +77,7 @@ function Reader({ workspace, data, refresh, classic, entry }) {
     }
     writeRoute(next, replace);
   }
-  const tab = ['graph', 'map', 'list', 'history', 'portfolio', 'activity', 'work', 'lanes'].includes(route.tab)
+  const tab = ['graph', 'map', 'list', 'history', 'portfolio', 'activity', 'work', 'lanes', 'grooming'].includes(route.tab)
     ? route.tab
     : 'network';
   const mode = route.scale === 'features' || route.cluster ? 'dependencies' : 'overview';
@@ -213,7 +215,9 @@ function Reader({ workspace, data, refresh, classic, entry }) {
       {route.item && !index.byId.has(route.item) && (
         <p role="alert">Feature {route.item} is unavailable in this snapshot.</p>
       )}
-      {tab === 'lanes' ? (
+      {tab === 'grooming' ? (
+        <Grooming {...ctx} />
+      ) : tab === 'lanes' ? (
         <ParallelPaths {...ctx} />
       ) : tab === 'work' ? (
         <WorkViews {...ctx} />

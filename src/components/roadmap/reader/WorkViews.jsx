@@ -248,6 +248,9 @@ function Planning(ctx) {
           <GitBranch />
           Explore parallel paths
         </button>
+        <button onClick={() => go({tab:'grooming', bucket:'', check:'', query:'', items:'', offset:''})}>
+          Review backlog
+        </button>
         <nav className="rr-line" aria-label="Delivery commitment">
           {[
             ['all', 'All open', plan.total],

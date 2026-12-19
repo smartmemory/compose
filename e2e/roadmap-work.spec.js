@@ -121,3 +121,47 @@ test.describe('narrow touch map', () => {
     await expect(page.getByLabel('Explore group')).toHaveValue('workspace');
   });
 });
+
+test('grooming preserves project identity, reasons and review position without writing the backlog', async ({
+  page,
+}) => {
+  const writes = [];
+  page.on('request', (request) => {
+    if (request.method() !== 'GET' && /^\/api\/(roadmap|work-control)\b/.test(new URL(request.url()).pathname))
+      writes.push(request.url());
+  });
+  await page.goto(process.env.FLOW_COCKPIT_URL + '/?view=roadmap-map');
+  const reader = page.locator('.rr');
+  await reader.getByRole('button', { name: 'Grooming', exact: true }).click({ timeout: 30000 });
+  const review = reader.getByRole('region', { name: 'Backlog grooming' });
+  await expect(review.getByText('3 in backlog')).toBeVisible();
+  await review.getByRole('button', { name: /No priority/ }).click();
+  await review.getByRole('button', { name: /Client/i }).click();
+  await expect(review.getByText('1 in backlog')).toBeVisible();
+  await review
+    .getByRole('navigation', { name: 'Review reasons' })
+    .getByRole('button', { name: /No priority/ })
+    .click();
+  await expect(review.getByText('1 in backlog')).toBeVisible();
+  await review
+    .getByRole('navigation', { name: 'Review reasons' })
+    .getByRole('button', { name: /No priority/ })
+    .click();
+  await review.getByRole('button', { name: /client upgrade/ }).click();
+  await expect(reader.getByLabel('Feature detail').getByText('No priority is recorded.')).toBeVisible();
+  await page.reload();
+  await expect(reader.getByLabel('Feature detail')).toContainText('client:FLOW-1');
+  await expect(review.getByRole('button', { name: /No priority/ }).first()).toHaveAttribute('aria-pressed', 'true');
+  await reader.getByRole('button', { name: 'Close review' }).click();
+  await review.getByRole('button', { name: 'All groups' }).click();
+  await review.getByLabel('Search backlog').fill('engine upgrade');
+  await expect(review.getByRole('button', { name: /Client/i })).toHaveCount(0);
+  await review.getByRole('button', { name: /Engine/i }).click();
+  await review.getByRole('button', { name: /engine upgrade/ }).click();
+  await reader.getByRole('button', { name: 'Plan work' }).click();
+  await expect(reader.getByText('engine:FLOW-1 · engine upgrade').first()).toBeVisible();
+  await page.goBack();
+  await expect(reader.getByLabel('Feature detail')).toContainText('engine:FLOW-1');
+  await expect(review.getByLabel('Search backlog')).toHaveValue('engine upgrade');
+  expect(writes).toEqual([]);
+});
