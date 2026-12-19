@@ -12,7 +12,7 @@ import { ArtifactManager, artifactKeysForMode } from './artifact-manager.js';
 import { readFeature, updateFeature } from '../lib/feature-json.js';
 import { loadFeaturesDir } from '../lib/project-paths.js';
 import { getStartupRoot, getTargetRoot, getDataDir, resolveProjectPath, switchProject, setCurrentWorkspaceId, getCurrentWorkspaceId, loadProjectConfig, isLifecycleEnabled } from './project-root.js';
-import { resolveProfile, isToolAllowed, ownerOrderWriterDenial } from './mcp-tool-policy.js';
+import { resolveProfile, isToolAllowed, ownerOrderWriterDenial, WORK_MANAGEMENT } from './mcp-tool-policy.js';
 import { getRoadmap } from '../lib/get-roadmap.js';
 import { readSessionHistory } from './session-store.js';
 
@@ -1349,7 +1349,7 @@ function _targetMatchesBoundFeature(tool, args) {
 
 /**
  * Throw PHASE_TOOL_DENIED if the tool is not allowed for the current
- * profile×phase. No-op when the capability is off (default). The override-token
+ * profile×phase. Work management always checks the profile. The override-token
  * escape was REMOVED 2026-09-07 with the other two (see the note above
  * `assertForceAuthorized`): same secret, same absence of any caller who could
  * hold it. On unresolved CONTEXT the behavior is graduated, NOT blanket
@@ -1361,7 +1361,7 @@ function _targetMatchesBoundFeature(tool, args) {
  */
 export function assertToolPhaseAllowed(tool, args = {}, _testCtx) {
   const guardOn = _testCtx?.phaseScopedTools ?? (loadProjectConfig()?.capabilities?.phaseScopedTools === true);
-  if (!guardOn) return;
+  if (!guardOn && !WORK_MANAGEMENT.has(tool)) return;
 
   const profile = _testCtx?.profile ?? sessionContext().profile;
   const phase = _testCtx?.phase ?? resolveBoundPhase();

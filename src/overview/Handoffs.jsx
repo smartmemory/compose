@@ -1,0 +1,151 @@
+// COMP-WORK-RECOVERY-1 · Read-only work assignments in Monitor. The drawer pins a scoped attempt, never a title.
+import React, { useState } from 'react';
+import { CheckCircle2, Circle, ChevronRight } from 'lucide-react';
+import { stamp } from './model.js';
+import './handoffs.css';
+
+export const HANDOFF = 'Work handoff';
+const labels = {
+  uncertain: 'Uncertain', held: 'Held', submitted: 'Awaiting verification', offered: 'Awaiting acceptance',
+  accepted: 'Accepted', active: 'In progress', verified: 'Verified', retired: 'Retired',
+};
+
+// Show the earliest outstanding checks first, with finished work below open assignments.
+export function Handoffs({ handoffs, show, page }) {
+  const [expanded, expand] = useState(false);
+  if (!handoffs?.items.length) return null;
+  const items = [...handoffs.items].sort((a, b) => due(a) - due(b));
+  const compact = page === 'home' && items.length > 2;
+  return (
+    <section className="handoffs" aria-label="Work handoffs">
+      <div className="sectionHead">
+        <h2>Handoffs <span className="number">{items.length}</span></h2>
+        <Freshness handoffs={handoffs} />
+        {handoffs.checkFailed && <small className="held" role="status">A handoff check failed. Check the mailbox and server log.</small>}
+        {handoffs.monitored === false && <small>Automatic checks are off for this workspace</small>}
+        {compact && <button className="ghost" aria-expanded={expanded} onClick={() => expand(!expanded)}>
+          {expanded ? 'Show fewer' : 'Show all'}
+        </button>}
+      </div>
+      {(compact && !expanded ? items.slice(0, 2) : items).map((item) => (
+        <button key={keyOf(item)} className="handoffRow" onClick={() => show({ kind: HANDOFF, id: keyOf(item) })}>
+          <span><strong>{item.title}</strong><small>{item.subject.project} · {item.subject.work}
+            {item.permission === 'review' && item.participant && ' · For ' + item.participant}</small></span>
+          <span><b>{item.responsible}</b> · {item.nextAction}</span>
+          <span><Status item={item} /><small><Check item={item} /></small></span>
+          <ChevronRight aria-hidden="true" />
+        </button>
+      ))}
+    </section>
+  );
+}
+
+// Resolve against the latest reading so a scope change, supersession or access loss clears the open detail.
+export function HandoffDetail({ handoffs, id }) {
+  const item = handoffs.items.find((x) => keyOf(x) === id);
+  if (!item) return <p role="status">This attempt is no longer current. Close to review the latest handoffs.</p>;
+  const { subject, attempt, history } = item;
+  const events = history.filter((e) => keyOf({ subject, attempt: e.attempt }) === id);
+  const evidence = events.findLast((event) => event.evidence)?.evidence;
+  const previous = history.filter((e) => keyOf({ subject, attempt: e.attempt }) !== id);
+  return (
+    <article className="handoffDetail">
+      <Freshness handoffs={handoffs} />
+      <h2>{item.title}</h2>
+      <Status item={item} />
+      {item.permission === 'review' && <ReviewMilestones item={item} events={events} />}
+      <p><strong>{item.responsible}</strong> · {item.nextAction}</p>
+      {item.reason && <p className="held">{item.reason}</p>}
+      <dl>
+        {item.permission === 'review' && item.participant && <><dt>Reviewer</dt><dd>{item.participant}</dd></>}
+        <dt>Updated</dt><dd>{stamp(item.asOf)}</dd>
+        <dt>Next check</dt><dd><Check item={item} /></dd>
+        <dt>Delivered</dt><dd>{item.deliveredAt ? stamp(item.deliveredAt) : 'No receipt'}</dd>
+        <dt>Last progress</dt><dd>{item.lastProgress ? stamp(item.lastProgress) : 'No progress recorded'}</dd>
+        <dt>Last evidence</dt><dd>{evidence || 'None recorded'}</dd>
+        {item.jobMark && <><dt>Run</dt><dd>{item.jobMark}</dd></>}
+        <dt>Workspace</dt><dd>{subject.workspace}</dd>
+        <dt>Project</dt><dd>{subject.project}</dd>
+        <dt>Work</dt><dd>{subject.work} · v{item.version}</dd>
+        <dt>Assignment</dt><dd>{attempt.assignment} · revision {attempt.revision}</dd>
+        <dt>Attempt</dt><dd>{attempt.attempt}</dd>
+      </dl>
+      <h3>Attempt timeline</h3>
+      <Timeline events={events} />
+      {previous.length > 0 && <details>
+        <summary>Other attempts · {previous.length} {previous.length === 1 ? 'event' : 'events'}</summary>
+        <Timeline events={previous} other />
+      </details>}
+    </article>
+  );
+}
+
+// A return can arrive without an intermediate finding. Never fill missing
+// milestones from a later state or an earlier attempt.
+function ReviewMilestones({ item, events }) {
+  const recorded = new Set(events.map(event => event.op));
+  const steps = [
+    ['Delivered', Boolean(item.deliveredAt)], ['Accepted', recorded.has('accept')],
+    ['Progress', recorded.has('progress')], ['Returned', recorded.has('submit')],
+    ['Verified', item.state === 'verified' && recorded.has('verify')],
+  ];
+  return (
+    <div className="reviewMilestones" role="group" aria-label="Review milestones">
+      {steps.map(([label, done]) => {
+        const Icon = done ? CheckCircle2 : Circle;
+        return <span key={label} role="img" data-recorded={done} aria-label={label + (done ? ', recorded' : ', no record')}>
+          <Icon size={16} aria-hidden="true" />{label}
+        </span>;
+      })}
+    </div>
+  );
+}
+
+// Native disclosures preserve focus and expansion as the journal appends entries.
+function Timeline({ events, other }) {
+  return (
+    <ol aria-label={other ? 'Other attempts' : 'Attempt timeline'}>
+      {events.map(({ at, op, actor, reason, evidence, attempt }, i) => (
+        <li key={i}>
+          <details>
+            <summary>
+              <b>{op.replaceAll('_', ' ')}</b> · {actor} <small>{stamp(at)}</small>
+              {other && <small>{attempt.assignment} · revision {attempt.revision} · {attempt.attempt}</small>}
+            </summary>
+            {reason && <p>{reason}</p>}
+            {!reason && !evidence && <small>No additional evidence recorded.</small>}
+            {evidence && <code>{evidence}</code>}
+          </details>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function Status({ item }) {
+  return <span className="handoffStatus" data-state={item.state}>{item.state === 'offered' && !item.deliveredAt ? 'Awaiting delivery' : labels[item.state]}</span>;
+}
+
+function Check({ item }) {
+  return item.checkAt
+    ? <time dateTime={item.checkAt}>{due(item) < Date.now() ? 'Overdue · ' : 'Due · '}{stamp(item.checkAt)}</time>
+    : 'No check scheduled';
+}
+
+function Freshness({ handoffs }) {
+  const minutes = Math.floor((Date.now() - Date.parse(handoffs.asOf)) / 60_000);
+  return (
+    <small title={stamp(handoffs.asOf)}>
+      {handoffs.stale && <span className="held" role="status">Refresh failed · last reading </span>}
+      {minutes < 1 ? 'Read just now' : 'Read ' + minutes + ' min ago'}
+    </small>
+  );
+}
+
+function due(item) {
+  return item.checkAt ? Date.parse(item.checkAt) : Number.MAX_SAFE_INTEGER;
+}
+
+function keyOf({ subject, attempt }) {
+  return JSON.stringify([subject.workspace, subject.project, subject.work, attempt.assignment, attempt.revision, attempt.attempt]);
+}

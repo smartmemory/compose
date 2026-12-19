@@ -1,5 +1,6 @@
 import react from '@vitejs/plugin-react'
 import path from 'node:path'
+import { realpathSync } from 'node:fs'
 import { defineConfig, searchForWorkspaceRoot } from 'vite'
 import { resolveStratumUi } from './lib/stratum-ui-link.js'
 import { resolveCadenceUiDir } from './lib/cadence-ui-link.js'
@@ -15,6 +16,9 @@ const wikiComponents = resolveWikiComponentsDir()
 const cadenceUi = resolveCadenceUiDir()
 // The API server's port: VITE_API_PORT (COMP-ROADMAP-SCREEN-TWO-WAYS-1, a second dev UI at a second server),
 // else PORT, else 4001 (server/index.js `process.env.PORT || 4001`; COMP-UI-AUDIT-FIXES-1).
+// A worktree may share installed packages with a separate checkout. Inter's CSS
+// uses /@fs/ font URLs. Expose only that package's font assets beyond this root.
+const fontFiles = realpathSync(path.resolve(__dirname, 'node_modules/@fontsource-variable/inter/files'))
 const apiPort = Number(process.env.VITE_API_PORT) || Number(process.env.PORT) || 4001
 
 export default defineConfig({
@@ -44,7 +48,7 @@ export default defineConfig({
   server: {
     // Loopback only: WIKI-FRAME-LOOSEN-1 allows exactly http://127.0.0.1:5195 as a frame origin.
     host: '127.0.0.1',
-    ...(wikiComponents ? { fs: { allow: [searchForWorkspaceRoot(process.cwd()), wikiComponents] } } : {}),
+    fs: { allow: [searchForWorkspaceRoot(process.cwd()), fontFiles, ...(wikiComponents ? [wikiComponents] : [])] },
     port: Number(process.env.VITE_PORT) || 5195, // the supervisor and cockpit.sh already honour VITE_PORT
     strictPort: true,
     // Don't watch dependency, build, runtime-state or docs trees: watching them made vite the box's top fs-event producer.

@@ -4763,6 +4763,15 @@ if (cmd === 'build') {
   process.stdout.write(`${pointer.url}\n${pointer.generatedAt}\n${target}\n`)
   process.exit(0)
 
+} else if (cmd === 'work-control') {
+  try {
+    const { workControlCli } = await import('../lib/work-control-cli.js')
+    const result = await workControlCli(args)
+    if (result !== undefined) console.log(JSON.stringify(result))
+  } catch (err) {
+    console.error('compose work-control: ' + err.message)
+    process.exitCode = 1
+  }
 } else if (cmd === 'verify') {
   // ---------------------------------------------------------------------------
   // compose verify [--flow <id>] [--feature <CODE>] [--commit-sha <sha>] [--files-changed-from-stdin]

@@ -1,0 +1,60 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:compose:intake:1",
+  "title": "Compose work intake v1",
+  "definitions": {
+    "id": {"type":"string","pattern":"^[^\\s]+$","maxLength":160},
+    "text": {"type":"string","pattern":"\\S"},
+    "module": {"anyOf":[{"type":"null"},{"$ref":"#/definitions/text"}]},
+    "criteria": {"type":"array","minItems":1,"items":{"$ref":"#/definitions/text"},"uniqueItems":true},
+    "dependencies": {"type":"array","items":{"$ref":"#/definitions/id"},"uniqueItems":true},
+    "draft": {
+      "type":"object","additionalProperties":false,"required":["mode","description"],
+      "properties":{
+        "mode":{"const":"intake"},
+        "project":{"$ref":"#/definitions/text"},
+        "module":{"$ref":"#/definitions/module"},
+        "work":{"$ref":"#/definitions/id"},
+        "request":{"$ref":"#/definitions/id"},
+        "folder":{"$ref":"#/definitions/text"},
+        "description":{"$ref":"#/definitions/text"},
+        "deliverable":{"$ref":"#/definitions/text"},
+        "criteria":{"$ref":"#/definitions/criteria"},
+        "input":{"anyOf":[{"$ref":"#/definitions/text"},{"$ref":"urn:compose:assignment:1#/definitions/evidence"}]},
+        "dependencies":{"$ref":"#/definitions/dependencies"},
+        "standaloneReason":{"$ref":"#/definitions/text"},
+        "features":{"type":"array","uniqueItems":true,"items":{
+          "type":"object","required":["code"],"additionalProperties":false,
+          "properties":{"code":{"$ref":"#/definitions/text"},"module":{"$ref":"#/definitions/module"}}
+        }}
+      }
+    }
+  },
+  "oneOf":[{
+    "type":"object","required":["context","change"],"additionalProperties":false,
+    "properties":{
+      "context":{"$ref":"urn:compose:assignment:1#/definitions/context"},
+      "change":{"oneOf":[{
+        "type":"object","additionalProperties":false,
+        "required":["op","schemaVersion","policyRevision","description","deliverable","criteria","folder","module","features","dependencies"],
+        "properties":{
+          "op":{"enum":["file_work"]},
+          "schemaVersion":{"const":1},
+          "policyRevision":{"$ref":"#/definitions/text"},
+          "description":{"$ref":"#/definitions/text"},
+          "deliverable":{"$ref":"#/definitions/text"},
+          "criteria":{"$ref":"#/definitions/criteria"},
+          "folder":{"$ref":"#/definitions/text"},
+          "module":{"$ref":"#/definitions/module"},
+          "input":{"$ref":"urn:compose:assignment:1#/definitions/evidence"},
+          "standaloneReason":{"$ref":"#/definitions/text"},
+          "dependencies":{"$ref":"#/definitions/dependencies"},
+          "features":{"type":"array","uniqueItems":true,"items":{
+            "type":"object","required":["code","module","sha256"],"additionalProperties":false,
+            "properties":{"code":{"$ref":"#/definitions/text"},"module":{"$ref":"#/definitions/module"},"sha256":{"type":"string","pattern":"^[a-f0-9]{64}$"}}
+          }}
+        }
+      }]}
+    }
+  }]
+}

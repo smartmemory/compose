@@ -25,7 +25,6 @@ const EVIDENCE_PROP = {
 };
 
 const roadmapChange = (apply) => ({
-  name: apply ? 'roadmap_apply' : 'roadmap_preview',
   effect: apply ? 'mutating' : 'read',
   ...(apply ? { writes: ['feature-json'] } : {}),
   description: (apply ? 'Commit the exact reviewed roadmap_preview command and digest. ' : 'Preview one project-scoped change and return before, after and digest. ') +
@@ -44,8 +43,14 @@ const roadmapChange = (apply) => ({
 });
 
 export const TOOLS = [
-  roadmapChange(false),
-  roadmapChange(true),
+  {
+    name: 'roadmap_preview',
+    ...roadmapChange(false),
+  },
+  {
+    name: 'roadmap_apply',
+    ...roadmapChange(true),
+  },
   {
     name: 'get_vision_items',
     effect: 'read',
@@ -383,13 +388,96 @@ export const TOOLS = [
   // dispatch goes through `mcp__stratum__stratum_agent_run`.
 
   // -------------------------------------------------------------------------
+  // Local work service. The host resolves the caller and the bound workspace.
+  // -------------------------------------------------------------------------
+  {
+    name: 'work_prepare',
+    effect: 'read',
+    description: 'Prepare a review or set mode to intake to file unassigned work. Start with a description. Resolve missing fields, conflicts or existing work before work_submit. For a new roadmap feature use add_roadmap_entry.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      required: ['description'],
+      properties: {
+        description: { type: 'string', description: 'Original request in the requester’s words.' },
+        mode: { enum: ['intake'], description: 'Omit for a review. Intake requires a work ID, deliverable, criteria and either features or a standalone reason.' },
+        project: { type: 'string', description: 'Optional intake assertion against the bound project.' },
+        module: { type: ['string', 'null'], description: 'Optional intake assertion against the working folder.' },
+        deliverable: { type: 'string', description: 'Expected output for a filed work item.' },
+        dependencies: { type: 'array', uniqueItems: true, items: { type: 'string' }, description: 'Existing work IDs in this project.' },
+        standaloneReason: { type: 'string', description: 'Why this work is independent of any roadmap feature.' },
+        features: {
+          type: 'array', uniqueItems: true, description: 'Existing feature references. Set module to null for the project catalog or specify a module when ambiguous.',
+          items: { type: 'object', required: ['code'], additionalProperties: false, properties: { code: { type: 'string' }, module: { type: ['string', 'null'] } } },
+        },
+        work: { type: 'string', description: 'Stable work ID in the current project.' },
+        folder: { type: 'string', description: 'Project-relative folder for scope checks. Defaults to the project root.' },
+        participant: { type: 'string', description: 'Registered reviewer ID.' },
+        criteria: { type: 'array', items: { type: 'string' }, description: 'Acceptance criteria for the work or review.' },
+        input: {
+          description: 'Relative file path or evidence with an expected SHA-256 digest.',
+          anyOf: [
+            { type: 'string' },
+            {
+              type: 'object', additionalProperties: false, required: ['locator', 'sha256'],
+              properties: { locator: { type: 'string' }, sha256: { type: 'string', pattern: '^[a-f0-9]{64}$' } },
+            },
+          ],
+        },
+        request: { type: 'string', description: 'Optional request ID for correlation.' },
+        acceptBy: { type: 'string', format: 'date-time', description: 'Acceptance deadline with time zone, within workspace policy.' },
+      },
+    },
+  },
+  {
+    name: 'work_submit',
+    effect: 'mutating',
+    writes: [],
+    description: 'Use relationship with edits or reverseEvent to preview links on filed work. Inspect detail and submit the returned command with an approved change.authorization. For intake or a new review, submit the unchanged command and previewDigest from work_prepare after confirmation. Keep the receipt. If a reply is lost, call work_status with the original key before retrying.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      oneOf: [{ required: ['command'] }, { required: ['relationship'] }],
+      properties: {
+        relationship: {
+          type: 'object', additionalProperties: false, required: ['work','baseVersion','reason'],
+          oneOf: [{required:['edits']},{required:['reverseEvent']}],
+          properties: {
+            work:{type:'string'}, baseVersion:{type:'integer',minimum:1}, reason:{type:'string'},
+            edits:{type:'array',minItems:1,items:{type:'object'},description:'Add with value. Replace or remove with previous and previousEvent from work_status.'},
+            reverseEvent:{type:'string',description:'Event to undo with a new preview and grant.'},
+          },
+        },
+        command: { type: 'object', description: 'Structured work command with context, change and any required attempt. Actor must match the host account or an authenticated reviewer.' },
+        signature: { type: 'string', description: 'Detached Ed25519 signature for reviewer accept, progress, block and submit commands.' },
+        previewDigest: { type: 'string', pattern: '^[a-f0-9]{64}$', description: 'Required for a filing or new review offer.' },
+      },
+    },
+  },
+  {
+    name: 'work_status',
+    effect: 'read',
+    description: 'Read work, current relationships and edit history by work ID and optional receipt key, or supply query alone to search the project by ID, text, module or feature. Search returns up to 50 matches and a total.',
+    inputSchema: {
+      type: 'object',
+      additionalProperties: false,
+      oneOf: [{ required: ['work'] }, { required: ['query'], not: { required: ['idempotencyKey'] } }],
+      properties: {
+        query: { type: 'string', description: 'Case-insensitive substring to search for.' },
+        work: { type: 'string', description: 'Stable work ID in the current project.' },
+        idempotencyKey: { type: 'string', description: 'The original command.context.idempotencyKey.' },
+      },
+    },
+  },
+
+  // -------------------------------------------------------------------------
   // Roadmap writers — COMP-MCP-ROADMAP-WRITER
   // -------------------------------------------------------------------------
   {
     name: 'add_roadmap_entry',
     effect: 'mutating',
     writes: ["feature-json", "roadmap"],
-    description: 'Register a new feature in the project. Writes feature.json and regenerates ROADMAP.md (audit-log append is best-effort). Use this instead of editing ROADMAP.md by hand.',
+    description: 'Register a new feature in the project. For a review assignment use work_prepare. Writes feature.json and regenerates ROADMAP.md (audit-log append is best-effort). Use this instead of editing ROADMAP.md by hand.',
     inputSchema: {
       type: 'object',
       required: ['code', 'description', 'phase'],

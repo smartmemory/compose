@@ -1,0 +1,89 @@
+/* Fit the available workspace, including when the room rail is open. */
+.ov .handoffs {
+  container-type: inline-size;
+  margin-bottom: 26px;
+}
+.ov .handoffs button.handoffRow {
+  display: grid;
+  grid-template-columns: 1fr 1.3fr minmax(180px, 0.8fr) 16px;
+  width: 100%;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  padding: 10px 2px;
+  gap: 12px;
+  overflow-wrap: anywhere;
+}
+.ov .handoffStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 13px;
+  color: var(--accent);
+}
+.ov .handoffStatus::before {
+  content: '';
+  height: 8px;
+  width: 8px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.ov .handoffStatus:is([data-state=held], [data-state=uncertain]) { color: var(--held); }
+.ov .handoffStatus[data-state=verified] { color: var(--done); }
+.ov .handoffStatus[data-state=retired] { color: var(--muted); }
+.ov .handoffStatus[data-state=submitted] { color: var(--next); }
+.ov .handoffDetail dl {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 8px 14px;
+  font-size: 13px;
+}
+.ov .handoffDetail dt { color: var(--muted); }
+.ov .handoffDetail dd { margin: 0; }
+.ov .handoffDetail ol {
+  list-style: none;
+  padding-left: 14px;
+  margin-left: 5px;
+  border-left: 1px solid var(--line);
+}
+.ov .handoffDetail li { position: relative; }
+.ov .handoffDetail li::before {
+  content: '';
+  position: absolute;
+  width: 9px;
+  height: 9px;
+  top: 15px;
+  left: -19px;
+  border-radius: 50%;
+  background: var(--line);
+}
+.ov .handoffDetail li:last-child::before { background: var(--accent); }
+.ov .handoffDetail li details { padding: 2px 0; border: none; }
+.ov .handoffDetail li summary b { text-transform: capitalize; }
+.ov .handoffDetail li code { color: var(--accent); }
+@container (max-width: 680px) {
+  .ov .handoffs button.handoffRow {
+    grid-template-columns: minmax(0, 1fr) 16px;
+    gap: 5px;
+  }
+  .ov .handoffRow > svg { grid-area: 1 / 2 / 4; }
+  .ov .handoffRow > span:last-of-type { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+}
+.ov .reviewMilestones {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 72px), 1fr));
+  gap: 8px 4px;
+  margin: 16px 0;
+}
+.ov .reviewMilestones > span {
+  display: grid;
+  justify-items: center;
+  gap: 5px;
+  padding-top: 8px;
+  border-top: 2px dotted var(--line);
+  color: var(--muted);
+  font-size: 12px;
+}
+.ov .reviewMilestones > span[data-recorded=true] {
+  border-top: 2px solid currentColor;
+  color: var(--accent);
+}

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Integrated the [local work pilot](docs/features/COMP-WORK-CONTROL-1/local-operations.md) from the work-control branch with the current Monitor and Work screens. Link choices and intake read the enrolled portfolio where available. Automatic mailbox processing needs explicit host configuration.
+
 - Added [Portfolio and Current activity](docs/features/COMP-ROOM-ACCEPTANCE/activity.md). Reconcile launch observations with unit and Stratum evidence, preserve unverified coverage and exclude duplicate unit identities from launch selection.
 
 - Added [focused dependency graphs](docs/features/COMP-ROOM-ROADMAP/reader-checks.md#focused-network) for neighbors, prerequisites, downstream work and contained items. A focused map can be reopened by URL.

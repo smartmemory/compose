@@ -23,6 +23,9 @@ export const SETUP_TOOLS = new Set([
   'set_workspace', 'get_workspace', 'bind_session', 'get_current_session',
 ]);
 
+// Independent of phaseScopedTools. Drafts can disclose input digests and submissions can assign work.
+export const WORK_MANAGEMENT = new Set(['work_prepare', 'work_submit', 'roadmap_apply']);
+
 /**
  * Management/approval/completion tools an implementer context must not wield.
  *
@@ -45,12 +48,13 @@ export const SETUP_TOOLS = new Set([
  * invokes it from an implementer-profile session.
  */
 const IMPLEMENTER_DENY = [
+  ...WORK_MANAGEMENT,
   'approve_gate', 'complete_feature', 'kill_feature',
   'set_feature_status', 'add_roadmap_entry', 'record_completion', 'propose_followup',
   // COMP-LIFECYCLE-BACKFILL: a completion is a management act, backfilled or not.
   'backfill_completion',
   // ── added by COMP-COVERAGE-GATE C4 ──
-  'roadmap_xref_push', 'roadmap_apply',
+  'roadmap_xref_push',
   // COMP-DOGFOOD-LIVE-STATE-1: owner orders are re-injected into every session
   // after a compaction; an implementer must not be able to write one.
   'live_order_add', 'live_order_supersede', 'live_state_configure',
@@ -60,6 +64,7 @@ const IMPLEMENTER_DENY = [
 
 /** Reviewer (read-only) may call only these. */
 const REVIEWER_ALLOW = [
+  'work_status',
   'get_vision_items', 'get_item_detail', 'get_phase_summary', 'get_blocked_items',
   'get_current_session', 'get_feature_lifecycle', 'get_feature_artifacts', 'get_feature_links',
   'get_pending_gates', 'get_changelog_entries', 'get_journal_entries', 'get_completions',
@@ -166,9 +171,9 @@ export function isToolAllowed({ tool, profile, phase, targetMatchesBoundFeature 
 // still goes through the profile×phase gate unchanged (nothing is deleted).
 //
 // Surfaces:
-//   core (default) — everything except PARKED_TOOLS (39 of 55)
+//   core (default) — everything except PARKED_TOOLS (44 of 60)
 //   lean           — LEAN_TOOLS only: 12 builder tools + 3 setup tools (opt-in for now)
-//   full           — all 55 tools (the pre-SIMPLIFY-2 behaviour)
+//   full           — all 60 tools
 //
 // Selected by env COMPOSE_TOOL_SURFACE, else .compose/compose.json
 // capabilities.toolSurface, else 'core'. Unknown values fall back to 'core'.

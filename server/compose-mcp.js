@@ -9,14 +9,15 @@
  * Register in .mcp.json:
  *   { "mcpServers": { "compose": { "command": "node", "args": ["server/compose-mcp.js"] } } }
  *
- * Tools: 56, defined in server/mcp-tool-defs.js (the single source; the
+ * Tools: 62, defined in server/mcp-tool-defs.js (the single source; the
  * dispatch switch below must match it). tools/list is trimmed twice:
  *   1. tool surface (COMPOSE-UX-SIMPLIFY-2, server/mcp-tool-policy.js):
- *      core (default, 40 tools: hides the 16 judgment/backfill/xref/resume
- *      tools nobody calls), lean (12 builder tools + 3 setup), full (all 56).
+ *      core (default, 46 tools: hides the 16 judgment/backfill/xref/resume
+ *      tools nobody calls), lean (12 builder tools + 3 setup), full (all 62).
  *      Pick with COMPOSE_TOOL_SURFACE or capabilities.toolSurface.
  *   2. profile x phase (COMP-MCP-ENFORCE-1) when phaseScopedTools is on.
- * A hidden tool is still callable by name; only the menu shrinks.
+ *      roadmap_apply, work_prepare and work_submit always require an orchestrator profile.
+ * Menu filtering alone grants no authority. The call handler checks policy.
  *
  * Token budget: the 2026-02-24 baseline (5 tools, ~519 tokens, soft cap 2,000,
  * docs/features/mcp-connector/design.md Decision 6) is long exceeded; the
@@ -92,8 +93,9 @@ import {
   preloadEagerModules,
   EAGER_PRELOAD_MODULES,
 } from './compose-mcp-tools.js';
-import { isToolAllowed, isToolListed, resolveToolSurface } from './mcp-tool-policy.js';
+import { isToolAllowed, isToolListed, resolveToolSurface, WORK_MANAGEMENT } from './mcp-tool-policy.js';
 import { prepareProject, withProjectContext, getTargetRoot, loadProjectConfig } from './project-root.js';
+import { workService } from '../lib/work-service.js';
 import { resolveWorkspace } from '../lib/resolve-workspace.js';
 
 // ---------------------------------------------------------------------------
@@ -129,13 +131,13 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
   const surface = resolveToolSurface(process.env.COMPOSE_TOOL_SURFACE, config?.capabilities?.toolSurface);
   const listed = TOOLS.filter((t) => isToolListed(t.name, surface));
   const enabled = config?.capabilities?.phaseScopedTools === true;
-  if (!enabled) return { tools: toWire(listed) };
   const profile = _getSessionProfile();
   if (profile === 'orchestrator') return { tools: toWire(listed) };
-  const phase = resolveBoundPhase();
+  const phase = enabled ? resolveBoundPhase() : null;
   // target match is unknowable at list time → list a tool if its profile base
   // (ignoring the feature-scoped re-permit) would ever permit it in this phase.
   const tools = listed.filter((t) =>
+    (!enabled && !WORK_MANAGEMENT.has(t.name)) ||
     isToolAllowed({ tool: t.name, profile, phase, targetMatchesBoundFeature: true }).allowed);
   return { tools: toWire(tools) };
 });
@@ -181,6 +183,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         case 'scaffold_feature':         result = toolScaffoldFeature(args); break;
         case 'approve_gate':             result = await toolApproveGate(args); break;
         case 'get_pending_gates':        result = toolGetPendingGates(args); break;
+        case 'work_prepare':             result = workService(getTargetRoot(), 'prepare', args); break;
+        case 'work_submit':              result = workService(getTargetRoot(), 'submit', args); break;
+        case 'work_status':              result = workService(getTargetRoot(), 'status', args); break;
         case 'add_roadmap_entry':        result = await toolAddRoadmapEntry(args); break;
         case 'set_feature_status':       result = await toolSetFeatureStatus(args); break;
         case 'roadmap_diff':             result = await toolRoadmapDiff(args); break;

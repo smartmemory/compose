@@ -4,6 +4,7 @@ import http from 'node:http';
 import path from 'node:path';
 import { existsSync, statSync, readFileSync } from 'node:fs';
 import { WorkspaceRuntime } from './workspace-runtime.js';
+import { attachWorkControlRoutes } from './work-control-routes.js';
 import { attachWorkspaceRoutes } from './workspace-routes.js';
 import { createWorkspaceMiddleware } from './workspace-middleware.js';
 import { getTargetRoot, getStartupRoot, getDataDir, ensureDataDir, loadProjectConfig, withProjectContext, COMPOSE_HOME } from './project-root.js';
@@ -253,6 +254,9 @@ attachFleetRoutes(app, { notifyStore: attachNotifyStateRoutes(app) }); // NOTIFY
 // COMP-COCKPIT-13: GET /api/process (read-only Process view data; loopback only, absent in remote mode).
 attachProcessRoutes(app, { remote: remoteMode });
 // COMP-COCKPIT-UNIT-INDEX-1: GET /api/units/index (one per-unit index of the stamp files; loopback only, absent in remote mode).
+attachWorkControlRoutes(app, {
+  remote: remoteMode, intervalMs: process.env.COMPOSE_WORK_MONITOR === 'enabled' ? 30000 : 0,
+});
 attachUnitIndexRoutes(app, { remote: remoteMode });
 // COMP-UNIT-RECORD-PANEL-1: GET /api/units/:id/record and /api/units/:id/file (one unit's record in place; loopback only, absent in remote mode).
 attachUnitRecordRoutes(app, { remote: remoteMode });

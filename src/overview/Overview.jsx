@@ -20,6 +20,9 @@ import {
   Gauge,
   Inbox,
 } from 'lucide-react';
+import { Relationships } from './Relationships.jsx';
+import { useHandoffs } from './useHandoffs.js';
+import { Handoffs, HandoffDetail, HANDOFF } from './Handoffs.jsx';
 import { OVERVIEW_PAGE_LABELS } from '../../lib/view-keys.js';
 import { Attention, Efforts, EffortDetail, Detail } from './Work.jsx';
 import { Capacity, Queue } from './Capacity.jsx';
@@ -56,7 +59,14 @@ const MAIN_PAGES = ['home', 'work', 'plan', 'review', 'capacity', 'queue'];
  * @param asked     counts the pages asked for from a room: such a page opens as a fresh one (no drawer, Work unfiltered, at its top)
  * @param pending   with `data` null: why there is no reading yet, said inside the same rail and header; the first reading does not redraw them
  */
-export function Overview({ data, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, pending = null }) {
+export function Overview(props) {
+  const monitoring = !props.hidden && !props.pending && ['home', 'work'].includes(props.page ?? 'home');
+  const handoffs = useHandoffs(monitoring ? props.workspaceId : null);
+  const refresh = props.refresh && (() => Promise.allSettled([props.refresh(), handoffs.refresh()]));
+  return <OverviewView {...props} refresh={refresh} handoffs={handoffs} />;
+}
+
+export function OverviewView({ data, handoffs, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, pending = null }) {
   const [stack, setStack] = useState([]);
   const [initiativeView, setInitiativeView] = useState(null);
   const [state, setState] = useState('all');
@@ -93,7 +103,7 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
   };
   // Back or Forward to another page or initiative closes a step drawer that belongs to the one left.
   useEffect(() => {
-    setStack((old) => (old.some((l) => l.kind === INITIATIVE_STEP) ? [] : old));
+    setStack((old) => (old.some((l) => l.kind === INITIATIVE_STEP || l.kind === HANDOFF) ? [] : old));
   }, [page, initiative]);
   const answered = useRef(asked);
   useEffect(() => {
@@ -141,6 +151,7 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
     });
   };
   const props = {
+    handoffs,
     page,
     data,
     workspace: data?.workspace ?? workspace,
@@ -204,6 +215,8 @@ export function Overview({ data, refresh, busy, error, page = 'home', go: goPage
             </p>
           )}
           {!!data.missing.length && <p className="caution">Incomplete sources · {data.missing.join(', ')}</p>}
+          {(page === 'home' || page === 'work') && <Handoffs {...props} />}
+          {page === 'work' && handoffs?.editor && <Relationships key={handoffs.workspace} handoffs={handoffs} />}
           <Content {...props} />
         </main>}
       </div>
@@ -401,6 +414,7 @@ function Drawer(props) {
         </div>
         {stack.map(live(props.data)).map((l, i) => (
           <div key={i} hidden={i !== stack.length - 1}>
+            {l.kind === HANDOFF && <HandoffDetail id={l.id} handoffs={props.handoffs} />}
             {l.kind === 'Navigation' && <Navigation {...props} />}
             {l.kind === 'Step' && <Detail {...props} {...l} />}
             {l.kind === 'Effort' && (

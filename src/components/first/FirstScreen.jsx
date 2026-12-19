@@ -265,6 +265,7 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
         data={view}
         pending={pending}
         workspace={workspaceName}
+        workspaceId={workspaceKey === 'none' ? null : workspaceKey}
         page={page}
         go={go}
         mode={mode}

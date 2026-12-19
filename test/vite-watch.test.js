@@ -37,3 +37,12 @@ describe('vite server.watch.ignored', () => {
     });
   }
 });
+
+test('worktree serves the linked Inter typeface without exposing the sibling checkout', async () => {
+  const { realpathSync } = await import('node:fs');
+  const files = realpathSync(join(ROOT, 'node_modules/@fontsource-variable/inter/files'));
+  if (!files.startsWith(ROOT + '/')) {
+    assert.ok(config.server.fs?.allow.includes(files));
+    assert.ok(!config.server.fs.allow.includes(dirname(dirname(dirname(dirname(files))))));
+  }
+});
