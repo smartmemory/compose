@@ -123,6 +123,8 @@ Use the diagonal arrows in a visual’s toolbar for full screen. Escape or the i
 
 Open **Roadmap → Work** to [monitor a feature, explore parallel stages and inspect available controls](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md). Browsing and trying a scenario leave the plan unchanged. Work filing and review requests require a configured local project and role.
 
+In **Fleet → Process**, inspect the flow diagram by keyboard or open its source rows. Under **Time split per lane**, choose **Inspect** to see which observations contributed minutes and why others were excluded. See [delivery evidence](docs/features/COMP-ROOM-LEARNING/design.md) for the read-only reconciliation command.
+
 ## Commands
 
 Every command in the dispatch, one line each (generated from `lib/cli-commands.js`, which a test keeps in step with `bin/compose.js`). `compose --help` prints the same list. Details are in [docs/cli.md](docs/cli.md).

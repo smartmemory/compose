@@ -1,6 +1,6 @@
 {
   "code": "COMP-ROOM-LEARNING",
-  "status": "PLANNED",
+  "status": "PARTIAL",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-16",
   "position": 9,
@@ -19,6 +19,6 @@
       "note": "Expanded Compose UX inventory"
     }
   ],
-  "description": "2 Monitor delivery trends, rework and observed outcomes. Trace guidance back to evidence and keep review decisions explicit.",
-  "updated": "2026-12-19"
+  "description": "Inspect delivery trends, the rework loop and time exclusions by unit and stage. Matched cohorts, guidance decisions and adoption evidence remain open.",
+  "updated": "2026-12-20"
 }

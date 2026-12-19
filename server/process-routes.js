@@ -33,7 +33,8 @@ import express from 'express';
 import { createSourceCache } from './fleet-routes.js';
 import { DEFAULT_OPS_STATUS_DIR, NAME_RE, resolveOpsStatusDir } from './ops-status-routes.js';
 import { queueSources, laneEvidence } from '../lib/queue-sources.js';
-import { freshness, laneTimeSplit, parseKpiHistory } from '../lib/process-metrics.js';
+import { splitReading, evidenceRoute } from './process-evidence.js';
+import { freshness, parseKpiHistory } from '../lib/process-metrics.js';
 import { PublishRefused, buildPointer, detectSourceCheckout } from '../lib/process-publish.js';
 import { COMPOSE_HOME, getTargetRoot } from './project-root.js';
 import { localCaller } from './wiki-routes.js';
@@ -136,16 +137,16 @@ export async function readStamps({ queuesDir, extra }, note = () => {}) {
   try { names = (await readdir(queuesDir)).filter((n) => n.endsWith('-units.json')).sort(); } catch { throw new Error('queues dir not found'); }
   const groups = await laneEvidence(queueSources(queuesDir, names, extra));
   const lanes = {};
-  for (const [lane, { rows, skipped, error, warnings: sourceWarnings }] of groups) {
+  for (const [lane, { rows, origins, skipped, error, warnings: sourceWarnings }] of groups) {
     if (error) {
       lanes[lane] = { value: null, error, warnings: sourceWarnings, timeSplit: null };
       note(lane, 0, error);
       continue;
     }
-    const split = laneTimeSplit(rows);
     const warnings = skipped ? [`${skipped} rows skipped (not an object)`] : [];
     warnings.push(...sourceWarnings);
-    lanes[lane] = { value: { rows: rows.length }, error: null, warnings, timeSplit: split };
+    lanes[lane] = splitReading(lane, rows, origins, warnings);
+    const split = lanes[lane].timeSplit;
     note(lane, skipped + split.byRule['U-e'], null, { skipped, rejected: split.byRule['U-e'] });
   }
   return { lanes };
@@ -281,6 +282,7 @@ export function attachProcessRoutes(app, {
     stamps: createSourceCache('stamps', () => readStamps(sources, note), opts('stamps')),
     history: createSourceCache('history', () => readKpiHistory(sources.historyFile), opts('history')),
   };
+  app.get(PROCESS_ROUTE + '/evidence', evidenceRoute(caches.stamps));
   app.get(PROCESS_ROUTE, async (_req, res) => {
     try {
       const [builder, stamps, history] = await Promise.all([caches.builder.get(), caches.stamps.get(), caches.history.get()]);

@@ -130,6 +130,10 @@
 
 - Added [roadmap history](docs/features/COMP-ROOM-ROADMAP/plan.md#roadmap-history) as flow 118 and mapped its evidence requirements in the [wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md).
 
+### COMP-ROOM-LEARNING · Process evidence
+
+- Inspect Process timing by lane, unit and stage. Check why an observation was excluded, follow the rework loop with the keyboard and read the source behind each value. Trend cards stack on narrow screens. The [local check](docs/features/COMP-ROOM-LEARNING/design.md#repeat-the-check) reconciles each lane with its chart.
+
 ### COMP-ROOM-BUILD · Recover a filed launch
 
 - Follow a request from preview to a saved decision in Launch and Roadmap. A lost response now offers an exact receipt check. Accepted, refused, pending and unknown outcomes stay distinct.

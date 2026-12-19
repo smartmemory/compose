@@ -89,8 +89,8 @@ export default function RollupGrid({ table, names, order, pages, selected, onSel
           {expanded ? 'Back to grid' : 'Expand to table'}
         </button>
       </div>
-      <div className={expanded ? 'max-h-[60vh] overflow-auto' : undefined}>
-        <table className="w-full table-fixed border-separate text-xs" style={{ borderSpacing: 2 }} data-testid="process-rollup-table">
+      <div className={expanded ? 'max-h-[60vh] overflow-auto' : 'overflow-auto'} tabIndex={0} role="region" aria-label="Lane comparison grid">
+        <table className="w-full table-fixed border-separate text-xs" style={{ borderSpacing: 2, minWidth: 170 + 106 * cols.length }} data-testid="process-rollup-table">
           <colgroup>
             <col style={{ width: 168 }} />
             {cols.map((n) => <col key={n} />)}

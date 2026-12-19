@@ -1,5 +1,7 @@
 import ExpandVisual from '../../ExpandVisual.jsx';
-import React from 'react';
+import React, { useState } from 'react';
+import TimeEvidence from './TimeEvidence.jsx';
+import './time-split.css';
 import { Tip } from './ProcessBadge.jsx';
 import Coverage from '@/components/shared/Coverage.jsx';
 import { BUCKETS, NOT_RECORDED, bucketText, splitSummary } from '../processLogic.js';
@@ -53,15 +55,16 @@ function RowTip({ lane, ts, warnings }) {
   );
 }
 
-export default function TimeSplitBars({ stamps, order = null }) {
+export default function TimeSplitBars({ stamps, order = null, stale = false }) {
+  const [inspecting, inspect] = useState(null);
   const all = stamps.value.lanes ?? {};
   const lanes = order ? order.filter((n) => Object.hasOwn(all, n)).map((n) => [n, all[n]]) : Object.entries(all);
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-3" data-visual="panel" data-testid="process-p6">
+    <section className="time-split flex min-w-0 flex-col gap-2 rounded-lg border border-border bg-card p-3" data-visual="panel" data-testid="process-p6">
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <h3 className="text-sm font-semibold">Time split per lane</h3>
         <ExpandVisual name="Time split per lane" />
-        <span className="text-[11px] text-muted-foreground">from unit stamps</span>
+        <span className="text-[11px] text-muted-foreground">All queue observations · Coverage below each bar uses the last 48 hours</span>
         {BUCKETS.map(([k, l]) => (
           <span key={k} className="flex items-center gap-1 text-[11px] text-muted-foreground">
             <span className="h-2 w-2 rounded-sm" style={{ background: COLOURS[k] }} />{l}
@@ -70,21 +73,29 @@ export default function TimeSplitBars({ stamps, order = null }) {
       </div>
       <div className="flex flex-col" role="table" aria-label="Time split per lane" data-testid="process-p6-table">
         {lanes.map(([lane, l]) => (
-          <div key={lane} role="row" className="grid items-center gap-2 py-0.5" style={{ gridTemplateColumns: '112px minmax(0, 1fr) 220px' }} data-testid={`p6-lane-${lane}`}>
-            <span role="rowheader" className="truncate font-mono text-[12px]">{lane}</span>
+          <div key={lane} role="row" className="split-lane grid items-center gap-x-2 gap-y-1 py-1" data-testid={`p6-lane-${lane}`}>
+            <span role="rowheader" className="font-mono text-xs">{lane}</span>
             {l.error || !l.timeSplit ? (
-              <span role="cell" className="col-span-2 truncate text-[11px]" style={warnStyle} data-testid={`p6-error-${lane}`}>unavailable: {l.error ?? 'no time split'}</span>
+              <span role="cell" className="split-error text-xs" style={warnStyle} data-testid={`p6-error-${lane}`}>unavailable: {l.error ?? 'no time split'}</span>
             ) : (<>
               <Tip as="div" role="cell" tip={<RowTip lane={lane} ts={l.timeSplit} warnings={l.warnings} />} align="left"
                 className={`block rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-ring ${l.timeSplit.known > 0 ? '' : 'cursor-help'}`}>
                 <Bar ts={l.timeSplit} />
               </Tip>
-              <span role="cell" className="truncate text-right font-mono text-[11px] text-muted-foreground">
+              <span role="cell" className="split-count text-xs text-muted-foreground">
                 {l.timeSplit.known} known · {l.timeSplit.unknown} unknown · {l.timeSplit.outside} out
                 {l.warnings?.length ? <span style={warnStyle}> · {l.warnings.length}⚠</span> : null}
+                {l.revision && <button type="button" aria-expanded={inspecting === lane}
+                  aria-label={(inspecting === lane ? 'Close' : 'Inspect') + ' time evidence for ' + lane}
+                  onClick={() => inspect(inspecting === lane ? null : lane)}>
+                  {inspecting === lane ? 'Close' : 'Inspect'}
+                </button>}
               </span>
             </>)}
-            <div className="col-span-3 -mt-0.5 pl-[120px]"><Coverage lane={lane} events={['dispatched', 'authorDone', 'review', 'gate']} /></div>
+            <div role="cell" className="split-coverage"><Coverage lane={lane} events={['dispatched', 'authorDone', 'review', 'gate']} /></div>
+            {inspecting === lane && l.revision && <div role="cell" className="split-detail">
+              <TimeEvidence key={l.revision} lane={lane} reading={l} stale={stale || stamps.stale} />
+            </div>}
           </div>
         ))}
       </div>

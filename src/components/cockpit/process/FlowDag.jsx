@@ -1,5 +1,6 @@
 import ExpandVisual from '../../ExpandVisual.jsx';
 import React from 'react';
+import { FlowSources, flowSources } from './FlowSources.jsx';
 import { ROW_SPECS, cellInfo } from './processTones.js';
 
 /**
@@ -95,6 +96,32 @@ function link(a, b) {
 
 export default function FlowDag({ name, label, summary, pace }) {
   const { nodes, edges, at, rounds, note } = flowModel(summary, pace);
+  const items = flowSources(nodes, edges, at);
+  const [picked, pick] = React.useState(null);
+  const selected = picked?.lane === name ? items.get(picked.id) : null;
+  function inspect(id) {
+    const item = items.get(id);
+    const choose = () => pick({lane:name, id});
+    return {
+      role: 'button', tabIndex: 0, 'aria-pressed': selected === item,
+      'aria-label': item.label + ' · ' + (item.value ?? 'Not reported') + ' · ' + item.basis,
+      onClick: choose,
+      onFocus: event => {
+        const target = event.currentTarget;
+        const viewport = target.closest('.flow-viewport');
+        const bounds = target.getBoundingClientRect();
+        const frame = viewport.getBoundingClientRect();
+        if (bounds.left < frame.left || bounds.right > frame.right)
+          viewport.scrollLeft += (bounds.left + bounds.right - frame.left - frame.right) / 2;
+      },
+      onKeyDown: event => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          choose();
+        }
+      },
+    };
+  }
   const max = Math.max(1, ...edges.map((e) => e.count ?? 0));
   const width = (e) => (e.kind === 'not-in-data' ? 1.5 : 2 + (10 * (e.count ?? 0)) / max);
   const id = (k) => `flow-${name}-${k}`;
@@ -103,18 +130,20 @@ export default function FlowDag({ name, label, summary, pace }) {
       <div className="flex flex-wrap items-baseline gap-x-2">
         <h3 className="text-[13px] font-semibold">Flow of work · {label}</h3>
         <ExpandVisual name="Flow of work" />
-        <span className="text-[11px] text-muted-foreground">edge width = units · dashed = split not recorded · hover a box or line for its source</span>
+        <span className="text-[11px] text-muted-foreground">Thicker lines show larger counts. Dashed lines have no recorded split. Select a box or line to inspect its source.</span>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="img" aria-label={`Flow of work for ${label}`}>
+      <div className="flow-viewport overflow-x-auto" tabIndex={0} role="region" aria-label="Flow diagram">
+      <svg viewBox={`0 0 ${W} ${H}`} className="block h-auto w-full" role="group" aria-label={`Flow of work for ${label}`}>
         {edges.map((e) => {
           if (e.id === 'fix-loop') {
             const f = at.fix;
             const r = at.review;
             const dashed = e.kind === 'not-in-data';
+            const d = `M${r.x + NW / 2} ${r.y + NH / 2} C${r.x + NW / 2} ${H - 6}, ${f.x - 60} ${H - 6}, ${f.x} ${f.y + 8}`;
             return (
-              <g key={e.id}>
-                <path data-testid={id(`edge-${e.id}`)} data-kind={e.kind} d={`M${r.x + NW / 2} ${r.y + NH / 2} C${r.x + NW / 2} ${H - 6}, ${f.x - 60} ${H - 6}, ${f.x} ${f.y + 8}`}
-                  fill="none" stroke={hsl('--warning', 0.8)} strokeWidth={dashed ? 1.5 : width(e)} strokeDasharray={dashed ? '4 4' : undefined}>
+              <g key={e.id} {...inspect(e.id)}>
+                <path d={d} fill="none" stroke="transparent" strokeWidth={22} aria-hidden="true" />
+                <path data-testid={id(`edge-${e.id}`)} data-kind={e.kind} d={d} fill="none" stroke={hsl('--warning', 0.8)} strokeWidth={dashed ? 1.5 : width(e)} strokeDasharray={dashed ? '4 4' : undefined}>
                   <title>{e.src}</title>
                 </path>
                 {e.count !== null ? (
@@ -126,7 +155,8 @@ export default function FlowDag({ name, label, summary, pace }) {
           }
           const { d, lx, ly } = link(at[e.from], at[e.to]);
           return (
-            <g key={e.id}>
+            <g key={e.id} {...inspect(e.id)}>
+                <path d={d} fill="none" stroke="transparent" strokeWidth={22} aria-hidden="true" />
               <path data-testid={id(`edge-${e.id}`)} data-kind={e.kind} d={d} fill="none" strokeWidth={width(e)}
                 stroke={e.kind === 'not-in-data' ? hsl('--muted-foreground', 0.55) : hsl('--muted-foreground', 0.7)}
                 strokeDasharray={e.kind === 'not-in-data' ? '4 4' : undefined}>
@@ -140,7 +170,7 @@ export default function FlowDag({ name, label, summary, pace }) {
           );
         })}
         {nodes.map((n) => (
-          <g key={n.id} data-testid={id(n.id)} data-derived={n.derived ? 'true' : undefined}>
+          <g key={n.id} {...inspect(n.id)} data-testid={id(n.id)} data-derived={n.derived ? 'true' : undefined}>
             <title>{`${n.title}: ${n.value ?? 'not reported'}. Source: ${n.src}`}</title>
             <rect x={n.x} y={n.y - NH / 2} width={NW} height={NH} rx={6} style={{ fill: hsl('--background'), stroke: hsl('--border') }}
               strokeDasharray={n.derived ? '3 2' : undefined} />
@@ -156,6 +186,8 @@ export default function FlowDag({ name, label, summary, pace }) {
             data-testid={id('rounds')}>median {rounds.median ?? 'not reported'}, worst {rounds.max ?? 'not reported'}</text>
         ) : null}
       </svg>
+      </div>
+      <FlowSources items={items} selected={selected} />
       <p className="text-[11px] text-muted-foreground" data-testid={id('note')}>
         {note}
       </p>

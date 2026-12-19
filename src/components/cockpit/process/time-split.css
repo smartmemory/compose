@@ -1,0 +1,34 @@
+.process-surface { container: process / inline-size; }
+.process-bottom { grid-template-columns: minmax(0,1fr) minmax(280px,340px); }
+@container process (max-width: 1090px) {
+  .process-surface .process-trends { grid-template-columns: repeat(auto-fit,minmax(min(234px,100%),1fr)); }
+}
+@container process (max-width: 890px) {
+  .process-bottom { grid-template-columns: minmax(0,1fr); }
+}
+.time-split { container: time-split / inline-size; overflow-wrap:anywhere; }
+.split-lane { grid-template-columns: 112px minmax(0,1fr) auto; }
+.split-count { display:flex; gap:6px; align-items:center; flex-wrap:wrap; font-variant-numeric:tabular-nums; }
+.split-error,.split-coverage { grid-column:2/-1; }
+.split-detail { grid-column:1/-1; min-width:0; }
+.time-evidence :is(input,select,button),.split-count button {
+  min-height:32px; min-width:0; max-width:100%; padding:4px 8px; border:1px solid hsl(var(--border));
+  border-radius:6px; background:hsl(var(--background)); color:hsl(var(--foreground));
+}
+.time-evidence button:disabled { opacity:.5; }
+.time-evidence input { flex:1 1 9rem; }
+.time-evidence button:hover:enabled,.split-count button:hover,.split-count button[aria-expanded=true] { background:hsl(var(--accent)); }
+@container time-split (max-width: 570px) {
+  .split-lane { grid-template-columns: minmax(0,1fr); border-top:1px solid hsl(var(--border)); padding-block:10px; }
+  .split-count button { margin-left:auto; }
+  .split-error,.split-coverage { grid-column:1; }
+  .split-lane [role=tooltip] { max-width:100cqi; }
+}
+.flow-viewport svg { min-width:1100px; }
+.flow-viewport g[role=button] { cursor:pointer; }
+.flow-viewport g[role=button]:focus-visible { outline:2px solid hsl(var(--primary)); outline-offset:-1px; }
+.flow-viewport g[aria-pressed=true] :is(rect,path[data-kind]) { stroke:hsl(var(--primary)) !important; }
+.flow-viewport g[aria-pressed=true] rect { stroke-width:2px; }
+.flow-sources :is(th,td) { overflow-wrap:anywhere; vertical-align:top; padding:6px; border-bottom:1px solid hsl(var(--border)); }
+.flow-sources th:first-child { width:28%; }
+.flow-sources th:nth-child(2) { width:19%; }

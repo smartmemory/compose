@@ -1953,7 +1953,7 @@ Source: smart-memory-ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row nu
 | 6 | COMP-ROOM-STRATUM | 2 Monitor workflow runs, dependencies and gates. 3 Control workflow definitions and connections independently or within Compose. | PLANNED |
 | 7 | COMP-ROOM-BUILD | Inspect running steps and cost. Review filed launches and recover their saved decisions by request ID. Hold duplicate starts after ambiguous replies. Workflow versioning, exact attempts and recovery across lifecycle and batch starts remain open. | PARTIAL |
 | 8 | COMP-ROOM-REVIEW | 2 Read evidence and decision history. 3 Control validation, test scope and gate responses against the reviewed revision. | PLANNED |
-| 9 | COMP-ROOM-LEARNING | 2 Monitor delivery trends, rework and observed outcomes. Trace guidance back to evidence and keep review decisions explicit. | PLANNED |
+| 9 | COMP-ROOM-LEARNING | Inspect delivery trends, the rework loop and time exclusions by unit and stage. Matched cohorts, guidance decisions and adoption evidence remain open. | PARTIAL |
 | 10 | COMP-ROOM-WIKI | 2 Follow documents, decisions, sources, properties, activity and linked subgraphs in Wiki and Compose. Basic feature files are readable in 1A. | PLANNED |
 | 11 | COMP-ROOM-MOBILE | 2 Read status on a phone. 3 Control pairing, builds and gates with explicit confirmation. 4 Plan and capture ideas on mobile. | PLANNED |
 | 12 | COMP-ROOM-WINDOWS | 2 Inspect trackers, graphs and documents in separate windows with identity, scope, display preferences and return links. | PLANNED |

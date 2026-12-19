@@ -1,0 +1,103 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import express from 'express';
+import { attachProcessRoutes } from '../server/process-routes.js';
+
+const start = '2026-12-19T11:00:00Z';
+const end = '2026-12-19T11:30:00Z';
+const ready = { ready_at: start, dispatched_at: start, author_done_at: end, landed_at: end };
+async function serve(t, remote = false) {
+  const root = mkdtempSync(join(tmpdir(), 'test_process_evidence_'));
+  const app = express();
+  const dir = join(root, 'queues');
+  mkdirSync(dir);
+  const file = join(dir, 'one-units.json');
+  const extra = join(root, 'more.json');
+  writeFileSync(extra, JSON.stringify({ units: { SAME: { ...ready, reviews:[{ at: start, dispatched_at:end }] } } }));
+  let now = 100;
+  attachProcessRoutes(app, {
+    remote, now: () => now, projectRoot: () => root, ttlMs: { stamps: 100 },
+    sources: { queuesDir: dir, extra: [['one', extra]], statusDir: root, historyFile: join(root,'history') },
+    warn: () => {}, info: () => {},
+  });
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => { server.closeAllConnections(); server.close(); rmSync(root, { recursive: true, force:true }); });
+  await once(server, 'listening');
+  const get = (q) => fetch('http://127.0.0.1:' + server.address().port + '/api/process' +
+    (q ? '/evidence?' + new URLSearchParams(q) : ''));
+  return { root, get, advance: () => { now += 101; }, save: units => writeFileSync(file, JSON.stringify({units})) };
+}
+
+test('the lane bar, causes and per-observation minutes share one pinned reading across sources', async t => {
+  const {root, get, save, advance} = await serve(t);
+  save({
+    SAME: { ...ready, private: 'never publish' },
+    REVIEW: { ...ready, reviews:[{ at:end }] },
+    OPEN: { ...ready, gates:[{started_at:start}] },
+    OLD: { ...ready, fixes:[end] },
+    MISSING: { ...ready, author_done_at:null },
+    BAD: { ...ready, author_done_at:'never publish' },
+    BOTH: { ...ready, ready_at:end, landed_at:start },
+    OWNER: { ...ready, owner_waits:[{start:end,end:start}] },
+    FIX: { ...ready, fix_runs:[{dispatched_at:end,done_at:start}] },
+    NO_START: { landed_at:end }, NO_END: { ready_at:start }, NEITHER: {},
+  });
+  const summary = async () => (await (await get()).json()).sources.stamps.value.lanes.one;
+  const lane = await summary();
+  assert.ok(!JSON.stringify(lane).includes('SAME'));
+  assert.match(lane.revision,/^[a-f0-9]{64}$/);
+  const scope = {lane:'one',revision:lane.revision};
+  const page = async params => {
+    const response = await get({...scope,...params});
+    assert.equal(response.status,200);
+    const data = await response.json();
+    assert.equal(data.revision,lane.revision);
+    assert.ok(!JSON.stringify(data).includes(root) && !JSON.stringify(data).includes('never publish'));
+    return data;
+  };
+  const first = await page({});
+  const last = await page({page:2});
+  const rows = [...first.rows,...last.rows];
+  assert.equal(first.total,lane.value.rows);
+  assert.equal(first.rows.length,10);
+  assert.equal(rows.length,13);
+  for (const status of ['known','unknown','outside'])
+    assert.equal((await page({filter:status})).total,lane.timeSplit[status]);
+  for (const [rule,count] of Object.entries(lane.timeSplit.byRule))
+    assert.equal((await page({filter:rule})).total,count);
+  const same = (await page({q:'same'})).rows;
+  assert.deepEqual(same.map(r=>r.source),['queues/one-units.json','extra 1/more.json']);
+  assert.equal(same[0].minutes.authoring,30);
+  assert.equal(same[1].issue.stage,'review');
+  assert.equal(same[1].issue.reason,'reversed');
+  assert.equal(same[1].issue.start,Date.parse(end));
+  assert.equal(same[1].issue.end,Date.parse(start));
+  const row = id => rows.find(r=>r.id===id);
+  for (const [id, stage, reason] of [
+    ['REVIEW','review','missingStart'],['OPEN','gate','missingEnd'],['OLD','fix','legacy'],
+    ['MISSING','author','missingEnd'],['BAD','author','invalid'],['BOTH','unit','reversed'],
+    ['OWNER','owner','reversed'],['FIX','fix','reversed'],['NO_START','unit','missingStart'],
+    ['NO_END','unit','missingEnd'],['NEITHER','unit','missingBoth'],
+  ]) {
+    assert.equal(row(id).issue.stage,stage,id);
+    assert.equal(row(id).issue.reason,reason,id);
+    assert.equal(row(id).minutes,undefined);
+  }
+  for (const invalid of [{lane:'other'}, {page:0}, {filter:'B'}, {revision:''}, {path:root}])
+    assert.equal((await get({...scope,...invalid})).status,400);
+  save({NEW:ready});
+  advance();
+  assert.equal((await page({})).stale,true);
+  for(let i=0;i<100 && (await summary()).revision===lane.revision;i++)
+    await new Promise(resolve=>setTimeout(resolve,5));
+  assert.equal((await get(scope)).status,409);
+});
+
+test('process evidence stays off remote servers',async t=>{
+  const {get}=await serve(t,true);
+  assert.equal((await get({lane:'one'})).status,404);
+});

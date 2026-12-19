@@ -95,7 +95,7 @@ export default function KpiTiles({ name, summary, tones, onDetails, history = []
   });
   return (
     <>
-    <div className="grid grid-cols-5 gap-2" data-testid="process-kpis">
+    <div className="process-trends grid grid-cols-5 gap-2" data-testid="process-kpis">
       <Tile {...tile('waiting_share', 'Waiting share')} stale={ws?.stale} staleId={`stale-${f('waiting_share')}`}
         sub={has('waiting_share') ? <Fig id={f('waiting_units_stamped')} label="units stamped" value={summary.waiting_units_stamped} /> : null}>
         {has('waiting_share') ? <Fig id={f('waiting_share-pct')} value={ws.pct} suffix="%" big /> : null}

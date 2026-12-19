@@ -89,7 +89,7 @@ export default function ProcessView() {
   const chip = selected ? laneTarget(data?.fleet?.laneIndex, selected) : null;
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden p-3" data-testid="process-view">
+    <div className="process-surface flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden p-3" data-testid="process-view">
       <ProcessHeader data={data} error={error} builder={builder} stamps={stamps} />
       {!bv ? (
         <Unavailable id="builder" title="Rollup and per-page figures" reason={builder?.error ?? (error ? 'process route not reachable' : 'no builder source')} />
@@ -125,10 +125,10 @@ export default function ProcessView() {
           </Card>
         )}
       </>)}
-      <div className="grid items-start gap-3" style={{ gridTemplateColumns: 'minmax(0, 1fr) minmax(280px, 340px)' }}>
+      <div className="process-bottom grid items-start gap-3">
         {!stamps || stamps.value == null
           ? <Unavailable id="p6" title="Time split" reason={stamps?.error ?? 'no stamps source'} />
-          : <TimeSplitBars stamps={stamps} order={order} />}
+          : <TimeSplitBars stamps={stamps} order={order} stale={!!error} />}
         <div className="flex min-w-0 flex-col gap-2" data-testid="process-owner">
           {fleet.loading && !fleet.data ? <FleetSkeleton variant="desktop" count={1} /> : <OwnerQueueCard data={fleet.data} variant="desktop" />}
           <SourceNote source="Fleet" state={fleet} />

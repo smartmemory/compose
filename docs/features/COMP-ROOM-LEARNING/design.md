@@ -1,0 +1,27 @@
+# Inspect delivery evidence
+
+[Feature](feature.json) · [Plan](plan.md) · [Acceptance](../COMP-ROOM-ACCEPTANCE/readiness.md) · [Roadmap](../../../ROADMAP.md)
+
+## Flow of work
+
+In **Fleet → Process**, choose a lane in the comparison grid. The five trend cards and weighted flow use that lane’s published summary. The pace comes from the corresponding rollup cell. The number of units returning for review after a fix is a separate observation from the number that needed a fix on first review.
+
+Pan the flow or open it full screen. Select a box or line by touch, click, Enter or Space. The explanation shows the value and how it was obtained. **View flow as rows and check sources** lists all seven stages and eight connections. Both views read the [same model](../../../src/components/cockpit/process/FlowDag.jsx). Recorded zero, a derived count and an unknown value have distinct labels. The return loop stays dashed if the builder has no count for it.
+
+These are observations at different stages. A gate count measures runs. Landings per day is a rate. A stage count alone cannot identify the corresponding execution attempt or demonstrate that a process change caused a result.
+
+## Time evidence
+
+**Time split per lane → Inspect** starts with unknown times where available. Filter by the first exclusion rule or search a unit ID. Each row represents one observation in one queue source. The same ID may appear in several sources. The summary warns about possible duplicates. The separate coverage line uses the unit index’s last 48 hours of landings. The bar uses all available observations in the lane’s stamp files.
+
+- **Included** shows the ready and landed times and six buckets in minutes. Intervals are clipped to the ready-to-landed window. Jobs can overlap. Waiting excludes occupied time. Totals use the original precision.
+- **Unknown time** identifies the affected stage and shows the recorded boundaries in UTC. Review, fix, gate and owner entries use their position in the source array, starting at one. The [calculation](../../../lib/process-metrics.js) selects one reason per observation, in order of invalid or reversed times, missing author finish, missing start, missing finish and legacy fixes without timed runs. Another problem can surface after correcting the first.
+- **Outside the split** identifies missing ready or landing boundaries. Active work may legitimately have no landing time. Unknown and outside observations contribute no minutes. Skipped non-row values appear separately in warnings.
+
+The local [Process service](../../../server/process-routes.js) adds a revision to each readable stamp lane. The [evidence route](../../../server/process-evidence.js) serves ten observations at a time from the same cached reading. Send GET to `/api/process/evidence` with `lane` and `revision` from `/api/process`. Optional parameters are `page` starting at one, `q` for a unit ID substring and `filter` for all, known, unknown, outside or a rule from U-a through U-e. A different revision requires a fresh summary. Failure to read the source leaves the split unavailable. The client never selects a file path. The endpoint excludes raw queue objects, private text and absolute paths. It is absent in remote mode.
+
+## Repeat the check
+
+Run `node scripts/check-process-evidence.mjs 4001` against the local API. Save its output privately if comparing a migration. Each line reports one lane, its revision, observation counts, reversals by stage, freshness and warning count. The [check](../../../scripts/check-process-evidence.mjs) reconciles every page with each lane’s rule counts and all six unrounded bucket totals. It continues across other lanes after a failure and returns a failing exit code. Append a lane name to check only that lane. Review stale readings and warnings separately even if totals agree.
+
+For cleanup, locate the observation in the named source. Compare both boundaries with the original job or gate receipt, including timezone and attempt. Preserve the original source and its revision. Keep disputed values out of the totals. Never swap reversed times automatically or supply an estimated landing time. Have the responsible source owner correct confirmed errors through its normal reviewed writer, then recheck that lane after the cache refresh. Preserve both readings. A successful reconciliation demonstrates arithmetic agreement, not accuracy of the original timestamps.
