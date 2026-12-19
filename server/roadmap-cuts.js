@@ -2,7 +2,8 @@
 // legacy map may reuse a recent read without a cut. Records refreshes on demand.
 import { Worker } from 'node:worker_threads';
 import { join } from 'node:path';
-import { lstatSync } from 'node:fs';
+import { setImmediate } from 'node:timers/promises';
+import { fileVersion as version } from '../lib/roadmap-reader/file-version.js';
 import { liveRecordsConfig } from '../lib/roadmap-live-records.js';
 import { projectRoadmap } from '../lib/roadmap-reader/relationships.js';
 
@@ -18,10 +19,6 @@ export function run(workerData) {
   });
 }
 
-export function version(file) {
-  const st = lstatSync(file, { bigint: true, throwIfNoEntry: false });
-  return st ? [st.dev, st.ino, st.ctimeNs, st.mtimeNs, st.size].join(':') : null;
-}
 export function signature(root, pointer = join(root, '.compose/roadmap-portfolio.json')) {
   if (!version(pointer)) return null;
   const live = liveRecordsConfig(root);
@@ -29,6 +26,18 @@ export function signature(root, pointer = join(root, '.compose/roadmap-portfolio
   return [pointer, join(root, '.compose/compose.json'), join(root, '.compose/roadmap-changes'), live.source]
     .map(version)
     .join('|');
+}
+
+// Journal and source stamps alone cannot detect checkout or backup restores.
+// Yield between batches so a large workspace cannot monopolize the server.
+async function unchanged(entry) {
+  if (!entry.snapshot.data.enrollment) return false;
+  let checked = 0;
+  for (const [file, stamp] of entry.snapshot.recordVersions) {
+    if (version(file) !== stamp) return false;
+    if (++checked % 128 === 0) await setImmediate();
+  }
+  return checked > 0;
 }
 
 const apps = new WeakMap();
@@ -46,10 +55,13 @@ export async function captureCut(app, root, id, { map = false, cut } = {}) {
     if (!stamp) return null;
     if (cut !== undefined) {
       const entry = cuts.get(cut);
-      return entry && same(entry) ? entry : null;
+      return entry && same(entry) && (await unchanged(entry)) ? entry : null;
     }
     for (const entry of [...cuts.values()].reverse()) {
-      if (same(entry) && Date.now() - entry.at < 30000) return entry;
+      if (same(entry) && Date.now() - entry.at < 30000) {
+        if (await unchanged(entry)) return entry;
+        break;
+      }
     }
   }
   const key = JSON.stringify([root, id, stamp]);

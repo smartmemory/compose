@@ -1,3 +1,4 @@
+import { wsFetch } from '@/lib/wsFetch.js';
 import ExpandVisual from '../ExpandVisual.jsx';
 /**
  * RoadmapMapView.jsx — the roadmap map page (COMP-ROADMAP-SCREEN-TWO-WAYS-1 Way B, carried forward by COMP-ROADMAP-SCREEN-MAP-FINISH-1)
@@ -198,7 +199,7 @@ export const parentKeyOf = (row) => (row?.level === 'feature' ? `block:${row.par
 
 /** The records lookup (the one Day reads): id -> { feature, block }, to find the path of a row not loaded yet. */
 async function fetchPathOf(row) {
-  const res = await fetch('/api/roadmap/map/units');
+  const res = await wsFetch('/api/roadmap/map/units');
   const body = await res.json().catch(() => ({}));
   if (!res.ok) throw new Error(body.error || `roadmap lookup ${res.status}`);
   const e = body.records?.[row.id];

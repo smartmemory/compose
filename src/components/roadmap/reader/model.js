@@ -25,7 +25,13 @@ export function catalog(features) {
   const aliases = new Map(),
     ambiguous = new Set();
   for (const row of features) {
-    for (const alias of row.aliases ?? []) {
+    const names = new Set(row.aliases ?? []);
+    if (row.project && row.code) {
+      names.add(row.code);
+      const prefix = row.project + ':';
+      for (const name of row.aliases ?? []) if (name.startsWith(prefix)) names.add(name.slice(prefix.length));
+    }
+    for (const alias of names) {
       if (byId.has(alias) || ambiguous.has(alias)) continue;
       if (aliases.has(alias) && aliases.get(alias).id !== row.id) {
         ambiguous.add(alias);

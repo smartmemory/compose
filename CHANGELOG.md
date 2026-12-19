@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep Map details scoped to their workspace, show evidence-only search results and refresh Map after an external record restore. Short record IDs now resolve only when unique.
+
 - Search across included roadmaps in Portfolio. A nested workspace appears once, with its other parents named. Follow a declared prerequisite into its owning workspace and use Back to return to the same search result and scroll position, including in the expanded view. Distinguish a missing registration from a workspace with no readable records.
 
 - Align Map, Find and Records for enrolled roadmaps. Search for task evidence and archived prerequisites, see excluded lines separately, and choose a project when a short name matches more than one record. See [roadmap search](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md#roadmap-search).

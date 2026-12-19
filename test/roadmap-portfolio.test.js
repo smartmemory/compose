@@ -99,6 +99,9 @@ test('one workspace cut serves qualified evidence, hard paths, advisory links an
   assert.equal(index.resolve('api:BASE-1').source.file, 'app/docs/features/api/BASE-1/feature.json');
   assert.equal(index.resolve('engine:BASE-1a').title, 'Engine API');
   assert.equal(index.resolve('BASE-1'), undefined);
+  assert.ok(index.ambiguous.has('BASE-1'));
+  assert.equal(index.resolve('BASE-1a').id, 'engine:BASE-1');
+  assert.equal(index.resolve('SHIP-1').id, 'ui:SHIP-1');
   assert.deepEqual(index.byId.get('ui:SHIP-1').depends_on, ['engine:BASE-1']);
   assert.deepEqual(dependencyPlan(index, 'api:BASE-1').ids, ['engine:BASE-1', 'ui:SHIP-1', 'api:BASE-1']);
   assert.deepEqual(index.next.get('api:BASE-1'), []);

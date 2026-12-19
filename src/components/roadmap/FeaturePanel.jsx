@@ -9,6 +9,7 @@
  * units are in; and its drift. Secondary row: "copy path", "open on Mac" (the old way out, unchanged).
  * Read-only: no edit, status, kill or delete control, and nothing here writes.
  */
+import { wsFetch } from '@/lib/wsFetch.js';
 import React, { useEffect, useState } from 'react';
 import EntityLink from '@/components/shared/EntityLink.jsx';
 import { FLAG_SHORT } from '@/lib/roadmapMapClient.js';
@@ -22,7 +23,7 @@ const LINK = `text-left text-sky-400 hover:underline rounded ${FOCUS}`;
 
 // 1. Reads -------------------------------------------------------------------------------------------------------------------
 async function getJson(url) {
-  const res = await fetch(url);
+  const res = await wsFetch(url);
   const body = await res.json().catch(() => ({}));
   return { ok: res.ok, status: res.status, body };
 }

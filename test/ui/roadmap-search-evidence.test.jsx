@@ -94,3 +94,19 @@ it('reopens a hidden evidence result beyond the first page on Back', () => {
     history.replaceState(original, '');
   }
 });
+
+import RoadmapFindResults from '../../src/components/roadmap/RoadmapFindResults.jsx';
+
+it('shows evidence-only Find hits outside the keyboard selection list', () => {
+  const evidence = {
+    archived: { total: 1, matches: [archive] },
+    excluded: { total: 1, matches: data.skipped },
+    unmatched: { total: 1, matches: [{ id: 'T-2', reason: 'Missing current feature' }] },
+  };
+  render(<RoadmapFindResults find={{ status: 'ok', q: 'receipt', body: { total: 0, matches: [], evidence } }} />);
+  expect(screen.queryByText(/Nothing on the roadmap/)).toBeNull();
+  expect(screen.getByText(/Archived receipt/)).toBeTruthy();
+  expect(screen.getByText(/Duplicate/)).toBeTruthy();
+  expect(screen.getByText(/Missing current feature/)).toBeTruthy();
+  expect(screen.queryByRole('option')).toBeNull();
+});

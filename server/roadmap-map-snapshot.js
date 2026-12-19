@@ -8,7 +8,8 @@ import { buildMap } from '../lib/roadmap-map.js';
 import { guardedFile } from '../lib/roadmap-entry-read.js';
 import { liveRecordsConfig } from '../lib/roadmap-live-records.js';
 import { screenAnnotations } from '../lib/roadmap-screen-read.js';
-import { captureCut, version, signature } from './roadmap-cuts.js';
+import { fileVersion as version } from '../lib/roadmap-reader/file-version.js';
+import { captureCut, signature } from './roadmap-cuts.js';
 
 function project(snapshot, root, documentAt) {
   const { data } = snapshot;

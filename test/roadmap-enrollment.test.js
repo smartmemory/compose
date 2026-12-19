@@ -413,4 +413,14 @@ test('the original map and find routes show the enrolled snapshot, even after le
   const current = await get('?cut=' + encodeURIComponent(found.scope.cut));
   assert.equal(current.scope.cut, found.scope.cut);
   await get('?cut=' + encodeURIComponent(one.scope.cut), 'sample', 409);
+
+  // A checkout can replace just one record without a Compose receipt.
+  const file = join(root, config.products[0].projects[0].records, 'FIX-1', 'feature.json');
+  const record = JSON.parse(readFileSync(file, 'utf8'));
+  writeFileSync(file, JSON.stringify({ ...record, description: 'Recovered title' }));
+  await get('?cut=' + found.scope.cut, 'sample', 409);
+  const recovered = await get('/find?q=Recovered');
+  assert.equal(recovered.matches[0].id, 'FIX-1');
+  assert.notEqual(recovered.scope.revision, found.scope.revision);
+  await get('?cut=' + found.scope.cut, 'sample', 409);
 });

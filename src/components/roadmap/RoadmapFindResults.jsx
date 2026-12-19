@@ -32,15 +32,31 @@ export const displayOrder = (matches) => groupByPath(matches ?? []).flatMap((g) 
 export default function RoadmapFindResults({ find, active = 0, onChoose, onHover }) {
   if (find.status === 'idle') return null;
   const body = find.body;
+  const support = [
+    ['Archived prerequisites', body?.evidence?.archived],
+    ['Excluded entries', body?.evidence?.excluded],
+    ['Unmatched tasks', body?.evidence?.unmatched],
+  ].filter(([, hits]) => hits?.total);
   const head = find.status === 'error' ? null
     : find.status === 'loading' || !body ? 'finding…'
+      : body.total === 0 && support.length ? 'Only supporting records matched. Open Records to inspect the evidence.'
       : body.total === 0 ? `Nothing on the roadmap matches “${find.q}”. Units with no roadmap row are found with Cmd-K.`
         : `${body.total} ${body.total === 1 ? 'match' : 'matches'} on the roadmap${body.more ? ` (first ${body.matches.length} shown, ${body.more} more: type more of the id or title)` : ''}`;
   return (
-    <div className="border-b border-border max-h-[45vh] overflow-auto text-[11px]" data-roadmap-find="" role="listbox" aria-label="roadmap matches">
+    <div className="border-b border-border max-h-[45vh] overflow-auto text-[11px]" data-roadmap-find="">
       {find.status === 'error'
         ? <div className="px-3 py-1 text-rose-400" data-find-error="">could not search the roadmap: {find.error}</div>
         : <div className="px-3 py-1 text-muted-foreground" data-find-count={find.status === 'ok' ? body.total : ''}>{head}</div>}
+      {support.map(([label, hits]) => (
+        <section key={label} className="px-3 py-2 border-b border-border [overflow-wrap:anywhere]">
+          <strong>{label} · {hits.total}</strong>
+          {hits.matches.map((row, i) => (
+            <p key={i}>{[row.id, row.title ?? row.reason, row.line && 'Line ' + row.line].filter(Boolean).join(' · ')}</p>
+          ))}
+          {hits.total > hits.matches.length && <p>Showing {hits.matches.length}. Refine your search to narrow the list.</p>}
+        </section>
+      ))}
+      {body?.matches?.length > 0 && <div role="listbox" aria-label="roadmap matches">
       {body && groupByPath(body.matches).map((g) => (
         <div key={g.key} data-find-group={g.key}>
           <div className="px-3 pt-1 text-[10px] uppercase tracking-wide text-muted-foreground truncate" title={g.key}>{g.key}</div>
@@ -56,6 +72,7 @@ export default function RoadmapFindResults({ find, active = 0, onChoose, onHover
           ))}
         </div>
       ))}
+      </div>}
     </div>
   );
 }
