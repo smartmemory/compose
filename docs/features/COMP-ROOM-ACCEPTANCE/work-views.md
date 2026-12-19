@@ -155,3 +155,18 @@ On December 20, the SmartMemory check used Compose as a local planning source. A
 The running local SmartMemory server at `24de4654` started with Compose as its single additional planning source. Use Roadmap → Portfolio → Compare roadmaps or open `?view=roadmap-map&rm=SmartMemory&rm_tab=portfolio&rm_peers=compose`. The source list is a server startup option. A server started without it requires opening workspaces separately.
 
 Chrome read 2,144 SmartMemory and 488 Compose records, followed a Compose drill-down, and returned to SmartMemory with Back. The combined panel fit 1390 and 390 pixel windows. From Dependencies, the held reading matched 16 steps locally and all 40 with Compose included. Owner readiness opened only for the active SmartMemory workspace. Back to Portfolio restored both sources, and Back to Dependencies restored the original revision. No browser API writes or page errors occurred. This check covers local behavior only. Installation, live admission and an approved attempt remain open.
+
+## Recover a filed launch
+
+Launch and Roadmap save the workspace, feature, unit and request ID in tab storage before sending the approved request. Neither the launch arguments nor the approval digest are saved there. **Check original request** asks only for that ID. It does not run the launcher or repeat the submission. Closing the tab can lose the reminder. Dismissing a final answer leaves the workspace ledger intact.
+
+| Result | What it establishes |
+| --- | --- |
+| Unknown | No matching claim can be verified, including while history is being restored. Do not infer that a start failed. |
+| Pending | The server recorded the claim but has no verified answer. Check the original job. |
+| Refused | The launcher explicitly refused. Review a fresh preview after the hold clears. |
+| Accepted | The launcher returned the matching job and session. Monitoring still needs an independent attempt identity. |
+
+A failed preflight before the claim can report that this submission never reached the launcher. An unreadable receipt or unavailable workspace is an error. The [local endpoint](../../../server/roadmap-dispatch.js) checks the bound workspace and reads the exact saved claim independently of the queue and fleet. The [work service](../../../lib/work-service.js) exposes the same read in projects with work control enabled.
+
+On December 20, a disposable local workspace retained a receipt across server restart. The CLI and stdio MCP returned the same stored refusal. A real HTTP screen test followed a missing request to pending and accepted without submitting work. Chrome restored the reminder after a reload at 360 pixels and checked the result using GET only. The ledger was populated for these checks. No real provider job, admission or execution attempt was verified.

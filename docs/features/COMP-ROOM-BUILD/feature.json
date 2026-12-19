@@ -1,10 +1,10 @@
 {
   "code": "COMP-ROOM-BUILD",
-  "description": "2 Inspect running steps and cost. 3 Control execution with reviewed launches, versioned workflows and recovery that preserves completed work.",
-  "status": "PLANNED",
+  "description": "Inspect running steps and cost. Review filed launches and recover their saved decisions by request ID. Workflow versioning, exact attempts and recovery across lifecycle and batch starts remain open.",
+  "status": "PARTIAL",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",
-  "updated": "2026-12-19",
+  "updated": "2026-12-20",
   "position": 7,
   "tags": [
     "cockpit",

@@ -1951,7 +1951,7 @@ Source: smart-memory-ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row nu
 | 4 | COMP-ROOM-FLEET | 1B Match sessions to features. 2 Monitor lanes, jobs, ready work, usage, health and limiting capacity. Distinguish stale, missing and current readings. | PLANNED |
 | 5 | COMP-ROOM-CADENCE | 2 Monitor handoffs, chains, queues and activity. Preserve unit scope in independent and embedded views. | PLANNED |
 | 6 | COMP-ROOM-STRATUM | 2 Monitor workflow runs, dependencies and gates. 3 Control workflow definitions and connections independently or within Compose. | PLANNED |
-| 7 | COMP-ROOM-BUILD | 2 Inspect running steps and cost. 3 Control execution with reviewed launches, versioned workflows and recovery that preserves completed work. | PLANNED |
+| 7 | COMP-ROOM-BUILD | Inspect running steps and cost. Review filed launches and recover their saved decisions by request ID. Workflow versioning, exact attempts and recovery across lifecycle and batch starts remain open. | PARTIAL |
 | 8 | COMP-ROOM-REVIEW | 2 Read evidence and decision history. 3 Control validation, test scope and gate responses against the reviewed revision. | PLANNED |
 | 9 | COMP-ROOM-LEARNING | 2 Monitor delivery trends, rework and observed outcomes. Trace guidance back to evidence and keep review decisions explicit. | PLANNED |
 | 10 | COMP-ROOM-WIKI | 2 Follow documents, decisions, sources, properties, activity and linked subgraphs in Wiki and Compose. Basic feature files are readable in 1A. | PLANNED |

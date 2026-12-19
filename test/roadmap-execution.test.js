@@ -190,7 +190,9 @@ test('execution routes bind the workspace and replay recorded decisions even aft
     fetch(url + '/start', { method: 'POST', headers: h, body: JSON.stringify({ ...body, ...change }) });
   assert.equal((await post({}, {})).status, 401);
   assert.equal((await post({}, { ...headers, 'X-Compose-Workspace-Id': 'other' })).status, 409);
-  assert.match((await (await post()).json()).error, /expired/);
+  const expired = await (await post()).json();
+  assert.match(expired.error, /expired/);
+  assert.equal(expired.notSubmitted, true);
   claimStart(root, body);
   assert.equal((await (await post()).json()).state, 'pending');
   assert.equal((await post({ unit: 'TEST-2' })).status, 409);
@@ -278,4 +280,54 @@ test('a Portfolio review keeps exact qualified selections, prerequisites and an 
   assert.equal(result.plan.total, 1);
   assert.equal(result.path.outside, 1);
   assert.deepEqual(result.waves.flatMap(w => w.items.map(i => i.row.id)), ['p:A','p:B']);
+});
+
+test('lookup by request survives restart, ignores queue availability, and never invents a refusal', async t => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'test_start_lookup_')));
+  t.after(() => rmSync(root, {recursive:true,force:true}));
+  const ledger = join(root,'.compose','data','roadmap-starts');
+  const proposal = { workspace:'example', unit:'TEST-1', feature:'app:A', request:randomUUID(), digest:'private', label:'job', lane:'build' };
+  const address = '/api/roadmap/execution/status?request=';
+  const launch = async () => {
+    const app = express();
+    app.use((req,res,next) => { req.workspace={id:'example',root}; next(); });
+    const env = { HOME:root };
+    attachLaunchScopeRoutes(app,{env,cfg:launchConfig(env,{queuesDir:join(root,'missing','queues')})});
+    const server = app.listen(0,'127.0.0.1');
+    await new Promise(resolve=>server.once('listening',resolve));
+    t.after(()=>server.close());
+    return {
+      get: (id=proposal.request,workspace='example')=>fetch('http://127.0.0.1:'+server.address().port+address+id,
+        {headers:{'X-Compose-Workspace-Id':workspace}}),
+      close: ()=>new Promise(resolve=>server.close(resolve)),
+    };
+  };
+  const first = await launch();
+  assert.equal((await (await first.get()).json()).state,'unknown');
+  for (const id of ['', '../bad', 'one&request=two', 'one&workspace=other']) assert.equal((await first.get(id)).status,400);
+  assert.equal((await first.get('one','other')).status,409);
+  claimStart(root,proposal);
+  const pending = await first.get();
+  assert.equal(pending.headers.get('cache-control'),'no-store');
+  assert.equal((await pending.json()).state,'pending');
+  await first.close();
+  assert.throws(()=>finishStart(root,proposal.request,{state:'refused'}),/Invalid launch outcome/);
+  assert.throws(()=>finishStart(root,proposal.request,{state:'accepted',job:'job',session:'different'}),/Invalid launch outcome/);
+  finishStart(root,proposal.request,{state:'accepted',job:'job',session:'build',account:'private'});
+  const second = await launch();
+  const reply = await (await second.get()).json();
+  assert.equal(reply.receipt.request,proposal.request);
+  assert.equal(reply.receipt.state,'accepted');
+  assert.equal(reply.receipt.job,'job');
+  assert.equal(JSON.stringify(reply).includes('private'),false);
+  assert.equal(launchReceipts(root).length,1);
+  writeFileSync(join(ledger,'restore.pending'),'hold');
+  assert.equal((await (await second.get()).json()).state,'unknown');
+  rmSync(join(ledger,'restore.pending'));
+  const {hash} = await import('../lib/roadmap-journal.js');
+  writeFileSync(join(ledger, hash('unrelated')+'.claim'),'{');
+  assert.equal((await (await second.get()).json()).state,'accepted');
+  writeFileSync(join(ledger,hash(proposal.request)+'.claim.result'),JSON.stringify({state:'refused',request:'other'}));
+  assert.equal((await second.get()).status,409);
+  assert.throws(()=>launchReceipts(root));
 });

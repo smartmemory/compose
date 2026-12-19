@@ -10,7 +10,8 @@ export async function post(workspace, path, body) {
   const data = await response.json().catch(() => {
     throw Error('Unexpected server response (HTTP ' + response.status + '). Check history before retrying.');
   });
-  if (!response.ok) throw Error(data.error || 'Could not confirm the operation. Check history before retrying.');
+  if (!response.ok) throw Object.assign(Error(data.error || 'Could not confirm the operation. Check history before retrying.'),
+    { notSubmitted: data.notSubmitted === true });
   return data;
 }
 

@@ -1,5 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { entryName, fetchLaunchables, fetchPlan, groupEntries, launchPlanned } from '../../lib/launchScope.js';
+import { getWorkspaceId } from '../../lib/wsFetch.js';
+import { LaunchRecovery, useLaunchRecovery } from '../LaunchRecovery.jsx';
 import UnitRecord from './ops/looks/UnitRecord.jsx';
 
 /**
@@ -36,18 +38,19 @@ function Row({ e, onChoose }) {
   );
 }
 
-function PickView({ list, onChoose }) {
+function PickView({ list, onChoose, recovery }) {
   const [showOther, setShowOther] = useState(false);
   if (!list) return <div className="text-[10px] text-muted-foreground" data-testid="launch-units-loading">Reading the launch list…</div>;
   if (list.error) {
-    return <div className="text-[10px] text-destructive" role="alert" data-testid="launch-units-error">Cannot list launchable work: {list.error}. Nothing to launch here.</div>;
+    return <div className="text-[10px] text-destructive break-words" role="alert" data-testid="launch-units-error">Cannot list launchable work: {list.error}. Nothing to launch here.</div>;
   }
-  const { launchable, other } = groupEntries(list.entries);
-  const faults = Object.entries(list.sources ?? {}).filter(([, v]) => v !== 'ok');
+  const { launchable, other } = groupEntries((list.entries ?? []).map(e => recovery.held(e.id)
+    ? { ...e, launchable:false, why:'Check the original request first.' } : e));
+  const faults = Object.entries(list.sources ?? {}).filter(([, v]) => typeof v === 'string' && v !== 'ok');
   return (
     <div className="space-y-1.5" data-testid="launch-units-list">
       {list.readOnly || faults.length ? (
-        <div className="text-[10px] text-destructive" role="alert" data-testid="launch-units-readonly">
+        <div className="text-[10px] text-destructive break-words" role="alert" data-testid="launch-units-readonly">
           {list.readOnly ? 'Read-only: ' : ''}{faults.map(([k, v]) => `${k}: ${v}`).join('; ')}
         </div>
       ) : null}
@@ -74,7 +77,7 @@ function ConfirmView({ entry, plan, busy, onLaunch, onBack }) {
   if (plan.error) {
     return (
       <div className="space-y-1.5">
-        <div className="text-[10px] text-destructive" role="alert" data-testid="launch-plan-error">{plan.error}</div>
+        <div className="text-[10px] text-destructive break-words" role="alert" data-testid="launch-plan-error">{plan.error}</div>
         <button type="button" className={BTN} onClick={onBack}>Back</button>
       </div>
     );
@@ -87,6 +90,7 @@ function ConfirmView({ entry, plan, busy, onLaunch, onBack }) {
           <React.Fragment key={k}><dt className="text-muted-foreground">{label}</dt><dd className="text-foreground font-mono break-all" data-testid={`launch-word-${k}`}>{plan.words[k]}</dd></React.Fragment>
         ))}
       </dl>
+      {plan.request && <div className="text-xs break-all">Request {plan.request}</div>}
       {entry.hold?.line ? <div className={holdClass(entry.hold)}>{entry.hold.line}</div> : null}
       <div className="text-[10px] text-muted-foreground">The launcher applies every gate (Cadence list, wave cap and overlap, seat, day budget). If one refuses, you will see its own words.</div>
       <div className="flex justify-end gap-1.5">
@@ -113,7 +117,7 @@ function ResultView({ entry, result, onBack, onClose }) {
   }
   return (
     <div className="space-y-1.5" data-testid="launch-result-refused">
-      <div className={LABEL}>{result.refusal ? 'The launcher refused' : 'Not launched'}</div>
+      <div className={LABEL}>{result.refusal ? 'The launcher refused' : result.notSubmitted ? 'Not submitted' : 'Check the original request'}</div>
       <pre className="text-[10px] text-destructive whitespace-pre-wrap break-words font-mono" role="alert" data-testid="launch-refusal">{result.refusal?.reason ?? result.error}</pre>
       <div className="flex justify-end gap-1.5">
         <button type="button" className={BTN} onClick={onBack} data-testid="launch-back">Back</button>
@@ -126,7 +130,11 @@ function ResultView({ entry, result, onBack, onClose }) {
 const DEFAULT_API = Object.freeze({ fetchLaunchables, fetchPlan, launchPlanned });
 
 export default function LaunchUnitsPanel({ onClose, api = DEFAULT_API }) {
+  const workspace = getWorkspaceId();
+  const recovery = useLaunchRecovery(workspace);
   const [list, setList] = useState(null);
+  const [refresh, reload] = useState(0);
+  const reread = () => { setList(null); reload(n => n + 1); };
   const [entry, setEntry] = useState(null);
   const [plan, setPlan] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -136,18 +144,34 @@ export default function LaunchUnitsPanel({ onClose, api = DEFAULT_API }) {
     let live = true;
     api.fetchLaunchables().then((l) => { if (live) setList(l); });
     return () => { live = false; };
-  }, [api]);
+  }, [api, workspace, refresh]);
 
   const choose = async (e) => { setEntry(e); setPlan(null); setResult(null); setPlan(await api.fetchPlan(e)); };
   const back = () => { setEntry(null); setPlan(null); setResult(null); };
   const launch = async () => {
     if (busy || !plan?.planHash) return;
+    if (plan.workspace && (plan.workspace !== getWorkspaceId() || plan.entry?.id !== entry.id)) {
+      setPlan({error:'Workspace or unit changed. Choose the unit again.'});
+      return;
+    }
     setBusy(true);
-    setResult(await api.launchPlanned(entry, plan.planHash));
+    const item = recovery.remember({ request:plan.request, feature:plan.feature, unit:entry.id });
+    let outcome;
+    try { outcome = await api.launchPlanned(entry, plan.planHash); }
+    catch { outcome = { error:'No launch response received.' }; }
+    if (item) {
+      if (outcome.ok || outcome.refusal || outcome.notSubmitted) recovery.clear(item);
+      else recovery.check(item);
+    }
+    if (outcome.ok) reread();
+    setResult(outcome);
     setBusy(false);
   };
 
-  if (result) return <ResultView entry={entry} result={result} onBack={back} onClose={() => onClose?.()} />;
-  if (entry) return <ConfirmView entry={entry} plan={plan} busy={busy} onLaunch={launch} onBack={back} />;
-  return <PickView list={list} onChoose={choose} />;
+  return <>
+    <LaunchRecovery recovery={recovery} onDismiss={reread} />
+    {result ? <ResultView entry={entry} result={result} onBack={back} onClose={() => onClose?.()} />
+      : entry ? <ConfirmView entry={entry} plan={plan} busy={busy} onLaunch={launch} onBack={back} />
+        : <PickView list={list} onChoose={choose} recovery={recovery} />}
+  </>;
 }

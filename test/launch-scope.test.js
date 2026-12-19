@@ -150,9 +150,14 @@ describe('launch-scope routes (stub launcher)', () => {
     const plan = await get('/api/launch/plan?kind=unit&id=READY-1');
     assert.equal(plan.status, 200);
     assert.equal(plan.body.words.command, 'detach_job.py run');
+    assert.match(plan.body.request, /^[a-f0-9-]{36}$/);
+    assert.equal(plan.body.feature,'READY-1');
     assert.equal(launches().length, 0, 'choosing starts nothing');
     const r = await post({ kind: 'unit', id: 'READY-1', planHash: plan.body.planHash });
     assert.equal(r.status, 200); assert.equal(r.body.job.label, 'ready-sonnet');
+    const prior = (await get('/api/launch/list')).body.entries.find(e=>e.id==='READY-1');
+    assert.equal(prior.launchable,false);
+    assert.ok(prior.why.includes(plan.body.request));
     assert.equal(launches().length, 1);
     assert.equal(launches()[0].file, 'py-stub');
     assert.deepEqual(launches()[0].args, plan.body.argv);

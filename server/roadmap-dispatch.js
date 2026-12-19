@@ -11,7 +11,7 @@ import { writableProjects } from '../lib/roadmap-service.js';
 import { readActivity } from '../lib/roadmap-activity.js';
 import { openLocalWork } from '../lib/work-control-host.js';
 import { entryHold, executionLinks, deliveryHold, occupiedKeys, resourceHold } from '../lib/roadmap-dispatch.js';
-import { launchReceipts, claimStart, finishStart } from '../lib/roadmap-launch-receipts.js';
+import { launchReceipts, claimStart, finishStart, startStatus } from '../lib/roadmap-launch-receipts.js';
 import { buildArgv, planWords, parseLauncherResult, matchesTarget } from '../lib/launch-scope.js';
 import { resolveFleetReaders, readStratum } from './fleet-routes.js';
 
@@ -143,11 +143,18 @@ async function start(root, input, ctx) {
       throw Error('Start request changed');
     return previous;
   }
-  if (!Number.isSafeInteger(input.expires) || input.expires < Date.now() || input.expires > Date.now() + 120000)
-    throw Error('Preview expired. Check readiness again.');
-  const { summary, argv } = await proposal(root, input, ctx);
-  if (summary.digest !== input.digest || summary.expires < Date.now())
-    throw Error('The launch plan changed. Choose again.');
+  let summary, argv;
+  try {
+    if (!Number.isSafeInteger(input.expires) || input.expires < Date.now() || input.expires > Date.now() + 120000)
+      throw Error('Preview expired. Check readiness again.');
+    ({ summary, argv } = await proposal(root, input, ctx));
+    if (summary.digest !== input.digest || summary.expires < Date.now())
+      throw Error('The launch plan changed. Choose again.');
+  } catch (error) {
+    // Only a failed preflight is known not to have reached the launcher.
+    // A lost answer or an error after claiming work remains unconfirmed.
+    throw Object.assign(error, { notSubmitted: true });
+  }
   const same = claimStart(root, summary);
   if (same) return same;
   const result = await ctx.execute(argv);
@@ -182,12 +189,27 @@ export function filedPlans(ctx) {
     return { root: workspace(req, ctx.cfg), body: { workspace: req.workspace.id } };
   }
   return {
+    async list(req) {
+      const { root, body } = binding(req);
+      const list = await ctx.load();
+      const records = launchReceipts(root).filter(r => r.workspace === (body.workspace ?? 'standalone'));
+      const pending = records.filter(r => r.state === 'pending');
+      for (const entry of list.entries) {
+        const existing = pending.find(r => r.unit === entry.id || r.lane === entry.lane)
+          ?? records.find(r => r.unit === entry.id && r.state === 'accepted');
+        if (existing && entry.launchable) Object.assign(entry, {
+          launchable: false, why: 'Check ' + existing.state + ' request ' + existing.request + ' for ' + existing.unit,
+        });
+      }
+      return list;
+    },
     async preview(req, target) {
       const { root, body } = binding(req);
       const { summary, entry, words, argv } = await proposal(root, body, ctx, target);
       if (approvals.size >= 256) approvals.delete(approvals.keys().next().value);
       approvals.set(summary.digest, { summary, root, target });
-      return { entry, words, argv: argv.slice(1), planHash: summary.digest };
+      return { entry, words, argv: argv.slice(1), planHash: summary.digest,
+        workspace: summary.workspace, request: summary.request, feature: summary.feature, expires: summary.expires };
     },
     async launch(req, target, digest) {
       const { root, body } = binding(req);
@@ -227,6 +249,18 @@ export async function waveLimit({cfg, env}) {
 
 export function attachRoadmapDispatch(app, ctx) {
   const route = '/api/roadmap/execution';
+  // Independent of the queue, fleet, preview cache and launcher process.
+  app.get(route + '/status', (req, res) => {
+    res.set('Cache-Control', 'no-store');
+    try {
+      const root = workspace(req, ctx.cfg);
+      if (Object.keys(req.query).some(k => k !== 'request')) return res.status(400).json({ error: 'Expected only request' });
+      res.json(startStatus(root, req.workspace.id, req.query.request));
+    } catch (error) {
+      if (error.message === 'Invalid launch request ID') return res.status(400).json({ error: error.message });
+      res.status(409).json({ error: 'Launch receipt unavailable in this workspace. Check the original request.' });
+    }
+  });
   let reading;
   app.get(route, async (req, res) => {
     res.set('Cache-Control', 'no-store');
@@ -278,6 +312,7 @@ export function attachRoadmapDispatch(app, ctx) {
         return res.json(await ctx.exclusive(() => start(root, body, ctx)));
       } catch (error) {
         return res.status(409).json({
+          ...(error.notSubmitted && { notSubmitted: true }),
           error: error.code ? 'Execution checks unavailable. Check the receipt before retrying.' : error.message,
         });
       }

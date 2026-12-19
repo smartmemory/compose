@@ -180,11 +180,14 @@ export function attachLaunchScopeRoutes(app, {
   attachRoadmapDispatch(app,ctx);
   const plans=filedPlans(ctx);
   const fail = (res, status, error) => res.status(status).json({ error });
-  const problem=(res,e)=>fail(res,e.status??409,e.code?'Launch check unavailable':String(e.message).slice(0,300));
+  const problem = (res, e) => res.status(e.status ?? 409).json({
+    error: e.code ? 'Launch check unavailable' : String(e.message).slice(0,300),
+    ...(e.notSubmitted && { notSubmitted: true }),
+  });
 
-  app.get(LAUNCH_LIST_ROUTE, async (_req, res) => {
+  app.get(LAUNCH_LIST_ROUTE, async (req, res) => {
     res.set('cache-control', 'no-store');
-    try { res.json(await loadLaunchables(cfg, { run })); } catch (e) { fail(res, 500, String(e?.message ?? e).slice(0, 300)); }
+    try { res.json(await plans.list(req)); } catch (e) { problem(res, e); }
   });
 
   app.get(LAUNCH_PLAN_ROUTE, async (req, res) => {

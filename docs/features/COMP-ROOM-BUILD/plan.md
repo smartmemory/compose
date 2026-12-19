@@ -12,6 +12,13 @@ Prepare a launch from planned work, choose or adapt a workflow, inspect steps an
 
 **Inspect first** · `src/components/vision/StartBuildPopover.jsx` (existing), `src/components/vision/PipelineEditor.jsx` (existing), `src/components/vision/PastBuildsView.jsx` (existing)
 
+## Filed launch recovery
+
+- [x] Show the request before submission. Recover only the original workspace, unit, feature and request through the [receipt service](../../../lib/roadmap-launch-receipts.js) (existing). Verify [restart and partial history](../../../test/roadmap-execution.test.js) (existing).
+- [x] Share the lookup across local HTTP, CLI and MCP. Check [the same stored decision](../../../test/work-control-mcp.test.js) (existing) from separate processes.
+- [x] Reopen a private reminder in the [two launch surfaces](../../../src/components/LaunchRecovery.jsx) (new). Exercise [recovery with real HTTP](../../../test/ui/launch-recovery.test.jsx) (new) and [phone layout](../COMP-ROOM-ACCEPTANCE/work-views.md#recover-a-filed-launch).
+- [ ] Verify an independently authorized launch with an immutable attempt receipt. Carry the same request lookup through build, retry and batch entry points.
+
 ## Acceptance criteria
 
 - [ ] Lose the reply after an accepted start. Show the original attempt and the check in progress. Disable a second start until the outcome is reconciled. Resume the existing run if found and show the receipt when a replacement is safe.

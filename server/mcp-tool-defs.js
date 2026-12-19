@@ -457,12 +457,17 @@ export const TOOLS = [
   {
     name: 'work_status',
     effect: 'read',
-    description: 'Read work, current relationships and edit history by work ID and optional receipt key, or supply query alone to search the project by ID, text, module or feature. Search returns up to 50 matches and a total.',
+    description: 'Read work, current relationships and edit history by work ID and optional receipt key, or supply query alone to search the project by ID, text, module or feature. Search returns up to 50 matches and a total. Supply launchRequest alone to check a filed launch without retrying it.',
     inputSchema: {
       type: 'object',
       additionalProperties: false,
-      oneOf: [{ required: ['work'] }, { required: ['query'], not: { required: ['idempotencyKey'] } }],
+      oneOf: [
+        { required: ['work'] },
+        { required: ['query'], not: { required: ['idempotencyKey'] } },
+        { required: ['launchRequest'], not: { required: ['idempotencyKey'] } },
+      ],
       properties: {
+        launchRequest: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$', description: 'Request ID from a filed launch preview.' },
         query: { type: 'string', description: 'Case-insensitive substring to search for.' },
         work: { type: 'string', description: 'Stable work ID in the current project.' },
         idempotencyKey: { type: 'string', description: 'The original command.context.idempotencyKey.' },

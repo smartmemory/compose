@@ -7,7 +7,6 @@ import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, within, waitFor } from '@testing-library/react';
 
 vi.mock('../../src/lib/startBuild.js', () => ({ startBuild: vi.fn(async () => ({})) }));
-vi.mock('../../src/lib/wsFetch.js', () => ({ wsFetch: vi.fn(async () => new Response('{}', { status: 500 })) }));
 vi.mock('../../src/components/cockpit/ops/looks/UnitRecord.jsx', () => ({ default: ({ id }) => <div data-testid="unit-record-stub">{id}</div> }));
 
 import LaunchPopover from '../../src/components/cockpit/LaunchPopover.jsx';

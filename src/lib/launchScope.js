@@ -28,7 +28,10 @@ export async function fetchPlan(entry, fetcher = wsFetch) {
   const q = new URLSearchParams(t).toString();
   try {
     const { status, body } = await json(await fetcher(`/api/launch/plan?${q}`));
-    return status === 200 ? body : { error: body?.error ? String(body.error) : `plan route answered ${status}` };
+    if (status !== 200) return { error: body?.error ? String(body.error) : `plan route answered ${status}` };
+    if (!body?.workspace || !body.feature || !body.request || !body.planHash || body.entry?.id !== entry.id)
+      return { error: 'The launch preview is incomplete. Choose the unit again.' };
+    return body;
   } catch (e) { return { error: `plan unreachable: ${e?.message ?? e}` }; }
 }
 
@@ -39,7 +42,7 @@ export async function launchPlanned(entry, planHash, fetcher = wsFetch) {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ ...targetOf(entry), planHash }),
     }));
     if (body?.ok === true || body?.refusal) return body;
-    return { ok: false, error: body?.error ? String(body.error) : `launch route answered ${status}` };
+    return { ok: false, notSubmitted: body?.notSubmitted === true, error: body?.error ? String(body.error) : `launch route answered ${status}` };
   } catch (e) { return { ok: false, error: `launch route unreachable: ${e?.message ?? e}` }; }
 }
 

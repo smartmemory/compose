@@ -2,7 +2,7 @@
 import { generateKeyPairSync } from 'node:crypto'
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, realpathSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
 import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -178,3 +178,26 @@ test('a private relationship preview survives MCP restart, CLI applies once and 
   assert.equal(status.version,2)
   assert.deepEqual(status.relationships.links[0].value,edge)
 })
+
+test('filed launch status uses one receipt across CLI and MCP without an offer or a new submission', { timeout:20000 }, async t => {
+  const parent=realpathSync(mkdtempSync(join(tmpdir(),'test_work_start_')));
+  t.after(()=>rmSync(parent,{recursive:true,force:true}));
+  const a=workspace(parent,'test-owner');
+  const { claimStart, finishStart } = await import('../lib/roadmap-launch-receipts.js');
+  const request='test-launch-123';
+  const query={launchRequest:request};
+  claimStart(a.root,{workspace:'test-owner',feature:'app:A',unit:'TEST-1',request,digest:'private'});
+  const {call}=await session(t,parent,a.root);
+  assert.equal((await call('work_status',query)).state,'pending');
+  finishStart(a.root,request,{state:'refused',reason:'No available slot',code:1});
+  const answer=await call('work_status',query);
+  assert.equal(answer.state,'refused');
+  assert.equal(answer.receipt.reason,'No available slot');
+  assert.ok(!JSON.stringify(answer).includes('private'));
+  await call('work_status',{ ...query, work:'W' },true);
+  const cli=spawnSync(process.execPath,['bin/compose.js','work-control','status','--root',a.root],
+    {env:{HOME:parent,PATH:process.env.PATH},encoding:'utf8',input:JSON.stringify(query)});
+  assert.equal(cli.status,0,cli.stderr);
+  assert.deepEqual(JSON.parse(cli.stdout),answer);
+  assert.equal(existsSync(a.journal),false);
+});

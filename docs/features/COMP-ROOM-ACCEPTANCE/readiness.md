@@ -440,7 +440,7 @@ A temporary declaration classified three integration rows and nine child referen
 
 The second reader check reproduced three failures before the fix. Mixed legacy folders lost parent evidence, a preserved table could duplicate the current status, and malformed folder-only records produced no diagnostics. After the correction, the CLI returned 527 unique named rows for Compose including external references, 149 for Stratum, 93 for Cadence and 20 for Choir. All four Markdown renders matched their normal generators byte for byte. The private combined browser check counted 753 items with 468 confirmed completions, one confirmed block and four records to verify. The missing Wiki source keeps that total partial.
 
-The first launch recheck confirmed shared checks for both filed-unit routes. Remaining work includes consistent queue sources in Process and the unit index, separate lifecycle and CLI build submission checks, executor verification of approved bytes, recovery of durable start receipts, and a proven attempt identity in both launch views.
+The first launch recheck confirmed shared checks for both filed-unit routes. The [queue tests](../../../test/queue-identities.test.js) verify that Process and the unit index retain both original and supplemental sources. The [filed launch check](work-views.md#recover-a-filed-launch) recovered a stored decision without a second submission. Remaining work includes lifecycle and CLI build submission checks, executor verification of approved bytes and proof of attempt identity in both launch views. LS stays open across retry and batch starts.
 
 ## Combined planning check · December 20
 

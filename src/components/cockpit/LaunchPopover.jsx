@@ -58,7 +58,7 @@ export default function LaunchPopover({ activeBuild, onClose, inline = false, un
 
   return (
     <div
-      className={`${inline ? 'static w-full' : 'absolute top-full right-0 w-96 z-50'} mt-1 rounded-md border border-border bg-popover shadow-lg max-h-[80vh] overflow-y-auto`}
+      className={`${inline ? 'static w-full' : 'absolute top-full right-0 w-96 max-w-[calc(100vw-1.5rem)] z-50'} mt-1 rounded-md border border-border bg-popover shadow-lg max-h-[80vh] overflow-y-auto`}
       data-testid="launch-popover"
     >
       {/* COMP-LAUNCH-SCOPE-1: filed units and wave steps go through the ops launcher; the lifecycle form below is its own group. */}

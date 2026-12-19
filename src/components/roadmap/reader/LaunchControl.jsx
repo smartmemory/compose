@@ -8,6 +8,7 @@ import {
   resourceHold,
   occupiedKeys,
 } from '../../../../lib/roadmap-dispatch.js';
+import { LaunchRecovery, useLaunchRecovery } from '../../LaunchRecovery.jsx';
 import { useExecution } from './useExecution.js';
 import { post, useCommand } from './useRoadmapCommand.js';
 import { stamp, label } from './model.js';
@@ -32,6 +33,7 @@ export function Receipt({ receipt }) {
 }
 
 export function LaunchControl({ row, data, index, observations, handoffs, go }) {
+  const recovery = useLaunchRecovery(data.workspace, row.id);
   const live = useExecution(data.workspace);
   const [state, run, clear] = useCommand();
   const { reading } = live;
@@ -61,7 +63,7 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
       const request = { workspace: data.workspace, revision: data.revision, feature: row.id, unit: e.id };
       const { summary, words } = await post(data.workspace, 'roadmap/execution/preview', request);
       if (
-        !summary?.digest ||
+        !summary?.digest || !summary.request || summary.workspace !== data.workspace ||
         !words ||
         summary.unit !== e.id ||
         summary.feature !== row.id ||
@@ -75,11 +77,21 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
     });
   const start = () =>
     run(async () => {
-      const receipt = await post(data.workspace, 'roadmap/execution/start', state.approved);
-      if (receipt?.request !== state.approved.request) throw Error('Check launch receipt');
-      live.refresh();
-      observations.refresh();
-      return { receipt };
+      const item = recovery.remember(state.approved);
+      try {
+        const receipt = await post(data.workspace, 'roadmap/execution/start', state.approved);
+        if (receipt?.request !== item.request || receipt.unit !== item.unit || receipt.feature !== item.feature ||
+            !['accepted','refused'].includes(receipt.state)) throw Error('Check launch receipt');
+        recovery.clear(item);
+        return { receipt };
+      } catch (error) {
+        if (error.notSubmitted) recovery.clear(item);
+        else recovery.check(item);
+        return { error:error.message };
+      } finally {
+        live.refresh();
+        observations.refresh();
+      }
     });
   return (
     <section className="rr-panel rr-pad ra" aria-label="Start a filed unit">
@@ -90,6 +102,7 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
             live.refresh();
             observations.refresh();
             handoffs.refresh();
+            recovery.rows.forEach(recovery.check);
           }}
         >
           Check receipts
@@ -97,7 +110,8 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
         <button onClick={() => go({ mode: 'monitor', wave: '' })}>Monitor feature</button>
       </div>
       <small>{live.capacity} The launcher selects a seat and applies its gates.</small>
-      {receipts.map((receipt) => (
+      <LaunchRecovery recovery={recovery} onDismiss={live.refresh} />
+      {receipts.filter(r => !recovery.rows.some(item => item.request === r.request)).map((receipt) => (
         <Receipt key={receipt.request} receipt={receipt} />
       ))}
       {disputed.map((d) => (
@@ -148,6 +162,7 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
           )}
           {entries.map((e) => {
             const why =
+              (recovery.held(e.id) && 'Check the original request first') ||
               entryHold(e, row.id, links) ||
               (receipts.some((r) => r.state === 'pending' || (r.unit === e.id && r.state === 'accepted')) &&
                 'Check existing launch') ||

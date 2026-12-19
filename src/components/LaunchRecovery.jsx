@@ -1,0 +1,102 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { wsFetch } from '../lib/wsFetch.js';
+
+// Save only identifiers before submitting. There is deliberately no replay
+// envelope here. A reminder can be used only for a read of the original ID.
+const prefix = 'compose.launch.check.v1.';
+const key = ({workspace, request}) => prefix + JSON.stringify([workspace, request]);
+
+function saved(workspace, feature) {
+  const rows = [];
+  try {
+    for (const name of Object.keys(sessionStorage)) {
+      if (!name.startsWith(prefix)) continue;
+      const item = JSON.parse(sessionStorage.getItem(name));
+      if (item?.workspace === workspace && item.request && item.unit && key(item) === name &&
+          (!feature || item.feature === feature)) rows.push(item);
+    }
+  } catch { /* The current view can still check its own submission. */ }
+  return rows;
+}
+
+async function lookup(item) {
+  const { request, workspace, feature, unit } = item;
+  const response = await wsFetch('/api/roadmap/execution/status?request=' + encodeURIComponent(request), {
+    headers: { 'X-Compose-Workspace-Id': workspace }, signal: AbortSignal.timeout(15000),
+  });
+  const { workspace: source, request: id, state, receipt } = await response.json();
+  if (!response.ok || source !== workspace || id !== request) throw Error();
+  if (state === 'unknown' && receipt === null) return { state };
+  if (!['accepted','pending','refused'].includes(state) || receipt?.request !== request ||
+      receipt.state !== state || receipt.unit !== unit || receipt.feature !== feature) throw Error();
+  return receipt;
+}
+
+export function useLaunchRecovery(workspace, feature) {
+  const [rows, setRows] = useState([]);
+  const [temporary, warn] = useState(false);
+  const active = useRef(new Map());
+  const replace = item => setRows(current => [...current.filter(r => key(r) !== key(item)), item]);
+  const check = async item => {
+    const token = {};
+    active.current.set(key(item), token);
+    replace({ ...item, state:'checking' });
+    let outcome;
+    try { outcome = await lookup(item); }
+    catch { outcome = { state:'unavailable' }; }
+    if (active.current.get(key(item)) === token) replace({ ...item, ...outcome });
+  };
+  useEffect(() => {
+    setRows([]);
+    if (workspace) saved(workspace, feature).forEach(check);
+    return () => active.current.clear();
+  }, [workspace, feature]);
+  const remember = ({ request, unit, feature }) => {
+    const item = { workspace, request, unit, feature };
+    if (!workspace || !request) return;
+    try { sessionStorage.setItem(key(item),JSON.stringify(item)); } catch { warn(true); }
+    replace({ ...item, state:'sending' });
+    return item;
+  };
+  const clear = item => {
+    active.current.delete(key(item));
+    try { sessionStorage.removeItem(key(item)); } catch { warn(true); }
+    setRows(current => current.filter(r => key(r) !== key(item)));
+  };
+  const visible = rows.filter(r => r.workspace === workspace && (!feature || feature === r.feature));
+  return {
+    rows: visible, temporary, check, remember, clear,
+    held: unit => visible.some(r => r.unit === unit && r.state !== 'refused'),
+  };
+}
+
+export function LaunchRecovery({ recovery, onDismiss }) {
+  if (!recovery.rows.length) return null;
+  return <section aria-label="Launch receipts" className="space-y-2 text-xs break-words mb-2">
+    {recovery.temporary && <p role="alert">Tab storage unavailable. Keep this request ID before closing.</p>}
+    {recovery.rows.map(row => {
+      const { state, request, unit, job, reason } = row;
+      return <div key={request} className="rounded-lg border border-border bg-muted/40 p-3 space-y-2">
+        <div className="flex items-center gap-2">
+          <span aria-hidden="true" className={'w-2 h-2 rounded-full shrink-0 ' +
+            (state === 'accepted' ? 'bg-emerald-500' : state === 'refused' ? 'bg-destructive' : 'bg-amber-500')} />
+          <strong className="min-w-0">{unit}</strong>
+        </div>
+        <div className="break-all text-muted-foreground">Request {request}</div>
+        <p role="status">
+          {state === 'sending' && 'Sending approved request…'}
+          {state === 'checking' && 'Checking the original receipt…'}
+          {state === 'pending' && 'Request recorded. Launcher outcome unconfirmed. Do not start again.'}
+          {state === 'unknown' && 'No verified receipt yet. Check the original job before taking further action.'}
+          {state === 'unavailable' && 'Receipt unavailable. Keep this request ID and check again.'}
+          {state === 'accepted' && <>Launcher accepted {job}. Execution attempt still unverified.</>}
+          {state === 'refused' && <>Launcher refused. {reason}</>}
+        </p>
+        {['accepted','refused'].includes(state)
+          ? <button type="button" className="underline min-h-8" onClick={() => { recovery.clear(row); onDismiss?.(); }}>Dismiss receipt</button>
+          : <button type="button" className="border border-border rounded-md min-h-8 px-2 bg-background hover:bg-muted" disabled={['checking','sending'].includes(state)}
+              onClick={() => recovery.check(row)}>Check original request</button>}
+      </div>;
+    })}
+  </section>;
+}

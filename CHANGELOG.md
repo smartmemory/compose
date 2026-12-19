@@ -124,6 +124,11 @@
 
 - Added [roadmap history](docs/features/COMP-ROOM-ROADMAP/plan.md#roadmap-history) as flow 118 and mapped its evidence requirements in the [wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md).
 
+### COMP-ROOM-BUILD · Recover a filed launch
+
+- Follow a request from preview to a saved decision in Launch and Roadmap. A lost response now offers an exact receipt check. Accepted, refused, pending and unknown outcomes stay distinct.
+- Check the same request using the API, work-control CLI or MCP. Keep receipt checks available during a queue outage. Wrap long launcher warnings on narrow screens.
+
 ### COMP-ROADMAP-COMPOSE · Plan across roadmaps
 
 - Include local roadmaps for planning without opening their editors or initializing their boards. A planning-only source stays out of owner readiness.
