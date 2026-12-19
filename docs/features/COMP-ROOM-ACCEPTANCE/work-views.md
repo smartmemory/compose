@@ -108,3 +108,18 @@ The ops maintainer reconfirmed on December 20 that seat selection occurs at laun
 The December 20 check used the [Portfolio reader](../COMP-ROADMAP-COMPOSE/design.md#compare-work-across-owners) with a disposable parent, the local Compose and Cadence checkouts and an extra parent referencing Cadence. Two records had the same local code. One declared a dependency on a real Cadence calendar item. The private preview showed three distinct cards across two stages. Filtering the critical path kept the prerequisite and its dependent. A parallel limit of one produced three waves.
 
 Chrome followed the prerequisite to its owner, returned with Back, expanded the view, changed to rows and waves, closed with Escape, refreshed, restored the limit, removed a selection and read the real Cadence seat strip. The preview fit at 1390 and 390 pixels. No API writes were observed. The [scheduler checks](../../../test/roadmap-shortlist.test.js) and [tab restoration checks](../../../test/ui/roadmap-shortlist.test.jsx) cover holds and changing sources. No membership file was published. This verifies part of flow 014. It leaves the initiative handoff, actual admission and owner-side recovery open.
+
+### Archive and planning comparison
+
+On December 20 the first SmartMemory comparison found 137 items requiring review in Portfolio and 11 locally. Keeping 70 archived completions as evidence restored 109 prerequisite links. The last three extra holds came from treating reviewed enrollment explanations as disagreements. Preserve the explanations, and keep a hold on conflicting source statuses.
+
+Run [the read-only comparison](../../../scripts/check-roadmap-combination.mjs) with independent workspace roots as arguments. It builds one shared index, reads each owner again and requires an unchanged revision. It compares dependency levels and the identities of blocked items and items needing review. The December 20 result had zero differences.
+
+| Workspace | Levels compared | Blocked | Review |
+| --- | ---: | ---: | ---: |
+| SmartMemory | 1761 | 3 | 11 |
+| Compose | 188 | 1 | 1 |
+| Cadence | 25 | 0 | 0 |
+| Stratum | 21 | 0 | 0 |
+
+The comparison tests equivalent scheduling decisions. It does not certify a parent assignment or settle the three unresolved Compose dependencies. The [archive tests](../../../test/roadmap-composition.test.js) separately cover a parent as the sole consumer, an ambiguous archive, a blocked child with the same code and a reopened feature. In Chrome, a temporary parent with real SmartMemory data supported archived evidence drill-down. Changing a disposable child required review before reuse. Removing access held the preview until recovery. The check observed zero API writes and no page errors.

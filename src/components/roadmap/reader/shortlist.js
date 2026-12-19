@@ -18,8 +18,8 @@ export function combinedIndex(family) {
   for (const owner of family.workspaces) {
     if (owner.unavailable) continue;
     const links = new Map(owner.links.map(l => [l.code, l]));
-    for (const row of owner.rows) {
-      const release = !done(row) && row.planningFactors?.release === 'hold';
+    for (const row of [...owner.rows, ...(owner.references ?? [])]) {
+      const release = isOpen(row) && row.planningFactors?.release === 'hold';
       const dependencies = row.depends_on.map(code => workKey(links.get(code)?.workspace ?? owner.id, code));
       rows.push({
         ...row,

@@ -51,3 +51,4 @@ The combined view showed 753 records with 468 confirmed completions, one blocked
 - [x] Exercise repeated children, shared people, equal codes, missing sources, blocked work, release holds and cycles through the [scheduler](../../../test/roadmap-shortlist.test.js) (new).
 - [x] Inspect, remove, reselect, change width and restore a private shortlist. Verify the [screen](../../../test/ui/roadmap-shortlist.test.jsx) (new) and [desktop and phone checks](../COMP-ROOM-ACCEPTANCE/work-views.md#combined-shortlists).
 - [ ] Verify the real parent and approved work with immutable per-attempt receipts in every owning workspace.
+- [x] Keep archived evidence out of workload counts and resolve explicit incoming links from the owning child. Exercise conflicts and compare [four independent sources](../COMP-ROOM-ACCEPTANCE/work-views.md#archive-and-planning-comparison) with the [comparison script](../../../scripts/check-roadmap-combination.mjs) (new).

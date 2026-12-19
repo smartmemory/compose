@@ -35,7 +35,7 @@ export function Combination({ family, route, go }) {
   };
   const query = route.match?.trim().toLowerCase();
   const unclassified = current?.unclassified ?? [];
-  const visible = [...(current?.rows ?? []), ...unclassified];
+  const visible = [...(current?.rows ?? []), ...unclassified, ...(current?.references ?? [])];
   const rows = workspaceMatches(index, current?.id, query);
   const combinedSearch = !!(query && current?.children.length);
   const page = Math.max(0, Math.min(Number.parseInt(route.part, 10) || 0, Math.ceil(rows.length / 8) - 1));

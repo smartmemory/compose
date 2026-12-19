@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Resolve archived prerequisites in the owning roadmap even when only a parent requested them. Keep reopened items on hold and exclude historical evidence from workload counts.
+
 - Compare work from multiple roadmaps in one private shortlist. Inspect critical paths, resource conflicts and one shared fleet reading. Review changes to the source roadmaps before reusing a selection.
 
 - Apply the same occupied-lane check to the wave summary and cards. Keep unmatched job evidence visible even when Cadence identifies no accounts.

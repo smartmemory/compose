@@ -497,3 +497,56 @@ test('the combined planning revision covers every owner, validated factors and m
   assert.equal(invalid.planningFactors, undefined);
   assert.ok(readFileSync(join(suite, 'ROADMAP.md'), 'utf8').includes('PARENT-1'));
 });
+
+test('archive evidence follows its owner without counting history as another feature or clearing a child hold', async t => {
+  const { read, left, put, define } = fixture(t);
+  const { combinedIndex, shortlistPlan, workKey } = await import('../src/components/roadmap/reader/shortlist.js');
+  const key = workKey('left','LEFT-1');
+  const archive = join(left,'archive');
+  mkdirSync(archive);
+  const entry = '### SHARED-1 — Previous item\n**Status:** COMPLETE\n\n';
+  put(join(archive,'ROADMAP_ARCHIVE_old.md'),entry);
+  put(join(left,'docs/features/LEFT-1/feature.json'),{code:'LEFT-1',status:'PLANNED',description:'Goal',depends_on:['SHARED-1']});
+  define(left,[{id:'common'}],['LEFT-1','SHARED-1']);
+  const family = read(), owner = family.workspaces.find(w=>w.id==='left');
+  assert.equal(owner.rollup.total, 2); // local goal and the common workspace's blocked item
+  assert.equal(owner.rows.length,1);
+  assert.deepEqual(owner.references.map(row=>row.id),['SHARED-1']);
+  assert.equal(shortlistPlan(combinedIndex(family),[key],2).holds.size,0);
+  define(left,[{id:'common',links:['SHARED-1']}],['LEFT-1']);
+  assert.match(shortlistPlan(combinedIndex(read()),[key],2).holds.get(key),/common.*blocked/i);
+  define(left,[{id:'common'}],['LEFT-1','SHARED-1']);
+  put(join(archive,'ROADMAP_ARCHIVE_duplicate.md'),entry);
+  assert.match(shortlistPlan(combinedIndex(read()),[key],2).holds.get(key),/missing/i);
+});
+
+test('incoming links find archived child evidence even without an active child consumer and stop on reopening', async t => {
+  const { read, suite, left, put, define } = fixture(t);
+  const { combinedIndex, shortlistPlan, workKey } = await import('../src/components/roadmap/reader/shortlist.js');
+  const key = workKey('suite', 'PARENT-1');
+  const plan = family => shortlistPlan(combinedIndex(family), [key], 2);
+  put(join(suite,'docs/features/PARENT-1/feature.json'), {
+    code: 'PARENT-1', status: 'PLANNED', description: 'Goal', depends_on: ['OLD-1'],
+  });
+  rmSync(join(left,'.compose/roadmap.json'));
+  define(suite, [{ id: 'left', links: ['OLD-1'] }], ['PARENT-1']);
+  mkdirSync(join(left,'archive'));
+  put(join(left,'archive/ROADMAP_ARCHIVE_old.md'), '### OLD-1 — Previous item\n**Status:** COMPLETE\n\n');
+  const family = read();
+  assert.equal(family.workspaces[0].links[0].status, 'COMPLETE');
+  assert.equal(family.workspaces[0].rollup.total, 2);
+  assert.equal(plan(family).holds.size, 0);
+  assert.equal(capture(left).data.references.length, 0);
+  mkdirSync(join(left,'docs/features/OLD-1'));
+  put(join(left,'docs/features/OLD-1/feature.json'), { code: 'OLD-1', status: 'PLANNED', description: 'Reopened' });
+  const changed = read();
+  assert.notEqual(changed.revision, family.revision);
+  assert.equal(changed.workspaces[0].links[0].status, null);
+  assert.ok(plan(changed).holds.has(key));
+  put(join(left,'docs/features/LEFT-1/feature.json'), {
+    code: 'LEFT-1', status: 'PLANNED', description: 'Local goal', depends_on: ['OLD-1'],
+  });
+  const archived = capture(left).data.references[0];
+  assert.match(archived.statusNote, /COMPLETE.*PLANNED/);
+  assert.ok(plan(read()).holds.has(key));
+});

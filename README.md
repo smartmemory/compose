@@ -101,6 +101,8 @@ In Dependencies → Initiatives, [hold a reading](docs/features/COMP-ROOM-ACCEPT
 
 Use [combined roadmaps](docs/features/COMP-ROADMAP-COMPOSE/design.md) in Roadmap → Portfolio to inspect independent workspaces together. Select **+** beside open items, then **Review shortlist** to trace dependencies across owners or try a different parallel limit. Choices stay in this browser tab. See the [membership example](docs/features/COMP-ROADMAP-META/design.md).
 
+Before grouping independent workspaces, run `node scripts/check-roadmap-combination.mjs <root> <other-root>` to compare dependency levels, blocked items and review holds. This read-only check reports counts. Inspect any differences before deciding which records a parent owns. Release holds and disputed statuses can intentionally make the combined plan stricter.
+
 See [dispatch recovery](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#restore-dispatch-protections) before restoring an enrolled roadmap or resuming launches on another machine.
 
 In **Work → Readiness & waves**, expand [the first wave](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md#shared-fleet-evidence) to compare work holds, conflicts and seat evidence from Cadence.

@@ -489,3 +489,15 @@ test('CLI and MCP use the enrolled hierarchy even if the old narrative changes',
   assert.equal((await mcp({ records: TEST_RECORDS_FILE })).test_roadmap, true);
   assert.equal(cli('--records', TEST_RECORDS_FILE).level, 'block');
 });
+
+test('a reviewed migration note preserves the canonical plan in a combined view', t => {
+  const { root, review } = source(t);
+  const reason = 'Confirmed original status and scope';
+  review.statuses = { 'FIX-1': { before:'PLANNED', after:'PLANNED', reason } };
+  const { receipt } = prepareEnrollment(root, review);
+  enroll(root, review, receipt.digest);
+  const { workspaces } = composedRoadmaps([{ id: deriveId({ root }).id, root, member: null }]);
+  const row = workspaces[0].rows.find(r => r.id === 'sample:FIX-1');
+  assert.ok(row.note.includes(reason));
+  assert.equal(row.uncertain, false);
+});

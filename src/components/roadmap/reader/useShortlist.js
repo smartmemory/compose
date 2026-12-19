@@ -8,7 +8,7 @@ function restore(key) {
     if (typeof draft?.revision === 'string' && Array.isArray(draft.picks) &&
         draft.picks.every(id => typeof id === 'string') &&
         Number.isInteger(draft.width) && draft.width >= 1 && draft.width <= 32)
-      return { ...draft, picks: [...new Set(draft.picks)] };
+      return { revision: draft.revision, width: draft.width, picks: [...new Set(draft.picks)] };
   } catch { /* Private storage may be disabled. */ }
   return { picks: [], width: 3 };
 }
