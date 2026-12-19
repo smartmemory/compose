@@ -12,7 +12,7 @@
 
 import { create } from 'zustand';
 import { ideaPromotionRequests } from '../shared/ideaPromotionRequests.js';
-import { editIdea, postComment } from '../shared/ideaReviewRequests.js';
+import { changeLifecycle, editIdea, postComment } from '../shared/ideaReviewRequests.js';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
 
@@ -139,27 +139,13 @@ export const useIdeaboxStore = create((set, get) => {
 
     ...ideaPromotionRequests(apiFetch, () => get().hydrate()),
 
-    killIdea: async (ideaId, reason = '') => {
-      const result = await apiFetch(`/api/ideabox/ideas/${ideaId}/kill`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason }),
-      });
-      await get().hydrate();
-      return result;
-    },
+    killIdea: (idea, reason) =>
+      changeLifecycle(apiFetch, get().hydrate, get().roadmap?.workspace, idea, 'kill', reason),
 
     setPriority: (idea, priority) => get().updateIdea(idea, { priority }),
 
-    resurrectIdea: async (ideaId) => {
-      // True resurrect: moves the killed idea back to active with status NEW.
-      // Preserves the original ID, no duplication.
-      const result = await apiFetch(`/api/ideabox/ideas/${encodeURIComponent(ideaId)}/resurrect`, {
-        method: 'POST',
-      });
-      await get().hydrate();
-      return result;
-    },
+    resurrectIdea: idea =>
+      changeLifecycle(apiFetch, get().hydrate, get().roadmap?.workspace, idea, 'resurrect'),
 
     addDiscussion: (id, message) => postComment(apiFetch, get().hydrate, id, message),
 

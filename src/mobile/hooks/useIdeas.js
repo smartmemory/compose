@@ -9,9 +9,9 @@
  * "Untriaged" maps to the dash.
  */
 
-import { useCallback, useMemo, useEffect, useRef, useState } from 'react';
+import { useCallback, useMemo, useEffect, useState } from 'react';
 import { ideaPromotionRequests } from '../../components/shared/ideaPromotionRequests.js';
-import { editIdea, postComment } from '../../components/shared/ideaReviewRequests.js';
+import { changeLifecycle, editIdea, postComment } from '../../components/shared/ideaReviewRequests.js';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { createReconnectingWS } from '../../lib/wsReconnect.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
@@ -38,8 +38,6 @@ export function useIdeas() {
   const [error, setError] = useState(null);
   const [toasts, setToasts] = useState([]);
 
-  const ideasRef = useRef(ideas);
-  ideasRef.current = ideas;
 
   const pushToast = useCallback((kind, message) => {
     const id = `t_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`;
@@ -145,29 +143,16 @@ export function useIdeas() {
 
   const promotion = useMemo(() => ideaPromotionRequests(apiJSON, refetch), [refetch]);
 
-  const kill = useCallback(async (id, { reason } = {}) => {
-    const before = ideasRef.current;
-    // Optimistic: remove from active list
-    const target = before.find(i => i.id === id);
-    setIdeas(prev => prev.filter(i => i.id !== id));
-    if (target) setKilled(prev => [{ ...target, status: 'KILLED', reason: reason || '' }, ...prev]);
+  const kill = useCallback(async (idea, { reason } = {}) => {
     try {
-      const result = await apiJSON(`/api/ideabox/ideas/${encodeURIComponent(id)}/kill`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ reason: reason || '' }),
-      });
+      const result = await changeLifecycle(apiJSON, refetch, roadmap?.workspace, idea, 'kill', reason);
       pushToast('ok', 'Idea killed');
-      refetch();
       return result;
     } catch (err) {
-      setIdeas(before);
-      // Rollback killed list — drop the just-added entry
-      setKilled(prev => prev.filter(i => i.id !== id || i.status !== 'KILLED'));
-      pushToast('error', `Kill failed: ${err.message}`);
+      pushToast('error', err.message);
       throw err;
     }
-  }, [pushToast, refetch]);
+  }, [pushToast, refetch, roadmap?.workspace]);
 
   const setPriority = useCallback(async (idea, priority) => {
     const updated = await editIdea(apiJSON, refetch, roadmap?.workspace, idea, { priority });

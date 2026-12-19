@@ -1,3 +1,4 @@
+import IdeaHistory from '../../components/shared/IdeaHistory.jsx';
 import IdeaComment from '../../components/shared/IdeaComment.jsx';
 import React, { useState } from 'react';
 import PrioritySelector from './PrioritySelector.jsx';
@@ -60,6 +61,7 @@ export default function IdeaDetailSheet({
         </header>
 
         <div className="m-sheet-body">
+          <IdeaHistory idea={idea} />
           {idea.description ? (
             <div className="m-sheet-section">
               <div className="m-sheet-label">Description</div>

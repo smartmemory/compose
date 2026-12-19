@@ -1,3 +1,4 @@
+import IdeaHistory from '../shared/IdeaHistory.jsx';
 import IdeaComment from '../shared/IdeaComment.jsx';
 import ExpandVisual from '../ExpandVisual.jsx';
 /**
@@ -213,7 +214,22 @@ function IdeaCard({ idea, match, selected, onClick, onDragStart, onDragEnd }) {
 
 function IdeaDetailPanel({ workspace, idea, onClose, onPromote, onKill, onSetPriority, onAddDiscussion }) {
   const [killReason, setKillReason] = useState('');
-  const [showKillForm, setShowKillForm] = useState(false);
+  const [killSelection, setKillSelection] = useState(null);
+  const [removing, setRemoving] = useState(false);
+  const [removalError, setRemovalError] = useState('');
+  async function confirmKill() {
+    setRemoving(true);
+    setRemovalError('');
+    try {
+      await onKill(killSelection, killReason);
+      setKillReason('');
+    } catch (error) {
+      setRemovalError(error.message);
+    } finally {
+      setKillSelection(null);
+      setRemoving(false);
+    }
+  }
   const [promoting, setPromoting] = useState(false);
   const [priorityError, setPriorityError] = useState('');
   const [savingPriority, setSavingPriority] = useState(false);
@@ -261,6 +277,7 @@ function IdeaDetailPanel({ workspace, idea, onClose, onPromote, onKill, onSetPri
           </div>
         )}
 
+        <IdeaHistory idea={idea} />
         {idea.author && <p className="text-xs">Suggested by {idea.author}</p>}
         {idea.uncertainty && <p className="text-xs">Open questions · {idea.uncertainty}</p>}
         {idea.source && (
@@ -330,6 +347,7 @@ function IdeaDetailPanel({ workspace, idea, onClose, onPromote, onKill, onSetPri
           <IdeaComment id={idea.id} workspace={workspace} onSubmit={onAddDiscussion} />
         </div>
 
+        {removalError && <p role="alert" className="text-xs">{removalError}</p>}
         {priorityError && <p role="alert" className="text-xs">{priorityError}</p>}
         {/* Priority selector */}
         <div>
@@ -368,12 +386,12 @@ function IdeaDetailPanel({ workspace, idea, onClose, onPromote, onKill, onSetPri
             Add to backlog
           </Button>
 
-          {!showKillForm ? (
+          {!killSelection ? (
             <Button
               size="sm"
               variant="outline"
               className="w-full h-7 text-[11px] text-destructive border-destructive/30 hover:bg-destructive/10"
-              onClick={() => setShowKillForm(true)}
+              onClick={() => setKillSelection(idea)}
             >
               Kill
             </Button>
@@ -392,14 +410,14 @@ function IdeaDetailPanel({ workspace, idea, onClose, onPromote, onKill, onSetPri
                   size="sm"
                   variant="outline"
                   className="flex-1 h-7 text-[10px]"
-                  onClick={() => { setShowKillForm(false); setKillReason(''); }}
+                  disabled={removing} onClick={() => { setKillSelection(null); setKillReason(''); }}
                 >
                   Cancel
                 </Button>
                 <Button
                   size="sm"
                   className="flex-1 h-7 text-[10px] bg-destructive/80 hover:bg-destructive text-destructive-foreground"
-                  onClick={() => { onKill(idea.id, killReason); setShowKillForm(false); setKillReason(''); }}
+                  disabled={removing} onClick={confirmKill}
                 >
                   Confirm Kill
                 </Button>
@@ -419,7 +437,16 @@ function IdeaDetailPanel({ workspace, idea, onClose, onPromote, onKill, onSetPri
 function GraveyardSection({ killed, onResurrect, onSelect }) {
   const [open, setOpen] = useState(false);
 
-  if (killed.length === 0) return null;
+  const [restoring, setRestoring] = useState(null);
+  const [error, setError] = useState('');
+  async function restore(idea) {
+    setRestoring(idea.id);
+    setError('');
+    try { await onResurrect(idea); }
+    catch (err) { setError(err.message); }
+    finally { setRestoring(null); }
+  }
+  if (killed.length === 0 && !error) return null;
 
   return (
     <div className="mt-4 border border-border/40 rounded-lg overflow-hidden">
@@ -436,6 +463,7 @@ function GraveyardSection({ killed, onResurrect, onSelect }) {
 
       {open && (
         <div className="p-3 grid grid-cols-1 gap-2 bg-muted/10">
+          {error && <p role="alert" className="text-xs">{error}</p>}
           {killed.map(idea => (
             <div key={idea.id} className="px-3 py-2 rounded border border-border/40 bg-card/40">
               <div className="flex items-start gap-2">
@@ -449,14 +477,14 @@ function GraveyardSection({ killed, onResurrect, onSelect }) {
                       {idea.title}
                     </button>
                   </div>
-                  {idea.killedDate && (
+                  {(idea.killedDate || idea.killedReason) && (
                     <p className="text-[10px] text-muted-foreground/50">
-                      Killed {idea.killedDate}{idea.killedReason ? ` — ${idea.killedReason}` : ''}
+                      Killed {idea.killedDate || 'date unknown'}{idea.killedReason ? ` · ${idea.killedReason}` : ''}
                     </p>
                   )}
                 </div>
                 <button
-                  onClick={() => onResurrect(idea.id)}
+                  disabled={!!restoring} onClick={() => restore(idea)}
                   className="shrink-0 text-[10px] text-muted-foreground/60 hover:text-foreground border border-border/40 px-1.5 py-0.5 rounded transition-colors"
                   title="Resurrect"
                 >
@@ -552,7 +580,6 @@ export default function IdeaboxView() {
   const [setSelectedIdea, other] = useIdeaAddress(roadmap, select);
   const [newIdeaOpen, setNewIdeaOpen] = useState(false);
 
-  const [triageOpen, setTriageOpen] = useState(false);
   const [promoteIdea, setPromoteIdea] = useState(null); // idea to promote
   const [moveError, setMoveError] = useState('');
   const [dragIdea, setDragIdea] = useState(null);
@@ -731,15 +758,8 @@ export default function IdeaboxView() {
             >
               <Plus className="w-3 h-3" /> New idea
             </Button>
-            <Button
-              size="sm"
-              variant="outline"
-              className="h-6 text-[10px] gap-1"
-              onClick={() => setTriageOpen(true)}
-              disabled={digest.untriaged === 0}
-            >
-              Triage ({digest.untriaged})
-            </Button>
+            {roadmap?.workspace && <IdeaboxTriagePanel key={roadmap.workspace}
+              workspace={roadmap.workspace} ideas={ideas.filter(needsTriage)} />}
           </div>
 
           {newIdeaOpen && <NewIdeaForm key={roadmap?.workspace} workspace={roadmap?.workspace} onAdd={addIdea} onClose={() => setNewIdeaOpen(false)} />}
@@ -942,14 +962,6 @@ export default function IdeaboxView() {
           onKill={killIdea}
           onSetPriority={setPriority}
           onAddDiscussion={addDiscussion}
-        />
-      )}
-
-      {/* Triage panel */}
-      {triageOpen && (
-        <IdeaboxTriagePanel key={roadmap?.workspace}
-          ideas={ideas.filter(needsTriage)}
-          onClose={() => setTriageOpen(false)}
         />
       )}
 

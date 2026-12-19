@@ -9,175 +9,123 @@
  * Similar ideas (v1): match by tag overlap with other ideas in the same session.
  */
 
-import React, { useState, useMemo, useCallback, useEffect } from 'react';
+import React, { useState, useMemo, useEffect } from 'react';
 import IdeaboxPromoteDialog from './IdeaboxPromoteDialog.jsx';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog.jsx';
-import { ChevronRight, Lightbulb, SkipForward } from 'lucide-react';
-import { cn } from '@/lib/utils.js';
+import { Lightbulb, SkipForward } from 'lucide-react';
 import { Badge } from '@/components/ui/badge.jsx';
 import { Button } from '@/components/ui/button.jsx';
 import { useIdeaboxStore } from './useIdeaboxStore.js';
 
-// ---------------------------------------------------------------------------
-// Tag overlap similarity (v1 dedup — no LLM)
-// ---------------------------------------------------------------------------
+import { readTriage, saveTriage, startTriage, recordDecision } from './triageSession.js';
+import { ideaHref } from './ideaLinks.js';
+import TriageResults from './TriageResults.jsx';
 
-function tagOverlap(a, b) {
-  if (!a.tags?.length || !b.tags?.length) return 0;
-  const setA = new Set(a.tags);
-  const matches = b.tags.filter(t => setA.has(t)).length;
-  return matches / Math.max(a.tags.length, b.tags.length);
+export default function IdeaboxTriagePanel({ workspace, ideas }) {
+  const { ideas: allIdeas, loading, error } = useIdeaboxStore();
+  const [saved, setSaved] = useState(() => readTriage(workspace));
+  const [open, setOpen] = useState(false);
+  const resume = saved.state;
+  const checkpoint = state => setSaved(saveTriage(workspace, state));
+  const finished = resume && resume.entries.length === resume.results.length;
+
+  return <>
+    <Button size="sm" variant="outline" className="h-6 text-[10px] gap-1"
+      disabled={loading || !!error || (!resume && !ideas.length)}
+      onClick={() => {
+        if (!resume) checkpoint(startTriage(workspace, ideas, allIdeas));
+        setOpen(true);
+      }}>
+      {finished ? 'Triage results' : resume
+        ? `Resume triage (${resume.results.length + 1} of ${resume.entries.length})`
+        : `Triage (${ideas.length})`}
+    </Button>
+    {!open && saved.warning && <span role="alert" className="text-xs">{saved.warning}</span>}
+    {open && resume && <Review state={resume} warning={saved.warning} checkpoint={checkpoint}
+      onClose={() => setOpen(false)} finish={() => { checkpoint(null); setOpen(false); }} />}
+  </>;
 }
 
-function findSimilar(idea, allIdeas) {
-  return allIdeas
-    .filter(other => other.id !== idea.id)
-    .map(other => ({ idea: other, score: tagOverlap(idea, other) }))
-    .filter(({ score }) => score > 0.25)
-    .sort((a, b) => b.score - a.score)
-    .slice(0, 3)
-    .map(({ idea }) => idea);
-}
-
-// ---------------------------------------------------------------------------
-// Summary screen
-// ---------------------------------------------------------------------------
-
-function TriageSummary({ results, onClose }) {
-  const counts = useMemo(() => {
-    const c = { P0: 0, P1: 0, P2: 0, killed: 0, promoted: 0, skipped: 0 };
-    for (const r of results) {
-      if (r.action === 'skip') c.skipped++;
-      else if (r.action === 'kill') c.killed++;
-      else if (r.action === 'promote') c.promoted++;
-      else if (r.priority === 'P0') c.P0++;
-      else if (r.priority === 'P1') c.P1++;
-      else if (r.priority === 'P2') c.P2++;
-    }
-    return c;
-  }, [results]);
-
-  const triaged = results.filter(r => r.action !== 'skip').length;
-
-  return (
-    <div className="flex flex-col items-center justify-center gap-4 p-8 text-center">
-      <div className="w-10 h-10 rounded-full bg-emerald-400/20 flex items-center justify-center">
-        <Lightbulb className="w-5 h-5 text-emerald-400" />
-      </div>
-      <h3 className="text-sm font-semibold text-foreground">Triage complete</h3>
-      <p className="text-[12px] text-muted-foreground">
-        Triaged {triaged} of {results.length} ideas
-      </p>
-      <div className="flex gap-3 text-[11px]">
-        {counts.P0 > 0 && <span className="text-red-400">{counts.P0} P0</span>}
-        {counts.P1 > 0 && <span className="text-amber-400">{counts.P1} P1</span>}
-        {counts.P2 > 0 && <span className="text-blue-400">{counts.P2} P2</span>}
-        {counts.promoted > 0 && <span className="text-emerald-400">{counts.promoted} promoted</span>}
-        {counts.killed > 0 && <span className="text-muted-foreground">{counts.killed} killed</span>}
-        {counts.skipped > 0 && <span className="text-muted-foreground/60">{counts.skipped} skipped</span>}
-      </div>
-      <Button size="sm" onClick={onClose} className="mt-2">Done</Button>
-    </div>
-  );
-}
-
-// ---------------------------------------------------------------------------
-// IdeaboxTriagePanel
-// ---------------------------------------------------------------------------
-
-export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
-  const { setPriority, killIdea, ideas: allIdeas } = useIdeaboxStore();
-
-  const [queue, setQueue] = useState(() => [...initialIdeas]);
-  const [currentIndex, setCurrentIndex] = useState(0);
-  const [results, setResults] = useState([]);
-  const [done, setDone] = useState(false);
+function Review({ state, warning, checkpoint, onClose, finish }) {
+  const { setPriority, killIdea, ideas, killed, hydrate, loading, error } = useIdeaboxStore();
+  const records = useMemo(() => new Map([...ideas, ...killed].map(i => [i.id, i])), [ideas, killed]);
+  const { entries: queue, results, pending } = state;
+  const currentIndex = results.length;
+  const row = queue[currentIndex];
+  const done = !row;
+  const currentIdea = records.get(row?.id);
+  const available = currentIdea && currentIdea.status !== 'KILLED' && !currentIdea.promotedTo &&
+    !currentIdea.status?.startsWith('PROMOTED');
+  const changed = row && currentIdea?.revision !== row.revision;
+  const similarIdeas = (row?.related ?? []).map(id => records.get(id) ?? { id, title: 'Unavailable' });
   const [killReason, setKillReason] = useState('');
   const [showKillInput, setShowKillInput] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [processing, setProcessing] = useState(false);
-
-  const currentIdea = queue[currentIndex] ?? null;
-  const remaining = queue.length - currentIndex;
-
-  const similarIdeas = useMemo(() => {
-    if (!currentIdea) return [];
-    return findSimilar(currentIdea, allIdeas.filter(i => i.id !== currentIdea.id));
-  }, [currentIdea, allIdeas]);
-
-  const advance = useCallback(() => {
-    setSaveError('');
-    const next = currentIndex + 1;
-    if (next >= queue.length) {
-      setDone(true);
-    } else {
-      setCurrentIndex(next);
-      setShowKillInput(false);
-      setKillReason('');
-    }
-  }, [currentIndex, queue.length]);
-
-  const handlePriority = useCallback(async (priority) => {
-    if (!currentIdea || processing) return;
-    setProcessing(true);
-    try {
-      await setPriority(currentIdea, priority);
-      setResults(r => [...r, { id: currentIdea.id, action: 'priority', priority }]);
-      advance();
-    } catch (error) {
-      setSaveError(error.message);
-      const latest = useIdeaboxStore.getState().ideas.find(i => i.id === currentIdea.id);
-      if (latest) setQueue(rows => rows.map(row => row.id === latest.id ? latest : row));
-    } finally {
-      setProcessing(false);
-    }
-  }, [currentIdea, processing, setPriority, advance]);
-
-  const handleKill = useCallback(async () => {
-    if (!currentIdea || processing) return;
-    setProcessing(true);
-    try {
-      await killIdea(currentIdea.id, killReason);
-      setResults(r => [...r, { id: currentIdea.id, action: 'kill' }]);
-      setShowKillInput(false);
-      setKillReason('');
-      advance();
-    } finally {
-      setProcessing(false);
-    }
-  }, [currentIdea, processing, killIdea, killReason, advance]);
-
-  const handleSkip = useCallback(() => {
-    if (!currentIdea) return;
-    setResults(r => [...r, { id: currentIdea.id, action: 'skip' }]);
-    advance();
-  }, [currentIdea, advance]);
-
+  const [ending, setEnding] = useState(false);
   const [promoting, setPromoting] = useState(null);
-  const handlePromote = () => {
-    if (currentIdea && !processing) setPromoting(currentIdea);
-  };
+  const paused = pending || !available || changed || error;
+  const busy = processing || loading;
 
-  // Keyboard shortcuts
+  function advance(decision) {
+    checkpoint(recordDecision(state, row.id, decision));
+    setShowKillInput(false);
+    setKillReason('');
+    setSaveError('');
+  }
+
+  function acceptLatest() {
+    const entries = queue.slice();
+    entries[currentIndex] = { ...row, revision: currentIdea.revision };
+    checkpoint({ ...state, pending: null, entries });
+    setShowKillInput(false);
+    setSaveError('');
+  }
+
+  async function failed(err, refreshed = false) {
+    setPromoting(null);
+    setShowKillInput(false);
+    setSaveError(err.message);
+    if (!refreshed) await hydrate();
+  }
+
+  async function decide(decision) {
+    if (busy || paused || !row) return;
+    if (decision === 'skip') return advance(decision);
+    setProcessing(true);
+    checkpoint({ ...state, pending: decision });
+    try {
+      if (decision === 'kill') await killIdea(currentIdea, killReason);
+      else await setPriority(currentIdea, decision);
+      advance(decision);
+    } catch (err) {
+      await failed(err, decision === 'kill' || err.status === 409);
+    } finally {
+      setProcessing(false);
+    }
+  }
+
   useEffect(() => {
-    if (promoting || done) return;
-    const handler = (e) => {
-      if (showKillInput || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
-      if (e.key === '0') handlePriority('P0');
-      if (e.key === '1') handlePriority('P1');
-      if (e.key === '2') handlePriority('P2');
-      if (e.key === 's' || e.key === 'ArrowRight') handleSkip();
+    if (promoting || ending || done || busy || paused || showKillInput) return;
+    function handler(e) {
+      if (e.repeat || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey ||
+          e.target.closest?.('input,textarea,select,[contenteditable]')) return;
+      if (['0', '1', '2'].includes(e.key)) decide('P' + e.key);
+      if (e.key === 's' || e.key === 'ArrowRight') decide('skip');
       if (e.key === 'k') setShowKillInput(true);
-    };
+    }
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [promoting, done, showKillInput, handlePriority, handleSkip]);
+  });
 
   return (
     <Dialog open onOpenChange={open => { if (!open && !processing && !promoting) onClose(); }}>
-      <DialogContent className="max-h-[90dvh] overflow-auto" aria-describedby={undefined}
+      <DialogContent className="max-h-[90dvh] overflow-auto [overflow-wrap:anywhere]" aria-describedby={undefined}
         onEscapeKeyDown={event => {
-          if (showKillInput) {
+          if (ending) {
+            event.preventDefault();
+            setEnding(false);
+          } else if (showKillInput) {
             event.preventDefault();
             setShowKillInput(false);
           }
@@ -188,7 +136,7 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
           <DialogTitle className="text-sm font-semibold text-foreground">Triage</DialogTitle>
           {!done && (
             <span className="text-[11px] text-muted-foreground ml-1">
-              {currentIndex + 1} of {queue.length} untriaged
+              {currentIndex + 1} of {queue.length} in this review
             </span>
           )}
           <div className="flex-1" />
@@ -206,8 +154,37 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
 
         {/* Body */}
         <div className="flex-1 p-4">
-          {done ? (
-            <TriageSummary results={results} onClose={onClose} />
+          {warning && <p role="alert" className="text-xs">{warning}</p>}
+          {!done && !ending && <div className="flex flex-wrap items-center gap-2 justify-between mb-3 text-xs">
+            <span className="text-muted-foreground">Close to pause. Resume in this tab.</span>
+            <button className="underline" disabled={busy} onClick={() => setEnding(true)}>End review</button>
+          </div>}
+          {ending && <div className="space-y-3">
+            <TriageResults state={state} records={records} />
+            <p className="text-xs">Ending clears this tab’s queue and summary. Saved changes stay in Ideas.
+              {pending && ' The current save is unconfirmed. Check the board before trying again.'}</p>
+            <div className="flex flex-wrap gap-2">
+              <Button size="sm" variant="outline" onClick={() => setEnding(false)}>Continue review</Button>
+              <Button size="sm" onClick={finish}>End and clear review</Button>
+            </div>
+          </div>}
+          {!done && !ending && paused && !processing && !promoting && (
+            <section className="text-xs mb-3 space-y-2">
+              <p role="alert">
+                {saveError || error || (pending ? 'Save unconfirmed. Check the current record.' : 'This idea changed.')}
+                {' '}{row.id} · {currentIdea ? currentIdea.status + ' · Current priority · ' + currentIdea.priority : 'Unavailable'}
+                {currentIdea?.promotedTo && ' · ' + currentIdea.promotedTo}
+                {pending && ' · Requested · ' + (pending === 'kill' ? 'Kill' : pending === 'promote' ? 'Promote' : pending)}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" disabled={busy} onClick={hydrate}>Refresh</Button>
+                {available && !error && <Button size="sm" disabled={busy} onClick={acceptLatest}>Review current version</Button>}
+                <Button size="sm" variant="outline" disabled={busy} onClick={() => advance('review')}>Leave for review</Button>
+              </div>
+            </section>
+          )}
+          {ending ? null : done ? (
+            <TriageResults state={state} records={records} finish={finish} complete />
           ) : currentIdea ? (
             <div className="space-y-4">
               {/* Idea card */}
@@ -225,9 +202,6 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
                   {currentIdea.title}
                 </h3>
 
-                {saveError && <p role="alert" className="mb-2 text-xs">
-                  {saveError} Current priority · {currentIdea.priority ?? '—'}
-                </p>}
                 {currentIdea.priorityLabel && (
                   <p className="mb-2 text-xs break-words">Source priority · {currentIdea.priorityLabel}</p>
                 )}
@@ -246,33 +220,39 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
                 </div>
 
                 {currentIdea.source && (
-                  <p className="text-[10px] text-muted-foreground/50 mt-2">
-                    Source: {currentIdea.source}
+                  <p className="text-xs text-muted-foreground mt-2">
+                    Source · {currentIdea.source}
                   </p>
                 )}
               </div>
 
+              {currentIdea.killedReason && <p className="text-xs">Reason · {currentIdea.killedReason}</p>}
               {/* Similar ideas */}
               {similarIdeas.length > 0 && (
                 <div>
                   <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold mb-1.5">
-                    Similar to:
+                    Related by tag when review began
                   </p>
                   <div className="space-y-1">
-                    {similarIdeas.map(sim => (
-                      <div key={sim.id} className="flex items-center gap-2 px-2 py-1.5 rounded bg-muted/30 border border-border/40">
-                        <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 font-mono opacity-70">
-                          {sim.id}
-                        </Badge>
-                        <span className="text-[11px] text-muted-foreground truncate">{sim.title}</span>
-                      </div>
-                    ))}
+                    {similarIdeas.map(sim => {
+                      const common = sim.tags?.filter(tag => currentIdea.tags?.includes(tag));
+                      return (
+                        <div key={sim.id} className="text-xs px-2 py-2 rounded bg-muted/30 border border-border/40">
+                          {sim.status ? <>
+                            <a className="underline" href={ideaHref(state.workspace, sim.id)}>{sim.id} · {sim.title}</a>
+                            <p className="mt-1 text-muted-foreground">
+                              {sim.status} · {sim.priority} · {common?.length ? 'Shared tags · ' + common.join(', ') : 'Tags changed'}
+                            </p>
+                          </> : <span>{sim.id} · Unavailable</span>}
+                        </div>
+                      );
+                    })}
                   </div>
                 </div>
               )}
 
               {/* Kill reason input */}
-              {showKillInput && (
+              {showKillInput && !paused && (
                 <div className="space-y-2">
                   <input
                     autoFocus
@@ -280,7 +260,7 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
                     placeholder="Reason for killing (optional)…"
                     value={killReason}
                     onChange={e => setKillReason(e.target.value)}
-                    onKeyDown={e => { if (e.key === 'Enter') handleKill(); if (e.key === 'Escape') setShowKillInput(false); }}
+                    onKeyDown={e => { if (e.key === 'Enter') decide('kill'); if (e.key === 'Escape') setShowKillInput(false); }}
                     className="w-full text-[12px] bg-muted text-foreground px-3 py-2 rounded border border-border outline-none focus:border-ring"
                   />
                   <div className="flex gap-2">
@@ -295,8 +275,8 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
                     <Button
                       size="sm"
                       className="flex-1 h-7 text-[11px] bg-destructive/80 hover:bg-destructive text-destructive-foreground"
-                      onClick={handleKill}
-                      disabled={processing}
+                      onClick={() => decide('kill')}
+                      disabled={busy}
                     >
                       Confirm Kill
                     </Button>
@@ -305,20 +285,24 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
               )}
             </div>
           ) : (
-            <p className="text-[12px] text-muted-foreground text-center py-8">No more untriaged ideas.</p>
+            <p className="text-[12px] text-muted-foreground text-center py-8">The original idea is unavailable.</p>
           )}
         </div>
 
+        {!done && !ending && results.length > 0 && <details className="px-4 text-xs">
+          <summary className="cursor-pointer py-2">Decisions ({results.length})</summary>
+          <TriageResults state={state} records={records} />
+        </details>}
         {/* Actions */}
-        {!done && currentIdea && !showKillInput && (
+        {!done && !ending && !paused && !showKillInput && (
           <div className="px-4 pb-4 space-y-2">
             {/* Priority row */}
             <div className="grid grid-cols-3 gap-2">
               <Button
                 size="sm"
                 className="h-9 text-[12px] bg-red-500/80 hover:bg-red-500 text-white border-0"
-                onClick={() => handlePriority('P0')}
-                disabled={processing}
+                onClick={() => decide('P0')}
+                disabled={busy}
                 title="Press 0"
               >
                 P0 <kbd className="ml-1 text-[9px] opacity-60 font-mono">0</kbd>
@@ -326,8 +310,8 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
               <Button
                 size="sm"
                 className="h-9 text-[12px] bg-amber-500/80 hover:bg-amber-500 text-white border-0"
-                onClick={() => handlePriority('P1')}
-                disabled={processing}
+                onClick={() => decide('P1')}
+                disabled={busy}
                 title="Press 1"
               >
                 P1 <kbd className="ml-1 text-[9px] opacity-60 font-mono">1</kbd>
@@ -335,8 +319,8 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
               <Button
                 size="sm"
                 className="h-9 text-[12px] bg-blue-500/80 hover:bg-blue-500 text-white border-0"
-                onClick={() => handlePriority('P2')}
-                disabled={processing}
+                onClick={() => decide('P2')}
+                disabled={busy}
                 title="Press 2"
               >
                 P2 <kbd className="ml-1 text-[9px] opacity-60 font-mono">2</kbd>
@@ -348,17 +332,17 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 text-[11px] text-emerald-400 border-emerald-400/30 hover:bg-emerald-400/10"
-                onClick={handlePromote}
-                disabled={processing}
+                className="h-9 text-xs text-emerald-400 border-emerald-400/30 hover:bg-emerald-400/10"
+                onClick={() => setPromoting(currentIdea)}
+                disabled={busy}
               >
                 Promote
               </Button>
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 text-[11px] text-destructive border-destructive/30 hover:bg-destructive/10"
-                onClick={() => setShowKillInput(true)}
+                className="h-9 text-xs text-destructive border-destructive/30 hover:bg-destructive/10"
+                disabled={busy} onClick={() => setShowKillInput(true)}
                 title="Press k"
               >
                 Kill <kbd className="ml-1 text-[9px] opacity-60 font-mono">k</kbd>
@@ -366,8 +350,8 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
               <Button
                 size="sm"
                 variant="outline"
-                className="h-7 text-[11px] text-muted-foreground gap-1"
-                onClick={handleSkip}
+                className="h-9 text-xs text-muted-foreground gap-1"
+                disabled={busy} onClick={() => decide('skip')}
                 title="Press s or →"
               >
                 <SkipForward className="w-3 h-3" />
@@ -379,10 +363,9 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
       </DialogContent>
       {promoting && <IdeaboxPromoteDialog idea={promoting}
         onClose={() => setPromoting(null)}
-        onPromoted={idea => {
-          setResults(r => [...r, { id: idea.id, action: 'promote' }]);
-          advance();
-        }}
+        onSaving={() => checkpoint({ ...state, pending: 'promote' })}
+        onSaved={() => advance('promote')}
+        onUnconfirmed={failed}
       />}
     </Dialog>
   );

@@ -264,23 +264,25 @@ export function attachIdeaboxRoutes(app, { getProjectRoot, broadcastMessage }) {
     })
   })
 
-  // POST /api/ideabox/ideas/:id/kill
-  app.post('/api/ideabox/ideas/:id/kill', async (req, res) => {
-    await send(res, async () => {
-      const ctx = await context()
-      const { record } = await killIdea(ctx, req.params.id, (req.body || {}).reason || '')
-      return { body: await toClientIdeaWith(ctx.provider, record) }
+  for (const action of ['kill', 'resurrect']) {
+    app.post('/api/ideabox/ideas/:id/' + action, async (req, res) => {
+      await send(res, async () => {
+        const ctx = await context()
+        checkWorkspace(req, ctx)
+        const args = req.body ?? {}
+        const id = req.params.id
+        if (args.workspace !== undefined || args.revision !== undefined) {
+          const { workspace, revision, ...extra } = args
+          if (Object.keys(extra).some(key => action !== 'kill' || key !== 'reason'))
+            throw new IdeaboxInvalid('Unexpected lifecycle fields.', 'action')
+          const body = await reviewIdea(ctx, { action, id, workspace, revision, ...extra })
+          return { body }
+        }
+        const { record } = action === 'kill' ? await killIdea(ctx, id, args.reason) : await resurrectIdea(ctx, id)
+        return { body: await toClientIdeaWith(ctx.provider, record) }
+      })
     })
-  })
-
-  // POST /api/ideabox/ideas/:id/resurrect
-  app.post('/api/ideabox/ideas/:id/resurrect', async (req, res) => {
-    await send(res, async () => {
-      const ctx = await context()
-      const { record } = await resurrectIdea(ctx, req.params.id)
-      return { body: await toClientIdeaWith(ctx.provider, record) }
-    })
-  })
+  }
 
   // POST /api/ideabox/ideas/:id/discuss
   app.post('/api/ideabox/ideas/:id/discuss', async (req, res) => {

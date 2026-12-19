@@ -59,3 +59,9 @@ The [promotion service](../../../lib/fluid/ideabox-ops.js) checks the owning wor
 - [x] Verify [capture and lookup](../COMP-ROOM-ACCEPTANCE/idea-comparison.md#capture-and-find-an-idea) across a local server restart with separate phone and desktop browser contexts. Keep discussion, attribution and rank attached to one handle.
 - [x] Compare [board status filters](design.md#finding-ideas) with both imported copies. Preserve unknown labels and distinguish no matches from an empty workspace.
 - [ ] Repeat on paired devices against an isolated workspace on the shared provider.
+
+## Triage and restoration
+
+- [x] Preserve the queue order, comparisons and per-item outcomes through a [same-tab interruption](../COMP-ROOM-ACCEPTANCE/idea-triage.md#decisions-through-interruption). Protect pending actions against Skip and automatic retry.
+- [x] Check the [lifecycle contract](design.md#triage-and-restoration) against concurrent changes. Preserve the [reason and links](../COMP-ROOM-ACCEPTANCE/idea-triage.md#lifecycle-and-history) after restoration through the UI, HTTP, CLI and MCP.
+- [ ] Verify the same history under concurrent shared-provider writers and after restoring the provider backup.

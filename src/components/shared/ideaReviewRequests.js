@@ -31,3 +31,20 @@ export async function postComment(request, refresh, id, comment) {
 export function newRequestKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
 }
+
+export async function changeLifecycle(request, refresh, workspace, idea, action, reason = '') {
+  if (!workspace || !idea?.revision || !['kill', 'resurrect'].includes(action))
+    throw Error('Reload this idea to verify the workspace and revision.');
+  try {
+    const result = await request('/api/ideabox/ideas/' + encodeURIComponent(idea.id) + '/' + action, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ workspace, revision: idea.revision, ...(action === 'kill' && { reason }) }),
+    });
+    if (result?.id !== idea.id) throw Error('No matching receipt received.');
+    return result;
+  } finally {
+    // A missing reply can follow a committed write. Re-read without resending.
+    await refresh();
+  }
+}

@@ -100,7 +100,7 @@ function StepIndicator({ step, current }) {
 // IdeaPromotion
 // ---------------------------------------------------------------------------
 
-export default function IdeaPromotion({ idea, onClose, onPromoted, roadmap, previewPromotion, promoteIdea, mobile = false }) {
+export default function IdeaPromotion({ idea, onClose, onPromoted, onSaving, onSaved, onUnconfirmed, roadmap, previewPromotion, promoteIdea, mobile = false }) {
   const [review, setReview] = useState(null);
   const owner = useRef(roadmap?.workspace).current;
 
@@ -169,6 +169,7 @@ export default function IdeaPromotion({ idea, onClose, onPromoted, roadmap, prev
     try {
       if (review.workspace !== roadmap?.workspace || owner !== review.workspace || !review.digest)
         throw new Error('Workspace changed. Reopen this idea.');
+      onSaving?.();
       const promoted = await promoteIdea(idea.id, review.featureCode, review.digest);
       const code = promoted?.featureCode || review.featureCode;
       const { workspace, project } = promoted?.planning || {};
@@ -179,7 +180,12 @@ export default function IdeaPromotion({ idea, onClose, onPromoted, roadmap, prev
       setResult({ featureCode: code, link, warning: promoted.warning,
         record: featureHref(roadmap, code, project ?? review.project) });
       setStep(4); // completion step
+      onSaved?.();
     } catch (err) {
+      if (onUnconfirmed) {
+        onUnconfirmed(err);
+        return;
+      }
       setFeatureCodeError(err.message || 'Failed to promote');
       setStep(1);
     } finally {

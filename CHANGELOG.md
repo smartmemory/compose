@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- [Resume triage](docs/features/COMP-ROOM-IDEAS/plan.md#triage-and-restoration) in the same tab. Keep related ideas and decisions together through reloads and review uncertain saves before acting.
+- Check the reviewed version before killing or restoring an idea. Inspect earlier removal reasons and restoration dates from desktop or mobile detail.
+
 - [Find an idea](docs/features/COMP-ROOM-IDEAS/plan.md#finding-ideas) by its source, author, open questions or comments on desktop and phone. Filter the board by all current status groups and clear a search with no matches.
 
 - Check [promoted ideas](docs/features/COMP-ROOM-IDEAS/design.md#promotion-destinations) against their owning roadmap. Review missing or conflicting links, then follow a confirmed destination back to its source.

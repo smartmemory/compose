@@ -131,7 +131,7 @@ export default function IdeasTab() {
               idea={idea}
               match={matchedField(idea, search)}
               onTap={(idea) => setDetail({ idea, workspace })}
-              onSwipeLeft={(i) => kill(i.id)}
+              onSwipeLeft={i => kill(i).catch(() => {})}
               onSwipeRight={openReview}
             />
           ))}
@@ -157,7 +157,7 @@ export default function IdeasTab() {
         open={!!detailIdea && !promotion && !sourceReview}
         onClose={() => setDetail(null)}
         onPromote={() => openReview(detailIdea)}
-        onKill={(id) => kill(id)}
+        onKill={() => kill(detailIdea)}
         onSetPriority={setPriority}
       />
 

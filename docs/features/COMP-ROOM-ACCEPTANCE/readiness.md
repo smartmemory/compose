@@ -65,13 +65,13 @@ On December 20 the [Process reconciliation](work-views.md#process-time-evidence)
 
 December 20, 2026 · [COMP-ROOM-IDEAS](../COMP-ROOM-IDEAS/plan.md) · local branch `codex/idea-return` from `24e23b88`. Chrome at 1440 × 900 and 390 × 844 used an isolated enrolled workspace with real idea records, roadmap journal, HTTP routes and the app. Captured an idea, reviewed the destination, promoted once, opened the qualified feature and returned to its source. Reload and Back retained the link. A different workspace with the same handle was refused. The narrow check also jumped to P2 and back, canceled in triage, verified the discussion survived cancellation and return, dismissed triage without leaving Ideas and found the source link in the first screen of feature detail.
 
-[Enrollment tests](../../../test/roadmap-enrollment.test.js) cover stale approval, child ownership, changed membership, retries and a single journal event. [Composition tests](../../../test/roadmap-composition.test.js) keep an idea on the correct child when another child has the same feature code. This contributes to 032, 034, 036, 037 and 038. Keep the broader flows open for independent mobile capture, comparison and interruption recovery, live providers, outcome counts and deployment. No test records belong in a real project.
+[Enrollment tests](../../../test/roadmap-enrollment.test.js) cover stale approval, child ownership, changed membership, retries and a single journal event. [Composition tests](../../../test/roadmap-composition.test.js) keep an idea on the correct child when another child has the same feature code. This contributes to 032, 034, 036, 037 and 038. See [comparison](idea-comparison.md) and [interruption](idea-triage.md) checks. Shared provider and release verification remain open. No test records belong in a real project.
 
 ### Source review before import
 
 December 20, 2026 · `codex/idea-source-review` from `145220ff` · [rehearsal](enrollment.md#check-an-existing-ideabox). The SmartMemory copy contained 894 Ideas headings, 95 under Promoted Ideas and 25 under Killed Ideas. Across these 1,014 headings, 962 leading IDs were distinct. Of 51 repeated leading IDs, 46 appeared once each under Ideas and Promoted Ideas. Five repeated within a section. Three headings named multiple IDs. No identity or status was inferred. The guard refused the import without writing records. The Compose copy yielded 36 ideas, one killed idea and nine clusters. A second pass imported nothing. Both original files were byte-identical after the check.
 
-Chrome covered the desktop and mobile entry points on a temporary copy of the SmartMemory file. Verified search, section filters, pagination, comparison across sections and refresh without writes. [Route checks](../../../test/ideabox-routes.test.js) include a refused write, a compatible source and precedence of an existing store. The source review cannot establish the final cleanup mapping or the completeness of a migrated store. See the later [capture checks](idea-comparison.md#capture-and-find-an-idea). Flow 034 remains open.
+Chrome covered the desktop and mobile entry points on a temporary copy of the SmartMemory file. Verified search, section filters, pagination, comparison across sections and refresh without writes. [Route checks](../../../test/ideabox-routes.test.js) include a refused write, a compatible source and precedence of an existing store. The source review cannot establish the final cleanup mapping or the completeness of a migrated store. See the later [capture checks](idea-comparison.md#capture-and-find-an-idea). The [subsequent restoration check](idea-triage.md#lifecycle-and-history) covers 034.
 
 ### Promotion claims
 
@@ -154,9 +154,9 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] flow 031 Switch the working project
 - [x] flow 032 Capture or find an idea · [evidence](idea-comparison.md#capture-and-find-an-idea)
 - [x] flow 033 Compare value and effort · [evidence](idea-comparison.md#matrix-and-analytics)
-- [ ] flow 034 Triage an idea through its lifecycle
+- [x] flow 034 Triage an idea through its lifecycle · [evidence](idea-triage.md#lifecycle-and-history)
 - [ ] flow 035 Move from project to module
-- [ ] flow 036 Compare one idea with related ideas
+- [x] flow 036 Compare one idea with related ideas · [evidence](idea-triage.md#decisions-through-interruption)
 - [x] flow 037 Inspect the source and discussion · [evidence](idea-comparison.md#capture-and-find-an-idea)
 - [x] flow 038 See how ideas become work · [evidence](idea-comparison.md#promotion-destinations)
 

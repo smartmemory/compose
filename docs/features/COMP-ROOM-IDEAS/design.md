@@ -59,3 +59,11 @@ The [matrix](../../../src/components/vision/IdeaboxMatrixView.jsx) and [Analytic
 ## Finding ideas
 
 [Search](../../../src/components/shared/ideaSearch.js) matches case-insensitive text within one field or one comment on a loaded idea. A card names the matching field when the title alone cannot explain the result. Desktop and phone keep priority independent of search. Status filters on the board and matrix share the [Analytics categories](../../../src/components/vision/ideaMetrics.js). Unrecognized labels remain in detail under their original spelling. The board excludes killed ideas. Search on the phone is scoped to the current workspace. [Checks](plan.md#finding-ideas)
+
+## Triage and restoration
+
+The [review checkpoint](../../../src/components/vision/triageSession.js) holds the workspace, queued handles and revisions, related handles, decisions and any pending action in this tab. Titles and discussion come from the current workspace. Choose up to three other records by shared tag count divided by the larger tag count, strictly above one quarter. Retain source order on ties. A new review recalculates comparisons.
+
+The [dialog](../../../src/components/vision/IdeaboxTriagePanel.jsx) records intent before a write and the decision on success. A saved intent alone proves nothing. Show the latest state and keep a separate review outcome after a missing reply. Skip does not change a record. Ending a review only clears the local checkpoint.
+
+[HTTP](../../../server/ideabox-routes.js) accepts POST `/api/ideabox/ideas/:id/kill` with workspace, revision and reason, or POST `/api/ideabox/ideas/:id/resurrect` with workspace and revision. Use [review_idea](../../../lib/fluid/idea-review-schema.js) with the corresponding action and ID or the [CLI](../../../lib/ideabox-cli.js) with `--revision`. Old unversioned calls remain compatible and cannot detect an intervening edit. Both writers check the revision before a transition. Restoration returns the idea to NEW and moves the prior reason and dates into the [record](../../../contracts/fluid-record.schema.json). Missing imported dates stay unknown. [Test results](../COMP-ROOM-ACCEPTANCE/idea-triage.md)
