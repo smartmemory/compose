@@ -59,10 +59,6 @@ export function wavePlan({ data, index, route, observations, handoffs }, reading
   const offers = new Map((reading?.entries ?? []).map((e) => [e.id, e]));
   const history = learnFrom(attempts, index);
   const width = limits?.current > 0 ? Math.min(limits.current,waveWidth(route,reading)) : waveWidth(route,reading);
-  const waves = [],
-    placed = new Map(),
-    full = new Set();
-  let firstFree = 0;
   const details = (row) => {
     const units = [...(links.byFeature.get(row.id) ?? [])];
     const entries = units.map((id) => offers.get(id)).filter(Boolean);
@@ -89,6 +85,17 @@ export function wavePlan({ data, index, route, observations, handoffs }, reading
       reasons: reasons.filter(Boolean),
     };
   };
+  const waves = packWaves(path, width, details);
+  return { plan, path, links, waves, width, history, scope };
+}
+
+// Both a single roadmap and a combined shortlist schedule the same dependency
+// columns. The caller supplies evidence for each item and the parallel limit.
+export function packWaves(path, width, details) {
+  const waves = [],
+    placed = new Map(),
+    full = new Set();
+  let firstFree = 0;
   for (const column of path.columns)
     for (const row of column) {
       const item = details(row);
@@ -114,7 +121,7 @@ export function wavePlan({ data, index, route, observations, handoffs }, reading
       if (wave.items.length >= width) full.add(slot);
       while (full.has(firstFree)) firstFree++;
     }
-  return { plan, path, links, waves, width, history, scope };
+  return waves;
 }
 
 // The first-wave summary and every card must use the same offer and lane.

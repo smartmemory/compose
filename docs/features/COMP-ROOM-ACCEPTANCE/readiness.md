@@ -441,3 +441,8 @@ A temporary declaration classified three integration rows and nine child referen
 The second reader check reproduced three failures before the fix. Mixed legacy folders lost parent evidence, a preserved table could duplicate the current status, and malformed folder-only records produced no diagnostics. After the correction, the CLI returned 527 unique named rows for Compose including external references, 149 for Stratum, 93 for Cadence and 20 for Choir. All four Markdown renders matched their normal generators byte for byte. The private combined browser check counted 753 items with 468 confirmed completions, one confirmed block and four records to verify. The missing Wiki source keeps that total partial.
 
 The first launch recheck confirmed shared checks for both filed-unit routes. Remaining work includes consistent queue sources in Process and the unit index, separate lifecycle and CLI build submission checks, executor verification of approved bytes, recovery of durable start receipts, and a proven attempt identity in both launch views.
+
+## Combined planning check · December 20
+
+- [x] Compare a private [cross-workspace shortlist](work-views.md#combined-shortlists) in Portfolio, trace a shared prerequisite and review the selected wave against one fleet reading.
+- [ ] Reconcile this selection with the initiative reading and owner-side execution before closing flow 014 or QE.

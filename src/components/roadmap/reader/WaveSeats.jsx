@@ -39,12 +39,13 @@ export function SeatAssessment({ sample, workspace, waves, live }) {
   const { data, assess, at } = sample;
   const input = {
     items: (waves[0]?.items ?? []).map(({ row, entries, reasons }) => {
+      if (!live) return { workspace: row.workspace, id: row.localId, holds: reasons };
       const { hold } = waveOffer(entries, live);
       return { workspace, id: row.id, holds: hold ? [...reasons, hold] : reasons };
     }),
     deferredByConflict: waves.slice(1).reduce((n, wave) => n + wave.items.filter(i => i.conflicts.length).length, 0),
-    checkedAt: live.reading?.at ?? null,
-    places: live.limits.current,
+    checkedAt: live?.reading?.at ?? null,
+    places: live?.limits.current ?? null,
   };
   const report = assess(data, input, Date.now());
   const reading = data?.occupancy;
@@ -52,7 +53,7 @@ export function SeatAssessment({ sample, workspace, waves, live }) {
   return (
     <details className="ex-seat-report" data-testid="wave-seats">
       <summary>
-        {report.demand ? 'First wave · ' + report.eligible + ' of ' + report.demand + ' clear of work holds' : 'No first wave in this scope'}
+        {!live ? 'First wave · ' + report.demand + ' proposed' : report.demand ? 'First wave · ' + report.eligible + ' of ' + report.demand + ' clear of work holds' : 'No first wave in this scope'}
         {current ? ' · Fleet jobs · ' + reading.confirmed + ' confirmed · ' + reading.unverified + ' unverified' : ' · Seat evidence incomplete'}
       </summary>
       <p>
@@ -77,7 +78,7 @@ export function SeatAssessment({ sample, workspace, waves, live }) {
         </ul>
         <small>Cadence compares local process start times with open registrations. Remote jobs stay unverified. Inactive registrations have no matching live process.</small>
       </> : <small>{missing}</small>}
-      <div><small>Next seat check {clock(at + report.refreshMs)} · Use Check again to refresh all sources.</small></div>
+      <div><small>Next seat check {clock(at + report.refreshMs)}{live && ' · Use Check again to refresh all sources.'}</small></div>
     </details>
   );
 }

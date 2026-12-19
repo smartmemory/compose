@@ -1,0 +1,38 @@
+import { useState } from 'react';
+
+// Keep choices out of copied roadmap links and request URLs. Never store the
+// records or their titles in the browser. The current owner supplies them.
+function restore(key) {
+  try {
+    const draft = JSON.parse(sessionStorage.getItem(key));
+    if (typeof draft?.revision === 'string' && Array.isArray(draft.picks) &&
+        draft.picks.every(id => typeof id === 'string') &&
+        Number.isInteger(draft.width) && draft.width >= 1 && draft.width <= 32)
+      return { ...draft, picks: [...new Set(draft.picks)] };
+  } catch { /* Private storage may be disabled. */ }
+  return { picks: [], width: 3 };
+}
+
+export function useShortlist(family) {
+  const key = 'compose.portfolio.shortlist.v1.' + family.root;
+  const [draft, set] = useState(() => restore(key));
+  const [temporary, warn] = useState(false);
+  const [shown, show] = useState(false);
+  const [view, changeView] = useState('Paths');
+  const stale = !!draft.picks.length && draft.revision !== family.revision;
+  const update = next => {
+    set(next);
+    try {
+      if (!next.picks.length) sessionStorage.removeItem(key);
+      else sessionStorage.setItem(key, JSON.stringify(next));
+    } catch { warn(true); }
+  };
+  const toggle = id => {
+    const remove = draft.picks.includes(id);
+    if (!remove && stale) return;
+    const picks = remove ? draft.picks.filter(k => k !== id) : [...draft.picks, id];
+    update({ ...draft, picks, revision: remove ? draft.revision : family.revision });
+    if (!picks.length) show(false);
+  };
+  return { draft, stale, update, toggle, temporary, shown, show, view, changeView };
+}

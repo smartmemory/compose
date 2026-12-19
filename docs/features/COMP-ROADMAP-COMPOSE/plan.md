@@ -44,3 +44,10 @@ The combined view showed 753 records with 468 confirmed completions, one blocked
 - [x] Exercise a combined parent and two registered children at once with [the server runtime](../../../test/roadmap-composition-runtime.test.js) (new). Confirm parent totals, equal short IDs, crossed snapshot refusal and unchanged active workspace.
 - [ ] Reconcile the working parent against the [backup](../../forge/ROADMAP.md) (existing). On December 20 the working table had three rows absent from the backup, FORGE-THROUGHPUT-1, FORGE-T3-HOST-1 and FORGE-ACP-1. The archives matched apart from their header. Check the approved destination before copying private planning details. A restore from the backup alone would miss all three rows.
 - [ ] Of the ten unclassified rows, eight planned rows have no matched child record. FORGE-THROUGHPUT-1 links to a separate operations plan. COMP-SCHEMA-COMMONS is marked superseded. Keep all ten visible without adding them to the rollup until their assignments are confirmed.
+
+## Private planning across owners
+
+- [x] Bind the [draft](../../../src/components/roadmap/reader/useShortlist.js) (new) to every owner and the membership revision. Require review on refresh after sources change. Check [source revisions](../../../test/roadmap-composition.test.js) (existing).
+- [x] Exercise repeated children, shared people, equal codes, missing sources, blocked work, release holds and cycles through the [scheduler](../../../test/roadmap-shortlist.test.js) (new).
+- [x] Inspect, remove, reselect, change width and restore a private shortlist. Verify the [screen](../../../test/ui/roadmap-shortlist.test.jsx) (new) and [desktop and phone checks](../COMP-ROOM-ACCEPTANCE/work-views.md#combined-shortlists).
+- [ ] Verify the real parent and approved work with immutable per-attempt receipts in every owning workspace.

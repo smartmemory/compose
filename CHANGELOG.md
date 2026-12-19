@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Compare work from multiple roadmaps in one private shortlist. Inspect critical paths, resource conflicts and one shared fleet reading. Review changes to the source roadmaps before reusing a selection.
+
 - Apply the same occupied-lane check to the wave summary and cards. Keep unmatched job evidence visible even when Cadence identifies no accounts.
 
 - Show the first wave’s work holds and resource conflicts alongside timed Cadence job evidence in Roadmap. Separate inactive registrations and jobs still awaiting verification.

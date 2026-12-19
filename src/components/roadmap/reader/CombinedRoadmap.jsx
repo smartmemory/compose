@@ -3,25 +3,22 @@ import { Maximize2, X } from 'lucide-react';
 import { label, stamp } from './model.js';
 import { useRead } from './useReader.js';
 import { WorkspaceTree, workspaceMatches, Requirement } from './WorkspaceTree.jsx';
+import { useShortlist } from './useShortlist.js';
+import { Pick, Shortlist } from './Shortlist.jsx';
+import { summaryTitle, workKey } from './shortlist.js';
 import './combined.css';
-
-// Keep the original in the record and the search index. The compact list only needs the label.
-function summaryTitle(title) {
-  return String(title ?? '')
-    .replace(/\[([^\]\n]+)\]\([^()\n]+\)/g, '$1')
-    .replace(/\*\*([^*\n]+)\*\*|`([^`\n]+)`/g, '$1$2');
-}
 
 export function CombinedRoadmap(ctx) {
   const { workspace, data } = ctx;
   const result = useRead(workspace, '/composition?cut=' + encodeURIComponent(data.cut));
   if (result.error) return <p role="status">Combined roadmap unavailable. {result.error}</p>;
   if (!result.data?.workspaces.length) return null;
-  return <Combination {...ctx} family={result.data} />;
+  return <Combination key={workspace} {...ctx} family={result.data} />;
 }
 
 export function Combination({ family, route, go }) {
   const { root, workspaces, issues } = family;
+  const selection = useShortlist(family);
   const index = new Map(workspaces.map((w) => [w.id, w]));
   const current = index.get(route.branch || root);
   const modal = React.useRef(null);
@@ -64,6 +61,8 @@ export function Combination({ family, route, go }) {
         )}
       </div>
       <p>Totals include child roadmaps. Shared workspaces count once. Select a workspace to inspect its records.</p>
+      {family.revision && <Shortlist selection={selection} family={family} open={open}
+        selected={record && workKey(current.id, record.id)} />}
       <div className="rc-layout">
         <WorkspaceTree root={root} current={current} index={index} open={open} />
         <div className="rc-detail" ref={detail} tabIndex={-1} aria-label={current?.id}>
@@ -152,26 +151,28 @@ export function Combination({ family, route, go }) {
                       <p role="status">This reference has no matching record in {current.id}.</p>
                     ))}
                   {rows.slice(page * 8, page * 8 + 8).map(({ workspace, row: r, unclassified: unowned }) => (
-                    <button
-                      className="rc-item"
-                      key={workspace + '/' + r.id}
-                      data-rm={'child-' + workspace + '/' + r.id}
-                      aria-pressed={record === r}
-                      title={r.id + ' · ' + summaryTitle(r.title)}
-                      onClick={() => open(workspace, r.id)}
-                    >
-                      <span>
-                        {combinedSearch && <b>{workspace} / </b>}
-                        {r.id} · {summaryTitle(r.title)}
-                      </span>
-                      <span>
-                        {unowned
-                          ? 'Check ownership'
-                          : r.uncertain
-                            ? label(r.status) + ' · Check source'
-                            : label(r.status)}
-                      </span>
-                    </button>
+                    <div className="rc-choice" key={workKey(workspace, r.id)}>
+                      <button
+                        className="rc-item"
+                        data-rm={'child-' + workspace + '/' + r.id}
+                        aria-pressed={record === r}
+                        title={r.id + ' · ' + summaryTitle(r.title)}
+                        onClick={() => open(workspace, r.id)}
+                      >
+                        <span>
+                          {combinedSearch && <b>{workspace} / </b>}
+                          {r.id} · {summaryTitle(r.title)}
+                        </span>
+                        <span>
+                          {unowned
+                            ? 'Check ownership'
+                            : r.uncertain
+                              ? label(r.status) + ' · Check source'
+                              : label(r.status)}
+                        </span>
+                      </button>
+                      {family.revision && !unowned && <Pick selection={selection} workspace={workspace} row={r} />}
+                    </div>
                   ))}
                   {rows.length > 8 && (
                     <div className="rr-line">

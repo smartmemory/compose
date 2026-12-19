@@ -474,3 +474,26 @@ test('distinguish a registered design-only checkout from an unbound child', t =>
   writeFileSync(join(common,'.compose/compose.json'),JSON.stringify({workspaceId:'common',paths:{features:'docs/features'}}));
   assert.match(read().workspaces.find(w=>w.id==='common').unavailableReason,/Design documents/);
 });
+
+test('the combined planning revision covers every owner, validated factors and membership without observation times', t => {
+  const { read, put, file, suite, left, define } = fixture(t);
+  const inputs = { version: 1, people: ['A'], remainingMinutes: 20 };
+  const record = { code: 'SHARED-1', status: 'PLANNED', description: 'Draft', planningFactors: inputs };
+  put(file, record);
+  const before = read();
+  assert.match(before.revision, /^[0-9a-f]{64}$/);
+  assert.equal(read().revision, before.revision);
+  const shared = family => family.workspaces.find(w => w.id === 'common').rows[0];
+  assert.deepEqual(shared(before).planningFactors, inputs);
+  put(file, { ...record, planningFactors: { ...inputs, remainingMinutes: 30 } });
+  const changed = read();
+  assert.notEqual(changed.revision, before.revision);
+  assert.equal(changed.workspaces[0].revision, before.workspaces[0].revision);
+  define(left, [{ id: 'common', links: ['SHARED-1'] }], ['LEFT-1']);
+  assert.notEqual(read().revision, changed.revision);
+  put(file, { ...record, planningFactors: { ...inputs, remainingMinutes: -1 } });
+  const invalid = shared(read());
+  assert.equal(invalid.uncertain, true);
+  assert.equal(invalid.planningFactors, undefined);
+  assert.ok(readFileSync(join(suite, 'ROADMAP.md'), 'utf8').includes('PARENT-1'));
+});

@@ -1,0 +1,73 @@
+import React from 'react';
+import { it, expect, afterEach } from 'vitest';
+import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
+import { Combination } from '../../src/components/roadmap/reader/CombinedRoadmap.jsx';
+
+const root = 'test-portfolio';
+const storage = 'compose.portfolio.shortlist.v1.' + root;
+afterEach(() => { cleanup(); sessionStorage.removeItem(storage); });
+const record = (id, title, depends_on = []) => ({ id, title, depends_on, status: 'PLANNED' });
+const rollup = { total: 1, done: 0, blocked: 0, uncertain: 0, unavailable: 0 };
+const workspace = (id, rows, children = [], links = []) => ({ id, rows, children, links, rollup });
+const family = {
+  root, issues: [], revision: 'a'.repeat(64),
+  workspaces: [
+    workspace(root, [record('GO', 'Release', ['ABC'])], ['left','right'], [{ workspace:'left', code:'ABC', status:'PLANNED' }]),
+    workspace('left', [record('ABC','Private source title')]), workspace('right', [record('ABC','Independent')]),
+  ],
+};
+function View({ data = family }) {
+  const [route, set] = React.useState({});
+  return <Combination family={data} route={route} go={changes => set({ ...route, ...changes })} />;
+}
+const click = name => fireEvent.click(screen.getByRole('button', { name }));
+const search = value => fireEvent.change(screen.getByRole('searchbox'), { target: { value } });
+const panel = () => within(screen.getByRole('region', { name:'Shortlist preview' }));
+
+it('keeps the workspace selection local, changes parallel width, follows the right owner and restores after remount', () => {
+  const url = location.href;
+  const node = render(<View />);
+  click('Add to shortlist · test-portfolio / GO');
+  search('ABC');
+  click('Add to shortlist · right / ABC');
+  click('Review shortlist · 2');
+  expect(panel().getAllByRole('button', {name:/Critical path ·|Critical path$/})).toHaveLength(2);
+  click('Critical paths only');
+  expect(document.querySelectorAll('.lp-card')).toHaveLength(2);
+  click('Rows');
+  expect(panel().getByText('Depends on left / ABC')).toBeTruthy();
+  click('Waves');
+  fireEvent.change(screen.getByRole('combobox'),{ target:{ value:'1' } });
+  expect(panel().getByText('3 waves')).toBeTruthy();
+  fireEvent.click(document.querySelector('.rc-waves [data-rm="wave-left / ABC"]'));
+  expect(screen.getByRole('region', {name:'ABC'}).textContent).toContain('Private source title');
+  expect(sessionStorage.getItem(storage)).not.toContain('Private source title');
+  expect(location.href).toBe(url);
+  node.unmount();
+  render(<View />);
+  click('Review shortlist · 2');
+  expect(panel().getByText('3 waves')).toBeTruthy();
+  click('Remove right / ABC');
+  expect(panel().getByText('2 waves')).toBeTruthy();
+  click('Remove test-portfolio / GO');
+  expect(sessionStorage.getItem(storage)).toBeNull();
+});
+
+it('requires review on source change, excludes missing owners and never makes an unclassified row selectable', () => {
+  const node = render(<View />);
+  click('Add to shortlist · test-portfolio / GO');
+  search('ABC');
+  click('Add to shortlist · right / ABC');
+  click('Review shortlist · 2');
+  const [parent,left] = family.workspaces;
+  node.rerender(<View data={{...family, revision:'b'.repeat(64), workspaces:[{...parent,unclassified:[record('XYZ','Unowned')]},left]}} />);
+  expect(screen.getByRole('button',{ name:'Use current readings' }).disabled).toBe(true);
+  expect(panel().getByText('Owner or record unavailable')).toBeTruthy();
+  expect(document.querySelector('.lp-card')).toBeNull();
+  search('XYZ');
+  expect(screen.queryByRole('button',{ name:/Add to shortlist.*XYZ/ })).toBeNull();
+  click('Remove right / ABC');
+  click('Use current readings');
+  expect(panel().getByText('1 additional prerequisite')).toBeTruthy();
+  expect(screen.queryByRole('button',{name:/Launch|Approve|Edit/})).toBeNull();
+});

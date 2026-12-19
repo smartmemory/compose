@@ -79,4 +79,5 @@ The [PF contract](../COMP-ROOM-ACCEPTANCE/wave-audit.md#backend-inventory) uses 
 ## Shared capacity
 
 - [x] Compare the first proposed wave with one fleet reading in [Readiness](../../../src/components/roadmap/reader/WaveSeats.jsx) (new). Verify holds, missing evidence, reservations and empty selection in [seat checks](../../../test/ui/roadmap-wave-seats.test.jsx) (new).
-- [ ] Prove a [combined roadmap](../COMP-ROADMAP-COMPOSE/design.md) shortlist with a shared descendant, two equal codes and one common fleet. Verify owning-workspace dependencies and actual slot assignments at the point of launch.
+- [x] Prove a [combined roadmap](../COMP-ROADMAP-COMPOSE/design.md) shortlist with a shared descendant, two equal codes and one common fleet. See [reader checks](../COMP-ROOM-ACCEPTANCE/work-views.md#combined-shortlists).
+- [ ] Verify owning-workspace dependencies and actual slot assignments at the point of launch. The private preview carries no permission.
