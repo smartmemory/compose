@@ -73,6 +73,9 @@ function fixture(t) {
   const clone = () => {
     const path = join(dir, 'restored/sample');
     git(root, 'clone', '-q', '--no-local', root, path);
+    // Clones do not inherit the source repository's local test identity.
+    git(path, 'config', 'user.name', 'Compose Test');
+    git(path, 'config', 'user.email', 'compose@example.invalid');
     bind(path);
     return path;
   };
@@ -100,8 +103,6 @@ test('one Git commit holds just the record and receipt, retry and undo survive a
   assert.equal(git(restored, 'rev-list', '--count', 'HEAD'), '2');
   const { values, ...rest } = command;
   const undo = { ...rest, operation: 'undo', request: 'test-undo', undo: command.request };
-  git(restored, 'config', 'user.name', 'Compose Test');
-  git(restored, 'config', 'user.email', 'compose@example.invalid');
   roadmapService(restored, 'apply', { ...undo, digest: roadmapService(restored, 'preview', undo).digest });
   assert.notEqual(capture(restored).data.features[0].commitment, 'active');
   assert.equal(journal(restored).events.length, 2);
@@ -285,6 +286,16 @@ test('bulk edits and undo each checkpoint one receipt and all changed files, inc
   assert.throws(() => capture(root), /Pending roadmap/);
   assert.equal(git(root, 'diff', 'HEAD'), interruptedState);
   assert.equal(durability(root, 'status').pending, true);
+  const membership = join(root, '.compose/roadmap.json');
+  const pendingBytes = readFileSync(join(dir, 'pending.json'));
+  writeFileSync(membership, JSON.stringify({
+    workspaces: [{id:'child', links:['sample:FIX-1']}],
+    integrationItems:['sample:FIX-2'],
+  }));
+  assert.throws(() => durability(root, 'recover'), /owned by child/);
+  assert.deepEqual(readFileSync(join(dir, 'pending.json')), pendingBytes);
+  assert.equal(git(root, 'diff', 'HEAD'), interruptedState);
+  rmSync(membership);
   durability(root, 'recover');
   assert.equal(capture(root).data.revision, draft.revision);
   assert.equal(git(root, 'status', '--porcelain'), '');

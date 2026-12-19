@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Pause recovery when a pending edit crosses an ownership change. Include archived prerequisites and long feature IDs in the same membership checks.
+
 - Keep combined roadmap edits in the owning workspace. Review a mixed selection together, see where to edit child records, and request a fresh preview after membership changes. This also covers bulk undo and the roadmap launch preview.
 
 - Restore QA route checks for historical change receipts without a status. Keep those receipts out of the active roadmap.

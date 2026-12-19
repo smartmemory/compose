@@ -578,3 +578,59 @@ test('pending writes from before a transfer can only resume under the original a
   assert.deepEqual(apply(first,digest),receipt);
   assert.equal(existsSync(pending), false);
 });
+
+test('an interrupted batch retains both images until the exact membership is restored', t => {
+  const { root, file, apply, preview } = fixture(t);
+  apply(first);
+  apply({...first, request:'two',code:'ABC-2'});
+  const manifest = join(root,'.compose/roadmap.json');
+  const set = (items,links=[]) => writeFileSync(manifest,JSON.stringify({
+    workspaces:[{id:'child',links}],integrationItems:items
+  }));
+  const a='app:ABC-1', b='app:ABC-2';
+  set([a,b]);
+  const cmd={workspace:'example',project:'app',operation:'bulk-edit',codes:['ABC-1','ABC-2'],
+    values:{priority:'P1'},reason:'Triage',request:'batch',revision:capture(root).data.revision};
+  const {digest}=preview(cmd);
+  const second = join(root,'docs/features/ABC-2/feature.json');
+  const prior = readFileSync(second);
+  apply(cmd,digest);
+  const changed = readFileSync(file);
+  const dir=join(root,'.compose/roadmap-changes');
+  const pending=join(dir,'pending.json');
+  renameSync(join(dir,'0000000003.json'),pending);
+  writeFileSync(second,prior);
+  const intent=readFileSync(pending);
+  for(const setup of [()=>set([b],[a]),()=>set([a,b,'app:ABC-3']),()=>rmSync(manifest)]){
+    setup();
+    assert.throws(()=>apply(cmd,digest), /membership|owned by child/);
+    assert.throws(()=>capture(root,{readOnly:false}), /membership|owned by child/);
+    assert.deepEqual(readFileSync(file),changed);
+    assert.deepEqual(readFileSync(second),prior);
+    assert.deepEqual(readFileSync(pending),intent);
+  }
+  set([a,b]);
+  capture(root,{readOnly:false});
+  assert.equal(existsSync(pending),false);
+  assert.notDeepEqual(readFileSync(file),changed);
+  apply(cmd,digest);
+  assert.deepEqual(readFileSync(file),changed);
+});
+
+test('archived child prerequisites and full length codes use the same ownership rules as current rows',async t=>{
+  const {root}=fixture(t);
+  const {withOwnership, ownership}=await import('../lib/roadmap-reader/membership.js');
+  const manifest=join(root,'.compose/roadmap.json');
+  const declare=(id,code)=>writeFileSync(manifest,JSON.stringify({
+    workspaces:[{id,links:['app:ARCH-1']}],integrationItems:[code]
+  }));
+  const id='app:'+'A'.repeat(160);
+  declare('child',id);
+  const rows=withOwnership(root,{features:[{id}],references:[{id:'app:ARCH-1',archived:true}]});
+  assert.equal(rows.features[0].ownershipHold,undefined);
+  assert.match(rows.references[0].ownershipHold,/owned by child/);
+  declare('child',id+'X');
+  assert.throws(()=>ownership(root), /Invalid/);
+  declare('x'.repeat(129),id);
+  assert.throws(()=>ownership(root), /Invalid/);
+});
