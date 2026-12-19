@@ -47,6 +47,9 @@ const WRITE_PATTERNS = [
  * cover several hits in the same file (e.g. iteration-loop status writes).
  */
 const ALLOWLIST = [
+  { file: 'lib/roadmap-reader/initiative.js',
+    match: /^code, title: entry\.title, source: entry\.record\?\.source, kind: entry\.kind, status: entry\.status,$/,
+    why: 'COMP-ROADMAP-COMPOSE projects a retained initiative reading into the Portfolio response. No status is persisted.' },
   // ── THE GATE (the authorized COMPLETE writer, design Decision 8) ───────────
   { file: 'lib/completion-gate.js', match: /status: 'COMPLETE'/, why: '§2.3a step 2 — the ONE authorized COMPLETE status write, after the guard applied' },
   { file: 'lib/completion-gate.js', match: /provider\.persistFeatureRaw\(featureCode, updated\)/, why: '§2.3a step 2 — the raw write the gate performs' },
