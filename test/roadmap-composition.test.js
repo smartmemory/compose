@@ -324,3 +324,51 @@ test('malformed folder-only records are reported by both library readers and CLI
   assert.ok(cli.diagnostics.some((d) => d.code === code && d.reason === 'unreadable-record'));
   assert.ok(!JSON.stringify(cli).includes('private invalid text'));
 });
+
+test('the shared generator removes a stale phase copy and preserves the other rows and prose', async (t) => {
+  const { common, put, file } = fixture(t);
+  const { generateRoadmap, generateRoadmapFromBase } = await import('../lib/roadmap-gen.js');
+  const source =
+    '## Old phase\n\nCurated intro\n\n| ID | Item | Status |\n|---|---|---|\n| SHARED-1 | Historical | DONE |\n| LEGACY-1 | Hold | BLOCKED |\n\nClosing words\n';
+  put(file, { code: 'SHARED-1', description: 'Revised', status: 'PLANNED' });
+  put(join(common, 'ROADMAP.md'), source);
+  const opts = { suppressDrift: true };
+  const features = listFeatures(common);
+  for (const text of [generateRoadmap(common, opts), generateRoadmapFromBase(source, features, opts)]) {
+    assert.deepEqual(
+      parseRoadmap(text).map((r) => [r.code, r.status]),
+      [
+        ['LEGACY-1', 'BLOCKED'],
+        ['SHARED-1', 'PLANNED'],
+      ],
+    );
+    assert.match(text, /Curated intro/);
+    assert.match(text, /Closing words/);
+    assert.equal(generateRoadmapFromBase(text, features, opts) === text, true);
+  }
+  assert.equal(readFileSync(join(common, 'ROADMAP.md'), 'utf8'), source);
+});
+
+test('mirror and registry diagnostics agree about malformed and misfiled records', async (t) => {
+  const { common, put } = fixture(t);
+  const { readFeatureRecords } = await import('../lib/roadmap-sm-mirror.js');
+  const dir = join(common, 'docs/features');
+  mkdirSync(join(dir, 'BAD-1'));
+  for (const value of ['', { code: 'GHOST-1', status: 'DONE' }, { code: 'BAD-1', status: '' }]) {
+    put(join(dir, 'BAD-1', 'feature.json'), value);
+    const errors = [],
+      warn = (e) => errors.push(e);
+    assert.deepEqual(
+      readFeatureRecords(dir, warn).map((r) => r.code),
+      ['SHARED-1'],
+    );
+    assert.deepEqual(
+      listFeatures(common, undefined, warn).map((r) => r.code),
+      ['SHARED-1'],
+    );
+    assert.equal(readFeature(common, 'BAD-1', undefined, warn), null);
+    assert.equal(errors.length, 3);
+    assert.ok(errors.every((e) => e.code === 'BAD-1' && e.reason === 'unreadable-record'));
+    assert.ok(!getRoadmap(common, { limit: 50 }).rows.some((r) => r.code === 'GHOST-1'));
+  }
+});
