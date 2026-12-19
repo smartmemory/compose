@@ -3856,15 +3856,14 @@ if (cmd === 'build') {
 
   const { root: qsCwd } = resolveCwdWithWorkspace(args)
 
-  import('../lib/feature-json.js').then(async ({ readFeature }) => {
+  import('../lib/feature-json.js').then(async ({ readFeatureChanges }) => {
     const { mapFilesToRoutes } = await import('../lib/qa-scoping.js')
-    const feature = readFeature(qsCwd, qsCode)
-    if (!feature) {
+    const filesChanged = readFeatureChanges(qsCwd, qsCode)
+    if (!filesChanged) {
       console.error(`Feature not found: ${qsCode}`)
       process.exit(1)
     }
 
-    const filesChanged = feature.filesChanged ?? []
     if (filesChanged.length === 0) {
       console.log(`No filesChanged recorded for ${qsCode}.`)
       console.log('Run a build first so the pipeline tracks touched files.')

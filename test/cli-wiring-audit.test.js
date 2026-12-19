@@ -151,3 +151,18 @@ for (const [preset, pipeline] of [['fix', 'bug-fix'], ['plan', 'plan']]) {
     assert.match(stderr, /--dry-run.*batch/, stdout + stderr)
   })
 }
+
+test('historical QA evidence supplies paths without adding a statusless roadmap feature', async t => {
+  const { readFeatureChanges, readFeature } = await import('../lib/feature-json.js')
+  const cwd = fixture(t)
+  const file = 'docs/features/N4-QA-1/feature.json'
+  const paths = ['pages/account/profile.tsx']
+  const read = () => readFeatureChanges(cwd, 'N4-QA-1', 'docs/features', () => {})
+  write(cwd, file, { code: 'N4-QA-1', filesChanged: paths })
+  assert.deepEqual(read(), paths)
+  assert.equal(readFeature(cwd, 'N4-QA-1', 'docs/features', () => {}), null)
+  write(cwd, file, { code: 'OTHER-1', filesChanged: paths })
+  assert.equal(read(), null)
+  write(cwd, file, { code: 'N4-QA-1', filesChanged: [7] })
+  assert.equal(read(), null)
+})

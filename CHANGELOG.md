@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Restore QA route checks for historical change receipts without a status. Keep those receipts out of the active roadmap.
+
 - Show missing task evidence as unavailable on restored checkouts. Leave the oldest task unknown without dates and reserve `records_file` for offline files.
 
 - Read the selected workspace from the roadmap map command and MCP. Inspect an offline file by naming it explicitly. Display unknown dates honestly in the block summary.
