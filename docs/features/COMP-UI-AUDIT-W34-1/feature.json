@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-W34-1",
+  "description": "Orphan route: `GET /api/pipeline/templates/:id/spec` has no caller, so a template cannot be previewed.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 16,
+  "updated": "2026-12-19"
+}

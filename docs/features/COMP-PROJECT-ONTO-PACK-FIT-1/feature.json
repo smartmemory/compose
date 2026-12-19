@@ -1,0 +1,8 @@
+{
+  "code": "COMP-PROJECT-ONTO-PACK-FIT-1",
+  "description": "Take the pack-side questions to core's ONTO-PROJECT-PACK-1 and apply the answers on the forge side: Feature `phase` is documented as lifecycle phase but feature.json `phase` holds the ROADMAP section heading, 67 distinct values (G1); **decided 2026-11-02 by the pack owner (sm20-main, via s2-coord): option (a)**, pack `phase` is the lifecycle phase read from Compose's vision store (values owned by `lib/lifecycle-modes.js`), the section heading stays Compose-only, and the pack's Feature `_source_of_truth` note is corrected core-side; this row's exporter reads `phase` from the vision store, never from feature.json; feature.json `group` is an epic code that collides by name with pack Group (G11); no Feature to Commit relation for `completions[].commit_sha` (G14); no slot for the 313 extractor `kind` on `dependsOn` (G15); Idea `attention` has no producer, is it `priority`? (G7); Seat key `seat<N>` does not fit the `codex` and `max` accounts (G10). Gaps in `docs/features/FORGE-ONTOLOGY-READY-1/mapping.md`.",
+  "status": "PLANNED",
+  "phase": "COMP-PROJECT: Project model v2 (groups and dependency graph)",
+  "position": 322,
+  "updated": "2026-12-19"
+}

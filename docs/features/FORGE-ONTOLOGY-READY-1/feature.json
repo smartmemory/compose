@@ -1,0 +1,8 @@
+{
+  "code": "FORGE-ONTOLOGY-READY-1",
+  "description": "Owner 2026-11-02 15:0x (\"at the same time we need to make forge apps ready for it yes?\"): forge apps line up with the project ontology pack while core builds it (ONTO-PROJECT-PACK-1 phases A/B), in parallel, not after. Draft source of truth: `SmartMemory/contracts/project-ontology-bundle.v1.json` + `.md` (identity `<project>:<type>:<key>`). (1) A mapping table per forge app (Compose, Stratum, Cadence, wiki) from its stored shapes to pack types and relations, every gap with file:line; (2) a validation pass of the 425 Compose features, the three manifests and the wiki's records against the pack's property schemas, pass/fail per type; (3) one `ontology/` consumer seam per app importing the pack's generated `.d.ts` and JSON Schemas by path (stubbed against the draft JSON until phase B lands), so no app hand-declares pack types; (4) the fix list becomes follow-up rows under 312-314, not this unit.",
+  "status": "PARTIAL",
+  "phase": "COMP-PROJECT: Project model v2 (groups and dependency graph)",
+  "position": 318,
+  "updated": "2026-12-19"
+}

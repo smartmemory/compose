@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-UX-F13-1",
+  "description": "UX: mobile Status says \"Fleet status is not available on this host.\" with no next step.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 36,
+  "updated": "2026-12-19"
+}

@@ -1,0 +1,8 @@
+{
+  "code": "COMP-PROJECT-ONTO-EXPORT-1",
+  "description": "One deterministic exporter in `lib/ontology/` (FORGE-ONTOLOGY-READY-1 seam) that turns the project manifest, feature.json, fluid ideas and the gate log into pack-typed nodes and edges with pack ids `<project>:<Type>:<key>`, the JSON the 313 graph and a core ingest read. Carries the renames the stored shapes need without changing them: `opsLane` to `ops_lane` (gap G3), fluid `handle` as Idea id, not the provider UUID (G5), gate `decision` to `verdict` and the round out of `gate_id` (G6), `links[]` plus the legacy top-level `depends_on`/`supersedes`/`surfaced_by` as `featureLink` (G13), pack ids instead of `project-graph.js` `<module>:<id>` (G4). Gaps in `docs/features/FORGE-ONTOLOGY-READY-1/mapping.md`. Depends on 312. Two inputs from FORGE-ONTOLOGY-READY-1-REVIEW: Feature `phase` comes from the vision store (`lib/lifecycle-modes.js`), never feature.json `phase` (that is the ROADMAP section heading; G1, decided on row 322); and key each Unit by its queue key, never a stored `id` field (two `main-units.json` rows carry `\"id\": null`, review L2).",
+  "status": "PLANNED",
+  "phase": "COMP-PROJECT: Project model v2 (groups and dependency graph)",
+  "position": 320,
+  "updated": "2026-12-19"
+}

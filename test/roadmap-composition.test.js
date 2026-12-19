@@ -1,0 +1,256 @@
+import './helpers/git-env-scrub.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync, readFileSync, realpathSync, symlinkSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import express from 'express';
+import { attachReader } from '../server/roadmap-reader.js';
+import { capture, documentAt } from '../lib/roadmap-reader/snapshot.js';
+import { bindRoadmaps, composedRoadmaps } from '../lib/roadmap-reader/composition.js';
+import { parseRoadmap } from '../lib/roadmap-parser.js';
+
+function fixture(t) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'test_compose_family_')));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const put = (path, value) => writeFileSync(path, typeof value === 'string' ? value : JSON.stringify(value));
+  function project(id, rows, typed = false) {
+    const dir = join(root, id);
+    mkdirSync(join(dir, '.compose'), { recursive: true });
+    mkdirSync(join(dir, 'docs/features'), { recursive: true });
+    put(join(dir, '.compose/compose.json'), {
+      workspaceId: id,
+      paths: { roadmap: 'ROADMAP.md' },
+      roadmap: { narrative: !typed },
+    });
+    put(
+      join(dir, 'ROADMAP.md'),
+      '## Phase 1: Test\n\n| ID | Item | Status |\n|---|---|---|\n' +
+        rows.map(([id, status]) => '| ' + id + ' | Task ' + id + ' | ' + status + ' |').join('\n') +
+        '\n',
+    );
+    for (const [code, status] of rows) {
+      if (typed) continue;
+      const folder = join(dir, 'docs/features', code);
+      mkdirSync(folder);
+      put(join(folder, 'feature.json'), { code, status, description: 'Task ' + code });
+    }
+    return dir;
+  }
+  const suite = project('suite', [
+    ['PARENT-1', 'PLANNED'],
+    ['SHARED-1', 'PLANNED'],
+    ['UNKNOWN-2', 'PARKED'],
+  ]);
+  const left = project('left', [['LEFT-1', 'PLANNED']]);
+  const right = project('right', [['SHARED-1', 'DONE']]);
+  const common = project('common', [['SHARED-1', 'PLANNED']], true);
+  const records = join(common, 'docs/features/SHARED-1');
+  mkdirSync(records);
+  const file = join(records, 'feature.json');
+  put(file, { code: 'SHARED-1', status: 'BLOCKED', description: 'Canonical title' });
+  const define = (path, workspaces, integrationItems) =>
+    put(join(path, '.compose/roadmap.json'), { workspaces, integrationItems });
+  define(
+    suite,
+    [{ id: 'left' }, { id: 'right' }, { id: 'common', links: ['SHARED-1'] }, { id: 'closed' }],
+    ['PARENT-1'],
+  );
+  define(left, [{ id: 'common' }], ['LEFT-1']);
+  const resolve = (id) => ({ left, right, common })[id] ? { root: { left, right, common }[id] } : null;
+  return {
+    suite,
+    left,
+    right,
+    common,
+    resolve,
+    file,
+    put,
+    define,
+    read: () => composedRoadmaps(bindRoadmaps(suite, resolve)),
+  };
+}
+
+test('independent repositories keep their statuses and identically named work. A shared child is counted once', (t) => {
+  const { suite, common, file, put, read } = fixture(t);
+  const parent = capture(suite);
+  const entry = documentAt(parent, 'PARENT-1', 'entry');
+  assert.match(entry.text, /PARENT-1/);
+  assert.doesNotMatch(entry.text, /SHARED-1/);
+  assert.equal(capture(common).data.features[0].status, 'BLOCKED');
+  const before = readFileSync(file);
+  const { workspaces, issues } = read();
+  assert.deepEqual(workspaces[0].rollup, { total: 4, done: 1, blocked: 1, uncertain: 0, unavailable: 1 });
+  assert.equal(workspaces[0].links[0].drift, true);
+  assert.equal(workspaces[0].links[0].status, 'BLOCKED');
+  assert.ok(issues.some((i) => i.code === 'UNKNOWN-2'));
+  assert.ok(issues.some((i) => i.workspace === 'closed'));
+  assert.deepEqual(readFileSync(file), before);
+  put(file, { code: 'SHARED-1', status: 'COMPLETE', description: 'Closed' });
+  assert.equal(read().workspaces[0].rollup.done, 2);
+  assert.equal(capture(suite).data.features.find((x) => x.id === 'SHARED-1').status, 'PLANNED');
+});
+test('aliases, cycles, malformed membership and actor-supplied paths cannot register workspaces', (t) => {
+  const { suite, left, resolve, define, read } = fixture(t);
+  define(left, [{ id: 'left' }], ['LEFT-1']);
+  assert.ok(read().issues.some((i) => i.reason === 'Circular membership'));
+  for (const bad of [
+    [{ id: '../right' }],
+    [{ id: 'right', root: left }],
+    [{ id: 'right', status: 'COMPLETE' }],
+    [{ id: 'right' }, { id: 'right' }],
+  ]) {
+    define(suite, bad, []);
+    assert.throws(() => bindRoadmaps(suite, resolve), /Invalid/);
+  }
+  const config = join(suite, '.compose/roadmap.json');
+  rmSync(config);
+  symlinkSync(join(left, '.compose/roadmap.json'), config);
+  assert.throws(() => read(), /Invalid/);
+});
+test('a bound reader requires the parent snapshot and refuses unregistered children or paths', async (t) => {
+  const { suite, resolve } = fixture(t);
+  const app = express();
+  app.use((req, res, next) => {
+    req.workspace = { root: suite, id: 'suite' };
+    next();
+  });
+  attachReader(app, { resolveKnownWorkspace: resolve });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  t.after(() => server.close());
+  const get = (path = '', id = 'suite') =>
+    fetch('http://127.0.0.1:' + server.address().port + '/api/roadmap/reader' + path, {
+      headers: { 'X-Compose-Workspace-Id': id },
+    });
+  const { cut } = await (await get()).json();
+  const path = '/composition?cut=' + cut;
+  assert.equal((await get(path, 'left')).status, 409);
+  assert.equal((await get(path + '&root=other')).status, 400);
+  assert.equal((await get('/composition?cut=no')).status, 409);
+  const r = await get(path);
+  assert.equal(r.status, 200);
+  const data = await r.json();
+  assert.equal(data.workspaces[0].rollup.total, 4);
+  assert.equal(data.workspaces.find((w) => w.id === 'closed').unavailable, true);
+  assert.ok(!JSON.stringify(data).includes(suite));
+});
+test('table fallback preserves the line number of the actual entry and leaves parser defaults alone', () => {
+  const text = '| ID | Item | Status |\n|---|---|---|\n| ONE-1 | just a title | DONE |';
+  assert.equal(parseRoadmap(text)[0].line, undefined);
+  assert.equal(parseRoadmap(text, { sourceLines: true })[0].line, 3);
+});
+
+test('the Compose registry covers all locally owned named rows and round trips its source', async () => {
+  const { generateRoadmap } = await import('../lib/roadmap-gen.js');
+  const { loadExternalPrefixes } = await import('../lib/project-paths.js');
+  const root = realpathSync(join(import.meta.dirname, '..'));
+  const prefixes = loadExternalPrefixes(root);
+  const text = readFileSync(join(root, 'ROADMAP.md'), 'utf8');
+  for (const row of parseRoadmap(text)) {
+    if (row.code.startsWith('_anon_') || prefixes.some((prefix) => row.code.startsWith(prefix))) continue;
+    const record = JSON.parse(readFileSync(join(root, 'docs/features', row.code, 'feature.json'), 'utf8'));
+    assert.equal(record.code, row.code);
+    assert.equal(record.status, row.status, row.code);
+  }
+  assert.ok(
+    generateRoadmap(root, { suppressDrift: true }) === text,
+    'Generated roadmap differs from the checked-in table',
+  );
+});
+test('a parent can hold only membership without copying any child files', (t) => {
+  const { suite, put, define, read } = fixture(t);
+  rmSync(join(suite, 'docs'), { recursive: true });
+  rmSync(join(suite, 'ROADMAP.md'));
+  put(join(suite, '.compose/compose.json'), { workspaceId: 'suite' });
+  define(suite, [{ id: 'right' }], []);
+  assert.deepEqual(capture(suite).data.features, []);
+  const parent = read().workspaces[0];
+  assert.equal(parent.unavailable, undefined);
+  assert.equal(parent.rollup.total, 1);
+  assert.equal(parent.rollup.done, 1);
+});
+
+import { getRoadmap } from '../lib/get-roadmap.js';
+import { listFeatures, readFeature } from '../lib/feature-json.js';
+
+test('registered roots bound configured features and subsequent document reads', (t) => {
+  const { suite, common, right, read, put } = fixture(t);
+  const snap = capture(common);
+  const dir = join(right, 'docs/features');
+  const via = join(common, 'shortcut');
+  symlinkSync(join(right, 'docs'), via);
+  for (const path of [dir, join(via, 'features')]) {
+    put(join(common, '.compose/compose.json'), { workspaceId: 'common', paths: { features: path } });
+    for (const probe of [
+      () => capture(common),
+      () => getRoadmap(common),
+      () => listFeatures(common, path),
+      () => readFeature(common, 'SHARED-1', path),
+    ])
+      assert.throws(probe, /outside workspace/);
+    const failed = read().workspaces.find((w) => w.id === 'common');
+    assert.equal(failed.unavailable, true);
+    assert.deepEqual(failed.rows, []);
+  }
+  rmSync(join(common, 'docs'), { recursive: true });
+  symlinkSync(join(right, 'docs'), join(common, 'docs'));
+  assert.throws(() => documentAt(snap, 'SHARED-1', 'feature.json'), /outside workspace/);
+});
+
+test('typed records retain their own status, table-only rows remain visible with uncertain totals', (t) => {
+  const { common, read } = fixture(t);
+  const path = join(common, 'ROADMAP.md');
+  writeFileSync(path, readFileSync(path, 'utf8') + '| GHOST-1 | Historical | DONE |\n');
+  const data = capture(common);
+  assert.match(documentAt(data, 'GHOST-1', 'entry').text, /Historical/);
+  const w = read().workspaces.find((w) => w.id === 'common');
+  assert.deepEqual(w.rollup, { total: 2, blocked: 1, done: 0, uncertain: 1, unavailable: 0 });
+  assert.match(w.rows.find((r) => r.id === 'SHARED-1').note, /PLANNED.+BLOCKED/);
+  const unknown = w.rows.find((r) => r.id === 'GHOST-1');
+  assert.equal(unknown.uncertain, true);
+  assert.match(unknown.note, /no readable/);
+  assert.equal(unknown.source, 'Roadmap table');
+  const cli = getRoadmap(common, { status: 'DONE' });
+  assert.ok(cli.diagnostics.some((r) => r.code === 'GHOST-1' && r.reason === 'table-only'));
+  assert.ok(cli.rows.some((r) => r.code === 'GHOST-1'));
+});
+
+test('narrative status without matching evidence cannot count as a confirmed completion', (t) => {
+  const { right, read } = fixture(t);
+  rmSync(join(right, 'docs/features/SHARED-1/feature.json'));
+  const w = read().workspaces.find((w) => w.id === 'right');
+  assert.equal(w.rollup.uncertain, 1);
+  assert.equal(w.rollup.done, 0);
+  assert.equal(w.rows[0].status, 'DONE');
+});
+
+test('unresolved parents stay visible alongside intact features and recorded prerequisites', (t) => {
+  const { common, put, read } = fixture(t);
+  for (const [code, extra] of [
+    ['SHARED-1', { links: [{ kind: 'depends_on', to_code: 'LOST-1' }] }],
+    ['LOST-1', { parent: 'ABSENT-1' }],
+    ['TASK-1', { level: 'task' }],
+  ]) {
+    const dir = join(common, 'docs/features', code);
+    mkdirSync(dir, { recursive: true });
+    put(join(dir, 'feature.json'), {
+      level: 'feature',
+      description: code,
+      code,
+      links: [],
+      status: 'PLANNED',
+      ...extra,
+    });
+  }
+  const rows = capture(common).data.features;
+  assert.equal(rows.length, 3);
+  assert.deepEqual(rows.find((r) => r.id === 'SHARED-1').depends_on, ['LOST-1']);
+  assert.equal(rows.find((r) => r.id === 'LOST-1').declaredParent, 'ABSENT-1');
+  const child = read().workspaces.find((w) => w.id === 'common');
+  assert.equal(child.rows.filter((r) => r.uncertain && r.group === '@unresolved-parent').length, 2);
+  assert.equal(child.rollup.uncertain, 3);
+  const dependent = child.rows.find((r) => r.id === 'SHARED-1');
+  assert.deepEqual(dependent.depends_on, []);
+  assert.match(dependent.note, /Check prerequisite LOST-1/);
+});

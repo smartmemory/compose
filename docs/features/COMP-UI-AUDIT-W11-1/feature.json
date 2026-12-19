@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-W11-1",
+  "description": "Bug: Colleague panel Repair posts `/api/ideabox/render` with `.catch(() => {})` and never shows the result.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 4,
+  "updated": "2026-12-19"
+}

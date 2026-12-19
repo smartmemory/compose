@@ -1,0 +1,8 @@
+{
+  "code": "WIKI-TO-FORGE-1",
+  "description": "Move `SmartMemory/smart-memory-wiki` to `forge/wiki` with a plain `mv` (never a re-clone: 56 local branches, worktrees, untracked `.claude/`), rename the GitHub repo to `smartmemory/wiki` as smartmem-dev, repair worktrees, rebuild the venv and UI deps, reinstall the Mac wiki in the same unit (downtime minutes), and sweep the 32 reference sites in 9 repos (inventory section 6, 24 steps). One shared \"where does repo X live\" helper in the ops scripts (SmartMemory first, then forge) fixes inventory #30-#33 for compose and stratum too. hel1 untouched, no data migration, Docker image and `~/.config/smartmemory-wiki` names unchanged, historical ledger and unit records untouched.",
+  "status": "PLANNED",
+  "phase": "FORGE-WIKI: the wiki moves to forge and becomes project-independent",
+  "position": 315,
+  "updated": "2026-12-19"
+}

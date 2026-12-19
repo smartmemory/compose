@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-W31-1",
+  "description": "Orphan route: `GET /api/agents` has no caller (the UI uses `/api/agents/tree`).",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 13,
+  "updated": "2026-12-19"
+}

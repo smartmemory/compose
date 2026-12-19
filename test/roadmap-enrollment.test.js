@@ -1,3 +1,5 @@
+import { deriveId } from '../lib/discover-workspaces.js';
+import { composedRoadmaps } from '../lib/roadmap-reader/composition.js';
 import { getRoadmap } from '../lib/get-roadmap.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -251,13 +253,19 @@ test('standing CLI writes only canonical records and reads settle interrupted wr
   const changes = join(root, '.compose/roadmap-changes'),
     pending = join(changes, 'pending.json');
   renameSync(join(changes, '0000000001.json'), pending);
-  assert.equal(capture(root).history.events[0].sequence, 1);
+  const original = readFileSync(pending);
+  assert.throws(() => capture(root), /Pending roadmap/);
+  assert.throws(() => getRoadmap(root), /Pending roadmap/);
+  assert.equal(composedRoadmaps([{ id: deriveId({ root }).id, root, member: null }]).workspaces[0].unavailable, true);
+  assert.deepEqual(readFileSync(pending), original);
+  assert.equal(capture(root, { readOnly: false }).history.events[0].sequence, 1);
   assert.equal(existsSync(pending), false);
   const before = readFileSync(file);
   assert.equal(cli('set-status', 'APP-3', 'PARKED', '--note', 'Defer').receipt.sequence, 2);
   renameSync(join(changes, '0000000002.json'), pending);
   writeFileSync(file, Buffer.concat([before, Buffer.from('\n')]));
-  assert.throws(() => capture(root), /conflict/);
+  assert.throws(() => capture(root), /Pending roadmap/);
+  assert.throws(() => capture(root, { readOnly: false }), /conflict/);
   assert.ok(existsSync(pending));
   writeFileSync(file, before);
   assert.equal(cli('set-status', 'APP-3', 'PARKED', '--note', 'New session').receipt.sequence, 2);

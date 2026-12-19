@@ -1,0 +1,8 @@
+{
+  "code": "COMP-PROJECT-GROUPS-1",
+  "description": "Virtual groups in the project manifest: `project.groups` maps a group name to repo/module names; a repo in no group shows under \"ungrouped\"; no per-group store. Project home shows groups as collapsible rows; Roadmap, Fleet and Sessions filter by group. The `project` block gets a contract file (today it is documented only in a code comment). A `group` column in `SmartMemory/WORKSPACE.md` and `forge/ANATOMY.md`. Seed groups in the acceptance list (owner saw the SmartMemory table, not yet confirmed final).",
+  "status": "PLANNED",
+  "phase": "COMP-PROJECT: Project model v2 (groups and dependency graph)",
+  "position": 312,
+  "updated": "2026-12-19"
+}

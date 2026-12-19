@@ -1,0 +1,8 @@
+{
+  "code": "WIKI-PROJECT-2",
+  "description": "The full path to a real second wiki instance (after 316 a forge wiki is Mac-only and reuses SmartMemory's workspace label internally): workspace and host labels declared by config instead of baked into the 7 contract schemas and 26 plugin manifests (inventory A3, H15), a per-project deploy profile (hel1 or none, A4), graph area colours and privacy lists from the project config (A11 via COMP-PROJECT-GROUPS-1, A12), and the ops-ledger parser plus the SmartMemory features index behind the record-type pack (A9, A7). Depends on 316 (and 312 for area colours).",
+  "status": "PLANNED",
+  "phase": "FORGE-WIKI: the wiki moves to forge and becomes project-independent",
+  "position": 317,
+  "updated": "2026-12-19"
+}

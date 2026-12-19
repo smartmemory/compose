@@ -1,0 +1,8 @@
+{
+  "code": "WIKI-PROJECT-1",
+  "description": "First config-extraction unit (inventory section 8, end): the wiki reads a project's `.compose/compose.json` for name, label, repos and paths (A1), a `wiki` key in the same manifest holds the instance profile (A2), feature seeds come from Compose `feature.json` (A6), enricher input paths come from the manifest (A7), the Mac install takes an instance name, the UI title comes from the project label (A15). The rest of section 8 (A3, A4, A9-A12, H15, H23) is row 317. Depends on 315.",
+  "status": "PLANNED",
+  "phase": "FORGE-WIKI: the wiki moves to forge and becomes project-independent",
+  "position": 316,
+  "updated": "2026-12-19"
+}

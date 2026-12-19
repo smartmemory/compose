@@ -1,0 +1,8 @@
+{
+  "code": "COMP-PROJECT-ONTO-GENERATED-1",
+  "description": "When core's ONTO-PROJECT-PACK-1 phase B ships generated `.d.ts` and JSON Schemas, the four `ontology/` seams (Compose `lib/ontology`, Stratum and Cadence `ui/src/ontology`, wiki `wiki-components/src/ontology`) take them instead of the stub rendered by `lib/ontology/gen-stub.js` (each seam's resolver already reports `source: generated`), and the four resolver copies collapse into one once the pack is published as a package the apps can depend on. Depends on ONTO-PROJECT-PACK-1 phase B.",
+  "status": "PLANNED",
+  "phase": "COMP-PROJECT: Project model v2 (groups and dependency graph)",
+  "position": 324,
+  "updated": "2026-12-19"
+}

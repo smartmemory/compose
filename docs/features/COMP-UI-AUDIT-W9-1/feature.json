@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-W9-1",
+  "description": "Bug: build refresh and the 5 s build poll have no `r.ok` check and `.catch(() => {})` (`App.jsx`, `VisionTracker.jsx`, `useVisionStore.js`), and the server maps a corrupt `active-build.json` to `{state:null}`, so a server error shows a running build as no build.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 2,
+  "updated": "2026-12-19"
+}

@@ -281,6 +281,11 @@ test('bulk edits and undo each checkpoint one receipt and all changed files, inc
   renameSync(join(dir, '0000000002.json'), join(dir, 'pending.json'));
   const interrupted = join(root, batch.changes[1].path);
   writeFileSync(interrupted, batch.changes[1].before);
+  const interruptedState = git(root, 'diff', 'HEAD');
+  assert.throws(() => capture(root), /Pending roadmap/);
+  assert.equal(git(root, 'diff', 'HEAD'), interruptedState);
+  assert.equal(durability(root, 'status').pending, true);
+  durability(root, 'recover');
   assert.equal(capture(root).data.revision, draft.revision);
   assert.equal(git(root, 'status', '--porcelain'), '');
   const result = roadmapService(root, 'apply', edit);

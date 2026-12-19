@@ -1,10 +1,10 @@
 {
   "code": "COMP-ROADMAP-META",
-  "description": "DEFERRED (not v1). NARROW coordination `.compose/roadmap.json` — workspaces[], sharedMilestones[], integrationItems[] only. Augmentation that no feature.json owns; never repeats per-feature data and is NOT a second tracker (Codex round-1/2: don't put themes/GTM/program-tracking/incubation here — ideation stays in the ideabox, and narrative prose is preserved via COMP-ROADMAP-MIGRATE's preserved-sections/docs, not relocated into roadmap.json). Not a prerequisite for MIGRATE (option C needs no roadmap.json). Build only once a real coordination consumer exists. Anchor: docs/plans/2026-06-21-roadmap-planning-model-design.md.",
-  "status": "PLANNED",
+  "description": "Workspace membership for combined roadmaps. The Portfolio reader uses registered workspace IDs, child references and parent integration IDs. Shared milestones remain deferred. [Design](docs/features/COMP-ROADMAP-META/design.md) · [Plan](docs/features/COMP-ROADMAP-META/plan.md)",
+  "status": "PARTIAL",
   "phase": "COMP-ROADMAP-MODEL: Structured + Composable Roadmaps",
   "created": "2026-06-21",
-  "updated": "2026-06-21",
+  "updated": "2026-12-20",
   "complexity": "L",
   "position": 1
 }

@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-UX-X2-1",
+  "description": "UX: one view has several names (Dashboard / Project home, Items / List, Pipeline / Live build, Pipeline Editor / Flow editor, Ideabox / Ideas). One label per key across tabs, palette and mobile.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 23,
+  "updated": "2026-12-19"
+}

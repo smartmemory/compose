@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-FIXES-1",
+  "description": "Batch: tab focus ring (UX-X1), desktop New idea (UX-F6), Settings hook order (UX-F12), dead Canvas and three dead websocket branches (W8, W14-16), pipeline dots, timeline, Sessions tab, track, focus filter, graph overlays and phone save on their stored contracts (W19, W20, W22-25, W29), dev proxy follows PORT. Report: smart-memory-ops units/COMP-UI-AUDIT-FIXES-1/report-build.md",
+  "status": "IN_PROGRESS",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 1,
+  "updated": "2026-12-19"
+}

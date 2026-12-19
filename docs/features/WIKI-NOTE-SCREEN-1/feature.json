@@ -1,0 +1,8 @@
+{
+  "code": "WIKI-NOTE-SCREEN-1",
+  "description": "The wiki publishes its note reader as a screen in `@wiki/components` (it exports Search, Decisions, Sources, FeatureHub, AreaDocs and Ledger but no note reader, so Compose can show a doc only through an iframe), reading through the injected data client; Compose's Document pane renders it natively and the iframe goes. Owner shape 10-30 23:52 (screens as components, data client injected); gap raised by OWNER 17:0x 2026-11-02; the interim embed route ships in WIKI-UI-LINKS-1. After 316/317.",
+  "status": "PLANNED",
+  "phase": "FORGE-WIKI: the wiki moves to forge and becomes project-independent",
+  "position": 319,
+  "updated": "2026-12-19"
+}

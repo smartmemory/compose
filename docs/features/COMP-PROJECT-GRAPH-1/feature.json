@@ -1,0 +1,8 @@
+{
+  "code": "COMP-PROJECT-GRAPH-1",
+  "description": "Dependency graph among a project's sub-folders, repos and modules, extracted deterministically (no LLM): pyproject/uv workspace deps and `[tool.uv.sources]`, package.json deps on sibling packages, Python/JS imports of sibling packages, docker-compose `depends_on`/`image:` refs, CI workflow checkouts of sibling repos, symlinks (`cadence -> forge`). Each edge carries its evidence (file:line). Rendered on the project home with the group filter, nodes colored by group, cycles highlighted; reuse the roadmap-graph render where it fits (`server/project-graph.js` merges feature graphs, not repo dependencies). Also served as JSON for the wiki and Cadence. Depends on 312.",
+  "status": "PLANNED",
+  "phase": "COMP-PROJECT: Project model v2 (groups and dependency graph)",
+  "position": 313,
+  "updated": "2026-12-19"
+}

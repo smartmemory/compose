@@ -16,14 +16,25 @@ function run(workerData) {
   });
 }
 
-export function attachReader(app) {
+import { bindRoadmaps } from '../lib/roadmap-reader/composition.js';
+
+export function attachReader(app, { resolveKnownWorkspace = () => null } = {}) {
   const cuts = new Map(),
     loading = new Map();
   const route = '/api/roadmap/reader';
   const builds = '/api/builds/activity';
   const units = '/api/units/:id/activity';
   app.get(
-    [builds, units, route, route + '/activity', route + '/history', route + '/file', route + '/export'],
+    [
+      builds,
+      units,
+      route,
+      route + '/composition',
+      route + '/activity',
+      route + '/history',
+      route + '/file',
+      route + '/export',
+    ],
     async (req, res) => {
       res.set('Cache-Control', 'private, no-store');
       const { id, root } = req.workspace ?? {};
@@ -31,6 +42,22 @@ export function attachReader(app) {
       const expired = () =>
         res.status(409).json({ error: 'The source changed or this snapshot expired. Reload the roadmap.' });
       try {
+        if (req.path === route + '/composition') {
+          if (Object.keys(req.query).some((k) => k !== 'cut')) return res.sendStatus(400);
+          const saved = cuts.get(req.query.cut);
+          if (!saved || saved.root !== root || saved.id !== id) return expired();
+          const composition = bindRoadmaps(root, resolveKnownWorkspace);
+          if (!composition.length) return res.json({ workspaces: [] });
+          if (composition[0].id !== id) return expired();
+          const result = await run({ composition });
+          if (
+            cuts.get(req.query.cut) !== saved ||
+            result.workspaces[0].revision !== saved.snapshot.data.revision ||
+            JSON.stringify(composition) !== JSON.stringify(bindRoadmaps(root, resolveKnownWorkspace))
+          )
+            return expired();
+          return res.json(result);
+        }
         if (req.path === route) {
           if (!loading.has(root))
             loading.set(

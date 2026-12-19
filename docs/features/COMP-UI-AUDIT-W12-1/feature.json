@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-W12-1",
+  "description": "Bug: Ops strip and step detail set the iteration budget from the body with no `r.ok` check, so a 400 `{error}` becomes the budget.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 5,
+  "updated": "2026-12-19"
+}

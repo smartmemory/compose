@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-W30-1",
+  "description": "Orphan route: `POST /api/agent/gc` has no caller. Wire a cleanup control or remove it.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 12,
+  "updated": "2026-12-19"
+}

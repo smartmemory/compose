@@ -1,0 +1,8 @@
+{
+  "code": "COMP-SUBAPP-VERB-ROOMS-1",
+  "description": "OWNER DECISION D-0019 (2026-11-02, ops ledger `8261acf06043`): the cockpit organizes by verb, not by product. Retire the Stratum, Cadence and Wiki product tabs once their bricks are placed in the verb rooms: Roadmap gets Cadence ChainDags beside the graph; Build gets Stratum RunsList/RunDetail/DagView, the FlowBuilder pane (309) and the Cadence editor (310); Review gets the one gate inbox (307); Fleet becomes Cadence-fed (SeatStrip, UnitBelt, LiveLanes, Jobs/Daemon/Sessions) and Compose's own FleetView/FleetPanels merge into it; Library gets the WikiView panes. Product identity survives as a source badge on each row, an \"open in <app>\" link on detail screens, and a by-source filter in Fleet and Review. Depends on 306a, 307, 309, 310. **Fleet slice landed in COMP-UI-LINKS-1 (2026-11-03):** the Sessions tab Fleet pane is built from Cadence parts (SeatStrip, OwnerAsks, SessionsPanel, JobsPanel, GatePanel, ReadyUnits, VitalsPanel, LedgerTail; cadence `6bdfc58e1e8d`, `b5f32f6284c7`); FleetPanels stays for mobile, ProcessView and the no-Cadence build. **Link rows landed in COMP-UI-LINKS-2 (2026-11-03):** Day, Project home, Dashboard, timelines, Ideas, Journal, Sessions, Past builds, Item detail, Context panel, Decisions, Validate, QA scope, Inbox and Agent stream link through `EntityLink`; no room was retired or restructured. Remaining: source badges and by-source filters in Roadmap, Build, Review and Library, which need the merged rooms this row builds (each room holds one source today).",
+  "status": "PARTIAL",
+  "phase": "COMP-SUBAPP: Sub-apps mounted in Compose",
+  "position": 311,
+  "updated": "2026-12-19"
+}

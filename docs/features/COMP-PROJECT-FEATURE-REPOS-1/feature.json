@@ -1,0 +1,8 @@
+{
+  "code": "COMP-PROJECT-FEATURE-REPOS-1",
+  "description": "Owner addendum (2026-11-02 14:0x, \"features need to be related to projects, repos, modules do they not?\"): each feature keeps its owning module (its folder's store, as `server/project-graph.js` stamps `module` today) and gains `repos: [...]` DERIVED, never typed: from its units' repo lists in `smart-memory-ops/units/<ID>/` and from commits and CHANGELOG entries that cite the feature code (reuse the `lib/xref-*.js` code parsing where it fits). Group follows from the owning module. The 313 repo graph overlays feature edges (feature -> repos it touches) so \"what does 2.0 touch\" is a filter. Feature detail shows owner module, touched repos and group. Same graph contract as 313. Depends on 312 and 313.",
+  "status": "PLANNED",
+  "phase": "COMP-PROJECT: Project model v2 (groups and dependency graph)",
+  "position": 314,
+  "updated": "2026-12-19"
+}

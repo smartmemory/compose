@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-W37-1",
+  "description": "Orphan routes: the `/api/stratum/flows` and `/gates/.../approve|reject|revise` API sits unused beside `/api/stratum-ui/*`, a second way to approve one gate. Remove or document.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 19,
+  "updated": "2026-12-19"
+}

@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-W10-1",
+  "description": "Bug: the header theme toggle PATCHes `/api/settings` with `.catch(() => {})`, so a failed save is silent and other devices keep the old theme.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 3,
+  "updated": "2026-12-19"
+}

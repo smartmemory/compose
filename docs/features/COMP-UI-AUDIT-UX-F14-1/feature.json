@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-UX-F14-1",
+  "description": "UX: mobile Status cards look tappable but have no actions.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 37,
+  "updated": "2026-12-19"
+}

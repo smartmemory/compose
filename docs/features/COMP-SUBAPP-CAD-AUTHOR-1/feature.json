@@ -1,0 +1,8 @@
+{
+  "code": "COMP-SUBAPP-CAD-AUTHOR-1",
+  "description": "Mount the Cadence chain/schedule/limit editor (CADENCE-UI-AUTHOR-1) in CadenceView. Fleet vs Cadence ownership of Sessions/Jobs/Daemon: Fleet is Cadence-fed (settled by D-0019, built in 311). Depends on CADENCE-UI-AUTHOR-1 and 306a.",
+  "status": "PLANNED",
+  "phase": "COMP-SUBAPP: Sub-apps mounted in Compose",
+  "position": 310,
+  "updated": "2026-12-19"
+}

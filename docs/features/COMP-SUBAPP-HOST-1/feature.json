@@ -1,0 +1,8 @@
+{
+  "code": "COMP-SUBAPP-HOST-1",
+  "description": "One host contract every mounted sub-app receives: selected item (feature code, lane, unit), auth, an attention sink. The cockpit views pass it into each package's data provider; the rooms filter to the selection. No workspace plumbing (that is 306b). No dependency. Split from 306 on 2026-11-02 (s1-chat) so the COMP-SUBAPP rows can start without 283-286.",
+  "status": "COMPLETE",
+  "phase": "COMP-SUBAPP: Sub-apps mounted in Compose",
+  "position": "306a",
+  "updated": "2026-12-19"
+}

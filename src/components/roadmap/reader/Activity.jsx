@@ -4,6 +4,7 @@ import { label, stamp } from './model.js';
 import { projectsFor, projectSummary } from './observations.js';
 import { Portfolio } from './Portfolio.jsx';
 import './activity.css';
+import { CombinedRoadmap } from './CombinedRoadmap.jsx';
 
 const messages = {
   loading: 'Reading activity…',
@@ -92,6 +93,7 @@ export function PortfolioView(ctx) {
         <Scope {...ctx} />
       </div>
       <Coverage observations={o} />
+      <CombinedRoadmap {...ctx} />
       <div className="ra-projects">
         {projects.map((p) => {
           const s = projectSummary(data, o, p.id);

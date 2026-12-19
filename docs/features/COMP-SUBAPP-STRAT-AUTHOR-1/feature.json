@@ -1,0 +1,8 @@
+{
+  "code": "COMP-SUBAPP-STRAT-AUTHOR-1",
+  "description": "Mount the Stratum FlowBuilder as a \"New pipeline\" pane, and DagView + StepDrawer in run detail (existing exports, never mounted in Compose). Save through the Stratum data client. Depends on 306a.",
+  "status": "COMPLETE",
+  "phase": "COMP-SUBAPP: Sub-apps mounted in Compose",
+  "position": 309,
+  "updated": "2026-12-19"
+}

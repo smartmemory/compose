@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-UX-F9-1",
+  "description": "UX: Gates \"Show all N resolved gates\" shows at most 50, and the empty state does not say what a gate is.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 33,
+  "updated": "2026-12-19"
+}
