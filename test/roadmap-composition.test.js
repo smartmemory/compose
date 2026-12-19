@@ -372,3 +372,23 @@ test('mirror and registry diagnostics agree about malformed and misfiled records
     assert.ok(!getRoadmap(common, { limit: 50 }).rows.some((r) => r.code === 'GHOST-1'));
   }
 });
+
+test('receipt-only history remains accessible without a fabricated roadmap status', async (t) => {
+  const { common, put } = fixture(t);
+  const { readFeatureRecords } = await import('../lib/roadmap-sm-mirror.js');
+  const code = 'RECEIPT-1',
+    folder = join(common, 'docs/features', code);
+  mkdirSync(folder);
+  const receipt = { code, completions: [{ completion_id: 'prior' }] };
+  put(join(folder, 'feature.json'), receipt);
+  assert.deepEqual(readFeature(common, code), receipt);
+  const cli = getRoadmap(common, { limit: 50 });
+  assert.ok(!cli.rows.some((r) => r.code === code));
+  assert.ok(cli.diagnostics.some((d) => d.code === code && d.reason === 'missing-status'));
+  const issues = [];
+  assert.deepEqual(
+    readFeatureRecords(join(common, 'docs/features'), (d) => issues.push(d)).map((r) => r.code),
+    ['SHARED-1'],
+  );
+  assert.deepEqual(issues, [{ code, reason: 'missing-status' }]);
+});
