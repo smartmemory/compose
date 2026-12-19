@@ -1,0 +1,245 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import {
+  renameSync,
+  mkdtempSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+  realpathSync,
+  existsSync,
+} from 'node:fs';
+import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { capture } from '../lib/roadmap-reader/snapshot.js';
+import { prepareEnrollment, enroll } from '../lib/roadmap-enrollment.js';
+import { roadmapService } from '../lib/roadmap-service.js';
+import { journal } from '../lib/roadmap-journal.js';
+import { durability } from '../lib/roadmap-durability.js';
+import { gitRules } from '../lib/roadmap-git.js';
+
+function git(root, ...args) {
+  return execFileSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    env: { PATH: process.env.PATH, HOME: join(root, '..') },
+  }).trim();
+}
+function fixture(t) {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'test-compose-durability-')));
+  const root = join(dir, 'sample');
+  const old = process.env.COMPOSE_ROADMAP_POLICY;
+  t.after(() => {
+    if (old === undefined) delete process.env.COMPOSE_ROADMAP_POLICY;
+    else process.env.COMPOSE_ROADMAP_POLICY = old;
+    rmSync(dir, { recursive: true, force: true });
+  });
+  mkdirSync(join(root, '.compose'), { recursive: true });
+  mkdirSync(join(root, 'docs/features'), { recursive: true });
+  writeFileSync(join(root, '.compose/compose.json'), JSON.stringify({ paths: { roadmap: 'docs/ROADMAP.md' } }));
+  writeFileSync(join(root, 'docs/ROADMAP.md'), '### FIX-1 — Keep source\n**Status:** PLANNED\n');
+  const review = { decisions: { sourceRevision: capture(root).data.revision }, work: [] };
+  const { receipt, config } = prepareEnrollment(root, review);
+  enroll(root, review, receipt.digest);
+  const records = config.products[0].projects[0].records;
+  writeFileSync(join(root, '.compose/roadmap-changes/.gitignore'), gitRules);
+  writeFileSync(join(root, '.gitignore'), '**/evidence.json\n.compose/data/\n');
+  git(root, 'init', '-q');
+  git(root, 'config', 'user.name', 'Compose Test');
+  git(root, 'config', 'user.email', 'compose@example.invalid');
+  git(root, 'add', '.');
+  git(root, 'commit', '-qm', 'baseline');
+  function bind(path) {
+    process.env.COMPOSE_ROADMAP_POLICY = JSON.stringify({
+      root: path,
+      workspace: 'sample',
+      actor: 'planner',
+      projects: { sample: { records } },
+    });
+  }
+  bind(root);
+  const command = {
+    workspace: 'sample',
+    project: 'sample',
+    code: 'FIX-1',
+    operation: 'edit',
+    reason: 'Include in delivery',
+    request: 'test-select',
+    values: { commitment: 'active' },
+  };
+  const prepare = (change = command) => ({ ...change, digest: roadmapService(root, 'preview', change).digest });
+  const clone = () => {
+    const path = join(dir, 'restored/sample');
+    git(root, 'clone', '-q', '--no-local', root, path);
+    bind(path);
+    return path;
+  };
+  return { root, records, command, prepare, clone };
+}
+
+test('one Git commit holds just the record and receipt, retry and undo survive a fresh clone', (t) => {
+  const { root, records, prepare, clone, command } = fixture(t);
+  writeFileSync(join(root, 'other'), 'unrelated');
+  git(root, 'add', 'other');
+  const edit = prepare();
+  const first = roadmapService(root, 'apply', edit);
+  assert.throws(() => roadmapService(root, 'apply', { ...edit, reason: 'another request' }), /conflict/);
+  const changed = git(root, 'diff', '--name-only', 'HEAD^', 'HEAD').split('\n');
+  assert.deepEqual(changed, ['.compose/roadmap-changes/0000000001.json', records + '/FIX-1/feature.json']);
+  assert.equal(git(root, 'diff', '--cached', '--name-only'), 'other');
+  const restored = clone();
+  assert.equal(capture(restored).history.events[0].reason, command.reason);
+  assert.equal(capture(restored).data.features[0].commitment, 'active');
+  const policy = process.env.COMPOSE_ROADMAP_POLICY;
+  process.env.COMPOSE_ROADMAP_POLICY = JSON.stringify({ ...JSON.parse(policy), actor: 'other' });
+  assert.throws(() => roadmapService(restored, 'apply', edit), /conflict/);
+  process.env.COMPOSE_ROADMAP_POLICY = policy;
+  assert.deepEqual(roadmapService(restored, 'apply', edit), first);
+  assert.equal(git(restored, 'rev-list', '--count', 'HEAD'), '2');
+  const { values, ...rest } = command;
+  const undo = { ...rest, operation: 'undo', request: 'test-undo', undo: command.request };
+  git(restored, 'config', 'user.name', 'Compose Test');
+  git(restored, 'config', 'user.email', 'compose@example.invalid');
+  roadmapService(restored, 'apply', { ...undo, digest: roadmapService(restored, 'preview', undo).digest });
+  assert.notEqual(capture(restored).data.features[0].commitment, 'active');
+  assert.equal(journal(restored).events.length, 2);
+  assert.equal(git(restored, 'status', '--porcelain'), '');
+});
+
+test('failed hook leaves a recoverable pair and retry never repeats the mutation', (t) => {
+  const { root, prepare, command } = fixture(t);
+  const hook = join(root, '.git/hooks/pre-commit');
+  writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  const create = prepare({
+    ...command,
+    code: 'NEW-1',
+    operation: 'create',
+    values: { description: 'A new backlog item' },
+  });
+  assert.throws(() => roadmapService(root, 'apply', create), /Git checkpoint/);
+  assert.equal(journal(root).events.length, 1);
+  rmSync(hook);
+  roadmapService(root, 'apply', create);
+  assert.equal(journal(root).events.length, 1);
+  assert.equal(git(root, 'rev-list', '--count', 'HEAD'), '2');
+  assert.equal(git(root, 'status', '--porcelain'), '');
+  const { values, ...rest } = create;
+  const undo = { ...rest, operation: 'undo', undo: create.request, request: 'test-undo' };
+  delete undo.digest;
+  roadmapService(root, 'apply', prepare(undo));
+  assert.equal(capture(root).data.features.length, 1);
+  assert.equal(git(root, 'status', '--porcelain'), '');
+});
+
+test('refuses a dirty canonical baseline or a truncated chain before overwriting data', (t) => {
+  const { root, records, prepare, command } = fixture(t);
+  const file = join(root, records, 'FIX-1/feature.json');
+  const text = readFileSync(file, 'utf8');
+  writeFileSync(file, text + ' ');
+  assert.throws(() => roadmapService(root, 'apply', prepare()), /Git baseline/);
+  assert.equal(journal(root).events.length, 0);
+  writeFileSync(file, text);
+  roadmapService(root, 'apply', prepare());
+  const receipt = join(root, '.compose/roadmap-changes/0000000001.json');
+  rmSync(receipt);
+  assert.throws(
+    () =>
+      roadmapService(root, 'apply', prepare({ ...command, request: 'test-next', values: { commitment: 'backlog' } })),
+    /Git baseline/,
+  );
+  assert.equal(existsSync(receipt), false);
+});
+
+test('portable history strips private fields, the backup restores only missing durable sources and checks drift', (t) => {
+  const { root, clone } = fixture(t);
+  const local = join(root, '.compose/data');
+  mkdirSync(join(local, 'work-control'), { recursive: true });
+  const write = (name, obj) => writeFileSync(join(local, name), JSON.stringify(obj) + '\n');
+  write('feature-events.jsonl', {
+    ts: '2026-10-18T12:00:00Z',
+    code: 'FIX-1',
+    tool: 'set_feature_status',
+    to: 'PLANNED',
+    reason: 'private context',
+    brief: '/private/path',
+  });
+  write('work-control/policy.json', {
+    workspace: 'sample',
+    project: 'sample',
+    controller: 'compose',
+    policyRevision: '1',
+    maxMinutes: 40,
+    accounts: { host: 'private' },
+  });
+  write('records.json', { decisions: ['private'] });
+  write('live-state.json', { busy: true });
+  const bin = join(root, '..', 'private');
+  assert.equal(durability(root, 'export').lifecycle, 1);
+  const history = '.compose/history';
+  for (const name of ['lifecycle', 'workflow'])
+    assert.doesNotMatch(readFileSync(join(root, history, name + '.json'), 'utf8'), /private/);
+  git(root, 'add', history);
+  git(root, 'commit', '-qm', 'history');
+  durability(root, 'backup', bin);
+  assert.equal(existsSync(join(bin, 'data/live-state.json')), false);
+  assert.equal(existsSync(join(bin, 'data/work-control/policy.json')), false);
+  const dest = clone();
+  assert.equal(capture(dest).history.events[0].to, 'PLANNED');
+  const record = join(bin, 'data/records.json');
+  const original = readFileSync(record);
+  writeFileSync(record, '{}');
+  assert.throws(() => durability(dest, 'restore', bin), /Corrupt backup/);
+  assert.equal(existsSync(join(dest, '.compose/data/feature-events.jsonl')), false);
+  writeFileSync(record, original);
+  const restored = durability(dest, 'restore', bin);
+  assert.ok(restored.restored >= 3);
+  assert.equal(durability(dest, 'restore', bin).restored, 0);
+  assert.equal(git(dest, 'status', '--porcelain'), '');
+  writeFileSync(join(dest, '.compose/data/records.json'), '{}');
+  assert.throws(() => durability(dest, 'restore', bin), /would replace/);
+  write('feature-events.jsonl', { tool: 'launch.running' });
+  assert.throws(() => durability(root, 'export'), /diverged/);
+});
+
+test('explicit recovery after an interrupted rename checkpoints the receipt exactly once', (t) => {
+  const { root, prepare } = fixture(t);
+  const hook = join(root, '.git/hooks/pre-commit');
+  writeFileSync(hook, '#!/bin/sh\nexit 1\n', { mode: 0o755 });
+  const edit = prepare();
+  assert.throws(() => roadmapService(root, 'apply', edit), /Git checkpoint/);
+  rmSync(hook);
+  const dir = join(root, '.compose/roadmap-changes');
+  renameSync(join(dir, '0000000001.json'), join(dir, 'pending.json'));
+  assert.equal(durability(root, 'status').pending, true);
+  assert.equal(durability(root, 'recover').receipts, 1);
+  assert.equal(durability(root, 'recover').head, git(root, 'rev-parse', 'HEAD'));
+  assert.equal(git(root, 'rev-list', '--count', 'HEAD'), '2');
+  assert.equal(git(root, 'status', '--porcelain'), '');
+});
+
+test('staging removal of the enrollment marker cannot silently disable Git', (t) => {
+  const { root, prepare } = fixture(t);
+  const edit = prepare();
+  git(root, 'rm', '-q', '.compose/roadmap-changes/.gitignore');
+  assert.throws(() => roadmapService(root, 'apply', edit), /Git baseline/);
+  assert.equal(journal(root).events.length, 0);
+});
+
+test('an oversized escaped receipt never strands a pending intent', (t) => {
+  const { root, prepare, command } = fixture(t);
+  const patch = {
+    ...command,
+    operation: 'create',
+    code: 'NEW-1',
+    values: { description: 'Backlog', filing: { body: '"'.repeat(360000) } },
+  };
+  // The create has only an after image. An edit must store both escaped copies.
+  roadmapService(root, 'apply', prepare(patch));
+  const edit = prepare({ ...command, request: 'test-edit-large', code: patch.code });
+  assert.throws(() => roadmapService(root, 'apply', edit), /receipt exceeds/);
+  assert.equal(journal(root).events.length, 1);
+  assert.equal(journal(root).pending, undefined);
+  assert.equal(git(root, 'status', '--porcelain'), '');
+});

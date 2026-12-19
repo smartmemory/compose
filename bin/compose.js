@@ -1334,6 +1334,18 @@ if (cmd === 'initiative-paths') {
 if (cmd === 'roadmap') {
   const subcmd = args[0]
 
+  if (subcmd === 'durability') {
+    const { durability } = await import('../lib/roadmap-durability.js')
+    try {
+      if (args.length > 3) throw Error('Usage: compose roadmap durability [status|recover|export|backup <dir>|restore <dir>]')
+      console.log(JSON.stringify(durability(process.cwd(), args[1], args[2]), null, 2))
+    } catch (error) {
+      console.error('Roadmap durability: ' + error.message)
+      process.exitCode = 1
+    }
+    process.exit(process.exitCode ?? 0)
+  }
+
   // compose roadmap generate — regenerate ROADMAP.md from feature.json files,
   // converging to a fixed point before finishing.
   if (subcmd === 'generate' || subcmd === 'gen') {
