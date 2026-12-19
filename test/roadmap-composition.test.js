@@ -146,6 +146,9 @@ test('the Compose registry covers all locally owned named rows and round trips i
   const { loadExternalPrefixes } = await import('../lib/project-paths.js');
   const root = realpathSync(join(import.meta.dirname, '..'));
   const prefixes = loadExternalPrefixes(root);
+  const cli = getRoadmap(root, { format: 'markdown', limit: 10000 });
+  assert.equal(cli.stale, false);
+  assert.equal(cli.rowsTotal, new Set(cli.rows.map((row) => row.code)).size);
   const text = readFileSync(join(root, 'ROADMAP.md'), 'utf8');
   for (const row of parseRoadmap(text)) {
     if (row.code.startsWith('_anon_') || prefixes.some((prefix) => row.code.startsWith(prefix))) continue;
@@ -253,4 +256,71 @@ test('unresolved parents stay visible alongside intact features and recorded pre
   const dependent = child.rows.find((r) => r.id === 'SHARED-1');
   assert.deepEqual(dependent.depends_on, []);
   assert.match(dependent.note, /Check prerequisite LOST-1/);
+});
+
+test('mixed typed and legacy files preserve the unresolved parent in reader, rollup and CLI', (t) => {
+  const { common, read, put } = fixture(t);
+  const code = 'CHILD-1',
+    dir = join(common, 'docs/features', code);
+  mkdirSync(dir);
+  put(join(dir, 'feature.json'), {
+    code,
+    level: 'phase',
+    parent: 'GONE-1',
+    status: 'PLANNED',
+    description: code,
+    links: [],
+  });
+  const row = capture(common).data.features.find((r) => r.id === code);
+  assert.equal(row.declaredParent, 'GONE-1');
+  assert.equal(row.itemLevel, 'phase');
+  assert.equal(row.invalidRecord, true);
+  const child = read().workspaces.find((w) => w.id === 'common');
+  assert.equal(child.rollup.uncertain, 1);
+  assert.equal(child.rows.find((r) => r.id === code).uncertain, true);
+  const cli = getRoadmap(common, { limit: 50 });
+  assert.ok(cli.diagnostics.some((d) => d.code === code && d.reason === 'unresolved-parent' && d.parent === 'GONE-1'));
+  assert.equal(cli.rows.find((r) => r.code === code).declaredParent, 'GONE-1');
+});
+
+test('only the typed identity contributes to CLI counts and filters when an old table survives in another phase', (t) => {
+  const { common, put, file } = fixture(t);
+  put(file, { code: 'SHARED-1', description: 'New title', status: 'PLANNED' });
+  put(
+    join(common, 'ROADMAP.md'),
+    '## Old phase\n\n| ID | Item | Status |\n|---|---|---|\n| SHARED-1 | Stale | DONE |\n| LEGACY-1 | Lost | BLOCKED |\n',
+  );
+  const cli = getRoadmap(common, { limit: 50, format: 'markdown' });
+  assert.equal(cli.rowsTotal, 2);
+  assert.equal(cli.rows.filter((r) => r.code === 'SHARED-1').length, 1);
+  const row = cli.rows.find((r) => r.code === 'SHARED-1');
+  assert.equal(row.status, 'PLANNED');
+  assert.equal(row.description, 'New title');
+  assert.equal(cli.summary.planned, 1);
+  assert.equal(cli.summary.blocked, 1);
+  assert.equal(getRoadmap(common, { status: 'DONE' }).rowsTotal, 0);
+  assert.equal(parseRoadmap(cli.markdown).filter((r) => r.code === 'SHARED-1').length, 1);
+  assert.ok(cli.diagnostics.some((d) => d.reason === 'status-mismatch' && d.table === 'DONE'));
+});
+
+test('malformed folder-only records are reported by both library readers and CLI without exposing contents', (t) => {
+  const { common, put } = fixture(t);
+  const code = 'BAD-1',
+    folder = join(common, 'docs/features', code);
+  mkdirSync(folder);
+  put(join(folder, 'feature.json'), 'private invalid text');
+  const problems = [];
+  const warn = (d) => problems.push(d);
+  assert.equal(readFeature(common, code, undefined, warn), null);
+  assert.deepEqual(
+    listFeatures(common, undefined, warn).map((r) => r.code),
+    ['SHARED-1'],
+  );
+  assert.deepEqual(problems, [
+    { code, reason: 'unreadable-record' },
+    { code, reason: 'unreadable-record' },
+  ]);
+  const cli = getRoadmap(common, { limit: 50 });
+  assert.ok(cli.diagnostics.some((d) => d.code === code && d.reason === 'unreadable-record'));
+  assert.ok(!JSON.stringify(cli).includes('private invalid text'));
 });
