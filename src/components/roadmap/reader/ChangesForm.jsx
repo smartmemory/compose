@@ -19,7 +19,7 @@ export function Scenario({ row, data, index, go, refresh }) {
   const draft = { ...row, depends_on: next };
   const old = dependencyPlan(index, row.id);
   const proposed = dependencyPlan(catalog([...index.byId.values()].map((f) => (f === row ? draft : f))), row.id);
-  const writable = data.writableProjects?.includes(row.project);
+  const writable = !row.ownershipHold && data.writableProjects?.includes(row.project);
   const unlock = () => go({ tab: 'graph', target: row.id, item: row.id, scale: 'features' });
   const preview = (undo) =>
     run(async () => {
@@ -202,7 +202,7 @@ export function Scenario({ row, data, index, go, refresh }) {
               </button>
             </div>
           ) : (
-            <small>Local scenario only. This workspace has no enabled roadmap writer for the project.</small>
+            <small>Local scenario only. {row.ownershipHold || 'This workspace has no enabled roadmap writer for the project.'}</small>
           )}
           <button onClick={() => go({ mode: 'control' })}>Inspect control options</button>
         </>

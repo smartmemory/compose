@@ -1,3 +1,4 @@
+import { ownership } from '../lib/roadmap-reader/membership.js';
 // Workspace-bound planning client for the existing local ops launcher.
 import { realpathSync, existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
@@ -30,6 +31,10 @@ function checkFeature(data, body, root, entries) {
   const row = data.features.find((r) => r.id === feature);
   if (!row || !writableProjects(root, data).includes(row.project))
     throw Error('No authorized project for this feature');
+  const rules = ownership(root);
+  rules.assert(row.id);
+  if (row.depends_on.some(id => rules.reason(id)))
+    throw Error('Verify prerequisites in their owning workspaces before launching');
   const records = new Map([...data.features, ...data.references].map((f) => [f.id, f]));
   if (
     row.depends_on.some((id) => {
@@ -54,7 +59,7 @@ function checkFeature(data, body, root, entries) {
   if (hold) throw Error(hold);
   if (activity.coverage === 'unknown' || activity.replayError) throw Error('Refresh activity before starting work');
   if (unresolved || activity.invalid) throw Error('An unverified attempt needs review');
-  return { row, links };
+  return { row, links, member: rules.member };
 }
 
 async function authorize(root, body, env, entries, entry) {
@@ -65,10 +70,10 @@ async function authorize(root, body, env, entries, entry) {
   const data = projectRoadmap(capture(root).data);
   if (data.workspace !== body.workspace || (body.revision !== undefined && data.revision !== body.revision))
     throw Error('Roadmap changed. Reload before starting.');
-  const { row, links } = checkFeature(data, body, root, entries);
+  const { row, links, member } = checkFeature(data, body, root, entries);
   const hold = entryHold(entry, row.id, links);
   if (hold) throw Error(hold);
-  return { workspace: data.workspace, revision: data.revision, feature: row.id, requirements: row.build_requirements };
+  return { workspace: data.workspace, revision: data.revision, feature: row.id, member, requirements: row.build_requirements };
 }
 
 async function proposal(root, body, ctx, target) {
@@ -86,6 +91,7 @@ async function proposal(root, body, ctx, target) {
     if (
       entry.roadmapId ||
       entry.features?.length ||
+      ownership(root).member ||
       existsSync(root + '/.compose/compose.json') ||
       existsSync(root + '/.compose/roadmap-portfolio.json')
     )
@@ -120,6 +126,7 @@ async function proposal(root, body, ctx, target) {
     entry.hold?.decision,
     binding.requirements,
     entry.approvalWave,
+    ...(binding.member ? [binding.member] : []),
   ]);
   return { summary: { ...summary, digest }, argv, words, entry };
 }

@@ -354,7 +354,7 @@ export function BulkSelection({ entries, page, data, refresh, route, go, childre
   const ids = pickedIds(route.picks, data);
   const rows = entries.map((e) => e.row).filter((r) => ids.has(r.id));
   const setRows = (next) => go({ picks: next.length ? JSON.stringify(next.map((r) => r.id)) : '' }, true);
-  const writable = (r) => data.writableProjects?.includes(r.project) && !!r.code;
+  const writable = (r) => !r.ownershipHold && data.writableProjects?.includes(r.project) && !!r.code;
   const project = rows[0]?.project;
   const sameProject = rows.every((r) => r.project === project);
   const editable = rows.length > 0 && sameProject && rows.every(writable);
@@ -393,7 +393,7 @@ export function BulkSelection({ entries, page, data, refresh, route, go, childre
           )}
         </div>
         <div className="rr-line">
-          {rows.length > 0 && !editable && <small>{sameProject ? 'Read only' : 'Edit one project at a time'}</small>}
+          {rows.length > 0 && !editable && <small>{rows.find(r => r.ownershipHold)?.ownershipHold || (sameProject ? 'Read only' : 'Edit one project at a time')}</small>}
           <button
             className="rr-primary"
             data-rm="plan-selection"
@@ -439,7 +439,7 @@ export function GroupSelection({ route, go, data, refresh, children }) {
   };
   const editable =
     rows.length &&
-    rows.every((r) => r.project === rows[0].project && r.code && data.writableProjects?.includes(r.project));
+    rows.every((r) => !r.ownershipHold && r.project === rows[0].project && r.code && data.writableProjects?.includes(r.project));
   return (
     <>
       {picked.length > 0 && (
@@ -455,7 +455,7 @@ export function GroupSelection({ route, go, data, refresh, children }) {
               Promote groups
             </button>
           ) : (
-            <small>Promote one writable project at a time.</small>
+            <small>{rows.find(r => r.ownershipHold)?.ownershipHold || 'Promote one writable project at a time.'}</small>
           )}
         </div>
       )}

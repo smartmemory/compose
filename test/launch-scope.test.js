@@ -167,6 +167,17 @@ describe('launch-scope routes (stub launcher)', () => {
     assert.equal((await get('/api/launch/plan?kind=wave&wave=W-1&step=s2')).status, 409, 'an unissued step has no plan');
   });
 
+  it('a combined parent cannot use standalone launch even for an earlier preview', async () => {
+    const preview = await get('/api/launch/plan?kind=unit&id=READY-1');
+    assert.equal(preview.status, 200);
+    mkdirSync(join(root, '.compose'), { recursive: true });
+    writeFileSync(join(root, '.compose/roadmap.json'), JSON.stringify({ workspaces: [{ id: 'child' }] }));
+    const held = await post({ kind: 'unit', id: 'READY-1', planHash: preview.body.planHash });
+    assert.notEqual(held.status, 200);
+    assert.match(JSON.stringify(held.body), /bound roadmap/);
+    assert.equal(calls.filter(c => c.args[0].endsWith('detach_job.py')).length, 0);
+  });
+
   const choose = async () => ({kind:'unit', id:'READY-1', planHash:(await get('/api/launch/plan?kind=unit&id=READY-1')).body.planHash});
   it('checks holds at preview and again before launch',async()=>{
     const chosen=await choose();

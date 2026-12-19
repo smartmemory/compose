@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep combined roadmap edits in the owning workspace. Review a mixed selection together, see where to edit child records, and request a fresh preview after membership changes. This also covers bulk undo and the roadmap launch preview.
+
 - Restore QA route checks for historical change receipts without a status. Keep those receipts out of the active roadmap.
 
 - Show missing task evidence as unavailable on restored checkouts. Leave the oldest task unknown without dates and reserve `records_file` for offline files.

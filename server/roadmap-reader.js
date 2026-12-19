@@ -1,3 +1,4 @@
+import { withOwnership } from '../lib/roadmap-reader/membership.js';
 // Local, workspace-bound reads only. The client must present its original cut for follow-up reads.
 import { writableProjects } from '../lib/roadmap-service.js';
 import { exportRelationships } from '../lib/roadmap-reader/relationships.js';
@@ -47,7 +48,7 @@ export function attachReader(app, { resolveKnownWorkspace = () => null } = {}) {
         }
         if (req.path === route) {
           const { snapshot } = await captureCut(app, root, id);
-          return res.json({ ...snapshot.data, writableProjects: writableProjects(root, snapshot.data) });
+          return res.json({ ...withOwnership(root, snapshot.data), writableProjects: writableProjects(root, snapshot.data) });
         }
         const entry = cuts.get(req.query.cut);
         if (!entry || entry.root !== root || entry.id !== id) return expired();

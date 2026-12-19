@@ -7,7 +7,10 @@
 - [x] Test duplicate short IDs, unavailable children, a shared descendant, cycles and workspace binding in [composition tests](../../../test/roadmap-composition.test.js) (new).
 - [x] Exercise the combined Portfolio view with real child sources in an isolated parent at desktop and mobile widths.
 - [ ] Verify membership and classify outstanding parent rows before enabling the real parent. Keep unresolved rows visible.
-- [ ] Enforce integration ownership across all writers, resolve parent-to-child references for other consumers and check independent application navigation.
+- [x] Restrict parent edits, group changes, consolidation and undo in the approved [service](../../../lib/roadmap-service.js) (existing). Pin membership in previews and retain replay of committed decisions. Exercise this through [HTTP and MCP](../../../test/roadmap-service.test.js) (existing).
+- [x] Explain child ownership in [scenarios and selection](../../../test/ui/roadmap-ownership.test.jsx) (new) while preserving planning across owners.
+- [x] Refuse parent changes in local feature writes and completion preflight. Prevent a parent from using a standalone launch approval in [launch tests](../../../test/launch-scope.test.js) (existing).
+- [ ] Cover remaining lifecycle and external writers, resolve parent-to-child references for other consumers and check independent application navigation.
 
 ## Parent reconciliation
 

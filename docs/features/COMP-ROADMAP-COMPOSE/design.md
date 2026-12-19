@@ -10,4 +10,12 @@ Open the children on the same local server to bind their IDs. In the parent, cho
 
 The server checks the parent's snapshot and workspace header on `GET /api/roadmap/reader/composition?cut=…`. The [reader](../../../lib/roadmap-reader/composition.js) resolves only registered workspaces. It reads the existing records without recovering pending writes. The [view](../../../src/components/roadmap/reader/CombinedRoadmap.jsx) never submits a change. A missing or ambiguous registration, malformed child declaration or unavailable source remains visible. A child status wins over a parent reference. Drift and unclassified parent rows require review. No source file is synchronized.
 
-The parent view excludes unclassified rows only from its combined totals. Existing standalone views preserve all records. Writer enforcement, general cross-workspace graph editing and shared milestones remain open.
+The parent view excludes unclassified rows only from its combined totals. Existing standalone views preserve all records. General cross-workspace graph editing and shared milestones remain open.
+
+## Editing in a combined workspace
+
+The [membership declaration](../COMP-ROADMAP-META/design.md) also limits existing write permission. In the local workspace a record must be listed in `integrationItems` to be changed. Use the complete record ID, such as `app:RELEASE-1` in a portfolio. Reserve that ID before filing new integration work. In a non-portfolio use the exact feature code. To change child work, open its workspace. A missing or invalid child reference never transfers its ownership to the parent.
+
+The [roadmap service](../../../lib/roadmap-service.js) and [bulk service](../../../lib/roadmap-bulk.js) bind each new preview to the declaration. A changed declaration requires a new review. A mixed batch is refused as a whole, including any records changed indirectly by consolidation or undo. A completed request can return its existing receipt, without editing a record twice. Before a transfer, finish or recover pending writes against the original declaration. Restore the reviewed declaration from version control if a pending retry requires it. Do not delete the journal.
+
+Scenarios and plans may span multiple owners. A copied status cannot clear a required child prerequisite at launch. Keep the launch on hold until verification in the owning workspace is supported. The local feature writer and completion gate also check ownership. Coverage of other lifecycle entry points, external writers and independent deployments remains open.

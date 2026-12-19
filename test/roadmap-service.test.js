@@ -231,6 +231,17 @@ test(
     const { events } = await (await fetch(url + 'reader/history?cut=' + cut, { headers })).json();
     assert.equal(events.length, 1);
     assert.equal(events[0].after.title, 'Read a plan');
+    writeFileSync(join(root,'.compose/roadmap.json'),JSON.stringify({workspaces:[{id:'child',links:['app:ABC-1']}]}));
+    const snapshot = await (await fetch(url + 'reader', { headers })).json();
+    assert.match(snapshot.features.find(row=>row.id==='app:ABC-1').ownershipHold,/owned by child/);
+    const edit = {...first, request:'parent', operation:'edit', values:{priority:'P1'}};
+    const rejected = await post('preview', edit);
+    assert.equal(rejected.status,400);
+    assert.match((await rejected.json()).error,/owned by child/);
+    const denied = await client.callTool({name:'roadmap_preview',arguments:edit});
+    assert.ok(denied.isError);
+    assert.match(denied.content[0].text,/owned by child/);
+    assert.deepEqual(await call('roadmap_apply',approved),committed);
   },
 );
 
@@ -460,4 +471,110 @@ test('whole group promotion exceeds a page and 100 picks but stays scoped, rever
     undo: 'promote',
   });
   assert.equal(capture(root).data.features.filter((r) => r.commitment === 'active').length, 0);
+});
+
+test('combined roadmap approvals bind the membership and only edit parent integration records', t => {
+  const { root, file, preview, apply } = fixture(t);
+  const manifest = join(root, '.compose/roadmap.json');
+  const bind = (integrationItems, links = [], child = 'child') =>
+    writeFileSync(manifest, JSON.stringify({ workspaces: [{ id: child, links }], integrationItems }));
+  const a = 'app:ABC-1', b = 'app:ABC-2';
+  const old = preview(first);
+  bind([a], [b]);
+  assert.throws(() => apply(first, old.digest), /Preview changed/);
+  assert.equal(existsSync(file),false);
+  const approved = preview(first);
+  bind([a], [b], 'other');
+  assert.throws(() => apply(first, approved.digest), /Preview changed/);
+  bind([a], [b]);
+  const receipt = apply(first, approved.digest);
+  const before = readFileSync(file);
+  assert.throws(() => preview({...first, code:'ABC-2', request:'child'}), /owned by child/);
+  assert.throws(() => preview({...first, code:'ABC-3', request:'unknown'}), /integration item/);
+  bind([b],[a]);
+  const edit = {...first, operation:'edit', request:'edit', values:{priority:'P1'}};
+  assert.throws(() => preview(edit), /owned by child/);
+  assert.deepEqual(apply(first,approved.digest),receipt);
+  assert.deepEqual(readFileSync(file),before);
+  writeFileSync(manifest, '{}');
+  assert.throws(() => preview(edit), /membership/);
+  assert.deepEqual(readFileSync(file),before);
+});
+
+test('a mixed batch or undo cannot change a child even if the membership changed after approval', t => {
+  const { root, file, preview, apply } = fixture(t);
+  apply(first);
+  apply({...first,request:'two',code:'ABC-2'});
+  const set = (ids, links=[]) => writeFileSync(join(root,'.compose/roadmap.json'), JSON.stringify({
+    workspaces:[{id:'child',links}],integrationItems:ids
+  }));
+  const a='app:ABC-1', b='app:ABC-2';
+  set([a,b]);
+  const cmd={workspace:'example',project:'app',operation:'bulk-edit',codes:['ABC-1','ABC-2'],
+    values:{priority:'P1'},reason:'Triage',request:'batch',revision:capture(root).data.revision};
+  const prior = readFileSync(file);
+  const {digest}=preview(cmd);
+  set([a,b,'app:ABC-3']);
+  assert.throws(()=>apply(cmd,digest),/Preview changed/);
+  set([a],[b]);
+  assert.throws(()=>apply(cmd,digest),/owned by child/);
+  assert.deepEqual(readFileSync(file),prior);
+  set([a,b]);
+  apply(cmd,digest);
+  const undo={workspace:'example',project:'app',operation:'bulk-undo',undo:'batch',reason:'Undo triage',request:'reverse'};
+  const reversal=preview(undo);
+  set([b],[a]);
+  assert.throws(()=>apply(undo,reversal.digest),/owned by child/);
+  assert.equal(JSON.parse(readFileSync(file)).priority,'P1');
+  set([a,b]);
+  apply(undo,reversal.digest);
+  assert.deepEqual(readFileSync(file),prior);
+});
+
+test('legacy repair, record and completion entry points respect explicit local ownership before writing', async t=>{
+ const {source}=fixture(t);
+ const {setRoadmapRowStatus}=await import('../lib/feature-writer.js');
+ const {completionGate}=await import('../lib/completion-gate.js');
+ const {withOwnership}=await import('../lib/roadmap-reader/membership.js');
+ const manifest=join(source,'.compose/roadmap.json');
+ const config={workspaces:[{id:'child',links:['ABC-1']}],integrationItems:['ABC-2']};
+ writeFileSync(manifest,JSON.stringify(config));
+ const feature={code:'ABC-1',status:'PLANNED',description:'Parent reference'};
+ const data={features:[{id:'ABC-1'},{id:'ABC-2'},{id:'ABC-3'}]};
+ const view=withOwnership(source,data);
+ assert.match(view.features[0].ownershipHold,/owned by child/);
+ assert.equal(view.features[1].ownershipHold,undefined);
+ assert.match(view.features[2].ownershipHold,/integration item/);
+ assert.equal(data.features[0].ownershipHold,undefined);
+ assert.throws(()=>writeFeature(source,feature),/owned by child/);
+ await assert.rejects(setRoadmapRowStatus(source,{code:feature.code,status:'BLOCKED'}),/owned by child/);
+ const completion=await completionGate({featureCode:feature.code,workspaceRoot:source});
+ assert.equal(completion.ok,false);
+ assert.match(completion.reasons.join(' '),/owned by child/);
+ assert.equal(existsSync(join(source,'docs/features/ABC-1')),false);
+ writeFeature(source,{...feature,code:'ABC-2'});
+ assert.equal(existsSync(join(source,'docs/features/ABC-2/feature.json')),true);
+ writeFileSync(manifest,'{');
+ assert.ok(withOwnership(source,data).features.every(row=>row.ownershipHold));
+});
+
+test('pending writes from before a transfer can only resume under the original approved membership', t => {
+  const { root,file,apply,preview }=fixture(t);
+  const config=join(root,'.compose/roadmap.json');
+  const member={workspaces:[{id:'child'}],integrationItems:['app:ABC-1']};
+  writeFileSync(config,JSON.stringify(member));
+  const {digest}=preview(first);
+  const receipt=apply(first,digest);
+  const dir=join(root,'.compose/roadmap-changes');
+  const pending=join(dir,'pending.json');
+  renameSync(join(dir,'0000000001.json'),pending);
+  rmSync(file);
+  const intent=readFileSync(pending);
+  writeFileSync(config,JSON.stringify({workspaces:[{id:'child',links:['app:ABC-1']}]}));
+  assert.throws(()=>apply(first,digest),/owned by child/);
+  assert.equal(existsSync(file), false);
+  assert.deepEqual(readFileSync(pending),intent);
+  writeFileSync(config,JSON.stringify(member));
+  assert.deepEqual(apply(first,digest),receipt);
+  assert.equal(existsSync(pending), false);
 });

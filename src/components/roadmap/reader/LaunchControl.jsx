@@ -46,6 +46,8 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
     (id) => !['COMPLETE', 'DONE', 'SHIPPED', 'LANDED'].includes(index.byId.get(id)?.status),
   );
   const hold =
+    row.ownershipHold ||
+    (row.depends_on.some(id => index.byId.get(id)?.ownershipHold) && 'Verify prerequisites in their owning workspaces before launching') ||
     deliveryHold(row, links, attempts) ||
     resourceHold(row.id, occupiedKeys(data, links, attempts)) ||
     (open.length && 'Waiting for ' + open.join(', ')) ||
