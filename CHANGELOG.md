@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Exclude fenced, indented and quoted examples from narrative plan labels. Keep the original source line on real entries (COMP-ROADMAP-COMPOSE).
+
 - Keep unclassified parent records searchable outside combined roadmap totals. Recognize matching plan links in narrative roadmaps without adding automatic build candidates (COMP-ROADMAP-COMPOSE).
 
 - Added read-only combined roadmaps in Portfolio (COMP-ROADMAP-META, COMP-ROADMAP-COMPOSE). Registered workspaces retain their own records. Shared children count once and missing sources stay visible. The CLI and feature mirror report unreadable records. Earlier completion receipts remain visible even without a roadmap status. A moved feature appears once in generated roadmaps even when an older phase still names it.

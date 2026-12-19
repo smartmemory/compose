@@ -437,3 +437,26 @@ test('a parent keeps plan references inspectable without changing legacy build i
   assert.equal(parent.rollup.total, 4);
   assert.equal(readFileSync(path, 'utf8'), text);
 });
+
+test('quoted and fenced plan examples stay outside CLI and combined totals, without hiding subsequent real rows', (t) => {
+  const { suite, put, read } = fixture(t);
+  const table = (id) => [
+    '| ID | Item | Status |',
+    '|---|---|---|',
+    '| [' + id + '](docs/features/' + id + '/plan.md) | Example | PLANNED |',
+  ];
+  const text = [
+    '~~~md', ...table('DEMO-1'), '~~~',
+    '   ````md', '```', ...table('DEMO-2'), '   ````',
+    '  ~~~~', '~~~', ...table('DEMO-3'), '~~~~',
+    ...table('DEMO-4').map(line=>'    '+line),
+    ...table('DEMO-5').map(line=>'> '+line),
+    ...table('DEMO-6').map(line=>'\t'+line),
+    ...table('REAL-1'),
+  ].join('\n');
+  put(join(suite,'ROADMAP.md'),text);
+  assert.ok(parseRoadmap(text).every(r=>r.code.startsWith('_anon_')));
+  assert.deepEqual(getRoadmap(suite,{status:'PLANNED'}).rows.map(r=>r.code), ['REAL-1']);
+  assert.deepEqual(read().workspaces[0].unclassified.map(r=>r.id), ['REAL-1']);
+  assert.equal(capture(suite).data.features[0].source.line, text.split('\n').length);
+});
