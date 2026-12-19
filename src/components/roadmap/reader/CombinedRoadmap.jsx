@@ -1,4 +1,5 @@
 import React from 'react';
+import { ideaHref } from '../../vision/ideaLinks.js';
 import { Maximize2, X } from 'lucide-react';
 import { label, stamp } from './model.js';
 import { useRead } from './useReader.js';
@@ -158,6 +159,11 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
                         )}
                         {record.note && <p className="rr-warn">{record.note}</p>}
                         <p>{record.title}</p>
+                        {record.promotedFrom && <p>From Ideabox · {current.id} / {' '}
+                          {current.id === root && !unclassified.includes(record)
+                            ? <a href={ideaHref(current.id, record.promotedFrom)}>{record.promotedFrom}</a>
+                            : <span>{record.promotedFrom} · Open the owning workspace to inspect</span>}
+                        </p>}
                         {record.uncertain && <p className="rr-warn">Check the source record before planning.</p>}
                         {record.depends_on.length > 0 && (
                           <div className="rr-line">

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Review the owning roadmap before promoting an idea, then follow the feature back to its source. Preserve child ownership across combined roadmaps, keep promoted items out of repeat triage and make priority columns reachable on narrow screens. See [Ideas](docs/features/COMP-ROOM-IDEAS/plan.md).
+
 - Exercise phone launch navigation with the real workspace lookup. Keep the isolated lesson history fixture alongside its only UI consumer.
 
 - Keep possible matches and former assignments in roadmap history without letting them grant execution links. Inspect [current assignment coverage](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#verify-current-execution-assignments) without changing the queue.

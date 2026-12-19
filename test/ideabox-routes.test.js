@@ -120,6 +120,31 @@ afterEach(() => {
 // ---------------------------------------------------------------------------
 
 describe('the ideabox REST API — golden flow', () => {
+  it('reviews the real destination, binds the approval and distinguishes linking from creating', async () => {
+    const url = '/api/ideabox/ideas/IDEA-1/promote';
+    const payload = { featureCode: 'COMP-IDEA-1' };
+    await post('/api/ideabox/ideas', { title: 'One' });
+    const count = broadcasts.length;
+    const review = await post(url + '/preview', payload);
+    assert.equal(review.status, 200);
+    assert.equal(review.body.action, 'create');
+    assert.equal(review.body.title, 'One');
+    assert.equal(broadcasts.length, count);
+    assert.equal((await post(url + '/preview', { featureCode: '../escape' })).status, 400);
+    assert.equal((await post(url, { ...payload, digest: 'unreviewed' })).status, 409);
+    assert.equal((await get('/api/ideabox')).body.ideas[0].status, 'NEW');
+    assert.equal((await post(url, { ...payload, digest: review.body.digest })).status, 200);
+    const after = (await get('/api/ideabox')).body;
+    assert.equal(after.roadmap.workspace, review.body.workspace);
+    assert.equal(after.ideas[0].promotedTo, payload.featureCode);
+    await post('/api/ideabox/ideas', { title: 'Two' });
+    const second = url.replace('IDEA-1', 'IDEA-2');
+    const link = await post(second + '/preview', payload);
+    assert.equal(link.body.action, 'link');
+    assert.equal(link.body.title, 'One');
+    assert.equal((await post(second, { ...payload, digest: link.body.digest })).status, 200);
+  });
+
   it('carries one idea through capture, triage, discussion, promotion and kill', async () => {
     // ── capture ──
     const created = await post('/api/ideabox/ideas', {

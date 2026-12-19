@@ -37,6 +37,8 @@
 import { requireSensitiveToken } from './security.js'
 import fs from 'node:fs'
 import path from 'node:path'
+import { deriveId } from '../lib/discover-workspaces.js'
+import { journal, hash } from '../lib/roadmap-journal.js'
 
 import {
   ideaboxContext,
@@ -44,6 +46,7 @@ import {
   addDiscussion,
   killIdea,
   promoteIdea,
+  previewPromotion,
   resurrectIdea,
   updateIdea,
   IdeaboxConflict,
@@ -140,7 +143,24 @@ export function attachIdeaboxRoutes(app, { getProjectRoot, broadcastMessage }) {
   app.get('/api/ideabox', async (_req, res) => {
     try {
       const ctx = await context()
-      res.json(await ideaboxView(ctx.provider))
+      const view = await ideaboxView(ctx.provider)
+      const workspace = deriveId({ root: ctx.cwd }).id
+      const portfolio = fs.existsSync(path.join(ctx.cwd, '.compose', 'roadmap-portfolio.json'))
+      // Never infer an old promotion's project from today's enrollment or a matching short code.
+      const promoted = [...view.ideas, ...view.killed].filter(idea => idea.promotedTo)
+      if (portfolio && promoted.length) {
+        try {
+          const events = new Map(journal(ctx.cwd).events.map(event => [event.request, event]))
+          for (const idea of promoted) {
+            const event = events.get('ideabox-' + hash(idea.id))
+            if (event?.workspace === workspace && event.code === idea.promotedTo)
+              idea.promotedProject = event.project
+          }
+        } catch {
+          // A missing receipt must not block the entire idea list.
+        }
+      }
+      res.json({ ...view, roadmap: { workspace, portfolio } })
     } catch (err) {
       res.status(500).json({ error: err.message })
     }
@@ -165,18 +185,26 @@ export function attachIdeaboxRoutes(app, { getProjectRoot, broadcastMessage }) {
     })
   })
 
-  // POST /api/ideabox/ideas/:id/promote
-  app.post('/api/ideabox/ideas/:id/promote', (req,res,next)=>{
+  function guardPromotion(req,res,next) {
     const root=getProjectRoot()
     if(!fs.existsSync(path.join(root,'.compose','roadmap-portfolio.json')))return next()
     if(!req.workspace || req.workspace.root!==root || req.get('X-Compose-Workspace-Id')!==req.workspace.id)
       return res.status(409).json({error:'Verify workspace before promoting'})
     return requireSensitiveToken(req,res,next)
-  },async (req, res) => {
+  }
+
+  app.post('/api/ideabox/ideas/:id/promote/preview', guardPromotion, async (req, res) => {
+    await send(res, async () => ({
+      body: await previewPromotion(await context(), req.params.id, req.body?.featureCode),
+      broadcast: false,
+    }))
+  })
+
+  app.post('/api/ideabox/ideas/:id/promote', guardPromotion, async (req, res) => {
     await send(res, async () => {
       const ctx = await context()
       const { record, featureCode, featurePath, planning } = await promoteIdea(
-        ctx, req.params.id, (req.body || {}).featureCode || ''
+        ctx, req.params.id, req.body?.featureCode, req.body?.digest
       )
       // `featureCode` and `featurePath` are a promotion-specific envelope around
       // the idea, not fields of it. The mobile client reads `result.featureCode`

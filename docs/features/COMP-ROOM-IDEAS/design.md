@@ -1,0 +1,21 @@
+# From idea to roadmap and back
+
+[Feature](feature.json) · [Plan](plan.md) · [Acceptance](../COMP-ROOM-ACCEPTANCE/readiness.md#idea-promotion-and-return) · [Roadmap](../../../ROADMAP.md)
+
+## What changes when I promote an idea?
+
+The idea keeps its source, tags and discussion. The priority board and triage open the same review. Before confirming, check the workspace, project when present, code and title. A new record starts in the backlog. The outline is for reference. Promotion neither schedules a build nor grants approval. On a standalone roadmap, a link to an existing record leaves that record unchanged. In an enrolled project, a conflicting code stops the review.
+
+Canceling the dialog returns to the same idea. In triage, only a confirmed promotion advances the queue. On a narrow screen, priority buttons and horizontal scrolling reach all four columns. Selecting an idea uses the available width. Close returns to the board.
+
+## Which roadmap owns it?
+
+One workspace owns the idea. The [promotion service](../../../lib/fluid/ideabox-ops.js) checks membership and the [roadmap service](../../../lib/roadmap-service.js) validates the enrolled project. The membership declaration must reserve each integration item for its owner. A child reference cannot be promoted over. A combined map keeps the source handle with its owner. An idea in another workspace must be opened there.
+
+The [HTTP routes](../../../server/ideabox-routes.js) expose a preview at `POST /api/ideabox/ideas/:id/promote/preview`. The desktop sends the returned digest with its confirmation to `POST /api/ideabox/ideas/:id/promote`. A changed source, destination or approval scope requires review again. Older direct callers retain the existing command. An enrolled write uses a stable request per idea so a failed follow-up can resume against the same feature.
+
+## Following the link
+
+The record carries `promotedFrom` and the idea carries a typed `promoted_to` link. The [reader](../../../src/components/roadmap/reader/Feature.jsx) opens the original idea by workspace and handle. The reverse path uses the receipt's project and exact code to reopen Records even after the feature leaves backlog. A missing portfolio receipt leaves the code visible without guessing its project. Older status text is a fallback for legacy ideas.
+
+Separate writes can still leave an incomplete link. After an interrupted submission, reload both records and review the same destination. Preserve the journal and recover a pending roadmap operation before retrying. The [remaining checks](plan.md#implementation-and-remaining-checks) track interruption recovery and independent provider verification.

@@ -12,16 +12,68 @@ import ExpandVisual from '../ExpandVisual.jsx';
  *   Click card → opens context panel with full details
  */
 
-import React, { useState, useMemo, useCallback } from 'react';
+import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { Lightbulb, Filter, Search, ChevronDown, ChevronRight, RefreshCw, LayoutGrid, Grid2X2, MessageSquare, Send, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import { Badge } from '@/components/ui/badge.jsx';
 import { Button } from '@/components/ui/button.jsx';
 import { useIdeaboxStore } from './useIdeaboxStore.js';
+import './ideabox.css';
+import { featureHref } from './ideaLinks.js';
 import EntityLink, { LinkedText } from '../shared/EntityLink.jsx';
 
 // COMP-UI-LINKS-2: the feature a promoted idea became, from its status (`PROMOTED (→ FEAT-X)`); null for any other status.
 export const promotedFeature = (status) => /^PROMOTED\s*\(\s*(?:→|->)?\s*([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)\s*\)/.exec(status || '')?.[1] ?? null;
+
+function Destination({ idea, detail = false }) {
+  const roadmap = useIdeaboxStore(state => state.roadmap);
+  const code = idea.promotedTo || promotedFeature(idea.status);
+  if (!code) return detail ? idea.status : null;
+  const href = featureHref(roadmap, code, idea.promotedProject);
+  return <>
+    {detail && (idea.status.startsWith('PROMOTED') ? 'PROMOTED → ' : idea.status + ' · ')}
+    {href ? <a href={href} className="underline" onClick={event => event.stopPropagation()}>{code}</a>
+      : roadmap?.portfolio ? <span>{code} · Project unverified</span>
+      : <EntityLink kind="feature" id={code} />}
+  </>;
+}
+
+// Keep Back/Forward and reload tied to the same workspace, including killed ideas.
+function useIdeaAddress(roadmap, select) {
+  const workspace = roadmap?.workspace;
+  const [other, setOther] = useState('');
+  useEffect(() => {
+    const restore = () => {
+      const query = new URLSearchParams(location.search);
+      const owner = query.get('ideaWorkspace');
+      const mismatch = owner && owner !== workspace;
+      setOther(mismatch && workspace ? owner : '');
+      select(owner && !mismatch ? query.get('idea') : null);
+    };
+    if (workspace) restore();
+    window.addEventListener('popstate', restore);
+    return () => window.removeEventListener('popstate', restore);
+  }, [workspace, select]);
+  const selectIdea = id => {
+    if (workspace) {
+      const url = new URL(location.href);
+      if (id) {
+        url.searchParams.set('ideaWorkspace', workspace);
+        url.searchParams.set('idea', id);
+      } else {
+        url.searchParams.delete('ideaWorkspace');
+        url.searchParams.delete('idea');
+      }
+      if (url.href !== location.href) history.pushState(history.state, '', url);
+    }
+    setOther('');
+    select(id);
+  };
+  return [selectIdea, other];
+}
+
+const needsTriage = idea => (!idea.priority || idea.priority === '—') &&
+  !idea.status?.startsWith('PROMOTED') && !idea.promotedTo;
 const filterTag = (tag) => useIdeaboxStore.getState().updateFilters({ tag });
 const TAG_BTN = 'cursor-pointer hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent';
 import IdeaboxTriagePanel from './IdeaboxTriagePanel.jsx';
@@ -111,15 +163,16 @@ function IdeaCard({ idea, selected, onClick, onDragStart, onDragEnd }) {
           {idea.id}
         </Badge>
         <StatusDot status={idea.status} />
-        {promotedFeature(idea.status) && <EntityLink kind="feature" id={promotedFeature(idea.status)} className="text-[9px]" />}
         <div className="flex-1" />
         <PriorityBadge priority={idea.priority} />
       </div>
 
       {/* Title */}
-      <p className="text-[12px] text-foreground font-medium leading-snug mb-1 line-clamp-2">
+      <button type="button" className="text-left text-[13px] text-foreground font-medium leading-snug mb-1 line-clamp-2">
         {idea.title}
-      </p>
+      </button>
+      {(idea.promotedTo || promotedFeature(idea.status)) &&
+        <div className="mb-1 text-xs text-muted-foreground">Feature · <Destination idea={idea} /></div>}
 
       {/* Tags */}
       {idea.tags?.length > 0 && (
@@ -173,21 +226,19 @@ function IdeaDetailPanel({ idea, onClose, onPromote, onKill, onSetPriority, onAd
   };
 
   return (
-    <div className="w-80 border-l border-border flex flex-col shrink-0 overflow-hidden">
+    <div className="idea-detail w-80 border-l border-border flex flex-col shrink-0 overflow-hidden">
       {/* Header */}
       <div className="px-3 py-2 border-b border-border flex items-center gap-2">
         <Badge variant="outline" className="text-[9px] px-1 py-0 h-4 font-mono">
           {idea.id}
         </Badge>
         <StatusDot status={idea.status} />
-        <span className="text-[11px] text-muted-foreground flex-1 truncate" data-testid="idea-status">
-          {promotedFeature(idea.status)
-            ? <>PROMOTED → <EntityLink kind="feature" id={promotedFeature(idea.status)} className="text-[11px]" /></>
-            : idea.status}
+        <span className="text-[11px] text-muted-foreground flex-1 min-w-0 [overflow-wrap:anywhere]" data-testid="idea-status">
+          <Destination idea={idea} detail />
         </span>
         <button
-          onClick={onClose}
-          className="text-muted-foreground/60 hover:text-foreground text-xs px-1"
+          onClick={onClose} aria-label="Close idea"
+          className="text-muted-foreground/60 hover:text-foreground text-sm p-2"
         >
           x
         </button>
@@ -502,8 +553,9 @@ export default function IdeaboxView() {
   const {
     ideas, killed, loading, error, selectedIdeaId, filters,
     hydrate, setPriority, killIdea, resurrectIdea,
-    setSelectedIdea, updateFilters, addDiscussion, updateIdea, addIdea,
+    roadmap, setSelectedIdea: select, updateFilters, addDiscussion, updateIdea, addIdea,
   } = useIdeaboxStore();
+  const [setSelectedIdea, other] = useIdeaAddress(roadmap, select);
   const [newIdeaOpen, setNewIdeaOpen] = useState(false);
 
   const [triageOpen, setTriageOpen] = useState(false);
@@ -516,7 +568,7 @@ export default function IdeaboxView() {
 
   const digest = useMemo(() => {
     const newCount = ideas.filter(i => i.status === 'NEW').length;
-    const untriaged = ideas.filter(i => !i.priority || i.priority === '—').length;
+    const untriaged = ideas.filter(needsTriage).length;
     const p0Count = ideas.filter(i => i.priority === 'P0').length;
 
     // Top P0 cluster (by count)
@@ -622,12 +674,12 @@ export default function IdeaboxView() {
   // ── Render ────────────────────────────────────────────────────────────────
 
   return (
-    <div data-visual="panel" className="flex-1 flex flex-row overflow-hidden">
+    <div data-visual="panel" className="ideas-room min-w-0 flex-1 flex flex-row overflow-hidden">
       {/* Main content */}
-      <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+      <div className="ideas-board flex-1 flex flex-col overflow-hidden min-w-0">
         {/* Header */}
-        <div className="px-4 py-2.5 border-b border-border shrink-0">
-          <div className="flex items-center gap-2 mb-1">
+        <div className="ideas-tools px-4 py-2.5 border-b border-border shrink-0">
+          <div className="flex flex-wrap items-center gap-2 mb-1">
             <Lightbulb className="w-4 h-4 text-amber-400 shrink-0" />
             <h2 className="text-sm font-semibold text-foreground">Ideabox</h2>
             {loading && (
@@ -690,7 +742,7 @@ export default function IdeaboxView() {
           {newIdeaOpen && <NewIdeaForm onAdd={addIdea} onClose={() => setNewIdeaOpen(false)} />}
 
           {/* Digest */}
-          <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-3 text-[10px] text-muted-foreground">
             {digest.newCount > 0 && (
               <span className="text-emerald-400">{digest.newCount} new</span>
             )}
@@ -714,6 +766,7 @@ export default function IdeaboxView() {
 
           {/* Tag filter */}
           <select
+            aria-label="Filter by tag"
             value={filters.tag}
             onChange={e => updateFilters({ tag: e.target.value })}
             className="text-[11px] bg-muted text-foreground px-2 py-1 rounded border border-border/50 cursor-pointer h-6"
@@ -724,6 +777,7 @@ export default function IdeaboxView() {
 
           {/* Status filter */}
           <select
+            aria-label="Filter by status"
             value={filters.status}
             onChange={e => updateFilters({ status: e.target.value })}
             className="text-[11px] bg-muted text-foreground px-2 py-1 rounded border border-border/50 cursor-pointer h-6"
@@ -736,6 +790,7 @@ export default function IdeaboxView() {
 
           {/* Priority filter */}
           <select
+            aria-label="Filter by priority"
             value={filters.priority}
             onChange={e => updateFilters({ priority: e.target.value })}
             className="text-[11px] bg-muted text-foreground px-2 py-1 rounded border border-border/50 cursor-pointer h-6"
@@ -772,6 +827,9 @@ export default function IdeaboxView() {
 
         {/* Body */}
         <div className="flex-1 overflow-auto p-4">
+          {other && <p role="alert">Open workspace {other} to inspect this idea.</p>}
+          {selectedIdeaId && !selectedIdea && !loading && !error &&
+            <p role="alert">Idea {selectedIdeaId} is unavailable in this workspace.</p>}
           {error && (
             <div className="mb-4 px-3 py-2 rounded border border-destructive/30 bg-destructive/10">
               <p className="text-[11px] text-destructive">{error}</p>
@@ -808,13 +866,22 @@ export default function IdeaboxView() {
               )}
 
               {/* Priority lanes */}
-              <div className="grid grid-cols-4 gap-3">
+              <div className="ideas-jump" role="group" aria-label="Go to priority">
+                {PRIORITY_LANES.map((lane, index) =>
+                  <button key={lane.key} className={cn('border rounded', lane.border, lane.color)}
+                    onClick={event => {
+                      const target = event.currentTarget.parentElement.nextElementSibling.children[index];
+                      target.focus({ preventScroll: true });
+                      target.scrollIntoView({ inline: 'start', block: 'nearest' });
+                    }}>{lane.label}</button>)}
+              </div>
+              <div className="ideas-lanes gap-3">
                 {PRIORITY_LANES.map(lane => {
                   const laneIdeas = clusterIdeas.filter(i => i.priority === lane.key);
                   const isDragTarget = dragOverLane === lane.key && dragIdeaId;
                   return (
                     <div
-                      key={lane.key}
+                      key={lane.key} tabIndex={-1} role="group" aria-label={lane.label}
                       className={cn(
                         'rounded-lg border p-2 min-h-[80px] transition-colors',
                         lane.bg, lane.border,
@@ -875,7 +942,7 @@ export default function IdeaboxView() {
       {/* Triage panel */}
       {triageOpen && (
         <IdeaboxTriagePanel
-          ideas={ideas.filter(i => !i.priority || i.priority === '—')}
+          ideas={ideas.filter(needsTriage)}
           onClose={() => setTriageOpen(false)}
         />
       )}

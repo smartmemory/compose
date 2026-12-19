@@ -1,3 +1,4 @@
+import { ideaHref } from '../../vision/ideaLinks.js';
 import { FactorSummary } from './PlanningFactors.jsx';
 // The open feature is independent of the path target, so a prerequisite can be inspected in place.
 import React, { useEffect, useRef, useState } from 'react';
@@ -18,6 +19,19 @@ export function Status({ value }) {
 
 export function Feature({ workspace, data, go, tab, index, selected: row, children: review }) {
   const [file, setFile] = useState(null);
+  const panel = useRef(null);
+  useEffect(() => {
+    // On a narrow direct link the detail stacks after the whole page of records.
+    // Let the reader restore its own scroll position on history navigation.
+    const params = new URLSearchParams(location.search);
+    if (tab !== 'list' || history.state?.reader || params.get('rm') !== workspace ||
+        params.get('rm_item') !== row.id || !window.matchMedia?.('(max-width: 760px)').matches) return;
+    const frame = requestAnimationFrame(() => {
+      panel.current?.focus({ preventScroll: true });
+      panel.current?.scrollIntoView({ block: 'start' });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [row.id, tab, workspace]);
   const block = data.blocks.find((b) => b.id === row.parent);
   const children = row.itemLevel
     ? data.features.filter((item) => item.itemParent === row.id)
@@ -40,7 +54,7 @@ export function Feature({ workspace, data, go, tab, index, selected: row, childr
     </div>
   );
   return (
-    <aside className="rr-panel rr-pad rr-side rr-inspect" tabIndex={-1} aria-label="Feature detail">
+    <aside ref={panel} className="rr-panel rr-pad rr-side rr-inspect" tabIndex={-1} aria-label="Feature detail">
       <button className="rr-return" onClick={returnToRow}>
         ↑ Return to {tab === 'grooming' ? 'grooming' : tab === 'graph' ? 'path' : tab === 'network' ? 'map' : 'records'}
       </button>
@@ -51,7 +65,9 @@ export function Feature({ workspace, data, go, tab, index, selected: row, childr
       <h2>{row.title}</h2>
       {row.class && <small>Work class · {label(row.class)}</small>}
       {review}
-      {row.promotedFrom && <small>From Ideabox · {row.promotedFrom}</small>}
+      {row.promotedFrom && <small>From Ideabox · {row.ownershipHold
+        ? row.promotedFrom
+        : <a className="underline" href={ideaHref(workspace, row.promotedFrom)}>{row.promotedFrom}</a>}</small>}
       {['PLANNED', 'IN_PROGRESS', 'BLOCKED', 'PARTIAL'].includes(row.status) && (
         <small>Delivery · {row.commitment === 'active' ? 'Active plan' : 'Backlog'}</small>
       )}

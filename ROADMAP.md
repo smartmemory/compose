@@ -1960,7 +1960,7 @@ Source: smart-memory-ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row nu
 | 13 | COMP-ROOM-LIBRARY | 3 Control follow-up notes and open questions. Keep Journal and Changelog distinct and trace sources back to Wiki. | PLANNED |
 | 14 | COMP-ROOM-SETTINGS | 3 Control appearance, pairing, phase policy, models and limits. Keep defaults, consequences, advanced controls and recovery accessible. | PLANNED |
 | 15 | COMP-ROOM-ASK | 3 Open a scoped conversation from work. 4 Plan with source review, design discussion and revision history. | PLANNED |
-| 16 | COMP-ROOM-IDEAS | 4 Plan from captured ideas and evidence. Compare, discuss, triage and promote without losing the original source. | PLANNED |
+| 16 | COMP-ROOM-IDEAS | 4 Plan from captured ideas and evidence. Compare, discuss, triage and promote without losing the original source. | IN_PROGRESS |
 | 17 | COMP-ROOM-ACCEPTANCE | Check each release in order, then close all 118 flows and handoff recovery. [Wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence) · 1A Understand the plan → 1B Understand the current state → 2 Monitor → 3 Control → 4 Plan. [Production readiness](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md) | PARTIAL |
 
 ---

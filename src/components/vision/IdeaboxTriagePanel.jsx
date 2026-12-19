@@ -10,7 +10,9 @@
  */
 
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import { X, ChevronRight, Lightbulb, SkipForward } from 'lucide-react';
+import IdeaboxPromoteDialog from './IdeaboxPromoteDialog.jsx';
+import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog.jsx';
+import { ChevronRight, Lightbulb, SkipForward } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import { Badge } from '@/components/ui/badge.jsx';
 import { Button } from '@/components/ui/button.jsx';
@@ -84,7 +86,7 @@ function TriageSummary({ results, onClose }) {
 // ---------------------------------------------------------------------------
 
 export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
-  const { setPriority, killIdea, promoteIdea, ideas: allIdeas } = useIdeaboxStore();
+  const { setPriority, killIdea, ideas: allIdeas } = useIdeaboxStore();
 
   const [queue, setQueue] = useState(() => [...initialIdeas]);
   const [currentIndex, setCurrentIndex] = useState(0);
@@ -145,23 +147,16 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
     advance();
   }, [currentIdea, advance]);
 
-  const handlePromote = useCallback(async () => {
-    if (!currentIdea || processing) return;
-    setProcessing(true);
-    try {
-      await promoteIdea(currentIdea.id);
-      setResults(r => [...r, { id: currentIdea.id, action: 'promote' }]);
-      advance();
-    } finally {
-      setProcessing(false);
-    }
-  }, [currentIdea, processing, promoteIdea, advance]);
+  const [promoting, setPromoting] = useState(null);
+  const handlePromote = () => {
+    if (currentIdea && !processing) setPromoting(currentIdea);
+  };
 
   // Keyboard shortcuts
   useEffect(() => {
+    if (promoting || done) return;
     const handler = (e) => {
-      if (e.key === 'Escape') { onClose(); return; }
-      if (showKillInput) return;
+      if (showKillInput || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey) return;
       if (e.key === '0') handlePriority('P0');
       if (e.key === '1') handlePriority('P1');
       if (e.key === '2') handlePriority('P2');
@@ -170,30 +165,27 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
     };
     window.addEventListener('keydown', handler);
     return () => window.removeEventListener('keydown', handler);
-  }, [showKillInput, handlePriority, handleSkip, onClose]);
+  }, [promoting, done, showKillInput, handlePriority, handleSkip]);
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
-      style={{ background: 'hsl(var(--background) / 0.8)', backdropFilter: 'blur(4px)' }}
-    >
-      <div className="w-full max-w-lg mx-4 rounded-xl border border-border bg-card shadow-2xl flex flex-col overflow-hidden">
+    <Dialog open onOpenChange={open => { if (!open && !processing && !promoting) onClose(); }}>
+      <DialogContent className="max-h-[90dvh] overflow-auto" aria-describedby={undefined}
+        onEscapeKeyDown={event => {
+          if (showKillInput) {
+            event.preventDefault();
+            setShowKillInput(false);
+          }
+        }}>
         {/* Header */}
         <div className="px-4 py-3 border-b border-border flex items-center gap-2">
           <Lightbulb className="w-4 h-4 text-amber-400 shrink-0" />
-          <span className="text-sm font-semibold text-foreground">Triage</span>
+          <DialogTitle className="text-sm font-semibold text-foreground">Triage</DialogTitle>
           {!done && (
             <span className="text-[11px] text-muted-foreground ml-1">
               {currentIndex + 1} of {queue.length} untriaged
             </span>
           )}
           <div className="flex-1" />
-          <button
-            onClick={onClose}
-            className="text-muted-foreground/60 hover:text-foreground transition-colors"
-          >
-            <X className="w-4 h-4" />
-          </button>
         </div>
 
         {/* Progress bar */}
@@ -372,7 +364,14 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
             </div>
           </div>
         )}
-      </div>
-    </div>
+      </DialogContent>
+      {promoting && <IdeaboxPromoteDialog idea={promoting}
+        onClose={() => setPromoting(null)}
+        onPromoted={idea => {
+          setResults(r => [...r, { id: idea.id, action: 'promote' }]);
+          advance();
+        }}
+      />}
+    </Dialog>
   );
 }

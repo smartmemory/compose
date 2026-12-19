@@ -1,6 +1,7 @@
 import React from 'react';
 import { it, expect, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { featureHref } from '../../src/components/vision/ideaLinks.js';
 import { Combination } from '../../src/components/roadmap/reader/CombinedRoadmap.jsx';
 import { useRoute } from '../../src/components/roadmap/reader/useReader.js';
 afterEach(cleanup);
@@ -23,7 +24,7 @@ it('opens a child by workspace and record ID and keeps launch actions out of the
         rollup,
         children: [],
         links: [],
-        rows: [{ id: 'ONE', title: 'Work item', status: 'BLOCKED', depends_on: [] }],
+        rows: [{ id: 'ONE', title: 'Work item', promotedFrom: 'IDEA-7', status: 'BLOCKED', depends_on: [] }],
       },
     ],
   };
@@ -35,6 +36,8 @@ it('opens a child by workspace and record ID and keeps launch actions out of the
   expect(screen.getByText('Parent says Complete')).toBeTruthy();
   fireEvent.click(screen.getByText(/links to child records/));
   fireEvent.click(screen.getByRole('button', { name: 'child / ONE' }));
+  expect(screen.getByText(/IDEA-7/)).toBeTruthy();
+  expect(screen.queryByRole('link', { name: 'IDEA-7' })).toBeNull();
   expect(screen.getByText('ONE · Blocked')).toBeTruthy();
   expect(screen.getByText('Work item')).toBeTruthy();
   fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'nothing' } });
@@ -188,4 +191,13 @@ it('traces direct dependents back to their owners without treating inclusion or 
   expect(screen.getByRole('button', { name: /suite \/ LATER.*Notify customers/ })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'web / AUTH · Complete' }));
   expect(screen.getByText('Web sign in')).toBeTruthy();
+});
+
+it('links the exact project receipt and never guesses a short code in a portfolio', () => {
+  const roadmap = { workspace: 'sample', portfolio: true };
+  expect(featureHref(roadmap, 'ONE')).toBeNull();
+  const params = new URLSearchParams(featureHref(roadmap, 'ONE', 'app'));
+  expect(params.get('rm')).toBe('sample');
+  expect(params.get('rm_item')).toBe('app:ONE');
+  expect(params.get('rm_tab')).toBe('list');
 });

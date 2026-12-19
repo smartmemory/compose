@@ -48,7 +48,7 @@ function fixture(t) {
   const records = join(common, 'docs/features/SHARED-1');
   mkdirSync(records);
   const file = join(records, 'feature.json');
-  put(file, { code: 'SHARED-1', status: 'BLOCKED', description: 'Canonical title' });
+  put(file, { code: 'SHARED-1', status: 'BLOCKED', description: 'Canonical title', promotedFrom: 'IDEA-12' });
   const define = (path, workspaces, integrationItems) =>
     put(join(path, '.compose/roadmap.json'), { workspaces, integrationItems });
   define(
@@ -80,6 +80,8 @@ test('independent repositories keep their statuses and identically named work. A
   assert.equal(capture(common).data.features[0].status, 'BLOCKED');
   const before = readFileSync(file);
   const { workspaces, issues } = read();
+  assert.equal(workspaces.find(w => w.id === 'common').rows[0].promotedFrom, 'IDEA-12');
+  assert.equal(workspaces.find(w => w.id === 'right').rows[0].promotedFrom, undefined);
   assert.deepEqual(workspaces[0].rollup, { total: 4, done: 1, blocked: 1, uncertain: 0, unavailable: 1 });
   assert.equal(workspaces[0].links[0].drift, true);
   assert.equal(workspaces[0].links[0].status, 'BLOCKED');

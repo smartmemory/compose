@@ -109,7 +109,7 @@ test('selection leaves progress alone and an edited destination cannot be silent
 });
 
 test('Ideabox promotion preserves the idea and creates exactly one unselected backlog item', async (t) => {
-  const { ideaboxContext, addIdea, promoteIdea } = await import('../lib/fluid/ideabox-ops.js');
+  const { ideaboxContext, addIdea, promoteIdea, previewPromotion, updateIdea } = await import('../lib/fluid/ideabox-ops.js');
   const { root, review, receipt, config } = source(t);
   enroll(root, review, receipt.digest);
   const prior = process.env.COMPOSE_ROADMAP_POLICY;
@@ -125,7 +125,24 @@ test('Ideabox promotion preserves the idea and creates exactly one unselected ba
   });
   const ctx = await ideaboxContext(root);
   const { record } = await addIdea(ctx, { title: 'Explore an approach', body: 'Original source material' });
-  const first = await promoteIdea(ctx, record.handle, 'APP-1');
+  const original = await previewPromotion(ctx, record.handle, 'APP-1');
+  assert.equal(original.project, 'sample');
+  assert.equal(original.action, 'create');
+  assert.equal(capture(root).history.events.length, 0);
+  await updateIdea(ctx, record.handle, { priority: 'P1' });
+  await assert.rejects(promoteIdea(ctx, record.handle, 'APP-1', original.digest), /changed/);
+  const reviewAgain = await previewPromotion(ctx, record.handle, 'APP-1');
+  await assert.rejects(promoteIdea(ctx, record.handle, 'APP-2', reviewAgain.digest), /changed/);
+  assert.equal(capture(root).history.events.length, 0);
+  const membership = join(root, '.compose', 'roadmap.json');
+  writeFileSync(membership, JSON.stringify({ workspaces: [{ id: 'child', links: ['sample:APP-1'] }], integrationItems: [] }));
+  await assert.rejects(previewPromotion(ctx, record.handle, 'APP-1'), /owned by child/);
+  writeFileSync(membership, JSON.stringify({ workspaces: [{ id: 'child' }], integrationItems: ['sample:APP-1'] }));
+  await assert.rejects(promoteIdea(ctx, record.handle, 'APP-1', reviewAgain.digest), /changed/);
+  assert.equal(capture(root).history.events.length, 0);
+  rmSync(membership);
+  const first = await promoteIdea(ctx, record.handle, 'APP-1', reviewAgain.digest);
+  assert.equal((await previewPromotion(ctx, record.handle, 'APP-1')).action, 'resume');
   assert.equal(first.createdFeature, true);
   assert.equal(first.record.body, record.body);
   assert.deepEqual(first.planning, { workspace: 'sample', project: 'sample' });

@@ -61,6 +61,12 @@ The local checkout and remote main matched at `15bec1a8`. After restarting the A
 
 On December 20 the [Process reconciliation](work-views.md#process-time-evidence) checked all 21 readable lanes and exposed the causes of excluded times. The comparison covers observed workload and a cross-check against the chart. [Lesson history](work-views.md#lesson-history) now shows current receipts, source observations, offer outcomes and group decisions. [Lane comparison](work-views.md#lane-comparison) reconciled 21 lanes over matching UTC dates. Equivalent work populations, receipt attribution, approval history and measured adoption remain open for 064–066 and PR, LT, LE, LO, LG and LD.
 
+### Idea promotion and return
+
+December 20, 2026 · [COMP-ROOM-IDEAS](../COMP-ROOM-IDEAS/plan.md) · local branch `codex/idea-return` from `24e23b88`. Chrome at 1440 × 900 and 390 × 844 used an isolated enrolled workspace with real idea records, roadmap journal, HTTP routes and the app. Captured an idea, reviewed the destination, promoted once, opened the qualified feature and returned to its source. Reload and Back retained the link. A different workspace with the same handle was refused. The narrow check also jumped to P2 and back, canceled in triage, verified the discussion survived cancellation and return, dismissed triage without leaving Ideas and found the source link in the first screen of feature detail.
+
+[Enrollment tests](../../../test/roadmap-enrollment.test.js) cover stale approval, child ownership, changed membership, retries and a single journal event. [Composition tests](../../../test/roadmap-composition.test.js) keep an idea on the correct child when another child has the same feature code. This contributes to 032, 034, 036, 037 and 038. Keep the broader flows open for independent mobile capture, comparison and interruption recovery, live providers, outcome counts and deployment. No test records belong in a real project.
+
 ## User journeys
 
 ### Overview

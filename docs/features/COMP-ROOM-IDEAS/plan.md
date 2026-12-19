@@ -17,6 +17,15 @@ Capture evidence and ideas, compare alternatives, discuss and triage them, then 
 - [ ] At phone widths, show a legible board column with a way to reach adjacent columns and restore the selected idea on return. [Candidate review](../COMP-ROOM-ACCEPTANCE/verification.md)
 
 - [ ] Capture an observation with or without a project. Open the source and discussion, compare related ideas and review value against effort. Keep the existing inbox, filters and lifecycle actions available.
-- [ ] Trace an idea from research into a proposed plan and back. Preview the destination, confirm once and retain the source link. Cancel must keep the idea and discussion intact.
+- [x] Trace an idea from research into a proposed plan and back. Preview the destination, confirm once and retain the source link. Cancel must keep the idea and discussion intact. [Local check](../COMP-ROOM-ACCEPTANCE/readiness.md#idea-promotion-and-return)
 - [ ] Compare the number of ideas considered, deferred and promoted with the underlying records. Explain the denominator, empty state and duplicate handling. Check that a phone capture can be found on desktop.
 - [ ] Keep research upstream of Product Planning. The current brief covers this experience and the existing idea tools. A separate research service remains a future choice.
+
+
+## Implementation and remaining checks
+
+The [promotion service](../../../lib/fluid/ideabox-ops.js) checks the owning workspace, feature destination and idea before accepting the reviewed change. The [promotion dialog](../../../src/components/vision/IdeaboxPromoteDialog.jsx) serves both the board and triage. The [combined roadmap](../COMP-ROADMAP-COMPOSE/design.md) can name a child source, but the user must visit the owner to open the idea. Preserve unverified destinations as text.
+
+- [x] Walk a narrow board, move to another priority, cancel triage and return from a project-qualified feature after reloading.
+- [ ] Verify the separate mobile capture surface with the desktop, including a lost response, provider outage and interrupted triage.
+- [ ] Prove the promotion history and recovery path across both real stores. Confirm source-only and missing-record behavior on an upgraded workspace.

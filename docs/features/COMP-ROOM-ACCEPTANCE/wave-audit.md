@@ -410,7 +410,7 @@ Owner means the proposed system responsible for the guarantee. Compose owns host
 | IE1 | POST ideabox/ideas | Compose | changed | M | 032, 113 | Persist creation key, source, author and uncertainty. | `server/ideabox-routes.js:149` |
 | IE2 | PATCH ideabox/ideas/:id | Compose | changed | M | 033, 036, 037, 113 | Reject conflicting edits to scores, priority or discussion metadata. | `server/ideabox-routes.js:159` |
 | IE3 | POST ideabox/ideas/:id/discuss | Compose | changed | M | 032, 037 | Confirm the posted message once and preserve the original idea link. | `server/ideabox-routes.js:207` |
-| IL1 | POST ideabox/ideas/:id/promote | Compose | changed | M | 034, 036 | Retain source, reason, resulting feature and reversible history. | `server/ideabox-routes.js:168` |
+| IL1 | POST ideabox/ideas/:id/promote | Compose | changed | M | 034, 036 | Review with POST ideabox/ideas/:id/promote/preview and submit its digest. [Owner and source checks](readiness.md#idea-promotion-and-return). Reversible history remains open. | `server/ideabox-routes.js:196` |
 | IL2 | POST ideabox/ideas/:id/kill | Compose | changed | M | 034, 036 | Retain source, reason, resulting feature and reversible history. | `server/ideabox-routes.js:189` |
 | IL3 | POST ideabox/ideas/:id/resurrect | Compose | changed | M | 034 | Retain source, reason, resulting feature and reversible history. | `server/ideabox-routes.js:198` |
 | IC | capture and promotion receipt record | Compose | new | M | 032, 034, 038, 096, 111, 113 | Look up by destination and client request ID before submitting again. Link evidence and result. | `S:design/compose-ux/SPECIFICATIONS.md:66` |

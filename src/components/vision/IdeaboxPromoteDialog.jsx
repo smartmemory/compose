@@ -2,7 +2,7 @@
  * IdeaboxPromoteDialog — 3-step wizard for promoting an idea to a feature.
  *
  * Step 1: Choose feature ID (text input with auto-suggestion based on cluster)
- * Step 2: Preview generated plan.md stub (template + idea details)
+ * Step 2: Review the destination and optional outline
  * Step 3: Confirm — calls POST /api/ideabox/ideas/:id/promote
  *         Visual confirmation with feature code shown.
  *
@@ -15,6 +15,7 @@ import { cn } from '@/lib/utils.js';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog.jsx';
 import { Button } from '@/components/ui/button.jsx';
 import { Badge } from '@/components/ui/badge.jsx';
+import { featureHref } from './ideaLinks.js';
 import { useIdeaboxStore } from './useIdeaboxStore.js';
 
 // ---------------------------------------------------------------------------
@@ -100,8 +101,9 @@ function StepIndicator({ step, current }) {
 // IdeaboxPromoteDialog
 // ---------------------------------------------------------------------------
 
-export default function IdeaboxPromoteDialog({ idea, onClose }) {
-  const { promoteIdea } = useIdeaboxStore();
+export default function IdeaboxPromoteDialog({ idea, onClose, onPromoted }) {
+  const [review, setReview] = useState(null);
+  const { promoteIdea, previewPromotion, roadmap } = useIdeaboxStore();
 
   const [step, setStep] = useState(1);
   const [featureCode, setFeatureCode] = useState(() => suggestFeatureId(idea));
@@ -137,9 +139,22 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
     return true;
   };
 
-  const handleNext = () => {
-    if (step === 1 && !validateStep1()) return;
-    setStep(s => s + 1);
+  const handleNext = async () => {
+    if (submitting) return;
+    if (step === 2) return setStep(3);
+    if (!validateStep1()) return;
+    setSubmitting(true);
+    try {
+      const next = await previewPromotion(idea.id, featureCode.trim().toUpperCase());
+      if (!next.digest || roadmap?.workspace !== next.workspace)
+        throw new Error('Workspace changed. Reopen this idea.');
+      setReview(next);
+      setStep(2);
+    } catch (err) {
+      setFeatureCodeError(err.message || 'Cannot preview promotion');
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   const handleBack = () => setStep(s => s - 1);
@@ -148,14 +163,15 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
     if (submitting) return;
     setSubmitting(true);
     try {
-      const promoted = await promoteIdea(idea.id, featureCode.trim().toUpperCase());
-      const code = promoted?.featureCode || featureCode.trim().toUpperCase();
+      const promoted = await promoteIdea(idea.id, review.featureCode, review.digest);
+      const code = promoted?.featureCode || review.featureCode;
       const { workspace, project } = promoted?.planning || {};
       const link = workspace && project ? '?' + new URLSearchParams({
         view: 'roadmap-map', rm: workspace, rm_tab: 'work', rm_project: project, rm_mode: 'plan',
         rm_selection: 'backlog', rm_watch: project + ':' + code,
       }) : null;
-      setResult({ featureCode: code, link });
+      setResult({ featureCode: code, link, warning: promoted.warning,
+        record: featureHref(roadmap, code, project ?? review.project) });
       setStep(4); // completion step
     } catch (err) {
       setFeatureCodeError(err.message || 'Failed to promote');
@@ -165,11 +181,18 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
     }
   };
 
+  const close = () => {
+    if (submitting) return;
+    if (result) onPromoted?.(idea);
+    onClose();
+  };
+  const creating = review?.action === 'create';
+  const action = creating ? 'Add to backlog' : review?.action === 'resume' ? 'Resume promotion' : 'Link existing feature';
   const STEP_LABELS = ['Feature ID', 'Preview', 'Confirm'];
 
   return (
-    <Dialog open onOpenChange={v => !v && onClose()}>
-      <DialogContent className="max-w-lg">
+    <Dialog open onOpenChange={v => !v && close()}>
+      <DialogContent aria-describedby={undefined} className="max-w-lg max-h-[90dvh] overflow-auto">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Lightbulb className="w-4 h-4 text-amber-400" />
@@ -226,7 +249,7 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
                   Feature Code
                 </span>
                 <input
-                  ref={inputRef}
+                  ref={inputRef} disabled={submitting}
                   type="text"
                   value={featureCode}
                   onChange={e => { setFeatureCode(e.target.value.toUpperCase()); setFeatureCodeError(''); }}
@@ -235,7 +258,7 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
                   className="w-full text-sm bg-muted text-foreground px-3 py-2 rounded-md border border-border outline-none focus:border-ring font-mono"
                 />
                 {featureCodeError && (
-                  <p className="text-[11px] text-destructive mt-1">{featureCodeError}</p>
+                  <p role="alert" className="text-xs text-destructive mt-1">{featureCodeError}</p>
                 )}
               </label>
 
@@ -254,7 +277,7 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
                     .filter((v, i, a) => a.indexOf(v) === i)
                     .map(s => (
                       <button
-                        key={s}
+                        key={s} disabled={submitting}
                         onClick={() => { setFeatureCode(s); setFeatureCodeError(''); }}
                         className={cn(
                           'text-[10px] px-2 py-1 rounded border font-mono transition-colors',
@@ -271,8 +294,18 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
             </div>
           )}
 
+          {(step === 2 || step === 3) && (
+            <div className="rounded-md border p-3 space-y-1 text-sm break-words">
+              <p className="text-muted-foreground">{review.workspace}{review.project && ' / ' + review.project}</p>
+              <strong>{review.featureCode} · {review.title}</strong>
+              <p>{creating ? 'New backlog item. No work will start.' :
+                'Link to the existing feature. Its status and plan stay unchanged.'}</p>
+              {!creating && review.status && <p>Current status · {review.status}</p>}
+            </div>
+          )}
+
           {/* Step 2: Preview */}
-          {step === 2 && (
+          {step === 2 && creating && (
             <div className="space-y-2">
               <p className="text-[10px] uppercase tracking-wider text-muted-foreground font-semibold">
                 Draft outline
@@ -281,7 +314,7 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
                 {planPreview}
               </pre>
               <p className="text-[10px] text-muted-foreground/60">
-                The backlog item keeps the idea link. This outline is a preview. Select the item in Planning when you want to build it.
+                This outline is for reference only. Compose saves the title and a link to the idea.
               </p>
             </div>
           )}
@@ -290,11 +323,7 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
           {step === 3 && (
             <div className="space-y-3">
               <p className="text-[12px] text-muted-foreground">
-                Promote <span className="text-foreground font-medium">{idea.id}</span> to backlog item{' '}
-                <span className="font-mono text-accent font-semibold">{featureCode}</span>?
-              </p>
-              <p className="text-[11px] text-muted-foreground/70">
-                The idea will be marked <span className="font-mono">PROMOTED ({featureCode})</span> in the ideabox.
+                Mark {idea.id} as promoted and link it to {review.featureCode}?
               </p>
             </div>
           )}
@@ -305,13 +334,15 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
               <div className="w-10 h-10 rounded-full bg-emerald-400/20 flex items-center justify-center">
                 <Check className="w-5 h-5 text-emerald-400" />
               </div>
-              <p className="text-sm font-semibold text-foreground">Added to backlog</p>
+              <p className="text-sm font-semibold text-foreground">{creating ? 'Added to backlog' : 'Feature linked'}</p>
               <p className="text-[12px] text-muted-foreground">
-                {idea.id} is now linked to backlog item{' '}
+                {idea.id} is now linked to{' '}
                 <span className="font-mono text-accent font-semibold">{result.featureCode}</span>
               </p>
-              {result.link && <a href={result.link}>Open in Backlog</a>}
-              <Button size="sm" onClick={onClose} className="mt-1">Close</Button>
+              {result.warning && <p role="alert">{result.warning}</p>}
+              {result.record && <a className="underline" href={result.record}>Open feature</a>}
+              {creating && result.link && <a href={result.link}>Open in Backlog</a>}
+              <Button size="sm" onClick={close} className="mt-1">Close</Button>
             </div>
           )}
         </div>
@@ -324,17 +355,17 @@ export default function IdeaboxPromoteDialog({ idea, onClose }) {
                 Back
               </Button>
             )}
-            <Button variant="ghost" size="sm" onClick={onClose} disabled={submitting}>
+            <Button variant="ghost" size="sm" onClick={close} disabled={submitting}>
               Cancel
             </Button>
             {step < 3 ? (
-              <Button size="sm" onClick={handleNext}>
-                Next
+              <Button size="sm" disabled={submitting} onClick={handleNext}>
+                {submitting ? 'Checking…' : 'Next'}
                 <ChevronRight className="w-3 h-3 ml-1" />
               </Button>
             ) : (
               <Button size="sm" onClick={handleConfirm} disabled={submitting}>
-                {submitting ? 'Adding…' : 'Add to backlog'}
+                {submitting ? 'Saving…' : action}
               </Button>
             )}
           </DialogFooter>
