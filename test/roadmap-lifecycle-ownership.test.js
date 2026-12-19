@@ -232,3 +232,57 @@ test('mismatched identities stop status and description changes before a partial
   assert.throws(() => setNarrativeStatus({ ...w, code: 'APP-2', status: 'COMPLETE' }), /does not match/);
   assert.deepEqual([first, other, w.roadmapPath].map(text), original);
 });
+
+test('a standalone record alias into a parent cannot edit a child via sync, filing or direct writes', (t) => {
+  const w = workspace(t, section('CHILD-1', 'IN_PROGRESS'));
+  rmSync(join(w.root, '.compose/roadmap.json'));
+  const parent = workspace(t, section('CHILD-1'));
+  const file = parent.record('CHILD-1');
+  const before = text(file);
+  symlinkSync(join(parent.featuresDir, 'CHILD-1'), join(w.featuresDir, 'CHILD-1'), 'dir');
+  assert.throws(() => convertNarrative({ ...w, write: true }), /workspace/);
+  assert.throws(() => fileNarrativeEntry({ ...w, code: 'CHILD-1', title: 'No copy' }), /workspace/);
+  assert.throws(() => writeFeature(w.root, { code: 'CHILD-1', status: 'IN_PROGRESS' }), /workspace/);
+  assert.equal(text(file), before);
+});
+
+test('retry after the archive commit finishes the source cut exactly once and checks for conflicts', (t) => {
+  const start = section('APP-1', 'COMPLETE') + section('APP-2');
+  const w = workspace(t, start);
+  const first = runArchive(w);
+  const archived = text(first.summary.file),
+    records = text(first.rec.path);
+  writeFileSync(w.roadmapPath, start.replace('Work on APP-1', 'Different evidence'));
+  assert.throws(() => runArchive(w), /overlap=1/);
+  writeFileSync(w.roadmapPath, start);
+  const retry = runArchive(w);
+  assert.equal(retry.proof.ok, true);
+  assert.equal(text(w.roadmapPath), section('APP-2'));
+  assert.equal(text(first.summary.file), archived);
+  assert.equal(text(first.rec.path), records);
+  assert.equal(runArchive(w).written, false);
+});
+
+test('standalone archive follows the original source without replacing a linked roadmap', (t) => {
+  const w = workspace(t, section('APP-1', 'COMPLETE') + section('APP-2'));
+  rmSync(join(w.root, '.compose/roadmap.json'));
+  const link = join(w.root, 'ROADMAP.md');
+  symlinkSync(w.roadmapPath, link);
+  assert.equal(runArchive({ ...w, roadmapPath: link }).proof.ok, true);
+  assert.equal(realpathSync(link), w.roadmapPath);
+  assert.equal(text(w.roadmapPath), section('APP-2'));
+});
+
+test('conversion refuses to replace a changed record after it has prepared a status edit', async (t) => {
+  const w = workspace(t, section('APP-1', 'IN_PROGRESS'));
+  const file = w.record('APP-1');
+  const { writeRecordIfUnchanged } = await import('../lib/roadmap-narrative-convert.js');
+  const previous = text(file);
+  write(file, { code: 'APP-1', status: 'PLANNED', description: 'Edited elsewhere' });
+  const concurrent = text(file);
+  assert.throws(
+    () => writeRecordIfUnchanged(file, previous, { code: 'APP-1', status: 'IN_PROGRESS' }),
+    /Feature record changed during conversion/,
+  );
+  assert.equal(text(file), concurrent);
+});
