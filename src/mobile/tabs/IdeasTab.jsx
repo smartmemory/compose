@@ -34,7 +34,7 @@ export default function IdeasTab() {
     loading, sourceReview, workspace, refetch, error,
     toasts,
     dismissToast,
-    createIdea,
+    createIdea, addDiscussion,
     roadmap, previewPromotion, promoteIdea,
     kill,
     setPriority,
@@ -44,7 +44,7 @@ export default function IdeasTab() {
   const [captureOpen, setCaptureOpen] = useState(false);
   const [detail, setDetail] = useState(null);
   const [promotion, setPromotion] = useState(null);
-  const detailIdea = detail?.workspace === workspace ? detail?.idea : null;
+  const detailIdea = detail && detail.workspace === workspace ? ideas.find(i => i.id === detail.idea.id) : null;
 
   function openReview(idea) {
     setDetail(null);
@@ -139,13 +139,14 @@ export default function IdeasTab() {
           onClose={() => setPromotion(null)} />
       )}
 
-      <IdeaDetailSheet
+      <IdeaDetailSheet key={JSON.stringify([workspace, detailIdea?.id])} workspace={workspace}
+        onAddDiscussion={addDiscussion}
         idea={detailIdea}
         open={!!detailIdea && !promotion && !sourceReview}
         onClose={() => setDetail(null)}
         onPromote={() => openReview(detailIdea)}
         onKill={(id) => kill(id)}
-        onSetPriority={(id, p) => setPriority(id, p)}
+        onSetPriority={setPriority}
       />
 
       <div className="m-toast-stack" aria-live="polite" data-testid="toasts">

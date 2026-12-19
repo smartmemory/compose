@@ -1,5 +1,5 @@
 /**
- * IdeaboxMatrixView — 2x2 impact/effort scatter plot for ideas (Item 187).
+ * IdeaboxMatrixView — impact and effort matrix for ideas (Item 187).
  *
  * X-axis: effort (S / M / L)
  * Y-axis: impact (low / medium / high)
@@ -14,9 +14,10 @@
  * Click an unassigned idea → inline form to assign effort/impact.
  */
 
-import React, { useState, useCallback, useMemo } from 'react';
+import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import UnscoredIdeas from './UnscoredIdeas.jsx';
 import { cn } from '@/lib/utils.js';
-import { Badge } from '@/components/ui/badge.jsx';
+
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -65,9 +66,12 @@ function EffortImpactForm({ idea, onSubmit, onCancel }) {
   const [effort, setEffort] = useState(idea.effort || '');
   const [impact, setImpact] = useState(idea.impact || '');
 
+  const form = useRef(null);
+  useEffect(() => { form.current?.scrollIntoView?.({ block: 'nearest' }); }, []);
+
   return (
-    <div className="p-2 bg-card border border-border rounded-lg shadow-md w-52">
-      <p className="text-[10px] text-muted-foreground mb-2 truncate font-medium">{idea.id}: {idea.title}</p>
+    <div ref={form} role="group" aria-label="Score idea" className="max-w-md p-3 bg-card border border-border rounded-lg [&_button]:min-h-8">
+      <p className="text-xs mb-2 break-words font-medium">{idea.id}: {idea.title}</p>
 
       <div className="mb-2">
         <p className="text-[9px] uppercase tracking-wider text-muted-foreground mb-1">Effort</p>
@@ -75,7 +79,7 @@ function EffortImpactForm({ idea, onSubmit, onCancel }) {
           {EFFORT_LEVELS.map(e => (
             <button
               key={e}
-              onClick={() => setEffort(e)}
+              aria-pressed={effort === e} onClick={() => setEffort(e)}
               className={cn(
                 'flex-1 text-[10px] py-0.5 rounded border transition-colors',
                 effort === e
@@ -95,7 +99,7 @@ function EffortImpactForm({ idea, onSubmit, onCancel }) {
           {['high', 'medium', 'low'].map(i => (
             <button
               key={i}
-              onClick={() => setImpact(i)}
+              aria-pressed={impact === i} onClick={() => setImpact(i)}
               className={cn(
                 'flex-1 text-[9px] py-0.5 rounded border transition-colors capitalize',
                 impact === i
@@ -132,7 +136,17 @@ function EffortImpactForm({ idea, onSubmit, onCancel }) {
 // IdeaboxMatrixView
 // ---------------------------------------------------------------------------
 
-export default function IdeaboxMatrixView({ ideas, selectedIdeaId, onSelectIdea, onUpdateIdea }) {
+export default function IdeaboxMatrixView({ ideas: all, selectedIdeaId, onSelectIdea, onUpdateIdea }) {
+  const [group, setGroup] = useState('');
+  const groups = useMemo(() => {
+    const options = new Map();
+    for (const idea of all) options.set(idea.clusterHandle ?? '-', idea.cluster || 'Ungrouped');
+    return [...options].sort((a, b) => a[1].localeCompare(b[1]));
+  }, [all]);
+  const ideas = useMemo(() => group ? all.filter(i => (i.clusterHandle ?? '-') === group) : all, [all, group]);
+  const selected = ideas.find(i => i.id === selectedIdeaId);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState('');
   const [assigningIdea, setAssigningIdea] = useState(null);
 
   // Build cluster color map for consistent dot coloring
@@ -154,19 +168,53 @@ export default function IdeaboxMatrixView({ ideas, selectedIdeaId, onSelectIdea,
   );
 
   const handleUpdateIdea = useCallback(async (ideaId, fields) => {
-    await onUpdateIdea(ideaId, fields);
-    setAssigningIdea(null);
-  }, [onUpdateIdea]);
+    if (saving || assigningIdea?.id !== ideaId) return;
+    setSaving(true);
+    setError('');
+    try {
+      await onUpdateIdea(assigningIdea, fields);
+      setAssigningIdea(null);
+    } catch (err) {
+      setError(err.message);
+      if (err.status === 409) setAssigningIdea(null);
+    } finally {
+      setSaving(false);
+    }
+  }, [onUpdateIdea, assigningIdea, saving]);
 
   return (
     <div className="flex flex-col gap-4">
+      {error && <p role="alert" className="text-xs">{error}</p>}
+      <div className="flex items-center justify-between flex-wrap gap-2 text-xs">
+        <strong>Impact by effort</strong>
+        {(groups.length > 1 || group) && (
+          <select aria-label="Matrix group" value={group} disabled={saving}
+            className="w-full max-w-xs rounded bg-card border p-1.5" onChange={e => {
+              setGroup(e.target.value);
+              setAssigningIdea(null);
+              setError('');
+            }}>
+            <option value="">All groups</option>
+            {group && !groups.some(([id]) => id === group) && <option value={group}>Group outside filters</option>}
+            {groups.map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+          </select>
+        )}
+        <span className="text-muted-foreground">{placed.length} scored · {unassigned.length} unscored</span>
+      </div>
+      {selected && (
+        <div className="flex items-center gap-2 flex-wrap text-xs">
+          <span className="break-words">{selected.id} · {selected.title} · {selected.impact && selected.effort ? selected.impact + ' impact · ' + selected.effort + ' effort' : 'Unscored'}</span>
+          <button disabled={saving} className="underline py-1" onClick={() => setAssigningIdea(selected)}>{selected.effort && selected.impact ? 'Edit score' : 'Assign score'}</button>
+        </div>
+      )}
       {/* Matrix grid */}
       <div>
         {/* Column headers (effort) */}
-        <div className="flex mb-1 ml-12">
+        <div className="flex mb-1">
+          <span className="w-12 text-xs text-muted-foreground">Impact</span>
           {EFFORT_LEVELS.map(e => (
             <div key={e} className="flex-1 text-center text-[10px] text-muted-foreground font-medium uppercase tracking-wider">
-              {e}
+              {{ S: 'Small', M: 'Medium', L: 'Large' }[e]}
             </div>
           ))}
         </div>
@@ -187,12 +235,13 @@ export default function IdeaboxMatrixView({ ideas, selectedIdeaId, onSelectIdea,
                 <div
                   key={effort}
                   className={cn(
-                    'flex-1 min-h-[90px] rounded border p-1.5 mr-1 relative transition-colors',
+                    'min-w-0 flex-1 rounded border p-1.5 mr-1 relative transition-colors',
+                    placed.length ? 'min-h-[90px]' : 'min-h-12',
                     QUADRANT_BG[label] || 'border-border/30',
                   )}
                 >
                   {/* Quadrant label — top corner */}
-                  <span className="absolute top-1 right-1 text-[8px] text-muted-foreground/50 italic">
+                  <span className="block text-right text-[10px] text-muted-foreground">
                     {label}
                   </span>
 
@@ -205,6 +254,8 @@ export default function IdeaboxMatrixView({ ideas, selectedIdeaId, onSelectIdea,
                         <button
                           key={idea.id}
                           onClick={() => onSelectIdea?.(idea.id)}
+                          aria-label={`${idea.id} · ${idea.title} · ${impact} impact · ${effort} effort`}
+                          aria-pressed={isSelected}
                           title={`${idea.id}: ${idea.title}`}
                           className={cn(
                             'w-5 h-5 rounded-full border-2 transition-all hover:scale-110 flex items-center justify-center',
@@ -223,7 +274,7 @@ export default function IdeaboxMatrixView({ ideas, selectedIdeaId, onSelectIdea,
 
         {/* X-axis label */}
         <div className="flex ml-12">
-          <div className="flex-1 text-center text-[9px] text-muted-foreground/60 mt-0.5">
+          <div className="flex-1 text-center text-[11px] text-muted-foreground mt-0.5">
             Effort (S = small, M = medium, L = large)
           </div>
         </div>
@@ -239,43 +290,15 @@ export default function IdeaboxMatrixView({ ideas, selectedIdeaId, onSelectIdea,
         ))}
       </div>
 
-      {/* Unassigned tray */}
-      {unassigned.length > 0 && (
-        <div>
-          <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-2">
-            Unassigned ({unassigned.length}) — click to assign effort/impact
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {unassigned.map(idea => (
-              <div key={idea.id} className="relative">
-                <button
-                  onClick={() => setAssigningIdea(assigningIdea?.id === idea.id ? null : idea)}
-                  className={cn(
-                    'text-[10px] px-2 py-1 rounded border transition-colors',
-                    assigningIdea?.id === idea.id
-                      ? 'border-accent bg-accent/10 text-foreground'
-                      : 'border-border/50 text-muted-foreground hover:border-border hover:text-foreground',
-                  )}
-                >
-                  <span className="font-mono text-[9px] mr-1 opacity-60">{idea.id}</span>
-                  {idea.title.slice(0, 30)}{idea.title.length > 30 ? '…' : ''}
-                </button>
-
-                {/* Inline form */}
-                {assigningIdea?.id === idea.id && (
-                  <div className="absolute left-0 top-full mt-1 z-10">
-                    <EffortImpactForm
-                      idea={idea}
-                      onSubmit={handleUpdateIdea}
-                      onCancel={() => setAssigningIdea(null)}
-                    />
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-        </div>
+      {assigningIdea && (
+        <fieldset disabled={saving} className="min-w-0">
+          <EffortImpactForm key={assigningIdea.id} idea={assigningIdea} onSubmit={handleUpdateIdea}
+            onCancel={() => setAssigningIdea(null)} />
+        </fieldset>
       )}
+
+      <UnscoredIdeas key={group} ideas={unassigned} active={assigningIdea?.id} disabled={saving}
+        onScore={idea => setAssigningIdea(assigningIdea?.id === idea.id ? null : idea)} />
     </div>
   );
 }

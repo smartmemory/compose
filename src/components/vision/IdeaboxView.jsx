@@ -1,3 +1,4 @@
+import IdeaComment from '../shared/IdeaComment.jsx';
 import ExpandVisual from '../ExpandVisual.jsx';
 /**
  * IdeaboxView — main view for the ideabox feature.
@@ -13,7 +14,7 @@ import ExpandVisual from '../ExpandVisual.jsx';
  */
 
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
-import { Lightbulb, Filter, Search, ChevronDown, ChevronRight, RefreshCw, LayoutGrid, Grid2X2, MessageSquare, Send, Plus } from 'lucide-react';
+import { Lightbulb, Filter, Search, ChevronDown, ChevronRight, RefreshCw, LayoutGrid, Grid2X2, MessageSquare, Plus } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import { Badge } from '@/components/ui/badge.jsx';
 import { Button } from '@/components/ui/button.jsx';
@@ -148,7 +149,7 @@ function IdeaCard({ idea, selected, onClick, onDragStart, onDragEnd }) {
   return (
     <div
       draggable
-      onDragStart={(e) => onDragStart?.(e, idea.id)}
+      onDragStart={(e) => onDragStart?.(e, idea)}
       onDragEnd={onDragEnd}
       onClick={() => onClick?.(idea.id)}
       className={cn(
@@ -207,26 +208,22 @@ function IdeaCard({ idea, selected, onClick, onDragStart, onDragEnd }) {
 // IdeaDetailPanel (side panel shown on card click)
 // ---------------------------------------------------------------------------
 
-function IdeaDetailPanel({ idea, onClose, onPromote, onKill, onSetPriority, onAddDiscussion }) {
+function IdeaDetailPanel({ workspace, idea, onClose, onPromote, onKill, onSetPriority, onAddDiscussion }) {
   const [killReason, setKillReason] = useState('');
   const [showKillForm, setShowKillForm] = useState(false);
   const [promoting, setPromoting] = useState(false);
-  const [discussionText, setDiscussionText] = useState('');
-  const [submittingDiscussion, setSubmittingDiscussion] = useState(false);
+  const [priorityError, setPriorityError] = useState('');
+  const [savingPriority, setSavingPriority] = useState(false);
+
+  async function choosePriority(priority) {
+    setSavingPriority(true);
+    setPriorityError('');
+    try { await onSetPriority(idea, priority); }
+    catch (error) { setPriorityError(error.message); }
+    finally { setSavingPriority(false); }
+  }
 
   if (!idea) return null;
-
-  const handleSubmitDiscussion = async () => {
-    const text = discussionText.trim();
-    if (!text) return;
-    setSubmittingDiscussion(true);
-    try {
-      await onAddDiscussion(idea.id, 'human', text);
-      setDiscussionText('');
-    } finally {
-      setSubmittingDiscussion(false);
-    }
-  };
 
   return (
     <div className="idea-detail w-80 border-l border-border flex flex-col shrink-0 overflow-hidden">
@@ -327,26 +324,10 @@ function IdeaDetailPanel({ idea, onClose, onPromote, onKill, onSetPriority, onAd
               ))}
             </div>
           )}
-          <div className="flex gap-1.5 items-end">
-            <input
-              type="text"
-              placeholder="Add comment…"
-              value={discussionText}
-              onChange={e => setDiscussionText(e.target.value)}
-              onKeyDown={e => e.key === 'Enter' && !e.shiftKey && handleSubmitDiscussion()}
-              className="flex-1 text-[11px] bg-muted text-foreground px-2 py-1.5 rounded border border-border outline-none focus:border-ring"
-              disabled={submittingDiscussion}
-            />
-            <button
-              onClick={handleSubmitDiscussion}
-              disabled={!discussionText.trim() || submittingDiscussion}
-              className="shrink-0 p-1.5 rounded border border-border/50 text-muted-foreground hover:text-foreground disabled:opacity-40 transition-colors"
-            >
-              <Send className="w-3 h-3" />
-            </button>
-          </div>
+          <IdeaComment id={idea.id} workspace={workspace} onSubmit={onAddDiscussion} />
         </div>
 
+        {priorityError && <p role="alert" className="text-xs">{priorityError}</p>}
         {/* Priority selector */}
         <div>
           <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1.5">Priority</p>
@@ -354,7 +335,8 @@ function IdeaDetailPanel({ idea, onClose, onPromote, onKill, onSetPriority, onAd
             {['P0', 'P1', 'P2', '—'].map(p => (
               <button
                 key={p}
-                onClick={() => onSetPriority(idea.id, p)}
+                disabled={savingPriority}
+                onClick={() => choosePriority(p)}
                 className={cn(
                   'flex-1 text-[10px] px-1.5 py-1 rounded border transition-colors',
                   idea.priority === p
@@ -569,7 +551,8 @@ export default function IdeaboxView() {
 
   const [triageOpen, setTriageOpen] = useState(false);
   const [promoteIdea, setPromoteIdea] = useState(null); // idea to promote
-  const [dragIdeaId, setDragIdeaId] = useState(null);
+  const [moveError, setMoveError] = useState('');
+  const [dragIdea, setDragIdea] = useState(null);
   const [dragOverLane, setDragOverLane] = useState(null);
   const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'matrix'
 
@@ -655,13 +638,14 @@ export default function IdeaboxView() {
 
   // ── Drag-and-drop handlers ────────────────────────────────────────────────
 
-  const handleDragStart = useCallback((e, ideaId) => {
-    setDragIdeaId(ideaId);
+  const handleDragStart = useCallback((e, idea) => {
+    setMoveError('');
+    setDragIdea(idea);
     e.dataTransfer.effectAllowed = 'move';
   }, []);
 
   const handleDragEnd = useCallback(() => {
-    setDragIdeaId(null);
+    setDragIdea(null);
     setDragOverLane(null);
   }, []);
 
@@ -673,12 +657,13 @@ export default function IdeaboxView() {
 
   const handleDrop = useCallback(async (e, laneKey) => {
     e.preventDefault();
-    if (dragIdeaId) {
-      await setPriority(dragIdeaId, laneKey);
+    if (dragIdea) {
+      try { await setPriority(dragIdea, laneKey); }
+      catch (error) { setMoveError(error.message); }
     }
-    setDragIdeaId(null);
+    setDragIdea(null);
     setDragOverLane(null);
-  }, [dragIdeaId, setPriority]);
+  }, [dragIdea, setPriority]);
 
   // ── Render ────────────────────────────────────────────────────────────────
 
@@ -857,9 +842,10 @@ export default function IdeaboxView() {
             </div>
           )}
 
+          {moveError && <p role="alert" className="text-xs">{moveError}</p>}
           {/* Matrix view */}
           {viewMode === 'matrix' && (
-            <IdeaboxMatrixView
+            <IdeaboxMatrixView key={roadmap?.workspace}
               ideas={filteredIdeas}
               selectedIdeaId={selectedIdeaId}
               onSelectIdea={setSelectedIdea}
@@ -899,7 +885,7 @@ export default function IdeaboxView() {
               <div className="ideas-lanes gap-3">
                 {PRIORITY_LANES.map(lane => {
                   const laneIdeas = clusterIdeas.filter(i => i.priority === lane.key);
-                  const isDragTarget = dragOverLane === lane.key && dragIdeaId;
+                  const isDragTarget = dragOverLane === lane.key && dragIdea;
                   return (
                     <div
                       key={lane.key} tabIndex={-1} role="group" aria-label={lane.label}
@@ -950,7 +936,7 @@ export default function IdeaboxView() {
 
       {/* Detail panel */}
       {selectedIdea && (
-        <IdeaDetailPanel
+        <IdeaDetailPanel key={JSON.stringify([roadmap?.workspace, selectedIdea.id])} workspace={roadmap?.workspace}
           idea={selectedIdea}
           onClose={() => setSelectedIdea(null)}
           onPromote={(idea) => setPromoteIdea(idea)}
@@ -962,7 +948,7 @@ export default function IdeaboxView() {
 
       {/* Triage panel */}
       {triageOpen && (
-        <IdeaboxTriagePanel
+        <IdeaboxTriagePanel key={roadmap?.workspace}
           ideas={ideas.filter(needsTriage)}
           onClose={() => setTriageOpen(false)}
         />

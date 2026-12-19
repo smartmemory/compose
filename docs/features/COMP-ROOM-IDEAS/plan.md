@@ -22,6 +22,13 @@ Capture evidence and ideas, compare alternatives, discuss and triage them, then 
 - [ ] Keep research upstream of Product Planning. The current brief covers this experience and the existing idea tools. A separate research service remains a future choice.
 
 
+## Review and discussion
+
+- [x] Recheck the submitted revision under the writer lock. Reject conflicting scores and priorities before changing links or creating a group. Keep the same triage selection on conflict.
+- [x] Recover a comment once after loss of the HTTP response on both layouts. Check the [shared contract](design.md#review-and-discussion) through the API, CLI and MCP. See [results](../COMP-ROOM-ACCEPTANCE/readiness.md#editing-an-idea).
+- [x] Compare every unscored page and group filtering on isolated copies of both projects. Preserve other records after editing one score.
+- [ ] Verify remote provider concurrency, paired-device recovery and persistence through a real service restart.
+
 ## Capture recovery
 
 - [x] Check concurrent saves, a dropped reply, reload and manual retry on a disposable workspace. Keep the original ID, optional attribution, open questions and subsequent edits. Reject changed input before creating another group. See [IE1 evidence](../COMP-ROOM-ACCEPTANCE/readiness.md#capture-recovery).

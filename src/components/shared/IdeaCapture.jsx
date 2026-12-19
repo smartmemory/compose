@@ -1,3 +1,4 @@
+import { newRequestKey } from './ideaReviewRequests.js';
 import React, { useRef, useState } from 'react';
 
 // A pending request belongs to one workspace in this browser tab. Reopening
@@ -31,7 +32,7 @@ export function useIdeaCapture(workspace) {
   async function send(submit, fields) {
     if (submitting.current) return false;
     const args = pending ?? {
-      ...fields, workspace, requestKey: Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join(''),
+      ...fields, workspace, requestKey: newRequestKey(),
       source: source.trim() || fields.source, author: author.trim() || undefined,
       uncertainty: uncertainty.trim() || undefined,
     };

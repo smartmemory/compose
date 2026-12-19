@@ -11,6 +11,7 @@
 
 import { useCallback, useMemo, useEffect, useRef, useState } from 'react';
 import { ideaPromotionRequests } from '../../components/shared/ideaPromotionRequests.js';
+import { editIdea, postComment } from '../../components/shared/ideaReviewRequests.js';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { createReconnectingWS } from '../../lib/wsReconnect.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
@@ -168,29 +169,14 @@ export function useIdeas() {
     }
   }, [pushToast, refetch]);
 
-  const setPriority = useCallback(async (id, priority) => {
-    const valid = ['P0', 'P1', 'P2', UNTRIAGED];
-    if (!valid.includes(priority)) {
-      const err = new Error(`Invalid priority: ${priority}`);
-      pushToast('error', err.message);
-      throw err;
-    }
-    const before = ideasRef.current;
-    setIdeas(prev => prev.map(i => (i.id === id ? { ...i, priority } : i)));
-    try {
-      const updated = await apiJSON(`/api/ideabox/ideas/${encodeURIComponent(id)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ priority }),
-      });
-      pushToast('ok', `Priority → ${priority === UNTRIAGED ? 'Untriaged' : priority}`);
-      return updated;
-    } catch (err) {
-      setIdeas(before);
-      pushToast('error', `Set priority failed: ${err.message}`);
-      throw err;
-    }
-  }, [pushToast]);
+  const setPriority = useCallback(async (idea, priority) => {
+    const updated = await editIdea(apiJSON, refetch, roadmap?.workspace, idea, { priority });
+    pushToast('ok', `Priority → ${priority === UNTRIAGED ? 'Untriaged' : priority}`);
+    return updated;
+  }, [pushToast, refetch, roadmap]);
+
+  const addDiscussion = useCallback((id, message) =>
+    postComment(apiJSON, refetch, id, message), [refetch]);
 
   return {
     ideas,
@@ -201,7 +187,7 @@ export function useIdeas() {
     toasts,
     dismissToast,
     refetch,
-    createIdea,
+    createIdea, addDiscussion,
     ...promotion,
     kill,
     setPriority,

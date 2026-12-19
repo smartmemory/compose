@@ -9,6 +9,7 @@
  * Tool metadata only. Each entry declares `effect` and, when
  * mutating, `writes` (canon-registry entry ids). See lib/tool-inventory.js.
  */
+import { reviewSchema } from '../lib/fluid/idea-review-schema.js';
 import { ARTIFACT_TYPES } from '../lib/artifact-types.js';
 
 /**
@@ -390,6 +391,13 @@ export const TOOLS = [
   // -------------------------------------------------------------------------
   // Local work service. The host resolves the caller and the bound workspace.
   // -------------------------------------------------------------------------
+  {
+    name: 'review_idea',
+    effect: 'mutating',
+    writes: [],
+    description: 'Review an idea in the bound workspace. Read with workspace, id and action=read. For edit add fields and the revision you reviewed. For discuss add author, text and a unique requestKey. Reuse that key only when retrying the same comment.',
+    inputSchema: reviewSchema,
+  },
   {
     name: 'capture_idea',
     effect: 'mutating',

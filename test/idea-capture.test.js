@@ -1,44 +1,11 @@
 import './helpers/git-env-scrub.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
-import { join, resolve } from 'node:path';
-import { tmpdir } from 'node:os';
-import { once } from 'node:events';
-import express from 'express';
-import { Client } from '@modelcontextprotocol/sdk/client/index.js';
-import { StdioClientTransport } from '@modelcontextprotocol/sdk/client/stdio.js';
-import { connectForTest } from './helpers/connect-for-test.js';
-import { attachIdeaboxRoutes } from '../server/ideabox-routes.js';
-import { LocalFluidProvider } from '../lib/fluid/local-provider.js';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { input, setup } from './helpers/idea-workspace.js';
 import { runIdeaboxCommand } from '../lib/ideabox-cli.js';
 import { parseIdeabox } from '../lib/ideabox.js';
-
-const input = { workspace: 'test-capture', title: 'Read the source', source: 'research', author: 'editor',
-  uncertainty: 'How many examples?', requestKey: 'retry-one', cluster: 'Research', tags: ['docs'] };
-
-async function setup(t) {
-  const parent = realpathSync(mkdtempSync(join(tmpdir(), 'test_compose_capture_')));
-  t.after(() => rmSync(parent, { recursive: true, force: true }));
-  const root = join(parent, input.workspace);
-  for (const dir of ['.compose/data', 'docs/product']) mkdirSync(join(root, dir), { recursive: true });
-  writeFileSync(join(root, '.compose/compose.json'), JSON.stringify({ workspaceId: input.workspace,
-    project: { name: 'capture', modules: [], lanes: [] }, capabilities: { phaseScopedTools: false } }));
-  const app = express();
-  app.use(express.json());
-  attachIdeaboxRoutes(app, { getProjectRoot: () => root });
-  const server = app.listen(0, '127.0.0.1');
-  t.after(() => server.close());
-  await once(server, 'listening');
-  const url = 'http://127.0.0.1:' + server.address().port + '/api/ideabox/ideas';
-  const post = async (body, header = input.workspace) => {
-    const res = await fetch(url, { method: 'POST',
-      headers: { 'content-type': 'application/json', 'X-Compose-Workspace-Id': header }, body: JSON.stringify(body) });
-    return { status: res.status, body: await res.json() };
-  };
-  const open = () => new LocalFluidProvider().init(root);
-  return { root, parent, post, open };
-}
 
 test('a lost reply and concurrent retries produce one record and one creation event even after later edits', async t => {
   const { open, post, root } = await setup(t);
@@ -72,17 +39,7 @@ test('a lost reply and concurrent retries produce one record and one creation ev
 });
 
 test('CLI, HTTP and orchestrator MCP recognize the same original capture across processes', async t => {
-  const { root, parent, open, post } = await setup(t);
-  const session = async profile => {
-    const client = new Client({ name: 'test-capture', version: '1' });
-    t.after(() => client.close());
-    const transport = new StdioClientTransport({
-      command: process.execPath, cwd: parent, args: [resolve('server/compose-mcp.js')],
-      env: { HOME: parent, PATH: process.env.PATH, COMPOSE_TARGET: root, COMPOSE_SESSION_PROFILE: profile }, stderr: 'pipe',
-    });
-    await connectForTest(t, client, transport);
-    return client;
-  };
+  const { root, session, open, post } = await setup(t);
   const reviewer = await session('reviewer');
   const call = client => client.callTool({ name: 'capture_idea', arguments: input });
   assert.equal((await call(reviewer)).isError, true);

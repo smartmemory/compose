@@ -1,3 +1,4 @@
+import IdeaComment from '../../components/shared/IdeaComment.jsx';
 import React, { useState } from 'react';
 import PrioritySelector from './PrioritySelector.jsx';
 import { UNTRIAGED } from '../hooks/useIdeas.js';
@@ -8,8 +9,9 @@ export default function IdeaDetailSheet({
   onClose,
   onPromote,
   onKill,
-  onSetPriority,
+  onSetPriority, onAddDiscussion, workspace,
 }) {
+  const [warning, setWarning] = useState('');
   const [busy, setBusy] = useState(false);
   if (!open || !idea) return null;
 
@@ -17,12 +19,13 @@ export default function IdeaDetailSheet({
   const priority = idea.priority || UNTRIAGED;
 
   async function withBusy(fn, closeAfter = true) {
+    setWarning('');
     setBusy(true);
     try {
       await fn();
       if (closeAfter) onClose?.();
-    } catch {
-      // toast surfaced upstream
+    } catch (error) {
+      setWarning(error.message);
     } finally {
       setBusy(false);
     }
@@ -87,8 +90,19 @@ export default function IdeaDetailSheet({
             <PrioritySelector
               value={priority}
               disabled={busy}
-              onChange={(p) => withBusy(() => onSetPriority?.(idea.id, p), false)}
+              onChange={(p) => withBusy(() => onSetPriority?.(idea, p), false)}
             />
+            {warning && <p role="alert">{warning}</p>}
+          </div>
+          <div className="m-sheet-section">
+            <div className="m-sheet-label">Discussion</div>
+            {idea.discussion?.map((entry, index) => (
+              <div key={index} style={{ overflowWrap: 'anywhere' }}>
+                <small>{entry.author} · {entry.date}</small>
+                <p>{entry.text}</p>
+              </div>
+            ))}
+            <IdeaComment mobile id={idea.id} workspace={workspace} onSubmit={onAddDiscussion} />
           </div>
         </div>
 

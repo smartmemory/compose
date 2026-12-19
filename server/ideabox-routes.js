@@ -56,6 +56,7 @@ import {
 } from '../lib/fluid/ideabox-ops.js'
 import { writeIdeaboxProjection } from '../lib/fluid/render-ideabox.js'
 import { IdeaboxMigrationConflict, IdeaboxUnreadable } from '../lib/fluid/ideabox-migrate.js'
+import { reviewIdea } from '../lib/fluid/idea-review.js'
 import { submitIdea } from '../lib/fluid/idea-submission.js'
 import { localIdeaSource } from '../lib/fluid/idea-source.js'
 import { ideaboxView, toClientIdeaWith } from '../lib/fluid/ideabox-view.js'
@@ -197,12 +198,16 @@ export function attachIdeaboxRoutes(app, { getProjectRoot, broadcastMessage }) {
     }
   })
 
+  function checkWorkspace(req, ctx) {
+    const header = req.get('X-Compose-Workspace-Id')
+    if (header && header !== deriveId({ root: ctx.cwd }).id) throw new IdeaboxConflict('Workspace changed.')
+  }
+
   // POST /api/ideabox/ideas
   app.post('/api/ideabox/ideas', async (req, res) => {
     await send(res, async () => {
       const ctx = await context()
-      const header = req.get('X-Compose-Workspace-Id')
-      if (header && header !== deriveId({ root: ctx.cwd }).id) throw new IdeaboxConflict('Workspace changed.')
+      checkWorkspace(req, ctx)
       const body = await submitIdea(ctx, req.body || {}, { allowLegacy: true })
       return { body, broadcast: !body.replayed }
     }, 201)
@@ -212,7 +217,13 @@ export function attachIdeaboxRoutes(app, { getProjectRoot, broadcastMessage }) {
   app.patch('/api/ideabox/ideas/:id', async (req, res) => {
     await send(res, async () => {
       const ctx = await context()
-      const { record } = await updateIdea(ctx, req.params.id, req.body || {})
+      checkWorkspace(req, ctx)
+      const { workspace, revision, ...fields } = req.body || {}
+      if (revision !== undefined || workspace !== undefined) {
+        const body = await reviewIdea(ctx, { action: 'edit', id: req.params.id, workspace, revision, fields })
+        return { body }
+      }
+      const { record } = await updateIdea(ctx, req.params.id, fields)
       return { body: await toClientIdeaWith(ctx.provider, record) }
     })
   })
@@ -277,6 +288,11 @@ export function attachIdeaboxRoutes(app, { getProjectRoot, broadcastMessage }) {
     if (!author) return res.status(400).json({ error: 'author is required' })
     await send(res, async () => {
       const ctx = await context()
+      checkWorkspace(req, ctx)
+      if (req.body.requestKey !== undefined || req.body.workspace !== undefined) {
+        const body = await reviewIdea(ctx, { ...req.body, action: 'discuss', id: req.params.id })
+        return { body, broadcast: !body.replayed }
+      }
       const { record } = await addDiscussion(ctx, req.params.id, { author, text })
       return { body: await toClientIdeaWith(ctx.provider, record) }
     }, 201)

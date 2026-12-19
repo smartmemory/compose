@@ -12,6 +12,7 @@
 
 import { create } from 'zustand';
 import { ideaPromotionRequests } from '../shared/ideaPromotionRequests.js';
+import { editIdea, postComment } from '../shared/ideaReviewRequests.js';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
 
@@ -148,18 +149,7 @@ export const useIdeaboxStore = create((set, get) => {
       return result;
     },
 
-    setPriority: async (ideaId, priority) => {
-      const result = await apiFetch(`/api/ideabox/ideas/${ideaId}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ priority }),
-      });
-      // Optimistic update
-      set(s => ({
-        ideas: s.ideas.map(i => i.id === ideaId ? { ...i, priority } : i),
-      }));
-      return result;
-    },
+    setPriority: (idea, priority) => get().updateIdea(idea, { priority }),
 
     resurrectIdea: async (ideaId) => {
       // True resurrect: moves the killed idea back to active with status NEW.
@@ -171,25 +161,9 @@ export const useIdeaboxStore = create((set, get) => {
       return result;
     },
 
-    addDiscussion: async (ideaId, author, text) => {
-      const result = await apiFetch(`/api/ideabox/ideas/${encodeURIComponent(ideaId)}/discuss`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ author, text }),
-      });
-      await get().hydrate();
-      return result;
-    },
+    addDiscussion: (id, message) => postComment(apiFetch, get().hydrate, id, message),
 
-    updateIdea: async (ideaId, fields) => {
-      const result = await apiFetch(`/api/ideabox/ideas/${encodeURIComponent(ideaId)}`, {
-        method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(fields),
-      });
-      await get().hydrate();
-      return result;
-    },
+    updateIdea: (idea, fields) => editIdea(apiFetch, get().hydrate, get().roadmap?.workspace, idea, fields),
 
     setSelectedIdea: (id) => set({ selectedIdeaId: id }),
 

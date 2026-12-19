@@ -96,11 +96,12 @@ test('CONTRACT: the live partition matches the authored classification', () => {
   // Roadmap preview and apply plus work preparation, status and journal submission.
   // COMP-ROOM-IDEAS: capture_idea writes a fluid idea and its Markdown projection.
   assert.ok(inv.mutating.includes('capture_idea'));
-  assert.equal(TOOLS.length, 64, 'tool count changed — re-review the classification');
+  assert.ok(inv.mutating.includes('review_idea'));
+  assert.equal(TOOLS.length, 65, 'tool count changed — re-review the classification');
   assert.equal(inv.setup.length, 4);
   assert.equal(inv.read.length, 27);
   assert.equal(TOOLS.find(t => t.name === 'get_lesson_history').effect, 'read');
-  assert.equal(inv.mutating.length, 33);
+  assert.equal(inv.mutating.length, 34);
 });
 
 test('CONTRACT: the retired canon override grant is absent from the live MCP surface', () => {

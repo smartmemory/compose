@@ -30,6 +30,12 @@ Use the [fluid record contract](../../../contracts/fluid-record.schema.json) for
 
 The [import check](../COMP-ROOM-ACCEPTANCE/enrollment.md#check-an-existing-ideabox) distinguishes an actual group named Unclustered from the generated heading for items without a group. It refuses multiple explicit promotion fields before writes. The source comparison remains read-only.
 
+## Review and discussion
+
+The [review schema](../../../lib/fluid/idea-review-schema.js) is shared by HTTP, CLI editing and MCP. The [service](../../../lib/fluid/idea-review.js) checks the workspace, action and allowed fields. Read a saved record before editing. Send its revision with the patch. The [provider operation](../../../lib/fluid/idea-revision.js) compares the normalized record under its writer lock, including discussion and source links. A stale revision returns a conflict. Review the current record before resubmitting.
+
+The HTTP routes remain `PATCH /api/ideabox/ideas/:id` with workspace, revision and the changed fields at the top level, and `POST /api/ideabox/ideas/:id/discuss` with workspace, author, text and requestKey. Direct clients that omit both workspace and the concurrency fields retain legacy behavior. Use the [CLI commands](../../../README.md) or MCP actions read, edit and discuss. The comment key is scoped to the original idea in its workspace. Matching text and author recover the recorded submission. Use a new key to post the same words intentionally. The key travels with the [canonical trail](../../../contracts/fluid-record.schema.json). Markdown alone cannot restore retry identity. [Plan and checks](plan.md#review-and-discussion)
+
 ## Mobile promotion
 
 Swiping right and selecting **Promote** both open the [same dialog](../../../src/components/shared/IdeaPromotion.jsx). A canceled pointer gesture has no effect. Cancel dismisses the review and returns to the list. The [request helper](../../../src/components/shared/ideaPromotionRequests.js) requires the reviewed feature code and digest before submitting. Verify the workspace shown by the preview against the one that opened the idea. From the phone receipt, open the full roadmap with the qualified feature identity. [Acceptance evidence](../COMP-ROOM-ACCEPTANCE/readiness.md#mobile-promotion)

@@ -6,7 +6,7 @@ import IdeasTab from '../../src/mobile/tabs/IdeasTab.jsx';
 const SAMPLE = {
   roadmap: { workspace: 'test-mobile', portfolio: true },
   ideas: [
-    { id: 'IDEA-1', num: 1, title: 'Fix the login flow', description: '', priority: 'P0', status: 'NEW', tags: ['auth'], cluster: 'Onboarding' },
+    { id: 'IDEA-1', revision: 'a'.repeat(64), num: 1, title: 'Fix the login flow', description: '', priority: 'P0', status: 'NEW', tags: ['auth'], cluster: 'Onboarding' },
     { id: 'IDEA-2', num: 2, title: 'Add dark mode', description: 'Toggle in settings', priority: 'P1', status: 'NEW', tags: [], cluster: null },
     { id: 'IDEA-3', num: 3, title: 'Cache the homepage', description: '', priority: 'P2', status: 'NEW', tags: ['perf'], cluster: 'Performance' },
     { id: 'IDEA-4', num: 4, title: 'Sticker store integration', description: '', priority: '—', status: 'NEW', tags: [], cluster: null },
@@ -245,7 +245,7 @@ describe('<IdeasTab>', () => {
     await waitFor(() => {
       const patch = fetchCalls.find(c => c.url === '/api/ideabox/ideas/IDEA-1' && c.method === 'PATCH');
       expect(patch).toBeTruthy();
-      expect(JSON.parse(patch.body)).toEqual({ priority: 'P2' });
+      expect(JSON.parse(patch.body)).toEqual({ priority: 'P2', workspace: 'test-mobile', revision: 'a'.repeat(64) });
     });
   });
 });

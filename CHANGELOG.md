@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Keep a newer priority or score when a second editor submits an older revision. Review full idea titles by group, score ideas and edit placements in the [matrix](docs/features/COMP-ROOM-IDEAS/plan.md#review-and-discussion).
+- Recover a comment after a lost response in desktop and mobile Ideas. CLI, HTTP and orchestrator MCP clients can use the same revisions and comment keys.
+
 - Review the owning workspace and destination before [promoting an idea](docs/features/COMP-ROOM-IDEAS/plan.md) on mobile. Swiping right opens the same review as desktop. Canceling a gesture leaves the idea alone.
 
 - Recover [idea saves](docs/features/COMP-ROOM-IDEAS/plan.md#capture-recovery) after a dropped response on desktop and mobile. The desktop form includes the owning workspace and a fresh key for each new idea. The CLI, API and orchestrator MCP tool can reuse the same request key. Source, author and open questions stay with the idea.

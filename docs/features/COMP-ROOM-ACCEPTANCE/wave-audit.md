@@ -239,10 +239,10 @@ Each ID appears once under its finish wave. The source column points to the orig
 | 043 | Organize or take the graph away | live | L | `src/components/vision/GraphView.jsx:599` | GL1, GL2, AG1, GX, GS, IT1, IT4, VST | Separate layout from edits and label export scope and revision. |
 | 046 | Inspect and change an item | live | XL | `src/components/cockpit/ContextItemDetail.jsx:43` | IT1, IT2, IT4, CN1, CN2, LC1, ED, EC, EW1, EW2, EW3, VST, RS, RHE | Preserve item edits. Add scoped link preview, conflict checks and read-back. |
 | 096 | Start a new record | live | L | `src/components/cockpit/HeaderOverflowMenu.jsx:19` | FS, IT1, IT3, IC, VST | Choose destination and type before writing, then locate the created record. |
-| 032 | Capture or find an idea | live | M | `src/components/vision/IdeaboxView.jsx:500` | ID, IE1, IE3, IC | Preserve origin, uncertainty and the captured ID across a lost reply. |
-| 033 | Compare value and effort | live | M | `src/components/vision/IdeaboxMatrixView.jsx:135` | ID, IE2 | Name both scales and distinguish unscored ideas. |
+| 032 | Capture or find an idea | live | M | `src/components/vision/IdeaboxView.jsx:543` | ID, IE1, IE3, IC | Preserve origin, uncertainty and the captured ID across a lost reply. |
+| 033 | Compare value and effort | live | M | `src/components/vision/IdeaboxMatrixView.jsx:139` | ID, IE2 | Name both scales and distinguish unscored ideas. |
 | 036 | Compare one idea with related ideas | live | M | `src/components/vision/IdeaboxTriagePanel.jsx:86` | ID, IE2, IL1, IL2 | Keep the comparison set and a per-item outcome after interruption. |
-| 037 | Inspect the source and discussion | live | M | `src/components/vision/IdeaboxView.jsx:500` | ID, IE2, IE3, DI | Bind discussion, evidence and priority to the same idea. |
+| 037 | Inspect the source and discussion | live | M | `src/components/vision/IdeaboxView.jsx:543` | ID, IE2, IE3, DI | Bind discussion, evidence and priority to the same idea. |
 | 038 | See how ideas become work | live | M | `src/components/vision/IdeaboxAnalytics.jsx:36` | ID, IC | Show cohort and denominator, including unresolved promotions. |
 | 034 | Triage an idea through its lifecycle | live | L | `src/components/shared/IdeaPromotion.jsx:103` | IL1, IL2, IL3, IT1, IT3, IC, VST | Retain source links through promotion, cancellation and restoration. |
 | 048 | Pressure-test an idea or feature | live | M | `src/components/vision/ChallengeModal.jsx:239` | AC, AM2, IT1, IT2, IT4, DI, CN1, AP, VST | Separate a prompt and resolution from a reviewed proposed change. |
@@ -250,7 +250,7 @@ Each ID appears once under its finish wave. The source column points to the orig
 | 053 | Start or resume design | live | L | `src/components/vision/DesignView.jsx:17` | DS1, DS2, DS3, DS4, DV1, DV2, DI | Resume the exact conversation and distinguish a draft from a decision. |
 | 054 | Revisit the reasoning | live | M | `src/components/vision/DesignSidebar.jsx:23` | DS3, DI | Keep evidence and rejected alternatives on their original revision. |
 | 111 | Work with a roadmap item on a phone | live | L | `src/mobile/tabs/RoadmapTab.jsx:29` | IT1, IT2, IT3, IT4, IC, VST | Keep the same item identity through mobile creation and return. |
-| 113 | Capture a thought away from the desk | live | M | `src/mobile/tabs/IdeasTab.jsx:29` | ID, IE1, IE2, IL1, IC | Recover a mobile capture once and show it on desktop. |
+| 113 | Capture a thought away from the desk | live | M | `src/mobile/tabs/IdeasTab.jsx:31` | ID, IE1, IE2, IL1, IC | Recover a mobile capture once and show it on desktop. |
 
 ## Backend inventory
 
@@ -406,13 +406,13 @@ Owner means the proposed system responsible for the guarantee. Compose owns host
 | EW1 | POST work-control/prepare | Compose | new | L | 046 | Resolve endpoints, check graph validity and produce an exact before and after comparison. | `P:server/work-control-routes.js:25,26` |
 | EW2 | POST work-control/submit | Compose | new | L | 046 | Validate actor and digest against the current version and persist the link once. | `P:server/work-control-routes.js:25,26` |
 | EW3 | POST work-control/status | Compose | new | L | 046 | Recover a submission by request key and show the actual resulting edge. | `P:server/work-control-routes.js:25,26` |
-| ID | GET ideabox | Compose | existing | S | 032, 033, 036, 037, 038, 113 | Keep unimported [source headings](readiness.md#source-review-before-import) separate from records. GET ideabox/claims checks [historical targets](readiness.md#archived-idea-targets) against the same source revision. Expose missing measurements as unknown. | `server/ideabox-routes.js:173` |
-| IE1 | POST ideabox/ideas | Compose | changed | M | 032, 113 | Verify [capture recovery](readiness.md#capture-recovery), source, author and uncertainty across providers. | `server/ideabox-routes.js:201` |
-| IE2 | PATCH ideabox/ideas/:id | Compose | changed | M | 033, 036, 037, 113 | Reject conflicting edits to scores, priority or discussion metadata. | `server/ideabox-routes.js:212` |
-| IE3 | POST ideabox/ideas/:id/discuss | Compose | changed | M | 032, 037 | Confirm the posted message once and preserve the original idea link. | `server/ideabox-routes.js:275` |
-| IL1 | POST ideabox/ideas/:id/promote | Compose | changed | M | 034, 036, 113 | [Mobile and desktop](readiness.md#mobile-promotion) review with POST ideabox/ideas/:id/promote/preview and submit its digest. [Owner and source checks](readiness.md#idea-promotion-and-return). Reversible history remains open. | `server/ideabox-routes.js:235` |
-| IL2 | POST ideabox/ideas/:id/kill | Compose | changed | M | 034, 036 | Retain source, reason, resulting feature and reversible history. | `server/ideabox-routes.js:257` |
-| IL3 | POST ideabox/ideas/:id/resurrect | Compose | changed | M | 034 | Retain source, reason, resulting feature and reversible history. | `server/ideabox-routes.js:266` |
+| ID | GET ideabox | Compose | existing | S | 032, 033, 036, 037, 038, 113 | Keep unimported [source headings](readiness.md#source-review-before-import) separate from records. GET ideabox/claims checks [historical targets](readiness.md#archived-idea-targets) against the same source revision. Expose missing measurements as unknown. | `server/ideabox-routes.js:174` |
+| IE1 | POST ideabox/ideas | Compose | changed | M | 032, 113 | Verify [capture recovery](readiness.md#capture-recovery), source, author and uncertainty across providers. | `server/ideabox-routes.js:207` |
+| IE2 | PATCH ideabox/ideas/:id | Compose | changed | M | 033, 036, 037, 113 | Reject [conflicting edits](readiness.md#editing-an-idea) to scores, priority or discussion metadata. | `server/ideabox-routes.js:217` |
+| IE3 | POST ideabox/ideas/:id/discuss | Compose | changed | M | 032, 037 | Confirm the [posted message once](readiness.md#editing-an-idea) and preserve the original idea link. | `server/ideabox-routes.js:286` |
+| IL1 | POST ideabox/ideas/:id/promote | Compose | changed | M | 034, 036, 113 | [Mobile and desktop](readiness.md#mobile-promotion) review with POST ideabox/ideas/:id/promote/preview and submit its digest. [Owner and source checks](readiness.md#idea-promotion-and-return). Reversible history remains open. | `server/ideabox-routes.js:246` |
+| IL2 | POST ideabox/ideas/:id/kill | Compose | changed | M | 034, 036 | Retain source, reason, resulting feature and reversible history. | `server/ideabox-routes.js:268` |
+| IL3 | POST ideabox/ideas/:id/resurrect | Compose | changed | M | 034 | Retain source, reason, resulting feature and reversible history. | `server/ideabox-routes.js:277` |
 | IC | capture and promotion receipt record | Compose | new | M | 032, 034, 038, 096, 111, 113 | Look up by destination and client request ID before submitting again. Link evidence and result. | `S:design/compose-ux/SPECIFICATIONS.md:66` |
 | FS | POST features/scaffold | Compose | changed | M | 096 | Report created record, roadmap change and any partial failure. Reconcile before retry. | `server/feature-scaffold-routes.js:25` |
 | DI | record discussion and proposal history | Compose | new | L | 037, 048, 053, 054, 102, 104 | Anchor author, question, proposed revision, alternatives, delivery state and resolution to a specific record. No implicit gate action. | `S:design/compose-ux/SPECIFICATIONS.md:178` |

@@ -91,6 +91,14 @@ December 20, 2026 · `codex/idea-archive` from `897ed9a1` · [procedure](enrollm
 
 Chrome exercised both filters, file and line details, repeated IDs and a current feature link on desktop and mobile. [Service checks](../../../test/idea-claims.test.js) cover an outdated source, a populated store, child ownership, duplicate or inaccessible archives and superseded work excluded from prerequisites. Keep flows 032, 034 and 038 open for durable capture and reviewed mappings.
 
+### Editing an idea
+
+December 20, 2026 · `codex/idea-revisions` based on `d63ace0b`. [Service tests](../../../test/idea-review.test.js) exercised three concurrent updates under one revision. One saved, two conflicted and only the winning group was created. Four concurrent comment submissions produced one discussion entry and one event. A changed comment with the same key conflicted. Separate CLI, stdio MCP and HTTP calls shared revisions and recovered the original comment. The executable CLI independently exercised capture, read, edit, stale and current priority changes, and a repeated comment.
+
+In disposable enrolled projects, desktop and mobile Chrome lost a successful comment response, reloaded the idea and retried once. The new entry appeared once and its local draft cleared. A concurrent priority edit returned 409 before a new choice succeeded. Triage remained on the affected idea. A changed matrix placement was preserved until reviewed again.
+
+The local provider imported isolated copies of Compose and the [rehearsal conversion](#idea-restoration) of SmartMemory. All 36 and 952 non-killed rows respectively were unscored. The test compared ordered IDs across all three and 80 pages with the API, filtered a group and reset the filter. In each project a single score edit changed exactly one idea. An older priority patch conflicted. Killed records and groups stayed unchanged. No source file was edited. See the [remaining provider and device checks](../COMP-ROOM-IDEAS/plan.md#review-and-discussion). This evidence covers parts of 032, 033, 036, 037 and 113.
+
 ### Mobile promotion
 
 December 20, 2026 · On an isolated enrolled project, a 390 px Chrome session captured an idea. A second 1440 px browser context found it by workspace and ID. A preview for a feature owned by a child returned 409 identifying the owner. No promotion request followed.

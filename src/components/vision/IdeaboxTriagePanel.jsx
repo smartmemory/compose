@@ -94,6 +94,7 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
   const [done, setDone] = useState(false);
   const [killReason, setKillReason] = useState('');
   const [showKillInput, setShowKillInput] = useState(false);
+  const [saveError, setSaveError] = useState('');
   const [processing, setProcessing] = useState(false);
 
   const currentIdea = queue[currentIndex] ?? null;
@@ -105,6 +106,7 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
   }, [currentIdea, allIdeas]);
 
   const advance = useCallback(() => {
+    setSaveError('');
     const next = currentIndex + 1;
     if (next >= queue.length) {
       setDone(true);
@@ -119,9 +121,13 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
     if (!currentIdea || processing) return;
     setProcessing(true);
     try {
-      await setPriority(currentIdea.id, priority);
+      await setPriority(currentIdea, priority);
       setResults(r => [...r, { id: currentIdea.id, action: 'priority', priority }]);
       advance();
+    } catch (error) {
+      setSaveError(error.message);
+      const latest = useIdeaboxStore.getState().ideas.find(i => i.id === currentIdea.id);
+      if (latest) setQueue(rows => rows.map(row => row.id === latest.id ? latest : row));
     } finally {
       setProcessing(false);
     }
@@ -219,6 +225,9 @@ export default function IdeaboxTriagePanel({ ideas: initialIdeas, onClose }) {
                   {currentIdea.title}
                 </h3>
 
+                {saveError && <p role="alert" className="mb-2 text-xs">
+                  {saveError} Current priority · {currentIdea.priority ?? '—'}
+                </p>}
                 {currentIdea.priorityLabel && (
                   <p className="mb-2 text-xs break-words">Source priority · {currentIdea.priorityLabel}</p>
                 )}
