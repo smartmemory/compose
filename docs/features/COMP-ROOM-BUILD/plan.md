@@ -17,6 +17,7 @@ Prepare a launch from planned work, choose or adapt a workflow, inspect steps an
 - [x] Show the request before submission. Recover only the original workspace, unit, feature and request through the [receipt service](../../../lib/roadmap-launch-receipts.js) (existing). Verify [restart and partial history](../../../test/roadmap-execution.test.js) (existing).
 - [x] Share the lookup across local HTTP, CLI and MCP. Check [the same stored decision](../../../test/work-control-mcp.test.js) (existing) from separate processes.
 - [x] Reopen a private reminder in the [two launch surfaces](../../../src/components/LaunchRecovery.jsx) (new). Exercise [recovery with real HTTP](../../../test/ui/launch-recovery.test.jsx) (new) and [phone layout](../COMP-ROOM-ACCEPTANCE/work-views.md#recover-a-filed-launch).
+- [x] Reproduce missing reasons, contradictory decisions and truncated output through the [launch routes](../../../test/launch-scope.test.js) (existing). Verify that replay and a fresh approval together still call the test launcher only once. Check a valid refusal separately.
 - [ ] Verify an independently authorized launch with an immutable attempt receipt. Carry the same request lookup through build, retry and batch entry points.
 
 ## Acceptance criteria

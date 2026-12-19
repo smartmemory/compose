@@ -169,13 +169,7 @@ async function start(root, input, ctx) {
       account: answer.job.account,
     });
   }
-  // Only an explicit refusal permits a fresh proposal. Timeouts and malformed responses are indeterminate.
-  const refused = result.stdout
-    .trim()
-    .split('\n')
-    .reverse()
-    .find((l) => l.trim().startsWith('{'));
-  if (result.code !== 0 && !result.signal && refused && JSON.parse(refused).refused === true)
+  if (answer.confirmed)
     return finishStart(root, input.request, { state: 'refused', reason: answer.refusal.reason, code: result.code });
   return launchReceipts(root).find((r) => r.request === input.request);
 }

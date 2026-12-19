@@ -230,6 +230,31 @@ describe('launch-scope routes (stub launcher)', () => {
     assert.equal(launches().length,0);
   });
 
+  for (const [caseName, stdout] of [
+    ['no reason', '{"refused":true}'],
+    ['blank reason', '{"refused":true,"reason":"  "}'],
+    ['job and refusal', '{"label":"ready-sonnet","session":"lead-x","refused":true,"reason":"busy"}'],
+    ['conflicting replies', '{"label":"ready-sonnet","session":"lead-x"}\n{"refused":true,"reason":"busy"}'],
+    ['truncated response', '{"refused":true,"reason":"busy"}\n{"label":'],
+  ]) {
+    it('holds a new start after ambiguous output with ' + caseName, async () => {
+      answer = { code: 2, stdout, stderr: 'diagnostic text cannot authorize a new start' };
+      const original = await choose();
+      assert.equal((await post(original)).status, 409);
+      assert.equal((await post(original)).status, 409);
+      assert.equal((await post(await choose())).status, 409);
+      assert.equal(launches().length, 1);
+    });
+  }
+
+  it('keeps a conflicting apparent success pending even on exit zero', async () => {
+    answer.stdout = '{"refused":true,"reason":"busy"}\n' + answer.stdout;
+    const original = await choose();
+    assert.equal((await post(original)).status, 409);
+    assert.equal((await post(await choose())).status, 409);
+    assert.equal(launches().length, 1);
+  });
+
   it('a gate refusal is passed through verbatim with no retry', async () => {
     const reason = "HOLD author launch READY-1: waits for Cadence's list ... passes at the next refresh, due about 05:44 CST";
     answer = { code: 2, stdout: JSON.stringify({ refused: true, reason }), stderr: '' };

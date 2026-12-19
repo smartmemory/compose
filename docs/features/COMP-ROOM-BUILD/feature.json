@@ -1,6 +1,6 @@
 {
   "code": "COMP-ROOM-BUILD",
-  "description": "Inspect running steps and cost. Review filed launches and recover their saved decisions by request ID. Workflow versioning, exact attempts and recovery across lifecycle and batch starts remain open.",
+  "description": "Inspect running steps and cost. Review filed launches and recover their saved decisions by request ID. Hold duplicate starts after ambiguous replies. Workflow versioning, exact attempts and recovery across lifecycle and batch starts remain open.",
   "status": "PARTIAL",
   "phase": "COMP-ROOM: Compose room redesigns",
   "created": "2026-12-15",

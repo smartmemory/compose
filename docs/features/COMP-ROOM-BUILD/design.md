@@ -16,7 +16,7 @@ When a reply disappears, show the request in place with **Check original request
 
 - **Unknown** means the claim cannot be confirmed. Keep the original ID and investigate before submitting anything else.
 - **Pending** means the server has a claim. Keep duplicate starts on hold and allow a read-only check.
-- **Refused** shows the launcher's reason. Correct the hold and review a fresh proposal.
+- **Refused** shows the launcher's reason. The launcher must exit with a positive failure code and supply a single refusal with a nonblank reason. A signal, conflicting answers or diagnostic text alone leaves the request pending. Correct a confirmed hold and review a fresh proposal.
 - **Accepted** shows the matching job label. Verify an exact attempt before claiming progress or success.
 
 Dismissal removes the reminder from the tab. The server retains the original claim and outcome. A broken or mismatched record leaves recovery unresolved.

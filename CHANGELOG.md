@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep filed launches pending when the launcher sends conflicting answers or omits its refusal reason. Diagnostic output cannot clear the original claim for another attempt (COMP-ROOM-BUILD).
+
 - In Roadmap → Portfolio, follow a prerequisite back to its direct dependents. Keep work in different roadmaps distinct even when their codes match. Back restores the selected link and list position (COMP-ROADMAP-COMPOSE).
 
 - Apply the same occupied-lane check to the wave summary and cards. Keep unmatched job evidence visible even when Cadence identifies no accounts.
