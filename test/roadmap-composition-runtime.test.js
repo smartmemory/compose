@@ -1,7 +1,7 @@
 import test from 'node:test';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { mkdtempSync, realpathSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, realpathSync, mkdirSync, writeFileSync, rmSync, symlinkSync } from 'node:fs';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import express from 'express';
@@ -49,7 +49,7 @@ test('combined Map reads keep identical feature codes bound to the originating w
   app.use(createWorkspaceMiddleware({ resolveKnownWorkspace }));
   app.use((req, res, next) => runtime.handle(req, res, next));
   attachRoadmapMapRoutes(app, { getRoot: getTargetRoot });
-  attachReader(app, { resolveKnownWorkspace });
+  attachReader(app, { resolveKnownWorkspace, comparisonBindings: () => runtime.comparisonBindings() });
   server.listen(0, '127.0.0.1');
   await once(server, 'listening');
   const get = async (id, path, status = 200) => {
@@ -62,6 +62,19 @@ test('combined Map reads keep identical feature codes bound to the originating w
   const cuts = await Promise.all(names.map(async (id) => (await get(id, 'reader')).cut));
   const graph = await get(names[0], 'reader/composition?cut=' + cuts[0]);
   assert.equal(graph.workspaces[0].rollup.total, 3);
+  const choices = await get(names[1], 'reader/composition?cut=' + cuts[1]);
+  assert.deepEqual(choices.peers, [names[2]]);
+  const compare = 'reader/comparison?cut=' + cuts[1] + '&peers=';
+  const pair = await get(names[1], compare + names[2]);
+  assert.deepEqual(pair.workspaces.map(w => w.id), names.slice(1));
+  assert.ok(pair.workspaces.every(w => w.rollup.total === 1 && !w.children.length));
+  assert.equal(pair.comparison, true);
+  assert.ok(!JSON.stringify(pair).includes(tmp));
+  for (const bad of ['unknown', names[0], names[1], '../other', names[2] + ',' + names[2], '']) {
+    await get(names[1], compare + bad, 400);
+  }
+  await get(names[2], compare + names[2], 409);
+  await get(names[0], 'reader/comparison?cut=' + cuts[0] + '&peers=' + names[2], 400);
   const plan = (q) => 'map/entry?part=plan&id=MATCH-1&cut=' + q;
   await Promise.all(
     [1, 2].map(async (i) => {
@@ -70,5 +83,24 @@ test('combined Map reads keep identical feature codes bound to the originating w
       await get(names[i], plan(cuts[3 - i]), 409);
     }),
   );
+  const alias = join(tmp,'alias');
+  symlinkSync(join(tmp,names[1]), alias);
+  runtime.bind(alias);
+  const aliasCut = (await get('alias', 'reader')).cut;
+  const fromAlias = await get('alias', 'reader/composition?cut=' + aliasCut);
+  assert.deepEqual(fromAlias.peers, [names[2]]);
+  const preview = await get('alias', 'reader/comparison?cut=' + aliasCut + '&peers=' + names[2]);
+  assert.deepEqual(preview.workspaces.map(w => w.id), ['alias', names[2]]);
+  assert.equal(preview.workspaces[0].unavailable, undefined);
+  rmSync(alias);
+  symlinkSync(join(tmp,names[2]),alias);
+  assert.deepEqual((await get(names[2], 'reader/composition?cut=' + cuts[2])).peers, []);
+  const nested = join(tmp,'alternate');
+  mkdirSync(nested);
+  const colliding = join(nested, names[2]);
+  symlinkSync(join(tmp,names[1]), colliding);
+  runtime.bind(colliding);
+  assert.ok(!runtime.comparisonBindings().some(entry => entry.id === names[2]));
+  assert.throws(() => runtime.resolveKnownWorkspace(names[2]), { code: 'WorkspaceIdCollision' });
   assert.equal(getTargetRoot(), tmp + '/' + names[2]);
 });

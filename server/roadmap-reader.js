@@ -5,9 +5,11 @@ import { exportRelationships } from '../lib/roadmap-reader/relationships.js';
 import { documentAt } from '../lib/roadmap-reader/snapshot.js';
 
 import { readerCuts, run, captureCut } from './roadmap-cuts.js';
-import { bindRoadmaps } from '../lib/roadmap-reader/composition.js';
+import { deriveId } from '../lib/discover-workspaces.js';
+import { realpathSync } from 'node:fs';
+import { bindRoadmaps, comparisonPeers } from '../lib/roadmap-reader/composition.js';
 
-export function attachReader(app, { resolveKnownWorkspace = () => null } = {}) {
+export function attachReader(app, { resolveKnownWorkspace = () => null, comparisonBindings = () => [] } = {}) {
   const cuts = readerCuts(app);
   const route = '/api/roadmap/reader';
   const builds = '/api/builds/activity';
@@ -18,6 +20,7 @@ export function attachReader(app, { resolveKnownWorkspace = () => null } = {}) {
       units,
       route,
       route + '/composition',
+      route + '/comparison',
       route + '/activity',
       route + '/history',
       route + '/file',
@@ -30,21 +33,36 @@ export function attachReader(app, { resolveKnownWorkspace = () => null } = {}) {
       const expired = () =>
         res.status(409).json({ error: 'The source changed or this snapshot expired. Reload the roadmap.' });
       try {
-        if (req.path === route + '/composition') {
-          if (Object.keys(req.query).some((k) => k !== 'cut')) return res.sendStatus(400);
+        const comparing = req.path === route + '/comparison';
+        if (comparing || req.path === route + '/composition') {
+          const invalid = () => res.status(400).json({ error: 'Select distinct independent roadmaps open on this server.' });
+          if (Object.keys(req.query).some(k => k !== 'cut' && !(comparing && k === 'peers'))) return invalid();
           const saved = cuts.get(req.query.cut);
           if (!saved || saved.root !== root || saved.id !== id) return expired();
-          const composition = bindRoadmaps(root, resolveKnownWorkspace);
-          if (!composition.length) return res.json({ workspaces: [] });
-          if (composition[0].id !== id) return expired();
+          const physical = realpathSync(root);
+          if (physical !== (saved.snapshot.root ?? saved.snapshot.physicalRoot)) return expired();
+          const peers = () => comparisonPeers(physical, comparisonBindings());
+          const bind = () => {
+            const family = bindRoadmaps(root, resolveKnownWorkspace);
+            if (!comparing) return family;
+            if (family.length || typeof req.query.peers !== 'string') return null;
+            const ids = req.query.peers.split(',');
+            const allowed = peers();
+            if (ids.length > 63 || new Set(ids).size !== ids.length || ids.some(k => !allowed.has(k))) return null;
+            return [{ id: deriveId({ root }).id, root: physical, openedAs: root }, ...ids.sort().map(k => allowed.get(k))];
+          };
+          const composition = bind();
+          if (!composition) return invalid();
+          if (!composition.length) return res.json({ workspaces: [], peers: [...peers().keys()] });
+          if (composition[0].id !== saved.snapshot.data.workspace) return expired();
           const result = await run({ composition });
           if (
-            cuts.get(req.query.cut) !== saved ||
+            cuts.get(req.query.cut) !== saved || realpathSync(root) !== physical ||
             result.workspaces[0].revision !== saved.snapshot.data.revision ||
-            JSON.stringify(composition) !== JSON.stringify(bindRoadmaps(root, resolveKnownWorkspace))
+            JSON.stringify(composition) !== JSON.stringify(bind())
           )
             return expired();
-          return res.json(result);
+          return res.json(comparing ? { ...result, comparison: true } : result);
         }
         if (req.path === route) {
           const { snapshot } = await captureCut(app, root, id);

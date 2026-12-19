@@ -123,3 +123,9 @@ Run [the read-only comparison](../../../scripts/check-roadmap-combination.mjs) w
 | Stratum | 21 | 0 | 0 |
 
 The comparison tests equivalent scheduling decisions. It does not certify a parent assignment or settle the three unresolved Compose dependencies. The [archive tests](../../../test/roadmap-composition.test.js) separately cover a parent as the sole consumer, an ambiguous archive, a blocked child with the same code and a reopened feature. In Chrome, a temporary parent with real SmartMemory data supported archived evidence drill-down. Changing a disposable child required review before reuse. Removing access held the preview until recovery. The check observed zero API writes and no page errors.
+
+### Independent roadmaps
+
+On December 20, a temporary local reader exposed the real SmartMemory, Compose, Stratum and Cadence roots as independently opened workspaces. In Chrome at 1390 and 390 pixels the [comparison](../COMP-ROADMAP-COMPOSE/design.md#compare-open-projects) showed separate workload bars, searched across owners, added two real items to one private shortlist, opened a result in its owner, returned with Back, restored the shortlist after reload and ended the comparison. No API writes, page errors or horizontal overflow were observed. No data or screenshots were saved in the product.
+
+The [runtime test](../../../test/roadmap-composition-runtime.test.js) uses the actual workspace switcher and HTTP reader with disposable roots. It checks equal codes, wrong snapshots, parent exclusion, shortcut identity, ambiguous aliases and moved paths. This check does not publish membership, assign work or authorize execution.

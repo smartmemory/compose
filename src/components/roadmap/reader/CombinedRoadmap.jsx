@@ -6,13 +6,18 @@ import { WorkspaceTree, workspaceMatches, Requirement } from './WorkspaceTree.js
 import { useShortlist } from './useShortlist.js';
 import { Pick, Shortlist } from './Shortlist.jsx';
 import { summaryTitle, workKey } from './shortlist.js';
+import { RoadmapComparison } from './RoadmapComparison.jsx';
 import './combined.css';
 
 export function CombinedRoadmap(ctx) {
   const { workspace, data } = ctx;
   const result = useRead(workspace, '/composition?cut=' + encodeURIComponent(data.cut));
   if (result.error) return <p role="status">Combined roadmap unavailable. {result.error}</p>;
-  if (!result.data?.workspaces.length) return null;
+  if (!result.data) return null;
+  if (!result.data.workspaces.length)
+    return <RoadmapComparison {...ctx} key={JSON.stringify([workspace, ctx.route.peers])} choices={result.data.peers ?? []}>
+      {family => <Combination {...ctx} family={family} />}
+    </RoadmapComparison>;
   return <Combination key={workspace} {...ctx} family={result.data} />;
 }
 
@@ -36,14 +41,16 @@ export function Combination({ family, route, go }) {
   const query = route.match?.trim().toLowerCase();
   const unclassified = current?.unclassified ?? [];
   const visible = [...(current?.rows ?? []), ...unclassified, ...(current?.references ?? [])];
-  const rows = workspaceMatches(index, current?.id, query);
-  const combinedSearch = !!(query && current?.children.length);
+  const rows = family.comparison && query
+    ? workspaces.flatMap(w => workspaceMatches(index, w.id, query))
+    : workspaceMatches(index, current?.id, query);
+  const combinedSearch = !!(query && (family.comparison || current?.children.length));
   const page = Math.max(0, Math.min(Number.parseInt(route.part, 10) || 0, Math.ceil(rows.length / 8) - 1));
   const record = visible.find((r) => r.id === route.record);
   const body = (
     <>
       <div className="rr-line rr-between">
-        <h3>Combined roadmap</h3>
+        <h3>{family.comparison ? 'Independent roadmaps' : 'Combined roadmap'}</h3>
         {expanded ? (
           <button onClick={() => modal.current.close()}>
             <X size={15} /> Close
@@ -60,11 +67,12 @@ export function Combination({ family, route, go }) {
           </button>
         )}
       </div>
-      <p>Totals include child roadmaps. Shared workspaces count once. Select a workspace to inspect its records.</p>
+      <p>{family.comparison ? 'Each workspace shows its own totals. Search across all selected roadmaps.'
+          : 'Totals include child roadmaps. Shared workspaces count once. Select a workspace to inspect its records.'}</p>
       {family.revision && <Shortlist selection={selection} family={family} open={open}
         selected={record && workKey(current.id, record.id)} />}
       <div className="rc-layout">
-        <WorkspaceTree root={root} current={current} index={index} open={open} />
+        <WorkspaceTree independent={family.comparison} root={root} current={current} index={index} open={open} />
         <div className="rc-detail" ref={detail} tabIndex={-1} aria-label={current?.id}>
           {!current ? (
             <p role="status">
@@ -107,7 +115,7 @@ export function Combination({ family, route, go }) {
                     <input
                       type="search"
                       aria-label="Find a workspace record"
-                      placeholder={current.children.length ? 'Search included roadmaps…' : 'Find a record…'}
+                      placeholder={family.comparison || current.children.length ? 'Search included roadmaps…' : 'Find a record…'}
                       value={route.match || ''}
                       onChange={(e) => go({ match: e.target.value, part: '', record: '' }, true)}
                     />

@@ -273,7 +273,7 @@ attachDecisionsRoutes(app, { remote: remoteMode });
 attachWikiRoutes(app, { remote: remoteMode });
 // COMP-ROADMAP-SCREEN-TWO-WAYS-1: GET /api/roadmap/map (+ /ideas), the roadmap records a level and a page at a time (loopback only).
 attachRoadmapMapRoutes(app, { remote: remoteMode, getRoot: getTargetRoot });
-if (!remoteMode) { attachReader(app, {resolveKnownWorkspace: id => workspaces.resolveKnownWorkspace(id)}); attachRoadmapChanges(app); }
+if (!remoteMode) { attachReader(app, {resolveKnownWorkspace: id => workspaces.resolveKnownWorkspace(id), comparisonBindings: () => workspaces.comparisonBindings()}); attachRoadmapChanges(app); }
 // COMP-RECORDS-SM-DRAIN-1: this process holds the SmartMemory key, so it sends the records mirror queue (startup root and
 // COMPOSE_RECORDS_ROOT; each only while its own block has the mirror on). GET /api/records/mirror/status (loopback only).
 attachRecordsMirrorDrain(app, { remote: remoteMode, startupRoot: getStartupRoot() });

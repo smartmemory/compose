@@ -234,16 +234,35 @@ export class WorkspaceRuntime {
     return next;
   }
 
+  *boundIdentities() {
+    for (const [physical, root] of this.bound) {
+      // Only the original path may assert this identity. Ignore links that moved.
+      try {
+        if (realpathSync(root) !== physical) continue;
+      } catch {
+        continue;
+      }
+      const id = deriveId({ root: physical }).id;
+      const alias = physical === root ? id : deriveId({ root }).id;
+      yield { physical, root, id, alias };
+    }
+  }
+
+  // A single pass counts physical names and aliases. Offer a physical identity
+  // only if no other open workspace can answer to it.
+  comparisonBindings() {
+    const counts = new Map();
+    const bindings = [...this.boundIdentities()];
+    for (const { id, alias } of bindings)
+      for (const name of new Set([id, alias])) counts.set(name, (counts.get(name) ?? 0) + 1);
+    return bindings.filter(b => counts.get(b.id) === 1).map(b => ({ id: b.id, root: b.physical }));
+  }
+
   /** The one bound root with this id, or null. Never looks at ancestors, descendants or siblings of a bound root. */
   resolveKnownWorkspace(id) {
     const matches = [];
-    for (const [key, root] of this.bound) {
-      let current = null;
-      try { current = realpathSync(root); } catch { /* deleted since it was bound: it cannot be served */ }
-      // A root answers to the id of the path it was opened by and to the id of the real folder it leads to (what /api/workspace,
-      // agent hooks and child processes derive from the process root); only while the path still leads to the bound folder.
-      if (current === key && (deriveId({ root }).id === id || deriveId({ root: key }).id === id)) matches.push(root);
-    }
+    for (const entry of this.boundIdentities())
+      if (entry.id === id || entry.alias === id) matches.push(entry.root);
     if (matches.length > 1) {
       const err = new Error(`Workspace id collision: ${id}`);
       Object.assign(err, { code: 'WorkspaceIdCollision', id, roots: matches });

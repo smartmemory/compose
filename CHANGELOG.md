@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Compare independent roadmaps directly from Portfolio. Search across open projects and inspect work together without changing ownership. Keep valid parent snapshots usable when an integration item was archived.
+
 - Resolve archived prerequisites in the owning roadmap even when only a parent requested them. Keep reopened items on hold and exclude historical evidence from workload counts.
 
 - Compare work from multiple roadmaps in one private shortlist. Inspect critical paths, resource conflicts and one shared fleet reading. Review changes to the source roadmaps before reusing a selection.

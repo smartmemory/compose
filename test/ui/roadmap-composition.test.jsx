@@ -137,3 +137,24 @@ it('restores the expanded roadmap scroll and focus independently of the page on 
     history.replaceState(original.state, '', original.url);
   }
 });
+
+it('shows peers as siblings, searches across owners and keeps equal codes separate', () => {
+  const workspaces = ['base', 'peer'].map(id => ({
+    id, links: [], children: [], rollup: { total: 1, done: 0, blocked: 0, uncertain: 0, unavailable: 0 },
+    rows: [{ id: 'SAME-1', title: id + ' title', status: 'PLANNED', depends_on: [] }],
+  }));
+  const family = { root: 'base', issues: [], workspaces, comparison: true };
+  function View() {
+    const [route, set] = React.useState({});
+    return <Combination family={family} route={route} go={next => set({ ...route, ...next })} />;
+  }
+  render(<View />);
+  const nav = screen.getByRole('navigation', { name: 'Independent roadmaps' });
+  expect(nav.querySelectorAll('ul > li')).toHaveLength(2);
+  expect(nav.querySelector('ul ul')).toBeNull();
+  fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'SAME' } });
+  expect(screen.getByRole('button', { name: /base .*SAME-1 · base title/ })).toBeTruthy();
+  fireEvent.click(screen.getByRole('button', { name: /peer .*SAME-1 · peer title/ }));
+  expect(screen.getByRole('button', { name: /peer ·/ }).getAttribute('aria-pressed')).toBe('true');
+  expect(screen.getByRole('button', { name: 'Close record' })).toBeTruthy();
+});

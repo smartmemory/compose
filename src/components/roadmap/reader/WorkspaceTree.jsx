@@ -76,7 +76,14 @@ function Branch({ item, open, active, shared }) {
   );
 }
 
-export function WorkspaceTree({ root, index, current, open }) {
+export function WorkspaceTree({ root, index, current, open, independent }) {
+  if (independent) return (
+    <nav aria-label="Independent roadmaps">
+      <ul>{[...index.values()].map(item => <li key={item.id}>
+        <Branch item={item} open={open} active={current === item} shared={[]} />
+      </li>)}</ul>
+    </nav>
+  );
   const { included, parents } = tree(root, index);
   function branch(id, depth, parent) {
     const item = index.get(id);

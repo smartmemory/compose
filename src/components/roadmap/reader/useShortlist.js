@@ -14,7 +14,7 @@ function restore(key) {
 }
 
 export function useShortlist(family) {
-  const key = 'compose.portfolio.shortlist.v1.' + family.root;
+  const key = (family.comparison ? 'compose.portfolio.comparison.v1.' : 'compose.portfolio.shortlist.v1.') + family.root;
   const [draft, set] = useState(() => restore(key));
   const [temporary, warn] = useState(false);
   const [shown, show] = useState(false);

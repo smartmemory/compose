@@ -1,6 +1,6 @@
 {
   "code": "COMP-ROADMAP-COMPOSE",
-  "description": "Combine independently usable roadmaps in Portfolio with child status rollups, links and integration work. Trace a private shortlist through dependency lanes and waves. Guard parent integration edits, bulk approvals, narrative conversion, archiving and GitHub tracker sync. General child references, remaining writers and deployment verification are open. Depends on COMP-ROADMAP-META. [Design](docs/features/COMP-ROADMAP-COMPOSE/design.md) · [Plan](docs/features/COMP-ROADMAP-COMPOSE/plan.md)",
+  "description": "Combine independently usable roadmaps in Portfolio with child status rollups, links and integration work. Compare open roadmaps without assigning ownership. Trace a private shortlist through dependency lanes and waves. Guard parent integration edits, bulk approvals, narrative conversion, archiving and GitHub tracker sync. General child references, remaining writers and deployment verification are open. Depends on COMP-ROADMAP-META. [Design](docs/features/COMP-ROADMAP-COMPOSE/design.md) · [Plan](docs/features/COMP-ROADMAP-COMPOSE/plan.md)",
   "status": "PARTIAL",
   "phase": "COMP-ROADMAP-MODEL: Structured + Composable Roadmaps",
   "created": "2026-06-21",

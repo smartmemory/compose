@@ -109,7 +109,13 @@ test('aliases, cycles, malformed membership and actor-supplied paths cannot regi
   assert.throws(() => read(), /Invalid/);
 });
 test('a bound reader requires the parent snapshot and refuses unregistered children or paths', async (t) => {
-  const { suite, resolve } = fixture(t);
+  const { suite, resolve, put } = fixture(t);
+  mkdirSync(join(suite,'archive'));
+  put(join(suite,'archive/ROADMAP_ARCHIVE_old.md'), '### OLD-1 — Previous item\n**Status:** COMPLETE\n\n');
+  const manifest = join(suite,'.compose/roadmap.json');
+  const family = JSON.parse(readFileSync(manifest, 'utf8'));
+  family.integrationItems.push('OLD-1');
+  put(manifest, family);
   const app = express();
   app.use((req, res, next) => {
     req.workspace = { root: suite, id: 'suite' };
@@ -132,6 +138,7 @@ test('a bound reader requires the parent snapshot and refuses unregistered child
   assert.equal(r.status, 200);
   const data = await r.json();
   assert.equal(data.workspaces[0].rollup.total, 4);
+  assert.deepEqual(data.workspaces[0].references.map(r => r.id), ['OLD-1']);
   assert.equal(data.workspaces.find((w) => w.id === 'closed').unavailable, true);
   assert.ok(!JSON.stringify(data).includes(suite));
 });

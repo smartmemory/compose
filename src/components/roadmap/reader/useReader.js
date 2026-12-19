@@ -5,6 +5,7 @@ import { wsFetch } from '../../../lib/wsFetch.js';
 const keys = [
   'tab',
   'branch',
+  'peers',
   'record',
   'match',
   'part',
