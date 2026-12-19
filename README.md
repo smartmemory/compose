@@ -378,6 +378,8 @@ compose tracker status   # show provider health + pending op-log + conflict ledg
 compose tracker sync     # reconcile op-log against remote provider
 ```
 
+In a [combined roadmap](docs/features/COMP-ROADMAP-COMPOSE/design.md), edit child work in the child's workspace. Before changing membership, run `compose tracker sync` and confirm zero pending operations. Sync lists held features and exits with an error if the assignment has changed. Restore the reviewed membership only if it is still authorized, then sync again. Otherwise leave the queue intact for review. Other features can still sync. Compose preserves the combined roadmap file when rendering from a partial cache.
+
 See [docs/configuration.md](docs/configuration.md) for the full `tracker` config reference.
 
 ## Backfilling a completion (guarded workspaces)

@@ -11,6 +11,9 @@
 - [x] Explain child ownership in [scenarios and selection](../../../test/ui/roadmap-ownership.test.jsx) (new) while preserving planning across owners.
 - [x] Refuse parent changes in local feature writes and completion preflight. Prevent a parent from using a standalone launch approval in [launch tests](../../../test/launch-scope.test.js) (existing).
 - [x] Check ownership at [explicit source and destination paths](../../../lib/roadmap-reader/legacy-access.js) (new) for filing, status changes, conversion and archive operations. Preserve child rows, pointer stubs, embedded list items and earlier archive passes in [lifecycle tests](../../../test/roadmap-lifecycle-ownership.test.js) (new).
+- [x] Check ownership before changing the [GitHub tracker](../../../lib/tracker/github-provider.js) (existing) and before sending pending work. Keep held operations in order without consuming retries. Check independent work, missing assignments, stale issue mappings and recovery in [tracker tests](../../../tests/tracker/github-provider.test.js) (existing). Use the shared test transport and a real on-disk queue.
+- [x] Preserve the parent table during local and remote regeneration from partial caches.
+- [ ] Verify live tracker delivery in an authorized repository and reconcile any held edits before publishing membership.
 - [ ] Cover remaining lifecycle and external writers, resolve parent-to-child references for other consumers and check independent application navigation.
 
 ## Parent reconciliation

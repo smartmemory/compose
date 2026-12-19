@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep GitHub tracker edits with the workspace that owns the feature. Show held changes during sync, preserve their retry budget and continue syncing independent work. Protect combined roadmap tables from regeneration.
+
 - Refresh Map details when a plan changes. Distinguish missing task evidence from zero tasks, keep missing block links visible on phones, and isolate the development cache for each checkout.
 
 - Open Map tools on projects organized by feature folder or portfolio. Show group completion, keep each project’s plan separate, and fit the details on a phone. Reuse one roadmap revision through search and paging.

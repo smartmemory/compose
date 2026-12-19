@@ -1,4 +1,4 @@
-import { mkdtempSync, rmSync, unlinkSync, existsSync } from 'fs';
+import { readFileSync, writeFileSync, mkdtempSync, rmSync, unlinkSync, existsSync } from 'fs';
 import { tmpdir } from 'os';
 import { join } from 'path';
 import { describe, it, expect } from 'vitest';
@@ -607,5 +607,113 @@ describe('GitHubProvider T17: health()', () => {
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
+  });
+});
+
+describe('ownership in a combined roadmap', () => {
+  const parent = { workspaces: [{ id: 'child', links: ['CHILD-1'] }], integrationItems: ['LOCAL-1', 'LOCAL-2'] };
+  const item = (code) => ({ code, status: 'PLANNED', description: 'A feature' });
+  const assign = (cwd, value) => writeFileSync(join(cwd, '.compose/roadmap.json'), JSON.stringify(value));
+
+  it('refuses child and unassigned edits before changing the cache, queue or events', async () => {
+    const { provider: p, cwd, cleanup } = await makeProvider();
+    try {
+      const id = 'CHILD-1';
+      await p.createFeature(id, item(id));
+      assign(cwd, parent);
+      const before = await p.cache.all();
+      for (const edit of [
+        () => p.createFeature(id, item(id)),
+        () => p.putFeature(id, item(id), { validate: false }),
+        () => p.persistFeatureRaw(id, item(id)),
+        () => p.setStatus(id, 'IN_PROGRESS'),
+        () => p.recordCompletion(id, { commit_sha: 'a'.repeat(40) }),
+        () => p.appendEvent(id, { type: 'status', to: 'COMPLETE' }),
+      ]) await expect(edit()).rejects.toThrow(/owned by child/);
+      await expect(p.createFeature('OTHER', item('OTHER'))).rejects.toThrow(/Classify/);
+      await expect(p.putFeature('LOCAL-1', item(id))).rejects.toThrow(/code/i);
+      expect(await p.cache.all()).toEqual(before);
+      expect(await p.log.pending()).toEqual([]);
+      expect(await p.readEvents(id)).toEqual([]);
+    } finally { await cleanup(); }
+  });
+
+  it('keeps held operations recoverable across syncs and drains independent work', async () => {
+    const { provider: p, cwd, cleanup } = await makeProvider();
+    try {
+      assign(cwd, parent);
+      const queued = await p.log.append({ op: 'createFeature', code: 'CHILD-1', payload: item('CHILD-1') });
+      for (let i = 0; i < 6; i++) {
+        expect(await p.sync()).toMatchObject({ pending: 1, quarantined: 0, held: [{ code: 'CHILD-1' }] });
+      }
+      await p.createFeature('LOCAL-1', item('LOCAL-1'));
+      expect(await p.idmap.get('LOCAL-1')).toBeTruthy();
+      expect(await p.idmap.get('CHILD-1')).toBeNull();
+      expect(await p.log.pending()).toEqual([queued]);
+      unlinkSync(join(cwd, '.compose/roadmap.json'));
+      expect(await p.sync()).toMatchObject({ drained: 1, pending: 0 });
+      expect(await p.idmap.get('CHILD-1')).toBeTruthy();
+    } finally { await cleanup(); }
+  });
+
+  it('rechecks the original membership even if the same code is still local', async () => {
+    const { provider: p, cwd, cleanup } = await makeProvider();
+    try {
+      assign(cwd, parent);
+      const { hash } = await import('../../lib/roadmap-journal.js');
+      await p.log.append({ op: 'createFeature', code: 'LOCAL-1', payload: item('LOCAL-1'), membershipDigest: hash(parent) });
+      await p.log.append({ op: 'putFeature', code: 'LOCAL-1', payload: item('LOCAL-1') });
+      assign(cwd, { ...parent, integrationItems: ['LOCAL-1'] });
+      await expect(p.createFeature('LOCAL-1', item('LOCAL-1'))).rejects.toThrow(/membership changed/);
+      expect(await p.getFeature('LOCAL-1')).toBeNull();
+      expect(await p.sync()).toMatchObject({ pending: 2, drained: 0 });
+      expect((await p.log.pending()).map(o => o.attempts)).toEqual([0, 0]);
+      assign(cwd, parent);
+      expect(await p.sync()).toMatchObject({ drained: 1, pending: 1 });
+      expect(await p.idmap.get('LOCAL-1')).toBeTruthy();
+    } finally { await cleanup(); }
+  });
+
+  it('holds stale issue mappings and preserves queued data through a malformed declaration', async () => {
+    const { provider: p, cwd, cleanup } = await makeProvider();
+    try {
+      await p.createFeature('CHILD-1', item('CHILD-1'));
+      assign(cwd, parent);
+      await p.createFeature('LOCAL-1', item('LOCAL-1'));
+      const original = await p.idmap.get('LOCAL-1');
+      await p.idmap.put('LOCAL-1', await p.idmap.get('CHILD-1'));
+      await expect(p.appendEvent('LOCAL-1', { type: 'status', to: 'COMPLETE' })).rejects.toThrow(/code mismatch/);
+      await expect(p.setStatus('LOCAL-1', 'IN_PROGRESS')).rejects.toThrow(/code mismatch/);
+      const [op] = await p.log.pending();
+      const { hash } = await import('../../lib/roadmap-journal.js');
+      expect(op.membershipDigest).toBe(hash(parent));
+      expect(op.attempts).toBe(0);
+      expect(await p.readEvents('CHILD-1')).toEqual([]);
+      await p.idmap.put('LOCAL-1', original);
+      writeFileSync(join(cwd, '.compose/roadmap.json'), '{');
+      expect(await p.sync()).toMatchObject({ pending: 1, drained: 0 });
+      expect(await p.log.pending()).toEqual([op]);
+      assign(cwd, parent);
+      expect(await p.sync()).toMatchObject({ pending: 0, drained: 1 });
+      expect(await p.readEvents('LOCAL-1')).toHaveLength(1);
+    } finally { await cleanup(); }
+  });
+
+  it('preserves combined tables when rendering from a partial feature cache', async () => {
+    const { provider: p, cwd, cleanup } = await makeProvider();
+    try {
+      const { writeRoadmap } = await import('../../lib/roadmap-gen.js');
+      const path = join(cwd, 'ROADMAP.md');
+      const source = '| 1 | CHILD-1 | Owned elsewhere | PLANNED |\n';
+      writeFileSync(path, source);
+      assign(cwd, parent);
+      const { writeFeature } = await import('../../lib/feature-json.js');
+      writeFeature(cwd, item('LOCAL-1'));
+      expect(writeRoadmap(cwd)).toBe(path);
+      expect(readFileSync(path, 'utf8')).toBe(source);
+      expect(await p.renderRoadmap()).toBe('ROADMAP.md');
+      writeFileSync(join(cwd, '.compose/roadmap-portfolio.json'), '{"enrollment":{"digest":"active"}}');
+      await expect(p.createFeature('LOCAL-1', item('LOCAL-1'))).rejects.toThrow(/Enrolled/);
+    } finally { await cleanup(); }
   });
 });
