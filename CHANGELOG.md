@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Show missing task evidence as unavailable on restored checkouts. Leave the oldest task unknown without dates and reserve `records_file` for offline files.
+
 - Read the selected workspace from the roadmap map command and MCP. Inspect an offline file by naming it explicitly. Display unknown dates honestly in the block summary.
 
 - Keep Map details scoped to their workspace, show evidence-only search results and refresh Map after an external record restore. Short record IDs now resolve only when unique.

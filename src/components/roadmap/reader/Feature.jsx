@@ -147,6 +147,7 @@ export function Feature({ workspace, data, go, tab, index, selected: row, childr
           </p>
         ))}
       </details>
+      {data.importSummary?.localEvidenceUnavailable && <p role="status">Task evidence is unavailable in this checkout.</p>}
       {data.enrollment && data.tasks.some((t) => t.parent === row.id) && (
         <details>
           <summary>Work evidence</summary>

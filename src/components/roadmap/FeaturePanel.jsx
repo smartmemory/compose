@@ -40,6 +40,7 @@ export async function fetchFeatureEntry(id) {
 export async function fetchFeatureUnits(id) {
   const r = await getJson(`/api/roadmap/map?feature=${encodeURIComponent(id)}&limit=${UNITS_LIMIT}`);
   if (!r.ok) throw new Error(r.body.error || `units read ${r.status}`);
+  if (r.body.scope?.taskEvidenceUnavailable) return { children: [], total: null, unavailable: true };
   return { children: r.body.children ?? [], total: r.body.total ?? (r.body.children ?? []).length };
 }
 
@@ -84,6 +85,7 @@ function EntryText({ body }) {
 function UnitsList({ units, onUnit }) {
   if (units.error) return <div className="text-rose-400" data-testid="feature-units-error">could not load units: {units.error}</div>;
   if (!units.body) return <div className="text-muted-foreground">loading units…</div>;
+  if (units.body.unavailable) return <div role="status">Task evidence is unavailable in this checkout.</div>;
   const rows = units.body.children;
   if (!rows.length) return <div className="text-muted-foreground" data-testid="feature-no-units">no units yet</div>;
   return (

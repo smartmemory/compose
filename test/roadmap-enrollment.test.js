@@ -201,6 +201,20 @@ test('refresh preserves the old version, resolves slug IDs and restores a checko
   rmSync(join(root, '.compose/roadmaps', preview.digest, 'evidence.json'));
   const portable = capture(root).data;
   assert.ok(portable.importSummary.localEvidenceUnavailable);
+  const { readToolMap } = await import('../server/roadmap-map-tools.js');
+  const summary = readToolMap(root);
+  assert.equal(summary.scope.localEvidenceUnavailable, true);
+  assert.equal(summary.scope.tasks, null);
+  assert.equal(summary.records_file, null);
+  assert.equal(summary.scope.source, portable.importSummary.source);
+  assert.match(summary.print, /tasks unavailable/);
+  assert(summary.children.every((b) => b.open_tasks === null && b.drift === null));
+  const feature = readToolMap(root, { feature: 'FIX-1' });
+  assert.equal(feature.node.children, null);
+  assert.equal(feature.node.open_tasks, null);
+  assert.deepEqual(feature.node.flags, {});
+  assert.equal(feature.total, null);
+  assert.equal(readToolMap(root, { flag: 'open-with-no-task' }).children.length, 0);
   assert.deepEqual(
     portable.features.map((f) => f.id),
     data.features.map((f) => f.id),

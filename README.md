@@ -241,7 +241,7 @@ Per-agent choices, such as `--implementer=devin::fast` or `--route-mode=off`, ar
 
 Run `compose roadmap map` in a project for a summary. Use `--workspace <id>` when several projects are visible, `--block <id>` to inspect a group, or `--feature <id>` for tasks. Add `--json` for structured output. The MCP tool `roadmap_map` uses the bound workspace. Both read transferred records through the same map projection as the cockpit. Compare the workspace and revision across reads. Each independent capture has its own cut. For large results, set a limit and pass the returned `next_offset` and `scope.revision` to the next request as `--offset` and `--revision` (MCP `offset` and `revision`). Stop when `next_offset` is null.
 
-For offline inspection, pass `--records <file>` or the MCP `records` argument. A project configured with only a records file continues to use it.
+For offline inspection, pass `--records <file>` or the MCP `records` argument. A project configured with only a records file continues to use it. Only offline records return a reusable `records_file`. Workspace reads identify their source in `scope.source`. A null task count means evidence is unavailable.
 
 ## Run the cockpit
 

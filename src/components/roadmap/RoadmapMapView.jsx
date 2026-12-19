@@ -143,9 +143,9 @@ export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas, on
         {isTask && node.verdict
           ? <button type="button" onClick={() => onRecord(node, REPORT_FILE)} data-verdict-for={node.id} title={`open the report of ${node.id} beside the map`}
               className="max-w-full truncate text-left text-sky-400 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500 rounded">{node.verdict}</button>
-          : node.level === 'task' ? (node.verdict ?? 'no verdict') : `${countWord(node.children, CHILD_WORD[node.level])}${byStatus.length ? ': ' : ''}${byStatus.slice(0, 3).map(([s, n]) => `${SHORT[s] ?? s} ${n}`).join(' ')}`}
+          : node.level === 'task' ? (node.verdict ?? 'no verdict') : node.taskEvidenceUnavailable && node.level === 'feature' ? 'Task evidence unavailable' : `${countWord(node.children, CHILD_WORD[node.level])}${byStatus.length ? ': ' : ''}${byStatus.slice(0, 3).map(([s, n]) => `${SHORT[s] ?? s} ${n}`).join(' ')}`}
       </span>
-      <span className="text-[11px] tabular-nums text-muted-foreground text-right">{node.open_tasks ? `${node.open_tasks} open` : ''}</span>
+      <span className="text-[11px] tabular-nums text-muted-foreground text-right">{node.taskEvidenceUnavailable ? 'Unknown' : node.open_tasks ? `${node.open_tasks} open` : ''}</span>
       <span className="flex flex-wrap gap-1 min-w-0" data-drift-chips="">
         {flags.map(([f, n]) => (
           <span key={f} title={f} className="shrink-0 rounded bg-rose-500/10 px-1 text-[10px] text-rose-400">

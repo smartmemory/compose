@@ -135,3 +135,15 @@ describe('task join and drift flags', () => {
     assert.ok(map.features.every((f) => !('flags' in f)), 'flags are not stored on records');
   });
 });
+
+test('projected tasks with no dates cannot establish an oldest open task',async()=>{
+ const {projectMap}=await import('../lib/roadmap-reader/map.js');
+ const {map}=projectMap({
+  blocks:[{id:'block',level:'block',title:'Group'}],
+  features:[{level:'feature',id:'ONE',parent:'block',status:'PLANNED'}],
+  tasks:['one','two'].map(id=>({level:'task',id,parent:'ONE',status:'PLANNED'})),
+  references:[],skipped:[],roadmapRevision:'current'
+ });
+ assert.equal(mapLevel(map,{feature:'ONE'}).node.oldest_open,null);
+ assert.equal(mapLevel(map,{block:'block'}).node.oldest_open,null);
+});

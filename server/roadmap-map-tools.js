@@ -32,7 +32,8 @@ export function readToolMap(root, { records, block, feature, flag, limit, offset
     const read = projectMap(projectRoadmap(data));
     scope = read.scope;
     map = block === '@archive' ? read.archive : read.map;
-    file = read.path ?? path ?? (portfolio ? '.compose/roadmap-portfolio.json' : resolveFeaturesPath(root));
+    scope.source ??= path ?? (portfolio ? '.compose/roadmap-portfolio.json' : resolveFeaturesPath(root));
+    file = null;
   }
   if (revision !== undefined && (!scope || revision !== scope.revision)) {
     throw Error('Roadmap revision changed or unavailable. Restart at the first page.');
@@ -45,6 +46,7 @@ export function readToolMap(root, { records, block, feature, flag, limit, offset
     test_roadmap: file === TEST_RECORDS_FILE,
     ...(scope && { scope }),
     ...level,
+    total: scope?.taskEvidenceUnavailable && level.level === 'task' ? null : level.total,
     children,
     offset,
     truncated: children.length < level.total,
