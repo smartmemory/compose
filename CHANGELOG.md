@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Check [promoted ideas](docs/features/COMP-ROOM-IDEAS/design.md#promotion-destinations) against their owning roadmap. Review missing or conflicting links, then follow a confirmed destination back to its source.
+
 - Compare [matrix scores](docs/features/COMP-ROOM-IDEAS/plan.md#matrix-and-analytics) with workspace totals in Ideas. Expand all groups and sources and see how many promoted ideas lack a recorded link.
 
 - Keep a newer priority or score when a second editor submits an older revision. Review full idea titles by group, score ideas and edit placements in the [matrix](docs/features/COMP-ROOM-IDEAS/plan.md#review-and-discussion).

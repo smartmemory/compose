@@ -158,7 +158,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] flow 035 Move from project to module
 - [ ] flow 036 Compare one idea with related ideas
 - [ ] flow 037 Inspect the source and discussion
-- [ ] flow 038 See how ideas become work
+- [x] flow 038 See how ideas become work · [evidence](idea-comparison.md#promotion-destinations)
 
 ### Projects · Roadmap
 

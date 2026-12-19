@@ -1,5 +1,6 @@
 import React, { useState, useMemo } from 'react';
 import { ChevronDown, ChevronRight, BarChart2 } from 'lucide-react';
+import IdeaDestinations from './IdeaDestinations.jsx';
 import ExpandVisual from '../ExpandVisual.jsx';
 import { ideaMetrics, scored } from './ideaMetrics.js';
 
@@ -42,7 +43,7 @@ function Breakdown({ title, rows, groups = false }) {
   );
 }
 
-export default function IdeaboxAnalytics({ ideas, killed, matrix }) {
+export default function IdeaboxAnalytics({ ideas, killed, matrix, roadmap }) {
   const [open, setOpen] = useState(false);
   const metrics = useMemo(() => ideaMetrics(ideas, killed), [ideas, killed]);
   const { total, counts, withoutLink } = metrics;
@@ -83,11 +84,12 @@ export default function IdeaboxAnalytics({ ideas, killed, matrix }) {
                 ))}
                 <p>Promoted · {counts.Promoted} of {total} ({ratio(counts.Promoted, total)})</p>
                 <p>Killed · {counts.Killed} of {total} ({ratio(counts.Killed, total)})</p>
-                {!!counts.Promoted && <p className="text-muted-foreground">{withoutLink} promoted without a recorded link. Destination availability is unverified here.</p>}
+                {!!withoutLink && <p className="text-muted-foreground">Promotions without a recorded link · {withoutLink}</p>}
               </section>
               <Breakdown title="Sources" rows={metrics.sources} />
               <Breakdown title="Groups" rows={metrics.groups} groups />
             </div>
+            {!!counts.Promoted && <IdeaDestinations ideas={ideas} roadmap={roadmap} />}
           </>}
         </section>
       )}

@@ -18,7 +18,7 @@ Capture evidence and ideas, compare alternatives, discuss and triage them, then 
 
 - [ ] Capture an observation with or without a project. Open the source and discussion, compare related ideas and review value against effort. Keep the existing inbox, filters and lifecycle actions available.
 - [x] Trace an idea from research into a proposed plan and back. Preview the destination, confirm once and retain the source link. Cancel must keep the idea and discussion intact. [Local check](../COMP-ROOM-ACCEPTANCE/readiness.md#idea-promotion-and-return)
-- [ ] Compare the number of ideas considered, deferred and promoted with the underlying records. Explain the denominator, empty state and duplicate handling. Check that a phone capture can be found on desktop.
+- [x] Compare the number of ideas considered, deferred and promoted with the underlying records. Explain the denominator, empty state and duplicate handling. Check that a [phone capture can be found on desktop](../COMP-ROOM-ACCEPTANCE/readiness.md#mobile-promotion). See [count checks](../COMP-ROOM-ACCEPTANCE/idea-comparison.md#matrix-and-analytics).
 - [ ] Keep research upstream of Product Planning. The current brief covers this experience and the existing idea tools. A separate research service remains a future choice.
 
 
@@ -52,4 +52,4 @@ The [promotion service](../../../lib/fluid/ideabox-ops.js) checks the owning wor
 
 - [x] Verify [flow 033](../COMP-ROOM-ACCEPTANCE/idea-comparison.md#matrix-and-analytics) from keyboard scoring to selected detail and full-screen Analytics. Compare both workspace copies with the server.
 - [x] Keep [group scope](design.md#matrix-and-analytics) separate from current status across the workspace. Preserve complete source labels and count missing promotion links.
-- [ ] For flow 038, distinguish a recorded promotion from an accessible destination in the owning roadmap. Preserve unresolved evidence.
+- [x] For [flow 038](../COMP-ROOM-ACCEPTANCE/idea-comparison.md#promotion-destinations), distinguish a recorded promotion from an accessible destination in the owning roadmap. Preserve unresolved evidence.

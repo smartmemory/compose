@@ -769,7 +769,7 @@ export default function IdeaboxView() {
           </div>
 
           {/* Analytics section (collapsible) */}
-          <IdeaboxAnalytics ideas={ideas} killed={killed} matrix={matrix} />
+          <IdeaboxAnalytics roadmap={roadmap} ideas={ideas} killed={killed} matrix={matrix} />
         </div>
 
         {/* Filter bar */}

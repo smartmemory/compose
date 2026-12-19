@@ -51,3 +51,7 @@ The [shared form](../../../src/components/shared/IdeaCapture.jsx) stores only a 
 ## Matrix and analytics
 
 The [matrix](../../../src/components/vision/IdeaboxMatrixView.jsx) and [Analytics](../../../src/components/vision/IdeaboxAnalytics.jsx) share [score and group rules](../../../src/components/vision/ideaMetrics.js). A placement requires both an impact and an effort on the displayed scales. The selected group limits the matrix. Workspace status counts include killed records and use one current status per idea. Group bars compare size against the largest group. Promotion shares use each group's own denominator. Source names stay complete. A recorded link still needs a destination check. [Plan](plan.md#matrix-and-analytics)
+
+## Promotion destinations
+
+[Analytics](../../../src/components/vision/IdeaDestinations.jsx) compares the promoted subset with a workspace-bound `GET /api/roadmap/reader` on request. Use the project from the promotion receipt for a portfolio. Compare the stored target through the [shared index](../../../lib/fluid/idea-reconciliation.js) with [ownership holds](../../../lib/roadmap-reader/membership.js) intact. A code match without a reverse link can be inspected but still needs review. A conflicting source, disputed record or child reference cannot establish a destination. Changing the workspace or promoted cohort clears the check. Recheck after a membership or roadmap change. [Acceptance](../COMP-ROOM-ACCEPTANCE/idea-comparison.md#promotion-destinations)
