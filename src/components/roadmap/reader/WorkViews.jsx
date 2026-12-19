@@ -4,6 +4,7 @@ import { Coverage, Scope, Attempts, Unverified } from './Activity.jsx';
 import { projectSummary } from './observations.js';
 import { useHandoffs } from '../../../overview/useHandoffs.js';
 import { label, stamp, match } from './model.js';
+import { parallelAddress } from './navigation.js';
 import { ordering } from './schedule.js';
 import { Scenario, Intake, ReviewRequest } from './ChangesForm.jsx';
 import './work-views.css';
@@ -243,6 +244,10 @@ function Planning(ctx) {
         <p className="rr-line" aria-label="Delivery process">
           <a href="?view=ideabox">Ideabox</a> → Backlog → Planned → Build → Review → Landed → Verify and learn
         </p>
+        <button onClick={() => go(parallelAddress(row?.id, '', route.project))}>
+          <GitBranch />
+          Explore parallel paths
+        </button>
         <nav className="rr-line" aria-label="Delivery commitment">
           {[
             ['all', 'All open', plan.total],
@@ -255,8 +260,8 @@ function Planning(ctx) {
           ))}
         </nav>
         <small>
-          Select a backlog item for the active plan before starting a build. Planning alone never launches work.
-          Backlog includes items without a recorded selection. Stages account for prerequisites outside this filter.
+          Select a backlog item for the active plan before starting a build. Planning alone never launches work. Backlog
+          includes items without a recorded selection. Stages account for prerequisites outside this filter.
         </small>
         {selection === 'active' && !active && (
           <p role="status">No open items explicitly selected. Choose a feature to preview adding it to the plan.</p>
@@ -273,8 +278,8 @@ function Planning(ctx) {
           )}
         </h2>
         <small>
-          Each stage adds one unfinished prerequisite step. Items at the same stage can be independent. Capacity,
-          build checks and approval still apply.
+          Each stage adds one unfinished prerequisite step. Items at the same stage can be independent. Capacity, build
+          checks and approval still apply.
         </small>
         <div className="rr-line">
           <small>

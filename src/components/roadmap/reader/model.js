@@ -11,14 +11,19 @@ export function catalog(features) {
   const byId = new Map(features.map((row) => [row.id, row]));
   const next = new Map(features.map((row) => [row.id, []]));
   const unresolved = [];
+  const children = new Map();
   for (const row of features) {
+    if (row.itemParent) {
+      if (!children.has(row.itemParent)) children.set(row.itemParent, []);
+      children.get(row.itemParent).push(row.id);
+    }
     for (const id of row.depends_on) {
       if (next.has(id)) next.get(id).push(row.id);
       else unresolved.push([row.id, id]);
     }
   }
   const aliases = new Map(features.flatMap((row) => (row.aliases ?? []).map((id) => [id, row])));
-  return { byId, next, unresolved, resolve: (id) => byId.get(id) ?? aliases.get(id) };
+  return { byId, next, children, unresolved, resolve: (id) => byId.get(id) ?? aliases.get(id) };
 }
 
 // Walk iteratively so a large or cyclic plan cannot overflow the stack.

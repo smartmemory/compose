@@ -25,6 +25,19 @@ export function Feature({ workspace, data, go, tab, index, selected: row }) {
     go({ item: id });
     requestAnimationFrame(() => document.querySelector('.rr-inspect')?.focus());
   };
+  const neighborhood = (
+    <div className={tab === 'network' ? 'rr-inset rr-neighborhood' : 'rr-inset'}>
+      <Relations title="Requires" ids={row.depends_on} {...{ index, open }} />
+      <strong
+        className="rr-highlight"
+        data-requires={!!row.depends_on.length}
+        data-unlocks={!!index.next.get(row.id).length}
+      >
+        {row.id} · Selected
+      </strong>
+      <Relations title="Unlocks" ids={index.next.get(row.id)} {...{ index, open }} />
+    </div>
+  );
   return (
     <aside className="rr-panel rr-pad rr-side rr-inspect" tabIndex={-1} aria-label="Feature detail">
       <button className="rr-return" onClick={returnToRow}>
@@ -47,14 +60,11 @@ export function Feature({ workspace, data, go, tab, index, selected: row }) {
         </div>
       )}
       {row.archived && <p>Archived completion · Earlier dependencies are outside this map.</p>}
-      {row.ambiguous && (
-        <p className="rr-warn">Duplicate roadmap ID. Check the source before relying on this path.</p>
-      )}
+      {row.ambiguous && <p className="rr-warn">Duplicate roadmap ID. Check the source before relying on this path.</p>}
+      {tab === 'network' && neighborhood}
       <LinkReview {...{ row, open, index }} />
       {row.dependencySource && (
-        <small>
-          Prerequisites from {row.dependencySource === 'graph' ? data.graph.source : row.dependencySource}
-        </small>
+        <small>Prerequisites from {row.dependencySource === 'graph' ? data.graph.source : row.dependencySource}</small>
       )}
       {row.statusNote && <p className="rr-warn">{row.statusNote}</p>}
 
@@ -64,7 +74,7 @@ export function Feature({ workspace, data, go, tab, index, selected: row }) {
         </button>
       )}
       <div className="rr-line">
-        <button className="rr-primary" onClick={() => go({ tab: 'graph', target: row.id, rows: '' })}>
+        <button className="rr-primary" onClick={() => go({ tab: 'graph', item: row.id, target: row.id, rows: '' })}>
           <Network />
           {tab === 'graph' ? 'Set as target' : 'Trace dependencies'}
         </button>
@@ -83,17 +93,11 @@ export function Feature({ workspace, data, go, tab, index, selected: row }) {
         )}
       </div>
       {!row.archived && (
-        <button
-          onClick={() => go({ tab: 'work', mode: 'plan', watch: row.id, project: row.project ?? data.project })}
-        >
+        <button onClick={() => go({ tab: 'work', mode: 'plan', watch: row.id, project: row.project ?? data.project })}>
           Plan work
         </button>
       )}
-      <div className="rr-inset">
-        <Relations title="Requires" ids={row.depends_on} {...{ index, open }} />
-        <strong className="rr-highlight">{row.id} · Selected</strong>
-        <Relations title="Unlocks" ids={index.next.get(row.id)} {...{ index, open }} />
-      </div>
+      {tab !== 'network' && neighborhood}
       <Assignments execution={data.execution} row={row} />
       <Conditions row={row} open={open} />
       <h3>Source & evidence</h3>

@@ -3,7 +3,9 @@ export function returnToRow() {
   const parent = document.querySelector('.rr');
   const row =
     parent.querySelector('.rr-left [aria-pressed=true], .rr-event[aria-pressed=true]') ||
-    parent.querySelector('.rr-tabs [aria-current]');
+    (parent.querySelector('.rr-tabs')?.offsetWidth
+      ? parent.querySelector('.rr-tabs [aria-current]')
+      : parent.querySelector('.rr-mobile-head select'));
   row?.focus({ preventScroll: true });
   row?.scrollIntoView({ block: 'center' });
 }
@@ -18,4 +20,74 @@ export function inspect(go, id, extra = {}) {
       panel.scrollIntoView({ block: 'nearest' });
     }
   });
+}
+
+// One explicit selection across reader views. The target is independent:
+// inspecting a prerequisite must never change the path being examined.
+export function readSelection(route, index) {
+  const next = { ...route };
+  const watched = ['work', 'activity'].includes(route.tab);
+  const id = watched ? route.watch || route.item : route.item || (route.tab === 'history' && route.feature);
+  for (const key of ['target', 'feature', 'center'])
+    if (route[key]) next[key] = index.resolve(route[key])?.id ?? route[key];
+  next.item = id ? (index.resolve(id)?.id ?? id) : '';
+  if (watched) next.watch = next.item;
+  return next;
+}
+
+export function changeSelection(route, changes, index, project) {
+  const result = { ...changes };
+  const tab = changes.tab ?? route.tab;
+  if (changes.tab && !('item' in changes)) result.item = route.item;
+  if ('watch' in changes) result.item = changes.watch;
+  if (tab === 'history' && 'feature' in changes && !('item' in changes)) result.item = changes.feature;
+  const id = result.item ?? route.item;
+  const row = index.resolve(id);
+  if ('item' in result) result.item = row?.id ?? id;
+  if (tab === 'work' || tab === 'activity') {
+    result.watch = row?.id ?? id;
+    if (row && route.project && !('project' in changes)) result.project = row.project ?? project;
+  } else if ('item' in result) result.watch = '';
+  if (tab === 'history' && changes.tab && !('feature' in changes)) result.feature = id;
+  return result;
+}
+
+export const focusAddress = (row, lens = 'direct') => ({
+  tab: 'network',
+  scale: 'features',
+  cluster: row.parent,
+  center: row.id,
+  lens,
+  item: row.id,
+  target: row.id,
+  find: '',
+  source: '',
+  dest: '',
+});
+
+export const parallelAddress = (id = '', cluster = '', project = '') => ({
+  tab: 'lanes',
+  target: id,
+  item: id,
+  cluster,
+  project,
+  center: '',
+  lens: '',
+  stage: '',
+  critical: '',
+  rows: '',
+  find: '',
+});
+
+export function ancestors(index, row) {
+  const result = [],
+    seen = new Set([row?.id]);
+  let node = row;
+  while (node?.itemParent && !seen.has(node.itemParent)) {
+    node = index.byId.get(node.itemParent);
+    if (!node) break;
+    seen.add(node.id);
+    result.unshift(node);
+  }
+  return result;
 }

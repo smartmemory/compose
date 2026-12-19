@@ -109,14 +109,6 @@ export function focusGraph(map, center, mode) {
   const { index } = map;
   if (!index.byId.has(center)) return null;
   const ids = new Set([center]);
-  const children = new Map();
-  if (mode === 'family') {
-    for (const row of index.byId.values()) {
-      if (!row.itemParent) continue;
-      if (!children.has(row.itemParent)) children.set(row.itemParent, []);
-      children.get(row.itemParent).push(row.id);
-    }
-  }
   function walk(neighbors) {
     const seen = new Set([center]);
     for (const id of seen) {
@@ -127,7 +119,7 @@ export function focusGraph(map, center, mode) {
       }
     }
   }
-  if (mode === 'family') walk((id) => children.get(id));
+  if (mode === 'family') walk((id) => index.children.get(id));
   else {
     if (mode !== 'impact') walk((id) => index.byId.get(id).depends_on);
     if (mode !== 'needs') walk((id) => index.next.get(id));

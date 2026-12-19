@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added Parallel paths to Roadmap and Planning. Explore tied critical paths, parallel work and dependencies outside the selected group. Follow parent and child items and keep the selected feature across the map, records, history and work views.
+
 - Added direct room navigation grouped under Workspace, Project and Tools. Moved Work area to the sections it filters, tightened desktop spacing and fixed stale Work and graph tool links when switching roadmap views.
 - Added a compact layout for large workspace graphs. It packs visible cards by group, keeps original saved positions available and lets Fit show the full graph.
 

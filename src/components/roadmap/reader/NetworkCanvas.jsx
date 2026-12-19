@@ -64,6 +64,10 @@ export function NetworkCanvas({ plot, groups, selected, matches, choose, openPai
   const { box, scale, resize, fit } = useZoom(plot, groups, selected);
   const [hover, setHover] = useState('');
   const drag = useRef(null);
+  const singleProject = React.useMemo(
+    () => new Set(plot.nodes.map((node) => node.project)).size === 1,
+    [plot],
+  );
   const hovered = plot.nodes.find((n) => n.id === hover);
   const highlight = hover || (plot.nodes.some((n) => n.id === selected) ? selected : null);
   const near = new Set([highlight]);
@@ -155,6 +159,7 @@ export function NetworkCanvas({ plot, groups, selected, matches, choose, openPai
             <MapNode
               key={n.id}
               row={n}
+              singleProject={singleProject}
               {...{ scale, small, groups, choose, setHover }}
               active={n.id === selected}
               muted={matches ? !matches.has(n.id) : highlight && !near.has(n.id)}
@@ -219,7 +224,7 @@ function Link({ edge, highlight, groups, small, openPair }) {
   );
 }
 
-function MapNode({ row, scale, small, groups, choose, setHover, active, muted }) {
+function MapNode({ row, singleProject, scale, small, groups, choose, setHover, active, muted }) {
   const { id, title, x, y, width, height, cycle, outside } = row;
   const color = groups
     ? 'var(--accent)'
@@ -277,7 +282,7 @@ function MapNode({ row, scale, small, groups, choose, setHover, active, muted })
       ) : (
         !small && (
           <>
-            <strong>{id}</strong>
+            <strong>{singleProject ? row.code ?? id : id}</strong>
             <small>
               {cycle ? 'Cycle · ' : outside ? 'Other group · ' : ''}
               {row.status === 'PLANNED' ? 'Not started' : label(row.status)}

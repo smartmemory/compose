@@ -3,6 +3,7 @@ import ExpandVisual from '../../ExpandVisual.jsx';
 import React, { useMemo } from 'react';
 import { Search, ChevronRight, ArrowLeft } from 'lucide-react';
 import { network, subgraph, layout, focusGraph } from './network.js';
+import { focusAddress } from './navigation.js';
 import { match } from './model.js';
 import { NetworkCanvas } from './NetworkCanvas.jsx';
 import { Portfolio } from './Portfolio.jsx';
@@ -33,7 +34,8 @@ export function ProjectMap(ctx) {
     () => (groups ? layout(linkedGroups, map.bundles, true) : layout(scope.nodes, scope.links, false)),
     [groups, linkedGroups, map, scope],
   );
-  const selected = !groups && index.byId.get(route.item);
+  const picked = index.byId.get(route.item);
+  const selected = !groups && picked;
   const reset = {
     center: '',
     lens: '',
@@ -45,7 +47,13 @@ export function ProjectMap(ctx) {
     cluster: '',
     scale: '',
   };
-  const drill = (id) => go({ ...reset, scale: 'features', cluster: id });
+  const drill = (id) =>
+    go({
+      ...reset,
+      scale: 'features',
+      cluster: id,
+      ...(picked && (!id || picked.parent === id) ? { item: picked.id, target: picked.id } : {}),
+    });
   const choose = (id) => {
     if (groups) return drill(id);
     go({ item: id, find: '', target: id, source: '', dest: '' });
@@ -112,9 +120,7 @@ export function ProjectMap(ctx) {
           </div>
           {results.length > 15 && (
             <button
-              onClick={() =>
-                go({ tab: 'list', q: route.find, group: '', status: '', item: '', target: '', page: '' })
-              }
+              onClick={() => go({ tab: 'list', q: route.find, group: '', status: '', item: '', target: '', page: '' })}
             >
               View all matching records
             </button>
@@ -204,18 +210,8 @@ export function ProjectMap(ctx) {
           </button>
         </section>
       )}
-      {center && lens === 'family' && (
-        <div className="net-children rr-line">
-          <strong>Contains</strong>
-          {[...scope.ids].slice(1).map((id) => (
-            <button key={id} onClick={() => choose(id)}>
-              {id}
-            </button>
-          ))}
-          {scope.ids.size === 1 && <span>No recorded children</span>}
-        </div>
-      )}
-      {selected && !scope.linked.has(selected.id) && (
+      {center && lens === 'family' && <Family key={center.id} {...{ index, center, choose, go, selected }} />}
+      {selected && !(center?.id === selected.id && lens === 'family') && !scope.linked.has(selected.id) && (
         <p className="rr-key">
           No mapped link to {selected.id} in this view.{' '}
           <button onClick={() => go({ cluster: '', center: '', lens: '', scale: 'features' })}>
@@ -235,7 +231,7 @@ export function ProjectMap(ctx) {
             <NetworkCanvas
               key={center ? center.id + lens : group?.id || String(groups)}
               {...{ plot, groups, matches, choose, openPair, heading }}
-              selected={selected?.id}
+              selected={groups ? picked?.parent : selected?.id}
             />
           ) : (
             <p className="rr-pad">{heading} · No resolved dependency links in this scope.</p>
@@ -374,7 +370,7 @@ function FeatureLinks({ scope, choose, cycles }) {
           </button>
         ))}
       </details>
-      <details className="rr-panel rr-pad">
+      <details className="rr-panel rr-pad" open={!scope.links.length && !!scope.isolated.length}>
         <summary>{scope.isolated.length} items without mapped links</summary>
         <Unlinked key={scope.isolated[0]?.id} {...{ scope, choose }} />
       </details>
@@ -409,10 +405,42 @@ function GroupCounts({ rows }) {
       </summary>
       <p>
         {rows.filter((f) => f.placed_by === 'prefix').length} grouped by naming or section rules. Counts cover this
-        group only. Bug labels come from explicit record types. A matching ID in the landed-work register does not
-        close an item.
+        group only. Bug labels come from explicit record types. A matching ID in the landed-work register does not close
+        an item.
       </p>
       {!!landed.length && <p>{landed.length} open IDs also occur in the landed-work register at import.</p>}
     </details>
+  );
+}
+
+// Containment is separate from dependency order. Drill one level at a time
+// while the canvas keeps the full subtree and its outside links in view.
+function Family({ index, center, choose, go, selected }) {
+  const [limit, setLimit] = React.useState(24);
+  const children = index.children.get(center.id) ?? [];
+  return (
+    <section className="rr-panel rr-pad net-family" aria-label="Child items">
+      <h3>
+        Contains · {children.length} direct {children.length === 1 ? 'child' : 'children'}
+      </h3>
+      {!children.length && <span>No recorded children</span>}
+      {children.slice(0, limit).map((id) => {
+        const row = index.byId.get(id);
+        const count = index.children.get(id)?.length ?? 0;
+        return (
+          <div className="rr-line rr-between" key={id}>
+            <button aria-pressed={selected?.id === id} onClick={() => choose(id)}>
+              {row.code ?? id} · {row.title}
+            </button>
+            {count > 0 && (
+              <button onClick={() => go(focusAddress(row, 'family'))}>
+                {count} child items <ChevronRight />
+              </button>
+            )}
+          </div>
+        );
+      })}
+      {children.length > limit && <button onClick={() => setLimit(limit + 24)}>Show more</button>}
+    </section>
   );
 }

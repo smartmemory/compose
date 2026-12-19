@@ -74,7 +74,17 @@ export function PortfolioView(ctx) {
   const { data, go, route, observations: o } = ctx;
   const projects = projectsFor(data).filter((p) => !route.project || p.id === route.project);
   const drill = (id) =>
-    go({ tab: 'network', scale: 'features', cluster: id, center: '', item: '', find: '', source: '', dest: '' });
+    go({
+      tab: 'network',
+      scale: 'features',
+      cluster: data.portfolio && !data.enrollment ? id : '',
+      center: '',
+      item: '',
+      target: '',
+      find: '',
+      source: '',
+      dest: '',
+    });
   return (
     <div className="ra">
       <div className="rr-line rr-between">
@@ -97,7 +107,14 @@ export function PortfolioView(ctx) {
               <button
                 className="ra-number"
                 onClick={() =>
-                  go({ tab: 'list', group: data.portfolio ? p.id : '', page: '', q: '', status: '', item: '' })
+                  go({
+                    tab: 'list',
+                    group: data.portfolio && !data.enrollment ? p.id : '',
+                    page: '',
+                    q: '',
+                    status: '',
+                    item: '',
+                  })
                 }
               >
                 {total.toLocaleString()} {total === 1 ? 'record' : 'records'} <ChevronRight />
@@ -121,7 +138,7 @@ export function PortfolioView(ctx) {
                     : 'Check activity'}
                 <ChevronRight />
               </button>
-              <button onClick={() => drill(data.portfolio ? p.id : '')}>Dependencies</button>
+              <button onClick={() => drill(p.id)}>Dependencies</button>
             </section>
           );
         })}

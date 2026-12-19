@@ -2,7 +2,8 @@
 import { done } from './model.js';
 
 const retired = (row) => ['SUPERSEDED', 'KILLED', 'PARKED'].includes(row.status);
-const disputed = (row) => row.ambiguous || row.invalidRecord || row.review?.length;
+const disputed = (row) =>
+  row.ambiguous || row.invalidRecord || row.review?.length || row.alternative || row.graphDifference;
 export function ordering(index, project, defaultProject) {
   const pending = new Map(),
     levels = new Map(),
@@ -60,5 +61,5 @@ export function ordering(index, project, defaultProject) {
   const rank = (p) => ({ P0: 0, P1: 1, HIGH: 1, P2: 2, MEDIUM: 2, P3: 3, LOW: 3 })[p] ?? 4;
   for (const rows of layers.values())
     rows.sort((a, b) => rank(a.priority) - rank(b.priority) || a.id.localeCompare(b.id));
-  return { layers: [...layers].sort(([a], [b]) => a - b), blocked, check, total: included.length };
+  return { levels, layers: [...layers].sort(([a], [b]) => a - b), blocked, check, total: included.length };
 }

@@ -4,6 +4,8 @@ import { wsFetch } from '../../../lib/wsFetch.js';
 
 const keys = [
   'tab',
+  'critical',
+  'stage',
   'mode',
   'selection',
   'project',
@@ -50,6 +52,10 @@ export function useRoute(workspace, root, entry) {
     setRoute((previous) => ({
       ...previous,
       tab: 'network',
+      item: ['work', 'activity'].includes(previous.tab)
+        ? previous.watch || previous.item
+        : previous.item || (previous.tab === 'history' ? previous.feature : ''),
+      find: '',
       scale: entry === 'graph' ? 'features' : 'overview',
       center: '',
       lens: '',
@@ -108,7 +114,9 @@ export function useRead(workspace, path) {
       });
       if (!res.ok)
         throw new Error(
-          res.status === 409 ? 'Source changed. Reload the roadmap.' : 'Source unavailable in this workspace.',
+          res.status === 409
+            ? 'Source changed. Reload the roadmap.'
+            : 'Source unavailable in this workspace.',
         );
       const data = await res.json();
       if (!controller.signal.aborted) set({ key, data });

@@ -2,10 +2,12 @@ import ExpandVisual from '../../ExpandVisual.jsx';
 import { WorkViews } from './WorkViews.jsx';
 import { ActivityView, PortfolioView } from './Activity.jsx';
 import { useActivity } from './observations.js';
-import { Activity, Boxes } from 'lucide-react';
+import { Activity, Boxes, GitBranch } from 'lucide-react';
 import { ExportRelationships } from './LinkReview.jsx';
 import { ProjectMap } from './ProjectMap.jsx';
-import { inspect } from './navigation.js';
+import { inspect, readSelection, changeSelection, parallelAddress } from './navigation.js';
+import { RoadmapTrail } from './RoadmapTrail.jsx';
+import { ParallelPaths } from './ParallelPaths.jsx';
 // COMP-ROOM-ROADMAP · one scoped plan, its dependency paths, evidence and recorded changes.
 import React, { useMemo, useRef, useState } from 'react';
 import { Compass, History, Layers, List, Network, RefreshCw, Search } from 'lucide-react';
@@ -35,6 +37,7 @@ export default function RoadmapReader({ workspace, classic, entry }) {
 const tabs = [
   ['overview', Compass, 'Overview'],
   ['dependencies', Network, 'Dependencies'],
+  ['lanes', GitBranch, 'Parallel paths'],
   ['map', Layers, 'Program'],
   ['list', List, 'Records'],
   ['history', History, 'History'],
@@ -45,16 +48,38 @@ const tabs = [
 
 function Reader({ workspace, data, refresh, classic, entry }) {
   const root = useRef(null);
-  const [address, go] = useRoute(workspace, root, entry);
+  const [tools, setTools] = useState(false);
+  const [address, writeRoute] = useRoute(workspace, root, entry);
   const index = useMemo(() => catalog([...data.features, ...(data.references ?? [])]), [data]);
-  const route = { ...address };
-  for (const key of ['item', 'target', 'feature', 'center', 'watch'])
-    if (address[key]) route[key] = index.resolve(address[key])?.id ?? address[key];
-  const tab = ['graph', 'map', 'list', 'history', 'portfolio', 'activity', 'work'].includes(route.tab)
+  const route = readSelection(address, index);
+  function go(changes, replace) {
+    const next = changeSelection(route, changes, index, data.project);
+    const dest = changes.tab ?? tab;
+    if (next.item && (dest === 'list' || dest === 'map')) {
+      const row = index.byId.get(next.item);
+      if (row && !row.archived) {
+        const filters = { ...route, ...next };
+        if (
+          (filters.group && filters.group !== row.parent) ||
+          (filters.status && filters.status !== row.status) ||
+          !match(row, filters.q || '')
+        ) {
+          Object.assign(next, { group: dest === 'map' ? row.parent : '', status: '', q: '' });
+        }
+        const { group, status, q } = { ...route, ...next };
+        const visible = data.features.filter(
+          (f) => (!group || group === f.parent) && (!status || f.status === status) && match(f, q || ''),
+        );
+        next.page = Math.max(0, Math.floor(visible.indexOf(row) / 40));
+      }
+    }
+    writeRoute(next, replace);
+  }
+  const tab = ['graph', 'map', 'list', 'history', 'portfolio', 'activity', 'work', 'lanes'].includes(route.tab)
     ? route.tab
     : 'network';
   const mode = route.scale === 'features' || route.cluster ? 'dependencies' : 'overview';
-  const activeTab = tab === 'network' || tab === 'graph' ? mode : tab;
+  const activeTab = tab === 'graph' ? 'dependencies' : tab === 'network' ? mode : tab;
   const rows = useMemo(
     () =>
       data.features.filter(
@@ -107,9 +132,19 @@ function Reader({ workspace, data, refresh, classic, entry }) {
     report,
   };
   function navigate(id) {
+    setTools(false);
+    const item = route.item;
+    const row = index.byId.get(item);
+    if (id === tab && id !== 'network') return;
+    if (id === 'lanes') {
+      const cluster = tab === 'network' ? route.cluster : tab === 'map' || tab === 'list' ? route.group : '';
+      return go(parallelAddress(item, cluster, ['work', 'activity', 'portfolio'].includes(tab) ? route.project : ''));
+    }
     if (id === 'overview' || id === 'dependencies')
       return go({
         tab: 'network',
+        item,
+        find: '',
         scale: id === 'overview' ? 'overview' : 'features',
         cluster: '',
         center: '',
@@ -118,21 +153,31 @@ function Reader({ workspace, data, refresh, classic, entry }) {
         dest: '',
         target: '',
       });
-    if (id === tab) return;
-    const item = route.item;
-    const at = rows.findIndex((f) => f.id === item);
     go({
       tab: id,
       target: route.target,
       item,
-      feature: '',
+      feature: id === 'history' ? item : '',
+      ...(id === 'history' ? { group: '', compare: '', since: '', until: '' } : {}),
+      ...(id === 'map' && row ? { group: row.parent, q: '', status: '' } : {}),
       event: '',
-      page: id === 'list' && at >= 0 ? Math.floor(at / 40) : route.page,
     });
   }
   return (
     <section data-visual="panel" className="rr" ref={root} aria-label="Roadmap reader">
-      <div className="rr-line rr-between rr-meta">
+      <div className="rr-mobile-head">
+        <select aria-label="Roadmap view" value={activeTab} onChange={(e) => navigate(e.target.value)}>
+          {tabs.map(([id, , title]) => (
+            <option key={id} value={id}>
+              {title}
+            </option>
+          ))}
+        </select>
+        <button aria-expanded={tools} onClick={() => setTools(!tools)}>
+          Tools
+        </button>
+      </div>
+      <div className="rr-line rr-between rr-meta" data-visible={tools}>
         <span>
           <strong>{data.portfolio ? 'Portfolio · ' + data.workspace : data.project}</strong> · Workspace snapshot ·{' '}
           <time dateTime={data.at}>{stamp(data.at)}</time> ·{' '}
@@ -162,12 +207,15 @@ function Reader({ workspace, data, refresh, classic, entry }) {
           </button>
         ))}
       </nav>
+      <RoadmapTrail {...ctx} />
       {tab === 'graph' && <button onClick={() => navigate('dependencies')}>‹ Full dependency map</button>}
       {tab === 'graph' && target && <Target {...ctx} />}
       {route.item && !index.byId.has(route.item) && (
         <p role="alert">Feature {route.item} is unavailable in this snapshot.</p>
       )}
-      {tab === 'work' ? (
+      {tab === 'lanes' ? (
+        <ParallelPaths {...ctx} />
+      ) : tab === 'work' ? (
         <WorkViews {...ctx} />
       ) : tab === 'portfolio' ? (
         <PortfolioView {...ctx} />
@@ -240,11 +288,7 @@ function Filters({ data, route, go, rows }) {
           onChange={(e) => filter({ q: e.target.value })}
         />
       </label>
-      <select
-        aria-label="Program group"
-        value={route.group || ''}
-        onChange={(e) => filter({ group: e.target.value })}
-      >
+      <select aria-label="Program group" value={route.group || ''} onChange={(e) => filter({ group: e.target.value })}>
         <option value="">All groups</option>
         {data.blocks.map((b) => (
           <option key={b.id} value={b.id}>
@@ -252,11 +296,7 @@ function Filters({ data, route, go, rows }) {
           </option>
         ))}
       </select>
-      <select
-        aria-label="Item status"
-        value={route.status || ''}
-        onChange={(e) => filter({ status: e.target.value })}
-      >
+      <select aria-label="Item status" value={route.status || ''} onChange={(e) => filter({ status: e.target.value })}>
         <option value="">All statuses</option>
         {[...new Set(data.features.map((f) => f.status))].sort().map((s) => (
           <option key={s} value={s}>
@@ -373,7 +413,9 @@ function Coverage({ data, index, go }) {
     <aside className="rr-panel rr-pad rr-side">
       <h2>Snapshot coverage</h2>
       {data.importSummary?.localEvidenceUnavailable && (
-        <p role="status">Local import evidence is unavailable. Historical entries and task details may be incomplete.</p>
+        <p role="status">
+          Local import evidence is unavailable. Historical entries and task details may be incomplete.
+        </p>
       )}
       {data.importSummary?.sourceChanged && (
         <p role="status">The original roadmap changed after import. Review those edits separately.</p>
