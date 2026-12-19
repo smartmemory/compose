@@ -91,7 +91,7 @@ At the end of a build, Compose prints each step's status, elapsed time, retries 
 
 Check what you are running with `compose --version`, and diagnose a setup with `compose doctor` (missing optional skills are reported, not fatal).
 
-For a roadmap spanning several products, see [Products and projects](docs/features/COMP-ROOM-ROADMAP/model.md#products-and-projects). The optional workspace manifest selects canonical project records for the read-only map. Existing workspaces keep their current source until configured.
+For a roadmap spanning several products, see [Products and projects](docs/features/COMP-ROOM-ROADMAP/model.md#products-and-projects). The optional workspace manifest selects canonical project records for the read-only map. Existing workspaces keep their current source until configured. [Controlled changes](docs/features/COMP-ROOM-ROADMAP/model.md#controlled-changes) require a separate host policy.
 
 ## Commands
 

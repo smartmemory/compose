@@ -24,7 +24,28 @@ const EVIDENCE_PROP = {
   ],
 };
 
+const roadmapChange = (apply) => ({
+  name: apply ? 'roadmap_apply' : 'roadmap_preview',
+  effect: apply ? 'mutating' : 'read',
+  ...(apply ? { writes: ['feature-json'] } : {}),
+  description: (apply ? 'Commit the exact reviewed roadmap_preview command and digest. ' : 'Preview one project-scoped change and return before, after and digest. ') +
+    'Requires host policy. Use a unique request per edit. For import include sourceId. To undo, reference the last request for the record.',
+  inputSchema: {
+    type: 'object', additionalProperties: false,
+    required: ['workspace', 'project', 'code', 'operation', 'reason', 'request', ...(apply ? ['digest'] : [])],
+    properties: {
+      workspace: { type: 'string' }, project: { type: 'string' }, code: { type: 'string' },
+      operation: { enum: ['create', 'edit', 'import', 'undo'] }, reason: { type: 'string' }, request: { type: 'string' },
+      undo: { type: 'string' }, sourceId: { type: 'string' },
+      values: { type: 'object', description: 'description, priority, level, parent, status, dependencies [{to_code,to_project?,strength?,note?}], build_requirements, aliases (import only).' },
+      ...(apply ? { digest: { type: 'string' } } : {}),
+    },
+  },
+});
+
 export const TOOLS = [
+  roadmapChange(false),
+  roadmapChange(true),
   {
     name: 'get_vision_items',
     effect: 'read',

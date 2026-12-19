@@ -10,12 +10,6 @@ const time = (ts) => new Date(ts).toLocaleTimeString(undefined, { hour: '2-digit
 
 export function Changes(ctx) {
   const { data, route, go, report: result } = ctx;
-  if (data.portfolio)
-    return (
-      <p className="rr-pad">
-        Portfolio history requires project IDs on recorded changes. Workspace-only history is unavailable here.
-      </p>
-    );
   if (!result.data) return <p role="status">{result.error || 'Reading recorded changes…'}</p>;
   const { revisions, invalid, hasLog } = result.data;
   return (
@@ -24,7 +18,7 @@ export function Changes(ctx) {
         <div>
           <h2>Roadmap history</h2>
           <small>
-            {data.project} · {zone}
+            {data.project ?? data.workspace} · {zone}
           </small>
         </div>
         <div className="rr-line">
@@ -41,23 +35,35 @@ export function Changes(ctx) {
           </button>
         </div>
       </div>
-      <p className="rr-key">
-        {revisions.length >= 2
-          ? 'Recent changes across ' + revisions.length + ' committed roadmap revisions. '
-          : 'Comparison needs two readable roadmap revisions. '}
-        {hasLog ? 'Git and feature log entries can overlap. ' : 'Feature log unavailable. '}
-        {invalid > 0 && invalid + ' unreadable entries. '}Gaps may include unrecorded edits.
-      </p>
-      <div className="rr-line rr-key">
-        Git compares committed roadmap text. Record-only edits appear only when logged.
-        {result.more && (
-          <button disabled={result.loading} onClick={result.more}>
-            {result.loading ? 'Reading older revisions…' : 'Load older revisions'}
-          </button>
-        )}
-        {result.error && <span role="alert">{result.error}</span>}
-      </div>
-      {route.compare ? <Compare {...ctx} revisions={revisions} /> : <Timeline {...ctx} history={result.data} />}
+      {data.portfolio ? (
+        <p className="rr-key">
+          Recorded project changes since this workspace enabled history. Earlier and outside edits may be missing.
+        </p>
+      ) : (
+        <>
+          <p className="rr-key">
+            {revisions.length >= 2
+              ? 'Recent changes across ' + revisions.length + ' committed roadmap revisions. '
+              : 'Comparison needs two readable roadmap revisions. '}
+            {hasLog ? 'Git and feature log entries can overlap. ' : 'Feature log unavailable. '}
+            {invalid > 0 && invalid + ' unreadable entries. '}Gaps may include unrecorded edits.
+          </p>
+          <div className="rr-line rr-key">
+            Git compares committed roadmap text. Record-only edits appear only when logged.
+            {result.more && (
+              <button disabled={result.loading} onClick={result.more}>
+                {result.loading ? 'Reading older revisions…' : 'Load older revisions'}
+              </button>
+            )}
+            {result.error && <span role="alert">{result.error}</span>}
+          </div>
+        </>
+      )}
+      {route.compare && !data.portfolio ? (
+        <Compare {...ctx} revisions={revisions} />
+      ) : (
+        <Timeline {...ctx} history={result.data} />
+      )}
     </>
   );
 }

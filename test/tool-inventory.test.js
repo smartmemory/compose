@@ -93,10 +93,10 @@ test('CONTRACT: the live partition matches the authored classification', () => {
   // live_order_supersede and live_state_configure mutate .compose/data/live-state.json
   // (no canon id) and sit in IMPLEMENTER_DENY.
   // 2026-11-30 COMP-ROADMAP-MAP-READ-1 (+1): roadmap_map is read (loads a records file, writes nothing).
-  assert.equal(TOOLS.length, 57, 'tool count changed — re-review the classification');
+  assert.equal(TOOLS.length, 59, 'tool count changed — re-review the classification');
   assert.equal(inv.setup.length, 4);
-  assert.equal(inv.read.length, 23);
-  assert.equal(inv.mutating.length, 30);
+  assert.equal(inv.read.length, 24);
+  assert.equal(inv.mutating.length, 31);
 });
 
 test('CONTRACT: the retired canon override grant is absent from the live MCP surface', () => {

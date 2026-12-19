@@ -50,7 +50,7 @@ const IMPLEMENTER_DENY = [
   // COMP-LIFECYCLE-BACKFILL: a completion is a management act, backfilled or not.
   'backfill_completion',
   // ── added by COMP-COVERAGE-GATE C4 ──
-  'roadmap_xref_push',
+  'roadmap_xref_push', 'roadmap_apply',
   // COMP-DOGFOOD-LIVE-STATE-1: owner orders are re-injected into every session
   // after a compaction; an implementer must not be able to write one.
   'live_order_add', 'live_order_supersede', 'live_state_configure',
@@ -63,7 +63,7 @@ const REVIEWER_ALLOW = [
   'get_vision_items', 'get_item_detail', 'get_phase_summary', 'get_blocked_items',
   'get_current_session', 'get_feature_lifecycle', 'get_feature_artifacts', 'get_feature_links',
   'get_pending_gates', 'get_changelog_entries', 'get_journal_entries', 'get_completions',
-  'validate_feature', 'validate_project', 'roadmap_diff', 'get_roadmap', 'roadmap_graph_check', 'roadmap_map', 'assess_feature_artifacts',
+  'validate_feature', 'validate_project', 'roadmap_diff', 'get_roadmap', 'roadmap_graph_check', 'roadmap_map', 'roadmap_preview', 'assess_feature_artifacts',
   'set_workspace', 'get_workspace', 'bind_session',
   'get_judgment_state', // COMP-JUDGMENT-WRITER: read-only; the eight judgment write tools stay reviewer-denied
   'get_judgment_trace', // COMP-JUDGMENT-PRECEDENT: read-only ancestry walk

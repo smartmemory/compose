@@ -61,7 +61,7 @@ function Reader({ workspace, data, refresh, classic, entry }) {
   const selected = route.item ? index.byId.get(route.item) : tab === 'graph' ? target : rows[0];
   const [older, setOlder] = useState([]);
   const [before, setBefore] = useState('');
-  const base = useRead(workspace, tab === 'history' && !data.portfolio ? '/history?cut=' + data.cut : null);
+  const base = useRead(workspace, tab === 'history' ? '/history?cut=' + data.cut : null);
   const continuation = useRead(workspace, before ? '/history?cut=' + data.cut + '&before=' + before : null);
   React.useEffect(() => {
     if (!before || !continuation.data) return;

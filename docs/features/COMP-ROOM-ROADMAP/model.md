@@ -8,7 +8,7 @@ A workspace scopes access. A product groups projects. Each project has one roadm
 
 ### Configure membership
 
-For a workspace with canonical records, put the [membership manifest](../../../contracts/roadmap-portfolio.schema.json) in `.compose/roadmap-portfolio.json`. The [example](portfolio.example.json) illustrates Compose, Stratum, Cadence and SmartMemory in a common workspace. Names, placements and folders are illustrative. Adapt them to the actual checkout. This is a read-only roadmap setting. The [operational roots and lanes](../COMP-COCKPIT-PROJECT-MODEL-1/project-model-contract.json) and [Fluid provider aggregation](../../../lib/fluid/portfolio.js) stay independent.
+For a workspace with canonical records, put the [membership manifest](../../../contracts/roadmap-portfolio.schema.json) in `.compose/roadmap-portfolio.json`. The [example](portfolio.example.json) illustrates Compose, Stratum, Cadence and SmartMemory in a common workspace. Names, placements and folders are illustrative. Adapt them to the actual checkout. This setting selects the source and reserves its record directories for validated changes. The [operational roots and lanes](../COMP-COCKPIT-PROJECT-MODEL-1/project-model-contract.json) and [Fluid provider aggregation](../../../lib/fluid/portfolio.js) stay independent.
 
 - Product roots are relative to the workspace. Use `.` for the whole workspace. Omit `projects` to get a single project with the product ID, its whole folder recursively and records in `docs/features`.
 - Define projects explicitly to select resources. Paths are relative to the product. A `repo` or `folder` includes its descendants. A `file` is exact. Repo is a declared directory type. The reader does not run Git discovery. Overlap is allowed. [projectsForPath](../../../lib/roadmap-portfolio.js) returns every matching project. Unassigned files remain unassigned.
@@ -109,8 +109,27 @@ Run `node scripts/roadmap-migration-audit.mjs PROJECT_ROOT` for the inventory. A
 2. Supply existing canonical records and explicitly classified candidates to [previewImport](../../../lib/roadmap-import.js). The [preview schema](import-contract.json) refers directly to the feature schema. Eligible changes only create missing active records. Existing records, parked items and closed history remain untouched.
 3. Keep the old ID, source citation, status and prerequisite set. Check the proposed project including all additions. Require a decision for ambiguous identities, disputed links, unresolved targets and graph-only evidence. Never guess a parent from indentation or a suffix.
 4. Rebuild with fresh inputs using `checkPreview`. Reject scope or revision drift, changed proposals, missing exceptions and unknown fields on the envelope. The digest binds the contents for comparison. It grants no authority.
-5. A future writer must check the actual destination is absent, obtain approval against the reviewed digest, persist one receipt per change and verify by reading back. Resume only unfinished changes. Reverse a creation only while its version still matches and no new references rely on it. Retain the evidence and record the reversal.
+5. The [roadmap service](../../../lib/roadmap-service.js) must check the actual destination is absent, obtain approval against the reviewed digest, persist one receipt per change and verify by reading back. Resume only unfinished changes. Reverse a creation only while its version still matches and no new references rely on it. Retain the evidence and record the reversal.
 
 For a portfolio destination, pass the fourth argument `{config, peers, sourceProject}` to both preview functions. Supply the source project ID, membership manifest and all other canonical project plans. The preview binds the destination ID, membership and peer revisions. Repeat against fresh inputs after any change. Review one source and one destination at a time. The preview rejects a combined portfolio as a source and cannot invent cross-project links, soft advice or technical requirements during import.
 
-This increment supplies validation and dry runs only. It neither applies changes nor enables canonical writes from UI, CLI or MCP. The [reader verification](reader-checks.md) records the original counts.
+## Controlled changes
+
+The [local HTTP endpoints](../../../server/roadmap-changes.js) and [MCP tools](../../../server/mcp-tool-defs.js) call the same [service](../../../lib/roadmap-service.js). The map stays read-only. Run both hosts with the same private `COMPOSE_ROADMAP_POLICY` JSON. The physical workspace root and workspace ID must match. Each project grants access to one workspace-relative records directory. Only include a physical legacy source root for an authorized import. Keep the policy outside version control and restrict it to the operator running the host.
+
+```json
+{"root":"/example/sample","workspace":"sample","actor":"planner","projects":{"app":{"records":"docs/features","source":"/example/legacy/sample"}}}
+```
+
+1. Send a command to `POST /api/roadmap/preview` or `roadmap_preview`. HTTP requires the local sensitive token and matching workspace ID headers. MCP applies the session tool policy. The actor comes from the host.
+2. Review the returned before and after values, evidence and digest. For an authorized change send the same command with its digest to `POST /api/roadmap/apply` or `roadmap_apply`. Protect the local token. Neither a preview nor a digest confers launch or completion authority.
+3. Keep the receipt. After a disconnect retry that exact command and digest. A stale preview needs review again. If a change was interrupted after the durable intent, reads and new writes stay blocked until the exact request resumes. A conflicting edit requires manual comparison against the saved versions. Preserve the journal and the record.
+4. Inspect History for the dated, project-qualified change. Undo the last unchanged record with a new request, `operation: "undo"` and `undo` set to the original request ID. Omit `values`. Revalidate all dependents before deleting any imported record. Reverse dependent edits first. Original supporting documents stay in place.
+
+```json
+{"workspace":"sample","project":"app","code":"APP-2","operation":"create","values":{"description":"Read a plan","dependencies":[{"to_code":"APP-1"}]},"request":"plan-2","reason":"Review prerequisite first"}
+```
+
+`create` starts planned. `edit` accepts description, level, parent, priority, permitted status transitions, dependencies and build requirements. Omitting dependencies preserves the entire list. Supplying it replaces only prerequisites. Existing unrelated links and metadata stay intact. Terminal lifecycle decisions remain outside this operation. `import` supplies the sourceId and a classified value with any required aliases. It must match the eligible source and pass the complete project and peer checks. Import supporting identities first, then links depending on them. Stop on conflicting evidence. Keep the [legacy reconciler](../../../lib/feature-reconciler.js) for legacy repairs before enrollment. Its inferred fixes cannot express a reviewed project-qualified migration.
+
+The [journal](../../../lib/roadmap-journal.js) stores private preimages under `.compose/roadmap-changes/` alongside an ignore file. Back it up with the corresponding workspace. One cooperating writer holds the workspace lock, saves intent, replaces one record and reads the portfolio again before publishing the receipt. External editors do not share that lock. History covers recorded changes only. Never use the import time as the original completion date. [Verification](reader-checks.md#controlled-import-check) includes the rollback rehearsal.

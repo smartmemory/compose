@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added [validated roadmap writes](docs/features/COMP-ROOM-ROADMAP/model.md#controlled-changes) for configured portfolios. The local API and MCP share guarded previews, per-record import, retry, rollback and project history.
+
 - Added a [full roadmap migration rehearsal](docs/features/COMP-ROOM-ROADMAP/model.md#rehearse-the-entire-roadmap) with evidence-bound decisions, disposable writes, two independent reads and a source drift check.
 
 - Separated [workstreams and lanes](docs/features/COMP-ROOM-ROADMAP/model.md#workstreams-and-lanes) from project membership. Added explicit work assignments to roadmap detail and exports and a read-only inventory command for source projects.

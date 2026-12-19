@@ -77,3 +77,9 @@ The local Chrome walkthrough checked the four views at 320, 390, 768 and 1440 pi
 - The history view reads dated feature mutations and up to ten recent committed roadmap revisions. Change pairs cover parsed fields only. It cannot establish an exhaustive history, intent, approval, or a past workspace layout. No historical reconstruction from launch messages.
 - Recheck with `node --test test/roadmap-reader.test.js` and the roadmap map and live records suites. Run the room and roadmap UI suites and `npm run build`. The local pass covered 54 Node tests and 43 UI tests. The production build reported a chunk size warning.
 - Owner walkthrough and independent visual acceptance remain open. The project spend report had no attribution for this unit. Cost is unknown. Do not use this pass alone to forecast later work. The room also has later Monitor and Plan tasks.
+
+## Controlled import check
+
+A disposable destination started with 2,173 projected records. Fourteen individually reviewed missing records were previewed, imported, read back and replayed with the same request IDs. One incoming edge needed its missing target and was withheld from the starting projection. Revisit that edge after the target exists. The destination reached 2,187 records. Reversing all 14 in reverse order restored the exact initial feature projection with 28 history entries. Source roadmap and HTML hashes were unchanged. This checks the mechanics of a staged import. The outstanding evidence holds and live cutover remain separate.
+
+Run `node --test test/roadmap-service.test.js` for a real HTTP to MCP round trip, workspace and actor checks, cross-record drift, duplicate submissions, preimage rollback, pending receipt recovery, invalid graph rejection and scoped history.

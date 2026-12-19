@@ -47,6 +47,7 @@ export function attachReader(app) {
         return res.json(exportRelationships(snapshot.data));
       }
       if (req.path === route + '/history') {
+        if (snapshot.data.portfolio) return res.json({ ...snapshot.history, revisions: [], next: null });
         // Only continue from a baseline this cut already returned. Client input never selects a Git ref.
         const { before } = req.query;
         entry.pages ??= new Map();

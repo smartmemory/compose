@@ -199,6 +199,12 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         case 'validate_project':         result = await toolValidateProject(args); break;
         case 'roadmap_graph':            result = await toolRoadmapGraph(args); break;
         case 'roadmap_map':              result = await toolRoadmapMap(args); break;
+        case 'roadmap_preview':
+        case 'roadmap_apply': {
+          const { roadmapService } = await import('../lib/roadmap-service.js');
+          result = roadmapService(getTargetRoot(), name === 'roadmap_apply' ? 'apply' : 'preview', args);
+          break;
+        }
         case 'roadmap_graph_check':      result = await toolRoadmapGraphCheck(args); break;
         case 'roadmap_xref_push':        result = await toolRoadmapXrefPush(args); break;
         case 'propose_followup':         result = await toolProposeFollowup(args); break;

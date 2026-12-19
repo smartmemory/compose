@@ -5,6 +5,9 @@ export function day(ts) {
 }
 
 const names = {
+  level: 'Level',
+  parent: 'Parent',
+  build: 'Build requirements',
   link: 'Link',
   value: 'Recorded value',
   status: 'Status',
@@ -34,6 +37,7 @@ export function timeline(history) {
     })),
   );
   const events = history.events.map((e, i) => {
+    if (e.sequence) return { ...summarize(e), key: 'change-' + e.sequence, source: 'Compose · ' + e.operation };
     const field =
       {
         set_feature_status: 'status',
