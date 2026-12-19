@@ -6,9 +6,9 @@ Drill from project to initiative, module and record. Keep Map, Graph, tracker Li
 
 **Study reference** · `planning/index.html#map` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
-**Inventory** · 004, 005, 006, 013, 014, 039, 041, 042, 043, 045, 046, 050, 100, 101
+**Inventory** · 004, 005, 006, 013, 014, 039, 041, 042, 043, 045, 046, 050, 100, 101, 118
 
-**Inspect first** · `src/overview/Initiatives.jsx` (existing), `src/overview/PlanNext.jsx` (existing), `src/components/roadmap/RoadmapMapView.jsx` (existing)
+**Inspect first** · `src/overview/Initiatives.jsx` (existing), `src/overview/PlanNext.jsx` (existing), `src/components/roadmap/RoadmapMapView.jsx` (existing), `lib/feature-events.js` (existing), `lib/feature-writer.js` (existing)
 
 ## Acceptance criteria
 
@@ -28,3 +28,13 @@ Drill from project to initiative, module and record. Keep Map, Graph, tracker Li
 ## Product checks illustrated in the study
 
 - [ ] 101 · Try `monitor/index.html?inspect=lineage` in the local study. Select a revision pair and file. Distinguish changed lines, identical content and missing evidence. Keep proposals separate from recorded outcomes.
+
+## Roadmap history
+
+**Flow 118** · [Register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Monitor](../COMP-ROOM-DAY/plan.md) · [Learning](../COMP-ROOM-LEARNING/plan.md) · Study `planning/index.html#changes`
+
+- [ ] **Monitoring foundations.** Document the scoped history read contract in `docs/features/COMP-ROOM-ROADMAP/history-contract.json` (new) against `lib/feature-events.js` (existing) and `roadmap_diff` in `lib/feature-writer.js` (existing). Check event coverage for each writer and record gaps including direct file edits. Preserve original time during import. Distinguish effective, recorded and imported times.
+- [ ] **First glance.** Show the most recent consequential change in Monitor with its time and affected work. Open the same dated scope from the feature or Planning. Show date, time, zone and change before actor and reason. Leave attribution collapsed.
+- [ ] **Planning.** Offer History beside Graph and List and on each feature. Group events by date. Filter by project, initiative, feature and date. Compare two revisions at the same scope and positions. Show added and removed work, priority, phase, status and prerequisites in a visual comparison and equivalent rows. A placement change alone cannot change a dependency.
+- [ ] **Evidence.** Expand an event for before and after, the source, recorded reason, proposer, writer and separate approval where supported. Generic agent labels stay unknown. An unobserved interval is never zero activity. Never reconstruct a complete earlier plan from an incomplete event log.
+- [ ] **Return.** Preserve selection, comparison range and focus through a detail round trip, keyboard navigation and narrow layouts. Keep local drafts distinct. Link later outcomes in Learning without implying causation or rewriting the plan.

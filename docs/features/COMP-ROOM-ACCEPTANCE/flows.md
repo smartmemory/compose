@@ -1,12 +1,12 @@
 # Compose interaction register
 
-**Related documents** · [Design](design.md) · [Acceptance](plan.md) · [Roadmap](../../../ROADMAP.md) · [Candidate review](verification.md)
+**Related documents** · [Design](design.md) · [Acceptance](plan.md) · [Wave audit](wave-audit.md) · [Roadmap](../../../ROADMAP.md) · [Candidate review](verification.md)
 
 The 16 December 2026 inventory assigns each original task to one primary UX plan. Related views can span several tools. Select the plan ID to see its acceptance criteria. Use the same three-digit ID in the private review to open the original path and the proposed interaction.
 
 | Study result | Tasks | What remains |
 | --- | ---: | --- |
-| Mapped | 107 | Verify the main interaction in the product. |
+| Mapped | 108 | Verify the main interaction in the product. |
 | UX review | 0 | Finish the interaction and review the remaining design question in its plan. |
 | Live check | 10 | Verify real behavior with the necessary permissions and data. |
 
@@ -203,3 +203,11 @@ These are study results. All filed plans remain PLANNED.
 | --- | --- | --- | --- | --- |
 | 116 | Inspect the tracker in a separate window | Monitor | [COMP-ROOM-WINDOWS](../COMP-ROOM-WINDOWS/plan.md) | Mapped |
 | 117 | Read a standalone file or graph | Windows | [COMP-ROOM-WINDOWS](../COMP-ROOM-WINDOWS/plan.md) | Mapped |
+
+## Product planning · Added after the original inventory
+
+Flow 118 was added on 19 December. The example uses a dated plan. The product currently has an event reader through MCP. Its attribution and coverage require verification.
+
+| ID | Added task | Study destination | Primary plan | Next check |
+| --- | --- | --- | --- | --- |
+| 118 | See when and how the roadmap changed | Product planning | [COMP-ROOM-ROADMAP](../COMP-ROOM-ROADMAP/plan.md#roadmap-history) | Mapped |

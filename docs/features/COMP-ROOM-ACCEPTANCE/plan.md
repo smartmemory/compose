@@ -6,11 +6,13 @@ Check all 117 original flows across the shared shell, nine rooms and seven addit
 
 **Study reference** · `review/index.html` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
-**Inventory** · 001–117
+**Inventory** · 001–117 plus [flow 118](../COMP-ROOM-ROADMAP/plan.md#roadmap-history)
 
 **Inspect first** · `src/overview/Overview.jsx` (existing)
 
 ## Acceptance criteria
+
+- [ ] Verify flow 118 across Monitor, Product Planning and Learning. Preserve the original 117 checks and the ten open connected checks.
 
 - [ ] Walk one connected project from Monitor through research, planning, delivery, review and learning. Trace a lesson back to the original source and a new proposal. Reopen it from history. Record wrong turns, time to locate the next action and any evidence lost on return.
 - [ ] Start a second walk from a blocked lane. Compare parallel paths and capacity, follow a unit to a run and source, check the pending decision and return to the same view. Repeat with a missing app, stale data and a restricted account.

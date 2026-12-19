@@ -12,6 +12,8 @@ Follow process trends and rework through the evidence, compare guidance and outc
 
 ## Acceptance criteria
 
+- [ ] [Flow 118](../COMP-ROOM-ROADMAP/plan.md#roadmap-history) · Return from outcome trends to the relevant dated roadmap change. Preserve the source and distinguish later observations from proven effect.
+
 - [ ] Separate time to acceptance, first evidence and verification. Compare late handoffs and recovered attempts over matched periods. Drill down from the flow to receipts. Count a retried delivery once and show missing observations separately. Require review before changing the workflow.
 - [ ] Stack trend cards at 320 and 390 px. Keep the weighted flow readable in a pannable viewport with keyboard source details and matching rows. Preserve counts, denominators, freshness and derived values. [Candidate review](../COMP-ROOM-ACCEPTANCE/verification.md)
 

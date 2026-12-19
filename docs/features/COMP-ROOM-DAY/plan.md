@@ -12,6 +12,8 @@ Keep work and decisions, dependency planning and fleet capacity visible together
 
 ## Acceptance criteria
 
+- [ ] [Flow 118](../COMP-ROOM-ROADMAP/plan.md#roadmap-history) · Show the time and consequence of the latest relevant roadmap change. Open its dated range without changing the visit baseline.
+
 - [ ] From the work count, find a delivered review that nobody has accepted. Show who acts next, when Compose checks and why an available worker may have nothing assigned. Open the same item by keyboard or conversation without losing the current project or time window.
 - [ ] At the existing home address, compare work and decisions, dependency risks and fleet capacity without choosing a landing tab. Open an effort from a count, then a step, brief and report. Back restores the original count and the file position.
 - [ ] Switch among Flow, Skyline and Board for the same scope. Inspect a unit in Flow and an hour in Skyline, then find their named records. Preserve status, filters, visible time window and access to the visual key.

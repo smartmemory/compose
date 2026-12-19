@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added [roadmap history](docs/features/COMP-ROOM-ROADMAP/plan.md#roadmap-history) as flow 118 and mapped its evidence requirements in the [wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md).
+
 ### Compose work coordination
 
 - Filed [assignment ownership](docs/features/COMP-WORK-CONTROL-1/plan.md), [relationship history](docs/features/COMP-WORK-LINKS-1/plan.md) and [handoff recovery](docs/features/COMP-WORK-RECOVERY-1/plan.md) with proposed contracts and dependencies. No runtime changes.

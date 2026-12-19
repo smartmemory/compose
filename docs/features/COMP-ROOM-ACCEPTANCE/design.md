@@ -1,6 +1,8 @@
 # Compose UX replacement
 
-**Related documents** · [Roadmap](../../../ROADMAP.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md) · [All 117 flows](flows.md) · [Acceptance plan](plan.md) · [Feature record](feature.json) · [Candidate review](verification.md) · [Work and handoff control](control.md)
+**Related documents** · [Roadmap](../../../ROADMAP.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md) · [118 flows](flows.md) · [Acceptance plan](plan.md) · [Feature record](feature.json) · [Candidate review](verification.md) · [Work and handoff control](control.md)
+
+**19 December addition** · [Flow 118](../COMP-ROOM-ROADMAP/plan.md#roadmap-history) puts the date, time and change first. Actor and reason are available on demand. Earlier counts describe the original review.
 
 ## Product direction agreed on 16 December 2026
 
