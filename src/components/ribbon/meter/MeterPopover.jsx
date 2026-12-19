@@ -1,3 +1,4 @@
+import ExpandVisual from '../../ExpandVisual.jsx';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const W = 300;
@@ -57,10 +58,10 @@ export default function MeterPopover({ card, rect, onClose, onLink }) {
 
   useEffect(() => {
     const inside = (t) => ref.current && ref.current.contains(t);
-    const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose('esc'); } };
+    const onKey = (e) => { if (e.key === 'Escape' && !ref.current?.hasAttribute('data-expanded-visual')) { e.stopPropagation(); onClose('esc'); } };
     const onDown = (e) => { if (!inside(e.target)) onClose('outside'); };
     const onScroll = (e) => { if (!inside(e.target)) onClose('scroll'); };
-    const onResize = () => onClose('resize');
+    const onResize = () => { if (!ref.current?.hasAttribute('data-expanded-visual') && document.fullscreenElement !== ref.current) onClose('resize'); };
     window.addEventListener('keydown', onKey, true);
     window.addEventListener('pointerdown', onDown, true);
     window.addEventListener('scroll', onScroll, true);
@@ -74,9 +75,10 @@ export default function MeterPopover({ card, rect, onClose, onLink }) {
   }, [onClose]);
 
   return (
-    <div ref={ref} role="dialog" aria-label={card.title} tabIndex={-1} data-testid="meter-popover" data-kind={card.kind}
+    <div ref={ref} data-visual="meter" role="dialog" aria-label={card.title} tabIndex={-1} data-testid="meter-popover" data-kind={card.kind}
       className="fixed z-50 rounded-lg border border-border bg-card p-3 text-[12px] shadow-lg outline-none"
       style={{ left: pos.left, top: pos.top, width: W }}>
+      {card.bars && <ExpandVisual name="Hourly spend" />}
       <div className="font-bold text-foreground" data-testid="meter-popover-title">{card.title}</div>
       <dl className="m-0 mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5" data-testid="meter-popover-rows">
         {card.rows.map((r) => (

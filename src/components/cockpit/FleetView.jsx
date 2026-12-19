@@ -50,16 +50,18 @@ function LegacyFleet({ fleet }) {
   }
   const up = READERS.filter(([n]) => readerUp(data, n));
   return (
-    <div className="flex-1 min-h-0 overflow-auto p-3 flex flex-col gap-2" data-visual="panel" data-testid="fleet-view">
-      <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
-          <ExpandVisual name="Fleet" />
-        <span>Read-only. Act in chat.</span>
-        <span data-testid="fleet-readers">readers up: {up.map(([, l]) => l).join(', ') || 'none'}</span>
-        {data?.generated && <span>as of {new Date(data.generated).toLocaleTimeString()}</span>}
-        {error && <span style={{ color: 'hsl(var(--warning))' }}>last poll failed: {error}</span>}
-      </div>
-      <div className="[&>section]:mb-2 [&>section]:break-inside-avoid" style={{ columnWidth: '320px', columnGap: '0.5rem' }} data-testid="fleet-cards">
-        <FleetPanels data={data} variant="desktop" />
+    <div className="flex-1 min-h-0 overflow-auto p-3" data-visual="panel">
+      <div className="float-right ml-2"><ExpandVisual name="Fleet" /></div>
+      <div className="flex flex-col gap-2" data-testid="fleet-view">
+        <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
+          <span>Read-only. Act in chat.</span>
+          <span data-testid="fleet-readers">readers up: {up.map(([, l]) => l).join(', ') || 'none'}</span>
+          {data?.generated && <span>as of {new Date(data.generated).toLocaleTimeString()}</span>}
+          {error && <span style={{ color: 'hsl(var(--warning))' }}>last poll failed: {error}</span>}
+        </div>
+        <div className="[&>section]:mb-2 [&>section]:break-inside-avoid" style={{ columnWidth: '320px', columnGap: '0.5rem' }} data-testid="fleet-cards">
+          <FleetPanels data={data} variant="desktop" />
+        </div>
       </div>
     </div>
   );
@@ -88,7 +90,7 @@ export function CadenceFleet({ client }) {
       <NavProvider nav={nav}>
         <div className="flex-1 min-h-0 overflow-auto cb-root" data-visual="panel" data-testid="fleet-view" data-fleet-source="cadence">
           <div className="flex items-center gap-3 px-3 pt-2 text-[10px] text-muted-foreground">
-          <ExpandVisual name="Fleet" />
+            <ExpandVisual name="Fleet" />
             <span>Read-only. Act in chat.</span>
             {scope && (
               <span data-testid="fleet-scope">

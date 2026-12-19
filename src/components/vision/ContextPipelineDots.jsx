@@ -1,3 +1,4 @@
+import ExpandVisual from '../ExpandVisual.jsx';
 /**
  * ContextPipelineDots — horizontal dot-line pipeline visualization.
  *
@@ -94,7 +95,8 @@ export default function ContextPipelineDots({ item, activeBuild }) {
   const featureCode = itemFeatureCode(item);
 
   return (
-    <div className="p-3">
+    <div data-visual="panel" className="p-3">
+      <ExpandVisual name="Pipeline steps" />
       {/* Dot line */}
       <div className="flex items-center gap-0 mb-3">
         {LIFECYCLE_STEPS.map((step, i) => {

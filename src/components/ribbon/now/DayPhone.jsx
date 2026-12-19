@@ -1,3 +1,4 @@
+import ExpandVisual from '../../ExpandVisual.jsx';
 /**
  * DayPhone.jsx — COMP-COCKPIT-RIBBON-NOW-1: the Day page below the phone breakpoint (I7 of the UX-ADJ-1 report). No ribbon:
  * the WHAT line, the cost meter and one "now" list. The alert chip lives in the header already. Everything here wraps; the
@@ -67,8 +68,8 @@ export default function DayPhone({ feed, index, meter, lastVisitAt, onOpenFleet,
       <div className="shrink-0 min-w-0 max-w-full flex flex-col gap-1" data-testid="day-phone-meter">
         <div className="overflow-x-hidden" data-testid="day-phone-meter-box"><RibbonMeterLayer meter={meter} onNavigate={onNavigate} /></div>
       </div>
-      <section data-testid="day-phone-now" className="shrink-0 min-w-0">
-        <h2 className="m-0 mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Now</h2>
+      <section data-visual="panel" data-testid="day-phone-now" className="shrink-0 min-w-0">
+        <h2 className="m-0 mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Now <ExpandVisual name="Current lanes" /></h2>
         <DaySourceNotes sources={sources} className="mb-1" />
         {lines === null ? <p className={`m-0 ${sub}`} data-testid="now-unavailable">source unavailable</p>
           : lines.length === 0 ? <p className={`m-0 ${sub}`} data-testid="now-empty">{indexDown ? 'Nothing current or queued.' : 'Nothing current, waiting or queued.'}</p>

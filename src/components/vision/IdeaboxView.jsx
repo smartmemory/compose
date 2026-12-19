@@ -324,7 +324,7 @@ function IdeaDetailPanel({ idea, onClose, onPromote, onKill, onSetPriority, onAd
             className="w-full h-7 text-[11px]"
             onClick={() => onPromote(idea)}
           >
-            Promote to Feature
+            Add to backlog
           </Button>
 
           {!showKillForm ? (

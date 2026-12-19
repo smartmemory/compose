@@ -28,7 +28,9 @@ export default function ExpandVisual({ name }) {
     const background = getComputedStyle(panel).backgroundColor;
     const inert = [];
     let fallback = false;
-    const resize = () => window.dispatchEvent(new Event('resize'));
+    const resize = () => {
+      if (!document.querySelector('[role="dialog"]:not([hidden])')) window.dispatchEvent(new Event('resize'));
+    };
     const onChange = () => {
       if (document.fullscreenElement !== panel && !fallback) close(true);
     };

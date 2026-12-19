@@ -153,6 +153,8 @@ const ROWS = [
     name: 'the Roadmap graph toolbar opens the Groups popover (GROUPS moved out of the left bar)',
     async run() {
       await mountApp('graph');
+      fireEvent.click(await screen.findByRole('button', { name: 'Graph tools' }));
+      expect(new URL(location.href).searchParams.get('rmTools')).toBe('graph');
       fireEvent.click(screen.getByTestId('graph-groups-toggle'));
       const pop = screen.getByTestId('graph-groups-popover');
       expect(within(pop).getByText(/Click a group/)).toBeTruthy();

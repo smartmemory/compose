@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Added full screen for seat and spend meters, hourly spend, phone lanes, pipeline steps and handoff timelines. Clarified the Ideabox action that adds work to the backlog and refreshed the CLI index.
+
 - Expand graphs, charts, boards and embedded tools in place. Escape restores the view and keyboard focus. Expanded trend charts include dated readings.
 
 - Show explicitly configured lanes in an enrolled single-project workspace, including Flow and Skyline. Preserve explicit host roots and unassigned lanes.

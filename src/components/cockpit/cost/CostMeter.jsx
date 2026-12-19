@@ -1,3 +1,4 @@
+import ExpandVisual from '../../ExpandVisual.jsx';
 /**
  * CostMeter — the one cost meter (COMP-COCKPIT-COST-METER-1): seat quota, Fable weekly, Codex points against the
  * daily cap, and dollars against our own ceiling, rounded one way. Presentational: the caller owns the fetches
@@ -37,7 +38,8 @@ export default function CostMeter({ seats, seatsError = null, loading = false, s
   const barPct = typeof ceiling?.pct === 'number' && Number.isFinite(ceiling.pct) ? Math.min(100, Math.max(0, ceiling.pct)) : null;
   if (bars) {
     return (
-      <section className="rounded-lg border border-border bg-card flex flex-col p-2 gap-1.5" data-testid="cost-meter" data-layout="bars">
+      <section className="rounded-lg border border-border bg-card flex flex-col p-2 gap-1.5" data-visual="panel" data-testid="cost-meter" data-layout="bars">
+        <ExpandVisual name="Seat and spend meters" />
         <CostBars
           rows={rows} seats={seats} seatsError={seatsError} pending={pending} spend={spend} spendLoading={spendLoading}
           ceiling={ceiling} barPct={barPct} credit={credit} asOfLine={loading && pending ? 'reading…' : asOfText(asOf, at)}
@@ -49,8 +51,9 @@ export default function CostMeter({ seats, seatsError = null, loading = false, s
   return (
     <section
       className={cn('rounded-lg border border-border bg-card flex flex-col', compact ? 'p-2 gap-2' : 'p-3 gap-3')}
-      data-testid="cost-meter"
+      data-visual="panel" data-testid="cost-meter"
     >
+      <ExpandVisual name="Seat and spend meters" />
       <Line title="Seats" testId="cost-meter-seats">
         {pending && <div className="h-4 w-2/3 rounded bg-muted animate-pulse" data-testid="cost-meter-skeleton" aria-label="Loading seats" />}
         {seatsError && <span className="text-[12px] text-destructive" data-testid="cost-meter-seats-down">usage_watch unavailable: {seatsError}</span>}

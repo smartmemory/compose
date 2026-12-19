@@ -49,3 +49,4 @@ body:has([data-expanded-visual]) { overflow:hidden; }
 
 [data-expanded-visual][data-testid^="process-flow-"] > svg { min-width:920px; }
 [data-expanded-visual] .day-ribbon { max-height:none; }
+[data-expanded-visual] [data-testid="meter-popover-bars"] > div:first-child { height:48dvh; }

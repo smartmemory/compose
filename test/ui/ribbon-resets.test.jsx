@@ -30,7 +30,7 @@ const pin = (seat, h, extra = {}) => ({ kind: 'seatReset', at: at(h), label: `${
 const draw = (pins, extra = {}) => render(<DayRibbon data={{ ...day, pins }} from={day.from} to={day.to} now={NOW} {...extra} />).container;
 const ticks = (root) => [...root.querySelectorAll('[data-testid="pin-seatReset"]')];
 const word = (g) => g.querySelector('text').textContent.trim();
-const svgHeight = (root) => Number(root.querySelector('svg').getAttribute('viewBox').split(' ')[3]);
+const svgHeight = (root) => Number(root.querySelector('svg[data-testid="ribbon-svg"]').getAttribute('viewBox').split(' ')[3]);
 
 afterEach(() => { cleanup(); localStorage.clear(); vi.restoreAllMocks(); vi.useRealTimers(); });
 

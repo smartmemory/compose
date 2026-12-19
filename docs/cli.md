@@ -35,6 +35,7 @@ The Command Index below is generated from the command table and lists every ship
 
 | Command | Summary |
 |---|---|
+| `compose work-control` | Inspect scoped work, file requests and respond to review handoffs |
 | `compose build` | Run a feature through the headless lifecycle (--preset fix\|plan for bugs and planning) |
 | `compose fix` | Alias for `build --preset fix`: run a bug through the bug-fix lifecycle |
 | `compose plan` | Alias for `build --preset plan`: plan work into a roadmap from a prompt |

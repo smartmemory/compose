@@ -1,6 +1,7 @@
 // COMP-WORK-RECOVERY-1 · Read-only work assignments in Monitor. The drawer pins a scoped attempt, never a title.
 import React, { useState } from 'react';
 import { CheckCircle2, Circle, ChevronRight } from 'lucide-react';
+import ExpandVisual from '../components/ExpandVisual.jsx';
 import { stamp } from './model.js';
 import './handoffs.css';
 
@@ -49,7 +50,8 @@ export function HandoffDetail({ handoffs, id }) {
   const evidence = events.findLast((event) => event.evidence)?.evidence;
   const previous = history.filter((e) => keyOf({ subject, attempt: e.attempt }) !== id);
   return (
-    <article className="handoffDetail">
+    <article className="handoffDetail" data-visual="panel">
+      <ExpandVisual name="Handoff timeline" />
       <Freshness handoffs={handoffs} />
       <h2>{item.title}</h2>
       <Status item={item} />
