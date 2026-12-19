@@ -455,6 +455,12 @@ export const TOOLS = [
     },
   },
   {
+    name: 'get_lesson_history',
+    effect: 'read',
+    description: 'Read local Stratum guidance, active receipts, outcomes and review decisions for the selected workspace. Offers do not establish adoption.',
+    inputSchema: { type: 'object', properties: {}, additionalProperties: false },
+  },
+  {
     name: 'work_status',
     effect: 'read',
     description: 'Read work, current relationships and edit history by work ID and optional receipt key, or supply query alone to search the project by ID, text, module or feature. Search returns up to 50 matches and a total. Supply launchRequest alone to check a filed launch without retrying it.',

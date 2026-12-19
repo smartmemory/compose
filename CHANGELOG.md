@@ -132,6 +132,8 @@
 
 ### COMP-ROOM-LEARNING · Process evidence
 
+- Inspect [lesson history](docs/features/COMP-ROOM-LEARNING/design.md#workspace-lesson-history) in Process, CLI or MCP. Follow a Stratum revision from its source observations to later outcomes. Decisions remain visible even when the revision is missing.
+
 - Inspect Process timing by lane, unit and stage. Check why an observation was excluded, follow the rework loop with the keyboard and read the source behind each value. Trend cards stack on narrow screens. The [local check](docs/features/COMP-ROOM-LEARNING/design.md#repeat-the-check) reconciles each lane with its chart.
 
 ### COMP-ROOM-BUILD · Recover a filed launch

@@ -125,6 +125,8 @@ Open **Roadmap → Work** to [monitor a feature, explore parallel stages and ins
 
 In **Fleet → Process**, inspect the flow diagram by keyboard or open its source rows. Under **Time split per lane**, choose **Inspect** to see which observations contributed minutes and why others were excluded. See [delivery evidence](docs/features/COMP-ROOM-LEARNING/design.md) for the read-only reconciliation command.
 
+Choose **Load lesson history** in Fleet → Process to inspect local Stratum guidance and filter later results by run and step. Use `compose lesson-history` or MCP `get_lesson_history` for [the same workspace snapshot](docs/features/COMP-ROOM-LEARNING/design.md#workspace-lesson-history). Requires Stratum with `learn evidence` support.
+
 ## Commands
 
 Every command in the dispatch, one line each (generated from `lib/cli-commands.js`, which a test keeps in step with `bin/compose.js`). `compose --help` prints the same list. Details are in [docs/cli.md](docs/cli.md).

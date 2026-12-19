@@ -55,7 +55,7 @@ The local checkout and remote main matched at `15bec1a8`. After restarting the A
 
 ### Learning evidence
 
-On December 20 the [Process reconciliation](work-views.md#process-time-evidence) checked all 21 readable lanes and exposed the causes of excluded times. The comparison covers observed workload and a cross-check against the chart. Matched time windows, receipt attribution, approval history and measured adoption remain open for 064–066 and PR, LT, LE, LO, LG and LD.
+On December 20 the [Process reconciliation](work-views.md#process-time-evidence) checked all 21 readable lanes and exposed the causes of excluded times. The comparison covers observed workload and a cross-check against the chart. [Lesson history](work-views.md#lesson-history) now shows current receipts, source observations, offer outcomes and group decisions. Matched time windows, receipt attribution, approval history and measured adoption remain open for 064–066 and PR, LT, LE, LO, LG and LD.
 
 ## User journeys
 

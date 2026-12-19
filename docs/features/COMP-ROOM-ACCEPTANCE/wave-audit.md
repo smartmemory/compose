@@ -491,7 +491,7 @@ Owner means the proposed system responsible for the guarantee. Compose owns host
 | RX | retry commit operation | Stratum | new | XL | 059 | Accept only the reviewed attempt and scope, then return the new or already-created successor. | `S:design/compose-ux/SPECIFICATIONS.md:109` |
 | LS | execution status lookup | Compose | new | M | 051, 059, 097, 098, 099, 112 | Read the receipt by request ID before resubmitting, including refused, unknown and pending states. [Filed launches verified locally](work-views.md#recover-a-filed-launch). Lifecycle, retry and batch coverage remains open. | [Lookup](../../../lib/roadmap-launch-receipts.js) |
 | LO | guidance exposure and outcome record | Compose | new | L | 064, 065, 066 | Link the later run, observed adoption, measure and comparable cohort to the actual guidance revision. | `S:design/compose-ux/SPECIFICATIONS.md:137` |
-| LG | guidance history read | Compose | new | M | 064, 065, 066 | Read evidence, prior revisions, comparison population, missing follow-up and review status together. | `S:design/compose-ux/SPECIFICATIONS.md:137` |
+| LG | guidance history read | Compose | new | M | 064, 065, 066 | Read evidence, prior revisions, comparison population, missing follow-up and review status together. [Partial](work-views.md#lesson-history) via Stratum and Compose. Cohorts and actual use remain open. | `S:design/compose-ux/SPECIFICATIONS.md:137` |
 | LD | guidance review operation | Compose | new | L | 064, 065, 066 | Record proposal, decision, rationale, affected population, review date and withdrawal separately. Never auto-apply a correlation. | `S:design/compose-ux/SPECIFICATIONS.md:137` |
 
 ## What the screens cannot establish

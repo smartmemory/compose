@@ -25,3 +25,13 @@ The local [Process service](../../../server/process-routes.js) adds a revision t
 Run `node scripts/check-process-evidence.mjs 4001` against the local API. Save its output privately if comparing a migration. Each line reports one lane, its revision, observation counts, reversals by stage, freshness and warning count. The [check](../../../scripts/check-process-evidence.mjs) reconciles every page with each lane’s rule counts and all six unrounded bucket totals. It continues across other lanes after a failure and returns a failing exit code. Append a lane name to check only that lane. Review stale readings and warnings separately even if totals agree.
 
 For cleanup, locate the observation in the named source. Compare both boundaries with the original job or gate receipt, including timezone and attempt. Preserve the original source and its revision. Keep disputed values out of the totals. Never swap reversed times automatically or supply an estimated landing time. Have the responsible source owner correct confirmed errors through its normal reviewed writer, then recheck that lane after the cache refresh. Preserve both readings. A successful reconciliation demonstrates arithmetic agreement, not accuracy of the original timestamps.
+
+## Workspace lesson history
+
+[Record](feature.json) · [Checks](plan.md) · [Acceptance](../COMP-ROOM-ACCEPTANCE/work-views.md#lesson-history)
+
+The local [Process panel](../../../src/components/cockpit/process/LessonHistory.jsx) requests history only on demand. Its scope is the active workspace, independent of the selected fleet lane or portfolio membership. Use the owning main checkout. A child or linked root that resolves to another checkout fails closed.
+
+The [HTTP route](../../../server/lesson-evidence.js), CLI and MCP use the [same service](../../../lib/lesson-evidence.js). Stratum STRAT-LEARN-EVIDENCE-1 supplies `stratum.lesson-evidence.v1`. The service checks root, schema, unique revisions and offer references and removes private fields. Local guidance and decisions can still contain sensitive material. Do not publish snapshots. The API adds the observation time and workspace ID. Refresh replaces the prior snapshot, including on failure.
+
+An active receipt is current selection evidence. A decision belongs to a lesson group and can survive a missing revision. The outcome describes the run and step after the first matching offer. A matching repeated failure takes precedence over success on a retry. The date is the deciding event, or the offer when the result is unknown. Compose handles ship internally. Adoption, effectiveness and the reason for a change in trend require additional evidence.

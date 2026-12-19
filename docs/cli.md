@@ -64,6 +64,7 @@ The Command Index below is generated from the command table and lists every ship
 | `compose ideabox` | Capture, review, and promote product ideas |
 | `compose judgment` | Judgment records: trace a position's causal ancestry |
 | `compose metrics` | Report dispatch, settlement, and triage metrics |
+| `compose lesson-history` | Read local Stratum guidance, decisions and observed outcomes as JSON |
 | `compose process` | Write the Process view pointer page (publish) |
 | `compose tracker` | Tracker provider status and op-log sync |
 
@@ -497,3 +498,7 @@ the ideabox yet: that provider does not serialize handle allocation, so two writ
 can be given the same idea number and one of them is lost, and an import interrupted by a
 network error cannot be re-run. Compose prints a warning if you configure it. Tracked as
 `COMP-FLUID-SEAM-GUARANTEES`.
+
+## Lesson history
+
+Run `compose lesson-history` in the selected workspace or supply `--workspace=<id>`. The command prints a [local JSON snapshot](features/COMP-ROOM-LEARNING/design.md#workspace-lesson-history). It requires Stratum with the evidence command. A nonzero exit means the selected history could not be verified.

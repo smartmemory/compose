@@ -4808,6 +4808,17 @@ if (cmd === 'build') {
   process.stdout.write(`${pointer.url}\n${pointer.generatedAt}\n${target}\n`)
   process.exit(0)
 
+} else if (cmd === 'lesson-history') {
+  try {
+    const { root } = resolveCwdWithWorkspace(args)
+    if (args.length) throw Error('Usage: compose lesson-history [--workspace=<id>]')
+    const { readLessonEvidence } = await import('../lib/lesson-evidence.js')
+    console.log(JSON.stringify(await readLessonEvidence(root)))
+  } catch (error) {
+    console.error('compose lesson-history: ' + error.message)
+    process.exitCode = 1
+  }
+
 } else if (cmd === 'work-control') {
   try {
     const { workControlCli } = await import('../lib/work-control-cli.js')

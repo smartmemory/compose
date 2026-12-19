@@ -34,3 +34,10 @@ See [design and recovery](design.md) and the [real data check](../COMP-ROOM-ACCE
 - [ ] Compare a passing and failing run at the same step. Trace one to its original evidence and return. Separate open or missing results from known outcomes and avoid a causal claim from a small comparison.
 - [ ] Preview a bounded trial with a review date and success measure. Revisit its observations and record a reason to retain, revise or stop. Preserve prior guidance, decision history and required approvals. No automatic policy changes.
 - [ ] Feed a product observation back to Research with its source intact. Keep operational guidance separate from product ideas and retain the link to the original run.
+
+## Lesson history
+
+- [x] Validate the [Stratum read contract](design.md#workspace-lesson-history) through lib/lesson-evidence.js and server/lesson-evidence.js (new), CLI and MCP (existing). Reject a foreign workspace or an offer without its revision.
+- [x] Inspect guidance, receipt, origins and the three observed results in src/components/cockpit/process/LessonHistory.jsx (new). Keep standalone decisions visible and reset history on failure or scope change.
+- [x] Run test/lesson-evidence.test.js and test/ui/lesson-history.test.jsx (new) against a disposable engine store. Check actual workspace snapshots separately.
+- [ ] Link verifiable use to a later attempt, trial window and comparable population. Preserve unresolved offers and show missing evidence.

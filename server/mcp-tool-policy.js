@@ -64,7 +64,7 @@ const IMPLEMENTER_DENY = [
 
 /** Reviewer (read-only) may call only these. */
 const REVIEWER_ALLOW = [
-  'work_status',
+  'work_status', 'get_lesson_history',
   'get_vision_items', 'get_item_detail', 'get_phase_summary', 'get_blocked_items',
   'get_current_session', 'get_feature_lifecycle', 'get_feature_artifacts', 'get_feature_links',
   'get_pending_gates', 'get_changelog_entries', 'get_journal_entries', 'get_completions',
