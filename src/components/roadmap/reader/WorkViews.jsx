@@ -176,9 +176,9 @@ function Monitor(ctx) {
 }
 function HandoffRows({ data, handoffs: h, row, route, focus, mode }) {
   const project = row?.project ?? route.project;
-  if (!h.workspace || (project && project !== h.project)) return null;
+  if (!h.workspace || (project && project !== h.roadmapProject)) return null;
   const available = h.records.filter(
-    (r) => !row || (r.features.includes(row.code ?? row.id) && h.project === (row.project ?? data.project)),
+    (r) => !row || (r.features.includes(row.code ?? row.id) && h.roadmapProject === (row.project ?? data.project)),
   );
   if (!available.length) return null;
   return (
@@ -205,9 +205,9 @@ function HandoffRows({ data, handoffs: h, row, route, focus, mode }) {
             )}
             {!record.features.length && <small>Unlinked work</small>}
             {record.features.map((code) => {
-              const id = data.portfolio ? h.project + ':' + code : code;
+              const id = data.portfolio ? h.roadmapProject + ':' + code : code;
               return data.features.some(
-                (f) => f.id === id && !f.ambiguous && (f.project ?? data.project) === h.project,
+                (f) => f.id === id && !f.ambiguous && (f.project ?? data.project) === h.roadmapProject,
               ) ? (
                 <button key={id} onClick={() => focus(id)}>
                   {id}
@@ -321,7 +321,7 @@ function Control(ctx) {
     !row.invalidRecord &&
     handoffs.canFile &&
     !handoffs.stale &&
-    handoffs.project === (row.project ?? data.project);
+    handoffs.roadmapProject === (row.project ?? data.project);
   return (
     <>
       <section className="rr-panel rr-pad ra">

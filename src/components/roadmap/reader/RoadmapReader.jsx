@@ -366,14 +366,15 @@ function Records({ rows, route, go, selected, data }) {
 }
 
 function Coverage({ data, index, go }) {
-  const taskCount = data.features[0]?.itemLevel
-    ? data.features.filter((row) => row.itemLevel === 'task').length
-    : data.tasks.length;
+  const taskCount = data.tasks.length;
   const conflicts = data.features.filter((f) => f.review?.length || f.ambiguous);
   const unplaced = data.features.filter((f) => f.placed_by === 'unplaced' || f.parent === 'Unplaced');
   return (
     <aside className="rr-panel rr-pad rr-side">
       <h2>Snapshot coverage</h2>
+      {data.importSummary?.localEvidenceUnavailable && (
+        <p role="status">Local import evidence is unavailable. Historical entries and task details may be incomplete.</p>
+      )}
       {data.importSummary?.sourceChanged && (
         <p role="status">The original roadmap changed after import. Review those edits separately.</p>
       )}

@@ -94,7 +94,7 @@ import {
   EAGER_PRELOAD_MODULES,
 } from './compose-mcp-tools.js';
 import { isToolAllowed, isToolListed, resolveToolSurface, WORK_MANAGEMENT } from './mcp-tool-policy.js';
-import { prepareProject, withProjectContext, getTargetRoot, loadProjectConfig } from './project-root.js';
+import { prepareProject, withProjectContext, getTargetRoot, getStartupRoot, loadProjectConfig } from './project-root.js';
 import { workService } from '../lib/work-service.js';
 import { resolveWorkspace } from '../lib/resolve-workspace.js';
 
@@ -184,7 +184,10 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         case 'approve_gate':             result = await toolApproveGate(args); break;
         case 'get_pending_gates':        result = toolGetPendingGates(args); break;
         case 'work_prepare':             result = workService(getTargetRoot(), 'prepare', args); break;
-        case 'work_submit':              result = workService(getTargetRoot(), 'submit', args); break;
+        case 'work_submit':
+          if (getTargetRoot() !== getStartupRoot()) throw Error('Open the project as the monitored workspace before submitting')
+          result = workService(getTargetRoot(), 'submit', args)
+          break;
         case 'work_status':              result = workService(getTargetRoot(), 'status', args); break;
         case 'add_roadmap_entry':        result = await toolAddRoadmapEntry(args); break;
         case 'set_feature_status':       result = await toolSetFeatureStatus(args); break;

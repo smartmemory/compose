@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Added a Git-ready roadmap catalog, safe refresh for untouched imports, automatic recovery of interrupted enrolled edits and canonical filing and status commands.
+- Preserved lowercase sub-item IDs, list titles, priorities and additional record dependencies. Bound Work filing and handoffs to the explicitly registered roadmap project. Improved form error handling and prevented duplicate submissions.
+
 - Added full screen for seat and spend meters, hourly spend, phone lanes, pipeline steps and handoff timelines. Clarified the Ideabox action that adds work to the backlog and refreshed the CLI index.
 
 - Expand graphs, charts, boards and embedded tools in place. Escape restores the view and keyboard focus. Expanded trend charts include dated readings.

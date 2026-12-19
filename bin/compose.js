@@ -1584,6 +1584,14 @@ if (cmd === 'roadmap') {
     }
     const roadmapPath = presolve(explicit ?? resolveRoadmapPath(cwd))
     const featuresDir = presolve(val('--features') ?? featuresBase(cwd, loadFeaturesDir(cwd)))
+    if (subcmd === 'file' || subcmd === 'set-status') {
+      const { enrolledCommand } = await import('../lib/roadmap-enrolled-cli.js')
+      const result = enrolledCommand(args, roadmapPath, featuresDir)
+      if (result) {
+        await new Promise(done => process.stdout.write(JSON.stringify(result, null, 2) + '\n', done))
+        process.exit(0)
+      }
+    }
     if (!existsSync(roadmapPath)) { console.error(`No roadmap at ${roadmapPath}`); process.exit(1) }
     const lead = args[1] && !args[1].startsWith('--') ? args[1] : null
     if (subcmd === 'read') {

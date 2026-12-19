@@ -12,7 +12,7 @@ export function handoffReading(data, workspace) {
         !Array.isArray(item.history) || item.history.some((event) => !event?.attempt || typeof event.op !== 'string'))) {
     throw new Error('Invalid handoff reading');
   }
-  return { project:data.project, mayRequest:data.mayRequest===true, records:data.records ?? [], canFile:data.canFile === true, editor: data.editor === true, items: data.items, asOf: data.asOf, monitored: data.monitored, checkFailed: data.checkFailed === true, workspace, stale: false };
+  return { project:data.project, roadmapProject:data.roadmapProject ?? data.project, mayRequest:data.mayRequest===true, records:data.records ?? [], canFile:data.canFile === true, editor: data.editor === true, items: data.items, asOf: data.asOf, monitored: data.monitored, checkFailed: data.checkFailed === true, workspace, stale: false };
 }
 
 // A manual refresh replaces any pending read. A late response cannot restore a discarded scope.

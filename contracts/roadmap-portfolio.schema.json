@@ -15,6 +15,7 @@
         "project":{"$ref":"#/definitions/id"}, "workspace":{"$ref":"#/definitions/id"},
         "revision":{"type":"string","pattern":"^[a-f0-9]{64}$"},
         "digest":{"type":"string","pattern":"^[a-f0-9]{64}$"},
+        "catalog":{"type":"string","pattern":"^[a-f0-9]{64}$"},
         "evidence":{"type":"string","pattern":"^[a-f0-9]{64}$"}
       }
     },

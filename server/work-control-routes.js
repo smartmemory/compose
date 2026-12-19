@@ -50,7 +50,7 @@ export function attachWorkControlRoutes(app,{remote=false,root,intervalMs=30000}
       const records=snapshot.records.map(({work,features,state})=>({work,features,state}))
       const monitored=Boolean(intervalMs && startup===(root??getTargetRoot()))
       const editor=startup===(root??getTargetRoot()) && work.canEdit()
-      res.json({asOf:new Date().toISOString(),monitored,editor,workspace:work.workspace,project:work.project,records,
+      res.json({asOf:new Date().toISOString(),monitored,editor,workspace:work.workspace,project:work.project,roadmapProject:work.roadmapProject,records,
         mayRequest:startup===(root??getTargetRoot()) && work.mayRequest(),
         canFile:startup===(root??getTargetRoot()) && work.canFile(),
         checkFailed:monitored && Boolean(lastError),items})

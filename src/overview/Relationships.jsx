@@ -1,6 +1,6 @@
 import ExpandVisual from '../components/ExpandVisual.jsx';
 // A filing records intent. Only a confirmed, authorized edit changes the active graph.
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
 import { ArrowRight, ChevronDown, ChevronRight, GitFork, RotateCcw } from 'lucide-react';
 import { wsFetch } from '../lib/wsFetch.js';
 import './relationships.css';
@@ -12,7 +12,9 @@ async function request(op, body, signal) {
   const res = await wsFetch('/api/work-control/' + op, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), signal, cache: 'no-store',
   });
-  const data = await res.json();
+  const data = await res.json().catch(() => {
+    throw Error('Unexpected server response (HTTP ' + res.status + '). Check work before retrying.');
+  });
   if (!res.ok) throw Error(data.error || 'Could not read work. Refresh and try again.');
   return data;
 }
@@ -132,6 +134,7 @@ function Change({ action, work, options, record, reset, cancel }) {
   const [target, choose] = useState(null);
   const [preview, show] = useState();
   const [grant, authorize] = useState('');
+  const submitting = useRef(false);
   const [busy, wait] = useState(false);
   const [error, fail] = useState('');
   const { op, link, event } = action;
@@ -139,7 +142,8 @@ function Change({ action, work, options, record, reset, cancel }) {
   const before = record.relationships.links.map(l => l.value);
   async function submit(e) {
     e.preventDefault();
-    if (busy) return;
+    if (submitting.current) return;
+    submitting.current = true;
     fail(''); wait(true);
     try {
       if (preview) {
@@ -155,7 +159,7 @@ function Change({ action, work, options, record, reset, cancel }) {
         if (!result.command) throw Error(result.detail.unresolved.join(', '));
         show(result);
       }
-    } catch (err) { fail(err.message); } finally { wait(false); }
+    } catch (err) { fail(err.message); } finally { submitting.current = false; wait(false); }
   }
   return <form onSubmit={submit}>
     <h3>{{ add: 'Add relationship', replace: 'Replace relationship', remove: 'Remove relationship', reverse: 'Reverse change' }[op]}</h3>

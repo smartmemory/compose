@@ -137,20 +137,180 @@ test('Ideabox promotion preserves the idea and creates exactly one unselected ba
   assert.equal(history.events.length, 1);
 });
 
-test('an enrolled local view shows only declared lanes and respects explicit host choices',async t=>{
+test('an enrolled local view shows only declared lanes and respects explicit host choices', async (t) => {
   const { readProjects } = await import('../server/project-model.js');
-  const {root,review,receipt}=source(t);
-  enroll(root,review,receipt.digest);
-  const file=join(root,'.compose/compose.json');
-  const config=JSON.parse(readFileSync(file));
-  config.project={name:'sample',lanes:[{id:'core'}]};
-  writeFileSync(file,JSON.stringify(config));
-  const options={enrolledView:true};
-  const lanes=['core','shared'];
-  assert.equal(readProjects(root,lanes).configured,false);
-  const scoped=readProjects(root,lanes,options);
-  assert.equal(scoped.laneIndex.core.project,'sample');
-  assert.deepEqual(scoped.unassigned,['shared']);
-  writeFileSync(file,JSON.stringify({...config,projects:{roots:[]}}));
-  assert.deepEqual(readProjects(root,lanes,options).projects,[]);
+  const { root, review, receipt } = source(t);
+  enroll(root, review, receipt.digest);
+  const file = join(root, '.compose/compose.json');
+  const config = JSON.parse(readFileSync(file));
+  config.project = { name: 'sample', lanes: [{ id: 'core' }] };
+  writeFileSync(file, JSON.stringify(config));
+  const options = { enrolledView: true };
+  const lanes = ['core', 'shared'];
+  assert.equal(readProjects(root, lanes).configured, false);
+  const scoped = readProjects(root, lanes, options);
+  assert.equal(scoped.laneIndex.core.project, 'sample');
+  assert.deepEqual(scoped.unassigned, ['shared']);
+  writeFileSync(file, JSON.stringify({ ...config, projects: { roots: [] } }));
+  assert.deepEqual(readProjects(root, lanes, options).projects, []);
+});
+
+test('refresh preserves the old version, resolves slug IDs and restores a checkout without private evidence', async (t) => {
+  const { root, review, receipt } = source(t);
+  const { refreshEnrollment } = await import('../lib/roadmap-enrollment.js');
+  const { captureSource } = await import('../lib/roadmap-reader/snapshot.js');
+  const { appendFileSync } = await import('node:fs');
+  enroll(root, review, receipt.digest);
+  appendFileSync(
+    join(root, 'docs/ROADMAP.md'),
+    [
+      '### BOX-1-entry-door — Entry door',
+      '**Status:** PLANNED · **Priority:** HIGH',
+      '### BOX-2-next — Continue',
+      '**Status:** PLANNED · **Depends On:** BOX-1-entry-door',
+      '- **APP-5** `PLANNED` — **HIGH.** Real title',
+      '2. **APP-6** `PLANNED` · P2 · 2.0 (new, issued yesterday) · bug · Correct the order.',
+      '- **APP-7** `COMPLETE` (2026-12-15 — details) — **MEDIUM.** Title — with punctuation.',
+      '- ~~**APP-8**~~ — COMPLETE',
+    ].join('\n'),
+  );
+  for (const [code, text] of [
+    ['EXTRA-1', '{'],
+    ['EXTRA-2', JSON.stringify({ code: 'EXTRA-2', status: 'PLANNED', depends_on: ['FIX-1'] })],
+  ]) {
+    mkdirSync(join(root, 'docs/features', code));
+    writeFileSync(join(root, 'docs/features', code, 'feature.json'), text);
+  }
+  const next = { decisions: { sourceRevision: captureSource(root).data.revision }, work: [] };
+  const preview = refreshEnrollment(root, next, receipt.digest);
+  assert.throws(() => refreshEnrollment(root, next, receipt.digest, 'wrong'), /preview changed/);
+  assert.equal(capture(root).data.features.length, 2);
+  refreshEnrollment(root, next, receipt.digest, preview.digest);
+  const { data } = capture(root);
+  const item = (code) => data.features.find((f) => f.code === code);
+  assert.equal(item('BOX-1-ENTRY-DOOR').legacyId, 'BOX-1-entry-door');
+  assert.deepEqual(item('BOX-2-NEXT').depends_on, ['sample:BOX-1-ENTRY-DOOR']);
+  assert.deepEqual(item('EXTRA-2').depends_on, ['sample:FIX-1']);
+  assert.deepEqual([item('APP-5').title, item('APP-5').priority], ['Real title', 'HIGH']);
+  assert.deepEqual([item('APP-6').title, item('APP-6').priority], ['Correct the order.', 'P2']);
+  assert.equal(item('APP-7').title, 'Title — with punctuation.');
+  assert.ok(data.skipped.some((f) => f.id === 'APP-8'));
+  assert.ok(data.skipped.some((f) => f.id === 'EXTRA-1'));
+  rmSync(join(root, '.compose/roadmaps', preview.digest, 'evidence.json'));
+  const portable = capture(root).data;
+  assert.ok(portable.importSummary.localEvidenceUnavailable);
+  assert.deepEqual(
+    portable.features.map((f) => f.id),
+    data.features.map((f) => f.id),
+  );
+});
+
+test('standing CLI writes only canonical records and reads settle interrupted writes without a client', async (t) => {
+  const { root, review, receipt, config } = source(t);
+  const { spawnSync } = await import('node:child_process');
+  const { renameSync, existsSync } = await import('node:fs');
+  const { refreshEnrollment } = await import('../lib/roadmap-enrollment.js');
+  enroll(root, review, receipt.digest);
+  const records = config.products[0].projects[0].records;
+  const policy = JSON.stringify({ root, workspace: 'sample', actor: 'test', projects: { sample: { records } } });
+  const cli = (...args) => {
+    const result = spawnSync(
+      process.execPath,
+      [
+        'bin/compose.js',
+        'roadmap',
+        ...args,
+        '--roadmap',
+        join(root, 'docs/ROADMAP.md'),
+        '--features',
+        join(root, 'docs/features'),
+      ],
+      { encoding: 'utf8', env: { PATH: process.env.PATH, HOME: process.env.HOME, COMPOSE_ROADMAP_POLICY: policy } },
+    );
+    assert.equal(result.status, 0, result.stderr);
+    return JSON.parse(result.stdout);
+  };
+  const request = [
+    'file',
+    'APP-3',
+    '--title',
+    'New item',
+    '--kind',
+    'bug',
+    '--came-from',
+    'UNIT-1',
+    '--priority',
+    'P1',
+  ];
+  const file = join(root, records, 'APP-3/feature.json');
+  assert.equal(cli(...request, '--dry-run').after.description, 'New item');
+  assert.equal(existsSync(file), false);
+  assert.equal(cli(...request).receipt.sequence, 1);
+  assert.equal(JSON.parse(readFileSync(file)).filing['came-from'], 'UNIT-1');
+  assert.equal(existsSync(join(root, 'docs/features/APP-3')), false);
+  const changes = join(root, '.compose/roadmap-changes'),
+    pending = join(changes, 'pending.json');
+  renameSync(join(changes, '0000000001.json'), pending);
+  assert.equal(capture(root).history.events[0].sequence, 1);
+  assert.equal(existsSync(pending), false);
+  const before = readFileSync(file);
+  assert.equal(cli('set-status', 'APP-3', 'PARKED', '--note', 'Defer').receipt.sequence, 2);
+  renameSync(join(changes, '0000000002.json'), pending);
+  writeFileSync(file, Buffer.concat([before, Buffer.from('\n')]));
+  assert.throws(() => capture(root), /conflict/);
+  assert.ok(existsSync(pending));
+  writeFileSync(file, before);
+  assert.equal(cli('set-status', 'APP-3', 'PARKED', '--note', 'New session').receipt.sequence, 2);
+  assert.equal(JSON.parse(readFileSync(file)).status, 'PARKED');
+  assert.equal(existsSync(pending), false);
+  assert.throws(() => refreshEnrollment(root, review, receipt.digest), /edited/);
+});
+
+test('an explicit mapping preserves work identity and uses the enrolled record for intake', async (t) => {
+  const { root, review, receipt } = source(t);
+  const { userInfo } = await import('node:os');
+  const { workService } = await import('../lib/work-service.js');
+  const { openLocalWork } = await import('../lib/work-control-host.js');
+  enroll(root, review, receipt.digest);
+  const policy = {
+    workspace: 'sample',
+    project: 'desk',
+    roadmapProject: 'sample',
+    controller: 'compose',
+    policyRevision: '1',
+    maxMinutes: 15,
+    catalogs: { desk: {} },
+    accounts: { [userInfo().username]: 'operator' },
+    participants: { operator: { roles: ['file', 'link'], routeRevision: '1' } },
+  };
+  const dir = join(root, '.compose/data/work-control');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(
+    join(root, '.compose/compose.json'),
+    JSON.stringify({ project: { name: 'desk', lanes: [], modules: [] }, paths: { roadmap: 'docs/ROADMAP.md' } }),
+  );
+  const bind = () => writeFileSync(join(dir, 'policy.json'), JSON.stringify(policy));
+  bind();
+  const { command, previewDigest } = workService(root, 'prepare', {
+    mode: 'intake',
+    project: 'desk',
+    work: 'W1',
+    features: [{ code: 'FIX-2' }],
+    description: 'Scope',
+    deliverable: 'Update',
+    criteria: ['Verify'],
+  });
+  assert.equal(command.context.subject.project, 'desk');
+  assert.equal(
+    command.change.features[0].sha256,
+    capture(root).data.features.find((f) => f.code === 'FIX-2').files['feature.json'],
+  );
+  workService(root, 'submit', { command, previewDigest });
+  const handoffs = openLocalWork(root, { system: true });
+  assert.equal(handoffs.roadmapProject, 'sample');
+  assert.deepEqual(handoffs.monitoring().records[0].features, ['FIX-2']);
+  assert.ok(handoffs.editorOptions().features.includes('FIX-2'));
+  policy.roadmapProject = 'Sample';
+  bind();
+  assert.throws(() => openLocalWork(root), /does not match/);
 });
