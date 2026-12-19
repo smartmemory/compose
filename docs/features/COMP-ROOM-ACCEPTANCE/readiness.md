@@ -51,6 +51,8 @@ Chrome exercised the Map component with real Compose records at 1,360 and 390 pi
 
 The full candidate shell also passed a read-only Chrome check against the local SmartMemory API at de3df2c6. Keyboard search opened RLM-1a and its original text. Back and Forward kept one snapshot across all Map requests. A missing block stayed visible at 390 pixels. All Map requests returned 200 and the journal was unchanged. This covers one navigation path only.
 
+The local checkout and remote main matched at `15bec1a8`. After restarting the API and UI, the SmartMemory comparison matched 2,144 features, 616 tasks and 70 references across 25 groups. Chrome repeated the RLM-1a and missing block checks with no journal change. A separate server matched 488 Compose features across 81 groups, 48 exclusions and the plan for COMP-ROADMAP-COMPOSE. The [workspace test](../../../test/roadmap-composition-runtime.test.js) also opened both plans for one shared code in parallel on an isolated server. The inactive workspace kept its own plan. Both requests using the wrong snapshot returned 409.
+
 ## User journeys
 
 ### Overview

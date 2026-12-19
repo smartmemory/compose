@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Verify the GitHub issue code before writing, including legacy issue titles. Keep held edits out of published roadmaps and protect combined tables during CLI regeneration. Check concurrent plan reads for two workspaces sharing a feature code.
+
 - Keep GitHub tracker edits with the workspace that owns the feature. Show held changes during sync, preserve their retry budget and continue syncing independent work. Protect combined roadmap tables from regeneration.
 
 - Refresh Map details when a plan changes. Distinguish missing task evidence from zero tasks, keep missing block links visible on phones, and isolate the development cache for each checkout.

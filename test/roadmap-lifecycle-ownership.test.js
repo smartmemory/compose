@@ -286,3 +286,16 @@ test('conversion refuses to replace a changed record after it has prepared a sta
   );
   assert.equal(text(file), concurrent);
 });
+
+test('CLI regeneration preserves a combined table even with --accept-loss', (t) => {
+  const source = '# Plan\n\n## Child work\n\n| # | Feature | Description | Status |\n|---|---|---|---|\n| 1 | CHILD-1 | External work | PLANNED |\n';
+  const w = workspace(t, source);
+  w.record('APP-1');
+  const cli = fileURLToPath(new URL('../bin/compose.js', import.meta.url));
+  const run = spawnSync(process.execPath, [cli, 'roadmap', 'generate', '--accept-loss'], {
+    cwd: w.root, encoding: 'utf8',
+  });
+  assert.equal(run.status, 0, run.stderr);
+  assert.equal(text(w.roadmapPath), source);
+  assert.match(run.stdout, /combined or enrolled/);
+});

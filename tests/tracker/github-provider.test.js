@@ -9,9 +9,10 @@ import { makeGitHubFixture } from './fixtures/github-server.js';
 async function makeProvider() {
   process.env.CTP_TEST_TOKEN = 'tok';
   const cwd = mkdtempSync(join(tmpdir(), 'ctp-gh-'));
+  const fixture = makeGitHubFixture('o/r');
   const provider = await new GitHubProvider().init(cwd,
-    { repo: 'o/r', auth: { tokenEnv: 'CTP_TEST_TOKEN' }, _transport: makeGitHubFixture('o/r') });
-  return { provider, cwd, cleanup: async () => rmSync(cwd, { recursive: true, force: true }) };
+    { repo: 'o/r', auth: { tokenEnv: 'CTP_TEST_TOKEN' }, _transport: fixture });
+  return { provider, cwd, fixture, cleanup: async () => rmSync(cwd, { recursive: true, force: true }) };
 }
 runProviderConformance('GitHubProvider', makeProvider);
 
@@ -688,6 +689,10 @@ describe('ownership in a combined roadmap', () => {
       const { hash } = await import('../../lib/roadmap-journal.js');
       expect(op.membershipDigest).toBe(hash(parent));
       expect(op.attempts).toBe(0);
+      const before = await p.cache.all();
+      await expect(p.setStatus('LOCAL-1', 'COMPLETE')).rejects.toThrow(/code mismatch/);
+      expect(await p.cache.all()).toEqual(before);
+      expect(await p.log.pending()).toEqual([op]);
       expect(await p.readEvents('CHILD-1')).toEqual([]);
       await p.idmap.put('LOCAL-1', original);
       writeFileSync(join(cwd, '.compose/roadmap.json'), '{');
@@ -696,6 +701,41 @@ describe('ownership in a combined roadmap', () => {
       assign(cwd, parent);
       expect(await p.sync()).toMatchObject({ pending: 0, drained: 1 });
       expect(await p.readEvents('LOCAL-1')).toHaveLength(1);
+    } finally { await cleanup(); }
+  });
+
+  it('accepts a matching legacy title and refuses conflicting or unknown issue identities', async () => {
+    const { provider: p, cwd, fixture, cleanup } = await makeProvider();
+    try {
+      assign(cwd, parent);
+      await p.createFeature('LOCAL-1', item('LOCAL-1'));
+      const issue = fixture._issues.get(1);
+      issue.body = 'Legacy body';
+      await p.appendEvent('LOCAL-1', { type: 'status', to: 'PLANNED' });
+      for (const title of ['[CHILD-1] other issue', 'Unidentified', '[LOCAL-10] different record']) {
+        issue.title = title;
+        await expect(p.appendEvent('LOCAL-1', { type: 'status', to: 'COMPLETE' })).rejects.toThrow(/code mismatch/);
+      }
+      await expect(p.putFeature('LOCAL-1', item('LOCAL-1'))).rejects.toThrow(/code mismatch/);
+      expect(issue.body).toBe('Legacy body');
+      expect(await p.readEvents('LOCAL-1')).toHaveLength(1);
+    } finally { await cleanup(); }
+  });
+
+  it('does not publish the optimistic cache after removing membership', async () => {
+    const { provider: p, cwd, fixture, cleanup } = await makeProvider();
+    try {
+      assign(cwd, parent);
+      const { hash } = await import('../../lib/roadmap-journal.js');
+      const code = 'LOCAL-1';
+      await p.cache.put(code, item(code), { pending: true });
+      await p.log.append({ op: 'createFeature', code, payload: item(code), membershipDigest: hash(parent) });
+      fixture.setFile('ROADMAP.md', 'Reviewed roadmap');
+      const original = fixture._files.get('ROADMAP.md');
+      unlinkSync(join(cwd, '.compose/roadmap.json'));
+      expect(await p.sync()).toMatchObject({ pending: 1, held: [{ code }] });
+      await p.renderRoadmap();
+      expect(fixture._files.get('ROADMAP.md')).toEqual(original);
     } finally { await cleanup(); }
   });
 

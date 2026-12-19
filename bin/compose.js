@@ -1363,6 +1363,11 @@ if (cmd === 'roadmap') {
       console.log('narrative-owned workspace (roadmap.narrative=true) — ROADMAP.md is hand-authored; generate skipped.')
       process.exit(0)
     }
+    const { preserveRoadmap } = await import('../lib/roadmap-reader/legacy-access.js')
+    if (preserveRoadmap(cwd)) {
+      console.log('Preserving combined or enrolled roadmap. Read current records in Compose.')
+      process.exit(0)
+    }
     const path = resolveRoadmapPath(cwd)
     const base = existsSync(path) ? readFileSync(path, 'utf-8') : ''
     const acceptLoss = args.includes('--accept-loss')
