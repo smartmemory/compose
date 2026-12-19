@@ -31,6 +31,11 @@ export function learnFrom(rows, index) {
 
 export const proposedWidth = route => Math.min(32, Math.max(1, parseInt(route.width, 10) || 3));
 
+export function waveWidth(route, reading) {
+  const limit = reading?.waveLimit?.max;
+  return Math.min(proposedWidth(route), Number.isSafeInteger(limit) && limit > 0 ? limit : 3);
+}
+
 export function wavePlan({ data, index, route, observations, handoffs }, reading) {
   const scope = route.selection === 'picked' ? pickedIds(route.picks, data) : route.selection || 'active';
   const plan = parallelPlan(index, '', route.project, data.project, scope);
@@ -40,7 +45,7 @@ export function wavePlan({ data, index, route, observations, handoffs }, reading
   const resources = occupiedKeys(data, links, attempts);
   const offers = new Map((reading?.entries ?? []).map((e) => [e.id, e]));
   const history = learnFrom(attempts, index);
-  const width = proposedWidth(route);
+  const width = waveWidth(route,reading);
   const waves = [],
     placed = new Map(),
     full = new Set();

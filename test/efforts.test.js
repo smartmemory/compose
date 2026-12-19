@@ -589,7 +589,8 @@ test('window samples survive the efforts schema independently from the summary t
       generated_at,
       accounts: [
         { id: 'a', status: 'ok', windows: {
-          '5h': { source_age_s: 1201, used_pct: 70, old: true, status: 'stale' },
+          '5h': { source_age_s: 1201, used_pct: 70, old: true, status: 'stale', source: 'poll',
+            stream: { used_pct: 95, reading_ts: generated_at-4, source: '/private/test_job.log' } },
           '7d': { source_age_s: -2, used_pct: 0, idle: true },
         } },
         { id: 'b', windows: { '5h': 'down', '7d': { resets_at: 1e20, source_age_s: null } } },
@@ -600,8 +601,14 @@ test('window samples survive the efforts schema independently from the summary t
     const [a, b] = doc.seats.bars;
     assert.equal(a.fiveH.observedAt, new Date((generated_at - 1201) * 1000).toISOString());
     assert.equal(a.fiveH.old, true);
+    assert.equal(a.fiveH.source, 'poll');
+    assert.equal(a.fiveH.stream.disagrees, true);
+    assert.equal(a.fiveH.stream.left, 5);
+    assert.equal(a.fiveH.stream.source, 'job-stream');
+    assert.ok(!JSON.stringify(seats).includes('/private/'));
     assert.equal(a.fiveH.issue, 'stale');
-    assert.equal(a.sevenD.observedAt, new Date(generated_at * 1000).toISOString());
+    assert.equal(a.sevenD.observedAt, new Date((generated_at + 2) * 1000).toISOString());
+    assert.equal(a.sevenD.issue, 'clock skew');
     assert.equal(a.sevenD.idle, true);
     assert.equal(b.fiveH.left, null);
     assert.equal(b.sevenD.resetsAt, null);

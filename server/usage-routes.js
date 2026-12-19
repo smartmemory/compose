@@ -43,6 +43,10 @@ const EMAIL_RE = /\s*\(?[^\s()@]+@[^\s()]+\)?/g;
 const pct = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const iso = (sec) => (pct(sec) !== null && Math.abs(sec) <= 8.64e12 ? new Date(sec * 1000).toISOString() : null);
 
+// Some stream sources are absolute paths to private job logs. Only a source
+// category belongs in the public reading.
+const sourceKind = (name, fallback) => ['poll','usage','job-stream','stream','usage-api'].includes(name) ? name : fallback;
+
 /** Pure: usage_watch `status --json` -> one row per account, quota windows only (no per-seat $ exists). */
 export function seatRows(doc) {
   if (!doc || !Array.isArray(doc.accounts)) throw new Error('usage_watch printed no accounts list');
@@ -54,11 +58,21 @@ export function seatRows(doc) {
       if (typeof q.status === 'string') row.status = q.status;
       if ('source_age_s' in q || q.old === true) {
         const time = typeof doc.generated_at === 'number' ? doc.generated_at : Date.parse(doc.generated_at) / 1000;
-        // Collection can outlast a concurrent poll. Never advance the reading past collection time.
+        // Keep clock skew visible even after the local clock catches up.
         const age = pct(q.source_age_s);
-        row.observed_at = age !== null && age >= -30 ? iso(time - Math.max(0, age)) : null;
+        row.observed_at = age === null ? null : iso(time - age);
+        if (age !== null && age < 0) row.clock_skew = true;
         row.old = q.old === true;
       }
+      if (typeof q.source === 'string') row.source = sourceKind(q.source, 'usage');
+      if (q.stream && typeof q.stream === 'object') {
+        row.stream = {
+          used_pct: pct(q.stream.used_pct), resets_at: iso(q.stream.resets_at),
+          observed_at: iso(q.stream.reading_ts),
+          source: sourceKind(q.stream.source, 'job-stream'),
+        };
+      }
+      if (q.wall === true) row.wall = true;
       if (q.idle === true) row.idle = true;
       return row;
     };
@@ -67,6 +81,7 @@ export function seatRows(doc) {
     const si = a.seat_idle && typeof a.seat_idle === 'object' ? a.seat_idle : null;
     return {
       id: a.id,
+      ...(a.reserved === true ? { reserved: true } : {}),
       label: typeof a.label === 'string' ? a.label.replace(EMAIL_RE, '').trim() : a.id,
       vendor: typeof a.vendor === 'string' ? a.vendor : null,
       status: typeof a.status === 'string' ? a.status : null,

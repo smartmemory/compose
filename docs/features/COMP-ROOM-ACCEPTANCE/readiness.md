@@ -233,7 +233,7 @@ Run `node scripts/compose-readiness.mjs` from Compose. It checks the original ID
 - [ ] contract GA POST vision/gates/:id/resolve
 - [ ] contract NS notify/state read and write
 - [ ] contract DE GET decisions and decisions/ledger-line
-- [x] contract US1 GET usage/seats · [evidence](work-views.md#seat-allowance-evidence)
+- [ ] contract US1 GET usage/seats
 - [ ] contract US2 GET usage/credit
 - [ ] contract UH GET usage/hourly
 - [ ] contract UD GET usage/stats

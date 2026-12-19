@@ -1,5 +1,7 @@
 // Workspace-bound planning client for the existing local ops launcher.
 import { realpathSync, existsSync } from 'node:fs';
+import { readFile } from 'node:fs/promises';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { capture } from '../lib/roadmap-reader/snapshot.js';
 import { projectRoadmap } from '../lib/roadmap-reader/relationships.js';
@@ -205,6 +207,17 @@ export function filedPlans(ctx) {
   };
 }
 
+// wave_plan.settings uses a positive integer and falls back to three.
+// Report the origin separately. A cap is not a count of unclaimed places.
+export async function waveLimit({cfg, env}) {
+  try {
+    const file = env.CADENCE_LIST_CONFIG || join(cfg.scriptsDir,'cadence_list.json');
+    const {wave_concurrency: max} = JSON.parse(await readFile(file, 'utf8'));
+    if (Number.isSafeInteger(max) && max > 0) return {max, source:'configured'};
+  } catch { /* The launcher handles an unreadable file as a default. */ }
+  return {max:3,source:'default'};
+}
+
 export function attachRoadmapDispatch(app, ctx) {
   const route = '/api/roadmap/execution';
   let reading;
@@ -219,6 +232,7 @@ export function attachRoadmapDispatch(app, ctx) {
       const { entries, sources, disputes } = await reading;
       res.json({
         workspace: req.workspace.id,
+        waveLimit: await waveLimit(ctx),
         at: new Date().toISOString(),
         entries,
         complete: sources.readable === true,

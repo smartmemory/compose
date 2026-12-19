@@ -4,8 +4,9 @@ import { wsFetch } from '../../../lib/wsFetch.js';
 import { useFleet, refreshFleet } from '../../../lib/fleetPoller.js';
 import { useWorkspaceFleet } from '../../../overview/fleetReading.js';
 import { useEfforts } from '../../first/useEfforts.js';
+import { waveWidth } from './waves.js';
 import { model } from '../../../overview/model.js';
-import { capacityFor, capacityLine, CURRENT_MS } from '../../../overview/initiativeAvailability.js';
+import { capacityFor, capacityLine, slotEvidence } from '../../../overview/initiativeAvailability.js';
 
 export function useExecution(workspace, requested = 1) {
   const [state, set] = useState({});
@@ -36,28 +37,22 @@ export function useExecution(workspace, requested = 1) {
     };
   }, [workspace, attempt]);
   const data = model(workspace, efforts.data ?? {}, fleet.data, fleet);
-  const time = data.times.slots;
-  const hasSlots =
-    !time.error &&
-    !time.stale &&
-    !fleet.stale &&
-    Math.abs(Date.now() - time.at) < CURRENT_MS &&
-    data.active === data.agents?.length &&
-    Number.isInteger(data.max) &&
-    data.max >= data.active;
-  const free = hasSlots ? data.max - data.active : null;
   const slots = fleet.data?.sources?.stratum?.value?.slots;
+  const now = Date.now();
+  const { free } = slotEvidence({ ...data, slots }, now);
   const seats = efforts.error ? null : data.seats;
-  const capacity = capacityFor(requested, { ...data, slots, seats });
   const current = state.workspace === workspace ? state : null;
-  const reading = current && Math.abs(Date.now() - Date.parse(current.at)) < 120000 ? current : null;
+  const age = now - Date.parse(current?.at);
+  const reading = age >= 0 && age < 120000 ? current : null;
+  const width = waveWidth({ width: requested }, reading);
+  const capacity = capacityFor(width, { ...data, slots, seats }, now);
   return {
     reading,
     loading: !current,
     free,
     capacity: capacityLine(capacity),
     seats,
-    busy: hasSlots ? data.agents : [],
+    busy: free !== null ? data.agents : [],
     refresh: () => {
       reload((n) => n + 1);
       efforts.refresh();

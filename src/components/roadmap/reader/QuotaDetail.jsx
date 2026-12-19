@@ -3,10 +3,11 @@ import { seatRows } from '../../../overview/seats.js';
 import { stamp } from './model.js';
 
 function WindowReading({ value, name }) {
-  const { left, issue, observedAt, resetsAt, idle } = value;
+  const { left, issue, observedAt, resetsAt, idle, stream, source } = value;
   return (
     <div className="ex-window">
       <small>{name} left</small>
+      {source && <small>{source}</small>}
       {left == null ? (
         <strong>Unavailable</strong>
       ) : (
@@ -20,6 +21,13 @@ function WindowReading({ value, name }) {
           </small>
           <small>{idle ? 'Idle' : resetsAt ? 'Resets ' + stamp(resetsAt) : 'Reset unknown'}</small>
         </>
+      )}
+      {stream && (
+        <small className={stream.disagrees ? 'rr-warn' : ''}>
+          {stream.source} · {stream.left == null ? 'Unavailable' : stream.left + '% left'} ·{' '}
+          {stream.observedAt ? stamp(stream.observedAt) : 'Sample time unknown'}
+          {stream.resetsAt && ' · Resets ' + stamp(stream.resetsAt)}
+        </small>
       )}
     </div>
   );

@@ -53,7 +53,15 @@ function notCurrent(what, t, now) {
   return t.stale || at > now || now - at > CURRENT_MS ? what + ' is out of date' : null;
 }
 
-const hasQuota = (row) => [row.fiveH, row.sevenD].every(w => !w.issue && w.left > 0); // an unread window is null, so it is not quota
+function allowanceIssue(row) {
+  if (row.status !== 'active') return row.why;
+  for (const [key, name] of [['fiveH', '5h'], ['sevenD', '7d']]) {
+    const w = row[key];
+    const why = w.issue || (w.left == null ? 'unavailable' : !w.observedAt ? 'unknown time' : !w.idle && !w.resetsAt ? 'reset unknown' : null);
+    if (why) return [row.title, name, w.source, why, w.observedAt].filter(Boolean).join(' · ');
+  }
+  return null;
+}
 const spent = (row) => [row.fiveH,row.sevenD].some(w => !w.issue && w.left === 0);
 
 /** Why the slot count cannot be used, or null. */
@@ -71,40 +79,67 @@ const slotShortfall = (size, { active, max }) => {
 
 const hasSeat = (slot) => Boolean(slot?.id) && typeof slot.seat === 'string' && slot.seat.trim() !== '';
 
-/**
- * `data` is the Overview model (model.js). `data.slots`, when a reader names them, is [{id, seat, free}].
- * -> {state: 'free' | 'none' | 'unconfirmed', text, facts}. A seat's quota and the slot count are two readings, so each
- * shortfall is its own line in `facts`. Neither says how many steps can start until free slots are matched to seats:
- * without that match (no list, an empty list, or too few free slots known while one has no seat) the state is 'unconfirmed'.
- */
+// A trustworthy aggregate can report occupancy even when the source does not
+// associate seats with slots. Contradictory details invalidate that aggregate.
+export function slotEvidence(data, now = Date.now()) {
+  const gap = slotGapOf(data, now);
+  if (gap) return { gap, free: null };
+  const slots = Array.isArray(data.slots) ? data.slots : [];
+  const bindings = new Map();
+  for (const slot of slots) {
+    if (!slot?.id) continue;
+    const prior = bindings.get(slot.id);
+    if (prior && (prior.seat !== slot.seat || prior.free !== slot.free))
+      return { gap: 'Conflicting slot assignments', free: null };
+    bindings.set(slot.id, slot);
+  }
+  const free = data.max - data.active;
+  const known = [...bindings.values()];
+  if (known.length > data.max || known.filter(s => s.free === true).length > free ||
+      known.filter(s => s.free === false).length > data.active)
+    return { gap: 'Slot assignments disagree with the fleet count', free: null };
+  return { free, bindings: known };
+}
+
+// Quota and occupancy are necessary but only a current launcher admission
+// can establish that the named seats may take this many jobs together.
 export function capacityFor(size, data, now = Date.now()) {
   const seats = seatRows(data?.seats, now)?.active ?? [];
   const seatGap = notCurrent('Seat reading', data?.times?.seats, now) ?? (seats.length ? null : 'No active seat in the reading');
-  const slotGap = slotGapOf(data, now);
-  const facts = [!seatGap && seats.every(spent) ? 'No seat has quota left' : null, slotGap ? null : slotShortfall(size, data)].filter(Boolean);
+  const slots = Array.isArray(data?.slots) ? data.slots : [];
+  const aggregate = slotGapOf(data, now);
+  const shortfall = aggregate ? null : slotShortfall(size, data);
+  const facts = [!seatGap && seats.every(spent) ? 'No seat has quota left' : null, shortfall].filter(Boolean);
   const answer = (state, text) => ({ state, text, facts: facts.filter((f) => f !== text) });
-  if (seatGap || slotGap) return answer('unconfirmed', seatGap ?? slotGap);
-  const slots = Array.isArray(data.slots) ? data.slots : [];
-  const usable = new Set(seats.filter((s) => s.status === 'active' && hasQuota(s)).map((s) => s.title));
-  const ambiguous = new Set();
-  const names = new Set();
-  const bindings = new Map();
-  for (const seat of seats) {
-    if (names.has(seat.title)) usable.delete(seat.title);
-    names.add(seat.title);
-  }
-  for (const slot of slots) {
-    if (!hasSeat(slot)) continue;
-    const prior = bindings.get(slot.id);
-    if (prior && (prior.seat !== slot.seat || prior.free !== slot.free)) ambiguous.add(slot.id);
-    bindings.set(slot.id, slot);
-  }
-  if (ambiguous.size) return answer('unconfirmed','Conflicting slot assignments');
-  const free = new Set(slots.filter((s) => hasSeat(s) && s.free === true && usable.has(s.seat)).map((s) => s.id));
-  if (!facts.length && new Set(slots.filter(s => s?.free === true).map(s => s.id)).size > data.max - data.active) return answer('unconfirmed','Free slot readings disagree');
-  if (!facts.length && free.size >= size) return answer('free', free.size + ' free slots on seats with quota');
+  if (seatGap || aggregate) return answer('unconfirmed', seatGap ?? aggregate);
   if (!slots.length || !slots.every(hasSeat)) return answer('unconfirmed', 'The reading does not say which seat each free slot is on');
-  return answer('none', facts[0] ?? 'Only ' + free.size + ' free slots on seats with quota');
+  const {gap, bindings} = slotEvidence(data, now);
+  if (gap) return answer('unconfirmed',gap);
+  if (facts.length) return answer('none',facts[0]);
+  const accounts = new Map();
+  for (const seat of seats) {
+    if (accounts.has(seat.title)) return answer('unconfirmed','Duplicate seat identity');
+    accounts.set(seat.title, seat);
+  }
+  const free = new Set();
+  for (const slot of bindings) {
+    if (typeof slot.free !== 'boolean') return answer('unconfirmed', 'Slot occupancy unavailable');
+    if (!slot.free) continue;
+    const seat = accounts.get(slot.seat);
+    if (!seat) return answer('unconfirmed', 'No reading for seat ' + slot.seat);
+    if (spent(seat)) continue;
+    const issue = allowanceIssue(seat);
+    if (issue) return answer('unconfirmed',issue);
+    if (free.has(slot.seat)) return answer('unconfirmed','Several slots share a seat');
+    free.add(slot.seat);
+  }
+  if (free.size < size) return answer('none', 'Only ' + free.size + ' free slots on seats with quota');
+  const admission = data.admission;
+  const allowed = Array.isArray(admission?.seats) ? admission.seats.filter(id=>free.has(id)) : [];
+  if (notCurrent('Admission',admission,now) || !Number.isSafeInteger(admission.maxStarts) ||
+      admission.maxStarts < size || new Set(allowed).size < size)
+    return answer('unconfirmed', 'Launcher has not confirmed the day budget, reservations and seat limits');
+  return answer('free', Math.min(admission.maxStarts, new Set(allowed).size) + ' free slots on seats with quota');
 }
 
 /** The capacity answer in one line: unconfirmed is said first, then each known shortfall by itself. */

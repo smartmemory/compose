@@ -60,7 +60,7 @@ export function Execution(ctx) {
           </label>
           <label>
             Parallel limit{' '}
-            <select value={width} onChange={(e) => update({ width: e.target.value })}>
+            <select value={proposedWidth(route)} onChange={(e) => update({ width: e.target.value })}>
               {Array.from({ length: 32 }, (_, i) => (
                 <option key={i} value={i + 1}>
                   {i + 1}
@@ -91,6 +91,7 @@ export function Execution(ctx) {
           </div>
         </div>
         <small>
+          Planned width {width} · {live.reading?.waveLimit ? 'Wave cap ' + live.reading.waveLimit.max + ' (' + live.reading.waveLimit.source + ')' : 'Wave cap unavailable, using a planning limit of 3'}.{' '}
           {live.capacity} {live.free != null && width > live.free && 'The proposed limit exceeds current free slots.'}
         </small>
         <QuotaDetail bars={live.seats} />

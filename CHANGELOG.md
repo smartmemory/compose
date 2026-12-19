@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Respect the configured wave cap and show conflicting quota sources without exposing private log paths. A fresh launcher decision and distinct eligible seats are required for a confirmed parallel start (COMP-ROOM-ACCEPTANCE).
+
 - Show separate seat allowances and observation times in Roadmap and Capacity. Planning checks the selected wave width and excludes expired or contradictory readings from confirmed capacity (COMP-ROOM-ACCEPTANCE).
 
 - Added read-only combined roadmaps in Portfolio (COMP-ROADMAP-META, COMP-ROADMAP-COMPOSE). Registered workspaces retain their own records. Shared children count once and missing sources stay visible. The CLI and feature mirror report unreadable records. Earlier completion receipts remain visible even without a roadmap status. A moved feature appears once in generated roadmaps even when an older phase still names it.

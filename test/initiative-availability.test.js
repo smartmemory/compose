@@ -22,10 +22,11 @@ function reading(steps, pairs, over = {}) {
 }
 const two = (a = {}, b = {}, over = {}) => reading([step('A-1', a), step('B-1', b)], [pair('A-1', 'B-1')], over);
 
-const seat = (id, left = 50, status = 'active') => ({ id, name: id, status, fiveH: { left }, sevenD: { left } });
+const seat = (id, left = 50, status = 'active') => ({ id, name: id, status, fiveH: { left, observedAt:at(1), resetsAt:at(-10) }, sevenD: { left, observedAt:at(1), resetsAt:at(-60) } });
 const room = (over = {}) => ({
   seats: [seat('s1'), seat('s2')], times: { seats: { at: at(1) }, slots: { at: at(1) } }, active: 1, max: 4, agents: [{ session: 'x' }],
-  slots: [{ id: 'k1', seat: 's1', free: true }, { id: 'k2', seat: 's2', free: true }], ...over,
+  admission: {at:at(1),maxStarts:2,seats:['s1','s2']},
+  slots: [{ id: 'k1', seat: 's1', free: !(over.active >= 4) }, { id: 'k2', seat: 's2', free: !(over.active >= 3) }], ...over,
 });
 const ask = (r, data = room(), over = {}) => availability(r, data, { now: NOW, ...over });
 
@@ -45,8 +46,8 @@ test('every capacity gap keeps the group unconfirmed and says which gap it is', 
     ['two free slots, one on a spent seat', { seats: [seat('s1'), seat('s2', 0)] }, 'none', /Only 1 free slots on seats with quota/],
     ['one slot listed twice is one slot', { slots: [{ id: 'k1', seat: 's1', free: true }, { id: 'k1', seat: 's1', free: true }] }, 'none', /Only 1 free/],
     ['no seat has quota', { seats: [seat('s1', 0)] }, 'none', /No seat has quota left/],
-    ['quota not read', { seats: [{ id: 's1', name: 's1', status: 'active' }] }, 'none', /Only 0 free/],
-    ['a seat with an uncertain status', { seats: [seat('s1', 50, 'uncertain'), seat('s2')] }, 'none', /Only 1 free/],
+    ['quota not read', { seats: [{ id: 's1', name: 's1', status: 'active' }] }, 'unconfirmed', /s1 · 5h · unavailable/],
+    ['a seat with an uncertain status', { seats: [seat('s1', 50, 'uncertain'), seat('s2')] }, 'unconfirmed', /status uncertain/],
     ['no seat reader', { seats: null }, 'unconfirmed', /No active seat/],
     ['seats read too long ago', { times: { seats: { at: at(60) }, slots: { at: at(1) } } }, 'unconfirmed', /Seat reading is out of date/],
     ['slots marked stale', { fleetStale: true }, 'unconfirmed', /Slot reading is out of date/],
@@ -191,8 +192,10 @@ test('a recent summary cannot revive a stale or expired quota reading, even for 
   const { seatOf } = await import('../lib/efforts-sources.js');
   const current = { used_pct: 20, status: 'ok', source_age_s: 12, resets_at: NOW / 1000 + 3600 };
   for (const [over,expected] of [
-    [{},'free'], [{used_pct:-1},'none'], [{used_pct:101},'none'], [{source_age_s:1e19},'none'], [{old:true},'none'], [{status:'expired'},'none'], [{source_age_s:null},'none'],
-    [{source_age_s:601},'none'], [{source_age_s:-120},'none'], [{resets_at:NOW/1000},'none']
+    [{},'free'], [{source_age_s:-1},'unconfirmed'], [{source_age_s:-30},'unconfirmed'],
+    [{resets_at:null},'unconfirmed'], [{resets_at:'bad'},'unconfirmed'],
+    [{stream:{used_pct:95,resets_at:current.resets_at,reading_ts:NOW/1000,source:'job-stream'}},'unconfirmed'], [{used_pct:-1},'unconfirmed'], [{used_pct:101},'unconfirmed'], [{source_age_s:1e19},'unconfirmed'], [{old:true},'unconfirmed'], [{status:'expired'},'unconfirmed'], [{source_age_s:null},'unconfirmed'],
+    [{source_age_s:601},'unconfirmed'], [{source_age_s:-120},'unconfirmed'], [{resets_at:NOW/1000},'unconfirmed']
   ]) {
     const [account] = seatRows({generated_at:NOW/1000,accounts:[{
       id:'s1',status:'ok',windows:{'5h':{...current,...over},'7d':current}
@@ -212,4 +215,29 @@ test('future snapshots, conflicting slot assignments and duplicate seat ids cann
     {max:3,slots:[...base.slots,{id:'extra',seat:'s3',free:true}]},
     {max:0}, {active:-1},
   ])assert.notEqual(capacityFor(2,room(over),NOW).state,'free')
+});
+
+test('fresh occupancy is insufficient without actual admission and distinct eligible accounts', async () => {
+  const {slotEvidence}=await import('../src/overview/initiativeAvailability.js');
+  const {seatOf}=await import('../lib/efforts-sources.js');
+  const base=room();
+  const contradiction=room({active:0,max:2,agents:[],slots:[...base.slots,{id:'k3',free:false,seat:'s3'}]});
+  assert.equal(slotEvidence(contradiction,NOW).free,null);
+  assert.equal(capacityFor(2,contradiction,NOW).state,'unconfirmed');
+  const future=room({times:{...base.times, slots:{at:at(-1)}}});
+  assert.equal(slotEvidence(future,NOW).free,null);
+  const reserved=seatOf({id:'s1',status:'ok',reserved:true});
+  for (const over of [
+    {seats:[reserved,seat('s2')]},
+    {seats:[{...seat('s1'),fiveH:{left:50}},seat('s2')]},
+    {seats:[seat('s1',2),seat('s2',2)],admission:null},
+    {admission:null},
+    {admission:{...base.admission,maxStarts:1}},
+    {admission:{...base.admission,at:at(60)}},
+    {slots:base.slots.map(slot=>({...slot,seat:'s1'}))},
+  ]) {
+    const answer=ask(two(),room(over));
+    assert.equal(answer.confirmed,false);
+    assert.equal(answer.capacity.state,'unconfirmed');
+  }
 });

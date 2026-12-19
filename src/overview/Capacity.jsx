@@ -29,8 +29,9 @@ function Window({ w, tag, seat }) {
     );
   }
   const low = w.left <= 10;
-  const hint = [w.issue, w.observedAt && 'Read ' + stamp(w.observedAt),
-    w.idle ? 'Idle' : w.resetsAt && 'Resets ' + stamp(w.resetsAt)].filter(Boolean).join(' · ');
+  const comparison = w.stream && [w.stream.source, w.stream.left == null ? 'unavailable' : w.stream.left+'% left', w.stream.observedAt && stamp(w.stream.observedAt), w.stream.resetsAt && 'Resets '+stamp(w.stream.resetsAt)].filter(Boolean).join(' · ');
+  const hint = [w.source, w.issue, w.observedAt && 'Read ' + stamp(w.observedAt),
+    w.idle ? 'Idle' : w.resetsAt && 'Resets ' + stamp(w.resetsAt), comparison].filter(Boolean).join(' · ');
   return (
     <span className="win" data-testid={'seat-' + tag} aria-label={seat + ' ' + tag + ' remaining ' + w.left + '%' + (hint ? ', ' + hint : '')}
       title={hint || undefined}>
@@ -38,6 +39,7 @@ function Window({ w, tag, seat }) {
         <i className={low ? 'held' : 'moving'} style={{ width: w.left + '%' }} />
       </span>
       <b className={low ? 'held' : ''}>{w.left}%</b>
+      {!w.observedAt && <small className="caution" style={{gridColumn:'1 / -1'}}>Sample time unknown</small>}
       {hint && <small className={w.issue ? 'caution' : 'muted'} style={{gridColumn:'1 / -1'}}>{w.issue && 'Last known · '}{hint}</small>}
     </span>
   );

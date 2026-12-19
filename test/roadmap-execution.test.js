@@ -223,3 +223,22 @@ test('a disputed queue-only link explains the feature hold without authorizing a
   );
   assert.deepEqual(waves[0].items[0].reasons, ['Duplicate queue identity']);
 });
+
+test('a proposed wave respects the current concurrency setting and records fallback separately', async (t) => {
+  const {waveLimit} = await import('../server/roadmap-dispatch.js');
+  const {waveWidth} = await import('../src/components/roadmap/reader/waves.js');
+  const root = mkdtempSync(join(tmpdir(),'test_compose_wave_limit_'));
+  t.after(()=>rmSync(root,{recursive:true,force:true}));
+  const config = join(root,'limits.json');
+  const limit = () => waveLimit({cfg:{scriptsDir:root},env:{CADENCE_LIST_CONFIG:config}});
+  assert.deepEqual(await limit(),{max:3,source:'default'});
+  writeFileSync(config,JSON.stringify({wave_concurrency:12}));
+  const reading={waveLimit:await limit()};
+  assert.equal(waveWidth({width:'32'},reading),12);
+  assert.equal(waveWidth({width:'2'},reading),2);
+  assert.equal(waveWidth({width:'32'},null),3);
+  const features=Array.from({length:20},(_,i)=>row('C'+i));
+  assert.deepEqual(plan(features,32).waves.map(w=>w.items.length),[3,3,3,3,3,3,2]);
+  writeFileSync(config,JSON.stringify({wave_concurrency:-2}));
+  assert.deepEqual(await limit(),{max:3,source:'default'});
+});

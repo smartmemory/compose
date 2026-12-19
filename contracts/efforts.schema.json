@@ -21,6 +21,18 @@
     "links"
   ],
   "$defs": {
+    "usageComparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["left", "observedAt", "resetsAt", "source", "disagrees"],
+      "properties": {
+        "left": { "type": ["integer", "null"], "minimum": 0, "maximum": 100 },
+        "observedAt": { "type": ["string", "null"] },
+        "resetsAt": { "type": ["string", "null"] },
+        "source": { "type": "string" },
+        "disagrees": { "type": "boolean" }
+      }
+    },
     "cite": {
       "type": "string",
       "pattern": "^(ledger:\\d{4}-\\d{2}-\\d{2}:[A-Za-z0-9]+|verdict:[A-Za-z0-9][A-Za-z0-9._-]*/[A-Za-z0-9._-]+\\.md:\\d+|wave:[A-Za-z0-9][A-Za-z0-9._-]*#[A-Za-z0-9_-]+|ask:[^\\s]+|seat:[^\\s]+|map:[A-Za-z0-9]+|feature:[A-Z][A-Z0-9.-]*[A-Z0-9](#depends_on:[A-Z][A-Z0-9.-]*[A-Z0-9]@(roadmap|feature\\.json|links))?|stamp:[A-Za-z0-9][A-Za-z0-9._-]*)$",
@@ -619,6 +631,8 @@
                   "old": { "type": "boolean" },
                   "idle": { "type": "boolean" },
                   "issue": { "type": "string" },
+                  "source": { "type": "string" },
+                  "stream": { "$ref": "#/$defs/usageComparison" },
                   "resetsAt": {
                     "type": [
                       "string",
@@ -646,6 +660,8 @@
                   "old": { "type": "boolean" },
                   "idle": { "type": "boolean" },
                   "issue": { "type": "string" },
+                  "source": { "type": "string" },
+                  "stream": { "$ref": "#/$defs/usageComparison" },
                   "resetsAt": {
                     "type": [
                       "string",

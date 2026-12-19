@@ -18,10 +18,15 @@ function windowOf(w, now) {
   const reset = Date.parse(w.resetsAt);
   if (Number.isFinite(observed)) window.observedAt = w.observedAt;
   if (w.idle) window.idle = true;
-  if (w.issue) window.issue = w.issue;
-  else if (w.old || (Number.isFinite(observed) && now - observed > QUOTA_AGE_MS)) window.issue='stale';
-  else if (Object.hasOwn(w,'observedAt') && (!Number.isFinite(observed) || observed > now)) window.issue='unknown time';
-  else if (Number.isFinite(reset) && reset <= now) window.issue='expired';
+  if (w.source) window.source = w.source;
+  if (w.stream) window.stream = w.stream;
+  if (w.stream?.disagrees) window.issue = 'conflicting readings';
+  else if (w.issue) window.issue = w.issue;
+  else if (w.old || (Number.isFinite(observed) && now - observed > QUOTA_AGE_MS)) window.issue = 'stale';
+  else if (Object.hasOwn(w, 'observedAt') && (!Number.isFinite(observed) || observed > now))
+    window.issue = 'unknown time';
+  else if (Number.isFinite(reset) && reset <= now) window.issue = 'expired';
+  else if (!w.idle && !Number.isFinite(reset) && Number.isFinite(observed)) window.issue = 'reset unknown';
   return window;
 }
 
@@ -39,7 +44,7 @@ export function seatRows(bars, now = Date.now()) {
       fiveH: windowOf(b.fiveH, now),
       sevenD: windowOf(b.sevenD, now),
       status,
-      why: status === 'uncertain' ? why ?? 'status uncertain' : null,
+      why: status === 'uncertain' ? (why ?? 'status uncertain') : null,
     };
   });
   return { active: rows.filter((r) => r.status !== 'retired'), retired: rows.filter((r) => r.status === 'retired') };

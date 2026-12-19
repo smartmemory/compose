@@ -34,3 +34,33 @@ it('shows the age of each actual window and keeps an old reading distinct from m
   expect(screen.getAllByText('Unavailable')).toHaveLength(2);
   expect(screen.getByText('Retired · skip')).toBeTruthy();
 });
+
+it('keeps both readings and shows why the numbers cannot confirm capacity', () => {
+  const generated_at = Date.now() / 1000;
+  const bars = seatRows({
+    generated_at,
+    accounts: [
+      {
+        id: 'alpha',
+        status: 'ok',
+        windows: {
+          '5h': {
+            source: 'poll',
+            source_age_s: 10,
+            used_pct: 20,
+            resets_at: generated_at + 100,
+            stream: { used_pct: 95, source: 'job-stream', reading_ts: generated_at - 3, resets_at: generated_at + 100 },
+          },
+          '7d': { source_age_s: -2, used_pct: 10, resets_at: generated_at + 250 },
+        },
+      },
+    ],
+  }).map(seatOf);
+  render(<QuotaDetail bars={bars} />);
+  fireEvent.click(screen.getByText('Seat allowances · 1 listed'));
+  expect(screen.getByText('poll')).toBeTruthy();
+  expect(screen.getByRole('meter', { name: '5h remaining' }).value).toBe(80);
+  expect(screen.getByText(/job-stream · 5% left/)).toBeTruthy();
+  expect(screen.getByText(/Last known · conflicting readings/)).toBeTruthy();
+  expect(screen.getByText(/Last known · clock skew/)).toBeTruthy();
+});
