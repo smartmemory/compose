@@ -95,7 +95,7 @@ describe('COMP-OVERVIEW-1 workspace isolation', () => {
     expect(await screen.findByText('alpha')).toBeTruthy();
 
     // In A: an area, a scope, the work filter, a drawer on a step, and that step in the draft.
-    fireEvent.click(await screen.findByTestId('overview-area-AA'));
+    fireEvent.change(await screen.findByLabelText('Work area'), { target: { value: 'AA' } });
     fireEvent.change(await screen.findByTestId('plan-scope-picker'), { target: { value: 'wave:AA' } });
     fireEvent.click(screen.getByTestId('overview-nav-work'));
     fireEvent.change(await screen.findByLabelText('Effort status'), { target: { value: 'held' } });
@@ -118,7 +118,7 @@ describe('COMP-OVERVIEW-1 workspace isolation', () => {
     await new Promise((r) => setTimeout(r, 120));
     expect(screen.queryAllByText(/Alpha effort|Alpha step|Area A/)).toEqual([]);
     expect(screen.queryByTestId('overview-drawer')).toBeNull();
-    expect(screen.getByTestId('overview-area-all').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByLabelText('Work area').value).toBe('');
     expect(screen.getByTestId('plan-scope-prompt')).toBeTruthy();
     expect(published.at(-1)).toBe('b:Beta effort');
     expect(published.filter((p) => p?.startsWith('b:') && p.includes('Alpha'))).toEqual([]);
@@ -131,7 +131,7 @@ describe('COMP-OVERVIEW-1 workspace isolation', () => {
     expect((await screen.findAllByText('Alpha effort')).length).toBeGreaterThan(0);
     expect(screen.queryAllByText(/Beta effort|Beta step|Area B/)).toEqual([]);
     expect(screen.queryByTestId('overview-drawer')).toBeNull();
-    expect(screen.getByTestId('overview-area-all').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByLabelText('Work area').value).toBe('');
     expect(screen.getByTestId('plan-scope-picker').value).toBe('');
     expect(screen.getByTestId('plan-scope-prompt')).toBeTruthy();
     await waitFor(() => expect(published.at(-1)).toBe('a:Alpha effort'));

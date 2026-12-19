@@ -4,19 +4,23 @@ import { useWorkspace } from '../../../contexts/WorkspaceContext.jsx';
 import RoadmapMapView from '../RoadmapMapView.jsx';
 import RoadmapReader from './RoadmapReader.jsx';
 
-function classicAddress() {
+// On a tab click the shell updates the URL after its children render. Only
+// restore a tool overlay belonging to this entry (including on Back/Forward).
+function toolsAt(entry) {
   const p = new URLSearchParams(location.search);
-  return p.has('node') || p.has('open') || p.get('rmTools') === 'map';
+  const tool = p.has('view') && p.get('view') !== entry ? null : p.get('rmTools');
+  return { classic: p.has('node') || p.has('open') || tool === 'map', legacy: tool === 'graph' };
 }
 
 export default function RoadmapRoom({ entry = 'roadmap-map', graphTools }) {
   const { workspace, error } = useWorkspace();
-  const [legacy, setLegacy] = useState(() => new URLSearchParams(location.search).get('rmTools') === 'graph');
-  const [classic, setClassic] = useState(classicAddress);
+  const [legacy, setLegacy] = useState(() => toolsAt(entry).legacy);
+  const [classic, setClassic] = useState(() => toolsAt(entry).classic);
   useEffect(() => {
     const restore = () => {
-      setClassic(classicAddress());
-      setLegacy(new URLSearchParams(location.search).get('rmTools') === 'graph');
+      const next = toolsAt(entry);
+      setClassic(next.classic);
+      setLegacy(next.legacy);
     };
     restore();
     addEventListener('popstate', restore);

@@ -2,7 +2,7 @@
  * RoomFrame.jsx — COMP-OVERVIEW-2: the one frame around every Compose room. The Overview draws the same rail and header
  * itself; a room gets them from here, so there is one navigation, one header and one view selector everywhere.
  *
- *   rail   the Overview's own Navigation (six pages, Day, All rooms), a drawer behind one Navigation button when narrow
+ *   rail   the Overview's own Navigation (Workspace, Project, Tools), a drawer behind one Navigation button when narrow
  *   bar    the Overview's own Header: workspace, the one search, status, alerts, More controls
  *   place  the room's name, its view selector, what is focused or selected, and the named side-panel controls
  *   body   the side panel and the room itself
@@ -25,7 +25,8 @@ import { PHASES, PHASE_LABELS } from '../components/vision/constants.js';
 import {
   GEAR_VIEW, PACKAGE_GATED_VIEWS, PROJECT_ROOMS, ROOMS, SUB_LABELS, locateView, overviewPageFromSearch, roomViews,
 } from '../../lib/view-keys.js';
-import { Header, Navigation } from './Overview.jsx';
+import { Header } from './Overview.jsx';
+import { Navigation } from './Navigation.jsx';
 import './overview.css';
 import './details.css';
 import './room-frame.css';
@@ -45,7 +46,8 @@ export function placeOf(activeView, availability) {
 
 function currentOf(activeView) {
   if (activeView === 'first') return overviewPageFromSearch(window.location.search);
-  return activeView === 'day' ? 'day' : 'rooms';
+  const view = locateView(activeView);
+  return 'room-' + (view?.room ?? view?.top);
 }
 
 // ---- 2. The frame -------------------------------------------------------------------------------------------------------
@@ -70,7 +72,7 @@ export function RoomFrame({
   useEffect(() => setNav(false), [activeView]);
   useRoomPlace(body, activeView, workspace);
   const navigation = {
-    current: currentOf(activeView), go: onPage, filter: () => onPage?.('work'), onNavigate, onOpenRooms,
+    current: currentOf(activeView), shell, availability, go: onPage, filter: () => onPage?.('work'), onNavigate, onOpenRooms,
   };
   return (
     <div className={framed ? 'room-frame' : 'room-frame room-frame-bare'} data-testid="room-frame" data-view={activeView}>

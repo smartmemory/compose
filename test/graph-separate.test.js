@@ -46,6 +46,10 @@ const CASES = [
   ['a row of cards 40 px apart', ROW, 16, null, 0],
   ['sixty cards on one spot', PILE, 16, null, 0],
   ['a group box over loose cards', [{ id: 'g', x: 0, y: 0, w: 600, h: 400 }, card('a', 50, 20), card('b', -100, -80), card('c', 700, 0)], 24, null, 0],
+  ['wide saved compound surrounded by 520 loose cards, bounded search',
+    [{ id: 'wide', x: 0, y: 0, w: 13000, h: 1200 },
+      ...Array.from({ length: 520 }, (_, i) => card('loose' + i, (i % 50 - 25) * 190, Math.floor(i / 50) * 90 - 480))],
+    24, null, 0, 2400, { maxTries: 1, relax: 0 }],
   ['the merged SmartMemory graph (440 boxes, 52 groups)', real, 24, null, 5, 14.1 * 150],
   ['a box boxed in by a ring, search cut short: lands next to the ring, not at the far right', BOXED_IN, 16, 1, 1, 250, { maxTries: 1, relax: 0 }],
 ];

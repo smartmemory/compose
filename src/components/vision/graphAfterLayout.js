@@ -6,8 +6,8 @@
  * randomized layout replaces the owner's.
  */
 export function settleAfterLayout(cy, { savedLoaded, applySavedAndCapture, separateLayout, applyReadableViewport }) {
-  if (savedLoaded) applySavedAndCapture(cy);
-  separateLayout(cy);
+  const moved = savedLoaded && applySavedAndCapture(cy);
+  separateLayout(cy, moved);
   cy.fit(undefined, 30);
   applyReadableViewport(cy);
 }

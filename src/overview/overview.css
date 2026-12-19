@@ -292,9 +292,11 @@ body:has(.ov dialog[open]) {
   color: var(--blue);
 }
 .ov nav:not(.ov-plain *) {
-  margin: 18px 0 14px;
+  margin: 0;
+  padding: 12px 0 9px;
+  flex: none;
   display: grid;
-  gap: 3px;
+  gap: 2px;
   grid-template-columns: minmax(0, 1fr);
 }
 .ov nav button:not(.ov-plain *),
@@ -324,32 +326,42 @@ body:has(.ov dialog[open]) {
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.ov .areas:not(.ov-plain *) {
+.ov nav + nav:not(.ov-plain *) {
   border-top: 1px solid var(--rule);
-  padding-top: 20px;
 }
-.ov .areas h3:not(.ov-plain *) {
-  padding: 0 10px 7px;
+.ov nav h3:not(.ov-plain *) {
+  margin: 0;
+  padding: 0 11px 4px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
   color: var(--muted);
-  font-size: 12px;
 }
-.ov .areas button:not(.ov-plain *) {
-  min-height: 32px;
+.ov aside nav button:not(.ov-plain *) {
+  min-height: 34px;
+}
+.ov dialog nav button:not(.ov-plain *) {
+  min-height: 44px;
+}
+.ov .area-filter:not(.ov-plain *) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
   font-size: 13px;
-  gap: 9px;
-  font-weight: 430;
+  white-space: nowrap;
+  max-width: 100%;
 }
-.ov .areas svg:not(.ov-plain *) {
-  width: 14px;
+.ov .area-filter select:not(.ov-plain *) {
+  max-width: 18rem;
+  color: var(--text);
 }
-/* COMP-OVERVIEW-1 fix r1: the chosen area reads like the current page; citations stay small and wrap. */
-.ov nav button[aria-pressed='true']:not(.ov-plain *) {
-  background: var(--soft, var(--rule));
-  font-weight: 560;
-}
-.ov .areas p:not(.ov-plain *) {
-  padding: 0 10px;
-  font-size: 12px;
+.ov .plan-filters:not(.ov-plain *) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
 }
 .ov .evidence:not(.ov-plain *) {
   display: flex;
@@ -467,9 +479,6 @@ body:has(.ov dialog[open]) {
 }
 .ov .sectionHead h2:not(.ov-plain *) {
   margin-right: auto;
-}
-.ov .sectionHead .ghost:not(.ov-plain *) {
-  margin-right: -7px;
 }
 .ov .number:not(.ov-plain *) {
   font-size: 13px;

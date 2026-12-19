@@ -1477,6 +1477,8 @@ function AppInner() {
   const overviewSeen = useRef(false);
   overviewSeen.current ||= showFirst;
   const overviewShell = {
+    availability,
+    lastByRoom: lastByRoom.current,
     onSearch: () => setPaletteOpen((v) => !v),
     project: <ProjectSwitchPopover brand={false} projectName={switching?.name ?? projectName} projectRoot={projectRoot} onSwitch={handleProjectSwitch} />,
     // fix r2 (Astra Q4): agent and fleet detail behind one labelled Status control; the alert chip is drawn on every
@@ -1565,7 +1567,7 @@ function AppInner() {
     <VisionChangesContext.Provider value={recentChanges}>
       <div
         className="h-screen w-screen flex flex-col bg-background overflow-hidden"
-        style={{ fontSize: `${fontSize}px` }}
+        style={{ fontSize: `${fontSize}px`, '--compose-font-size': `${fontSize}px` }}
       >
         {/* ================================================================ */}
         {/* HEADER                                                            */}

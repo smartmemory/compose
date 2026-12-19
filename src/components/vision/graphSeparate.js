@@ -14,6 +14,8 @@
  * oscillate. Placement alone took over 1 s there, with 17 to 51 boxes sent past the search.)
  */
 
+const LARGE_LAYOUT = 500;
+
 /**
  * @param {{id: string, x: number, y: number, w: number, h: number}[]} boxes centre x, y and full width, height
  * @param {{gap?: number, maxTries?: number}} [opts] `maxTries`: candidate spots tried per box before the ring walk
@@ -34,7 +36,10 @@ export function separateBoxes(input, { gap = 16, maxTries = 4000, relax = 60 } =
   // Big boxes first (a group is moved whole, and finds no room once small cards fill the gaps), then nearest the centre.
   const area = (b) => b.w * b.h, far = (b) => Math.hypot(b.x - cx, b.y - cy);
   const order = boxes.map((_, i) => i).sort((a, b) => area(boxes[b]) - area(boxes[a]) || far(boxes[a]) - far(boxes[b]) || a - b);
-  const grid = new SpatialGrid(Math.max(64, ...boxes.map((b) => Math.max(b.w, b.h) + gap)));
+  // An outlying saved card can stretch a single compound across the map.
+  // Index it in several cells instead of scanning every card at each trial.
+  const largest = boxes.reduce((size, b) => Math.max(size, b.w + gap, b.h + gap), 64);
+  const grid = new SpatialGrid(Math.max(largest / 32, Math.min(largest, 320)));
   const placed = []; // {x, y, hw, hh}
 
   for (const i of order) {
@@ -64,6 +69,11 @@ export function separateBoxes(input, { gap = 16, maxTries = 4000, relax = 60 } =
       }
       if (hits.length > 1) { offer(x1 - hw, y); offer(x2 + hw, y); offer(x, y1 - hh); offer(x, y2 + hh); }
     }
+    if (!at && n > LARGE_LAYOUT && maxTries > 0) {
+      // A cached group can stretch over thousands of grid points. Find
+      // the first free interval in each direction without walking the grid.
+      at = nearestAxisGap(b, hw, hh, placed);
+    }
     if (!at) {
       // No free spot within maxTries: walk outward ring by ring on a grid around the box's own place and take the nearest
       // free spot of the first ring that has one. Space is unbounded and the placed boxes are finite, so a ring is free at last.
@@ -85,6 +95,32 @@ export function separateBoxes(input, { gap = 16, maxTries = 4000, relax = 60 } =
     if (at.x !== input[i].x || at.y !== input[i].y) positions.set(b.id, at);
   }
   return { positions, unplaced };
+}
+
+// Intervals use the same gap-inflated half sizes as SpatialGrid. Merge the
+// intervals containing the original center and choose the nearer endpoint.
+function nearestAxisGap(b, hw, hh, placed) {
+  function shift(start, spans) {
+    spans.sort((a, b) => a[0] - b[0]);
+    let left = Infinity, right = -Infinity;
+    for (const [lo, hi] of spans) {
+      if (lo >= right) {
+        if (right > start) break;
+        left = lo;
+      }
+      right = Math.max(right, hi);
+    }
+    if (start <= left || start >= right) return 0;
+    return start - left <= right - start ? left - start : right - start;
+  }
+  const horizontal = [], vertical = [];
+  for (const p of placed) {
+    const w = hw + p.hw, h = hh + p.hh;
+    if (Math.abs(p.y - b.y) < h) horizontal.push([p.x - w, p.x + w]);
+    if (Math.abs(p.x - b.x) < w) vertical.push([p.y - h, p.y + h]);
+  }
+  const dx = shift(b.x, horizontal), dy = shift(b.y, vertical);
+  return Math.abs(dx) < Math.abs(dy) ? { x: b.x + dx, y: b.y } : { x: b.x, y: b.y + dy };
 }
 
 /** `iters` passes of pairwise push-apart (each overlapping pair moves apart along the axis that needs less, half each): it
@@ -185,7 +221,7 @@ export function separateLayout(cy) {
     });
   });
   const top = cy.nodes().filter((n) => !n.parent().length);
-  const r = separateBoxes(top.map((n) => boxOf(n.id(), n.boundingBox({ includeLabels: n.isParent() }))), { gap: 24 });
+  const r = separateBoxes(top.map((n) => boxOf(n.id(), n.boundingBox({ includeLabels: n.isParent() }))), { gap: 24, maxTries: top.length > LARGE_LAYOUT ? 48 : 4000 });
   cy.batch(() => {
     r.positions.forEach((pos, id) => {
       const n = cy.getElementById(id);

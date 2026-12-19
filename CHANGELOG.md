@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Added direct room navigation grouped under Workspace, Project and Tools. Moved Work area to the sections it filters, tightened desktop spacing and fixed stale Work and graph tool links when switching roadmap views.
+- Added a compact layout for large workspace graphs. It packs visible cards by group, keeps original saved positions available and lets Fit show the full graph.
+
 - Added a Git-ready roadmap catalog, safe refresh for untouched imports, automatic recovery of interrupted enrolled edits and canonical filing and status commands.
 - Preserved lowercase sub-item IDs, list titles, priorities and additional record dependencies. Bound Work filing and handoffs to the explicitly registered roadmap project. Improved form error handling and prevented duplicate submissions.
 

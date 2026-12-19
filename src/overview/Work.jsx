@@ -3,7 +3,7 @@ import React, { useState } from 'react';
 import { ArrowRight, ChevronRight, CircleCheck, CirclePause, Search } from 'lucide-react';
 import { count, matches, statuses } from './model.js';
 import { State } from './Paths.jsx';
-import { EffortLinks, StepLinks } from './Links.jsx';
+import { AreaFilter, EffortLinks, StepLinks } from './Links.jsx';
 import { FOCUS_ORDER_NOTE, rank, areaName, byArea, focusEfforts, inArea, stepCounts, withoutAnswerable } from './links.js';
 import SourceCite from '../components/first/shared/SourceCite.jsx';
 import { EffortHistory, StepDayLink } from './History.jsx';
@@ -59,6 +59,7 @@ export function Efforts({ data, compact = false, open, filter, state, area = '',
           </span>
         </h2>
         <ExpandVisual name="Work" />
+        <AreaFilter {...{ data, area, pick }} />
         {compact ? (
           <button className="ghost" onClick={() => filter('all')}>
             All work <ArrowRight />

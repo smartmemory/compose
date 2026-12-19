@@ -61,17 +61,18 @@ beforeEach(() => {
 });
 
 describe('COMP-OVERVIEW-1 work areas and links', () => {
-  it('the rail lists the work-map areas and picking one scopes Work in focus, with the order explained', async () => {
+  it('the Work in focus selector lists the work-map areas and picking one scopes Work in focus, with the order explained', async () => {
     open('?view=first');
-    const rail = await screen.findByTestId('overview-areas');
-    expect(within(rail).getByTestId('overview-area-9').textContent).toMatch(/Pricing\s*0/);
+    const picker = await screen.findByLabelText('Work area');
+    expect(picker.closest('aside')).toBeNull();
+    expect(within(picker).getByRole('option', { name: 'Pricing (0)' }).value).toBe('9');
     expect(screen.getByTestId('overview-focus-order').textContent).toMatch(/needs you, held, in progress, ready, waiting, done/);
-    fireEvent.click(within(rail).getByTestId('overview-area-5'));
+    fireEvent.change(picker, { target: { value: '5' } });
     await waitFor(() => expect(screen.getByTestId('overview-focus-order').textContent).toMatch(/in Compose/));
     const focus = screen.getByTestId('overview-focus-order').closest('section');
     expect(within(focus).getByText('Wave one')).toBeTruthy();
     expect(within(focus).queryByText('Feature A')).toBeNull();
-    expect(within(rail).getByTestId('overview-area-5').getAttribute('aria-pressed')).toBe('true');
+    expect(picker.value).toBe('5');
   });
 
   it('an unreadable work map is said, never shown as an empty area list', async () => {
@@ -110,7 +111,7 @@ describe('COMP-OVERVIEW-1 work areas and links', () => {
 
   it('drills from a held step to its evidence and Back keeps the area, the filter and focus', async () => {
     open('?view=first&tab=work');
-    fireEvent.click(within(await screen.findByTestId('overview-areas')).getByTestId('overview-area-5'));
+    fireEvent.change(await screen.findByLabelText('Work area'), { target: { value: '5' } });
     fireEvent.click((await screen.findAllByTitle(/^Wave one/))[0]);
     const drawer = await screen.findByTestId('overview-drawer');
     fireEvent.change(within(drawer).getByLabelText('Step status'), { target: { value: 'held' } });
@@ -123,7 +124,7 @@ describe('COMP-OVERVIEW-1 work areas and links', () => {
     fireEvent.click(within(drawer).getByText('Back'));
     await waitFor(() => expect(document.activeElement).toBe(step));
     expect(within(drawer).getByLabelText('Step status').value).toBe('held');
-    expect(screen.getByTestId('overview-area-5').getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByLabelText('Work area').value).toBe('5');
   });
 
   it('the planner gives the same path as a list (phone), with the links to other efforts', async () => {

@@ -4,21 +4,12 @@
 import React, { useState, useEffect, useRef } from 'react';
 import {
   ArrowLeft,
-  Boxes,
-  CalendarDays,
   ChevronRight,
-  CircleHelp,
   Clock,
-  GitFork,
-  Layers,
-  LayoutGrid,
-  ListChecks,
   Menu,
   RefreshCw,
   Search,
   X,
-  Gauge,
-  Inbox,
 } from 'lucide-react';
 import { Relationships } from './Relationships.jsx';
 import { useHandoffs } from './useHandoffs.js';
@@ -30,19 +21,9 @@ import { HomeInitiative } from './Initiatives.jsx';
 import { INITIATIVE_STEP, InitiativeStep } from './InitiativeStep.jsx';
 import { Dependencies, PathView } from './Paths.jsx';
 import { planScope } from './readiness.js';
-import { AreaRail } from './Links.jsx';
+import { Navigation } from './Navigation.jsx';
 import { shortStamp, stamp } from './model.js';
 import { OVERVIEW_OPEN_EVENT, takeOverviewOpen } from './searchBridge.js';
-
-const ICONS = {
-  home: LayoutGrid,
-  work: Layers,
-  plan: GitFork,
-  review: Inbox,
-  capacity: Gauge,
-  queue: ListChecks,
-};
-const MAIN_PAGES = ['home', 'work', 'plan', 'review', 'capacity', 'queue'];
 
 /**
  * @param data      the model (model.js)
@@ -222,69 +203,6 @@ export function OverviewView({ data, handoffs, refresh, busy, error, page = 'hom
       </div>
       {!!stack.length && <Drawer {...props} stack={stack} setStack={setStack} />}
     </div>
-  );
-}
-
-/** COMP-OVERVIEW-2: the one rail, drawn by the Overview and by every room (RoomFrame.jsx). `current` is a page, `day` or `rooms`;
- * a room has no reading, so it draws no counts, areas or help. */
-export function Navigation({
-  page, current = page, go, data = null, show, filter, plan = [], area, pick, onNavigate, onOpenRooms, closeDrawer = () => {},
-}) {
-  const leave = (fn) => () => {
-    closeDrawer();
-    fn();
-  };
-  const button = (key) => {
-    const Icon = ICONS[key];
-    return (
-      <button
-        key={key}
-        data-testid={'overview-nav-' + key}
-        aria-current={key === current ? 'page' : undefined}
-        onClick={() => (key === 'work' ? filter('all') : go(key))}
-      >
-        <Icon />
-        {OVERVIEW_PAGE_LABELS[key]}
-        {key === 'plan' && plan.length > 0 && <b>{plan.length}</b>}
-        {key === 'review' && !!data?.decisions?.length && <b>{data.decisions.length}</b>}
-      </button>
-    );
-  };
-  return (
-    <>
-      <nav aria-label="Overview">{MAIN_PAGES.map(button)}</nav>
-      <nav aria-label="Views" className="areas">
-        <h3>Views</h3>
-        {onNavigate && (
-          <button data-testid="overview-nav-day" aria-current={current === 'day' ? 'page' : undefined} onClick={leave(() => onNavigate('day'))}>
-            <CalendarDays />
-            Day
-          </button>
-        )}
-        {onOpenRooms && (
-          <button data-testid="overview-nav-rooms" aria-current={current === 'rooms' ? 'page' : undefined} onClick={leave(onOpenRooms)}>
-            <Boxes />
-            All rooms
-          </button>
-        )}
-      </nav>
-      {data && (
-        <AreaRail
-          data={data}
-          area={area}
-          pick={(id) => {
-            closeDrawer();
-            pick(id);
-          }}
-        />
-      )}
-      {data && (
-        <button className="help" onClick={() => show({ kind: 'About this view' })}>
-          <CircleHelp />
-          Reading this view
-        </button>
-      )}
-    </>
   );
 }
 

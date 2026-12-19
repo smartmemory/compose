@@ -158,6 +158,10 @@ const ROWS = [
       fireEvent.click(screen.getByTestId('graph-groups-toggle'));
       const pop = screen.getByTestId('graph-groups-popover');
       expect(within(pop).getByText(/Click a group/)).toBeTruthy();
+      fireEvent.click(screen.getByTestId('sub-tab-roadmap-map'));
+      expect(await screen.findByRole('button', { name: 'Graph tools' })).toBeTruthy();
+      expect(screen.queryByTestId('graph-groups-toggle')).toBeNull();
+      expect(new URL(location.href).searchParams.has('rmTools')).toBe(false);
     },
   },
 ];

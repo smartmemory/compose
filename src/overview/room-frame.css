@@ -67,3 +67,32 @@
   .ov.room-bar > header { gap: 2px; padding-inline: 6px; }
   .ov.room-bar > header button:not(.ov-plain *), .ov.room-bar > header [data-testid='header-status']:not(.ov-plain *) { padding-inline: 4px; }
 }
+
+/* One desktop density step. Reflow the type and spacing at native resolution.
+   Canvas coordinates, map zoom, touch targets and the user's Display setting stay independent. */
+@media (min-width: 981px) and (pointer: fine) {
+  html:has(.room-frame) { font-size: 93.75%; }
+  .room-frame:not(.room-frame-bare), .ov[data-page] { grid-template-columns: clamp(176px, 14vw, 194px) minmax(0, 1fr); }
+  .room-frame .ov, .room-frame .rr { font-size: var(--compose-font-size, 13px); line-height: 1.4; }
+  .ov aside nav:not(.ov-plain *) { padding-block: 10px 7px; gap: 1px; }
+  .ov aside nav button:not(.ov-plain *) { min-height: 31px; font-size: inherit; gap: 9px; }
+  .ov header:not(.ov-plain *) { height: 52px; padding-inline: 2.5%; }
+  .room-place { padding-block: 4px; }
+  .ov main:not(.ov-plain *) { width: 95%; padding-block: 17px 36px; }
+  .ov .title:not(.ov-plain *) { gap: 8px 14px; margin-bottom: 13px; }
+  .ov h1:not(.ov-plain *) { font-size: 24px; }
+  .ov h2:not(.ov-plain *) { font-size: 16px; }
+  .ov .sectionHead:not(.ov-plain *) { min-height: 32px; margin-bottom: 6px; }
+  .ov .area-filter select:not(.ov-plain *) { max-width: 15rem; }
+  .ov .handoffs:not(.ov-plain *), .ov section.relationships:not(.ov-plain *) { margin-bottom: 12px; }
+  .ov .handoffs button.handoffRow:not(.ov-plain *), .ov .effort:not(.ov-plain *) { padding-block: 7px; min-height: 54px; }
+  .ov .effortTitle strong:not(.ov-plain *) { font-size: inherit; }
+  .ov .areaGroup h3:not(.ov-plain *) { margin-block: 11px 4px; }
+  .ov .legend:not(.ov-plain *) { min-height: 24px; }
+  .room-frame .rr { padding: 12px 16px; }
+  .rr .rr-meta, .rr .rr-tabs, .rr .net-switch, .rr .net-summary { margin-block: 0 7px; }
+  .rr .rr-tabs button, .rr .rr-meta button { padding: 5px 8px; }
+  .rr .rr-line :is(select,input) { min-height: 34px; padding-block: 5px; }
+  .rr .rr-pad, .rr button:is(.rr-group,.rr-record,.rr-event) { padding: 11px 14px; }
+  .rr .net-tools, .rr .net-legend { padding: 7px 12px; }
+}

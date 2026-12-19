@@ -13,6 +13,7 @@ import { withComposeToken } from '../../lib/compose-api.js';
 import { useConfirmWithReason } from '../ui/DialogProvider.jsx';
 import { useShownGateScope, captureGateRef, refusalNow, decisionOpts } from './shared/gateDecision.js';
 import { graphInitialViewport, largestGroupCentre } from './graphInitialViewport.js';
+import { compactPositions, COMPACT_THRESHOLD } from './graphCompact.js';
 import { separateLayout } from './graphSeparate.js';
 import { settleAfterLayout } from './graphAfterLayout.js';
 import { sortElements, withSeededRandom } from './graphStableLayout.js';
@@ -142,29 +143,23 @@ function buildElements(items, connections, grouped, focusActive, featureCode) {
     }
   }
 
-  // Compound parent nodes by feature group, sorted by priority. Singleton
+  // Compound parent nodes by feature group. Singleton
   // groups (only one member) are NOT rendered as compounds — the lone leaf
   // node sits at the top level so we don't show pointless 1-feature boxes.
-  const sortedGroups = [];
   const renderedGroups = new Set();
   if (grouped) {
-    const groupSet = [...new Set(items.map(i => getGroup(i)).filter(Boolean))];
-    const groupPriority = groupSet.map(group => {
-      const members = items.filter(i => getGroup(i) === group);
-      const blocked = members.filter(i => ['blocked', 'parked'].includes(i.status)).length;
-      const active = members.filter(i => ['in_progress', 'review', 'ready'].includes(i.status)).length;
-      const planned = members.filter(i => i.status === 'planned').length;
-      return { group, blocked, active, planned, total: members.length };
-    });
-    // Priority: active desc → blocked desc → planned desc → name
-    groupPriority.sort((a, b) =>
-      (b.active - a.active) || (b.blocked - a.blocked) || (b.planned - a.planned) || a.group.localeCompare(b.group)
-    );
-    for (const { group, active, total } of groupPriority) {
-      sortedGroups.push(group);
-      if (total < 2) continue;  // skip singleton groups
+    const groups = new Map();
+    for (const item of items) {
+      const group = getGroup(item);
+      if (!groups.has(group)) groups.set(group, { total: 0, active: 0, focused: false });
+      const counts = groups.get(group);
+      counts.total++;
+      if (['in_progress', 'review', 'ready'].includes(item.status)) counts.active++;
+      if (focusItemIds?.has(item.id)) counts.focused = true;
+    }
+    for (const [group, { active, total, focused: hasAnyFocused }] of groups) {
+      if (total < 2) continue;
       renderedGroups.add(group);
-      const hasAnyFocused = focusItemIds && items.some(i => getGroup(i) === group && focusItemIds.has(i.id));
       elements.push({
         data: {
           id: `group-${group}`,
@@ -477,9 +472,9 @@ const btnBase = {
   transition: 'all 0.15s',
 };
 
-function FilterBtn({ active, onClick, children }) {
+function FilterBtn({ active, onClick, children, title }) {
   return (
-    <button onClick={onClick} style={{
+    <button onClick={onClick} title={title} aria-pressed={active} style={{
       ...btnBase,
       border: `1px solid ${active ? '#3b82f6' : '#334155'}`,
       background: active ? '#3b82f6' : '#1e293b',
@@ -613,6 +608,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
   const [tooltip, setTooltip] = useState(null);
   const [statusFilter, setStatusFilter] = useState('active');
   const [grouped, setGrouped] = useState(true);
+  const [compactChoice, setCompactChoice] = useState(null);
   const [showLegend, setShowLegend] = useState(false);
   const [gatePopoverNodeId, setGatePopoverNodeId] = useState(null);
   // Right-click "Change group..." popover state. `null` = closed.
@@ -626,10 +622,8 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
   const ideaboxIdeas = useIdeaboxStore(s => s.ideas);
 
   // ─── Layout persistence ────────────────────────────────────────────────
-  // Fetch saved layout once. The cytoscape effect below reads from
-  // savedPositionsRef synchronously; if the fetch hasn't resolved yet, the
-  // first mount runs full fcose and saves the result. Any subsequent
-  // re-mount (filter change, etc.) sees the hydrated map and applies it.
+  // Hydrate without delaying first paint. The current instance owns the mode,
+  // even if the user changes filters before the saved positions arrive.
   useEffect(() => {
     if (readOnly) { savedPositionsLoadedRef.current = true; return undefined; }
     let cancelled = false;
@@ -637,11 +631,11 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
       .then(r => r.ok ? r.json() : { positions: {} })
       .then(body => {
         if (cancelled) return;
-        savedPositionsRef.current = body.positions || {};
+        savedPositionsRef.current = { ...body.positions, ...savedPositionsRef.current };
         savedPositionsLoadedRef.current = true;
         // If the graph already mounted before hydration completed, retro-apply.
         const cy = cyRef.current;
-        if (cy) { applySavedAndCapture(cy); separateLayout(cy); }
+        if (cy && applySavedAndCapture(cy)) separateLayout(cy);
       })
       .catch(() => { savedPositionsLoadedRef.current = true; });
     return () => { cancelled = true; };
@@ -668,27 +662,32 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
     saveTimerRef.current = setTimeout(flushSave, 500);
   }, [flushSave, readOnly]);
 
-  // Apply saved positions to leaf item nodes; capture and save any unknowns.
+  // Compact positions are reproducible. Only explicit drags are persisted,
+  // in a separate key space so the original workspace layout stays available.
   // Group compounds are skipped — their position derives from children.
   const applySavedAndCapture = useCallback((cy) => {
     const saved = savedPositionsRef.current;
     const newlyCaptured = {};
-    cy.nodes('node[status]').forEach(node => {
+    const prefix = cy.scratch('_positionPrefix');
+    let moved = false;
+    cy.batch(() => cy.nodes('node[status]').forEach(node => {
       // Skip overlay nodes that aren't real items (agents, ideas).
       const data = node.data();
       if (data.isAgentNode || data.isIdeaNode) return;
-      const id = node.id();
+      const id = prefix + node.id();
       const sp = saved[id];
       if (sp && Number.isFinite(sp.x) && Number.isFinite(sp.y)) {
         node.position({ x: sp.x, y: sp.y });
-      } else {
+        moved = true;
+      } else if (!prefix && !cy.scratch('_packed')) {
         const p = node.position();
         if (Number.isFinite(p.x) && Number.isFinite(p.y)) {
           newlyCaptured[id] = { x: p.x, y: p.y };
         }
       }
-    });
+    }));
     if (Object.keys(newlyCaptured).length) queueSave(newlyCaptured);
+    return moved;
   }, [queueSave]);
 
   // COMP-VIS-1: Auto-enable on first running agent, auto-disable when all finish
@@ -793,6 +792,9 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
     return result;
   }, [filteredItems, filteredConnections, grouped, showAgentTopology, agentElements, showIdeas, ideaElements, focusActive, featureCode]);
 
+  const large = nonDocItems.length >= COMPACT_THRESHOLD;
+  const compact = compactChoice ?? large;
+  const positionPrefix = compact ? (grouped ? 'compact:groups:' : 'compact:flat:') : '';
   const stylesheet = useMemo(() => buildStylesheet(), []);
 
   // ─── Cytoscape lifecycle ────────────────────────────────────────────────
@@ -802,14 +804,14 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
 
     if (cyRef.current) { cyRef.current.destroy(); cyRef.current = null; }
 
-    // COMP-GRAPH-STABLE-LAYOUT-1: same card set, same layout. fcose draws all its random numbers inside this constructor,
-    // so a seeded Math.random (restored on return) plus a fixed element order makes the full randomized layout repeat.
-    // Applies to every GraphView; the workspace graph's saved positions still go back over it in settleAfterLayout.
+    // Large graphs never run a synchronous force simulation, even when
+    // restoring the original layout. The preset fills in any missing cards.
+    const packed = compact || filteredItems.length >= COMPACT_THRESHOLD;
     const cy = withSeededRandom(() => cytoscape({
       container: containerRef.current,
       elements: sortElements(elements),
       style: stylesheet,
-      layout: {
+      layout: packed ? { name: 'preset', fit: false, positions: compactPositions(elements) } : {
         name: 'fcose',
         quality: 'proof',
         animate: false,
@@ -826,16 +828,17 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
         tilingPaddingVertical: 12,
         tilingPaddingHorizontal: 12,
       },
-      minZoom: 0.1, maxZoom: 4, wheelSensitivity: 0.3, boxSelectionEnabled: false,
+      minZoom: 0.001, maxZoom: 4, wheelSensitivity: 0.3, boxSelectionEnabled: false,
     }));
+    cy.scratch('_positionPrefix', positionPrefix);
+    cy.scratch('_packed', packed);
     cyRef.current = cy;
 
-    // The constructor ran fcose synchronously, so a `layoutstop` listener added now would never fire. Put the saved
-    // positions back (and capture new nodes), separate, fit and set the viewport here, on every rebuild.
+    // A packed grid is already separated unless the owner moved cards.
     settleAfterLayout(cy, {
       savedLoaded: savedPositionsLoadedRef.current,
       applySavedAndCapture,
-      separateLayout,
+      separateLayout: (graph, moved) => { if (!packed || moved) separateLayout(graph); },
       applyReadableViewport,
     });
 
@@ -846,7 +849,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
       if (data.isAgentNode || data.isIdeaNode) return;
       const p = node.position();
       if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
-      queueSave({ [node.id()]: { x: p.x, y: p.y } });
+      queueSave({ [positionPrefix + node.id()]: { x: p.x, y: p.y } });
     });
 
     // Highlight initially selected item (no pan)
@@ -915,7 +918,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
       cy.destroy();
       cyRef.current = null;
     };
-  }, [elements, stylesheet]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [elements, stylesheet, positionPrefix, compact]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // COMP-UX-1e: Highlight selected item; only pan if selection came from outside the graph
   const clickedInGraphRef = useRef(false);
@@ -1125,14 +1128,14 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
       <div className="shrink-0" style={{ background: '#1e293b', borderBottom: '1px solid #334155' }}>
         <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-1.5">
           <div className="flex items-center gap-2">
-            <span style={{ fontSize: 11, color: '#64748b' }}>Status:</span>
+            <span style={{ fontSize: 11, color: '#b1bfd4' }}>Status:</span>
             {STATUS_FILTERS.map(f => (
               <FilterBtn key={f.key} active={statusFilter === f.key} onClick={() => setStatusFilter(f.key)}>
                 {f.label}
               </FilterBtn>
             ))}
             <Sep />
-            <span style={{ fontSize: 10, color: '#475569', whiteSpace: 'nowrap' }}>
+            <span style={{ fontSize: 11, color: '#b1bfd4', whiteSpace: 'nowrap' }}>
               {filteredItems.length} items &middot; {filteredConnections.length} edges
             </span>
           </div>
@@ -1140,6 +1143,8 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
             <ExpandVisual name="Dependency graph" />
             <GroupsPopover items={items} hiddenGroups={hiddenGroups} onToggleGroup={onToggleGroup} />
             <FilterBtn active={grouped} onClick={() => setGrouped(!grouped)}>Group</FilterBtn>
+            <FilterBtn active={compact} onClick={() => setCompactChoice(!compact)}
+              title={compact ? 'Restore the original layout' : 'Pack groups tightly without changing the original layout'}>Compact</FilterBtn>
             <FilterBtn active={showAgentTopology} onClick={() => setShowAgentTopology(v => !v)} title="Show/hide agent topology">Agents</FilterBtn>
             <FilterBtn active={showIdeas} onClick={() => setShowIdeas(v => !v)} title="Show/hide idea nodes (connected to features via mapsTo)">Ideas</FilterBtn>
             <Sep />

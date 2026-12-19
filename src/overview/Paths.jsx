@@ -39,8 +39,8 @@ export function Dependencies(props) {
   );
 }
 
-export function PathView({ data, compact = false, focus, choose, open, go, plan, toggle, scope, area }) {
-  const draft = !compact && <PlanNext {...{ data, scope, plan, toggle, open, choose, focus, area }} />;
+export function PathView({ data, compact = false, focus, choose, open, go, plan, toggle, scope, area, pick }) {
+  const draft = !compact && <PlanNext {...{ data, scope, plan, toggle, open, choose, focus, area, pick }} />;
   const [rows, setRows] = useState(false);
   // An effort is on the planner when it has recorded step order inside it or a recorded link to another effort.
   const graphOf = effortGraph(data);

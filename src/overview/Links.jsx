@@ -1,44 +1,29 @@
-// COMP-OVERVIEW-1 (plan section 1): the area rail, an effort's links to other efforts, and a step's relations by kind.
+// COMP-OVERVIEW-1 (plan section 1): the area selector, an effort's links to other efforts, and a step's relations by kind.
 // Every relation shown here is a served edge with its label and citations; nothing is inferred.
 import React from 'react';
-import { Folder, LayoutGrid } from 'lucide-react';
 import { State } from './Paths.jsx';
 import SourceCite from '../components/first/shared/SourceCite.jsx';
 import { areaName, cyclic, effortGraph, linkWhy, ownerHolds, trace, unresolvedOf } from './links.js';
 
-// ---- 1. Area rail ---------------------------------------------------------------------------------------------------
-/** Work areas from the work map. Null areas = map unreadable (said so); an empty area shows its 0. */
-export function AreaRail({ data, area, pick }) {
+// ---- 1. Work area filter ---------------------------------------------------------------------------------------------
+export function AreaFilter({ data, area, pick }) {
+  if (data.areas == null)
+    return (
+      <span className="muted" data-testid="overview-areas-unavailable">
+        Work map unavailable. Areas cannot be shown.
+      </span>
+    );
+  if (!data.areas.length) return <span className="muted">The work map has no areas.</span>;
   return (
-    <nav aria-label="Work areas" className="areas" data-testid="overview-areas">
-      <h3>Work areas</h3>
-      {data.areas == null ? (
-        <p className="muted" data-testid="overview-areas-unavailable">
-          Work map unavailable. Areas cannot be shown; all work is listed together.
-        </p>
-      ) : (
-        <>
-          <button aria-pressed={!area} onClick={() => pick('')} data-testid="overview-area-all">
-            <LayoutGrid />
-            <span>All areas</span>
-          </button>
-          {data.areas.map((a) => (
-            <button
-              key={a.id}
-              title={a.name}
-              aria-pressed={area === a.id}
-              data-testid={'overview-area-' + a.id}
-              onClick={() => pick(a.id)}
-            >
-              <Folder />
-              <span>{a.name}</span>
-              <b>{a.count}</b>
-            </button>
-          ))}
-          {!data.areas.length && <p className="muted">The work map has no areas.</p>}
-        </>
-      )}
-    </nav>
+    <label className="area-filter">
+      Work area
+      <select aria-label="Work area" value={area || ''} onChange={(event) => pick(event.target.value)}>
+        <option value="">All areas</option>
+        {data.areas.map((a) => (
+          <option key={a.id} value={a.id}>{a.name} ({a.count})</option>
+        ))}
+      </select>
+    </label>
   );
 }
 

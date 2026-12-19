@@ -6,24 +6,28 @@
  */
 import React from 'react';
 import { ArrowUpRight } from 'lucide-react';
+import { AreaFilter } from './Links.jsx';
 import { outsideLine, readiness } from './readiness.js';
 
 /** The scope picker: any effort in the reading; '' leaves the chosen area (or nothing) as the scope. */
-function ScopePicker({ data, focus, area, choose }) {
+function ScopePicker({ data, focus, area, choose, pick }) {
   const areaName = area ? data.areas?.find((a) => a.id === area)?.name : null;
   return (
-    <select aria-label="Plan within" data-testid="plan-scope-picker" value={focus || ''} onChange={(e) => choose(e.target.value)}>
-      <option value="">{areaName ? 'The whole area: ' + areaName : 'Choose an effort…'}</option>
-      {data.efforts.map((e) => (
-        <option key={e.id} value={e.id}>
-          {e.name}
-        </option>
-      ))}
-    </select>
+    <div className="plan-filters">
+      <AreaFilter data={data} area={area} pick={(id) => { pick(id); choose(''); }} />
+      <select aria-label="Plan within" data-testid="plan-scope-picker" value={focus || ''} onChange={(e) => choose(e.target.value)}>
+        <option value="">{areaName ? 'The whole area: ' + areaName : 'Choose an effort…'}</option>
+        {data.efforts.map((e) => (
+          <option key={e.id} value={e.id}>
+            {e.name}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
 
-export function PlanNext({ data, scope, plan, toggle, open, choose, focus, area }) {
+export function PlanNext({ data, scope, plan, toggle, open, choose, focus, area, pick }) {
   if (!scope) {
     return (
       <section className="shortlist" data-testid="plan-next">
@@ -32,7 +36,7 @@ export function PlanNext({ data, scope, plan, toggle, open, choose, focus, area 
           Choose what to plan first: one effort here, or an area. Ready steps are offered within that one scope, never
           across the whole workspace.
         </p>
-        <ScopePicker {...{ data, focus, area, choose }} />
+        <ScopePicker {...{ data, focus, area, choose, pick }} />
       </section>
     );
   }
@@ -43,7 +47,7 @@ export function PlanNext({ data, scope, plan, toggle, open, choose, focus, area 
       <h2>
         Plan next · <span data-testid="plan-scope">{scope.name}</span>
       </h2>
-      <ScopePicker {...{ data, focus, area, choose }} />
+      <ScopePicker {...{ data, focus, area, choose, pick }} />
       <p className="muted">
         Ready steps in this {scope.kind} whose recorded prerequisites are done. Put them in priority order. This draft
         stays in this tab and never schedules jobs.

@@ -69,7 +69,7 @@ describe('COMP-OVERVIEW-1 Plan next', () => {
 
   it('an area scope (no effort chosen) offers that area only, by name', () => {
     show();
-    fireEvent.click(screen.getByTestId('overview-area-A1'));
+    fireEvent.change(screen.getByLabelText('Work area'), { target: { value: 'A1' } });
     expect(screen.getByTestId('plan-scope').textContent).toBe('Area one');
     expect(offered()).toEqual(['Ready after schema', 'Export docs']);
     expect(offered()).not.toContain('Elsewhere');
@@ -79,7 +79,7 @@ describe('COMP-OVERVIEW-1 Plan next', () => {
 
   it('changing scope never mixes drafts, and each scope finds its own draft again', () => {
     show();
-    fireEvent.click(screen.getByTestId('overview-area-A1'));
+    fireEvent.change(screen.getByLabelText('Work area'), { target: { value: 'A1' } });
     scopeTo('E1');
     add('Ready after schema');
     expect(drafted()).toEqual(['1. Ready after schema']);

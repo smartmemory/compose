@@ -24,8 +24,8 @@ describe('<RoomFrame> rail (COMP-OVERVIEW-2, was the room tabs)', () => {
   it('every view names its room, with one place current in the rail', () => {
     expect(ROOMS.map((r) => r.label)).toEqual(['Day', 'Project home', 'Ideas', 'Roadmap', 'Build', 'Review', 'Fleet', 'Library']);
     const rows = [
-      ...ROOMS.flatMap((r) => r.views.map((view) => ({ view, label: r.label, current: view === 'day' ? 'overview-nav-day' : 'overview-nav-rooms' }))),
-      { view: 'settings', label: 'Settings', current: 'overview-nav-rooms' },
+      ...ROOMS.flatMap((r) => r.views.map((view) => ({ view, label: r.label, current: r.key === 'day' ? 'overview-nav-day' : 'overview-room-' + r.key }))),
+      { view: 'settings', label: 'Settings', current: 'overview-room-settings' },
     ];
     for (const r of rows) {
       render(frame({ activeView: r.view }));
@@ -34,6 +34,22 @@ describe('<RoomFrame> rail (COMP-OVERVIEW-2, was the room tabs)', () => {
       expect(current, r.view).toEqual([r.current]);
       cleanup();
     }
+  });
+
+  it('opens every room directly, including remembered views, and respects unavailable tools', () => {
+    const onNavigate = vi.fn();
+    const onOpenRooms = vi.fn();
+    render(frame({
+      activeView: 'day', onNavigate, onOpenRooms,
+      availability: { ...ALL_YES, wiki: 'no' },
+      shell: { lastByRoom: { roadmap: 'graph', library: 'wiki' } },
+    }));
+    const destinations = ['day', 'dashboard', 'ideabox', 'graph', 'design', 'validate', 'sessions', 'journal', 'settings'];
+    for (const key of [...ROOMS.map((r) => r.key), 'settings']) {
+      fireEvent.click(screen.getByTestId(key === 'day' ? 'overview-nav-day' : 'overview-room-' + key));
+    }
+    expect(onNavigate.mock.calls.map(([view]) => view)).toEqual(destinations);
+    expect(onOpenRooms).not.toHaveBeenCalled();
   });
 
   it('keeps Settings open while its initial data arrives', () => {

@@ -12,6 +12,18 @@ import RoadmapMapView from '../../src/components/roadmap/RoadmapMapView.jsx';
 import { openRoadmapRow } from '../../src/components/cockpit/ops/LiveWorkView.jsx';
 import { parseUrl, buildUrl } from '../../lib/url-state.js';
 
+it('opens the requested roadmap surface from Work and preserves explicit reader links on reload', () => {
+  const work = '?view=first&tab=work&rm=X&rm_tab=work&rm_mode=monitor&rm_scale=features&rmTools=graph';
+  for (const view of ['roadmap-map', 'graph']) {
+    const target = new URLSearchParams(buildUrl({ view }, work));
+    expect(target.get('view')).toBe(view);
+    expect(target.get('rm')).toBe('X');
+    for (const key of ['rm_tab', 'rm_scale', 'rmTools']) expect(target.has(key)).toBe(false);
+    const direct = '?view=' + view + '&rm=X&rm_tab=work&rm_mode=monitor';
+    expect(buildUrl({ view }, direct)).toBe(direct);
+  }
+});
+
 // 1. Fixtures -----------------------------------------------------------------------------------------------------------
 
 const CTP = 'CLINICAL-TRIALS-PACK-1'; // the real case: a feature and its one task share this id
