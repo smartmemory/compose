@@ -4,7 +4,8 @@
  */
 import React, { useRef } from 'react';
 import { LOOK_STATES, fmtAge } from '../lookData.js';
-import { skyBins, stuckSorted } from './lookParts.js';
+import { WorkNames, hourLabel } from './WorkNames.jsx';
+import { skyBins, skyHours, stuckSorted } from './lookParts.js';
 import { Group, Zone, useBox, blockLabel, linkAttr, NOTCH_PX } from './lookUi.jsx';
 
 const WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -26,7 +27,7 @@ function Bar({ item, x, y, w, h, ui, opacity = 1, extra = '', rx = 0 }) {
   const dash = item.linkState === 'unknown' ? '0.6 1' : null;
   const amb = item.linkState === 'ambiguous';
   const common = {
-    'data-testid': 'look-block', 'data-key': item.key, 'data-linked': linkAttr(item),
+    'data-testid': 'look-block', 'data-key': item.key, 'aria-pressed': ui.selected === item.key, 'data-linked': linkAttr(item),
     role: 'button', tabIndex: 0, 'aria-label': `${blockLabel(item)}${extra}`,
     fill: LOOK_STATES[item.state].color, fillOpacity: opacity,
     stroke: dash || amb ? 'currentColor' : 'none', strokeDasharray: dash ?? undefined, strokeWidth: dash || amb ? 0.8 : 0,
@@ -49,7 +50,7 @@ function axisLabel(k, hours, startDate) {
   return `${WD[d.getUTCDay()]} ${d.getUTCMonth() + 1}-${d.getUTCDate()}`;
 }
 
-function Sky({ bins, startDate, width, height, ui }) {
+function Sky({ bins, startDate, width, height, ui, intervals, inspect }) {
   const { hours, up, down } = bins;
   const cw = Math.max(3, Math.floor((width - 34) / hours));
   const bw = Math.max(2, cw - 1);
@@ -57,11 +58,20 @@ function Sky({ bins, startDate, width, height, ui }) {
   const md = Math.max(1, ...down.map((a) => a.length));
   const bh = Math.max(2, Math.min(10, Math.floor((height - 24) / (mu + md)) - 1));
   const base = 4 + mu * (bh + 1) + 2;
-  const H = base + md * (bh + 1) + 16;
+  const H = base + md * (bh + 1) + 36;
   // fix r1 (review MEDIUM 1): never narrower than its grid, so on a narrow window the parent scrolls instead of clipping days.
   const W = Math.max(width, 34 + hours * cw);
   return (
     <svg width={W} height={H} className="text-foreground" shapeRendering="crispEdges" data-testid="skyline-svg" aria-label="Skyline, one block per unit at its hour">
+      {intervals.map((hour, k) => (
+        <rect key={k} x={30 + k * cw} y={H - 32} width={bw} height={16} rx={1.5}
+          className="cursor-pointer hover:fill-sky-400 focus-visible:stroke-foreground"
+          fill={hour.status === 'unobserved' ? 'transparent' : 'currentColor'}
+          fillOpacity={hour.items.length ? 0.32 : 0.07} role="button" tabIndex={-1}
+          aria-label={'Inspect ' + hourLabel(hour)} onClick={() => inspect(k)}>
+          <title>{hourLabel(hour)}</title>
+        </rect>
+      ))}
       {up.map((col, k) => col.map((i, n) => <Bar key={i.key} item={i} ui={ui} x={30 + k * cw} y={base - (n + 1) * (bh + 1)} w={bw} h={bh} />))}
       {down.map((col, k) => col.map((i, n) => <Bar key={i.key} item={i} ui={ui} x={30 + k * cw} y={base + 2 + n * (bh + 1)} w={bw} h={bh} opacity={0.85} />))}
       {Array.from({ length: hours }, (_, k) => {
@@ -81,7 +91,7 @@ function StuckStrip({ items, data, height, ui, label }) {
   const mx = Math.max(60, ...st.map((s) => s.age ?? 0));
   const bh = Math.max(4, Math.min(12, Math.floor((height - 30) / Math.max(st.length, 1)) - 2));
   return (
-    <Zone title={label} count={st.length} sub="bar = time stuck" testId="skyline-stuck" className="w-[230px] shrink-0">
+    <Zone title={label} count={st.length} sub="bar = time stuck" testId="skyline-stuck" className="w-[230px] shrink-0 monitor-stuck">
       <svg width={210} height={st.length * (bh + 2) + 4} className="text-foreground" shapeRendering="crispEdges">
         {st.map(({ item, age }, n) => (
           <Bar key={item.key} item={item} ui={ui} x={0} y={n * (bh + 2)} w={age == null ? 210 : Math.max(4, Math.round((210 * age) / mx))} h={bh} rx={2} opacity={age == null ? 0.35 : 0.8} extra={`, stuck ${fmtAge(age)}`} />
@@ -99,16 +109,39 @@ export default function SkylineLook({ data, day, items, ui }) {
   const box = useBox(ref);
   const week = day === 'week';
   const startDate = week ? data.days[0].date : day;
+  const [picked, setPicked] = React.useState('');
+  const picker = useRef(null);
   const bins = skyBins(items, { startDate, hours: 24 * (week ? data.days.length : 1), offsetMin: data.offsetMin });
+  const intervals = skyHours(bins, startDate, data);
+  const hour = intervals.find(h => h.date + h.start === picked);
+  const inspect = k => {
+    setPicked(intervals[k].date + intervals[k].start);
+    picker.current?.focus();
+  };
   return (
     <div className="h-full min-h-0 flex flex-col" data-testid="look-sky">
+      <div className="flex items-center gap-2 mb-1 text-xs">
+        <select ref={picker} aria-label="Inspect an hour" value={hour ? picked : ''} onChange={e => setPicked(e.target.value)}
+          className="max-w-full min-w-0 rounded border border-border px-1 py-1 bg-background">
+          <option value="">Inspect an hour · local time</option>
+          {intervals.map(h => <option key={h.date + h.start} value={h.date + h.start}>{hourLabel(h)}</option>)}
+        </select>
+        {hour && <button type="button" className="text-sky-500 shrink-0" onClick={() => { setPicked(''); picker.current?.focus(); }}>All hours</button>}
+      </div>
+      {hour && <div className="flex-1 min-h-0 flex flex-col">
+        <p role="status" className="text-xs mb-1">{hourLabel(hour)} · local time{data.incomplete && ' · partial lane coverage'}</p>
+        {hour.status === 'unobserved' && !hour.items.length
+          ? <p className="text-xs">This hour is beyond the last reading.</p>
+          : <WorkNames items={hour.items} data={data} ui={ui} />}
+      </div>}
+      <div hidden={!!hour} className={hour ? 'hidden' : 'flex flex-col flex-1 min-h-0'}>
       <div className="text-[11px] text-muted-foreground mb-1 shrink-0">
         {LEGEND.map(([s, side]) => <span key={s} className="mr-2"><i className="inline-block w-2 h-2 mr-1 align-middle" style={{ background: LOOK_STATES[s].color }} />{LOOK_STATES[s].label} ({side})</span>)}
         · one block per unit-day at its last stamp
       </div>
       <div className="flex-1 min-h-0 flex gap-2">
         <div ref={ref} className="flex-1 min-w-0 min-h-0 overflow-auto">
-          <Sky bins={bins} startDate={startDate} width={Math.max(300, box.w - 8)} height={Math.max(160, box.h - 70)} ui={ui} />
+          <Sky bins={bins} intervals={intervals} inspect={inspect} startDate={startDate} width={Math.max(300, box.w - 8)} height={Math.max(160, box.h - 70)} ui={ui} />
           {bins.noTime.length > 0 && (
             <div className="mt-1" data-testid="skyline-notime">
               <Group label="no event time on this axis (still open with no stamp here; the last stamp is in the tip), not drawn by hour:" items={bins.noTime} size={9} ui={ui} />
@@ -116,6 +149,7 @@ export default function SkylineLook({ data, day, items, ui }) {
           )}
         </div>
         <StuckStrip items={items} data={data} height={box.h} ui={ui} label={week ? 'Stuck at some point' : 'Stuck'} />
+      </div>
       </div>
     </div>
   );

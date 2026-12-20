@@ -156,6 +156,7 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
   const split = useUpperHeight(upperRef, rootRef);
   // RIBBON-NOW-1: the WHAT counts open "now" lists here; the phone layout drops the ribbon.
   const phone = usePhoneLayout();
+  const [charts, showCharts] = useState(false);
   const fleet = useFleet().data;
   const unitSrc = useUnitIndex();
   const unitIndex = unitSrc.data;
@@ -241,7 +242,18 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
   if (phone) {
     return (
       <div className="h-full min-h-0 overflow-hidden" data-testid="day-view">
+        <div className="flex flex-col h-full min-w-0">
+          <div role="group" aria-label="Day view" className="flex gap-2 px-3 py-1 text-xs">
+            {['Summary', 'Live work'].map((label, i) => (
+              <button type="button" key={label} onClick={() => showCharts(!!i)} aria-pressed={charts === !!i}
+                className="rounded border border-border px-3 py-2 aria-pressed:bg-sky-500/20">{label}</button>
+            ))}
+          </div>
+          {charts && <div className="flex-1 min-h-0 p-2"><LiveWorkView /></div>}
+          <div hidden={charts} className="flex-1 min-h-0">
         <DayPhone feed={nowData} sources={sources} index={unitIndex} meter={meter} lastVisitAt={lastVisitAt} onOpenFleet={onOpenFleet} onNavigate={onNavigate} onCountOpen={setNowKind} />
+          </div>
+        </div>
         {drawer}
       </div>
     );

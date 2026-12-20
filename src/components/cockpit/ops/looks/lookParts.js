@@ -2,7 +2,7 @@
  * lookParts.js — pure layout helpers for the three looks of the Live work view (COMP-PLAN-LOOK-1).
  * Inputs are items from `lookData.js`; nothing here touches the DOM.
  */
-import { dayStart, hhmm, stuckAge } from '../lookData.js';
+import { dayKey, dayStart, hhmm, stuckAge } from '../lookData.js';
 
 const HOUR = 3_600_000;
 
@@ -61,4 +61,24 @@ export function groupItems(items, keyOf) {
 export function squareSize(n, area) {
   const s = Math.floor(Math.sqrt(area / Math.max(n, 1))) - 2;
   return Math.max(6, Math.min(16, s));
+}
+
+// Derive both the interval and its members from the plotted bins. A delayed read
+// must not turn the hours since its observation into empty, completed hours.
+export function skyHours(bins, startDate, { offsetMin, asOf }) {
+  const first = dayStart(startDate, offsetMin);
+  const read = Date.parse(asOf ?? '');
+  return bins.up.map((up, k) => {
+    const t = first + k * HOUR;
+    const status = !Number.isFinite(read) ? 'unknown'
+      : read < t ? 'unobserved' : read < t + HOUR ? 'partial' : 'closed';
+    return {
+      date: dayKey(t, offsetMin),
+      start: hhmm(t, offsetMin),
+      end: (k + 1) % 24 === 0 ? '24:00' : hhmm(t + HOUR, offsetMin),
+      status,
+      through: status === 'partial' ? hhmm(read, offsetMin) : null,
+      items: [...up, ...bins.down[k]],
+    };
+  });
 }

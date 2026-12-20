@@ -520,3 +520,32 @@ describe('LiveWork view', () => {
     expect(screen.getByTestId('look-tip').textContent).toContain('main');
   });
 });
+
+describe('Inspecting a unit across Day views', () => {
+  afterEach(cleanup);
+  it('keeps one exact mark through hour, list, board and refreshed readings', () => {
+    const view = (units) => <LiveWork source={{data:{ ...INDEX, units }}} now={NOW} reducedMotion initialView={{look:'sky'}} />;
+    const { rerender } = render(view(INDEX.units));
+    const select = screen.getByLabelText('Inspect an hour');
+    const hour = [...select.options].find(o => o.textContent.includes('10:00–11:00'));
+    fireEvent.change(select, {target:{value:hour.value}});
+    const row = within(screen.getByTestId('work-names')).getByText('Landed today').closest('button');
+    fireEvent.click(row);
+    const key = row.dataset.key;
+    expect(screen.getByTestId('look-panel').dataset.key).toBe(key);
+    fireEvent.click(screen.getByTestId('look-names'));
+    fireEvent.change(screen.getByLabelText('Find live work'), { target: { value: 'A-LANDED' } });
+    expect(within(screen.getByTestId('work-names')).getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('look-btn-board'));
+    const mark = screen.getAllByTestId('look-block').find(e => e.dataset.key === key);
+    expect(mark.getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(mark);
+    rerender(view(INDEX.units.map(u => u.id === 'A-LANDED-1' ? {...u, title:'Updated evidence'} : u)));
+    expect(screen.getByTestId('look-panel').textContent).toContain('Updated evidence');
+    rerender(view(INDEX.units.filter(u => u.id !== 'A-LANDED-1')));
+    expect(screen.getByTestId('look-panel').textContent).toContain('no longer in the current reading');
+    expect(screen.queryByText('Updated evidence')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Close'));
+    expect(screen.queryByTestId('look-panel')).toBeNull();
+  });
+});

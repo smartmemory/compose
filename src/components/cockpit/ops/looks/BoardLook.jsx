@@ -10,11 +10,11 @@ import { Zone, FOCUS, blockLabel, linkAttr, linkOutline, DOT_NOTCH_CLIP } from '
 function Card({ item, ui }) {
   return (
     <button
-      type="button" data-testid="look-block" data-key={item.key} data-linked={linkAttr(item)} aria-label={blockLabel(item)}
+      type="button" data-testid="look-block" data-key={item.key} aria-pressed={ui.selected === item.key} data-linked={linkAttr(item)} aria-label={blockLabel(item)}
       onClick={(e) => ui.open(item, e.currentTarget)}
       onMouseEnter={(e) => ui.hover(item, e.currentTarget)} onMouseLeave={ui.unhover}
       onFocus={(e) => ui.hover(item, e.currentTarget)} onBlur={ui.unhover}
-      className={`block w-full text-left text-[11px] truncate rounded px-1 py-px hover:bg-muted ${FOCUS} ${linkOutline(item)}`}
+      className={`block w-full text-left text-xs [overflow-wrap:anywhere] rounded px-1 py-px hover:bg-muted ${FOCUS} ${linkOutline(item)}`}
     >
       <span className={`inline-block w-2 h-2 rounded-full mr-1.5 align-middle`} style={{ background: LOOK_STATES[item.state].color, clipPath: item.linkState === 'unlinked' ? DOT_NOTCH_CLIP : undefined }} data-testid="board-dot" />
       {item.name}

@@ -137,11 +137,11 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 ### Day
 
 - [ ] flow 015 Check what changed since the last visit (connected check)
-- [ ] flow 016 Locate a bottleneck in Flow
-- [ ] flow 017 Read the rhythm in Skyline
-- [ ] flow 018 Read the names on the Board
-- [ ] flow 019 Follow a unit without leaving Day
-- [ ] flow 020 Look beyond today’s active set
+- [x] flow 016 Locate a bottleneck in Flow · [evidence](../COMP-ROOM-DAY/plan.md#live-work-views)
+- [x] flow 017 Read the rhythm in Skyline · [evidence](../COMP-ROOM-DAY/plan.md#live-work-views)
+- [x] flow 018 Read the names on the Board · [evidence](../COMP-ROOM-DAY/plan.md#live-work-views)
+- [x] flow 019 Follow a unit without leaving Day · [evidence](../COMP-ROOM-DAY/plan.md#live-work-views)
+- [x] flow 020 Look beyond today’s active set · [evidence](../COMP-ROOM-DAY/plan.md#live-work-views)
 - [ ] flow 021 Inspect time across lanes
 - [ ] flow 022 Explain a lane’s wait (connected check)
 - [ ] flow 023 Check consumption while monitoring

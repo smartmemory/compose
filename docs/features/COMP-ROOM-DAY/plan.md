@@ -30,3 +30,13 @@ Keep work and decisions, dependency planning and fleet capacity visible together
 ## Open checks from the study
 
 - [ ] 015 · Live check · Check the return count and drawer against an actual landing after leaving Day. Flag stale results and update the open drawer when fresh data arrives. Escape must restore focus to the count. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)
+
+## Live work views
+
+December 20, 2026. Local Chrome with the SmartMemory index, branch `codex/monitor-views` from `53afabf7`. The read-only browser check blocked preference saves to protect the existing selection.
+
+- [x] 016 and 018. Match every lane, unit and day key across Flow, Skyline and Board for Today and Week. Change lane, inspect a named row, then locate the same record in the chart and searchable list. All three views returned 70 active records for Today and 397 unit-days for Week at 1,360, 390 and 320 pixels. The list included 763 additional quiet units today.
+- [x] 017. Inspect a populated hour and open a named record with Enter. The first hour had two records. The open hour used the index reading time. [Hour checks](../../../test/monitor-hours.test.js) cover the midnight boundary, carried records, holds, missing observations and partial hours. The axis uses the current local offset.
+- [x] 019 and 020. Select SmartMemory and its main lane for Week. Chrome found 62 chart marks and 204 quiet units at 1,360 and 320 pixels. Open the same record in Board, Flow and Skyline. Verify its URL and panel ID, then Escape back to each mark. Open a separate quiet record. [View checks](../../../test/ui/live-work-look.test.jsx) also cover stale data, unavailable links and a record disappearing on refresh.
+
+This checks the unit-day displays. The source is lane stamps. A running lane state alone cannot establish that a job is still active. Attempt reconciliation, independent lane scales and historical coverage remain separate checks.

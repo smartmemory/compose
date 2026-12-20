@@ -49,7 +49,7 @@ export function Block({ item, size, ui }) {
     <button
       type="button"
       data-testid="look-block"
-      data-key={item.key}
+      data-key={item.key} aria-pressed={ui.selected === item.key}
       data-linked={linkAttr(item)}
       aria-label={blockLabel(item)}
       onClick={(e) => ui.open(item, e.currentTarget)}

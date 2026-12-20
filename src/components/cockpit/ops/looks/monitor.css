@@ -1,0 +1,39 @@
+[data-testid=live-work] [data-testid=look-block][aria-pressed=true] {
+  outline: 2px solid currentColor;
+  outline-offset: 1px;
+  filter: drop-shadow(0 0 2px currentColor);
+  stroke: currentColor;
+  stroke-width: 1.5px;
+}
+[data-testid=look-stage] { overflow: auto; }
+[data-testid=look-stage] > [data-testid^=look-] { min-height: 180px; }
+[data-testid=live-work][data-compact=true] {
+  min-width: 0;
+  overflow: auto;
+  font-variant-numeric: tabular-nums;
+}
+[data-compact=true] :is([aria-label=Day],[data-testid=look-lanes]) {
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  max-width: 100%;
+  padding-block: 2px;
+}
+[data-compact=true] :is([aria-label=Day],[data-testid=look-lanes],[aria-label=Look]) button {
+  white-space: nowrap;
+  flex-shrink: 0;
+  min-height: 32px;
+  padding-inline: 7px;
+}
+[data-compact=true] .monitor-help { display: none; }
+[data-compact=true] [data-testid=look-stage] { min-height: 300px; }
+[data-compact=true] [data-testid=look-stage]:first-child { height: max(100%, 300px); }
+[data-compact=true] :is([data-testid=look-board], [data-testid=look-flow] > div) {
+  display: flex;
+  flex-direction: column;
+  height: auto;
+}
+[data-compact=true] :is([data-testid=look-board], [data-testid=look-flow]) section { max-height: 260px; flex-shrink: 0; }
+[data-compact=true] [data-testid=board-col-moving] > div:last-child > div { display: block; height: auto; }
+[data-compact=true] [data-testid=look-sky] .monitor-stuck { width: 100%; max-height: 90px; }
+[data-compact=true] [data-testid=look-sky] .flex:has(> .monitor-stuck) { flex-direction: column; }
+[data-compact=true] [data-testid=look-sky] { min-height: 410px; }

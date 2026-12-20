@@ -125,7 +125,7 @@ function RoadmapPart({ item, onOpenRoadmap }) {
 
 // 3. The panel ----------------------------------------------------------------------------------------------------------
 
-export function LookPanel({ item, data, belt, onClose, onOpenUnit, onOpenRoadmap }) {
+export function LookPanel({ item, unavailable, data, belt, onClose, onOpenUnit, onOpenRoadmap }) {
   const closeRef = useRef(null);
   useEffect(() => { closeRef.current?.focus(); }, [item?.key]);
   if (!item) return null;
@@ -133,8 +133,9 @@ export function LookPanel({ item, data, belt, onClose, onOpenUnit, onOpenRoadmap
   const onKey = (e) => { if (e.key === 'Escape') { e.stopPropagation(); onClose(); } };
   return (
     <div role="dialog" aria-label={`Unit ${item.id}`} data-testid="look-panel" data-key={item.key} onKeyDown={onKey}
-      className="absolute right-2 top-2 z-30 w-[420px] max-h-[calc(100%-16px)] overflow-auto rounded-lg border border-sky-500 bg-popover text-popover-foreground shadow-xl p-3 text-xs space-y-1.5">
+      className="absolute right-2 top-2 z-30 [overflow-wrap:anywhere] w-[420px] max-w-[calc(100%-16px)] max-h-[calc(100%-16px)] overflow-auto rounded-lg border border-sky-500 bg-popover text-popover-foreground shadow-xl p-3 text-xs space-y-1.5">
       <button ref={closeRef} type="button" aria-label="Close" onClick={onClose} className={`absolute right-2 top-1.5 text-muted-foreground px-1 rounded ${FOCUS}`}>✕</button>
+      {unavailable ? <p role="status" className="pr-6">{item.id} is no longer in the current reading.</p> : <>
       <div className="font-bold text-sm pr-6">{item.name}</div>
       <div className="text-muted-foreground">{item.id}</div>
       {facts(item, off).map(([k, v]) => (
@@ -149,6 +150,7 @@ export function LookPanel({ item, data, belt, onClose, onOpenUnit, onOpenRoadmap
         <UnitPart item={item} belt={belt} offsetMin={off} onOpenUnit={onOpenUnit} />
         <RoadmapPart item={item} onOpenRoadmap={onOpenRoadmap} />
       </div>
+      </>}
     </div>
   );
 }

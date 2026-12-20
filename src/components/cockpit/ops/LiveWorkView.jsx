@@ -16,6 +16,8 @@ import { useVisionStore } from '../../vision/useVisionStore.js';
 import { useNavigation } from '../../../lib/navigation.jsx';
 import { itemFeatureCode } from '../focusedFeature.js';
 import { buildLookData, itemsFor, quietFor, stateBreakdown, zoneCounts, savedLook, lookPatch, LOOKS, LOOK_STATES, hhmm, projectRows, projectView, projectsFrom, blockView } from './lookData.js';
+import { WorkNames } from './looks/WorkNames.jsx';
+import './looks/monitor.css';
 import ProjectsList from './looks/ProjectsList.jsx';
 import { useProjectModel } from '../../../lib/fleetProjects.js';
 import { LookState, FOCUS, Block } from './looks/lookUi.jsx';
@@ -62,7 +64,7 @@ function Header({ items, quiet, data }) {
       {' · '}<span data-testid="look-unlinked-count">{unlinked} unlinked</span>
       {ambiguous > 0 && <span data-testid="look-ambiguous-count"> · {ambiguous} ambiguous (several roadmap records)</span>}
       {unknown > 0 && <span data-testid="look-unknown-count"> · {unknown} not checked (roadmap lookup unavailable)</span>}
-      {' · '}hover or focus a block for detail, Enter or click opens it
+      <span className="monitor-help"> · Hover or focus for details. Press Enter to inspect.</span>
     </div>
   );
 }
@@ -155,14 +157,19 @@ export function dayNotes(data, current) {
 
 function Footnote({ data, current }) {
   if (!data) return null;
-  const at = data.asOf ? hhmm(Date.parse(data.asOf), data.offsetMin) : 'unknown';
+  const read = Date.parse(data.asOf ?? '');
+  const at = Number.isFinite(read) ? hhmm(read, data.offsetMin) : 'unknown';
   const notes = dayNotes(data, current);
   const all = [...notes, ...(data.warnings.length ? [`Not read: ${data.warnings.join(' · ')}`] : [])];
   return (
-    <div className="text-[11px] text-muted-foreground shrink-0 truncate" data-testid="look-foot" title={all.join(' · ')}>
-      From the lane stamp files, as of {at}. One block = one unit on one day (a stamp that day, or still open today).
+    <details className="text-[11px] text-muted-foreground shrink-0" data-testid="look-foot">
+      <summary className="cursor-pointer">
+      From the lane stamp files, as of {at}. Lane states can outlast a job.
+      </summary>
+      One block = one unit on one day (a stamp that day, or still open today).
+      {current === 'week' && ' A unit can appear on multiple days. Past days show stamps, not historical queues.'}
       {all.length > 0 && <span data-testid="look-day-notes"> {all.join('. ')}.</span>}
-    </div>
+    </details>
   );
 }
 
@@ -270,10 +277,11 @@ function useFade(look, reducedMotion) {
  */
 function useBlockUi(rootRef) {
   const [panel, setPanel] = useState(null);
+  const [selected, select] = useState(null);
   const [tip, setTip] = useState(null);
   const back = useRef(null);
   const ui = useMemo(() => ({
-    open: (item, el) => { back.current = el; setTip(null); setPanel(item); },
+    open: (item, el) => { back.current = el; select(item.key); setTip(null); setPanel(item); },
     hover: (item, el) => setTip({ item, rect: el.getBoundingClientRect() }),
     unhover: () => setTip(null),
   }), []);
@@ -285,7 +293,7 @@ function useBlockUi(rootRef) {
     const target = el?.isConnected ? el : rootRef.current?.querySelector('[data-testid^="look-btn-"][aria-pressed="true"]');
     target?.focus?.();
   }, [rootRef]);
-  return { ui, panel, tip, close, dismiss };
+  return { ui: { ...ui, selected }, panel, tip, close, dismiss };
 }
 
 /**
@@ -405,7 +413,16 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
   const blockUi = useBlockUi(rootRef);
   const { panel, tip } = blockUi;
   const { ui, close, dismiss } = useAddressedBlockUi(blockUi, onUnitAddress);
-  const setLook = useCallback((k) => { dismiss(); setLookRaw(k); }, [dismiss, setLookRaw]);
+  const [names, setNames] = useState(false);
+  const setLook = useCallback((k) => { dismiss(); setNames(false); setLookRaw(k); }, [dismiss, setLookRaw]);
+  useEffect(() => {
+    // A look change closes the overlay. Keep the exact lane, unit and date in sight.
+    const frame = window.requestAnimationFrame?.(() => {
+      const mark = rootRef.current?.querySelector('[data-key][aria-pressed="true"]');
+      mark?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
+    });
+    return () => window.cancelAnimationFrame?.(frame);
+  }, [look, names]);
   const setDay = useCallback((k) => { dismiss(); setDayRaw(k); }, [dismiss]);
   const setLane = useCallback((k) => { dismiss(); setLaneRaw(k); }, [dismiss]);
   const setProject = useCallback((k) => { dismiss(); setProjectRaw(k); writeProjectParam(k); }, [dismiss]);
@@ -425,6 +442,13 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
   const dayName = current === 'week' ? 'this week' : (data?.days.find((d) => d.date === current)?.label ?? '');
   const onKeyDown = (e) => { if (e.key === 'Escape' && panel) { e.stopPropagation(); close(); } };
   const blocks = useMemo(() => [...items, ...quiet], [items, quiet]);
+  const inspected = panel && blocks.find(item => item.key === panel.key);
+  useEffect(() => {
+    if (!narrow || !current) return;
+    const strip = rootRef.current?.querySelector('[aria-label="Day"]');
+    const button = strip?.querySelector('[aria-pressed="true"]');
+    if (button) strip.scrollLeft = button.offsetLeft - strip.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2;
+  }, [current, narrow]);
   useFollowUnitAddress({ unitAddress, blocks, panel, open: blockUi.ui.open, drop: blockUi.dismiss, onHoldUnit, active: typeof onUnitAddress === 'function' });
 
   let body;
@@ -433,14 +457,18 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
   else if (block != null && !items.length && !quiet.length) body = <LookState kind="empty" look={look} message={`Day has no items in block ${block} ${dayName === 'Today' ? 'today' : `on ${dayName}`}${focus != null ? ` for ${focusName}` : ''}${lane ? ` in lane ${lane}` : ''}. Pick all blocks to see the rest.`} />;
   else if (focus != null && !items.length && !quiet.length) body = <LookState kind="empty" look={look} message={`No blocks for ${focusName} on ${dayName === 'Today' ? 'today' : dayName}${lane ? ` in lane ${lane}` : ''}. Pick All or another project to see the rest.`} />;
   else if (!items.length && !quiet.length) body = <LookState kind="empty" look={look} message={`Nothing touched on ${dayName === 'Today' ? 'today' : dayName}${data.incomplete ? ' in the lanes that were read' : ''}.`} />;
-  else if (!items.length) body = <LookState kind="empty" look={look} message={`Nothing moved on ${dayName === 'Today' ? 'today' : dayName}; the open units with no stamp are in the group below.`} />;
-  else body = <Look data={data} day={current} items={items} ui={ui} />;
+  else if (!items.length && !names) body = <LookState kind="empty" look={look} message={`No activity recorded ${dayName === 'Today' ? 'today' : dayName}; the open units with no stamp are in the group below.`} />;
+  else if (names) body = <WorkNames items={blocks} data={data} ui={ui} searchable />;
+  else body = <Look key={current} data={data} day={current} items={items} ui={ui} />;
 
   return (
-    <div ref={rootRef} onKeyDown={onKeyDown} className="h-full min-h-0 flex flex-col gap-1.5" data-visual="panel" data-testid="live-work" data-look={look} data-day={current ?? ''}>
-      <div className="flex flex-wrap items-center gap-3 shrink-0">
+    <div ref={rootRef} onKeyDown={onKeyDown} className="h-full min-h-0 flex flex-col gap-1.5" data-visual="panel" data-testid="live-work" data-compact={narrow} data-look={look} data-day={current ?? ''}>
+      <div className="flex flex-wrap items-center gap-1.5 shrink-0">
         <ExpandVisual name="Live work" />
         <Toggle value={look} options={LOOKS} onChange={setLook} label="Look" testPrefix="look-btn" />
+        {data && <button type="button" aria-pressed={names} data-testid="look-names"
+          onClick={() => { dismiss(); setNames(!names); }}
+          className={`text-xs px-2 py-1 border border-border rounded aria-pressed:bg-sky-500/20 ${FOCUS}`}>{names ? 'Chart' : 'List'}</button>}
         {data && <Toggle value={current} options={dayOptions} onChange={setDay} label="Day" testPrefix="look-day" />}
       </div>
       {data && block != null && <BlockLine block={block} count={blocks.length} dayName={dayName} roadmapStatus={all?.roadmapStatus} onClear={clearBlock} />}
@@ -455,10 +483,10 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
             className={`h-full min-h-0 transition-opacity duration-150 ease-out motion-reduce:transition-none ${shown ? 'opacity-100' : 'opacity-0'}`}>
             {body}
           </div>
-          <LookPanel item={panel} data={data} belt={belt} onClose={close} onOpenUnit={onOpenUnit} onOpenRoadmap={onOpenRoadmap} />
+          <LookPanel item={inspected ?? panel} unavailable={!!panel && !inspected} data={data} belt={belt} onClose={close} onOpenUnit={onOpenUnit} onOpenRoadmap={onOpenRoadmap} />
         </div>
       </div>
-      {data && <QuietGroup key={`${current}|${lane ?? ''}`} items={quiet} ui={ui} />}
+      {data && !names && <QuietGroup key={`${current}|${lane ?? ''}`} items={quiet} ui={ui} />}
       <Footnote data={data} current={current} />
       <LookTip tip={tip} offsetMin={data?.offsetMin ?? 0} />
     </div>
