@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { wsFetch } from '../lib/wsFetch.js';
+import { getWorkspaceId, wsFetch } from '../lib/wsFetch.js';
 
 // Save only identifiers before submitting. There is deliberately no replay
 // envelope here. A reminder can be used only for a read of the original ID.
@@ -11,7 +11,10 @@ function saved(workspace, feature) {
   try {
     for (const name of Object.keys(sessionStorage)) {
       if (!name.startsWith(prefix)) continue;
-      const item = JSON.parse(sessionStorage.getItem(name));
+      let item;
+      try { item = JSON.parse(sessionStorage.getItem(name)); }
+      catch { continue; } // One unreadable reminder cannot hide later requests.
+      if (![item?.unit, item?.feature, item?.request].every(v => typeof v === 'string' && v)) continue;
       if (item?.workspace === workspace && item.request && item.unit && key(item) === name &&
           (!feature || item.feature === feature)) rows.push(item);
     }
@@ -19,8 +22,7 @@ function saved(workspace, feature) {
   return rows;
 }
 
-async function lookup(item) {
-  const { request, workspace, feature, unit } = item;
+async function lookup({ request, workspace, feature, unit }) {
   const response = await wsFetch('/api/roadmap/execution/status?request=' + encodeURIComponent(request), {
     headers: { 'X-Compose-Workspace-Id': workspace }, signal: AbortSignal.timeout(15000),
   });
@@ -28,7 +30,9 @@ async function lookup(item) {
   if (!response.ok || source !== workspace || id !== request) throw Error();
   if (state === 'unknown' && receipt === null) return { state };
   if (!['accepted','pending','refused'].includes(state) || receipt?.request !== request ||
-      receipt.state !== state || receipt.unit !== unit || receipt.feature !== feature) throw Error();
+      receipt.state !== state || typeof receipt.unit !== 'string' || !receipt.unit ||
+      typeof receipt.feature !== 'string' || !receipt.feature ||
+      (unit && receipt.unit !== unit) || (feature && receipt.feature !== feature)) throw Error();
   return receipt;
 }
 
@@ -51,12 +55,24 @@ export function useLaunchRecovery(workspace, feature) {
     if (workspace) saved(workspace, feature).forEach(check);
     return () => active.current.clear();
   }, [workspace, feature]);
-  const remember = ({ request, unit, feature }) => {
+  const remember = ({ request, unit, feature }, outcome) => {
     const item = { workspace, request, unit, feature };
     if (!workspace || !request) return;
     try { sessionStorage.setItem(key(item),JSON.stringify(item)); } catch { warn(true); }
-    replace({ ...item, state:'sending' });
+    replace({ ...item, state:'sending', ...outcome });
     return item;
+  };
+  const find = async request => {
+    if (!workspace || workspace !== getWorkspaceId()) throw Error();
+    const item = { request, workspace, feature };
+    const id = key(item);
+    const token = {};
+    active.current.set(id, token);
+    const receipt = await lookup(item);
+    if (active.current.get(id) !== token || getWorkspaceId() !== workspace) throw Error();
+    if (receipt.state === 'unknown') return false;
+    remember(receipt, receipt);
+    return true;
   };
   const clear = item => {
     active.current.delete(key(item));
@@ -65,9 +81,45 @@ export function useLaunchRecovery(workspace, feature) {
   };
   const visible = rows.filter(r => r.workspace === workspace && (!feature || feature === r.feature));
   return {
-    rows: visible, temporary, check, remember, clear,
+    rows: visible, temporary, check, remember, clear, find,
     held: unit => visible.some(r => r.unit === unit && r.state !== 'refused'),
   };
+}
+
+// Only available in the filed work picker. This reads a request ID and never
+// takes launch inputs or replays the command, even when the queue is offline.
+export function ReceiptFinder({ recovery }) {
+  const [open, toggle] = useState(false);
+  const [request, edit] = useState('');
+  const [message, report] = useState('');
+  const [busy, wait] = useState(false);
+  const valid = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/.test(request.trim());
+  async function find(event) {
+    event.preventDefault();
+    if (!valid || busy) return;
+    wait(true);
+    report('');
+    try {
+      const found = await recovery.find(request.trim());
+      if (found) { toggle(false); edit(''); }
+      else report('No receipt found in this workspace. Check the original job before starting again.');
+    } catch {
+      report('Receipt unavailable. Check the workspace and request ID.');
+    } finally { wait(false); }
+  }
+  return <div className="text-xs mb-2">
+    <button type="button" aria-expanded={open} className="underline min-h-8" onClick={() => toggle(!open)}>Find a launch receipt</button>
+    {open && <form onSubmit={find} className="space-y-2">
+      <label className="block">Original request ID
+        <input className="block w-full rounded border border-border bg-background p-2 font-mono"
+          autoComplete="off" value={request} disabled={busy} onChange={e => { edit(e.target.value); report(''); }} />
+      </label>
+      <button type="submit" className="rounded border border-border px-2 min-h-8 disabled:opacity-50" disabled={!valid || busy}>
+        {busy ? 'Checking…' : 'Find receipt'}
+      </button>
+      {message && <p role="status">{message}</p>}
+    </form>}
+  </div>;
 }
 
 export function LaunchRecovery({ recovery, onDismiss }) {
@@ -83,6 +135,8 @@ export function LaunchRecovery({ recovery, onDismiss }) {
           <strong className="min-w-0">{unit}</strong>
         </div>
         <div className="break-all text-muted-foreground">Request {request}</div>
+        <p>{row.feature}{row.at && ' · Requested ' + new Date(row.at).toLocaleString('en-US')}
+          {row.answeredAt && ' · Answered ' + new Date(row.answeredAt).toLocaleString('en-US')}</p>
         <p role="status">
           {state === 'sending' && 'Sending approved request…'}
           {state === 'checking' && 'Checking the original receipt…'}

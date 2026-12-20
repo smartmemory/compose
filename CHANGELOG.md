@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Recover a filed launch by request ID after closing a tab. Isolate damaged reminders and clear the old confirmation when the workspace changes.
+
 - Inspect an hour in Skyline, search all active and quiet work, and follow a unit across Flow, Board and Skyline. Open the same live charts from Day on a phone.
 
 - Keep Overview citations and unit lookups with their workspace when different projects use the same ID. An open citation now follows changes to the selected source.

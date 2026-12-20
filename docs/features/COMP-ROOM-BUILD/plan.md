@@ -20,6 +20,14 @@ Prepare a launch from planned work, choose or adapt a workflow, inspect steps an
 - [x] Reproduce missing reasons, contradictory decisions and truncated output through the [launch routes](../../../test/launch-scope.test.js) (existing). Verify that replay and a fresh approval together still call the test launcher only once. Check a valid refusal separately.
 - [ ] Verify an independently authorized launch with an immutable attempt receipt. Carry the same request lookup through build, retry and batch entry points.
 
+### Returning after a lost response
+
+- [x] December 20. [Launch](../../../src/components/cockpit/LaunchUnitsPanel.jsx) can look up a request in a fresh tab. A missing or damaged reminder cannot prevent checking another request. Each workspace gets a fresh selection.
+- [x] The [HTTP test](../../../test/ui/launch-recovery.test.jsx) used an isolated ledger and checked unknown, pending and accepted results. After dismissing the reminder and reopening, a lookup returned the one original receipt. Only identifiers were stored in the tab. All requests were reads.
+- [x] Chrome submitted a new, nonexistent lookup ID against the local SmartMemory service at 1,360, 390 and 320 px. All three showed an unresolved outcome with no launch and no journal change.
+
+This check covers lost-response recovery. It does not establish a running attempt or authorize a retry.
+
 ## Acceptance criteria
 
 - [ ] Lose the reply after an accepted start. Show the original attempt and the check in progress. Disable a second start until the outcome is reconciled. Resume the existing run if found and show the receipt when a replacement is safe.

@@ -1,13 +1,13 @@
 import React, { useEffect, useState } from 'react';
 import { entryName, fetchLaunchables, fetchPlan, groupEntries, launchPlanned } from '../../lib/launchScope.js';
 import { getWorkspaceId } from '../../lib/wsFetch.js';
-import { LaunchRecovery, useLaunchRecovery } from '../LaunchRecovery.jsx';
+import { LaunchRecovery, ReceiptFinder, useLaunchRecovery } from '../LaunchRecovery.jsx';
 import UnitRecord from './ops/looks/UnitRecord.jsx';
 
 /**
  * LaunchUnitsPanel — filed units and wave steps, launched through the ops launcher (COMP-LAUNCH-SCOPE-1).
  * Three views: PICK (the list), CONFIRM (what will run; nothing has started), RESULT (the job, or the launcher's refusal verbatim).
- * No input field exists here: no owner quote, seat, model, effort or label. Those stay at the CLI.
+ * The receipt search accepts a request ID only. Launch settings stay at the CLI.
  */
 const BTN = 'text-[10px] px-2 py-1 rounded border border-border text-muted-foreground hover:bg-muted/50 disabled:opacity-50';
 const PRIMARY = 'text-[10px] px-2 py-1 rounded border border-accent bg-accent/10 text-foreground disabled:opacity-50';
@@ -131,6 +131,10 @@ const DEFAULT_API = Object.freeze({ fetchLaunchables, fetchPlan, launchPlanned }
 
 export default function LaunchUnitsPanel({ onClose, api = DEFAULT_API }) {
   const workspace = getWorkspaceId();
+  return <FiledWork key={workspace} workspace={workspace} api={api} onClose={onClose} />;
+}
+
+function FiledWork({workspace, api, onClose}) {
   const recovery = useLaunchRecovery(workspace);
   const [list, setList] = useState(null);
   const [refresh, reload] = useState(0);
@@ -149,7 +153,7 @@ export default function LaunchUnitsPanel({ onClose, api = DEFAULT_API }) {
   const choose = async (e) => { setEntry(e); setPlan(null); setResult(null); setPlan(await api.fetchPlan(e)); };
   const back = () => { setEntry(null); setPlan(null); setResult(null); };
   const launch = async () => {
-    if (busy || !plan?.planHash) return;
+    if (busy || !plan?.planHash || recovery.held(entry.id)) return;
     if (plan.workspace && (plan.workspace !== getWorkspaceId() || plan.entry?.id !== entry.id)) {
       setPlan({error:'Workspace or unit changed. Choose the unit again.'});
       return;
@@ -170,6 +174,7 @@ export default function LaunchUnitsPanel({ onClose, api = DEFAULT_API }) {
 
   return <>
     <LaunchRecovery recovery={recovery} onDismiss={reread} />
+    {!entry && workspace && <ReceiptFinder recovery={recovery} />}
     {result ? <ResultView entry={entry} result={result} onBack={back} onClose={() => onClose?.()} />
       : entry ? <ConfirmView entry={entry} plan={plan} busy={busy} onLaunch={launch} onBack={back} />
         : <PickView list={list} onChoose={choose} recovery={recovery} />}

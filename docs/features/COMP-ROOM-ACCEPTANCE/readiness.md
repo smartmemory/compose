@@ -115,6 +115,10 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 [Overview source continuity](work-views.md#overview-source-continuity) checks equal source IDs, a missing unit and delayed reads on project switch. EF1, EF2, UR and OBS remain open pending broader source coverage.
 
+### Returning to execution
+
+[Recovery checks](../COMP-ROOM-BUILD/plan.md#returning-after-a-lost-response) cover a damaged tab and an absent tab with the existing local status service. The full authorized launch and immutable execution receipt are still open.
+
 ## User journeys
 
 ### Overview

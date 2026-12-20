@@ -39,6 +39,7 @@ it('recovers a tab after a lost answer and checks only the original request, eve
     const origin = 'http://127.0.0.1:' + server.address().port;
     globalThis.fetch = (url,options) => original(new URL(url,origin).href,options);
     setWorkspaceId(workspace);
+    sessionStorage.setItem('compose.launch.check.v1.bad','{');
     const hook=renderHook(()=>useLaunchRecovery(workspace,'A'));
     act(()=>{ hook.result.current.remember(item); });
     expect(hook.result.current.held('UNIT')).toBe(true);
@@ -64,9 +65,31 @@ it('recovers a tab after a lost answer and checks only the original request, eve
     fireEvent.click(screen.getByText('Dismiss receipt'));
     expect(screen.queryByRole('region',{name:'Launch receipts'})).toBeNull();
     expect(launchReceipts(root)).toHaveLength(1);
+
+    // Fresh tab, no reminder. Read the existing receipt without submitting anything.
+    cleanup();
+    render(<LaunchUnitsPanel />);
+    fireEvent.click(screen.getByText('Find a launch receipt'));
+    const field = screen.getByLabelText('Original request ID');
+    const find = screen.getByText('Find receipt');
+    fireEvent.change(field, { target: {value: 'test-absent'} });
+    fireEvent.click(find);
+    expect(await screen.findByText(/No receipt found/)).toBeTruthy();
+    expect(screen.queryByRole('region',{name:'Launch receipts'})).toBeNull();
+    fireEvent.change(field,{ target: {value: item.request} });
+    fireEvent.click(find);
+    expect(await screen.findByText(/Launcher accepted real-label/)).toBeTruthy();
+    expect(reads.every(([method])=>method==='GET')).toBe(true);
+    expect(launchReceipts(root)).toHaveLength(1);
+    expect(JSON.stringify(sessionStorage)).not.toContain('real-label');
+    setWorkspaceId('other');
+    cleanup();
+    render(<LaunchUnitsPanel />);
+    expect(screen.queryByText(/Launcher accepted/)).toBeNull();
   } finally {
     cleanup();
     setWorkspaceId(previous);
+    sessionStorage.removeItem('compose.launch.check.v1.bad');
     sessionStorage.removeItem('compose.launch.check.v1.'+JSON.stringify([workspace,item.request]));
     globalThis.fetch=original;
     if (server) await new Promise(resolve=>server.close(resolve));

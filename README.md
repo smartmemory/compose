@@ -346,6 +346,8 @@ The Wiki tab renders the SmartMemory wiki's feature hub, search, decisions, sour
 
 If a filed unit or wave step loses its launch response, use **Check original request** in Launch or Roadmap. Reopening in the same tab checks the saved request by ID. Keep the ID if tab storage is unavailable. A pending or missing receipt leaves the outcome unconfirmed. Verify the original job before considering another launch.
 
+If you closed the original tab, open **More controls → Launch → Find a launch receipt** in the original workspace. Enter the request ID shown before submission. This checks the saved response without starting another job. An unknown ID leaves the outcome unresolved. Confirm the actual attempt separately.
+
 The local API provides `GET /api/roadmap/execution/status?request=ID` with the current workspace header. In work-control projects, pass `{"launchRequest":"ID"}` alone to MCP `work_status` or on stdin to `compose work-control status --root DIR`. These are reads. See [recovery checks and limits](docs/features/COMP-ROOM-ACCEPTANCE/work-views.md#recover-a-filed-launch).
 
 ## Local work pilot
