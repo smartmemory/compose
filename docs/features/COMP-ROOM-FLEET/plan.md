@@ -21,7 +21,7 @@ Connect live lanes, sessions, jobs, ready work, usage and health. Preserve unit 
 
 ## Product checks illustrated in the study
 
-- [ ] 078 · Try `fleet/index.html#queue` in the local study. Follow a Cadence unit or wave step to its filed brief. Compare eligibility with occupancy, limits and a stale seat in Fleet.
+- [x] 078 · Follow a ready unit from Fleet to the lane-matched brief. Compare eligibility, launch gates and occupancy. [Checks](../COMP-ROOM-ACCEPTANCE/verification.md#fleet-and-board-on-december-20).
 
 ## Open checks from the study
 

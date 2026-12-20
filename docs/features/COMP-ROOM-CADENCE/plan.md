@@ -19,3 +19,4 @@ Follow handoffs, dependencies, queues and activity across teams. Support indepen
 - [ ] Replay how the wait spread at successive recorded times. Mark earlier unknown states explicitly. Compute durations from recorded timestamps and label the full snapshot separately from playback.
 - [ ] Open the diary, filter events and return to a unit. Inspect active lanes and quiet periods at the selected time. Distinguish missing seat information from idle capacity.
 - [ ] In Compose, follow a report to its unit, session, job, seat or owner question. Restore the originating view on return. Preserve independent unit, source and history views when no host is present.
+  - [x] 075 · [Fleet and Board handoffs](../COMP-ROOM-ACCEPTANCE/verification.md#fleet-and-board-on-december-20). Independent report history remains part of the parent check.

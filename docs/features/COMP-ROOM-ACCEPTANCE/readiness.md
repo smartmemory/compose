@@ -221,13 +221,13 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] flow 072 Trace dependencies in a plan
 - [x] flow 073 Reconstruct what happened · [evidence](verification.md#sub-app-handoffs-on-december-20)
 - [x] flow 074 Check what is active now · [evidence](verification.md#cadence-live-on-december-20)
-- [ ] flow 075 Cross from work to resources
+- [x] flow 075 Cross from work to resources · [evidence](verification.md#fleet-and-board-on-december-20)
 
 ### Fleet · Ops, Sessions and Usage
 
 - [x] flow 076 Inspect live work from Fleet · [evidence](../COMP-ROOM-DAY/plan.md#returning-to-day)
 - [x] flow 077 Read progress for one lane · [evidence](verification.md#lane-and-session-identity-on-december-20)
-- [ ] flow 078 Check fleet operations
+- [x] flow 078 Check fleet operations · [evidence](verification.md#fleet-and-board-on-december-20)
 - [x] flow 079 Trace a session to a feature · [evidence](verification.md#lane-and-session-identity-on-december-20)
 - [ ] flow 080 Explain a spike in usage
 - [ ] flow 081 Compare seat use with dispatched usage

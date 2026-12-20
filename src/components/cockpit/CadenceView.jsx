@@ -2,6 +2,8 @@ import ExpandVisual from '../ExpandVisual.jsx';
 import { useCallback, useMemo, useState } from 'react';
 import { DataClientProvider, NavProvider, SeatStrip, UnitBelt, ChainDags, DiaryFeed, LiveLanes } from '@cadence/ui';
 import '@cadence/ui/styles.css';
+import { useUnitRecord } from '../../lib/useUnitRecord.js';
+import { UnitRecordBody } from './ops/looks/UnitRecord.jsx';
 import { createCadenceDataClient } from '../../lib/clients/cadence.js';
 import { useNavigation } from '@/lib/navigation.jsx';
 import PaneSwitcher, { usePaneMemory } from './PaneSwitcher.jsx';
@@ -34,6 +36,22 @@ export function cadenceRouteFor(target, prev = {}) {
   }
 }
 
+// Resolve on demand. The record endpoint is keyed by ID, while Board identity includes the lane.
+function FiledEvidence({ unit }) {
+  const [expanded, setExpanded] = useState(false);
+  const rec = useUnitRecord(expanded ? unit.id : null);
+  const mismatch = rec.status === 'ok' && (!unit.lane || rec.record.lane !== unit.lane);
+  return (
+    <div className="my-2 text-xs [overflow-wrap:anywhere]">
+      <button className="cb-link" type="button" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>
+        {expanded ? 'Hide filed record' : 'View brief and reports'}
+      </button>
+      {expanded && (mismatch ? <p role="status">The filed record could not be matched to lane {unit.lane || 'unknown'}.</p>
+        : <UnitRecordBody id={unit.id} rec={rec} offsetMin={-new Date().getTimezoneOffset()} />)}
+    </div>
+  );
+}
+
 /**
  * Cadence tab (COMPOSE-CADENCE-TAB-1): the Cadence Board screens from `@cadence/ui` (seat strip on top,
  * then the belt, chain DAGs or diary behind a pane switcher), fed by Compose's read-only DataClient. The
@@ -56,10 +74,18 @@ function CadenceRoom({ client, host }) {
     setRoute((r) => ({ ...r, ...next }));
   }, [setView]);
   const open = useCallback((target) => {
+    if (target?.kind === 'return') {
+      setView(target.view);
+      setRoute(target.route);
+      return;
+    }
     const next = cadenceRouteFor(target, { view, ...route });
     if (next) go(next);
-    else if (FLEET_TARGETS.has(target?.kind)) navigation?.openRoom?.('fleet', target);
-  }, [go, view, route, navigation]);
+    else if (FLEET_TARGETS.has(target?.kind)) {
+      navigation?.rememberRoom?.('cadence', { kind: 'return', view, route });
+      navigation?.openRoom?.('fleet', target);
+    }
+  }, [go, view, route, navigation, setView]);
   const openUnit = useCallback(({ id, lane }) => open({ kind: 'unit', id, lane }), [open]);
   const nav = useMemo(() => ({ open }), [open]);
   useRoomFocus('cadence', open);
@@ -74,6 +100,7 @@ function CadenceRoom({ client, host }) {
             <SeatStrip />
             {view === 'belt' && (
               <UnitBelt
+                renderEvidence={(unit) => <FiledEvidence key={JSON.stringify([unit.lane, unit.id])} unit={unit} />}
                 focusUnit={route.unit}
                 focusLane={route.unitLane ?? null}
                 onOpenUnit={openUnit}

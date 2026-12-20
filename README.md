@@ -163,6 +163,8 @@ Choose **Load lesson history** in Fleet → Process to inspect local Stratum gui
 
 ## Reading unit evidence
 
+In Sessions, open Fleet and choose **Compare seat capacity**. Check the unit’s eligibility, the launch gates and the seat reading together. A remaining quota does not guarantee a free seat. Select a ready unit to open Cadence and choose **View brief and reports**. Compose checks the lane before showing the record. Back restores your Fleet selection. This uses Cadence UI `76974b6` or newer.
+
 On the local API, read `GET /api/units/:id/record` before opening a brief, report or review. Send its listed `name` and `revision` on `GET /api/units/:id/file?name=…&revision=…`. A changed file returns 409. Refresh the listing and review the new revision before opening it. Access refusal (403), missing file (404) and binary file (415) are separate outcomes. Older clients can still request the current file by name alone.
 
 The revision covers the complete file, including bytes beyond the preview limit. A matching review attempt requires recorded evidence for that project, unit, path and content. A file with no match is still readable as unit evidence.

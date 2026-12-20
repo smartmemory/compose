@@ -78,6 +78,21 @@ describe('route mapping', () => {
 });
 
 describe.skipIf(!cadenceLinked)('Fleet pane from Cadence parts', () => {
+  it('compares seats on demand and exposes a missing seat without implying free capacity', async () => {
+    const client = fakeCadence();
+    render(withNav(navValue(), <FleetView client={client} />));
+    await screen.findByText('a fake owner ask');
+    expect(client.getSeats).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Compare seat capacity' }));
+    await waitFor(() => expect(client.getSeats).toHaveBeenCalled());
+    expect(screen.getByLabelText('Seat capacity').textContent).toContain('Quota alone');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide seat capacity' }));
+    expect(screen.queryByLabelText('Seat capacity')).toBeNull();
+    act(() => requestRoomFocus('fleet', { kind: 'seat', id: 'not-listed' }));
+    await screen.findByText('Selected seat is outside this reading.');
+    expect(screen.getByTestId('fleet-scope').textContent).toContain('not-listed');
+  });
+
   it('renders every card, selects a session, a job and a question in place, and sends a ready unit to the Cadence room', async () => {
     const nav = navValue();
     render(withNav(nav, <FleetView client={fakeCadence()} />));
@@ -217,4 +232,21 @@ describe.skipIf(!stratumLinked)('Stratum builder opens a run spec', () => {
     expect((await screen.findByTestId('builder-load-error')).textContent).toContain('Expected "version": 1');
     expect(screen.getByTestId('stratum-builder-pane')).toBeTruthy();
   });
+});
+
+it('restores only the originating Fleet entry in the same workspace and preserves other history state', async () => {
+  const { rememberRoom, returningTo, withoutRoomReturn } = await import('../../src/components/cockpit/roomReturn.js');
+  const before = history.state;
+  try {
+    history.replaceState({ other: 42 }, '');
+    const focus = { kind: 'return', sel: { session: 's' }, compare: true };
+    rememberRoom('w1', 'fleet', focus);
+    expect(returningTo(history.state, 'w1', 'sessions', 'fleet').focus).toEqual(focus);
+    expect(returningTo(history.state, 'w2', 'sessions', 'fleet')).toBeNull();
+    expect(returningTo(history.state, 'w1', 'sessions', 'sessions')).toBeNull();
+    expect(returningTo(history.state, 'w1', 'cadence')).toBeNull();
+    expect(withoutRoomReturn(history.state)).toEqual({ other: 42 });
+  } finally {
+    history.replaceState(before, '');
+  }
 });

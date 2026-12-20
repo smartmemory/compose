@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Compare seat capacity from Fleet and read a lane-matched brief on the Cadence Board. Back restores the originating room selection within the workspace. See [Fleet checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#fleet-and-board-on-december-20).
+
 - Pin unit file previews to the listed content, keep permission and missing-file errors distinct and show a review attempt only when its evidence matches the file.
 
 - Keep Ops plan notes, unit names and landed rows with the selected lane. Fit its graph after resizing and follow prerequisites from a keyboard-accessible list.

@@ -95,6 +95,7 @@ import { isSafeLocalPath } from './lib/entityParts.js';
 import { buildSubappHost, attentionSink, opsLaneOf } from './components/cockpit/subappHost.js';
 import { useGatePublishers } from './components/cockpit/notify/useNotifySources.js';
 import { createStratumDataClient } from './lib/clients/stratum.js';
+import { rememberRoom, returningTo, withoutRoomReturn } from './components/cockpit/roomReturn.js';
 import { requestRoomFocus } from './components/cockpit/roomFocus.js';
 import UnitRecordPanel from './components/shared/UnitRecordPanel.jsx';
 import { useWorkspace } from './contexts/WorkspaceContext.jsx';
@@ -1024,7 +1025,8 @@ function AppInner() {
     const cur = parseUrl(window.location.search, '', null);
     const fillsPane = cur.view === state.view && cur.pane === null;
     const url = `${window.location.pathname}${buildUrl({ ...state, ribbonHash }, window.location.search)}`;
-    window.history[urlSynced.current && !fillsPane ? 'pushState' : 'replaceState'](window.history.state, '', url);
+    if (urlSynced.current && !fillsPane) window.history.pushState(withoutRoomReturn(window.history.state), '', url);
+    else window.history.replaceState(window.history.state, '', url);
     urlSynced.current = true;
   }, [activeView, sessionsPane, wikiPane]);
   // COMP-USABILITY-S4-UNITS-OPEN-WHERE-YOU-ARE: the unit record panel over any view; its address is `unit=<id>` (lib/url-state.js),
@@ -1046,16 +1048,18 @@ function AppInner() {
   const closeUnit = useCallback(() => writeUnit(null), [writeUnit]);
   const unitLinkOpens = settings?.ui?.unit_link_opens === 'board' ? 'board' : 'panel';
   useEffect(() => {
-    const onPop = () => {
+    const onPop = (event) => {
       const { view, pane, unit } = parseUrl(window.location.search, '', null);
       setUnitPanel(unit ?? null); // COMP-USABILITY-S4: Back to a URL with `unit=` re-opens that panel; to one without, closes it
       if (!view) return;
+      const saved = returningTo(event.state, composeWorkspace?.id, view, pane);
+      if (saved) requestRoomFocus(saved.room, saved.focus);
       setActiveView(view);
       if (pane) (view === 'wiki' ? setWikiPane : setSessionsPane)(pane);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
-  }, []);
+  }, [composeWorkspace?.id]);
 
   // COMP-UX-1f: OpsStrip feature click → select item in context panel
   const handleOpsSelectFeature = useCallback((featureCode) => {
@@ -1350,6 +1354,7 @@ function AppInner() {
 
   // COMP-COCKPIT-8: navigation context value consumed by EntityLink.
   const navigationValue = useMemo(() => ({
+    rememberRoom: (room, focus) => rememberRoom(composeWorkspace?.id, room, focus),
     openItem: handleSelect,
     openGate,
     openView: handleViewChange,
@@ -1364,7 +1369,7 @@ function AppInner() {
     // COMP-USABILITY-S4: the one open-unit door (EntityLink kind `unit` uses it while `unitLinkOpens` is 'panel'), the open
     // unit (Day reads it to open its own block panel) and Day's claim on it
     openUnit, closeUnit, unit: unitPanel, unitLinkOpens, holdUnit: setDayHeldUnit,
-  }), [handleSelect, openGate, handleViewChange, openFeature, canNavigate, openRoom, openFlowGate, navigateToWiki, resolveGate, gateOf,
+  }), [composeWorkspace?.id, handleSelect, openGate, handleViewChange, openFeature, canNavigate, openRoom, openFlowGate, navigateToWiki, resolveGate, gateOf,
     openUnit, closeUnit, unitPanel, unitLinkOpens]);
 
   const handleCreateConnection = useCallback(async (data) => {

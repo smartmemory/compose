@@ -1,7 +1,7 @@
 import ExpandVisual from '../ExpandVisual.jsx';
 import React, { useCallback, useMemo, useState } from 'react';
 import {
-  DataClientProvider, NavProvider, OwnerAsks, SessionsPanel, JobsPanel, GatePanel, ReadyUnits, VitalsPanel, LedgerTail,
+  DataClientProvider, NavProvider, SeatStrip, OwnerAsks, SessionsPanel, JobsPanel, GatePanel, ReadyUnits, VitalsPanel, LedgerTail,
 } from '@cadence/ui';
 import '@cadence/ui/styles.css';
 import { createCadenceDataClient } from '../../lib/clients/cadence.js';
@@ -71,9 +71,13 @@ function LegacyFleet({ fleet }) {
 export function CadenceFleet({ client }) {
   const dataClient = useMemo(() => client ?? createCadenceDataClient(), [client]);
   const navigation = useNavigation();
+  const [compare, setCompare] = useState(false);
   const [sel, setSel] = useState({});
   const openRoom = navigation?.openRoom;
-  const toCadence = useCallback((target) => openRoom?.('cadence', target), [openRoom]);
+  const toCadence = useCallback((target) => {
+    navigation?.rememberRoom?.('fleet', { kind: 'return', sel, compare });
+    openRoom?.('cadence', target);
+  }, [navigation, openRoom, sel, compare]);
   const onOpenUnit = useCallback(({ lane, id }) => toCadence({ kind: 'unit', id, lane }), [toCadence]);
   const nav = useMemo(() => ({
     open: (target) => {
@@ -82,16 +86,25 @@ export function CadenceFleet({ client }) {
       else if (CADENCE_TARGETS.has(target?.kind)) toCadence(target);
     },
   }), [toCadence]);
-  useRoomFocus('fleet', (focus) => setSel(fleetSelectionFor(focus) ?? {}));
+  useRoomFocus('fleet', (focus) => {
+    if (focus?.kind === 'return') {
+      setCompare(Boolean(focus.compare));
+      setSel(focus.sel ?? {});
+    } else setSel(fleetSelectionFor(focus) ?? {});
+  });
+  const capacity = Boolean(sel.seat) || compare;
   const scope = sel.session ? `session ${sel.session}` : sel.job ? `job ${sel.job}` : sel.seat ? `seat ${sel.seat}` : sel.ask ? `question ${sel.ask}` : null;
 
   return (
     <DataClientProvider client={dataClient}>
       <NavProvider nav={nav}>
         <div className="flex-1 min-h-0 overflow-auto cb-root" data-visual="panel" data-testid="fleet-view" data-fleet-source="cadence">
-          <div className="flex items-center gap-3 px-3 pt-2 text-[10px] text-muted-foreground">
+          <div className="flex flex-wrap items-center gap-2 px-3 py-2 text-xs text-muted-foreground [overflow-wrap:anywhere]">
             <ExpandVisual name="Fleet" />
             <span>Read-only. Act in chat.</span>
+            {!sel.seat && <button type="button" className="cb-link" aria-expanded={capacity} onClick={() => setCompare(!compare)}>
+              {compare ? 'Hide seat capacity' : 'Compare seat capacity'}
+            </button>}
             {scope && (
               <span data-testid="fleet-scope">
                 showing {scope} ·{' '}
@@ -99,7 +112,10 @@ export function CadenceFleet({ client }) {
               </span>
             )}
           </div>
-          {/* COMP-UI-DROP-FIRST-1 item 2: no seat strip here; the one seats card is on Day (audit #70). */}
+          {capacity && <section aria-label="Seat capacity">
+            <SeatStrip selected={sel.seat ?? null} />
+            <p className="px-3 py-1 text-xs text-muted-foreground">Ready units still need an available seat and passing launch gates. Quota alone cannot confirm a free slot.</p>
+          </section>}
           <div className="px-3 pb-3 [&>*]:mb-2 [&>*]:break-inside-avoid" style={{ columnWidth: '360px', columnGap: '0.5rem' }} data-testid="fleet-cards">
             <OwnerAsks selected={sel.ask ?? null} onOpenUnit={onOpenUnit} />
             <SessionsPanel selected={sel.session ?? null} seat={sel.seat ?? null} />
