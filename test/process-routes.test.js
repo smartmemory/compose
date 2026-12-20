@@ -284,3 +284,32 @@ const INDEX_ROWS = [
 describe('GET /api/units/index', () => {
   for (const [name, mk, query, check] of INDEX_ROWS) it(name, () => withIndex(mk(), query, check));
 });
+
+it('the first index after returning includes new landings even inside the warm cache window', async () => {
+  const root = indexRoot({ f: [{ id: 'TEST-RETURN' }] });
+  const app = express();
+  let clock = IDX_NOW;
+  const env = { COMPOSE_OPS_STATUS_DIR:join(root,'status/out'), COMPOSE_PROCESS_QUEUES_DIR:join(root,'queues'), COMPOSE_PROCESS_EXTRA:'' };
+  attachUnitIndexRoutes(app, { env, sources:resolveProcessSources(env), now:() => clock });
+  const server = await new Promise(resolve => { const s = app.listen(0,'127.0.0.1',() => resolve(s)); });
+  try {
+    const read = async (after) => {
+      const headers = after ? { 'X-Compose-Visit-After': String(after) } : {};
+      const res = await fetch('http://127.0.0.1:'+server.address().port+'/api/units/index',{headers});
+      assert.equal(res.status,200);
+      return res.json();
+    };
+    for (const delay of [3000,123000]) {
+      const before = await read();
+      const left = clock + 100;
+      const at = new Date(left+2000).toISOString();
+      writeFileSync(join(root,'queues/f-units.json'), JSON.stringify({units:[{id:'TEST-RETURN',landed_at:at}]}));
+      clock += delay;
+      const [a,b] = await Promise.all([read(left),read(left)]);
+      assert.notEqual(before.asOf,a.asOf);
+      for (const body of [a,b]) assert.equal(byId(body,'TEST-RETURN').landedAt,at);
+      clock += 1000;
+      assert.equal((await read(left)).asOf,a.asOf);
+    }
+  } finally { server.close(); rmSync(root,{recursive:true,force:true}); }
+});

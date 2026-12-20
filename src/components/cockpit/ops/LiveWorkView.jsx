@@ -162,12 +162,24 @@ function Footnote({ data, current }) {
   const notes = dayNotes(data, current);
   const all = [...notes, ...(data.warnings.length ? [`Not read: ${data.warnings.join(' · ')}`] : [])];
   return (
-    <details className="text-[11px] text-muted-foreground shrink-0" data-testid="look-foot">
+    <details className="text-[11px] text-muted-foreground shrink-0 max-h-[35vh] overflow-y-auto" data-testid="look-foot">
       <summary className="cursor-pointer">
-      From the lane stamp files, as of {at}. Lane states can outlast a job.
+      From the lane stamp files, as of {at}. Lane states can outlast a job.{current === 'week' && ' Compare days'}
       </summary>
       One block = one unit on one day (a stamp that day, or still open today).
-      {current === 'week' && ' A unit can appear on multiple days. Past days show stamps, not historical queues.'}
+      {current === 'week' && <>
+        <p>A unit can appear on multiple days. Past days show stamps, not historical queues.
+          {data.incomplete && ' Counts only include lanes we could read.'}</p>
+        <table className="w-full max-w-md text-right tabular-nums" aria-label="Activity by day">
+          <thead><tr><th className="text-left">Day</th><th>With stamps</th><th>Landed</th><th>Open without stamps</th></tr></thead>
+          <tbody>{data.days.map(d => <tr key={d.date}>
+            <th scope="row" className="text-left">{d.label}</th>
+            <td>{d.items.filter(item => item.stamps.length).length}</td>
+            <td>{d.items.filter(item => item.state === 'landed').length}</td>
+            <td>{d.isToday ? d.quiet.length + d.items.filter(item => !item.stamps.length).length : 'Unknown'}</td>
+          </tr>)}</tbody>
+        </table>
+      </>}
       {all.length > 0 && <span data-testid="look-day-notes"> {all.join('. ')}.</span>}
     </details>
   );
@@ -192,6 +204,14 @@ export function initialViewFrom(search, hash) {
   const out = fragmentView(hash);
   try {
     const params = new URLSearchParams(typeof search === 'string' ? search : '');
+    if (['day','ops'].includes(params.get('view'))) {
+      const look = params.get('liveLook');
+      const day = params.get('liveDay');
+      if (LOOKS.some(([id]) => id === look)) out.look = look;
+      if (day === 'week' || /^\d{4}-\d{2}-\d{2}$/.test(day)) out.day = day;
+      if (params.get('liveLane')) out.lane = params.get('liveLane');
+      if (params.get('liveList') === '1') out.names = true;
+    }
     const q = params.get('proj');
     if (q) out.proj = q;
     const b = params.get('block'); // COMP-USABILITY-S6: the Map's block panel "Show on Day" (lib/url-state.js owns `block=`)
@@ -254,6 +274,18 @@ function useLook(settings, onSaveLook, fromUrl) {
   useEffect(() => { if (!picked.current) setLook(savedLook(settings)); }, [settings]);
   const choose = useCallback((k) => { picked.current = true; setLook(k); onSaveLook?.(k); }, [onSaveLook]);
   return [look, choose];
+}
+
+// Amend only the current history entry. Back can restore a local choice
+// without overwriting a preference or turning each filter into a new page.
+function rememberLive(changes) {
+  const url = new URL(window.location.href);
+  const q = url.searchParams;
+  if (!['day', 'ops'].includes(q.get('view'))) return;
+  for (const [key, value] of Object.entries(changes)) {
+    if (value) q.set(key, value); else q.delete(key);
+  }
+  window.history.replaceState(window.history.state, '', url);
 }
 
 function useFade(look, reducedMotion) {
@@ -393,8 +425,8 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
     () => (source?.data ? buildLookData(source.data, { roadmap: roadmapIn, roadmapCodes, projects, now }) : null),
     [source?.data, roadmapIn, roadmapCodes, projects, now],
   );
-  const [lane, setLaneRaw] = useState(null);
   const fromUrl = useMemo(() => initialView ?? initialFragment(), []); // eslint-disable-line react-hooks/exhaustive-deps -- first render only
+  const [lane, setLaneRaw] = useState(fromUrl.lane ?? null);
   // COMP-DAY-PROJECTS-LIST-1: the project pick applies only once the model is read (an unread model gives no block a project).
   const [project, setProjectRaw] = useState(fromUrl.proj ?? null);
   const projectsOk = all?.projectsStatus === 'ok';
@@ -413,8 +445,8 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
   const blockUi = useBlockUi(rootRef);
   const { panel, tip } = blockUi;
   const { ui, close, dismiss } = useAddressedBlockUi(blockUi, onUnitAddress);
-  const [names, setNames] = useState(false);
-  const setLook = useCallback((k) => { dismiss(); setNames(false); setLookRaw(k); }, [dismiss, setLookRaw]);
+  const [names, setNames] = useState(!!fromUrl.names);
+  const setLook = useCallback((k) => { dismiss(); setNames(false); setLookRaw(k); rememberLive({ liveLook:k, liveList:null }); }, [dismiss, setLookRaw]);
   useEffect(() => {
     // A look change closes the overlay. Keep the exact lane, unit and date in sight.
     const frame = window.requestAnimationFrame?.(() => {
@@ -423,8 +455,8 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
     });
     return () => window.cancelAnimationFrame?.(frame);
   }, [look, names]);
-  const setDay = useCallback((k) => { dismiss(); setDayRaw(k); }, [dismiss]);
-  const setLane = useCallback((k) => { dismiss(); setLaneRaw(k); }, [dismiss]);
+  const setDay = useCallback((k) => { dismiss(); setDayRaw(k); rememberLive({ liveDay:k }); }, [dismiss]);
+  const setLane = useCallback((k) => { dismiss(); setLaneRaw(k); rememberLive({ liveLane:k }); }, [dismiss]);
   const setProject = useCallback((k) => { dismiss(); setProjectRaw(k); writeProjectParam(k); }, [dismiss]);
   const clearBlock = useCallback(() => { dismiss(); setBlockRaw(null); clearBlockParam(); }, [dismiss]);
   const today = data?.days.at(-1)?.date;
@@ -467,7 +499,7 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
         <ExpandVisual name="Live work" />
         <Toggle value={look} options={LOOKS} onChange={setLook} label="Look" testPrefix="look-btn" />
         {data && <button type="button" aria-pressed={names} data-testid="look-names"
-          onClick={() => { dismiss(); setNames(!names); }}
+          onClick={() => { dismiss(); setNames(!names); rememberLive({ liveList:names ? null : 1 }); }}
           className={`text-xs px-2 py-1 border border-border rounded aria-pressed:bg-sky-500/20 ${FOCUS}`}>{names ? 'Chart' : 'List'}</button>}
         {data && <Toggle value={current} options={dayOptions} onChange={setDay} label="Day" testPrefix="look-day" />}
       </div>
@@ -475,7 +507,7 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
       {data && <LaneChips items={allItems} quiet={allQuiet} lane={lane} onLane={setLane} />}
       {data && <Header items={items} quiet={quiet} data={data} />}
       <Notices data={data} source={source} onRetry={onRetry} onRetryRoadmap={onRetryRoadmap} />
-      <div className={`flex-1 min-h-0 flex ${narrow ? 'flex-col' : 'flex-row'} gap-2`}>
+      <div className={`monitor-content flex-1 min-h-0 flex ${narrow ? 'flex-col' : 'flex-row'} gap-2`}>
         <ProjectsList list={projectList} selected={focus} onSelect={setProject} status={all ? all.projectsStatus : 'loading'}
           error={all?.projectsError ?? null} dayName={dayName} narrow={narrow} />
         <div className="relative flex-1 min-w-0 min-h-0">

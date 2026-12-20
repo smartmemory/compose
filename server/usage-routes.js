@@ -109,7 +109,7 @@ export function creditRow(doc) {
 /** Pure: spend_attr `series --json` -> `[{start, usd}]` (engines and sessions are not carried: the card draws bars). */
 export function hourlyRows(doc) {
   if (!doc || !Array.isArray(doc.buckets)) throw new Error('spend_attr printed no buckets');
-  return doc.buckets.filter((b) => b && typeof b.start === 'string').map((b) => ({ start: b.start, usd: pct(b.usd) ?? 0 }));
+  return doc.buckets.filter((b) => b && typeof b.start === 'string').map((b) => ({ start: b.start, usd: pct(b.usd) }));
 }
 
 const pad = (n) => String(n).padStart(2, '0');

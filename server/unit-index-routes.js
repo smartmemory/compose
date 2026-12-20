@@ -56,7 +56,11 @@ export function attachUnitIndexRoutes(app, {
       return res.status(400).json({ error: 'lane must match [a-z0-9.-]+' });
     }
     try {
-      const entry = await cache.get();
+      // A cache entry built before leaving Day cannot answer what landed
+      // since then. Join a pending refresh instead of serving its predecessor.
+      const mark = Number(req.get('X-Compose-Visit-After'));
+      const after = Number.isSafeInteger(mark) && mark > 0 && mark <= now() ? mark : null;
+      const entry = await cache.get({after, waitForRefresh:true});
       if (!entry.value) return res.status(500).json({ error: entry.error ?? 'unit index unavailable' });
       // SOURCE-FAULTS-1: `error` (queue dir unlistable) and `warnings` reach the client; a partial index is never a clean one.
       const { units, coverage, glossary, asOf, error = null, warnings = [] } = entry.value;

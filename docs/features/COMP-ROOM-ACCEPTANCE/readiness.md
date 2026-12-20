@@ -132,7 +132,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] flow 007 Answer an owner question
 - [ ] flow 008 Check whether work can fit
 - [ ] flow 009 Explain the queue
-- [ ] flow 010 Move to a room
+- [x] flow 010 Move to a room · [evidence](verification.md#room-recovery-on-december-20)
 - [ ] flow 011 Read the key and data boundaries
 - [ ] flow 012 Check the history of an effort
 - [x] flow 013 Read the path as rows · [evidence](dependency-graph.md#effort-rows)
@@ -140,20 +140,20 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 ### Day
 
-- [ ] flow 015 Check what changed since the last visit (connected check)
+- [x] flow 015 Check what changed since the last visit (connected check) · [evidence](../COMP-ROOM-DAY/plan.md#returning-to-day)
 - [x] flow 016 Locate a bottleneck in Flow · [evidence](../COMP-ROOM-DAY/plan.md#live-work-views)
 - [x] flow 017 Read the rhythm in Skyline · [evidence](../COMP-ROOM-DAY/plan.md#live-work-views)
 - [x] flow 018 Read the names on the Board · [evidence](../COMP-ROOM-DAY/plan.md#live-work-views)
 - [x] flow 019 Follow a unit without leaving Day · [evidence](../COMP-ROOM-DAY/plan.md#live-work-views)
 - [x] flow 020 Look beyond today’s active set · [evidence](../COMP-ROOM-DAY/plan.md#live-work-views)
-- [ ] flow 021 Inspect time across lanes
+- [x] flow 021 Inspect time across lanes · [evidence](../COMP-ROOM-DAY/plan.md#returning-to-day)
 - [ ] flow 022 Explain a lane’s wait (connected check)
 - [ ] flow 023 Check consumption while monitoring
 - [ ] flow 024 Move from daily work to the longer trend
-- [ ] flow 025 Read Day on a narrow screen
-- [ ] flow 026 Compare several days
+- [x] flow 025 Read Day on a narrow screen · [evidence](../COMP-ROOM-DAY/plan.md#returning-to-day)
+- [x] flow 026 Compare several days · [evidence](../COMP-ROOM-DAY/plan.md#returning-to-day)
 - [ ] flow 027 Read the brief behind a unit
-- [ ] flow 028 Compare spend by hour
+- [x] flow 028 Compare spend by hour · [evidence](../COMP-ROOM-DAY/plan.md#returning-to-day)
 
 ### Projects · Project home and Ideas
 
@@ -225,7 +225,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 ### Fleet · Ops, Sessions and Usage
 
-- [ ] flow 076 Inspect live work from Fleet
+- [x] flow 076 Inspect live work from Fleet · [evidence](../COMP-ROOM-DAY/plan.md#returning-to-day)
 - [ ] flow 077 Read progress for one lane
 - [ ] flow 078 Check fleet operations
 - [ ] flow 079 Trace a session to a feature

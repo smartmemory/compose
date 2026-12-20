@@ -49,10 +49,10 @@ export function moneyCard({ spend, codex, hourly, credit } = {}) {
   ];
   const buckets = Array.isArray(hourly?.value?.buckets) ? hourly.value.buckets : null;
   let bars = null;
-  if (buckets && buckets.length > 0) {
-    const peak = buckets.reduce((m, b) => (b.usd > m.usd ? b : m), buckets[0]);
-    bars = { hours: buckets.map((b) => ({ label: hhmm(Date.parse(b.start)).slice(0, 2), usd: b.usd })), max: peak.usd };
-    rows.push(row('closed hours', `peak ${usd(peak.usd)} at ${hhmm(Date.parse(peak.start))}`));
+  if (buckets?.length && buckets.every(b => Number.isFinite(Date.parse(b.start)))) {
+    const peak = buckets.filter(b => Number.isFinite(b.usd)).reduce((m, b) => (!m || b.usd > m.usd ? b : m), null);
+    bars = { hours: buckets.map((b) => ({ start:b.start, label: hhmm(Date.parse(b.start)).slice(0, 2), usd: b.usd })), max: peak?.usd ?? null };
+    rows.push(row('closed hours', peak ? `peak ${usd(peak.usd)} at ${hhmm(Date.parse(peak.start))}` : null));
   } else {
     rows.push(row('hourly', null));
   }

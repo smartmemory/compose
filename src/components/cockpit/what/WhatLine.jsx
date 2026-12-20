@@ -80,9 +80,9 @@ export function countWords({ n, label, why, last, now }) {
   return { text: `${label}: ${why}`, known: false, why };
 }
 
-function Count({ id, n, label, why, onClick }) {
+function Count({ id, n, label, why, onClick, updating }) {
   if (n !== null && n !== undefined) LAST_KNOWN.set(id, { n, at: Date.now() });
-  const w = countWords({ n, label, why, last: LAST_KNOWN.get(id), now: Date.now() });
+  const w = countWords({ n, label, why, last: updating ? null : LAST_KNOWN.get(id), now: Date.now() });
   return (
     <button
       type="button"
@@ -128,7 +128,7 @@ function NeedsYou({ n, rows, why, onClick }) {
   );
 }
 
-export default function WhatLine({ onOpenFleet, onNavigate, onCountOpen, paused = null }) {
+export default function WhatLine({ visit, updating, onOpenFleet, onNavigate, onCountOpen, paused = null }) {
   const fleetSrc = useFleet();
   const indexSrc = useUnitIndex();
   const { loading: fleetLoading } = fleetSrc;
@@ -142,11 +142,13 @@ export default function WhatLine({ onOpenFleet, onNavigate, onCountOpen, paused 
   const fleetWhy = fleetSrc.error ? sourceNoteText('fleet', fleetSrc, { short: true }) : null;
   const indexWhy = indexUnknown ? sourceNoteText('unit index', indexSrc, { short: true }) : null;
   const agent = useAgentState();
-  const [lastVisitAt] = React.useState(() => readLastVisit());
+  const [saved] = React.useState(readLastVisit);
+  const lastVisitAt = visit === undefined ? saved : visit;
   const { state: notifyState } = useNotifyState(); // NOTIFY-ACTIONS-1: the chip's state, so the owner counts agree
 
   // Written when the page is hidden or unloaded, never on load: "since your last visit" must not move while you look.
   React.useEffect(() => {
+    if (visit !== undefined) return;
     const stamp = () => { try { localStorage.setItem(LAST_VISIT_KEY, String(Date.now())); } catch { /* storage denied */ } };
     const onVis = () => { if (document.visibilityState === 'hidden') stamp(); };
     document.addEventListener('visibilitychange', onVis);
@@ -155,7 +157,7 @@ export default function WhatLine({ onOpenFleet, onNavigate, onCountOpen, paused 
       document.removeEventListener('visibilitychange', onVis);
       window.removeEventListener('pagehide', stamp);
     };
-  }, []);
+  }, [visit === undefined]);
 
   const raw = React.useMemo(
     () => ({ fleet, agent, index, now: Date.now(), lastVisitAt, notifyState }),
@@ -211,10 +213,10 @@ export default function WhatLine({ onOpenFleet, onNavigate, onCountOpen, paused 
       <Count id="review" n={counts.waitingReview} label="waiting on review" why={indexWhy ?? 'unit index not loaded, retrying'} onClick={() => (onCountOpen ? onCountOpen('waiting') : onNavigate?.('process'))} />
       <span aria-hidden="true">·</span>
       <Count
-        id="landed"
-        n={counts.landedSinceVisit}
+        id="landed" updating={updating}
+        n={updating ? null : counts.landedSinceVisit}
         label="landed since your last visit"
-        why={indexWhy ?? (lastVisitAt === null && index?.units ? 'no earlier visit recorded' : 'unit index not loaded, retrying')}
+        why={updating ? 'Updating landings' : indexWhy ?? (lastVisitAt === null && index?.units ? 'no earlier visit recorded' : 'unit index not loaded, retrying')}
         onClick={() => (onCountOpen ? onCountOpen('landed') : onNavigate?.('process'))}
       />
       {asOf && <span data-testid="what-asof" className="text-[11px] text-muted-foreground">{asOf}</span>}

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Refresh Day when returning to the room, restore a weekly view on Back and show exact closed-hour spend. Distinguish missing readings from zero.
+
 - Inspect a Stratum step from Learning and return to the comparison. Retain search and status filters when returning to Runs.
 
 - Check elapsed review times and compare successful and recurring outcomes for one guidance revision in Process. Keep missing observations separate.

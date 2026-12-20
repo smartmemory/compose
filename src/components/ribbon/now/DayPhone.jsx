@@ -51,9 +51,9 @@ function LaneStrip({ lane, now }) {
  * so this list and the ribbon's NOW words agree (U2 F1). `sources` is DayView's one source state (`daySources.js`): the
  * failed and stale lines and the missing-source lines, the same the desktop page and the Now drawer show (U3, review U2 F2).
  */
-export default function DayPhone({ feed, index, meter, lastVisitAt, onOpenFleet, onNavigate, onCountOpen, now = Date.now(), sources = null }) {
+export default function DayPhone({ feed, index, meter, updating = false, lastVisitAt, onOpenFleet, onNavigate, onCountOpen, now = Date.now(), sources = null }) {
   const lines = useMemo(() => phoneLines(feed, index, now), [feed, index, now]);
-  const landed = useMemo(() => landedSince(index, lastVisitAt, null), [index, lastVisitAt]);
+  const landed = useMemo(() => updating ? null : landedSince(index, lastVisitAt, null), [updating, index, lastVisitAt]);
   const laneOf = useMemo(() => new Map((Array.isArray(feed?.lanes) ? feed.lanes : []).map((l) => [l.lane, l])), [feed]);
   const stripNow = typeof feed?.now === 'string' ? feed.now : now;
   // U2 NOW M2: with the unit index down, no lane can read "waiting on review"; say so instead of implying nothing waits.
@@ -99,7 +99,7 @@ export default function DayPhone({ feed, index, meter, lastVisitAt, onOpenFleet,
         <h2 className="m-0 mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
           {landed === null ? 'Landed since you left' : `Landed since you left (${landed.rows.length})`}
         </h2>
-        {landed === null ? <p className={`m-0 ${sub}`} data-testid="now-unavailable">{lastVisitAt === null ? 'no earlier visit recorded' : 'source unavailable'}</p> : (
+        {updating ? <p role="status">Updating landings…</p> : landed === null ? <p className={`m-0 ${sub}`} data-testid="now-unavailable">{lastVisitAt === null ? 'no earlier visit recorded' : 'source unavailable'}</p> : (
           <ul className="m-0 p-0 list-none">
             {landed.rows.map((r) => (
               <li key={r.unit} className="py-1.5 border-b border-border last:border-b-0 text-[13px] break-words" data-testid="day-phone-landed-row">

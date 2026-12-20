@@ -303,11 +303,11 @@ export function createSourceCache(name, load, { ttlMs, now = Date.now, warn = co
   }
 
   return {
-    async get() {
-      const fresh = now() - fetchedAt < ttlMs;
+    async get({ after = null, waitForRefresh = false } = {}) {
+      const fresh = now() - fetchedAt < ttlMs && (after === null || fetchedAt > after);
       if (entry && fresh) return { ...entry, stale: false };
       const p = refresh();
-      if (entry) return { ...entry, stale: true }; // serve the last value while the one refresh runs
+      if (entry && !waitForRefresh) return { ...entry, stale: true }; // serve the last value while the one refresh runs
       return { ...(await p), stale: false };
     },
     get spawning() { return pending !== null; },

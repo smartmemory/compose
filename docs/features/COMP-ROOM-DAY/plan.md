@@ -29,7 +29,7 @@ Keep work and decisions, dependency planning and fleet capacity visible together
 
 ## Open checks from the study
 
-- [ ] 015 · Live check · Check the return count and drawer against an actual landing after leaving Day. Flag stale results and update the open drawer when fresh data arrives. Escape must restore focus to the count. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)
+- [x] 015 · Live check · Check the return count and drawer against an actual landing after leaving Day. Flag stale results and update the open drawer when fresh data arrives. Escape must restore focus to the count. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)
 
 ## Live work views
 
@@ -40,3 +40,12 @@ December 20, 2026. Local Chrome with the SmartMemory index, branch `codex/monito
 - [x] 019 and 020. Select SmartMemory and its main lane for Week. Chrome found 62 chart marks and 204 quiet units at 1,360 and 320 pixels. Open the same record in Board, Flow and Skyline. Verify its URL and panel ID, then Escape back to each mark. Open a separate quiet record. [View checks](../../../test/ui/live-work-look.test.jsx) also cover stale data, unavailable links and a record disappearing on refresh.
 
 This checks the unit-day displays. The source is lane stamps. A running lane state alone cannot establish that a job is still active. Attempt reconciliation, independent lane scales and historical coverage remain separate checks.
+
+## Returning to Day
+
+On December 20 a disposable queue and a running local index reproduced the warm cache error. The [route regression](../../../test/process-routes.test.js) advances a controlled server clock through a 3 second return and a 123 second return. It reads the updated queue concurrently and checks that a repeat uses the same snapshot. In Chrome, leave Day for Fleet, record a landing after two seconds and return without restarting the server. The count and drawer showed one matching unit. Escape returned focus to the count. The same unit appeared on switching to the 320 px phone layout. This verifies 015 with a temporary queue. It does not authorize changes to a live queue.
+
+- 021 · The local ribbon served 21 lanes for both the six hour and three day windows. Back moved to history and Now restored live mode. [Lane rendering](../../../test/ui/day-ribbon.test.jsx) checks work, wait, missing stamps and timing marks. [Range tests](../../../test/ui/ribbon-range.test.jsx) cover stepping, rescaling and restoration.
+- 025 and 026 · At 320 px the same [live views](#live-work-views) remain available. Open Week, then Compare days. The seven rows represent unit days with stamps, landings and current open work without a stamp. Historical open counts are unknown. The table follows the chart filters. Scrolling keeps the table below the chart.
+- 028 · Against the local hourly API, each of nine closed times and amounts matched its source in Chrome. The current hour had a separate unfilled slot. Escape returned to the meter. [Meter tests](../../../test/ribbon-meter-cards.test.js) distinguish missing amounts from zero.
+- 076 · Day and Fleet → Ops → Live work returned the same 397 weekly unit-day keys. Switching from Ops to Stratum and pressing Back restored Week. The saved address retains a chosen view, lane and list without applying them in an unrelated room.

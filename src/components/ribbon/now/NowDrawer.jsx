@@ -114,7 +114,7 @@ function Landed({ data, now, sinceMs, loading }) {
  * DayView's one source state (`daySources.js`), drawn here whole, as on the desktop and the phone (U3): a kept body or a
  * partial unit index is named above the list it qualifies.
  */
-export default function NowDrawer({ kind, onClose, fleet, index, feed, feedLoading = false, agent, lastVisitAt = null, now = Date.now(), sources = null }) {
+export default function NowDrawer({ kind, onClose, fleet, index, feed, feedLoading = false, agent, updating = false, lastVisitAt = null, now = Date.now(), sources = null }) {
   const closeRef = useRef(null);
   useEffect(() => {
     closeRef.current?.focus();
@@ -147,7 +147,7 @@ export default function NowDrawer({ kind, onClose, fleet, index, feed, feedLoadi
   } else {
     title = landed === null ? 'Landed since you left' : `${landed.rows.length} landed since you left`;
     line = lastVisitAt === null ? 'No earlier visit recorded' : `Since ${sinceWords(lastVisitAt, now)}, newest first`;
-    body = <Landed data={landed} now={now} sinceMs={lastVisitAt} loading={feedLoading} />;
+    body = updating ? <p role="status">Updating landings…</p> : <Landed data={landed} now={now} sinceMs={lastVisitAt} loading={feedLoading} />;
   }
 
   return (

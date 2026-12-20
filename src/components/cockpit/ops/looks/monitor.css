@@ -25,6 +25,9 @@
   padding-inline: 7px;
 }
 [data-compact=true] .monitor-help { display: none; }
+/* Reserve the chart and project picker before laying out the coverage table. */
+[data-compact=true] .monitor-content { flex: 1 0 auto; min-height: 370px; }
+[data-compact=true] .monitor-content > :last-child { min-height: 300px; }
 [data-compact=true] [data-testid=look-stage] { min-height: 300px; }
 [data-compact=true] [data-testid=look-stage]:first-child { height: max(100%, 300px); }
 [data-compact=true] :is([data-testid=look-board], [data-testid=look-flow] > div) {

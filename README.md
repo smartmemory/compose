@@ -588,3 +588,7 @@ Topic-scoped reference:
 [Business Source License 1.1](LICENSE), licensed by Regression Analytics LLC. Free for non-production use by anyone, and for production use by organizations whose total annual revenue (with affiliates) was USD 1,000,000 or less in their last fiscal year. Larger organizations need a commercial license: help@smartmemory.ai. Each version converts to Apache 2.0 four years after its release.
 
 Versions released before 2026-09-25 were distributed under the MIT License and remain available under those terms. See [NOTICE](NOTICE).
+
+### Returning to Day
+
+The landing count, phone summary and open drawer use the same visit time. In Live work choose Week and expand **Compare days** for the recorded totals. Open the Day money meter and expand **Closed hours** for times and amounts in your local time zone. The open hour is separate.

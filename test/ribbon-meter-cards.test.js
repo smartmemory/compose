@@ -86,6 +86,10 @@ const ROWS = [
     assert.throws(() => creditRow({ balance_usd: null, hold: true, reserve_usd: 10, as_of: '2026-11-03T00:00:00Z', error: 'ledger has a torn record, restore required' }), /api_credit reported: ledger has a torn record/);
     assert.deepEqual(hourlyRows({ buckets: [{ start: 'a', usd: 1.5, by_engine: {} }, null, { usd: 3 }] }), [{ start: 'a', usd: 1.5 }]);
     assert.throws(() => hourlyRows({}), /no buckets/);
+    const buckets = hourlyRows({buckets:[{start:localIso(new Date(0))}, {start:localIso(new Date(3600000)), usd:0}]});
+    const card = moneyCard({hourly:{value:{buckets}}});
+    assert.deepEqual(card.bars.hours.map(b => b.usd), [null,0]);
+    assert.equal(card.bars.max,0);
   }],
   ['the hourly window runs from local midnight to the top of this hour, and is empty in the first hour', () => {
     const w = closedHoursWindow(new Date(2026, 9, 31, 14, 37, 12).getTime());

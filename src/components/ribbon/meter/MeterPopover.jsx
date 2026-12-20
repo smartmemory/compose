@@ -15,7 +15,7 @@ const GAP = 8;
  * marked "now" as an empty dashed slot after the last bar (it has no closed total yet). Each bar keeps its hover tooltip.
  */
 export function HourBars({ bars }) {
-  const peak = bars.hours.reduce((best, b, i) => (best < 0 || b.usd > bars.hours[best].usd ? i : best), -1);
+  const peak = bars.hours.reduce((best, b, i) => (Number.isFinite(b.usd) && (best < 0 || b.usd > bars.hours[best].usd) ? i : best), -1);
   const first = bars.hours[0]?.label;
   return (
     <div className="mt-2" role="img" aria-label={`Spend by closed hour today${peak >= 0 ? `, peak $${Math.round(bars.hours[peak].usd)} at ${bars.hours[peak].label}:00` : ''}`} data-testid="meter-popover-bars">
@@ -27,7 +27,7 @@ export function HourBars({ bars }) {
                 ${Math.round(b.usd)}
               </span>
             )}
-            <div title={`${b.label}:00 $${Math.round(b.usd)}`} data-testid="meter-bar" className="w-full rounded-sm bg-primary" style={{ height: `${bars.max > 0 ? Math.max(4, (b.usd / bars.max) * 100) : 4}%` }} />
+            {!Number.isFinite(b.usd) ? <span title="No recorded spend">?</span> : <div title={`${b.label}:00 $${Math.round(b.usd)}`} data-testid="meter-bar" className="w-full rounded-sm bg-primary" style={{ height: `${bars.max > 0 ? Math.max(4, (b.usd / bars.max) * 100) : 4}%` }} />}
           </div>
         ))}
         <div className="h-full flex-1 rounded-sm border border-dashed" style={{ borderColor: 'var(--rb-accent)' }} title="this hour, still open" data-testid="meter-bar-now" />
@@ -41,6 +41,7 @@ export function HourBars({ bars }) {
 
 export default function MeterPopover({ card, rect, onClose, onLink }) {
   const ref = useRef(null);
+  const [showHours, setShowHours] = useState(false);
   const [pos, setPos] = useState({ left: 0, top: 0 });
 
   useLayoutEffect(() => {
@@ -52,7 +53,7 @@ export default function MeterPopover({ card, rect, onClose, onLink }) {
     // The meter sits at the bottom of the page, so the card opens upward when there is no room below.
     const top = below + h > vh - GAP ? Math.max(GAP, (rect?.top ?? 0) - h - GAP) : below;
     setPos({ left, top });
-  }, [rect, card]);
+  }, [rect, card, showHours]);
 
   useEffect(() => { ref.current?.querySelector('button')?.focus(); }, [card.kind, card.id]);
 
@@ -76,7 +77,7 @@ export default function MeterPopover({ card, rect, onClose, onLink }) {
 
   return (
     <div ref={ref} data-visual="meter" role="dialog" aria-label={card.title} tabIndex={-1} data-testid="meter-popover" data-kind={card.kind}
-      className="fixed z-50 rounded-lg border border-border bg-card p-3 text-[12px] shadow-lg outline-none"
+      className="fixed z-50 max-h-[calc(100dvh-16px)] overflow-auto rounded-lg border border-border bg-card p-3 text-[12px] shadow-lg outline-none"
       style={{ left: pos.left, top: pos.top, width: W }}>
       {card.bars && <ExpandVisual name="Hourly spend" />}
       <div className="font-bold text-foreground" data-testid="meter-popover-title">{card.title}</div>
@@ -88,7 +89,22 @@ export default function MeterPopover({ card, rect, onClose, onLink }) {
           </React.Fragment>
         ))}
       </dl>
-      {card.bars && <HourBars bars={card.bars} />}
+      {card.bars && <>
+        <HourBars bars={card.bars} />
+        <details onToggle={e => setShowHours(e.currentTarget.open)} className="mt-1">
+          <summary className="cursor-pointer">Closed hours · {Intl.DateTimeFormat().resolvedOptions().timeZone}</summary>
+          <table className="w-full tabular-nums" aria-label="Closed hourly spend">
+            <thead><tr><th className="text-left">Hour starting</th><th className="text-right">USD</th></tr></thead>
+            <tbody>{card.bars.hours.map(b => <tr key={b.start}>
+              <th scope="row" className="text-left font-normal"><time dateTime={b.start}>
+                {new Date(b.start).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',hourCycle:'h23',minute:'2-digit',timeZoneName:'shortOffset'})}
+              </time></th>
+              <td className="text-right">{Number.isFinite(b.usd) ? b.usd.toFixed(2) : 'Unknown'}</td>
+            </tr>)}</tbody>
+          </table>
+          <p>The current hour is still open.</p>
+        </details>
+      </>}
       <div className="mt-2">
         <button type="button" data-testid="meter-popover-link" className="text-[12px] text-muted-foreground hover:text-foreground hover:underline focus-visible:underline outline-none" onClick={onLink}>
           {card.link.label}

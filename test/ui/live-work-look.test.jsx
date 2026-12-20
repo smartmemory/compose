@@ -7,7 +7,8 @@ import {
   buildLookData, itemsFor, quietFor, stateBreakdown, LOOK_STATES, zoneCounts, currentStep, stateOfKind, savedLook, lookPatch, stuckAge, dayKey, resolveLink,
 } from '../../src/components/cockpit/ops/lookData.js';
 import { landBands, skyBins, stuckSorted } from '../../src/components/cockpit/ops/looks/lookParts.js';
-import { LiveWork, fragmentView } from '../../src/components/cockpit/ops/LiveWorkView.jsx';
+import { buildUrl } from '../../lib/url-state.js';
+import { LiveWork, fragmentView, initialViewFrom } from '../../src/components/cockpit/ops/LiveWorkView.jsx';
 import { beltTarget } from '../../src/components/cockpit/ops/looks/useLookSources.js';
 import { stepStateText } from '../../src/components/cockpit/ops/looks/LookDetail.jsx';
 
@@ -239,6 +240,11 @@ describe('LiveWork view', () => {
     mount();
     fireEvent.click(screen.getByTestId('look-day-week'));
     expect(screen.getAllByTestId('flow-week-day')).toHaveLength(7);
+    const table = screen.getByTestId('look-foot').querySelector('tbody');
+    expect(table.rows).toHaveLength(7);
+    expect([...table.rows].slice(0,6).every(row => row.cells[3].textContent === 'Unknown')).toBe(true);
+    const dayCounts = [...table.rows].map(row => Number(row.cells[1].textContent));
+    expect(dayCounts.reduce((a,b) => a+b,0)).toBe(itemsFor(data(),'week').filter(i => i.stamps.length).length);
   });
 
   it('N6/N7: a block opens its panel with its record in place, the board link and its roadmap entry; an unlinked block says so', () => {
@@ -548,4 +554,11 @@ describe('Inspecting a unit across Day views', () => {
     fireEvent.click(screen.getByLabelText('Close'));
     expect(screen.queryByTestId('look-panel')).toBeNull();
   });
+});
+
+it('restores the Fleet live view on Back without carrying its filters to another room', () => {
+  const search = '?view=ops&liveDay=week&liveLook=sky&liveLane=web&liveList=1';
+  expect(initialViewFrom(search,'')).toEqual({day:'week',look:'sky',lane:'web',names:true});
+  expect(buildUrl({view:'ops',unit:'A'},search)).toContain('liveDay=week');
+  expect(buildUrl({view:'stratum'},search)).not.toContain('live');
 });

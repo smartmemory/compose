@@ -15,25 +15,32 @@ export const UNIT_INDEX_POLL_MS = 120_000;
 const subscribers = new Set();
 let state = { ...INITIAL_SOURCE, asOf: null };
 let timer = null;
-let inflight = false;
+let inflight = null;
 
 function emit(next) {
   state = next;
   for (const fn of subscribers) fn(state);
 }
 
-async function poll() {
-  if (inflight) return;
-  inflight = true;
+function poll(after = null) {
+  if (inflight) return inflight;
+  const request = read(after).finally(() => {
+    if (inflight === request) inflight = null;
+  });
+  inflight = request;
+  return request;
+}
+
+async function read(after) {
   try {
-    const res = await wsFetch('/api/units/index');
+    const res = await wsFetch('/api/units/index', after === null ? {} : {
+      headers: { 'X-Compose-Visit-After': String(after) },
+    });
     if (!res.ok) throw new Error(`unit index route ${res.status}`);
     const data = await res.json();
     emit({ ...sourceFromBody(data), asOf: data.asOf ?? null }); // ENVELOPE-1: a producer-reported fault is `partial`
   } catch (error) {
     emit({ ...sourceFail(state, error), asOf: state.asOf }); // the last good index stays, marked stale
-  } finally {
-    inflight = false;
   }
 }
 
@@ -71,11 +78,17 @@ export function subscribeUnitIndex(fn) {
 }
 
 /** Read again now (a Retry button); the shared loop and its in-flight guard are unchanged. COMP-PLAN-LOOK-1. */
-export const refreshUnitIndex = () => poll();
+export async function refreshUnitIndex(after = null) {
+  if (!Number.isFinite(after)) return poll();
+  // Join an initial subscriber read. Request a newer reading only if the
+  // shared response still predates the visit. Never loop on a bad clock.
+  if (inflight) await inflight;
+  if (!(Date.parse(state.asOf) > after)) return poll(after);
+}
 
 /** Test seam: forget the last result so a fresh mount starts loading again. */
 export function resetUnitIndex() {
-  inflight = false;
+  inflight = null;
   state = { ...INITIAL_SOURCE, asOf: null };
 }
 

@@ -19,7 +19,7 @@ import { useFleet } from '../../lib/fleetPoller.js';
 import { laneChips, openProjectGraph, useProjectModel } from '../../lib/fleetProjects.js';
 import { useUnitIndex } from '../../lib/useUnitIndex.js';
 import { useAgentState } from '../cockpit/what/useAgentState.js';
-import { readLastVisit } from '../cockpit/what/whatRules.js';
+import { useDayVisit } from './now/useDayVisit.js';
 import NowDrawer from './now/NowDrawer.jsx';
 import DayPhone from './now/DayPhone.jsx';
 import { usePhoneLayout } from './now/usePhoneLayout.js';
@@ -159,7 +159,9 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
   const [charts, showCharts] = useState(false);
   const fleet = useFleet().data;
   const unitSrc = useUnitIndex();
-  const unitIndex = unitSrc.data;
+  const lastVisitAt = useDayVisit();
+  const updating = lastVisitAt !== null && unitSrc.data && Date.parse(unitSrc.asOf) <= lastVisitAt;
+  const unitIndex = unitSrc.error || unitSrc.partial?.length ? null : unitSrc.data;
   const agent = useAgentState();
   // COMP-DAYVIEW-SPLIT-2: the deliberately paused lanes (`fleet.paused`, stamped on the ribbon's lanes) and the open asks
   // placed on them. The WHAT line and the Now drawer read the same filtered inputs, so a count and the list it opens agree.
@@ -168,7 +170,6 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
   const pausedKey = JSON.stringify(pausedOf(feed.data ?? feed.last));
   const paused = useMemo(() => JSON.parse(pausedKey), [pausedKey]);
   const dayIn = useMemo(() => withoutPaused(fleet, unitIndex, paused), [fleet, unitIndex, paused]);
-  const [lastVisitAt] = useState(readLastVisit);
   const [nowKind, setNowKind] = useState(null);
   const nowKindRef = useRef(null);
   nowKindRef.current = nowKind;
@@ -238,7 +239,7 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
   // U3 (AD#18): the two questions down read as links: the accent ink at the body size, underlined on hover and focus.
   const footLink = 'text-[length:var(--type-body)] text-[color:var(--rb-accent)] hover:underline focus-visible:underline underline-offset-2 outline-none';
 
-  const drawer = nowKind && <NowDrawer kind={nowKind} onClose={closeNow} fleet={dayIn.fleet} index={dayIn.index} feed={nowData} feedLoading={nowSrc.loading} agent={agent} lastVisitAt={lastVisitAt} sources={sources} />;
+  const drawer = nowKind && <NowDrawer kind={nowKind} onClose={closeNow} fleet={dayIn.fleet} index={nowKind === 'landed' && updating ? null : dayIn.index} updating={updating} feed={nowData} feedLoading={nowSrc.loading} agent={agent} lastVisitAt={lastVisitAt} sources={sources} />;
   if (phone) {
     return (
       <div className="h-full min-h-0 overflow-hidden" data-testid="day-view">
@@ -251,7 +252,7 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
           </div>
           {charts && <div className="flex-1 min-h-0 p-2"><LiveWorkView /></div>}
           <div hidden={charts} className="flex-1 min-h-0">
-        <DayPhone feed={nowData} sources={sources} index={unitIndex} meter={meter} lastVisitAt={lastVisitAt} onOpenFleet={onOpenFleet} onNavigate={onNavigate} onCountOpen={setNowKind} />
+        <DayPhone feed={nowData} sources={sources} index={unitIndex} updating={updating} meter={meter} lastVisitAt={lastVisitAt} onOpenFleet={onOpenFleet} onNavigate={onNavigate} onCountOpen={setNowKind} />
           </div>
         </div>
         {drawer}
@@ -262,7 +263,7 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
   return (
     <div ref={rootRef} className="h-full min-h-0 flex flex-col gap-2 p-3 overflow-y-auto" data-testid="day-view">
       <div className="sticky top-0 z-10 bg-background" data-testid="day-what">
-        <WhatLine onOpenFleet={onOpenFleet} onNavigate={onNavigate} onCountOpen={setNowKind} paused={paused} />
+        <WhatLine visit={lastVisitAt} updating={updating} onOpenFleet={onOpenFleet} onNavigate={onNavigate} onCountOpen={setNowKind} paused={paused} />
       </div>
       <div className="flex flex-wrap items-center gap-2 shrink-0" data-testid="day-upper-switch">
         <div role="group" aria-label="Day view" className="flex gap-1">
