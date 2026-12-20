@@ -88,16 +88,25 @@ function Events({ events, off }) {
 
 // 2. The file viewer ---------------------------------------------------------------------------------------------------
 
-export function UnitFileViewer({ id, name, onClose }) {
-  const f = useUnitFile(id, name);
+export function UnitFileViewer({ id, name, file, onClose, reload }) {
+  const f = useUnitFile(id, file?.unavailable ? null : name, file?.revision);
   return (
     <div role="region" aria-label={`${name} of ${id}`} data-testid="unit-file-viewer" className="rounded border border-border bg-background">
       <div className="flex items-center justify-between px-1.5 py-0.5 border-b border-border">
         <span className="font-mono text-[11px]">{name}{f.file ? ` · ${kb(f.file.size)}` : ''}</span>
         <button type="button" aria-label={`Close ${name}`} onClick={onClose} className={`text-muted-foreground px-1 ${FOCUS} rounded`}>✕</button>
       </div>
+      {file?.unavailable && <p role="status">{file.unavailable}</p>}
+      {f.file && <div className="px-1.5 text-[11px] text-muted-foreground [overflow-wrap:anywhere]">
+        {file?.revision ? <span title={file.revision}>Revision {file.revision.slice(0,12)} · {new Date(file.mtimeMs).toLocaleString()}</span> : 'Revision unknown'}
+        {file?.attempts?.length ? file.attempts.map(a =>
+          <div key={a.id+':'+a.role}>Review attempt {a.revision} · {a.id} · {a.role}</div>
+        ) : <div>Unit file · no verified attempt link</div>}
+      </div>}
       {f.status === 'loading' && <div className="p-1.5 text-muted-foreground">reading {name}…</div>}
-      {f.status === 'error' && <div className="p-1.5 text-red-500" data-testid="unit-file-error">{name} not shown: {f.error}</div>}
+      {f.status === 'error' && <div className="p-1.5 text-red-500" role="alert" data-status={f.code} data-testid="unit-file-error">{name} not shown: {f.error}
+        {reload && [409,404].includes(f.code) && <button type="button" className={LINK} onClick={reload}>Refresh unit record</button>}
+      </div>}
       {f.file?.truncated && <div className="px-1.5 pt-1 text-amber-500" data-testid="unit-file-truncated">truncated: first {kb(f.file.text.length)} of {kb(f.file.size)}</div>}
       {f.file && <pre className="p-1.5 max-h-[40vh] overflow-auto whitespace-pre-wrap break-words text-[11px]">{f.file.text}</pre>}
     </div>
@@ -117,7 +126,8 @@ function SourceFaults({ sources }) {
 export const REPORT_FILE = Symbol('report');
 
 function firstFile(r, initialFile) {
-  if (initialFile === REPORT_FILE) return r.verdicts?.report?.file ?? r.files.find((f) => f.kind === 'report')?.name ?? null;
+  if (initialFile === REPORT_FILE) return r.files.filter(f => f.kind === 'report' && Number.isFinite(f.mtimeMs))
+    .sort((a,b) => b.mtimeMs-a.mtimeMs)[0]?.name ?? r.verdicts?.report?.file ?? r.files.find(f => f.kind === 'report')?.name ?? null;
   return initialFile ?? null;
 }
 
@@ -164,11 +174,12 @@ function useViewerAtTop(initial) {
   return { open, onOpen, rootRef, viewerRef };
 }
 
-export function UnitRecordView({ record: r, offsetMin = 0, initialFile = null }) {
+export function UnitRecordView({ record: r, reload, offsetMin = 0, initialFile = null }) {
   const { open, onOpen, rootRef, viewerRef } = useViewerAtTop(firstFile(r, initialFile));
+  const file = r.files.find(f => f.name === open);
   return (
     <div className="space-y-1" data-testid="unit-record" ref={rootRef}>
-      {open && <div ref={viewerRef}><UnitFileViewer id={r.id} name={open} onClose={() => onOpen(null)} /></div>}
+      {open && <div ref={viewerRef}><UnitFileViewer key={JSON.stringify([r.id,open,file?.revision])} file={file} reload={reload} id={r.id} name={open} onClose={() => onOpen(null)} /></div>}
       <Why r={r} off={offsetMin} />
       <Row k="waits on" testId="unit-record-waits">
         {r.waitsOn.length ? r.waitsOn.map((w, i) => <span key={i}>{i ? ' · ' : ''}{w.what}{w.since != null ? ` since ${when(w.since, offsetMin)}` : ''}<Src s={w.source} /></span>) : 'nothing recorded'}
@@ -199,5 +210,5 @@ export function UnitRecordBody({ id, rec, offsetMin = 0, fallback = null, initia
       </div>
     );
   }
-  return <UnitRecordView record={rec.record} offsetMin={offsetMin} initialFile={initialFile} />;
+  return <UnitRecordView key={id} reload={rec.reload} record={rec.record} offsetMin={offsetMin} initialFile={initialFile} />;
 }

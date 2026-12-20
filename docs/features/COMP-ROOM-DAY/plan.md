@@ -25,7 +25,7 @@ Keep work and decisions, dependency planning and fleet capacity visible together
 
 ## Product checks illustrated in the study
 
-- [ ] 027 · Try `monitor/index.html?inspect=work/0/evidence` in the local study. Open a brief and the latest report at the top of each file. Close the file to restore focus and scroll in the same unit.
+- [x] 027 · [Connected record check](../COMP-ROOM-ACCEPTANCE/verification.md#unit-files-on-december-20) · Try `monitor/index.html?inspect=work/0/evidence` in the local study. Open a brief and the latest report at the top of each file. Close the file to restore focus and scroll in the same unit.
 
 ## Open checks from the study
 

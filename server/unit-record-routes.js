@@ -8,6 +8,8 @@
  * listing; the folder and the file must be real (no symlink) and resolve inside the units directory.
  */
 import { lstat, open, readdir, readFile, realpath, stat } from 'node:fs/promises';
+import { getTargetRoot } from './project-root.js';
+import { fileSnapshot, fileAttempts, attemptReaders } from './unit-file-evidence.js';
 import { homedir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import YAML from 'yaml';
@@ -73,23 +75,20 @@ async function unitFolder(unitsDir, id) {
   return { dir: real, names: await readdir(real) };
 }
 
-async function headText(path, cap) {
-  const fh = await open(path, 'r');
-  try {
-    const buf = Buffer.alloc(cap);
-    const { bytesRead } = await fh.read(buf, 0, cap, 0);
-    return buf.subarray(0, bytesRead);
-  } finally { await fh.close(); }
-}
-
 /** Record files of the folder with their VERDICT line: `[{name, kind, size, mtimeMs, verdict}]`. */
 async function recordFiles(folder) {
   const out = [];
   for (const name of folder.names.filter((n) => fileKind(n)).sort()) {
     const st = await lstat(join(folder.dir, name));
     if (!st.isFile() || st.isSymbolicLink()) continue;
-    const text = (await headText(join(folder.dir, name), Math.min(st.size, TEXT_CAP_BYTES * 4))).toString('utf8');
-    out.push({ name, kind: fileKind(name), size: st.size, mtimeMs: st.mtimeMs, verdict: verdictLine(text) });
+    try {
+      const { head, revision, size, mtimeMs } = await fileSnapshot(join(folder.dir, name), TEXT_CAP_BYTES * 4);
+      out.push({ name, kind:fileKind(name), size, mtimeMs, revision, verdict:verdictLine(head.toString('utf8')),
+        ...(name === 'brief.md' ? { header:head.subarray(0,16384).toString('utf8') } : {}) });
+    } catch (e) {
+      const unavailable = fileFailure(e);
+      out.push({ name, kind:fileKind(name), size:st.size, mtimeMs:st.mtimeMs, unavailable:unavailable.message });
+    }
   }
   return out;
 }
@@ -135,7 +134,11 @@ export async function loadUnitRecord(id, { unitsDir, stamps, landFile, ledger, n
   const files = folder ? await leg(sources, 'record files', () => recordFiles(folder), []) : [];
   const { metas, exits } = folder ? await leg(sources, 'jobs', () => folderJobs(folder), { metas: [], exits: {} }) : { metas: [], exits: {} };
   const brief = files.find((f) => f.name === 'brief.md');
-  const wave = brief ? await leg(sources, 'wave', async () => readWave(unitsDir, (await headText(join(folder.dir, 'brief.md'), 16384)).toString('utf8'), id), null) : null;
+  const wave = brief?.header ? await leg(sources, 'wave', () => readWave(unitsDir, brief.header, id), null) : null;
+  if (files.length) {
+    const attempts = await leg(sources, 'review evidence', () => attemptReaders(getTargetRoot(), id, folder.dir), []);
+    for (const file of files) file.attempts = fileAttempts(file, attempts);
+  }
   const ledgerRows = await leg(sources, 'ledger', async () => ledgerEntriesFor(await ledger(), id), []);
   const known = stamp || folder || landRows.length;
   if (!known) return null;
@@ -143,7 +146,19 @@ export async function loadUnitRecord(id, { unitsDir, stamps, landFile, ledger, n
 }
 
 /** One record file's text: `{name, kind, size, text, truncated}`; throws `{status, message}` on a refusal. */
-export async function readUnitFile(unitsDir, id, name) {
+export async function readUnitFile(unitsDir, id, name, revision) {
+  try { return await readVersion(unitsDir, id, name, revision); }
+  catch (e) { throw fileFailure(e); }
+}
+
+function fileFailure(e) {
+  if (e.status) return e;
+  const [status, message] = ['EACCES','EPERM','ELOOP'].includes(e.code) ? [403,'Access denied']
+    : e.code === 'ENOENT' ? [404,'File no longer available'] : [500,'File unreadable'];
+  return Object.assign(new Error(message), { status });
+}
+
+async function readVersion(unitsDir, id, name, revision) {
   const fail = (status, message) => Object.assign(new Error(message), { status });
   if (!fileKind(name)) throw fail(403, 'only brief, report, review, verdict and real-use-notes .md files are served');
   const folder = await unitFolder(unitsDir, id);
@@ -151,9 +166,13 @@ export async function readUnitFile(unitsDir, id, name) {
   const path = join(folder.dir, name);
   const st = await lstat(path);
   if (!st.isFile() || st.isSymbolicLink()) throw fail(403, `${name} is not a plain file`);
-  const buf = await headText(path, TEXT_CAP_BYTES);
+  if (revision !== undefined && (typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision))) {
+    throw fail(400, 'Invalid file revision');
+  }
+  const { head:buf, revision:actual, size } = await fileSnapshot(path, TEXT_CAP_BYTES);
+  if (revision !== undefined && actual !== revision) throw fail(409, 'File changed. Refresh the unit record to see the new revision.');
   if (buf.subarray(0, 8192).includes(0)) throw fail(415, `${name} is binary, not shown`);
-  return { name, kind: fileKind(name), size: st.size, text: buf.toString('utf8'), truncated: st.size > TEXT_CAP_BYTES };
+  return { name, kind: fileKind(name), size, revision: actual, text: buf.toString('utf8'), truncated: size > TEXT_CAP_BYTES };
 }
 
 // 3. Routes ------------------------------------------------------------------------------------------------------------
@@ -186,7 +205,7 @@ export function attachUnitRecordRoutes(app, {
     if (!checked(req, res)) return;
     try {
       res.set('cache-control', 'no-store');
-      res.json(await readUnitFile(unitsDir, req.params.id, typeof req.query.name === 'string' ? req.query.name : ''));
+      res.json(await readUnitFile(unitsDir, req.params.id, typeof req.query.name === 'string' ? req.query.name : '', req.query.revision));
     } catch (e) { res.status(e.status ?? 500).json({ error: String(e?.message ?? e).slice(0, 300) }); }
   });
   return true;

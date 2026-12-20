@@ -152,7 +152,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [x] flow 024 Move from daily work to the longer trend · [evidence](verification.md#day-and-status-on-december-20)
 - [x] flow 025 Read Day on a narrow screen · [evidence](../COMP-ROOM-DAY/plan.md#returning-to-day)
 - [x] flow 026 Compare several days · [evidence](../COMP-ROOM-DAY/plan.md#returning-to-day)
-- [ ] flow 027 Read the brief behind a unit
+- [x] flow 027 Read the brief behind a unit · [evidence](verification.md#unit-files-on-december-20)
 - [x] flow 028 Compare spend by hour · [evidence](../COMP-ROOM-DAY/plan.md#returning-to-day)
 
 ### Projects · Project home and Ideas
@@ -306,7 +306,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] contract UI GET units/index
 - [ ] contract VS last-visit checkpoint (local)
 - [ ] contract UR GET units/:id/record
-- [ ] contract UF GET units/:id/file
+- [x] contract UF GET units/:id/file · [evidence](verification.md#unit-files-on-december-20)
 - [ ] contract RB GET ribbon
 - [ ] contract LH historical lane, queue and wait observations
 - [x] contract OP GET ops-status/index and ops-status/:name/data · [evidence](verification.md#lane-and-session-identity-on-december-20)
@@ -338,7 +338,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] contract SE2 GET session/current
 - [ ] contract AG1 POST agent/activity
 - [ ] contract AG2 POST agent/error
-- [ ] contract AS GET agent/stream and agent/session/status
+- [x] contract AS GET agent/stream and agent/session/status · [evidence](verification.md#local-services-on-december-20)
 - [ ] contract AM1 POST agent/session
 - [ ] contract AM2 POST agent/message
 - [ ] contract AC POST agent/spawn
@@ -456,8 +456,8 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 ### Shell, policy and devices
 
 - [x] contract HE GET environment-health · [evidence](verification.md#day-and-status-on-december-20)
-- [ ] contract AV GET stratum-ui/available
-- [ ] contract CV GET cadence-ui/available
+- [x] contract AV GET stratum-ui/available · [evidence](verification.md#local-services-on-december-20)
+- [x] contract CV GET cadence-ui/available · [evidence](verification.md#local-services-on-december-20)
 - [ ] contract WV GET wiki/available and identity
 - [ ] contract ST1 GET settings
 - [ ] contract ST2 PATCH settings

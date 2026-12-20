@@ -8,6 +8,7 @@
 import { after, before, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import { fileAttempts } from '../server/unit-file-evidence.js';
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, utimesSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -198,6 +199,30 @@ describe('routes', () => {
     assert.equal((await get('/api/units/A..B/file?name=brief.md')).status, 400);
     assert.equal((await get('/api/units/ADMIN-SECRETS-VIEW-1/record')).status, 200);
   });
+  it('pins the whole revision even when an edit is beyond the preview', async () => {
+    const route = `/api/units/${TEARDOWN.id}`;
+    const file = join(root, 'ops/units', TEARDOWN.id, 'report.md');
+    const original = 'x'.repeat(300 * 1024);
+    const load = async () => (await get(route+'/record')).body.files.find(f => f.name === 'report.md');
+    const first = await load();
+    assert.match(first.revision, /^[0-9a-f]{64}$/);
+    assert.deepEqual(first.attempts, []);
+    const path = route+'/file?name=report.md&revision=';
+    assert.equal((await get(path+first.revision)).body.revision, first.revision);
+    assert.equal((await get(path+'invalid')).status, 400);
+    try {
+      writeFileSync(file, original.slice(0,-1)+'y');
+      const changed = await get(path+first.revision);
+      assert.equal(changed.status, 409);
+      assert.equal(changed.body.text, undefined);
+      const updated = await load();
+      assert.notEqual(updated.revision, first.revision);
+      assert.equal((await get(path+updated.revision)).status, 200);
+    } finally {
+      writeFileSync(file, original);
+    }
+  });
+
   it('serves a record file, caps an oversized one and refuses binary, symlinked and unlisted names', async () => {
     const ok = await get(`/api/units/${TEARDOWN.id}/file?name=review-r1.md`);
     assert.equal(ok.status, 200);
@@ -218,4 +243,16 @@ describe('routes', () => {
     assert.equal(body.sources.ledger, 'not found');
     assert.equal(body.why.text, 'land refused on core: own-tests-failed');
   });
+});
+
+it('matches the exact review artifact across attempts without inferring from a filename', () => {
+  const file = {name:'brief.md', revision:'a'.repeat(64)};
+  const input = {locator:'ops/units/TEST/brief.md', sha256:file.revision};
+  const one = {folder:'ops/units/TEST',id:'one',revision:1,input};
+  const two = {...one,id:'two',revision:2};
+  assert.deepEqual(fileAttempts(file, [one, two]), [
+    {id:'one',revision:1,role:'input'}, {id:'two',revision:2,role:'input'},
+  ]);
+  assert.deepEqual(fileAttempts(file, [{...one,folder:'other/TEST'}]), []);
+  assert.deepEqual(fileAttempts({...file,revision:'b'.repeat(64)}, [one]), []);
 });

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Pin unit file previews to the listed content, keep permission and missing-file errors distinct and show a review attempt only when its evidence matches the file.
+
 - Keep Ops plan notes, unit names and landed rows with the selected lane. Fit its graph after resizing and follow prerequisites from a keyboard-accessible list.
 - Show one readable summary per session and preserve its exact feature binding in history. Explain unmatched sessions and keep changed, missing or ambiguous records from opening the wrong feature.
 

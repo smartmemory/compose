@@ -161,6 +161,12 @@ Use **Inspect run** on a source, result or comparison in Lesson history to read 
 
 Choose **Load lesson history** in Fleet → Process to inspect local Stratum guidance and filter later results by run and step. Use `compose lesson-history` or MCP `get_lesson_history` for [the same workspace snapshot](docs/features/COMP-ROOM-LEARNING/design.md#workspace-lesson-history). Requires Stratum with `learn evidence` support.
 
+## Reading unit evidence
+
+On the local API, read `GET /api/units/:id/record` before opening a brief, report or review. Send its listed `name` and `revision` on `GET /api/units/:id/file?name=…&revision=…`. A changed file returns 409. Refresh the listing and review the new revision before opening it. Access refusal (403), missing file (404) and binary file (415) are separate outcomes. Older clients can still request the current file by name alone.
+
+The revision covers the complete file, including bytes beyond the preview limit. A matching review attempt requires recorded evidence for that project, unit, path and content. A file with no match is still readable as unit evidence.
+
 ## Commands
 
 Every command in the dispatch, one line each (generated from `lib/cli-commands.js`, which a test keeps in step with `bin/compose.js`). `compose --help` prints the same list. Details are in [docs/cli.md](docs/cli.md).

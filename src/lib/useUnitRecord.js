@@ -11,7 +11,7 @@ async function getJson(url, signal) {
   const res = await fetch(url, { signal });
   let body = null;
   try { body = await res.json(); } catch { /* a non-JSON body is reported by status below */ }
-  if (!res.ok) throw new Error(body?.error ?? `HTTP ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(body?.error ?? `HTTP ${res.status}`), { status:res.status });
   return body;
 }
 
@@ -24,7 +24,10 @@ export function useUnitRecord(id) {
     const ctl = new AbortController();
     setState({ status: 'loading', record: null, error: null, forId: id });
     getJson(`/api/units/${enc(id)}/record`, ctl.signal)
-      .then((record) => setState({ status: 'ok', record, error: null, forId: id }))
+      .then((record) => {
+        if (record?.id !== id) throw new Error('This response belongs to another unit');
+        if (!ctl.signal.aborted) setState({ status:'ok', record, error:null, forId:id });
+      })
       .catch((e) => { if (!ctl.signal.aborted) setState({ status: 'error', record: null, error: String(e?.message ?? e), forId: id }); });
     return () => ctl.abort();
   }, [id, tick]);
@@ -37,16 +40,26 @@ export function useUnitRecord(id) {
 }
 
 /** `{status, file: {name, size, text, truncated}, error}` for one record file of `id`; null name = idle. */
-export function useUnitFile(id, name) {
-  const [state, setState] = useState({ status: 'idle', file: null, error: null });
+export function useUnitFile(id, name, revision) {
+  const url = id && name ? `/api/units/${enc(id)}/file?name=${enc(name)}` +
+    (revision ? '&revision=' + enc(revision) : '') : null;
+  const [state, setState] = useState(null);
   useEffect(() => {
-    if (!id || !name) { setState({ status: 'idle', file: null, error: null }); return undefined; }
+    if (!url) { setState(null); return; }
     const ctl = new AbortController();
-    setState({ status: 'loading', file: null, error: null });
-    getJson(`/api/units/${enc(id)}/file?name=${enc(name)}`, ctl.signal)
-      .then((file) => setState({ status: 'ok', file, error: null }))
-      .catch((e) => { if (!ctl.signal.aborted) setState({ status: 'error', file: null, error: String(e?.message ?? e) }); });
+    setState(null);
+    getJson(url, ctl.signal).then(file => {
+      if (ctl.signal.aborted) return;
+      if (revision && (file?.revision !== revision || file.name !== name)) {
+        throw Object.assign(new Error('File revision could not be confirmed'), {status:409});
+      }
+      setState({ url, status:'ok', file });
+    }).catch(e => {
+      if (ctl.signal.aborted) return;
+      const reason = e.status === 409 ? 'Revision changed. Refresh the unit record.' : null;
+      setState({ url, status:'error', code:e.status, error:reason || String(e.message ?? e) });
+    });
     return () => ctl.abort();
-  }, [id, name]);
-  return state;
+  }, [url, name, revision]);
+  return state?.url === url ? state : { status:url ? 'loading' : 'idle' };
 }
