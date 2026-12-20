@@ -1,0 +1,21 @@
+/* The shell's side panels can leave much less room than the viewport. */
+[data-testid="stratum-view"] [data-screen="runs"] { container: run-list / inline-size; }
+
+@container run-list (max-width: 760px) {
+  .sui-bar .sui-seg { flex-wrap: wrap; gap: 2px; border: none; }
+  .sui-bar .sui-seg button { min-height: 32px; border: 1px solid var(--sui-border); border-radius: 5px; }
+  .sui-runs-grid.sui-runs-head { display: none; }
+  .sui-runs-grid.sui-runs-row {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 12px;
+  }
+  .sui-runs-row .sui-runs-name { grid-column: 1 / -1; }
+  .sui-runs-row .sui-runs-open { white-space: normal; overflow-wrap: anywhere; }
+  .sui-runs-row > .sui-right { text-align: left; font-size: 11px; }
+  .sui-runs-row > .sui-right:nth-child(4)::before { content: 'Spent '; }
+  .sui-runs-row > .sui-right:nth-child(5)::before { content: 'Started '; }
+}
+
+@container run-list (max-width: 340px) {
+  .sui-runs-row > :is(.sui-progress, span:nth-child(2)) { grid-column: 1 / -1; }
+}

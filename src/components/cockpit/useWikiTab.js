@@ -27,7 +27,10 @@ export function useWikiTabState() {
   useEffect(() => {
     if (!built || loading) return undefined;
     let live = true;
-    checkAvailability({ name: 'wiki', url: '/api/wiki/available', decide: (j) => (j?.available === true ? 'yes' : 'no'), isLive: () => live })
+    // Pin retries to this effect's workspace. The bootstrap probe can
+    // still use the server's default when no workspace ID was returned.
+    const fetchFn = url => fetch(url, wsId ? { headers: { 'X-Compose-Workspace-Id': wsId } } : {});
+    checkAvailability({ name: 'wiki', fetchFn, url: '/api/wiki/available', decide: (j) => (j?.available === true ? 'yes' : 'no'), isLive: () => live })
       .then(({ state, json: j }) => {
         if (!live) return;
         if (state === 'unknown') {
@@ -37,7 +40,7 @@ export function useWikiTabState() {
         }
         answered.current = true;
         if (state === 'yes') setTab({ available: true, workspace: j.workspace, frameBase: j.frameBase, availability: 'yes', forWs: wsId });
-        else setTab({ ...NO, forWs: wsId });
+        else setTab({ ...NO, disabled: j?.code === 'wiki_disabled', forWs: wsId });
       });
     return () => { live = false; };
   }, [built, loading, wsId]);

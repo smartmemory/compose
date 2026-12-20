@@ -146,10 +146,16 @@ function PlaceRow({ activeView, availability, onNavigate, tabs, panel, focus, se
 }
 
 function PlaceChip({ testid, title, clearLabel, onClear, children }) {
+  function clear(event) {
+    const place = event.currentTarget.closest('.room-place');
+    const other = [...place.querySelectorAll('.room-chip button')].find(button => button !== event.currentTarget);
+    (other ?? place.querySelector('h1'))?.focus();
+    onClear();
+  }
   return (
     <span className="room-chip" data-testid={testid} title={title}>
       <span>{children}</span>
-      <button type="button" aria-label={clearLabel} data-testid={testid + '-clear'} onClick={onClear}><X aria-hidden="true" /></button>
+      <button type="button" aria-label={clearLabel} data-testid={testid + '-clear'} onClick={clear}><X aria-hidden="true" /></button>
     </span>
   );
 }
@@ -322,7 +328,7 @@ export function ItemsPanel({
 export const toolState = (view, availability) => (PACKAGE_GATED_VIEWS.includes(view) ? (availability?.[view] ?? 'unknown') : 'yes');
 
 /** An optional tool that is being checked, or is not there: named, with a retry and a way back. The address stays. */
-export function ToolGate({ view, state, onRetry, onBack }) {
+export function ToolGate({ view, state, wikiDisabled, onRetry, onBack }) {
   const name = SUB_LABELS[view] ?? view;
   if (state === 'unknown') {
     return <div className="room-message" role="status" data-testid="tool-checking"><p>Checking whether {name} is available…</p></div>;
@@ -330,7 +336,9 @@ export function ToolGate({ view, state, onRetry, onBack }) {
   return (
     <div className="room-message" role="alert" data-testid="tool-unavailable">
       <h2>{name} is unavailable</h2>
-      <p>{name} is an optional tool. It is not installed with this Compose, or it is not answering right now.</p>
+      {view === 'wiki' && wikiDisabled
+        ? <p>Wiki is disabled for this workspace. After enabling it in the workspace settings file, retry to open this link.</p>
+        : <p>{name} is an optional tool. It is not installed with this Compose, or it is not answering right now.</p>}
       <MessageActions onRetry={onRetry} onBack={onBack} />
     </div>
   );

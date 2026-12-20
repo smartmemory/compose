@@ -87,3 +87,21 @@ describe('pane memory (one row table)', () => {
     expect(selected(), 'one returns on C').toEqual(['C']);
   });
 });
+
+it('only handles brackets on an active surface, including during dialog focus changes', () => {
+  const show = (layer, hidden=false) => <><section hidden={hidden}><Harness /></section>{layer}</>;
+  const {rerender} = render(show(null));
+  for (const layer of [<dialog open />, <div role="dialog" />, <div role="menu" />,
+    <button aria-haspopup="menu" aria-expanded="true" />, <div role="alertdialog" />]) {
+    rerender(show(layer));
+    expect(fireEvent.keyDown(document.body,{key:']'})).toBe(true);
+    expect(selected()).toEqual(['A']);
+  }
+  rerender(show(null,true));
+  expect(fireEvent.keyDown(document.body,{key:']'})).toBe(true);
+  rerender(show(<div hidden><div role="dialog" /></div>));
+  fireEvent.keyDown(document.body,{key:']',isComposing:true});
+  expect(selected()).toEqual(['A']);
+  fireEvent.keyDown(document.body,{key:']'});
+  expect(selected()).toEqual(['B']);
+});

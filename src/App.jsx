@@ -1,3 +1,4 @@
+import PanelErrorBoundary from './components/PanelErrorBoundary.jsx';
 import React, { Activity, useState, useCallback, useEffect, useMemo, useRef, useReducer } from 'react';
 import AgentStream from './components/AgentStream';
 import PopoutView from './components/PopoutView';
@@ -128,43 +129,6 @@ const trackName = (item) => itemTrack(item) || item.type || 'other';
 // ---------------------------------------------------------------------------
 // Error boundaries
 // ---------------------------------------------------------------------------
-
-class PanelErrorBoundary extends React.Component {
-  state = { error: null };
-
-  static getDerivedStateFromError(error) {
-    return { error };
-  }
-
-  render() {
-    if (this.state.error) {
-      return (
-        <div
-          className="w-full h-full flex flex-col items-center justify-center gap-3 p-4"
-          style={{ background: 'hsl(var(--background))', color: 'hsl(var(--muted-foreground))' }}
-        >
-          <div
-            className="text-xs uppercase tracking-wider font-semibold"
-            style={{ color: 'hsl(var(--destructive))' }}
-          >
-            {this.props.zone ? `${this.props.zone} crashed` : 'panel crashed'}
-          </div>
-          <div className="text-[11px] max-w-[300px] text-center opacity-70 font-mono">
-            {this.state.error?.message?.substring(0, 120)}
-          </div>
-          <button
-            className="mt-2 px-3 py-1 text-xs rounded border"
-            style={{ borderColor: 'hsl(var(--border))', color: 'hsl(var(--foreground))' }}
-            onClick={() => this.setState({ error: null })}
-          >
-            retry
-          </button>
-        </div>
-      );
-    }
-    return this.props.children;
-  }
-}
 
 class SafeModeBoundary extends React.Component {
   state = { error: null };
@@ -1630,9 +1594,9 @@ function AppInner() {
                   )}
                   {!onFirst && (
                   <Activity key={switchEpoch} mode={switching ? 'hidden' : 'visible'}>
-                  <PanelErrorBoundary>
+                  <PanelErrorBoundary view={activeView}>
                     {projectsMode === 'project' && noProjectLane ? <NoComposeProject lane={noProjectLane} /> : tool !== 'yes' ? (
-                      <ToolGate view={activeView} state={tool} onRetry={() => window.location.reload()} onBack={() => handleViewChange('first')} />
+                      <ToolGate view={activeView} state={tool} wikiDisabled={wikiTab.disabled} onRetry={() => window.location.reload()} onBack={() => handleViewChange('first')} />
                     ) : (
                     <CockpitView
                       onRoadmapSwitch={handleProjectSwitch}

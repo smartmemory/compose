@@ -2,6 +2,7 @@ import ExpandVisual from '../ExpandVisual.jsx';
 import { Activity, useCallback, useMemo, useState } from 'react';
 import { DataClientProvider, NavProvider, RunsList, RunDetail, GatesInbox } from '@smartmemory/stratum-ui';
 import '@smartmemory/stratum-ui/styles.css';
+import './stratum-room.css';
 import { createStratumDataClient } from '../../lib/clients/stratum.js';
 import { useNavigation } from '@/lib/navigation.jsx';
 import PaneSwitcher, { usePaneMemory } from './PaneSwitcher.jsx';

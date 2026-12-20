@@ -13,6 +13,8 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 
+const OVERLAY = 'dialog[open], [role="dialog"], [role="alertdialog"], [role="menu"], [aria-haspopup][aria-expanded="true"]';
+const INACTIVE = '[inert], [hidden], [aria-hidden="true"], dialog:not([open]), [data-state="closed"]';
 const TEXT_TARGET = 'input, textarea, select, [contenteditable=""], [contenteditable="true"]';
 
 /** The pane `[`/`]` lands on from `active`: a step of -1 or +1, wrapping. Null when there is nothing to cycle. */
@@ -41,6 +43,7 @@ export function usePaneMemory(roomKey, initial, valid, force = false) {
 
 export default function PaneSwitcher({ panes, active, onChange, label, trailing = null, keys = true }) {
   // The listener reads the latest props from a ref so one `keydown` handler stays attached for the mount.
+  const bar = useRef(null);
   const live = useRef({ panes, active, onChange });
   live.current = { panes, active, onChange };
 
@@ -48,9 +51,17 @@ export default function PaneSwitcher({ panes, active, onChange, label, trailing 
     if (!keys) return undefined;
     const onKey = (e) => {
       if (e.key !== '[' && e.key !== ']') return;
-      if (e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
+      if (e.isComposing || e.metaKey || e.ctrlKey || e.altKey || e.shiftKey || e.defaultPrevented) return;
       const t = e.target;
       if (t instanceof Element && (t.closest(TEXT_TARGET) || t.isContentEditable)) return;
+      const owner = bar.current;
+      if (!owner || owner.closest(INACTIVE)) return;
+      // Overlays own keyboard input until dismissed, even during a focus
+      // transition when the event target is still the document body.
+      const overlays = owner.ownerDocument.querySelectorAll(OVERLAY);
+      for (const el of overlays) {
+        if (!el.closest(INACTIVE) && !el.contains(owner)) return;
+      }
       const { panes: ps, active: cur, onChange: change } = live.current;
       const next = stepPane(ps, cur, e.key === '[' ? -1 : 1);
       if (next != null) { e.preventDefault(); change?.(next); }
@@ -63,6 +74,7 @@ export default function PaneSwitcher({ panes, active, onChange, label, trailing 
   return (
     <div className="flex flex-wrap items-center gap-2 px-3 py-2 shrink-0" data-testid="pane-switcher-bar">
       <div
+        ref={bar}
         role="tablist"
         aria-label={label}
         data-testid="pane-switcher"

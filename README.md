@@ -155,6 +155,8 @@ Open **Roadmap → Work** to [monitor a feature, explore parallel stages and ins
 
 In **Fleet → Process**, inspect the flow diagram by keyboard or open its source rows. Use **Compare lanes** for paired stage times over matching UTC landing dates. Check the included counts and inspect either lane. Under **Time split per lane**, choose **Inspect** to see which observations contributed minutes and why others were excluded. See [delivery evidence](docs/features/COMP-ROOM-LEARNING/design.md) for the read-only reconciliation command.
 
+If Wiki Graph fails to download, you can still use Search. **Reload Compose** reopens the Graph pane after reconnecting. If the workspace has Wiki disabled, the saved link stays open with a retry option. In other rooms **Retry panel** retries the failed panel. You can also switch rooms to continue working.
+
 Use **Inspect run** on a source, result or comparison in Lesson history to read the latest Stratum attempt details. Escape returns to the comparison. **Open full run in Stratum** leaves Process. Within Stratum, returning from a run keeps your search and status filter.
 
 Choose **Load lesson history** in Fleet → Process to inspect local Stratum guidance and filter later results by run and step. Use `compose lesson-history` or MCP `get_lesson_history` for [the same workspace snapshot](docs/features/COMP-ROOM-LEARNING/design.md#workspace-lesson-history). Requires Stratum with `learn evidence` support.

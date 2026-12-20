@@ -90,6 +90,7 @@ describe('<RoomFrame> rail (COMP-OVERVIEW-2, was the room tabs)', () => {
     expect(screen.getByTestId('focus-chip').textContent).toMatch(/Feature: FEAT-1/);
     fireEvent.click(screen.getByTestId('focus-chip-clear'));
     expect(onClear).toHaveBeenCalledTimes(1);
+    expect(document.activeElement).toBe(screen.getByTestId('room-name'));
   });
 });
 
@@ -193,6 +194,10 @@ describe('optional tools and a project switch say what is happening (COMP-OVERVI
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
     expect([onRetry.mock.calls.length, onBack.mock.calls.length]).toEqual([1, 1]);
+    rerender(<ToolGate view="wiki" state="no" wikiDisabled onRetry={onRetry} onBack={onBack} />);
+    expect(screen.getByRole('alert').textContent).toContain('disabled for this workspace');
+    rerender(<ToolGate view="wiki" state="no" onRetry={onRetry} onBack={onBack} />);
+    expect(screen.getByRole('alert').textContent).not.toContain('disabled for this workspace');
   });
 });
 

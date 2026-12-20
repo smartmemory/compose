@@ -265,8 +265,8 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] flow 104 Open the colleague panel (connected check)
 - [ ] flow 105 Set display or connect a phone
 - [ ] flow 106 Configure defaults and policy
-- [ ] flow 107 Recover from a rendering failure (connected check)
-- [ ] flow 108 Move between rooms and panes
+- [x] flow 107 Recover from a rendering failure (connected check) · [evidence](verification.md#room-recovery-on-december-20)
+- [x] flow 108 Move between rooms and panes · [evidence](verification.md#room-recovery-on-december-20)
 - [ ] flow 109 Trace a shared selection
 
 ### Mobile app

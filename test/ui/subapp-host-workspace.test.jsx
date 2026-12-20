@@ -130,6 +130,8 @@ describe.skipIf(!wikiLinked)('Wiki room on a workspace switch', () => {
     await screen.findByText('wiki-wb');
     expect(screen.queryByTestId('wiki-checking')).toBeNull();
     expect(calls).toBe(2);
+    expect(globalThis.fetch.mock.calls.filter(([url]) => url === '/api/wiki/available')
+      .map(([,options]) => options.headers['X-Compose-Workspace-Id'])).toEqual(['wa', 'wb']);
     expect(client.featuresPage).toHaveBeenLastCalledWith({ workspace: 'wiki-wb', size: 50 });
     // The same workspace id again: no re-check.
     fireEvent.click(screen.getByText('switch'));

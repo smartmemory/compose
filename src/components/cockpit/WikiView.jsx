@@ -17,9 +17,27 @@ export const PANE_KEYS = PANES.map((p) => p.key);
 
 // COMPOSE-WIKI-GRAPH-1b: the Graph (2D, 3D and WebGL inside it) is its own package entry, loaded only when someone opens it:
 // WikiView is statically imported by App.jsx, so the cockpit chunk must not grow.
-const graphEntry = () => import('@wiki/components/graph');
-const GraphPage = lazy(() => graphEntry().then((m) => ({ default: m.GraphPage })));
-const GraphHost = lazy(() => graphEntry().then((m) => ({ default: m.GraphHost })));
+// A rejected dynamic import stays cached by React.lazy. Resetting the
+// panel would throw the same rejection. Keep the rest of Wiki usable and
+// let the user explicitly reload the pane already recorded in the URL.
+export function GraphLoadFailure() {
+  return <div role="alert" className="room-message">
+    <h2>Wiki graph could not load</h2>
+    <p>Check your connection, then reload Compose to reopen Graph. You can still use the other Wiki panes.</p>
+    <button type="button" className="rounded border border-border px-3 py-2" onClick={() => window.location.reload()}>
+      Reload Compose
+    </button>
+  </div>;
+}
+
+const WikiGraph = lazy(() => import('@wiki/components/graph').then(
+  ({ GraphHost, GraphPage }) => ({
+    default: function LoadedGraph({ host }) {
+      return <GraphHost value={host}><GraphPage /></GraphHost>;
+    },
+  }),
+  () => ({ default: GraphLoadFailure }),
+));
 
 // COMP-ROADMAP-DOC-LINKS-1: a repo doc path (`docs/features/<CODE>/design.md`) opens as the wiki note for that file.
 // The wiki addresses notes by doc id, so the path is matched against the feature hub's doc list (every DocItem carries both).
@@ -387,7 +405,7 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
           {pane === 'ledger' && <Ledger workspace={workspace} onNavigate={onNavigate} hrefFor={hrefFor} />}
           {pane === 'graph' && (
             <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Loading the graph…</p>}>
-              <GraphHost value={graphHost}><GraphPage /></GraphHost>
+              <WikiGraph host={graphHost} />
             </Suspense>
           )}
           {pane === 'full' && (
