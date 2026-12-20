@@ -1,7 +1,7 @@
 import { heldInitiative } from './initiative-paths-routes.js';
 import { withOwnership } from '../lib/roadmap-reader/membership.js';
 // Local, workspace-bound reads only. The client must present its original cut for follow-up reads.
-import { writableProjects } from '../lib/roadmap-service.js';
+import { writableProjects, completionReview } from '../lib/roadmap-service.js';
 import { exportRelationships } from '../lib/roadmap-reader/relationships.js';
 import { documentAt } from '../lib/roadmap-reader/snapshot.js';
 
@@ -100,7 +100,8 @@ export function attachReader(app, {
         }
         if (req.path === route) {
           const { snapshot } = await captureCut(app, root, id);
-          return res.json({ ...withOwnership(root, snapshot.data), writableProjects: writableProjects(root, snapshot.data) });
+          return res.json({ ...withOwnership(root, snapshot.data), writableProjects: writableProjects(root, snapshot.data),
+            completionReview: completionReview(root, snapshot.data) });
         }
         const entry = cuts.get(req.query.cut);
         if (!entry || entry.root !== root || entry.id !== id) return expired();

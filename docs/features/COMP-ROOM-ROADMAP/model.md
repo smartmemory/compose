@@ -135,3 +135,23 @@ The [local HTTP endpoints](../../../server/roadmap-changes.js) and [MCP tools](.
 For a [Planning scenario](../COMP-ROOM-ACCEPTANCE/work-views.md), send the displayed snapshot `revision` at the command level. An edit can set `values.dependencyEdit` to `{"action":"add","project":"engine","code":"API-1"}` or use `"remove"` for that target. This preserves unrelated links and notes. Supply either a single edit or a full replacement list. Review the preview and keep the same revision through confirmation.
 
 The [journal](../../../lib/roadmap-journal.js) stores before and after images under `.compose/roadmap-changes/`. [Git checkpoints and recovery](durability.md) cover opt-in versioning, local-only data and restore checks. One cooperating writer holds the workspace lock, saves intent, replaces one record and reads the portfolio again before publishing the receipt. External editors do not share that lock. History covers recorded changes only. Never use the import time as the original completion date. [Verification](reader-checks.md#controlled-import-check) includes the rollback rehearsal.
+
+### Record previously landed work
+
+Use **Work → Control → Record completed work** for one open feature in the enrolled, Git-managed project. This action is for a reviewer who has checked the whole delivery. Use the normal lifecycle for guarded projects and resolve pending completion intents first. Ordinary edits still reject `COMPLETE`.
+
+The trusted host policy may add this field under the specific project in `projects`. Keep repository paths and exact origin URLs in the local policy. Leave approval disabled for preview-only hosts.
+
+```json
+{"completion":{"approve":false,"repositories":{"client":{"path":"/example/client","origin":"git@example.com:team/client.git"}}}}
+```
+
+Fetch the latest main branch in each configured checkout first. Compose checks the local tracking ref `refs/remotes/origin/main`. It does not contact the remote. Enter one repository ID and full lowercase SHA per line, primary commit first. Each commit must change files and be reachable from the fetched tip. For each repository at least one message must name the feature code or a recorded alias. Include every repository declared by the feature. A reviewer must still establish that the changes delivered the entire feature. Ancestry alone cannot establish tests, deployment or whether later work reverted a change.
+
+Use the same [preview and apply](#controlled-changes) sequence for HTTP and MCP. The CLI reads JSON from standard input with `compose roadmap preview` and `compose roadmap apply`. For example, replace the sample identifiers, revision and commit before previewing.
+
+```json
+{"operation":"complete","workspace":"sample","project":"app","code":"APP-2","request":"delivery-2","revision":"current-snapshot-revision","reason":"Reviewed full client delivery","values":{"evidence":[{"repository":"client","commit":"0123456789abcdef0123456789abcdef01234567"}]}}
+```
+
+Review the before and after records, reason, commits and fetched tips. Approval requires `completion.approve` set to true on the trusted host and the exact preview digest. The host pins the actor. A changed tip or record requires another review. The primary SHA, all evidence and the approval receipt remain available in the record and journal. An exact retry returns the original receipt. Reversing the last unchanged completion also requires approval authority. Leave partial fixes open.

@@ -1,3 +1,4 @@
+import LaunchReview from './LaunchReview.jsx';
 import React, { useEffect, useRef, useState } from 'react';
 import { getWorkspaceId, wsFetch } from '../lib/wsFetch.js';
 
@@ -137,6 +138,7 @@ export function LaunchRecovery({ recovery, onDismiss }) {
         <div className="break-all text-muted-foreground">Request {request}</div>
         {row.wave && <div className="break-all">Wave step · {row.wave}</div>}
         {row.briefSha256 && <div className="break-all">{state === 'accepted' ? 'Verified' : 'Requested'} brief · <code>{row.briefSha256}</code></div>}
+        {row.review && <LaunchReview words={row} recorded />}
         {row.mark && <div className="break-all">Launch mark · {row.mark}</div>}
         <p>{row.feature}{row.at && ' · Requested ' + new Date(row.at).toLocaleString('en-US')}
           {row.answeredAt && ' · Answered ' + new Date(row.answeredAt).toLocaleString('en-US')}</p>

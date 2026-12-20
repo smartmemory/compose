@@ -10,7 +10,7 @@ import { hash } from '../lib/roadmap-journal.js';
 import { writableProjects } from '../lib/roadmap-service.js';
 import { readActivity } from '../lib/roadmap-activity.js';
 import { openLocalWork } from '../lib/work-control-host.js';
-import { entryHold, executionLinks, deliveryHold, occupiedKeys, resourceHold } from '../lib/roadmap-dispatch.js';
+import { launchReview, entryHold, executionLinks, deliveryHold, occupiedKeys, resourceHold } from '../lib/roadmap-dispatch.js';
 import { launchReceipts, claimStart, finishStart, startStatus } from '../lib/roadmap-launch-receipts.js';
 import { buildArgv, planWords, parseLauncherResult, matchesTarget } from '../lib/launch-scope.js';
 import { resolveFleetReaders, readStratum } from './fleet-routes.js';
@@ -54,12 +54,12 @@ function checkFeature(data, body, root, entries) {
     )
       unresolved = true;
   });
-  const hold =
-    deliveryHold(row, links, activity.rows) || resourceHold(row.id, occupiedKeys(data, links, activity.rows));
+  const occupancy = occupiedKeys(data, links, activity.rows);
+  const hold = deliveryHold(row, links, activity.rows) || resourceHold(row.id, occupancy);
   if (hold) throw Error(hold);
   if (activity.coverage === 'unknown' || activity.replayError) throw Error('Refresh activity before starting work');
   if (unresolved || activity.invalid) throw Error('An unverified attempt needs review');
-  return { row, links, member: rules.member };
+  return { row, links, member: rules.member, review: launchReview(data, row, occupancy.active) };
 }
 
 async function authorize(root, body, env, entries, entry) {
@@ -70,10 +70,10 @@ async function authorize(root, body, env, entries, entry) {
   const data = projectRoadmap(capture(root).data);
   if (data.workspace !== body.workspace || (body.revision !== undefined && data.revision !== body.revision))
     throw Error('Roadmap changed. Reload before starting.');
-  const { row, links, member } = checkFeature(data, body, root, entries);
+  const { row, links, member, review } = checkFeature(data, body, root, entries);
   const hold = entryHold(entry, row.id, links);
   if (hold) throw Error(hold);
-  return { workspace: data.workspace, revision: data.revision, feature: row.id, member, requirements: row.build_requirements };
+  return { workspace: data.workspace, revision: data.revision, feature: row.id, member, review, requirements: row.build_requirements };
 }
 
 async function proposal(root, body, ctx, target) {
@@ -105,7 +105,9 @@ async function proposal(root, body, ctx, target) {
   const briefSha256 = createHash('sha256').update(content, 'utf8').digest('hex');
   const argv = buildArgv(entry, cfg, briefSha256);
   const words = planWords(entry, argv);
+  if (binding.review) Object.assign(words, { review: binding.review, revision: binding.revision });
   const summary = {
+    ...(binding.review && { review: binding.review }),
     workspace: binding.workspace,
     revision: binding.revision,
     feature: binding.feature,

@@ -426,3 +426,131 @@ for (const mode of ['legacy', 'corrupt', 'manifest', 'offline', 'work-store', 'p
     assert.throws(() => claimStart(dest, retry), /previous/);
   });
 }
+
+test('backup preserves approved launch evidence and rejects a result belonging to a different brief or job', async t => {
+  const { claimStart, finishStart, startStatus } = await import('../lib/roadmap-launch-receipts.js');
+  const { hash } = await import('../lib/roadmap-journal.js');
+  const { root, clone } = fixture(t);
+  const request = 'test-receipt';
+  const briefSha256 = '1'.repeat(64);
+  const claim = { unit:'UNIT', workspace:'sample', request, digest:'preview', feature:'app:UNIT',
+    label:'job', lane:'lane-UNIT', briefSha256, revision:'confirmed' };
+  claimStart(root, claim);
+  finishStart(root, request, { state:'accepted', job:'job', session:claim.lane, mark:'job:1', verifiedBrief:briefSha256 });
+  const dst = join(root, '..', 'private-verified');
+  durability(root, 'backup', dst);
+  const restored = clone();
+  durability(restored, 'restore', dst);
+  const lookup = dir => startStatus(dir, claim.workspace, request);
+  assert.deepEqual(lookup(restored), lookup(root));
+  assert.equal(lookup(restored).receipt.mark, 'job:1');
+  const file = join(root, '.compose/data/roadmap-starts', hash(request) + '.claim.result');
+  const result = JSON.parse(readFileSync(file));
+  for (const patch of [{verifiedBrief:'2'.repeat(64)}, {mark:'someone-else:1'}, {workspace:'other'}]) {
+    writeFileSync(file, JSON.stringify({...result, ...patch}));
+    assert.throws(() => durability(root,'backup',dst+'-bad'), /[Ll]aunch/);
+    assert.equal(existsSync(dst+'-bad'), false);
+  }
+});
+
+test('an enrolled completion binds named landed commits across repositories to the exact reviewed request', {timeout:30000}, async t => {
+  const {root, command, records} = fixture(t);
+  const policy = JSON.parse(process.env.COMPOSE_ROADMAP_POLICY);
+  const repositories = {};
+  const evidence = [];
+  for (const name of ['core','web']) {
+    const path = join(root, '..', name);
+    mkdirSync(path);
+    git(path, 'init', '-q');
+    git(path, 'config', 'user.name', 'Test');
+    git(path, 'config', 'user.email', 'test@example.invalid');
+    const origin = join(path, '..', name + '.git');
+    git(path, 'remote', 'add', 'origin', origin);
+    writeFileSync(join(path, 'other.txt'), 'Other work');
+    git(path, 'add', 'other.txt');
+    git(path, 'commit', '-qm', 'Unrelated FIX-10');
+    git(path, 'commit', '--allow-empty', '-qm', 'Empty FIX-1');
+    writeFileSync(join(path, 'delivery.txt'), 'Implemented FIX-1');
+    git(path, 'add', 'delivery.txt');
+    git(path, 'commit', '-qm', 'Fix feature (FIX-1)');
+    const commit = git(path, 'rev-parse', 'HEAD');
+    git(path, 'update-ref', 'refs/remotes/origin/main', commit);
+    repositories[name] = {path, origin};
+    evidence.push({repository:name,commit});
+  }
+  const complete = {...command, operation:'complete', request:'test-landed-1', reason:'Verified both deliveries', values:{evidence}};
+  const preview = (c = complete) => roadmapService(root, 'preview', c);
+  const apply = c => roadmapService(root, 'apply', c);
+  const bind = approve => {
+    policy.projects.sample.completion = { repositories, approve };
+    process.env.COMPOSE_ROADMAP_POLICY = JSON.stringify(policy);
+  };
+  assert.throws(() => preview(), /configured repositories/);
+  bind(false);
+  assert.throws(() => apply({...complete, digest:preview().digest}), /approval authority/);
+  bind(true);
+  const file = join(root, records, 'FIX-1', 'feature.json');
+  const before = readFileSync(file,'utf8');
+  const initial = preview();
+  assert.equal(initial.after.status, 'COMPLETE');
+  assert.equal(initial.after.completions.length, 2);
+  assert.equal(initial.after.completions[0].tests_pass, undefined);
+  assert.equal(readFileSync(file,'utf8'),before);
+  assert.equal(journal(root).events.length,0);
+  const path = repositories.core.path;
+  git(path,'commit','--allow-empty','-qm','Another FIX-1');
+  const future = git(path,'rev-parse','HEAD');
+  const unrelated = git(path,'rev-parse','HEAD~3');
+  const empty = git(path,'rev-parse','HEAD~2');
+  assert.throws(() => preview({...complete,values:{evidence:[{repository:'core',commit:empty}]}}), /change files/);
+  for (const bad of [[],[evidence[0],evidence[0]], [{repository:'core',commit:future}],
+      [{repository:'core',commit:unrelated}], [{...evidence[0],repository:'unknown'}], [{...evidence[0],path}]]) {
+    assert.throws(() => preview({...complete,values:{evidence:bad}}),/commit|landing|name this feature|SHA/);
+  }
+  git(path,'update-ref','refs/remotes/origin/main',future);
+  assert.throws(() => apply({...complete,digest:initial.digest}),/Preview changed/);
+  assert.equal(readFileSync(file,'utf8'),before);
+  const approved = {...complete,digest:preview().digest};
+  await exerciseCompletionTransports(t, root, complete, approved);
+  assert.equal(journal(root).events.length,1);
+  assert.equal(git(root,'diff','--name-only','HEAD^','HEAD').split('\n').length,2);
+  assert.equal(git(root,'status','--porcelain'),'');
+  assert.equal(JSON.parse(readFileSync(file)).completions[1].commit_sha, evidence[1].commit);
+  assert.throws(() => apply({...approved,reason:'Other'}),/conflict/);
+});
+
+async function exerciseCompletionTransports(t, root, command, approved) {
+  const {default:express} = await import('express');
+  const {attachRoadmapChanges} = await import('../server/roadmap-changes.js');
+  const {Client} = await import('@modelcontextprotocol/sdk/client/index.js');
+  const {StdioClientTransport} = await import('@modelcontextprotocol/sdk/client/stdio.js');
+  const {connectForTest} = await import('./helpers/connect-for-test.js');
+  const prior = process.env.COMPOSE_API_TOKEN;
+  process.env.COMPOSE_API_TOKEN = 'test-approval';
+  t.after(() => { if (prior === undefined) delete process.env.COMPOSE_API_TOKEN; else process.env.COMPOSE_API_TOKEN = prior; });
+  const app = express();
+  app.use(express.json(), (req,res,next) => {req.workspace={root,id:'sample'};next()});
+  attachRoadmapChanges(app);
+  const server = app.listen(0,'127.0.0.1');
+  await new Promise(r=>server.once('listening',r));
+  t.after(()=>server.close());
+  const post = (op,body) => fetch('http://127.0.0.1:'+server.address().port+'/api/roadmap/'+op,{
+    method:'POST', body:JSON.stringify(body),
+    headers:{'content-type':'application/json','x-compose-workspace-id':'sample','x-compose-token':'test-approval'},
+  });
+  assert.equal((await (await post('preview',command)).json()).digest, approved.digest);
+  const client = new Client({name:'test-completion',version:'1'});
+  t.after(()=>client.close());
+  const env = {PATH:process.env.PATH, HOME:join(root,'..'), COMPOSE_TARGET:root,
+    COMPOSE_ROADMAP_POLICY:process.env.COMPOSE_ROADMAP_POLICY,COMPOSE_SESSION_PROFILE:'orchestrator'};
+  await connectForTest(t,client,new StdioClientTransport({command:process.execPath,cwd:root,env,stderr:'pipe',
+    args:[join(import.meta.dirname,'../server/compose-mcp.js')]}));
+  const res = await client.callTool({name:'roadmap_apply',arguments:approved});
+  assert.ok(!res.isError,res.content[0].text);
+  const result = JSON.parse(res.content[0].text);
+  assert.equal(result.receipt.operation,'complete');
+  const retry = execFileSync(process.execPath,[join(import.meta.dirname,'../bin/compose.js'),'roadmap','apply'],{
+    cwd:root,env,encoding:'utf8',input:JSON.stringify(approved)});
+  assert.deepEqual(JSON.parse(retry),result);
+  assert.deepEqual(await (await post('apply',approved)).json(),result);
+}

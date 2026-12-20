@@ -1,6 +1,7 @@
 import { PlanCalendar } from './PlanningFactors.jsx';
 import React, { useMemo, useState } from 'react';
 import { Execution, Learning } from './Execution.jsx';
+import CompletionReview from './CompletionReview.jsx';
 import { LaunchControl } from './LaunchControl.jsx';
 import { Activity, GitBranch, SlidersHorizontal, Layers, ChartColumn } from 'lucide-react';
 import { Coverage, Scope, Attempts, Unverified } from './Activity.jsx';
@@ -416,6 +417,7 @@ function Control(ctx) {
         )}
         <small>Filing leaves work unassigned. Execution stays with the existing launcher and approval process.</small>
       </section>
+      {row && <CompletionReview key={row.id + data.revision} {...ctx} />}
       {row && <LaunchControl key={row.id} {...ctx} />}
       <HandoffRows {...ctx} />
     </>

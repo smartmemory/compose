@@ -9,7 +9,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { catalog } from '../src/components/roadmap/reader/model.js';
 import { wavePlan, learnFrom } from '../src/components/roadmap/reader/waves.js';
-import { executionLinks, entryHold, deliveryHold, occupiedKeys, resourceHold } from '../lib/roadmap-dispatch.js';
+import { launchReview, executionLinks, entryHold, deliveryHold, occupiedKeys, resourceHold } from '../lib/roadmap-dispatch.js';
 import { launchReceipts, claimStart, finishStart } from '../lib/roadmap-launch-receipts.js';
 import { pickedIds } from '../src/components/roadmap/reader/navigation.js';
 const row = (code, extra = {}) => ({
@@ -366,4 +366,23 @@ test('the assignment audit keeps partial queue references and duplicates separat
   assert.deepEqual(report,{assignedUnits:1, sharedAssignments:0, importRows:1,heldAtImport:1,
     queue:{rows:5,skipped:1,duplicateIds:1,missingIds:1,noFeature:2,explicit:3,assigned:2,matched:1,unmatchedDeclaration:1,assignmentToReview:1}});
   assert.throws(()=>checkAssignments(data,{}),/queue/);
+});
+
+test('launch review uses wave planning keys and distinguishes an advisory overlap from a resource hold', () => {
+  const target = row('A', { depends_on:['p:Done'], planningFactors:{people:['Kim'],files:['src/page.js']} });
+  const source = row('B', {planningFactors:{people:['KIM'],files:['src/page.js']}});
+  const other = row('C',{product:'other',status:'PARTIAL',planningFactors:{files:['src/page.js']}});
+  const data = {features:[target, source, other], references:[{id:'p:Done',status:'LANDED'}]};
+  const review = attempts => {
+    const occupancy = occupiedKeys(data, executionLinks(data), attempts);
+    assert.equal(resourceHold(target.id,occupancy),null);
+    return launchReview(data,target,occupancy.active);
+  };
+  const initial = review([]);
+  assert.deepEqual(initial.prerequisites,[{id:'p:Done',status:'LANDED'}]);
+  assert.deepEqual(initial.overlaps,[]);
+  const active = review([{feature:source.id,state:'running',current:true}]);
+  assert.deepEqual(active.overlaps,[{id:'p:B', shared:['person kim','file suite/src/page.js']}]);
+  assert.deepEqual(active.people,['Kim']);
+  assert.deepEqual(active.files,['src/page.js']);
 });

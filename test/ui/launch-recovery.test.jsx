@@ -52,7 +52,10 @@ it('recovers a tab after a lost answer and checks only the original request, eve
     setWorkspaceId(workspace);
     render(<LaunchUnitsPanel />);
     expect(await screen.findByText(/No verified receipt yet/)).toBeTruthy();
-    claimStart(root,item);
+    claimStart(root,{...item, revision:'reviewed-revision', review:{
+      prerequisites:[{id:'app:B',status:'LANDED'}], files:['ui/page.js'], people:['Kai'],
+      overlaps:[{id:'app:C',shared:['person kai']}],
+    }});
     fireEvent.click(screen.getByText('Check original request'));
     expect(await screen.findByText(/Request recorded/)).toBeTruthy();
     expect(screen.queryByText('Dismiss receipt')).toBeNull();
@@ -60,6 +63,12 @@ it('recovers a tab after a lost answer and checks only the original request, eve
     fireEvent.click(screen.getByText('Check original request'));
     expect(await screen.findByText(/Launcher accepted real-label/)).toBeTruthy();
     expect(screen.getByText(/attempt still unverified/)).toBeTruthy();
+    expect(screen.getByText('app:C · person kai')).toBeTruthy();
+    fireEvent.click(screen.getByText(/Reviewed plan/));
+    expect(screen.getByText('app:B · LANDED')).toBeTruthy();
+    expect(screen.getByText('Files · ui/page.js')).toBeTruthy();
+    expect(screen.getByText('reviewed-revision')).toBeTruthy();
+    expect(JSON.stringify(sessionStorage)).not.toContain('ui/page.js');
     expect(reads.every(([method])=>method==='GET')).toBe(true);
     expect(reads.filter(([,url])=>url.endsWith('status?request=test-1'))).toHaveLength(3);
     fireEvent.click(screen.getByText('Dismiss receipt'));

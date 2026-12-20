@@ -169,10 +169,14 @@ function Timeline({ history, route, go, index, data }) {
                 {current.actor || 'Actor unknown'} · {current.source}
               </p>
               <p>{current.reason || 'No recorded reason'}</p>
-              <small>
-                {current.ts} · {current.source === 'Feature log' ? 'Event time' : 'Commit time and subject'}. Approval
-                unknown.
-              </small>
+              {current.landings ? <>
+                <small>Approved by {current.actor} · {current.ts}</small>
+                {current.landings.map(c => <p className="break-all" key={c.repository + c.commit}>
+                  {c.repository} · {c.commit} · {c.committedAt}
+                </p>)}
+              </> : <small>
+                {current.ts} · {current.sequence ? 'Change time' : current.source === 'Feature log' ? 'Event time' : 'Commit time and subject'}. Approval unknown.
+              </small>}
             </details>
           </aside>
         </div>

@@ -1,6 +1,7 @@
 // Review one exact, host-bound launcher proposal. A lost reply is checked against
 // the server's start ledger instead of resubmitting a new request.
 import React from 'react';
+import LaunchReview from '../../LaunchReview.jsx';
 import {
   executionLinks,
   entryHold,
@@ -135,6 +136,7 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
           <small>
             Target {state.words.cwd} · Report {state.words.report}
           </small>
+          <LaunchReview words={state.words} />
           <small>
             Request {state.approved.request} · Expires {stamp(state.approved.expires)}. Approval may spend agent quota.
           </small>

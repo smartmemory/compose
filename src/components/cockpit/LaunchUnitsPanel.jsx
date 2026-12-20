@@ -1,3 +1,4 @@
+import LaunchReview from '../LaunchReview.jsx';
 import React, { useEffect, useState } from 'react';
 import { entryName, fetchLaunchables, fetchPlan, groupEntries, launchPlanned } from '../../lib/launchScope.js';
 import { getWorkspaceId } from '../../lib/wsFetch.js';
@@ -90,11 +91,7 @@ function ConfirmView({ entry, plan, busy, onLaunch, onBack }) {
           <React.Fragment key={k}><dt className="text-muted-foreground">{label}</dt><dd className="text-foreground font-mono break-all" data-testid={`launch-word-${k}`}>{plan.words[k]}</dd></React.Fragment>
         ))}
       </dl>
-      {plan.words?.briefSha256 && <details className="text-xs break-all">
-        <summary>Brief version · {plan.words.briefSha256.slice(0, 12)}</summary>
-        <code>SHA-256 {plan.words.briefSha256}</code>
-        <p>Changes before launch require a new preview.</p>
-      </details>}
+      <LaunchReview words={plan.words} />
       {plan.request && <div className="text-xs break-all">Request {plan.request}</div>}
       {entry.hold?.line ? <div className={holdClass(entry.hold)}>{entry.hold.line}</div> : null}
       <div className="text-[10px] text-muted-foreground">The launcher applies every gate (Cadence list, wave cap and overlap, seat, day budget). If one refuses, you will see its own words.</div>

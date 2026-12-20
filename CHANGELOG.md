@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Review Git evidence before approving historical completion of an enrolled feature. Show planned people, files, prerequisites and shared work at launch and in recovered receipts. Preserve verified launch details during backup and restore. [Verification](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#completion-review-and-launch-evidence)
+
 - Preserve older validation findings during refresh, label unconfirmed scope and keep selection scrolling inside its own tree. [Packaged checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#packaged-server-and-compatibility-recheck)
 
 - Keep agent attempts separate across retries, check the approved brief before launch, and detect changed gate evidence and stale Stratum edits. Search all validation results, compare step outcomes over time, inspect policy defaults and restore independent windows. [Second pass checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#second-pass-results)

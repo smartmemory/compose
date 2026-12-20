@@ -54,13 +54,7 @@ export function summarizeFactors(factors) {
   });
 }
 
-export function factorKeys(row) {
-  const { people = [], files = [] } = row.planningFactors ?? {};
-  return [
-    ...people.map((name) => 'person ' + name.normalize().toLowerCase()),
-    ...files.map((file) => 'file ' + (row.product ?? row.project ?? 'workspace') + '/' + file),
-  ];
-}
+export { factorKeys } from '../../../../lib/roadmap-dispatch.js';
 
 export function shiftDay(day, count) {
   const date = new Date(day + 'T00:00:00Z');
