@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Inspect a Stratum step from Learning and return to the comparison. Retain search and status filters when returning to Runs.
+
 - Check elapsed review times and compare successful and recurring outcomes for one guidance revision in Process. Keep missing observations separate.
 
 - Recover a filed launch by request ID after closing a tab. Isolate damaged reminders and clear the old confirmation when the workspace changes.

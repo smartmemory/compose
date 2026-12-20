@@ -1,3 +1,4 @@
+import LessonRun from './LessonRun.jsx';
 import React, { useRef, useState } from 'react';
 
 const button = 'rounded-md border border-border px-3 py-2 hover:bg-accent';
@@ -15,6 +16,7 @@ function Side({ label, rows, color }) {
     </label>
     <div className={'h-1 rounded ' + color} />
     <code className="block break-all">{selected.runId}</code>
+    <LessonRun runId={selected.runId} stepId={selected.stepId} />
     {selected.at ? <time dateTime={selected.at} className="block">{new Date(selected.at).toLocaleString('en-US')}</time>
       : <p>Result time unknown</p>}
   </div>;

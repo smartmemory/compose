@@ -23,3 +23,11 @@ Inspect and define arbitrary workflows in Stratum alone or within Compose. Compa
 ## Open checks from the study
 
 - [ ] 070 · Live check · Save and launch a workflow in an authorized setting. Reopen its version from the resulting run. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)
+
+## Finding a run from Learning
+
+On December 20 the standalone shell build opened a temporary Stratum store, rendered Runs and reopened an exact failed step on reload. The embedded Runs view read the local store (597 runs in that reading). Filtering to failed, searching by a recorded ID, opening it and returning kept both filters and the same single match. Stratum reads the configured run store. A Compose workspace switch remounts the view, but the store itself may contain runs from other workspaces.
+
+In Process, open a revision and compare two results. Inspect the recurrence with Enter and check the step, time, failure and full record. Escape returns to the same comparison and trigger. The separate full-run action navigates away. Chrome passed at 1440, 390 and 320 pixels using a disposable engine history. [Real route checks](../../../test/ui/lesson-history.test.jsx) cover a missing run and an absent step. Neither falls back to another step. The attempt list alone does not verify branch and join navigation for 068.
+
+Standalone Cadence and its embedded counterpart both read the SmartMemory board, chains, diary and live panes. No launch or decision was submitted. The Wiki standalone build and its 16 screen contract tests used the fixture server for data. The local SmartMemory workspace reported Wiki disabled. Live document access, approval changes and provider setup remain unverified.

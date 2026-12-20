@@ -1,3 +1,4 @@
+import LessonRun from './LessonRun.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import RunComparison from './RunComparison.jsx';
 import { useWorkspace } from '../../../contexts/WorkspaceContext.jsx';
@@ -38,6 +39,7 @@ function Outcomes({ rows }) {
       {shown.map(o => <li className="border-t border-border py-2" key={JSON.stringify([o.runId,o.stepId])}>
         <strong>{o.stepId} · {outcomeLabels[o.outcome]}</strong> · {o.outcome === 'unknown' ? 'Offered ' : 'Observed '}{stamp(o.at)}
         <div className="font-mono">{o.runId}</div>
+        <LessonRun runId={o.runId} stepId={o.stepId}/>
         {o.stepId === 'ship' && <p>Compose runs ship internally. An offer here does not reach an agent.</p>}
       </li>)}
     </ul>
@@ -75,7 +77,7 @@ function History({ reading }) {
         {r.activeReceipt && <p>Applied {stamp(r.activeReceipt.at)}</p>}
         <details><summary className="cursor-pointer">Source observations</summary>
           <p className="my-2 whitespace-pre-wrap border-l-2 border-primary pl-3">{r.claim}</p>
-          <ul>{r.origins.map((o,i) => <li key={i}>{stamp(o.at)} · {o.stepId ?? 'No step'} · <code>{o.runId}</code></li>)}</ul>
+          <ul>{r.origins.map((o,i) => <li key={i}>{stamp(o.at)} · {o.stepId ?? 'No step'} · <code>{o.runId}</code> <LessonRun runId={o.runId} stepId={o.stepId}/></li>)}</ul>
         </details>
         <Outcomes rows={byRevision.get(r.revisionId) ?? []}/>
         <details><summary className="cursor-pointer text-muted-foreground">Record IDs</summary>

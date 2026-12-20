@@ -210,7 +210,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 ### Fleet · Stratum
 
-- [ ] flow 067 Find a run
+- [x] flow 067 Find a run · [evidence](../COMP-ROOM-STRATUM/plan.md#finding-a-run-from-learning)
 - [ ] flow 068 Explain a step
 - [ ] flow 069 Trace a blocked approval
 - [ ] flow 070 Inspect a flow or start another (connected check)

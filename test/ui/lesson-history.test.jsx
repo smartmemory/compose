@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import express from 'express';
 import { expect, it, vi } from 'vitest';
-import { cleanup, render, screen, fireEvent, within } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, within, waitFor } from '@testing-library/react';
 import { WorkspaceLessons } from '../../src/components/cockpit/process/LessonHistory.jsx';
 import { setWorkspaceId } from '../../src/lib/wsFetch.js';
 
@@ -56,6 +56,63 @@ it('inspects a real offer and its sources, filters later runs and clears mismatc
     cleanup();
     setWorkspaceId(null);
     vi.unstubAllEnvs();
+    globalThis.fetch = original;
+    server?.closeAllConnections();
+    server?.close();
+    rmSync(parent,{recursive:true,force:true});
+  }
+},20000);
+
+const requireLocal = createRequire(join(process.cwd(),'package.json'));
+const ui = requireLocal('./lib/stratum-ui-link.js').resolveStratumUiDir();
+it.skipIf(!ui)('reads only the requested attempt and never substitutes another step from the run', async () => {
+  const { default: LessonRun } = await import('../../src/components/cockpit/process/LessonRun.jsx');
+  const parent = realpathSync(mkdtempSync(join(tmpdir(),'test_lesson_ui_')));
+  const original = globalThis.fetch;
+  const seen = [];
+  let server;
+  try {
+    const ids = JSON.parse(execFileSync(process.execPath,['test/ui/lesson-runs.mjs',parent],{encoding:'utf8'}));
+    const app = express();
+    app.use((req,res,next) => { seen.push([req.method,req.path]); next(); });
+    const { attachStratumUiRoutes } = requireLocal('./server/stratum-ui-routes.js');
+    await attachStratumUiRoutes(app,{uiDir:ui,env:{STRATUM_STATE_ROOT:join(parent,'flows')}});
+    server = app.listen(0,'127.0.0.1');
+    await once(server,'listening');
+    const origin = 'http://127.0.0.1:'+server.address().port;
+    globalThis.fetch = (url,options) => original(new URL(url,origin).href,options);
+    for (const [runId,stepId,expected] of [
+      [ids.success, 'plan', 'Step status · succeeded'],
+      [ids.failure, 'plan', 'Step status · failed'],
+      [ids.success, 'different', 'This step is missing from the recorded run.'],
+      ['missing', 'plan', 'This run is unavailable in Stratum. Close and reopen to retry.'],
+    ]) {
+      const detail = render(<LessonRun runId={runId} stepId={stepId}/>);
+      expect(seen).toEqual([]);
+      fireEvent.click(screen.getByText('Inspect run'));
+      expect(await screen.findByText(expected)).toBeTruthy();
+      if (runId === ids.failure) {
+        expect(screen.getByText('Full failure record')).toBeTruthy();
+        expect(screen.getByText(/^Invalid enum value/)).toBeTruthy();
+      }
+      expect(seen.splice(0)).toEqual([['GET','/api/stratum-ui/runs/'+runId]]);
+      detail.unmount();
+    }
+    if (__STRATUM_UI__) {
+      const { default: StratumView } = await import('../../src/components/cockpit/StratumView.jsx');
+      const view = render(<StratumView/>);
+      fireEvent.click(await screen.findByRole('tab', {name:'failed'}));
+      const search = screen.getByLabelText('search runs');
+      fireEvent.change(search, {target:{value:ids.failure}});
+      const row = () => view.container.querySelector('[data-run-id="' + ids.failure + '"]');
+      await waitFor(() => expect(row()).toBeTruthy());
+      fireEvent.click(row());
+      fireEvent.click(await screen.findByRole('button', {name:/← runs/}));
+      expect(screen.getByLabelText('search runs').value).toBe(ids.failure);
+      expect(screen.getByRole('tab', {name:'failed'}).getAttribute('aria-selected')).toBe('true');
+    }
+  } finally {
+    cleanup();
     globalThis.fetch = original;
     server?.closeAllConnections();
     server?.close();

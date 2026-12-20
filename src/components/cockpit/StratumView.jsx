@@ -1,5 +1,5 @@
 import ExpandVisual from '../ExpandVisual.jsx';
-import { useCallback, useMemo, useState } from 'react';
+import { Activity, useCallback, useMemo, useState } from 'react';
 import { DataClientProvider, NavProvider, RunsList, RunDetail, GatesInbox } from '@smartmemory/stratum-ui';
 import '@smartmemory/stratum-ui/styles.css';
 import { createStratumDataClient } from '../../lib/clients/stratum.js';
@@ -73,15 +73,18 @@ function StratumRoom({ client, host }) {
           <PaneSwitcher panes={PANES} active={tab} onChange={openPane} label="Stratum panes" trailing={<>{tab === 'runs' && !run.id ? scoped.chip : null}<ExpandVisual name="Stratum" />
           </>} />
           <div className="flex-1 min-h-0 overflow-auto">
-            {!run.id && tab === 'runs' && (
-              <RunsList
-                onOpenRun={openRun}
-                onOpenFlow={(runId) => openFlow(runId)}
-                onOpenGates={(runId) => openGates(runId)}
-                onOpenBuilder={() => openPane('builder')}
-                filter={filter}
-                onFilterChange={setFilter}
-              />
+            {/* Keep the package's search text when inspecting a run. Hidden lists stop polling. */}
+            {tab === 'runs' && (
+              <Activity mode={run.id ? 'hidden' : 'visible'}>
+                <RunsList
+                  onOpenRun={openRun}
+                  onOpenFlow={(runId) => openFlow(runId)}
+                  onOpenGates={(runId) => openGates(runId)}
+                  onOpenBuilder={() => openPane('builder')}
+                  filter={filter}
+                  onFilterChange={setFilter}
+                />
+              </Activity>
             )}
             {run.id && (
               <RunDetail
