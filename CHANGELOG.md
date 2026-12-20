@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Refresh Day when returning to the room, restore a weekly view on Back and show exact closed-hour spend. Distinguish missing readings from zero.
+- Refresh Day on return while keeping index warnings visible without a visit header, restore a weekly view on Back and show exact closed-hour spend. Distinguish missing readings from zero.
 
 - Inspect a Stratum step from Learning and return to the comparison. Retain search and status filters when returning to Runs.
 

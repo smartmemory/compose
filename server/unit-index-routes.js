@@ -58,7 +58,7 @@ export function attachUnitIndexRoutes(app, {
     try {
       // A cache entry built before leaving Day cannot answer what landed
       // since then. Join a pending refresh instead of serving its predecessor.
-      const mark = Number(req.get('X-Compose-Visit-After'));
+      const mark = Number(req.headers?.['x-compose-visit-after']);
       const after = Number.isSafeInteger(mark) && mark > 0 && mark <= now() ? mark : null;
       const entry = await cache.get({after, waitForRefresh:true});
       if (!entry.value) return res.status(500).json({ error: entry.error ?? 'unit index unavailable' });
