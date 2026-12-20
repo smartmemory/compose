@@ -43,10 +43,20 @@ Compose owns one work history across builds, tests, reviews, merges and deployme
 
 1. **Keep every merge attempt permanently.** Append the request before dispatch and record outcomes per repository, including refusals, failures and partial success. An interrupted attempt remains visible as unconfirmed until reconciled. Append a linked correction to preserve the original evidence.
 2. **A human stop always wins within its scope.** Record the issuer, scope and reason separately from tool results. Only the issuer or owner can explicitly clear the named stop in a separate entry. A retry, a lead's acceptance or a general instruction to merge cannot clear it.
-3. **Identify exactly what was reviewed.** Bind the review contents to the commits read in every repository. If code changes, a non-author lead may explicitly accept the difference. Record the reviewed and accepted commit sets, identity, time and reason alongside the original verdict. Each further change needs a new decision.
+3. **Identify exactly what was reviewed.** Bind the review contents to the commits read in every repository. If code changes, the original reviewer or another authorized lead may explicitly accept the difference, provided they did not author the change. No third person is required. Record the reviewed and accepted commit sets, identity, time and reason alongside the original verdict. Each further change needs a new decision.
+
+### Approved exceptions for Stratum
+
+Compose records the applicable rule, decision and evidence on the attempt. A scoped human stop takes precedence over every exception.
+
+- **Owner instruction.** The owner may explicitly authorize a merge despite outstanding findings. Record the exact instruction, findings and target commits. Still run the tests against the merged result.
+- **Administrative paperwork.** Record missing paperwork as follow-up work on the attempt. It need not delay the merge. A failed test or missing required review cannot be classified as paperwork.
+- **Urgent security fix.** When tooling is the only blocker, one logged passing local test run and one pre-merge security review of the target are sufficient.
 
 ### Landing as the first example
 
+- [ ] Accept the original reviewer's explicit approval of a specific change as a non-author lead. Reject self-approval and reuse of that approval for later changes.
+- [ ] Exercise each exception with and without a scoped human stop. Check the recorded evidence and confirm that no exception bypasses or clears the stop.
 - [ ] Extend [assignment-contract.json](assignment-contract.json) (existing) for operation outcomes and review decisions. Reuse the work, attempt, evidence, context and receipt definitions. Review the extension before implementation. Use the [same service](api-mcp.md) (existing) for every client and executor.
 - [ ] Verify that a tool refusal cannot obscure an author report or a human stop. Report wording, trailing whitespace and file timestamps cannot authorize a merge. Show reviewed commits and subsequent lead acceptance distinctly.
 - [ ] Hold new merges if Compose cannot confirm authority, a work class is unknown or the applicable Stratum rule is unreadable. Verify that closing the UI leaves the service running.
