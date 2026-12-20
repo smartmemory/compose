@@ -34,14 +34,16 @@ export function WorkspaceProvider({ children }) {
     error: null,
     workspace: null,
   });
-  const cancelledRef = useRef(false);
+  const request = useRef(0);
 
   const fetchWorkspace = useCallback(async () => {
+    // A late boot read must not rebind requests after a project switch.
+    const ticket = ++request.current;
     try {
       const r = await fetch('/api/workspace');
       if (!r.ok) throw new Error(`GET /api/workspace failed: ${r.status}`);
       const ws = await r.json();
-      if (cancelledRef.current) return;
+      if (ticket !== request.current) return;
       setWorkspaceId(ws?.id ?? null);
       setState({ loading: false, error: null, workspace: ws });
       // COMP-MOBILE-REMOTE: detect a remote-bound server so WS/SSE URL
@@ -50,19 +52,18 @@ export function WorkspaceProvider({ children }) {
       try {
         const h = await fetch('/api/health');
         const hj = await h.json().catch(() => ({}));
-        if (!cancelledRef.current && hj?.remote === true) setRemoteMode(true);
+        if (ticket === request.current && hj?.remote === true) setRemoteMode(true);
       } catch { /* gate off / older server — stay local */ }
     } catch (err) {
-      if (cancelledRef.current) return;
+      if (ticket !== request.current) return;
       setState({ loading: false, error: err, workspace: null });
     }
   }, []);
 
   useEffect(() => {
-    cancelledRef.current = false;
     fetchWorkspace();
     return () => {
-      cancelledRef.current = true;
+      request.current++;
     };
   }, [fetchWorkspace]);
 

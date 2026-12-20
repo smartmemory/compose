@@ -36,3 +36,24 @@ describe('Cmd+K default (COMP-UI-GATES-IN-DRAWER-1)', () => {
     expect(screen.queryByText('Stuck thing')).toBeNull();
   });
 });
+
+it('keeps a previous project’s published work and pending gates out of search', async () => {
+  const { publishOverviewWork } = await import('../../src/overview/searchBridge.js');
+  const clear = publishOverviewWork('atlas', [{ id: 'effort', name: 'Shared label in Atlas' }]);
+  try {
+    useVisionStore.setState({ items: ITEMS, gates: [GATE], sessions: [] });
+    const palette = workspaceId => <CommandPalette open workspaceId={workspaceId}
+      recordsReady={workspaceId === 'atlas'} onClose={() => {}} onSelectWork={() => {}} />;
+    const { rerender } = render(palette('beacon'));
+    expect(screen.queryByText('Pending Gates')).toBeNull();
+    const input = screen.getByLabelText('Search Compose');
+    fireEvent.change(input, { target: { value: 'shared label' } });
+    expect(screen.queryByText('Shared label in Atlas')).toBeNull();
+    rerender(palette('atlas'));
+    expect(screen.getByText('Shared label in Atlas')).toBeTruthy();
+    rerender(palette('beacon'));
+    expect(screen.queryByText('Shared label in Atlas')).toBeNull();
+  } finally {
+    clear();
+  }
+});

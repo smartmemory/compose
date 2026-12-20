@@ -1,5 +1,5 @@
 /**
- * ItemFormDialog — quick-type item creation dialog with 5 presets.
+ * ItemFormDialog — quick-type item creation dialog with six presets.
  *
  * Dialog primitive from compose/src/components/ui/dialog.jsx (T0.2).
  * Store access: useVisionStore().createItem — NO React Query.
@@ -14,6 +14,7 @@
  */
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
+import { getWorkspaceId } from '@/lib/wsFetch.js';
 import { cn } from '@/lib/utils.js';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog.jsx';
 import { Button } from '@/components/ui/button.jsx';
@@ -44,7 +45,7 @@ function initialFormState(parentItem) {
   };
 }
 
-export default function ItemFormDialog({ open, onClose, parentItem, initialType = 'task' }) {
+export default function ItemFormDialog({ open, onClose, onCreated, workspaceId, parentItem, initialType = 'task' }) {
   const createItem = useVisionStore(s => s.createItem);
   const [form, setForm] = useState(() => initialFormState(parentItem));
   const [selectedType, setSelectedType] = useState('task');
@@ -52,6 +53,14 @@ export default function ItemFormDialog({ open, onClose, parentItem, initialType 
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState('');
   const titleRef = useRef(null);
+  // Pin the destination for this draft. A different workspace must never inherit the write.
+  const [destination, setDestination] = useState(null);
+  useEffect(() => {
+    if (!open) setDestination(null);
+    else if (workspaceId) setDestination(previous => previous ?? workspaceId);
+  }, [open, workspaceId]);
+  const scoped = workspaceId !== undefined;
+  const unavailable = scoped && (!workspaceId || destination !== workspaceId);
 
   // Reset form when dialog opens. COMP-COCKPIT-5: honor initialType so an
   // empty-state "Create your first feature" CTA opens preset to feature.
@@ -87,7 +96,11 @@ export default function ItemFormDialog({ open, onClose, parentItem, initialType 
   };
 
   const handleCreate = async () => {
-    if (submitting) return;
+    if (submitting || unavailable) return;
+    if (scoped && destination !== getWorkspaceId()) {
+      setError('Project changed. Check the destination before creating this item.');
+      return;
+    }
     if (!form.title.trim()) { setError('Title is required'); return; }
     setSubmitting(true);
     setError('');
@@ -110,6 +123,7 @@ export default function ItemFormDialog({ open, onClose, parentItem, initialType 
         return;
       }
       onClose();
+      if (result?.id && (!scoped || destination === getWorkspaceId())) onCreated?.(result.id);
     } catch (err) {
       setError(err.message || 'Failed to create item');
     } finally {
@@ -118,7 +132,7 @@ export default function ItemFormDialog({ open, onClose, parentItem, initialType 
   };
 
   const handleKeyDown = (e) => {
-    if (e.key === 'Enter' && !e.shiftKey && e.target.tagName !== 'TEXTAREA') {
+    if (e.key === 'Enter' && !e.shiftKey && e.target === titleRef.current && !e.nativeEvent.isComposing) {
       e.preventDefault();
       handleCreate();
     }
@@ -129,14 +143,21 @@ export default function ItemFormDialog({ open, onClose, parentItem, initialType 
       <DialogContent className="max-w-md" onKeyDown={handleKeyDown}>
         <DialogHeader>
           <DialogTitle>New Item</DialogTitle>
+          {scoped && (
+            <p role="status" className="text-xs text-muted-foreground break-words">
+              {destination ? `Project · ${destination}` : 'Waiting for the project…'}
+              {destination && unavailable && ' · Return to this project or reopen the form to change projects.'}
+            </p>
+          )}
         </DialogHeader>
 
         <div className="px-6 pb-2 space-y-4">
           {/* Quick-type presets */}
-          <div className="grid grid-cols-5 gap-1.5">
+          <div className="grid grid-cols-2 min-[420px]:grid-cols-3 gap-1.5">
             {QUICK_TYPES.map(t => (
               <button
                 key={t.id}
+                aria-pressed={selectedType === t.id}
                 type="button"
                 onClick={() => applyPreset(t.id)}
                 className={cn(
@@ -155,6 +176,7 @@ export default function ItemFormDialog({ open, onClose, parentItem, initialType 
           <input
             ref={titleRef}
             type="text"
+            aria-label="Item title"
             placeholder="Item title…"
             value={form.title}
             onChange={e => setForm(p => ({ ...p, title: e.target.value }))}
@@ -163,6 +185,7 @@ export default function ItemFormDialog({ open, onClose, parentItem, initialType 
 
           {/* Description */}
           <textarea
+            aria-label="Description (optional)"
             placeholder="Description (optional)…"
             value={form.description}
             onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
@@ -272,7 +295,7 @@ export default function ItemFormDialog({ open, onClose, parentItem, initialType 
           <Button variant="ghost" size="sm" onClick={onClose} disabled={submitting}>
             Cancel
           </Button>
-          <Button size="sm" onClick={handleCreate} disabled={submitting || !form.title.trim()}>
+          <Button size="sm" onClick={handleCreate} disabled={submitting || unavailable || !form.title.trim()}>
             {submitting ? 'Creating…' : 'Create'}
           </Button>
         </DialogFooter>

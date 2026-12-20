@@ -99,6 +99,10 @@ describe('Projects tab (COMP-COCKPIT-PROJECTS-TAB-1)', () => {
 
     await pick();
     expect(visible(/Old project record/), 'asking').toBe(0);
+    const shortcut = () => fireEvent.keyDown(window, { key: 'k', metaKey: true });
+    shortcut();
+    expect(screen.queryByLabelText('Search Compose')).toBeNull();
+    shortcut();
     await act(async () => { answer({ ok: false, error: 'busy' }); });
     await waitFor(() => expect(screen.queryByTestId('workspace-loading')).toBeNull());
     expect(visible(/Old project record/), 'refused').toBeGreaterThan(0);
@@ -109,9 +113,23 @@ describe('Projects tab (COMP-COCKPIT-PROJECTS-TAB-1)', () => {
     await act(async () => { answer({ ok: true, name: 'cadence', targetRoot: '/p/cadence' }); });
     expect(screen.getByTestId('workspace-loading'), 'the old records are still loaded').toBeTruthy();
     expect(visible(/Old project record/), 'loading').toBe(0);
+    shortcut();
+    expect(screen.queryByLabelText('Search Compose')).toBeNull();
     act(() => useVisionStore.setState({ snapshotWorkspace: 'cadence', items: [{ id: 'i2', type: 'feature', title: 'New project record', status: 'planned', phase: 'build' }] }));
     await waitFor(() => expect(screen.queryByTestId('workspace-loading')).toBeNull());
     await waitFor(() => expect(visible(/New project record/)).toBeGreaterThan(0));
+    const search = await screen.findByLabelText('Search Compose');
+    expect(search.value).toBe('');
+    fireEvent.change(search, { target: { value: 'project record' } });
+    const palette = search.closest('[role="dialog"]');
+    expect(palette.textContent).toContain('New project record');
+    expect(palette.textContent).toContain('cadence');
+    act(() => useVisionStore.setState({ snapshotWorkspace: 'forge', items: [{ id: 'i2', type: 'feature', title: 'Late project record', status: 'planned' }] }));
+    expect(palette.textContent).toContain('Waiting for this project');
+    expect(palette.textContent).not.toContain('Late project record');
+    act(() => useVisionStore.setState({ snapshotWorkspace: 'cadence', items: [{ id: 'i2', type: 'feature', title: 'New project record', status: 'planned' }] }));
+    expect(palette.textContent).toContain('New project record');
+    fireEvent.keyDown(search, { key: 'Escape' });
     expect([visible(/Old project record/), screen.getByTestId('project-btn').textContent, window.location.search.includes('OLD-1')]).toEqual([0, 'cadence', false]);
   }, 60000);
 

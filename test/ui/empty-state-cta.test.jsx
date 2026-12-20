@@ -50,3 +50,22 @@ describe('ItemFormDialog feature preset (COCKPIT-5)', () => {
     expect(screen.getByText('Feature')).toBeTruthy();
   });
 });
+
+it('keeps a draft in its original project and leaves Enter on a type button to that button', () => {
+  const dialog = workspaceId => <ItemFormDialog open workspaceId={workspaceId} onClose={() => {}} />;
+  const { rerender } = render(dialog('atlas'));
+  const input = screen.getByLabelText('Item title');
+  fireEvent.change(input, { target: { value: 'Review release' } });
+  const kind = screen.getByRole('button', { name: 'Decision' });
+  expect(fireEvent.keyDown(kind, { key: 'Enter' })).toBe(true);
+  fireEvent.click(kind);
+  expect(kind.getAttribute('aria-pressed')).toBe('true');
+  const create = screen.getByRole('button', { name: 'Create' });
+  expect(create.disabled).toBe(false);
+  rerender(dialog('beacon'));
+  expect(create.disabled).toBe(true);
+  expect(screen.getByRole('status').textContent).toContain('Project · atlas');
+  expect(input.value).toBe('Review release');
+  rerender(dialog('atlas'));
+  expect(create.disabled).toBe(false);
+});

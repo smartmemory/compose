@@ -55,7 +55,7 @@ export function matchUnits(units, q, cap = UNITS_CAP) {
   return all.map((u, i) => [u, i]).sort(([a, i], [b, j]) => rank(a) - rank(b) || i - j).slice(0, cap).map(([u]) => u);
 }
 
-export default function CommandPalette({ open, onClose, onSelectItem, onSelectGate, onSelectSession, onSelectRoadmapNode, onSelectUnit, backTo = null, onBackTo, onOverview, onSelectWork }) {
+export default function CommandPalette({ workspaceId, recordsReady = true, open, onClose, onSelectItem, onSelectGate, onSelectSession, onSelectRoadmapNode, onSelectUnit, backTo = null, onBackTo, onOverview, onSelectWork }) {
   const { items, gates, sessions } = useVisionStore(useShallow(s => ({ items: s.items, gates: s.gates, sessions: s.sessions })));
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -101,7 +101,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
 
     if (!query.trim()) {
       // Default: the "Back to" row, then pending gates
-      const pendingGates = gates
+      const pendingGates = (recordsReady ? gates : [])
         .filter(g => g.status === 'pending')
         .slice(0, 3)
         .map(g => ({
@@ -123,12 +123,12 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
 
     const q = query.toLowerCase();
     const matchedOverview = overviewRows.filter((o) => o.label.toLowerCase().includes(q));
-    const matchedWork = onSelectWork ? matchWork(work, query).map((w) => ({
+    const matchedWork = onSelectWork && (!workspaceId || work?.key === workspaceId) ? matchWork(work, query).map((w) => ({
       type: 'work', id: `work:${w.effort}:${w.step ?? ''}`, label: w.label, sub: w.sub, status: null, work: w,
     })) : [];
 
     // Items: match title, featureCode, description — cap 5
-    const matchedItems = items
+    const matchedItems = (recordsReady ? items : [])
       .filter(i =>
         i.title?.toLowerCase().includes(q) ||
         i.featureCode?.toLowerCase().includes(q) ||
@@ -145,7 +145,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
       }));
 
     // Gates: match fromPhase, toPhase, item title — cap 3
-    const matchedGates = gates
+    const matchedGates = (recordsReady ? gates : [])
       .filter(g =>
         (g.fromPhase || '').toLowerCase().includes(q) ||
         (g.toPhase || '').toLowerCase().includes(q) ||
@@ -162,7 +162,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
       }));
 
     // Sessions: match featureCode, summary — cap 2
-    const matchedSessions = (sessions || [])
+    const matchedSessions = (recordsReady ? sessions || [] : [])
       .filter(s =>
         (s.featureCode || '').toLowerCase().includes(q) ||
         (s.summary || '').toLowerCase().includes(q)
@@ -187,7 +187,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
       status: m.status ? m.status.toLowerCase() : null,
       match: m,
     }));
-    const roadmapMore = findBody?.more ? [{ type: 'section', label: `${findBody.more} more on the roadmap: type more, or use the Map's find box` }] : [];
+    const roadmapMore = findBody?.more ? [{ type: 'section', scope: '', label: `${findBody.more} more on the roadmap: type more, or use the Map's find box` }] : [];
     const matchedUnits = matchUnits(unitIndex?.data?.units, q).map(u => ({
       type: 'unit',
       id: `unit:${u.id}`,
@@ -207,13 +207,13 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
       ...matchedGates,
       ...(matchedSessions.length ? [{ type: 'section', label: 'Sessions' }] : []),
       ...matchedSessions,
-      ...(matchedRoadmap.length ? [{ type: 'section', label: 'Roadmap' }] : []),
+      ...(matchedRoadmap.length ? [{ type: 'section', label: 'Roadmap', scope: 'Configured source' }] : []),
       ...matchedRoadmap,
       ...roadmapMore,
-      ...(matchedUnits.length ? [{ type: 'section', label: 'Units' }] : []),
+      ...(matchedUnits.length ? [{ type: 'section', label: 'Units', scope: 'All lanes' }] : []),
       ...matchedUnits,
     ];
-  }, [open, query, items, gates, sessions, backTo, find, unitIndex, onOverview, work, onSelectWork]);
+  }, [open, workspaceId, recordsReady, query, items, gates, sessions, backTo, find, unitIndex, onOverview, work, onSelectWork]);
 
   // Selectable results (filter out section headers)
   const selectables = results.filter(r => r.type !== 'section');
@@ -254,6 +254,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
   return (
     <div className="fixed inset-0 z-[100] flex items-start justify-center pt-[15vh]" onClick={onClose}>
       <div
+        role="dialog" aria-label="Compose search"
         className="w-full max-w-[640px] mx-4 rounded-xl border border-slate-700 bg-card shadow-2xl overflow-hidden"
         onClick={e => e.stopPropagation()}
       >
@@ -266,13 +267,20 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
             onChange={e => { setQuery(e.target.value); setCursor(0); }}
             onKeyDown={handleKeyDown}
             placeholder="Search items, gates, sessions…"
-            className="flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
+            aria-label="Search Compose"
+            className="min-w-0 flex-1 bg-transparent text-sm text-foreground placeholder:text-muted-foreground outline-none"
           />
           <kbd className="text-[10px] text-muted-foreground border border-border rounded px-1 py-0.5">esc</kbd>
         </div>
 
+        {!recordsReady && (
+          <p role="status" className="px-4 py-2 text-xs text-muted-foreground">
+            Waiting for this project’s records. Items, gates and sessions are hidden.
+          </p>
+        )}
+
         {/* Results */}
-        <div className="max-h-80 overflow-y-auto py-1">
+        <div className="max-h-[min(20rem,55dvh)] overflow-y-auto py-1">
           {results.length === 0 && (
             <div className="py-8 text-center text-xs text-muted-foreground">
               {!query ? 'No pending gates. Type to search items, gates, sessions, the roadmap and units'
@@ -284,10 +292,15 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
           {results.map((result, idx) => {
             if (result.type === 'section') {
               return (
-                <div key={`section-${idx}`} className="px-4 pt-2 pb-1">
+                <div key={`section-${idx}`} className="flex items-baseline justify-between gap-2 px-4 pt-2 pb-1">
                   <span className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
                     {result.label}
                   </span>
+                  {(result.scope ?? workspaceId) && (
+                    <span className="truncate text-xs text-muted-foreground" title={result.scope ?? workspaceId}>
+                      {result.scope ?? workspaceId}
+                    </span>
+                  )}
                 </div>
               );
             }
@@ -297,7 +310,7 @@ export default function CommandPalette({ open, onClose, onSelectItem, onSelectGa
 
             return (
               <button
-                key={result.id}
+                key={result.type + ":" + result.id}
                 data-testid={result.type === 'work' ? `palette-work-${result.work.step ?? result.work.effort}` : undefined}
                 className={cn(
                   'flex w-full items-center gap-3 px-4 py-2 text-left transition-colors',

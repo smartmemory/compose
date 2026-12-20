@@ -646,11 +646,13 @@ function AppInner() {
   const [newFeatureOpen, setNewFeatureOpen] = useState(false); // PARITY-9: New Feature dialog
 
   // ── Project info ────────────────────────────────────────────────────────
+  const projectChanged = useRef(false);
   const [projectName, setProjectName] = useState('');
   const [projectRoot, setProjectRoot] = useState('');
   const { status: mayaStatus, refresh: refreshMayaStatus } = useMayaStatus(projectRoot || null);
   useEffect(() => {
     wsFetch('/api/project').then(r => r.json()).then(data => {
+      if (projectChanged.current) return;
       setProjectName(data.name || '');
       setProjectRoot(data.targetRoot || '');
     }).catch(() => {});
@@ -696,6 +698,7 @@ function AppInner() {
 
   const handleProjectSwitch = useCallback(async (newPath, roadmapPlace) => {
     const token = ++switchToken.current;
+    setPaletteOpen(false);
     const refuse = (why) => {
       if (token !== switchToken.current) return false; // a newer switch is under way and speaks for itself
       setSwitching(null);
@@ -715,6 +718,7 @@ function AppInner() {
         return refuse('refused by the server' + (data.error ? ': ' + String(data.error).slice(0, 200) : ''));
       }
       if (token !== switchToken.current) return true;
+      projectChanged.current = true;
       setSwitchNotice(null);
       clearProjectPlace();
       if (roadmapPlace) {
@@ -1780,10 +1784,13 @@ function AppInner() {
 
         <PanelErrorBoundary zone="command palette">
         <CommandPalette
-          open={paletteOpen}
+          key={JSON.stringify([switchEpoch, composeWorkspace?.id, composeWorkspace?.root])}
+          open={paletteOpen && !switching}
+          workspaceId={composeWorkspace?.id}
+          recordsReady={!workspaceError && (!composeWorkspace || (!!composeWorkspace.id && snapshotWorkspace === composeWorkspace.id))}
           onClose={() => setPaletteOpen(false)}
           onSelectItem={(id) => { handleSelect(id); setPaletteOpen(false); }}
-          onSelectGate={(gateId) => { handleOpenGate(gateId); setPaletteOpen(false); }}
+          onSelectGate={(gateId) => { handleOpenGate(gateId, { workspaceId: composeWorkspace?.id }); setPaletteOpen(false); }}
           onSelectSession={(id) => {
             setFocusedSessionId(id);
             setSessionsPane('sessions');
@@ -1819,6 +1826,8 @@ function AppInner() {
         <ItemFormDialog
           open={createOpen}
           initialType={createInitialType}
+          workspaceId={switching ? null : composeWorkspace?.id ?? null}
+          onCreated={handleSelect}
           onClose={() => { setCreateOpen(false); setCreateInitialType('task'); }}
         />
         </PanelErrorBoundary>

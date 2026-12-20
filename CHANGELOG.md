@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep search results with their project across workspace switches. Show each result group’s scope, pin new items to their destination and open the saved record. [Project checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#project-switching-and-search)
+
 - [Production checklist](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md) separates first-pass work, deferred checks and frozen scope. Priority changes preserve all outstanding verification requirements.
 
 - Open specific Fleet warnings by keyboard, restore focus on Escape and distinguish pending questions from local inbox changes. Check the displayed question version when answering and verify the saved result. [Evidence](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#fleet-warnings-and-owner-questions-on-december-20).

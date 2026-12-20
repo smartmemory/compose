@@ -8,16 +8,16 @@ The release test is an actual project moving from idea to delivered work with a 
 
 **Priority for every unchecked flow, backend contract and phase is noncritical for sequencing.** An unchecked entry still needs evidence before release. Keep the work order below. On a failed check, save the smallest reproduction, the missing evidence and the next action. Move on to the next independent journey. Revisit deferred checks together on pass two. Reopen one early if its prerequisite lands or if continuing would put data, authorization or a running job at risk.
 
-The rows below partition the 61 open journeys at `6830022f`. The checkboxes below remain authoritative as work closes. The [verification log](verification.md#breadth-check-on-december-20) separates room access from end-to-end results.
+The rows below partition 57 open journeys after the [project checks](verification.md#project-switching-and-search). The checkboxes below remain authoritative as work closes. The [verification log](verification.md#breadth-check-on-december-20) separates room access from end-to-end results.
 
 | Pass | Area | Open flow IDs | Check or condition for resuming |
 | --- | --- | --- | --- |
-| First | Monitoring | 103 | Inspect an agent with its attempt and error trail. |
-| First | Projects and planning | 029, 031, 035, 091, 096 | Check project selection, scoped search, new record and return paths on isolated data. |
 | First | Execution controls | 030, 055, 056, 057, 093, 098 | Follow workflow, step, submitted unit and gate from the same selection. Exercise writes in isolation. |
 | First | Delivery and learning | 060, 061, 062, 063, 064, 090, 100, 101, 102 | Trace failure and test coverage into a decision, a recorded change and the next measurement. |
 | First | Independent apps | 068, 070 | Compare the same Stratum step standalone and embedded. |
 | First | Preferences, mobile and windows | 105, 106, 110, 114, 115, 116, 117 | Check policy and continuity. Pair only a disposable client and verify revocation. |
+| Second | Agent activity | 103 | Identify the exact work attempt on both the relay and its error before showing them together. |
+| Second | Project home | 029 | Compare a real recent build and review revision with project home after its sources settle. |
 | Second | Room access | 053, 054, 072 | Cadence and Design exceeded the capture window. Check API responsiveness once, then retry these two rooms with one client. |
 | Second | Shared monitoring evidence | 001, 002, 022 | Recheck with a common observation, a recorded attempt and a timestamped lane wait with an allowance window. |
 | Second | Decision impact | 007 | The queue receipt is verified. Recheck which holds still apply to the linked work before and after an answer. |
@@ -181,11 +181,11 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 - [ ] flow 029 Orient to the project
 - [ ] flow 030 Review a pending project gate
-- [ ] flow 031 Switch the working project
+- [x] flow 031 Switch the working project · [evidence](verification.md#project-switching-and-search)
 - [x] flow 032 Capture or find an idea · [evidence](idea-comparison.md#capture-and-find-an-idea)
 - [x] flow 033 Compare value and effort · [evidence](idea-comparison.md#matrix-and-analytics)
 - [x] flow 034 Triage an idea through its lifecycle · [evidence](idea-triage.md#lifecycle-and-history)
-- [ ] flow 035 Move from project to module
+- [x] flow 035 Move from project to module · [evidence](verification.md#project-switching-and-search)
 - [x] flow 036 Compare one idea with related ideas · [evidence](idea-triage.md#decisions-through-interruption)
 - [x] flow 037 Inspect the source and discussion · [evidence](idea-comparison.md#capture-and-find-an-idea)
 - [x] flow 038 See how ideas become work · [evidence](idea-comparison.md#promotion-destinations)
@@ -271,12 +271,12 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 ### Shell · Navigation and actions
 
-- [ ] flow 091 Find work globally
+- [x] flow 091 Find work globally · [evidence](verification.md#project-switching-and-search)
 - [x] flow 092 Understand who needs attention · [evidence](verification.md#fleet-warnings-and-owner-questions-on-december-20)
 - [ ] flow 093 Resolve a gate in place
 - [x] flow 094 Check connection and health (connected check) · [evidence](verification.md#day-and-status-on-december-20)
 - [x] flow 095 Follow a persistent warning · [evidence](verification.md#fleet-warnings-and-owner-questions-on-december-20)
-- [ ] flow 096 Start a new record
+- [x] flow 096 Start a new record · [evidence](verification.md#project-switching-and-search)
 - [ ] flow 097 Launch work from the header
 - [ ] flow 098 Inspect a filed unit before launch
 - [ ] flow 099 Prepare a batch (connected check)
@@ -415,7 +415,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] contract RHD roadmap_diff MCP reader
 - [ ] contract RHS dated roadmap snapshot and coverage index
 - [ ] contract RHR scoped roadmap history read for the UI
-- [ ] contract PJ GET projects and fleet/roots
+- [x] contract PJ GET projects and fleet/roots · [evidence](verification.md#project-switching-and-search)
 - [ ] contract PG GET projects/:name/graph
 - [ ] contract PD GET projects/:name/doc
 - [ ] contract MAP1 GET roadmap/map
@@ -506,7 +506,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] contract AP agent/proxy/stream, session, message, interrupt and session/status
 - [ ] contract RLY ops event envelope
 - [ ] contract PSW POST project/switch
-- [ ] contract PCU GET project
+- [x] contract PCU GET project · [evidence](verification.md#project-switching-and-search)
 - [ ] contract GX GET export/roadmap-graph
 - [ ] contract GS POST export/roadmap-graph/save
 - [ ] contract ABS active-build.json
