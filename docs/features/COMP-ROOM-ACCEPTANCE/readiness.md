@@ -4,6 +4,28 @@
 
 The release test is an actual project moving from idea to delivered work with a measured follow-up. Compose owns the project decisions. Stratum owns execution, Cadence owns scheduling and Wiki owns documents. Existing approvals and deep links survive each change. Conversation and future extensions stay outside this release.
 
+## Current pass · December 20
+
+**Priority for every unchecked flow, backend contract and phase is noncritical for sequencing.** An unchecked entry still needs evidence before release. Keep the work order below. On a failed check, save the smallest reproduction, the missing evidence and the next action. Move on to the next independent journey. Revisit deferred checks together on pass two. Reopen one early if its prerequisite lands or if continuing would put data, authorization or a running job at risk.
+
+The rows below partition the 61 open journeys at `6830022f`. The checkboxes below remain authoritative as work closes. The [verification log](verification.md#breadth-check-on-december-20) separates room access from end-to-end results.
+
+| Pass | Area | Open flow IDs | Check or condition for resuming |
+| --- | --- | --- | --- |
+| First | Monitoring | 103 | Inspect an agent with its attempt and error trail. |
+| First | Projects and planning | 029, 031, 035, 091, 096 | Check project selection, scoped search, new record and return paths on isolated data. |
+| First | Execution controls | 030, 055, 056, 057, 093, 098 | Follow workflow, step, submitted unit and gate from the same selection. Exercise writes in isolation. |
+| First | Delivery and learning | 060, 061, 062, 063, 064, 090, 100, 101, 102 | Trace failure and test coverage into a decision, a recorded change and the next measurement. |
+| First | Independent apps | 068, 070 | Compare the same Stratum step standalone and embedded. |
+| First | Preferences, mobile and windows | 105, 106, 110, 114, 115, 116, 117 | Check policy and continuity. Pair only a disposable client and verify revocation. |
+| Second | Room access | 053, 054, 072 | Cadence and Design exceeded the capture window. Check API responsiveness once, then retry these two rooms with one client. |
+| Second | Shared monitoring evidence | 001, 002, 022 | Recheck with a common observation, a recorded attempt and a timestamped lane wait with an allowance window. |
+| Second | Decision impact | 007 | The queue receipt is verified. Recheck which holds still apply to the linked work before and after an answer. |
+| Second | Launch and recovery | 059, 097, 099 | Compare Claude’s landed launcher contract with the accepted scope and retry identity. Verify response loss and partial batch behavior in isolation. |
+| Frozen | Roadmap | 040, 043, 044, 046, 047, 048, 049, 051, 111, 118 | Resume only when roadmap work reopens. Existing tools and links remain available. |
+| Deferred | Wiki activation | 052, 082, 083, 084, 085, 086, 087, 088, 089 | Keep activation off. Verify document paths and the cross-app handoff when that phase resumes. |
+| Later | Conversation | 058, 104 | Keep pipeline chat and colleague interaction in the separate conversation phase. |
+
 ## Release checklist
 
 - [ ] phase 1 Data integrity. Reconcile project and work identities across SmartMemory and Compose, preserve disputed records, compare migration output, prove backup and restore.

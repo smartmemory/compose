@@ -135,3 +135,18 @@ Back from Board restored Fleet with the selected session and capacity comparison
 At 390 pixels, Chrome opened a disposable queue through the real API. Replacing the question under the same ID and retaining both choice keys caused the old submission to be refused. After refresh, the accepted answer matched the only appended closure. No live answer was submitted. [Route regression](../../../test/fleet-routes.test.js) uses the installed writer with a scratch queue, explicit outbox and notification paths. It also exercises the trailing decimal in the version and rejects unversioned answers to reused IDs. [UI checks](../../../test/ui/notify-actions.test.jsx) withhold acceptance on a mismatched receipt. 51 initial server checks, 100 interface checks and 42 targeted backend checks after the final guard passed. These sets overlap.
 
 **007 remains open** for a separate work authorization check. A linked unit and an answered request alone cannot establish whether execution can proceed. A new producer must supply the stable question version. A first posting still accepts legacy clients without one.
+
+## Breadth check on December 20
+
+Compose `6830022f` and Cadence `76974b6` in local development. The first pass covers the whole interface before investigating exceptions. Each remaining journey is assigned once in the [current pass](readiness.md). The priority change has no effect on approvals or the evidence required for release.
+
+A read-only Chrome session requested 18 rooms at 1360 pixels against local port 5195. Sixteen captures kept their requested room and fit the viewport. No browser exceptions or writes were observed. Results below describe only the sampled screens. No journey received a checkmark from this sweep.
+
+| Observation | Rooms |
+| --- | --- |
+| Content or explicit empty state appeared | Day, Project home, Ideas, Pipeline, Build history, Pipeline editor |
+| Usage correctly reported the missing SmartMemory dispatch ledger | Usage |
+| A loading or availability message was still present at capture | Overview, Sessions, Validate, QA scope, Decisions, Process, Stratum, Journal, Settings |
+| Capture exceeded 4.8 seconds | Cadence, Design |
+
+**Second pass** · Treat the two capture timeouts and the delayed local API as one initial check. After the sweep, direct read requests to port 4001 exceeded five seconds. The proxy had several clients. Causation is unverified. Recheck one client and one room before attempting another batch. Preserve the previous successful isolated Cadence checks. A screen that was still loading needs a completed response before acceptance.
