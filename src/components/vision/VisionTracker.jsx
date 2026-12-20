@@ -23,9 +23,10 @@ import GateNotificationBar from './shared/GateNotificationBar.jsx';
 import DecisionTimelineStrip from './DecisionTimelineStrip.jsx';
 import StatusBand from './StatusBand.jsx';
 import { wsFetch } from '../../lib/wsFetch.js';
+import { updateWindowSelection } from '../WindowHistory.jsx';
 import { popoutView } from './popoutViews.js';
 
-export default function VisionTracker({ onContextSelect, sidebarOpen = true, onToggleSidebar }) {
+export default function VisionTracker({ workspaceId, onContextSelect, sidebarOpen = true, onToggleSidebar }) {
   const {
     items, connections, connected, recentChanges,
     createItem, updateItem, deleteItem, createConnection, deleteConnection,
@@ -44,9 +45,17 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
     statusSnapshots, setStatusSnapshot,
   } = useVisionStore();
 
-  const [selectedItemId, setSelectedItemId] = useState(() => sessionStorage.getItem('vision-selectedItemId') || null);
-  const hadSessionView = useRef(!!sessionStorage.getItem('vision-activeView'));
-  const [activeView, setActiveView] = useState(() => popoutView(sessionStorage.getItem('vision-activeView')));
+  const initial = useMemo(() => new URLSearchParams(location.search), []);
+  const viewKey = 'vision-activeView:' + workspaceId;
+  const itemKey = 'vision-selectedItemId:' + workspaceId;
+  const explicitView = initial.get('view');
+  const [selectedItemId, setSelectedItemId] = useState(() => initial.has('item')
+    ? initial.get('item') : explicitView ? null : sessionStorage.getItem(itemKey) || null);
+  const hadSessionView = useRef(!!explicitView || !!sessionStorage.getItem(viewKey));
+  const [activeView, setActiveView] = useState(() => popoutView(explicitView || sessionStorage.getItem(viewKey)));
+  useEffect(() => {
+    if (workspaceId) updateWindowSelection({ view: activeView, item: selectedItemId, workspace:workspaceId });
+  }, [workspaceId, activeView, selectedItemId]);
   const [sessionsPane, setSessionsPane] = useState('sessions');
   const [focusedSessionId, setFocusedSessionId] = useState(null);
   useEffect(() => {
@@ -61,11 +70,11 @@ export default function VisionTracker({ onContextSelect, sidebarOpen = true, onT
   const [settingsOpen, setSettingsOpen] = useState(false);
 
   // Persist local UI state to sessionStorage
-  useEffect(() => { sessionStorage.setItem('vision-activeView', activeView); }, [activeView]);
+  useEffect(() => { sessionStorage.setItem(viewKey, activeView); }, [activeView, viewKey]);
   useEffect(() => {
-    if (selectedItemId) sessionStorage.setItem('vision-selectedItemId', selectedItemId);
-    else sessionStorage.removeItem('vision-selectedItemId');
-  }, [selectedItemId]);
+    if (selectedItemId) sessionStorage.setItem(itemKey, selectedItemId);
+    else sessionStorage.removeItem(itemKey);
+  }, [selectedItemId, itemKey]);
 
   // Apply settings defaultView on first WS connect (only on fresh sessions)
   const defaultViewApplied = useRef(false);

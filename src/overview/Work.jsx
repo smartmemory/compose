@@ -1,7 +1,7 @@
 import ExpandVisual from '../components/ExpandVisual.jsx';
 import React, { useState } from 'react';
 import { ArrowRight, ChevronRight, CircleCheck, CirclePause, Search } from 'lucide-react';
-import { count, matches, statuses } from './model.js';
+import { count, matches, stamp, statuses } from './model.js';
 import { State } from './Paths.jsx';
 import { AreaFilter, EffortLinks, StepLinks } from './Links.jsx';
 import { FOCUS_ORDER_NOTE, rank, areaName, byArea, focusEfforts, inArea, stepCounts, withoutAnswerable } from './links.js';
@@ -273,6 +273,13 @@ export function Detail({ p, e, open, data, plan, toggle, scope }) {
       <p className="muted">{e.name}</p>
       <StepLinks p={p} e={e} data={data} open={open} />
       <StepDayLink p={p} />
+      {p.recorded && <section aria-label="Last recorded attempt">
+        <h3>Last recorded attempt</h3>
+        <p>Attempt {p.recorded.number} · <time dateTime={p.recorded.at}>{stamp(p.recorded.at)}</time></p>
+        <code>Step {p.recorded.step}</code>
+        <code>Run {p.recorded.run}</code>
+        {p.state === 'moving' && <p className="muted">Work is underway. This record may be from an earlier try.</p>}
+      </section>}
       <h3>Source references</h3>
       <code>{p.unit || p.id}</code>
       {p.cites.map((x) => (

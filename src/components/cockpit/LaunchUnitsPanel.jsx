@@ -90,6 +90,11 @@ function ConfirmView({ entry, plan, busy, onLaunch, onBack }) {
           <React.Fragment key={k}><dt className="text-muted-foreground">{label}</dt><dd className="text-foreground font-mono break-all" data-testid={`launch-word-${k}`}>{plan.words[k]}</dd></React.Fragment>
         ))}
       </dl>
+      {plan.words?.briefSha256 && <details className="text-xs break-all">
+        <summary>Brief version · {plan.words.briefSha256.slice(0, 12)}</summary>
+        <code>SHA-256 {plan.words.briefSha256}</code>
+        <p>Changes before launch require a new preview.</p>
+      </details>}
       {plan.request && <div className="text-xs break-all">Request {plan.request}</div>}
       {entry.hold?.line ? <div className={holdClass(entry.hold)}>{entry.hold.line}</div> : null}
       <div className="text-[10px] text-muted-foreground">The launcher applies every gate (Cadence list, wave cap and overlap, seat, day budget). If one refuses, you will see its own words.</div>
@@ -108,6 +113,8 @@ function ResultView({ entry, result, onBack, onClose }) {
       <div className="space-y-1.5" data-testid="launch-result-ok">
         <div className="text-[11px] text-foreground">Launcher accepted <span className="font-mono">{result.job.label}</span></div>
         <div className="text-[10px] text-muted-foreground">{[result.job.session && `session ${result.job.session}`, result.job.account && `on ${result.job.account}`].filter(Boolean).join(' · ')}</div>
+        {result.job.briefSha256 && <p className="text-xs break-all">Brief verified · <code>{result.job.briefSha256}</code></p>}
+        {result.job.mark && <p className="text-xs break-all">Launch mark · {result.job.mark}</p>}
         <p className="text-[11px] text-muted-foreground">The exact execution attempt is still unverified. The unit record can include other attempts.</p>
         <button type="button" className={BTN} onClick={() => setLive(!live)} aria-expanded={live} data-testid="launch-live-toggle">{live ? 'Hide' : 'Show'} unit record</button>
         {live ? <div className="max-h-64 overflow-y-auto"><UnitRecord id={entry.id} /></div> : null}

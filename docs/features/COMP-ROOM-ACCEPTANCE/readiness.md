@@ -4,31 +4,25 @@
 
 The release test is an actual project moving from idea to delivered work with a measured follow-up. Compose owns the project decisions. Stratum owns execution, Cadence owns scheduling and Wiki owns documents. Existing approvals and deep links survive each change. Conversation and future extensions stay outside this release.
 
-## Current pass · December 20
+## Second pass · December 20
 
-**Priority for every unchecked flow, backend contract and phase is noncritical for sequencing.** An unchecked entry still needs evidence before release. Keep the work order below. On a failed check, save the smallest reproduction, the missing evidence and the next action. Move on to the next independent journey. Revisit deferred checks together on pass two. Reopen one early if its prerequisite lands or if continuing would put data, authorization or a running job at risk.
-
-The rows below partition 52 open journeys after the [display and window checks](verification.md#display-and-separate-windows). The first pass is complete. It left 31 journeys for a second pass and 21 on hold. The checkboxes below remain authoritative as work closes. The [verification log](verification.md#breadth-check-on-december-20) separates room access from end-to-end results.
+[Seven areas checked](verification.md#second-pass-results) on top of `33617a52`. Six additional journeys passed their targeted checks. Of 118 journeys, 72 have evidence, 25 still need follow-up in the active scope and 21 are on hold. Release acceptance remains open. Keep an unverified result open and continue independent work. Stop early for risks to data, authorization or running jobs.
 
 | Pass | Area | Open flow IDs | Check or condition for resuming |
 | --- | --- | --- | --- |
-| Second | Agent activity | 103 | Identify the exact work attempt on both the relay and its error before showing them together. |
-| Second | Project home | 029 | Compare a real recent build and review revision with project home after its sources settle. |
-| Second | Gate review | 030, 093 | Exercise a changed artifact and changed authority between viewing and deciding. Verify evidence, the exact revision and the decision receipt together. |
-| Second | Step and workflow | 056, 057 | Check a running step against its own attempt, inputs, report and checks. Compare edited graph, step list, YAML and effective runner. |
-| Second | Filed work | 098 | Check the selected file version and step against the accepted launch request and resulting receipt using the [ops brief digest](verification.md#launcher-dependency). |
-| Second | Delivery details | 060, 100, 101 | Follow one recorded retry through checks and usage. Switch items and verify each tab’s source state and actual base and head files. |
-| Second | Validation and history | 061, 063 | Validate was still loading. Confirm required checks against the reviewed revision. Reopen a filtered decision at its source and superseding entry. |
-| Second | Learning | 064 | Process showed five trends and Flow of work. Link a change in a measure to the relevant trial and compare outcomes. |
-| Second | Independent apps | 068, 070 | Compare a recorded branch and join in standalone and embedded Stratum. Preserve the selected version through save, failure and return. |
-| Second | Preferences | 106 | Compare inherited defaults with applied restrictions. |
-| Second | Mobile | 110, 114, 115 | Compare the same dated totals and pending gate across reconnect and revocation on a disposable device. |
-| Second | Separate windows | 116, 117 | File interruption and retry passed. Check exact graph and tracker selection, independent refresh, and removing one recent entry. |
-| Second | Design | 053, 054 | [Both start options appeared](verification.md#design-and-cadence-recheck). Resume a saved design and compare decisions, alternatives and research with the exact revision. |
-| Second | Cadence | 072 | [Keyboard dependency tracing passed](verification.md#design-and-cadence-recheck). Replay a versioned plan at a recorded time with its join evidence. |
-| Second | Shared monitoring evidence | 001, 002, 022 | Recheck with a common observation, a recorded attempt and a timestamped lane wait with an allowance window. |
-| Second | Decision impact | 007 | The queue receipt is verified. Recheck which holds still apply to the linked work before and after an answer. |
-| Second | Launch and recovery | 059, 097, 099 | The ops digest is available. Request identity and duplicate lookup are still pending. Verify response loss and partial batch behavior in isolation. |
+| Follow-up | Project home | 029 | Compare a real recent build and review revision with project home after its sources settle. |
+| Follow-up | Gate review | 030 | Connect the versioned gate receipt to the exact project revision and current authority. |
+| Follow-up | Step and workflow | 056, 057 | Check a running step against its own attempt, inputs, report and checks. Compare edited graph, step list, YAML and effective runner. |
+| Follow-up | Delivery details | 060, 100, 101 | Follow one recorded retry through checks and usage. Switch items and verify each tab’s source state and actual base and head files. |
+| Follow-up | Validation and history | 061, 063 | Validate now loads both projects. Bind its required checks to the reviewed revision. Reopen a filtered decision at its source and superseding entry. |
+| Follow-up | Learning | 064 | Step comparisons now distinguish earlier and later results. Connect each process measure to a recorded trial. |
+| Follow-up | Independent apps | 068, 070 | Compare a recorded branch and join in standalone and embedded Stratum. Reopen a saved version from its run after failure. |
+| Follow-up | Mobile | 110, 114, 115 | Compare the same dated totals and pending gate across reconnect and revocation on a disposable device. |
+| Follow-up | Design | 053, 054 | [Both start options appeared](verification.md#design-and-cadence-recheck). Resume a saved design and compare decisions, alternatives and research with the exact revision. |
+| Follow-up | Cadence | 072 | [Keyboard dependency tracing passed](verification.md#design-and-cadence-recheck). Replay a versioned plan at a recorded time with its join evidence. |
+| Follow-up | Shared monitoring evidence | 001, 002, 022 | Recheck with a common observation, a recorded attempt and a timestamped lane wait with an allowance window. |
+| Follow-up | Decision impact | 007 | The queue receipt is verified. Recheck which holds still apply to the linked work before and after an answer. |
+| Follow-up | Launch and recovery | 059, 097, 099 | Compose and the installed helper check the brief digest. Producer request identity and duplicate lookup remain pending. Verify response loss and partial batch behavior in isolation. |
 | Frozen | Roadmap | 040, 043, 044, 046, 047, 048, 049, 051, 111, 118 | Resume only when roadmap work reopens. Existing tools and links remain available. |
 | Deferred | Wiki activation | 052, 082, 083, 084, 085, 086, 087, 088, 089 | Keep activation off. Verify document paths and the cross-app handoff when that phase resumes. |
 | Later | Conversation | 058, 104 | Keep pipeline chat and colleague interaction in the separate conversation phase. |
@@ -280,20 +274,20 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 - [x] flow 091 Find work globally · [evidence](verification.md#project-switching-and-search)
 - [x] flow 092 Understand who needs attention · [evidence](verification.md#fleet-warnings-and-owner-questions-on-december-20)
-- [ ] flow 093 Resolve a gate in place
+- [x] flow 093 Resolve a gate in place · [evidence](verification.md#second-pass-review-and-delivery)
 - [x] flow 094 Check connection and health (connected check) · [evidence](verification.md#day-and-status-on-december-20)
 - [x] flow 095 Follow a persistent warning · [evidence](verification.md#fleet-warnings-and-owner-questions-on-december-20)
 - [x] flow 096 Start a new record · [evidence](verification.md#project-switching-and-search)
 - [ ] flow 097 Launch work from the header
-- [ ] flow 098 Inspect a filed unit before launch
+- [x] flow 098 Inspect a filed unit before launch · [evidence](verification.md#second-pass-execution-control)
 - [ ] flow 099 Prepare a batch (connected check)
 - [ ] flow 100 Investigate a selected item
 - [ ] flow 101 Compare revisions and evidence
 - [x] flow 102 Track unfinished questions · [evidence](verification.md#delivery-evidence-and-learning)
-- [ ] flow 103 Inspect active agents
+- [x] flow 103 Inspect active agents · [evidence](verification.md#second-pass-monitoring)
 - [ ] flow 104 Open the colleague panel (connected check)
 - [x] flow 105 Set display or connect a phone · [evidence](verification.md#display-and-separate-windows)
-- [ ] flow 106 Configure defaults and policy
+- [x] flow 106 Configure defaults and policy · [evidence](verification.md#second-pass-ux-and-continuity)
 - [x] flow 107 Recover from a rendering failure (connected check) · [evidence](verification.md#room-recovery-on-december-20)
 - [x] flow 108 Move between rooms and panes · [evidence](verification.md#room-recovery-on-december-20)
 - [x] flow 109 Trace a shared selection · [evidence](verification.md#sub-app-handoffs-on-december-20)
@@ -309,8 +303,8 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 ### Separate windows
 
-- [ ] flow 116 Inspect the tracker in a separate window
-- [ ] flow 117 Read a standalone file or graph
+- [x] flow 116 Inspect the tracker in a separate window · [evidence](verification.md#second-pass-ux-and-continuity)
+- [x] flow 117 Read a standalone file or graph · [evidence](verification.md#second-pass-ux-and-continuity)
 
 ### Product planning
 
@@ -345,7 +339,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] contract FL GET fleet
 - [ ] contract OG GET fleet/owner-gates
 - [x] contract OA POST fleet/owner-answer · [evidence](verification.md#fleet-warnings-and-owner-questions-on-december-20)
-- [ ] contract GT1 GET vision/gates
+- [x] contract GT1 GET vision/gates · [evidence](verification.md#second-pass-review-and-delivery)
 - [ ] contract GT2 GET vision/gates/:id
 - [ ] contract GA POST vision/gates/:id/resolve
 - [x] contract NS notify/state read and write · [evidence](verification.md#fleet-warnings-and-owner-questions-on-december-20)
@@ -381,7 +375,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] contract SG stratum-ui/gates
 - [ ] contract SS stratum-ui/runs/:id/spec
 - [ ] contract SV1 GET stratum-ui/specs
-- [ ] contract SV2 GET stratum-ui/specs/:name
+- [x] contract SV2 GET stratum-ui/specs/:name · [evidence](verification.md#second-pass-independent-apps)
 - [ ] contract SV3 POST stratum-ui/specs/:name
 - [ ] contract PV1 POST stratum-ui/validate
 - [ ] contract PV2 POST stratum-ui/plan

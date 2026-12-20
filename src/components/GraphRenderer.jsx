@@ -415,6 +415,7 @@ export default function GraphRenderer({
   title,
   subtitle,
   graphKey = 'default',
+  selectedNodeId,
   onNodeClick,
   legend = true,
   sublabelInNode = false,
@@ -545,6 +546,13 @@ export default function GraphRenderer({
       cyRef.current = null;
     };
   }, [structKey, isDark, viewMode, fitOnResize]);
+
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (selectedNodeId == null || !cy || cy.destroyed()) return;
+    cy.nodes(':selected').unselect();
+    if (selectedNodeId) cy.getElementById(selectedNodeId).select();
+  }, [selectedNodeId, structKey, isDark, viewMode, fitOnResize]);
 
   // Data refresh: patch the live instance. Only a changed node/edge SET re-runs the layout.
   useEffect(() => {

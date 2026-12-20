@@ -73,16 +73,24 @@ export function createStratumDataClient() {
     validateSpec: (spec) => engineCall('/validate', { spec }),
     planFlow: (spec, input) => engineCall('/plan', { spec, input }),
     listSpecs: () => getJson('/specs'),
-    async readSpec(name) {
+    versionedSpecs: true,
+    async readSpec(name, versioned = false) {
       const res = await wsFetch(`${BASE}/specs/${enc(name)}`, { headers: { accept: 'application/json' } });
       if (res.status === 404) return null;
       const body = await res.json().catch(() => undefined);
       if (!res.ok) throw new Error(body?.message ?? `pipeline ${name}: HTTP ${res.status}`);
-      return body;
+      if (!versioned) return body;
+      const version = res.headers.get('x-compose-spec-version');
+      if (!version) throw Error('Version unavailable. Reopen with a current Compose server.');
+      return { spec: body, version };
     },
-    async saveSpec(name, spec) {
-      const res = await postJson(`/specs/${enc(name)}`, { spec });
+    async saveSpec(name, spec, expectedVersion) {
+      const res = await postJson(`/specs/${enc(name)}`, { spec, expectedVersion });
       const body = await res.json().catch(() => undefined);
+      if (body?.ok && expectedVersion !== undefined) {
+        const version = res.headers.get('x-compose-spec-version');
+        return version ? { ...body, version } : { ok:false, message:'Save version unconfirmed. Reopen to check the saved pipeline.' };
+      }
       return body && 'ok' in body
         ? body
         : { ok: false, code: `HTTP_${res.status}`, message: body?.error ?? body?.message ?? `save failed: HTTP ${res.status}` };

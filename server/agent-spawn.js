@@ -6,6 +6,7 @@
 
 import { cleanSpawnEnv } from './spawn-env.js';
 import { spawn } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
 import path from 'node:path';
 
 import { getTargetRoot } from './project-root.js';
@@ -71,7 +72,9 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
       stdio: ['ignore', 'pipe', 'pipe'],
     });
 
+    const attemptId = randomUUID();
     const agent = {
+      attemptId,
       process: proc,
       output: '',
       stderr: '',
@@ -84,9 +87,9 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
     // Register with persistent registry + broadcast spawn event
     const agentType = deriveAgentType(prompt);
     const parentSessionId = sessionManager?.currentSession?.id ?? null;
-    const persistError = record(r => r.register(agentId, { parentSessionId, agentType, prompt, pid: proc.pid }));
+    const persistError = record(r => r.register(agentId, { attemptId, parentSessionId, agentType, prompt, pid: proc.pid }));
     broadcastMessage({
-      type: 'agentSpawned',
+      type: 'agentSpawned', attemptId,
       agentId,
       parentSessionId,
       agentType,
@@ -94,7 +97,7 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
       startedAt: agent.startedAt,
     });
     broadcastMessage({
-      type: 'agentRelay',
+      type: 'agentRelay', attemptId,
       fromAgentId: parentSessionId || 'session',
       toAgentId: agentId,
       direction: 'dispatch',
@@ -113,18 +116,24 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
     // COMP-AGT-1: Wire health monitor after stdout/stderr listeners
     if (healthMonitor) healthMonitor.track(agentId, proc);
 
-    proc.on('close', (code) => {
+    const reportFailure = message => broadcastMessage({
+      type: 'agentError', errorType: 'runtime_error', severity: 'error',
+      agentId, attemptId, parentSessionId, message, timestamp: new Date().toISOString(),
+    });
+
+    proc.on('close', (code, signal) => {
       // COMP-AGT-1: Untrack from health monitor, preserve terminal reason
       if (healthMonitor) {
         const terminalReason = healthMonitor.getTerminalReason(agentId);
         healthMonitor.untrack(agentId);
         if (terminalReason) {
           agent.status = 'killed';
+          if (terminalReason !== 'manual_stop') reportFailure('Agent stopped: ' + terminalReason);
           agent.terminalReason = terminalReason;
           agent.exitCode = code;
           const persistError = record(r => r.updateStatus(agentId, 'killed', terminalReason));
           broadcastMessage({
-            type: 'agentComplete',
+            type: 'agentComplete', attemptId,
             agentId,
             agentType,
             status: 'killed',
@@ -133,7 +142,7 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
             ...(persistError && { persistError }),
           });
           broadcastMessage({
-            type: 'agentRelay',
+            type: 'agentRelay', attemptId,
             fromAgentId: agentId,
             toAgentId: parentSessionId || 'session',
             direction: 'result',
@@ -144,10 +153,13 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
         }
       }
       agent.status = code === 0 ? 'complete' : 'failed';
+      if (agent.status === 'failed') {
+        reportFailure(agent.spawnError || (signal ? 'Agent stopped by ' + signal : 'Agent exited with code ' + code));
+      }
       agent.exitCode = code;
       const persistError = record(r => r.complete(agentId, { status: agent.status, exitCode: code }));
       broadcastMessage({
-        type: 'agentComplete',
+        type: 'agentComplete', attemptId,
         agentId,
         agentType,
         status: agent.status,
@@ -155,7 +167,7 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
         ...(persistError && { persistError }),
       });
       broadcastMessage({
-        type: 'agentRelay',
+        type: 'agentRelay', attemptId,
         fromAgentId: agentId,
         toAgentId: parentSessionId || 'session',
         direction: 'result',
@@ -166,12 +178,13 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
 
     proc.on('error', (err) => {
       agent.status = 'failed';
+      agent.spawnError = 'Agent could not start: ' + (err.code || 'process error');
       agent.stderr += err.message;
       console.error(`[vision] Agent ${agentId} spawn error:`, err.message);
     });
 
     console.log(`[vision] Agent ${agentId} spawned (PID ${proc.pid})`);
-    res.status(201).json({ agentId, pid: proc.pid, status: 'running', ...(persistError && { persistError }) });
+    res.status(201).json({ agentId, attemptId, pid: proc.pid, status: 'running', ...(persistError && { persistError }) });
   });
 
   // GET /api/agent/:id — poll agent status + output
@@ -179,7 +192,7 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
     const agent = _agents.get(req.params.id);
     if (!agent) return res.status(404).json({ error: 'Agent not found' });
     res.json({
-      agentId: req.params.id,
+      agentId: req.params.id, attemptId: agent.attemptId,
       status: agent.status,
       output: agent.output,
       stderr: agent.stderr,
@@ -194,7 +207,7 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
     const agents = [];
     for (const [id, agent] of _agents) {
       agents.push({
-        agentId: id,
+        agentId: id, attemptId: agent.attemptId,
         status: agent.status,
         startedAt: agent.startedAt,
         outputLength: agent.output.length,
@@ -216,9 +229,13 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
     const agentId = req.params.id;
     const agent = _agents.get(agentId);
 
+    const scoped = Object.hasOwn(req.body ?? {}, 'attemptId');
+    if (scoped && (!agent || req.body.attemptId !== agent.attemptId))
+      return res.status(409).json({ error: 'The selected attempt is no longer available. Refresh the agent list.' });
+
     // For SDK sessions, proxy to agent-server's interrupt endpoint
     const currentSessionId = sessionManager?.currentSession?.id ?? null;
-    if (agentId === currentSessionId) {
+    if (!scoped && agentId === currentSessionId) {
       const agentPort = process.env.AGENT_PORT || 4002;
       const headers = { 'Content-Type': 'application/json', 'x-compose-project-root': projectRoot };
       if (process.env.COMPOSE_API_TOKEN) headers['x-compose-token'] = process.env.COMPOSE_API_TOKEN;

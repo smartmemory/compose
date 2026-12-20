@@ -119,3 +119,21 @@ it.skipIf(!ui)('reads only the requested attempt and never substitutes another s
     rmSync(parent,{recursive:true,force:true});
   }
 },20000);
+
+it('compares dated results within a single step and revision without treating missing or simultaneous results as change', async () => {
+  const { outcomeWindows } = await import('../../src/components/cockpit/process/OutcomeTrend.jsx');
+  const row = (day, outcome, stepId='build', revisionId='r1') => ({
+    revisionId, stepId, outcome, at:'2026-12-0'+day+'T10:00:00Z', runId:stepId+day,
+  });
+  const [build,verify,other] = outcomeWindows([
+    row(4,'held'),row(1,'not-holding'),row(2,'held'),row(3,'unknown'),
+    row(1,'not-holding','verify'),row(1,'held','verify'),row(4,'held','build','r2'),
+  ]);
+  expect(build.delta).toBe(100);
+  expect(build.middle).toBe(1);
+  expect(build.excluded).toBe(1);
+  expect(build.left[0].runId).toBe('build1');
+  expect(build.right[0].runId).toBe('build4');
+  expect(verify.delta).toBeUndefined();
+  expect(other.delta).toBeUndefined();
+});

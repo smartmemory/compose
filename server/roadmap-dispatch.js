@@ -3,7 +3,7 @@ import { ownership } from '../lib/roadmap-reader/membership.js';
 import { realpathSync, existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { capture } from '../lib/roadmap-reader/snapshot.js';
 import { projectRoadmap } from '../lib/roadmap-reader/relationships.js';
 import { hash } from '../lib/roadmap-journal.js';
@@ -102,7 +102,8 @@ async function proposal(root, body, ctx, target) {
   } else binding = await authorize(root, { ...body, unit: entry.id }, env, entries, entry);
   const content = await ctx.brief(entry.id);
   if (!content || hash(content) !== entry.approvalBrief) throw Error('Launch brief changed. Preview again.');
-  const argv = buildArgv(entry, cfg);
+  const briefSha256 = createHash('sha256').update(content, 'utf8').digest('hex');
+  const argv = buildArgv(entry, cfg, briefSha256);
   const words = planWords(entry, argv);
   const summary = {
     workspace: binding.workspace,
@@ -114,6 +115,7 @@ async function proposal(root, body, ctx, target) {
     model: entry.model,
     lane: entry.lane,
     wave: words.wave,
+    briefSha256,
     request: body.request ?? randomUUID(),
     expires: body.expires ?? Date.now() + 120000,
   };
@@ -160,10 +162,14 @@ async function start(root, input, ctx) {
   const result = await ctx.execute(argv);
   const answer = parseLauncherResult(result);
   if (answer.ok) {
+    if (answer.job.briefSha256 !== summary.briefSha256)
+      throw Error('Brief version unconfirmed. Check the pending receipt before retrying.');
     if (answer.job.label !== summary.label || answer.job.session !== summary.lane)
       throw Error('Launcher identity mismatch. Check the pending receipt.');
     return finishStart(root, input.request, {
       state: 'accepted',
+      verifiedBrief: answer.job.briefSha256,
+      ...(answer.job.mark && { mark: answer.job.mark }),
       job: answer.job.label,
       session: answer.job.session,
       account: answer.job.account,
@@ -222,7 +228,10 @@ export function filedPlans(ctx) {
       const receipt = await ctx.exclusive(() => start(root, saved.summary, ctx));
       const { unit } = receipt;
       if (receipt.state === 'accepted')
-        return { ok: true, unit, job: { label: receipt.job, session: receipt.session, account: receipt.account } };
+        return { ok: true, unit, request: receipt.request, job: {
+          label: receipt.job, session: receipt.session, account: receipt.account,
+          briefSha256: receipt.verifiedBrief, mark: receipt.mark,
+        } };
       if (receipt.state === 'refused')
         return { ok: false, unit, refusal: { reason: receipt.reason, code: receipt.code } };
       throw Error('Start pending. Check the receipt before retrying.');

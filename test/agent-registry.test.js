@@ -392,3 +392,34 @@ describe('AgentRegistry', () => {
     assert.ok(saved().some(a => a.agentId === 'worker'));
   });
 });
+
+test('a failed process has one attempt across registration, dispatch, error, result and polling', async t => {
+  const { dir, own, saved } = lockable(t);
+  const events = [];
+  const app = express();
+  app.use(express.json());
+  // Invalid cwd guarantees a real process-start failure without invoking a provider.
+  attachAgentSpawnRoutes(app, { projectRoot: join(dir, 'absent'), registry: own,
+    sessionManager: { currentSession: { id: 'test_attempt_parent' } },
+    broadcastMessage: m => events.push(m), requireSensitiveToken: (_req, _res, next) => next() });
+  const server = http.createServer(app).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  const url = 'http://127.0.0.1:' + server.address().port + '/api/agent';
+  const res = await fetch(url + '/spawn', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ id: 'test_attempt', prompt: 'inspect' }) });
+  const { attemptId } = await res.json();
+  assert.ok(attemptId);
+  await pollUntil(() => events.some(e => e.direction === 'result'), 'failed attempt result');
+  assert.deepEqual(events.map(e => e.direction ?? e.type), ['agentSpawned', 'dispatch', 'agentError', 'agentComplete', 'result']);
+  assert.ok(events.every(e => e.attemptId === attemptId));
+  assert.equal(events[2].parentSessionId, 'test_attempt_parent');
+  assert.equal(events[2].agentId, 'test_attempt');
+  assert.equal(saved()[0].attemptId, attemptId);
+  const poll = await (await fetch(url + '/test_attempt')).json();
+  assert.equal(poll.attemptId, attemptId);
+  assert.equal(poll.status, 'failed');
+  const stale = await fetch(url + '/test_attempt/stop', { method:'POST', headers:{'Content-Type':'application/json'},
+    body:JSON.stringify({attemptId:'old'}) });
+  assert.equal(stale.status,409);
+});

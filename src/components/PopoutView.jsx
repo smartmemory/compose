@@ -1,3 +1,5 @@
+import WindowHistory from './WindowHistory.jsx';
+import { useWorkspace } from '../contexts/WorkspaceContext.jsx';
 import React, { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
@@ -38,11 +40,21 @@ function PopoutBar({ path }) {
       <span className="text-[11px] text-muted-foreground truncate">
         {displayName(path)}
       </span>
+      <WindowHistory path={path} />
     </div>
   );
 }
 
 export default function PopoutView({ path }) {
+  const { workspace, loading, error } = useWorkspace();
+  const requested = new URLSearchParams(location.search).get('workspace');
+  if (loading) return <p role="status">Opening workspace…</p>;
+  if (requested && (error || requested !== workspace?.id))
+    return <p role="alert">This window belongs to another workspace. Open its project before retrying.</p>;
+  return <WindowContent key={workspace?.id} path={path} workspace={workspace?.id} />;
+}
+
+function WindowContent({path, workspace}) {
   const [file, setFile] = useState(null);
   const [visit, setVisit] = useState(0);
 
@@ -136,7 +148,7 @@ export default function PopoutView({ path }) {
       <div className="h-screen w-screen flex flex-col bg-background">
         <PopoutBar path={path} />
         <div className="flex-1 min-h-0">
-          <VisionTracker />
+          <VisionTracker workspaceId={workspace} />
         </div>
       </div>
     );
@@ -147,7 +159,12 @@ export default function PopoutView({ path }) {
       <div className="h-screen w-screen flex flex-col bg-background">
         <PopoutBar path={path} />
         <div className="flex-1 min-h-0">
-          <ProductGraph />
+          {path === 'graph://product' ? <ProductGraph /> : (
+            <div className="p-4 text-sm">
+              <p role="status">The requested graph is unavailable.</p>
+              <a className="underline" href="?popout=graph%3A%2F%2Fproduct">Open the Compose product graph</a>
+            </div>
+          )}
         </div>
       </div>
     );

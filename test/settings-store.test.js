@@ -53,6 +53,7 @@ describe('defaults', () => {
     const settings = store.get();
     assert.equal(settings.policies.explore_design, null);
     assert.equal(settings.policies.prd, 'skip');
+    assert.deepEqual(settings.policySources.prd, { inherited: true, defaultMode: 'skip', stepMode: 'gate' });
     assert.equal(settings.policies.blueprint, 'gate');
     assert.equal(settings.policies.execute, 'flag');
   });
@@ -89,6 +90,7 @@ describe('update', () => {
     const store = makeStore();
     const result = store.update({ policies: { prd: 'gate' } });
     assert.equal(result.policies.prd, 'gate');
+    assert.deepEqual(result.policySources.prd, { inherited: false, defaultMode: 'skip', stepMode: 'gate' });
     // Other policies unchanged
     assert.equal(result.policies.blueprint, 'gate');
     assert.equal(result.policies.execute, 'flag');

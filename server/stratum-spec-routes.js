@@ -25,12 +25,14 @@ import { link, lstat, mkdir, open, readdir, readFile, rename, rm, writeFile } fr
 import { createRequire } from 'node:module';
 import { basename, dirname, join, resolve, sep } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { randomBytes } from 'node:crypto';
+import { withDirLock } from '../lib/dir-lock.js';
+import { createHash, randomBytes } from 'node:crypto';
 import YAML from 'yaml';
 import { getTargetRoot } from './project-root.js';
 import { resolveTemplatePath } from '../lib/build.js';
 import { INIT_PROVISIONED_SPECS } from '../lib/pipeline-compat.js';
 
+const versionOf = bytes => createHash('sha256').update(bytes).digest('hex');
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const require = createRequire(import.meta.url);
 
@@ -118,7 +120,9 @@ export function attachStratumSpecRoutes(app, { remote = false, engineDist = reso
     const owner = await ownership(path);
     if (owner === 'absent') return refuse(res, 404, 'NOT_FOUND', `no saved pipeline ${name}`);
     if (owner !== 'ours') return refuse(res, 409, 'NOT_BUILDER_FILE', `${name}${SUFFIX} was not written by the pipeline builder`);
-    res.json(YAML.parse(await readFile(path, 'utf8')));
+    const bytes = await readFile(path);
+    res.set('x-compose-spec-version', versionOf(bytes)).set('Cache-Control', 'no-store');
+    res.json(YAML.parse(bytes.toString('utf8')));
   }));
 
   app.post(`${SPECS_PATH}/:name`, safe(async (req, res) => {
@@ -154,23 +158,35 @@ export function attachStratumSpecRoutes(app, { remote = false, engineDist = reso
     }
 
     await mkdir(dir, { recursive: true });
-    const tmp = join(dir, `.${name}${SUFFIX}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`);
-    try {
-      await writeFile(tmp, `${MARKER}\n${YAML.stringify(spec)}`, { flag: 'wx' });
-      if (owner === 'absent') {
-        try {
-          await link(tmp, path);
-        } catch (error) {
-          if (error.code === 'EEXIST') return refuse(res, 409, 'NOT_BUILDER_FILE', `${name}${SUFFIX} appeared while saving; reopen and retry`);
-          throw error;
-        }
-      } else {
-        await rename(tmp, path);
+    const contents = `${MARKER}\n${YAML.stringify(spec)}`;
+    return withDirLock(path + '.lock', async () => {
+      // Check again inside the same lock as the replacement. Only an
+      // explicit null means create-only. Older clients omit the field.
+      const latest = await ownership(path);
+      const expected = req.body.expectedVersion;
+      if (latest !== owner || (expected !== undefined &&
+          (latest === 'absent' ? expected !== null : expected !== versionOf(await readFile(path))))) {
+        return refuse(res, 409, 'VERSION_CHANGED', 'This pipeline changed. Reopen the latest version or save your edits under a new name.');
       }
-    } finally {
-      await rm(tmp, { force: true });
-    }
-    res.status(owner === 'absent' ? 201 : 200).json({ ok: true, name, created: owner === 'absent' });
+      const tmp = join(dir, `.${name}${SUFFIX}.${process.pid}.${randomBytes(4).toString('hex')}.tmp`);
+      try {
+        await writeFile(tmp, contents, { flag: 'wx' });
+        if (owner === 'absent') {
+          try {
+            await link(tmp, path);
+          } catch (error) {
+            if (error.code === 'EEXIST') return refuse(res, 409, 'NOT_BUILDER_FILE', `${name}${SUFFIX} appeared while saving; reopen and retry`);
+            throw error;
+          }
+        } else {
+          await rename(tmp, path);
+        }
+      } finally {
+        await rm(tmp, { force: true });
+      }
+      res.set('x-compose-spec-version', versionOf(contents));
+      res.status(owner === 'absent' ? 201 : 200).json({ ok: true, name, created: owner === 'absent' });
+    });
   }));
 
   return true;

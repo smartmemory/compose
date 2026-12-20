@@ -36,6 +36,11 @@ export default function GateControls({ gateId, scope }) {
   const [mode, setMode] = React.useState(null); // null | 'revise' | 'kill'
   const [comment, setComment] = React.useState('');
   const [busy, setBusy] = React.useState(false);
+  const [reviewed, setReviewed] = React.useState(gate?.reviewVersion);
+  const changed = reviewed && reviewed !== gate?.reviewVersion;
+  React.useEffect(() => {
+    if (!reviewed && gate?.reviewVersion) setReviewed(gate.reviewVersion);
+  }, [reviewed, gate?.reviewVersion]);
   const sending = React.useRef(false); // synchronous: a second Enter in the same tick sees it
   const [error, setError] = React.useState(null);
   const [showArtifact, setShowArtifact] = React.useState(false);
@@ -43,11 +48,11 @@ export default function GateControls({ gateId, scope }) {
   // 1. Send one resolution; the row leaves the drawer when the store's gate stops being pending. A reply that did not
   //    apply this decision keeps the form and the typed comment, and says so.
   const send = async (outcome, text) => {
-    if (sending.current || !state?.actionable) return;
+    if (changed || sending.current || !state?.actionable) return;
     sending.current = true;
     setBusy(true);
     setError(null);
-    const res = await resolveGate(gateId, outcome, text, { workspaceId: scope });
+    const res = await resolveGate(gateId, outcome, text, { workspaceId: scope, ...(reviewed && { reviewVersion: reviewed }) });
     sending.current = false;
     setBusy(false);
     const line = notAppliedLine(res, outcome === 'approved' ? 'approval' : outcome === 'revised' ? 'revise' : 'kill');
@@ -68,10 +73,19 @@ export default function GateControls({ gateId, scope }) {
   };
 
   if (!resolveGate) return null;
-  const off = busy || !state?.actionable;
+  const off = busy || changed || !state?.actionable;
   const prior = state?.prior;
   return (
     <div className="flex flex-col gap-1" data-testid="gate-controls" data-gate-id={gateId} data-actionable={state?.actionable ? 'true' : 'false'}>
+      {gate?.reviewVersion && <p className="break-all text-muted-foreground" title={gate.reviewVersion}>Review version · {gate.reviewVersion.slice(0, 12)}</p>}
+      {changed && state?.actionable && gate?.reviewVersion && <div role="alert">
+        The gate changed. Review the new evidence before deciding.
+        <button type="button" className={BTN} onClick={() => {
+          setReviewed(gate.reviewVersion);
+          setShowArtifact(true);
+          setError(null);
+        }}>Review latest version</button>
+      </div>}
       {state && !state.actionable && state.why ? <div className="text-muted-foreground" data-testid="gate-unavailable">{state.why}</div> : null}
       {prior ? (
         <div className="flex flex-col gap-1" data-testid="gate-prior-revision">

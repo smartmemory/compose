@@ -200,3 +200,43 @@ December 20, Compose `6b823d28`, local SmartMemory workspace. The health request
 
 - **053 and 054**. [Design](../../../src/components/vision/DesignView.jsx) took 1.18 seconds. The session read returned 200 and the empty view offered Product Design and Feature Design with an empty document. No conversation was started. A saved session is still needed to compare the draft, decisions, replaced alternatives and supporting research on the same revision.
 - **072**. [Cadence](../../../src/components/cockpit/CadenceView.jsx) through Chains took 9.95 seconds. The list matched all 35 returned chains. The selected plan was labeled as a typed table. All 30 step names and dependency levels matched the response. From its nine recorded edges, a separate traversal found one upstream and one downstream step for the focused node. Keyboard focus highlighted those three nodes and dimmed the other 27. Historical replay still needs a plan version, observation time and evidence of which prerequisites had finished at a join. The table alone cannot establish live capacity.
+
+## Second pass results
+
+December 20, 2026. Compose branch `codex/second-pass` from `33617a52`. The revision containing this report includes the changes tested here. Each check below names its boundary. Live deployments and checks requiring an external producer stay open in the [release checklist](readiness.md).
+
+### Second pass monitoring
+
+- **103**. The [agent routes test](../../../test/agent-registry.test.js) deliberately failed a local process start in an absent working directory. The spawn, relay, error, persisted record, completion and HTTP read retained one attempt ID. Stopping an older attempt returned 409. The [client regression](../../../test/ui/agent-attempt.test.jsx) exercised the same agent name with a late completion. Errors with no identified attempt stay separate. Registry and activity suites passed 40 checks.
+- The [effort reader](../../../lib/efforts.js) reports a dated, unambiguous recorded step attempt. A historical attempt does not establish what is running. The effort and Overview suites passed 49 checks. Cross-source freshness and actual seat allowances remain open.
+
+### Second pass execution control
+
+- **098**. [Filed unit tests](../../../test/launch-scope.test.js) covered direct and wave arguments, malformed UTF-8, byte order marks, line endings and the accepted brief digest. The test launcher returned evidence to Compose. A missing or different digest left the receipt unconfirmed. Historical receipts remain readable. Launch and recovery suites passed 45 checks.
+- The installed ops helper read an unchanged temporary brief and rejected changed bytes. The ops correction at `90550d669cac` supersedes the earlier helper finding in [Launcher dependency](#launcher-dependency). See the ops unit `OPS-EXECUTOR-BRIEF-DIGEST-1/report-fix-r2.md`, lines 15–20. The request ID unit `OPS-EXECUTOR-REQUEST-ID-1` was still ready in the ops queue. No live jobs were launched. Lost responses, duplicate prevention at the producer and partial batch recovery remain open.
+
+### Second pass review and delivery
+
+- **093 and GT1**. The [gate suite](../../../test/gate-routes.test.js) checked the pending list and individual record, a workspace mismatch, a changed artifact and policy, then a fresh decision and read-back. A stale review could not decide the changed gate. The stored version and time matched the receipt. The drawer suites passed 30 checks. Earlier callers can omit the revision. A version of the gate record alone cannot prove the current contents of an external file or the release commit.
+- **061**. The [validator](../../../lib/feature-validator.js) now shares one context per project read and yields between batches. On the local read, Compose took 2.32 seconds and SmartMemory 2.39 seconds. The [screen](../../../src/components/vision/ValidateView.jsx) separates failures from an empty result, pages each severity and searches the complete response. Required checks at a particular head still need independent evidence.
+
+### Second pass learning
+
+- **064**. The [history checks](../../../test/ui/lesson-history.test.jsx) exercised the Stratum process and the comparison calculation. [Step success over time](../../../src/components/cockpit/process/OutcomeTrend.jsx) compares equal sized earlier and later groups for one step under one guidance revision. It links the runs and reports missing dates, unknown outcomes and skipped middle results. A tied time boundary does not split observations. Guidance offered does not establish guidance used. The five process measures still need links to recorded trials.
+
+### Second pass independent apps
+
+- **SV2 and 070**. The [spec route checks](../../../test/stratum-spec-routes.test.js) used the built Stratum validator. A fresh read returned the definition with its content revision. Concurrent edits based on that same version returned one success and one conflict. Reopening returned the winning content and revision. Saving the other edit under a new name retained both. Older clients can still omit the version. Returning from a run to its exact saved version remains open.
+- **068 and 072**. The [earlier Cadence comparison](#design-and-cadence-recheck) covers the chain list and keyboard trace. Replay at a historical time and matching standalone and embedded branch and join evidence remain open. Wiki activation stayed off.
+
+### Second pass UX and continuity
+
+- **106**. Chrome in a disposable workspace showed a default PRD phase mode of skip alongside a matching step policy of gate. Saving a project override returned 200. Reload showed the override and the step policy. The [settings tests](../../../test/settings-store.test.js) compare the inherited and saved settings. A workflow using a different step key or output can still make a different decision.
+- **116 and 117**. Two temporary projects used the same item ID. In Chrome a selected tree item remained current on reload, a different workspace in the URL produced a refusal, and Pipeline, Sessions, Settings and an unsupported view falling back to Graph preserved the item in the URL. Two product graphs held different selections across refresh. Removing one Markdown visit kept the second link and both source files. See [earlier retry and empty-file checks](#display-and-separate-windows).
+- **110, 114 and 115**. Reconnect invalidates earlier agent and gate reads. Mobile submissions carry the reviewed version and check the returned decision. The mobile, registry, policy and permission suites exercised component and server behavior. Independent device pairing, reconnect, totals and revocation in the same session still need verification.
+
+### Second pass production acceptance
+
+- The optimized Vite bundle built with a large chunk warning. Chrome loaded it on loopback with the real validation route reading SmartMemory, unrelated API routes unavailable, writes blocked and a lightweight health probe. Validation took 3.13 seconds. The concurrent probe took 0.01 seconds. The response included 1,714 errors, 1,231 warnings and 472 informational records. These describe source records, not a count of product defects. Search found the final record among 3,417 results. Viewport and document widths matched at 1,360 and 390 pixels.
+- Nine backend suites covering idea lifecycle, intake, real-use planning, handoff, control, CLI, MCP, lifecycle guards and workflow edits passed 66 checks on the first run. The MCP sibling workspace test failed to discover the second project under the nested temporary root. The same test passed alone with a fresh system temporary directory. Keep this environment difference visible.
+- These isolated checks leave the installed production revision, backup and rollback, a real approved launch through delivery, and the follow-up measurement unverified. No customer data was migrated or live authority changed for this check.

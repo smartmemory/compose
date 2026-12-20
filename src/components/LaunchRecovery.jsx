@@ -135,6 +135,9 @@ export function LaunchRecovery({ recovery, onDismiss }) {
           <strong className="min-w-0">{unit}</strong>
         </div>
         <div className="break-all text-muted-foreground">Request {request}</div>
+        {row.wave && <div className="break-all">Wave step · {row.wave}</div>}
+        {row.briefSha256 && <div className="break-all">{state === 'accepted' ? 'Verified' : 'Requested'} brief · <code>{row.briefSha256}</code></div>}
+        {row.mark && <div className="break-all">Launch mark · {row.mark}</div>}
         <p>{row.feature}{row.at && ' · Requested ' + new Date(row.at).toLocaleString('en-US')}
           {row.answeredAt && ' · Answered ' + new Date(row.answeredAt).toLocaleString('en-US')}</p>
         <p role="status">

@@ -35,6 +35,9 @@ export default function StratumBuilderPane({ client, openRun = null }) {
   const canOpen = typeof client?.listSpecs === 'function' && typeof client?.readSpec === 'function';
   const [opened, setOpened] = useState(undefined); // FlowBuilder's initialSpec: a new object only on Open
   const [name, setName] = useState('');
+  const [source, setSource] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const operation = useRef(0);
   const [saved, setSaved] = useState([]);
   const [status, setStatus] = useState(null); // { tone: 'ok'|'error', text, errors? }
   const specRef = useRef(null); // the last document FlowBuilder exported through onChange, or the one opened: the fallback when the builder has no handle
@@ -55,21 +58,30 @@ export default function StratumBuilderPane({ client, openRun = null }) {
 
   const [runOpened, setRunOpened] = useState({ key: 0, stepId: null });
   useEffect(() => {
-    if (!openRun?.runId) return undefined;
+    if (!openRun?.runId) { setBusy(false); return undefined; }
+    const token = ++operation.current;
+    setBusy(true);
     let live = true;
     const read = typeof client?.getRunSpec === 'function' ? client.getRunSpec(openRun.runId) : Promise.reject(new Error('this host cannot read a run spec'));
     read.then((doc) => {
-      if (!live) return;
+      if (!live || token !== operation.current) return;
+      setBusy(false);
       if (!doc) { setStatus({ tone: 'error', text: `Run ${openRun.runId} has no spec on disk` }); return; }
+      setName('');
+      setSource(null);
       setOpened(doc);
       setDocument(doc);
       setRunOpened({ key: openRun.at, stepId: openRun.stepId ?? null });
       setStatus({ tone: 'ok', text: `Opened run ${openRun.runId}'s spec${openRun.stepId ? ` at ${openRun.stepId}` : ''} (save to keep a copy)` });
-    }, (error) => { if (live) setStatus({ tone: 'error', text: error.message }); });
+    }, (error) => {
+      if (live && token === operation.current) { setBusy(false); setStatus({ tone:'error', text:error.message }); }
+    });
     return () => { live = false; };
   }, [client, openRun]);
 
   const save = async () => {
+    const token = ++operation.current;
+    setBusy(true);
     try {
       const handle = builderRef.current;
       let doc;
@@ -80,9 +92,16 @@ export default function StratumBuilderPane({ client, openRun = null }) {
         // A pane the user never edited exports what a fresh FlowBuilder starts from.
         doc = specRef.current ?? buildExport(parseImport(emptySpec()));
       }
-      await finishSave(await client.saveSpec(name, doc));
+      const result = client.versionedSpecs
+        ? await client.saveSpec(name, doc, source?.name === name ? source.version : null)
+        : await client.saveSpec(name, doc);
+      if (token !== operation.current) return;
+      if (result.ok && result.version) setSource({name, version:result.version});
+      await finishSave(result);
     } catch (error) {
-      setStatus({ tone: 'error', text: `save failed: ${error.message}` });
+      if (token === operation.current) setStatus({ tone: 'error', text: `save failed: ${error.message}` });
+    } finally {
+      if (token === operation.current) setBusy(false);
     }
   };
 
@@ -96,15 +115,23 @@ export default function StratumBuilderPane({ client, openRun = null }) {
   };
 
   const open = async (which) => {
+    const token = ++operation.current;
+    setBusy(true);
     try {
-      const doc = await client.readSpec(which);
+      const response = client.versionedSpecs ? await client.readSpec(which, true) : await client.readSpec(which);
+      if (token !== operation.current) return;
+      const doc = client.versionedSpecs ? response?.spec : response;
       if (!doc) return setStatus({ tone: 'error', text: `${which} is no longer saved` });
       setOpened(doc);
       setDocument(doc);
+      setSource(client.versionedSpecs ? { name: which, version: response.version } : null);
+      setRunOpened({ key: 'file-' + token, stepId: null });
       setName(which);
       setStatus({ tone: 'ok', text: `Opened ${which}` });
     } catch (error) {
-      setStatus({ tone: 'error', text: error.message });
+      if (token === operation.current) setStatus({ tone: 'error', text: error.message });
+    } finally {
+      if (token === operation.current) setBusy(false);
     }
   };
 
@@ -117,7 +144,7 @@ export default function StratumBuilderPane({ client, openRun = null }) {
             <>
               <input
                 aria-label="Pipeline name"
-                data-testid="builder-save-name"
+                data-testid="builder-save-name" disabled={busy}
                 className="h-7 w-56 rounded border border-border bg-background px-2 font-mono text-xs"
                 placeholder="pipeline-name"
                 value={name}
@@ -127,7 +154,7 @@ export default function StratumBuilderPane({ client, openRun = null }) {
                 type="button"
                 data-testid="builder-save"
                 className="h-7 rounded border border-border px-3 hover:bg-accent disabled:opacity-50"
-                disabled={!nameOk}
+                disabled={!nameOk || busy}
                 title={nameOk ? `Save to pipelines/${name}.stratum.yaml` : 'Lowercase letters, digits and dashes'}
                 onClick={save}
               >
@@ -140,7 +167,7 @@ export default function StratumBuilderPane({ client, openRun = null }) {
               Open
               <select
                 aria-label="Open saved pipeline"
-                data-testid="builder-open"
+                data-testid="builder-open" disabled={busy}
                 className="h-7 rounded border border-border bg-background px-1 font-mono text-xs text-foreground"
                 value=""
                 onChange={(e) => e.target.value && open(e.target.value)}
@@ -150,6 +177,7 @@ export default function StratumBuilderPane({ client, openRun = null }) {
               </select>
             </label>
           )}
+          {source && <span className="text-muted-foreground" title={source.version}>{source.name} · {source.version.slice(0, 10)}</span>}
           {status && (
             <div role={status.tone === 'error' ? 'alert' : 'status'} data-testid="builder-status" className={status.tone === 'error' ? 'text-red-400' : 'text-emerald-400'}>
               {status.text}

@@ -18,6 +18,11 @@ export default function AgentsTab({ gates = [], gatesLoading = false, gatesError
   const [activeAgent, setActiveAgent] = useState(null);
   const [activeGate, setActiveGate] = useState(null);
 
+  const currentGate = activeGate && gates.find(g => g.id === activeGate.id);
+  const unavailable = gatesLoading || gatesError ? 'Waiting for current gate evidence.'
+    : !currentGate || currentGate.reviewVersion !== activeGate?.reviewVersion
+      ? 'This gate changed or closed. Reopen the current gate to decide.' : null;
+
   const onAfterKill = useCallback(() => {
     refetchAgents();
     setActiveAgent(null);
@@ -75,6 +80,7 @@ export default function AgentsTab({ gates = [], gatesLoading = false, gatesError
       {activeGate && (
         <GatePromptSheet
           gate={activeGate}
+          unavailable={unavailable}
           onResolve={resolveGate}
           onClose={() => setActiveGate(null)}
         />

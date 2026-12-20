@@ -106,16 +106,27 @@ export default function SettingsPanel({ settings, onSettingsChange, onReset, vie
       <h2 className="text-lg font-semibold mb-4">Settings</h2>
 
       <Section title="Phase Policies">
+        <p className="mb-3 text-xs text-muted-foreground">
+          Phase defaults and project overrides are shown separately from the build policy for a matching step ID.
+          Check the run for its actual decision. A workflow can use a different step ID or decide from step output.
+        </p>
         {POLICY_PHASES.map(phase => (
           <FieldRow key={phase} label={LIFECYCLE_PHASE_LABELS[phase] || phase}>
-            <select
-              className={selectClass}
-              value={settings.policies[phase] === null ? 'null' : (settings.policies[phase] || 'skip')}
-              onChange={(e) => handlePolicy(phase, e.target.value)}
-            >
-              {phase === 'explore_design' && <option value="null">—</option>}
-              {POLICY_MODES.map(m => <option key={m} value={m}>{m}</option>)}
-            </select>
+            <div className="text-right">
+              <select
+                aria-label={(LIFECYCLE_PHASE_LABELS[phase] || phase) + ' policy'}
+                className={selectClass}
+                value={settings.policies[phase] ?? 'null'}
+                onChange={(e) => handlePolicy(phase, e.target.value)}
+              >
+                {(phase === 'explore_design' || settings.policies[phase] == null) && <option value="null">No policy set</option>}
+                {POLICY_MODES.map(m => <option key={m} value={m}>{m}</option>)}
+              </select>
+              {settings.policySources?.[phase] && <div className="text-xs text-muted-foreground">
+                {settings.policySources[phase].inherited ? 'Default' : 'Project override'}
+                {' · '}Matching step: {settings.policySources[phase].stepMode}
+              </div>}
+            </div>
           </FieldRow>
         ))}
       </Section>

@@ -26,19 +26,21 @@ export function useLiveAgents() {
   const [agents, setAgents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const sequence = useRef(0);
   const aliveRef = useRef(true);
 
   const refetch = useCallback(async () => {
+    const reading = ++sequence.current;
     try {
       const data = await apiJSON('/api/agents/tree');
-      if (!aliveRef.current) return;
+      if (!aliveRef.current || reading !== sequence.current) return;
       setAgents(Array.isArray(data?.agents) ? data.agents : []);
       setError(null);
     } catch (err) {
-      if (!aliveRef.current) return;
+      if (!aliveRef.current || reading !== sequence.current) return;
       setError(err.message);
     } finally {
-      if (aliveRef.current) setLoading(false);
+      if (aliveRef.current && reading === sequence.current) setLoading(false);
     }
   }, []);
 
@@ -53,6 +55,13 @@ export function useLiveAgents() {
     if (typeof window === 'undefined' || typeof WebSocket === 'undefined') return undefined;
     const handle = createReconnectingWS({
       url: () => visionWsUrl(),
+      onOpen: () => { if (aliveRef.current) refetch(); },
+      onClose: () => {
+        if (!aliveRef.current) return;
+        sequence.current++;
+        setLoading(false);
+        setError('Connection lost. Waiting to refresh.');
+      },
       onMessage: (ev) => {
         try {
           const msg = JSON.parse(ev.data);

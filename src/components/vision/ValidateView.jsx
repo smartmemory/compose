@@ -25,17 +25,22 @@ const SEV_ORDER = ['error', 'warning', 'info'];
  */
 export default function ValidateView({ featureCode }) {
   const [scope, setScope] = useState('project');
-  const [data, setData] = useState(null);
+  const [reading, setReading] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const reqIdRef = useRef(0);
+  const [query, filter] = useState('');
+  const [limit, expand] = useState({});
 
   // A feature-scope request needs a code; fall back to project if none.
   const effectiveScope = scope === 'feature' && featureCode ? 'feature' : 'project';
 
+  const target = effectiveScope === 'project' ? 'project' : 'feature/' + featureCode;
+  const data = reading?.target === target ? reading.data : null;
   const fetchFindings = useCallback(async () => {
     const myId = ++reqIdRef.current;
     setLoading(true);
+    setError(null);
     try {
       const qs = effectiveScope === 'feature'
         ? `?scope=feature&featureCode=${encodeURIComponent(featureCode)}`
@@ -43,21 +48,29 @@ export default function ValidateView({ featureCode }) {
       const r = await wsFetch(`/api/validate${qs}`);
       const json = await r.json();
       if (myId !== reqIdRef.current) return;
-      setData(json);
+      if (!r.ok || (!json?.unavailable && (json?.error || !Array.isArray(json?.findings) ||
+          json.scope !== effectiveScope || (effectiveScope === 'feature' && json.feature_code !== featureCode)))) {
+        throw Error(json?.error || 'The response did not match this validation scope.');
+      }
+      setReading({ target, data: json });
       setError(null);
     } catch (e) {
       if (myId !== reqIdRef.current) return;
-      setData(null);
+      setReading(null);
       setError(e?.message || 'unavailable');
     } finally {
       if (myId === reqIdRef.current) setLoading(false);
     }
-  }, [effectiveScope, featureCode]);
+  }, [effectiveScope, featureCode, target]);
 
-  useEffect(() => { fetchFindings(); }, [fetchFindings]);
+  useEffect(() => { fetchFindings(); return () => { reqIdRef.current++; }; }, [fetchFindings]);
 
   const findings = Array.isArray(data?.findings) ? data.findings : [];
-  const grouped = SEV_ORDER.map((sev) => [sev, findings.filter((f) => f.severity === sev)]);
+  const needle = query.trim().toLowerCase();
+  const matches = !needle ? findings : findings.filter(f =>
+    [f.kind, f.detail, f.feature_code, f.severity].some(value => String(value ?? '').toLowerCase().includes(needle)));
+  const grouped = SEV_ORDER.map((sev) => [sev, matches.filter((f) => f.severity === sev)]);
+  useEffect(() => { filter(''); expand({}); }, [target]);
 
   return (
     <div className="flex-1 flex flex-col min-h-0" data-testid="validate-view">
@@ -65,7 +78,7 @@ export default function ValidateView({ featureCode }) {
       <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-border shrink-0">
         <select
           data-testid="validate-scope"
-          value={scope}
+          value={effectiveScope}
           onChange={(e) => setScope(e.target.value)}
           className="text-xs px-1.5 py-0.5 h-6 rounded bg-muted text-foreground border border-border cursor-pointer"
         >
@@ -77,9 +90,12 @@ export default function ValidateView({ featureCode }) {
         {SEV_ORDER.map((sev) => (
           <span key={sev} className="flex items-center gap-1 text-[10px]">
             <span style={{ width: 8, height: 8, borderRadius: '50%', background: SEV_COLOR[sev], display: 'inline-block' }} />
-            <span className="text-muted-foreground">{data ? (data.bySeverity?.[sev] ?? 0) : '…'} {sev}</span>
+            <span className="text-muted-foreground">{data && !data.unavailable ? (data.bySeverity?.[sev] ?? findings.filter(f => f.severity === sev).length) : '…'} {sev}</span>
           </span>
         ))}
+        {!!findings.length && <input type="search" className="min-w-0 max-w-full rounded border border-border bg-background px-2 py-1 text-xs"
+          aria-label="Search all findings" placeholder="Search all findings" value={query}
+          onChange={e => { filter(e.target.value); expand({}); }} />}
         <button
           data-testid="validate-refresh"
           className="ml-auto text-[11px] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
@@ -94,6 +110,11 @@ export default function ValidateView({ featureCode }) {
 
       {/* Body */}
       <div className="flex-1 overflow-auto">
+        {data && !data.unavailable && <div className="px-3 py-2 text-xs text-muted-foreground">
+          {data.feature_code || 'Project'} · {Number.isFinite(Date.parse(data.validated_at))
+            ? new Date(data.validated_at).toLocaleString('en-US') : 'Time unavailable'}
+          <span className="block">Local artifact checks only. Release checks and the reviewed commit require separate evidence.</span>
+        </div>}
         {error && <div className="px-3 py-2 text-destructive text-xs">Unavailable: {error}</div>}
         {data?.unavailable && !error && (
           <div className="px-3 py-2 text-muted-foreground text-xs">Validation unavailable{data.error ? `: ${data.error}` : ''}</div>
@@ -119,13 +140,14 @@ export default function ValidateView({ featureCode }) {
             className="py-8"
           />
         )}
+        {!!findings.length && needle && <p role="status" className="px-3 py-2 text-xs">{matches.length} of {findings.length} findings match</p>}
         <div data-testid="validate-findings" data-stale={loading && findings.length > 0 ? 'true' : 'false'} className={loading && findings.length > 0 ? 'opacity-60' : undefined}>
         {grouped.map(([sev, rows]) => rows.length > 0 && (
           <div key={sev} data-testid={`validate-group-${sev}`}>
             <div className="px-3 py-1 text-[10px] font-semibold uppercase tracking-wider text-muted-foreground sticky top-0 bg-background">
               {sev} ({rows.length})
             </div>
-            {rows.map((f, i) => (
+            {rows.slice(0, limit[sev] ?? 50).map((f, i) => (
               <div
                 key={`${sev}-${i}`}
                 data-testid={`validate-finding-${sev}`}
@@ -143,6 +165,11 @@ export default function ValidateView({ featureCode }) {
                 </div>
               </div>
             ))}
+            {rows.length > (limit[sev] ?? 50) && <button type="button"
+              className="m-2 rounded border border-border p-2 text-xs"
+              onClick={() => expand(prev => ({ ...prev, [sev]: (prev[sev] ?? 50) + 50 }))}>
+              Show more {sev} findings · {rows.length - (limit[sev] ?? 50)} remaining
+            </button>}
           </div>
         ))}
         </div>

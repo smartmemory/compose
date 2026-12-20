@@ -23,19 +23,21 @@ export function usePendingGates() {
   const [gates, setGates] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const sequence = useRef(0);
   const aliveRef = useRef(true);
 
   const refetch = useCallback(async () => {
+    const reading = ++sequence.current;
     try {
       const data = await apiJSON('/api/vision/gates');
-      if (!aliveRef.current) return;
+      if (!aliveRef.current || reading !== sequence.current) return;
       setGates(Array.isArray(data?.gates) ? data.gates : []);
       setError(null);
     } catch (err) {
-      if (!aliveRef.current) return;
+      if (!aliveRef.current || reading !== sequence.current) return;
       setError(err.message);
     } finally {
-      if (aliveRef.current) setLoading(false);
+      if (aliveRef.current && reading === sequence.current) setLoading(false);
     }
   }, []);
 
@@ -49,6 +51,13 @@ export function usePendingGates() {
     if (typeof window === 'undefined' || typeof WebSocket === 'undefined') return undefined;
     const handle = createReconnectingWS({
       url: () => visionWsUrl(),
+      onOpen: () => { if (aliveRef.current) refetch(); },
+      onClose: () => {
+        if (!aliveRef.current) return;
+        sequence.current++;
+        setLoading(false);
+        setError('Connection lost. Waiting to refresh.');
+      },
       onMessage: (ev) => {
         try {
           const msg = JSON.parse(ev.data);
@@ -65,7 +74,7 @@ export function usePendingGates() {
   }, [refetch]);
 
   // Mutation: resolve via outcome enum approve|revise|kill
-  const resolve = useCallback(async (id, { outcome, reason, summary } = {}) => {
+  const resolve = useCallback(async (id, { outcome, reason, summary, reviewVersion } = {}) => {
     if (!['approve', 'revise', 'kill'].includes(outcome)) {
       throw new Error(`outcome must be approve|revise|kill (got ${outcome})`);
     }
@@ -75,15 +84,21 @@ export function usePendingGates() {
     if (reason) commentParts.push(reason);
     if (summary) commentParts.push(summary);
     const comment = commentParts.join(' — ') || undefined;
-    const body = { outcome };
+    const body = { outcome, reviewVersion };
     if (comment) body.comment = comment;
-    const data = await apiJSON(`/api/vision/gates/${encodeURIComponent(id)}/resolve`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(body),
-    });
-    refetch();
-    return data;
+    try {
+      const data = await apiJSON(`/api/vision/gates/${encodeURIComponent(id)}/resolve`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
+      if (data?.alreadyResolved) throw Error('A decision was already recorded for this gate.');
+      if (reviewVersion && (data?.gateId !== id || data.reviewedVersion !== reviewVersion || data.gateOutcome !== outcome))
+        throw Error('Decision unconfirmed. Refresh the gate before trying again.');
+      return data;
+    } finally {
+      if (aliveRef.current) refetch();
+    }
   }, [refetch]);
 
   return { gates, loading, error, refetch, resolve };

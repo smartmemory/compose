@@ -486,10 +486,11 @@ export class VisionStore {
   }
 
   /** Resolve a pending gate */
-  resolveGate(gateId, { outcome, comment, resolvedBy } = {}) {
+  resolveGate(gateId, { outcome, comment, resolvedBy, reviewedVersion } = {}) {
     const gate = this.gates.get(gateId);
     if (!gate) throw new Error(`Gate not found: ${gateId}`);
     if (gate.status !== 'pending') throw new Error(`Gate ${gateId} is not pending (status: ${gate.status})`);
+    if (reviewedVersion) gate.reviewedVersion = reviewedVersion;
     gate.status = 'resolved';
     gate.outcome = outcome;
     gate.resolvedAt = new Date().toISOString();

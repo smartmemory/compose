@@ -103,6 +103,21 @@ describe('<AgentsTab>', () => {
     expect(stopCall.opts.headers['x-compose-token']).toBe('test-token');
   });
 
+  it('keeps an open decision bound to its reviewed artifact during a refresh', async () => {
+    const resolveGate = vi.fn();
+    const record = {...SAMPLE_GATES[0], reviewVersion:'first', artifactSnapshot:'Original document'};
+    const {rerender} = render(<AgentsTab gates={[record]} resolveGate={resolveGate}/>);
+    fireEvent.click(await screen.findByTestId('mobile-gate-card-F:s1:1'));
+    expect(screen.getByText('Original document')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('mobile-gate-outcome-approve'));
+    rerender(<AgentsTab gates={[{...record,reviewVersion:'second'}]} resolveGate={resolveGate}/>);
+    expect(screen.getByText(/gate changed or closed/)).toBeTruthy();
+    const submit = screen.getByTestId('mobile-gate-submit');
+    expect(submit.disabled).toBe(true);
+    fireEvent.submit(submit.closest('form'));
+    expect(resolveGate).not.toHaveBeenCalled();
+  });
+
   it('renders a GateCard per pending gate, opens GatePromptSheet, approve calls resolveGate', async () => {
     const resolveGate = vi.fn(async () => ({ ok: true, gateId: 'F:s1:1' }));
     render(<AgentsTab gates={SAMPLE_GATES} gatesLoading={false} resolveGate={resolveGate} />);

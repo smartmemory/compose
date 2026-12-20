@@ -1,3 +1,4 @@
+import { gateReview } from './gate-review.js';
 /**
  * vision-routes.js — Vision CRUD + lifecycle routes.
  *
@@ -1066,7 +1067,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
     try {
       const statusFilter = req.query.status;
       if (statusFilter === 'all') {
-        res.json({ gates: store.getAllGates() });
+        res.json({ gates: store.getAllGates().map(g => gateReview(store, g)) });
       } else if (statusFilter === 'resolved') {
         res.json({ gates: store.getAllGates().filter(g => g.status === 'resolved') });
       } else {
@@ -1078,7 +1079,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         const pending = store.getPendingGates(itemId);
         const expired = new Set(pending.filter((g) => isComposeGateExpired(g, now, gateTimeout)));
         store.expireGates([...expired]);
-        res.json({ gates: pending.filter((g) => !expired.has(g)) });
+        res.json({ gates: pending.filter((g) => !expired.has(g)).map(g => gateReview(store, g)) });
       }
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -1161,7 +1162,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       if (gate.status === 'pending' && (Date.now() - new Date(gate.createdAt).getTime()) > gateTimeout) {
         store.expireGates([gate]);
       }
-      res.json(gate);
+      res.json(gateReview(store, gate));
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -1212,11 +1213,16 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         });
       }
 
+      const version = gateReview(store, gate).reviewVersion;
+      if (Object.hasOwn(req.body, 'reviewVersion') && req.body.reviewVersion !== version) {
+        return res.status(409).json({ code: 'ReviewChanged', error: 'The artifact, phase or policy changed. Review the latest gate before deciding.' });
+      }
+
       // AD-4: Server only updates gate state. CLI owns lifecycle transitions.
-      store.resolveGate(req.params.id, { outcome, comment, resolvedBy });
+      store.resolveGate(req.params.id, { outcome, comment, resolvedBy, reviewedVersion: req.body.reviewVersion });
 
       scheduleBroadcast();
-      const resolvedAt = new Date().toISOString();
+      const resolvedAt = gate.resolvedAt;
       broadcastMessage({ type: 'gateResolved', gateId: req.params.id, itemId: gate.itemId, outcome, timestamp: resolvedAt });
 
       // COMP-OBS-GATELOG: persist audit entry + emit gate DecisionEvent (Decision 3 — emit-first-then-append).
@@ -1272,7 +1278,8 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
           anchorBoundary(projectRoot, { item: resolvedItem, trigger: 'gate-resolution' });
         }
       }
-      res.json({ gateId: req.params.id, gateOutcome: outcome });
+      res.json({ gateId: req.params.id, gateOutcome: outcome,
+        ...(gate.reviewedVersion && { reviewedVersion: gate.reviewedVersion, resolvedAt }) });
     } catch (err) {
       sendWriteError(res, err, err.message.includes('not found') ? 404 : 400);
     }

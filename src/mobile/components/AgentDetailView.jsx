@@ -13,7 +13,7 @@ function eventLine(evt, idx) {
 
 export default function AgentDetailView({ agent, onClose }) {
   const id = agent?.agentId || agent?.id;
-  const { events } = useAgentStream({ agentId: id });
+  const { events } = useAgentStream({ agentId: id, attemptId: agent?.attemptId });
   const bottomRef = useRef(null);
   const [killing, setKilling] = useState(false);
   const [error, setError] = useState(null);
@@ -30,7 +30,7 @@ export default function AgentDetailView({ agent, onClose }) {
       const res = await wsFetch(`/api/agent/${encodeURIComponent(id)}/stop`, {
         method: 'POST',
         headers: withComposeToken({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({}),
+        body: JSON.stringify({ attemptId: agent.attemptId }),
       });
       if (!res.ok) {
         let data = null;
@@ -42,7 +42,7 @@ export default function AgentDetailView({ agent, onClose }) {
     } finally {
       setKilling(false);
     }
-  }, [id]);
+  }, [agent.attemptId, id]);
 
   if (!agent) return null;
 
@@ -75,6 +75,7 @@ export default function AgentDetailView({ agent, onClose }) {
       </header>
 
       <div className="m-overlay-body m-agent-log">
+        {agent.attemptId && <p style={{ overflowWrap:'anywhere' }}>Attempt {agent.attemptId}</p>}
         {events.length === 0 ? (
           <div className="m-empty">No live events for this agent yet.</div>
         ) : (

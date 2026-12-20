@@ -66,6 +66,8 @@ test('rule 1: a wave with a claims record is one effort, its steps in file order
     assert.equal(st.build_try_it, 'wait');        // pending
     assert.equal(e.pieces[0].today.unit, 'DESK-CARD-ENVELOPE-1');
     assert.match(e.pieces[0].line.text, /done at fa256262aa8e/);
+    assert.deepEqual(e.pieces[0].recorded, { run: RUN, step: 'build_envelope', number: 1, at: '2026-12-13T08:28:58.737Z' });
+    assert.equal(e.pieces[2].recorded, undefined);
     assert.equal(e.vis.kind, 'steps');
     assert.equal(e.vis.total, steps.length);
   } finally { s.done(); }

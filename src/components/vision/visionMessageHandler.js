@@ -93,7 +93,8 @@ export function handleVisionMessage(msg, refs, setters) {
     setSessionState(prev => prev?.active ? { ...prev, toolCount: (prev.toolCount || 0) + 1 } : prev);
 
   } else if (msg.type === 'agentSpawned') {
-    setSpawnedAgents(prev => [...prev, {
+    setSpawnedAgents(prev => [...prev.filter(a => a.agentId !== msg.agentId), {
+      attemptId: msg.attemptId,
       agentId: msg.agentId,
       parentSessionId: msg.parentSessionId,
       agentType: msg.agentType,
@@ -134,7 +135,7 @@ export function handleVisionMessage(msg, refs, setters) {
   } else if (msg.type === 'agentComplete') {
     // COMP-AGT-1: Do not downgrade 'killed' status
     setSpawnedAgents(prev => prev.map(a =>
-      a.agentId === msg.agentId
+      a.agentId === msg.agentId && a.attemptId === msg.attemptId
         ? (a.status === 'killed' ? a : { ...a, status: msg.status, completedAt: new Date().toISOString() })
         : a
     ));
@@ -206,6 +207,7 @@ export function handleVisionMessage(msg, refs, setters) {
   } else if (msg.type === 'agentError') {
     setAgentErrors(prev => {
       const next = [...prev, {
+        agentId: msg.agentId, attemptId: msg.attemptId, parentSessionId: msg.parentSessionId,
         errorType: msg.errorType, severity: msg.severity, message: msg.message,
         tool: msg.tool, detail: msg.detail, items: msg.items || [],
         timestamp: msg.timestamp || new Date().toISOString(),
@@ -213,7 +215,7 @@ export function handleVisionMessage(msg, refs, setters) {
       return next.length > 10 ? next.slice(-10) : next;
     });
     // Increment session error count
-    setSessionState(prev => prev?.active ? { ...prev, errorCount: (prev.errorCount || 0) + 1 } : prev);
+    setSessionState(prev => prev?.active && (!msg.attemptId || msg.parentSessionId === prev.id) ? { ...prev, errorCount: (prev.errorCount || 0) + 1 } : prev);
     // COMP-UX-11: Timeline event
     if (pushTimeline) pushTimeline({
       id: `error-${msg.timestamp}-${Math.random().toString(36).slice(2, 6)}`,
@@ -221,7 +223,7 @@ export function handleVisionMessage(msg, refs, setters) {
       category: 'error', title: msg.message || `${msg.errorType} error`,
       detail: msg.tool ? `Tool: ${msg.tool}` : null,
       severity: msg.severity === 'error' ? 'error' : 'warning',
-      sessionId: null, meta: { type: msg.errorType, tool: msg.tool },
+      sessionId: msg.parentSessionId ?? null, meta: { agentId: msg.agentId, attemptId: msg.attemptId, type: msg.errorType, tool: msg.tool },
     });
 
   } else if (msg.type === 'gateCreated') {
@@ -341,7 +343,7 @@ export function handleVisionMessage(msg, refs, setters) {
         }];
         return next.length > 10 ? next.slice(-10) : next;
       });
-      setSessionState(prev => prev?.active ? { ...prev, errorCount: (prev.errorCount || 0) + 1 } : prev);
+      setSessionState(prev => prev?.active && (!msg.attemptId || msg.parentSessionId === prev.id) ? { ...prev, errorCount: (prev.errorCount || 0) + 1 } : prev);
     }
     // COMP-UX-11: Timeline event for iteration start/complete (skip updates — too noisy)
     if (pushTimeline && (msg.type === 'iterationStarted' || msg.type === 'iterationComplete')) {

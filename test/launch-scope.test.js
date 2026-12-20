@@ -6,6 +6,8 @@
 import { afterEach, beforeEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
+import { createHash } from 'node:crypto';
+const bytesOf = path => createHash('sha256').update(readFileSync(path)).digest('hex');
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -126,7 +128,7 @@ describe('launch-scope routes (stub launcher)', () => {
     base = `http://127.0.0.1:${server.address().port}`;
   });
   afterEach(() => { server?.close(); rmSync(root, { recursive: true, force: true }); });
-  beforeEach(() => { calls = []; answer = { code: 0, stdout: '{"label":"ready-sonnet","session":"lead-x","account":"seat2"}', stderr: '' }; });
+  beforeEach(() => { calls = []; answer = { code: 0, stdout: JSON.stringify({label:'ready-sonnet',session:'lead-x',account:'seat2',mark:'ready-sonnet:test',brief_sha256:bytesOf(join(ops.units,'READY-1','brief.md'))}), stderr: '' }; });
 
   it('lists ready units, launchable only with a model and work kind; the Cadence line is the gate own words', async () => {
     held = true;
@@ -155,6 +157,11 @@ describe('launch-scope routes (stub launcher)', () => {
     assert.equal(launches().length, 0, 'choosing starts nothing');
     const r = await post({ kind: 'unit', id: 'READY-1', planHash: plan.body.planHash });
     assert.equal(r.status, 200); assert.equal(r.body.job.label, 'ready-sonnet');
+    assert.equal(r.body.job.mark, 'ready-sonnet:test');
+    const version=bytesOf(join(ops.units,'READY-1','brief.md'));
+    assert.equal(plan.body.words.briefSha256, version);
+    assert.equal(plan.body.argv[plan.body.argv.indexOf('--expected-brief-sha256') + 1], version);
+    assert.equal(r.body.job.briefSha256, version);
     const prior = (await get('/api/launch/list')).body.entries.find(e=>e.id==='READY-1');
     assert.equal(prior.launchable,false);
     assert.ok(prior.why.includes(plan.body.request));
@@ -166,7 +173,11 @@ describe('launch-scope routes (stub launcher)', () => {
   it('a wave step launches through wave_plan.py launch', async () => {
     const plan = await get('/api/launch/plan?kind=wave&wave=W-1&step=s1');
     assert.equal(plan.status, 200);
-    answer.stdout=JSON.stringify({label:'waveu-sonnet',session:'lead-x'});
+    const version=bytesOf(join(ops.units,'WAVEU-1','brief.md'));
+    const flag=plan.body.argv.indexOf('--expected-brief-sha256');
+    assert.ok(flag > plan.body.argv.indexOf('--'));
+    assert.equal(plan.body.argv[flag+1], version);
+    answer.stdout=JSON.stringify({label:'waveu-sonnet',session:'lead-x',brief_sha256:version});
     assert.equal((await post({ kind: 'wave', wave: 'W-1', step: 's1', planHash: plan.body.planHash })).status,200);
     assert.deepEqual(launches()[0].args.slice(0, 5), [join(ops.cfg.scriptsDir, 'wave_plan.py'), 'launch', 'W-1', '--step', 's1']);
     assert.equal((await get('/api/launch/plan?kind=wave&wave=W-1&step=s2')).status, 409, 'an unissued step has no plan');
@@ -199,6 +210,23 @@ describe('launch-scope routes (stub launcher)', () => {
     writeFileSync(path,text+'change');
     assert.equal((await post(chosen)).status,409);
     assert.equal(launches().length,0);
+  });
+  it('preserves BOM, Unicode and CRLF in the approved version and rejects invalid UTF-8', async () => {
+    const file = join(ops.units,'READY-1','brief.md');
+    writeFileSync(file,'\ufeff' + BRIEF().replaceAll('\n','\r\n') + 'café');
+    const plan = await get('/api/launch/plan?kind=unit&id=READY-1');
+    assert.equal(plan.body.words.briefSha256,bytesOf(file));
+    writeFileSync(file,Buffer.concat([readFileSync(file),Buffer.from([255])]));
+    assert.notEqual((await get('/api/launch/plan?kind=unit&id=READY-1')).status,200);
+    assert.equal(launches().length,0);
+  });
+  for (const digest of [undefined,'0'.repeat(64)]) it('holds a success with ' + (digest ? 'different' : 'missing') + ' bytes', async () => {
+    answer.stdout=JSON.stringify({label:'ready-sonnet',session:'lead-x',brief_sha256:digest});
+    const target=await choose();
+    assert.match((await post(target)).body.error,/Brief version unconfirmed/);
+    assert.equal((await post(target)).status,409);
+    assert.equal((await post(await choose())).status,409);
+    assert.equal(launches().length,1);
   });
   it('binds the whole wave and its issued step',async()=>{
     const plan=await get('/api/launch/plan?kind=wave&wave=W-1&step=s1');
@@ -314,7 +342,7 @@ describe('launch-scope execFile path (stub python launchers)', () => {
     const root = mkdtempSync(join(tmpdir(), 'launch-scope-sh $(touch PWNED) '));
     try {
       const { cfg } = makeOps(root);
-      writeFileSync(join(cfg.scriptsDir, 'detach_job.py'), 'import json,sys\nprint(json.dumps({"label": "ready-sonnet", "session": "lead-x", "argv": sys.argv[1:]}))\n');
+      writeFileSync(join(cfg.scriptsDir, 'detach_job.py'), 'import json,sys,hashlib,pathlib\nbrief=pathlib.Path(sys.argv[sys.argv.index("--brief")+1]).read_bytes()\nprint(json.dumps({"label": "ready-sonnet", "session": "lead-x", "brief_sha256": hashlib.sha256(brief).hexdigest(), "argv": sys.argv[1:]}))\n');
       writeFileSync(join(cfg.scriptsDir, 'cadence_list.py'), 'import json\nprint(json.dumps({"decision":"pass","line":"cadence_list: pass"}))\n');
       cfg.python = 'python3';
       const app = express(); app.use(express.json());

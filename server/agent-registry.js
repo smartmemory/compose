@@ -59,10 +59,11 @@ export class AgentRegistry {
     this.reload();
   }
 
-  register(agentId, { parentSessionId, agentType, prompt, pid }) {
+  register(agentId, { attemptId, parentSessionId, agentType, prompt, pid }) {
     assertAgentId(agentId);
     const record = {
       agentId,
+      ...(attemptId && { attemptId }),
       parentSessionId: parentSessionId ?? null,
       agentType: agentType ?? 'unknown',
       prompt: (prompt ?? '').slice(0, 200),

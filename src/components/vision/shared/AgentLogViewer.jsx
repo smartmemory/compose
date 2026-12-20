@@ -5,7 +5,8 @@ import { wsFetch } from '../../../lib/wsFetch.js';
  * AgentLogViewer — polls GET /api/agent/:id and displays output + stderr.
  * Auto-scrolls unless user has scrolled up.
  */
-function AgentLogViewer({ agentId, status }) {
+function AgentLogViewer({ agentId, attemptId, status }) {
+  const [problem, setProblem] = useState(null);
   const [output, setOutput] = useState('');
   const [stderr, setStderr] = useState('');
   const containerRef = useRef(null);
@@ -29,28 +30,31 @@ function AgentLogViewer({ agentId, status }) {
   useEffect(() => {
     if (!agentId) return;
 
+    let active = true;
+    let timer;
     const doFetch = async () => {
       try {
-        const res = await wsFetch(`/api/agent/${agentId}`);
-        if (!res.ok) return;
+        const res = await wsFetch('/api/agent/' + encodeURIComponent(agentId));
+        if (!res.ok) throw new Error('Output unavailable');
         const data = await res.json();
-        if (data.output != null) setOutput(data.output);
-        if (data.stderr != null) setStderr(data.stderr);
+        if (!active) return;
+        if (data.agentId !== agentId || data.attemptId !== attemptId) {
+          setProblem('Output belongs to a different attempt.');
+          return;
+        }
+        setProblem(null);
+        setOutput(data.output ?? '');
+        setStderr(data.stderr ?? '');
       } catch {
-        // ignore fetch errors
+        if (active) setProblem('Output unavailable for this attempt.');
       }
+      if (active && status === 'running') timer = setTimeout(doFetch, 2000);
     };
-
-    // Initial fetch
     doFetch();
+    return () => { active = false; clearTimeout(timer); };
+  }, [agentId, attemptId, status]);
 
-    if (status === 'running') {
-      const id = setInterval(doFetch, 2000);
-      return () => clearInterval(id);
-    }
-    // Final fetch when status changed to complete/failed (already done by initial fetch above)
-  }, [agentId, status]);
-
+  if (problem) return <p role="status" className="text-xs">{problem}</p>;
   const isEmpty = !output && !stderr;
   const isRunning = status === 'running';
 

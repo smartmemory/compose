@@ -1,3 +1,4 @@
+import OutcomeTrend from './OutcomeTrend.jsx';
 import LessonRun from './LessonRun.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import RunComparison from './RunComparison.jsx';
@@ -34,6 +35,7 @@ function Outcomes({ rows }) {
         </button>;
       })}
     </div>
+    <OutcomeTrend rows={rows}/>
     <RunComparison rows={rows} />
     <ul className="max-h-64 overflow-auto" aria-label="Observed results" tabIndex={0}>
       {shown.map(o => <li className="border-t border-border py-2" key={JSON.stringify([o.runId,o.stepId])}>

@@ -246,7 +246,7 @@ export const useVisionStore = create((set, get) => {
         const current = get().spawnedAgents;
         if (current.length === 0) {
           set({ spawnedAgents: (data.agents || []).map(a => ({
-            agentId: a.agentId, parentSessionId: a.parentSessionId,
+            agentId: a.agentId, attemptId: a.attemptId, parentSessionId: a.parentSessionId,
             agentType: a.agentType, status: a.status || 'running',
             startedAt: a.startedAt, prompt: a.prompt,
           }))});
@@ -1240,7 +1240,7 @@ export const useVisionStore = create((set, get) => {
     // the time a deferred confirmation comes back (that default killed B's gate with A's reason).
     gateDecisionRefusal: (ref) => gateDecisionRefusal(ref, get().snapshotWorkspace, getWorkspaceId()),
 
-    resolveGate: async (gateId, outcome, comment, { workspaceId } = {}) => {
+    resolveGate: async (gateId, outcome, comment, { workspaceId, reviewVersion } = {}) => {
       const ref = composeGateRef(workspaceId, gateId);
       const refused = gateDecisionRefusal(ref, get().snapshotWorkspace, getWorkspaceId());
       if (refused) {
@@ -1248,6 +1248,7 @@ export const useVisionStore = create((set, get) => {
         return { error: refused, workspaceMismatch: true };
       }
       // M2 (r2): one decision in flight per SCOPED gate, so project A's send never blocks project B's same id.
+      const evidence = reviewVersion ?? get().gates.find(g => g.id === gateId)?.reviewVersion;
       const key = gateRefKey(ref);
       if (refs.resolvingIds.has(key)) return { error: 'A decision for this gate is already being sent', inFlight: true };
       refs.resolvingIds.add(key);
@@ -1255,13 +1256,19 @@ export const useVisionStore = create((set, get) => {
       try {
         const data = await apiCall(`/api/vision/gates/${encodeURIComponent(gateId)}/resolve`, {
           method: 'POST', headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ outcome, comment, workspaceId: ref.workspaceId }),
+          body: JSON.stringify({ outcome, comment, workspaceId: ref.workspaceId, reviewVersion: evidence }),
         });
+        if (evidence && !data.error && !data.alreadyResolved &&
+            (data.gateId !== gateId || data.gateOutcome !== outcome || data.reviewedVersion !== evidence || !Number.isFinite(Date.parse(data.resolvedAt)))) {
+          refs.pendingResolveIds.delete(gateId);
+          await reconcileGate(ref);
+          return { error: 'Decision receipt unconfirmed. Check the gate before trying again.' };
+        }
         if (data.error || data.alreadyResolved) refs.pendingResolveIds.delete(gateId);
         // M1 / M2 (r2): the gate's record is brought up to date BEFORE the guard is released: a decision made now marks it
         // decided at once (a delayed broadcast no longer leaves it clickable), and a refusal (lazily expired, decided
         // elsewhere) re-reads the server's record, so a dead gate stops being offered.
-        if (!data.error && !data.alreadyResolved) markGate(ref, { status: 'resolved', outcome, resolvedAt: new Date().toISOString() });
+        if (!data.error && !data.alreadyResolved) markGate(ref, { status: 'resolved', outcome, resolvedAt: data.resolvedAt ?? new Date().toISOString(), reviewedVersion: data.reviewedVersion });
         else await reconcileGate(ref);
         return data;
       } catch {

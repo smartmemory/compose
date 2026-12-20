@@ -17,7 +17,7 @@ function payloadAgentId(p) {
   return p.agentId || p.agent_id || p.id || null;
 }
 
-export function useAgentStream({ url, agentId, flowId, max = 500, enabled = true } = {}) {
+export function useAgentStream({ url, agentId, attemptId, flowId, max = 500, enabled = true } = {}) {
   const [events, setEvents] = useState([]);
   const [connected, setConnected] = useState(false);
   const [error, setError] = useState(null);
@@ -62,9 +62,9 @@ export function useAgentStream({ url, agentId, flowId, max = 500, enabled = true
     if (!agentId) return events;
     return events.filter(e => {
       const id = payloadAgentId(e);
-      return id === agentId;
+      return id === agentId && (!attemptId || e.attemptId === attemptId);
     });
-  }, [events, agentId, flowId]);
+  }, [events, agentId, attemptId, flowId]);
 
   return { events: filtered, allEvents: events, connected, error };
 }

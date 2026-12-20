@@ -1,3 +1,4 @@
+import { evaluatePolicy } from './policy-evaluator.js';
 import { getModelCatalog } from '../lib/model-catalog.js';
 import { VIEW_KEYS, DEFAULT_VIEW } from '../lib/view-keys.js';
 /**
@@ -96,6 +97,13 @@ export class SettingsStore {
     const user = this._userSettings;
     return {
       policies: { ...defaults.policies, ...user.policies },
+      // The builder evaluates the saved settings by step key. The merged
+      // phase defaults alone cannot establish the policy a build applied.
+      policySources: Object.fromEntries(Object.keys(defaults.policies).map(key => [key, {
+        inherited: !Object.hasOwn(user.policies ?? {}, key),
+        defaultMode: defaults.policies[key],
+        stepMode: evaluatePolicy(user, key).mode,
+      }])),
       iterations: {
         review: { ...defaults.iterations.review, ...user.iterations?.review },
         coverage: { ...defaults.iterations.coverage, ...user.iterations?.coverage },

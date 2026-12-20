@@ -6,7 +6,7 @@ const OUTCOMES = [
   { id: 'kill', label: 'Kill', kind: 'danger' },
 ];
 
-export default function GatePromptSheet({ gate, onResolve, onClose }) {
+export default function GatePromptSheet({ gate, onResolve, onClose, unavailable }) {
   const [outcome, setOutcome] = useState(null);
   const [reason, setReason] = useState('');
   const [summary, setSummary] = useState('');
@@ -15,6 +15,7 @@ export default function GatePromptSheet({ gate, onResolve, onClose }) {
 
   const handleSubmit = useCallback(async (e) => {
     e?.preventDefault();
+    if (unavailable || submitting) return;
     if (!outcome) {
       setError('Pick an outcome');
       return;
@@ -26,14 +27,14 @@ export default function GatePromptSheet({ gate, onResolve, onClose }) {
     setSubmitting(true);
     setError(null);
     try {
-      await onResolve(gate.id, { outcome, reason: reason.trim(), summary: summary.trim() });
+      await onResolve(gate.id, { outcome, reviewVersion: gate.reviewVersion, reason: reason.trim(), summary: summary.trim() });
       onClose?.();
     } catch (err) {
       setError(err.message);
     } finally {
       setSubmitting(false);
     }
-  }, [gate, outcome, reason, summary, onResolve, onClose]);
+  }, [gate, outcome, reason, summary, onResolve, onClose, unavailable, submitting]);
 
   return (
     <div className="m-sheet-backdrop" data-testid="mobile-gate-sheet" onClick={onClose}>
@@ -44,6 +45,13 @@ export default function GatePromptSheet({ gate, onResolve, onClose }) {
         </div>
 
         <form onSubmit={handleSubmit} className="m-sheet-body">
+          {unavailable && <p role="alert">{unavailable}</p>}
+          {gate.reviewVersion && <p>Review version · {gate.reviewVersion.slice(0,12)}</p>}
+          {gate.summary && <p>{gate.summary}</p>}
+          {gate.artifactSnapshot && <details>
+            <summary>View artifact</summary>
+            <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{gate.artifactSnapshot}</pre>
+          </details>}
           <div className="m-sheet-outcomes" role="radiogroup" aria-label="Outcome">
             {OUTCOMES.map((o) => (
               <button
@@ -98,7 +106,7 @@ export default function GatePromptSheet({ gate, onResolve, onClose }) {
             <button
               type="submit"
               className="m-btn m-btn-primary m-btn-sm"
-              disabled={submitting || !outcome}
+              disabled={submitting || !outcome || !!unavailable}
               data-testid="mobile-gate-submit"
             >
               {submitting ? 'Submitting…' : 'Submit'}

@@ -79,7 +79,8 @@ async function readBrief(unitsDir, id) {
   if (!st.isFile() || st.isSymbolicLink()) throw new Error('brief.md is not a plain file');
   const [real, base] = await Promise.all([realpath(path), realpath(unitsDir)]);
   if (!real.startsWith(base + sep)) throw new Error('brief resolves outside the units directory');
-  return readFile(path, 'utf8');
+  // Preserve BOM and CRLF. Never replace malformed bytes before approval.
+  return new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(await readFile(path));
 }
 
 async function readJson(path) {

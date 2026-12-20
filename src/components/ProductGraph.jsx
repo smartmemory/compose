@@ -1,4 +1,5 @@
-import React from 'react';
+import React, {useState} from 'react';
+import { updateWindowSelection } from './WindowHistory.jsx';
 import GraphRenderer from './GraphRenderer.jsx';
 
 /**
@@ -105,13 +106,31 @@ const edges = [
 ];
 
 export default function ProductGraph() {
+  const [selected, choose] = useState(() => new URLSearchParams(location.search).get('node'));
+  function select(id) {
+    choose(id);
+    updateWindowSelection({node:id});
+  }
   return (
-    <GraphRenderer
+    <div className="h-full flex flex-col">
+      <label className="px-3 py-1 text-xs">Selected node
+        <select aria-label="Selected node" className="ml-2 bg-background max-w-[65%]" value={selected || ''} onChange={e => select(e.target.value)}>
+          <option value="">None</option>
+          {nodes.map(n => <option value={n.id} key={n.id}>{n.label}</option>)}
+        </select>
+        {selected && !nodes.some(n => n.id === selected) && <span role="status">Requested node unavailable</span>}
+      </label>
+      <div className="flex-1 min-h-0">
+      <GraphRenderer
+      selectedNodeId={selected || ''}
+      onNodeClick={select}
       graphKey="product"
       nodes={nodes}
       edges={edges}
       title="Compose Product Ontology"
       subtitle="10 entity types · 6 phases · 5 edge types · Discovery orthogonal"
     />
+      </div>
+    </div>
   );
 }

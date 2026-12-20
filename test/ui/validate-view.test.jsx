@@ -124,3 +124,23 @@ describe('ValidateView', () => {
     }
   });
 });
+
+describe('validation on large workspaces', () => {
+  afterEach(cleanup);
+  it('searches every finding, including pages outside the initial view', async () => {
+    mockValidate(validateResponse({ findings: Array.from({length: 120}, (_,i) =>
+      ({ severity: 'warning', kind: 'CHECK', detail: 'row ' + i })), bySeverity: {warning:120} }));
+    render(<ValidateView/>);
+    fireEvent.click(await screen.findByRole('button',{name:/Show more warning/}));
+    expect(screen.getAllByTestId('validate-finding-warning')).toHaveLength(100);
+    fireEvent.change(screen.getByRole('searchbox'), {target: {value:'row 119'}});
+    expect(screen.getAllByTestId('validate-finding-warning')).toHaveLength(1);
+    expect(screen.getByText('row 119')).toBeTruthy();
+  });
+  it('does not turn a failed read into a clean result', async () => {
+    wsFetch.mockResolvedValueOnce({ ok:false, json: async () => ({error:'Invalid scope'}) });
+    render(<ValidateView/>);
+    expect(await screen.findByText(/Unavailable: Invalid scope/)).toBeTruthy();
+    expect(screen.queryByText('No findings')).toBeNull();
+  });
+});

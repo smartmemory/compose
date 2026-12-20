@@ -976,9 +976,10 @@ function AppInner() {
   }, [onContextSelect]);
 
   // COMP-AGT: Stop a spawned agent via the vision-server API
-  const handleStopAgent = useCallback(async (agentId) => {
+  const handleStopAgent = useCallback(async (agentId, attemptId) => {
     try {
-      const res = await wsFetch(`/api/agent/${agentId}/stop`, {
+      const res = await wsFetch(`/api/agent/${encodeURIComponent(agentId)}/stop`, {
+        body: JSON.stringify({ attemptId }),
         method: 'POST',
         headers: withComposeToken({ 'Content-Type': 'application/json' }),
       });

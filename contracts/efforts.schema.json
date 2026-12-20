@@ -102,6 +102,18 @@
           "type": "string",
           "minLength": 1
         },
+        "recorded": {
+          "type": "object",
+          "description": "Last recorded Stratum step attempt. This can precede a current retry.",
+          "additionalProperties": false,
+          "required": ["run", "step", "number", "at"],
+          "properties": {
+            "run": { "type": "string", "minLength": 1 },
+            "step": { "type": "string", "minLength": 1 },
+            "number": { "type": "integer", "minimum": 1 },
+            "at": { "type": "string", "minLength": 1 }
+          }
+        },
         "state": {
           "$ref": "#/$defs/state"
         },

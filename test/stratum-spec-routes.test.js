@@ -201,3 +201,34 @@ describe('resolveStratumEngineDist', () => {
     assert.equal(resolveStratumEngineDist({ requireResolve: notInstalled, siblingDirs: [missing] }), null);
   });
 });
+
+it('preserves a changed pipeline across two editors, including save as and stale reopen', { skip: !engineDist && 'no built Stratum engine' }, async () => {
+  const fresh = mkdtempSync(join(scratch, 'test_spec_version_'));
+  try {
+    await withApp(fresh, async base => {
+      const url = base + '/edited';
+      const spec = validSpec();
+      const first = await post(url,{ spec, expectedVersion:null });
+      assert.equal(first.status,201);
+      const get = await fetch(url);
+      const version = get.headers.get('x-compose-spec-version');
+      assert.match(version, /^[0-9a-f]{64}$/);
+      assert.equal(first.headers.get('x-compose-spec-version'),version);
+      assert.deepEqual(await get.json(),spec);
+      const edits = ['one','two'].map(summary => {
+        const doc = validSpec();
+        doc.flows.main.steps[0].set.summary = summary;
+        return doc;
+      });
+      const results = await Promise.all(edits.map(doc => post(url,{spec:doc,expectedVersion:version})));
+      assert.deepEqual(results.map(r => r.status).sort(),[200,409]);
+      assert.equal((await post(url,{spec,expectedVersion:null})).status,409);
+      const winner = results.findIndex(r => r.status===200);
+      const latest = await fetch(url);
+      assert.equal(latest.headers.get('x-compose-spec-version'),results[winner].headers.get('x-compose-spec-version'));
+      assert.deepEqual(await latest.json(),edits[winner]);
+      assert.equal((await post(url+'-copy',{spec:edits[1-winner],expectedVersion:null})).status,201);
+      assert.deepEqual(await (await fetch(url+'-copy')).json(),edits[1-winner]);
+    });
+  } finally { rmSync(fresh,{recursive:true,force:true}); }
+});

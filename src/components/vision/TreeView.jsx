@@ -63,6 +63,7 @@ function TreeItem({ item, children, depth, selectedItemId, onSelect, onOpenDoc, 
     <div>
       <div
         data-item-id={item.id}
+        aria-current={isSelected ? 'true' : undefined}
         onClick={() => onSelect(item.id)}
         onDoubleClick={() => onOpenDoc?.(item.id)}
         className={cn(
@@ -308,7 +309,7 @@ export default function TreeView({ items, connections, selectedItemId, onSelect,
     }
     // Scroll after a tick so the DOM has expanded
     requestAnimationFrame(() => {
-      const el = document.querySelector(`[data-item-id="${selectedItemId}"]`);
+      const el = document.querySelector(`[data-item-id="${CSS.escape(selectedItemId)}"]`);
       if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
     });
   }, [selectedItemId, tree]);

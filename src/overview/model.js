@@ -57,6 +57,7 @@ export function model(workspace, a, f, meta = {}) {
       id: p.id,
       name: p.name,
       unit: p.today?.unit,
+      ...(p.recorded && { recorded: p.recorded }),
       state: stateOf(p.state),
       text: p.line?.text,
       cites: p.line?.cites ?? [],

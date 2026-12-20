@@ -1,3 +1,4 @@
+import { gateReview } from './gate-review.js';
 import express from 'express';
 /**
  * Vision Server — REST endpoints + WebSocket broadcast for the vision surface.
@@ -441,7 +442,8 @@ export class VisionServer {
   _stampedState() {
     let workspaceId = null;
     try { workspaceId = deriveId({ root: this._snapshotRoot ?? getTargetRoot() }).id; } catch { workspaceId = null; }
-    return { ...this.store.getState(), workspaceId };
+    const state = this.store.getState();
+    return { ...state, workspaceId, gates: (state.gates ?? []).map(g => gateReview(this.store, g)) };
   }
 
   /** Send a hydrate snapshot to a single newly-connected WebSocket client */

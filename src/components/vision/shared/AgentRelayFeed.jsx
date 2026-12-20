@@ -12,20 +12,22 @@ function relativeTime(ts) {
 /**
  * AgentRelayFeed — shows dispatch/result relay messages for a given agent.
  */
-function AgentRelayFeed({ agentId, relays }) {
+function AgentRelayFeed({ agentId, attemptId, relays, errors }) {
   const filtered = useMemo(() => {
     if (!relays || !agentId) return [];
-    return relays.filter(r => r.fromAgentId === agentId || r.toAgentId === agentId);
-  }, [relays, agentId]);
+    return relays.filter(r => r.attemptId === attemptId && (r.fromAgentId === agentId || r.toAgentId === agentId));
+  }, [relays, agentId, attemptId]);
 
-  if (filtered.length === 0) return null;
+  const failures = (errors || []).filter(e => attemptId && e.attemptId === attemptId && e.agentId === agentId);
+  if (!filtered.length && !failures.length) return null;
 
   return (
     <div>
-      <p className="text-[10px] font-medium uppercase tracking-wider mb-0.5"
+      {failures.map((error, i) => <p key={i} className="text-xs text-destructive break-words">{error.message}</p>)}
+      {filtered.length > 0 && <p className="text-[10px] font-medium uppercase tracking-wider mb-0.5"
          style={{ color: 'hsl(var(--muted-foreground))' }}>
         Relays
-      </p>
+      </p>}
       <div className="space-y-0.5">
         {filtered.map((relay, i) => {
           const isResult = relay.direction === 'result';

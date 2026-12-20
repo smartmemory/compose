@@ -48,7 +48,8 @@ const SessionTimer = React.memo(function SessionTimer({ startedAt, active, durat
  * with "Session" (existing content) and one tab per agent showing log output + relay feed.
  */
 function AgentPanel({ agentActivity, agentErrors, sessionState, onSelectItem, spawnedAgents, agentRelays, onStopAgent }) {
-  const [selectedAgent, setSelectedAgent] = React.useState(null);
+  const [selection, setSelectedAgent] = React.useState(null);
+  const selectedAgent = spawnedAgents?.find(a => a.agentId === selection?.id && a.attemptId === selection?.attempt);
   const [agentState, setAgentState] = React.useState({
     status: 'idle', tool: null, category: null, activityLog: [], currentActivity: null,
   });
@@ -105,10 +106,10 @@ function AgentPanel({ agentActivity, agentErrors, sessionState, onSelectItem, sp
           {spawnedAgents.map(a => (
             <span key={a.agentId} className="flex items-center gap-0 shrink-0">
               <button
-                onClick={() => setSelectedAgent(a.agentId)}
+                onClick={() => setSelectedAgent({ id: a.agentId, attempt: a.attemptId })}
                 className={cn(
                   'text-[10px] px-2 py-0.5 rounded-l cursor-pointer transition-colors border flex items-center gap-1 shrink-0',
-                  selectedAgent === a.agentId
+                  selectedAgent === a
                     ? 'bg-primary text-primary-foreground border-primary'
                     : 'bg-transparent text-muted-foreground border-border hover:text-foreground'
                 )}
@@ -120,12 +121,12 @@ function AgentPanel({ agentActivity, agentErrors, sessionState, onSelectItem, sp
                     : a.status === 'complete' ? 'hsl(142 71% 45%)' : 'hsl(var(--destructive))',
                   animation: a.status === 'running' && !a.silent ? 'phase-active-pulse 2s ease-in-out infinite' : 'none',
                 }} />
-                {a.agentType}
+                {a.agentType} · {a.agentId}
                 {a.silent && <span className="text-[8px] text-yellow-500 ml-0.5" title="Agent silent">!</span>}
               </button>
               {a.status === 'running' && onStopAgent && (
                 <button
-                  onClick={(e) => { e.stopPropagation(); onStopAgent(a.agentId); }}
+                  onClick={(e) => { e.stopPropagation(); onStopAgent(a.agentId, a.attemptId); }}
                   className="text-[10px] px-1 py-0.5 rounded-r border border-l-0 border-border hover:bg-destructive/20 hover:text-destructive cursor-pointer transition-colors"
                   title="Stop agent"
                 >
@@ -140,11 +141,13 @@ function AgentPanel({ agentActivity, agentErrors, sessionState, onSelectItem, sp
       {/* COMP-UX-6: Per-agent view or Session (existing) content */}
       {selectedAgent ? (
         <div className="px-3 pb-2 space-y-2">
-          <AgentLogViewer
-            agentId={selectedAgent}
-            status={spawnedAgents.find(a => a.agentId === selectedAgent)?.status}
-          />
-          <AgentRelayFeed agentId={selectedAgent} relays={agentRelays} />
+          <p className="text-xs break-all">{selectedAgent.status} · {selectedAgent.attemptId
+            ? 'Attempt ' + selectedAgent.attemptId
+            : 'Attempt unavailable'}</p>
+          <AgentLogViewer key={JSON.stringify([selectedAgent.agentId, selectedAgent.attemptId])}
+            agentId={selectedAgent.agentId} attemptId={selectedAgent.attemptId} status={selectedAgent.status} />
+          <AgentRelayFeed agentId={selectedAgent.agentId} attemptId={selectedAgent.attemptId}
+            relays={agentRelays} errors={agentErrors} />
         </div>
       ) : (
         <>

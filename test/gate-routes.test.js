@@ -115,6 +115,33 @@ describe('visionState includes gates', () => {
     rmSync(ctx.tmpDir, { recursive: true, force: true });
   });
 
+  test('a changed artifact or policy invalidates the previous decision, and the receipt matches the accepted version', async () => {
+    const id = startAndCreateGate(ctx);
+    const url = '/api/vision/gates/' + id;
+    const read = async () => (await request(ctx.port, 'GET', url)).body;
+    const send = reviewVersion => request(ctx.port, 'POST', url + '/resolve', { outcome:'approved', reviewVersion });
+    const original = await read();
+    const list = await request(ctx.port, 'GET', '/api/vision/gates?itemId=' + encodeURIComponent(ctx.item.id));
+    assert.equal(list.status, 200);
+    assert.equal(list.body.gates.find(g => g.id === id).reviewVersion, original.reviewVersion);
+    assert.match(original.reviewVersion, /^[0-9a-f]{64}$/);
+    ctx.store.gates.get(id).artifactSnapshot = 'Updated evidence';
+    assert.equal((await send(original.reviewVersion)).status, 409);
+    const second = await read();
+    ctx.store.gates.get(id).policyMode = 'strict';
+    assert.equal((await send(second.reviewVersion)).body.code, 'ReviewChanged');
+    assert.equal(ctx.store.gates.get(id).status, 'pending');
+    assert.equal(ctx.broadcasts.filter(b => b.type === 'gateResolved').length, 0);
+    const latest = await read();
+    const accepted = await send(latest.reviewVersion);
+    assert.equal(accepted.status, 200);
+    assert.equal(accepted.body.reviewedVersion, latest.reviewVersion);
+    const decision = await read();
+    assert.equal(decision.reviewedVersion, latest.reviewVersion);
+    assert.equal(accepted.body.resolvedAt, decision.resolvedAt);
+    assert.equal((await send(original.reviewVersion)).body.alreadyResolved, true);
+  });
+
   test('getState returns gates array', () => {
     const state = ctx.store.getState();
     assert.ok(Array.isArray(state.gates), 'getState().gates should be an array');
