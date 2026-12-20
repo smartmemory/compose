@@ -1759,7 +1759,7 @@ function AppInner() {
           {/* OPS STRIP (COMP-UX-1d)                                           */}
           {/* ============================================================== */}
           <PanelErrorBoundary zone="ops strip">
-          {!switching && <OpsStrip activeView={activeView} onSelectFeature={handleOpsSelectFeature} onOpenFleet={handleOpenFleet} onOpenHome={() => handleViewChange('dashboard')} />}
+          {!switching && <OpsStrip activeView={activeView} onSelectFeature={handleOpsSelectFeature} onOpenFleet={warning => openRoom('fleet', warning)} onOpenHome={() => handleViewChange('dashboard')} />}
           </PanelErrorBoundary>
 
           {/* COMP-UI-DROP-FIRST-1 item 3 (audit #30): the agent bar ("Message Claude...") is gone; it sat idle (no Compose-run sessions). */}

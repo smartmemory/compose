@@ -250,10 +250,10 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 ### Shell · Navigation and actions
 
 - [ ] flow 091 Find work globally
-- [ ] flow 092 Understand who needs attention
+- [x] flow 092 Understand who needs attention · [evidence](verification.md#fleet-warnings-and-owner-questions-on-december-20)
 - [ ] flow 093 Resolve a gate in place
 - [x] flow 094 Check connection and health (connected check) · [evidence](verification.md#day-and-status-on-december-20)
-- [ ] flow 095 Follow a persistent warning
+- [x] flow 095 Follow a persistent warning · [evidence](verification.md#fleet-warnings-and-owner-questions-on-december-20)
 - [ ] flow 096 Start a new record
 - [ ] flow 097 Launch work from the header
 - [ ] flow 098 Inspect a filed unit before launch
@@ -315,11 +315,11 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 - [ ] contract FL GET fleet
 - [ ] contract OG GET fleet/owner-gates
-- [ ] contract OA POST fleet/owner-answer
+- [x] contract OA POST fleet/owner-answer · [evidence](verification.md#fleet-warnings-and-owner-questions-on-december-20)
 - [ ] contract GT1 GET vision/gates
 - [ ] contract GT2 GET vision/gates/:id
 - [ ] contract GA POST vision/gates/:id/resolve
-- [ ] contract NS notify/state read and write
+- [x] contract NS notify/state read and write · [evidence](verification.md#fleet-warnings-and-owner-questions-on-december-20)
 - [ ] contract DE GET decisions and decisions/ledger-line
 - [x] contract US1 GET usage/seats · [evidence](work-views.md#seat-allowance-evidence)
 - [ ] contract US2 GET usage/credit

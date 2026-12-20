@@ -60,7 +60,7 @@ function Row({ row, groupId, open, onToggle, notify, index, selected }) {
   const actRow = { ...row, group: groupId, ...(groupId === 'security' ? { textHash: fnv1a(row.text) } : {}) };
   const key = keyOf(actRow);
   const acked = groupId === 'security' && securityAck(state, key, actRow);
-  const answered = groupId === 'asks' && (answeredOf(state, key, { age: row.since }) || (notify?.answers?.get(row.id)?.phase === 'accepted' && answerHolds(notify.answers.get(row.id), { age: row.since })));
+  const answered = groupId === 'asks' && (answeredOf(state, key, { version: row.version, age: row.since }) || (notify?.answers?.get(row.id)?.phase === 'accepted' && answerHolds(notify.answers.get(row.id), { version: row.version, age: row.since })));
   return (
     <div
       data-testid="inbox-row"
@@ -97,6 +97,14 @@ function Row({ row, groupId, open, onToggle, notify, index, selected }) {
         )}
       </button>
       {open && <FullText text={row.text} tone={row.red} />}
+      {open && row.unit && <div className="mt-1">Linked unit · <EntityLink kind="unit" id={row.unit} label={row.unit} /></div>}
+      {open && <p className="mt-1 text-[11px] text-muted-foreground" data-testid="inbox-disposition">
+        {groupId === 'asks'
+          ? answered ? 'Answer recorded · still listed in the queue' : 'Awaiting an answer · opening this row leaves it pending'
+          : groupId === 'security'
+            ? acked ? 'Acknowledged · still listed in the queue' : 'Awaiting acknowledgment'
+            : groupId === 'decided' ? 'Decision recorded · clearing only changes this inbox' : 'For information · clearing only changes this inbox'}
+      </p>}
       <NotifyActions row={actRow} notify={notify} />
       {groupId === 'decided' && (
         <div className="mt-1 flex items-center gap-2 text-muted-foreground">
@@ -272,7 +280,7 @@ export default function InboxDrawer() {
               </button>
               {!folded && g.rows.map((r) => (
                 <Row
-                  key={r.id}
+                  key={JSON.stringify([r.id, r.version])}
                   row={r}
                   groupId={g.id}
                   open={Boolean(expanded[r.id])}
@@ -293,7 +301,7 @@ export default function InboxDrawer() {
             </button>
             {showCleared && clearedInfo.map((r) => (
               <Row
-                key={r.id}
+                key={JSON.stringify([r.id, r.version])}
                 row={r}
                 groupId={r.groupId}
                 open={Boolean(expanded[r.id])}

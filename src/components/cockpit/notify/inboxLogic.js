@@ -48,6 +48,9 @@ export function groupInbox(rows) {
     rows: list
       .filter((q) => groupOf(q?.text) === id)
       .map((q) => ({
+        ...(q.unit ? { unit: q.unit } : {}),
+        ...(q.version ? { version: q.version } : {}),
+        ...(Array.isArray(q.options) ? { options: q.options } : {}),
         id: String(q.id ?? ''),
         by: q.by ?? null,
         age: Number.isFinite(q.age) ? q.age : null,

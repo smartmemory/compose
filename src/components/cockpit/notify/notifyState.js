@@ -63,7 +63,9 @@ export function answeredOf(state, key, opts = {}) {
 }
 
 /** True when an answer (`{at, ts?}`: a notify entry or the page's accepted answer) is for the open row, per `answeredOf`. */
-export function answerHolds(e, { age, now = Date.now() } = {}) {
+export function answerHolds(e, { age, version, now = Date.now() } = {}) {
+  if (version && e.version) return e.version === version;
+  if (version && Number.isFinite(e.ts)) return Number(version) === e.ts;
   if (!Number.isFinite(age)) return true;
   const openedAt = now - age * 1000;
   if (Number.isFinite(e.ts)) return Math.abs(openedAt - e.ts * 1000) <= REASK_SLACK_MS;

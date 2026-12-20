@@ -13,6 +13,7 @@ configure({ asyncUtilTimeout: 5000 });
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { blockerReasons, proposedLine } from '../../src/components/cockpit/fleetLogic.js';
+import { requestRoomFocus } from '../../src/components/cockpit/roomFocus.js';
 import { unitLabel } from '../../src/lib/unitLabel.js';
 import { explain } from '../../src/lib/glossary.js';
 import { resetUnitIndex } from '../../src/lib/useUnitIndex.js';
@@ -123,6 +124,21 @@ describe('Fleet UI on the real route (fixture readers)', () => {
     if (srv.cadence) {
       const ready = await screen.findAllByTestId('fleet-ready-row');
       expect(ready[0].textContent).toContain('The fixture unit · FIXTURE-READY-1');
+    }
+  }, 20_000);
+
+  it('opens a specific Fleet warning with the keyboard and Escape returns to the source', async () => {
+    render(<><SessionsView sessions={[]} pane="fleet" onPaneChange={() => {}} /><OpsStrip onOpenFleet={focus => requestRoomFocus('fleet', focus)} /></>);
+    for (const [label, source] of [['disk 80 GB free', 'Disk space'], ['1 session >250K', 'Session context']]) {
+      const trigger = (await screen.findByText(label, {}, { timeout: 10_000 })).closest('[role="button"]');
+      fireEvent.keyDown(trigger, { key: ' ' });
+      const region = await screen.findByTestId('fleet-warning');
+      expect(region.textContent).toContain(source);
+      expect(region.textContent).toContain(source === 'Disk space' ? 'warning below' : 'context tokens');
+      expect(document.activeElement).toBe(region);
+      fireEvent.keyDown(region, { key: 'Escape' });
+      expect(screen.queryByTestId('fleet-warning')).toBeNull();
+      expect(document.activeElement).toBe(trigger);
     }
   }, 20_000);
 

@@ -40,13 +40,13 @@
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
-import { open, stat } from 'node:fs/promises';
+import { open, stat, readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
 import { resolveStratumBin } from '../lib/stratum-engine.js';
 import { groupOf, stripTag } from '../lib/owner-queue-class.js';
 import { optionsOf, choiceText } from '../lib/ask-options.js';
-import { readOpenQueuePanel, readOwnerGates, resolveOwnerQueueFile } from '../lib/owner-gates.js';
+import { foldQueueText, versionOf, readOpenQueuePanel, readOwnerGates, resolveOwnerQueueFile } from '../lib/owner-gates.js';
 import { requireSensitiveOrPaired } from './security.js';
 import { OPEN_PATH_ROUTE, openLocalPath, defaultSpawner } from './open-path.js';
 
@@ -334,7 +334,7 @@ const firstLineOf = (text) => stripTag(String(text ?? '').split('\n').find((l) =
  * POST /api/fleet/owner-answer: one answer or one security resolve, validated against a fresh read of the queue.
  * Returns the ProductReply; `onAccepted({key, answer, first})` runs after a zero exit of `close`.
  */
-export async function answerOwner(body, { readers, env, onAccepted, warn = console.warn }) {
+export async function answerOwner(body, { readers, env, ownerQueueFile = resolveOwnerQueueFile(env), onAccepted, warn = console.warn }) {
   const b = body && typeof body === 'object' ? body : {};
   const id = typeof b.id === 'string' ? b.id : '';
   const idLog = JSON.stringify(String(b.id ?? '')).slice(0, 220);
@@ -351,30 +351,27 @@ export async function answerOwner(body, { readers, env, onAccepted, warn = conso
   if (hasText && (!text || text.length > maxText)) return rejected(`text must be 1 to ${maxText} characters`);
 
   const opts = { timeoutMs: OWNER_QUEUE_TIMEOUT_MS, env };
-  const list = async (all) => {
-    const argv = [readers.python, readers.ownerQueue, 'list', ...(all ? ['--all'] : []), '--json'];
-    const { stdout } = await runReader(argv, opts);
-    const rows = parseJson(stdout, 'owner_queue.py list --json');
-    if (!Array.isArray(rows)) throw new Error('owner_queue.py list --json printed no array');
-    return rows;
+  if (!ownerQueueFile) return rejected('owner queue path unavailable');
+  // Read exactly the file the writer will lock. The raw line preserves an integer-valued
+  // Python float in the version token. Never fall back to the default queue.
+  const latest = async () => foldQueueText(await readFile(ownerQueueFile, 'utf8')).records.get(id);
+  const conflict = (row) => {
+    const winning = String(row.answer ?? '');
+    const channel = channelOf(winning);
+    warn(`[fleet] owner-answer ${idLog} conflict: already closed`);
+    return { reply: 'conflict', winning_value: winning, ...(channel ? { channel } : {}) };
   };
-  let record;
-  try {
-    record = (await list(false)).find((r) => String(r?.id) === id);
-    if (!record) {
-      const latest = (await list(true)).find((r) => String(r?.id) === id);
-      if (latest?.status === 'closed') {
-        const winning = String(latest.answer ?? '');
-        const channel = channelOf(winning);
-        warn(`[fleet] owner-answer ${idLog} conflict: already closed${channel ? ` via ${channel}` : ''}`);
-        return { reply: 'conflict', winning_value: winning, ...(channel ? { channel } : {}) };
-      }
-      return rejected('unknown id');
-    }
-  } catch (error) {
-    return rejected(`the owner queue could not be read (${String(error?.message ?? error).slice(0, 160)})`);
-  }
-
+  let entry;
+  try { entry = await latest(); }
+  catch { return rejected('the owner queue could not be read'); }
+  const record = entry?.rec;
+  if (record?.status === 'closed') return conflict(record);
+  if (record?.status !== 'open') return rejected('unknown id');
+  if (!Number.isFinite(record.ts)) return rejected('question version unavailable');
+  const version = versionOf(record, entry.line);
+  const changed = 'This question changed. Refresh before answering.';
+  // Versionless legacy clients can only answer a first posting.
+  if ((entry.reused || b.version !== undefined) && b.version !== version) return rejected(changed);
   const group = groupOf(record.text);
   let answer;
   if (resolve) {
@@ -391,13 +388,20 @@ export async function answerOwner(body, { readers, env, onAccepted, warn = conso
       answer = `OWNER (via cockpit): ${text}`;
     }
   }
+  let failed = false;
   try {
-    await runReader([readers.python, readers.ownerQueue, 'close', id, '--answer', answer], opts);
-  } catch (error) {
-    return rejected(`owner_queue.py close failed (${String(error?.message ?? error).slice(0, 160)})`);
-  }
+    await runReader([readers.python, readers.ownerQueue, '--file', ownerQueueFile, 'close', id,
+      '--answer', answer, '--if-version', version], opts);
+  } catch { failed = true; }
+  let saved;
+  try { saved = await latest(); }
+  catch { return { reply: 'unconfirmed', error: 'Answer could not be verified. Refresh before retrying.' }; }
+  if (!saved || versionOf(saved.rec, saved.line) !== version) return rejected(changed);
+  if (saved.rec.status !== 'closed') return rejected('Question still open. Refresh before retrying.');
+  if (failed || saved.rec.answer !== answer) return conflict(saved.rec);
   onAccepted?.({ key: `${resolve ? 'security' : 'ask'}:${id}`, answer, first: resolve ? null : firstLineOf(record.text), ts: record.ts });
-  return { reply: 'accepted' };
+  return { reply: 'accepted', id, version, answer: saved.rec.answer, closed_ts: saved.rec.closed_ts };
+
 }
 
 /**
@@ -453,7 +457,7 @@ export function attachFleetRoutes(app, {
 
   app.post(OWNER_ANSWER_ROUTE, requireSensitiveOrPaired, async (req, res) => {
     const reply = await answerOwner(req.body, {
-      readers,
+      ownerQueueFile, readers,
       env,
       warn,
       onAccepted: ({ key, answer, first, ts }) => {
@@ -462,6 +466,7 @@ export function attachFleetRoutes(app, {
       },
     });
     res.set('cache-control', 'no-store');
+    if (reply.reply === 'unconfirmed') return res.status(503).json(reply);
     res.json(reply);
   });
 

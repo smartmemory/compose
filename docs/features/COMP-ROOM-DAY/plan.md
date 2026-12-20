@@ -21,6 +21,7 @@ Keep work and decisions, dependency planning and fleet capacity visible together
 - [ ] Switch among Flow, Skyline and Board for the same scope. Inspect a unit in Flow and an hour in Skyline, then find their named records. Preserve status, filters, visible time window and access to the visual key.
 - [ ] Compare a day with a week. Expose the baseline used for changes since the last visit. Distinguish missing history from zero events. On a phone, label independent lane scales and open the full chart from a strip.
 - [ ] Separate requests for an owner decision from warnings and historical answers. Open the existing decision surface and return to the same item. A preview never answers a request.
+  - [x] [Question version, answer receipt and Fleet warning checks](../COMP-ROOM-ACCEPTANCE/verification.md#fleet-warnings-and-owner-questions-on-december-20). Check the remaining execution holds separately.
 - [ ] Follow a queue count or spend estimate to Fleet with its time and project scope. Keep stale, unknown, busy and available readings distinct. Preserve the completed Overview redirects.
 
 ## Product checks illustrated in the study

@@ -161,6 +161,12 @@ Use **Inspect run** on a source, result or comparison in Lesson history to read 
 
 Choose **Load lesson history** in Fleet → Process to inspect local Stratum guidance and filter later results by run and step. Use `compose lesson-history` or MCP `get_lesson_history` for [the same workspace snapshot](docs/features/COMP-ROOM-LEARNING/design.md#workspace-lesson-history). Requires Stratum with `learn evidence` support.
 
+## Fleet warnings and owner questions
+
+Open a disk or context warning to see its Fleet source. Escape returns to the warning. Reading a question leaves it pending. Clearing an informational alert only changes the inbox. Answering a question does not grant a separate build or gate approval.
+
+Send the question’s displayed `version` unchanged to `POST /api/fleet/owner-answer` alongside its ID and answer. After an ID has been reused, a request without a version is refused. The queue writer checks the version under its lock. An accepted reply includes the saved ID, version, answer and closure timestamp. On an unconfirmed response, refresh the queue before retrying. See [verification](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#fleet-warnings-and-owner-questions-on-december-20).
+
 ## Understanding dispatch costs
 
 Choose **Usage → Compose-dispatched**. The breakdown groups costs by ledger day, model, session, seat, build, step and attempt where recorded. Filter by day and model, then use **Compare seat quotas** to compare rolling allowances against the selected dispatch interval. Quota percentages cannot establish cost. A missing ledger means usage is unknown.

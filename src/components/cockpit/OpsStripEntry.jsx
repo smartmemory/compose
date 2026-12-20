@@ -56,6 +56,7 @@ const ANIMATION_STYLES = {
 export default function OpsStripEntry({
   type = 'build',
   label,
+  id,
   retries = 0,
   onClick,
   onApprove,
@@ -70,6 +71,7 @@ export default function OpsStripEntry({
 
   return (
     <div
+      id={id}
       className="ops-strip-entry"
       style={{
         display: 'inline-flex',
@@ -93,7 +95,11 @@ export default function OpsStripEntry({
       onClick={onClick}
       role="button"
       tabIndex={0}
-      onKeyDown={(e) => { if (e.key === 'Enter' && onClick) onClick(); }}
+      onKeyDown={(e) => {
+        if (e.target !== e.currentTarget || !onClick || (e.key !== 'Enter' && e.key !== ' ')) return;
+        e.preventDefault();
+        onClick();
+      }}
     >
       {/* Icon */}
       <span style={{ fontSize: '12px', lineHeight: 1 }}>

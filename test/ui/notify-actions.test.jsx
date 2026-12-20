@@ -91,6 +91,15 @@ const posted = (s, url) => s.posts.filter(([u]) => u === url).map(([, b]) => b);
 const key = (k) => fireEvent.keyDown(document.body, { key: k });
 
 const ROWS = [
+  ['a displayed version travels with the choice and a mismatched receipt never marks it answered', async () => {
+    const s = fakeServer({ queue: [{ ...Q.opt, version: '1790000000.0' }] });
+    await openDrawer();
+    const row = drawerRow('ask-opt');
+    fireEvent.click(within(row).getAllByTestId('notify-option')[1]);
+    await waitFor(() => expect(within(drawerRow('ask-opt')).getByTestId('notify-answer-line').textContent).toContain('receipt'));
+    expect(posted(s, '/api/fleet/owner-answer')).toEqual([{ id: 'ask-opt', version: '1790000000.0', choice: 'b' }]);
+    expect(drawerRow('ask-opt').getAttribute('data-answered')).toBe('false');
+  }],
   ['an ask with options: one button per option; a click sends that choice and shows "answered HH:MM"', async () => {
     const s = fakeServer();
     await openDrawer();

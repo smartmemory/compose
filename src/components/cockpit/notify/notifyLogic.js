@@ -67,7 +67,7 @@ export function ownerAsks(queueRows, state = null, _now = Date.now()) {
     .filter((q) => {
       const g = groupOf(q?.text);
       if (g === 'security') return true;
-      return g === 'asks' && !(state && answeredOf(state, `ask:${q?.id}`, { age: q?.age, now: _now }));
+      return g === 'asks' && !(state && answeredOf(state, `ask:${q?.id}`, { version: q?.version, age: q?.age, now: _now }));
     })
     .sort((a, b) => rank(a) - rank(b) || (Number.isFinite(b?.age) ? b.age : -1) - (Number.isFinite(a?.age) ? a.age : -1));
   return { rows, n: rows.length };
@@ -91,6 +91,7 @@ export function queueAdapter(fleet, state = null, now = Date.now()) {
       sourceLabel: 'owner queue',
       action: 'inbox',
       // NOTIFY-ACTIONS-1: what the inline actions need (the id to answer, the text for the options, the hash for escalation).
+      ...(q.version ? { version: q.version } : {}),
       id: String(q.id ?? ''),
       text: String(q.text ?? ''),
       ...(Array.isArray(q.options) ? { options: q.options } : {}),
@@ -336,7 +337,7 @@ export function defaultsLine(collected) {
  */
 export function bannerText(collected, state = null, now = Date.now()) {
   const sec = collected.rows.filter((r) => r.kind === 'security')
-    .filter((r) => !state || (!securityAck(state, r.key, r) && !answeredOf(state, r.key, { age: r.since, now })));
+    .filter((r) => !state || (!securityAck(state, r.key, r) && !answeredOf(state, r.key, { version: r.version, age: r.since, now })));
   if (!sec.length) return null;
   const top = sec[0];
   const age = top.since == null ? '' : ` (${fmtAge(top.since)})`;

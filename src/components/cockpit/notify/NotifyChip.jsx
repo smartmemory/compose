@@ -148,7 +148,7 @@ export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false,
           {collected.rows.length === 0 && !note && !defaults && <div className="p-1 text-muted-foreground">{cleared.length ? 'Nothing open.' : 'Nothing open. Every source answered.'}</div>}
           {listed.map((r, i) => (
             <div
-              key={r.key}
+              key={JSON.stringify([r.key, r.version])}
               data-testid={r.cleared ? 'notify-row-cleared' : 'notify-row'}
               data-row-index={i}
               data-gate-row={r.kind === 'compose-gate' ? r.gateId : undefined}

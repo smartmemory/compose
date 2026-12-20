@@ -105,8 +105,8 @@ function AskControls({ row, notify, state }) {
   const id = row.id;
   const [text, setText] = React.useState('');
   const a = notify.answers?.get(id);
-  const answered = answeredOf(state, `ask:${id}`, { age: row.since });
-  if ((a?.phase === 'accepted' && answerHolds(a, { age: row.since })) || answered) {
+  const answered = answeredOf(state, `ask:${id}`, { version: row.version, age: row.since });
+  if ((a?.phase === 'accepted' && answerHolds(a, { version: row.version, age: row.since })) || answered) {
     const at = answered?.at ?? a?.at;
     const ans = answered?.answer || a?.answer || '';
     return <div className={note} data-testid="notify-answered">answered {hhmm(at)}: {ans}</div>;
@@ -126,7 +126,7 @@ function AskControls({ row, notify, state }) {
               data-action="option"
               data-testid="notify-option"
               disabled={sending}
-              onClick={() => answerOwner(id, { choice: o.value }, { answerText: `OWNER (via cockpit): ${choiceText(o)}` })}
+              onClick={() => answerOwner(id, { version: row.version, choice: o.value }, { answerText: `OWNER (via cockpit): ${choiceText(o)}` })}
             >
               ({o.value}) {o.label}
             </button>
@@ -151,7 +151,7 @@ function AskControls({ row, notify, state }) {
           className={btn}
           data-testid="notify-send"
           disabled={sending || !text.trim()}
-          onClick={() => answerOwner(id, { text: text.trim() }, { answerText: `OWNER (via cockpit): ${text.trim()}` })}
+          onClick={() => answerOwner(id, { version: row.version, text: text.trim() }, { answerText: `OWNER (via cockpit): ${text.trim()}` })}
         >
           Send
         </button>
@@ -167,10 +167,10 @@ function SecurityControls({ row, notify, state, now, resolveOpen, setResolveOpen
   const key = keyOf(row);
   const [text, setText] = React.useState('');
   const a = notify.answers?.get(id);
-  const resolved = answeredOf(state, key, { age: row.since });
+  const resolved = answeredOf(state, key, { version: row.version, age: row.since });
   const acked = securityAck(state, key, row);
   const err = notify.errors?.get(key);
-  if ((a?.phase === 'accepted' && answerHolds(a, { age: row.since })) || resolved) {
+  if ((a?.phase === 'accepted' && answerHolds(a, { version: row.version, age: row.since })) || resolved) {
     return <div className={note} data-testid="notify-resolved">resolved {hhmm(resolved?.at ?? a?.at)}</div>;
   }
   const sending = a?.phase === 'sending';
@@ -207,7 +207,7 @@ function SecurityControls({ row, notify, state, now, resolveOpen, setResolveOpen
               className={btn}
               data-testid="security-resolve-confirm"
               disabled={sending || !text.trim()}
-              onClick={() => answerOwner(id, { resolve: true, text: text.trim() }, { answerText: `OWNER (via cockpit): resolved: ${text.trim()}` })}
+              onClick={() => answerOwner(id, { version: row.version, resolve: true, text: text.trim() }, { answerText: `OWNER (via cockpit): resolved: ${text.trim()}` })}
             >
               Confirm
             </button>

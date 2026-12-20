@@ -23,24 +23,25 @@ export default function WaitingOnYou({ waiting = [] }) {
   const ctx = useEffortsContext();
   const [phase, setPhase] = useState({});
   const [pending, setPending] = useState({});
-  const ask = (a, o) => setPending((p) => ({ ...p, [a.id]: o }));
-  const cancel = (a) => setPending((p) => { const n = { ...p }; delete n[a.id]; return n; });
+  const revision = a => JSON.stringify([a.id, a.version]);
+  const ask = (a, o) => setPending((p) => ({ ...p, [revision(a)]: o }));
+  const cancel = (a) => setPending((p) => { const n = { ...p }; delete n[revision(a)]; return n; });
   const send = async (a, o) => {
     cancel(a);
-    setPhase((p) => ({ ...p, [a.id]: { phase: 'sending', label: o.label } }));
-    const r = await answerOwner(a.id, { choice: o.value }, { answerText: o.label });
-    setPhase((p) => ({ ...p, [a.id]: { ...(r ?? { phase: 'error', reason: 'no reply' }), label: o.label } }));
+    setPhase((p) => ({ ...p, [revision(a)]: { phase: 'sending', label: o.label } }));
+    const r = await answerOwner(a.id, { version: a.version, choice: o.value }, { answerText: o.label });
+    setPhase((p) => ({ ...p, [revision(a)]: { ...(r ?? { phase: 'error', reason: 'no reply' }), label: o.label } }));
   };
   return (
     <section aria-label="Waiting on you" data-testid="waiting-on-you" className="space-y-1">
       <h3 className="text-[11px] uppercase tracking-wide text-muted-foreground">Waiting on you</h3>
       {waiting.length === 0 && <p className="text-[13px] text-muted-foreground">Nothing waits on you.</p>}
       {waiting.map((a) => {
-        const ph = phase[a.id];
+        const ph = phase[revision(a)];
         const busy = ph?.phase === 'sending' || ph?.phase === 'accepted';
-        const sure = pending[a.id];
+        const sure = pending[revision(a)];
         return (
-          <div key={a.id} data-testid={'ask-' + a.id} className="flex items-start gap-3 rounded border border-amber-500/40 bg-amber-500/5 p-2">
+          <div key={revision(a)} data-testid={'ask-' + a.id} className="flex items-start gap-3 rounded border border-amber-500/40 bg-amber-500/5 p-2">
             <div className="min-w-0 flex-1">
               <div className="text-[13px] font-medium text-foreground">{a.title}</div>
               <Rewrite changeId={changeIdOf(ctx, 'ask:' + a.id)} className="text-[12px] text-muted-foreground"><SourceCite text={a.line?.text ?? ''} cites={a.line?.cites ?? []} /></Rewrite>

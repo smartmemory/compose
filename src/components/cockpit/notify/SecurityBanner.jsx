@@ -65,7 +65,7 @@ export default function SecurityBanner({ onOpenFleet }) {
             data-testid="security-resolve-confirm"
             className={bbtn}
             disabled={sending || !text.trim()}
-            onClick={() => answerOwner(row.id, { resolve: true, text: text.trim() }, { answerText: `OWNER (via cockpit): resolved: ${text.trim()}` })}
+            onClick={() => answerOwner(row.id, { version: row.version, resolve: true, text: text.trim() }, { answerText: `OWNER (via cockpit): resolved: ${text.trim()}` })}
           >
             Confirm
           </button>

@@ -1,5 +1,6 @@
 import ExpandVisual from '../ExpandVisual.jsx';
-import React, { useCallback, useMemo, useState } from 'react';
+import FleetWarning from './FleetWarning.jsx';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   DataClientProvider, NavProvider, SeatStrip, OwnerAsks, SessionsPanel, JobsPanel, GatePanel, ReadyUnits, VitalsPanel, LedgerTail,
 } from '@cadence/ui';
@@ -68,7 +69,7 @@ function LegacyFleet({ fleet }) {
 }
 
 /** The Cadence-fed Fleet. `client` is injectable for tests. */
-export function CadenceFleet({ client }) {
+export function CadenceFleet({ client, focus }) {
   const dataClient = useMemo(() => client ?? createCadenceDataClient(), [client]);
   const navigation = useNavigation();
   const [compare, setCompare] = useState(false);
@@ -86,12 +87,13 @@ export function CadenceFleet({ client }) {
       else if (CADENCE_TARGETS.has(target?.kind)) toCadence(target);
     },
   }), [toCadence]);
-  useRoomFocus('fleet', (focus) => {
+  useEffect(() => {
+    if (!focus || focus.kind === 'warning') return;
     if (focus?.kind === 'return') {
       setCompare(Boolean(focus.compare));
       setSel(focus.sel ?? {});
     } else setSel(fleetSelectionFor(focus) ?? {});
-  });
+  }, [focus]);
   const capacity = Boolean(sel.seat) || compare;
   const scope = sel.session ? `session ${sel.session}` : sel.job ? `job ${sel.job}` : sel.seat ? `seat ${sel.seat}` : sel.ask ? `question ${sel.ask}` : null;
 
@@ -134,6 +136,10 @@ export function CadenceFleet({ client }) {
 export default function FleetView({ fleet, client }) {
   const cadence = useCadenceUiAvailability();
   // Until the availability answer arrives (one cached check per page) the cards from GET /api/fleet show, so the pane is never blank.
-  if (client || cadence === 'yes') return <CadenceFleet client={client} />;
-  return <LegacyFleet fleet={fleet} />;
+  const [focus, setFocus] = useState(null);
+  useRoomFocus('fleet', setFocus);
+  return <>
+    {focus?.kind === 'warning' && <FleetWarning warning={focus} fleet={fleet} close={() => setFocus(null)} />}
+    {client || cadence === 'yes' ? <CadenceFleet client={client} focus={focus} /> : <LegacyFleet fleet={fleet} />}
+  </>;
 }

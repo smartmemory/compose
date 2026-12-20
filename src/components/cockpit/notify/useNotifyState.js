@@ -127,10 +127,14 @@ export async function answerOwner(id, payload, { answerText } = {}) {
     const { res, data } = await post(OWNER_ANSWER_URL, { id, ...payload });
     if (!res.ok || !data?.reply) throw Object.assign(new Error(data?.error || `the answer route failed (HTTP ${res.status})`), { status: res.status });
     if (data.reply === 'accepted') {
+      if (payload.version && (data.version !== payload.version || data.id !== id)) {
+        throw new Error('Answer receipt did not match the displayed question. Refresh before retrying.');
+      }
       const at = new Date().toISOString();
+      const receipt = { at, answer: data.answer ?? answerText ?? '', ...(data.version ? { version: data.version } : {}) };
       const key = `${payload.resolve ? 'security' : 'ask'}:${id}`;
-      overlay.set(key, { action: 'answered', at, answer: answerText ?? '' });
-      answers.set(id, { phase: 'accepted', at, answer: answerText ?? '' });
+      overlay.set(key, { action: 'answered', ...receipt });
+      answers.set(id, { phase: 'accepted', ...receipt });
     } else if (data.reply === 'conflict') {
       answers.set(id, { phase: 'conflict', winning: data.winning_value ?? '', channel: data.channel ?? null });
     } else {

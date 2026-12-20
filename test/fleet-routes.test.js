@@ -223,7 +223,7 @@ describe('POST /api/fleet/owner-answer (golden flow, real owner_queue.py, scratc
       PATH: process.env.PATH, HOME: process.env.HOME, SM_OWNER_QUEUE: queue, SMS_COUNT: count,
       COMPOSE_FLEET_PYTHON: 'python3', COMPOSE_FLEET_SM_STATUS: sm, COMPOSE_FLEET_OWNER_QUEUE: OWNER_QUEUE,
       COMPOSE_FLEET_STRATUM_BIN: join(FIX, 'stratum.mjs'), COMPOSE_FLEET_CADENCE_SHADOW: join(FIX, 'shadow.jsonl'), OPS_COMMIT_ON_WRITE: '0',
-      OWNER_QUEUE_OUTBOX: dir, OWNER_QUEUE_NOTIFIER: '/usr/bin/true',
+      NOTIFY_SPOOL: join(dir, 'spool'), OWNER_QUEUE_OUTBOX: dir, OWNER_QUEUE_NOTIFIER: '/usr/bin/true',
     };
     const prevToken = process.env.COMPOSE_API_TOKEN;
     process.env.COMPOSE_API_TOKEN = TOKEN;
@@ -283,6 +283,24 @@ describe('POST /api/fleet/owner-answer (golden flow, real owner_queue.py, scratc
       // REOPEN-1: the entry names the queue record it answered, so a later re-ask of the id is not hidden by it
       assert.equal(fleet.notify.entries['ask:TEST-ASK'].ts, records(queue).find((r) => r.id === 'TEST-ASK').ts);
       assert.ok(Number.isFinite(fleet.notify.entries['ask:TEST-ASK'].ts));
+      // Re-asking the same ID can keep the same option keys while changing their meaning.
+      const reopen = { ...rec('TEST-ASK', 'QUESTION: TEST which deployment? (a) staging (b) local'), ts: 1790000001 };
+      writeFileSync(queue, JSON.stringify(reopen).replace('1790000001', '1790000001.0') + '\n', { flag: 'a' });
+      const updated = await (await fetch(`${base}/api/fleet`)).json();
+      const question = updated.sources.sm_status.value.queue.value.find(r => r.id === 'TEST-ASK');
+      assert.equal(question.version, '1790000001.0');
+      assert.equal((await post({ id: question.id, choice: 'b' })).body.reply, 'rejected');
+      const stale = await post({ id: question.id, version: '1790000000', choice: 'b' });
+      assert.equal(stale.body.reply, 'rejected');
+      assert.match(stale.body.reason, /changed/);
+      assert.equal(records(queue).at(-1).status, 'open');
+      const fresh = await post({ id: question.id, version: question.version, choice: 'b' });
+      assert.equal(fresh.body.reply, 'accepted');
+      assert.equal(fresh.body.version, question.version);
+      assert.equal(fresh.body.answer, records(queue).at(-1).answer);
+      assert.equal(fresh.body.closed_ts, records(queue).at(-1).closed_ts);
+      assert.equal(closedFor(queue, question.id).length, 2);
+
     } finally {
       await new Promise((r) => server.close(r));
       if (prevToken === undefined) delete process.env.COMPOSE_API_TOKEN; else process.env.COMPOSE_API_TOKEN = prevToken;

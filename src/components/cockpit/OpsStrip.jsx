@@ -215,9 +215,10 @@ export default function OpsStrip({ onSelectFeature, onOpenFleet, onOpenHome }) {
       {fleetEntries.map(pill => (
         <OpsStripEntry
           key={pill.key}
+          id={pill.key}
           type={pill.tone === 'red' ? 'fleet-red' : 'fleet-amber'}
           label={pill.label}
-          onClick={onOpenFleet}
+          onClick={onOpenFleet && (() => onOpenFleet({ kind: 'warning', source: pill.key, label: pill.label }))}
         />
       ))}
       {visibleEntries.map(entry => (
