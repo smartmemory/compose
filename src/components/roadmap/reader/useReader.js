@@ -5,6 +5,7 @@ import { wsFetch } from '../../../lib/wsFetch.js';
 const keys = [
   'tab',
   'branch',
+  'topology',
   'peers',
   'fromInitiative',
   'batch',
@@ -117,6 +118,9 @@ export function useRoute(workspace, root, entry) {
     const url = new URL(location.href);
     url.searchParams.set('rm', workspace);
     const updated = { ...route, ...changes };
+    // Closing the record or changing comparison sources ends a record-specific map.
+    if (changes.record === '' && ['direct', 'needs', 'impact'].includes(updated.topology))
+      updated.topology = 'all';
     for (const key of keys) {
       if (updated[key]) url.searchParams.set('rm_' + key, updated[key]);
       else url.searchParams.delete('rm_' + key);

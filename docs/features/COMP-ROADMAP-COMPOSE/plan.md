@@ -41,6 +41,8 @@ On December 20, the branch based on `65c7c564` reproduced the independent review
 
 ## Direct dependents
 
+- [x] Inspect [portfolio diagrams and rows](../COMP-ROOM-ACCEPTANCE/dependency-graph.md#across-roadmaps) at desktop and phone sizes. Distinguish missing evidence, child membership and explicit dependencies in both comparison and composition.
+
 - [x] Open a child prerequisite, return to each parent or local record that directly depends on it and exclude unrelated or transitive work. Check duplicates, archived references, separate owners and unresolved assignments in the [combined view tests](../../../test/ui/roadmap-composition.test.jsx) (existing).
 - [x] Verify keyboard drill-down, Back, focus, scroll position and narrow layouts against two real independent roadmap readings.
 

@@ -492,6 +492,9 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 ## Combined roadmap check · December 20
 
+- [x] Match [portfolio dependency maps](dependency-graph.md#across-roadmaps) with recorded links, open a prerequisite in another workspace and restore the owner on Back.
+- [ ] Reconcile [three Compose references](dependency-graph.md#three-unresolved-references) with the intended section scope and historical evidence.
+
 - [x] Reject a [same-ID substitute after startup failure](../COMP-ROADMAP-COMPOSE/plan.md#source-identity-on-restart) in both Portfolio views. Keep the local reader available.
 
 - [x] Verify [direct dependents](../COMP-ROADMAP-COMPOSE/plan.md#direct-dependents) on real SmartMemory and Compose comparisons. Exercise cross-owner navigation with a test parent. Actual membership and owner-side execution remain open.

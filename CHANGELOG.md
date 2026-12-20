@@ -186,6 +186,8 @@
 
 ### COMP-ROADMAP-COMPOSE · Plan across roadmaps
 
+- Trace dependencies across roadmaps in [Portfolio](docs/features/COMP-ROADMAP-COMPOSE/design.md#reading-and-reviewing-the-map). Follow prerequisites or downstream work, open the owning record and use Back to return. Shared membership alone adds no arrows.
+
 - Include local roadmaps for planning without opening their editors or initializing their boards. A planning-only source stays out of owner readiness.
 
 - Review a held Dependencies reading in Portfolio. Check which steps match the owning roadmaps, why others are held and which can enter a private planning shortlist.

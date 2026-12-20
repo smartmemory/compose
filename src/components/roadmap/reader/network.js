@@ -2,20 +2,20 @@
 import { compactNetwork } from './compactNetwork.js';
 import dagre from '@dagrejs/dagre';
 
-export function network(blocks, index) {
+export function network(blocks, index, groupOf = (row) => row.parent) {
   const groups = new Map(blocks.map((b) => [b.id, { ...b, members: [], internal: 0, external: 0 }]));
   const links = [],
     linked = new Set(),
     totals = new Map();
   for (const row of index.byId.values()) {
-    groups.get(row.parent).members.push(row);
+    groups.get(groupOf(row)).members.push(row);
     for (const id of row.depends_on) {
       const source = index.byId.get(id);
       if (!source) continue;
       links.push({ from: id, to: row.id, count: 1 });
       linked.add(id).add(row.id);
-      const from = source.parent,
-        to = row.parent;
+      const from = groupOf(source),
+        to = groupOf(row);
       if (from === to) {
         groups.get(to).internal++;
         continue;
@@ -27,7 +27,7 @@ export function network(blocks, index) {
       totals.get(key).count++;
     }
   }
-  return { groups, index, links, linked, bundles: [...totals.values()], missing: index.unresolved };
+  return { groups, groupOf, index, links, linked, bundles: [...totals.values()], missing: index.unresolved };
 }
 
 // A group's boundary includes adjacent features from other groups, never their unrelated branches.
@@ -35,7 +35,7 @@ export function subgraph(map, group, status = '') {
   const { index } = map;
   const inside = (id) => {
     const row = index.byId.get(id);
-    return (!group || row.parent === group) && (!status || row.status === status);
+    return (!group || map.groupOf(row) === group) && (!status || row.status === status);
   };
   const links = map.links.filter((e) => inside(e.from) || inside(e.to));
   const linked = new Set(links.flatMap((e) => [e.from, e.to]));

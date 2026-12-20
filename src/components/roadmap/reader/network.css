@@ -86,7 +86,7 @@
 .rr .net-focus button[aria-pressed=true] { border-color:var(--accent); color:var(--link); background:var(--focus); }
 .net-children { max-height:10rem; overflow:auto; }
 .rr .net-node:not(.net-group) { overflow:hidden; padding:5px 8px; gap:2px; }
-.rr .net-node:not(.net-group) strong { font-size:13px; line-height:1.15; }
+.rr .net-node:not(.net-group) strong { font-size:13px; line-height:1.15; max-height:2.3em; }
 .rr .net-node .net-code { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
 .rr .net-node.net-tiny { border-radius:40px; padding:0; }
 .rr .net-node.net-tiny.net-outside { border-width:7px; }

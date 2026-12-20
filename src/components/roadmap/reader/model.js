@@ -7,6 +7,13 @@ export const label = (token) =>
     .replaceAll('_', ' ')
     .replace(/^./, (c) => c.toUpperCase());
 
+export function graphStatus(row) {
+  if (row.uncertain) return 'Check source';
+  if (row.release === true) return 'Release hold';
+  if (row.archived) return 'Archived · ' + label(row.status);
+  return row.status === 'PLANNED' ? 'Not started' : label(row.status);
+}
+
 export function catalog(features) {
   const byId = new Map(features.map((row) => [row.id, row]));
   const next = new Map(features.map((row) => [row.id, []]));

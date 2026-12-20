@@ -10,6 +10,7 @@ import { combinedIndex, summaryTitle, workKey } from './shortlist.js';
 import { RoadmapComparison } from './RoadmapComparison.jsx';
 import { initiativeFromSearch, searchWithInitiative } from '../../../../lib/view-keys.js';
 import { InitiativeReview } from './InitiativeReview.jsx';
+import { PortfolioNetwork } from './PortfolioNetwork.jsx';
 import './combined.css';
 
 export function CombinedRoadmap(ctx) {
@@ -57,7 +58,15 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
   const combinedSearch = !!(query && (family.comparison || current?.children.length));
   const page = Math.max(0, Math.min(Number.parseInt(route.part, 10) || 0, Math.ceil(rows.length / 8) - 1));
   const record = visible.find((r) => r.id === route.record);
-  const needsIndex = !!record || (selection.shown && selection.draft.picks.length > 0);
+  const mapPanel = React.useRef(null);
+  function showMap(topology) {
+    go({ topology });
+    if (topology) requestAnimationFrame(() => {
+      mapPanel.current?.focus({ preventScroll: true });
+      mapPanel.current?.scrollIntoView({ block: 'start' });
+    });
+  }
+  const needsIndex = !!route.topology || !!record || (selection.shown && selection.draft.picks.length > 0);
   const graph = React.useMemo(() => needsIndex ? combinedIndex(family) : null, [needsIndex, family]);
   const body = (
     <>
@@ -85,6 +94,17 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
       {family.initiative && <InitiativeReview {...{family, selection, go, open}} />}
       {family.revision && <Shortlist {...{ go, refresh, onRoadmapSwitch, graph }} selection={selection} family={family} open={open}
         selected={record && workKey(current.id, record.id)} />}
+      <div className="rr-line">
+        <button aria-expanded={!!route.topology} data-rm="portfolio-map"
+          onClick={() => showMap(route.topology ? '' : 'all')}>
+          {route.topology ? 'Hide dependency map' : 'Show dependency map'}
+        </button>
+      </div>
+      {route.topology && (
+        <section className="net rc-network" aria-label="Portfolio dependencies" tabIndex={-1} ref={mapPanel}>
+          <PortfolioNetwork {...{ family, graph, open, route, go, current, record }} />
+        </section>
+      )}
       <div className="rc-layout">
         <WorkspaceTree independent={family.comparison} root={root} current={current} index={index} open={open} />
         <div className="rc-detail" ref={detail} tabIndex={-1} aria-label={current?.id}>
@@ -172,6 +192,9 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
                               <Requirement key={id} id={id} current={current} visible={visible} open={open} />
                             ))}
                           </div>
+                        )}
+                        {graph.byId.has(workKey(current.id, record.id)) && (
+                          <button data-rm="portfolio-neighbors" onClick={() => showMap('direct')}>Map this record</button>
                         )}
                         <Dependents graph={graph} id={workKey(current.id, record.id)} open={open} />
                       </section>

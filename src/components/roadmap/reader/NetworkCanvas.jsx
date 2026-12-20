@@ -3,7 +3,7 @@ import React, { useLayoutEffect, useState, useRef } from 'react';
 import { Minus, Plus, Maximize } from 'lucide-react';
 import { GroupPreview, clippedTitle } from './GroupPreview.jsx';
 import { moveFocus } from './networkKeys.js';
-import { done, label } from './model.js';
+import { done, graphStatus } from './model.js';
 
 function useZoom(plot, groups, selected) {
   const box = useRef(null);
@@ -73,15 +73,15 @@ function useZoom(plot, groups, selected) {
   return { box, scale, resize, fit };
 }
 
-export function NetworkCanvas({ plot, groups, selected, matches, choose, openPair, heading, toggleLayout, layered }) {
-  const { box, scale, resize, fit } = useZoom(plot, groups, selected);
+export function NetworkCanvas({ plot, groups, selected, matches, choose, openPair, heading, toggleLayout, layered, zoomToSelection = true }) {
+  const { box, scale, resize, fit } = useZoom(plot, groups, zoomToSelection ? selected : null);
   const [hover, setHover] = useState('');
   const [cursor, setCursor] = useState('');
   const entry = [cursor, selected].find((id) => id && plot.nodes.some((n) => n.id === id)) || plot.nodes[0]?.id;
   const [preview, setPreview] = useState(null);
   const drag = useRef(null);
   const singleProject = React.useMemo(
-    () => new Set(plot.nodes.map((node) => node.project)).size === 1,
+    () => !plot.nodes.some((node) => node.workspace) && new Set(plot.nodes.map((node) => node.project)).size === 1,
     [plot],
   );
   const hovered = plot.nodes.find((n) => n.id === hover);
@@ -253,13 +253,16 @@ function MapNode({ row, tabIndex, setCursor, singleProject, scale, small, groups
   const { id, title, x, y, width, height, cycle, outside } = row;
   const color = groups
     ? 'var(--accent)'
-    : row.status === 'BLOCKED'
+    : row.uncertain || row.status === 'BLOCKED'
       ? 'var(--warn)'
       : done(row)
         ? 'var(--good)'
         : ['IN_PROGRESS', 'PARTIAL'].includes(row.status)
           ? 'var(--accent)'
           : 'var(--fill)';
+  const code = row.workspace && row.localId?.startsWith(row.workspace + ':')
+    ? row.localId
+    : singleProject ? row.code ?? id : id;
   const name = groups
     ? title +
       ' · ' +
@@ -267,7 +270,7 @@ function MapNode({ row, tabIndex, setCursor, singleProject, scale, small, groups
       (row.members.length === 1 ? ' item · ' : ' items · ') +
       row.internal +
       ' internal links'
-    : id + ' · ' + title + ' · ' + (row.status === 'PLANNED' ? 'Not started' : label(row.status));
+    : id + ' · ' + title + ' · ' + graphStatus(row);
   const compact = groups && scale < 0.85;
   const style = {
     left: (x - width / 2) * scale,
@@ -327,10 +330,10 @@ function MapNode({ row, tabIndex, setCursor, singleProject, scale, small, groups
         !small && (
           <>
             <strong>{title || id}</strong>
-            <small className="net-code">{singleProject ? row.code ?? id : id}</small>
+            <small className="net-code">{code}</small>
             <small>
               {cycle ? 'Cycle · ' : outside ? 'Neighbor · ' : ''}
-              {row.status === 'PLANNED' ? 'Not started' : label(row.status)}
+              {graphStatus(row)}
             </small>
           </>
         )

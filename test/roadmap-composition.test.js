@@ -568,3 +568,27 @@ test('incoming links find archived child evidence even without an active child c
   assert.match(archived.statusNote, /COMPLETE.*PLANNED/);
   assert.ok(plan(read()).holds.has(key));
 });
+
+test('the portfolio graph follows an explicit prerequisite to its owner once, even through a shared child', async t => {
+  const { read, suite, put } = fixture(t);
+  const { combinedIndex } = await import('../src/components/roadmap/reader/shortlist.js');
+  const { network, subgraph, focusGraph } = await import('../src/components/roadmap/reader/network.js');
+  const graph = () => {
+    const family = read();
+    return network(family.workspaces, combinedIndex(family), row => row.workspace);
+  };
+  const before = graph();
+  assert.equal(before.links.length, 0);
+  assert.ok(before.index.byId.has('right / SHARED-1'));
+  assert.ok(before.index.byId.has('common / SHARED-1'));
+  assert.ok(!before.index.byId.has('suite / UNKNOWN-2'));
+  put(join(suite, 'docs/features/PARENT-1/feature.json'), {
+    code: 'PARENT-1', status: 'PLANNED', description: 'Integration', depends_on: ['SHARED-1'],
+  });
+  const after = graph();
+  assert.deepEqual(after.links, [{ from: 'common / SHARED-1', to: 'suite / PARENT-1', count: 1 }]);
+  assert.deepEqual([...focusGraph(after, 'common / SHARED-1', 'impact').ids],
+    ['common / SHARED-1', 'suite / PARENT-1']);
+  assert.equal(subgraph(after, 'suite').external, 1);
+  assert.equal(subgraph(after, 'right').links.length, 0);
+});

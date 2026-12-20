@@ -45,3 +45,9 @@
 .rr .rc-impact-list button { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:3px 10px; background:var(--panel); white-space:normal; overflow-wrap:anywhere; }
 .rc-impact-list button span:first-child { font-size:13px; }
 .rc-impact-list button span:last-child { grid-column:1/-1; font-weight:500; color:var(--ink); }
+
+.rc-network { margin-block:12px; min-width:0; }
+.rc-network .net-heading h2 { overflow-wrap:anywhere; }
+.rr .rc-network [aria-label="Map scope"] button[aria-pressed=true] {
+  border-color:var(--accent); color:var(--link); background:var(--focus);
+}

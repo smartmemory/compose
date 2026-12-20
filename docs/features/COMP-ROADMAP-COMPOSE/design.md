@@ -6,6 +6,10 @@ A workspace owns a roadmap independent of its place in a hierarchy. A parent con
 
 ## Reading and reviewing the map
 
+Select **Show dependency map** for all available roadmaps or just the selected workspace and its direct neighbors. Open **Links across workspaces** for the recorded pairs between owners. Select a record and choose **Map this record** to inspect its immediate neighbors, prerequisites or downstream work. Neighbor views also include links between the neighbors. Each arrow points at the prerequisite. Historical completions can appear in the map without increasing the active workload.
+
+The [map](../../../src/components/roadmap/reader/PortfolioNetwork.jsx) qualifies endpoints with the same workspace IDs the shortlist uses. Unavailable sources and records awaiting classification stay outside the map. Unresolved prerequisites remain visible in rows. These are structural views. They do not grant approval or change the active workspace.
+
 Open the children on the same local server to bind their IDs. In the parent, choose Roadmap → Portfolio. The combined view shows each workspace's inclusive totals. Select a workspace to inspect its own records. Follow a child link, search a code or title, inspect prerequisites and use Back to return. Refresh to take new readings. Counts are taken from independent snapshots and can differ in time.
 
 The server checks the parent's snapshot and workspace header on `GET /api/roadmap/reader/composition?cut=…`. The [reader](../../../lib/roadmap-reader/composition.js) resolves only registered workspaces. It reads the existing records without recovering pending writes. The [view](../../../src/components/roadmap/reader/CombinedRoadmap.jsx) never submits a change. A missing or ambiguous registration, malformed child declaration or unavailable source remains visible. A child status wins over a parent reference. Drift and unclassified parent rows require review. No source file is synchronized.

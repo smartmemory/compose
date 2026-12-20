@@ -13,3 +13,15 @@ December 20, 2026. Flow 042, branch `codex/graph-scope` based on `e83a9919`. Chr
 - Open Graph tools on desktop. The workspace tracker showed 38 items and 7 edges for Blocked, 1,923 and 894 for Active, 2,362 and 1,728 for All. Toggle Group, Agents, Ideas and Legend, zoom, fit, enter full screen and return to the 409 connected roadmap items. Tracker totals use their own item and edge types.
 
 This checks reading and navigation. Saving positions and export belong to 043. It does not verify the contents of every overlay, physical touch devices, multi-workspace scheduling or a remote deployment.
+
+## Across roadmaps
+
+December 20, 2026. The `codex/portfolio-network` branch based on `9637651b` used the [composition reader](../../../lib/roadmap-reader/composition.js) and the same [qualified record index](../../../src/components/roadmap/reader/shortlist.js) as the shortlist.
+
+- Chrome compared SmartMemory and the planning-only Compose source through the local API at 1,360, 320 and 390 px. All 476 distinct resolved pairs in the response matched the arrows, row labels and 457 connected record IDs. SmartMemory supplied 421 links and Compose 55. There were zero resolved links across the two workspaces. Comparing them created none.
+- Select a record with the keyboard, map its neighbors and switch to downstream work. The first sample had ten incident links and one additional link between neighbors. The second had seventeen incident links. Their downstream views had 17 and 32 links respectively. Inspect a node in the expanded map and use Back to restore focus. Check prerequisite scope across reload and close the record to restore all roadmaps. No browser writes, page errors or journal changes.
+- In a disposable parent with real child checkouts, a test integration item shared its short code with an independent Compose item. Only the declared prerequisite pointed to Cadence. The graph at desktop width and a row at 320 px both opened Cadence. Back restored the correct owner. The unavailable Wiki source and ten unclassified parent records were explicitly excluded. The [composition tests](../../../test/roadmap-composition.test.js) check shared children and same-code siblings. The [render checks](../../../test/ui/portfolio-network.test.jsx) verify absent sources, archival labels and scoped arrows.
+
+### Three unresolved references
+
+All three are in Compose. The [BMAD record](../COMP-BMAD/feature.json) names the [design conversation section](../../../ROADMAP.md#comp-design-interactive-design-conversation--partial-1a1d-complete-2-planned). Its children have independent statuses. The portfolio cannot substitute a child for the whole section. The superseded [debug record](../COMP-DEBUG-1/feature.json) names two harness prerequisites that its [design](../COMP-DEBUG-1/design.md) calls optional. Keep those discrepancies visible until the owning records are reconciled. This check made no changes to membership, work status or dependencies.

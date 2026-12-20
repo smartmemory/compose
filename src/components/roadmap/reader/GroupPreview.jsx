@@ -1,4 +1,4 @@
-import { label } from './model.js';
+import { graphStatus } from './model.js';
 import React, { useLayoutEffect, useRef } from 'react';
 
 export function clippedTitle(node) {
@@ -52,7 +52,7 @@ export function GroupPreview({ preview, setPreview, choose }) {
   return (
     <div className="net-preview" ref={ref} popover="manual" role={touch ? 'group' : 'tooltip'}>
       <strong>{row.title}</strong>
-      {feature && <small>{row.id} · {row.status === 'PLANNED' ? 'Not started' : label(row.status)}</small>}
+      {feature && <small>{row.id} · {graphStatus(row)}</small>}
       {touch && (
         <button
           onClick={() => {
