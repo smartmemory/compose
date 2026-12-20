@@ -89,7 +89,7 @@ import { openRoadmapMatch } from './lib/roadmapFind.js';
 import ItemFormDialog from './components/vision/shared/ItemFormDialog.jsx';
 import { computeBuildStateMap, computeAgentOverlay } from './components/vision/graphOpsOverlays.js';
 import { withComposeToken } from './lib/compose-api.js';
-import { wsFetch, getAuthMode } from './lib/wsFetch.js';
+import { wsFetch, getAuthMode, getWorkspaceId } from './lib/wsFetch.js';
 import { openLocalFile } from './lib/openLocalFile.js';
 import { isSafeLocalPath } from './lib/entityParts.js';
 import { buildSubappHost, attentionSink, opsLaneOf } from './components/cockpit/subappHost.js';
@@ -1100,23 +1100,29 @@ function AppInner() {
   const handleAddLoop = useCallback(async (featureCode, fields) => {
     const item = findItemByFeature(featureCode);
     if (!item) throw new Error(`No item found for feature ${featureCode}`);
-    const r = await wsFetch(`/api/vision/items/${item.id}/loops`, {
+    const workspace = composeWorkspace?.id;
+    if (!workspace || workspace !== getWorkspaceId() || workspace !== useVisionStore.getState().snapshotWorkspace)
+      throw new Error('Check the active project and try again.');
+    const r = await wsFetch(`/api/vision/items/${encodeURIComponent(item.id)}/loops`, {
       method: 'POST',
       headers: withComposeToken({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(fields),
     });
     if (!r.ok) throw new Error(`Add loop failed: ${r.status}`);
-  }, [findItemByFeature]);
+  }, [findItemByFeature, composeWorkspace?.id]);
   const handleResolveLoop = useCallback(async (featureCode, loopId, { note }) => {
     const item = findItemByFeature(featureCode);
     if (!item) throw new Error(`No item found for feature ${featureCode}`);
-    const r = await wsFetch(`/api/vision/items/${item.id}/loops/${loopId}/resolve`, {
+    const workspace = composeWorkspace?.id;
+    if (!workspace || workspace !== getWorkspaceId() || workspace !== useVisionStore.getState().snapshotWorkspace)
+      throw new Error('Check the active project and try again.');
+    const r = await wsFetch(`/api/vision/items/${encodeURIComponent(item.id)}/loops/${encodeURIComponent(loopId)}/resolve`, {
       method: 'POST',
       headers: withComposeToken({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ note }),
     });
     if (!r.ok) throw new Error(`Resolve loop failed: ${r.status}`);
-  }, [findItemByFeature]);
+  }, [findItemByFeature, composeWorkspace?.id]);
 
   // ── Snapshot provider ───────────────────────────────────────────────────
   useEffect(() => {

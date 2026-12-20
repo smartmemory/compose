@@ -127,6 +127,7 @@ export default function JournalView() {
             <button
               key={s}
               type="button"
+              aria-pressed={source === s}
               onClick={() => setSource(s)}
               className={cn(
                 'text-xs px-2 py-0.5 h-6 capitalize cursor-pointer',
@@ -157,7 +158,7 @@ export default function JournalView() {
           <RefreshCw className="h-3 w-3" />
         </button>
 
-        <span className="text-[10px] text-muted-foreground">{entries.length} entries</span>
+        <span className="text-[10px] text-muted-foreground">{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</span>
 
         {/* New entry — journal only: changelog writes stay agent/pipeline-owned
             (design §COCKPIT-9), and a write here would refresh the changelog
@@ -177,6 +178,12 @@ export default function JournalView() {
         </button>
         )}
       </div>
+
+      <p className="shrink-0 px-3 py-2 text-xs text-muted-foreground">
+        {source === 'journal'
+          ? 'Journal entries record notes. Saving a note leaves releases, feature status and approvals unchanged.'
+          : 'The changelog lists recorded changes. Switch to the journal to add a note.'}
+      </p>
 
       {/* Inline write form (journal source only) */}
       {showForm && source === 'journal' && (

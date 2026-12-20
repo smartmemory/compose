@@ -227,3 +227,19 @@ describe('<OpenLoopsPanel> — parent feature entity link (COMP-COCKPIT-8)', () 
     expect(screen.queryByRole('button', { name: 'FC-PARENT' })).toBeNull();
   });
 });
+
+it('keeps the recorded resolution with the original feature and out of the open list', () => {
+  const items = [makeItem('FC-TEST', [makeLoop({
+    summary: 'What did the check show?',
+    resolution: { resolved_at: '2026-12-20T01:00:00Z', resolved_by: 'reviewer', note: 'Verified on the second run' },
+  })]), makeItem('FC-OTHER')];
+  const { rerender } = render(<OpenLoopsPanel featureCode="FC-TEST" items={items} />);
+  expect(screen.queryByText('Verified on the second run')).toBeNull();
+  fireEvent.click(screen.getByRole('button', { name: 'Resolved loops (1)' }));
+  expect(screen.getByText('Verified on the second run')).toBeTruthy();
+  expect(screen.getByText('What did the check show?')).toBeTruthy();
+  expect(screen.getByText('2026-12-20T01:00:00Z').tagName).toBe('TIME');
+  expect(screen.queryByRole('button', { name: 'Resolve' })).toBeNull();
+  rerender(<OpenLoopsPanel featureCode="FC-OTHER" items={items} />);
+  expect(screen.queryByText('Verified on the second run')).toBeNull();
+});

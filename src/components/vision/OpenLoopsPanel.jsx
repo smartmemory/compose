@@ -175,6 +175,7 @@ function LoopRow({ loop, onResolve, nowMs }) {
 export default function OpenLoopsPanel({ featureCode, items = [], onAddLoop, onResolveLoop }) {
   const prompt = usePrompt(); // COMP-COCKPIT-1
   const [collapsed, setCollapsed] = useState(() => loadCollapsed(featureCode));
+  const [historyFor, setHistoryFor] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -187,6 +188,8 @@ export default function OpenLoopsPanel({ featureCode, items = [], onAddLoop, onR
   // Restore collapse state when featureCode changes
   useEffect(() => {
     setCollapsed(loadCollapsed(featureCode));
+    setHistoryFor(null);
+    setShowAddModal(false);
   }, [featureCode]);
 
   const toggleCollapse = useCallback(() => {
@@ -206,6 +209,9 @@ export default function OpenLoopsPanel({ featureCode, items = [], onAddLoop, onR
   const allLoops = activeItem?.lifecycle?.lifecycle_ext?.open_loops ?? [];
   const openLoops = useMemo(() => sortByAge(allLoops.filter(l => l.resolution == null)), [allLoops]);
 
+  const history = useMemo(() => allLoops.filter(loop => loop.resolution)
+    .sort((a, b) => String(b.resolution.resolved_at).localeCompare(String(a.resolution.resolved_at))), [allLoops]);
+
   const handleAdd = useCallback(async (fields) => {
     setShowAddModal(false);
     if (onAddLoop) {
@@ -219,7 +225,13 @@ export default function OpenLoopsPanel({ featureCode, items = [], onAddLoop, onR
 
   const handleResolve = useCallback(async (loopId) => {
     if (onResolveLoop) {
-      const note = await prompt({ title: 'Resolve note', label: '(optional)' });
+      const loop = openLoops.find(row => row.id === loopId);
+      if (!loop) return;
+      const note = await prompt({
+        title: 'Resolve open loop',
+        body: `${loop.summary} · This records the resolution for ${featureCode}. Gate approvals stay separate.`,
+        label: 'Reason or evidence (optional)',
+      });
       if (note === null) return; // cancelled
       try { await onResolveLoop(featureCode, loopId, { note }); }
       catch (err) {
@@ -227,7 +239,7 @@ export default function OpenLoopsPanel({ featureCode, items = [], onAddLoop, onR
         notify(`Could not resolve loop: ${err.message}`, 'error');
       }
     }
-  }, [featureCode, onResolveLoop, prompt]);
+  }, [featureCode, onResolveLoop, openLoops, prompt]);
 
   if (!featureCode) return null;
 
@@ -306,6 +318,25 @@ export default function OpenLoopsPanel({ featureCode, items = [], onAddLoop, onR
                 nowMs={nowMs}
               />
             ))
+          )}
+          {history.length > 0 && (
+            <section className="p-3 border-t border-slate-700 text-xs text-slate-200">
+              <button type="button" className="underline underline-offset-2"
+                aria-expanded={historyFor === featureCode}
+                onClick={() => setHistoryFor(historyFor === featureCode ? null : featureCode)}>
+                Resolved loops ({history.length})
+              </button>
+              {historyFor === featureCode && history.map(({ id, summary, resolution }) => (
+                <article key={id} className="mt-3 space-y-1 break-words">
+                  <strong>{summary}</strong>
+                  <p className="whitespace-pre-wrap">{resolution.note?.trim() || 'No reason recorded'}</p>
+                  <p className="text-slate-400">
+                    {resolution.resolved_at && <time dateTime={resolution.resolved_at}>{resolution.resolved_at}</time>}
+                    {resolution.resolved_by && ` · ${resolution.resolved_by}`}
+                  </p>
+                </article>
+              ))}
+            </section>
           )}
         </div>
       </div>

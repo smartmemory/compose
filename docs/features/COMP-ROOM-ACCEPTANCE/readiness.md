@@ -8,22 +8,24 @@ The release test is an actual project moving from idea to delivered work with a 
 
 **Priority for every unchecked flow, backend contract and phase is noncritical for sequencing.** An unchecked entry still needs evidence before release. Keep the work order below. On a failed check, save the smallest reproduction, the missing evidence and the next action. Move on to the next independent journey. Revisit deferred checks together on pass two. Reopen one early if its prerequisite lands or if continuing would put data, authorization or a running job at risk.
 
-The rows below partition 56 open journeys after the [execution checks](verification.md#template-review-and-execution-controls). The checkboxes below remain authoritative as work closes. The [verification log](verification.md#breadth-check-on-december-20) separates room access from end-to-end results.
+The rows below partition 53 open journeys after the [delivery checks](verification.md#delivery-evidence-and-learning). The checkboxes below remain authoritative as work closes. The [verification log](verification.md#breadth-check-on-december-20) separates room access from end-to-end results.
 
 | Pass | Area | Open flow IDs | Check or condition for resuming |
 | --- | --- | --- | --- |
-| First | Delivery and learning | 060, 061, 062, 063, 064, 090, 100, 101, 102 | Trace failure and test coverage into a decision, a recorded change and the next measurement. |
 | First | Independent apps | 068, 070 | Compare the same Stratum step standalone and embedded. |
 | First | Preferences, mobile and windows | 105, 106, 110, 114, 115, 116, 117 | Check policy and continuity. Pair only a disposable client and verify revocation. |
 | Second | Agent activity | 103 | Identify the exact work attempt on both the relay and its error before showing them together. |
 | Second | Project home | 029 | Compare a real recent build and review revision with project home after its sources settle. |
 | Second | Gate review | 030, 093 | Exercise a changed artifact and changed authority between viewing and deciding. Verify evidence, the exact revision and the decision receipt together. |
 | Second | Step and workflow | 056, 057 | Check a running step against its own attempt, inputs, report and checks. Compare edited graph, step list, YAML and effective runner. |
-| Second | Filed work | 098 | Check the selected file version and step against the accepted launch request and resulting receipt once the launcher contract is available. |
+| Second | Filed work | 098 | Check the selected file version and step against the accepted launch request and resulting receipt using the [ops brief digest](verification.md#launcher-dependency). |
+| Second | Delivery details | 060, 100, 101 | Follow one recorded retry through checks and usage. Switch items and verify each tab’s source state and actual base and head files. |
+| Second | Validation and history | 061, 063 | Validate was still loading. Confirm required checks against the reviewed revision. Reopen a filtered decision at its source and superseding entry. |
+| Second | Learning | 064 | Process showed five trends and Flow of work. Link a change in a measure to the relevant trial and compare outcomes. |
 | Second | Room access | 053, 054, 072 | Cadence and Design exceeded the capture window. Check API responsiveness once, then retry these two rooms with one client. |
 | Second | Shared monitoring evidence | 001, 002, 022 | Recheck with a common observation, a recorded attempt and a timestamped lane wait with an allowance window. |
 | Second | Decision impact | 007 | The queue receipt is verified. Recheck which holds still apply to the linked work before and after an answer. |
-| Second | Launch and recovery | 059, 097, 099 | Compare Claude’s landed launcher contract with the accepted scope and retry identity. Verify response loss and partial batch behavior in isolation. |
+| Second | Launch and recovery | 059, 097, 099 | The ops digest is available. Request identity and duplicate lookup are still pending. Verify response loss and partial batch behavior in isolation. |
 | Frozen | Roadmap | 040, 043, 044, 046, 047, 048, 049, 051, 111, 118 | Resume only when roadmap work reopens. Existing tools and links remain available. |
 | Deferred | Wiki activation | 052, 082, 083, 084, 085, 086, 087, 088, 089 | Keep activation off. Verify document paths and the cross-app handoff when that phase resumes. |
 | Later | Conversation | 058, 104 | Keep pipeline chat and colleague interaction in the separate conversation phase. |
@@ -223,7 +225,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 ### Projects · Review
 
 - [ ] flow 061 Check correctness
-- [ ] flow 062 Determine what needs testing
+- [x] flow 062 Determine what needs testing · [evidence](verification.md#delivery-evidence-and-learning)
 - [ ] flow 063 Trace a past decision
 
 ### Fleet · Process
@@ -269,7 +271,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 ### Library · Journal
 
-- [ ] flow 090 Find a change or add a note
+- [x] flow 090 Find a change or add a note · [evidence](verification.md#delivery-evidence-and-learning)
 
 ### Shell · Navigation and actions
 
@@ -284,7 +286,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] flow 099 Prepare a batch (connected check)
 - [ ] flow 100 Investigate a selected item
 - [ ] flow 101 Compare revisions and evidence
-- [ ] flow 102 Track unfinished questions
+- [x] flow 102 Track unfinished questions · [evidence](verification.md#delivery-evidence-and-learning)
 - [ ] flow 103 Inspect active agents
 - [ ] flow 104 Open the colleague panel (connected check)
 - [ ] flow 105 Set display or connect a phone
@@ -470,7 +472,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] contract WD2 POST wiki/query/doc_by_path
 - [ ] contract WX Wiki index identity and visibility record
 - [x] contract FI GET files and file · [evidence](feature-documents.md#file-service)
-- [ ] contract JR GET journal and changelog
+- [x] contract JR GET journal and changelog · [evidence](verification.md#delivery-evidence-and-learning)
 - [ ] contract JW POST journal
 - [ ] contract MY1 GET maya/status
 - [ ] contract MY2 POST maya/message

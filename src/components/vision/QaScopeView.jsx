@@ -86,6 +86,7 @@ export default function QaScopeView({ featureCode }) {
       const r = await wsFetch(`/api/qa-scope?featureCode=${encodeURIComponent(scopeFeatureCode)}`);
       const json = await r.json();
       if (myId !== reqIdRef.current) return;
+      if (r.ok === false) throw new Error(json.error || `QA scope request failed (${r.status})`);
       setData(json);
       setError(null);
     } catch (e) {
@@ -155,6 +156,10 @@ export default function QaScopeView({ featureCode }) {
             Framework: <span className="font-mono">{data.framework}</span>
             {data.docsOnly ? ' · docs-only' : ''}
           </div>
+          <p className="text-xs text-muted-foreground mb-3" data-testid="qa-scope-evidence">
+            {data.filesChanged?.length ?? 'Unknown number of'} changed {data.filesChanged?.length === 1 ? 'file' : 'files'}.
+            Route mapping suggests what to check. Test runs and outcomes are unverified here.
+          </p>
           <RouteList testid="qa-scope-affected" label="Affected routes" routes={data.affected || []} empty="(none — no code files mapped to known routes)" />
           <RouteList testid="qa-scope-adjacent" label="Adjacent routes" routes={data.adjacent || []} empty="(none)" />
           <RouteList testid="qa-scope-unmapped" label="Unmapped files" files routes={data.unmappedFiles || []} empty="(none)" />

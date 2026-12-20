@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Reopen resolved questions with their original reasons and timestamps. Distinguish QA suggestions from test results and journal notes from releases or approvals. [Delivery checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#delivery-evidence-and-learning)
+
 - Discover workflow templates with comment headers and show the actual entry steps, source revision, engine compatibility and draft YAML. Detect changes before saving a decision. Approval saves the copy without launching it. [Template checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#template-review-and-execution-controls)
 
 - Keep search results with their project across workspace switches. Show each result group’s scope, pin new items to their destination and open the saved record. [Project checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#project-switching-and-search)

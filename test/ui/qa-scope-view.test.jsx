@@ -120,3 +120,16 @@ describe('QaScopeView', () => {
     expect(screen.getByTestId('qa-scope-error').textContent).toMatch(/boom/);
   });
 });
+
+it('describes route impact without claiming test results and distinguishes a failed read', async () => {
+  mockScope(scopeResponse({ filesChanged: ['one.js', 'two.js'] }));
+  const { rerender } = render(<QaScopeView featureCode="COMP-A" />);
+  const evidence = await screen.findByTestId('qa-scope-evidence');
+  expect(evidence.textContent).toContain('2 changed files');
+  expect(evidence.textContent).toContain('outcomes are unverified');
+  wsFetch.mockResolvedValue({ ok: false, status: 503, json: async () => ({ error: 'Scope offline' }) });
+  rerender(<QaScopeView featureCode="COMP-B" />);
+  expect((await screen.findByTestId('qa-scope-error')).textContent).toContain('Scope offline');
+  expect(screen.queryByTestId('qa-scope-evidence')).toBeNull();
+  cleanup();
+});
