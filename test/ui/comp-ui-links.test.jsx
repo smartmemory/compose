@@ -192,6 +192,9 @@ describe.skipIf(!stratumLinked)('Stratum room links', () => {
     act(() => requestRoomFocus('stratum', { kind: 'gates', runId: 'r1', stepId: 'g' }));
     await waitFor(() => expect(screen.getByRole('tab', { name: 'Gates' }).getAttribute('aria-selected')).toBe('true'));
     await waitFor(() => expect(c2.listGates).toHaveBeenCalled());
+    expect(screen.getByTestId('gate-scope').textContent).toContain('Showing gates for run r1');
+    expect(screen.getByTestId('gate-scope').querySelector('strong').textContent).toBe('g');
+    expect(c2.resolveGate).not.toHaveBeenCalled();
   });
 });
 

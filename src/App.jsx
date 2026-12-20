@@ -38,7 +38,7 @@ import OpsStrip from './components/cockpit/OpsStrip.jsx';
 import { HeaderControls } from './components/cockpit/HeaderOverflowMenu.jsx';
 import { AgentStatusPill, StatusControl } from './components/cockpit/HeaderStatus.jsx';
 import NotifyChip, { focusGateRow } from './components/cockpit/notify/NotifyChip.jsx';
-import { gateStateFor, isPendingGate } from './components/cockpit/notify/gatePublishers.js';
+import { gateStateFor, isPendingGate, pendingFlowGate } from './components/cockpit/notify/gatePublishers.js';
 import SecurityBanner from './components/cockpit/notify/SecurityBanner.jsx';
 
 // Pure state-logic modules
@@ -1329,14 +1329,16 @@ function AppInner() {
     else handleViewChange(room);
   }, [handleOpenFleet, handleViewChange]);
 
-  // COMP-UI-LINKS-1: a Stratum gate (run id = flow id, step) → the Compose gate for that flow step, pending first. False when
-  // Compose holds no gate for it, so the caller can fall back to Stratum's own Gates pane.
+  // Resolve against the current snapshot at click time. A stale or ambiguous
+  // link stays in Stratum's run-scoped list. No gate is decided by this jump.
   const openFlowGate = useCallback((runId, stepId) => {
-    const match = gates.filter((g) => g.flowId === runId && (!stepId || g.stepId === stepId));
-    const gate = match.find((g) => g.status === 'pending') ?? match[match.length - 1];
-    if (!gate) return false;
-    return openGate(gate.id);
-  }, [gates, openGate]);
+    const gate = pendingFlowGate(useVisionStore.getState(), composeWorkspace?.id, runId, stepId);
+    if (!gate || !attentionSink.read().some(row => row.kind === 'compose-gate' &&
+        row.gateRef?.workspaceId === composeWorkspace.id && row.gateRef.gateId === gate.id &&
+        row.flowId === runId && row.stepId === stepId)) return false;
+    focusGateRow(gate.id);
+    return true;
+  }, [composeWorkspace?.id]);
 
   // COMP-UI-GATES-IN-DRAWER-1: a gate by id for the drawer's gate controls (its artifact snapshot).
   // Fix r1 (H1): one answer for the drawer: may this row's gate be decided here, now (gatePublishers.js `gateStateFor`).

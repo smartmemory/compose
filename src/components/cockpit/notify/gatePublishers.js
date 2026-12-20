@@ -227,11 +227,24 @@ export function priorRevisionOf(gates, pending) {
   return prior ? { comment: prior.comment, priorSnapshot: prior.artifactSnapshot || null, currentSnapshot: pending.artifactSnapshot || null } : null;
 }
 
+// A run can return to the same gate after a revision. An inbox jump needs
+// one current round in the connected workspace, never an array-order guess.
+export function pendingFlowGate(state, workspaceId, runId, stepId) {
+  if (![workspaceId, runId, stepId].every(value => str(value)?.trim()) ||
+      !state?.connected || state.snapshotWorkspace !== workspaceId) return null;
+  const rows = Array.isArray(state.gates) ? state.gates : [];
+  const pending = rows.filter(g => g?.flowId === runId && g.stepId === stepId && isPendingGate(g));
+  if (pending.length !== 1) return null;
+  const gate = pending[0];
+  if (!str(gate.id)?.trim() || gate.resolvedAt || rows.filter(g => g?.id === gate.id).length !== 1) return null;
+  return isStaleGate(gate, scopedLastBuild(state, workspaceId)) ? null : gate;
+}
+
 const flowStep = (a, b) => `${a}\u0000${b}`;
 
 /**
  * One row per gate: a Stratum row whose `(runId, stepId)` matches a pending Compose row's `(flowId, stepId)` is dropped,
- * and that Compose row says it is a Stratum flow gate (`stratumRunId`). The rule `openFlowGate` already applies (App.jsx).
+ * and that Compose row says it is a Stratum flow gate (`stratumRunId`). Navigation separately requires one unambiguous pending round.
  * Every other row passes through untouched, in order.
  */
 export function mergeGateRows(rows) {

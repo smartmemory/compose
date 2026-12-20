@@ -11,7 +11,7 @@ import Ajv from 'ajv';
 
 import { createAttentionSink } from '../src/components/cockpit/subappHost.js';
 import {
-  pollStratumGates, publishComposeGates, trackComposeGates, markStratumUnknown, gateKeyOf, composeGateKey, stratumGateRows,
+  pendingFlowGate, pollStratumGates, publishComposeGates, trackComposeGates, markStratumUnknown, gateKeyOf, composeGateKey, stratumGateRows,
   COMPOSE_SOURCE, COMPOSE_LABEL, STRATUM_SOURCE, STRATUM_LABEL,
 } from '../src/components/cockpit/notify/gatePublishers.js';
 import { checkUntilSettled } from '../src/components/cockpit/availabilityCheck.js';
@@ -267,4 +267,22 @@ describe('contract', () => {
     for (const a of sink.readState().answered) assert.ok(validAnswer(a), JSON.stringify(validAnswer.errors));
     for (const r of sink.read()) assert.ok(validRow(r), JSON.stringify(validRow.errors));
   });
+});
+
+test('a Stratum step only opens one current pending gate in the connected workspace', () => {
+  const current = { id: 'gate-2', status: 'pending', flowId: 'run', stepId: 'check', createdAt: '2026-12-01T00:00:00Z' };
+  const prior = { ...current, id: 'gate-1', status: 'resolved', resolvedAt: current.createdAt };
+  const state = { gates: [current, prior], connected: true, snapshotWorkspace: 'project' };
+  const lookup = patch => pendingFlowGate({ ...state, ...patch }, 'project', 'run', 'check');
+  assert.equal(lookup({}), current);
+  assert.equal(lookup({ gates: [prior, current] }), current);
+  assert.equal(pendingFlowGate(state, 'project', 'run', ''), null);
+  assert.equal(pendingFlowGate(state, 'project', 'other-run', 'check'), null);
+  for (const patch of [
+    { connected: false }, { snapshotWorkspace: 'other' }, { gates: [prior] },
+    { gates: [current, { ...current, id: 'duplicate' }] },
+    { gates: [current, { ...current, flowId: 'other' }] },
+    { gates: [{ ...current, resolvedAt: current.createdAt }] },
+    { buildHistoryWorkspace: 'project', buildHistory: [{ startedAt: '2026-12-02T00:00:00Z' }] },
+  ]) assert.equal(lookup(patch), null);
 });

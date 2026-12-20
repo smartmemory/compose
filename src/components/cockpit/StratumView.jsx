@@ -33,15 +33,15 @@ function StratumRoom({ client, host }) {
   const [tab, setTab] = usePaneMemory('stratum', 'runs', PANES.map((p) => p.key));
   const [run, setRun] = useState({ id: null, stepId: null });
   const [filter, setFilter] = useState(DEFAULT_RUNS_FILTER);
-  const [gatesRun, setGatesRun] = useState(null);
+  const [gateTarget, setGateTarget] = useState(null);
   const [builderRun, setBuilderRun] = useState(null); // {runId, stepId, at}: a run spec the builder opens
 
   const openRun = useCallback((id, stepId) => { setTab('runs'); setRun({ id, stepId: stepId ?? null }); }, [setTab]);
-  const openPane = useCallback((name) => { setRun({ id: null, stepId: null }); setGatesRun(null); setTab(name); }, [setTab]);
+  const openPane = useCallback((name) => { setRun({ id: null, stepId: null }); setGateTarget(null); setTab(name); }, [setTab]);
   const openGates = useCallback((runId, stepId) => {
     if (runId && stepId && navigation?.openFlowGate?.(runId, stepId)) return;
     setRun({ id: null, stepId: null });
-    setGatesRun(runId ?? null);
+    setGateTarget(runId ? { runId, stepId } : null);
     setTab('gates');
   }, [navigation, setTab]);
   const openFlow = useCallback((runId, stepId) => {
@@ -98,8 +98,13 @@ function StratumRoom({ client, host }) {
                 onOpenFlow={openFlow}
               />
             )}
+            {!run.id && tab === 'gates' && gateTarget?.stepId && (
+              <p role="status" data-testid="gate-scope" className="px-3 py-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
+                No unique current Compose approval for <strong>{gateTarget.stepId}</strong>. Showing gates for run <code>{gateTarget.runId}</code>.
+              </p>
+            )}
             {!run.id && tab === 'gates' && (
-              <GatesInbox runId={gatesRun ?? undefined} onOpenRun={openRun} onOpenFlow={(runId) => openFlow(runId)} onOpenRuns={() => openRuns()} onOpenGates={openGates} />
+              <GatesInbox runId={gateTarget?.runId} onOpenRun={openRun} onOpenFlow={(runId) => openFlow(runId)} onOpenRuns={() => openRuns()} onOpenGates={openGates} />
             )}
             {!run.id && tab === 'builder' && <StratumBuilderPane client={dataClient} openRun={builderRun} />}
           </div>

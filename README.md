@@ -348,6 +348,10 @@ The Wiki tab renders the SmartMemory wiki's feature hub, search, decisions, sour
 
 Open a review in **Overview → Work handoffs** to see its recorded intervals. In **Fleet → Process → Load lesson history**, expand a guidance revision and select **Compare runs** when a step has both a success and a recurrence. Select the run on each side. Unknown outcomes remain in the results list.
 
+### Trace a waiting approval
+
+Open the waiting step in **Stratum**. Compose focuses a matching pending approval in the current workspace. If it cannot identify a single match, Stratum lists the gates for that run and shows the step you requested. Opening a gate leaves its decision unchanged.
+
 ### Check capacity
 
 **Capacity** explains whether another job can fit. **Queue** shows the scheduler decision and all supplied reasons for a hold. A launchable job can still lack a free slot or confirmed seat allowance. **Reading this view** explains the time and coverage of each reading.

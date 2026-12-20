@@ -212,14 +212,14 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 - [x] flow 067 Find a run · [evidence](../COMP-ROOM-STRATUM/plan.md#finding-a-run-from-learning)
 - [ ] flow 068 Explain a step
-- [ ] flow 069 Trace a blocked approval
+- [x] flow 069 Trace a blocked approval · [evidence](verification.md#sub-app-handoffs-on-december-20)
 - [ ] flow 070 Inspect a flow or start another (connected check)
 
 ### Fleet · Cadence
 
-- [ ] flow 071 Find a unit and its blocker
+- [x] flow 071 Find a unit and its blocker · [evidence](verification.md#sub-app-handoffs-on-december-20)
 - [ ] flow 072 Trace dependencies in a plan
-- [ ] flow 073 Reconstruct what happened
+- [x] flow 073 Reconstruct what happened · [evidence](verification.md#sub-app-handoffs-on-december-20)
 - [ ] flow 074 Check what is active now
 - [ ] flow 075 Cross from work to resources
 
@@ -267,7 +267,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] flow 106 Configure defaults and policy
 - [x] flow 107 Recover from a rendering failure (connected check) · [evidence](verification.md#room-recovery-on-december-20)
 - [x] flow 108 Move between rooms and panes · [evidence](verification.md#room-recovery-on-december-20)
-- [ ] flow 109 Trace a shared selection
+- [x] flow 109 Trace a shared selection · [evidence](verification.md#sub-app-handoffs-on-december-20)
 
 ### Mobile app
 

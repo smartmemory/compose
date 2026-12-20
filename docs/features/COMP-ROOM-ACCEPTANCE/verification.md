@@ -68,3 +68,13 @@ December 20, 2026 · `codex/overview-journeys` from `f1c9234e`. Desktop Chrome u
 - **014**. One effort offered seven steps. Adding a step, clearing scope and restoring the effort restored only its own draft. Removing the step returned the seven offers. Another effort showed reasons for two exclusions. No launch or persistence request was made.
 
 **Open**. The four held efforts matched the Home filter. Flows 001 and 002 still need a common observation across work, decisions and resources and an immutable attempt behind the count. The current scheduler reading supplies no next evaluation time. This check establishes what the user can inspect, leaving scheduler assessment, dispatch authority, and installed behavior open.
+
+## Sub-app handoffs on December 20
+
+December 20, 2026 · Compose `codex/subapp-handoffs` from `857ef764`, local linked packages. Chrome read the local SmartMemory services. No writes or approval requests were sent. The journal stayed unchanged.
+
+- **069**. Stratum returned 20 waiting gates. An unmatched step on a selected run showed the scoped fallback with the requested step and only one matching run in the results. [Selection checks](../../../test/notify-attention-fu2.test.js) reject missing, repeated, superseded and disconnected records. The app also requires a published row in the same project. [Drawer checks](../../../test/ui/gates-in-drawer-r1.test.jsx) cover focus. No live decision was made.
+- **071**. From 836 Cadence units the room opened the requested lane and unit, including all four reported hold reasons. The same ID requested in a different lane showed absent. The evidence is what Cadence recorded for that lane, independent of whether a blocking dependency has since cleared.
+- **073**. The 200 returned diary rows matched the source order and event kinds. Expanded the newest and oldest timestamps, checked a family filter against the response and returned to Live. The source marked this page capped. It cannot establish a complete event history.
+- **109**. [Host selection checks](../../../test/ui/subapp-host.test.jsx) exercised feature, lane and unit scope, clear, restore and changed selection. Stratum kept keyboard focus on the same control through both transitions. [Workspace tests](../../../test/ui/subapp-host-workspace.test.jsx) checked isolation on switch. Wiki coverage here is the adapter fixture only. The service remains deferred.
+- **074 remains open**. All 310 live lane rows matched the source, 308 matched the quiet filter and none carried a job. No stale progress example was present. A recorded work state alone cannot establish that a process is running.

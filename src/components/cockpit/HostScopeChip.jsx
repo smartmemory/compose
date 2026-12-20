@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import { roomScope, roomSelection, scopeLabel, withoutSelection } from './subappHost.js';
 
 /**
@@ -28,20 +28,25 @@ export function useHostScope(host, room) {
 
 /** `filtered to <feature> ×`, or after a clear a one-click way back (`show <feature> only`); nothing with no scope. */
 export function HostScopeChip({ scope, cleared, onClear, onRestore }) {
+  const labelId = useId();
   if (!scope) return null;
-  if (cleared) {
-    return (
-      <button type="button" data-testid="host-scope-restore" onClick={onRestore}
-        className="h-6 rounded-full border border-border px-2 text-xs text-muted-foreground hover:text-foreground">
-        show {scope.value} only
-      </button>
-    );
-  }
+  const label = scopeLabel(scope);
+  // Reuse one native button so keyboard focus survives both transitions.
   return (
-    <span data-testid="host-scope-chip" className="inline-flex h-6 items-center gap-1 rounded-full border border-primary/40 bg-primary/10 pl-2 pr-1 text-xs font-mono">
-      {scopeLabel(scope)}
-      <button type="button" aria-label="Clear the filter" title="Show everything" onClick={onClear}
-        className="rounded-full px-1 leading-none text-muted-foreground hover:text-foreground">×</button>
-    </span>
+    <button
+      type="button"
+      data-testid={cleared ? 'host-scope-restore' : 'host-scope-chip'}
+      aria-label={cleared ? undefined : 'Clear the filter'}
+      aria-describedby={cleared ? undefined : labelId}
+      title={cleared ? label : 'Show everything in this view'}
+      onClick={cleared ? onRestore : onClear}
+      className={'inline-flex min-h-7 min-w-0 max-w-full items-center gap-1 rounded-full border px-2 text-xs focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary ' +
+        (cleared ? 'border-border text-muted-foreground hover:text-foreground' : 'border-primary/40 bg-primary/10 font-mono')}
+    >
+      <span id={labelId} className="[overflow-wrap:anywhere]">
+        {cleared ? 'show ' + label.replace(/^filtered to /, '') + ' only' : label}
+      </span>
+      {!cleared && <span aria-hidden="true">×</span>}
+    </button>
   );
 }

@@ -38,9 +38,13 @@ describe.skipIf(!stratumLinked)('Stratum room scoped by the host', () => {
     const { container } = render(<StratumView client={stratumClient()} host={host('COMP-TUI-4')} />);
     await waitFor(() => expect(runIds(container)).toEqual(['r1']));
     expect(screen.getByTestId('host-scope-chip').textContent).toContain('filtered to COMP-TUI-4');
-    fireEvent.click(screen.getByRole('button', { name: 'Clear the filter' }));
+    const clear = screen.getByRole('button', { name: 'Clear the filter' });
+    clear.focus();
+    fireEvent.click(clear);
+    expect(document.activeElement).toBe(screen.getByTestId('host-scope-restore'));
     await waitFor(() => expect(runIds(container)).toEqual(['r1', 'r2', 'r3']));
     fireEvent.click(screen.getByTestId('host-scope-restore'));
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Clear the filter' }));
     await waitFor(() => expect(runIds(container)).toEqual(['r1']));
   });
 
@@ -78,6 +82,8 @@ describe.skipIf(!cadenceLinked)('Cadence room scoped by the host', () => {
     expect(screen.getByTestId('host-scope-chip').textContent).toContain('filtered to lane ops');
     fireEvent.click(screen.getByRole('button', { name: 'Clear the filter' }));
     await waitFor(() => expect(unitIds(container)).toEqual(['COMP-TUI-4', 'COMP-TUI-4-FIX', 'OTHER-1']));
+    fireEvent.click(screen.getByRole('button', { name: 'show lane ops only' }));
+    await waitFor(() => expect(unitIds(container)).toEqual(['COMP-TUI-4', 'COMP-TUI-4-FIX']));
   });
 
   it('selecting a feature passes featureCode to Cadence: only units stamped with it show, with a chip (exact match, not the id)', async () => {
