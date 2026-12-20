@@ -1,0 +1,20 @@
+name: Wiki components
+description: Link the reviewed Wiki screens for Compose builds and UI tests
+inputs:
+  token:
+    description: Read access to smartmemory/wiki
+    required: true
+runs:
+  using: composite
+  steps:
+    # The installed 0.6.0 package lacks the Features screen.
+    - uses: actions/checkout@v4
+      with:
+        repository: smartmemory/wiki
+        ref: aa030e288050ca0d6638da8874dfb39f6f472f51
+        path: .wiki-build
+        sparse-checkout: ui/packages/wiki-components
+        persist-credentials: false
+        token: ${{ inputs.token }}
+    - shell: bash
+      run: echo "COMPOSE_WIKI_COMPONENTS_DIR=$GITHUB_WORKSPACE/.wiki-build/ui/packages/wiki-components" >> "$GITHUB_ENV"

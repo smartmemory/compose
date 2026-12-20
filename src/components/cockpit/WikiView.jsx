@@ -4,7 +4,7 @@ import ExpandVisual from '../ExpandVisual.jsx';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WikiDataProvider, FeatureHub, Features, Search, Decisions, Sources, AreaDocs, Ledger, wikiPath } from '@wiki/components';
 import './wiki-tab.css';
-import { createWikiDataClient } from '../../lib/clients/wiki.js';
+import WikiAccess from './WikiAccess.jsx';
 import PaneSwitcher, { usePaneMemory } from './PaneSwitcher.jsx';
 import { useHostScope } from './HostScopeChip.jsx';
 import { useNavigation } from '../../lib/navigation.jsx';
@@ -126,7 +126,7 @@ export function targetOfPath(to) {
 export const documentSrc = (frameBase, { workspace, docId, anchor }, theme) => `${frameBase}/ui/embed/w/${encodeURIComponent(workspace)}/note?${new URLSearchParams({ id: docId, theme })}${anchor ? "#" + encodeURIComponent(anchor) : ""}`;
 
 /** Feature codes and areas for the two boxes' suggestions: one page of the wiki's feature list (`featuresPage`, 50 rows), a client without it offers none. */
-function useSuggestions(client, workspace) {
+function useSuggestions(client, workspace, refresh) {
   const [s, setS] = useState({ codes: [], areas: [] });
   useEffect(() => {
     if (typeof client?.featuresPage !== 'function' || !workspace) return undefined;
@@ -139,7 +139,7 @@ function useSuggestions(client, workspace) {
       })
       .catch((e) => console.warn(`[wiki] no feature or area suggestions: ${e?.code ?? e?.message ?? 'error'}`));
     return () => { live = false; };
-  }, [client, workspace]);
+  }, [client, workspace, refresh]);
   return s;
 }
 
@@ -193,7 +193,8 @@ function WikiSourceLine({ client, workspace, docId, line, ledgerPath }) {
  * `featureCode` (the session's, a display fallback) and opens that feature's hub. The chip's × goes back to Search, unscoped.
  */
 function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, client, docOpen, availability, recheckFailed, urlPane, onPaneChange }) {
-  const dataClient = useMemo(() => client ?? createWikiDataClient(), [client]);
+  const dataClient = client;
+  const [refresh, setRefresh] = useState(0);
   const scoped = useHostScope(host, 'wiki');
   const featureCode = scoped.scope ? (scoped.cleared ? '' : scoped.scope.value) : (fallbackCode ?? '');
   const [code, setCode] = useState(featureCode);
@@ -209,7 +210,7 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
   const [initial] = useState(() => docOpen ? null : readBookmark(window.history.state?.wikiReader, hostId, workspace, wantPane));
   const [doc, setDoc] = useState(() => initial?.docId ? { workspace, docId: initial.docId } : null);
   const nav = useNavigation();
-  const suggestions = useSuggestions(dataClient, workspace);
+  const suggestions = useSuggestions(dataClient, workspace, refresh);
   const frameRef = useRef(null);
   const origin = useRef(null);
   const backButton = useRef(null);
@@ -381,7 +382,7 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
   }
   const checking = !workspace && availability === 'unknown';
   return (
-    <WikiDataProvider client={dataClient} host={scoped.host}>
+    <WikiDataProvider key={refresh} client={dataClient} host={scoped.host}>
       <div className="wiki-tab h-full flex flex-col min-h-0" data-visual="panel" data-testid="wiki-view">
         <PaneSwitcher
           panes={PANES}
@@ -391,6 +392,8 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
           trailing={(
             <>
               <ExpandVisual name="Wiki" />
+              {workspace && <button type="button" className="text-xs underline whitespace-nowrap"
+                onClick={() => setRefresh(value => value + 1)}>Refresh Wiki</button>}
               <form onSubmit={submit}>
                 <input
                   aria-label="Feature code"
@@ -520,5 +523,7 @@ export default function WikiView(props) {
   else if (stale && !bound.expired) setBound({ ...bound, expired: true });
   else if (same && !stale && !bound.workspace && workspace) setBound({ ...bound, workspace });
   const current = stale ? { ...props, docOpen: null, featureCode: '' } : props;
-  return <WikiRoom key={JSON.stringify([project, workspace])} {...current} />;
+  return <WikiAccess key={JSON.stringify([project, workspace, props.frameBase])} workspace={workspace} client={props.client}>
+    {client => <WikiRoom {...current} client={client} />}
+  </WikiAccess>;
 }

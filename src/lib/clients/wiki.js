@@ -11,7 +11,7 @@ import { wsFetch } from '../wsFetch.js';
 
 const BASE = '/api/wiki';
 
-async function call(path, body) {
+async function request(path, body) {
   const res = await wsFetch(`${BASE}${path}`, body === undefined
     ? { headers: { accept: 'application/json' } }
     : { method: 'POST', headers: { 'content-type': 'application/json', accept: 'application/json' }, body: JSON.stringify(body) });
@@ -23,7 +23,15 @@ async function call(path, body) {
   throw err;
 }
 
-export function createWikiDataClient() {
+export function createWikiDataClient({ onDenied } = {}) {
+  async function call(path, body) {
+    try {
+      return await request(path, body);
+    } catch (error) {
+      if (error.status === 401 || error.status === 403 || error.code === 'wiki_disabled') onDenied?.();
+      throw error;
+    }
+  }
   return {
     identity: () => call('/identity'),
     featureHub: ({ workspace, featureId }) => call('/query/feature_hub', { workspace, featureId }),

@@ -18,7 +18,7 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
+          node-version: '22'
           registry-url: 'https://registry.npmjs.org'
 
       - name: Generate beta version
@@ -62,8 +62,12 @@ jobs:
           fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
           "
 
+      - uses: ./.github/actions/wiki-components
+        with:
+          token: ${{ secrets.WIKI_READ_TOKEN || github.token }}
+
       - name: Install and build
-        run: npm install && npm run build
+        run: npm install && npm run build:package
 
       - name: Run tests
         run: npm test

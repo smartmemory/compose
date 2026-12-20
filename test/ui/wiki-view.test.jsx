@@ -331,3 +331,29 @@ describe('Compose wiki DataClient', () => {
     expect(calls[12][1]).toBe('GET');
   });
 });
+
+it.skipIf(!linked)('refreshes failed sources in place and removes old content if the grant changes', async () => {
+  const data = { items: [{ source_id: 'sample-source', plugin: 'git', host: 'mac', status: 'ok',
+    discovered: 1, coverage: 'full_text', overdue: false }], total: 1, next_cursor: null };
+  let outage = true;
+  let allowed = true;
+  vi.stubGlobal('fetch', vi.fn(async url => {
+    if (url.endsWith('/identity')) return Response.json({ workspaces: allowed ? ['wiki-eng'] : [] });
+    if (url.endsWith('/sources_page')) return outage
+      ? Response.json({ code: 'unavailable', message: 'Sample offline' }, { status: 503 })
+      : Response.json(data);
+    return Response.json({ items: [], total: 0, next_cursor: null });
+  }));
+  render(<WikiView workspace="wiki-eng" frameBase={FRAME} urlPane="sources" />);
+  expect(await screen.findByText(/Sample offline/)).toBeTruthy();
+  outage = false;
+  fireEvent.click(screen.getByRole('button', { name: 'Refresh Wiki' }));
+  expect(await screen.findByText('sample-source')).toBeTruthy();
+  allowed = false;
+  fireEvent(document, new Event('visibilitychange'));
+  expect(await screen.findByText(/Wiki access is unavailable/)).toBeTruthy();
+  expect(screen.queryByText('sample-source')).toBeNull();
+  allowed = true;
+  fireEvent.click(screen.getByRole('button', { name: 'Retry Wiki' }));
+  expect(await screen.findByText('sample-source')).toBeTruthy();
+});

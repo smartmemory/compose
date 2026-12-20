@@ -78,7 +78,13 @@ describe('resolveWikiComponentsDir', () => {
       const orig = console.warn;
       console.warn = (msg) => warnings.push(String(msg));
       let got;
-      try { got = resolveWikiComponentsDir(env); resolveWikiComponentsDir(env); } finally { console.warn = orig; }
+      try {
+        got = resolveWikiComponentsDir(env);
+        resolveWikiComponentsDir(env);
+        const packaged = () => resolveWikiComponentsDir({ ...env, COMPOSE_REQUIRE_WIKI: '1' });
+        if (row.want) assert.equal(packaged(), dirs[row.want]);
+        else assert.throws(packaged, /Packaged Compose requires Wiki/);
+      } finally { console.warn = orig; }
       assert.equal(got, row.want ? dirs[row.want] : null);
       if (row.warns) {
         assert.equal(warnings.length, 1, `exactly one WARNING per process, got ${JSON.stringify(warnings)}`);

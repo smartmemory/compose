@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Include Wiki in packaged Compose builds and stop a release build if compatible screens are missing. Project configuration still controls visibility. Refresh an interrupted Wiki pane in place and recheck access on return to the browser.
+
 - Restore focus to the originating run or unit after returning to project context. Carry document heading and block references and the selected ledger window or UTC day into standalone Wiki.
 
 - Review Git evidence before approving historical completion of an enrolled feature. Show planned people, files, prerequisites and shared work at launch and in recovered receipts. Preserve verified launch details during backup and restore. [Verification](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#completion-review-and-launch-evidence)
