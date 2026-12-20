@@ -191,11 +191,10 @@ function SessionRow({ session, link, onSelectItem }) {
         <summary className="cursor-pointer">Session details</summary>
         <p>Session ID · {session.id || 'Not recorded'}</p>
         <p>Started · {Number.isFinite(Date.parse(startedAt)) ? new Date(startedAt).toLocaleString() : 'Time unknown'}</p>
-        {session.summary && <p>{session.summary}</p>}
       </details>
       {/* Row 2: summary */}
       {session.summary && (
-        <p className="text-[11px] text-muted-foreground truncate">{session.summary}</p>
+        <p className="text-xs text-muted-foreground [overflow-wrap:anywhere]">{session.summary}</p>
       )}
 
       {/* Row 3: counters */}
