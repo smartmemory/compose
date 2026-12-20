@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Verified Cadence Live inside Compose and standalone with separate process, activity and milestone evidence.
+
 - Open a Stratum approval directly only when the connected project has one matching pending gate. Otherwise show the gates for that run. Keep keyboard focus when clearing or restoring a sub-app filter.
 
 - Show the constraint on taking another job alongside Cadence eligibility. Find every supplied hold in Queue, check the reading times in Overview and inspect dated ledger entries.

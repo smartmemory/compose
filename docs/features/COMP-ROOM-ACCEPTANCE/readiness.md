@@ -220,7 +220,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [x] flow 071 Find a unit and its blocker · [evidence](verification.md#sub-app-handoffs-on-december-20)
 - [ ] flow 072 Trace dependencies in a plan
 - [x] flow 073 Reconstruct what happened · [evidence](verification.md#sub-app-handoffs-on-december-20)
-- [ ] flow 074 Check what is active now
+- [x] flow 074 Check what is active now · [evidence](verification.md#cadence-live-on-december-20)
 - [ ] flow 075 Cross from work to resources
 
 ### Fleet · Ops, Sessions and Usage
@@ -332,7 +332,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [x] contract CS cadence-ui/seats · [evidence](work-views.md#shared-fleet-evidence)
 - [ ] contract CH cadence-ui/chains
 - [ ] contract CY cadence-ui/diary
-- [ ] contract CL cadence-ui/live
+- [x] contract CL cadence-ui/live · [evidence](verification.md#cadence-live-on-december-20)
 - [ ] contract CF cadence-ui/sessions, jobs, gates, vitals, attention, outage, review
 - [ ] contract SE1 GET session/history
 - [ ] contract SE2 GET session/current
