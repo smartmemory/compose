@@ -87,3 +87,18 @@
   border-top: 2px solid currentColor;
   color: var(--accent);
 }
+.ov .reviewIntervals {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 118px), 1fr));
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.ov .reviewIntervals > div {
+  display: grid;
+  align-content: space-between;
+  gap: 6px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  font-variant-numeric: tabular-nums;
+}

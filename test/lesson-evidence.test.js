@@ -27,6 +27,8 @@ test('rejects foreign roots, conflicting identities and forged references and re
   assert.throws(() => projectLessonEvidence(data, '/a'), /Unverifiable/);
   data.offers[0].clusterId = revision.clusterId;
   assert(!('claim' in projectLessonEvidence(data, '/a').offers[0]));
+  data.offers.push({...data.offers[0], outcome:'not-holding'});
+  assert.throws(() => projectLessonEvidence(data, '/a'), /Duplicate/);
 });
 
 test('real Stratum decisions agree through HTTP, CLI and reviewer MCP without writing', {timeout:30000}, async t => {

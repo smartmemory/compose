@@ -127,3 +127,17 @@ it('offers editing on Work only and hides the entire editor when the reading bec
   expect(find()).toBeNull();
   expect(() => handoffReading({ workspace: 'other', asOf, items: [] }, subject.workspace)).toThrow();
 });
+
+it('times handoff intervals within one attempt and leaves absent or reversed timestamps unknown', () => {
+  const deliveredAt = '2026-12-18T01:00:00Z';
+  const review = { ...item, permission:'review', state:'verified', deliveredAt,
+    history: [item.history[0], ...[['accept', '04'], ['progress', '12'], ['progress', '16'], ['submit','22'], ['verify','25']]
+      .map(([op, m]) => ({ op, actor:'Editor', attempt, at:'2026-12-18T01:' + m + ':00Z' }))] };
+  const {rerender} = render(view(reading(review)));
+  fireEvent.click(screen.getByRole('button', { name: /Review field mappings/ }));
+  const timing = () => within(screen.getByRole('group', {name:'Review intervals'}));
+  for (const text of ['4 min','8 min','3 min']) expect(timing().getByText(text)).toBeTruthy();
+  rerender(view(reading({...review, deliveredAt:asOf, history:review.history.filter(e=>e.op!=='progress')})));
+  expect(timing().getAllByText('Unknown')).toHaveLength(2);
+  expect(timing().getByText('3 min')).toBeTruthy();
+});

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import RunComparison from './RunComparison.jsx';
 import { useWorkspace } from '../../../contexts/WorkspaceContext.jsx';
 import { isRemoteMode } from '../../../lib/wsUrl.js';
 import { wsFetch } from '../../../lib/wsFetch.js';
@@ -32,9 +33,10 @@ function Outcomes({ rows }) {
         </button>;
       })}
     </div>
+    <RunComparison rows={rows} />
     <ul className="max-h-64 overflow-auto" aria-label="Observed results" tabIndex={0}>
       {shown.map(o => <li className="border-t border-border py-2" key={JSON.stringify([o.runId,o.stepId])}>
-        <strong>{o.stepId} · {outcomeLabels[o.outcome]}</strong> · {stamp(o.at)}
+        <strong>{o.stepId} · {outcomeLabels[o.outcome]}</strong> · {o.outcome === 'unknown' ? 'Offered ' : 'Observed '}{stamp(o.at)}
         <div className="font-mono">{o.runId}</div>
         {o.stepId === 'ship' && <p>Compose runs ship internally. An offer here does not reach an agent.</p>}
       </li>)}

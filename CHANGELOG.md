@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Check elapsed review times and compare successful and recurring outcomes for one guidance revision in Process. Keep missing observations separate.
+
 - Recover a filed launch by request ID after closing a tab. Isolate damaged reminders and clear the old confirmation when the workspace changes.
 
 - Inspect an hour in Skyline, search all active and quiet work, and follow a unit across Flow, Board and Skyline. Open the same live charts from Day on a phone.

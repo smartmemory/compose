@@ -205,8 +205,8 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 ### Fleet · Process
 
 - [ ] flow 064 Assess whether delivery is improving
-- [ ] flow 065 See where work comes back
-- [ ] flow 066 Compare two lanes
+- [x] flow 065 See where work comes back · [evidence](../COMP-ROOM-LEARNING/plan.md#measured-delivery-and-outcomes)
+- [x] flow 066 Compare two lanes · [evidence](../COMP-ROOM-LEARNING/plan.md#measured-delivery-and-outcomes)
 
 ### Fleet · Stratum
 

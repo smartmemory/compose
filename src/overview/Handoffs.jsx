@@ -56,6 +56,7 @@ export function HandoffDetail({ handoffs, id }) {
       <h2>{item.title}</h2>
       <Status item={item} />
       {item.permission === 'review' && <ReviewMilestones item={item} events={events} />}
+      {item.permission === 'review' && <ReviewIntervals item={item} events={events} />}
       <p><strong>{item.responsible}</strong> · {item.nextAction}</p>
       {item.reason && <p className="held">{item.reason}</p>}
       <dl>
@@ -101,6 +102,29 @@ function ReviewMilestones({ item, events }) {
       })}
     </div>
   );
+}
+
+function duration(from, to) {
+  const ms = Date.parse(to ?? '') - Date.parse(from ?? '');
+  if (!Number.isFinite(ms) || ms < 0) return 'Unknown';
+  if (ms < 60000) return ms === 0 ? '0 sec' : '<1 min';
+  const minutes = Math.floor(ms / 60000);
+  return minutes < 60 ? minutes + ' min' : Math.floor(minutes / 60) + ' h ' + (minutes % 60) + ' min';
+}
+
+function ReviewIntervals({item, events}) {
+  const first = op => events.find(e => e.op === op)?.at;
+  const accepted = first('accept');
+  const spans = [
+    ['Delivery to acceptance', item.deliveredAt, accepted],
+    ['Acceptance to first progress', accepted, first('progress')],
+    ['Return to verification', first('submit'), item.state === 'verified' && first('verify')],
+  ];
+  return <div className="reviewIntervals" role="group" aria-label="Review intervals">
+    {spans.map(([label, from, to]) => <div key={label}>
+      <small>{label}</small><strong>{duration(from, to)}</strong>
+    </div>)}
+  </div>;
 }
 
 // Native disclosures preserve focus and expansion as the journal appends entries.

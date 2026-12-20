@@ -48,3 +48,13 @@ See [design and recovery](design.md) and the [real data check](../COMP-ROOM-ACCE
 - [x] Show paired means, exclusions, full screen and dated row inspection in [Compare lanes](../../../src/components/cockpit/process/LaneComparison.jsx) (new). Test stale revisions and invalid dates in [browser component tests](../../../test/ui/lane-comparison.test.jsx) (new) and [route tests](../../../test/process-evidence.test.js) (existing).
 - [x] Recompute date membership, counts, exclusion rules and minutes on every page using [the reconciliation script](../../../scripts/check-process-evidence.mjs) (existing).
 - [ ] Compare equivalent work populations and repeat the checks for quality, rework and gate measures. Record historical coverage and input changes before attributing a trend.
+
+## Measured delivery and outcomes
+
+December 20, 2026. Local checks from `d06978d3` on `codex/delivery-outcomes`.
+
+- [x] 065. The SmartMemory process view showed all five sparklines and 21 lanes. Open the fix loop with Enter and compare its source with all 15 data rows. Move to the final mark with Space, enter full screen and return. Check 1,440, 390 and 320 px. The flow canvas scrolls independently.
+- [x] 066. Compare main and wiki for October 1 through December 19 UTC. Inspect the named Wiki rows under the same landing range, open full screen and return at desktop and phone widths. Keep the [earlier source checks](../COMP-ROOM-ACCEPTANCE/work-views.md#process-time-evidence) for exclusions. Lane comparisons describe the included observations and cannot establish the effect of guidance.
+- [x] [Review intervals](../../../src/overview/Handoffs.jsx) use only the current attempt. Delivery to acceptance, acceptance to first recorded progress and return to verification stay unknown when either timestamp is absent or reversed. A submission cannot supply a missing progress event.
+- [x] [Compare runs](../../../src/components/cockpit/process/RunComparison.jsx) within one step and guidance revision. In a disposable Stratum workspace Chrome showed one successful run, one recurrence and one separate unknown at 1,440, 390 and 320 px. Verify by run ID using the [engine test](../../../test/ui/lesson-history.test.jsx). Source observations stay separate. The [shared reader](../../../lib/lesson-evidence.js) rejects duplicate evidence for a revision, run and step.
+- [ ] Obtain actual adoption evidence and review a bounded trial before attributing any outcome. Neither a delivery receipt nor a guidance offer establishes use. The visual checks above do not prove production deployment.

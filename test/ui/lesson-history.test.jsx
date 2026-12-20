@@ -7,7 +7,7 @@ import { join } from 'node:path';
 import { once } from 'node:events';
 import express from 'express';
 import { expect, it, vi } from 'vitest';
-import { cleanup, render, screen, fireEvent } from '@testing-library/react';
+import { cleanup, render, screen, fireEvent, within } from '@testing-library/react';
 import { WorkspaceLessons } from '../../src/components/cockpit/process/LessonHistory.jsx';
 import { setWorkspaceId } from '../../src/lib/wsFetch.js';
 
@@ -36,6 +36,15 @@ it('inspects a real offer and its sources, filters later runs and clears mismatc
     expect(screen.getByText(ids.success)).toBeTruthy();
     expect(screen.getByText(ids.failure)).toBeTruthy();
     expect(screen.getByText(ids.pending)).toBeTruthy();
+    const compare = screen.getByText('Compare runs');
+    fireEvent.click(compare);
+    const pair = within(screen.getByRole('group',{ name:'Compare outcomes for plan' }));
+    expect(pair.getByText(ids.success)).toBeTruthy();
+    expect(pair.getByText(ids.failure)).toBeTruthy();
+    expect(pair.queryByText(ids.pending)).toBeNull();
+    expect(pair.getByText(/1 unknown/)).toBeTruthy();
+    fireEvent.click(pair.getByText('Back to results'));
+    expect(document.activeElement).toBe(compare);
     fireEvent.click(screen.getByText('Failure recurred · 1'));
     expect(screen.queryByText(ids.success)).toBeNull();
     expect(screen.getByText(ids.failure)).toBeTruthy();
