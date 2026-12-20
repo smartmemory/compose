@@ -1,6 +1,9 @@
 // The graph, inspector and rows all read the same edges. Ordering is structural, never a time estimate.
 export const stamp = (ts) => new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 export const done = (row) => ['COMPLETE', 'DONE', 'LANDED', 'SHIPPED'].includes(row.status);
+export const inactive = (row) => ['SUPERSEDED', 'KILLED', 'PARKED'].includes(row.status);
+export const disputed = (row) =>
+  row.ambiguous || row.invalidRecord || row.review?.length || row.alternative || row.graphDifference;
 export const label = (token) =>
   String(token || 'Unknown')
     .toLowerCase()
@@ -103,10 +106,19 @@ export function dependencyPlan(index, target) {
     (id) =>
       byId.get(id).review?.length || byId.get(id).alternative || byId.get(id).graphDifference || byId.get(id).ambiguous,
   );
-  const steps = cycle || missing.length || conflicts.length ? null : distance.get(target);
+  // Preserve historical edges for inspection. Only live inputs can hold the remaining work.
+  const unavailable = [];
+  const pending = new Set([target]);
+  for (const id of pending) {
+    const row = byId.get(id);
+    if (!row) continue;
+    if (inactive(row) || row.invalidRecord) unavailable.push(id);
+    if (!done(row)) for (const parent of row.depends_on) pending.add(parent);
+  }
+  const steps = cycle || missing.length || conflicts.length || unavailable.length ? null : distance.get(target);
   const trace = remaining(byId, target, distance, steps);
   const effort = remainingEffort(index, target, new Set(conflicts));
-  return { effort, ids: cycle ? [...ids] : ordered, missing, cycle, joins, steps, conflicts, ...trace };
+  return { effort, ids: cycle ? [...ids] : ordered, missing, cycle, joins, steps, conflicts, unavailable, ...trace };
 }
 
 // Parallel branches contribute their maximum, not their sum. Stop at completed
@@ -119,7 +131,7 @@ function remainingEffort(index, target, conflicts) {
   for (const id of seen) {
     const row = byId.get(id);
     if (!row || conflicts.has(id)) return unavailable;
-    if (row.invalidRecord || ['PARKED', 'KILLED', 'SUPERSEDED'].includes(row.status)) unknown.push(id);
+    if (row.invalidRecord || inactive(row)) unknown.push(id);
     else if (!done(row) && !Number.isSafeInteger(row.planningFactors?.remainingMinutes)) unknown.push(id);
     if (done(row)) continue;
     active.add(id);

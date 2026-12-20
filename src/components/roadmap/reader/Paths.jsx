@@ -104,6 +104,19 @@ export function Paths(ctx) {
           Links or identities need review for {graph.conflicts.join(', ')}. The full step count is unknown.
         </p>
       )}
+      {!!graph.unavailable?.length && (
+        <div role="status" className="rr-pad rr-warn">
+          Check these prerequisites before counting remaining steps.
+          {graph.unavailable.map(id => {
+            const row = ctx.index.byId.get(id);
+            return (
+              <button key={id} data-rm={'unavailable:' + id} onClick={() => inspect(go, id)}>
+                {id} · {row.invalidRecord ? 'Invalid record' : row.status}
+              </button>
+            );
+          })}
+        </div>
+      )}
       {graph.cycle && (
         <p role="alert" className="rr-pad rr-warn">
           Dependency cycle. The full graph cannot be ordered.
@@ -165,7 +178,9 @@ export function Paths(ctx) {
       )}
       {rows ? <Rows {...view} /> : <Plot {...view} />}
       <p className="rr-pad rr-key">
-        {weighted
+        {!weighted && graph.steps == null
+          ? 'The remaining chain is unknown. Recorded links are still shown.'
+          : weighted
           ? 'Highlighted chains have the most remaining minutes, assuming independent work runs in parallel. This excludes wait time and calendars.'
           : 'Highlighted chains count unfinished steps.'}{' '}
         Parallel branches show order only.

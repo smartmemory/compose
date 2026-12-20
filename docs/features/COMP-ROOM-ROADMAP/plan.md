@@ -78,6 +78,9 @@ The [PF contract](../COMP-ROOM-ACCEPTANCE/wave-audit.md#backend-inventory) uses 
 
 ## Initiative reading and comparison
 
+- [x] Follow [limiting chains](../COMP-ROOM-ACCEPTANCE/dependency-graph.md#limiting-chains) across the initiative and record views. Retain missing inputs for inspection and withhold a stage for unresolved work.
+- [x] Compare [effort rows](../COMP-ROOM-ACCEPTANCE/dependency-graph.md#effort-rows) and diagram links at phone and desktop sizes. Keep the step selected and visible through a change of view.
+
 [Design](design.md) · [Checks and limits](../COMP-ROOM-ACCEPTANCE/work-views.md#held-initiative-readings)
 
 - [x] Preserve the exact source reading across graph, list, lanes and target selection in [Dependencies](../../../src/overview/Initiatives.jsx) (existing). A missing reading must be explicit.

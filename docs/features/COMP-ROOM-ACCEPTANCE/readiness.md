@@ -119,7 +119,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] flow 002 Find the work behind a number
 - [ ] flow 003 Trace a single effort
 - [ ] flow 004 Compare parallel work
-- [ ] flow 005 Find the limiting chain
+- [x] flow 005 Find the limiting chain · [evidence](dependency-graph.md#limiting-chains)
 - [ ] flow 006 Compare two initiatives
 - [ ] flow 007 Answer an owner question
 - [ ] flow 008 Check whether work can fit
@@ -127,7 +127,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] flow 010 Move to a room
 - [ ] flow 011 Read the key and data boundaries
 - [ ] flow 012 Check the history of an effort
-- [ ] flow 013 Read the path as rows
+- [x] flow 013 Read the path as rows · [evidence](dependency-graph.md#effort-rows)
 - [ ] flow 014 Draft a shortlist
 
 ### Day

@@ -92,3 +92,31 @@ test('closed work cuts off incomplete history but active gaps still prevent a to
   closed.ambiguous = true;
   assert.equal(graph().effort.minutes, null);
 });
+
+test('path estimates and planning agree on inactive or invalid inputs without discarding their links', async () => {
+  const { dependencyPlan } = await import('../src/components/roadmap/reader/model.js');
+  const row = (id, depends_on = []) => ({ id, depends_on, status: 'PLANNED', planningFactors: { remainingMinutes: 5 } });
+  for (const condition of [{ status: 'PARKED' }, { status: 'SUPERSEDED' }, { status: 'KILLED' }, { invalidRecord: true }]) {
+    const input = { ...row('input'), ...condition };
+    const middle = row('middle', ['input']);
+    const rows = [input, middle, row('deliver', ['middle', 'parallel']), row('parallel')];
+    const index = catalog(rows);
+    const graph = dependencyPlan(index, 'deliver');
+    assert.equal(graph.steps, null);
+    assert.equal(graph.effort.minutes, null);
+    assert.equal(graph.longest.size, 0);
+    assert.ok(graph.ids.includes('input'));
+    assert.deepEqual(graph.unavailable, ['input']);
+    const plan = ordering(index);
+    assert.ok(plan.check.includes(middle));
+    assert.equal(plan.levels.has('middle'), false);
+    assert.equal(plan.levels.has('deliver'), false);
+    assert.equal(plan.levels.get('parallel'), 1);
+    middle.status = 'COMPLETE';
+    const closed = dependencyPlan(index, 'deliver');
+    assert.equal(closed.steps, 2);
+    assert.equal(closed.effort.minutes, 10);
+    assert.deepEqual(closed.unavailable, []);
+    assert.ok(closed.ids.includes('input'));
+  }
+});

@@ -129,8 +129,9 @@ function edgeOf(x) {
 // Longest prerequisite depth. Never invent ordering among unrelated pieces.
 export function layout(effort, edges) {
   const nodes = new Map(effort.pieces.map((p) => [p.id, { ...p, parents: [], children: [] }]));
-  for (const { from, to } of edges) {
-    if (!nodes.has(from) || !nodes.has(to)) continue;
+  for (const { from, to, kind } of edges) {
+    if (kind === 'owner' || !nodes.has(from) || !nodes.has(to)) continue;
+    if (nodes.get(to).parents.includes(from)) continue;
     nodes.get(to).parents.push(from);
     nodes.get(from).children.push(to);
   }

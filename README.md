@@ -121,6 +121,8 @@ In **Ideas**, choose **Add to backlog** or **Promote** during triage. On a phone
 
 In **Roadmap → Records**, search by ID or title and filter by group, status or type. Expand the children of a record to see its hierarchy. Follow **Trace dependencies** for build order. If you open a parent outside your filters, choose **Show in records** to change the search or use Back to keep your original results.
 
+In **Dependencies → Initiatives**, choose a target to see every tied longest chain and what holds it up. Counts measure remaining steps. **Dependencies → Effort** shows the same prerequisites in Graph and List. Switching views brings the selected step into focus. Open an unordered step to inspect a cycle. An unavailable prerequisite keeps a roadmap target's remaining step count unknown until the record can be checked.
+
 In **Graph → Dependencies**, choose a group and status. Dashed cards show direct neighbors outside the filter. Use the arrow keys to move between nodes and Enter to inspect one. Expand the link rows to follow either endpoint by name. Large networks start compact. **Layered** restores the directed layout, and **Fit** shows the whole network even on a phone. A → B means A depends on B.
 
 From a filtered roadmap, **List** keeps the current selection. **Tracker list** opens the workspace tracker and its creation tools. On phones, open **Tools** first. Existing tracker links still open the tracker. [Navigation checks](docs/features/COMP-ROOM-ACCEPTANCE/reader-continuity.md) describe which selections travel with the address.

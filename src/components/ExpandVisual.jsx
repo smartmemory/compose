@@ -56,6 +56,7 @@ export default function ExpandVisual({ name }) {
       }
       panel.removeAttribute('data-expanded-visual');
       panel.style.removeProperty('--visual-background');
+      const previousFocus = document.activeElement;
       if (restore) setExpanded(false);
       requestAnimationFrame(() => {
         resize();
@@ -64,7 +65,9 @@ export default function ExpandVisual({ name }) {
           el.scrollLeft = x;
           el.scrollTop = y;
         }
-        if (focus) button.focus({ preventScroll: true });
+        // Keyboard navigation may already have moved on while native full screen was closing.
+        if (focus && (document.activeElement === previousFocus || document.activeElement === document.body))
+          button.focus({ preventScroll: true });
       });
     }
     stop.current = close;

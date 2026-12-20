@@ -25,3 +25,20 @@ December 20, 2026. The `codex/portfolio-network` branch based on `9637651b` used
 ### Three unresolved references
 
 All three are in Compose. The [BMAD record](../COMP-BMAD/feature.json) names the [design conversation section](../../../ROADMAP.md#comp-design-interactive-design-conversation--partial-1a1d-complete-2-planned). Its children have independent statuses. The portfolio cannot substitute a child for the whole section. The superseded [debug record](../COMP-DEBUG-1/feature.json) names two harness prerequisites that its [design](../COMP-DEBUG-1/design.md) calls optional. Keep those discrepancies visible until the owning records are reconciled. This check made no changes to membership, work status or dependencies.
+
+## Limiting chains
+
+December 20, 2026. Flow 005 on `codex/chain-review` based on `62f313ee`. Chrome used the local initiative and roadmap APIs. The [initiative screen](../../../src/overview/InitiativeChains.jsx) and [record path](../../../src/components/roadmap/reader/Paths.jsx) answer different questions. One includes configured blockers and timing conditions. The other counts recorded roadmap dependencies.
+
+- From Dependencies → Initiatives, choose each of five targets across three initiatives. The completed target displayed zero remaining work. All six chains for the four open targets matched the source step by step, including three ties for a two-step target. The seven displayed blocker counts matched their target readings. The reading could not confirm an independent group because running work had unknown file scope.
+- Check the scoped graph and chain list at 1,360, 390 and 320 px. Open a recorded step and an external blocker with the keyboard. Check the blocker text against the source condition. Close each drawer and verify return focus. Follow a direct step URL and expand and exit the initiative view.
+- Compare the scheduler with each open target in 2,144 SmartMemory and 488 Compose records. Four SmartMemory targets previously showed finite counts behind parked prerequisites. After correction, no target held for review had a finite step count, no available target lacked one and no assigned depth disagreed. Sixteen SmartMemory targets retained ties. One six-step target with 19 records and nine joins had the same ten highlighted records in rows and graph at all three widths. Missing estimates stayed unavailable.
+- [Planning checks](../../../test/roadmap-schedule.test.js) retain the complete topology, including retired work. Unavailable active inputs suppress estimates until resolved. Completed work ends a branch for the remaining effort calculation. The missing section reference still holds BMAD for review. Superseded debug work has no assigned stage. These results do not resolve the three historical links or authorize a start.
+
+## Effort rows
+
+December 20, 2026. Flow 013 on the same branch and base. In Dependencies → Effort, Chrome compared the live efforts response against the [diagram and list](../../../src/overview/Paths.jsx). Seventeen efforts had internal dependencies. Every one of the 118 distinct recorded pairs appeared with its arrow pointing at the prerequisite. All 197 rows in those efforts, including independent steps, matched the source. Owner questions stay separate.
+
+The phone opened in List and allowed switching to Graph. At 1,360, 390 and 320 px, expand the longest displayed example, exit full screen and open a step with Enter. Return from its drawer, switch to List, inspect another row and return to Graph. The same selected node received focus inside the visible canvas. Only the canvas needed horizontal scrolling. No browser write requests, script errors or roadmap journal changes were observed.
+
+The [cycle test](../../../test/ui/overview-path-rows.test.jsx) checks that unordered steps remain selectable and the [focus check](../../../test/ui/expand-visual.test.jsx) protects navigation while the browser exits full screen. These checks address the reading flows. Source freshness, citation coverage, live capacity and execution have separate acceptance criteria.

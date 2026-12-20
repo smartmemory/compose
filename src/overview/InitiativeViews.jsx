@@ -267,7 +267,7 @@ export function InitiativeGraph({ reading, shown, current, open, scoped, setScop
       <p className="muted graphKey">
         {marks && 'Highlighted: every longest chain to ' + shown.target.name + '. '}
         {!only && done > 0 && plural(done, 'finished, parked or group entry').replace('entrys', 'entries') + ' left out. '}
-        Arrows point from prerequisites to the work they unblock. Columns show order, not dates.
+        A → B means A depends on B. Columns show dependency order.
       </p>
       {graph.unresolved.length > 0 && (
         <p className="caution">Cycle detected: {graph.unresolved.map((n) => n.id).join(', ')} cannot be placed in order.</p>

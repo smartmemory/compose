@@ -1,10 +1,7 @@
 // Structural depth only. A layer makes no claim about available seats, time or authorization.
-import { done } from './model.js';
+import { done, inactive, disputed } from './model.js';
 
-const retired = (row) => ['SUPERSEDED', 'KILLED', 'PARKED'].includes(row.status);
-export const isOpen = (row) => !done(row) && !retired(row);
-const disputed = (row) =>
-  row.ambiguous || row.invalidRecord || row.review?.length || row.alternative || row.graphDifference;
+export const isOpen = (row) => !done(row) && !inactive(row);
 export function ordering(index, project, defaultProject) {
   const pending = new Map(),
     levels = new Map(),
@@ -16,7 +13,7 @@ export function ordering(index, project, defaultProject) {
   for (const row of index.byId.values()) {
     const eligible = isOpen(row);
     if (eligible && (!project || (row.project ?? defaultProject) === project)) included.push(row);
-    if (disputed(row) || retired(row)) {
+    if (disputed(row) || inactive(row)) {
       unknown.add(row.id);
       continue;
     }
@@ -25,7 +22,7 @@ export function ordering(index, project, defaultProject) {
     let waiting = 0;
     for (const dep of row.depends_on) {
       const other = index.byId.get(dep);
-      if (!other || disputed(other) || retired(other)) unknown.add(row.id);
+      if (!other || disputed(other) || inactive(other)) unknown.add(row.id);
       else if (!done(other)) waiting++;
     }
     pending.set(row.id, waiting);
@@ -33,7 +30,7 @@ export function ordering(index, project, defaultProject) {
   }
   for (const id of queue) {
     const n = depth.get(id) ?? 1;
-    levels.set(id, n);
+    if (!unknown.has(id)) levels.set(id, n);
     for (const child of index.next.get(id) ?? []) {
       if (!pending.has(child)) continue;
       if (unknown.has(id)) unknown.add(child);

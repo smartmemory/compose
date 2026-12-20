@@ -27,3 +27,19 @@ it('keeps the visualization, scroll and focus when leaving the in-window fallbac
   expect(viewport.firstChild).toBe(canvas);
   expect(button.closest('section').hasAttribute('data-expanded-visual')).toBe(false);
 });
+
+it('does not take focus back from a step selected while full screen is closing', async () => {
+  render(
+    <section data-visual="panel">
+      <ExpandVisual name="Steps" />
+      <button>Open next step</button>
+    </section>,
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Full screen · Steps' }));
+  const exit = await screen.findByRole('button', { name: 'Exit full screen' });
+  const step = screen.getByRole('button', { name: 'Open next step' });
+  fireEvent.keyDown(exit, { key: 'Escape' });
+  step.focus();
+  await new Promise(resolve => requestAnimationFrame(resolve));
+  expect(document.activeElement).toBe(step);
+});

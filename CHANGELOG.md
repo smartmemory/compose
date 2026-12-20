@@ -164,6 +164,8 @@
 
 ### COMP-ROOM-ROADMAP · Navigation
 
+- See which parked or invalid inputs prevent a remaining step count. Work needing review has no scheduled stage. In [Dependencies](docs/features/COMP-ROOM-ACCEPTANCE/dependency-graph.md#effort-rows), switch between effort rows and diagrams on a phone, inspect cycles and keep the selected step in view. Arrows point to prerequisites throughout.
+
 - Inspect large dependency networks in a compact or layered view. Filter by status, follow direct neighbors with the keyboard and open either end of a link in [the graph or its rows](docs/features/COMP-ROOM-ACCEPTANCE/dependency-graph.md).
 
 - [Open feature documents](docs/features/COMP-ROOM-ACCEPTANCE/feature-documents.md) from the configured folder in Files. Filter large folders, preview a specific version without Wiki and keep filenames and tabs visible on phones.

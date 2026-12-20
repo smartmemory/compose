@@ -118,8 +118,8 @@ Each ID appears once under its finish wave. The source column points to the orig
 | 041 | Follow feature evidence | live | L | `src/components/roadmap/RoadmapMapView.jsx:231` | MI1, MI2, MI3, ED, WD1, WD2, CP, RS, WX | Identify the feature revision behind work, initiative and docs. |
 | 050 | Read feature documents in context | live | M | `src/components/vision/ContextFilesTab.jsx:39` | FI, WD1, WD2, WX | [Read the selected version](feature-documents.md#files-in-context) independently of Wiki availability. |
 | 042 | Read dependency topology | live | L | `src/components/vision/GraphView.jsx:599` | IT1, GL1, IP, VST | Preserve groups, filters, zoom, legend and accessible rows. [Reading check](dependency-graph.md#dependency-topology) |
-| 013 | Read the path as rows | live | S | `src/overview/Paths.jsx:41` | EF1, EF2, OBS | Render rows from the same scoped dependency graph, preserving edge order and selection. No live effort read is required. |
-| 005 | Find the limiting chain | live | L | `src/overview/InitiativeChains.jsx:127` | IP, PF | Show recorded prerequisites, ties and joins. Use remaining steps when durations are missing. Scenario inputs wait for wave 4. |
+| 013 | Read the path as rows | live | S | `src/overview/Paths.jsx:41` | EF1, EF2, OBS | Render rows from the same scoped dependency graph, preserving edge order and selection. No live effort read is required. [Reading check](dependency-graph.md#effort-rows) |
+| 005 | Find the limiting chain | live | L | `src/overview/InitiativeChains.jsx:127` | IP, PF | Show recorded prerequisites, ties and joins. Use remaining steps when durations are missing. Scenario inputs wait for wave 4. [Reading check](dependency-graph.md#limiting-chains) |
 | 118 | See when and how the roadmap changed | example | L | `lib/feature-writer.js:619` | RHE, RHD, RHS, RHR, DE, OBS, ED, MAP1 | Start with dated events and zone. Expand for source, actor and reason. Compare only two compatible, verifiable cuts. |
 
 ### 1B · Understand the current state tasks

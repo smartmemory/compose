@@ -174,3 +174,15 @@ test('a cycle between efforts is named and never ordered; tracing it terminates'
   assert.deepEqual([...cyclic(g)].sort(), ['W-1', 'feature:F-A', 'unit:U-9']);
   assert.equal(trace(g, 'W-1', 'after').length, 2);
 });
+
+test('an effort path counts each directed pair once and keeps owner holds separate', () => {
+  const pieces = ['a', 'b', 'c'].map(id => ({ id }));
+  const graph = layout({ pieces }, [
+    { from: 'a', to: 'b', kind: 'after' },
+    { from: 'a', to: 'b', kind: 'depends_on' },
+    { from: 'c', to: 'a', kind: 'owner' },
+  ]);
+  assert.deepEqual(graph.levels.map(level => level.map(n => n.id)), [['a'], ['b']]);
+  assert.deepEqual(graph.nodes.get('b').parents, ['a']);
+  assert.deepEqual(graph.loose.map(n => n.id), ['c']);
+});

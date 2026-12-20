@@ -310,10 +310,10 @@
   .ov .effort small:not(.ov-plain *) {
     font-size: 11.5px;
   }
-  .ov .canvas:not(.ov-plain *) {
+  .ov .compactPath .canvas:not(.ov-plain *) {
     display: none;
   }
-  .ov .smallPath:not(.ov-plain *) {
+  .ov .compactPath .smallPath:not(.ov-plain *) {
     display: block;
   }
   .ov button:not(.ov-plain *),
@@ -354,10 +354,13 @@
     gap: 2px 8px;
   }
 }
-@media (max-width: 620px) {
-  .ov .viewStyle:not(.ov-plain *) {
-    display: none;
-  }
+.ov .paths [data-step][aria-pressed=true]:not(.ov-plain *) {
+  background: var(--accentBg);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.ov .pathRows .itemLine > span:last-child:not(.ov-plain *) {
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 @media (prefers-reduced-motion: no-preference) {
   .ov dialog[open]:not(.ov-plain *) {

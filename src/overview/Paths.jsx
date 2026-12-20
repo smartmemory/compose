@@ -41,11 +41,16 @@ export function Dependencies(props) {
 
 export function PathView({ data, compact = false, focus, choose, open, go, plan, toggle, scope, area, pick }) {
   const draft = !compact && <PlanNext {...{ data, scope, plan, toggle, open, choose, focus, area, pick }} />;
-  const [rows, setRows] = useState(false);
-  // An effort is on the planner when it has recorded step order inside it or a recorded link to another effort.
+  const [rows, setRows] = useState(() =>
+    !compact && typeof window !== 'undefined' && Boolean(window.matchMedia?.('(max-width: 620px)')?.matches),
+  );
+  const [picked, pickStep] = useState(null);
+  const path = React.useRef(null);
+  // Include the two endpoints of every recorded dependency. An owner question is a separate hold.
   const graphOf = effortGraph(data);
-  const inner = (e) => e.pieces.some((p) => data.edges.some((x) => x.kind !== 'owner' && x.from === p.id));
-  const available = data.efforts.filter((e) => inner(e) || graphOf.before.has(e.id) || graphOf.after.has(e.id));
+  const connected = new Set(data.edges.filter(x => x.kind !== 'owner').flatMap(x => [x.from, x.to]));
+  const available = data.efforts.filter(e =>
+    e.pieces.some(p => connected.has(p.id)) || graphOf.before.has(e.id) || graphOf.after.has(e.id));
   const effort =
     available.find((e) => e.id === focus) || available.find((e) => e.state === 'moving') || available[0];
   if (!effort)
@@ -58,8 +63,41 @@ export function PathView({ data, compact = false, focus, choose, open, go, plan,
       </>
     );
   const graph = layout(effort, data.edges);
+  const selected = picked?.effort === effort.id ? picked.step : null;
+  function inspect(step) {
+    pickStep({ effort: effort.id, step: step.id });
+    open(step, effort);
+  }
+  function switchView() {
+    setRows(!rows);
+    if (!selected) return;
+    requestAnimationFrame(() => {
+      const card = path.current?.querySelector(
+        rows ? '.canvas [data-step][aria-pressed=true]' : '.pathRows [data-step][aria-pressed=true]',
+      );
+      if (!card) return;
+      card.focus({ preventScroll: true });
+      card.scrollIntoView?.({ block: 'nearest', inline: 'center' });
+    });
+  }
+  function stepRow(step) {
+    const after = step.parents.length
+      ? 'After ' + step.parents.map(id => graph.nodes.get(id).name).join(' + ')
+      : 'No prerequisites recorded inside this effort';
+    return (
+      <button className="itemLine" key={step.id} data-step={step.id}
+        aria-label={[statuses[step.state], step.name, after].join(' ')}
+        aria-pressed={selected === step.id} onClick={() => inspect(step)}>
+        <State state={step.state} />
+        <span>
+          {step.name}
+          <small>{after}</small>
+        </span>
+      </button>
+    );
+  }
   return (
-    <section data-visual="panel" className="paths">
+    <section ref={path} data-visual="panel" className={compact ? 'paths compactPath' : 'paths effortPath'}>
       <div className="sectionHead">
         <h2>{compact ? 'Dependency path' : 'Recorded dependencies'}</h2>
         <ExpandVisual name="Dependency path" />
@@ -79,47 +117,39 @@ export function PathView({ data, compact = false, focus, choose, open, go, plan,
             Open planner <Maximize2 size={14} />
           </button>
         ) : (
-          <button className="ghost viewStyle" onClick={() => setRows(!rows)}>
+          <button className="ghost viewStyle" onClick={switchView}>
             {rows ? <GitFork /> : <List />}
             {rows ? 'Graph' : 'List'}
           </button>
         )}
       </div>
       {!compact && <p className="muted">{effort.name}</p>}
-      {!rows && <Diagram key={effort.id} graph={graph} open={(p) => open(p, effort)} />}
-      <div className={rows ? '' : 'smallPath'}>
+      {!!graph.levels.length && !rows && (
+        <>
+          <small className="muted">A → B means A depends on B</small>
+          <Diagram key={effort.id} graph={graph} open={inspect} selected={selected} />
+        </>
+      )}
+      <div className={rows ? 'pathRows' : 'smallPath'}>
         {graph.levels.map((level, i) => (
           <div key={i}>
             <h3>Step {i + 1}</h3>
-            {level.map((p) => (
-              <button className="itemLine" key={p.id} onClick={() => open(p, effort)}>
-                <State state={p.state} />
-                <span>
-                  {p.name}
-                  <small>
-                    {p.parents.length
-                      ? 'After ' + p.parents.map((id) => graph.nodes.get(id).name).join(' + ')
-                      : 'No recorded prerequisites'}
-                  </small>
-                </span>
-              </button>
-            ))}
+            {level.map(stepRow)}
           </div>
         ))}
       </div>
       {graph.unresolved.length > 0 && (
-        <p className="caution">
-          Cannot order {graph.unresolved.length} linked items. Check for cycles in the source.
-        </p>
+        <div className="pathRows">
+          <p className="caution">
+            Cannot order {graph.unresolved.length} linked items. Check for cycles in the source.
+          </p>
+          {graph.unresolved.map(stepRow)}
+        </div>
       )}
       {graph.loose.length > 0 && (
-        <details>
-          <summary>{graph.loose.length} items without links</summary>
-          {graph.loose.map((p) => (
-            <button className="itemLine" key={p.id} onClick={() => open(p, effort)}>
-              {p.name}
-            </button>
-          ))}
+        <details className="pathRows">
+          <summary>{graph.loose.length} items without links inside this effort</summary>
+          {graph.loose.map(stepRow)}
         </details>
       )}
       {!compact && <EffortLinks e={effort} data={data} open={open} />}
@@ -145,7 +175,8 @@ function columns({ levels, nodes }) {
  * Initiatives.jsx extras: `marks` ({nodes, links}: Sets) keeps a set of paths lit while a step is inspected, `place` (the
  * shape `columns` returns, plus `card`, the card height) replaces the places, `n.words` and `n.body` the effort state's words.
  */
-export function Diagram({ graph, open, marks = null, place = null }) {
+export function Diagram({ graph, open, marks = null, place = null, selected = null }) {
+  const marker = React.useId();
   const [hot, highlight] = useState(null);
 
   const { levels } = graph;
@@ -168,7 +199,7 @@ export function Diagram({ graph, open, marks = null, place = null }) {
         >
           <defs>
             <marker
-              id="arrow"
+              id={marker}
               viewBox="0 0 8 8"
               refX="7"
               refY="4"
@@ -181,22 +212,26 @@ export function Diagram({ graph, open, marks = null, place = null }) {
           </defs>
           {links.map(({ id, n, on }) => (
             <path
-              key={id + n.id}
+              key={JSON.stringify([id, n.id])}
               data-link={n.words ? id + ' > ' + n.id : undefined}
               fill="none"
               stroke={on ? 'var(--accent)' : 'var(--line)'}
               strokeWidth="1.5"
-              markerEnd="url(#arrow)"
+              markerStart={'url(#' + marker + ')'}
               d={path(id, n)}
-            />
+            >
+              <title>{n.id + ' depends on ' + id}</title>
+            </path>
           ))}
         </svg>
         {levels.flat().map((n) => (
           <button
             key={n.id}
+            data-step={n.id}
+            aria-pressed={n.words ? undefined : n.id === selected}
             className={'node ' + n.state + (n.body ? ' stepNode' : '') + (related(n) ? '' : ' dim')}
             title={n.name + ' · ' + words(n)}
-            aria-label={n.words ? n.name + '. ' + n.words : undefined}
+            aria-label={n.name + '. ' + words(n)}
             data-focus={n.words ? 'node:' + n.id : undefined}
             style={{ left: (x(n) / width) * 100 + '%', top: y(n), width: (158 / width) * 100 + '%', height: card }}
             onFocus={() => highlight(n.id)}
