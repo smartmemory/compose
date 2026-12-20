@@ -6,6 +6,7 @@
  * one that no source states any more says "unavailable", never a wrong line.
  */
 import { useLayoutEffect, useRef, useState } from 'react';
+import { getWorkspaceId } from '../../../lib/wsFetch.js';
 import { readCite } from './useSourceReads.js';
 
 const EDGE_PX = 8;
@@ -57,10 +58,20 @@ export default function SourceCite({ text, cites = [], className = '', as: Tag =
   const wrap = useRef(null);
   const quiet = useRef(false); // focus handed back by Escape must not reopen the panel
   const applied = useRef(0); // the shift on the panel now, so a re-measure works from the unshifted box
-  const show = () => {
-    setOpen(true);
-    if (!reads) Promise.all(cites.map(async (c) => ({ c, r: await readCite(c) }))).then(setReads);
-  };
+  const show = () => setOpen(true);
+  // Polls can replace a source while the same button stays focused or pinned.
+  // Compare the ordered citations, since callers often rebuild arrays on render.
+  const owner = getWorkspaceId();
+  const source = JSON.stringify(cites);
+  useLayoutEffect(() => {
+    setReads(null);
+    if (!open) return undefined;
+    let active = true;
+    Promise.all(JSON.parse(source).map(async (c) => ({ c, r: await readCite(c) }))).then((result) => {
+      if (active && owner === getWorkspaceId()) setReads(result);
+    });
+    return () => { active = false; };
+  }, [open, owner, source]);
   const close = () => { setOpen(false); setPinned(false); applied.current = 0; setShift(0); setMaxW(null); };
   // measure after open, after the read lands and once more after animation and layout settle
   useLayoutEffect(() => {

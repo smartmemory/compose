@@ -111,6 +111,10 @@ On December 20, [IE1 tests](../../../test/idea-capture.test.js) sent five concur
 
 Desktop and 390 px mobile Chrome each lost the first successful response after the real local write. Reloading never submitted the draft. Manual retry reused the ID, preserved source, author and questions and cleared tab storage. These [capture checks](../COMP-ROOM-IDEAS/plan.md#capture-recovery) cover part of 032 and 113. Live SmartMemory writes, restore, discussion and cross-device acceptance remain open.
 
+### Overview evidence
+
+[Overview source continuity](work-views.md#overview-source-continuity) checks equal source IDs, a missing unit and delayed reads on project switch. EF1, EF2, UR and OBS remain open pending broader source coverage.
+
 ## User journeys
 
 ### Overview

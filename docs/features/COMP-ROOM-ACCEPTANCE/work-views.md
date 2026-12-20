@@ -217,3 +217,11 @@ To repeat the comparison privately, use the operations checkout selected for the
 3. Require one single-unit report, one matching ID across the project's unit queues and one occurrence across all indexed rows. Never use the containing folder to assign a feature.
 4. Compare the report modification time in UTC seconds with `postland_review_done_at` using the producer's stamp convention. Check for exactly one post-land review at that time with the same recognized verdict. Count differences separately. Copying a report can change its modification time. Do not repair stamps from this check.
 5. Keep the result diagnostic. A reliable longitudinal comparison needs a durable review ID, unit scope, report revision, original decision time and independently recorded use of the specific guidance revision. No historical judgment or assignment should be inferred from this sample.
+
+## Overview source continuity
+
+December 20, 2026, local branch `codex/source-scope` from `b7039e81`. Two disposable workspaces shared one ledger ID. The [HTTP checks](../../../test/overview-source-scope.test.js) reproduced the wrong ledger line after switching, a missing unit carried into a workspace containing it and a late response overwriting the current reading. All three passed after [scoping the cache](../../../src/components/first/shared/useSourceReads.js). Repeat with `node --test test/overview-source-scope.test.js`.
+
+Chrome held the same [citation button](../../../src/components/first/shared/SourceCite.jsx) open while the cited line changed, then switched the owning workspace and back at 1,360 and 320 px. Four successive reads followed the current line and owner at both widths. Previously the first line remained on screen. In the SmartMemory Work drawer, the source text and path matched the HTTP response at both widths. Escape closed the panel before the drawer. No browser writes or journal changes were observed.
+
+This covers the identity of a displayed source. Cross-source references, observation times and the completeness of each effort's history remain open under [the wave audit](wave-audit.md).

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep Overview citations and unit lookups with their workspace when different projects use the same ID. An open citation now follows changes to the selected source.
+
 - [Resume triage](docs/features/COMP-ROOM-IDEAS/plan.md#triage-and-restoration) in the same tab. Keep related ideas and decisions together through reloads and review uncertain saves before acting.
 - Check the reviewed version before killing or restoring an idea. Inspect earlier removal reasons and restoration dates from desktop or mobile detail.
 

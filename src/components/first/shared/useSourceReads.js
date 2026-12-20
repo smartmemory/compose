@@ -4,14 +4,21 @@
  * never an empty value.
  */
 import { useEffect, useState } from 'react';
-import { wsFetch } from '../../../lib/wsFetch.js';
+import { getWorkspaceId, wsFetch } from '../../../lib/wsFetch.js';
 
 const TTL_MS = 20_000;
-const caches = { cite: new Map(), record: new Map() };
-export const resetSourceReads = () => { caches.cite.clear(); caches.record.clear(); };
+// IDs are local to the workspace. Retire the whole cache on switch so a late
+// response can never populate the new workspace, even after a round trip.
+let current;
+export const resetSourceReads = () => { current = undefined; };
 
 async function cached(kind, key, url, ttl) {
-  const hit = caches[kind].get(key);
+  const owner = getWorkspaceId();
+  if (!current || current.owner !== owner) {
+    current = { owner, cite: new Map(), record: new Map() };
+  }
+  const cache = current[kind];
+  const hit = owner && cache.get(key);
   if (hit && Date.now() - hit.at < ttl) return hit.value;
   let value;
   try {
@@ -28,7 +35,9 @@ async function cached(kind, key, url, ttl) {
     console.warn('[efforts] WARNING ' + kind + ' ' + key + ' could not be read (' + why + '): its source is not shown');
     value = { ok: false, why };
   }
-  caches[kind].set(key, { at: Date.now(), value });
+  if (owner && owner === getWorkspaceId() && cache === current?.[kind]) {
+    cache.set(key, { at: Date.now(), value });
+  }
   return value;
 }
 
