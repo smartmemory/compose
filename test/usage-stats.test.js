@@ -319,3 +319,39 @@ test('retry cost and wasted spend carry their own provenance breakdown', async (
     rmSync(ws, { recursive: true, force: true });
   }
 });
+
+test('coverage distinguishes a missing file, empty interval, torn input and partial identity', async (t) => {
+  const ws = mkdtempSync(join(tmpdir(), 'test_compose_usage_'));
+  t.after(() => rmSync(ws, { recursive: true, force: true }));
+  const dir = join(ws, '.compose', 'data');
+  const read = async (query = '') => {
+    const { status, body } = await get(ws, dir, query);
+    assert.equal(status, 200);
+    return body.current;
+  };
+  assert.equal((await read()).ledger.state, 'missing');
+  seed(ws, { ledger: [], history: [] });
+  assert.equal((await read()).ledger.state, 'read');
+  const when = '2026-10-02T02:00:00.000Z';
+  const linked = { seat_id: 'a', session_id: 's', step_id: 'test', attempt: 2, build_id: 'build' };
+  seed(ws, { history: [], ledger: [
+    dispatch(when, linked), dispatch(when, linked),
+    dispatch(when, { ...linked, attempt: 3, usd: 0, usd_source: 'estimated' }),
+    dispatch(when, { usd: 4, usd_source: null }),
+    dispatch(when, { usd: null, usd_source: null }),
+    dispatch('2026-10-02T04:00:00.000Z', { usd: 9 }),
+    '{"torn":', dispatch(when, { session_id: 123 }),
+  ] });
+  const r = await read('from=2026-10-02T02:00:00.000Z&to=2026-10-02T04:00:00.000Z');
+  assert.deepEqual(r.ledger, { state: 'partial', skipped: 2, time_zone: 'America/New_York' });
+  assert.equal(r.incomplete.marked, true);
+  assert.equal(r.allocations.length, 4);
+  assert.equal(r.allocations.reduce((n, x) => n + x.dispatch_count, 0), 5);
+  assert.equal(sumUsd(r.allocations), r.tiles.total_cost.usd);
+  assert.deepEqual(r.allocations.find(x => x.source === 'reported'), {
+    ...linked, day: '2026-10-01', model: 'model-a', dispatch_count: 2, usd: 2, source: 'reported',
+  });
+  assert.equal(r.allocations.find(x => x.source === 'unpriced').usd, null);
+  assert.equal(r.allocations.find(x => x.source === 'estimated').usd, 0);
+  assert.equal(r.allocations.find(x => x.source === 'absent').seat_id, null);
+});

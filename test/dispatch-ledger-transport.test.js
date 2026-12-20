@@ -49,13 +49,15 @@ describe('transport_derived on a persisted ledger row', () => {
       const { client, requests } = makeClient();
       await client.agentRun('codex', 'work', {
         flow: { runId: 'run-1', stepId: 'work' },
-        telemetry: { site: 'build-step', project_cwd: project, build_id: 'b1', feature_code: 'COMP-X' },
+        telemetry: { site: 'build-step', project_cwd: project, build_id: 'b1', feature_code: 'COMP-X', seat_id: 'seat-a', session_id: 'run-session' },
       });
       assert.deepEqual(requests[0].args.flow, { runId: 'run-1', stepId: 'work' });
       assert.ok(requests[0].args.cancellationId, 'every tagged request carries a cancellationId');
 
       const rows = dispatchRows(project);
       assert.equal(rows.length, 1, 'the row must survive the new field — a default-deny throw drops it entirely');
+      assert.equal(rows[0].seat_id, 'seat-a');
+      assert.equal(rows[0].session_id, 'run-session');
       assert.equal(rows[0].transport_derived, 'exec');
       assert.equal(rows[0].agent, 'codex');
       assert.equal(rows[0].tokens_total, 5, 'the usage record rides on the same row');

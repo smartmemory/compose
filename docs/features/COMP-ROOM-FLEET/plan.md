@@ -17,6 +17,7 @@ Connect live lanes, sessions, jobs, ready work, usage and health. Preserve unit 
 - [ ] Read the lane timeline, select a wait and open the full lane, job, agent, session and related feature. Keep the same unit selected when moving between the graph and the record. Preserve access to builder reports and lane notices.
 - [ ] Reconcile the owner queue, sessions, open jobs, ready units and occupied seats at one timestamp. Show why a ready item may still need a resource. Inspect eligibility before a controlled dispatch. Cancel must leave the queue untouched.
 - [ ] Compare hourly spend and dispatched usage with provider allowances. Label units, project filters, time zones, five-hour and seven-day windows, remaining amounts and sample times. Never add unlike quantities.
+  - [x] 080 and 081 · [Dispatch breakdown, quota and unmatched amounts](../COMP-ROOM-ACCEPTANCE/verification.md#dispatch-costs-on-december-20). The provider-wide allocation feed remains open.
 - [ ] Exercise a stale seat, an exhausted allowance, an unavailable provider and a healthy connection. Follow the warning, refresh the affected reading and keep independent lanes usable. A missing reading cannot advertise a free seat.
 
 ## Product checks illustrated in the study

@@ -364,3 +364,30 @@ describe('COMP-FLEET-USAGE-FU-1', () => {
     });
   }
 });
+
+it('shows missing dispatch data separately from a measured empty interval', async () => {
+  const cur = { ...usage({ empty: true }), ledger: { state: 'missing' } };
+  render(<UsageView client={fakeClient(cur)} initialScope="compose" />);
+  await screen.findByText('No dispatch ledger found');
+  expect(screen.queryByText('No dispatches in this range')).toBeNull();
+});
+
+it('keeps missing session and account amounts in the selected interval and refuses ambiguous seats', async () => {
+  const cur = { ...usage(), ledger: { state: 'read', time_zone: 'UTC' }, allocations: [
+    { day: '2026-10-03', model: 'a', session_id: 's', seat_id: 'one', dispatch_count: 1, usd: 2, source: 'reported' },
+    { day: '2026-10-03', model: 'a', session_id: null, seat_id: 'two', dispatch_count: 1, usd: 1.5, source: 'estimated' },
+    { day: '2026-10-02', model: null, session_id: null, seat_id: null, dispatch_count: 1, usd: null, source: 'unpriced' },
+  ] };
+  const client = { ...fakeClient(cur), getSeats: async () => ({ seats: { value: {
+    seats: [{ id: 'one', five_h: { used_pct: 0 } }, { id: 'two' }, { id: 'two' }],
+  } } }) };
+  render(<UsageView client={client} initialScope="compose" />);
+  fireEvent.click(await screen.findByText('Compare seat quotas'));
+  const box = await screen.findByTestId('dispatch-seats');
+  expect(box.textContent).toContain('one · 5h 0%');
+  expect(box.textContent).toContain('1 linked · $2.00');
+  expect(box.textContent).toContain('Unmatched to seats · 2 dispatches · ~$1.50');
+  fireEvent.change(screen.getByLabelText('Dispatch day'), { target: { value: '2026-10-02' } });
+  expect(box.textContent).toContain('Cost unknown');
+  expect(box.textContent).not.toContain('$2.00');
+});

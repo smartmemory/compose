@@ -16,6 +16,7 @@ import { BarChart3, ChevronLeft, ChevronRight, Info, RefreshCw, TriangleAlert } 
 import { cn } from '@/lib/utils.js';
 import EmptyState from '../vision/shared/EmptyState.jsx';
 import UsageChart from './UsageChart.jsx';
+import DispatchBreakdown from './DispatchBreakdown.jsx';
 import FleetUsage from './FleetUsage.jsx';
 import { defaultUsageClient } from './usageClient.js';
 import {
@@ -74,14 +75,16 @@ function UnknownMarker({ tip }) {
 function tilesFor(cur, prev) {
   const t = cur.tiles;
   const p = prev?.tiles;
+  const incompleteCost = Boolean(cur.incomplete?.dispatches_missing_usd || prev?.incomplete?.dispatches_missing_usd);
+  const unpriced = cur.allocations?.length && cur.allocations.every(r => r.usd == null);
   const cost = costDisplay(t.total_cost.usd, provenanceCounts(t.total_cost.provenance));
   const c = t.cache_hit_rate;
   const retry = costDisplay(t.retry_cost.usd, provenanceCounts(t.retry_cost.provenance));
   const wasted = costDisplay(t.wasted_spend.usd, provenanceCounts(t.wasted_spend.provenance));
   return [
     { label: 'Total cost', info: 'Sum of usd over dispatches in range. Provenance per dispatch: reported, estimated, or no record.',
-      value: cost.text, marker: cost.unknownProvenance ? <UnknownMarker tip={cost.tip} /> : null,
-      d: p && delta(t.total_cost.usd, p.total_cost.usd), money: true },
+      value: unpriced ? 'Unknown' : cost.text, marker: cost.unknownProvenance ? <UnknownMarker tip={cost.tip} /> : null,
+      d: p && !incompleteCost && delta(t.total_cost.usd, p.total_cost.usd), money: true },
     { label: 'Total tokens', info: `Sum of tokens_total. ${t.total_tokens.missing_count} dispatches without a token count.`,
       value: formatCount(t.total_tokens.value), d: p && delta(t.total_tokens.value, p.total_tokens.value) },
     { label: 'Output tokens', info: `Sum of tokens_out. ${t.output_tokens.missing_count} dispatches without an output count.`,
@@ -120,7 +123,7 @@ function ModelTable({ models }) {
             <tr key={m.model ?? '__unknown__'} className="border-b border-border/50">
               <td className={cn('py-1.5', m.unknown && 'italic text-muted-foreground')}>{m.unknown ? 'Unknown' : m.model}</td>
               <td className="text-right" title={cost.tip}>
-                {cost.text}{cost.unknownProvenance && <> <UnknownMarker tip={cost.tip} /></>}
+                {m.priced_count === 0 ? 'Unknown' : cost.text}{cost.unknownProvenance && <> <UnknownMarker tip={cost.tip} /></>}
               </td>
               <td className="text-right">{formatCount(m.tokens_total)}</td>
               <td className="pl-4">
@@ -181,7 +184,7 @@ function ComposeUsage({ client, now, scopeToggle, snapshot }) {
   const generation = useRef(0);
   const load = useCallback(() => {
     const mine = ++generation.current;
-    setState((s) => ({ ...s, loading: true, error: null }));
+    setState({ loading: true, data: null, error: null });
     client.getStats({ from: span.from, to: span.to, compare: compare && bounded })
       .then((data) => { if (mine === generation.current) setState({ loading: false, data, error: null }); })
       .catch((err) => { if (mine === generation.current) setState({ loading: false, data: null, error: err.message || String(err) }); });
@@ -192,7 +195,8 @@ function ComposeUsage({ client, now, scopeToggle, snapshot }) {
   }, [load]);
 
   const cur = state.data?.current;
-  const prev = state.data?.previous;
+  const previous = state.data?.previous;
+  const prev = previous?.ledger?.state && previous.ledger.state !== 'read' ? null : previous;
   return (
     <div data-visual="panel" className="flex flex-col h-full min-h-0 overflow-auto p-4 gap-4" data-testid="usage-view">
       <header className="flex flex-wrap items-start justify-between gap-3">
@@ -200,10 +204,10 @@ function ComposeUsage({ client, now, scopeToggle, snapshot }) {
         <div>
           <h2 className="text-base font-semibold text-foreground">Usage</h2>
           <p className="text-[11px] text-muted-foreground max-w-2xl">
-            Counts only spend from agents Compose dispatched in this workspace. Sessions you drive by hand are not in the ledger, so real spend is higher.
+            Counts only spend from agents Compose dispatched in this workspace. Manual sessions fall outside this ledger.
           </p>
         </div>
-        <div className="flex items-center gap-2 text-[11px] text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-muted-foreground">
           {scopeToggle}
           {state.data?.generated_at && <span>Updated {new Date(state.data.generated_at).toLocaleTimeString()}</span>}
           <button type="button" onClick={load} aria-label="Refresh" className="p-1 rounded hover:bg-muted">
@@ -227,12 +231,14 @@ function ComposeUsage({ client, now, scopeToggle, snapshot }) {
         </label>
       </div>
 
+      {previous && !prev && <p role="status">Previous ledger incomplete. Comparison unavailable.</p>}
       {state.error && <div className="text-[12px] text-destructive">Could not load usage: {state.error}</div>}
 
       {/* the banner shows whatever the range holds: an empty range must not hide an unreadable source */}
       {cur && cur.incomplete?.marked && (
         <div className="flex items-center gap-2 text-[11px] text-[hsl(var(--warning))]" data-testid="usage-incomplete">
           <TriangleAlert className="w-3.5 h-3.5" />
+          {cur.ledger?.skipped > 0 && <span>{cur.ledger.skipped} unreadable ledger rows across all dates. Totals may be incomplete.</span>}
           {cur.incomplete.history_unreadable && <>Build history unreadable ({cur.incomplete.history_unreadable}): cache rate, build outcomes and wasted spend are missing. </>}
           {(cur.incomplete.usd_unknown_count > 0 || cur.incomplete.dispatches_missing_usd > 0) && <>
             Cost incomplete: {plural(cur.incomplete.usd_unknown_count, 'call')} with unknown cost in this range's build records
@@ -241,9 +247,12 @@ function ComposeUsage({ client, now, scopeToggle, snapshot }) {
         </div>
       )}
 
-      {cur && cur.empty && (
+      {cur?.ledger?.state === 'missing' && (
+        <EmptyState icon={BarChart3} title="No dispatch ledger found" description="Usage for this workspace is unknown. Fleet readings remain separate." />
+      )}
+      {cur?.empty && cur.ledger?.state !== 'missing' && (
         <EmptyState icon={BarChart3} title="No dispatches in this range"
-          description="Compose has not dispatched any agents in this workspace for the selected period." />
+          description="No readable dispatch records matched this period." />
       )}
 
       {cur && !cur.empty && (
@@ -258,12 +267,14 @@ function ComposeUsage({ client, now, scopeToggle, snapshot }) {
               <Toggle label="Metric" value={metric} onChange={setMetric} options={[['cost', 'Cost'], ['tokens', 'Tokens']]} />
               <Toggle label="Split" value={split} onChange={setSplit} options={[['model', 'By model'], ['site', 'By site']]} />
             </div>
+            {metric === 'cost' && cur.incomplete?.dispatches_missing_usd > 0 && <p className="text-xs">Chart includes priced dispatches only.</p>}
             <UsageChart days={cur.days} metric={metric} split={split} />
           </section>
 
+          <DispatchBreakdown client={client} current={cur} />
           <section className="rounded-lg border border-border bg-card p-3">
             <h3 className="text-[12px] font-medium text-card-foreground mb-2">By model</h3>
-            <ModelTable models={cur.models} />
+            <div className="overflow-x-auto"><ModelTable models={cur.models} /></div>
           </section>
         </>
       )}

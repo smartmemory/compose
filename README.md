@@ -161,6 +161,12 @@ Use **Inspect run** on a source, result or comparison in Lesson history to read 
 
 Choose **Load lesson history** in Fleet → Process to inspect local Stratum guidance and filter later results by run and step. Use `compose lesson-history` or MCP `get_lesson_history` for [the same workspace snapshot](docs/features/COMP-ROOM-LEARNING/design.md#workspace-lesson-history). Requires Stratum with `learn evidence` support.
 
+## Understanding dispatch costs
+
+Choose **Usage → Compose-dispatched**. The breakdown groups costs by ledger day, model, session, seat, build, step and attempt where recorded. Filter by day and model, then use **Compare seat quotas** to compare rolling allowances against the selected dispatch interval. Quota percentages cannot establish cost. A missing ledger means usage is unknown.
+
+`GET /api/usage/stats` returns the ledger state, skipped line count and local time zone in `current.ledger`. The sum of priced `current.allocations` reconciles with the ledger total. Each group includes a dispatch count. Unpriced amounts are null. Dispatch producers can include explicit `session_id` and `seat_id` telemetry. Keep missing identifiers absent. See [usage checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#dispatch-costs-on-december-20).
+
 ## Reading unit evidence
 
 In Sessions, open Fleet and choose **Compare seat capacity**. Check the unit’s eligibility, the launch gates and the seat reading together. A remaining quota does not guarantee a free seat. Select a ready unit to open Cadence and choose **View brief and reports**. Compose checks the lane before showing the record. Back restores your Fleet selection. This uses Cadence UI `76974b6` or newer.

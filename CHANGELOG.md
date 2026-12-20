@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Inspect dispatch spend by day, model, session and attempt. Compare linked seats with the selected interval, keep unassigned costs visible and distinguish missing ledgers, partial reads and measured zero. [Verification](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#dispatch-costs-on-december-20).
+
 - Compare seat capacity from Fleet and read a lane-matched brief on the Cadence Board. Back restores the originating room selection within the workspace. See [Fleet checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#fleet-and-board-on-december-20).
 
 - Pin unit file previews to the listed content, keep permission and missing-file errors distinct and show a review attempt only when its evidence matches the file.

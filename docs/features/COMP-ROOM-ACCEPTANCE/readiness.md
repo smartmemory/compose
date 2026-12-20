@@ -229,8 +229,8 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [x] flow 077 Read progress for one lane · [evidence](verification.md#lane-and-session-identity-on-december-20)
 - [x] flow 078 Check fleet operations · [evidence](verification.md#fleet-and-board-on-december-20)
 - [x] flow 079 Trace a session to a feature · [evidence](verification.md#lane-and-session-identity-on-december-20)
-- [ ] flow 080 Explain a spike in usage
-- [ ] flow 081 Compare seat use with dispatched usage
+- [x] flow 080 Explain a spike in usage · [evidence](verification.md#dispatch-costs-on-december-20)
+- [x] flow 081 Compare seat use with dispatched usage · [evidence](verification.md#dispatch-costs-on-december-20)
 
 ### Library · Wiki
 
@@ -324,7 +324,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [x] contract US1 GET usage/seats · [evidence](work-views.md#seat-allowance-evidence)
 - [ ] contract US2 GET usage/credit
 - [ ] contract UH GET usage/hourly
-- [ ] contract UD GET usage/stats
+- [x] contract UD GET usage/stats · [evidence](verification.md#dispatch-costs-on-december-20)
 - [ ] contract UA usage allocation record
 - [ ] contract LQ GET launch-queue
 - [ ] contract QE scheduling assessment record
