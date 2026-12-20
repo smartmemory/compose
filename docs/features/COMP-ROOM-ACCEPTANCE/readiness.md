@@ -24,7 +24,8 @@ The rows below partition 52 open journeys after the [display and window checks](
 | Second | Preferences | 106 | Compare inherited defaults with applied restrictions. |
 | Second | Mobile | 110, 114, 115 | Compare the same dated totals and pending gate across reconnect and revocation on a disposable device. |
 | Second | Separate windows | 116, 117 | File interruption and retry passed. Check exact graph and tracker selection, independent refresh, and removing one recent entry. |
-| Second | Room access | 053, 054, 072 | Cadence and Design exceeded the capture window. Check API responsiveness once, then retry these two rooms with one client. |
+| Second | Design | 053, 054 | [Both start options appeared](verification.md#design-and-cadence-recheck). Resume a saved design and compare decisions, alternatives and research with the exact revision. |
+| Second | Cadence | 072 | [Keyboard dependency tracing passed](verification.md#design-and-cadence-recheck). Replay a versioned plan at a recorded time with its join evidence. |
 | Second | Shared monitoring evidence | 001, 002, 022 | Recheck with a common observation, a recorded attempt and a timestamped lane wait with an allowance window. |
 | Second | Decision impact | 007 | The queue receipt is verified. Recheck which holds still apply to the linked work before and after an answer. |
 | Second | Launch and recovery | 059, 097, 099 | The ops digest is available. Request identity and duplicate lookup are still pending. Verify response loss and partial batch behavior in isolation. |
