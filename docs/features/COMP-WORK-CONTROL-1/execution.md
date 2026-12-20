@@ -2,7 +2,7 @@
 
 [Work control](plan.md#execution-history-and-the-transition-from-claude-ops) · [Service](api-mcp.md) · [Shared types](assignment-contract.json) · [Execution contract](execution-contract.json) · [Schema checks](check-execution.mjs)
 
-**Preparation only. Build held.** The design below covers T0(a) of `OPS-LAND-STRUCTURED-ATTEMPT-RECORDS-1`. The companion brief is `smart-memory-ops/units/OPS-LAND-STRUCTURED-ATTEMPT-RECORDS-1/brief-build.md` at `2cf0410f06`. Its A1–A14 and these checks are one acceptance set. No part of this document registers a live command, changes policy or authorizes a merge.
+**Preparation only. Build held.** The design below covers T0(a) of `OPS-LAND-STRUCTURED-ATTEMPT-RECORDS-1`. The companion brief is `smart-memory-ops/units/OPS-LAND-STRUCTURED-ATTEMPT-RECORDS-1/brief-build.md` at `a11827bab6`. Its A1–A14 and these checks are one acceptance set. No part of this document registers a live command, changes policy or authorizes a merge.
 
 ## One contract for each direction
 

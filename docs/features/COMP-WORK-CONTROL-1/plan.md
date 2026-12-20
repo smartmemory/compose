@@ -53,11 +53,21 @@ Compose records the applicable rule, decision and evidence on the attempt. A sco
 - **Administrative paperwork.** Record missing paperwork as follow-up work on the attempt. It need not delay the merge. A failed test or missing required review cannot be classified as paperwork.
 - **Urgent security fix.** When tooling is the only blocker, one logged passing local test run and one pre-merge security review of the target are sufficient.
 
+### Preparation review
+
+- [x] Extend [assignment-contract.json](assignment-contract.json) with shared target types and reuse its identity and evidence definitions in [execution-contract.json](execution-contract.json). The [schema checks](check-execution.mjs) cover 25 draft commands, six internal shapes, 39 invalid shapes and conflicting policy codes. The draft remains outside the live dispatcher.
+- [x] Agree on the [Stratum rules and adapter protocol](execution.md). Claude's lane-ops review of Compose `9c146b5d` identified four blockers and seven additional findings. The recheck of `aa897840` closed F1–F11. Both reviews are in the SmartMemory ops unit at `7442d3ea2d`.
+- [x] Review the replacement brief in `smart-memory-ops/units/OPS-LAND-STRUCTURED-ATTEMPT-RECORDS-1/brief-build.md`. Compose requested four revisions to `0faa39b29f` covering attempt identity, service readiness, dispatch races and rollout evidence. Compose verified the fixes at `cb18dfad01` and accepted the aligned brief at `2cf0410f06`, including T0–T5 and A1–A14. Both sides verified the stale-version clarification at `a11827bab6`.
+
+Both reviews cover preparation only. The next step after build authorization is T0(b), an isolated opt-in service. Claude's adapter work depends on that service.
+
 ### Landing as the first example
 
+- [ ] Hold a review when the reported severity counts differ from the actual findings. Verify this at the service boundary.
+- [ ] Read the work version before starting. After an explicit stale refusal before any write, check the original key. Only when no reservation or receipt exists may the caller refresh the version under that unused key, revalidate unchanged intent and renew any required approval. For an uncertain reply, look up the original key and replay only the exact original command. Reject changed input for an already used key.
 - [ ] Accept the original reviewer's explicit approval of a specific change as a non-author lead. Reject self-approval and reuse of that approval for later changes.
 - [ ] Exercise each exception with and without a scoped human stop. Check the recorded evidence and confirm that no exception bypasses or clears the stop.
-- [ ] Extend [assignment-contract.json](assignment-contract.json) (existing) for operation outcomes and review decisions. Reuse the work, attempt, evidence, context and receipt definitions. Review the extension before implementation. Use the [same service](api-mcp.md) (existing) for every client and executor.
+- [ ] Implement the [reviewed service bindings](execution.md#future-bindings-to-the-existing-work-service) in the [same service](api-mcp.md) (existing) for every client and executor. Keep activation opt-in.
 - [ ] Verify that a tool refusal cannot obscure an author report or a human stop. Report wording, trailing whitespace and file timestamps cannot authorize a merge. Show reviewed commits and subsequent lead acceptance distinctly.
 - [ ] Hold new merges if Compose cannot confirm authority, a work class is unknown or the applicable Stratum rule is unreadable. Verify that closing the UI leaves the service running.
 - [ ] Reconcile a lost reply and a partial multi-repository merge after restart. Never repeat a confirmed success. Approval alone cannot establish that code landed or reached production.
