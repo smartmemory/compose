@@ -20,18 +20,32 @@ const proof = {locator:'report-1',sha256:'a'.repeat(64)};
 const targets = {client:'a'.repeat(40),core:'b'.repeat(40)};
 const scope = {work:subject,step:'merge'};
 const accepted = {...targets,client:'c'.repeat(40)};
-const result = {status:'succeeded',code:'merged',evidence:proof,reason:'verified',landed:targets.core};
-const request = {op:'request_execution',class:'security',targets,input:proof};
+const result = {status:'succeeded',code:'merged',evidence:proof,reason:'verified',landed:targets.core,remoteEvidence:proof};
+const merge = Object.fromEntries(Object.keys(targets).map(repo=>[repo,{
+  destination:'refs/heads/main',expectedBase:'d'.repeat(40),tree:'e'.repeat(40)
+}]));
+const request = {op:'request_execution',class:'security',lane:'example',targets,input:proof,merge};
+const provenance = {actor:'worker',job:'job-1',session:'session-1',model:'model-1',source:proof};
+const review = {op:'record_review',reviewed:targets,trees:targets,report:proof,verdict:'pass',
+  reviewer:provenance,findings:{HIGH:0,MEDIUM:0,LOW:0,items:[]}};
+const owner = {op:'owner_instruction',targets,instruction:proof,findings:['finding-1'],mergedTests:proof,
+  provenance:{channel:'compose-ui',recorder:'owner',source:proof}};
+const observation = {op:'observe_decision',requestEvent:'req',verdict:'allow',reasonCode:'ready',
+  tool:'observer',toolVersion:'1',observedAt:'2026-12-20T00:00:00Z',evidence:proof};
 const delta = {op:'accept_change',reviewEvent:'review-1',reviewed:targets,accepted,reason:'Checked fix'};
 const urgent = {op:'urgent_security',targets,toolFailure:proof,localPass:proof,securityReviewEvent:'review-1'};
-const wrap = (action, step='merge') => ({context,change:{op:'execution',attempt,step,action}});
+const wrap = (action, step='merge') => ({context,change:{op:'execution',step,action,
+  ...(action.op==='request_execution'?{assignment:attempt.assignment,revision:attempt.revision}:{attempt})}});
 const commands = [
   {context,change:{op:'stop',scope,reason:'Pause this merge'}},
   {context,change:{op:'clear_stop',scope,stopEvent:'stop-1',reason:'Resolved'}},
-  ...['build','test','review','deploy'].map(step=>wrap({op:'request_execution',class:'ordinary',input:proof},step)),
+  ...[{workspace:'test'},{workspace:'test',lane:'one'},{workspace:'test',class:'security'},
+      {work:subject,repositories:['core']}].map(scope=>({context,change:{op:'stop',scope,reason:'Freeze'}})),
+  ...['build','test','review','deploy'].map(step=>wrap({op:'request_execution',class:'ordinary',lane:'example',input:proof},step)),
   ...[request,delta,urgent,
-    {op:'record_review',reviewed:targets,report:proof,verdict:'pass'},
-    {op:'owner_instruction',targets,instruction:proof,findings:['finding-1'],mergedTests:proof},
+    review,owner,observation,
+    {op:'record_authorship',authored:targets,author:provenance},
+    {op:'accept_findings',reviewEvent:'review-1',findings:['finding-1'],targets,reason:'Checked'},
     {op:'paperwork_due',targets,owed:'File receipt',responsible:'lead'},
     {op:'clear_refusal',refusalEvent:'failed-1',reason:'Resolved'},
     {op:'observe_outcome',requestEvent:'req',repository:'core',result},
@@ -45,16 +59,23 @@ for (const command of commands) {
   assert.ok(validate(command));
   assert.throws(()=>commandKind(command), /unknown operation/);
 }
-const rule = {class:'security',step:'merge',reviewRequired:true,exceptions:['urgent_security'],
+const rule = {class:'security',step:'merge',reviewPolicy:{timing:'before_merge',
+  blockingSeverities:['HIGH'],leadAcceptsUpTo:'MEDIUM',reviewerConstraints:['non_author','different_model']},
+  exceptions:['urgent_security'],
   retryable:['conflict'],sticky:['owner-word'],retryLimit:1};
 const binding = {requestEvent:'req',evaluatedVersion:2,bundleId:'bundle',workflowRevision:'rev',policy:proof};
 const receipt = {...context,operationDigest:proof.sha256,at:'2026-12-20T00:00:00Z',version:2,event:'req',outcome:'applied',reason:'Filed'};
 delete receipt.baseVersion;
-const record = {receipt,entry:wrap(request)};
+const record = {receipt,entry:wrap(request),issuedAttempt:attempt};
 const evaluation = {...binding,subject,rule,facts:[record]};
-const decision = {...binding,evidenceEvents:['req'],verdict:'hold',reason:'Review required'};
+const decision = {...binding,evidenceEvents:['req'],verdict:'hold',reasonCode:'missing-review',reason:'Review required'};
 const answer = {receipt:{...receipt,event:'evaluation',version:3},entry:decision};
-for (const row of [rule,record,evaluation,answer]) {
+const comparison = {receipt,entry:{requestEvent:'req',observedEvent:'tool',decisionEvent:'evaluation',
+  classification:'explained',correctionRef:proof}};
+const internal = [rule,record,evaluation,answer,comparison,{receipt,entry:{
+  requestEvent:'req',evaluatedVersion:2,verdict:'hold',reason:'Missing policy',failure:proof
+}}];
+for (const row of internal) {
   assert.ok(validate(row),ajv.errorsText(validate.errors));
   assert.equal(commandOnly(row),false);
 }
@@ -67,7 +88,25 @@ const bad = [
   {context,change:{op:'clear_stop',scope,reason:'go'}},wrap({op:'claim_dispatch',repository:'core'}),
   wrap({op:'report_outcome',result}),wrap({op:'correct_outcome',claimEvent:'a',result,reason:'fix'}),
   {...rule,retryLimit:-1},{...rule,exceptions:['skip_stop']},wrap(decision),{...answer,entry:{...decision,policy:undefined}},
-  {...record,receipt:{...receipt,version:-1}}
+  {...record,receipt:{...receipt,version:-1}}, {...rule,trustedOwnerRelays:['']},
+  {...answer,entry:{...decision,reasonCode:undefined}},
+  wrap({...request,merge:undefined}),wrap({...request,merge:{core:{...merge.core,expectedBase:undefined}}}),
+  wrap({...request,merge:{core:{...merge.core,tree:undefined}}}),wrap({...review,trees:undefined}),
+  wrap({...review,findings:undefined}),wrap({...review,reviewer:undefined}),
+  wrap({op:'record_authorship',authored:targets,author:{...provenance,session:undefined}}),
+  wrap({...observation,toolVersion:undefined}),{receipt,entry:{...comparison.entry,correctionRef:undefined}},
+  {context,change:{op:'stop',scope:{},reason:'hold'}},
+  wrap({op:'report_outcome',claimEvent:'claim-1',result:{...result,remoteEvidence:undefined}}),
+  wrap({op:'report_outcome',claimEvent:'claim-1',result:{...result,landed:undefined}}),
+  wrap({op:'report_outcome',claimEvent:'claim-1',result:{...result,status:'failed'}}),
+  wrap({...owner,provenance:undefined}),{...wrap(request),change:{...wrap(request).change,attempt}},
+  {receipt,entry:wrap(request)}, {...rule,reviewPolicy:undefined}
 ];
 for (const row of bad) assert.equal(validate(row),false, JSON.stringify(row));
-console.log(commands.length,'draft commands, 4 internal shapes and',bad.length,'invalid inputs checked. Live command registry unchanged.');
+// Draft-07 cannot compare two arrays for overlap. This is a required semantic rule check.
+const validRule = candidate => ajv.getSchema(root+'#/definitions/rule')(candidate) &&
+  candidate.retryable.every(code => !candidate.sticky.includes(code));
+assert.ok(validRule(rule));
+assert.equal(validRule({...rule,sticky:['conflict']}),false);
+console.log(commands.length,'draft commands,',internal.length,'internal shapes,',bad.length,
+  'invalid shapes and conflicting policy codes checked. Live command registry unchanged.');

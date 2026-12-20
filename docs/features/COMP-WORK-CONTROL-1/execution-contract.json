@@ -4,158 +4,514 @@
   "title": "COMP-WORK-CONTROL-1 proposed execution commands and service records",
   "description": "Draft only. Validate each direction by its named definition. No live execution registration.",
   "definitions": {
-    "id": {"type":"string","pattern":"\\S"},
-    "evidence": {"$ref":"urn:compose:assignment:1#/definitions/evidence"},
-    "targets": {"$ref":"urn:compose:assignment:1#/definitions/targets"},
-    "step": {"$ref":"urn:compose:assignment:1#/definitions/executionStep"},
-    "attempt": {"$ref":"urn:compose:assignment:1#/definitions/attempt"},
-    "eventIds": {"type":"array","items":{"$ref":"#/definitions/id"},"uniqueItems":true},
+    "id": {"type": "string", "pattern": "\\S"},
+    "evidence": {"$ref": "urn:compose:assignment:1#/definitions/evidence"},
+    "targets": {"$ref": "urn:compose:assignment:1#/definitions/targets"},
+    "step": {"$ref": "urn:compose:assignment:1#/definitions/executionStep"},
+    "attempt": {"$ref": "urn:compose:assignment:1#/definitions/attempt"},
+    "eventIds": {"type": "array", "items": {"$ref": "#/definitions/id"}, "uniqueItems": true},
     "scope": {
-      "description":"A missing step stops every step for this work, including later attempts.",
-      "type":"object","additionalProperties":false,"required":["work"],
-      "properties":{"work":{"$ref":"urn:compose:assignment:1#/definitions/work"},"step":{"$ref":"#/definitions/step"}}
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["work"],
+          "properties": {
+            "work": {"$ref": "urn:compose:assignment:1#/definitions/work"},
+            "step": {"$ref": "#/definitions/step"},
+            "repositories": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/definitions/id"}}
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["workspace"],
+          "properties": {
+            "workspace": {"$ref": "#/definitions/id"},
+            "lane": {"$ref": "#/definitions/id"},
+            "class": {"$ref": "#/definitions/id"},
+            "step": {"$ref": "#/definitions/step"},
+            "repositories": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/definitions/id"}}
+          }
+        }
+      ]
     },
     "command": {
-      "type":"object","additionalProperties":false,"required":["context","change"],
-      "properties":{
-        "context":{"$ref":"urn:compose:assignment:1#/definitions/context"},
-        "change":{"oneOf":[{"$ref":"#/definitions/control"},{"$ref":"#/definitions/activity"}]}
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["context", "change"],
+      "properties": {
+        "context": {"$ref": "urn:compose:assignment:1#/definitions/context"},
+        "change": {
+          "oneOf": [
+            {"$ref": "#/definitions/control"},
+            {"$ref": "#/definitions/activity"},
+            {"$ref": "#/definitions/start"}
+          ]
+        }
       }
     },
     "control": {
-      "description":"Independent of a current executor or attempt.",
-      "oneOf":[
+      "description": "Independent of a current executor or attempt.",
+      "oneOf": [
         {
-          "type":"object","additionalProperties":false,"required":["op","scope","reason"],
-          "properties":{"op":{"const":"stop"},"scope":{"$ref":"#/definitions/scope"},"reason":{"$ref":"#/definitions/id"}}
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "scope", "reason"],
+          "properties": {
+            "op": {"const": "stop"},
+            "scope": {"$ref": "#/definitions/scope"},
+            "reason": {"$ref": "#/definitions/id"}
+          }
         },
         {
-          "type":"object","additionalProperties":false,"required":["op","scope","stopEvent","reason"],
-          "properties":{"op":{"const":"clear_stop"},"scope":{"$ref":"#/definitions/scope"},
-            "stopEvent":{"$ref":"#/definitions/id"},"reason":{"$ref":"#/definitions/id"}}
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "scope", "stopEvent", "reason"],
+          "properties": {
+            "op": {"const": "clear_stop"},
+            "scope": {"$ref": "#/definitions/scope"},
+            "stopEvent": {"$ref": "#/definitions/id"},
+            "reason": {"$ref": "#/definitions/id"}
+          }
         }
       ]
     },
     "activity": {
-      "type":"object","additionalProperties":false,"required":["op","attempt","step","action"],
-      "properties":{
-        "op":{"const":"execution"},"attempt":{"$ref":"#/definitions/attempt"},"step":{"$ref":"#/definitions/step"},
-        "action":{"oneOf":[
-          {
-            "type":"object","additionalProperties":false,"required":["op","class","input"],
-            "properties":{"op":{"const":"request_execution"},"class":{"$ref":"#/definitions/id"},
-              "input":{"$ref":"#/definitions/evidence"},"targets":{"$ref":"#/definitions/targets"}}
-          },
-          {
-            "type":"object","additionalProperties":false,"required":["op","reviewed","report","verdict"],
-            "properties":{"op":{"const":"record_review"},"reviewed":{"$ref":"#/definitions/targets"},
-              "report":{"$ref":"#/definitions/evidence"},"verdict":{"enum":["pass","changes_requested"]}}
-          },
-          {
-            "type":"object","additionalProperties":false,"required":["op","reviewEvent","reviewed","accepted","reason"],
-            "properties":{"op":{"const":"accept_change"},"reviewEvent":{"$ref":"#/definitions/id"},
-              "reviewed":{"$ref":"#/definitions/targets"},"accepted":{"$ref":"#/definitions/targets"},
-              "reason":{"$ref":"#/definitions/id"}}
-          },
-          {"$ref":"#/definitions/exception"},
-          {
-            "type":"object","additionalProperties":false,"required":["op","refusalEvent","reason"],
-            "properties":{"op":{"const":"clear_refusal"},"refusalEvent":{"$ref":"#/definitions/id"},"reason":{"$ref":"#/definitions/id"}}
-          },
-          {
-            "type":"object","additionalProperties":false,"required":["op","requestEvent","repository","result"],
-            "properties":{"op":{"const":"observe_outcome"},"requestEvent":{"$ref":"#/definitions/id"},
-              "repository":{"$ref":"#/definitions/id"},"result":{"$ref":"#/definitions/result"}}
-          },
-          {
-            "type":"object","additionalProperties":false,"required":["op","decisionEvent","repository"],
-            "properties":{"op":{"const":"claim_dispatch"},"decisionEvent":{"$ref":"#/definitions/id"},
-              "repository":{"$ref":"#/definitions/id"}}
-          },
-          {
-            "type":"object","additionalProperties":false,"required":["op","claimEvent","result"],
-            "properties":{"op":{"const":"report_outcome"},"claimEvent":{"$ref":"#/definitions/id"},
-              "result":{"$ref":"#/definitions/result"}}
-          },
-          {
-            "type":"object","additionalProperties":false,"required":["op","claimEvent","priorEvent","reason","result"],
-            "properties":{"op":{"enum":["reconcile","correct_outcome"]},"claimEvent":{"$ref":"#/definitions/id"},
-              "priorEvent":{"$ref":"#/definitions/id"},"reason":{"$ref":"#/definitions/id"},"result":{"$ref":"#/definitions/result"}}
-          }
-        ]}
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "attempt", "step", "action"],
+      "properties": {
+        "op": {"const": "execution"},
+        "attempt": {"$ref": "#/definitions/attempt"},
+        "step": {"$ref": "#/definitions/step"},
+        "action": {
+          "oneOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["op", "reviewed", "report", "verdict", "trees", "reviewer", "findings"],
+              "properties": {
+                "op": {"const": "record_review"},
+                "reviewed": {"$ref": "#/definitions/targets"},
+                "report": {"$ref": "#/definitions/evidence"},
+                "verdict": {"enum": ["pass", "findings", "changes_requested"]},
+                "trees": {"$ref": "#/definitions/targets"},
+                "reviewer": {"$ref": "#/definitions/provenance"},
+                "findings": {"$ref": "#/definitions/findings"}
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["op", "reviewEvent", "reviewed", "accepted", "reason"],
+              "properties": {
+                "op": {"const": "accept_change"},
+                "reviewEvent": {"$ref": "#/definitions/id"},
+                "reviewed": {"$ref": "#/definitions/targets"},
+                "accepted": {"$ref": "#/definitions/targets"},
+                "reason": {"$ref": "#/definitions/id"}
+              }
+            },
+            {"$ref": "#/definitions/exception"},
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["op", "refusalEvent", "reason"],
+              "properties": {
+                "op": {"const": "clear_refusal"},
+                "refusalEvent": {"$ref": "#/definitions/id"},
+                "reason": {"$ref": "#/definitions/id"}
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["op", "requestEvent", "repository", "result"],
+              "properties": {
+                "op": {"const": "observe_outcome"},
+                "requestEvent": {"$ref": "#/definitions/id"},
+                "repository": {"$ref": "#/definitions/id"},
+                "result": {"$ref": "#/definitions/result"}
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["op", "decisionEvent", "repository"],
+              "properties": {
+                "op": {"const": "claim_dispatch"},
+                "decisionEvent": {"$ref": "#/definitions/id"},
+                "repository": {"$ref": "#/definitions/id"}
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["op", "claimEvent", "result"],
+              "properties": {
+                "op": {"const": "report_outcome"},
+                "claimEvent": {"$ref": "#/definitions/id"},
+                "result": {"$ref": "#/definitions/result"}
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["op", "claimEvent", "priorEvent", "reason", "result"],
+              "properties": {
+                "op": {"enum": ["reconcile", "correct_outcome"]},
+                "claimEvent": {"$ref": "#/definitions/id"},
+                "priorEvent": {"$ref": "#/definitions/id"},
+                "reason": {"$ref": "#/definitions/id"},
+                "result": {"$ref": "#/definitions/result"}
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["op", "authored", "author"],
+              "properties": {
+                "op": {"const": "record_authorship"},
+                "authored": {"$ref": "#/definitions/targets"},
+                "author": {"$ref": "#/definitions/provenance"}
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["op", "reviewEvent", "findings", "targets", "reason"],
+              "properties": {
+                "op": {"const": "accept_findings"},
+                "reviewEvent": {"$ref": "#/definitions/id"},
+                "findings": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/definitions/id"}},
+                "targets": {"$ref": "#/definitions/targets"},
+                "reason": {"$ref": "#/definitions/id"}
+              }
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["op", "requestEvent", "verdict", "reasonCode", "tool", "toolVersion", "observedAt", "evidence"],
+              "properties": {
+                "op": {"const": "observe_decision"},
+                "requestEvent": {"$ref": "#/definitions/id"},
+                "verdict": {"enum": ["allow", "hold", "refuse", "retry"]},
+                "reasonCode": {"$ref": "#/definitions/id"},
+                "tool": {"$ref": "#/definitions/id"},
+                "toolVersion": {"$ref": "#/definitions/id"},
+                "observedAt": {"type": "string", "format": "date-time"},
+                "evidence": {"$ref": "#/definitions/evidence"}
+              }
+            }
+          ]
+        }
       },
-      "if":{"properties":{"step":{"const":"merge"},"action":{"type":"object","properties":{"op":{"const":"request_execution"}}}}},
-      "then":{"properties":{"action":{"type":"object","properties":{"targets":{"$ref":"#/definitions/targets"}},"required":["targets"]}}}
-    },
-    "result": {
-      "type":"object","additionalProperties":false,"required":["status","evidence","reason","code"],
-      "properties":{
-        "status":{"enum":["succeeded","failed","refused","unconfirmed"]},
-        "code":{"$ref":"#/definitions/id"},"evidence":{"$ref":"#/definitions/evidence"},"reason":{"$ref":"#/definitions/id"},
-        "landed":{"$ref":"urn:compose:assignment:1#/definitions/commit"}
+      "if": {"type": "object", "properties": {"step": {"const": "merge"}}, "required": ["step"]},
+      "then": {
+        "properties": {
+          "action": {
+            "type": "object",
+            "properties": {
+              "result": {
+                "type": "object",
+                "if": {"type": "object", "properties": {"status": {"const": "succeeded"}}, "required": ["status"]},
+                "then": {
+                  "required": ["landed", "remoteEvidence"],
+                  "properties": {
+                    "landed": {"$ref": "urn:compose:assignment:1#/definitions/commit"},
+                    "remoteEvidence": {"$ref": "#/definitions/evidence"}
+                  }
+                }
+              }
+            }
+          }
+        }
       }
     },
+    "result": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status", "evidence", "reason", "code"],
+      "properties": {
+        "status": {"enum": ["succeeded", "failed", "refused", "unconfirmed"]},
+        "code": {"$ref": "#/definitions/id"},
+        "evidence": {"$ref": "#/definitions/evidence"},
+        "reason": {"$ref": "#/definitions/id"},
+        "landed": {"$ref": "urn:compose:assignment:1#/definitions/commit"},
+        "remoteEvidence": {"$ref": "#/definitions/evidence"}
+      },
+      "if": {"not": {"type": "object", "properties": {"status": {"const": "succeeded"}}, "required": ["status"]}},
+      "then": {"properties": {"landed": false, "remoteEvidence": false}}
+    },
     "exception": {
-      "oneOf":[
+      "oneOf": [
         {
-          "type":"object","additionalProperties":false,"required":["op","targets","instruction","findings","mergedTests"],
-          "properties":{"op":{"const":"owner_instruction"},"targets":{"$ref":"#/definitions/targets"},
-            "instruction":{"$ref":"#/definitions/evidence"},"findings":{"$ref":"#/definitions/eventIds"},
-            "mergedTests":{"$ref":"#/definitions/evidence"}}
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "targets", "instruction", "findings", "mergedTests", "provenance"],
+          "properties": {
+            "op": {"const": "owner_instruction"},
+            "targets": {"$ref": "#/definitions/targets"},
+            "instruction": {"$ref": "#/definitions/evidence"},
+            "findings": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/definitions/id"}},
+            "mergedTests": {"$ref": "#/definitions/evidence"},
+            "provenance": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["channel", "recorder", "source"],
+              "properties": {
+                "channel": {"enum": ["compose-ui", "relayed"]},
+                "recorder": {"$ref": "#/definitions/id"},
+                "source": {"$ref": "#/definitions/evidence"}
+              }
+            }
+          }
         },
         {
-          "type":"object","additionalProperties":false,"required":["op","targets","owed","responsible"],
-          "properties":{"op":{"const":"paperwork_due"},"targets":{"$ref":"#/definitions/targets"},
-            "owed":{"$ref":"#/definitions/id"},"responsible":{"$ref":"#/definitions/id"}}
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "targets", "owed", "responsible"],
+          "properties": {
+            "op": {"const": "paperwork_due"},
+            "targets": {"$ref": "#/definitions/targets"},
+            "owed": {"$ref": "#/definitions/id"},
+            "responsible": {"$ref": "#/definitions/id"},
+            "findings": {"type": "array", "minItems": 1, "uniqueItems": true, "items": {"$ref": "#/definitions/id"}}
+          }
         },
         {
-          "type":"object","additionalProperties":false,"required":["op","targets","toolFailure","localPass","securityReviewEvent"],
-          "properties":{"op":{"const":"urgent_security"},"targets":{"$ref":"#/definitions/targets"},
-            "toolFailure":{"$ref":"#/definitions/evidence"},"localPass":{"$ref":"#/definitions/evidence"},
-            "securityReviewEvent":{"$ref":"#/definitions/id"}}
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "targets", "toolFailure", "localPass", "securityReviewEvent"],
+          "properties": {
+            "op": {"const": "urgent_security"},
+            "targets": {"$ref": "#/definitions/targets"},
+            "toolFailure": {"$ref": "#/definitions/evidence"},
+            "localPass": {"$ref": "#/definitions/evidence"},
+            "securityReviewEvent": {"$ref": "#/definitions/id"}
+          }
         }
       ]
     },
     "rule": {
-      "description":"Resolved rule for a registered work class inside a versioned Stratum workflow.",
-      "type":"object","additionalProperties":false,
-      "required":["class","step","reviewRequired","exceptions","retryable","retryLimit","sticky"],
-      "properties":{
-        "class":{"$ref":"#/definitions/id"},"step":{"$ref":"#/definitions/step"},"reviewRequired":{"type":"boolean"},
-        "exceptions":{"type":"array","uniqueItems":true,"items":{"enum":["owner_instruction","paperwork_due","urgent_security"]}},
-        "retryable":{"$ref":"#/definitions/eventIds"},"retryLimit":{"type":"integer","minimum":0},
-        "sticky":{"$ref":"#/definitions/eventIds"}
+      "description": "Resolved rule for a registered work class inside a versioned Stratum workflow.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["class", "step", "exceptions", "retryable", "retryLimit", "sticky", "reviewPolicy"],
+      "properties": {
+        "class": {"$ref": "#/definitions/id"},
+        "step": {"$ref": "#/definitions/step"},
+        "exceptions": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {"enum": ["owner_instruction", "paperwork_due", "urgent_security"]}
+        },
+        "retryable": {"$ref": "#/definitions/codes"},
+        "retryLimit": {"type": "integer", "minimum": 0},
+        "sticky": {"$ref": "#/definitions/codes"},
+        "trustedOwnerRelays": {"type":"array", "items":{"$ref":"#/definitions/id"}, "uniqueItems":true, "default":[]},
+        "reviewPolicy": {"$ref": "#/definitions/reviewPolicy"}
       }
     },
     "evaluation": {
-      "description":"Internal immutable inputs to the Stratum policy evaluation, resolved by Compose.",
-      "type":"object","additionalProperties":false,
-      "required":["subject","requestEvent","evaluatedVersion","workflowRevision","bundleId","policy","rule","facts"],
-      "properties":{
-        "subject":{"$ref":"urn:compose:assignment:1#/definitions/work"},"requestEvent":{"$ref":"#/definitions/id"},
-        "evaluatedVersion":{"type":"integer","minimum":1},"workflowRevision":{"$ref":"#/definitions/id"},
-        "bundleId":{"$ref":"#/definitions/id"},"policy":{"$ref":"#/definitions/evidence"},
-        "rule":{"$ref":"#/definitions/rule"},"facts":{"type":"array","items":{"$ref":"#/definitions/record"}}
+      "description": "Internal immutable inputs to the Stratum policy evaluation, resolved by Compose.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["subject", "requestEvent", "evaluatedVersion", "workflowRevision", "bundleId", "policy", "rule", "facts"],
+      "properties": {
+        "subject": {"$ref": "urn:compose:assignment:1#/definitions/work"},
+        "requestEvent": {"$ref": "#/definitions/id"},
+        "evaluatedVersion": {"type": "integer", "minimum": 1},
+        "workflowRevision": {"$ref": "#/definitions/id"},
+        "bundleId": {"$ref": "#/definitions/id"},
+        "policy": {"$ref": "#/definitions/evidence"},
+        "rule": {"$ref": "#/definitions/rule"},
+        "facts": {"type": "array", "items": {"$ref": "#/definitions/record"}, "minItems": 1}
       }
     },
     "decision": {
-      "description":"Service-only evaluation persisted before dispatch. Never submitted by an executor.",
-      "type":"object","additionalProperties":false,
-      "required":["requestEvent","evaluatedVersion","workflowRevision","bundleId","policy","evidenceEvents","verdict","reason"],
-      "properties":{
-        "requestEvent":{"$ref":"#/definitions/id"},"evaluatedVersion":{"type":"integer","minimum":1},
-        "workflowRevision":{"$ref":"#/definitions/id"},"bundleId":{"$ref":"#/definitions/id"},
-        "policy":{"$ref":"#/definitions/evidence"},"evidenceEvents":{"$ref":"#/definitions/eventIds"},
-        "verdict":{"enum":["allow","hold","refuse","retry"]},"reason":{"$ref":"#/definitions/id"}
+      "description": "Service-only evaluation persisted before dispatch. Never submitted by an executor.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "requestEvent",
+        "evaluatedVersion",
+        "workflowRevision",
+        "bundleId",
+        "policy",
+        "evidenceEvents",
+        "reasonCode",
+        "verdict",
+        "reason"
+      ],
+      "properties": {
+        "requestEvent": {"$ref": "#/definitions/id"},
+        "evaluatedVersion": {"type": "integer", "minimum": 1},
+        "workflowRevision": {"$ref": "#/definitions/id"},
+        "bundleId": {"$ref": "#/definitions/id"},
+        "policy": {"$ref": "#/definitions/evidence"},
+        "evidenceEvents": {"$ref": "#/definitions/eventIds"},
+        "reasonCode": {"$ref":"#/definitions/id"},
+        "verdict": {"enum": ["allow", "hold", "refuse", "retry"]},
+        "reason": {"$ref": "#/definitions/id"}
       }
     },
     "record": {
-      "type":"object","additionalProperties":false,"required":["receipt","entry"],
-      "properties":{
-        "receipt":{"$ref":"urn:compose:assignment:1#/definitions/receipt"},
-        "entry":{"oneOf":[{"$ref":"#/definitions/command"},{"$ref":"#/definitions/decision"}]}
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["receipt", "entry"],
+      "properties": {
+        "receipt": {"$ref": "urn:compose:assignment:1#/definitions/receipt"},
+        "entry": {
+          "oneOf": [
+            {"$ref": "#/definitions/command"},
+            {"$ref": "#/definitions/decision"},
+            {"$ref": "#/definitions/unavailable"},
+            {"$ref": "#/definitions/comparison"}
+          ]
+        },
+        "issuedAttempt": {"$ref": "#/definitions/attempt"}
+      },
+      "if": {
+        "properties": {
+          "entry": {"type": "object", "required": ["change"], "properties": {"change": {"$ref": "#/definitions/start"}}}
+        }
+      },
+      "then": {"required": ["issuedAttempt"], "properties": {"issuedAttempt": {"$ref": "#/definitions/attempt"}}},
+      "else": {"properties": {"issuedAttempt": false}}
+    },
+    "merge": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$"},
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["destination", "expectedBase", "tree"],
+        "properties": {
+          "destination": {"type": "string", "pattern": "^refs/heads/[^\\s]+$"},
+          "expectedBase": {"$ref": "urn:compose:assignment:1#/definitions/commit"},
+          "tree": {"$ref": "urn:compose:assignment:1#/definitions/commit"}
+        }
+      }
+    },
+    "provenance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["actor", "session", "source"],
+      "properties": {
+        "actor": {"$ref": "#/definitions/id"},
+        "session": {"$ref": "#/definitions/id"},
+        "job": {"$ref": "#/definitions/id"},
+        "model": {"$ref": "#/definitions/id"},
+        "source": {"$ref": "#/definitions/evidence"}
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "severity"],
+      "properties": {"id": {"$ref": "#/definitions/id"}, "severity": {"enum": ["HIGH", "MEDIUM", "LOW"]}}
+    },
+    "findings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["HIGH", "MEDIUM", "LOW", "items"],
+      "properties": {
+        "HIGH": {"type": "integer", "minimum": 0},
+        "MEDIUM": {"type": "integer", "minimum": 0},
+        "LOW": {"type": "integer", "minimum": 0},
+        "items": {"type": "array", "minItems": 0, "uniqueItems": true, "items": {"$ref": "#/definitions/finding"}}
+      }
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestEvent", "observedEvent", "decisionEvent", "classification"],
+      "properties": {
+        "requestEvent": {"$ref": "#/definitions/id"},
+        "observedEvent": {"$ref": "#/definitions/id"},
+        "decisionEvent": {"$ref": "#/definitions/id"},
+        "classification": {"enum": ["match", "explained", "unexplained"]},
+        "correctionRef": {"$ref": "#/definitions/evidence"}
+      },
+      "if": {
+        "type": "object",
+        "properties": {"classification": {"const": "explained"}},
+        "required": ["classification"]
+      },
+      "then": {"required": ["correctionRef"], "properties": {"correctionRef": {"$ref": "#/definitions/evidence"}}}
+    },
+    "start": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["op", "assignment", "revision", "step", "action"],
+      "properties": {
+        "op": {"const": "execution"},
+        "assignment": {"$ref": "#/definitions/id"},
+        "revision": {"type": "integer", "minimum": 1},
+        "step": {"$ref": "#/definitions/step"},
+        "action": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["op", "class", "input", "lane"],
+          "properties": {
+            "op": {"const": "request_execution"},
+            "class": {"$ref": "#/definitions/id"},
+            "input": {"$ref": "#/definitions/evidence"},
+            "targets": {"$ref": "#/definitions/targets"},
+            "merge": {"$ref": "#/definitions/merge"},
+            "lane": {"$ref": "#/definitions/id"}
+          }
+        }
+      },
+      "if": {"type": "object", "properties": {"step": {"const": "merge"}}, "required": ["step"]},
+      "then": {
+        "properties": {
+          "action": {
+            "type": "object",
+            "properties": {"targets": {"$ref": "#/definitions/targets"}, "merge": {"$ref": "#/definitions/merge"}},
+            "required": ["targets", "merge"]
+          }
+        }
+      },
+      "else": {"properties": {"action": {"type": "object", "properties": {"merge": false}}}}
+    },
+    "codes": {"type": "array", "minItems": 0, "uniqueItems": true, "items": {"$ref": "#/definitions/id"}},
+    "reviewPolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["timing", "blockingSeverities", "leadAcceptsUpTo", "reviewerConstraints"],
+      "properties": {
+        "timing": {"enum": ["before_merge", "after_merge", "none"]},
+        "blockingSeverities": {"type": "array", "minItems": 0, "uniqueItems": true, "items": {"enum": ["HIGH", "MEDIUM", "LOW"]}},
+        "leadAcceptsUpTo": {"enum": ["MEDIUM", "LOW", "none"]},
+        "reviewerConstraints": {
+          "type": "array",
+          "minItems": 0,
+          "uniqueItems": true,
+          "items": {"enum": ["non_author", "different_model"]}
+        }
+      }
+    },
+    "unavailable": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["requestEvent", "evaluatedVersion", "verdict", "reason", "failure"],
+      "properties": {
+        "requestEvent": {"$ref": "#/definitions/id"},
+        "evaluatedVersion": {"type": "integer", "minimum": 1},
+        "verdict": {"const": "hold"},
+        "reason": {"$ref": "#/definitions/id"},
+        "failure": {"$ref": "#/definitions/evidence"}
       }
     }
   },
-  "oneOf":[{"$ref":"#/definitions/command"},{"$ref":"#/definitions/record"},{"$ref":"#/definitions/rule"},{"$ref":"#/definitions/evaluation"}]
+  "oneOf": [
+    {"$ref": "#/definitions/command"},
+    {"$ref": "#/definitions/record"},
+    {"$ref": "#/definitions/rule"},
+    {"$ref": "#/definitions/evaluation"}
+  ]
 }
