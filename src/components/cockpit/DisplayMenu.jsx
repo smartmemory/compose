@@ -24,6 +24,7 @@ export default function DisplayMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         title="Theme, font size and phone pairing"
+        data-pair-return={inline ? undefined : "true"}
         data-testid="display-menu-trigger"
       >
         Display ▾
@@ -34,6 +35,7 @@ export default function DisplayMenu({
           className={`${inline ? 'static w-full' : 'absolute top-full right-0 w-56 z-50'} mt-1 rounded-md border border-border bg-popover shadow-lg p-2 space-y-2`}
           data-testid="display-menu-popover"
         >
+          <p className="px-1 text-xs font-medium text-muted-foreground">Appearance</p>
           <button
             type="button"
             role="menuitem"
@@ -75,9 +77,11 @@ export default function DisplayMenu({
           >
             Reset font size
           </button>
+          <p className="border-t border-border pt-2 px-1 text-xs font-medium text-muted-foreground">Device access</p>
           <button
             type="button"
             role="menuitem"
+            aria-haspopup="dialog"
             onClick={() => { setOpen(false); onPairDevice?.(); }}
             className="w-full text-left px-1 py-1 rounded text-[11px] text-foreground hover:bg-muted/50"
             data-testid="display-pair"

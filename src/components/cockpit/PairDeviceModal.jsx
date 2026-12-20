@@ -14,6 +14,7 @@
  * its own ephemeral pairing state.
  */
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import * as Dialog from '@radix-ui/react-dialog';
 import { X, Smartphone, Loader2, CheckCircle2, WifiOff, Trash2 } from 'lucide-react';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { withComposeToken } from '../../lib/compose-api.js';
@@ -280,25 +281,26 @@ export default function PairDeviceModal({ open, onClose, publicHost }) {
   const noPublicHost = !resolvedPublicHost;
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center"
-      role="dialog"
-      aria-modal="true"
-      aria-label="Pair mobile device"
-      data-testid="pair-device-modal"
-    >
-      {/* backdrop */}
-      <div className="absolute inset-0 bg-black/50" onClick={onClose} />
-
-      <div className="relative w-full max-w-md max-h-[85vh] flex flex-col rounded-xl border border-border bg-card shadow-2xl mx-4">
+    <Dialog.Root open={open} onOpenChange={next => { if (!next) onClose(); }}>
+      <Dialog.Portal>
+        <Dialog.Overlay className="fixed inset-0 z-50 bg-black/50" />
+        <Dialog.Content
+          className="fixed left-1/2 top-1/2 z-50 -translate-x-1/2 -translate-y-1/2 w-[calc(100%-2rem)] max-w-md max-h-[85dvh] flex flex-col rounded-xl border border-border bg-card shadow-2xl"
+          data-testid="pair-device-modal"
+          onCloseAutoFocus={event => {
+            // The menu item that opened pairing is gone. Return to its persistent trigger.
+            const trigger = document.querySelector('[data-pair-return="true"]');
+            if (trigger) { event.preventDefault(); trigger.focus(); }
+          }}
+        >
         {/* ── Header ─────────────────────────────────────────────────────── */}
         <div className="flex items-center gap-3 p-4 pb-3 border-b border-border shrink-0">
           <Smartphone className="h-5 w-5 text-accent shrink-0" />
           <div className="flex-1 min-w-0">
-            <h2 className="text-sm font-semibold text-foreground">Pair mobile device</h2>
-            <p className="text-xs text-muted-foreground mt-0.5">
+            <Dialog.Title className="text-sm font-semibold text-foreground">Pair mobile device</Dialog.Title>
+            <Dialog.Description className="text-xs text-muted-foreground mt-0.5">
               Scan the QR code on your phone to connect remotely
-            </p>
+            </Dialog.Description>
           </div>
           <button
             className="shrink-0 opacity-60 hover:opacity-100 transition-opacity"
@@ -439,7 +441,8 @@ export default function PairDeviceModal({ open, onClose, publicHost }) {
             </div>
           </div>
         </div>
-      </div>
-    </div>
+        </Dialog.Content>
+      </Dialog.Portal>
+    </Dialog.Root>
   );
 }

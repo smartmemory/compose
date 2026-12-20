@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Restore keyboard focus after phone pairing, explain expired codes, and distinguish unavailable files from empty files in separate windows. [Display checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#display-and-separate-windows)
+
 - Reopen resolved questions with their original reasons and timestamps. Distinguish QA suggestions from test results and journal notes from releases or approvals. [Delivery checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#delivery-evidence-and-learning)
 
 - Discover workflow templates with comment headers and show the actual entry steps, source revision, engine compatibility and draft YAML. Detect changes before saving a decision. Approval saves the copy without launching it. [Template checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#template-review-and-execution-controls)

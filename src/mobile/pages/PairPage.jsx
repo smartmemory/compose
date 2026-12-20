@@ -91,8 +91,11 @@ export default function PairPage() {
       });
       const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        const msg = data?.error || `HTTP ${res.status}`;
-        setError(`Pairing failed: ${msg}. On your desktop, run \`compose remote pair\` to generate a new code.`);
+        const problem = data?.code ?? data?.error;
+        const message = problem === 'CodeExpired' ? 'Code expired.'
+          : problem === 'CodeInvalid' ? 'This code is invalid or no longer active.'
+            : `Pairing failed. ${data?.error || `HTTP ${res.status}`}`;
+        setError(`${message} Open Display → Pair phone on your desktop or run compose remote pair for a new code.`);
         return;
       }
       localStorage.setItem(ACCESS_KEY, data.access_token);
@@ -140,7 +143,7 @@ export default function PairPage() {
             />
           </div>
           {error && (
-            <p data-testid="mobile-pair-error" className="m-pair-error">{error}</p>
+            <p role="alert" data-testid="mobile-pair-error" className="m-pair-error">{error}</p>
           )}
         </main>
       </div>
@@ -172,7 +175,7 @@ export default function PairPage() {
             />
           </div>
           {error && (
-            <p data-testid="mobile-pair-error" className="m-pair-error">{error}</p>
+            <p role="alert" data-testid="mobile-pair-error" className="m-pair-error">{error}</p>
           )}
           <button
             type="submit"

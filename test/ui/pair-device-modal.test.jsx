@@ -229,3 +229,22 @@ describe('PairDeviceModal — qrcode.toCanvas called', () => {
     ));
   });
 });
+
+it('keeps keyboard focus in pairing and restores the display trigger after Escape', async () => {
+  makeWsFetch();
+  function Display() {
+    const [open, setOpen] = React.useState(false);
+    return <>
+      <button data-pair-return="true" onClick={() => setOpen(true)}>Display</button>
+      <PairDeviceModal open={open} onClose={() => setOpen(false)} />
+    </>;
+  }
+  render(<Display />);
+  const trigger = screen.getByRole('button', { name: 'Display' });
+  fireEvent.click(trigger);
+  const dialog = await screen.findByRole('dialog', { name: 'Pair mobile device' });
+  await waitFor(() => expect(dialog.contains(document.activeElement)).toBe(true));
+  fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  await waitFor(() => expect(document.activeElement).toBe(trigger));
+});

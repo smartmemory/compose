@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useEffect, useState } from 'react';
 import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import VisionTracker from './vision/VisionTracker.jsx';
@@ -43,9 +43,8 @@ function PopoutBar({ path }) {
 }
 
 export default function PopoutView({ path }) {
-  const [content, setContent] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const wsRef = useRef(null);
+  const [file, setFile] = useState(null);
+  const [visit, setVisit] = useState(0);
 
   // Determine renderer type
   const rendererType = path.startsWith('vision://') ? 'vision'
@@ -75,42 +74,56 @@ export default function PopoutView({ path }) {
     };
   }, [path]);
 
-  // Fetch initial content for file-based tabs
+  const isFile = rendererType === 'html' || rendererType === 'markdown';
+  const current = file?.path === path && file.visit === visit ? file : null;
+  const content = current?.content;
+
+  // A live update can arrive while the initial read is still in flight.
   useEffect(() => {
-    if (rendererType === 'vision' || rendererType === 'graph') {
-      setLoading(false);
-      return;
-    }
-
-    wsFetch(`/api/file?path=${encodeURIComponent(path)}`)
-      .then(r => r.json())
-      .then(data => {
-        if (data.content !== undefined) setContent(data.content);
-        setLoading(false);
-      })
-      .catch(() => setLoading(false));
-  }, [path, rendererType]);
-
-  // WebSocket for live file updates
-  useEffect(() => {
-    if (rendererType === 'vision' || rendererType === 'graph') return;
-
+    if (!isFile) return;
+    let live = true;
+    let updated = false;
     const ws = new WebSocket(filesWsUrl());
-    wsRef.current = ws;
-
     ws.onmessage = (event) => {
+      if (!live) return;
       try {
         const msg = JSON.parse(event.data);
-        if (msg.type === 'fileChanged' && msg.path === path) {
-          setContent(msg.content);
+        if (msg.type === 'fileChanged' && msg.path === path && typeof msg.content === 'string') {
+          updated = true;
+          setFile({ path, visit, content: msg.content });
         }
-      } catch { /* ignore */ }
+      } catch { /* ignore malformed events */ }
     };
+    wsFetch(`/api/file?path=${encodeURIComponent(path)}`)
+      .then(async response => {
+        if (response.status === 404) throw new Error('File not found in this project.');
+        if (response.status === 403) throw new Error('This project cannot open that file.');
+        if (!response.ok) throw new Error(`File unavailable (${response.status}).`);
+        const data = await response.json();
+        if (data.path !== path || typeof data.content !== 'string') throw new Error('Could not confirm the requested file.');
+        if (live && !updated) setFile({ path, visit, content: data.content });
+      })
+      .catch(err => {
+        if (live && !updated) setFile({ path, visit, error: err.message || 'File unavailable.' });
+      });
+    return () => { live = false; ws.close(); };
+  }, [path, visit, isFile]);
 
-    return () => ws.close();
-  }, [path, rendererType]);
+  if (isFile && (current?.error || content === '')) {
+    return (
+      <div className="h-screen flex flex-col bg-background">
+        <PopoutBar path={path} />
+        <div className="m-auto p-4 text-center text-sm">
+          <p role="status">{current.error || 'This file is empty.'}</p>
+          <button className="mt-3 rounded border px-3 py-1" onClick={() => setVisit(n => n + 1)}>
+            {current.error ? 'Retry' : 'Refresh'}
+          </button>
+        </div>
+      </div>
+    );
+  }
 
-  if (loading) {
+  if (isFile && !current) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-background">
         <span className="text-sm text-muted-foreground">Loading...</span>

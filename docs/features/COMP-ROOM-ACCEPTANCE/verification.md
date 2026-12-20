@@ -184,3 +184,12 @@ December 20, Compose branch `codex/delivery-evidence` from `8500b341`. Chrome an
 ### Launcher dependency
 
 Checked `smart-memory-ops` commit `c05257813b37` against its remote tracking branch and the as-built report for `OPS-EXECUTOR-BRIEF-DIGEST-1`, lines 35–50. The launcher accepts the digest of the reviewed brief bytes, emits a mark and digest, and can refuse a changed brief. Compose’s [argument hash](../../../lib/launch-scope.js) alone cannot verify those bytes. The ops report flags late admission and test limits. Keep launch activation off. Before resuming 098, bind direct and wave previews to the reviewed bytes and reconcile the returned identity. For 059, 097 and 099, check `OPS-EXECUTOR-REQUEST-ID-1` for repeat submissions and receipt lookup separately. No jobs were started.
+
+## Display and separate windows
+
+December 20, Compose branch `codex/window-checks` from `c9c7fced`. Chrome used an isolated server, project, browser storage and device store. No real phone was enrolled.
+
+- **105** · Changed the font from 13 to 14 and switched to light mode. Both persisted across reload without a pairing request. Choosing Pair phone initialized pairing once. Escape originally left the dialog open. With the shared dialog primitive, Escape dismissed it and returned focus to the persistent header button. The [dialog check](../../../test/ui/pair-device-modal.test.jsx) also covers keyboard focus on open.
+- **PA and PDV** · The [route suite](../../../test/auth-routes.test.js) passed 25 tests including initialization, pending state, completing a disposable pairing, device listing, renewal, rejected reuse and revocation. The [mobile checks](../../../test/ui/mobile-pair.test.jsx) passed 19 tests. The invalid-code message now explains how to get a fresh code. Connected expiry, reconnect and revocation on one device remain part of 115.
+- **116 and 117** · In one window, opened a missing Markdown file, created the file in the isolated project and used Retry. In another, opened an empty file. The first still showed its heading and the second showed the empty state. Tracker and graph selection and recent-entry removal remain unverified.
+- **068, 070, 106, 110 and 114** · The nine targeted UI suites passed 169 checks before the new keyboard regression test. The display and pairing rerun passed 25. These component checks do not prove that the same version, attempt, effective policy, gate or dated totals survive the connected journeys. The second pass lists each missing comparison.

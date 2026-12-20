@@ -32,6 +32,7 @@ export default function HeaderOverflowMenu({ children, anchored = false }) {
         aria-expanded={open}
         aria-label="More controls"
         title="Run, Launch, New and Display"
+        data-pair-return="true"
         data-testid="header-overflow-trigger"
       >
         <span aria-hidden="true" className="text-[15px] leading-none">⋯</span>

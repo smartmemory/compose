@@ -8,12 +8,10 @@ The release test is an actual project moving from idea to delivered work with a 
 
 **Priority for every unchecked flow, backend contract and phase is noncritical for sequencing.** An unchecked entry still needs evidence before release. Keep the work order below. On a failed check, save the smallest reproduction, the missing evidence and the next action. Move on to the next independent journey. Revisit deferred checks together on pass two. Reopen one early if its prerequisite lands or if continuing would put data, authorization or a running job at risk.
 
-The rows below partition 53 open journeys after the [delivery checks](verification.md#delivery-evidence-and-learning). The checkboxes below remain authoritative as work closes. The [verification log](verification.md#breadth-check-on-december-20) separates room access from end-to-end results.
+The rows below partition 52 open journeys after the [display and window checks](verification.md#display-and-separate-windows). The first pass is complete. It left 31 journeys for a second pass and 21 on hold. The checkboxes below remain authoritative as work closes. The [verification log](verification.md#breadth-check-on-december-20) separates room access from end-to-end results.
 
 | Pass | Area | Open flow IDs | Check or condition for resuming |
 | --- | --- | --- | --- |
-| First | Independent apps | 068, 070 | Compare the same Stratum step standalone and embedded. |
-| First | Preferences, mobile and windows | 105, 106, 110, 114, 115, 116, 117 | Check policy and continuity. Pair only a disposable client and verify revocation. |
 | Second | Agent activity | 103 | Identify the exact work attempt on both the relay and its error before showing them together. |
 | Second | Project home | 029 | Compare a real recent build and review revision with project home after its sources settle. |
 | Second | Gate review | 030, 093 | Exercise a changed artifact and changed authority between viewing and deciding. Verify evidence, the exact revision and the decision receipt together. |
@@ -22,6 +20,10 @@ The rows below partition 53 open journeys after the [delivery checks](verificati
 | Second | Delivery details | 060, 100, 101 | Follow one recorded retry through checks and usage. Switch items and verify each tab’s source state and actual base and head files. |
 | Second | Validation and history | 061, 063 | Validate was still loading. Confirm required checks against the reviewed revision. Reopen a filtered decision at its source and superseding entry. |
 | Second | Learning | 064 | Process showed five trends and Flow of work. Link a change in a measure to the relevant trial and compare outcomes. |
+| Second | Independent apps | 068, 070 | Compare a recorded branch and join in standalone and embedded Stratum. Preserve the selected version through save, failure and return. |
+| Second | Preferences | 106 | Compare inherited defaults with applied restrictions. |
+| Second | Mobile | 110, 114, 115 | Compare the same dated totals and pending gate across reconnect and revocation on a disposable device. |
+| Second | Separate windows | 116, 117 | File interruption and retry passed. Check exact graph and tracker selection, independent refresh, and removing one recent entry. |
 | Second | Room access | 053, 054, 072 | Cadence and Design exceeded the capture window. Check API responsiveness once, then retry these two rooms with one client. |
 | Second | Shared monitoring evidence | 001, 002, 022 | Recheck with a common observation, a recorded attempt and a timestamped lane wait with an allowance window. |
 | Second | Decision impact | 007 | The queue receipt is verified. Recheck which holds still apply to the linked work before and after an answer. |
@@ -289,7 +291,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [x] flow 102 Track unfinished questions · [evidence](verification.md#delivery-evidence-and-learning)
 - [ ] flow 103 Inspect active agents
 - [ ] flow 104 Open the colleague panel (connected check)
-- [ ] flow 105 Set display or connect a phone
+- [x] flow 105 Set display or connect a phone · [evidence](verification.md#display-and-separate-windows)
 - [ ] flow 106 Configure defaults and policy
 - [x] flow 107 Recover from a rendering failure (connected check) · [evidence](verification.md#room-recovery-on-december-20)
 - [x] flow 108 Move between rooms and panes · [evidence](verification.md#room-recovery-on-december-20)
@@ -489,8 +491,8 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] contract ST2 PATCH settings
 - [ ] contract ST3 POST settings/reset
 - [ ] contract PO effective policy read
-- [ ] contract PA POST auth/pair/init, status and complete
-- [ ] contract PDV POST auth/refresh, GET auth/devices and DELETE devices/:id
+- [x] contract PA POST auth/pair/init, status and complete · [evidence](verification.md#display-and-separate-windows)
+- [x] contract PDV POST auth/refresh, GET auth/devices and DELETE devices/:id · [evidence](verification.md#display-and-separate-windows)
 
 ### Panel actions, event transport and recovery
 
