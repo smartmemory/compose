@@ -31,3 +31,33 @@ it('points to the prerequisite at every scale without reversing the build sequen
     if (i < 2) expect(section.textContent).toContain('APP-1 depends on API-1');
   }
 });
+
+it('keeps dependency rows, neighbor counts and diagram names aligned for a filtered group', () => {
+  const blocks = [{ id: 'core', title: 'Core' }, { id: 'web', title: 'Web' }];
+  const features = [
+    { id: 'core:1', parent: 'core', title: 'Service interface', status: 'PLANNED', depends_on: [] },
+    { id: 'web:1', parent: 'web', title: 'Product details', status: 'BLOCKED', depends_on: ['core:1'] },
+    { id: 'web:2', parent: 'web', title: 'Retired view', status: 'COMPLETE', depends_on: ['core:1'] },
+  ];
+  const index = catalog(features);
+  const section = document.createElement('section');
+  const render = (route) => {
+    section.innerHTML = renderToStaticMarkup(
+      <ProjectMap index={index} data={{ blocks }} route={{ scale: 'features', group: 'web', status: 'BLOCKED', ...route }} />,
+    );
+  };
+  render({});
+  expect(section.querySelector('.net-summary').textContent).toContain('1 of 2 items');
+  expect(section.querySelectorAll('.net-node[tabindex="0"]')).toHaveLength(1);
+  expect(section.querySelector('.net-outside strong').textContent).toBe('Service interface');
+  expect(section.querySelector('.net-field title').textContent).toBe('web:1 depends on core:1');
+  expect(section.querySelector('.net-link-row').getAttribute('aria-label')).toBe('web:1 depends on core:1');
+  expect([...section.querySelectorAll('.net-link-row button strong')].map(el => el.textContent))
+    .toEqual(['Product details', 'Service interface']);
+  expect(section.querySelectorAll('.net-link-row')).toHaveLength(1);
+  render({ center: 'core:1', lens: 'impact' });
+  expect(section.querySelectorAll('.net-link-row')).toHaveLength(2);
+  render({ cluster: 'unavailable' });
+  expect(section.textContent).toContain('Group unavailable');
+  expect(section.querySelectorAll('.net-node')).toHaveLength(0);
+});

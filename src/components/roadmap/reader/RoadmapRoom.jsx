@@ -58,8 +58,7 @@ export default function RoadmapRoom({ entry = 'roadmap-map', graphTools, listToo
     return (
       <>
         <div className="flex items-center flex-wrap gap-3 px-4 py-2 text-sm">
-          <button onClick={toggleGraph}>‹ Roadmap</button>Workspace graph tools · Includes ideas and agent activity.
-          Its export reflects workspace state.
+          <button onClick={toggleGraph}>‹ Roadmap</button>Workspace tracker · Counts and exports use tracker items and links. Ideas and agents are optional layers.
         </div>
         {graphTools}
       </>

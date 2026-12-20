@@ -25,6 +25,8 @@ Converge on [one Map with Overview and Dependencies](model.md#one-map-two-modes)
 
 ## Acceptance criteria
 
+- [x] Compare [graph and row dependencies](../COMP-ROOM-ACCEPTANCE/dependency-graph.md#dependency-topology) for the whole project and a filtered group. Follow either endpoint, inspect a neighborhood and return. Retain the workspace graph and its overlays.
+
 - [ ] At 320 and 390 px, separate Status and Title in Map. Check the selected item stays readable when switching between Map, Graph and List. [Candidate review](../COMP-ROOM-ACCEPTANCE/verification.md)
 
 - [ ] Start on Map. Switch to Graph and tracker List without losing scope. Search across a large project, reveal ancestors and show the counts hidden by filters. Let a selected node open its own subgraph while the parent remains reachable.

@@ -46,9 +46,7 @@ export function LaneEdges({ width, height, edges, pick, points, highlight, step,
             opacity={highlight && !active ? 0.28 : 1}
             markerStart={'url(#' + marker + tone + ')'}
           >
-            <title>
-              {edge.to} depends on {edge.from}
-            </title>
+            <title>{edge.to + ' depends on ' + edge.from}</title>
           </path>
         );
       })}

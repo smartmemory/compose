@@ -2,19 +2,23 @@
 import React, { useLayoutEffect, useState, useRef } from 'react';
 import { Minus, Plus, Maximize } from 'lucide-react';
 import { GroupPreview, clippedTitle } from './GroupPreview.jsx';
+import { moveFocus } from './networkKeys.js';
 import { done, label } from './model.js';
 
 function useZoom(plot, groups, selected) {
   const box = useRef(null);
   const [fit, setFit] = useState(1);
+  const [narrow, setNarrow] = useState(false);
   const [zoom, setZoom] = useState(null);
   // Keep names readable on entry. Explicit Fit still shows the whole map.
-  const scale = zoom === 'fit' ? fit : zoom ?? (groups ? Math.max(0.49, fit) : fit);
+  const minimum = groups ? 0.49 : narrow ? 0.29 : 0;
+  const scale = zoom === 'fit' ? fit : zoom ?? Math.max(minimum, fit);
   const center = useRef(null);
   useLayoutEffect(() => {
     const el = box.current;
     function measure() {
       const maxHeight = window.innerHeight * (el.closest('[data-expanded-visual]') ? 0.78 : 0.64) - 3;
+      setNarrow(el.clientWidth < 600);
       setFit(Math.min(1.15, (el.clientWidth - 2) / plot.width, maxHeight / plot.height));
     }
     measure();
@@ -29,12 +33,19 @@ function useZoom(plot, groups, selected) {
 
   useLayoutEffect(() => {
     const el = box.current;
+    if (!center.current && narrow && !groups && zoom === null && scale > fit && !selected) {
+      // Enter near a real junction, including when the largest component has a sparse corner.
+      const degree = new Map();
+      for (const edge of plot.edges)
+        for (const id of [edge.from, edge.to]) degree.set(id, (degree.get(id) || 0) + 1);
+      center.current = plot.nodes.reduce((a, b) => degree.get(b.id) > degree.get(a.id) ? b : a);
+    }
     if (!center.current) return;
     const { x, y } = center.current;
     el.scrollLeft = x * scale - el.clientWidth / 2;
     el.scrollTop = y * scale - el.clientHeight / 2;
     center.current = null;
-  }, [scale]);
+  }, [plot, scale, narrow, groups, zoom, fit]);
   function resize(value, point) {
     const el = box.current;
     const dest = point ?? {
@@ -62,9 +73,11 @@ function useZoom(plot, groups, selected) {
   return { box, scale, resize, fit };
 }
 
-export function NetworkCanvas({ plot, groups, selected, matches, choose, openPair, heading }) {
+export function NetworkCanvas({ plot, groups, selected, matches, choose, openPair, heading, toggleLayout, layered }) {
   const { box, scale, resize, fit } = useZoom(plot, groups, selected);
   const [hover, setHover] = useState('');
+  const [cursor, setCursor] = useState('');
+  const entry = [cursor, selected].find((id) => id && plot.nodes.some((n) => n.id === id)) || plot.nodes[0]?.id;
   const [preview, setPreview] = useState(null);
   const drag = useRef(null);
   const singleProject = React.useMemo(
@@ -95,10 +108,13 @@ export function NetworkCanvas({ plot, groups, selected, matches, choose, openPai
           <h2>{heading}</h2>
           <small>A → B means A depends on B</small>
           {!groups && (
-            <small>{hovered ? hovered.id + ' · ' + hovered.title : 'Hover or focus a node to see its name'}</small>
+            <small>{hovered ? hovered.id + ' · ' + hovered.title : 'Select a node to inspect it.'}</small>
           )}
         </div>
         <div className="rr-line">
+          {toggleLayout && (
+            <button aria-label="Layered layout" aria-pressed={layered} onClick={toggleLayout}>Layered</button>
+          )}
           <button aria-label="Zoom out" disabled={scale <= fit} onClick={() => resize(Math.max(fit, scale / 1.5))}>
             <Minus />
           </button>
@@ -117,7 +133,8 @@ export function NetworkCanvas({ plot, groups, selected, matches, choose, openPai
       <div
         className="net-scroll"
         ref={box}
-        tabIndex={0}
+        role="group"
+        onKeyDown={(e) => moveFocus(e, plot)}
         aria-label="Dependency map"
         onPointerDown={(e) => {
           drag.current =
@@ -162,6 +179,8 @@ export function NetworkCanvas({ plot, groups, selected, matches, choose, openPai
             <MapNode
               key={n.id}
               row={n}
+              tabIndex={entry === n.id ? 0 : -1}
+              setCursor={setCursor}
               singleProject={singleProject}
               {...{ scale, small, groups, choose, setPreview, setHover }}
               hovered={n.id === hover}
@@ -198,14 +217,16 @@ function Link({ edge, highlight, groups, small, openPair }) {
   for (let i = 1; i < points.length - 1; i++) {
     const p = points[i],
       next = points[i + 1];
+    if (edge.routed) {
+      path += ' L' + p.x + ',' + p.y;
+      continue;
+    }
     path += ' Q' + p.x + ',' + p.y + ' ' + (p.x + next.x) / 2 + ',' + (p.y + next.y) / 2;
   }
   path += ' L' + points.at(-1).x + ',' + points.at(-1).y;
   return (
     <g opacity={highlight && !active ? 0.16 : 1}>
-      <title>
-        {to} depends on {from}
-      </title>
+      <title>{to + ' depends on ' + from}</title>
       <path
         d={path}
         stroke={active ? 'var(--link)' : 'var(--accent)'}
@@ -228,7 +249,7 @@ function Link({ edge, highlight, groups, small, openPair }) {
   );
 }
 
-function MapNode({ row, singleProject, scale, small, groups, choose, setPreview, setHover, hovered, active, muted }) {
+function MapNode({ row, tabIndex, setCursor, singleProject, scale, small, groups, choose, setPreview, setHover, hovered, active, muted }) {
   const { id, title, x, y, width, height, cycle, outside } = row;
   const color = groups
     ? 'var(--accent)'
@@ -259,11 +280,11 @@ function MapNode({ row, singleProject, scale, small, groups, choose, setPreview,
   };
   function highlight(node) {
     setHover(id);
-    if (groups && clippedTitle(node)) setPreview({ node, row });
+    if (!groups || clippedTitle(node)) setPreview({ node, row, feature: !groups });
   }
   function leave() {
     setHover('');
-    if (groups) setPreview((current) => (current?.touch ? current : null));
+    setPreview((current) => (current?.touch ? current : null));
   }
   return (
     <button
@@ -275,7 +296,7 @@ function MapNode({ row, singleProject, scale, small, groups, choose, setPreview,
         (muted ? 'net-faint' : '')
       }
       style={style}
-      title={groups ? undefined : name}
+      tabIndex={tabIndex}
       aria-label={name}
       aria-pressed={active}
       data-rm={'net-' + id}
@@ -286,6 +307,7 @@ function MapNode({ row, singleProject, scale, small, groups, choose, setPreview,
       }}
       onPointerLeave={leave}
       onFocus={(e) => {
+        setCursor(id);
         if (e.currentTarget.matches(':focus-visible')) highlight(e.currentTarget);
       }}
       onBlur={leave}
@@ -304,9 +326,10 @@ function MapNode({ row, singleProject, scale, small, groups, choose, setPreview,
       ) : (
         !small && (
           <>
-            <strong>{singleProject ? row.code ?? id : id}</strong>
+            <strong>{title || id}</strong>
+            <small className="net-code">{singleProject ? row.code ?? id : id}</small>
             <small>
-              {cycle ? 'Cycle · ' : outside ? 'Other group · ' : ''}
+              {cycle ? 'Cycle · ' : outside ? 'Neighbor · ' : ''}
               {row.status === 'PLANNED' ? 'Not started' : label(row.status)}
             </small>
           </>

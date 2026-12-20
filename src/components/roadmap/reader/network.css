@@ -85,3 +85,22 @@
 .net-focus b { color:var(--link); }
 .rr .net-focus button[aria-pressed=true] { border-color:var(--accent); color:var(--link); background:var(--focus); }
 .net-children { max-height:10rem; overflow:auto; }
+.rr .net-node:not(.net-group) { overflow:hidden; padding:5px 8px; gap:2px; }
+.rr .net-node:not(.net-group) strong { font-size:13px; line-height:1.15; }
+.rr .net-node .net-code { white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+.rr .net-node.net-tiny { border-radius:40px; padding:0; }
+.rr .net-node.net-tiny.net-outside { border-width:7px; }
+.rr .net-node.net-tiny:focus-visible { outline:12px solid var(--ink); outline-offset:8px; }
+.rr .net-filter-info { margin-bottom:8px; }
+.net-link-row {
+  display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+  gap:6px; align-items:center; padding-block:6px; border-top:1px solid var(--line);
+}
+.net-link-row > span { color:var(--sub); font-size:13px; }
+.rr .net-link-row button { flex-direction:column; align-items:start; gap:4px; }
+.rr .net-link-row :is(strong,small) { max-width:100%; }
+@container (width < 600px) {
+  .net-link-row { grid-template-columns:minmax(0,1fr); gap:0; }
+  .net-link-row > span { margin-left:11px; }
+  .net-link-row button:last-child { margin-left:14px; }
+}

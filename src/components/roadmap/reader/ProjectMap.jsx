@@ -4,7 +4,7 @@ import React, { useMemo } from 'react';
 import { Search, ChevronRight, ArrowLeft } from 'lucide-react';
 import { network, subgraph, layout, focusGraph } from './network.js';
 import { focusAddress } from './navigation.js';
-import { match } from './model.js';
+import { match, label } from './model.js';
 import { NetworkCanvas } from './NetworkCanvas.jsx';
 import { Portfolio } from './Portfolio.jsx';
 import { Feature } from './Feature.jsx';
@@ -22,17 +22,22 @@ export function ProjectMap(ctx) {
   );
   const center = index.byId.get(route.center);
   const lens = ['needs', 'impact', 'family'].includes(route.lens) ? route.lens : 'direct';
-  const group = map.groups.get(route.cluster);
-  const groups = !center && !group && route.scale !== 'features';
+  const cluster = route.cluster || (route.scale === 'features' && route.group);
+  const group = map.groups.get(cluster);
+  const groups = !center && !cluster && route.scale !== 'features';
+  const status = !center && !groups ? route.status || '' : '';
+  const statuses = useMemo(() => [...new Set([...index.byId.values()].map((r) => r.status))].sort(), [index]);
   const scope = useMemo(
-    () => focusGraph(map, center?.id, lens) ?? subgraph(map, group?.id),
-    [map, group, center, lens],
+    () => focusGraph(map, center?.id, lens) ?? subgraph(map, cluster, status),
+    [map, cluster, center, lens, status],
   );
   const count = scope.linked.size + scope.isolated.length - scope.external;
+  const total = group ? group.members.length : index.byId.size;
+  const layered = route.drawing === 'layered';
   const linkedGroups = useMemo(() => [...map.groups.values()].filter((g) => g.external || g.internal), [map]);
   const plot = useMemo(
-    () => (groups ? layout(linkedGroups, map.bundles, true) : layout(scope.nodes, scope.links, false)),
-    [groups, linkedGroups, map, scope],
+    () => (groups ? layout(linkedGroups, map.bundles, true) : layout(scope.nodes, scope.links, false, layered)),
+    [groups, linkedGroups, map, scope, layered],
   );
   const picked = index.byId.get(route.item);
   const selected = !groups && picked;
@@ -52,8 +57,12 @@ export function ProjectMap(ctx) {
       ...reset,
       scale: 'features',
       cluster: id,
+      group: id === '@archive' ? '' : id,
       ...(picked && (!id || picked.parent === id) ? { item: picked.id, target: picked.id } : {}),
     });
+  function showAll() {
+    go({ scale: 'features', group: '', status: '', cluster: '', center: '', lens: '' });
+  }
   const choose = (id) => {
     if (groups) return drill(id);
     go({ item: id, find: '', target: id, source: '', dest: '' });
@@ -66,7 +75,9 @@ export function ProjectMap(ctx) {
     reviewRef.current.scrollIntoView({ block: 'nearest' });
   }
   function inspectMatch(f) {
-    go({ ...reset, scale: 'features', cluster: f.parent, item: f.id, target: f.id });
+    go({ ...reset, scale: 'features', cluster: f.parent,
+      group: f.parent === '@archive' ? '' : f.parent,
+      status: f.status === status ? status : '', item: f.id, target: f.id });
     requestAnimationFrame(() => document.querySelector('.net .rr-inspect')?.focus());
   }
   const openPair = (edge) => {
@@ -85,7 +96,8 @@ export function ProjectMap(ctx) {
       : 'All dependencies');
   const cycles = plot.nodes.filter((n) => n.cycle);
   const conflicts = [...index.byId.values()].filter(
-    (f) => (center ? scope.ids.has(f.id) : !group || f.parent === group.id) && (f.review?.length || f.ambiguous),
+    (f) => (center ? scope.ids.has(f.id) : (!cluster || f.parent === cluster) && (!status || f.status === status))
+      && (f.review?.length || f.ambiguous),
   );
   return (
     <div className="net">
@@ -101,6 +113,16 @@ export function ProjectMap(ctx) {
               </option>
             ))}
           </select>
+          {!groups && !center && (
+            <select aria-label="Dependency status" value={status}
+              onChange={(e) => go({ status: e.target.value, page: '', source: '', dest: '' })}>
+              <option value="">All statuses</option>
+              {status && !statuses.includes(status) && <option value={status}>Unavailable status</option>}
+              {statuses.map((s) => (
+                <option key={s} value={s}>{s === 'PLANNED' ? 'Not started' : label(s)}</option>
+              ))}
+            </select>
+          )}
         </div>
         <label className="rr-search">
           <Search />
@@ -133,13 +155,16 @@ export function ProjectMap(ctx) {
           ))}
         </div>
       )}
-      <div className="rr-line net-summary">
+      {cluster && !group && !center && (
+        <p role="status">Group unavailable in this snapshot. <button onClick={showAll}>Show all dependencies</button></p>
+      )}
+      <div className="rr-line net-summary" role="status">
         <span>
-          <b>{count.toLocaleString()}</b>{' '}
-          {group?.id === '@archive' ? 'archived prerequisites' : count === 1 ? 'item' : 'items'}
+          <b>{count.toLocaleString()}</b>{status && <> of {total.toLocaleString()}</>}{' '}
+          {group?.id === '@archive' ? 'archived prerequisites' : (status ? total : count) === 1 ? 'item' : 'items'}
           {!center &&
             !group &&
-            !!data.references?.length &&
+            !status && !!data.references?.length &&
             ' including ' + data.references.length + ' archived prerequisites'}
         </span>
         {((group && !center) || scope.external > 0) && (
@@ -162,7 +187,12 @@ export function ProjectMap(ctx) {
         <span className="rr-warn">{scope.missing.length} unresolved</span>
         {!!conflicts.length && <button onClick={showReview}>Review links for {conflicts.length} records</button>}
       </div>
-      {group && !center && <GroupCounts rows={group.members} />}
+      {status && (
+        <p className="rr-key net-filter-info">
+          Includes direct neighbors for context. <button onClick={() => go({ status: '', page: '' })}>Clear status</button>
+        </p>
+      )}
+      {group && !center && !status && <GroupCounts rows={group.members} />}
       {groups && data.graph && (
         <details className="rr-key">
           <summary>Link sources and coverage</summary>
@@ -213,8 +243,9 @@ export function ProjectMap(ctx) {
       {center && lens === 'family' && <Family key={center.id} {...{ index, center, choose, go, selected }} />}
       {selected && !(center?.id === selected.id && lens === 'family') && !scope.linked.has(selected.id) && (
         <p className="rr-key">
-          No mapped link to {selected.id} in this view.{' '}
-          <button onClick={() => go({ cluster: '', center: '', lens: '', scale: 'features' })}>
+          {status && selected.status !== status ? 'Selected item ' + selected.id + ' is outside the status filter.'
+            : 'No mapped link to ' + selected.id + ' in this view.'}{' '}
+          <button onClick={showAll}>
             Show whole network
           </button>
         </p>
@@ -229,7 +260,9 @@ export function ProjectMap(ctx) {
         <section className="rr-panel rr-left">
           {plot.nodes.length ? (
             <NetworkCanvas
-              key={center ? center.id + lens : group?.id || String(groups)}
+              key={JSON.stringify([center?.id, lens, cluster, groups, status, layered])}
+              toggleLayout={plot.large ? () => go({ drawing: layered ? '' : 'layered' }) : null}
+              layered={layered}
               {...{ plot, groups, matches, choose, openPair, heading }}
               selected={groups ? picked?.parent : selected?.id}
             />
@@ -240,7 +273,7 @@ export function ProjectMap(ctx) {
             {groups ? (
               <span>Select a group to explore it or a line to see its links.</span>
             ) : (
-              <span>Select an item to inspect it. Drag to pan.</span>
+              <span>Drag to pan. Use arrow keys to move and Enter to inspect.</span>
             )}
             {scope.external > 0 && <span>Dashed border · Outside this scope</span>}
             <span className="net-key">
@@ -284,7 +317,7 @@ export function ProjectMap(ctx) {
       {groups ? (
         <GroupLinks {...{ map, drill, route, openPair, go }} />
       ) : (
-        <FeatureLinks {...{ scope, choose, cycles }} />
+        <FeatureLinks {...{ scope, index, choose, cycles, selected }} />
       )}
     </div>
   );
@@ -341,7 +374,7 @@ function GroupLinks({ map, drill, route, openPair, go }) {
   );
 }
 
-function FeatureLinks({ scope, choose, cycles }) {
+function FeatureLinks({ scope, index, choose, cycles, selected }) {
   return (
     <>
       {!!cycles.length && (
@@ -355,11 +388,14 @@ function FeatureLinks({ scope, choose, cycles }) {
         </div>
       )}
       <details className="rr-panel rr-pad">
-        <summary>{scope.links.length} links as rows</summary>
+        <summary>{scope.links.length} {scope.links.length === 1 ? 'link' : 'links'} as rows</summary>
         {scope.links.map((e) => (
-          <button key={JSON.stringify(e)} onClick={() => choose(e.to)}>
-            {e.to} depends on {e.from}
-          </button>
+          <div className="net-link-row" role="group" aria-label={e.to + ' depends on ' + e.from}
+            key={JSON.stringify([e.to, e.from])}>
+            <Endpoint id={e.to} {...{ index, choose, selected }} />
+            <span>depends on</span>
+            <Endpoint id={e.from} {...{ index, choose, selected }} />
+          </div>
         ))}
       </details>
       <details className="rr-panel rr-pad">
@@ -375,6 +411,16 @@ function FeatureLinks({ scope, choose, cycles }) {
         <Unlinked key={scope.isolated[0]?.id} {...{ scope, choose }} />
       </details>
     </>
+  );
+}
+
+function Endpoint({ id, index, choose, selected }) {
+  const row = index.byId.get(id);
+  return (
+    <button aria-pressed={selected?.id === id} onClick={() => choose(id)}>
+      <strong>{row.title || id}</strong>
+      <small>{id} · {row.status === 'PLANNED' ? 'Not started' : label(row.status)}</small>
+    </button>
   );
 }
 

@@ -1,4 +1,5 @@
 // Aggregate real directed edges by program group. Group cycles do not imply feature cycles.
+import { compactNetwork } from './compactNetwork.js';
 import dagre from '@dagrejs/dagre';
 
 export function network(blocks, index) {
@@ -30,9 +31,12 @@ export function network(blocks, index) {
 }
 
 // A group's boundary includes adjacent features from other groups, never their unrelated branches.
-export function subgraph(map, group) {
+export function subgraph(map, group, status = '') {
   const { index } = map;
-  const inside = (id) => !group || index.byId.get(id).parent === group;
+  const inside = (id) => {
+    const row = index.byId.get(id);
+    return (!group || row.parent === group) && (!status || row.status === status);
+  };
   const links = map.links.filter((e) => inside(e.from) || inside(e.to));
   const linked = new Set(links.flatMap((e) => [e.from, e.to]));
   const missing = map.missing.filter(([id]) => inside(id));
@@ -42,17 +46,18 @@ export function subgraph(map, group) {
 }
 
 // Place disconnected networks separately so a single root column doesn't stretch the entire map.
-export function layout(nodes, links, groups) {
+export function layout(nodes, links, groups, layered = false) {
   if (!nodes.length) return { nodes: [], edges: [], width: 0, height: 0 };
   const keys = new Map(nodes.map((n, i) => [n.id, String(i)]));
   const graph = new dagre.graphlib.Graph();
   for (const key of keys.values()) graph.setNode(key);
-  for (const e of links) graph.setEdge(keys.get(e.from), keys.get(e.to), e);
+  for (const e of links) graph.setEdge(keys.get(e.from), keys.get(e.to), { ...e });
   const sets = groups ? [graph.nodes()] : dagre.graphlib.alg.components(graph);
-  const parts = sets.map((ids) => draw(graph, ids, nodes, groups)).sort((a, b) => b.height - a.height);
+  const parts = sets.map((ids) => draw(graph, ids, nodes, groups, layered)).sort((a, b) => b.height - a.height);
   const area = parts.reduce((total, p) => total + p.width * p.height, 0);
   const limit = Math.max(Math.sqrt(area * 1.85), ...parts.map((p) => p.width));
   const result = { nodes: [], edges: [], width: 0, height: 0 };
+  result.large = !groups && sets.some((ids) => ids.length > 55);
   let x = 0,
     y = 0;
   for (const part of parts) {
@@ -70,7 +75,7 @@ export function layout(nodes, links, groups) {
   return result;
 }
 
-function draw(graph, ids, rows, groups) {
+function draw(graph, ids, rows, groups, layered) {
   const member = new Set(ids);
   const g = graph.filterNodes((id) => member.has(id));
   const large = !groups && ids.length > 55;
@@ -85,6 +90,10 @@ function draw(graph, ids, rows, groups) {
   });
   for (const id of ids) g.setNode(id, { width, height });
   const cycles = new Set(groups ? [] : dagre.graphlib.alg.findCycles(g).flat());
+  if (large && !layered) {
+    const members = ids.map((id) => ({ ...rows[Number(id)], cycle: cycles.has(id) }));
+    return compactNetwork(members, g.edges().map((e) => g.edge(e)));
+  }
   dagre.layout(g);
   // Reciprocal links may extend beyond Dagre's node bounds. Include their bends and count markers.
   const edges = g.edges().map((e) => g.edge(e));

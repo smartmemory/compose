@@ -35,6 +35,7 @@ const keys = [
   'source',
   'dest',
   'scale',
+  'drawing',
   'find',
   'group',
   'recordGroup',

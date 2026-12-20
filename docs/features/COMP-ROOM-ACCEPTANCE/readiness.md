@@ -165,7 +165,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [x] flow 039 Find a record in the whole roadmap · [evidence](reader-continuity.md#find-a-record)
 - [ ] flow 040 Inspect a block on Day
 - [x] flow 041 Follow feature evidence · [evidence](feature-documents.md#feature-evidence)
-- [ ] flow 042 Read dependency topology
+- [x] flow 042 Read dependency topology · [evidence](dependency-graph.md#dependency-topology)
 - [ ] flow 043 Organize or take the graph away
 - [ ] flow 044 Read a multi-module project
 - [x] flow 045 Scan and compare records · [evidence](reader-continuity.md#scan-and-compare)

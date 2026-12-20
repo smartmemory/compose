@@ -8,7 +8,7 @@ import { label } from './model.js';
 import { recordType, recordTree, recordPage, pageSize } from './records.js';
 
 export function Filters({ data, route, go, rows }) {
-  const filter = (change) => go({ page: '', item: '', target: '', ...change }, true);
+  const filter = (change) => go({ page: '', item: '', target: '', ...('group' in change ? { cluster: '' } : {}), ...change }, true);
   const types = new Set(data.features.map(recordType));
   if (data.features.some((row) => row.bug)) types.add('bug');
   if (route.recordType) types.add(route.recordType);

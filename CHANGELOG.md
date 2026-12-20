@@ -164,6 +164,8 @@
 
 ### COMP-ROOM-ROADMAP · Navigation
 
+- Inspect large dependency networks in a compact or layered view. Filter by status, follow direct neighbors with the keyboard and open either end of a link in [the graph or its rows](docs/features/COMP-ROOM-ACCEPTANCE/dependency-graph.md).
+
 - [Open feature documents](docs/features/COMP-ROOM-ACCEPTANCE/feature-documents.md) from the configured folder in Files. Filter large folders, preview a specific version without Wiki and keep filenames and tabs visible on phones.
 
 - Keep the selected roadmap item and filters through Graph, List, History and Current activity. Expand child records, filter by type and return to the same task on a phone. [Navigation checks](docs/features/COMP-ROOM-ACCEPTANCE/reader-continuity.md) cover independent Portfolio selections and tracker links.
