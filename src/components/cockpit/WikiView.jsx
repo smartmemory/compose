@@ -98,7 +98,7 @@ const str = (v) => typeof v === 'string' && v.length > 0 && v.length <= 512;
 export function validTarget(t) {
   if (!t || typeof t !== 'object') return false;
   switch (t.kind) {
-    case 'note': return str(t.workspace) && str(t.docId);
+    case 'note': return str(t.workspace) && str(t.docId) && (t.anchor === undefined || str(t.anchor));
     case 'feature': return str(t.featureId);
     case 'features': return true;
     case 'area': return str(t.area);
@@ -123,7 +123,7 @@ export function targetOfPath(to) {
 }
 
 /** The framed document: the wiki's embed route for one doc, in the parent's colour mode (`theme` is what Compose's `<html class>` says). */
-export const documentSrc = (frameBase, { workspace, docId }, theme) => `${frameBase}/ui/embed/w/${encodeURIComponent(workspace)}/note?${new URLSearchParams({ id: docId, theme })}`;
+export const documentSrc = (frameBase, { workspace, docId, anchor }, theme) => `${frameBase}/ui/embed/w/${encodeURIComponent(workspace)}/note?${new URLSearchParams({ id: docId, theme })}${anchor ? "#" + encodeURIComponent(anchor) : ""}`;
 
 /** Feature codes and areas for the two boxes' suggestions: one page of the wiki's feature list (`featuresPage`, 50 rows), a client without it offers none. */
 function useSuggestions(client, workspace) {
@@ -225,6 +225,7 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
     }
   }, [pane, originPane]);
   const [area, setArea] = useState('');
+  const [period, setPeriod] = useState({});
   const [areaDraft, setAreaDraft] = useState('');
   const graphParamsRef = useRef(new URLSearchParams(initial?.graph));
   const [graphParams, setGraphParamsState] = useState(graphParamsRef.current);
@@ -286,7 +287,7 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
 
   const appUrl = `${frameBase}/ui/`;
   const hrefFor = (target) => wikiAddress(frameBase, workspace, wikiPath(target));
-  const standalone = paneAddress({ frameBase, workspace, pane, doc, code, area, search, graphParams });
+  const standalone = paneAddress({ frameBase, workspace, pane, doc, code, area, search, graphParams, period });
   const showHub = (featureId) => { setCode(featureId); setDraft(featureId); setSearch({ query: featureId, workspace: undefined }); setPane('feature'); };
   useRoomFocus('wiki', (focus) => {
     if (focus.kind === 'feature' && workspace && focus.workspace === workspace && str(focus.featureId)) {
@@ -306,7 +307,7 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
     } else if (target.kind === 'features') { setCode(''); setDraft(''); setPane('feature'); }
     else if (target.kind === 'note') {
       const from = pane === 'full' ? doc?.from : pane;
-      setDoc({ workspace, docId: target.docId, line: target.line, ledgerPath: target.ledgerPath, from,
+      setDoc({ workspace, docId: target.docId, anchor: target.anchor, line: target.line, ledgerPath: target.ledgerPath, from,
         entry: entry?.parent_doc_id === target.docId ? entry : null });
       setPane('full');
     }
@@ -458,7 +459,7 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
                 : <p className="text-sm text-muted-foreground">Type an area name above, or follow an area link on a doc.</p>}
             </>
           )}
-          {visiblePane === 'ledger' && <Ledger workspace={workspace} onNavigate={onNavigate} hrefFor={hrefFor} />}
+          {visiblePane === 'ledger' && <Ledger period={period} onPeriodChange={setPeriod} workspace={workspace} onNavigate={onNavigate} hrefFor={hrefFor} />}
           {visiblePane === 'graph' && (
             <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Loading the graph…</p>}>
               <WikiGraph host={graphHost} />

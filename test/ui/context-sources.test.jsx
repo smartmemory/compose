@@ -186,7 +186,7 @@ describe('links', () => {
   });
 
   it('the run, the unit and the wiki card open their rooms', async () => {
-    const nav = { openRoom: vi.fn() };
+    const nav = { openRoom: vi.fn(), rememberRoom: vi.fn() };
     mount({ sourceClients: fakeClients() }, nav);
     await waitFor(() => expect(state('stratum')).toBe('data'));
     await waitFor(() => expect(state('wiki')).toBe('data'));
@@ -196,6 +196,11 @@ describe('links', () => {
     fireEvent.click(screen.getByText('Open unit UNIT-A'));
     expect(nav.openRoom).toHaveBeenLastCalledWith('cadence', { kind: 'unit', id: 'UNIT-A' });
     fireEvent.click(screen.getByText('Open in Wiki'));
+    expect(nav.rememberRoom.mock.calls).toEqual([
+      ['context-origin', { featureId: 'FEAT-A', kind: 'run', id: 'run-new' }],
+      ['context-origin', { featureId: 'FEAT-A', kind: 'unit', id: 'UNIT-A' }],
+      ['wiki-origin', { featureId: 'FEAT-A', kind: 'feature', workspace: 'wk' }],
+    ]);
     expect(nav.openRoom).toHaveBeenLastCalledWith('wiki', { kind: 'feature', featureId: 'FEAT-A', workspace: 'wk' });
   });
 });

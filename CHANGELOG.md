@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Restore focus to the originating run or unit after returning to project context. Carry document heading and block references and the selected ledger window or UTC day into standalone Wiki.
+
 - Review Git evidence before approving historical completion of an enrolled feature. Show planned people, files, prerequisites and shared work at launch and in recovered receipts. Preserve verified launch details during backup and restore. [Verification](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#completion-review-and-launch-evidence)
 
 - Preserve older validation findings during refresh, label unconfirmed scope and keep selection scrolling inside its own tree. [Packaged checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#packaged-server-and-compatibility-recheck)

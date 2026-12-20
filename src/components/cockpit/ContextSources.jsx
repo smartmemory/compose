@@ -92,6 +92,23 @@ export default function ContextSources({ featureCode, item, availability = {}, w
     pick: (belt) => pickUnits(belt, featureCode),
   });
 
+  const runButton = useRef(null);
+  const unitButtons = useRef(new Map());
+  const [returnTarget, setReturnTarget] = useState(null);
+  useRoomFocus('context-origin', focus => {
+    if (focus.featureId === featureCode) setReturnTarget(focus);
+  });
+  useEffect(() => {
+    if (!returnTarget) return;
+    const isRun = returnTarget.kind === 'run';
+    if ((isRun ? runRead : unitRead).state === 'loading') return;
+    if (returnTarget.featureId === featureCode) {
+      if (isRun && returnTarget.id === runRead.value?.run.id) runButton.current?.focus();
+      if (!isRun) unitButtons.current.get(returnTarget.id)?.focus();
+    }
+    setReturnTarget(null);
+  }, [returnTarget, featureCode, runRead, unitRead]);
+
   const wikiButton = useRef(null);
   const [returnKey, setReturnKey] = useState(null);
   useRoomFocus('wiki-origin', (focus) => {
@@ -147,7 +164,10 @@ export default function ContextSources({ featureCode, item, availability = {}, w
             <p className="text-[10px] text-muted-foreground" data-testid="context-source-stratum-basis">
               {run.basis ? `latest by ${run.basis}: ${run.run[run.basis]}` : 'no timestamp recorded on this run'}
             </p>
-            {nav?.openRoom && <button type="button" className={btn} onClick={() => nav.openRoom('stratum', { kind: 'run', id: run.run.id })}>Open run</button>}
+            {nav?.openRoom && <button ref={runButton} type="button" className={btn} onClick={() => {
+              nav.rememberRoom?.('context-origin', { featureId: featureCode, kind: 'run', id: run.run.id });
+              nav.openRoom('stratum', { kind: 'run', id: run.run.id });
+            }}>Open run</button>}
           </>
         )}
       </Card>
@@ -160,7 +180,13 @@ export default function ContextSources({ featureCode, item, availability = {}, w
                 <li key={`${u.lane}/${u.id}`} className="flex items-center gap-2">
                   <span className="font-mono">{u.id}</span>
                   <span className="text-muted-foreground">{u.column}{u.lane ? ` · ${u.lane}` : ''}</span>
-                  {nav?.openRoom && <button type="button" className={btn} onClick={() => nav.openRoom('cadence', { kind: 'unit', id: u.id })}>Open unit {u.id}</button>}
+                  {nav?.openRoom && <button type="button" className={btn} ref={button => {
+                    if (button) unitButtons.current.set(u.id, button);
+                    else unitButtons.current.delete(u.id);
+                  }} onClick={() => {
+                    nav.rememberRoom?.('context-origin', { featureId: featureCode, kind: 'unit', id: u.id });
+                    nav.openRoom('cadence', { kind: 'unit', id: u.id });
+                  }}>Open unit {u.id}</button>}
                 </li>
               ))}
             </ul>

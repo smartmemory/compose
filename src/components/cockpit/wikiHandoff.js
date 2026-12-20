@@ -9,17 +9,24 @@ export function wikiAddress(frameBase, workspace, path) {
   return url.href;
 }
 
-export function paneAddress({ frameBase, workspace, pane, doc, code, area, search, graphParams }) {
+export function paneAddress({ frameBase, workspace, pane, doc, code, area, search, graphParams, period }) {
   if (!frameBase || !workspace) return undefined;
   let path;
   switch (pane) {
     case 'full':
       if (!doc?.docId) return undefined;
-      path = wikiPath({ kind: 'note', workspace, docId: doc.docId });
+      path = wikiPath({ kind: 'note', workspace, docId: doc.docId, anchor: doc.anchor });
       break;
     case 'feature':
       path = wikiPath(code ? { kind: 'feature', featureId: code } : { kind: 'features' });
       break;
+    case 'ledger': {
+      const filters = new URLSearchParams();
+      if (period?.days) filters.set('days', String(period.days));
+      if (period?.day) filters.set('day', period.day);
+      path = filters.size ? '/ledger?' + filters : '/ledger';
+      break;
+    }
     case 'graph': path = '/graph?' + graphParams; break;
     case 'search': path = wikiPath({ kind: 'search', query: search.query, workspace }); break;
     case 'area':

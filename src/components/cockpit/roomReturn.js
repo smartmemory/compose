@@ -15,6 +15,7 @@ export function withoutRoomReturn(state) {
 export function returningTo(state, workspace, view, pane) {
   const saved = state?.roomReturn;
   if (!workspace || saved?.workspace !== workspace) return null;
+  if (saved.room === 'context-origin' && view === saved.view) return saved;
   if (saved.room === 'wiki-origin' && view === saved.view && view !== 'wiki') return saved;
   if (view === 'sessions' && pane === 'fleet' && saved.room === 'fleet') return saved;
   if (view === 'cadence' && saved.room === 'cadence') return saved;

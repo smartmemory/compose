@@ -4,7 +4,7 @@ import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, act, cleanup } from '@testing-library/react';
 import WikiView, { documentSrc, targetOfPath, validTarget, WIKI_MESSAGE_SOURCE } from '../../src/components/cockpit/WikiView.jsx';
 import { requestRoomFocus } from '../../src/components/cockpit/roomFocus.js';
-import { readerBookmark, readBookmark } from '../../src/components/cockpit/wikiHandoff.js';
+import { paneAddress, readerBookmark, readBookmark } from '../../src/components/cockpit/wikiHandoff.js';
 import { resetPaneMemory } from '../../src/components/cockpit/PaneSwitcher.jsx';
 import { NavigationContext } from '../../src/lib/navigation.jsx';
 
@@ -212,4 +212,15 @@ describe.skipIf(!linked)('Wiki tab: the Feature pane with no code', () => {
     expect(container.querySelectorAll('#wiki-feature-codes option')).toHaveLength(0);
     warn.mockRestore();
   });
+});
+
+it.skipIf(!linked)('preserves note fragments and UTC day selection across scoped handoffs', () => {
+  const base = { frameBase: FRAME, workspace: 'wk' };
+  const target = { kind: 'note', workspace: 'wk', docId: 'd1', anchor: 'Next steps' };
+  expect(validTarget(target)).toBe(true);
+  expect(validTarget({ ...target, anchor: {} })).toBe(false);
+  expect(documentSrc(FRAME, target, 'dark')).toBe(FRAME + '/ui/embed/w/wk/note?id=d1&theme=dark#Next%20steps');
+  expect(paneAddress({ ...base, pane: 'full', doc: target })).toBe(FRAME + '/ui/w/wk/note?id=d1#Next%20steps');
+  expect(paneAddress({ ...base, pane: 'ledger', period: { days: 7, day: '2026-10-16' } }))
+    .toBe(FRAME + '/ui/ledger?days=7&day=2026-10-16&workspace=wk');
 });
