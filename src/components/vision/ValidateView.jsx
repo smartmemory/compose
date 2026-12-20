@@ -48,8 +48,12 @@ export default function ValidateView({ featureCode }) {
       const r = await wsFetch(`/api/validate${qs}`);
       const json = await r.json();
       if (myId !== reqIdRef.current) return;
+      // Older project reads can still surface findings. Never infer a clean
+      // scope, or attach a feature result to the project, from missing fields.
+      const unscoped = effectiveScope === 'project' && json?.scope == null &&
+        !json?.feature_code && json?.findings?.length > 0;
       if (!r.ok || (!json?.unavailable && (json?.error || !Array.isArray(json?.findings) ||
-          json.scope !== effectiveScope || (effectiveScope === 'feature' && json.feature_code !== featureCode)))) {
+          (json.scope !== effectiveScope && !unscoped) || (effectiveScope === 'feature' && json.feature_code !== featureCode)))) {
         throw Error(json?.error || 'The response did not match this validation scope.');
       }
       setReading({ target, data: json });
@@ -111,7 +115,7 @@ export default function ValidateView({ featureCode }) {
       {/* Body */}
       <div className="flex-1 overflow-auto">
         {data && !data.unavailable && <div className="px-3 py-2 text-xs text-muted-foreground">
-          {data.feature_code || 'Project'} · {Number.isFinite(Date.parse(data.validated_at))
+          {data.scope ? (data.feature_code || 'Project') : 'Scope unconfirmed'} · {Number.isFinite(Date.parse(data.validated_at))
             ? new Date(data.validated_at).toLocaleString('en-US') : 'Time unavailable'}
           <span className="block">Local artifact checks only. Release checks and the reviewed commit require separate evidence.</span>
         </div>}

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Preserve older validation findings during refresh, label unconfirmed scope and keep selection scrolling inside its own tree. [Packaged checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#packaged-server-and-compatibility-recheck)
+
 - Keep agent attempts separate across retries, check the approved brief before launch, and detect changed gate evidence and stale Stratum edits. Search all validation results, compare step outcomes over time, inspect policy defaults and restore independent windows. [Second pass checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#second-pass-results)
 
 - Restore keyboard focus after phone pairing, explain expired codes, and distinguish unavailable files from empty files in separate windows. [Display checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#display-and-separate-windows)

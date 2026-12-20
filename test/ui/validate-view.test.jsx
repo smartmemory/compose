@@ -144,3 +144,24 @@ describe('validation on large workspaces', () => {
     expect(screen.queryByText('No findings')).toBeNull();
   });
 });
+
+describe('validation response identity', () => {
+  afterEach(cleanup);
+  it('labels findings from a legacy project response without assuming a clean scope', async () => {
+    mockValidate({ findings: [{ severity: 'error', kind: 'legacy', detail: 'Check this record' }] });
+    render(<ValidateView />);
+    expect(await screen.findByText(/Scope unconfirmed/)).toBeTruthy();
+    expect(screen.getByText('Check this record')).toBeTruthy();
+  });
+
+  it.each([
+    { findings: [] },
+    { scope: 'feature', feature_code: 'FOO-1', findings: [] },
+    { feature_code: 'FOO-1', findings: [{ severity: 'error', detail: 'Different feature' }] },
+  ])('rejects a response that cannot establish project coverage %j', async body => {
+    mockValidate(body);
+    render(<ValidateView />);
+    expect(await screen.findByText(/did not match this validation scope/)).toBeTruthy();
+    expect(screen.queryByText(/found no issues|Different feature/)).toBeNull();
+  });
+});

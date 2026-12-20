@@ -284,6 +284,7 @@ export default function TreeView({ items, connections, selectedItemId, onSelect,
     }
   }, [tree, searchQuery]);
 
+  const treeRoot = React.useRef(null);
   // COMP-UX-1e: Scroll to selected item and expand its parent chain
   React.useEffect(() => {
     if (!selectedItemId || tree.length === 0) return;
@@ -308,10 +309,11 @@ export default function TreeView({ items, connections, selectedItemId, onSelect,
       });
     }
     // Scroll after a tick so the DOM has expanded
-    requestAnimationFrame(() => {
-      const el = document.querySelector(`[data-item-id="${CSS.escape(selectedItemId)}"]`);
-      if (el) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    const frame = requestAnimationFrame(() => {
+      const el = treeRoot.current?.querySelector('[data-item-id][aria-current="true"]');
+      el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
     });
+    return () => cancelAnimationFrame(frame);
   }, [selectedItemId, tree]);
 
   const expandAll = useCallback(() => {
@@ -336,7 +338,7 @@ export default function TreeView({ items, connections, selectedItemId, onSelect,
   const withChildren = tree.filter(r => r._children.length > 0).length;
 
   return (
-    <div data-visual="panel" className="flex-1 flex flex-col min-h-0">
+    <div ref={treeRoot} data-visual="panel" className="flex-1 flex flex-col min-h-0">
       {/* Toolbar */}
       <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-border">
         <ExpandVisual name="Tree" />
