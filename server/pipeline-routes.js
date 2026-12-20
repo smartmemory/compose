@@ -67,10 +67,20 @@ function assertWithinPipelines(pipelinesDir, filePath, { mustExist }) {
 // Helpers
 // ---------------------------------------------------------------------------
 
-/**
- * Read all *.stratum.yaml files from the pipelines dir and return those
- * with a valid metadata block.
- */
+// Shipped Stratum files keep catalog metadata outside the engine schema. Read
+// only the leading metadata comment block, preserving the original spec bytes.
+function templateMetadata(parsed, raw) {
+  if (parsed?.metadata) return parsed.metadata;
+  const [header, ...lines] = raw.split(/\r?\n/);
+  if (!/^#\s*metadata:\s*$/.test(header)) return null;
+  const block = ['metadata:'];
+  for (const line of lines) {
+    if (!/^# {2,}\S/.test(line)) break;
+    block.push(line.replace(/^# ?/, ''));
+  }
+  return YAML.parse(block.join('\n'))?.metadata;
+}
+
 function loadTemplates(pipelinesDir) {
   const templates = [];
   let files;
@@ -79,24 +89,30 @@ function loadTemplates(pipelinesDir) {
   } catch {
     return templates;
   }
-
   for (const file of files) {
     try {
-      const raw = readFileSync(join(pipelinesDir, file), 'utf-8');
-      const parsed = YAML.parse(raw);
-      if (parsed?.metadata?.id) {
-        templates.push({
-          id: parsed.metadata.id,
-          label: parsed.metadata.label || parsed.metadata.id,
-          description: parsed.metadata.description || '',
-          category: parsed.metadata.category || 'general',
-          steps: typeof parsed.metadata.steps === 'number' ? parsed.metadata.steps : 0,
-          estimated_minutes: typeof parsed.metadata.estimated_minutes === 'number' ? parsed.metadata.estimated_minutes : 0,
-          _file: file,
-        });
-      }
+      const path = join(pipelinesDir, file);
+      if (!assertWithinPipelines(pipelinesDir, path, { mustExist: true }).ok) continue;
+      const spec = readFileSync(path, 'utf-8');
+      const parsed = YAML.parse(spec);
+      const meta = templateMetadata(parsed, spec);
+      if (!meta || typeof meta.id !== 'string' || !meta.id.trim()) continue;
+      const steps = extractSteps(parsed);
+      const compatibility = tsCompatibilityOf(spec);
+      const summary = {
+        id: meta.id,
+        label: String(meta.label || meta.id),
+        description: String(meta.description || ''),
+        category: String(meta.category || 'general'),
+        steps: steps.length,
+        estimated_minutes: typeof meta.estimated_minutes === 'number' ? meta.estimated_minutes : 0,
+        revision: sha256(spec),
+        tsCompatible: compatibility.compatible,
+        tsIncompatibleReason: compatibility.reason,
+      };
+      templates.push({ summary, file, spec, steps, metadata: { ...meta, ...summary } });
     } catch {
-      // skip unparseable files
+      // A broken template must not prevent reading its siblings.
     }
   }
   return templates;
@@ -115,6 +131,14 @@ function extractSteps(parsed) {
 
   // flows.<name>.steps (both v0.1 and v0.3)
   if (parsed?.flows) {
+    // Helpers can appear first. Never substitute one for an explicit entry.
+    if (typeof parsed.flows.entry === 'string') {
+      const steps = parsed.flows[parsed.flows.entry]?.steps;
+      return Array.isArray(steps) ? steps : [];
+    }
+    // Legacy multi-flow specs can name their main flow in workflow.name.
+    const named = parsed.flows[parsed.workflow?.name];
+    if (Array.isArray(named?.steps)) return named.steps;
     for (const flowName of Object.keys(parsed.flows)) {
       const flow = parsed.flows[flowName];
       if (Array.isArray(flow?.steps) && flow.steps.length > 0) {
@@ -137,9 +161,7 @@ function extractSteps(parsed) {
 
 /**
  * List raw spec files in the pipelines dir, keyed by filename (NOT metadata).
- * The shipped specs store `metadata` as a leading `#` comment (or omit it), so
- * the metadata-based `loadTemplates` never surfaces them. The editor discovers
- * by filename instead.
+ * The editor also lists files without template metadata.
  * COMP-PIPELINE-QUARANTINE: each entry also carries `tsCompatible` — false for a
  * spec left on the retired v0.3 dialect, which the engine cannot run at all. The
  * editor lists specs it cannot execute, so the flag is what lets the surface say
@@ -687,19 +709,18 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
   // GET /api/pipeline/templates
   app.get('/api/pipeline/templates', (_req, res) => {
     const templates = loadTemplates(getPipelinesDir());
-    // Strip internal _file field
-    const clean = templates.map(({ _file, ...rest }) => rest);
-    res.json({ templates: clean });
+    res.json({ templates: templates.map(t => t.summary) });
   });
 
   // GET /api/pipeline/templates/:id/spec
   app.get('/api/pipeline/templates/:id/spec', (req, res) => {
     const templates = loadTemplates(getPipelinesDir());
-    const tmpl = templates.find(t => t.id === req.params.id);
+    const matches = templates.filter(t => t.summary.id === req.params.id);
+    if (matches.length > 1) return res.status(409).json({ error: 'Duplicate template ID' });
+    const tmpl = matches[0];
     if (!tmpl) return res.status(404).json({ error: `Template "${req.params.id}" not found` });
 
-    const spec = readFileSync(join(getPipelinesDir(), tmpl._file), 'utf-8');
-    res.json({ spec });
+    res.json({ spec: tmpl.spec, revision: tmpl.summary.revision });
   });
 
   // POST /api/pipeline/draft
@@ -710,20 +731,20 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
     let spec;
     let metadata;
     let parsed;
-
+    let template;
     if (templateId) {
-      // Load from template
-      const templates = loadTemplates(getPipelinesDir());
-      const tmpl = templates.find(t => t.id === templateId);
-      if (!tmpl) return res.status(404).json({ error: `Template "${templateId}" not found` });
-
-      spec = readFileSync(join(getPipelinesDir(), tmpl._file), 'utf-8');
-      try {
-        parsed = YAML.parse(spec);
-      } catch (e) {
-        return res.status(400).json({ error: `Failed to parse template: ${e.message}` });
+      const matches = loadTemplates(getPipelinesDir()).filter(t => t.summary.id === templateId);
+      if (matches.length > 1) return res.status(409).json({ error: 'Duplicate template ID' });
+      template = matches[0];
+      if (!template) return res.status(404).json({ error: 'Template not found' });
+      if (req.body.templateRevision !== undefined) {
+        if (req.body.templateRevision !== template.summary.revision)
+          return res.status(409).json({ error: 'Template changed. Refresh the list and review it again.' });
+        if (existsSync(join(dataDir, DRAFT_FILE)))
+          return res.status(409).json({ error: 'A draft already exists. Refresh to review it first.' });
       }
-      metadata = parsed.metadata || tmpl;
+      spec = template.spec;
+      metadata = template.metadata;
     } else if (inlineSpec) {
       // Inline spec
       spec = inlineSpec;
@@ -740,11 +761,12 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
       return res.status(400).json({ error: 'Provide either templateId or spec + metadata' });
     }
 
-    const steps = extractSteps(parsed);
+    const steps = template?.steps ?? extractSteps(parsed);
     const draftId = randomUUID();
 
     const draft = {
       draftId,
+      ...(template && { source: { file: template.file, revision: template.summary.revision } }),
       spec,
       metadata,
       steps,
@@ -773,6 +795,9 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
 
     if (!draft) return res.status(404).json({ error: 'No draft to approve' });
     if (draft.draftId !== draftId) return res.status(409).json({ error: 'Draft ID mismatch' });
+    if (req.body.revision !== undefined && req.body.revision !== sha256(draft.spec)) {
+      return res.status(409).json({ error: 'Draft content changed. Review the current copy.' });
+    }
 
     // Validate spec before approval
     if (stratumClient && typeof stratumClient.validate === 'function') {
@@ -798,6 +823,11 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
       }
     }
 
+    // Validation may have yielded to another reviewer. Keep the replacement draft.
+    const current = loadDraft(dataDir);
+    if (current?.draftId !== draftId || current.spec !== draft.spec)
+      return res.status(409).json({ error: 'Draft changed during validation. Review the current draft.' });
+
     // Write approved spec to approved-specs/
     const approvedDir = join(dataDir, 'approved-specs');
     mkdirSync(approvedDir, { recursive: true });
@@ -814,7 +844,7 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
       specPath,
     });
 
-    res.json({ ok: true, specPath });
+    res.json({ ok: true, specPath, draftId, started: false });
   });
 
   // POST /api/pipeline/draft/reject
@@ -825,6 +855,9 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
 
     if (!draft) return res.status(404).json({ error: 'No draft to reject' });
     if (draft.draftId !== draftId) return res.status(409).json({ error: 'Draft ID mismatch' });
+    if (req.body.revision !== undefined && req.body.revision !== sha256(draft.spec)) {
+      return res.status(409).json({ error: 'Draft content changed. Review the current copy.' });
+    }
 
     clearDraft(dataDir);
 
@@ -834,7 +867,7 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
       outcome: 'rejected',
     });
 
-    res.json({ ok: true });
+    res.json({ ok: true, draftId, outcome: 'rejected', started: false });
   });
 
   // GET /api/pipeline/specs — filename-keyed spec discovery (COMP-PIPE-EDIT-1).
@@ -1101,21 +1134,9 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
     }
 
     // Refuse a metadata.id that collides with any existing spec's metadata.id.
-    let existingFiles;
-    try {
-      existingFiles = readdirSync(pipelinesDir).filter(f => f.endsWith('.stratum.yaml'));
-    } catch {
-      existingFiles = [];
-    }
-    for (const f of existingFiles) {
-      try {
-        const parsed = YAML.parse(readFileSync(join(pipelinesDir, f), 'utf-8'));
-        if (parsed?.metadata?.id === metadata.id) {
-          return res.status(409).json({ error: `metadata.id "${metadata.id}" already used by ${f}` });
-        }
-      } catch {
-        // skip unparseable files
-      }
+    const existing = loadTemplates(pipelinesDir).find(t => t.summary.id === metadata.id);
+    if (existing) {
+      return res.status(409).json({ error: `metadata.id "${metadata.id}" already used by ${existing.file}` });
     }
 
     // Build the spec object: version/flows passthrough from the model, then a

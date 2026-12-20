@@ -350,6 +350,7 @@ function CockpitView({
         <PipelineView
           activeBuild={activeBuild}
           pipelineDraft={pipelineDraft}
+          onRefreshDraft={useVisionStore.getState().refreshPipelineDraft}
           onSelectStep={onSelectStep}
           onRefresh={onRefreshBuild}
         />
@@ -740,6 +741,8 @@ function AppInner() {
       // Clear the global Ideabox state and fetch for the new workspace before
       // the root flips. The reset discards in-flight responses from the old one.
       useIdeaboxStore.getState().resetForProject();
+      useVisionStore.getState().setPipelineDraft(null);
+      useVisionStore.getState().refreshPipelineDraft();
       dispatchFocus({ type: 'projectSwitch' });
       setNoProjectLane(null);
       closeProjectGraph(); // COMP-COCKPIT-PROJECT-MODEL-1: a bound module shows its own workspace graph

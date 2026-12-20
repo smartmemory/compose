@@ -238,11 +238,7 @@ export const useVisionStore = create((set, get) => {
       .then(r => r.json())
       .then(data => setActiveBuildFor(ws, data))
       .catch(() => {});
-    // COMP-PIPE-1-3: Hydrate pipeline draft on connect
-    wsFetch('/api/pipeline/draft')
-      .then(r => r.json())
-      .then(data => set({ pipelineDraft: data.draft ?? null }))
-      .catch(() => {});
+    get().refreshPipelineDraft();
     // COMP-VIS-1: Hydrate spawned agents on connect (only if no live events yet)
     wsFetch('/api/agents/tree')
       .then(r => r.json())
@@ -522,6 +518,19 @@ export const useVisionStore = create((set, get) => {
       }
     },
 
+    refreshPipelineDraft: async () => {
+      const workspace = getWorkspaceId();
+      const previous = get().pipelineDraft;
+      try {
+        const res = await wsFetch('/api/pipeline/draft');
+        if (!res.ok) throw new Error(String(res.status));
+        const { draft } = await res.json();
+        if (workspace === getWorkspaceId() && get().pipelineDraft === previous)
+          set({ pipelineDraft: draft ?? null });
+      } catch {
+        // Keep any pending review visible until the next confirmed read.
+      }
+    },
     setPipelineDraft: (v) => set({ pipelineDraft: v }),
 
     // ── COMP-PIPE-EDIT-1/-2: pipeline editor actions ───────────────────────
@@ -551,7 +560,7 @@ export const useVisionStore = create((set, get) => {
     },
 
     // List the raw spec files on disk (filename-keyed; metadata-comment specs are
-    // invisible to the template loader, so discovery is by filename).
+    // sometimes omitted, so editor discovery is by filename).
     loadSpecList: async () => {
       const data = await apiCall('/api/pipeline/specs');
       const specs = Array.isArray(data?.specs) ? data.specs : [];

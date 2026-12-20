@@ -24,7 +24,7 @@ import { notify } from '../cockpit/NotificationBar.jsx';
  *
  * COMP-PIPE-1-3: Pipeline authoring loop — three-mode view.
  */
-export default function PipelineView({ activeBuild, pipelineDraft, onSelectStep, onRefresh }) {
+export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraft, onSelectStep, onRefresh }) {
   const [selectedStepId, setSelectedStepId] = useState(null);
   const [approving, setApproving] = useState(false);
   const [rejecting, setRejecting] = useState(false);
@@ -36,6 +36,7 @@ export default function PipelineView({ activeBuild, pipelineDraft, onSelectStep,
   };
 
   const handleRefresh = () => {
+    onRefreshDraft?.();
     if (onRefresh) onRefresh();
   };
 
@@ -46,14 +47,15 @@ export default function PipelineView({ activeBuild, pipelineDraft, onSelectStep,
       const res = await wsFetch('/api/pipeline/draft/approve', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ draftId: pipelineDraft.draftId }),
+        body: JSON.stringify({ draftId: pipelineDraft.draftId, revision: pipelineDraft.source?.revision }),
       });
-      if (!res.ok) notify(`Approve failed (${res.status})`, 'error');
-      else notify('Draft approved', 'info');
+      if (!res.ok) notify(res.status === 409 ? 'Draft changed. Review the latest copy.' : `Approve failed (${res.status})`, 'error');
+      else notify('Approved specification saved. No run started.', 'info');
     } catch (err) {
       console.error('[PipelineView] Approve failed:', err);
       notify(`Approve failed: ${err.message}`, 'error');
     }
+    onRefreshDraft?.();
     setApproving(false);
   };
 
@@ -64,13 +66,15 @@ export default function PipelineView({ activeBuild, pipelineDraft, onSelectStep,
       const res = await wsFetch('/api/pipeline/draft/reject', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ draftId: pipelineDraft.draftId }),
+        body: JSON.stringify({ draftId: pipelineDraft.draftId, revision: pipelineDraft.source?.revision }),
       });
-      if (!res.ok) notify(`Reject failed (${res.status})`, 'error');
+      if (!res.ok) notify(res.status === 409 ? 'Draft changed. Review the latest copy.' : `Reject failed (${res.status})`, 'error');
+      else notify('Draft discarded. No run started.', 'info');
     } catch (err) {
       console.error('[PipelineView] Reject failed:', err);
       notify(`Reject failed: ${err.message}`, 'error');
     }
+    onRefreshDraft?.();
     setRejecting(false);
   };
 
@@ -92,7 +96,7 @@ export default function PipelineView({ activeBuild, pipelineDraft, onSelectStep,
           </div>
         </div>
         <div className="flex-1 overflow-auto">
-          <TemplateSelector />
+          <TemplateSelector onRefreshDraft={onRefreshDraft} />
         </div>
       </div>
     );
@@ -149,26 +153,42 @@ export default function PipelineView({ activeBuild, pipelineDraft, onSelectStep,
           )}
         </div>
 
+        <div className="px-3 py-2 border-b border-border text-xs text-muted-foreground">
+          {pipelineDraft.source?.revision && (
+            <p className="break-all font-mono" title={pipelineDraft.source.revision}>
+              {pipelineDraft.source.file} · {pipelineDraft.source.revision.slice(0, 12)}
+            </p>
+          )}
+          {draftMeta.tsCompatible === false && (
+            <p className="text-amber-500">Cannot run on this engine. {draftMeta.tsIncompatibleReason}</p>
+          )}
+          <p>Approve saves this copy. Reject discards it. Neither starts a run.</p>
+        </div>
         {/* Read-only step list */}
         <div className="flex-1 overflow-auto p-3">
           <div className="space-y-1">
-            {draftSteps.map((step, i) => (
-              <div
-                key={step.id || i}
-                className="flex items-center gap-2 px-3 py-2 rounded-lg border border-slate-800/40 bg-card"
-              >
-                <div className="w-5 h-5 rounded flex items-center justify-center shrink-0 bg-slate-500/15 text-slate-400 text-[10px] font-mono">
-                  {i + 1}
-                </div>
-                <span className="text-xs text-foreground">{step.id}</span>
-                {step.agent && (
-                  <span className="text-[10px] text-muted-foreground ml-auto">{step.agent}</span>
-                )}
-                {step.function && (
-                  <span className="text-[10px] text-muted-foreground ml-auto">fn:{step.function}</span>
-                )}
-              </div>
-            ))}
+            {!draftSteps.length && <p>No entry steps found. Check the source before approving.</p>}
+            {draftSteps.map((step, i) => {
+              const after = step.after ?? step.depends_on;
+              const kind = step.gate ? 'Gate' : step.fanout ? 'Parallel' : step.agent ?? step.function ?? step.run;
+              return (
+                <details key={step.id || i} className="rounded-lg border border-border bg-card text-xs">
+                  <summary className="cursor-pointer p-3 break-words">
+                    <span className="mr-2 tabular-nums text-muted-foreground">{i + 1}</span>
+                    <strong>{String(step.id ?? 'Unnamed step')}</strong>
+                    {typeof kind === 'string' && <span className="ml-2 text-muted-foreground">{kind}</span>}
+                    {after && <span className="ml-2">After {Array.isArray(after) ? after.join(', ') : String(after)}</span>}
+                  </summary>
+                  <pre className="px-3 pb-3 whitespace-pre-wrap break-words">{JSON.stringify(step, null, 2)}</pre>
+                </details>
+              );
+            })}
+            {pipelineDraft.spec && (
+              <details className="py-2 text-xs">
+                <summary className="cursor-pointer">Full draft YAML</summary>
+                <pre className="mt-2 overflow-auto">{pipelineDraft.spec}</pre>
+              </details>
+            )}
           </div>
         </div>
       </div>

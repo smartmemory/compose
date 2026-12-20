@@ -7,7 +7,7 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
+import { rmSync, mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { resolve, dirname } from 'node:path';
@@ -440,4 +440,75 @@ describe('step parsing', () => {
     assert.ok(data.steps.length > 0);
     assert.ok(data.steps.some(s => s.id === 'execute'));
   });
+});
+
+test('shipped template keeps its original YAML, previews the entry flow and protects a newer draft', async t => {
+  const file = 'build.stratum.yaml';
+  const path = join(pipelinesDir, file);
+  const original = readFileSync(path);
+  const raw = readFileSync(join(ROOT, 'pipelines', file), 'utf8');
+  t.after(() => writeFileSync(path, original));
+  writeFileSync(path, raw);
+  const catalog = async () => (await json('/api/pipeline/templates')).data.templates.find(r => r.id === 'build');
+  const first = await catalog();
+  assert.equal(first.label, 'Feature Build');
+  const collision = await json('/api/pipeline/save-as-template', {
+    method: 'POST', body: { filename: 'duplicate.stratum.yaml', metadata: { id: 'build' }, model: { flows: [] } },
+  });
+  assert.equal(collision.status, 409);
+  const spec = (await json('/api/pipeline/templates/build/spec')).data;
+  assert.equal(spec.spec, raw);
+  assert.equal(spec.revision, first.revision);
+  const create = (templateRevision) => json('/api/pipeline/draft', { method: 'POST', body: { templateId: 'build', templateRevision } });
+  const resolveDraft = (id, action) => json('/api/pipeline/draft/' + action, { method: 'POST', body: { draftId: id } });
+  const current = async () => (await json('/api/pipeline/draft')).data.draft;
+  const prior = await current();
+  if (prior) assert.equal((await resolveDraft(prior.draftId, 'reject')).status, 200);
+  writeFileSync(path, raw + '\n# changed\n');
+  assert.equal((await create(first.revision)).status, 409);
+  assert.equal(await current(), null);
+  writeFileSync(path, raw);
+  const { status, data } = await create(first.revision);
+  assert.equal(status, 200);
+  const { default: YAML } = await import('yaml');
+  const { flows } = YAML.parse(raw);
+  assert.deepEqual(data.steps, flows[flows.entry].steps);
+  assert.equal(first.steps, data.steps.length);
+  assert.deepEqual(data.source, { file, revision: first.revision });
+  assert.equal((await create(first.revision)).status, 409);
+  assert.deepEqual(await current(), data);
+  for (const action of ['approve', 'reject']) {
+    const stale = await json('/api/pipeline/draft/' + action, {
+      method: 'POST', body: { draftId: data.draftId, revision: 'stale' },
+    });
+    assert.equal(stale.status, 409);
+    assert.deepEqual(await current(), data);
+  }
+  const approval = await resolveDraft(data.draftId, 'approve');
+  assert.equal(approval.status, 200);
+  assert.equal(approval.data.started, false);
+  assert.equal(readFileSync(approval.data.specPath, 'utf8'), raw);
+  assert.equal(await current(), null);
+  const next = await create(first.revision);
+  assert.equal((await resolveDraft(data.draftId, 'reject')).status, 409);
+  assert.equal((await current()).draftId, next.data.draftId);
+  assert.equal((await resolveDraft(next.data.draftId, 'reject')).status, 200);
+  assert.equal(readFileSync(path, 'utf8'), raw);
+});
+
+test('legacy workflow name selects its own steps and reports engine incompatibility', async t => {
+  const file = join(pipelinesDir, 'legacy.stratum.yaml');
+  writeFileSync(file, [
+    '# metadata:', '#   id: legacy', '#   steps: 8', '#', '# A separate comment',
+    'version: "0.3"', 'workflow: {name: build}', 'flows:',
+    '  helper: {steps: [{id: review}]}', '  build: {steps: [{id: plan}, {id: ship}]}',
+  ].join('\n'));
+  t.after(() => rmSync(file, { force: true }));
+  const row = (await json('/api/pipeline/templates')).data.templates.find(t => t.id === 'legacy');
+  assert.equal(row.steps, 2);
+  assert.equal(row.tsCompatible, false);
+  const { data } = await json('/api/pipeline/draft', { method: 'POST', body: { templateId: 'legacy', templateRevision: row.revision } });
+  assert.equal(data.metadata.tsCompatible, false);
+  assert.deepEqual(data.steps.map(s => s.id), ['plan', 'ship']);
+  assert.equal((await json('/api/pipeline/draft/reject', { method: 'POST', body: { draftId: data.draftId, revision: row.revision } })).status, 200);
 });

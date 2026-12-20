@@ -8,16 +8,18 @@ The release test is an actual project moving from idea to delivered work with a 
 
 **Priority for every unchecked flow, backend contract and phase is noncritical for sequencing.** An unchecked entry still needs evidence before release. Keep the work order below. On a failed check, save the smallest reproduction, the missing evidence and the next action. Move on to the next independent journey. Revisit deferred checks together on pass two. Reopen one early if its prerequisite lands or if continuing would put data, authorization or a running job at risk.
 
-The rows below partition 57 open journeys after the [project checks](verification.md#project-switching-and-search). The checkboxes below remain authoritative as work closes. The [verification log](verification.md#breadth-check-on-december-20) separates room access from end-to-end results.
+The rows below partition 56 open journeys after the [execution checks](verification.md#template-review-and-execution-controls). The checkboxes below remain authoritative as work closes. The [verification log](verification.md#breadth-check-on-december-20) separates room access from end-to-end results.
 
 | Pass | Area | Open flow IDs | Check or condition for resuming |
 | --- | --- | --- | --- |
-| First | Execution controls | 030, 055, 056, 057, 093, 098 | Follow workflow, step, submitted unit and gate from the same selection. Exercise writes in isolation. |
 | First | Delivery and learning | 060, 061, 062, 063, 064, 090, 100, 101, 102 | Trace failure and test coverage into a decision, a recorded change and the next measurement. |
 | First | Independent apps | 068, 070 | Compare the same Stratum step standalone and embedded. |
 | First | Preferences, mobile and windows | 105, 106, 110, 114, 115, 116, 117 | Check policy and continuity. Pair only a disposable client and verify revocation. |
 | Second | Agent activity | 103 | Identify the exact work attempt on both the relay and its error before showing them together. |
 | Second | Project home | 029 | Compare a real recent build and review revision with project home after its sources settle. |
+| Second | Gate review | 030, 093 | Exercise a changed artifact and changed authority between viewing and deciding. Verify evidence, the exact revision and the decision receipt together. |
+| Second | Step and workflow | 056, 057 | Check a running step against its own attempt, inputs, report and checks. Compare edited graph, step list, YAML and effective runner. |
+| Second | Filed work | 098 | Check the selected file version and step against the accepted launch request and resulting receipt once the launcher contract is available. |
 | Second | Room access | 053, 054, 072 | Cadence and Design exceeded the capture window. Check API responsiveness once, then retry these two rooms with one client. |
 | Second | Shared monitoring evidence | 001, 002, 022 | Recheck with a common observation, a recorded attempt and a timestamped lane wait with an allowance window. |
 | Second | Decision impact | 007 | The queue receipt is verified. Recheck which holds still apply to the linked work before and after an answer. |
@@ -211,7 +213,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 - [ ] flow 053 Start or resume design
 - [ ] flow 054 Revisit the reasoning
-- [ ] flow 055 Start from a template
+- [x] flow 055 Start from a template · [evidence](verification.md#template-review-and-execution-controls)
 - [ ] flow 056 Inspect a running step
 - [ ] flow 057 Author a workflow in Compose
 - [ ] flow 058 Check a proposed pipeline change
@@ -379,11 +381,11 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] contract PV1 POST stratum-ui/validate
 - [ ] contract PV2 POST stratum-ui/plan
 - [ ] contract RC runner capability and effective connection read
-- [ ] contract PT GET pipeline/templates and templates/:id/spec
-- [ ] contract DR1 POST pipeline/draft
-- [ ] contract DR2 GET pipeline/draft
-- [ ] contract DA1 POST pipeline/draft/approve
-- [ ] contract DA2 POST pipeline/draft/reject
+- [x] contract PT GET pipeline/templates and templates/:id/spec · [evidence](verification.md#template-review-and-execution-controls)
+- [x] contract DR1 POST pipeline/draft · [evidence](verification.md#template-review-and-execution-controls)
+- [x] contract DR2 GET pipeline/draft · [evidence](verification.md#template-review-and-execution-controls)
+- [x] contract DA1 POST pipeline/draft/approve · [evidence](verification.md#template-review-and-execution-controls)
+- [x] contract DA2 POST pipeline/draft/reject · [evidence](verification.md#template-review-and-execution-controls)
 - [ ] contract PS1 GET pipeline/specs
 - [ ] contract PS2 GET pipeline/spec
 - [ ] contract PS3 POST pipeline/save
