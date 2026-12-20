@@ -1,3 +1,5 @@
+import { useRoomFocus } from './roomFocus.js';
+import { paneAddress, wikiAddress, readerBookmark, readBookmark } from './wikiHandoff.js';
 import ExpandVisual from '../ExpandVisual.jsx';
 import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { WikiDataProvider, FeatureHub, Features, Search, Decisions, Sources, AreaDocs, Ledger, wikiPath } from '@wiki/components';
@@ -203,15 +205,45 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
   useEffect(() => { if (wantPane && wantPane !== pane) setPane(wantPane); }, [wantPane]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { onPaneChange?.(pane); }, [pane]); // eslint-disable-line react-hooks/exhaustive-deps
   const [search, setSearch] = useState({ query: featureCode, workspace: undefined });
-  const [doc, setDoc] = useState(null); // WIKI-UI-LINKS-1: the last clicked doc, {workspace, docId}
+  const hostId = host?.workspace?.id;
+  const [initial] = useState(() => docOpen ? null : readBookmark(window.history.state?.wikiReader, hostId, workspace, wantPane));
+  const [doc, setDoc] = useState(() => initial?.docId ? { workspace, docId: initial.docId } : null);
   const nav = useNavigation();
   const suggestions = useSuggestions(dataClient, workspace);
   const frameRef = useRef(null);
+  const origin = useRef(null);
+  const backButton = useRef(null);
+  const originPane = pane === 'full' ? doc?.from : null;
+  const visiblePane = originPane || pane;
+  // Keep the initiating pane mounted behind the reader. A paged list or
+  // graph must return to the same object, with its filters and scroll intact.
+  useEffect(() => {
+    if (originPane) backButton.current?.focus();
+    else if (origin.current) {
+      if (origin.current.pane === pane) origin.current.link?.focus({ preventScroll: true });
+      origin.current = null;
+    }
+  }, [pane, originPane]);
   const [area, setArea] = useState('');
   const [areaDraft, setAreaDraft] = useState('');
-  const graphParamsRef = useRef(new URLSearchParams());
+  const graphParamsRef = useRef(new URLSearchParams(initial?.graph));
   const [graphParams, setGraphParamsState] = useState(graphParamsRef.current);
   const colorMode = useHtmlColorMode();
+  useEffect(() => {
+    // App owns pushState. Wait for its pane to match before annotating this entry.
+    if (wantPane !== pane || !hostId || !workspace) return;
+    const wikiReader = readerBookmark(hostId, workspace, pane, doc, graphParams);
+    // Child effects run before App's URL writer. Annotating synchronously
+    // would attach the document to the *previous* history entry.
+    let cancelled = false;
+    queueMicrotask(() => {
+      if (cancelled || new URLSearchParams(window.location.search).get('pane') !== pane) return;
+      if (wikiReader || window.history.state?.wikiReader) {
+        window.history.replaceState({ ...window.history.state, wikiReader }, '');
+      }
+    });
+    return () => { cancelled = true; };
+  }, [hostId, workspace, wantPane, pane, doc, graphParams]);
 
   // A new selected feature replaces the code and prefills Search with it; after mount it also opens that feature's hub
   // when the HOST scope moved (COMP-SUBAPP-HOST-1; a session's feature change only prefills Search), and the chip's clear empties both and goes back to Search.
@@ -253,16 +285,31 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
   const docWaiting = docOpen?.path && !workspace && (availability === 'no' || availability === 'yes') ? docOpen.path : null;
 
   const appUrl = `${frameBase}/ui/`;
-  const hrefFor = (target) => `${frameBase}/ui${wikiPath(target)}`;
+  const hrefFor = (target) => wikiAddress(frameBase, workspace, wikiPath(target));
+  const standalone = paneAddress({ frameBase, workspace, pane, doc, code, area, search, graphParams });
   const showHub = (featureId) => { setCode(featureId); setDraft(featureId); setSearch({ query: featureId, workspace: undefined }); setPane('feature'); };
-  // A feature target opens the Compose feature (the cockpit's own open-feature path) when the roadmap holds it, else the wiki's hub for it in the Feature pane.
-  const onNavigate = (target) => {
-    if (target.kind === 'search') setSearch({ query: target.query ?? '', workspace: target.workspace });
+  useRoomFocus('wiki', (focus) => {
+    if (focus.kind === 'feature' && workspace && focus.workspace === workspace && str(focus.featureId)) {
+      showHub(focus.featureId);
+    }
+  });
+  // Feature references prefer Compose when it has the feature.
+  const onNavigate = (target, entry) => {
+    if (!workspace || (target.workspace !== undefined && target.workspace !== workspace)) return;
+    if (target.kind === 'search') {
+      setSearch({ query: target.query ?? '', workspace: target.workspace });
+      setPane('search');
+    }
     else if (target.kind === 'area') { setArea(target.area); setAreaDraft(target.area); setPane('area'); }
     else if (target.kind === 'feature') {
       if (nav?.canNavigate?.('feature', target.featureId)) nav.openFeature(target.featureId); else showHub(target.featureId);
     } else if (target.kind === 'features') { setCode(''); setDraft(''); setPane('feature'); }
-    else if (target.kind === 'note') { setDoc({ workspace: target.workspace, docId: target.docId, line: target.line, ledgerPath: target.ledgerPath }); setPane('full'); }
+    else if (target.kind === 'note') {
+      const from = pane === 'full' ? doc?.from : pane;
+      setDoc({ workspace, docId: target.docId, line: target.line, ledgerPath: target.ledgerPath, from,
+        entry: entry?.parent_doc_id === target.docId ? entry : null });
+      setPane('full');
+    }
     else window.open(hrefFor(target), '_blank', 'noopener'); // a source's folder view: the wiki app, in its own tab
   };
   // A row of the Features list sets the code and opens its hub, here (not the Compose item): the list is the wiki's.
@@ -282,7 +329,6 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
     return () => window.removeEventListener('message', onMessage);
   }, [frameBase]);
   const open = (next) => {
-    if (next === 'search') setSearch({ query: code, workspace: undefined });
     setPane(next);
   };
   const submit = (e) => {
@@ -304,14 +350,15 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
   // A graph link routes like any other screen's link (a note opens in the Document pane, a feature as a feature); a path with no target
   // (the graph itself, a folder) opens the wiki app in its own tab. Modified clicks go to the browser.
   const GraphLink = useMemo(() => function GraphLink({ to, children, ...rest }) {
+    const href = wikiAddress(frameBase, workspace, to);
     const click = (e) => {
       if (e.defaultPrevented || e.button !== 0 || e.metaKey || e.altKey || e.ctrlKey || e.shiftKey || typeof to !== 'string' || !to.startsWith('/')) return;
       e.preventDefault();
       const target = targetOfPath(to);
-      if (target) onNavigateRef.current(target); else window.open(`${frameBase}/ui${to}`, '_blank', 'noopener');
+      if (target) onNavigateRef.current(target); else if (href) window.open(href, '_blank', 'noopener');
     };
-    return <a href={`${frameBase}/ui${to}`} onClick={click} {...rest}>{children}</a>;
-  }, [frameBase]);
+    return <a href={href} onClick={click} {...rest}>{children}</a>;
+  }, [frameBase, workspace]);
   const graphHost = useMemo(() => ({
     workspace,
     useSearchParams: () => [graphParams, setGraphParams],
@@ -355,10 +402,14 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
                 <datalist id="wiki-feature-codes">{suggestions.codes.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</datalist>
               </form>
               {scoped.chip}
+              {standalone && <a title="Open in Wiki" className="text-xs underline whitespace-nowrap" href={standalone} target="_blank" rel="noopener noreferrer">Open in Wiki</a>}
               <span className="ml-auto text-xs text-muted-foreground">{workspace}</span>
             </>
           )}
         />
+        {!workspace && availability === 'yes' && !docWaiting && (
+          <p role="alert" className="px-3 py-2 text-sm">Wiki has no workspace mapped to this project.</p>
+        )}
         {checking && (
           <p className="px-3 py-2 text-xs text-muted-foreground border-b border-border" data-testid="wiki-checking">Checking the wiki for this workspace…</p>
         )}
@@ -374,16 +425,21 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
             {availability === 'yes' ? ' The Wiki answered without a workspace.' : ' Its package is not built in, or the project has no wiki configured.'}
           </p>
         )}
-        <div className={`flex-1 min-h-0 ${pane === 'full' ? 'flex flex-col' : pane === 'graph' ? 'relative' : 'overflow-auto p-4'}`}>
-          {pane === 'feature' && (code
+        {workspace && <div hidden={pane === 'full'}
+          onClickCapture={(event) => {
+            const link = event.target.closest('a[href]');
+            if (link && !event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) origin.current = { link, pane };
+          }}
+          className={`flex-1 min-h-0 ${visiblePane === 'graph' ? 'relative' : 'overflow-auto p-4'}`}>
+          {visiblePane === 'feature' && (code
             ? <FeatureHub featureId={code} workspace={workspace} onNavigate={onNavigate} hrefFor={hrefFor} />
             : <Features workspace={workspace} onNavigate={pickFeature} hrefFor={hrefFor} />)}
-          {pane === 'search' && (
+          {visiblePane === 'search' && (
             <Search query={search.query} workspace={search.workspace} workspaces={[workspace]} onNavigate={onNavigate} hrefFor={hrefFor} />
           )}
-          {pane === 'decisions' && <Decisions workspace={workspace} onNavigate={onNavigate} hrefFor={hrefFor} />}
-          {pane === 'sources' && <Sources workspace={workspace} onNavigate={onNavigate} hrefFor={hrefFor} />}
-          {pane === 'area' && (
+          {visiblePane === 'decisions' && <Decisions workspace={workspace} onNavigate={onNavigate} hrefFor={hrefFor} />}
+          {visiblePane === 'sources' && <Sources workspace={workspace} onNavigate={onNavigate} hrefFor={hrefFor} />}
+          {visiblePane === 'area' && (
             <>
               <form onSubmit={submitArea} className="mb-4">
                 <input
@@ -402,35 +458,46 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
                 : <p className="text-sm text-muted-foreground">Type an area name above, or follow an area link on a doc.</p>}
             </>
           )}
-          {pane === 'ledger' && <Ledger workspace={workspace} onNavigate={onNavigate} hrefFor={hrefFor} />}
-          {pane === 'graph' && (
+          {visiblePane === 'ledger' && <Ledger workspace={workspace} onNavigate={onNavigate} hrefFor={hrefFor} />}
+          {visiblePane === 'graph' && (
             <Suspense fallback={<p className="p-4 text-sm text-muted-foreground">Loading the graph…</p>}>
               <WikiGraph host={graphHost} />
             </Suspense>
           )}
-          {pane === 'full' && (
-            <>
-              {!frameable && (
-                <p className="px-3 py-2 text-xs text-muted-foreground border-b border-border">
-                  The wiki can be framed only by Compose opened at http://127.0.0.1:5195 or :4001. <a className="underline" href={appUrl} target="_blank" rel="noopener">Open it in a new tab</a>.
-                </p>
+        </div>}
+        {workspace && pane === 'full' && (
+          <div className="flex-1 min-h-0 flex flex-col">
+            {originPane && (
+              <button ref={backButton} type="button" className="self-start px-3 py-2 text-xs underline" onClick={() => setPane(originPane)}>
+                Back to {PANES.find(item => item.key === originPane)?.label}
+              </button>
+            )}
+            {doc?.entry && (
+              <aside aria-label="Indexed entry" className="shrink-0 px-3 py-2 text-xs border-b border-border">
+                <span className="text-muted-foreground">Indexed entry · {doc.entry.ts}</span>
+                <p className="break-words max-h-24 overflow-auto">{doc.entry.text}</p>
+              </aside>
+            )}
+            {!frameable && (
+              <p className="px-3 py-2 text-xs text-muted-foreground border-b border-border">
+                The wiki can be framed only by Compose opened at http://127.0.0.1:5195 or :4001. <a className="underline" href={standalone || appUrl} target="_blank" rel="noopener">Open it in a new tab</a>.
+              </p>
+            )}
+            {doc?.line && (
+              <WikiSourceLine key={JSON.stringify([doc.workspace, doc.docId, doc.line, doc.ledgerPath])} client={dataClient} workspace={doc.workspace} docId={doc.docId} line={doc.line} ledgerPath={doc.ledgerPath} />
+            )}
+            {doc?.docId
+              ? (
+                <iframe ref={frameRef} title="wiki" src={documentSrc(frameBase, doc, colorMode.resolved)} referrerPolicy="origin" className="flex-1 w-full border-0 bg-background" />
+              )
+              : (
+                <div className="p-4 text-sm text-muted-foreground" data-testid="document-empty">
+                  <p>{doc?.ledgerPath ? 'The full ledger is unavailable in the wiki.' : 'Click a document in Search, Decisions, Ledger or the Graph to read it here.'}</p>
+                  <p className="mt-2"><a className="underline" href={appUrl} target="_blank" rel="noopener">Open the wiki app in a new tab</a></p>
+                </div>
               )}
-              {doc?.line && (
-                <WikiSourceLine key={JSON.stringify([doc.workspace, doc.docId, doc.line, doc.ledgerPath])} client={dataClient} workspace={doc.workspace} docId={doc.docId} line={doc.line} ledgerPath={doc.ledgerPath} />
-              )}
-              {doc?.docId
-                ? (
-                  <iframe ref={frameRef} title="wiki" src={documentSrc(frameBase, doc, colorMode.resolved)} referrerPolicy="origin" className="flex-1 w-full border-0 bg-background" />
-                )
-                : (
-                  <div className="p-4 text-sm text-muted-foreground" data-testid="document-empty">
-                    <p>{doc?.ledgerPath ? 'The full ledger is unavailable in the wiki.' : 'Click a document in Search, Decisions, Ledger or the Graph to read it here.'}</p>
-                    <p className="mt-2"><a className="underline" href={appUrl} target="_blank" rel="noopener">Open the wiki app in a new tab</a></p>
-                  </div>
-                )}
-            </>
-          )}
-        </div>
+          </div>
+        )}
       </div>
     </WikiDataProvider>
   );
@@ -440,5 +507,17 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
 // switch remounts it (its data provider, client and panes start fresh and the first read goes to the new workspace; nothing of the old
 // one survives in state). No package change. Wiki: the server reads follow the workspace root; the served wiki workspace is re-checked by useWikiTabState.
 export default function WikiView(props) {
-  return <WikiRoom key={props.host?.workspace?.id ?? ''} {...props} />;
+  // The room remounts when the served workspace changes. Bind each request
+  // above that boundary, including while its first mapping is still loading.
+  const project = props.host?.workspace?.id;
+  const { docOpen, workspace } = props;
+  const [bound, setBound] = useState(null);
+  const same = docOpen && bound?.request === docOpen;
+  const stale = same && (bound.expired || bound.project !== project ||
+    (bound.workspace && bound.workspace !== workspace));
+  if (docOpen && !same) setBound({ request: docOpen, project, workspace });
+  else if (stale && !bound.expired) setBound({ ...bound, expired: true });
+  else if (same && !stale && !bound.workspace && workspace) setBound({ ...bound, workspace });
+  const current = stale ? { ...props, docOpen: null, featureCode: '' } : props;
+  return <WikiRoom key={JSON.stringify([project, workspace])} {...current} />;
 }

@@ -6,6 +6,8 @@
 
 - Keep agent attempts separate across retries, check the approved brief before launch, and detect changed gate evidence and stale Stratum edits. Search all validation results, compare step outcomes over time, inspect policy defaults and restore independent windows. [Second pass checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#second-pass-results)
 
+- Keep Wiki document links and graph views in the mapped workspace. Open a feature from its context card, return to the initiating pane and control, or continue in standalone Wiki. Search and graph requests preserve supported work-paper options. [Wiki handoff](README.md#wiki-tab-smartmemorywiki-components)
+
 - Restore keyboard focus after phone pairing, explain expired codes, and distinguish unavailable files from empty files in separate windows. [Display checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#display-and-separate-windows)
 
 - Reopen resolved questions with their original reasons and timestamps. Distinguish QA suggestions from test results and journal notes from releases or approvals. [Delivery checks](docs/features/COMP-ROOM-ACCEPTANCE/verification.md#delivery-evidence-and-learning)

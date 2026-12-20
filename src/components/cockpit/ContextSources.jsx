@@ -9,10 +9,11 @@
  *
  * Props: featureCode, item, availability {stratum, cadence, wiki}, wikiWorkspace, clients {stratum, cadence, wiki} (tests inject).
  */
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createStratumDataClient } from '../../lib/clients/stratum.js';
 import { createCadenceDataClient } from '../../lib/clients/cadence.js';
 import { createWikiDataClient } from '../../lib/clients/wiki.js';
+import { useRoomFocus } from './roomFocus.js';
 import { useNavigation } from '../../lib/navigation.jsx';
 import {
   SOURCES, pickLastRun, pickUnits, pickHub, roadmapOf, sourceGate, stateLine,
@@ -73,11 +74,10 @@ export default function ContextSources({ featureCode, item, availability = {}, w
   const wiki = useMemo(() => clients.wiki ?? createWikiDataClient(), [clients.wiki]);
 
   const roadmap = roadmapOf(item, featureCode);
-  // The wiki read needs the wiki's served workspace: while availability is still unknown the card waits for it; once the wiki
-  // is `yes` with no workspace the read is attempted with none and fails honestly (unavailable).
-  const wikiReady = Boolean(wikiWorkspace) || availability.wiki === 'yes';
+  // A feature code can exist in more than one index. Wait for a verified mapping.
+  const wikiKey = featureCode && JSON.stringify([wikiWorkspace, featureCode]);
   const hubRead = useSourceRead({
-    source: 'wiki', key: featureCode, availability: availability.wiki, ready: wikiReady,
+    source: 'wiki', key: wikiKey, availability: availability.wiki, ready: Boolean(wikiWorkspace),
     read: () => wiki.featureHub({ workspace: wikiWorkspace, featureId: featureCode }),
     pick: pickHub,
   });
@@ -91,6 +91,17 @@ export default function ContextSources({ featureCode, item, availability = {}, w
     read: () => cadence.getBelt(),
     pick: (belt) => pickUnits(belt, featureCode),
   });
+
+  const wikiButton = useRef(null);
+  const [returnKey, setReturnKey] = useState(null);
+  useRoomFocus('wiki-origin', (focus) => {
+    if (focus.featureId === featureCode && focus.workspace === wikiWorkspace) setReturnKey(wikiKey);
+  });
+  useEffect(() => {
+    if (!returnKey || (returnKey === wikiKey && hubRead.state === 'loading')) return;
+    if (returnKey === wikiKey) wikiButton.current?.focus();
+    setReturnKey(null);
+  }, [returnKey, wikiKey, hubRead.state]);
 
   if (!featureCode) return null;
   const hub = hubRead.value;
@@ -109,7 +120,7 @@ export default function ContextSources({ featureCode, item, availability = {}, w
         )}
       </Card>
 
-      <Card source="wiki" state={hubRead.state} code={featureCode}>
+      <Card source="wiki" state={availability.wiki === 'yes' && !wikiWorkspace ? 'unavailable' : hubRead.state} code={featureCode}>
         {hub && (
           <>
             <p>
@@ -117,7 +128,11 @@ export default function ContextSources({ featureCode, item, availability = {}, w
               {hub.feature?.roadmap_status ? `${hub.feature.roadmap_status} · ` : ''}
               {hub.docCount} {hub.docCount === 1 ? 'doc' : 'docs'}
             </p>
-            {nav?.openRoom && <button type="button" className={btn} onClick={() => nav.openRoom('wiki')}>Open in Wiki</button>}
+            {nav?.openRoom && <button ref={wikiButton} type="button" className={btn} onClick={() => {
+              const target = { kind: 'feature', featureId: featureCode, workspace: wikiWorkspace };
+              nav.rememberRoom?.('wiki-origin', target);
+              nav.openRoom('wiki', target);
+            }}>Open in Wiki</button>}
           </>
         )}
       </Card>

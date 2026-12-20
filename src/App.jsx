@@ -1327,18 +1327,18 @@ function AppInner() {
       notify(wikiUnavailableMessage(typeof path === 'string' ? path : null), 'warn'); // COMP-UI-LINKS-4: a refused doc request always says why
       return;
     }
-    setWikiDoc(typeof path === 'string' && path ? { path, ledgerCitation: options?.ledgerCitation === true } : null);
+    setWikiDoc(typeof path === 'string' && path ? { path, hostId: composeWorkspace?.id, ledgerCitation: options?.ledgerCitation === true } : null);
     handleViewChange('wiki');
-  }, [handleViewChange, canNavigate]);
+  }, [handleViewChange, canNavigate, composeWorkspace?.id]);
   // COMP-UI-LINKS-4: a doc asked for while the Wiki was still being checked, when the check comes back `no`, says so once before
   // it is dropped (COMP-OVERVIEW-2: the room stays and says the Wiki is unavailable). Leaving the Wiki drops it silently.
   useEffect(() => {
     if (!wikiDoc) return;
     const refused = activeView === 'wiki' && wikiTab.availability === 'no';
-    if (activeView === 'wiki' && !refused) return;
+    if (activeView === 'wiki' && !refused && wikiDoc.hostId === composeWorkspace?.id) return;
     if (refused && wikiDoc.path) notify(wikiUnavailableMessage(wikiDoc.path), 'warn');
     setWikiDoc(null);
-  }, [activeView, wikiDoc, wikiTab.availability]);
+  }, [activeView, wikiDoc, wikiTab.availability, composeWorkspace?.id]);
 
   // COMP-UI-LINKS-1: a cross-room jump (Fleet → a Cadence unit, a room → a Fleet session, a Stratum run → its step). The focus is
   // filed in roomFocus.js and read by the room when it mounts; 'fleet' is the Sessions tab's Fleet pane.
@@ -1368,7 +1368,7 @@ function AppInner() {
 
   // COMP-COCKPIT-8: navigation context value consumed by EntityLink.
   const navigationValue = useMemo(() => ({
-    rememberRoom: (room, focus) => rememberRoom(composeWorkspace?.id, room, focus),
+    rememberRoom: (room, focus) => rememberRoom(composeWorkspace?.id, room, focus, activeView),
     openItem: handleSelect,
     openGate,
     openView: handleViewChange,
@@ -1383,7 +1383,7 @@ function AppInner() {
     // COMP-USABILITY-S4: the one open-unit door (EntityLink kind `unit` uses it while `unitLinkOpens` is 'panel'), the open
     // unit (Day reads it to open its own block panel) and Day's claim on it
     openUnit, closeUnit, unit: unitPanel, unitLinkOpens, holdUnit: setDayHeldUnit,
-  }), [composeWorkspace?.id, handleSelect, openGate, handleViewChange, openFeature, canNavigate, openRoom, openFlowGate, navigateToWiki, resolveGate, gateOf,
+  }), [activeView, composeWorkspace?.id, handleSelect, openGate, handleViewChange, openFeature, canNavigate, openRoom, openFlowGate, navigateToWiki, resolveGate, gateOf,
     openUnit, closeUnit, unitPanel, unitLinkOpens]);
 
   const handleCreateConnection = useCallback(async (data) => {
@@ -1674,7 +1674,7 @@ function AppInner() {
                       agentActivity={agentActivity}
                       iterationStates={iterationStates}
                       wikiTab={wikiTab}
-                      wikiDoc={wikiDoc}
+                      wikiDoc={wikiDoc?.hostId === composeWorkspace?.id ? wikiDoc : null}
                       wikiPane={wikiPane}
                       onWikiPaneChange={setWikiPane}
                       onOpenDoc={openItemDoc}

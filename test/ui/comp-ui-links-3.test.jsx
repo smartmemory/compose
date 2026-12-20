@@ -47,6 +47,9 @@ describe('a doc requested before the workspace arrives', () => {
     rerender(<WikiView client={client} featureCode="F-1" workspace="wiki-other" frameBase={FRAME} availability="yes" docOpen={req} />);
     await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
     expect(client.featureHub.mock.calls.length).toBe(calls);
+    expect(screen.queryByTitle('wiki')).toBeNull();
+    rerender(<WikiView client={client} featureCode="F-1" workspace="wiki-other" frameBase={FRAME} availability="yes" docOpen={{ path: DOC }} />);
+    await waitFor(() => expect(screen.getByTitle('wiki').getAttribute('src')).toContain('/ui/embed/w/wiki-other/note?id=d-design'));
   });
   it.skipIf(!linked)('says so in the pane when the Wiki resolves to unavailable', async () => {
     const client = hubClient();

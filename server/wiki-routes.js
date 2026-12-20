@@ -16,8 +16,8 @@
  *   POST /api/wiki/query/docs_by_area   -> POST /query/docs_by_area {workspace, area, cursor?, size?} (one area's docs, paged)
  *   POST /api/wiki/query/ledger        -> POST /query/ledger       {workspace, from, to, cursor?, size?} (the window's entries, paged, sort ts desc set here)
  *   GET  /api/wiki/feeds/upcoming_calls?workspace= -> GET /feeds/upcoming_calls?workspace= (the ONE fixed feed; null when the wiki does not serve it)
- *   POST /api/wiki/query/search        -> POST /query/search       {workspace, q}
- *   POST /api/wiki/query/graph         -> POST /query/graph        {workspace, all: true} (the whole graph in one answer) or {workspace, cursor?, size?} (paged, size 1-200)
+ *   POST /api/wiki/query/search        -> POST /query/search       {workspace, q, workPapers? | container?}
+ *   POST /api/wiki/query/graph         -> POST /query/graph        {workspace, view?, all: true} (the whole graph in one answer) or {workspace, view?, cursor?, size?} (paged, size 1-200)
  *   GET  /api/wiki/note?workspace=&id= -> GET  /note?workspace=&id=  (one doc with its text; id is a doc id, never a path)
  *   POST /api/wiki/query/doc_by_path   -> GET  /note/by-path?workspace=&path=&source=  {workspace, path, source?} (COMP-WIKI-DOC-PATH-LINKS-1:
  *                                         a repo-relative path to its doc id; answers `{workspace, id}` only, never the note)
@@ -67,7 +67,7 @@ export const WIKI_PAGED_QUERIES = {
 
 // The graph query (COMPOSE-WIKI-GRAPH-1b). The body is exactly one of `{workspace, all: true}` (one whole-graph answer, the wiki's
 // `page: {all: true}`) or `{workspace, cursor?, size?}` (paged: the cursor check and size 1 to GRAPH_PAGE_MAX of the paged calls). `all` with
-// anything but `true`, or with `cursor` or `size`, is refused. Every other key is ignored and `filters` is always `{}`. No `If-None-Match` is sent
+// anything but `true`, or with `cursor` or `size`, is refused. Both modes accept the same optional catalog view. Other keys are ignored. No `If-None-Match` is sent
 // upstream (the wiki answers 304 only to a matching one) and no ETag comes back, so the 3xx rule of `upstream()` is not reached by this call.
 export const GRAPH_PAGE_MAX = 200;
 export const GRAPH_QUERY = 'graph';
@@ -246,8 +246,11 @@ export function attachWikiRoutes(app, {
   app.post(`${PREFIX}/query/${GRAPH_QUERY}`, async (req, res) => {
     const cfg = config(req);
     if (!cfg.ok) return refuse(res, cfg.code === 'workspace_refused' ? 403 : 503, cfg.code, 'the wiki tab is not configured');
-    const { workspace, all, cursor, size } = req.body ?? {};
+    const { workspace, all, cursor, size, view } = req.body ?? {};
     if (workspace !== cfg.workspace) return refuse(res, 403, 'workspace_refused', `only ${cfg.workspace} is served here`);
+    if (view !== undefined && view !== 'top_level' && view !== 'everything') {
+      return refuse(res, 400, 'bad_request', 'unknown graph view');
+    }
     let page;
     if (all !== undefined) {
       if (all !== true) return refuse(res, 400, 'bad_request', 'all must be true when given');
@@ -258,7 +261,7 @@ export function attachWikiRoutes(app, {
       if (p.error) return refuse(res, 400, 'bad_request', p.error);
       page = p.page;
     }
-    return send(res, await upstream(cfg, 'POST', `/query/${GRAPH_QUERY}`, { query: GRAPH_QUERY, workspace: cfg.workspace, filters: {}, page }));
+    return send(res, await upstream(cfg, 'POST', `/query/${GRAPH_QUERY}`, { query: GRAPH_QUERY, workspace: cfg.workspace, filters: view ? { view } : {}, page }));
   });
 
   // The one note read. The workspace must equal the config's, `id` must be one string of a doc id's characters, and nothing else of the request is read.
@@ -334,7 +337,20 @@ export function attachWikiRoutes(app, {
       return refuse(res, 400, 'bad_request', `${spec.field} must be 1 to ${spec.max} characters`);
     }
     const name = req.params.name;
-    return send(res, await upstream(cfg, 'POST', `/query/${name}`, { query: name, workspace: cfg.workspace, filters: { [spec.filter]: value }, page: spec.page }));
+    const filters = { [spec.filter]: value };
+    if (name === 'search') {
+      const { workPapers, container } = req.body;
+      if (container !== undefined) {
+        if (typeof container !== 'string' || !container.trim() || container.length > 512 || workPapers !== undefined) {
+          return refuse(res, 400, 'bad_request', 'expected a single paper container');
+        }
+        filters.container = container;
+      } else if (workPapers !== undefined) {
+        if (!['below_folded', 'hidden'].includes(workPapers)) return refuse(res, 400, 'bad_request', 'invalid paper filter');
+        filters.work_papers = workPapers;
+      }
+    }
+    return send(res, await upstream(cfg, 'POST', `/query/${name}`, { query: name, workspace: cfg.workspace, filters, page: spec.page }));
   });
 
   // The ONE feed. The workspace comes from config (the query string's `workspace` must equal it), nothing else of the request is read.

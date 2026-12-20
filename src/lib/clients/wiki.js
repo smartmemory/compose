@@ -38,10 +38,10 @@ export function createWikiDataClient() {
       const envelope = await call(`/feeds/upcoming_calls?workspace=${encodeURIComponent(workspace)}`);
       return envelope === null ? null : { items: envelope.data?.items ?? [], errors: envelope.errors ?? [] };
     },
-    search: ({ workspace, q }) => call('/query/search', { workspace, q }),
+    search: ({ workspace, q, workPapers, container }) => call('/query/search', { workspace, q, workPapers, container }),
     // The graph: `graphAll` is the one-shot answer, `graphPage` the cursor-paged fallback (the graph falls back on `code === 'invalid_request'`).
-    graphAll: ({ workspace }) => call('/query/graph', { workspace, all: true }),
-    graphPage: ({ workspace, cursor, size }) => call('/query/graph', { workspace, ...(cursor ? { cursor } : {}), ...(size ? { size } : {}) }),
+    graphAll: ({ workspace, view }) => call('/query/graph', { workspace, view, all: true }),
+    graphPage: ({ workspace, cursor, size, view }) => call('/query/graph', { workspace, view, ...(cursor ? { cursor } : {}), ...(size ? { size } : {}) }),
     // One note with its text, for the graph's doc pane; the query string is built, never concatenated.
     note: ({ workspace, id }) => call(`/note?${new URLSearchParams({ workspace, id })}`),
     // COMP-WIKI-DOC-PATH-LINKS-1: a repo-relative doc path to `{workspace, id}` (not part of the wiki's DataClient contract: Compose's own call).

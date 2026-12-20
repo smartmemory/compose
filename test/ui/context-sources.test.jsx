@@ -173,6 +173,18 @@ describe('reads follow the feature code', () => {
 });
 
 describe('links', () => {
+  it('re-reads Wiki for the same feature on a changed mapping and blocks a missing mapping', async () => {
+    const clients = fakeClients();
+    const { again } = mount({ sourceClients: clients });
+    await waitFor(() => expect(state('wiki')).toBe('data'));
+    again({ wikiWorkspace: null });
+    expect(state('wiki')).toBe('unavailable');
+    expect(screen.queryByText(/Alpha wiki/)).toBeNull();
+    again({ wikiWorkspace: 'wk2' });
+    await waitFor(() => expect(clients.wiki.featureHub).toHaveBeenLastCalledWith({ workspace: 'wk2', featureId: 'FEAT-A' }));
+    expect(clients.wiki.featureHub).toHaveBeenCalledTimes(2);
+  });
+
   it('the run, the unit and the wiki card open their rooms', async () => {
     const nav = { openRoom: vi.fn() };
     mount({ sourceClients: fakeClients() }, nav);
@@ -184,7 +196,7 @@ describe('links', () => {
     fireEvent.click(screen.getByText('Open unit UNIT-A'));
     expect(nav.openRoom).toHaveBeenLastCalledWith('cadence', { kind: 'unit', id: 'UNIT-A' });
     fireEvent.click(screen.getByText('Open in Wiki'));
-    expect(nav.openRoom).toHaveBeenLastCalledWith('wiki');
+    expect(nav.openRoom).toHaveBeenLastCalledWith('wiki', { kind: 'feature', featureId: 'FEAT-A', workspace: 'wk' });
   });
 });
 

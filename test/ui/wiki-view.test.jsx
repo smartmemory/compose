@@ -171,7 +171,7 @@ describe('Wiki tab: Area docs', () => {
     expect(await screen.findByText('Second page doc')).toBeTruthy();
     fireEvent.click(screen.getByLabelText('Previous page'));
     const link = (await screen.findByText('core', { selector: 'a' }));
-    expect(link.getAttribute('href')).toBe(`${FRAME}/ui/area/core`);
+    expect(link.getAttribute('href')).toBe(`${FRAME}/ui/area/core?workspace=wiki-eng`);
     fireEvent.click(link); // a plain click is onNavigate: the area opens in this view, not the frame
     expect(await screen.findByText('Core doc')).toBeTruthy();
     expect(screen.getByLabelText('Area').value).toBe('core');

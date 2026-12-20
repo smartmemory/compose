@@ -3,6 +3,8 @@ import React from 'react';
 import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, screen, waitFor, fireEvent, act, cleanup } from '@testing-library/react';
 import WikiView, { documentSrc, targetOfPath, validTarget, WIKI_MESSAGE_SOURCE } from '../../src/components/cockpit/WikiView.jsx';
+import { requestRoomFocus } from '../../src/components/cockpit/roomFocus.js';
+import { readerBookmark, readBookmark } from '../../src/components/cockpit/wikiHandoff.js';
 import { resetPaneMemory } from '../../src/components/cockpit/PaneSwitcher.jsx';
 import { NavigationContext } from '../../src/lib/navigation.jsx';
 
@@ -57,6 +59,62 @@ describe.skipIf(!linked)('Wiki tab: the Document pane', () => {
     expect(screen.queryByTitle('wiki')).toBeNull();
   });
 
+  it('uses the requested feature even after a different pane was selected', async () => {
+    const c = client();
+    renderView(c, { urlPane: 'search' });
+    act(() => requestRoomFocus('wiki', { kind: 'feature', workspace: 'other', featureId: 'NO' }));
+    expect(c.featureHub).not.toHaveBeenCalled();
+    act(() => requestRoomFocus('wiki', { kind: 'feature', workspace: 'wiki-eng', featureId: 'F-9' }));
+    await waitFor(() => expect(c.featureHub).toHaveBeenCalledWith({ workspace: 'wiki-eng', featureId: 'F-9' }));
+  });
+
+  it('restores only the same host and served workspace without persisting evidence text', () => {
+    const saved = readerBookmark('h', 'w', 'full', { docId: 'd', entry: { text: 'private' } });
+    expect(readBookmark(saved, 'h', 'w', 'full')).toEqual({ hostId: 'h', workspace: 'w', pane: 'full', docId: 'd' });
+    expect(readBookmark(saved, 'other', 'w', 'full')).toBeNull();
+    expect(readBookmark(saved, 'h', 'other', 'full')).toBeNull();
+    expect(readBookmark(saved, 'h', 'w', 'graph')).toBeNull();
+    const params = new URLSearchParams('root=d&papers=1&q=private');
+    expect(readerBookmark('h', 'w', 'graph', null, params).graph).toEqual({ root: 'd', papers: '1' });
+  });
+
+  it('attaches the reader bookmark to the destination after the shell pushes its URL', async () => {
+    const initial = window.location.href;
+    const prior = history.state;
+    const host = { workspace: { id: 'sample' } };
+    function Shell() {
+      const [pane, setPane] = React.useState('feature');
+      React.useEffect(() => {
+        window.history.pushState({}, '', '?view=wiki&pane=' + pane);
+      }, [pane]);
+      return <WikiView client={c} host={host} featureCode="F-1" workspace="wiki-eng" frameBase={FRAME}
+        urlPane={pane} onPaneChange={setPane} />;
+    }
+    const c = client();
+    try {
+      const mounted = render(<Shell />);
+      fireEvent.click(await screen.findByText('Doc one'));
+      await waitFor(() => expect(history.state?.wikiReader?.docId).toBe('d1'));
+      expect(window.location.search).toBe('?view=wiki&pane=full');
+      mounted.unmount();
+      renderView(c, { host, urlPane: 'full' });
+      expect(screen.getByTitle('wiki').src).toContain('note?id=d1');
+    } finally {
+      history.replaceState(prior, '', initial);
+    }
+  });
+
+  it('preserves the feature link and returns focus after reading a document', async () => {
+    renderView(client(), { featureCode: 'F-1' });
+    const link = (await screen.findByText('Doc one')).closest('a');
+    link.focus();
+    fireEvent.click(link);
+    expect(screen.getByRole('link', { name: 'Open in Wiki' }).href).toBe(`${FRAME}/ui/w/wiki-eng/note?id=d1`);
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Feature' }));
+    await waitFor(() => expect(document.activeElement).toBe(link));
+    expect(screen.getByTitle('Open in Wiki').href).toBe(`${FRAME}/ui/feature/F-1?workspace=wiki-eng`);
+  });
+
   it('frames the clicked doc with the theme from <html class="dark">', async () => {
     document.documentElement.classList.add('dark');
     renderView(client({ search: vi.fn(async () => ({ groups: [{ label: 'design', items: [{ doc_id: 'd1', title: 'Doc one', path: 'docs/a.md', snippet: 's', rank: 1 }], total: 1, next_cursor: null }], generated_at: 't' })) }), { featureCode: 'F-1' });
@@ -79,6 +137,7 @@ describe.skipIf(!linked)('Wiki tab: the Document pane', () => {
     await post(w, msg({ kind: 'note', workspace: 'wiki-eng', docId: 'd2' }), 'http://evil.example');
     await post({}, msg({ kind: 'note', workspace: 'wiki-eng', docId: 'd2' }));
     await post(w, msg({ kind: 'note', workspace: 'wiki-eng' }));
+    await post(w, msg({ kind: 'note', workspace: 'wiki-other', docId: 'd2' }));
     await post(w, { ...msg({ kind: 'note', workspace: 'wiki-eng', docId: 'd2' }), source: 'other' });
     expect(screen.getByTitle('wiki').getAttribute('src')).toContain('id=d1');
     await post(w, msg({ kind: 'note', workspace: 'wiki-eng', docId: 'd2' }));
