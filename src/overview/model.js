@@ -80,6 +80,8 @@ export function model(workspace, a, f, meta = {}) {
     workspace,
     stale,
     asOf: a.asOf,
+    since: a.since ?? null,
+    historyAvailable: a.sources?.ledger?.ok !== false,
     fleetAt: f?.generated,
     missing: Object.entries(a.sources ?? {})
       .filter(([, v]) => v?.ok === false)
@@ -111,12 +113,16 @@ export function model(workspace, a, f, meta = {}) {
       : sources?.sm_status?.error ?? status?.jobs?.error ?? (sources?.sm_status ? 'the status reading has no jobs list' : 'no status reading yet'),
     schedulerAt: scheduler?.generatedAt,
     launchable: scheduler?.readiness?.launchable,
-    queue: scheduler?.ready?.map(({ id, lane, title, decision, blocker }) => ({
+    nextEvaluation: scheduler?.nextEvaluationAt ?? null,
+    queue: scheduler?.ready?.map(({ id, lane, title, decision, blocker, blockers, since }) => ({
       id,
       lane,
       title,
       decision,
       blocker,
+      since,
+      blockers: [...new Set([blocker, ...(Array.isArray(blockers) ? blockers : [])]
+        .filter(reason => typeof reason === 'string' && reason.trim()))],
     })),
   };
 }

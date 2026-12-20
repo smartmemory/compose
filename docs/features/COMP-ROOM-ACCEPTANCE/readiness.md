@@ -125,18 +125,18 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 - [ ] flow 001 Read the situation
 - [ ] flow 002 Find the work behind a number
-- [ ] flow 003 Trace a single effort
-- [ ] flow 004 Compare parallel work
+- [x] flow 003 Trace a single effort · [evidence](verification.md#overview-journeys-on-december-20)
+- [x] flow 004 Compare parallel work · [evidence](verification.md#overview-journeys-on-december-20)
 - [x] flow 005 Find the limiting chain · [evidence](dependency-graph.md#limiting-chains)
-- [ ] flow 006 Compare two initiatives
+- [x] flow 006 Compare two initiatives · [evidence](verification.md#overview-journeys-on-december-20)
 - [ ] flow 007 Answer an owner question
-- [ ] flow 008 Check whether work can fit
-- [ ] flow 009 Explain the queue
+- [x] flow 008 Check whether work can fit · [evidence](verification.md#overview-journeys-on-december-20)
+- [x] flow 009 Explain the queue · [evidence](verification.md#overview-journeys-on-december-20)
 - [x] flow 010 Move to a room · [evidence](verification.md#room-recovery-on-december-20)
-- [ ] flow 011 Read the key and data boundaries
-- [ ] flow 012 Check the history of an effort
+- [x] flow 011 Read the key and data boundaries · [evidence](verification.md#overview-journeys-on-december-20)
+- [x] flow 012 Check the history of an effort · [evidence](verification.md#overview-journeys-on-december-20)
 - [x] flow 013 Read the path as rows · [evidence](dependency-graph.md#effort-rows)
-- [ ] flow 014 Draft a shortlist
+- [x] flow 014 Draft a shortlist · [evidence](verification.md#overview-journeys-on-december-20)
 
 ### Day
 

@@ -10,7 +10,7 @@ import { useEffortsContext } from '../components/first/shared/EffortsContext.js'
 const when = (iso) => {
   const t = Date.parse(iso ?? '');
   if (!Number.isFinite(t)) return 'time not recorded';
-  return new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  return new Date(t).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
 };
 /** Newest first; a moment with no readable time goes last, never dropped. */
 export const historyOf = (beats) =>
@@ -24,11 +24,12 @@ export function EffortHistory({ e, onNavigate }) {
       <h3>History</h3>
       <ExpandVisual name="History" />
       {!moments.length && <p className="muted">No moments are recorded for this effort yet.</p>}
+      {!!moments.length && <p className="muted">Recent ledger entries · times refer to the source entries.</p>}
       {!!moments.length && (
         <ol>
           {moments.map((b, i) => (
             <li key={(b.cite ?? '') + i} data-testid="overview-history-moment">
-              <time>{when(b.at)}</time>{' '}
+              <time dateTime={Number.isFinite(Date.parse(b.at)) ? b.at : undefined}>{when(b.at)}</time>{' '}
               <span className="ov-plain">
                 <SourceCite text={b.text} cites={b.cite ? [b.cite] : []} />
               </span>

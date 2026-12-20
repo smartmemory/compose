@@ -120,3 +120,20 @@ describe('COMP-OVERVIEW-1 Capacity recovery', () => {
     expect(screen.getByText('0 / 4')).toBeTruthy();
   });
 });
+
+it('keeps queue eligibility separate from seat availability and finds secondary blockers', async () => {
+  routes.fleet = { ...zero, sources: { ...zero.sources, cadence: ok({ generatedAt: zero.generated,
+    readiness: { launchable: 1 }, ready: [
+      { id: 'TEST-1', lane: 'test', decision: 'blocked', blocker: 'budget', blockers: ['budget', 'slot'] },
+      { id: 'TEST-2', lane: 'test', decision: 'launchable' },
+    ] }) } };
+  render(<FirstScreen search="?view=first&tab=capacity" since={null} pollMs={600000} />);
+  expect(await screen.findByText(/1 launchable/)).toBeTruthy();
+  expect(screen.getByTestId('overview-fit').textContent).toContain('Unconfirmed');
+  fireEvent.click(screen.getByTestId('overview-nav-queue'));
+  fireEvent.change(await screen.findByLabelText('Search queue'), { target: { value: 'slot' } });
+  expect(screen.getAllByTestId('queue-entry')).toHaveLength(1);
+  expect(screen.getByTestId('queue-entry').textContent).toContain('budget');
+  expect(screen.getByTestId('queue-entry').textContent).toContain('slot');
+  expect(screen.getByTestId('queue-next').textContent).toContain('unavailable');
+});

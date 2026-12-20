@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Show the constraint on taking another job alongside Cadence eligibility. Find every supplied hold in Queue, check the reading times in Overview and inspect dated ledger entries.
+
 - Review desktop and mobile builds before dispatch. Inspect steps and recorded attempts, reject stale retries and changed resume targets, and keep unreadable build state distinct from idle.
 
 - Refresh Day on return while keeping index warnings visible without a visit header, restore a weekly view on Back and show exact closed-hour spend. Distinguish missing readings from zero.

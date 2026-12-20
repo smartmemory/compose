@@ -186,3 +186,27 @@ test('an effort path counts each directed pair once and keeps owner holds separa
   assert.deepEqual(graph.nodes.get('b').parents, ['a']);
   assert.deepEqual(graph.loose.map(n => n.id), ['c']);
 });
+
+test('queue entries retain all distinct holds and leave unknown recheck times unknown', () => {
+  const t = '2026-12-20T01:00:00Z';
+  const ready = [{ id: 'TEST-1', lane: 'test', decision: 'blocked', since: t, blocker: 'approval',
+    blockers: ['approval', 'slot', '', null] }];
+  const data = model('test', { asOf: t, sources: { ledger: { ok: false } } },
+    { sources: { cadence: { value: { generatedAt: t, ready } } } });
+  assert.equal(data.historyAvailable, false);
+  assert.deepEqual(data.queue[0].blockers, ['approval', 'slot']);
+  assert.equal(data.queue[0].since, t);
+  assert.equal(data.schedulerAt, t);
+  assert.equal(data.nextEvaluation, null);
+});
+
+test('two initiatives count a shared step once even with repeated membership', async () => {
+  const { comparisons } = await import('../src/overview/initiativePick.js');
+  const [pair] = comparisons({
+    trees: [{ key: 'left', members: ['A', 'B', 'B'] }, { key: 'right', members: ['B', 'C'] }],
+    entries: Object.fromEntries(['A', 'B', 'C'].map(code => [code, { people: [] }])),
+    pairs: [], across: [{ a: 'left', b: 'right' }],
+  });
+  assert.equal(pair.unique, 3);
+  assert.deepEqual(pair.shared, ['B']);
+});

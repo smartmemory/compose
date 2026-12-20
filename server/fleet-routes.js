@@ -252,6 +252,8 @@ export async function readCadence(handler, readers) {
   }
   return {
     generatedAt: belt.generatedAt ?? null,
+    ...(typeof belt.nextEvaluationAt === 'string' && Number.isFinite(Date.parse(belt.nextEvaluationAt))
+      ? { nextEvaluationAt: belt.nextEvaluationAt } : {}),
     readiness: belt.readiness ?? null,
     ready,
     errors: Array.isArray(belt.errors) ? belt.errors : [],

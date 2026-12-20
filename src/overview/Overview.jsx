@@ -347,7 +347,7 @@ function Drawer(props) {
               />
             )}
             {l.kind === INITIATIVE_STEP && <InitiativeStep code={l.code} initiatives={props.initiatives} show={props.show} />}
-            {l.kind === 'About this view' && <About />}
+            {l.kind === 'About this view' && <About data={props.data} />}
           </div>
         ))}
       </div>
@@ -366,10 +366,18 @@ function live(data) {
   };
 }
 
-function About() {
+function About({ data }) {
   return (
     <>
       <h2>Reading this view</h2>
+      {data ? <section data-testid="overview-coverage">
+        <h3>What this reading covers</h3>
+        <p>Work and decisions · {stamp(data.asOf)}. Fleet · {data.fleetAt ? stamp(data.fleetAt) : 'time unavailable'}.</p>
+        <p>{data.since ? 'Changes since ' + stamp(data.since) + '.' : 'No earlier visit for comparison.'}
+          {' '}{data.historyAvailable ? 'History shows a limited set of matching ledger entries. Gaps can include unrecorded work.' : 'Ledger history unavailable.'}</p>
+        {!!data.missing.length && <p className="caution">Missing · {data.missing.join(', ')}</p>}
+        {!!data.stale.length && <p className="caution">Last known · {data.stale.map(source => source.name).join(', ')}</p>}
+      </section> : <p>Waiting for workspace data.</p>}
       <p>
         Work in focus shows up to five efforts from the area you pick (or the whole workspace): needs you first, then
         held, in progress, ready, waiting and done, newest update first within a state, then by ID. A held effort may

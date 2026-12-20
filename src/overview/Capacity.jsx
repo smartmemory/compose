@@ -2,7 +2,7 @@ import ExpandVisual from '../components/ExpandVisual.jsx';
 import React, { useState } from 'react';
 import { ArrowRight, AlertCircle, Search } from 'lucide-react';
 import { matches, stamp } from './model.js';
-import { slotEvidence } from './initiativeAvailability.js';
+import { capacityFor, capacityLine, slotEvidence } from './initiativeAvailability.js';
 import { seatRows } from './seats.js';
 import { figureLine } from './figures.js';
 
@@ -91,6 +91,7 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
   const {gap} = slotEvidence(data,now);
   const future = slotTime?.at > now;
   const slotError = future ? 'Slot reading is in the future' : gap;
+  const fit = capacityFor(1, data, now);
   const blocked = data.queue?.filter((x) => x.decision === 'blocked').length;
   return (
     <section data-visual="panel" className="capacity">
@@ -103,6 +104,14 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
           </button>
         )}
       </div>
+      <p data-testid="overview-fit" className={fit.state === 'free' ? 'muted' : 'caution'}>
+        <strong>One more job · </strong>{capacityLine(fit)}
+        {!compact && ' Cadence evaluates eligibility separately. Starting work still requires approval.'}
+      </p>
+      {compact && <small className="muted" data-testid="overview-fleet-time">
+        Fleet · {data.fleetAt ? stamp(data.fleetAt) : 'time unavailable'}
+        {data.fleetStale && ' · Last known'}
+      </small>}
       <Seats bars={seats} />
       {!compact && (
         <p className="seatTime">
@@ -218,7 +227,7 @@ export function Queue({ data }) {
   const [limit, show] = useState(40);
   if (!data.queue) return <p>Cadence queue unavailable. Check the source in Compose.</p>;
   const results = data.queue.filter(
-    (x) => matches(q, x.id, x.title, x.lane) && (filter === 'all' || (x.decision || 'unknown') === filter),
+    (x) => matches(q, x.id, x.title, x.lane, ...(x.blockers ?? [])) && (filter === 'all' || (x.decision || 'unknown') === filter),
   );
   return (
     <section>
@@ -247,8 +256,12 @@ export function Queue({ data }) {
         {data.schedulerAt ? stamp(data.schedulerAt) : 'last reading'}. Launchable work may still need a free
         slot.
       </p>
+      <p className="muted" data-testid="queue-next">
+        {Date.parse(data.nextEvaluation) > Date.now() && !data.fleetStale && !data.times?.queue?.stale ? 'Next evaluation · ' + stamp(data.nextEvaluation)
+          : 'Next evaluation time unavailable. Refresh for a new reading.'}
+      </p>
       {results.slice(0, limit).map((x, i) => (
-        <details key={x.id + i}>
+        <details key={JSON.stringify([x.lane, x.id, i])} data-testid="queue-entry">
           <summary>
             <span className={x.decision === 'launchable' ? 'done' : 'muted'}>
               {x.decision || 'Unclassified'}
@@ -258,7 +271,10 @@ export function Queue({ data }) {
           <code>
             {x.lane} / {x.id}
           </code>
-          <p>{x.blocker || 'No blocker supplied'}</p>
+          {Number.isFinite(Date.parse(x.since)) && <p className="muted">Cadence record since {stamp(x.since)}</p>}
+          {x.blockers?.length ? (
+            <ul className="list-disc pl-5">{x.blockers.map(reason => <li key={reason}>{reason}</li>)}</ul>
+          ) : <p>{x.blocker || 'No blocker supplied'}</p>}
         </details>
       ))}
       {!results.length && <p>No matching items. Try another filter.</p>}
