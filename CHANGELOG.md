@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Keep Day’s dated limits and spend beside Usage, and open the matching daily record from a lane in Learning.
+- Distinguish agent access failures from an idle session. Retain the last successful Fleet, agent and environment checks after disconnect, and prevent hook repair or phone sends from stale status.
+
 - Verified Cadence Live inside Compose and standalone with separate process, activity and milestone evidence.
 
 - Open a Stratum approval directly only when the connected project has one matching pending gate. Otherwise show the gates for that run. Keep keyboard focus when clearing or restoring a sub-app filter.

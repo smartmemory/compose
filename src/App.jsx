@@ -1463,7 +1463,7 @@ function AppInner() {
     // fix r2 (Astra Q4): agent and fleet detail behind one labelled Status control; the alert chip is drawn on every
     // Overview page but home, where Attention's one count opens the same tray (`alertsTray`, no chip)
     // while a switch is loading, status and alerts still describe the old project, so they are not drawn
-    status: switching ? null : <StatusControl />,
+    status: switching ? null : <StatusControl workspace={JSON.stringify([composeWorkspace?.id, composeWorkspace?.root])} />,
     alerts: switching || allRoomsOpen ? null : <NotifyChip onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={activeView === 'day'} />,
     alertsTray: <NotifyChip chipless onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={false} />,
     controls: (

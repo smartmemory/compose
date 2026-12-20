@@ -24,6 +24,7 @@ import React from 'react';
 import { useFleet } from '../../lib/fleetPoller.js';
 import { runningNow } from './fleetLogic.js';
 import { useAgentState } from './what/useAgentState.js';
+import StatusReadings from './StatusReadings.jsx';
 import SourceNote from './SourceNote.jsx';
 
 export function AgentStatusPill({ wrap = false }) {
@@ -33,7 +34,7 @@ export function AgentStatusPill({ wrap = false }) {
   const now = React.useMemo(() => runningNow(fleet, agentState), [fleet, agentState]);
   const working = now.composeWorking;
   const fleetBusy = now.fleetKnown && now.busy + now.jobs > 0;
-  const agentText = `Compose agent: ${now.composeLabel}`;
+  const agentText = wrap ? 'Compose agent events · '+(now.composeWorking ? now.composeLabel : 'No current activity reported') : `Compose agent: ${now.composeLabel}`;
   const fleetText = `Fleet: ${now.fleetKnown ? now.text || 'quiet' : now.text || 'unknown'}`;
   return (
     <span data-testid="header-agent-pill" className={wrap ? "flex min-w-0 flex-col items-start gap-1 text-[12px] font-medium" : "flex min-w-0 shrink items-center gap-1.5 text-[11px] font-medium"}>
@@ -84,7 +85,7 @@ export function statusSummary(now, fleetError, agentState) {
   return { text: 'quiet', failing: false };
 }
 
-export function StatusControl() {
+export function StatusControl({ workspace } = {}) {
   const agentState = useAgentState();
   const fleetSrc = useFleet();
   const fleet = fleetSrc.error ? null : fleetSrc.data;
@@ -95,7 +96,12 @@ export function StatusControl() {
   React.useEffect(() => {
     if (!open) return undefined;
     const away = (e) => { if (!root.current?.contains(e.target)) setOpen(false); };
-    const esc = (e) => { if (e.key === 'Escape') setOpen(false); };
+    const esc = (e) => {
+      if (e.key === 'Escape') {
+        setOpen(false);
+        root.current?.querySelector('button')?.focus();
+      }
+    };
     document.addEventListener('mousedown', away);
     document.addEventListener('keydown', esc);
     return () => { document.removeEventListener('mousedown', away); document.removeEventListener('keydown', esc); };
@@ -118,6 +124,7 @@ export function StatusControl() {
         <span role="dialog" aria-label="Agent and fleet status" data-testid="header-status-panel"
           className="absolute right-0 top-full z-50 mt-1 block w-72 max-w-[calc(100vw-1rem)] rounded-md border border-border bg-popover p-3 text-popover-foreground shadow-md max-sm:fixed max-sm:inset-x-2 max-sm:top-16 max-sm:w-auto">
           <AgentStatusPill wrap />
+          <StatusReadings key={workspace} fleet={fleetSrc} />
         </span>
       )}
     </span>

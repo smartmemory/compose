@@ -1,3 +1,5 @@
+import { useRoomFocus } from './roomFocus.js';
+import { TrendReading } from '../ribbon/dayReading.jsx';
 import React, { useCallback, useState } from 'react';
 import { useProcess } from '../../lib/processPoller.js';
 import { useFleet } from '../../lib/fleetPoller.js';
@@ -62,6 +64,8 @@ export default function ProcessView() {
   const { data, error, loading } = useProcess();
   const fleet = useFleet();
   const lanes = useFleetProjects();
+  const [reading, setReading] = useState(null);
+  useRoomFocus('process', focus => setReading(focus.day ?? null));
   const picked = lanes.picked;
   const [drawer, setDrawer] = useState({ open: false, focus: null });
   const openDrawer = useCallback((focus) => setDrawer({ open: true, focus }), []);
@@ -76,7 +80,7 @@ export default function ProcessView() {
   const names = table ? (table.projects ?? []).map((p) => p.name) : Object.keys(pages);
   const order = effectiveOrder(data?.fleet, lanes);
   const shown = orderLanes(names, order);
-  const selected = pickLane(shown, picked);
+  const selected = reading ? (shown.includes(reading.lane) ? reading.lane : null) : pickLane(shown, picked);
   const page = selected ? pages[selected] : null;
   const column = names.indexOf(selected);
   const label = page?.value?.label ?? (table?.projects ?? []).find((p) => p.name === selected)?.label ?? selected;
@@ -93,6 +97,7 @@ export default function ProcessView() {
   return (
     <div className="process-surface flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden p-3" data-testid="process-view">
       <ProcessHeader data={data} error={error} builder={builder} stamps={stamps} />
+      <TrendReading reading={reading} selected={selected} history={history} clear={() => setReading(null)} />
       {!bv ? (
         <Unavailable id="builder" title="Rollup and per-page figures" reason={builder?.error ?? (error ? 'process route not reachable' : 'no builder source')} />
       ) : (<>
@@ -118,7 +123,7 @@ export default function ProcessView() {
           ) : <Unavailable id={`page-${selected}`} title={selected} reason={page?.error ?? 'no summary.json for this page'} />
         )}
         {table ? (
-          <RollupGrid table={table} names={names} order={order ? shown : null} pages={pages} selected={selected} onSelect={setPickedLane} onBasis={(ri) => openDrawer(`rollup-${ri}`)} />
+          <RollupGrid table={table} names={names} order={order ? shown : null} pages={pages} selected={selected} onSelect={lane => { setReading(null); setPickedLane(lane); }} onBasis={(ri) => openDrawer(`rollup-${ri}`)} />
         ) : (
           <Card id="rollup-missing" title="Rollup">
             <div className={NOTE} style={warn} data-testid="process-rollup-missing-text">

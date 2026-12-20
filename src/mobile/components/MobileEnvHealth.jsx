@@ -1,5 +1,5 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { wsFetch } from '../../lib/wsFetch.js';
+import React, { useEffect, useRef, useState } from 'react';
+import { useEnvironmentHealth } from '../../hooks/useEnvironmentHealth.js';
 
 /**
  * MobileEnvHealth — read-only environment-health indicator for the mobile PWA.
@@ -53,31 +53,9 @@ function missingCount(...sections) {
 }
 
 export default function MobileEnvHealth() {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState(null);
-  const [loading, setLoading] = useState(false);
+  const { data, loading, error, fetchedAt, refresh } = useEnvironmentHealth();
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
-
-  const fetchHealth = useCallback(async () => {
-    setLoading(true);
-    try {
-      const r = await wsFetch('/api/environment-health');
-      const json = await r.json();
-      setData(json);
-      setError(null);
-    } catch (e) {
-      setData(null);
-      setError(e?.message || 'unavailable');
-    } finally {
-      setLoading(false);
-    }
-  }, []);
-
-  // Fetch once on mount. The dot needs data without being tapped.
-  useEffect(() => {
-    fetchHealth();
-  }, [fetchHealth]);
 
   // Tap-outside / Escape closes the detail sheet.
   useEffect(() => {
@@ -96,7 +74,7 @@ export default function MobileEnvHealth() {
     };
   }, [open]);
 
-  const summary = data?.summary;
+  const summary = error ? null : data?.summary;
   const dotColor = summary ? (SUMMARY_COLOR[summary] || NEUTRAL) : NEUTRAL;
 
   const missing = data ? missingCount(data.dependencies, data.binaries) : 0;
@@ -131,6 +109,10 @@ export default function MobileEnvHealth() {
         >
           <div className="m-env-detail-head">Environment Health</div>
 
+          <button type="button" disabled={loading} onClick={() => refresh(true)}>Refresh environment health</button>
+          {fetchedAt && <div className="m-env-row m-env-dim" role="status">
+            {error ? 'Last successful read' : 'Read'} · {new Date(fetchedAt).toLocaleString()}
+          </div>}
           {error && (
             <div className="m-env-row m-env-unavailable">Unavailable: {error}</div>
           )}

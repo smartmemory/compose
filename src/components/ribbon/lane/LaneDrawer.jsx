@@ -14,7 +14,7 @@ function Section({ id, title, children }) {
  * TIME LOST, WHO AND WHERE, then the link to the lane page. All wording comes from laneLogic.js; this file only lays it out.
  * Esc is handled by the layer, so it works the same on the page.
  */
-export default function LaneDrawer({ lane, live, now, sessions = { status: 'ok', sessions: [] }, onClose, onOpenPage }) {
+export default function LaneDrawer({ lane, live, now, sessions = { status: 'ok', sessions: [] }, onClose, onOpenPage, onTrend }) {
   const closeRef = useRef(null);
   useEffect(() => { closeRef.current?.focus(); }, []);
   const landing = expectedLanding(lane, now);
@@ -57,7 +57,8 @@ export default function LaneDrawer({ lane, live, now, sessions = { status: 'ok',
             {sessions.sessions.map((s) => <p key={s.name} className={P}>{s.name} <span className="text-muted-foreground text-[12px]">· {s.busy ? 'busy' : 'idle'}</span></p>)}
           </Section>
         </div>
-        <footer className="px-4 py-3 border-t border-border">
+        <footer className="flex flex-wrap gap-4 px-4 py-3 border-t border-border">
+          {onTrend && <button type="button" className="text-[13px] text-primary underline" onClick={onTrend}>View lane trends</button>}
           <button type="button" data-testid="lane-open-page" onClick={onOpenPage}
             className="text-[13px] text-foreground hover:underline focus-visible:underline outline-none">Open lane page ▸</button>
         </footer>

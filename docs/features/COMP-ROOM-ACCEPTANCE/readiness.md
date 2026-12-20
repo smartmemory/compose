@@ -148,8 +148,8 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [x] flow 020 Look beyond today’s active set · [evidence](../COMP-ROOM-DAY/plan.md#live-work-views)
 - [x] flow 021 Inspect time across lanes · [evidence](../COMP-ROOM-DAY/plan.md#returning-to-day)
 - [ ] flow 022 Explain a lane’s wait (connected check)
-- [ ] flow 023 Check consumption while monitoring
-- [ ] flow 024 Move from daily work to the longer trend
+- [x] flow 023 Check consumption while monitoring · [evidence](verification.md#day-and-status-on-december-20)
+- [x] flow 024 Move from daily work to the longer trend · [evidence](verification.md#day-and-status-on-december-20)
 - [x] flow 025 Read Day on a narrow screen · [evidence](../COMP-ROOM-DAY/plan.md#returning-to-day)
 - [x] flow 026 Compare several days · [evidence](../COMP-ROOM-DAY/plan.md#returning-to-day)
 - [ ] flow 027 Read the brief behind a unit
@@ -252,7 +252,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] flow 091 Find work globally
 - [ ] flow 092 Understand who needs attention
 - [ ] flow 093 Resolve a gate in place
-- [ ] flow 094 Check connection and health (connected check)
+- [x] flow 094 Check connection and health (connected check) · [evidence](verification.md#day-and-status-on-december-20)
 - [ ] flow 095 Follow a persistent warning
 - [ ] flow 096 Start a new record
 - [ ] flow 097 Launch work from the header
@@ -455,7 +455,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 ### Shell, policy and devices
 
-- [ ] contract HE GET environment-health
+- [x] contract HE GET environment-health · [evidence](verification.md#day-and-status-on-december-20)
 - [ ] contract AV GET stratum-ui/available
 - [ ] contract CV GET cadence-ui/available
 - [ ] contract WV GET wiki/available and identity

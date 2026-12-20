@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { openMeterReading } from '../dayReading.jsx';
 import CostMeter from '../../cockpit/cost/CostMeter.jsx';
 import { meterRows } from '../../cockpit/cost/costLogic.js';
 import MeterPopover from './MeterPopover.jsx';
@@ -55,7 +56,7 @@ export default function RibbonMeterLayer({ meter, flashSeat = null, onNavigate, 
         onMoneyOpen={(rect) => show({ kind: 'money', rect })}
       />
       {card && (
-        <MeterPopover card={card} rect={open.rect} onClose={close} onLink={() => { onNavigate?.(card.link.to); close('nav'); }} />
+        <MeterPopover card={card} rect={open.rect} onClose={close} onLink={() => { openMeterReading(onNavigate, card, meter); close('nav'); }} />
       )}
     </>
   );

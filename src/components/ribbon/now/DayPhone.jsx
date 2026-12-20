@@ -1,3 +1,4 @@
+import { openTrend } from '../dayReading.jsx';
 import ExpandVisual from '../../ExpandVisual.jsx';
 /**
  * DayPhone.jsx — COMP-COCKPIT-RIBBON-NOW-1: the Day page below the phone breakpoint (I7 of the UX-ADJ-1 report). No ribbon:
@@ -81,7 +82,8 @@ export default function DayPhone({ feed, index, meter, updating = false, lastVis
                     data-tone={l.tone ?? ''} aria-label={`${l.lane}: ${l.text}`}>
                     <div className="flex items-baseline gap-2 min-w-0">
                       <span aria-hidden="true" data-testid="day-phone-dot" className="inline-block h-2 w-2 shrink-0 self-center rounded-full" style={DOT[l.tone] || NO_DOT} />
-                      <span className="min-w-0 flex-1 truncate"><b>{l.lane}</b> <span className="text-muted-foreground">{l.state}</span></span>
+                      <span className="min-w-0 flex-1 truncate">{onNavigate ? <button type="button" className="font-semibold underline" aria-label={'View lane trends for '+l.lane}
+                        onClick={() => openTrend(onNavigate, l.lane, stripNow)}>{l.lane}</button> : <b>{l.lane}</b>} <span className="text-muted-foreground">{l.state}</span></span>
                       {l.eta !== null && <span className="shrink-0 tabular-nums text-muted-foreground" data-testid="day-phone-eta">{l.eta === 'on answer' ? '◆ on answer' : `ETA ${l.eta}`}</span>}
                     </div>
                     <div className="flex items-center gap-2 pl-4 min-w-0">

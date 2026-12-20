@@ -18,6 +18,7 @@
  * `force:true`, gated behind a window.confirm before the POST.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useEnvironmentHealth } from '../../hooks/useEnvironmentHealth.js';
 import { useWorkspace } from '../../contexts/WorkspaceContext.jsx';
 import { wsFetch } from '../../lib/wsFetch.js';
 
@@ -98,37 +99,16 @@ function CopyButton({ command, testid, label = 'copy' }) {
 
 export default function EnvironmentHealthPanel() {
   const { loading: wsLoading, workspace } = useWorkspace() || {};
-  const [data, setData] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
+  const ready = !wsLoading && !!workspace;
+  return <WorkspaceHealth key={ready ? JSON.stringify([workspace.id, workspace.root]) : 'pending'} ready={ready} />;
+}
+
+function WorkspaceHealth({ ready }) {
+  const { data, loading, error, fetchedAt, refresh: fetchHealth } = useEnvironmentHealth(ready);
   const [open, setOpen] = useState(false);
   const [repairing, setRepairing] = useState(false);
   const [repairError, setRepairError] = useState(null);
   const rootRef = useRef(null);
-  const reqIdRef = useRef(0);
-
-  const fetchHealth = useCallback(async (force = false) => {
-    // Monotonic request token: ignore any response that is not the latest
-    // in-flight request, so a slow older fetch (e.g. a workspace switch or a
-    // manual refresh overlapping an in-flight load) can't overwrite newer
-    // state with stale / wrong-workspace data.
-    const myId = ++reqIdRef.current;
-    setLoading(true);
-    try {
-      const r = await wsFetch(`/api/environment-health${force ? '?refresh=1' : ''}`);
-      const json = await r.json();
-      if (myId !== reqIdRef.current) return;
-      setData(json);
-      setError(null);
-    } catch (e) {
-      if (myId !== reqIdRef.current) return;
-      setData(null);
-      setError(e?.message || 'unavailable');
-    } finally {
-      if (myId === reqIdRef.current) setLoading(false);
-    }
-  }, []);
-
   // Guarded local remediation: POST the hook-repair endpoint, then refetch so
   // the panel reflects the new on-disk hook state. `force` is required to
   // overwrite a foreign hook; the caller gates that behind a window.confirm.
@@ -157,20 +137,16 @@ export default function EnvironmentHealthPanel() {
     }
   }, [fetchHealth]);
 
-  // Fetch once the workspace has resolved, and re-fetch whenever its identity
-  // changes. Not gated on `open` — the dot needs data without being clicked.
-  useEffect(() => {
-    if (wsLoading || !workspace) return;
-    fetchHealth(false);
-  }, [wsLoading, workspace?.id, workspace?.root, fetchHealth]);
-
   useEffect(() => {
     if (!open) return undefined;
     const onDown = (e) => {
       if (!rootRef.current?.contains(e.target)) setOpen(false);
     };
     const onKey = (e) => {
-      if (e.key === 'Escape') setOpen(false);
+      if (e.key === 'Escape') {
+        setOpen(false);
+        rootRef.current?.querySelector('button')?.focus();
+      }
     };
     window.addEventListener('mousedown', onDown);
     window.addEventListener('keydown', onKey);
@@ -180,16 +156,17 @@ export default function EnvironmentHealthPanel() {
     };
   }, [open]);
 
-  const summary = data?.summary;
+  const summary = error ? null : data?.summary;
   const dotColor = summary ? SUMMARY_COLOR[summary] : NEUTRAL;
 
   return (
     <div ref={rootRef} className="relative flex items-center shrink-0">
       <button
+        type="button"
         data-testid="env-health-dot"
         className="compose-btn-icon"
         onClick={() => setOpen((v) => !v)}
-        title={`Environment health: ${summary || (loading ? 'checking…' : 'unknown')}`}
+        title={`Environment health: ${error ? 'unavailable' : summary || (loading ? 'checking…' : 'unknown')}`}
         aria-label="Environment health"
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -202,18 +179,23 @@ export default function EnvironmentHealthPanel() {
           data-testid="env-health-panel"
           role="dialog"
           aria-label="Environment health"
-          className="absolute top-full right-0 mt-1 z-50 p-2 rounded-md shadow-lg text-xs"
-          style={{ background: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', minWidth: 280, maxWidth: 360 }}
+          className="absolute top-full right-0 mt-1 z-50 p-2 rounded-md shadow-lg text-xs max-sm:fixed max-sm:inset-x-2 max-sm:top-16 overflow-auto max-h-[calc(100dvh-5rem)] [overflow-wrap:anywhere]"
+          style={{ background: 'hsl(var(--popover))', border: '1px solid hsl(var(--border))', minWidth: 'min(280px, calc(100vw - 1rem))', maxWidth: 'min(360px, calc(100vw - 1rem))' }}
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
               Environment Health
             </span>
-            <button
+            <button type="button" className="ml-auto p-1 text-xs underline"
+              onClick={() => {
+                setOpen(false);
+                rootRef.current?.querySelector('button')?.focus();
+              }}>Close</button>
+            <button type="button"
               data-testid="env-health-refresh"
               className="text-[11px] text-muted-foreground hover:text-foreground transition-colors disabled:opacity-50"
               onClick={() => fetchHealth(true)}
-              disabled={loading}
+              disabled={loading || !ready || repairing}
               title="Refresh"
               aria-label="Refresh environment health"
             >
@@ -221,7 +203,10 @@ export default function EnvironmentHealthPanel() {
             </button>
           </div>
 
-          {error && <div className="mt-1 text-destructive">Unavailable: {error}</div>}
+          {fetchedAt && <div role="status" className="mt-1 text-muted-foreground">
+            {error ? 'Last successful read' : 'Read'} · {new Date(fetchedAt).toLocaleString()}
+          </div>}
+          {error && <div role="alert" className="mt-1 text-destructive">Unavailable: {error}</div>}
           {!data && !error && (
             <div className="mt-1 text-muted-foreground">{loading ? 'Checking…' : 'No data'}</div>
           )}
@@ -291,7 +276,7 @@ export default function EnvironmentHealthPanel() {
                       <button
                         data-testid="env-health-repair-hooks"
                         className="text-[11px] px-2 py-0.5 rounded border border-border hover:bg-accent/30 transition-colors disabled:opacity-50"
-                        disabled={repairing}
+                        disabled={repairing || loading || !!error}
                         onClick={() => {
                           // force is needed ONLY to overwrite a foreign hook;
                           // gate that destructive case behind a confirm.

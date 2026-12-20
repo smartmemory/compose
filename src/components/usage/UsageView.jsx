@@ -1,3 +1,5 @@
+import { useRoomFocus } from '../cockpit/roomFocus.js';
+import { MeterReading } from '../ribbon/dayReading.jsx';
 import ExpandVisual from '../ExpandVisual.jsx';
 /**
  * UsageView — Usage statistics page (COMP-OBS-STATS-1, slice 1).
@@ -141,10 +143,13 @@ function ModelTable({ models }) {
 export default function UsageView({ client = defaultUsageClient, now, initialScope = 'fleet' }) {
   // COMP-COCKPIT-RULE-DEFAULT-1: open on the populated pane; Compose-dispatched stays one click away.
   const [scope, setScope] = useState(initialScope);
+  const [reading, setReading] = useState(null);
+  useRoomFocus('usage', focus => setReading(focus.day ?? null));
+  const snapshot = <MeterReading reading={reading} clear={() => setReading(null)} />;
   if (scope === 'fleet') {
     return (
       <div data-visual="panel" className="flex flex-col h-full min-h-0 overflow-auto p-4 gap-4" data-testid="usage-view">
-        <header className="flex items-start justify-between gap-4">
+        <header className="flex flex-wrap items-start justify-between gap-3">
           <ExpandVisual name="Fleet usage" />
           <div>
             <h2 className="text-base font-semibold text-foreground">Usage</h2>
@@ -154,14 +159,15 @@ export default function UsageView({ client = defaultUsageClient, now, initialSco
           </div>
           <Toggle label="Scope" value={scope} onChange={setScope} options={SCOPES} />
         </header>
+        {snapshot}
         <FleetUsage client={client} now={now} />
       </div>
     );
   }
-  return <ComposeUsage client={client} now={now} scopeToggle={<Toggle label="Scope" value={scope} onChange={setScope} options={SCOPES} />} />;
+  return <ComposeUsage snapshot={snapshot} client={client} now={now} scopeToggle={<Toggle label="Scope" value={scope} onChange={setScope} options={SCOPES} />} />;
 }
 
-function ComposeUsage({ client, now, scopeToggle }) {
+function ComposeUsage({ client, now, scopeToggle, snapshot }) {
   const [range, setRange] = useState('30');
   const [offset, setOffset] = useState(0);
   const [compare, setCompare] = useState(false);
@@ -189,7 +195,7 @@ function ComposeUsage({ client, now, scopeToggle }) {
   const prev = state.data?.previous;
   return (
     <div data-visual="panel" className="flex flex-col h-full min-h-0 overflow-auto p-4 gap-4" data-testid="usage-view">
-      <header className="flex items-start justify-between gap-4">
+      <header className="flex flex-wrap items-start justify-between gap-3">
         <ExpandVisual name="Usage" />
         <div>
           <h2 className="text-base font-semibold text-foreground">Usage</h2>
@@ -205,6 +211,7 @@ function ComposeUsage({ client, now, scopeToggle }) {
           </button>
         </div>
       </header>
+      {snapshot}
 
       <div className="flex flex-wrap items-center gap-2">
         <Toggle label="Range" value={range} onChange={(k) => { setRange(k); setOffset(0); }}

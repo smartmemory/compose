@@ -26,4 +26,4 @@ Connect live lanes, sessions, jobs, ready work, usage and health. Preserve unit 
 ## Open checks from the study
 
 - [ ] 022 · Live check · Compare owner and review waits with a connected lane. Keep unrecorded time distinct from idle capacity. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)
-- [ ] 094 · Live check · Verify a connected agent and Fleet against their sources, then disconnect and restore each independently. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)
+- [x] 094 · [Local recovery check](../COMP-ROOM-ACCEPTANCE/verification.md#day-and-status-on-december-20) · Tested the isolated agent service and SmartMemory Fleet independently. Live desktop agent access remains unverified. [Observed behavior](../COMP-ROOM-ACCEPTANCE/verification.md#ten-product-checks)

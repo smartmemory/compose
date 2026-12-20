@@ -331,7 +331,7 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
             />
           </div>
         )}
-        <RibbonLaneLayer data={ribbonData} from={win.window.from} to={win.window.to} now={win.now} />
+        <RibbonLaneLayer onNavigate={onNavigate} data={ribbonData} from={win.window.from} to={win.window.to} now={win.now} />
         <DayMissingSources sources={sources} />
       </div>
       <SplitHandle {...split} />

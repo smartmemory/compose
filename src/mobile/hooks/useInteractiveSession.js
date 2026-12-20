@@ -12,6 +12,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { withComposeToken } from '../../lib/compose-api.js';
 import { wsFetch } from '../../lib/wsFetch.js';
 
+import { readAgentSession } from '../../lib/agentSessionStatus.js';
 import { agentServerUrl } from '../../lib/agentServer.js';
 const POLL_MS = 5000;
 
@@ -41,19 +42,20 @@ export function useInteractiveSession() {
   const [sending, setSending] = useState(false);
   const aliveRef = useRef(true);
 
+  const latest = useRef(0);
   const refresh = useCallback(async () => {
+    const id = ++latest.current;
     try {
-      const res = await wsFetch(resolveAgentUrl('/api/agent/session/status'));
-      const data = await res.json().catch(() => ({}));
-      if (!aliveRef.current) return;
+      const data = await readAgentSession();
+      if (!aliveRef.current || id !== latest.current) return;
       setActive(!!data.active);
       setSessionId(data.sessionId || null);
       setError(null);
     } catch (err) {
-      if (!aliveRef.current) return;
+      if (!aliveRef.current || id !== latest.current) return;
       setError(err.message);
     } finally {
-      if (aliveRef.current) setLoading(false);
+      if (aliveRef.current && id === latest.current) setLoading(false);
     }
   }, []);
 
