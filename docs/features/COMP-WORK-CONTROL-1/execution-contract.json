@@ -1,0 +1,161 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:compose:execution:1",
+  "title": "COMP-WORK-CONTROL-1 proposed execution commands and service records",
+  "description": "Draft only. Validate each direction by its named definition. No live execution registration.",
+  "definitions": {
+    "id": {"type":"string","pattern":"\\S"},
+    "evidence": {"$ref":"urn:compose:assignment:1#/definitions/evidence"},
+    "targets": {"$ref":"urn:compose:assignment:1#/definitions/targets"},
+    "step": {"$ref":"urn:compose:assignment:1#/definitions/executionStep"},
+    "attempt": {"$ref":"urn:compose:assignment:1#/definitions/attempt"},
+    "eventIds": {"type":"array","items":{"$ref":"#/definitions/id"},"uniqueItems":true},
+    "scope": {
+      "description":"A missing step stops every step for this work, including later attempts.",
+      "type":"object","additionalProperties":false,"required":["work"],
+      "properties":{"work":{"$ref":"urn:compose:assignment:1#/definitions/work"},"step":{"$ref":"#/definitions/step"}}
+    },
+    "command": {
+      "type":"object","additionalProperties":false,"required":["context","change"],
+      "properties":{
+        "context":{"$ref":"urn:compose:assignment:1#/definitions/context"},
+        "change":{"oneOf":[{"$ref":"#/definitions/control"},{"$ref":"#/definitions/activity"}]}
+      }
+    },
+    "control": {
+      "description":"Independent of a current executor or attempt.",
+      "oneOf":[
+        {
+          "type":"object","additionalProperties":false,"required":["op","scope","reason"],
+          "properties":{"op":{"const":"stop"},"scope":{"$ref":"#/definitions/scope"},"reason":{"$ref":"#/definitions/id"}}
+        },
+        {
+          "type":"object","additionalProperties":false,"required":["op","scope","stopEvent","reason"],
+          "properties":{"op":{"const":"clear_stop"},"scope":{"$ref":"#/definitions/scope"},
+            "stopEvent":{"$ref":"#/definitions/id"},"reason":{"$ref":"#/definitions/id"}}
+        }
+      ]
+    },
+    "activity": {
+      "type":"object","additionalProperties":false,"required":["op","attempt","step","action"],
+      "properties":{
+        "op":{"const":"execution"},"attempt":{"$ref":"#/definitions/attempt"},"step":{"$ref":"#/definitions/step"},
+        "action":{"oneOf":[
+          {
+            "type":"object","additionalProperties":false,"required":["op","class","input"],
+            "properties":{"op":{"const":"request_execution"},"class":{"$ref":"#/definitions/id"},
+              "input":{"$ref":"#/definitions/evidence"},"targets":{"$ref":"#/definitions/targets"}}
+          },
+          {
+            "type":"object","additionalProperties":false,"required":["op","reviewed","report","verdict"],
+            "properties":{"op":{"const":"record_review"},"reviewed":{"$ref":"#/definitions/targets"},
+              "report":{"$ref":"#/definitions/evidence"},"verdict":{"enum":["pass","changes_requested"]}}
+          },
+          {
+            "type":"object","additionalProperties":false,"required":["op","reviewEvent","reviewed","accepted","reason"],
+            "properties":{"op":{"const":"accept_change"},"reviewEvent":{"$ref":"#/definitions/id"},
+              "reviewed":{"$ref":"#/definitions/targets"},"accepted":{"$ref":"#/definitions/targets"},
+              "reason":{"$ref":"#/definitions/id"}}
+          },
+          {"$ref":"#/definitions/exception"},
+          {
+            "type":"object","additionalProperties":false,"required":["op","refusalEvent","reason"],
+            "properties":{"op":{"const":"clear_refusal"},"refusalEvent":{"$ref":"#/definitions/id"},"reason":{"$ref":"#/definitions/id"}}
+          },
+          {
+            "type":"object","additionalProperties":false,"required":["op","requestEvent","repository","result"],
+            "properties":{"op":{"const":"observe_outcome"},"requestEvent":{"$ref":"#/definitions/id"},
+              "repository":{"$ref":"#/definitions/id"},"result":{"$ref":"#/definitions/result"}}
+          },
+          {
+            "type":"object","additionalProperties":false,"required":["op","decisionEvent","repository"],
+            "properties":{"op":{"const":"claim_dispatch"},"decisionEvent":{"$ref":"#/definitions/id"},
+              "repository":{"$ref":"#/definitions/id"}}
+          },
+          {
+            "type":"object","additionalProperties":false,"required":["op","claimEvent","result"],
+            "properties":{"op":{"const":"report_outcome"},"claimEvent":{"$ref":"#/definitions/id"},
+              "result":{"$ref":"#/definitions/result"}}
+          },
+          {
+            "type":"object","additionalProperties":false,"required":["op","claimEvent","priorEvent","reason","result"],
+            "properties":{"op":{"enum":["reconcile","correct_outcome"]},"claimEvent":{"$ref":"#/definitions/id"},
+              "priorEvent":{"$ref":"#/definitions/id"},"reason":{"$ref":"#/definitions/id"},"result":{"$ref":"#/definitions/result"}}
+          }
+        ]}
+      },
+      "if":{"properties":{"step":{"const":"merge"},"action":{"type":"object","properties":{"op":{"const":"request_execution"}}}}},
+      "then":{"properties":{"action":{"type":"object","properties":{"targets":{"$ref":"#/definitions/targets"}},"required":["targets"]}}}
+    },
+    "result": {
+      "type":"object","additionalProperties":false,"required":["status","evidence","reason","code"],
+      "properties":{
+        "status":{"enum":["succeeded","failed","refused","unconfirmed"]},
+        "code":{"$ref":"#/definitions/id"},"evidence":{"$ref":"#/definitions/evidence"},"reason":{"$ref":"#/definitions/id"},
+        "landed":{"$ref":"urn:compose:assignment:1#/definitions/commit"}
+      }
+    },
+    "exception": {
+      "oneOf":[
+        {
+          "type":"object","additionalProperties":false,"required":["op","targets","instruction","findings","mergedTests"],
+          "properties":{"op":{"const":"owner_instruction"},"targets":{"$ref":"#/definitions/targets"},
+            "instruction":{"$ref":"#/definitions/evidence"},"findings":{"$ref":"#/definitions/eventIds"},
+            "mergedTests":{"$ref":"#/definitions/evidence"}}
+        },
+        {
+          "type":"object","additionalProperties":false,"required":["op","targets","owed","responsible"],
+          "properties":{"op":{"const":"paperwork_due"},"targets":{"$ref":"#/definitions/targets"},
+            "owed":{"$ref":"#/definitions/id"},"responsible":{"$ref":"#/definitions/id"}}
+        },
+        {
+          "type":"object","additionalProperties":false,"required":["op","targets","toolFailure","localPass","securityReviewEvent"],
+          "properties":{"op":{"const":"urgent_security"},"targets":{"$ref":"#/definitions/targets"},
+            "toolFailure":{"$ref":"#/definitions/evidence"},"localPass":{"$ref":"#/definitions/evidence"},
+            "securityReviewEvent":{"$ref":"#/definitions/id"}}
+        }
+      ]
+    },
+    "rule": {
+      "description":"Resolved rule for a registered work class inside a versioned Stratum workflow.",
+      "type":"object","additionalProperties":false,
+      "required":["class","step","reviewRequired","exceptions","retryable","retryLimit","sticky"],
+      "properties":{
+        "class":{"$ref":"#/definitions/id"},"step":{"$ref":"#/definitions/step"},"reviewRequired":{"type":"boolean"},
+        "exceptions":{"type":"array","uniqueItems":true,"items":{"enum":["owner_instruction","paperwork_due","urgent_security"]}},
+        "retryable":{"$ref":"#/definitions/eventIds"},"retryLimit":{"type":"integer","minimum":0},
+        "sticky":{"$ref":"#/definitions/eventIds"}
+      }
+    },
+    "evaluation": {
+      "description":"Internal immutable inputs to the Stratum policy evaluation, resolved by Compose.",
+      "type":"object","additionalProperties":false,
+      "required":["subject","requestEvent","evaluatedVersion","workflowRevision","bundleId","policy","rule","facts"],
+      "properties":{
+        "subject":{"$ref":"urn:compose:assignment:1#/definitions/work"},"requestEvent":{"$ref":"#/definitions/id"},
+        "evaluatedVersion":{"type":"integer","minimum":1},"workflowRevision":{"$ref":"#/definitions/id"},
+        "bundleId":{"$ref":"#/definitions/id"},"policy":{"$ref":"#/definitions/evidence"},
+        "rule":{"$ref":"#/definitions/rule"},"facts":{"type":"array","items":{"$ref":"#/definitions/record"}}
+      }
+    },
+    "decision": {
+      "description":"Service-only evaluation persisted before dispatch. Never submitted by an executor.",
+      "type":"object","additionalProperties":false,
+      "required":["requestEvent","evaluatedVersion","workflowRevision","bundleId","policy","evidenceEvents","verdict","reason"],
+      "properties":{
+        "requestEvent":{"$ref":"#/definitions/id"},"evaluatedVersion":{"type":"integer","minimum":1},
+        "workflowRevision":{"$ref":"#/definitions/id"},"bundleId":{"$ref":"#/definitions/id"},
+        "policy":{"$ref":"#/definitions/evidence"},"evidenceEvents":{"$ref":"#/definitions/eventIds"},
+        "verdict":{"enum":["allow","hold","refuse","retry"]},"reason":{"$ref":"#/definitions/id"}
+      }
+    },
+    "record": {
+      "type":"object","additionalProperties":false,"required":["receipt","entry"],
+      "properties":{
+        "receipt":{"$ref":"urn:compose:assignment:1#/definitions/receipt"},
+        "entry":{"oneOf":[{"$ref":"#/definitions/command"},{"$ref":"#/definitions/decision"}]}
+      }
+    }
+  },
+  "oneOf":[{"$ref":"#/definitions/command"},{"$ref":"#/definitions/record"},{"$ref":"#/definitions/rule"},{"$ref":"#/definitions/evaluation"}]
+}

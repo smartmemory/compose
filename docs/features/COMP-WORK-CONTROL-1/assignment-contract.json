@@ -189,6 +189,22 @@
         }
       }
     },
+    "executionStep": {
+      "type": "string",
+      "pattern": "^[a-z][a-z0-9_-]{0,62}$",
+      "examples": ["build", "test", "review", "merge", "deploy"]
+    },
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
+    "targets": {
+      "description": "Exact commits keyed by registered repository ID. Resolve branches before review.",
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]*$" },
+      "additionalProperties": { "$ref": "#/definitions/commit" }
+    },
     "transition": {
       "oneOf": [
         {

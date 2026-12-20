@@ -1,6 +1,6 @@
 # COMP-WORK-CONTROL-1 · One owner for the next action
 
-**Related documents** · [Local operations](local-operations.md) · [API and MCP](api-mcp.md) · [Roadmap](../../../ROADMAP.md) · [Feature](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/control.md) · [Assignment contract](assignment-contract.json) · [Work links](../COMP-WORK-LINKS-1/plan.md) · [Recovery](../COMP-WORK-RECOVERY-1/plan.md)
+**Related documents** · [Execution interface](execution.md) · [Local operations](local-operations.md) · [API and MCP](api-mcp.md) · [Roadmap](../../../ROADMAP.md) · [Feature](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/control.md) · [Assignment contract](assignment-contract.json) · [Work links](../COMP-WORK-LINKS-1/plan.md) · [Recovery](../COMP-WORK-RECOVERY-1/plan.md)
 
 Proposed implementation. Compose owns the request throughout. One assignment covers one deliverable. Separate eligible steps may run simultaneously. A routing change or a notification alone creates no assignment. The first usable slice is a read-only peer review with a verifiable return.
 

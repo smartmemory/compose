@@ -1,6 +1,6 @@
 # Compose work API and MCP plan
 
-**Related documents** · [Edit links and hand off a review](local-operations.md) · [Work control](plan.md) · [Design](../COMP-ROOM-ACCEPTANCE/control.md) · [Intake](intake-contract.json) · [Assignments](assignment-contract.json) · [Relationships](../COMP-WORK-LINKS-1/relationship-contract.json) · [Recovery](../COMP-WORK-RECOVERY-1/recovery-contract.json) · [Roadmap](../../../ROADMAP.md)
+**Related documents** · [Execution interface](execution.md) · [Edit links and hand off a review](local-operations.md) · [Work control](plan.md) · [Design](../COMP-ROOM-ACCEPTANCE/control.md) · [Intake](intake-contract.json) · [Assignments](assignment-contract.json) · [Relationships](../COMP-WORK-LINKS-1/relationship-contract.json) · [Recovery](../COMP-WORK-RECOVERY-1/recovery-contract.json) · [Roadmap](../../../ROADMAP.md)
 
 **Status** · Proposed public boundary. Structured intake and review are available in the opt-in local pilot. Treat wider adoption, automated starts, migration and deployment as separate decisions.
 
