@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import UnitName from '@/components/shared/UnitName.jsx';
+import { RecordedUnitName } from '@/components/shared/UnitName.jsx';
 import { localTime } from './opsLogic.js';
 
 const SHOWN = 20;
@@ -16,7 +16,7 @@ export default function LandedList({ nodes, lane }) {
       <ul className="text-sm divide-y">
         {shown.map((n) => (
           <li key={n.id} className="flex justify-between gap-3 py-1" data-testid="landed-row">
-            <UnitName id={n.id} lane={lane} compact />
+            <RecordedUnitName node={n} lane={lane} compact />
             <span className="shrink-0 text-xs text-muted-foreground">{localTime(n.landedAt)}</span>
           </li>
         ))}

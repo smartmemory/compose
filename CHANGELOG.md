@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Keep Ops plan notes, unit names and landed rows with the selected lane. Fit its graph after resizing and follow prerequisites from a keyboard-accessible list.
+- Preserve the exact feature binding in session history. Explain unmatched sessions and keep changed, missing or ambiguous records from opening the wrong feature.
+
 - Keep Day’s dated limits and spend beside Usage, and open the matching daily record from a lane in Learning.
 - Distinguish agent access failures from an idle session. Retain the last successful Fleet, agent and environment checks after disconnect, and prevent hook repair or phone sends from stale status.
 

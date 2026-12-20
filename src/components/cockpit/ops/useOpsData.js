@@ -35,6 +35,7 @@ export default function useOpsData(name) {
         const res = await wsFetch(`/api/ops-status/${encodeURIComponent(name)}/data`);
         const body = await res.json().catch(() => ({}));
         if (res.status !== 404 && !res.ok) throw new Error(body.error ?? `data route ${res.status}`);
+        if (res.ok && body?.name !== name) throw new Error('The response does not identify this lane');
         if (!accept()) return;
         const at = Date.now();
         if (res.status === 404) setState({ ...fresh(name), status: 'missing', message: body.error ?? 'no data yet', loading: false, fetchedAt: at });
@@ -57,5 +58,5 @@ export default function useOpsData(name) {
     schedule();
     return () => { live = false; clearInterval(timer); document.removeEventListener('visibilitychange', onVisibility); };
   }, [name]);
-  return state;
+  return state.name === name ? state : fresh(name);
 }

@@ -79,6 +79,7 @@ test('bindToFeature sets fields on active session', () => {
   mgr.startSession('startup');
 
   const result = mgr.bindToFeature('gate-ui', 'item-42', 'implementation');
+  assert.equal(mgr.getRecentSessions()[0].featureItemId, 'item-42');
 
   assert.deepStrictEqual(result, { bound: true, featureCode: 'gate-ui', itemId: 'item-42', phase: 'implementation' });
   assert.equal(mgr.currentSession.featureCode, 'gate-ui');
@@ -119,6 +120,8 @@ test('endSession captures phaseAtEnd for bound sessions', async () => {
   const result = await mgr.endSession('manual');
 
   assert.equal(result.phaseAtEnd, 'verification');
+  const row = mgr.getRecentSessions().find(event => event.id === result.id);
+  assert.equal(row.featureItemId, 'item-42');
 });
 
 // ---------------------------------------------------------------------------

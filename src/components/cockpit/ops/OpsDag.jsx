@@ -1,7 +1,6 @@
 import React, { useMemo, useState } from 'react';
 import GraphRenderer from '@/components/GraphRenderer.jsx';
-import UnitName from '@/components/shared/UnitName.jsx';
-import { useUnitIndex } from '@/lib/useUnitIndex.js';
+import { RecordedUnitName } from '@/components/shared/UnitName.jsx';
 import { dagGraph, nodeState, STATE_META, localTime } from './opsLogic.js';
 
 const landedKey = (lane) => `compose:opsShowLanded:${lane}`;
@@ -11,7 +10,6 @@ const readShowLanded = (lane) => { try { return globalThis.localStorage?.getItem
 const LAYOUT = { name: 'dagre', rankDir: 'LR', rankSep: 56, nodeSep: 8, padding: 20 };
 
 export default function OpsDag({ nodes, lane }) {
-  const { data: unitIndex } = useUnitIndex();
   const [picked, setPicked] = useState(null);
   const [shown, setShown] = useState({ lane, on: readShowLanded(lane) });
   const showLanded = shown.lane === lane ? shown.on : readShowLanded(lane); // a lane change re-reads that lane's own switch
@@ -19,9 +17,10 @@ export default function OpsDag({ nodes, lane }) {
     setShown({ lane, on });
     try { globalThis.localStorage?.setItem(landedKey(lane), on ? '1' : '0'); } catch { /* ignore */ }
   };
-  const graph = useMemo(() => dagGraph(nodes, lane, unitIndex, showLanded), [nodes, lane, unitIndex, showLanded]);
+  const graph = useMemo(() => dagGraph(nodes, lane, null, showLanded), [nodes, lane, showLanded]);
   const landedIds = useMemo(() => new Set(nodes.filter((n) => n.landedAt).map((n) => n.id)), [nodes]);
-  const node = nodes.find((n) => n.id === picked);
+  const byId = useMemo(() => new Map(nodes.map(n => [n.id, n])), [nodes]);
+  const node = byId.get(picked);
   return (
     <section aria-label="Dependency graph" className="space-y-2">
       <div className="flex flex-wrap gap-3 text-xs text-muted-foreground">
@@ -49,14 +48,29 @@ export default function OpsDag({ nodes, lane }) {
           sublabelInNode
           fillFromColor
           nodeHeight={48}
+          fitOnResize
           minZoom={0.01}
         />
       </div>
       )}
+      <label className="block space-y-1 text-xs">
+        Inspect a unit
+        <select className="block w-full rounded border border-border bg-background p-2" value={node?.id ?? ''}
+          onChange={event => setPicked(event.target.value || null)}>
+          <option value="">Choose from all {nodes.length} units</option>
+          {nodes.map(n => <option key={n.id} value={n.id}>{n.id} · {n.title || 'No title recorded'}</option>)}
+        </select>
+      </label>
       {node && (
-        <div className="rounded-md border p-3 text-sm space-y-0.5" data-testid="ops-node-panel">
-          <UnitName id={node.id} lane={lane} />
+        <div className="rounded-md border p-3 text-sm space-y-1 [overflow-wrap:anywhere]" aria-live="polite" data-testid="ops-node-panel">
+          <RecordedUnitName node={node} lane={lane} />
           <div className="text-xs text-muted-foreground">{STATE_META[nodeState(node, landedIds)].text}</div>
+          {node.deps?.length > 0 && <div className="flex flex-wrap gap-2">
+            Depends on
+            {node.deps.map((id,i) => byId.has(id)
+              ? <button key={i} type="button" className="text-primary underline" onClick={() => setPicked(id)}>{id}</button>
+              : <span key={i}>{id} · outside this lane</span>)}
+          </div>}
           {node.landedAt && <div className="text-xs text-muted-foreground">Landed {localTime(node.landedAt)}</div>}
         </div>
       )}

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import useOpsStatusIndex from './useOpsStatusIndex.js';
+import { useOpsStatusIndexState } from './useOpsStatusIndex.js';
 import useOpsData from './ops/useOpsData.js';
 import ProgressCard from './ops/ProgressCard.jsx';
 import OpsDag from './ops/OpsDag.jsx';
@@ -18,13 +18,13 @@ function Skeleton() {
 
 /** Fleet › Ops: the builder's facts rendered natively per lane (COMP-COCKPIT-INIT-VIEW-1); the static page stays one click away. */
 export default function OpsView() {
-  const pages = useOpsStatusIndex();
+  const { pages, availability } = useOpsStatusIndexState();
   const [page, setPage] = useState(() => {
     try { return globalThis.localStorage?.getItem(KEY) || ''; } catch { return ''; }
   });
   // A stored lane waits for the index (null = nothing drawn yet) instead of flashing Live work first.
   const live = !page || page === LIVE_PANE;
-  const current = live ? LIVE_PANE : (pages.includes(page) ? page : (pages[0] ?? null));
+  const current = live ? LIVE_PANE : (pages.includes(page) ? page : null);
   const ops = useOpsData(live ? null : current);
   const pick = (name) => {
     setPage(name);
@@ -41,17 +41,25 @@ export default function OpsView() {
         trailing={!live && current && <a className="ml-auto text-xs underline" href={`/ops-status/${encodeURIComponent(current)}/status.html`} target="_blank" rel="noopener noreferrer">Builder page ↗</a>}
       />
       {live && <div className="flex-1 min-h-0 overflow-hidden p-3"><LiveWorkView /></div>}
-      {!live && current === null && pages.length === 0 && <div className="p-6 text-sm text-muted-foreground">No Ops status pages available.</div>}
-      {!live && current && <div className="flex-1 min-h-0 overflow-auto p-3 space-y-4">
+      {!live && !current && availability === 'no' && <div className="p-6 text-sm text-muted-foreground">No Ops status pages available.</div>}
+      {!live && !current && availability !== 'no' && <p role="status" className="p-3 text-sm">
+        {availability === 'unknown' ? 'Lane index pending or unavailable.' : 'Saved lane '+page+' is unavailable. Choose another lane.'}
+      </p>}
+      {!live && current && <div key={current} className="flex-1 min-h-0 overflow-auto p-3 space-y-4">
         {ops.status === 'loading' && <Skeleton />}
         {ops.status === 'missing' && <div className="text-sm text-muted-foreground">{ops.message}. Use the Builder page link meanwhile.</div>}
         {ops.status === 'error' && <div className="text-sm text-muted-foreground">The data route failed: {ops.message}. Use the Builder page link meanwhile.</div>}
         {ops.status === 'ok' && (
           <>
+            <div data-testid="ops-source" className="flex flex-wrap gap-2 text-xs text-muted-foreground">
+              <strong>{current}</strong>
+              <span>Plan · {ops.data.asOf || 'time unknown'}</span>
+              <span>Stamps · {ops.data.stampsAsOf || 'time unknown'}</span>
+            </div>
             <ProgressCard data={ops.data} fetchedAt={ops.fetchedAt} source={ops} />
             {nodes.length > 0 && <OpsDag nodes={nodes} lane={current} />}
             {nodes.length > 0 && <LandedList nodes={nodes} lane={current} />}
-            <OpsNotices count={ops.data.notices} lane={current} />
+            <OpsNotices details={ops.data.noticeDetails} count={ops.data.notices} lane={current} />
           </>
         )}
       </div>}

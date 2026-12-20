@@ -219,7 +219,7 @@ function CockpitView({
   activeView, onRoadmapSwitch,
   // data
   items, filteredItems, phaseFilteredItems, phaseFilteredGates,
-  connections, filteredConnections, sessions, activeBuild, pipelineDraft,
+  connections, filteredConnections, sessions, sessionsConfirmed, activeBuild, pipelineDraft,
   buildHistory, buildHistoryLoading, buildHistoryError, fetchBuildHistory,
   gates, settings, selectedPhase, selectedItemId,
   buildStateMap, agentOverlay, spawnedAgents, agentRelays,
@@ -358,6 +358,7 @@ function CockpitView({
     case 'sessions':
       return (
         <SessionsView
+          confirmed={sessionsConfirmed}
           sessions={sessions}
           items={items}
           onSelectItem={onSelect}
@@ -1611,6 +1612,7 @@ function AppInner() {
                       connections={connections}
                       filteredConnections={filteredConnections}
                       sessions={sessions}
+                      sessionsConfirmed={!!(connected && snapshotWorkspace && snapshotWorkspace === composeWorkspace?.id)}
                       buildHistory={buildHistory}
                       buildHistoryLoading={buildHistoryLoading}
                       fetchBuildHistory={fetchBuildHistory}

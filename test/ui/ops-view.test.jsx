@@ -27,12 +27,36 @@ const mockApi = ({ pages = ['forge', 'wiki'], data = {} } = {}) => vi.fn(async (
   if (url === '/api/ops-status/index') return jsonRes(200, { pages });
   if (url === '/api/units/index') return jsonRes(200, { units: [], glossary: {} });
   const m = url.match(/^\/api\/ops-status\/([^/]+)\/data$/);
-  if (m) { const d = data[m[1]] ?? [200, DATA]; return jsonRes(d[0], d[1]); }
+  if (m) { const d = data[m[1]] ?? [200, { ...DATA, name: m[1] }]; return jsonRes(d[0], d[1]); }
   return jsonRes(404, {});
 });
 const callsTo = (f, re) => f.mock.calls.filter((c) => re.test(c[0])).length;
 
 const VIEW_ROWS = [
+  ['inspect a full title and follow a dependency without the canvas', async () => {
+    vi.stubGlobal('fetch', mockApi());
+    render(<OpsView />);
+    fireEvent.change(await screen.findByLabelText('Inspect a unit'), {target:{value:'C-1'}});
+    const panel = screen.getByTestId('ops-node-panel');
+    expect(panel.textContent).toContain('Charlie plain title');
+    expect(panel.textContent).toContain('GONE-1 · outside this lane');
+    fireEvent.click(screen.getByRole('button',{name:'B-1'}));
+    expect(panel.textContent).toContain('Bravo plain title');
+  }],
+  ['refuses a different lane even with a valid progress body', async () => {
+    vi.stubGlobal('fetch', mockApi({ data: { forge: [200, { ...DATA, name: 'other' }] } }));
+    render(<OpsView />);
+    await screen.findByText(/does not identify this lane/);
+    expect(screen.queryByTestId('ops-progress-text')).toBeNull();
+  }],
+  ['a saved lane missing from the index never silently opens another lane', async () => {
+    localStorage.setItem('compose:opsPage','retired');
+    const f = mockApi();
+    vi.stubGlobal('fetch', f);
+    render(<OpsView />);
+    await screen.findByText(/Saved lane retired is unavailable/);
+    expect(callsTo(f, /\/data$/)).toBe(0);
+  }],
   ['progress text, not-recorded and builder-only lines', async () => {
     vi.stubGlobal('fetch', mockApi());
     render(<OpsView />);
@@ -41,7 +65,7 @@ const VIEW_ROWS = [
     screen.getByText('1 the builder calls landed with no stamp');
   }],
   ['ETA line with P50 and P80, and NO DATA with its reason', async () => {
-    vi.stubGlobal('fetch', mockApi({ data: { wiki: [200, { ...DATA, eta: { noData: true, raw: 'NO DATA (n=3)' } }] } }));
+    vi.stubGlobal('fetch', mockApi({ data: { wiki: [200, { ...DATA, name: 'wiki', eta: { noData: true, raw: 'NO DATA (n=3)' } }] } }));
     render(<OpsView />);
     await waitFor(() => screen.getByTestId('ops-eta'));
     expect(screen.getByTestId('ops-eta').textContent).toBe('P50 13h · P80 48h (estimate as of 2026-10-31T19:13)');

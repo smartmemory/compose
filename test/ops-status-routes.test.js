@@ -154,6 +154,7 @@ describe('ops-status data route', () => {
     ['data present: counts, notices, age', () => reset(), async () => {
       const [s, b] = await json(`${dbase}/api/ops-status/forge/data`);
       assert.equal(s, 200);
+      assert.deepEqual(b.noticeDetails, ['Unit B has an unknown stage "filed".', 'Unit C has an unknown stage "filed".']);
       assert.deepEqual([b.name, b.asOf, b.notices], ['forge', '2026-10-31 18:00', 2]);
       assert.ok(Number.isInteger(b.ageS) && b.ageS >= 0 && b.ageS < 60);
       assert.deepEqual({ ...b.progress, nodes: undefined }, { planned: 4, landed: 1, builderOnly: 1, notRecorded: 2, nodes: undefined });

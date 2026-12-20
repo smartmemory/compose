@@ -153,7 +153,12 @@ export function attachOpsStatusRoutes(app, { dir = resolveOpsStatusDir(), remote
       return res.status(500).json({ error: 'data.json is unreadable' });
     }
     const out = { name, asOf: doc.as_of ?? null, ageS: freshness({ mtimeMs, now: now() }).ageS, notices: noticeCount(doc) };
+    // The builder page may advance before a reader opens it. Return the actual
+    // notices with this lane, keeping the older count for existing clients.
+    out.noticeDetails = Array.isArray(doc.notices)
+      ? doc.notices.map(note => typeof note === 'string' ? note : null) : [];
     const index = await unitIndexCache.get();
+    out.stampsAsOf = index.value?.asOf ?? null;
     const fault = index.value ? laneFault(index.value, name) : `unit index unavailable: ${index.error ?? 'unknown'}`;
     if (!fault) {
       out.progress = initProgress(doc, index.value.units.filter((u) => u.lane === name));

@@ -16,7 +16,17 @@ import { sourceNoteText } from '@/lib/sourceState.js';
  * not "no title recorded", and a found name's explanation says the index is incomplete.
  */
 export default function UnitName({ id, lane, compact = false }) {
-  const src = useUnitIndex();
+  return <UnitNameReading id={id} lane={lane} compact={compact} src={useUnitIndex()} />;
+}
+
+// Ops already carries the title and provenance for each unit. Reading them from
+// another poll can mix a newer label with an older status or a different lane.
+export function RecordedUnitName({ node, lane, compact = false }) {
+  const data = { units: [{ ...node, lane }] };
+  return <UnitNameReading id={node.id} lane={lane} compact={compact} src={{ data }} />;
+}
+
+function UnitNameReading({ id, lane, compact, src }) {
   const partial = src.partial?.length ? src.partial : null;
   const { title, code, source } = unitLabel(id, src.data, lane, { error: src.error, partial });
   const sourceText = source === 'unavailable' && !src.error && partial ? PARTIAL_TEXT : SOURCE_TEXT[source];

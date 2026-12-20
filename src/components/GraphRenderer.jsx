@@ -421,6 +421,7 @@ export default function GraphRenderer({
   fillFromColor = false,
   nodeHeight = null,
   minZoom = 0.2,
+  fitOnResize = false,
 }) {
   const containerRef = useRef(null);
   const cyRef = useRef(null);
@@ -519,7 +520,23 @@ export default function GraphRenderer({
 
     runLayout(cy, { ...plan, restore: Boolean(restoring), fit: !restoring });
 
+    // A narrower canvas can otherwise leave the entire graph offscreen.
+    // Preserve the point under the center when a user has zoomed or panned.
+    let width = fitOnResize ? cy.width() : 0, height = fitOnResize ? cy.height() : 0;
+    const resize = fitOnResize && typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+      if (cy.destroyed() || !container.clientWidth || !container.clientHeight) return;
+      cy.resize();
+      const dx = cy.width() - width, dy = cy.height() - height;
+      if (!dx && !dy) return;
+      width = cy.width();
+      height = cy.height();
+      if (touchedRef.current) cy.panBy({ x: dx / 2, y: dy / 2 });
+      else cy.fit(undefined, 40);
+    }) : null;
+    resize?.observe(container);
+
     return () => {
+      resize?.disconnect();
       container.removeEventListener('wheel', markTouched);
       container.removeEventListener('pointerdown', markTouched);
       container.removeEventListener('touchstart', markTouched);
@@ -527,7 +544,7 @@ export default function GraphRenderer({
       cy.destroy();
       cyRef.current = null;
     };
-  }, [structKey, isDark, viewMode]);
+  }, [structKey, isDark, viewMode, fitOnResize]);
 
   // Data refresh: patch the live instance. Only a changed node/edge SET re-runs the layout.
   useEffect(() => {
@@ -614,8 +631,9 @@ export default function GraphRenderer({
       )}
 
       {/* Controls toolbar */}
-      <div className="absolute top-2 right-3 z-[2] flex items-center" style={{ gap: '4px' }}>
+      <div className={`absolute top-2 right-3 z-[2] flex items-center ${fitOnResize ? 'max-w-[calc(100%-1.5rem)] flex-wrap justify-end' : ''}`} style={{ gap: '4px' }}>
         <ExpandVisual name="Graph" />
+        {!(fitOnResize && layoutProp) && <>
         <select
           value={layoutKey}
           onChange={(e) => setLayoutKey(e.target.value)}
@@ -635,8 +653,8 @@ export default function GraphRenderer({
             </option>
           ))}
         </select>
-
         <Separator />
+        </>}
         <ToolbarButton onClick={handleZoomOut} title="Zoom out">&minus;</ToolbarButton>
         <ToolbarButton onClick={handleFit} title="Fit to view">Fit</ToolbarButton>
         <ToolbarButton onClick={handleZoomIn} title="Zoom in">+</ToolbarButton>

@@ -226,9 +226,9 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 ### Fleet · Ops, Sessions and Usage
 
 - [x] flow 076 Inspect live work from Fleet · [evidence](../COMP-ROOM-DAY/plan.md#returning-to-day)
-- [ ] flow 077 Read progress for one lane
+- [x] flow 077 Read progress for one lane · [evidence](verification.md#lane-and-session-identity-on-december-20)
 - [ ] flow 078 Check fleet operations
-- [ ] flow 079 Trace a session to a feature
+- [x] flow 079 Trace a session to a feature · [evidence](verification.md#lane-and-session-identity-on-december-20)
 - [ ] flow 080 Explain a spike in usage
 - [ ] flow 081 Compare seat use with dispatched usage
 
@@ -309,7 +309,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 - [ ] contract UF GET units/:id/file
 - [ ] contract RB GET ribbon
 - [ ] contract LH historical lane, queue and wait observations
-- [ ] contract OP GET ops-status/index and ops-status/:name/data
+- [x] contract OP GET ops-status/index and ops-status/:name/data · [evidence](verification.md#lane-and-session-identity-on-december-20)
 
 ### Fleet, decisions and capacity
 
