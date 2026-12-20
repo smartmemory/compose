@@ -1540,6 +1540,8 @@
 
 .m-build-history-step {
   display: flex;
+  flex-wrap: wrap;
+  overflow-wrap: anywhere;
   align-items: baseline;
   gap: 6px;
   font-size: 12px;
@@ -1787,3 +1789,18 @@
 
 .m-idea-search { display: flex; align-items: center; gap: var(--m-pad); }
 .m-idea-search input { flex: 1; min-width: 0; font-size: 16px; }
+
+@media (max-width: 480px) {
+  .m-build-detail .m-overlay-header,
+  .m-build-detail .m-overlay-header-inner {
+    flex-wrap: wrap;
+  }
+  .m-build-detail .m-overlay-header-inner {
+    flex-basis: 100%;
+  }
+  .m-build-detail .m-overlay-title {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .m-build-detail .m-overlay-actions { margin-left: auto; }
+}

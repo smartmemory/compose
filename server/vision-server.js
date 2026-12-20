@@ -40,7 +40,6 @@ import { attachPipelineRoutes } from './pipeline-routes.js';
 import { attachPipelineChatRoutes } from './pipeline-chat-routes.js';
 import { attachIdeaboxRoutes } from './ideabox-routes.js';
 import { attachBuildRoutes } from './build-routes.js';
-import { liveBuildState } from './workspace-activity.js';
 import { attachFeatureScaffoldRoutes } from './feature-scaffold-routes.js';
 import { attachUsageRoutes } from './usage-routes.js';
 import { attachJournalRoutes } from './journal-routes.js';
@@ -211,21 +210,6 @@ export class VisionServer {
 
     // ── Usage statistics (COMP-OBS-STATS-1, read-only) ───────────────────
     this.warmUsage = attachUsageRoutes(app).warm;
-
-    // ── Build state hydration ─────────────────────────────────────────────
-    app.get('/api/build/state', (_req, res) => {
-      const buildPath = path.join(getDataDir(), 'active-build.json');
-      try {
-        if (fs.existsSync(buildPath)) {
-          const state = JSON.parse(fs.readFileSync(buildPath, 'utf-8'));
-          res.json({ state: liveBuildState(state) });
-        } else {
-          res.json({ state: null });
-        }
-      } catch {
-        res.json({ state: null });
-      }
-    });
 
     // ── Snapshot route (stays inline: uses this._pendingSnapshots + this.clients) ──
     app.get('/api/snapshot', (req, res) => {

@@ -103,20 +103,54 @@ describe('PastBuildsView retry (COCKPIT-7)', () => {
     expect(rows[3].textContent).not.toMatch(/retry/i);
   });
 
+  it('does not restart batches, unbound records, or superseded attempts', () => {
+    const old = retryBuilds[0];
+    render(<PastBuildsView builds={[
+      { ...old, status: 'complete', completedAt: '2026-06-09T01:00:00Z' }, old,
+      { ...old, mode: 'all', featureCode: 'BATCH' }, { ...old, featureCode: null },
+    ]} />);
+    expect(screen.queryByTestId('past-build-retry')).toBeNull();
+  });
+
+  it('shows evidence before requesting a restart and cancels without dispatch', () => {
+    render(<PastBuildsView builds={[{ ...retryBuilds[0], flowId: 'run-origin',
+      steps: [{ id: 'check', status: 'failed', durationMs: 1800, summary: 'Missed output' }] }]} />);
+    fireEvent.click(screen.getByText(/Attempt details/));
+    expect(screen.getByText('Missed output')).toBeTruthy();
+    fireEvent.click(screen.getByTestId('past-build-retry'));
+    expect(screen.getByRole('dialog').textContent).toContain('run-origin');
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(fetchCalls).toHaveLength(0);
+  });
+
+  it('reports terminal failure even with HTTP 200', async () => {
+    startResponse = { status: 200, body: { ok: false, status: 'failed', flowId: 'run-2', failureReason: 'checks incomplete' } };
+    render(<PastBuildsView builds={[retryBuilds[0]]} />);
+    fireEvent.click(screen.getByTestId('past-build-retry'));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm restart' }));
+    await waitFor(() => expect(notifications[0]?.level).toBe('error'));
+    expect(notifications[0].message).toContain('run-2');
+    expect(notifications[0].message).toContain('checks incomplete');
+  });
+
   it('POSTs /api/build/start with the record featureCode and mode on click', async () => {
     render(<PastBuildsView builds={[retryBuilds[1]]} items={[]} />);
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm restart' }));
 
     await waitFor(() => expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(true));
     const call = fetchCalls.find(c => c.url.includes('/api/build/start'));
     expect(call.opts.method).toBe('POST');
-    expect(JSON.parse(call.opts.body)).toMatchObject({ featureCode: 'FEAT-ABORT', mode: 'bug' });
+    expect(JSON.parse(call.opts.body)).toMatchObject({ featureCode: 'FEAT-ABORT', mode: 'bug', retryOf: { flowId: null, completedAt: retryBuilds[1].completedAt } });
   });
 
   it('surfaces a warn notify mentioning the feature code on 409', async () => {
     startResponse = { status: 409, body: { error: 'A build is already active for FEAT-FAIL' } };
     render(<PastBuildsView builds={[retryBuilds[0]]} items={[]} />);
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm restart' }));
 
     await waitFor(() => expect(notifications.length).toBeGreaterThan(0));
     const n = notifications[0];
@@ -128,6 +162,8 @@ describe('PastBuildsView retry (COCKPIT-7)', () => {
   it('surfaces an info notify on success', async () => {
     render(<PastBuildsView builds={[retryBuilds[0]]} items={[]} />);
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
+    expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm restart' }));
 
     await waitFor(() => expect(notifications.length).toBeGreaterThan(0));
     const n = notifications[0];

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Review desktop and mobile builds before dispatch. Inspect steps and recorded attempts, reject stale retries and changed resume targets, and keep unreadable build state distinct from idle.
+
 - Refresh Day on return while keeping index warnings visible without a visit header, restore a weekly view on Back and show exact closed-hour spend. Distinguish missing readings from zero.
 
 - Inspect a Stratum step from Learning and return to the comparison. Retain search and status filters when returning to Runs.

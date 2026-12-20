@@ -19,9 +19,11 @@ import { withComposeToken } from './compose-api.js';
  * @param {{ featureCode?: string, mode?: string, description?: string, resume?: boolean }} args
  * @returns {Promise<Response>} the ok response
  */
-export async function startBuild({ featureCode, mode = 'feature', description = '', resume = false }) {
+export async function startBuild({ featureCode, mode = 'feature', description = '', resume = false, retryOf, expectedFlowId }) {
   const payload = { mode, description };
   if (featureCode) payload.featureCode = featureCode;
+  if (expectedFlowId) payload.expectedFlowId = expectedFlowId;
+  if (retryOf) payload.retryOf = retryOf;
   if (resume) payload.resume = resume;
   const res = await wsFetch('/api/build/start', {
     method: 'POST',

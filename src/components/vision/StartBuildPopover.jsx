@@ -1,3 +1,5 @@
+import { useBuildReview, buildOutcome } from '../build/BuildReview.jsx';
+import { notify } from '../cockpit/NotificationBar.jsx';
 import React, { useState } from 'react';
 import { startBuild } from '../../lib/startBuild.js';
 
@@ -25,26 +27,36 @@ export default function StartBuildPopover({ item, onClose }) {
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState(null);
 
-  async function handleSubmit(ev) {
+  function handleSubmit(ev) {
     ev?.preventDefault();
+    if (submitting) return;
     const code = featureCode.trim();
     if (!code) { setErr('Feature code is required'); return; }
+    review({ featureCode: featureCode.trim(), mode, description: description.trim() });
+  }
+
+  const { review, dialog } = useBuildReview(async request => {
     setSubmitting(true);
     setErr(null);
     try {
-      await startBuild({ featureCode: code, mode, description: description.trim() });
+      const response = await startBuild(request);
+      const result = await response.json().catch(() => null);
+      const code = request.featureCode || result?.featureCode || 'new feature';
+      const outcome = buildOutcome(result, code, 'Build started for ' + code);
+      notify(outcome.message, outcome.failed ? 'error' : 'info');
       onClose?.();
     } catch (e) {
       setErr(e.message || 'Failed to start build');
       setSubmitting(false);
     }
-  }
+  });
 
   return (
     <div
       className="absolute bottom-full left-0 mb-1 w-64 rounded-md border border-border bg-popover shadow-lg z-50"
       data-testid="start-build-popover"
     >
+      {dialog}
       <form className="p-2 space-y-2" onSubmit={handleSubmit}>
         <div className="space-y-1">
           <label className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground" htmlFor="start-build-feature">
@@ -112,7 +124,7 @@ export default function StartBuildPopover({ item, onClose }) {
             className="text-[10px] px-2 py-1 rounded border border-accent bg-accent/10 text-foreground disabled:opacity-50"
             disabled={submitting || !featureCode.trim()}
             data-testid="start-build-submit"
-          >{submitting ? 'Starting…' : 'Start'}</button>
+          >{submitting ? 'Starting…' : 'Review build'}</button>
         </div>
       </form>
     </div>

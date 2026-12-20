@@ -126,6 +126,14 @@ describe('<BuildsTab>', () => {
     expect(screen.getByTestId('mobile-build-abort')).toBeTruthy();
   });
 
+  it('keeps a current-build read failure distinct from idle', async () => {
+    render(<BuildsTab loading={false} error="HTTP 503" />);
+    expect(screen.getByRole('alert').textContent).toContain('HTTP 503');
+    expect(screen.queryByText('No active build')).toBeNull();
+    expect(screen.queryByTestId('mobile-build-start')).toBeNull();
+    await waitFor(() => expect(fetchCalls.some(c => c.url.includes('/api/builds'))).toBe(true));
+  });
+
   it('StartBuildSheet submits with featureCode + mode + description', async () => {
     render(<BuildsTab active={null} loading={false} error={null} startBuild={makeStartBuild()} abortBuild={makeAbortBuild()} />);
     await waitFor(() => screen.getByTestId('mobile-build-start'));
@@ -141,8 +149,10 @@ describe('<BuildsTab>', () => {
       target: { value: 'fix the thing' },
     });
 
+    fireEvent.click(screen.getByTestId('mobile-build-submit'));
+    expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
     await act(async () => {
-      fireEvent.click(screen.getByTestId('mobile-build-submit'));
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm start' }));
     });
 
     const startCall = fetchCalls.find(c =>
@@ -193,8 +203,10 @@ describe('<BuildsTab>', () => {
       target: { value: 'COMP-MOBILE' },
     });
 
+    fireEvent.click(screen.getByTestId('mobile-build-submit'));
+    expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
     await act(async () => {
-      fireEvent.click(screen.getByTestId('mobile-build-submit'));
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm start' }));
     });
 
     await waitFor(() => screen.getByTestId('mobile-toast'));
@@ -218,6 +230,15 @@ describe('<BuildsTab>', () => {
 // ── S02: BuildStepsList tests ─────────────────────────────────────────────
 
 describe('<BuildStepsList>', () => {
+  it('shows custom steps and the current ID without inventing a provider or default stages', () => {
+    render(<BuildStepsList active={{ status: 'running', currentStepId: 'publish_draft',
+      steps: [{ id: 'legal_check', phase: 'legal', status: 'done' }] }} />);
+    expect(screen.getByTestId('mobile-build-step-legal_check')).toBeTruthy();
+    expect(screen.getByTestId('mobile-build-step-publish_draft').dataset.status).toBe('active');
+    expect(screen.queryByTestId('mobile-build-step-ship')).toBeNull();
+    expect(screen.getByTestId('mobile-build-steps').textContent).not.toMatch(/claude/i);
+  });
+
   it('renders all 4 phase headers when active has no steps', () => {
     render(<BuildStepsList active={{ featureCode: 'TEST', status: 'running', steps: [], currentStepId: null }} />);
     const container = screen.getByTestId('mobile-build-steps');

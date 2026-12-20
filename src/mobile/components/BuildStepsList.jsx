@@ -16,7 +16,7 @@
  */
 
 import React, { useState } from 'react';
-import { PIPELINE_STEPS, mergePipelineSteps } from '../../lib/pipeline-steps.js';
+import { PIPELINE_STEPS, mergePipelineSteps, isTerminalBuildStatus } from '../../lib/pipeline-steps.js';
 
 const PHASE_LABELS = {
   design: 'Design',
@@ -101,6 +101,7 @@ function StepRow({ step }) {
         {glyph}
       </span>
       <span className="m-step-name">{step.name || step.id}</span>
+      {step.status && <span className="sr-only">{step.status}</span>}
       {agentLabel(step.agent) && (
         <span className="m-step-agent-chip">{step.agent}</span>
       )}
@@ -135,11 +136,26 @@ function CollapsedRow({ segment, expandedKey, onToggle }) {
 export default function BuildStepsList({ active }) {
   const [expandedKey, setExpandedKey] = useState(null);
 
-  const merged = mergePipelineSteps(
-    PIPELINE_STEPS,
-    active?.steps ?? null,
-    active?.currentStepId ?? null,
-  );
+  const history = Array.isArray(active?.steps) ? active.steps.filter(s => typeof s?.id === 'string') : [];
+  const current = !isTerminalBuildStatus(active?.status) && active?.currentStepId;
+  const known = new Map(PIPELINE_STEPS.map(step => [step.id, step]));
+  const custom = active?.mode === 'bug' || (current && !known.has(current)) || history.some(s => !known.has(s.id));
+  // A custom workflow has no reliable default sequence or provider. Keep
+  // repeated steps in observed order and include a current step before it lands.
+  if (custom) {
+    const observed = history.map(s => ({ ...s, name: s.name || known.get(s.id)?.name || s.id.replace(/_/g, ' ') }));
+    const live = observed.findLast(s => s.id === current);
+    if (current && !live) observed.push({ id: current, name: current.replace(/_/g, ' '), status: 'active' });
+    else if (live && (!live.status || live.status === 'running')) live.status = 'active';
+    return (
+      <div className="m-build-steps-list" data-testid="mobile-build-steps">
+        <div className="m-build-steps-phase-header">Recorded workflow</div>
+        {observed.length === 0 && <p>Waiting for step details.</p>}
+        {observed.map((step, index) => <StepRow key={index} step={step} />)}
+      </div>
+    );
+  }
+  const merged = mergePipelineSteps(PIPELINE_STEPS, history, current);
 
   // Group by phase, preserving PHASE_ORDER
   const phaseMap = {};
@@ -157,6 +173,7 @@ export default function BuildStepsList({ active }) {
 
   return (
     <div className="m-build-steps-list" data-testid="mobile-build-steps">
+      <div className="m-build-steps-phase-header">Default template · hollow steps are unconfirmed</div>
       {phases.map(phase => {
         const stepsInPhase = phaseMap[phase];
         const segments = segmentSteps(stepsInPhase);

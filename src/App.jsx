@@ -220,7 +220,7 @@ function CockpitView({
   // data
   items, filteredItems, phaseFilteredItems, phaseFilteredGates,
   connections, filteredConnections, sessions, activeBuild, pipelineDraft,
-  buildHistory, buildHistoryLoading, buildHistoryError,
+  buildHistory, buildHistoryLoading, buildHistoryError, fetchBuildHistory,
   gates, settings, selectedPhase, selectedItemId,
   buildStateMap, agentOverlay, spawnedAgents, agentRelays,
   // graph filtering
@@ -372,6 +372,7 @@ function CockpitView({
     case 'build-history':
       return (
         <PastBuildsView
+          onRefresh={fetchBuildHistory}
           builds={buildHistory}
           loading={buildHistoryLoading}
           error={buildHistoryError}
@@ -1610,6 +1611,7 @@ function AppInner() {
                       sessions={sessions}
                       buildHistory={buildHistory}
                       buildHistoryLoading={buildHistoryLoading}
+                      fetchBuildHistory={fetchBuildHistory}
                       buildHistoryError={buildHistoryError}
                       activeBuild={activeBuild}
                       pipelineDraft={pipelineDraft}

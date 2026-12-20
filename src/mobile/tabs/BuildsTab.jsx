@@ -1,3 +1,4 @@
+import { buildOutcome } from '../../components/build/BuildReview.jsx';
 import React, { useCallback, useState } from 'react';
 import { isTerminalBuildStatus } from '../../lib/pipeline-steps.js';
 import BuildCard from '../components/BuildCard.jsx';
@@ -23,8 +24,9 @@ export default function BuildsTab({ active, loading, error, startBuild, abortBui
 
   const handleStart = useCallback(async ({ featureCode, mode, description }) => {
     try {
-      await startBuild({ featureCode, mode, description });
-      setToast({ kind: 'ok', message: `Build started for ${featureCode}` });
+      const result = await startBuild({ featureCode, mode, description });
+      const outcome = buildOutcome(result, featureCode, 'Build started for ' + featureCode);
+      setToast({ kind: outcome.failed ? 'error' : 'ok', message: outcome.message });
     } catch (err) {
       // 409 already-active surfaces here.
       const msg = err?.status === 409
@@ -55,6 +57,8 @@ export default function BuildsTab({ active, loading, error, startBuild, abortBui
         <h2 className="m-section-title">Current build</h2>
         {loading ? (
           <div className="m-empty" data-testid="mobile-build-loading">Loading…</div>
+        ) : error ? (
+          <div role="alert" className="m-empty" data-testid="mobile-build-error">Current build unavailable. {error}</div>
         ) : hasActive ? (
           <BuildCard
             active={active}
@@ -78,12 +82,10 @@ export default function BuildsTab({ active, loading, error, startBuild, abortBui
             >Start build</button>
           </div>
         )}
-        {error && (
-          <div className="m-empty" data-testid="mobile-build-error">Error: {error}</div>
-        )}
+
       </div>
 
-      {hasActive && (
+      {hasActive && !loading && !error && (
         <div className="m-section">
           <button
             type="button"
@@ -99,13 +101,13 @@ export default function BuildsTab({ active, loading, error, startBuild, abortBui
         <BuildHistoryList builds={builds} loading={histLoading} error={histError} />
       </div>
 
-      <StartBuildSheet
+      {!error && <StartBuildSheet
         open={sheetOpen}
         onClose={() => setSheetOpen(false)}
         onSubmit={handleStart}
-      />
+      />}
 
-      {detailOpen && active && (
+      {detailOpen && !error && active && (
         <BuildDetailView
           active={active}
           onClose={() => setDetailOpen(false)}

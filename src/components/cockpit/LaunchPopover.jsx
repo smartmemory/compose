@@ -1,3 +1,5 @@
+import { useBuildReview, buildOutcome } from '../build/BuildReview.jsx';
+import { notify } from './NotificationBar.jsx';
 import React, { useState } from 'react';
 import { startBuild } from '../../lib/startBuild.js';
 import { buildLaunchPayload } from './launchPopoverState.js';
@@ -35,20 +37,34 @@ export default function LaunchPopover({ activeBuild, onClose, inline = false, un
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState(null);
 
-  async function handleSubmit(ev) {
+  function handleSubmit(ev) {
     ev?.preventDefault();
+    if (submitting) return;
     setErr(null);
     const result = buildLaunchPayload(lifecycle, { bugCode, intent, description, resumableCode });
     if (result.error) { setErr(result.error); return; }
+    if (lifecycle === 'resume' && !activeBuild?.flowId) {
+      setErr('Run ID unavailable. Refresh the current fix before resuming.');
+      return;
+    }
+    review(lifecycle === 'resume' ? { ...result.args, expectedFlowId: activeBuild.flowId } : result.args);
+  }
+
+  const { review, dialog } = useBuildReview(async request => {
     setSubmitting(true);
+    setErr(null);
     try {
-      await startBuild(result.args);
+      const response = await startBuild(request);
+      const result = await response.json().catch(() => null);
+      const code = request.featureCode || result?.featureCode || 'new feature';
+      const outcome = buildOutcome(result, code, 'Build started for ' + code);
+      notify(outcome.message, outcome.failed ? 'error' : 'info');
       onClose?.();
     } catch (e) {
       setErr(e.message || 'Failed to launch');
       setSubmitting(false);
     }
-  }
+  });
 
   const submitDisabled =
     submitting ||
@@ -66,6 +82,7 @@ export default function LaunchPopover({ activeBuild, onClose, inline = false, un
         <div className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground">Filed units and wave steps</div>
         <LaunchUnitsPanel onClose={onClose} {...(unitsApi ? { api: unitsApi } : {})} />
       </section>
+      {dialog}
       <form className="p-2 space-y-2" onSubmit={handleSubmit} aria-label="Start a Compose feature lifecycle" data-testid="launch-group-lifecycle">
         <div className="text-[11px] font-medium text-foreground">Start a Compose feature lifecycle</div>
         <div className="space-y-1">
@@ -168,7 +185,7 @@ export default function LaunchPopover({ activeBuild, onClose, inline = false, un
             className="text-[10px] px-2 py-1 rounded border border-accent bg-accent/10 text-foreground disabled:opacity-50"
             disabled={submitDisabled}
             data-testid="launch-submit"
-          >{submitting ? 'Launching…' : 'Launch'}</button>
+          >{submitting ? 'Launching…' : 'Review launch'}</button>
         </div>
       </form>
     </div>

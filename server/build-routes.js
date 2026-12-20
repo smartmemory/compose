@@ -13,6 +13,7 @@
  * tests; it lets a caller inject mock `runBuild` / `abortBuild` / `getDataDir`.
  */
 
+import { liveBuildState } from './workspace-activity.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { runBuild as defaultRunBuild, abortBuild as defaultAbortBuild } from '../lib/build.js';
@@ -21,7 +22,7 @@ import { runBuildAll as defaultRunBuildAll } from '../lib/build-all.js';
 import { runGsd as defaultRunGsd } from '../lib/gsd.js';
 import { requireSensitiveOrPaired as requireSensitiveToken } from './security.js';
 import { getDataDir as defaultGetDataDir, getTargetRoot as defaultGetTargetRoot, trackProjectWork } from './project-root.js';
-import { readBuildHistory } from '../lib/build-history.js';
+import { readBuildHistory, reviewedRetry } from '../lib/build-history.js';
 
 // A launcher conflict (another build/GSD run already owns the feature) is a
 // user-facing 409, not a 500. runBuild surfaces "already active"; runGsd
@@ -45,14 +46,39 @@ export function attachBuildRoutes(app, deps = {}) {
   // switch the cockpit and a launched build could target different workspaces.
   const getTargetRoot = deps.getTargetRoot || defaultGetTargetRoot;
 
+  app.get('/api/build/state', (_req, res) => {
+    try {
+      const raw = fs.readFileSync(path.join(getDataDir(), 'active-build.json'), 'utf8');
+      const record = JSON.parse(raw);
+      if (!record || typeof record.featureCode !== 'string' || !record.featureCode.trim()) {
+        return res.status(503).json({ error: 'Invalid current build record.' });
+      }
+      return res.json({ state: liveBuildState(record) });
+    } catch (error) {
+      if (error.code === 'ENOENT') return res.json({ state: null });
+      return res.status(503).json({ error: 'Cannot read the current build record.' });
+    }
+  });
+
   // COMP-COCKPIT-3: read-only past-builds history. No sensitive token —
   // mirrors GET /api/build/state (read-only, no secrets in the records).
   app.get('/api/builds', (req, res) => {
     try {
       const raw = parseInt(req.query.limit, 10);
       const limit = Number.isFinite(raw) ? Math.min(Math.max(raw, 1), 200) : 50;
-      const builds = readBuildHistory(getDataDir(), { limit });
-      res.json({ builds });
+      const { featureCode, flowId, completedAt } = req.query;
+      const filters = Object.entries({ featureCode, flowId, completedAt }).filter(([, value]) => value !== undefined);
+      if (filters.some(([, value]) => typeof value !== 'string' || !value.trim()) ||
+          (completedAt && !Number.isFinite(Date.parse(completedAt)))) {
+        return res.status(400).json({ error: 'Invalid build history selection.' });
+      }
+      // Match before limiting. An older predecessor can fall outside the newest page.
+      const builds = readBuildHistory(getDataDir(), { limit: filters.length ? Infinity : limit })
+        .filter(row => filters.every(([key, value]) => row?.[key] === value));
+      if (completedAt && builds.length > 1) {
+        return res.status(409).json({ error: 'Ambiguous attempt. Check the feature and flow ID.' });
+      }
+      res.json({ builds: builds.slice(0, limit) });
     } catch (err) {
       res.status(500).json({ error: err.message || String(err) });
     }
@@ -61,6 +87,16 @@ export function attachBuildRoutes(app, deps = {}) {
   app.post('/api/build/start', requireSensitiveToken, async (req, res) => {
     const body = req.body || {};
     const { featureCode, mode = 'feature', description = '', resume = false } = body;
+
+    let retryOf;
+    if (Object.hasOwn(body, 'retryOf')) {
+      try {
+        retryOf = reviewedRetry(getDataDir(), { featureCode, mode, description, resume, retryOf: body.retryOf });
+      } catch {
+        return res.status(503).json({ error: 'Build history unavailable. Refresh before retrying.' });
+      }
+      if (!retryOf) return res.status(409).json({ error: 'Retry no longer matches the latest failed or aborted build. Refresh history.' });
+    }
 
     // featureCode is required for feature/bug/gsd; 'new' takes a free-text
     // intent (no code yet) and 'all' sweeps every PLANNED feature.
@@ -124,6 +160,9 @@ export function attachBuildRoutes(app, deps = {}) {
       if (active.mode && active.mode !== 'bug') {
         return res.status(409).json({ error: `active build is mode=${active.mode}, not resumable as bug` });
       }
+      if (body.expectedFlowId !== undefined && body.expectedFlowId !== active.flowId) {
+        return res.status(409).json({ error: 'Active run changed. Review the current fix before resuming.' });
+      }
       resumeFlowId = active.flowId;
     }
 
@@ -131,6 +170,7 @@ export function attachBuildRoutes(app, deps = {}) {
       const opts = mode === 'bug'
         ? { mode, template: 'bug-fix', description, cwd: getTargetRoot(), ...(resumeFlowId ? { resumeFlowId } : {}) }
         : { mode, description, cwd: getTargetRoot() };
+      if (retryOf) opts.retryOf = retryOf;
       const result = await runBuild(featureCode, opts);
       res.json(result ?? { ok: true });
     } catch (err) {

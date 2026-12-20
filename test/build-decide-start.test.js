@@ -81,3 +81,12 @@ for (const state of activeStates) {
     });
   }
 }
+
+test('history retries start a new attempt and cannot resume or replace another run', () => {
+  const opts = { retryOf: { flowId } };
+  const active = { flowId, status: 'failed' };
+  assert.equal(decideBuildStart({ active, opts, flowTerminal: true }).action, 'fresh');
+  assert.equal(decideBuildStart({ active, opts, flowTerminal: false }).action, 'refuse');
+  assert.equal(decideBuildStart({ active: { flowId: 'another' }, opts, flowTerminal: true }).action, 'refuse');
+  assert.equal(decideBuildStart({ opts: { ...opts, resumeFlowId: flowId } }).action, 'refuse');
+});

@@ -3,6 +3,7 @@ import { Search, History, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import RelativeTime from './shared/RelativeTime.jsx';
 import EmptyState from './shared/EmptyState.jsx';
+import { useBuildReview, buildOutcome } from '../build/BuildReview.jsx';
 import { startBuild } from '../../lib/startBuild.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import { formatCost as sharedFormatCost } from '../../lib/format-cost.js';
@@ -43,7 +44,7 @@ function formatDuration(ms) {
 // COMP-COST-OWNER S2: one shared formatter; null keeps the row's cost chip unrendered.
 const formatCost = (usd) => (usd === 0 ? null : sharedFormatCost(usd, { unknown: null }));
 
-export default function PastBuildsView({ builds = [], loading = false, error, items = [], onSelectItem, featureFilter = null }) {
+export default function PastBuildsView({ builds = [], loading = false, error, items = [], onSelectItem, featureFilter = null, onRefresh }) {
   // COMP-AUDIT-17: the focus chip pre-fills the feature search box; the user can still edit it.
   const [search, setSearch] = useState(featureFilter || '');
   useEffect(() => { setSearch(featureFilter || ''); }, [featureFilter]);
@@ -61,6 +62,8 @@ export default function PastBuildsView({ builds = [], loading = false, error, it
     return result;
   }, [builds, search, statusFilter]);
 
+  const latest = useMemo(() => new Map([...builds].reverse().map(b => [b.featureCode, b])), [builds]);
+
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* Toolbar */}
@@ -77,7 +80,7 @@ export default function PastBuildsView({ builds = [], loading = false, error, it
           <Search className="absolute left-1.5 top-1/2 -translate-y-1/2 h-3 w-3 text-muted-foreground" />
           <input
             type="text"
-            placeholder="Search feature…"
+            aria-label="Search build history" placeholder="Search feature…"
             value={search}
             onChange={e => setSearch(e.target.value)}
             className="text-xs pl-5 pr-2 py-0.5 h-6 rounded bg-muted text-foreground border border-border w-36"
@@ -86,7 +89,7 @@ export default function PastBuildsView({ builds = [], loading = false, error, it
 
         {/* Status filter */}
         <select
-          value={statusFilter}
+          aria-label="Build status" value={statusFilter}
           onChange={e => setStatusFilter(e.target.value)}
           className="text-xs px-1.5 py-0.5 h-6 rounded bg-muted text-foreground border border-border cursor-pointer"
         >
@@ -117,6 +120,8 @@ export default function PastBuildsView({ builds = [], loading = false, error, it
           <BuildRow
             key={`${build.featureCode}-${build.completedAt}-${i}`}
             build={build}
+            onRefresh={onRefresh}
+            latest={latest.get(build.featureCode) === build}
             items={items}
             onSelectItem={onSelectItem}
           />
@@ -126,35 +131,36 @@ export default function PastBuildsView({ builds = [], loading = false, error, it
   );
 }
 
-function BuildRow({ build, items, onSelectItem }) {
+function BuildRow({ build, items, onSelectItem, latest, onRefresh }) {
   const featureItem = build.featureCode
     ? items.find(i => i.featureCode === build.featureCode || i.feature_code === build.featureCode || i.lifecycle?.featureCode === build.featureCode)
     : null;
   const statusCls = STATUS_COLORS[build.status] || STATUS_COLORS.killed;
   const cost = formatCost(build.cost_usd);
   // COMP-COCKPIT-7: retry only failed/aborted (killed = deliberately stopped).
-  const canRetry = build.status === 'failed' || build.status === 'aborted';
+  const canRetry = latest && ['failed', 'aborted'].includes(build.status) &&
+    ['feature', 'bug'].includes(build.mode) && Boolean(build.featureCode?.trim()) &&
+    Number.isFinite(Date.parse(build.completedAt));
   const [retrying, setRetrying] = useState(false);
 
-  async function handleRetry() {
-    const code = build.featureCode;
+  const { review, dialog } = useBuildReview(async request => {
     setRetrying(true);
     try {
-      await startBuild({ featureCode: code, mode: build.mode });
-      notify(`Build restarted for ${code}`, 'info');
+      const response = await startBuild(request);
+      const result = await response.json().catch(() => null);
+      const outcome = buildOutcome(result, request.featureCode, 'Build restarted for ' + request.featureCode);
+      notify(outcome.message, outcome.failed ? 'error' : 'info');
     } catch (e) {
-      if (e.status === 409) {
-        notify(`A build for ${code} is already active`, 'warn');
-      } else {
-        notify(e.message || 'Failed to restart build', 'error');
-      }
+      notify(e.message || 'Failed to restart build', e.status === 409 ? 'warn' : 'error');
     } finally {
       setRetrying(false);
+      onRefresh?.();
     }
-  }
+  });
 
   return (
     <div className="flex flex-col gap-1 px-3 py-2.5 border-b border-border/50 hover:bg-muted/30 transition-colors">
+      {dialog}
       {/* Row 1: status + feature code + relative time */}
       <div className="flex items-center gap-2">
         <span className={cn('text-[10px] px-1.5 py-0.5 rounded capitalize', statusCls)}>
@@ -185,15 +191,39 @@ function BuildRow({ build, items, onSelectItem }) {
         {typeof build.stepCount === 'number' && <span>◆ {build.stepCount} steps</span>}
       </div>
 
+      <details className="min-w-0 text-xs [overflow-wrap:anywhere]">
+        <summary className="cursor-pointer text-muted-foreground">Attempt details{build.flowId && ' · ' + build.flowId}</summary>
+        <div className="my-2 space-y-1 border-l-2 border-border pl-2">
+          <p>{build.mode || 'Mode unknown'} · {build.startedAt || 'Start unknown'} → {build.completedAt || 'End unknown'}</p>
+          {build.retryOf && <p>Retry of {build.retryOf.flowId || build.retryOf.completedAt}</p>}
+          <p>Run cost · {sharedFormatCost(build.cost_usd, { unknown: 'Unknown' })}</p>
+          {build.steps?.length ? (
+            <ol className="space-y-1">
+              {build.steps.map((step, i) => (
+                <li key={i} className="border-t border-border pt-1">
+                  <span className="font-medium">{i + 1}. {step.id || 'Unnamed step'}</span>
+                  <span className="text-muted-foreground"> · {step.status || 'Unknown'} · {formatDuration(step.durationMs)}{step.agent && ' · ' + step.agent}</span>
+                  {step.summary && <p className="whitespace-pre-wrap">{step.summary}</p>}
+                </li>
+              ))}
+            </ol>
+          ) : <p>Step details unavailable for this attempt.</p>}
+        </div>
+      </details>
+
       {/* Row 3: failure reason (only for non-complete) + retry */}
       {(build.failureReason || canRetry) && (
         <div className="flex items-center gap-2 min-w-0">
           {build.failureReason && (
-            <p className="text-[11px] text-red-400/90 truncate flex-1 min-w-0">{build.failureReason}</p>
+            <p className="text-[11px] text-red-400/90 [overflow-wrap:anywhere] flex-1 min-w-0">{build.failureReason}</p>
           )}
           {canRetry && (
             <button
-              onClick={handleRetry}
+              type="button"
+              onClick={() => review({
+                featureCode: build.featureCode, mode: build.mode,
+                retryOf: { completedAt: build.completedAt, flowId: build.flowId ?? null },
+              })}
               disabled={retrying}
               className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border border-border text-muted-foreground hover:text-foreground hover:bg-muted/50 disabled:opacity-50 shrink-0 ml-auto cursor-pointer"
               title={`Restart build for ${build.featureCode}`}

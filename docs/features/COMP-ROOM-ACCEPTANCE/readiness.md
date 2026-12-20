@@ -273,7 +273,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 
 - [ ] flow 110 Check status remotely
 - [ ] flow 111 Work with a roadmap item on a phone
-- [ ] flow 112 Follow or start a build
+- [x] flow 112 Follow or start a build · [evidence](../COMP-ROOM-BUILD/plan.md#build-review-and-attempt-checks)
 - [x] flow 113 Capture a thought away from the desk · [evidence](idea-comparison.md#capture-and-find-an-idea)
 - [ ] flow 114 Check an agent or a gate
 - [ ] flow 115 Pair a device (connected check)
@@ -346,7 +346,7 @@ Desktop and 390 px mobile Chrome each lost the first successful response after t
 ### Build, review and execution
 
 - [ ] contract BA GET build/state
-- [ ] contract BH GET builds
+- [x] contract BH GET builds · [evidence](../COMP-ROOM-BUILD/plan.md#build-review-and-attempt-checks)
 - [ ] contract SR1 GET stratum-ui/runs
 - [ ] contract SR2 GET stratum-ui/runs/:id
 - [ ] contract SG stratum-ui/gates

@@ -33,6 +33,7 @@ async function apiJSON(url, opts = {}) {
     const msg = (data && data.error) || `HTTP ${res.status}`;
     throw new Error(msg);
   }
+  if (!Array.isArray(data?.builds)) throw new Error('Build history response unavailable');
   return data;
 }
 
@@ -86,7 +87,7 @@ export function useBuildHistory({ active, limit = 20 } = {}) {
       const data = await apiJSON(`/api/builds?limit=${limit}`);
       if (!aliveRef.current) return;
 
-      const list = Array.isArray(data?.builds) ? data.builds : [];
+      const list = data.builds;
       processList(list);
 
       // Retry logic: if a terminal-triggered refetch didn't surface the flowId
@@ -99,8 +100,7 @@ export function useBuildHistory({ active, limit = 20 } = {}) {
             try {
               const d2 = await apiJSON(`/api/builds?limit=${limit}`);
               if (!aliveRef.current) return;
-              const l2 = Array.isArray(d2?.builds) ? d2.builds : [];
-              processList(l2);
+              processList(d2.builds);
             } catch (err2) {
               if (aliveRef.current) setError(err2.message);
             }

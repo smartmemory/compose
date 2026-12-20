@@ -43,7 +43,10 @@ export function useActiveBuild() {
     try {
       const data = await apiJSON('/api/build/state');
       if (!aliveRef.current) return;
-      setActive(data?.state ?? null);
+      if (!data || !Object.hasOwn(data, 'state') || (data.state !== null && !data.state?.featureCode)) {
+        throw new Error('Current build response unavailable');
+      }
+      setActive(data.state);
       setError(null);
     } catch (err) {
       if (!aliveRef.current) return;

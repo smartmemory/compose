@@ -44,7 +44,7 @@ export default function BuildDetailView({ active, onClose, onAbort }) {
   const mode = active.mode || 'feature';
 
   return (
-    <div className="m-overlay" data-testid="mobile-build-detail" role="dialog" aria-modal="true">
+    <div className="m-overlay m-build-detail" data-testid="mobile-build-detail" role="dialog" aria-modal="true">
       <header className="m-overlay-header">
         <div className="m-overlay-header-inner">
           <div className="m-overlay-title" title={featureCode}>{featureCode}</div>
@@ -71,6 +71,7 @@ export default function BuildDetailView({ active, onClose, onAbort }) {
           </button>
         </div>
       </header>
+      {active.flowId && <div className="m-build-card-meta" style={{ overflowWrap: 'anywhere' }}>Run · {active.flowId}</div>}
 
       {/* Steps / Log toggle */}
       <div className="m-build-detail-tabs">

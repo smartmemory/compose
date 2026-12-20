@@ -16,6 +16,7 @@
  * COMP-MOBILE-1 S02
  */
 
+import { formatCost } from '../../lib/format-cost.js';
 import React, { useState } from 'react';
 
 function formatRelative(ts) {
@@ -90,6 +91,9 @@ function HistoryRow({ build, index }) {
 
       {expanded && (
         <div className="m-build-history-detail">
+          {build.flowId && <div style={{ overflowWrap: 'anywhere' }}>Run · {build.flowId}</div>}
+          {build.retryOf && <div style={{ overflowWrap: 'anywhere' }}>Retry of {build.retryOf.flowId || build.retryOf.completedAt}</div>}
+          <div>Run cost · {formatCost(build.cost_usd, { unknown: 'Unknown' })}</div>
           {build.mode != null && (
             <div className="m-build-history-field">
               <span className="m-build-history-field-label">Mode</span>
@@ -118,6 +122,7 @@ function HistoryRow({ build, index }) {
                 >
                   <span className="m-build-history-step-glyph">{STEP_GLYPHS[s.status] || '○'}</span>
                   <span className="m-build-history-step-id">{(s.id || '').replace(/_/g, ' ')}</span>
+                  <span>{s.status || 'Unknown'}{s.durationMs != null && ' · ' + humanizeDuration(s.durationMs)}</span>
                   {s.agent && <span className="m-build-history-step-agent">{s.agent}</span>}
                   {s.status === 'failed' && s.summary && (
                     <span className="m-build-history-step-summary">{s.summary}</span>

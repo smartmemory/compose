@@ -1,3 +1,4 @@
+import { useBuildReview } from '../../components/build/BuildReview.jsx';
 import React, { useEffect, useId, useMemo, useState } from 'react';
 import { wsFetch } from '../../lib/wsFetch.js';
 
@@ -36,7 +37,7 @@ export default function StartBuildSheet({ open, onClose, onSubmit }) {
 
   const filteredCodes = useMemo(() => codes, [codes]);
 
-  if (!open) return null;
+
 
   function reset() {
     setFeatureCode('');
@@ -51,27 +52,29 @@ export default function StartBuildSheet({ open, onClose, onSubmit }) {
     onClose?.();
   }
 
-  async function handleSubmit(ev) {
+  function handleSubmit(ev) {
     ev?.preventDefault();
+    if (submitting) return;
     if (!featureCode.trim()) {
       setErr('Feature code is required');
       return;
     }
+    review({ featureCode: featureCode.trim(), mode, description: description.trim() });
+  }
+
+  const { review, dialog } = useBuildReview(async request => {
     setSubmitting(true);
     setErr(null);
     try {
-      await onSubmit?.({
-        featureCode: featureCode.trim(),
-        mode,
-        description: description.trim(),
-      });
+      await onSubmit(request);
       close();
     } catch (e) {
       setErr(e.message || 'Failed to start build');
       setSubmitting(false);
     }
-  }
+  });
 
+  if (!open) return null;
   return (
     <div
       className="m-sheet-overlay"
@@ -79,7 +82,7 @@ export default function StartBuildSheet({ open, onClose, onSubmit }) {
       role="dialog"
       aria-modal="true"
       aria-label="Start build"
-      onClick={(ev) => { if (ev.target === ev.currentTarget) close(); }}
+      onClick={(ev) => { if (!submitting && ev.target === ev.currentTarget) close(); }}
     >
       <div className="m-sheet">
         <header className="m-sheet-header">
@@ -152,6 +155,7 @@ export default function StartBuildSheet({ open, onClose, onSubmit }) {
           {err ? <div className="m-form-error" role="alert">{err}</div> : null}
         </form>
 
+        {dialog}
         <footer className="m-sheet-footer">
           <button
             type="button"
@@ -166,7 +170,7 @@ export default function StartBuildSheet({ open, onClose, onSubmit }) {
             disabled={submitting || !featureCode.trim()}
             data-testid="mobile-build-submit"
             onClick={handleSubmit}
-          >{submitting ? 'Starting…' : 'Start'}</button>
+          >{submitting ? 'Starting…' : 'Review build'}</button>
         </footer>
       </div>
     </div>

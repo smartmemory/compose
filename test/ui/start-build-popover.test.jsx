@@ -34,6 +34,8 @@ describe('<StartBuildPopover>', () => {
     expect(input.value).toBe('FOO-1');
 
     fireEvent.click(screen.getByTestId('start-build-submit'));
+    expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm start' }));
 
     await waitFor(() => expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(true));
     const call = fetchCalls.find(c => c.url.includes('/api/build/start'));
@@ -51,6 +53,8 @@ describe('<StartBuildPopover>', () => {
     fireEvent.click(screen.getByTestId('start-build-mode-bug'));
     fireEvent.change(screen.getByTestId('start-build-description'), { target: { value: 'crashes on save' } });
     fireEvent.click(screen.getByTestId('start-build-submit'));
+    expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm start' }));
 
     await waitFor(() => expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(true));
     const call = fetchCalls.find(c => c.url.includes('/api/build/start'));
@@ -61,6 +65,8 @@ describe('<StartBuildPopover>', () => {
     render(<StartBuildPopover item={{ id: 'b-1', title: 'A bug', type: 'bug', featureCode: 'BUG-7' }} onClose={vi.fn()} />);
     expect(screen.getByTestId('start-build-mode-bug').getAttribute('aria-checked')).toBe('true');
     fireEvent.click(screen.getByTestId('start-build-submit'));
+    expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm start' }));
     await waitFor(() => expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(true));
     expect(JSON.parse(fetchCalls.find(c => c.url.includes('/api/build/start')).opts.body).mode).toBe('bug');
   });
@@ -71,6 +77,8 @@ describe('<StartBuildPopover>', () => {
     render(<StartBuildPopover item={{ id: 'ui-uuid-1', featureCode: 'FOO-1' }} onClose={onClose} />);
 
     fireEvent.click(screen.getByTestId('start-build-submit'));
+    expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm start' }));
 
     await waitFor(() => expect(screen.getByRole('alert').textContent).toMatch(/already active/i));
     expect(onClose).not.toHaveBeenCalled();

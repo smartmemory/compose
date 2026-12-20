@@ -1,3 +1,6 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { appendBuildHistory, reviewedRetry } from '../lib/build-history.js';
 /**
  * build-routes.test.js — POST /api/build/start, POST /api/build/abort.
  *
@@ -84,6 +87,66 @@ describe('Build routes', () => {
 
   let server;
   afterEach(() => { server?.close(); server = null; });
+
+  test('finds an exact predecessor outside the page without mixing feature histories', async t => {
+    const dir = mkdtempSync(resolve(tmpdir(), 'test_build_history_'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    server = await listen(makeApp({ getDataDir: () => dir }));
+    const previous = { flowId: 'run-first', completedAt: '2026-06-11T10:00:00Z' };
+    const first = { featureCode: 'TEST-A', status: 'aborted', ...previous };
+    const next = { featureCode: 'TEST-A', flowId: 'run-next', status: 'complete', retryOf: previous };
+    for (const row of [first, next, { ...first, featureCode: 'TEST-B' }]) appendBuildHistory(dir, row);
+    const read = query => request(server, '/api/builds?limit=1&' + new URLSearchParams(query), { method: 'GET' });
+    const recent = await read({ featureCode: 'TEST-A' });
+    assert.deepEqual(recent.body.builds, [next]);
+    const lookup = { featureCode: 'TEST-A', ...recent.body.builds[0].retryOf };
+    assert.deepEqual((await read(lookup)).body.builds, [first]);
+    assert.deepEqual((await read({ ...lookup, featureCode: 'TEST-C' })).body.builds, []);
+    assert.equal((await read({ featureCode: '' })).status, 400);
+    appendBuildHistory(dir, first);
+    assert.equal((await read(lookup)).status, 409);
+  });
+
+  test('current build distinguishes idle, unreadable and active on disk', async t => {
+    const dir = mkdtempSync(resolve(tmpdir(), 'test_build_state_'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    server = await listen(makeApp({ getDataDir: () => dir }));
+    const read = () => request(server, '/api/build/state', { method: 'GET' });
+    const file = resolve(dir, 'active-build.json');
+    assert.deepEqual((await read()).body, { state: null });
+    for (const raw of ['{', '{}', 'null']) {
+      writeFileSync(file, raw);
+      assert.equal((await read()).status, 503);
+    }
+    const state = { featureCode: 'TEST-1', flowId: 'first', status: 'running' };
+    writeFileSync(file, JSON.stringify(state));
+    assert.deepEqual((await read()).body, { state });
+  });
+
+  test('refuses changed, ambiguous and widened retry or resume requests before dispatch', async t => {
+    const dir = mkdtempSync(resolve(tmpdir(), 'test_build_review_'));
+    t.after(() => rmSync(dir, { recursive: true, force: true }));
+    server = await listen(makeApp({ getDataDir: () => dir, getTargetRoot: () => dir }));
+    const retryOf = { flowId: 'run-first', completedAt: '2026-06-11T10:00:00Z' };
+    const requestBody = { featureCode: 'TEST-1', mode: 'bug', retryOf };
+    const row = { ...retryOf, featureCode: 'TEST-1', mode: 'bug', status: 'failed' };
+    const refused = async body => {
+      const response = await request(server, '/api/build/start', { body, headers: { 'x-compose-token': TOKEN } });
+      assert.equal(response.status, 409);
+      assert.match(response.body.error, /Retry no longer matches|Active run changed/);
+    };
+    await refused(requestBody);
+    appendBuildHistory(dir, row);
+    assert.deepEqual(reviewedRetry(dir, requestBody), retryOf);
+    for (const change of [{ mode: 'all' }, { mode: 'feature' }, { resume: true }, { description: 'changed' },
+      { retryOf: { ...retryOf, flowId: 'wrong' } }, { retryOf: null }]) await refused({ ...requestBody, ...change });
+    appendBuildHistory(dir, row);
+    await refused(requestBody);
+    appendBuildHistory(dir, { ...row, flowId: 'run-next', status: 'complete' });
+    await refused(requestBody);
+    writeFileSync(resolve(dir, 'active-build.json'), JSON.stringify({ ...row, flowId: 'run-next' }));
+    await refused({ featureCode: 'TEST-1', mode: 'bug', resume: true, expectedFlowId: retryOf.flowId });
+  });
 
   test('POST /api/build/start without token returns 401', async () => {
     server = await listen(makeApp({

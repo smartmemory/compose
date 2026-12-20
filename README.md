@@ -348,6 +348,10 @@ The Wiki tab renders the SmartMemory wiki's feature hub, search, decisions, sour
 
 Open a review in **Overview → Work handoffs** to see its recorded intervals. In **Fleet → Process → Load lesson history**, expand a guidance revision and select **Compare runs** when a step has both a success and a recurrence. Select the run on each side. Unknown outcomes remain in the results list.
 
+### Review a build
+
+Open **Builds → Attempt details** to inspect steps, run cost and failure evidence. **Retry** offers a new attempt for the latest failed or aborted feature or bug build. Review the old run and confirm separately. **Resume** in Launch continues the selected fix. On a phone, **Builds** keeps history available if the current run cannot be read. [Build checks and remaining limits](docs/features/COMP-ROOM-BUILD/plan.md#build-review-and-attempt-checks).
+
 ### Check a filed launch
 
 If a filed unit or wave step loses its launch response, use **Check original request** in Launch or Roadmap. Reopening in the same tab checks the saved request by ID. Keep the ID if tab storage is unavailable. A pending or missing receipt leaves the outcome unconfirmed. Verify the original job before considering another launch.
