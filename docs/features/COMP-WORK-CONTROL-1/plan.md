@@ -35,18 +35,25 @@ Compose computes deadlines from versioned policy and validates supplied times ag
 
 ## Execution history and the transition from Claude ops
 
-**Design direction only.** The landing build for `OPS-LAND-STRUCTURED-ATTEMPT-RECORDS-1` remains on hold for discussion. No cutover date or change to live gates is approved.
+**Design agreed, build on hold.** Ruze confirmed the three requirements below. Compose, Claude and lane-ops agreed on the design for `OPS-LAND-STRUCTURED-ATTEMPT-RECORDS-1`. No implementation, cutover or live rule change is authorized by this agreement.
 
-Compose owns the history of a piece of work across build, review, merge and deployment. Stratum defines configurable workflows, including review requirements, holds and retries. Compose validates each decision against the applicable workflow version and records its outcome. An executor carries out the authorized step and reports what actually happened. Replacing an executor must preserve the same history, approvals and recovery behavior.
+Compose owns one work history across builds, tests, reviews, merges and deployments. Merge is the first application. Stratum defines configurable review, retry and hold rules. Compose records the decision and the rule version used. Cadence owns seats, quotas and session switching. The local Compose service operates independently of the browser.
+
+### Settled requirements
+
+1. **Keep every merge attempt permanently.** Append the request before dispatch and record outcomes per repository, including refusals, failures and partial success. An interrupted attempt remains visible as unconfirmed until reconciled. Append a linked correction to preserve the original evidence.
+2. **A human stop always wins within its scope.** Record the issuer, scope and reason separately from tool results. Only the issuer or owner can explicitly clear the named stop in a separate entry. A retry, a lead's acceptance or a general instruction to merge cannot clear it.
+3. **Identify exactly what was reviewed.** Bind the review contents to the commits read in every repository. If code changes, a non-author lead may explicitly accept the difference. Record the reviewed and accepted commit sets, identity, time and reason alongside the original verdict. Each further change needs a new decision.
 
 ### Landing as the first example
 
-- [ ] Extend [assignment-contract.json](assignment-contract.json) (existing) for typed operation outcomes and review decisions. Reuse the work, attempt, evidence, context and receipt definitions. Review the extension before implementation. Use the [same service](api-mcp.md) (existing) for every client and executor.
-- [ ] Record a tool refusal separately from a human stop. A failed merge must leave the author report intact. A retry may recheck a transient problem but cannot clear a human hold. After a lost reply, reconcile the original attempt before authorizing another.
-- [ ] Bind each review to its contents and the exact commits reviewed in every repository. A non-author lead may explicitly accept a subsequent change. Retain the original verdict, the reviewed and accepted commits, the authenticated lead, time and reason. A further change needs another decision. Show the distinction between reviewed code and a lead-accepted change in Compose.
-- [ ] Verify a partial merge records each repository outcome. A confirmed success must survive a restart without repeating that merge. Unconfirmed outcomes remain visible for reconciliation. Approval alone cannot establish that code landed or reached production.
+- [ ] Extend [assignment-contract.json](assignment-contract.json) (existing) for operation outcomes and review decisions. Reuse the work, attempt, evidence, context and receipt definitions. Review the extension before implementation. Use the [same service](api-mcp.md) (existing) for every client and executor.
+- [ ] Verify that a tool refusal cannot obscure an author report or a human stop. Report wording, trailing whitespace and file timestamps cannot authorize a merge. Show reviewed commits and subsequent lead acceptance distinctly.
+- [ ] Hold new merges if Compose cannot confirm authority, a work class is unknown or the applicable Stratum rule is unreadable. Verify that closing the UI leaves the service running.
+- [ ] Reconcile a lost reply and a partial multi-repository merge after restart. Never repeat a confirmed success. Approval alone cannot establish that code landed or reached production.
 
 ### Removing temporary adapters
 
-- [ ] Keep any per-unit file as temporary delivery evidence or a view of Compose history. Reconcile legacy records by provenance, preserve human blocks and flag ambiguous history for review. Never derive approval from report wording, filename or modification time alone.
-- [ ] Replace Claude's merge adapter with a native executor once it passes the same refusal, approval, partial-success and restart cases. Compare against recorded outcomes without dispatching twice. Switch one workflow at a time, verify rollback and disable the old writer before removing the dependency. Confirm that history remains readable and a new attempt succeeds without Claude's tools.
+- [ ] Treat files as temporary delivery evidence or views rebuilt from Compose. Preserve legacy history and human stops. Flag disagreements and ambiguous records for reconciliation. Compose remains authoritative.
+- [ ] Compare decisions per lane. Only the existing tool executes during comparison. Require ten consecutive representative live decisions per lane with zero unexplained differences as initial evidence. Document and test intentional corrections, including lost replies, partial success, human stops and changed commits. Meeting this threshold does not authorize cutover.
+- [ ] After an approved switch, Compose decides and the adapter only executes. Remove duplicate decision logic. Retire the adapter itself once the native executor passes the same cases, restart and rollback are verified, no open work depends on it, and history and new attempts work without Claude's tools.
