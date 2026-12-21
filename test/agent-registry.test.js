@@ -367,7 +367,7 @@ describe('AgentRegistry', () => {
     const { dir, own, saved } = lockable(t);
     own.register('good', { prompt: 'a' });
     const marker = join(dir, 'started');
-    writeFileSync(join(dir, 'claude'), `#!/bin/sh\ntouch ${marker}\nexit 0\n`, { mode: 0o755 });
+    writeFileSync(join(dir, 'claude'), `#!/bin/sh\ntouch "$PWD/started"\nexit 0\n`, { mode: 0o755 });
     const oldPath = process.env.PATH;
     process.env.PATH = `${dir}:${oldPath}`;
     t.after(() => { process.env.PATH = oldPath; });
@@ -390,6 +390,11 @@ describe('AgentRegistry', () => {
     assert.equal(ok.status, 201);
     assert.equal((await ok.json()).persistError, undefined);
     assert.ok(saved().some(a => a.agentId === 'worker'));
+    // The 201 acknowledges registration. Wait for the child's close handler
+    // to persist completion before the cleanup hook removes its working tree.
+    await pollUntil(() => saved().some(a => a.agentId === 'worker' && a.status === 'complete'),
+      'worker completion saved before registry teardown');
+    assert.ok(existsSync(marker), 'the valid request ran the fixture');
   });
 });
 

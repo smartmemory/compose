@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Wait for the registry fixture to finish before deleting its temporary directory on hosted runners.
+
 - Publish both Ideabox notifications after atomic replacements and use a reachable Git revision for the provider cost baseline.
 
 - Run hosted tests with full Git history and a pinned Stratum lesson CLI. Exercise the public and linked configurations separately.
