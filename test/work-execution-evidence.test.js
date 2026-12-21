@@ -3,9 +3,13 @@
 // file and separate processes for restart. Never reads a user's data or a live service.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { appendFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { workspace, author, refusal } from './helpers/work-execution-fixture.js'
+import { tmpdir } from 'node:os'
+import { createWorkController } from '../lib/work-control.js'
+import { fingerprint } from '../lib/work-contracts.js'
+import { workService } from '../lib/work-service.js'
+import { workspace, author, refusal, soon } from './helpers/work-execution-fixture.js'
 
 // ---------------------------------------------------------------- 1. first failing test
 for (const reversed of [false, true]) {
@@ -206,4 +210,78 @@ test('a human stop, a tool refusal and an assignment block keep independent hist
   assert.equal(status.controls.blocks.length, 1)
   assert.equal(status.controls.blocks[0].event, blocked.receipt.event)
   assert.ok(w.rows().some(r => r.receipt.event === stop.receipt.event))
+})
+
+// ---------------------------------------------------------------- 4. replay, restore and public paths
+const cleanRoot = (t, text) => {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'compose-evidence-restore-')))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  mkdirSync(join(root, '.compose/data/work-control'), { recursive: true })
+  writeFileSync(join(root, '.compose/data/work-control/events.jsonl'), text)
+  return root
+}
+const reader = (root, name) => createWorkController({ root, actor: 'compose',
+  policy: { workspace: name, project: 'app', controller: 'compose', participants: {} } })
+const rechain = rows => rows.reduce((out, { checksum, previous, ...row }) => {
+  const record = { ...row, previous: out.at(-1)?.checksum ?? null }
+  return [...out, { ...record, checksum: fingerprint(record) }]
+}, []).map(row => JSON.stringify(row)).join('\n') + '\n'
+// Re-sign a tampered row's digest and the chain, so only the replay rules can catch it.
+const resign = (rows, index, mutate) => {
+  const r = structuredClone(rows)
+  mutate(r[index])
+  r[index].receipt.operationDigest = fingerprint(r[index].command)
+  return rechain(r)
+}
+
+function controlled(t) {
+  const w = workspace(t)
+  w.seed('ship-1')
+  const req = w.request('ship-1', 'merge', 'req')
+  const tool = w.follow('observer', 'ship-1', req, 'refuse', refusal(w, req))
+  const narrow = w.stop('lead', { workspace: w.name, lane: 'example' }, 'narrow')
+  const broad = w.stop('lead', { workspace: w.name }, 'broad')
+  const cleared = w.clear('lead', narrow, 'clear')
+  const released = w.follow('lead', 'ship-1', req, 'release', { op: 'clear_refusal', refusalEvent: tool.receipt.event, reason: 'checked' })
+  return { w, req, tool, narrow, broad, cleared, released }
+}
+
+test('a mixed journal with stops, clearances and refusals restores byte for byte; a tampered clearance is refused on replay', t => {
+  const { w, req, broad, cleared, released } = controlled(t)
+  const original = w.journal()
+  const prior = w.as('lead').status('ship-1')
+  const clean = cleanRoot(t, original)
+  const restored = reader(clean, w.name).status('ship-1')
+  assert.deepEqual(restored.controls.stops.map(s => s.event), [broad.receipt.event])
+  assert.deepEqual(restored.controls.digest, prior.controls.digest)
+  assert.deepEqual(restored.executions, prior.executions)
+  assert.equal(readFileSync(join(clean, '.compose/data/work-control/events.jsonl'), 'utf8'), original)
+  const rows = w.rows()
+  const at = event => rows.findIndex(row => row.receipt.event === event)
+  const variants = {
+    clearOtherStop: [resign(rows, at(cleared.receipt.event), r => { r.command.change.stopEvent = broad.receipt.event }), /does not name an active stop/],
+    clearNoStop: [resign(rows, at(cleared.receipt.event), r => { r.command.change.stopEvent = req.receipt.event }), /does not name an active stop/],
+    clearRequest: [resign(rows, at(released.receipt.event), r => { r.command.change.action.refusalEvent = req.receipt.event }), /refusal/],
+  }
+  for (const [name, [text, why]] of Object.entries(variants)) {
+    const root = cleanRoot(t, text)
+    assert.throws(() => reader(root, w.name).status('ship-1'), err => /Corrupt work journal/.test(err.message) &&
+      why.test(err.cause?.message ?? ''), name)
+    assert.equal(readFileSync(join(root, '.compose/data/work-control/events.jsonl'), 'utf8'), text, name + ' was modified')
+  }
+})
+
+test('public entry points cannot submit a stop, and the workspace control subject takes nothing else', t => {
+  const { w, broad } = controlled(t)
+  const before = w.journal()
+  const lead = w.as('lead')
+  assert.throws(() => lead.execute(broad.entry), /unknown operation/)
+  assert.throws(() => workService(w.root, 'submit', { command: broad.entry }), /unknown operation/)
+  assert.throws(() => lead.relay(broad.entry, 'A'.repeat(86) + '=='))
+  const control = broad.receipt.subject
+  assert.throws(() => lead.execute({ context: { ...broad.entry.context, idempotencyKey: 'file', baseVersion: w.versionOf(control) },
+    change: { op: 'block', reason: 'x', resumeWhen: 'owner', checkAt: soon(5) } }))
+  // The control record is not a work of any project: reading its name in a project finds nothing.
+  assert.deepEqual(lead.status(control.work).executions, [])
+  assert.equal(w.journal(), before)
 })
