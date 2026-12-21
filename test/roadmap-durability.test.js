@@ -20,6 +20,11 @@ import { roadmapService } from '../lib/roadmap-service.js';
 import { journal } from '../lib/roadmap-journal.js';
 import { durability } from '../lib/roadmap-durability.js';
 import { gitRules } from '../lib/roadmap-git.js';
+import { userInfo } from 'node:os';
+import { applyChange } from '../lib/work-plan.js';
+import { digest } from '../lib/work-contracts.js';
+import { openLocalWork } from '../lib/work-control-host.js';
+import { planDigest } from '../lib/work-execution.js';
 
 function git(root, ...args) {
   return execFileSync('git', args, {
@@ -554,3 +559,72 @@ async function exerciseCompletionTransports(t, root, command, approved) {
   assert.deepEqual(JSON.parse(retry),result);
   assert.deepEqual(await (await post('apply',approved)).json(),result);
 }
+
+// COMP-WORK-CONTROL-1 1.1: a journal mixing legacy, execution and service rows survives
+// export, backup and restore unchanged, and its portable form carries no private evidence.
+function mixedJournal(t) {
+  const top = realpathSync(mkdtempSync(join(tmpdir(), 'test-compose-mixed-')))
+  t.after(() => rmSync(top, { recursive: true, force: true }))
+  const root = join(top, 'sample')
+  const dir = join(root, '.compose/data/work-control')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(root, '.compose/compose.json'), JSON.stringify({ project: { name: 'app', lanes: [], modules: [] } }))
+  const plan = { planId: 'app/build', step: 'ship', base_version: 1 }
+  assert.equal(applyChange(root, { op: 'create', plan_id: plan.planId, by: 'lead', reason: 'prepare', base_version: 0,
+    unit: 'app', steps: [{ step: plan.step, depends_on: [], state: 'READY' }] }).status, 'accepted')
+  const later = m => new Date(Date.now() + m * 60000).toISOString()
+  const locator = 'brief-private-path'
+  writeFileSync(join(root, locator), 'brief')
+  const input = { locator, sha256: digest('brief') }
+  const config = { workspace: 'sample', project: 'app', controller: 'compose', policyRevision: '1', maxMinutes: 30,
+    participants: { lead: { roles: ['request', 'verify'], routeRevision: 'l' }, worker: { roles: ['execute'], routeRevision: 'w' } },
+    execution: { lanes: ['example'], steps: ['merge'] },
+    executionApprovals: [{ work: 'ship-1', ...plan, participant: 'worker', assignment: 'A-1', revision: 1,
+      planDigest: planDigest(root, plan.planId), expires: later(60) }] }
+  const as = actor => {
+    writeFileSync(join(dir, 'policy.json'), JSON.stringify({ ...config, accounts: { [userInfo().username]: actor } }))
+    return openLocalWork(root)
+  }
+  const context = (actor, baseVersion, idempotencyKey) =>
+    ({ subject: { workspace: 'sample', project: 'app', work: 'ship-1' }, request: 'R-1', actor, baseVersion, idempotencyKey })
+  const attempt = { assignment: 'A-1', revision: 1, attempt: 'offer-1' }
+  as('lead').execute({ context: context('lead', 0, 'offer'), attempt, change: { op: 'offer', participant: 'worker',
+    routeRevision: 'w', workflowRevision: 'build', input, plan, permission: 'execute', deliverable: 'Ship it',
+    criteria: ['merged'], returnTo: 'lead', acceptBy: later(10), policyRevision: '1' } })
+  as('worker').execute({ context: context('worker', 1, 'accept'), attempt,
+    change: { op: 'accept', firstStep: 'Start', firstEvidenceBy: later(20) } })
+  const request = as('worker').submitExecution({ context: context('worker', 2, 'req'), change: { op: 'execution',
+    assignment: 'A-1', revision: 1, step: 'merge', action: { op: 'request_execution', class: 'ordinary', lane: 'example',
+      input, targets: { core: 'b'.repeat(40) },
+      merge: { core: { destination: 'refs/heads/main', expectedBase: 'd'.repeat(40), tree: 'e'.repeat(40) } } } } })
+  openLocalWork(root, { system: true }).recordServiceFact({ work: 'ship-1', key: 'down', baseVersion: 3,
+    op: 'execution_unavailable', entry: { requestEvent: request.receipt.event, evaluatedVersion: 3, verdict: 'hold',
+      reason: 'Policy unreadable', failure: { locator: 'policy-proof', sha256: 'c'.repeat(64) } } })
+  return { text: readFileSync(join(dir, 'events.jsonl'), 'utf8'), token: request.issuedAttempt.attempt }
+}
+
+test('a mixed execution journal exports only public receipt fields and restores byte for byte', (t) => {
+  const { text, token } = mixedJournal(t)
+  const { root, clone } = fixture(t)
+  const work = join(root, '.compose/data/work-control')
+  mkdirSync(work, { recursive: true })
+  writeFileSync(join(work, 'events.jsonl'), text)
+  assert.equal(durability(root, 'export').work, 4)
+  const exported = readFileSync(join(root, '.compose/history/work.json'), 'utf8')
+  assert.deepEqual(JSON.parse(exported).events.map((e) => [e.operation, e.version]),
+    [['offer', 1], ['accept', 2], ['execution', 3], ['execution_unavailable', 4]])
+  for (const secret of [token, 'brief-private-path', 'policy-proof', 'b'.repeat(40), 'c'.repeat(64), 'issuedAttempt'])
+    assert.equal(exported.includes(secret), false, 'export leaks ' + secret)
+  git(root, 'add', '.compose/history')
+  git(root, 'commit', '-qm', 'history')
+  const bin = join(root, '..', 'private')
+  assert.equal(durability(root, 'status').workEvents, 4)
+  durability(root, 'backup', bin)
+  const dest = clone()
+  const restored = durability(dest, 'restore', bin)
+  assert.ok(restored.restored >= 1)
+  assert.equal(restored.workEvents, 4)
+  assert.equal(readFileSync(join(dest, '.compose/data/work-control/events.jsonl'), 'utf8'), text)
+  assert.equal(durability(dest, 'restore', bin).restored, 0)
+  assert.equal(git(dest, 'status', '--porcelain'), '')
+})
