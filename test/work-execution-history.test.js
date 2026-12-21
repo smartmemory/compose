@@ -382,27 +382,26 @@ function mixed(t) {
       evidenceEvents: [event], reasonCode: 'missing-review', verdict: 'hold', reason: 'Review required' } })
   const hold = service.recordServiceFact({ work: 'ship-1', key: 'down', baseVersion: 4, op: 'execution_unavailable',
     entry: { requestEvent: event, evaluatedVersion: 4, verdict: 'hold', reason: 'Policy unreadable', failure: proof } })
-  const compare = service.recordServiceFact({ work: 'ship-1', key: 'compare', baseVersion: 5, op: 'execution_comparison',
-    entry: { requestEvent: event, observedEvent: event, decisionEvent: decision.receipt.event, classification: 'match' } })
-  return { w, request, decision, hold, compare }
+  // No comparison: it needs a recorded observation, and none can be recorded in 1.1 (fix r1 F3).
+  return { w, request, decision, hold }
 }
 
 test('service facts: only the service appends them, bound to a request in scope; keyed status keeps the original record', t => {
-  const { w, request, decision, hold, compare } = mixed(t)
+  const { w, request, decision, hold } = mixed(t)
   assert.equal(decision.entry.verdict, 'hold')
   assert.equal(decision.issuedAttempt, undefined)
   assert.deepEqual(w.as('worker').status('ship-1', 'req').record, request)
-  assert.deepEqual(w.as('worker').status('ship-1').executions, [request, decision, hold, compare])
+  assert.deepEqual(w.as('worker').status('ship-1').executions, [request, decision, hold])
   assert.deepEqual(w.system().recordServiceFact({ work: 'ship-1', key: 'decide', baseVersion: 3, op: 'execution_decision',
     entry: decision.entry }), decision)
-  const entry = { requestEvent: request.receipt.event, evaluatedVersion: 6, verdict: 'hold', reason: 'x', failure: proof }
-  refuses(w, () => w.as('worker').recordServiceFact({ work: 'ship-1', key: 'n', baseVersion: 6, op: 'execution_unavailable', entry }), /Only the service/)
-  refuses(w, () => w.system().recordServiceFact({ work: 'ship-1', key: 'n', baseVersion: 6, op: 'execution_verdict', entry }), /Unknown service fact/)
+  const entry = { requestEvent: request.receipt.event, evaluatedVersion: 5, verdict: 'hold', reason: 'x', failure: proof }
+  refuses(w, () => w.as('worker').recordServiceFact({ work: 'ship-1', key: 'n', baseVersion: 5, op: 'execution_unavailable', entry }), /Only the service/)
+  refuses(w, () => w.system().recordServiceFact({ work: 'ship-1', key: 'n', baseVersion: 5, op: 'execution_verdict', entry }), /Unknown service fact/)
   w.seed('ship-2')
   refuses(w, () => w.system().recordServiceFact({ work: 'ship-2', key: 'n', baseVersion: 2, op: 'execution_unavailable', entry }), /names no request/)
-  refuses(w, () => w.system().recordServiceFact({ work: 'ship-1', key: 'n', baseVersion: 6, op: 'execution_unavailable',
+  refuses(w, () => w.system().recordServiceFact({ work: 'ship-1', key: 'n', baseVersion: 5, op: 'execution_unavailable',
     entry: { ...entry, evaluatedVersion: 9 } }), /Rejected journal row: .*input version/)
-  refuses(w, () => w.system().recordServiceFact({ work: 'ship-1', key: 'n', baseVersion: 6, op: 'execution_comparison',
+  refuses(w, () => w.system().recordServiceFact({ work: 'ship-1', key: 'n', baseVersion: 5, op: 'execution_comparison',
     entry: { requestEvent: entry.requestEvent, observedEvent: 'nowhere', decisionEvent: decision.receipt.event, classification: 'match' } }), /outside its subject/)
 })
 
@@ -419,6 +418,37 @@ const rechain = rows => rows.reduce((out, { checksum, previous, ...row }) => {
   const record = { ...row, previous: out.at(-1)?.checksum ?? null }
   return [...out, { ...record, checksum: fingerprint(record) }]
 }, []).map(row => JSON.stringify(row)).join('\n') + '\n'
+
+// Tamper a row's operation and re-sign its receipt digest and the chain, so only the replay rules can catch it.
+const resign = (rows, index, mutate) => {
+  const r = structuredClone(rows)
+  mutate(r[index])
+  r[index].receipt.operationDigest = fingerprint(r[index].command)
+  return rechain(r)
+}
+
+test('F3: service facts use their exact snapshot, cite evidence of their own subject and compare only a real observation', t => {
+  const { w, request, decision, hold } = mixed(t)
+  w.seed('ship-2')
+  const elsewhere = w.as('worker').submitExecution(w.request('ship-2', 'build', { key: 'o' }))
+  const service = w.system()
+  const fact = (key, op, entry) => () => service.recordServiceFact({ work: 'ship-1', key, baseVersion: 5, op, entry })
+  const allow = { requestEvent: request.receipt.event, workflowRevision: 'w1', bundleId: 'b1', policy: proof,
+    reasonCode: 'ok', verdict: 'allow', reason: 'fine', evaluatedVersion: 5 }
+  refuses(w, fact('cross', 'execution_decision', { ...allow, evidenceEvents: [elsewhere.receipt.event] }), /outside its subject or snapshot/)
+  refuses(w, fact('mixed', 'execution_decision', { ...allow, evidenceEvents: [request.receipt.event, elsewhere.receipt.event] }), /outside its subject or snapshot/)
+  refuses(w, fact('old', 'execution_decision', { ...allow, evaluatedVersion: 3, evidenceEvents: [request.receipt.event] }), /must equal its base version/)
+  refuses(w, fact('oldhold', 'execution_unavailable', { requestEvent: request.receipt.event, evaluatedVersion: 4, verdict: 'hold', reason: 'x', failure: proof }), /must equal its base version/)
+  const compare = (observedEvent, decisionEvent) => ({ requestEvent: request.receipt.event, observedEvent, decisionEvent, classification: 'match' })
+  refuses(w, fact('c1', 'execution_comparison', compare(request.receipt.event, decision.receipt.event)), /recorded observation/)
+  refuses(w, fact('c2', 'execution_comparison', compare(request.receipt.event, request.receipt.event)), /decision recorded for its request/)
+  refuses(w, fact('c3', 'execution_comparison', compare(request.receipt.event, hold.receipt.event)), /decision recorded for its request/)
+  refuses(w, fact('c4', 'execution_comparison', compare(elsewhere.receipt.event, decision.receipt.event)), /outside its subject/)
+  // Positive: an allow citing its own request and decision on the current snapshot applies.
+  const ok = fact('allow', 'execution_decision', { ...allow, evidenceEvents: [request.receipt.event, decision.receipt.event] })()
+  assert.equal(ok.receipt.version, 6)
+  assert.equal(ok.entry.verdict, 'allow')
+})
 
 test('mixed history restores byte for byte to a clean root and every tampering is refused without trimming', t => {
   const { w, request } = mixed(t)
@@ -439,6 +469,8 @@ test('mixed history restores byte for byte to a clean root and every tampering i
     scope: () => { const r = structuredClone(rows); r[at(4)].receipt.subject.work = 'ship-9'; return rechain(r) },
     version: () => { const r = structuredClone(rows); r[at(5)].receipt.version = 7; return rechain(r) },
     truncated: () => original.slice(0, -20),
+    evidenceScope: () => resign(rows, at(4), r => { r.command.change.entry.evidenceEvents = ['nowhere'] }),
+    snapshot: () => resign(rows, at(4), r => { r.command.change.entry.evaluatedVersion = 2 }),
   }
   for (const [name, make] of Object.entries(variants)) {
     const text = make()
@@ -448,6 +480,11 @@ test('mixed history restores byte for byte to a clean root and every tampering i
     assert.throws(() => work.recordServiceFact({ work: 'ship-1', key: 'z', baseVersion: 6, op: 'execution_unavailable',
       entry: { requestEvent: request.receipt.event, evaluatedVersion: 6, verdict: 'hold', reason: 'x', failure: proof } }), /Corrupt work journal/, name)
     assert.equal(readFileSync(join(root, '.compose/data/work-control/events.jsonl'), 'utf8'), text, name + ' was modified')
+  }
+  // The re-signed service rows fail on the replay binding rule itself, not on a digest.
+  for (const [name, why] of [['evidenceScope', /outside its subject or snapshot/], ['snapshot', /must equal its base version/]]) {
+    const work = reader(cleanRoot(t, variants[name]()), w.name)
+    assert.throws(() => work.status('ship-1'), err => why.test(err.cause?.message ?? ''), name)
   }
   // An original, assignment-only journal still replays unchanged.
   const legacy = rows.filter(row => !('issuedAttempt' in row) && !row.command.service && row.command.change.op !== 'execution')
@@ -459,7 +496,7 @@ test('public entry points cannot submit, forge or replay execution records', t =
   const { w, request, decision } = mixed(t)
   const before = w.journal()
   const lead = w.as('lead')
-  const sent = w.request('ship-1', 'build', { key: 'public', baseVersion: 6 })
+  const sent = w.request('ship-1', 'build', { key: 'public', baseVersion: 5 })
   assert.throws(() => workService(w.root, 'submit', { command: sent }), /unknown operation/)
   assert.throws(() => lead.execute(sent), /unknown operation/)
   const envelope = w.rows().find(row => row.command.service).command
@@ -469,7 +506,7 @@ test('public entry points cannot submit, forge or replay execution records', t =
     assert.throws(() => w.system().submitExecution(forged), /Invalid execution command/)
   }
   const worker = w.as('worker')
-  const follow = (attempt, step) => ({ context: w.context('ship-1', 'worker', 6, 'follow'),
+  const follow = (attempt, step) => ({ context: w.context('ship-1', 'worker', 5, 'follow'),
     change: { op: 'execution', attempt, step, action: { op: 'claim_dispatch', decisionEvent: decision.receipt.event, repository: 'core' } } })
   assert.throws(() => worker.submitExecution(follow(request.issuedAttempt, 'merge')), /not enabled in this slice/)
   assert.throws(() => worker.submitExecution(follow(request.issuedAttempt, 'build')), /issued attempt/)
