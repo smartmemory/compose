@@ -68,7 +68,10 @@ describe('COMP-IDEABOX-MIGRATE-DIALECT — the legacy flat dialect', () => {
     const headingCount = (NESTED.split(/^## Killed Ideas/m)[0].match(/^#### IDEA-/gm) || []).length;
     assert.equal(parsed.ideas.length, headingCount, 'every #### IDEA- heading must be read as an idea');
     assert.ok(parsed.clusters.length >= 7, 'umbrellas still captured');
-    assert.ok(parsed.ideas.every((i) => i.cluster), 'nested ideas keep their umbrella');
+    // Ideas filed under the marked `Unclustered` heading have no umbrella by design.
+    const ungrouped = (NESTED.split(/^### .*<!-- compose:ungrouped -->$/m)[1] ?? '').split(/^#{2,3} /m)[0];
+    const loose = [...ungrouped.matchAll(/^#### (IDEA-\d+)/gm)].map((m) => m[1]);
+    assert.deepEqual(parsed.ideas.filter((i) => !i.cluster).map((i) => i.id), loose, 'every other nested idea keeps its umbrella');
   });
 
   it('migrates a flat-dialect ideabox into an empty store', async () => {

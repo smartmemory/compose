@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Ship `execution-contract.json` in the npm package. Without it an installed `compose start` failed at load. The ideabox test also accepts ideas filed under the marked Unclustered heading.
+
 - Point Compose room plans to the [V2.1 implementation instructions](docs/features/COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21). New UI starts at V2.1 and existing screens adopt it during integration. The five execution service slices retain their original scope.
 
 - Document the [approved V2.1 suite design and changes from V2](docs/features/COMP-ROOM-ACCEPTANCE/v2.1.md). This design decision preserves the existing execution scope and does not activate new functionality.
