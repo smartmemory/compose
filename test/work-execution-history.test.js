@@ -254,7 +254,7 @@ test('a request rechecks the live assignment, plan, lane, step, input and reques
   refuses(w, () => worker.submitExecution(w.request('ship-1', 'build', { change: { revision: 2 } })), /Wrong request/)
   refuses(w, () => worker.submitExecution(w.request('ship-1', 'build', { action: { lane: 'other' } })), /Lane not registered/)
   refuses(w, () => worker.submitExecution(w.request('ship-1', 'custom-x')), /Step not configured/)
-  refuses(w, () => worker.submitExecution(w.request('ship-1', 'build', { action: { input: { locator: 'brief', sha256: 'a'.repeat(64) } } })), /digest mismatch/)
+  refuses(w, () => worker.submitExecution(w.request('ship-1', 'build', { action: { input: { locator: 'brief', sha256: 'a'.repeat(64) } } })), /not bound/)
   refuses(w, () => worker.submitExecution(w.request('ship-1', 'merge', { action: { merge: { other: merge.core } } })), /repositories differ/)
   refuses(w, () => worker.submitExecution(w.request('ship-1', 'merge', { action: { merge: undefined } })), /Invalid execution command/)
   refuses(w, () => worker.submitExecution(w.request('ship-1', 'build', { action: { merge } })), /Invalid execution command/)
@@ -263,6 +263,44 @@ test('a request rechecks the live assignment, plan, lane, step, input and reques
   assert.ok(w.system().submitExecution(w.request('ship-1', 'build', { actor: 'compose' })).issuedAttempt)
   bump(w.root)
   refuses(w, () => worker.submitExecution(w.request('ship-1', 'test', { baseVersion: 3 })), /Plan stale/)
+})
+
+test('F2: allocation rechecks the trusted approval and the approved input; exact replay of a committed request survives revocation', t => {
+  const w = workspace(t)
+  w.seed('ship-1')
+  const approvals = w.config.executionApprovals
+  const saved = [...approvals]
+  const submit = sent => w.as('worker').submitExecution(sent)
+  // Stale refusal, then the approval is revoked before the refreshed retry.
+  refuses(w, () => submit(w.request('ship-1', 'build', { key: 'retry', baseVersion: 1 })), /Stale work version/)
+  approvals.length = 0
+  refuses(w, () => submit(w.request('ship-1', 'build', { key: 'retry' })), /Execution approval missing/)
+  approvals.push({ ...saved[0], expires: new Date(Date.now() - 1000).toISOString() })
+  refuses(w, () => submit(w.request('ship-1', 'build', { key: 'retry' })), /expired/)
+  approvals.length = 0
+  approvals.push({ ...saved[0], planDigest: 'f'.repeat(64) })
+  refuses(w, () => submit(w.request('ship-1', 'build', { key: 'retry' })), /does not match the plan/)
+  // Renewed: the unchanged intent applies.
+  approvals.length = 0
+  approvals.push(...saved)
+  const first = submit(w.request('ship-1', 'build', { key: 'retry' }))
+  assert.equal(first.receipt.version, 3)
+  // Revoked after commit: the exact replay still returns the original record; a fresh request refuses.
+  approvals.length = 0
+  assert.deepEqual(submit(w.request('ship-1', 'build', { key: 'retry' })), first)
+  refuses(w, () => submit(w.request('ship-1', 'test', { baseVersion: 3 })), /Execution approval missing/)
+  approvals.push(...saved)
+  // A different step input needs a binding in the trusted approval.
+  const other = w.source('brief-2', 'another brief')
+  refuses(w, () => submit(w.request('ship-1', 'test', { baseVersion: 3, action: { input: other } })), /not bound/)
+  approvals[0] = { ...saved[0], inputs: { review: other } }
+  refuses(w, () => submit(w.request('ship-1', 'test', { baseVersion: 3, action: { input: other } })), /not bound/)
+  approvals[0] = { ...saved[0], inputs: { test: other } }
+  assert.equal(submit(w.request('ship-1', 'test', { baseVersion: 3, action: { input: other } })).receipt.version, 4)
+  // The approved brief itself changed on disk: refused even for a bound step input.
+  const later = w.request('ship-1', 'test', { key: 'later', baseVersion: 4, action: { input: other } })
+  writeFileSync(join(w.root, 'brief'), 'edited brief')
+  refuses(w, () => submit(later), /digest mismatch/)
 })
 
 // ---------------------------------------------------------------- 5. A12 races and scope
