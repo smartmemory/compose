@@ -2,6 +2,7 @@
 // projects (app at the root, other nested), real local Git repositories and a bare
 // remote, the real plan writer and the real host policy file. Seeds go through the
 // authenticated offer and accept transitions only. Never reads a user's data.
+import './git-env-scrub.js'  // strip inherited GIT_* env on import (git-sandbox-guard)
 import assert from 'node:assert/strict'
 import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, realpathSync } from 'node:fs'
 import { join } from 'node:path'
