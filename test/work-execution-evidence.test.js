@@ -3,6 +3,8 @@
 // file and separate processes for restart. Never reads a user's data or a live service.
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { appendFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { workspace, author, refusal } from './helpers/work-execution-fixture.js'
 
 // ---------------------------------------------------------------- 1. first failing test
@@ -132,4 +134,76 @@ test('A2: unknown issuer, caller-selected owner, wrong scope, expired session, s
   const ws = w.stop('lead', { workspace: w.name }, 'ws')
   refuses(() => w.clear('boss', ws, 'c3'), /issuer or an authenticated owner/)
   assert.ok(w.clear('lead', ws, 'c4'))
+})
+
+// ---------------------------------------------------------------- 3. survival and independence
+const policyProof = { locator: 'policy-proof', sha256: 'c'.repeat(64) }
+const target = w => ({ subject: w.subject('ship-1'), step: 'merge', lane: 'example', class: 'ordinary', repositories: ['core'] })
+
+test('a stop survives restart, disabled writes and policy outage; a re-evaluation is never a clearance', async t => {
+  const w = workspace(t)
+  w.seed('ship-1')
+  const req = w.request('ship-1', 'merge', 'req')
+  const stop = w.stop('lead', { workspace: w.name, repositories: ['core'] }, 'stop')
+  // Restart: a separate process rebuilds the index from the journal alone.
+  const after = await w.child('status', { session: 's-lead', work: 'ship-1' })
+  assert.equal(after.error, undefined, after.err)
+  assert.deepEqual(after.ok.controls.stops.map(s => s.event), [stop.receipt.event])
+  assert.deepEqual(after.ok.controls.holds.map(h => h.stops), [[stop.receipt.event]])
+  // Policy outage, then a later service allow: the stop still holds the attempt.
+  const service = w.system()
+  service.recordServiceFact({ work: 'ship-1', key: 'down', baseVersion: w.version('ship-1'), op: 'execution_unavailable',
+    entry: { requestEvent: req.receipt.event, evaluatedVersion: w.version('ship-1'), verdict: 'hold', reason: 'Policy unreadable', failure: policyProof } })
+  w.system().recordServiceFact({ work: 'ship-1', key: 'allow', baseVersion: w.version('ship-1'), op: 'execution_decision',
+    entry: { requestEvent: req.receipt.event, evaluatedVersion: w.version('ship-1'), workflowRevision: 'w1', bundleId: 'b1', policy: policyProof,
+      evidenceEvents: [req.receipt.event], reasonCode: 'ok', verdict: 'allow', reason: 'Policy allows' } })
+  assert.deepEqual(events(w.as('lead').stopCheck(target(w))), [stop.receipt.event])
+  // Disabled writes: a new request and a clearance refuse, a new stop is accepted, reads stay effective.
+  w.config.app.execution.writes = false
+  const text = w.journal()
+  assert.throws(() => w.request('ship-1', 'merge', 'req-2'), /Execution writes are disabled/)
+  assert.throws(() => w.clear('lead', stop, 'clear'), /Execution writes are disabled/)
+  assert.equal(w.journal(), text)
+  const second = w.stop('lead', { work: w.subject('ship-1') }, 'stop-2')
+  assert.deepEqual(events(w.as('lead').stopCheck(target(w))).sort(), [stop.receipt.event, second.receipt.event].sort())
+  // An exact replay of the first request still answers from the journal.
+  assert.equal(w.as('worker').submitExecution(req.entry).receipt.event, req.receipt.event)
+})
+
+test('if the stop index cannot be rebuilt, every dispatch check holds', t => {
+  const w = workspace(t)
+  w.seed('ship-1')
+  w.stop('lead', { work: w.subject('ship-1') }, 'stop')
+  const handle = w.as('lead')
+  appendFileSync(join(w.dir, 'events.jsonl'), '{"torn":\n')
+  assert.throws(() => handle.stopCheck(target(w)))
+})
+
+test('a human stop, a tool refusal and an assignment block keep independent histories; no stop is inferred from wording', t => {
+  const w = workspace(t)
+  w.seed('ship-1')
+  const req = w.request('ship-1', 'merge', 'req')
+  const tool = w.follow('observer', 'ship-1', req, 'refuse', { ...refusal(w, req), reasonCode: 'stop' })
+  const blocked = w.block('ship-1', 'stop everything now')
+  // Wording alone: a refusal coded 'stop' and a block reason saying stop create no stop.
+  let status = w.as('lead').status('ship-1')
+  assert.deepEqual(status.controls.stops, [])
+  assert.deepEqual(status.controls.holds.map(h => h.stops), [[]])
+  assert.deepEqual(events(w.as('lead').stopCheck(target(w))), [])
+  const digest0 = status.controls.digest
+  // A workspace stop and its clearance change the work's control digest, never its version.
+  const version = status.version
+  const stop = w.stop('lead', { workspace: w.name }, 'stop')
+  status = w.as('lead').status('ship-1')
+  assert.equal(status.version, version)
+  assert.notEqual(status.controls.digest, digest0)
+  w.clear('lead', stop, 'clear')
+  status = w.as('lead').status('ship-1')
+  assert.equal(status.version, version)
+  assert.equal(status.controls.digest, digest0)
+  // Each history is intact: the refusal is still open, the block and the cleared stop are still recorded.
+  assert.deepEqual(status.controls.refusals.map(r => [r.event, r.cleared]), [[tool.receipt.event, null]])
+  assert.equal(status.controls.blocks.length, 1)
+  assert.equal(status.controls.blocks[0].event, blocked.receipt.event)
+  assert.ok(w.rows().some(r => r.receipt.event === stop.receipt.event))
 })
