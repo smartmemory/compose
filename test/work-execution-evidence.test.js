@@ -239,6 +239,7 @@ function controlled(t) {
   w.seed('ship-1')
   const req = w.request('ship-1', 'merge', 'req')
   const tool = w.follow('observer', 'ship-1', req, 'refuse', refusal(w, req))
+  author(w, 'J1') // a refusal is cleared only when the author of the refused commit is known
   const narrow = w.stop('lead', { workspace: w.name, lane: 'example' }, 'narrow')
   const broad = w.stop('lead', { workspace: w.name }, 'broad')
   const cleared = w.clear('lead', narrow, 'clear')
