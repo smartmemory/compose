@@ -134,7 +134,7 @@ test('a request killed after its flushed append is recovered once by subject and
   assert.equal(w.journal(), before)
   // The prior assignment stays usable: a new try gets a new attempt, then the worker can still block.
   const next = w.as('worker').submitExecution(w.request('ship-1', 'merge', { key: 'merge-twice', baseVersion: 3 }))
-  assert.notEqual(next.record.issuedAttempt.attempt, record.issuedAttempt.attempt)
+  assert.notEqual(next.issuedAttempt.attempt, record.issuedAttempt.attempt)
   const held = w.as('worker').execute({ ...w.accept('ship-1'), context: w.context('ship-1', 'worker', 4, 'block'),
     change: { op: 'block', reason: 'wait', resumeWhen: 'owner', checkAt: soon(5) } })
   assert.equal(held.view.state, 'held')
