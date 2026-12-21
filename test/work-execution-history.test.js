@@ -251,6 +251,8 @@ test('a request rechecks the live assignment, plan, lane, step, input and reques
   const worker = w.as('worker')
   refuses(w, () => w.as('reader').submitExecution(w.request('look', 'build', { actor: 'reader' })), /execute assignment/)
   refuses(w, () => w.as('lead').submitExecution(w.request('ship-1', 'build', { actor: 'lead' })), /assigned executor/)
+  // as('lead') rebinds this OS account; the open worker handle is valid again only once the binding is restored.
+  w.setPolicy('worker')
   refuses(w, () => worker.submitExecution(w.request('ship-1', 'build', { change: { revision: 2 } })), /Wrong request/)
   refuses(w, () => worker.submitExecution(w.request('ship-1', 'build', { action: { lane: 'other' } })), /Lane not registered/)
   refuses(w, () => worker.submitExecution(w.request('ship-1', 'custom-x')), /Step not configured/)
