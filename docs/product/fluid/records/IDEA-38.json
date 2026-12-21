@@ -1,0 +1,39 @@
+{
+  "id": "1349f657-d1f1-4561-ac63-b3996e469acd",
+  "handle": "IDEA-38",
+  "kind": "idea",
+  "title": "Run models with tools directly in Compose chat",
+  "body": "Let me open a conversation in Compose, choose a model, give it tools and take a build through review and recovery without needing a separate agent harness. Start freely or from a work item, branch or running attempt. Keep the session and its artifacts when I switch models or come back later.\n\nExample: attach a failing build, give the model read and test tools, inspect the proposed fix, approve a scoped edit, then review the diff and test evidence in the same thread. Let me interrupt, resume or hand off the work. Show delegated tasks and their results.\n\nCompose owns the session, tool calls and execution history. Reuse COMP-WORK-CONTROL-1 for attempts, decisions, evidence and recovery. Human stops take precedence. Offer native and MCP tools by session, role and workflow, with visible permissions and approval before actions that require it. Support direct model access alongside optional adapters such as ACP, Anthropic and OpenAI agent SDKs and OpenRouter. Stratum defines workflow policy. Cadence supplies seat availability, quota and usage where known.\n\nOptional visual cues: compact session switcher, expandable tool calls and results, an inspector for tasks, files and diffs, inline artifacts, and usage charts with costs and reset times. Label estimates and stale readings. Adapt the patterns to Compose. This is a future execution workspace beyond contextual Ask, outside Phase 1.",
+  "status": "new",
+  "status_label": null,
+  "priority": null,
+  "effort": null,
+  "impact": null,
+  "cluster": "CLUS-4",
+  "cluster_order": null,
+  "tags": [
+    "execution",
+    "chat",
+    "models",
+    "tools",
+    "mcp",
+    "ux"
+  ],
+  "source": "Ruze, Compose V2.1 visual discussion. Six UI references supplied for optional inspiration.",
+  "extra_fields": [],
+  "links": [],
+  "killed": null,
+  "discussion": [],
+  "provenance": {
+    "origin": "cli:ideabox",
+    "recorded_at": "2026-12-21T11:09:12.527Z",
+    "author": "Ruze",
+    "capture": {
+      "workspace": "compose",
+      "key": "compose-native-model-workspace-bfb6edda-d365-4e5e-bfb2-f07c3f69bf67",
+      "digest": "80743f4449f2e973e309f9ad3c48f9bda56fa8aa5edcb088ca0945af2b72b3e2"
+    }
+  },
+  "created_at": "2026-12-21T11:09:12.527Z",
+  "updated_at": "2026-12-21T11:09:12.527Z"
+}

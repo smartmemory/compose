@@ -173,6 +173,17 @@
 **Source:** gsd-build/gsd-2
 **Idea:** GSD-2's `gsd headless query` is ~50ms, no LLM, exit-code-driven status polling. Compose's cockpit currently polls vision-state and active-build via Express endpoints that touch the JSON store; fast enough for one tab, but not for many concurrent watchers (cron, CI, multiple cockpits). Add `compose query <feature-code> --json` with exit codes (0 ok, 10 blocked, 11 cancelled, 1 error) and a corresponding stripped-down REST endpoint that hits an in-memory cache only. Separates "show me state" from the heavier vision-state load path.
 
+#### IDEA-38 — Run models with tools directly in Compose chat
+**Status:** NEW | **Priority:** — | **Tags:** execution chat models tools mcp ux
+**Source:** Ruze, Compose V2.1 visual discussion. Six UI references supplied for optional inspiration.
+**Idea:** Let me open a conversation in Compose, choose a model, give it tools and take a build through review and recovery without needing a separate agent harness. Start freely or from a work item, branch or running attempt. Keep the session and its artifacts when I switch models or come back later.
+
+Example: attach a failing build, give the model read and test tools, inspect the proposed fix, approve a scoped edit, then review the diff and test evidence in the same thread. Let me interrupt, resume or hand off the work. Show delegated tasks and their results.
+
+Compose owns the session, tool calls and execution history. Reuse COMP-WORK-CONTROL-1 for attempts, decisions, evidence and recovery. Human stops take precedence. Offer native and MCP tools by session, role and workflow, with visible permissions and approval before actions that require it. Support direct model access alongside optional adapters such as ACP, Anthropic and OpenAI agent SDKs and OpenRouter. Stratum defines workflow policy. Cadence supplies seat availability, quota and usage where known.
+
+Optional visual cues: compact session switcher, expandable tool calls and results, an inspector for tasks, files and diffs, inline artifacts, and usage charts with costs and reset times. Label estimates and stale readings. Adapt the patterns to Compose. This is a future execution workspace beyond contextual Ask, outside Phase 1.
+
 ---
 
 ### Standalone: counter-pressure
@@ -243,7 +254,7 @@ PARKED 2026-09-28 at owner's request: demo was next day; changing the gate guard
 
 ---
 
-### Unclustered
+### Unclustered <!-- compose:ungrouped -->
 
 #### IDEA-21 — Staleness-track multi-slice blueprints
 **Status:** NEW | **Priority:** — | **Tags:** tooling staleness blueprints
@@ -281,6 +292,7 @@ PARKED 2026-09-28 at owner's request: demo was next day; changing the gate guard
 
 #### IDEA-35 — Pipeline skips gates on bare file existence: skip only on a verified artifact
 **Status:** KILLED | **Tags:** verification pipeline gates resilience
+**Cluster:** Umbrella C — Mechanical verification & decision provenance
 **Source:** Nicolepcx/harness_engineering ch02 ablation 3 'verification -> adaptation' (2026-10-05)
 **Idea:** pipelines/build.stratum.yaml skips design_gate (L158), verification (L243) and plan_gate (L273) when blueprint.md / plan.md merely EXIST. Book's lesson: reuse only state written after verification, or a successful-looking run poisons later runs. Suspected hole (UNVERIFIED): a plan.md written, then rejected at plan_gate or crashed before it, lets a re-run skip the gate. Falsifier: check whether gate reject deletes the artifact or resume reads persisted gate state. Fix shape: skip_if keyed on a gate-approval record bound to the artifact digest, not file_exists.
 **Killed:** 2026-10-05 — No hole (Codex sol/high static check 2026-10-05, spot-checked). The file_exists gate skips live only in forge-root pipelines/build.stratum.yaml, a retired v0.2 dialect that compose/lib/build.js:3885 quarantines before execution. The live v1 compose/pipelines/build.stratum.yaml design_gate (L130) and plan_gate (L200) have no when/skip_if. A skipped step is not approval (engine.ts:2929), and resume keeps a waiting gate waiting (engine.ts:1716).
