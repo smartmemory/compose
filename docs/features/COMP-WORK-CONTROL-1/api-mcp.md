@@ -4,6 +4,8 @@
 
 **Status** · Proposed public boundary. Structured intake and review are available in the opt-in local pilot. Treat wider adoption, automated starts, migration and deployment as separate decisions.
 
+**V2.1 · [Session views](session-views.md)** adds a [read-only projection](session-view-contract.json) for contextual Ask, Agent workspace and autonomous run inspection. It reuses the work service and leaves Phase 1 commands and activation unchanged.
+
 ## Decision
 
 Use a single Compose work service. The MCP server is the usual entry point for agents. People can type a sentence in Compose. The browser and CLI present the same draft and receipt. A caller can propose an action. Only Compose may resolve identity, authorize a change, record the result and schedule the next check.

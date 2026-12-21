@@ -6,6 +6,8 @@
 
 **Preparation reviewed.** The design below covers T0(a) of `OPS-LAND-STRUCTURED-ATTEMPT-RECORDS-1`. The companion brief is `smart-memory-ops/units/OPS-LAND-STRUCTURED-ATTEMPT-RECORDS-1/brief-build.md` at `a11827bab6`. Its A1–A14 and these checks are one acceptance set. No part of this document registers a live command, changes policy or authorizes a merge.
 
+**V2.1 · [Session views](session-views.md)** adds a [read-only projection](session-view-contract.json) for contextual Ask, Agent workspace and autonomous run inspection. It reuses the work service and leaves Phase 1 commands and activation unchanged.
+
 ## One contract for each direction
 
 Load [assignment-contract.json](assignment-contract.json) (existing) first and [execution-contract.json](execution-contract.json) (new) second into the local draft-07 registry. Validate against the named definition for the direction below. The root union is for inspection only. Reject extra fields. Never pass a record, policy or verdict to a command endpoint.
