@@ -3,7 +3,7 @@
 // separate OS processes. Never reads a user's data or a live service.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, utimesSync, realpathSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, utimesSync, realpathSync, existsSync, appendFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir, userInfo } from 'node:os'
 import { spawn } from 'node:child_process'
@@ -12,6 +12,7 @@ import { digest } from '../lib/work-contracts.js'
 import { openLocalWork } from '../lib/work-control-host.js'
 import { planDigest } from '../lib/work-execution.js'
 import { createWorkController } from '../lib/work-control.js'
+import { workJournal } from '../lib/work-journal.js'
 import { workService } from '../lib/work-service.js'
 import { fingerprint } from '../lib/work-contracts.js'
 
@@ -89,6 +90,16 @@ if (mode === 'kill') {
   fs.appendFileSync = (...args) => { append(...args); if (String(args[0]).endsWith('events.jsonl')) process.kill(process.pid, 'SIGKILL') }
   syncBuiltinESMExports()
 }
+if (mode === 'pause') {
+  // Stop this live owner inside the lock, after every check and before the write.
+  const { syncBuiltinESMExports } = await import('node:module')
+  const append = fs.appendFileSync
+  fs.appendFileSync = (...args) => {
+    if (String(args[0]).endsWith('events.jsonl')) { fs.writeFileSync(root + '/paused', ''); process.kill(process.pid, 'SIGSTOP') }
+    return append(...args)
+  }
+  syncBuiltinESMExports()
+}
 const { openLocalWork } = await import(${JSON.stringify(HOST)})
 const work = openLocalWork(root)
 while (Date.now() < Number(at)) {}
@@ -100,15 +111,16 @@ try {
 `
 
 function child(root, mode, body, at = 0) {
-  return new Promise((resolve, reject) => {
-    const proc = spawn(process.execPath, ['--input-type=module', '-e', script, mode, root, JSON.stringify(body), String(at)],
-      { stdio: ['ignore', 'pipe', 'pipe'] })
+  const proc = spawn(process.execPath, ['--input-type=module', '-e', script, mode, root, JSON.stringify(body), String(at)],
+    { stdio: ['ignore', 'pipe', 'pipe'] })
+  const done = new Promise((resolve, reject) => {
     let out = '', err = ''
     proc.stdout.on('data', d => { out += d })
     proc.stderr.on('data', d => { err += d })
     proc.on('error', reject)
     proc.on('close', (code, signal) => resolve({ code, signal, out, err, ...(out ? JSON.parse(out) : {}) }))
   })
+  return Object.assign(done, { pid: proc.pid })
 }
 
 // ---------------------------------------------------------------- 3. first failing test
@@ -144,6 +156,68 @@ test('a request killed after its flushed append is recovered once by subject and
   assert.equal(held.view.state, 'held')
   assert.equal(held.receipt.version, 5)
 })
+// ---------------------------------------------------------------- 3b. lock ownership (fix r1 F1)
+const until = async (check, ms = 10000) => {
+  for (const end = Date.now() + ms; Date.now() < end; await new Promise(r => setTimeout(r, 20))) if (check()) return
+  throw Error('timed out')
+}
+
+test('F1: a paused live lock owner keeps the lock past the stale window; the second writer waits and then sees a stale version', async t => {
+  const w = workspace(t)
+  w.seed('ship-1')
+  w.setPolicy('worker')
+  const marker = join(w.root, 'paused')
+  const a = w.child('pause', w.request('ship-1', 'build', { key: 'a' }))
+  t.after(() => { try { process.kill(a.pid, 'SIGKILL') } catch {} })
+  await until(() => existsSync(marker))
+  // The owner is stopped after its checks. Let the mtime window lapse as if 60 s passed.
+  w.ageLock()
+  let finished = false
+  const b = w.child('submit', w.request('ship-1', 'test', { key: 'b' })).then(r => { finished = true; return r })
+  await new Promise(r => setTimeout(r, 1500))
+  assert.equal(finished, false, 'the second writer took the lock from a live owner')
+  assert.equal(w.rows().length, 2)
+  process.kill(a.pid, 'SIGCONT')
+  const [first, second] = await Promise.all([a, b])
+  assert.equal(first.ok?.receipt.version, 3, first.error ?? first.err)
+  assert.match(second.error ?? '', /Stale work version/)
+  assert.deepEqual(w.rows().map(row => row.receipt.version), [1, 2, 3])
+  assert.equal(w.as('worker').status('ship-1').version, 3)
+})
+
+test('F1: a dead lock owner on this host is recovered at once, without waiting out the stale window', async t => {
+  const w = workspace(t)
+  w.seed('ship-1')
+  w.setPolicy('worker')
+  const sent = w.request('ship-1', 'merge', { key: 'dead' })
+  const killed = await w.child('kill', sent)
+  assert.equal(killed.signal, 'SIGKILL', killed.err)
+  assert.ok(existsSync(join(w.dir, 'writer.lock')), 'the killed owner left its lock')
+  const started = Date.now()
+  const replay = await w.child('submit', sent)
+  assert.ok(replay.ok, replay.error ?? replay.err)
+  assert.ok(Date.now() - started < 15000, 'recovery waited out the 20 s mtime window')
+  assert.equal(w.rows().filter(row => row.receipt.idempotencyKey === 'dead').length, 1)
+})
+
+test('F1: an append re-checks lock ownership and the journal tail right before it writes', t => {
+  const w = workspace(t)
+  w.seed('ship-1')
+  const store = workJournal(w.root)
+  const before = w.journal()
+  assert.throws(() => store.append(store.read(), {}), /Lost the work journal lock/)
+  store.locked(all => {
+    const owner = join(w.dir, 'writer.lock', 'owner'), mine = readFileSync(owner, 'utf8')
+    writeFileSync(owner, 'someone-else')
+    assert.throws(() => store.append(all, {}), /Lost the work journal lock/)
+    writeFileSync(owner, mine)
+  })
+  store.locked(all => {
+    appendFileSync(join(w.dir, 'events.jsonl'), before.split('\n')[0] + '\n')
+    assert.throws(() => store.append(all, {}), /moved under the writer/)
+  })
+})
+
 // ---------------------------------------------------------------- 4. assignment prerequisite
 const refuses = (w, fn, pattern) => {
   const before = (() => { try { return w.journal() } catch { return '' } })()
