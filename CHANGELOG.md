@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Include the execution schema required at startup in the published Compose package.
+
 - Open app settings from Library, Fleet or a disconnected feature source. Recheck available apps without reloading Compose. Keep Cadence lane identity across feature jumps and browser Back. Send only the Compose origin when opening standalone Wiki.
 
 - Read Wiki documents, follow links and compare revisions inside Compose using the existing project grant. Standalone Wiki keeps its own sign-in.
