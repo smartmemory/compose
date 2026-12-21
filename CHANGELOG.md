@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Record private execution requests in the work journal beside existing assignment history (COMP-WORK-CONTROL-1 Phase 1 slice 1.1). Each request gets its own attempt under the accepted assignment, an exact retry returns the original receipt, and a changed retry is refused. Execute offers need a host approval for the exact plan, step and participant. Replay checks every row and refuses a damaged journal without trimming it. Export carries only public receipt fields. No public command, screen or launch uses this yet. [Slice plan](docs/features/COMP-WORK-CONTROL-1/phase-1/01-history.md)
+
 - Reopen the selected Wiki note after the active reader frame confirms sign-in. Preserve the return to the originating pane. Run the same JSX transforms on installed Wiki screens and local checkouts in UI tests.
 
 - Include Wiki in packaged Compose builds and stop a release build if compatible screens are missing. Project configuration still controls visibility. Refresh an interrupted Wiki pane in place and recheck access on return to the browser.
