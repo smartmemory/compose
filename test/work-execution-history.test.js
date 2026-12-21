@@ -303,6 +303,45 @@ test('F2: allocation rechecks the trusted approval and the approved input; exact
   refuses(w, () => submit(later), /digest mismatch/)
 })
 
+test('F2 r2: a long-lived handle re-reads the host policy under the lock; revocation refuses with no row, replay and renewal still work', t => {
+  const w = workspace(t)
+  w.seed('ship-1')
+  const approvals = w.config.executionApprovals
+  const saved = [...approvals]
+  const worker = w.as('worker')
+  const committed = worker.submitExecution(w.request('ship-1', 'build', { key: 'done' }))
+  assert.equal(committed.receipt.version, 3)
+  // Astra's probe: a stale submit and a lookup on the same handle, then the approval is revoked on disk.
+  refuses(w, () => worker.submitExecution(w.request('ship-1', 'test', { key: 'fresh', baseVersion: 1 })), /Stale work version/)
+  assert.equal(worker.status('ship-1', 'fresh').record, null)
+  approvals.length = 0
+  w.setPolicy('worker')
+  const before = w.journal()
+  refuses(w, () => worker.submitExecution(w.request('ship-1', 'test', { key: 'fresh', baseVersion: 3 })), /Execution approval missing/)
+  refuses(w, () => w.as('worker').submitExecution(w.request('ship-1', 'test', { key: 'fresh', baseVersion: 3 })), /Execution approval missing/)
+  assert.equal(w.journal(), before, 'a refused request wrote a row')
+  // The exact replay of the committed key still returns the original record after revocation.
+  assert.deepEqual(worker.submitExecution(w.request('ship-1', 'build', { key: 'done' })), committed)
+  // A missing, unreadable or rebound policy refuses on the same handle and writes nothing.
+  approvals.push(...saved)
+  const file = join(w.dir, 'policy.json')
+  const policyText = () => JSON.stringify({ ...w.config, accounts: { [userInfo().username]: 'worker' } })
+  rmSync(file)
+  refuses(w, () => worker.submitExecution(w.request('ship-1', 'test', { key: 'fresh', baseVersion: 3 })), /Work policy missing/)
+  writeFileSync(file, '{not json')
+  refuses(w, () => worker.submitExecution(w.request('ship-1', 'test', { key: 'fresh', baseVersion: 3 })), /Unreadable work policy/)
+  writeFileSync(file, JSON.stringify({ ...w.config, controller: 'other', accounts: { [userInfo().username]: 'worker' } }))
+  refuses(w, () => worker.submitExecution(w.request('ship-1', 'test', { key: 'fresh', baseVersion: 3 })), /Changed host binding/)
+  w.setPolicy('lead')
+  refuses(w, () => worker.submitExecution(w.request('ship-1', 'test', { key: 'fresh', baseVersion: 3 })), /Changed host binding/)
+  writeFileSync(file, JSON.stringify({ ...w.config, participants: { ...w.config.participants, worker: undefined }, accounts: { [userInfo().username]: 'worker' } }))
+  refuses(w, () => worker.submitExecution(w.request('ship-1', 'test', { key: 'fresh', baseVersion: 3 })), /Unknown actor or scope/)
+  assert.equal(w.journal(), before, 'a refused request wrote a row')
+  // Renewed approval: the same handle accepts the same fresh request.
+  writeFileSync(file, policyText())
+  assert.equal(worker.submitExecution(w.request('ship-1', 'test', { key: 'fresh', baseVersion: 3 })).receipt.version, 4)
+})
+
 // ---------------------------------------------------------------- 5. A12 races and scope
 test('A12: same key races to one receipt, a changed payload conflicts, other subjects see nothing, one version advances', async t => {
   const w = workspace(t)
