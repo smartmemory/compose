@@ -1592,13 +1592,15 @@ if (cmd === 'roadmap') {
   //   compose roadmap rephase --from "<phase>" [--to "<phase>"] [--start <CODE>] [--write]
   //       repair entries recorded under the wrong phase: one heading added, phase set in their feature.json; dry run unless --write
   //   compose roadmap set-status <CODE> <STATUS> [--note "..."] [--dry-run]   exit 2 on drift (nothing written)
+  //   compose roadmap complete <CODE> --commit <repository>=<sha> [--commit ...] --owner-said "<quote>" [--by <who>] [--dry-run] [--no-fetch]
+  //       enrolled workspaces: historical completion on landed commits, approval and repositories from the host binding
   //   compose roadmap drift                                              every feature.json against its section
   //   compose roadmap mirror-backfill                                    queue every feature record not yet mirrored to SmartMemory (no network, idempotent)
   //   compose roadmap narrative-convert [--write] [--out <dir>] [--codes A,B] [--limit N] [--status-source narrative|record] [--leftovers <out.json>] [--roadmap-rel docs/ROADMAP.md] [--fill-descriptions [--samples N] [--list-left]]
   //       --fill-descriptions: set description from the title (else the first prose sentence) on records whose description is empty or the bare code; never another field
   //       additive records for open entries (feature.json, notes.md for a new folder); ROADMAP.md is only read
   // Paths: --roadmap <ROADMAP.md> and --features <dir> override the workspace's paths.roadmap / paths.features.
-  if (['read', 'file', 'rephase', 'set-status', 'drift', 'narrative-convert', 'mirror-backfill'].includes(subcmd)) {
+  if (['read', 'file', 'rephase', 'set-status', 'complete', 'drift', 'narrative-convert', 'mirror-backfill'].includes(subcmd)) {
     const val = (f) => { const i = args.indexOf(f); return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : null }
     const { resolveRoadmapPath, loadFeaturesDir } = await import('../lib/project-paths.js')
     const { featuresBase } = await import('../lib/feature-json.js')
@@ -1615,6 +1617,17 @@ if (cmd === 'roadmap') {
     }
     const roadmapPath = presolve(explicit ?? resolveRoadmapPath(cwd))
     const featuresDir = presolve(val('--features') ?? featuresBase(cwd, loadFeaturesDir(cwd)))
+    if (subcmd === 'complete') {
+      const { enrolledComplete } = await import('../lib/roadmap-enrolled-cli.js')
+      try {
+        const result = enrolledComplete(args, roadmapPath, featuresDir)
+        await new Promise(done => process.stdout.write(JSON.stringify(result, null, 2) + '\n', done))
+        process.exit(0)
+      } catch (error) {
+        console.error('Roadmap complete failed: ' + error.message)
+        process.exit(1)
+      }
+    }
     if (subcmd === 'file' || subcmd === 'set-status') {
       const { enrolledCommand } = await import('../lib/roadmap-enrolled-cli.js')
       const result = enrolledCommand(args, roadmapPath, featuresDir)

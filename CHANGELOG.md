@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Add `compose roadmap complete` for enrolled workspaces. It records an approved completion on landed commits through the existing evidence checks and keeps the approver's words with the completion. [Enrollment](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md)
+
 - Reopen the selected Wiki note after the active reader frame confirms sign-in. Preserve the return to the originating pane. Run the same JSX transforms on installed Wiki screens and local checkouts in UI tests.
 
 - Include Wiki in packaged Compose builds and stop a release build if compatible screens are missing. Project configuration still controls visibility. Refresh an interrupted Wiki pane in place and recheck access on return to the browser.
