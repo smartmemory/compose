@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Broadcast the final Markdown contents after rapid edits and cancel pending file updates on workspace switch.
+
 - Wait for the registry fixture to finish before deleting its temporary directory on hosted runners.
 
 - Publish both Ideabox notifications after atomic replacements and use a reachable Git revision for the provider cost baseline.
