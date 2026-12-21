@@ -317,6 +317,13 @@ export class FileWatcherServer {
     // Watch docs/ — broadcast fileChanged events. COMP-PATHS-EXTERNAL: watch
     // the RESOLVED absolute dir (may be relocated outside this.projectRoot).
     const config = loadProjectConfig();
+    // Linux recursive watches enumerate existing subdirectories at startup.
+    const ideaboxPath = resolveIdeaboxPathFromConfig(this.projectRoot, config);
+    const ideaboxDir = path.dirname(ideaboxPath);
+    // The projection's directory may not exist yet in a project that has never
+    // rendered one. Create it, or the watch is skipped and the very first CLI
+    // write — the one most likely to be watched for — silently does not refresh.
+    try { fs.mkdirSync(ideaboxDir, { recursive: true }); } catch { /* read-only tree — watchDir skips */ }
     const docsPrefix = config.paths?.docs || 'docs';
     watchDir(resolveDocsPathFromConfig(this.projectRoot, config), docsPrefix, (relativePath, fullPath) => {
       try {
@@ -384,12 +391,6 @@ export class FileWatcherServer {
     //
     // Watched NON-recursively on the projection's own parent so a relocated
     // `paths.ideabox` outside `paths.docs` still works.
-    const ideaboxPath = resolveIdeaboxPathFromConfig(this.projectRoot, config);
-    const ideaboxDir = path.dirname(ideaboxPath);
-    // The projection's directory may not exist yet in a project that has never
-    // rendered one. Create it, or the watch is skipped and the very first CLI
-    // write — the one most likely to be watched for — silently does not refresh.
-    try { fs.mkdirSync(ideaboxDir, { recursive: true }); } catch { /* read-only tree — watchDir skips */ }
     //
     // Raw fs events are coalesced by a TRAILING debouncer rather than the
     // leading-edge one `watchDir` applies (hence `debounceMs: 0`): see

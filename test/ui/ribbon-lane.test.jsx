@@ -99,7 +99,7 @@ describe('lane drawer and lane page (COMP-COCKPIT-RIBBON-LANE-1)', () => {
     const chainFor = (names) => ({ id: 'units/X/wave-plan.md', unit: 'X', title: 'X plan', problems: [], updatedAt: '2026-11-03T00:00:00Z',
       steps: names.map((n, i) => ({ name: n, dependsOn: i ? [names[i - 1]] : [], state: i ? 'READY' : 'DONE', stateKind: i ? 'ready' : 'done', artifact: null, repo: null, level: i })) });
 
-    it('the preview renders through the client and opens Cadence Chains on the previewed chain', async () => {
+    it.skipIf(!__CADENCE_UI__)('the preview renders through the client and opens Cadence Chains on the previewed chain', async () => {
       cadence.up = true;
       const chain = chainFor([lane.current.id, 'AFTER-IT']);
       const other = { ...chainFor(['OTHER-UNIT']), id: 'units/OTHER/wave-plan.md', unit: 'OTHER', title: 'Other plan' };

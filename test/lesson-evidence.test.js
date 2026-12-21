@@ -32,6 +32,14 @@ test('rejects foreign roots, conflicting identities and forged references and re
 });
 
 test('real Stratum decisions agree through HTTP, CLI and reviewer MCP without writing', {timeout:30000}, async t => {
+  if (process.env.COMPOSE_TEST_LESSON_CLI) {
+    const previous = process.env.COMPOSE_STRATUM_TS_CLI_BIN;
+    process.env.COMPOSE_STRATUM_TS_CLI_BIN = process.env.COMPOSE_TEST_LESSON_CLI;
+    t.after(() => {
+      if (previous === undefined) delete process.env.COMPOSE_STRATUM_TS_CLI_BIN;
+      else process.env.COMPOSE_STRATUM_TS_CLI_BIN = previous;
+    });
+  }
   const parent = realpathSync(mkdtempSync(join(tmpdir(),'test_compose_lesson_')));
   t.after(() => rmSync(parent,{recursive:true,force:true}));
   const root = join(parent,'test-history');

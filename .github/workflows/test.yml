@@ -21,12 +21,33 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           ref: ${{ inputs.sha || github.sha }}
+          fetch-depth: 0 # regression tests compare against historical source
           persist-credentials: false
 
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+        with:
+          repository: smartmemory/stratum
+          ref: edd791f79bb2dffd9935aab591e33d52430c62b7
+          path: .ci-stratum
+          persist-credentials: false
+
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '24'
+
+      # The npm release lacks learn evidence. Keep this build outside the
+      # Compose tree and expose it only to the lesson integration test.
+      - name: Build lesson evidence CLI
+        run: |
+          mv .ci-stratum "$RUNNER_TEMP/lesson-stratum"
+          cd "$RUNNER_TEMP/lesson-stratum/ts"
+          npx --yes pnpm@10.28.0 install --frozen-lockfile
+          npm run build
+
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
 
@@ -43,4 +64,6 @@ jobs:
         run: npm run build:package
 
       - name: Test
+        env:
+          COMPOSE_TEST_LESSON_CLI: ${{ runner.temp }}/lesson-stratum/ts/dist/cli/stratum.js
         run: npm test

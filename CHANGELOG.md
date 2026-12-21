@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Run hosted tests with full Git history and a pinned Stratum lesson CLI. Exercise the public and linked configurations separately.
+- Read Git bisect results from the bad commit ref, prepare the Ideabox directory before watching docs and validate scratch notification sinks before resolving the owner writer.
+
 - Check each Ideabox entry against its heading, including entries explicitly marked as ungrouped.
 
 - Include the execution schema required at startup in the published Compose package.

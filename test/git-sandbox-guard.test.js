@@ -45,7 +45,8 @@ function makeDecoy({ unborn = false } = {}) {
   const git = (...a) => execFileSync('git', ['-C', dir, ...a], { encoding: 'utf8', env: isolatedGitEnv(), stdio: 'pipe' }).trim();
   git('init', '-q');
   git('config', '--local', 'user.name', 'Decoy Original');
-  if (!unborn) git('-c', 'user.email=decoy@example.test', 'commit', '-q', '--allow-empty', '-m', 'decoy base');
+  // Keep background maintenance from changing the decoy after its baseline is taken.
+  if (!unborn) git('-c', 'maintenance.auto=false', '-c', 'user.email=decoy@example.test', 'commit', '-q', '--allow-empty', '-m', 'decoy base');
   return { dir, git, snapshot: () => treeHash(dir), cleanup: () => rmSync(dir, { recursive: true, force: true }) };
 }
 
@@ -407,7 +408,7 @@ const writers = [...walk(join(ROOT, 'test')), ...walk(join(ROOT, 'tests')), ...w
   .filter((rel) => !EXEMPT.has(rel) && !rel.startsWith('test/fixtures/'))
   .filter((rel) => { const src = readFileSync(join(ROOT, rel), 'utf8'); return GIT_WRITER.test(src) && /\bgit\b/.test(src); });
 
-/** Run the probe on `abs` against a fresh decoy; resolves to { probe, stderr, status, changed }. */
+/** Run the probe on `abs` against a fresh decoy; resolves to { probe, stderr, status, before, after }. */
 function probeWriter(abs) {
   const decoy = makeDecoy();
   const childTmp = realpathSync(mkdtempSync(join(tmpdir(), 'compose-guard-probe-tmp-')));
@@ -421,12 +422,12 @@ function probeWriter(abs) {
     const timer = setTimeout(() => child.kill('SIGKILL'), 120_000);
     child.on('close', (status) => {
       clearTimeout(timer);
-      const changed = decoy.snapshot() !== before;
+      const after = decoy.snapshot();
       decoy.cleanup();
       rmSync(childTmp, { recursive: true, force: true });
       let probe = null;
       try { probe = JSON.parse(out.trim().split('\n').pop()); } catch { /* reported below */ }
-      resolveP({ probe, stderr: err.slice(-2000), status, changed });
+      resolveP({ probe, stderr: err.slice(-2000), status, before, after });
     });
   });
 }
@@ -455,10 +456,10 @@ test('the git-writer table is not empty (the walk found the known writers)', () 
 for (const rel of writers) {
   test(`git writer ${rel}: loaded without the preload under GIT_DIR/GIT_CONFIG=decoy, a git write leaves the decoy byte-identical`, async () => {
     assert.doesNotMatch(readFileSync(join(ROOT, rel), 'utf8'), /--global|--system/, 'identity must be local to a repo the file created');
-    const { probe, stderr, status, changed } = await probeAll().get(rel);
+    const { probe, stderr, status, before, after } = await probeAll().get(rel);
     assert.equal(status, 0, `probe exited ${status}: ${stderr}`);
     assert.ok(probe?.loaded, `${rel} failed to load: ${probe?.loadError ?? stderr}`);
     assert.equal(probe.canary, 'Probe', `the probe's git write failed: ${probe.canaryError ?? ''}`);
-    assert.equal(changed, false, `${rel} does not install the git env scrub when loaded: a git write in its process reached the decoy repo`);
+    assert.equal(after, before, `${rel} changed the decoy repository during the git write probe`);
   });
 }

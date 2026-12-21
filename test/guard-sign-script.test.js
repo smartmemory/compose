@@ -13,8 +13,11 @@ const require = createRequire(import.meta.url);
 const sshsig = available ? await import(require.resolve('@smartmemory/stratum/dist/guard/sshsig.js')) : null;
 
 function run(file, args, { input = '', env = process.env } = {}) {
-  return new Promise((resolve) => {
+  return new Promise((resolve, reject) => {
     const child = execFile(file, args, { env }, (error, stdout, stderr) => resolve({ error, stdout, stderr }));
+    // Invalid arguments can terminate the signer before it reads the pipe.
+    // The caller still verifies the precise exit code or the signed bytes.
+    child.stdin.on('error', (err) => { if (err.code !== 'EPIPE') reject(err); });
     child.stdin.end(input);
   });
 }

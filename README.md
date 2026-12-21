@@ -628,6 +628,17 @@ against the service before being stored). The colleague never runs degraded: wit
 SmartMemory provider the panel explains what to connect instead of falling back to plain chat,
 and capabilities the provider does not declare render as visibly unavailable.
 
+## Running the test suite
+
+Run `npm install`, `npm run build:package` and `npm test` from a checkout with full Git history.
+The manual GitHub Test workflow builds a pinned public Stratum CLI with Node 24 for the lesson history test.
+Set `COMPOSE_TEST_LESSON_CLI` to that build's absolute `ts/dist/cli/stratum.js` path when the installed CLI lacks `learn evidence`.
+The rest of the hosted suite runs on Node 22 with the npm dependencies.
+
+The public run checks owner queue refusals and the Cadence unavailable state.
+Successful queue closes require the local owner tools in `~/.claude/scripts` and use scratch queues and notification sinks.
+Set `COMPOSE_CADENCE_UI_DIR` to a linked Cadence UI checkout to include the chain graph navigation check.
+
 ## Documentation
 
 Topic-scoped reference:

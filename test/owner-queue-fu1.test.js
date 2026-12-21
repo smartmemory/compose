@@ -7,7 +7,7 @@
 import './helpers/git-env-scrub.js';
 import { describe, it, before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -127,7 +127,17 @@ describe('F2: a scratch-queue MCP close cannot reach the live owner channels', (
     });
   }
 
-  it('still closes a scratch queue when NOTIFY_SPOOL and OWNER_QUEUE_OUTBOX are set', () => {
+  it('leaves a guarded scratch queue intact without an installed owner writer', () => {
+    seed();
+    const before = readFileSync(QUEUE, 'utf8');
+    const env = closeEnv({ NOTIFY_SPOOL: join(SCRATCH, 'spool.jsonl'), OWNER_QUEUE_OUTBOX: OUTBOX,
+      COMPOSE_FLEET_OWNER_QUEUE: join(SCRATCH, 'missing.py') });
+    assert.throws(() => og.closeOwnerGate({ gateId: 'owner:ASK-1', option: 'a', env }),
+      (e) => e.code === 'OWNER_GATE_UNREADABLE' && /not found/.test(e.message));
+    assert.equal(readFileSync(QUEUE, 'utf8'), before);
+  });
+
+  it('still closes a scratch queue when NOTIFY_SPOOL and OWNER_QUEUE_OUTBOX are set', { skip: !existsSync(OWNER_QUEUE_PY) && 'owner_queue.py absent' }, () => {
     seed();
     const env = closeEnv({ NOTIFY_SPOOL: join(SCRATCH, 'spool.jsonl'), OWNER_QUEUE_OUTBOX: OUTBOX });
     const r = og.closeOwnerGate({ gateId: 'owner:ASK-1', option: 'a', env });

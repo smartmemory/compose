@@ -247,7 +247,7 @@ describe('owner gate answers: who may speak for the owner', () => {
     assert.deepEqual(channelFiles(), channelsBefore, 'queue, spool, outbox files and evidence store are byte-identical');
   });
 
-  it('s1-chat (the default allow list) closes the row and the result names the relaying session', async () => {
+  it('s1-chat (the default allow list) closes the row and the result names the relaying session', { skip: !existsSync(OWNER_QUEUE_PY) && 'owner_queue.py absent' }, async () => {
     seedQueue();
     const r = await asSession('s1-chat', () => tools.toolApproveGate({ gateId: GATE, option: 'a', version: gateVersion() }));
     assert.equal(r.closed, true);
@@ -267,7 +267,13 @@ describe('owner gate answers: who may speak for the owner', () => {
       await asSession('s1-chat', () => assert.rejects(
         tools.toolApproveGate({ gateId: GATE, option: 'a', version: gateVersion() }), (e) => e.code === 'OWNER_GATE_SESSION'));
       assert.deepEqual(channelFiles(), channelsBefore, 'queue, spool, outbox files and evidence store are byte-identical');
-      const r = await asSession('forge-main', () => tools.toolApproveGate({ gateId: GATE, option: 'a', version: gateVersion() }));
+      const close = () => asSession('forge-main', () => tools.toolApproveGate({ gateId: GATE, option: 'a', version: gateVersion() }));
+      if (!existsSync(OWNER_QUEUE_PY)) {
+        await assert.rejects(close(), (e) => e.code === 'OWNER_GATE_UNREADABLE' && /not found/.test(e.message));
+        assert.deepEqual(channelFiles(), channelsBefore);
+        return;
+      }
+      const r = await close();
       assert.equal(r.closed, true);
       assert.equal(r.relayed_by, 'forge-main');
     } finally { writeFileSync(policyFile, original); }
@@ -345,7 +351,7 @@ describe('owner gate answers: the allow list comes from the startup root only', 
     assert.deepEqual(channelFiles(), before);
   });
 
-  it('the startup root listing a name still allows it', async () => {
+  it('the startup root listing a name still allows it', { skip: !existsSync(OWNER_QUEUE_PY) && 'owner_queue.py absent' }, async () => {
     setPolicy({ ownerGateSessions: ['forge-main'] });
     seedQueue();
     const r = await asForgeMain(() => tools.toolApproveGate({ gateId: GATE, option: 'a', version: gateVersion() }));
@@ -362,8 +368,14 @@ describe('owner gate answers: the allow list comes from the startup root only', 
     await asForgeMain(() => assert.rejects(
       tools.toolApproveGate({ gateId: GATE, option: 'a', version: gateVersion() }), (e) => e.code === 'OWNER_GATE_SESSION'));
     assert.deepEqual(channelFiles(), before);
-    const r = await tools.toolApproveGate({ gateId: GATE, option: 'a', version: gateVersion() });
-    assert.equal(r.relayed_by, 's1-chat');
+    const close = () => tools.toolApproveGate({ gateId: GATE, option: 'a', version: gateVersion() });
+    if (existsSync(OWNER_QUEUE_PY)) {
+      const r = await close();
+      assert.equal(r.relayed_by, 's1-chat');
+    } else {
+      await assert.rejects(close(), (e) => e.code === 'OWNER_GATE_UNREADABLE' && /not found/.test(e.message));
+      assert.deepEqual(channelFiles(), before);
+    }
     setPolicy({});
     seedQueue();
   });

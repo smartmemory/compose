@@ -439,6 +439,8 @@ test('r2-4: an outside dependency changed while the producer ran is not cached (
     await t.test(name, async () => {
       warnings.length = 0;
       const producer = async ({ out }) => {
+        // With the production safety window disabled, cross a Linux filesystem clock tick.
+        await settle();
         change();
         writeFileSync(out, JSON.stringify(bundleFor(repo, deps())));
       };
@@ -448,6 +450,7 @@ test('r2-4: an outside dependency changed while the producer ran is not cached (
     });
   }
   // Control: the same dependencies untouched during the run are cached.
+  await settle();
   const still = await ensureSnapshot({
     projectRoot: dir, repo, availability: AVAILABLE, racyWindowMs: 0,
     producer: async ({ out }) => writeFileSync(out, JSON.stringify(bundleFor(repo, [content(config), content(composeDep)]))),
@@ -572,7 +575,7 @@ test('r3-4/r3-5: a dependency outside (b) deleted, or a link retargeted inward, 
       await settle();
       const result = await ensureSnapshot({
         projectRoot: dir, repo, availability: AVAILABLE, racyWindowMs: 0,
-        producer: async ({ out }) => { change(); writeFileSync(out, JSON.stringify(bundleFor(repo, deps()))); },
+        producer: async ({ out }) => { await settle(); change(); writeFileSync(out, JSON.stringify(bundleFor(repo, deps()))); },
       });
       assert.equal(result.timing.stored, false, name);
       assert.ok(warnings.some((w) => /changed while the producer ran/.test(w)), warnings.join('\n'));
