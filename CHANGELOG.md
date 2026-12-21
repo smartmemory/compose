@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Publish both Ideabox notifications after atomic replacements and use a reachable Git revision for the provider cost baseline.
+
 - Run hosted tests with full Git history and a pinned Stratum lesson CLI. Exercise the public and linked configurations separately.
 - Read Git bisect results from the bad commit ref, prepare the Ideabox directory before watching docs and validate scratch notification sinks before resolving the owner writer.
 

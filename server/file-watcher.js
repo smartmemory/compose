@@ -325,7 +325,11 @@ export class FileWatcherServer {
     // write — the one most likely to be watched for — silently does not refresh.
     try { fs.mkdirSync(ideaboxDir, { recursive: true }); } catch { /* read-only tree — watchDir skips */ }
     const docsPrefix = config.paths?.docs || 'docs';
-    watchDir(resolveDocsPathFromConfig(this.projectRoot, config), docsPrefix, (relativePath, fullPath) => {
+    const docsDir = resolveDocsPathFromConfig(this.projectRoot, config);
+    const projectionInDocs = path.relative(docsDir, ideaboxPath);
+    const isMarkdownDoc = projectionInDocs.endsWith('.md') && !path.isAbsolute(projectionInDocs)
+      && !projectionInDocs.startsWith('..' + path.sep);
+    const broadcastDoc = (relativePath, fullPath) => {
       try {
         if (!fs.existsSync(fullPath)) return;
         const content = fs.readFileSync(fullPath, 'utf-8');
@@ -333,6 +337,12 @@ export class FileWatcherServer {
       } catch (err) {
         console.error(`[file-watcher] Error reading ${relativePath}:`, err.message);
       }
+    };
+    // Recursive Linux watches can lose atomic replacements. Coalesce both
+    // sources before publishing the projection on the two socket channels.
+    watchDir(docsDir, docsPrefix, (relativePath, fullPath) => {
+      if (fullPath === ideaboxPath) this._ideaboxDebouncer.trigger();
+      else broadcastDoc(relativePath, fullPath);
     });
 
     // Watch features/ — notify for auto-reseed into vision store
@@ -399,6 +409,7 @@ export class FileWatcherServer {
     // publish into one broadcast.
     const ideaboxRelative = relForDisplay(this.projectRoot, ideaboxPath);
     this._ideaboxDebouncer = createTrailingDebouncer(() => {
+      if (isMarkdownDoc) broadcastDoc(path.join(docsPrefix, projectionInDocs), ideaboxPath);
       if (typeof this.onIdeaboxChanged === 'function') {
         this.onIdeaboxChanged(buildIdeaboxUpdatedMessage(ideaboxRelative));
       }

@@ -82,9 +82,9 @@ test('receipt conversion never invents zero or provenance', () => {
   assert.deepEqual(toEngineUsage({ tokens: 1, usd: 0, usdSource: 'estimated' }), { tokens: 1, usd: 0 });
 });
 
-test('positive records for every provider are byte-identical to HEAD 2106e32', async () => {
+test('positive records for every provider are byte-identical to 659d8ac0', async () => {
   const base = new URL('../lib/result-normalizer.js', import.meta.url);
-  const source = execFileSync('git', ['show', '2106e32:lib/result-normalizer.js'], { encoding: 'utf8' })
+  const source = execFileSync('git', ['show', '659d8ac06deb355e9508816084a48fbd9859cb8c:lib/result-normalizer.js'], { encoding: 'utf8' })
     .replace(/from '(\.\.?\/[^']+)'/g, (_all, path) => `from '${new URL(path, base).href}'`);
   const baseline = await import('data:text/javascript;base64,' + Buffer.from(source).toString('base64'));
   for (const agent of ['claude', 'codex', 'devin']) for (const streamed of [false, true]) for (const provenance of [undefined, 'reported', 'estimated']) {

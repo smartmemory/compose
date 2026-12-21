@@ -16,7 +16,7 @@
  *
  * ONE SPY, DELIBERATELY: the docs-watch leg asserts through `watcher.broadcast`
  * rather than a connected socket. That leg exists to prove the new watch did not
- * eat the pre-existing `fileChanged` for the same file (see `debounceScope`);
+ * eat the pre-existing `fileChanged` for the same file;
  * whether a message then reaches a socket is `ws`'s job, covered elsewhere. The
  * leg that matters — `onIdeaboxChanged` — is the real hook `server/index.js`
  * assigns, called by real watcher code.
@@ -276,10 +276,8 @@ describe('IDEA-24 — CLI write → ideaboxUpdated (integration)', () => {
     const fileBefore = fileWsMessages.length;
     await runIdeaboxCommand(project, ['add', 'Fourth idea — both channels']);
 
-    // Both watches see the SAME file write. They share one debounce map keyed by
-    // the prefixed relative path, which both compute as docs/product/ideabox.md;
-    // without the projection watch's own debounceScope the second delivery inside
-    // the 100ms window is dropped and ONE of these two legs silently disappears.
+    // The projection directory watch must carry both channels even if
+    // recursive docs events stop after an atomic replacement.
     const gotIdeabox = await waitFor(() => ideaboxEvents.length > ideaBefore);
     const gotFileChanged = await waitFor(() => fileWsMessages
       .slice(fileBefore)
@@ -287,6 +285,9 @@ describe('IDEA-24 — CLI write → ideaboxUpdated (integration)', () => {
 
     assert.ok(gotIdeabox, 'the vision-WS ideaboxUpdated fired');
     assert.ok(gotFileChanged, 'the /ws/files fileChanged for the same write ALSO fired');
+    const updates = fileWsMessages.slice(fileBefore).filter((m) =>
+      m.type === 'fileChanged' && m.path === path.join('docs', 'product', 'ideabox.md'));
+    assert.deepEqual(updates.map((m) => m.content), [fs.readFileSync(projectionPath, 'utf8')]);
   });
 
   test('`ideabox render` — the repair path — also refreshes an open cockpit', async (t) => {
