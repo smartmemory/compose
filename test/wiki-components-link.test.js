@@ -107,3 +107,29 @@ describe('REQUIRED_EXPORTS matches the stubs', () => {
     }
   });
 });
+
+describe('packaged Wiki dependency', () => {
+  it('requires the exact npm pin even when a complete sibling is available', async () => {
+    const forge = join(root, 'package-release', 'forge');
+    const compose = join(forge, 'compose');
+    mkdirSync(join(compose, 'lib'), { recursive: true });
+    copyFileSync(SRC, join(compose, 'lib', 'wiki-components-link.js'));
+    const manifest = join(compose, 'package.json');
+    const setPin = version => writeFileSync(manifest, JSON.stringify({
+      type: 'module', devDependencies: { '@smartmemory/wiki-components': version },
+    }));
+    const sibling = fakePackage(join(forge, 'wiki/ui/packages/wiki-components'));
+    setPin('0.0.0-test');
+    const { resolveWikiComponentsDir } = await import(pathToFileURL(join(compose, 'lib', 'wiki-components-link.js')).href);
+    const release = () => resolveWikiComponentsDir({ COMPOSE_REQUIRE_WIKI: 'npm' });
+    assert.equal(resolveWikiComponentsDir({}), sibling);
+    assert.throws(release, /Packaged Compose requires Wiki/);
+    const installed = fakePackage(join(compose, 'node_modules/@smartmemory/wiki-components'));
+    assert.equal(release(), installed);
+    setPin('0.0.1');
+    assert.throws(release, /0\.0\.1/);
+    setPin('0.0.0-test');
+    fakePackage(installed, { stale: true });
+    assert.throws(release, /Features/);
+  });
+});

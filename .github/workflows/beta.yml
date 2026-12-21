@@ -62,10 +62,6 @@ jobs:
           fs.writeFileSync('package.json', JSON.stringify(pkg, null, 2) + '\n');
           "
 
-      - uses: ./.github/actions/wiki-components
-        with:
-          token: ${{ secrets.WIKI_READ_TOKEN || github.token }}
-
       - name: Install and build
         run: npm install && npm run build:package
 

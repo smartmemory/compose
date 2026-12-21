@@ -19,7 +19,7 @@
     "dev:watch": "bash scripts/watch-server.sh",
     "dev:client": "vite",
     "build": "vite build",
-    "build:package": "COMPOSE_REQUIRE_WIKI=1 vite build",
+    "build:package": "COMPOSE_REQUIRE_WIKI=npm vite build",
     "preview": "vite preview",
     "test": "node --import ./test/suppress-expected-drift.js --test --test-concurrency=4 --test-timeout=900000 test/*.test.js test/comp-obs-branch/*.test.js test/integration/*.test.js test/golden/*.test.js test/tracker/*.test.js && npm run test:ui && npm run test:tracker",
     "test:ui": "vitest run",
@@ -134,7 +134,7 @@
   },
   "devDependencies": {
     "@playwright/test": "^1.65.1",
-    "@smartmemory/wiki-components": "^0.6.0",
+    "@smartmemory/wiki-components": "0.7.0",
     "@testing-library/dom": "^10.4.1",
     "@testing-library/react": "^16.3.2",
     "@vitejs/plugin-react": "^4.3.4",

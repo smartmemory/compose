@@ -370,9 +370,19 @@ With the matching Wiki checkout, **Graph → List** lets you select a document w
 
 The read-only proxy accepts the graph views `top_level` and `everything` on both whole and paged requests. Search accepts either `workPapers` (`hidden` or `below_folded`) or a `container` to open one group.
 
-The Wiki tab renders the feature hub, search, graph, decisions, sources, area documents and ledger screens from `@smartmemory/wiki-components` (a dev dependency, bundled into `dist/` at build time). The build uses the wiki checkout next to this repo when it exists (`../wiki/ui/packages/wiki-components`), else the installed package, else a stub that hides the tab, `COMPOSE_WIKI_COMPONENTS_DIR=<dir>` overrides and `none` forces the stub (`lib/wiki-components-link.js`). At runtime the tab shows only when the build has the package AND the project's `.compose/compose.json` has a `wiki` block (`{"enabled": true, "tokenEnv": "<ENV NAME>", "baseUrl": "http://127.0.0.1:8791"}`), without one the tab stays hidden. The build also checks that the package exports every screen the cockpit imports. A package that lacks one (the npm 0.6.0 package has no `Features`) is skipped with one WARNING and the tab is off. **Package builds require Wiki.** `npm run build:package` fails if the screens are missing, incomplete or explicitly disabled. Use the sibling Wiki checkout or set `COMPOSE_WIKI_COMPONENTS_DIR` to the absolute path of its `ui/packages/wiki-components` directory. The manual GitHub workflows pin a compatible checkout in `.github/actions/wiki-components/action.yml`. A regular development build can still use the stub.
+The Wiki tab uses the list, feature hub, search, graph, decisions, sources, area documents and ledger from [`@smartmemory/wiki-components`](https://www.npmjs.com/package/@smartmemory/wiki-components). Compose bundles these screens into `dist/`. Readers still need access to a running Wiki service.
 
-Packaging includes the screens. Each local project controls access through its Wiki configuration, restricted to `wiki-eng`. With a compatible Wiki host, signing in from the document pane reopens the selected note. **Refresh Wiki** reloads the current pane after a service interruption. Compose checks the workspace grant when the browser becomes visible again. If access fails, the reader closes and **Retry Wiki** checks access again.
+For development, `npm run build` tries the sibling `../wiki/ui/packages/wiki-components` and then the installed npm package. Set `COMPOSE_WIKI_COMPONENTS_DIR` to an absolute components directory to test a specific checkout, or to `none` to exercise an absent Wiki. A development build warns and hides the tab if neither source supplies the required screens.
+
+For a release, run `npm install` and `npm run build:package`. The package build requires the exact public npm version pinned in `devDependencies` and checks both the main and graph exports. A sibling checkout cannot satisfy the release check. The Test, Beta and Stable workflows use npm and need no access to the private Wiki repository. When updating the screens, publish and verify the Wiki package first, then update the Compose pin.
+
+Enable a project with a `wiki` block in its `.compose/compose.json`. Set `tokenEnv` to the name of the environment variable supplied to the Compose server. Keep the value out of the file.
+
+```json
+{"wiki": {"enabled": true, "tokenEnv": "WIKI_OWNER_TOKEN", "baseUrl": "http://127.0.0.1:8791"}}
+```
+
+Compose restricts Wiki access to `wiki-eng`. With a compatible Wiki host, signing in from the document pane reopens the selected note. **Refresh Wiki** reloads the current pane after a service interruption. Compose checks the workspace grant when the browser becomes visible again. If access fails, the reader closes and **Retry Wiki** checks access again.
 
 Open a review in **Overview → Work handoffs** to see its recorded intervals. In **Fleet → Process → Load lesson history**, expand a guidance revision and select **Compare runs** when a step has both a success and a recurrence. Select the run on each side. Unknown outcomes remain in the results list.
 
