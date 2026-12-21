@@ -5,6 +5,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { readdirSync, readFileSync, writeFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
+import { workJournal } from '../lib/work-journal.js'
 import { workspace, author, result, refusal, git } from './helpers/work-execution-fixture.js'
 
 // ---------------------------------------------------------------- 1. helpers
@@ -205,6 +206,19 @@ test('L1: a partial evidence file no record cites is replaced on retry; a cited 
   writeFileSync(file, '')
   refuses(w, () => w.follow('observer', 'ship-1', req, 'again', action), /Pinned evidence changed/)
   assert.equal(readFileSync(file, 'utf8'), '')
+})
+
+test('L1: a partial relationship preview is replaced on retry; a complete different one still collides', t => {
+  const { dir } = workspace(t), root = join(dir, '../../..'), key = 'a'.repeat(64)
+  const store = workJournal(root), detail = { previewDigest: key, after: ['x'] }
+  mkdirSync(dir, { recursive: true })
+  const file = join(dir, 'preview-' + key + '.json')
+  writeFileSync(file, '{"command":')
+  store.savePreview({}, detail)
+  assert.deepEqual(store.readPreview(key).detail, detail)
+  store.savePreview({}, detail)
+  assert.throws(() => store.savePreview({}, { ...detail, after: ['y'] }), /Preview collision/)
+  assert.deepEqual(readdirSync(dir).filter(name => name.endsWith('.tmp')), [])
 })
 
 // ---------------------------------------------------------------- 6. L3: a cleared stop and filing

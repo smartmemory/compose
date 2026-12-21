@@ -11,6 +11,7 @@
 - Read a landed merge (destination ref, tree and ancestry) inside the registered remote itself, and ignore inherited `GIT_*` variables, replacement refs, grafts and user or repository redirects in every commit check of the private work journal (COMP-WORK-CONTROL-1 1.2 review fix).
 - Work out the authors of every requested commit again when a tool refusal is cleared, from the current host build list and the recorded rows. An author, the workspace owner included, cannot clear a refusal of their own work, and unknown or conflicting authorship refuses (COMP-WORK-CONTROL-1 1.2 review fix).
 - Check the whole scope of a hold when clearing it, as when issuing it. A lane-limited workspace owner can clear another person's stop only in a lane they hold, and a lane-limited lead can clear a tool refusal only in a lane they hold (COMP-WORK-CONTROL-1 1.2 review fix).
+- Write pinned evidence and relationship previews whole or not at all, so an interrupted write can be retried. A damaged evidence file that a journal record cites is still refused, never repaired (COMP-WORK-CONTROL-1 1.2 review fix).
 
 - Reopen the selected Wiki note after the active reader frame confirms sign-in. Preserve the return to the originating pane. Run the same JSX transforms on installed Wiki screens and local checkouts in UI tests.
 
