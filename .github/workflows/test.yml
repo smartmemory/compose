@@ -39,10 +39,6 @@ jobs:
       - name: Install
         run: npm install
 
-      - uses: ./.github/actions/wiki-components
-        with:
-          token: ${{ secrets.WIKI_READ_TOKEN || github.token }}
-
       - name: Build publishable cockpit
         run: npm run build:package
 

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Bundle Wiki screens from the exact public npm release in package builds. Development still prefers a sibling checkout. Remove the private Wiki checkout from the manual workflows.
+
 - Add `compose roadmap complete` for enrolled workspaces. It records an approved completion on landed commits through the existing evidence checks and keeps the approver's words with the completion. [Enrollment](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md)
 
 - Reopen the selected Wiki note after the active reader frame confirms sign-in. Preserve the return to the originating pane. Run the same JSX transforms on installed Wiki screens and local checkouts in UI tests.
