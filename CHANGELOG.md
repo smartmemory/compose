@@ -14,6 +14,7 @@
 - Write pinned evidence and relationship previews whole or not at all, so an interrupted write can be retried. A damaged evidence file that a journal record cites is still refused, never repaired (COMP-WORK-CONTROL-1 1.2 review fix).
 - File work that was stopped and cleared before it was filed. Only an active stop holds the filing, and the stop history stays with the work (COMP-WORK-CONTROL-1 1.2 review fix).
 - Carry every pinned evidence file the work journal cites in a private backup, and put it back before the journal on restore. A backup or restore with a cited file missing or changed is refused before anything is installed. Backups without pinned evidence restore as before (COMP-WORK-CONTROL-1 1.2 review fix).
+- Let the workspace owner clear a tool refusal of their own work when a person approves that exact clearance with the existing Touch ID signer. The approval covers the refusal, commits and reason, works once and expires after five minutes. The journal keeps the proof and status shows an override, never an independent clearance. No public command uses this yet (COMP-WORK-CONTROL-1 1.2). [Slice plan](docs/features/COMP-WORK-CONTROL-1/phase-1/02-evidence.md)
 
 - Reopen the selected Wiki note after the active reader frame confirms sign-in. Preserve the return to the originating pane. Run the same JSX transforms on installed Wiki screens and local checkouts in UI tests.
 

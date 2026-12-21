@@ -84,7 +84,7 @@ test('M1: a step that names no commits is judged on every author known for the w
   assert.ok(w.follow('lead', 'ship-1', req, 'c3', clearing(refused)))
 })
 
-test('M1: the workspace owner gets no exception, because the host cannot tell a person from an agent session', t => {
+test('M1: the workspace owner gets no exception without an approved override', t => {
   const { w, clear } = refusedMerge(t)
   w.config.app.execution.authority.boss.roles = ['owner', 'workspace_owner']
   author(w, 'J-boss', { actor: 'boss', session: 'b-sess' })

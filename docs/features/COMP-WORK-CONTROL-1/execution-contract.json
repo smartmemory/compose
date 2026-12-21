@@ -9,6 +9,17 @@
     "targets": {"$ref": "urn:compose:assignment:1#/definitions/targets"},
     "step": {"$ref": "urn:compose:assignment:1#/definitions/executionStep"},
     "attempt": {"$ref": "urn:compose:assignment:1#/definitions/attempt"},
+    "override": {
+      "description": "The workspace owner's Touch ID approval to clear a refusal of their own work. The signature covers the exact clearance.",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["nonce", "approvedAt", "signature"],
+      "properties": {
+        "nonce": {"type": "string", "pattern": "^[0-9a-f]{32}$"},
+        "approvedAt": {"type": "string", "format": "date-time"},
+        "signature": {"type": "string", "minLength": 1, "maxLength": 2000}
+      }
+    },
     "eventIds": {"type": "array", "items": {"$ref": "#/definitions/id"}, "uniqueItems": true},
     "scope": {
       "oneOf": [
@@ -121,7 +132,8 @@
               "properties": {
                 "op": {"const": "clear_refusal"},
                 "refusalEvent": {"$ref": "#/definitions/id"},
-                "reason": {"$ref": "#/definitions/id"}
+                "reason": {"$ref": "#/definitions/id"},
+                "override": {"$ref": "#/definitions/override"}
               }
             },
             {
