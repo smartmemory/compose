@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Document the [approved V2.1 suite design and changes from V2](docs/features/COMP-ROOM-ACCEPTANCE/v2.1.md). This design decision preserves the existing execution scope and does not activate new functionality.
+
 - Bundle Wiki screens from the exact public npm release in package builds. Development still prefers a sibling checkout. Remove the private Wiki checkout from the manual workflows.
 
 - Add `compose roadmap complete` for enrolled workspaces. It records an approved completion on landed commits through the existing evidence checks and keeps the approver's words with the completion. [Enrollment](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md)

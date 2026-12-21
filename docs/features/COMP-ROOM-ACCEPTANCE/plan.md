@@ -1,8 +1,8 @@
 # COMP-ROOM-ACCEPTANCE · Walk the complete Compose experience
 
-[Production readiness checklist](readiness.md) · **Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md) · [Candidate review](verification.md) · [Work and handoff control](control.md)
+[Production readiness checklist](readiness.md) · **Related documents** · [Roadmap](../../../ROADMAP.md) · [Feature record](feature.json) · [Shared design](../COMP-ROOM-ACCEPTANCE/design.md) · [Flow register](../COMP-ROOM-ACCEPTANCE/flows.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md) · [Candidate review](verification.md) · [Work and handoff control](control.md) · [Approved V2.1 design](v2.1.md)
 
-Check all 118 flows across the shared shell and room plans. Record design gaps and live validation separately.
+Use V2.1 for visual comparisons and V2 for functional parity. Check all 118 flows across the shared shell and room plans. Record design gaps and live validation separately.
 
 [Backend plan and data migration](backend-plan.md) · **[Delivery order](wave-audit.md#wave-sequence)** · Check every increment independently. Final sign-off follows the room plans and work recovery. Shell tasks retain their existing COMP-OVERVIEW-2 owner.
 

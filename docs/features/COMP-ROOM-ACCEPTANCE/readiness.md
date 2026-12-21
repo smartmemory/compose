@@ -1,8 +1,12 @@
 # Compose production readiness
 
-[Acceptance plan](plan.md) · [Feature](feature.json) · [Flow register](flows.md) · [Contract audit](wave-audit.md#backend-inventory) · [Backend plan](backend-plan.md) · [Current work views](work-views.md)
+[Acceptance plan](plan.md) · [Feature](feature.json) · [Flow register](flows.md) · [Contract audit](wave-audit.md#backend-inventory) · [Backend plan](backend-plan.md) · [Current work views](work-views.md) · [Approved V2.1 design](v2.1.md)
 
 The release test is an actual project moving from idea to delivered work with a measured follow-up. Compose owns the project decisions. Stratum owns execution, Cadence owns scheduling and Wiki owns documents. Existing approvals and deep links survive each change. Conversation and future extensions stay outside this release.
+
+## Design approval · December 21
+
+V2.1 sets the suite’s visual target. The dated snapshot walkthrough leaves the production evidence counts below unchanged. Live service acceptance, conversation activation and standalone app redesigns remain separate.
 
 ## Second pass · December 20
 

@@ -1,6 +1,6 @@
 # V2.1 · One execution, three ways to work
 
-[IDEA-38](../../product/ideabox.md#idea-38--run-models-with-tools-directly-in-compose-chat) · [Execution](execution.md) · [API and MCP](api-mcp.md) · [Read schema](session-view-contract.json) · [Examples](check-session-views.mjs)
+[IDEA-38](../../product/ideabox.md#idea-38--run-models-with-tools-directly-in-compose-chat) · [Execution](execution.md) · [API and MCP](api-mcp.md) · [Read schema](session-view-contract.json) · [Examples](check-session-views.mjs) · [Approved suite design](../COMP-ROOM-ACCEPTANCE/v2.1.md)
 
 **Design contract only.** The contextual Ask drawer, Agent workspace and inspection of an autonomous run use the same work service. This adds a future read projection alongside Phase 1. No new command, endpoint, dispatcher, model connection or tool permission is enabled. The five V2 blueprints and their acceptance cases stay intact.
 

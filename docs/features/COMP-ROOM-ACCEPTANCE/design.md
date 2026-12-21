@@ -1,6 +1,8 @@
 # Compose UX replacement
 
-**Related documents** · [Roadmap](../../../ROADMAP.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md) · [118 flows](flows.md) · [Acceptance plan](plan.md) · [Feature record](feature.json) · [Candidate review](verification.md) · [Work and handoff control](control.md)
+**Related documents** · [Roadmap](../../../ROADMAP.md) · [Shared navigation](../COMP-OVERVIEW-2/plan.md) · [118 flows](flows.md) · [Acceptance plan](plan.md) · [Feature record](feature.json) · [Candidate review](verification.md) · [Work and handoff control](control.md) · [Approved V2.1 design](v2.1.md)
+
+**December 21, 2026 · Approved** · Use [V2.1](v2.1.md#what-changed-from-v2) for the suite’s visual and interaction design. Retain V2 functionality and the full task inventory. Complete the integrated Compose experience before refining the standalone applications.
 
 **19 December addition** · [Flow 118](../COMP-ROOM-ROADMAP/plan.md#roadmap-history) puts the date, time and change first. Actor and reason are available on demand. Earlier counts describe the original review.
 
@@ -68,6 +70,8 @@ Astra owns UX specifications and visual acceptance. Fable owns functionality and
 
 ## Study access
 
-The local study on branch `codex/compose-ux-study` uses generated project data. Build it with the instructions in `design/compose-ux/README.md` on that branch. Its preview directory has a review page at `review/index.html` and a text inventory at `inventory/index.html`. Open the local review page and look up a three-digit ID from the [register](flows.md). The number opens the original inventory. The destination opens the interactive example. Study references in each plan are relative to that private study root and are not production addresses.
+The December 21 private V2.1 bundle opens the approved suite at `smartmemory/index.html`. Its root `index.html` compares the V2 and V2.1 Monitor examples. Use the suite for the current layout and the examples for a controlled comparison. The suite walkthrough and evidence are in `smartmemory/README.md` inside that bundle.
+
+The earlier V2 study on branch `codex/compose-ux-study` uses generated project data. Build it with the instructions in `design/compose-ux/README.md` on that branch. Its preview directory has a review page at `review/index.html` and a text inventory at `inventory/index.html`. Open the local review page and look up a three-digit ID from the [register](flows.md). The number opens the original inventory. The destination opens the interactive example. Study references in each plan are relative to that private study root and are not production addresses.
 
 Keep the offline bundle, captured workspaces, local paths and screenshots outside the product repository. The checked-in plans and task descriptions can be read independently. Sample data, scripted answers and local drafts illustrate intent. Real execution, persistence, source coverage and authorization need independent evidence.
