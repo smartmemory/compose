@@ -7,6 +7,8 @@ import {
   mkdtempSync,
   mkdirSync,
   readFileSync,
+  readdirSync,
+  cpSync,
   rmSync,
   writeFileSync,
   realpathSync,
@@ -17,7 +19,7 @@ import { tmpdir } from 'node:os';
 import { capture } from '../lib/roadmap-reader/snapshot.js';
 import { prepareEnrollment, enroll } from '../lib/roadmap-enrollment.js';
 import { roadmapService } from '../lib/roadmap-service.js';
-import { journal } from '../lib/roadmap-journal.js';
+import { hash, journal } from '../lib/roadmap-journal.js';
 import { durability } from '../lib/roadmap-durability.js';
 import { gitRules } from '../lib/roadmap-git.js';
 import { userInfo } from 'node:os';
@@ -25,6 +27,8 @@ import { applyChange } from '../lib/work-plan.js';
 import { digest } from '../lib/work-contracts.js';
 import { openLocalWork } from '../lib/work-control-host.js';
 import { planDigest } from '../lib/work-execution.js';
+import { readPinned } from '../lib/work-execution-evidence.js';
+import { workspace, refusal } from './helpers/work-execution-fixture.js';
 
 function git(root, ...args) {
   return execFileSync('git', args, {
@@ -627,4 +631,74 @@ test('a mixed execution journal exports only public receipt fields and restores 
   assert.equal(readFileSync(join(dest, '.compose/data/work-control/events.jsonl'), 'utf8'), text)
   assert.equal(durability(dest, 'restore', bin).restored, 0)
   assert.equal(git(dest, 'status', '--porcelain'), '')
+})
+
+// COMP-WORK-CONTROL-1 1.2 review fix M4: the proof files travel with the journal that cites them.
+function pinnedWorkspace(t) {
+  const w = workspace(t)
+  w.seed('ship-1')
+  const req = w.request('ship-1', 'merge', 'req')
+  const { evidence } = w.follow('observer', 'ship-1', req, 'refuse', refusal(w, req)).entry.change.action
+  const f = fixture(t)
+  const work = join(f.root, '.compose/data/work-control')
+  mkdirSync(work, { recursive: true })
+  writeFileSync(join(work, 'events.jsonl'), w.journal())
+  cpSync(join(w.dir, 'evidence'), join(work, 'evidence'), { recursive: true })
+  return { ...f, work, sha: evidence.sha256, private: join(f.root, '..', 'private') }
+}
+const evidenceIn = (root) => join(root, '.compose/data/work-control/evidence')
+// Edit a backup and re-sign its manifest, as a backup made by an older build would look.
+function editBackup(bin, change) {
+  const { checksum, ...body } = JSON.parse(readFileSync(join(bin, 'manifest.json'), 'utf8'))
+  change(body)
+  writeFileSync(join(bin, 'manifest.json'), JSON.stringify({ ...body, checksum: hash(body) }))
+}
+
+test('backup and restore carry every pinned evidence file the work journal cites, and only those', (t) => {
+  const { root, clone, work, sha, private: bin } = pinnedWorkspace(t)
+  writeFileSync(join(work, 'evidence', 'f'.repeat(64)), 'nobody cites this')
+  durability(root, 'backup', bin)
+  assert.deepEqual(readdirSync(join(bin, 'data/work-control/evidence')), [sha])
+  const dest = clone()
+  durability(dest, 'restore', bin)
+  assert.deepEqual(readdirSync(evidenceIn(dest)), [sha])
+  assert.equal(readPinned(evidenceIn(dest), sha).toString(), 'tool-log.txt')
+  assert.equal(durability(dest, 'restore', bin).restored, 0)
+})
+
+test('a missing or edited pinned file refuses the backup, and a backup without one refuses to restore', (t) => {
+  const { root, clone, work, sha, private: bin } = pinnedWorkspace(t)
+  const file = join(work, 'evidence', sha)
+  rmSync(file)
+  assert.throws(() => durability(root, 'backup', bin), /Pinned evidence missing/)
+  writeFileSync(file, 'edited')
+  assert.throws(() => durability(root, 'backup', bin), /Pinned evidence changed/)
+  assert.equal(existsSync(bin), false)
+  writeFileSync(file, 'tool-log.txt')
+  durability(root, 'backup', bin)
+  const name = 'data/work-control/evidence/' + sha
+  editBackup(bin, (body) => { delete body.files[name] })
+  const dest = clone()
+  assert.throws(() => durability(dest, 'restore', bin), /Pinned evidence missing/)
+  assert.equal(existsSync(join(dest, '.compose/data/work-control/events.jsonl')), false, 'nothing was installed')
+  // The proof bytes identify themselves: an operator who puts the exact file back can restore.
+  mkdirSync(evidenceIn(dest), { recursive: true })
+  writeFileSync(join(evidenceIn(dest), sha), 'other')
+  assert.throws(() => durability(dest, 'restore', bin), /Pinned evidence changed/)
+  writeFileSync(join(evidenceIn(dest), sha), 'tool-log.txt')
+  assert.equal(durability(dest, 'restore', bin).workEvents, 4)
+})
+
+test('restore refuses evidence no journal row cites and evidence that is not the bytes it is named for', (t) => {
+  const { root, clone, sha, private: bin } = pinnedWorkspace(t)
+  durability(root, 'backup', bin)
+  const folder = 'data/work-control/evidence/'
+  const dest = clone()
+  writeFileSync(join(bin, folder, 'f'.repeat(64)), 'extra')
+  editBackup(bin, (body) => { body.files[folder + 'f'.repeat(64)] = digest('extra') })
+  assert.throws(() => durability(dest, 'restore', bin), /Unexpected backup path/)
+  editBackup(bin, (body) => { delete body.files[folder + 'f'.repeat(64)]; body.files[folder + sha] = digest('swapped') })
+  writeFileSync(join(bin, folder, sha), 'swapped')
+  assert.throws(() => durability(dest, 'restore', bin), /Pinned evidence changed/)
+  assert.equal(existsSync(join(dest, '.compose/data/work-control/events.jsonl')), false)
 })
