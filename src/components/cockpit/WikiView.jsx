@@ -1,3 +1,4 @@
+import { forgeApps } from '../../../lib/forge-apps.js';
 import { useRoomFocus } from './roomFocus.js';
 import { paneAddress, wikiAddress, readerBookmark, readBookmark } from './wikiHandoff.js';
 import ExpandVisual from '../ExpandVisual.jsx';
@@ -8,13 +9,11 @@ import WikiAccess from './WikiAccess.jsx';
 import PaneSwitcher, { usePaneMemory } from './PaneSwitcher.jsx';
 import { useHostScope } from './HostScopeChip.jsx';
 import { useNavigation } from '../../lib/navigation.jsx';
-import { readDecisionsLedgerLine } from './decisionsPaneLogic.js';
+import WikiSourceLine from './WikiSourceLine.jsx';
 
-// COMP-COCKPIT-TAB-DEPTH-1: the eight panes sit in a pane switcher, not a tab row. WIKI-UI-LINKS-1: the `full` pane is "Document": the last clicked doc, framed alone.
-const PANES = [
-  { key: 'search', label: 'Search' }, { key: 'graph', label: 'Graph' }, { key: 'area', label: 'Area' }, { key: 'feature', label: 'Feature' },
-  { key: 'decisions', label: 'Decisions' }, { key: 'sources', label: 'Sources' }, { key: 'ledger', label: 'Ledger' }, { key: 'full', label: 'Document' },
-];
+// COMP-COCKPIT-TAB-DEPTH-1: the eight panes sit in a pane switcher, not a tab row. WIKI-UI-LINKS-1: the `full` pane is "Document": the last selected document.
+const WikiDocument = lazy(() => import('./WikiDocument.jsx'));
+const PANES = [...forgeApps.wiki.panes, { key: 'full', label: 'Document' }];
 export const PANE_KEYS = PANES.map((p) => p.key);
 
 // COMPOSE-WIKI-GRAPH-1b: the Graph (2D, 3D and WebGL inside it) is its own package entry, loaded only when someone opens it:
@@ -146,53 +145,18 @@ function useSuggestions(client, workspace, refresh) {
 // The Graph keeps its whole view state in URL params; Compose has no router, so they live in this view's state (the window URL is never written).
 const GRAPH_ASPECT_HINT = 'grouping by feature aspect is not built yet';
 
-function WikiSourceLine({ client, workspace, docId, line, ledgerPath }) {
-  const [result, setResult] = useState(null);
-  useEffect(() => {
-    let live = true;
-    async function loadLine() {
-      try {
-        if (ledgerPath) {
-          const text = await readDecisionsLedgerLine({ path: ledgerPath, line });
-          if (live) setResult({ text });
-          return;
-        }
-        const { note } = await client.note({ workspace, id: docId });
-        const lines = typeof note?.text === 'string' ? note.text.split(/\r?\n/) : [];
-        if (line > lines.length || (note?.text_truncated && line === lines.length)) {
-          throw new Error('The indexed document does not contain the complete source line.');
-        }
-        if (live) setResult({ text: lines[line - 1] });
-      } catch (error) {
-        if (live) setResult({ error: error.message || 'The source line could not be read.' });
-      }
-    }
-    loadLine();
-    return () => { live = false; };
-  }, [client, workspace, docId, line, ledgerPath]);
-
-  return (
-    <div className="shrink-0 border-b border-border px-3 py-2 text-xs">
-      <div className="font-medium">Source line {line}</div>
-      {!result && <p role="status">Loading source line…</p>}
-      {result?.error && <p role="alert" className="text-destructive">{result.error}</p>}
-      {result && !result.error && <pre className="whitespace-pre-wrap break-words">{result.text}</pre>}
-    </div>
-  );
-}
-
 /**
  * Wiki tab (COMPOSE-WIKI-TAB-1): the wiki's FeatureHub, Search, Decisions, Sources, AreaDocs, Ledger and Graph screens from `@wiki/components`,
  * fed by Compose's DataClient (all data through `/api/wiki`, `wiki-eng` only), plus the Document pane (WIKI-UI-LINKS-1):
- * the last clicked doc in a frame of the wiki's embed route (body only, in Compose's colour mode; it rides the browser's wiki sign-in,
- * WIKI-FRAME-LOOSEN-1 lets http://127.0.0.1:4001 and :5195 frame it) whose links come back by postMessage. A `feature` target opens the
+ * Compose reads through the host client. Only legacy embeds without host auth use a frame and postMessage. A `feature` target opens the
  * Compose feature when the roadmap holds it. Navigation is this component's state; the screens never route.
  * `client` is injectable for tests. `docOpen` ({path}, a new object per request) opens that repo doc as a wiki note (the hub's
  * list, else the wiki's path lookup); a doc neither finds leaves the feature hub open, with a console WARNING naming the path.
  * COMP-SUBAPP-HOST-1: `host` (contracts/subapp-host.schema.json) goes into the provider; its selected feature wins over
  * `featureCode` (the session's, a display fallback) and opens that feature's hub. The chip's × goes back to Search, unscoped.
  */
-function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, client, docOpen, availability, recheckFailed, urlPane, onPaneChange }) {
+function WikiRoom({ preferredPane, featureCode: fallbackCode, host, workspace, frameBase, client, docOpen, availability, recheckFailed, urlPane, onPaneChange }) {
+  const nativeReader = host?.auth?.credentials === 'data-client';
   const dataClient = client;
   const [refresh, setRefresh] = useState(0);
   const [frameRevision, setFrameRevision] = useState(0);
@@ -203,7 +167,7 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
   // COMP-COCKPIT-WIKI-TAB-ORDER-1: open on Search, the widest view; a caller deep-linking a feature (featureCode) still lands on its hub.
   // COMP-UI-LINKS-3: `urlPane` (the shell's `?pane=`) opens that pane, and again on Back; `onPaneChange` tells the shell which pane is showing.
   const wantPane = PANE_KEYS.includes(urlPane) ? urlPane : null;
-  const [pane, setPane] = usePaneMemory('wiki', wantPane ?? (featureCode ? 'feature' : 'search'), PANE_KEYS, !!featureCode || !!wantPane);
+  const [pane, setPane] = usePaneMemory('wiki', wantPane ?? (featureCode ? 'feature' : preferredPane ?? 'search'), PANE_KEYS, !!featureCode || !!wantPane || !!preferredPane);
   useEffect(() => { if (wantPane && wantPane !== pane) setPane(wantPane); }, [wantPane]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { onPaneChange?.(pane); }, [pane]); // eslint-disable-line react-hooks/exhaustive-deps
   const [search, setSearch] = useState({ query: featureCode, workspace: undefined });
@@ -413,7 +377,7 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
                 <datalist id="wiki-feature-codes">{suggestions.codes.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}</datalist>
               </form>
               {scoped.chip}
-              {standalone && <a title="Open in Wiki" className="text-xs underline whitespace-nowrap" href={standalone} target="_blank" rel="noopener noreferrer">Open in Wiki</a>}
+              {standalone && <a title="Open in Wiki" className="text-xs underline whitespace-nowrap" href={standalone} target="_blank" rel="noopener" referrerPolicy="origin">Open in Wiki</a>}
               <span className="ml-auto text-xs text-muted-foreground">{workspace}</span>
             </>
           )}
@@ -489,16 +453,20 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
                 <p className="break-words max-h-24 overflow-auto">{doc.entry.text}</p>
               </aside>
             )}
-            {!frameable && (
+            {!nativeReader && !frameable && (
               <p className="px-3 py-2 text-xs text-muted-foreground border-b border-border">
                 The wiki can be framed only by Compose opened at http://127.0.0.1:5195 or :4001. <a className="underline" href={standalone || appUrl} target="_blank" rel="noopener">Open it in a new tab</a>.
               </p>
             )}
-            {doc?.line && (
+            {doc?.line && (!nativeReader || doc.ledgerPath || !doc.docId) && (
               <WikiSourceLine key={JSON.stringify([doc.workspace, doc.docId, doc.line, doc.ledgerPath])} client={dataClient} workspace={doc.workspace} docId={doc.docId} line={doc.line} ledgerPath={doc.ledgerPath} />
             )}
             {doc?.docId
-              ? (
+              ? nativeReader ? (
+                <Suspense fallback={<p role="status">Opening document…</p>}>
+                  <WikiDocument key={doc.docId} doc={doc} client={dataClient} onNavigate={onNavigate} hrefFor={hrefFor} />
+                </Suspense>
+              ) : (
                 <iframe key={frameRevision} ref={frameRef} title="wiki" src={documentSrc(frameBase, doc, colorMode.resolved)} referrerPolicy="origin" className="flex-1 w-full border-0 bg-background" />
               )
               : (

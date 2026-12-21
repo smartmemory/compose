@@ -2,6 +2,7 @@
 // The Wiki tab is hidden in that build (`__WIKI_COMPONENTS__` is false), so none of this renders.
 export const WikiDataProvider = ({ children }) => children;
 export const FeatureHub = () => null;
+export const NoteBody = () => null;
 export const Search = () => null;
 export const Decisions = () => null;
 export const Sources = () => null;

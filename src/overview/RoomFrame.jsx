@@ -17,6 +17,8 @@
  * 6. One menu at a time: menuOpen, useMenuManners
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useRoomFocus } from '../components/cockpit/roomFocus.js';
+import { forgeApps } from '../../lib/forge-apps.js';
 import { Sparkles, X } from 'lucide-react';
 import { loadSidebarOpen, saveSidebarOpen } from '../components/cockpit/panelState.js';
 import PaneSwitcher from '../components/cockpit/PaneSwitcher.jsx';
@@ -63,7 +65,7 @@ function currentOf(activeView) {
  */
 export function RoomFrame({
   framed = true, mode = 'dark', activeView, availability, shell = null, onPage, onNavigate, onOpenRooms, tabs = [],
-  focus = null, selected = null, colleague = null, workspace = null, notice = null, children,
+  focus = null, selected = null, colleague = null, workspace = null, notice = null, onAppSettings, children,
 }) {
   const [nav, setNav] = useState(false);
   const body = useRef(null);
@@ -90,7 +92,7 @@ export function RoomFrame({
         {framed && notice}
         {framed && activeView !== 'first' && (
           <PlaceRow
-            activeView={activeView} availability={availability} onNavigate={onNavigate} tabs={tabs} panel={panel}
+            activeView={activeView} availability={availability} onNavigate={onNavigate} onAppSettings={onAppSettings} tabs={tabs} panel={panel}
             focus={focus} selected={selected} colleague={colleague}
           />
         )}
@@ -104,7 +106,12 @@ export function RoomFrame({
   );
 }
 
-function PlaceRow({ activeView, availability, onNavigate, tabs, panel, focus, selected, colleague }) {
+function PlaceRow({ activeView, availability, onNavigate, onAppSettings, tabs, panel, focus, selected, colleague }) {
+  const settingsButton = useRef(null);
+  useRoomFocus('app-origin', target => {
+    if (target.app === activeView) settingsButton.current?.focus({ preventScroll: true });
+  });
+  const app = Object.hasOwn(forgeApps, activeView) && forgeApps[activeView];
   const { room, label, views } = placeOf(activeView, availability);
   return (
     <div className="room-place" data-testid="room-place">
@@ -128,6 +135,10 @@ function PlaceRow({ activeView, availability, onNavigate, tabs, panel, focus, se
           title={'Selected: ' + selected.label}>Selected: {selected.label}</PlaceChip>
       )}
       <div className="room-place-tools">
+        {app && onAppSettings && (
+          <button type="button" className="room-tool" ref={settingsButton} title={app.scope} data-testid="app-settings"
+            onClick={() => onAppSettings(activeView)}>{app.label} settings</button>
+        )}
         {tabs.map((t) => (
           <button key={t.key} type="button" className="room-tool" data-testid={'panel-' + t.key}
             aria-pressed={panel.shown?.key === t.key} onClick={() => panel.toggle(t.key)}>
@@ -331,7 +342,9 @@ export const toolState = (view, availability) => (PACKAGE_GATED_VIEWS.includes(v
 export function ToolGate({ view, state, wikiDisabled, onRetry, onBack }) {
   const name = SUB_LABELS[view] ?? view;
   if (state === 'unknown') {
-    return <div className="room-message" role="status" data-testid="tool-checking"><p>Checking whether {name} is available…</p></div>;
+    return <div className="room-message" role="status" data-testid="tool-checking"><p>Checking whether {name} is available…</p>
+      {Object.hasOwn(forgeApps, view) && <MessageActions onRetry={onRetry} onBack={onBack} />}
+    </div>;
   }
   return (
     <div className="room-message" role="alert" data-testid="tool-unavailable">

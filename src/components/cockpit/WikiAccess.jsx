@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { createWikiDataClient } from '../../lib/clients/wiki.js';
+import { createWikiDataClient, hasWikiGrant } from '../../lib/clients/wiki.js';
 
 // Each boundary lives for one Compose project, Wiki grant and frame origin.
-// A refusal unmounts cached results, suggestions, selected excerpts and the frame together.
+// A refusal unmounts cached results, suggestions, selected excerpts and the reader together.
 export default function WikiAccess({ workspace, client, children }) {
   const [failure, setFailure] = useState(null);
   const [checking, setChecking] = useState(false);
@@ -20,7 +20,7 @@ export default function WikiAccess({ workspace, client, children }) {
     try {
       const identity = await data.identity();
       if (generation.current !== attempt) return;
-      if (!identity?.workspaces?.includes(workspace)) return denied();
+      if (!hasWikiGrant(identity, workspace)) return denied();
       setFailure(null);
     } catch {
       if (generation.current === attempt) setFailure('Could not confirm Wiki access. Check the connection and try again.');

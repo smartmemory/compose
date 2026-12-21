@@ -240,3 +240,61 @@ it.skipIf(!linked)('preserves note fragments and UTC day selection across scoped
   expect(paneAddress({ ...base, pane: 'ledger', period: { days: 7, day: '2026-10-16' } }))
     .toBe(FRAME + '/ui/ledger?days=7&day=2026-10-16&workspace=wk');
 });
+
+describe.skipIf(!linked)('Host-authenticated Wiki', () => {
+  const workspace = 'wiki-eng';
+  const host = { auth: { mode: 'cockpit', credentials: 'data-client' }, workspace: { id: 'sample' }, selection: {} };
+  const text = '---\nkind: design\n---\n# Start\n\n[Jump](#start)\n\n[Next](b.md#Second)';
+  const note = { ...doc, text, provenance: { text_source: 'body' } };
+  const version = body => ({ text: body, date: '2026-10-30T00:00:00Z', sha: 'a'.repeat(40) });
+
+  it('reads without a frame, compares lazily, follows anchors and restores the origin', async () => {
+    const c = client({
+      note: async ({ id }) => ({ workspace, note: id === 'd1' ? note : { ...doc, doc_id: id, text: '# Second' } }),
+      noteHistory: vi.fn(async () => ({ workspace, doc_id: 'd1', partial: false, versions: [version(text), version('Old draft')] })),
+      docByPath: async () => ({ workspace, id: 'd2' }),
+    });
+    renderView(c, { host, featureCode: 'F-1', preferredPane: 'sources' });
+    fireEvent.click(await screen.findByText('Doc one'));
+    const start = await screen.findByRole('heading', { name: 'Start' });
+    expect(screen.queryByTitle('wiki')).toBeNull();
+    expect(c.noteHistory).not.toHaveBeenCalled();
+    const handoff = screen.getByTitle('Open in Wiki');
+    expect(handoff.getAttribute('referrerpolicy')).toBe('origin');
+    expect(handoff.rel).toBe('noopener');
+    fireEvent.click(screen.getByText('Source history'));
+    fireEvent.click(await screen.findByText('Compare with index'));
+    expect(screen.getByText(/- Old draft/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Jump'));
+    expect(document.activeElement).toBe(start);
+    fireEvent.click(screen.getByText('Next'));
+    expect(await screen.findByRole('heading', { name: 'Second' })).toBe(document.activeElement);
+    fireEvent.click(screen.getByText('Back to Feature'));
+    expect(await screen.findByText('Doc one')).toBeTruthy();
+  });
+
+  it('uses one validated snapshot for a source line and the document', async () => {
+    const c = client({
+      docByPath: async () => ({ workspace, id: 'd1' }),
+      note: vi.fn(async () => ({ workspace, note })),
+    });
+    renderView(c, { host, docOpen: { path: 'docs/a.md#L2' } });
+    expect(await screen.findByText('Source line 2')).toBeTruthy();
+    expect(await screen.findByText('kind: design')).toBeTruthy();
+    expect(c.note).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects unrelated data and retries in the host without falling back to a frame', async () => {
+    const c = client({
+      note: vi.fn().mockResolvedValueOnce({ workspace: 'other', note }).mockResolvedValue({ workspace, note }),
+      noteHistory: async () => ({ workspace, doc_id: 'other', partial: false, versions: [version(text), version('Wrong draft')] }),
+    });
+    renderView(c, { host, urlPane: 'feature', preferredPane: 'sources', featureCode: 'F-1' });
+    fireEvent.click(await screen.findByText('Doc one'));
+    fireEvent.click(await screen.findByText('Retry document'));
+    fireEvent.click(await screen.findByText('Source history'));
+    expect(await screen.findByText('Retry revision history')).toBeTruthy();
+    expect(screen.queryByText(/Wrong draft/)).toBeNull();
+    expect(screen.queryByTitle('wiki')).toBeNull();
+  });
+});

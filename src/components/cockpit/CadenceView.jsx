@@ -1,3 +1,4 @@
+import { forgeApps } from '../../../lib/forge-apps.js';
 import ExpandVisual from '../ExpandVisual.jsx';
 import { useCallback, useMemo, useState } from 'react';
 import { DataClientProvider, NavProvider, SeatStrip, UnitBelt, ChainDags, DiaryFeed, LiveLanes } from '@cadence/ui';
@@ -11,12 +12,7 @@ import { useHostScope } from './HostScopeChip.jsx';
 import { useRoomFocus } from './roomFocus.js';
 
 // COMP-COCKPIT-TAB-DEPTH-1 (M1): Attention is no screen here, the same rows are typed rows in the inbox (`attentionAdapter`, notify/notifyLogic.js).
-const SCREENS = [
-  { key: 'belt', label: 'Board' },
-  { key: 'chains', label: 'Chains' },
-  { key: 'diary', label: 'Diary' },
-  { key: 'live', label: 'Live' }, // [masked:line]: [masked:line]'s lane view, refreshes itself every 10 s
-];
+const SCREENS = forgeApps.cadence.panes;
 // Targets the Fleet pane shows (session, job, seat, ask, attention): this room has no screen for them.
 const FLEET_TARGETS = new Set(['session', 'job', 'seat', 'ask', 'attention']);
 
@@ -62,11 +58,11 @@ function FiledEvidence({ unit }) {
  * here (blockers, depends-on, chain steps); a session, job, seat or question opens the Fleet pane on it; a jump from another room
  * (Fleet's ready units) lands through roomFocus.js.
  */
-function CadenceRoom({ client, host }) {
+function CadenceRoom({ preferredPane, client, host }) {
   const dataClient = useMemo(() => client ?? createCadenceDataClient(), [client]);
   const navigation = useNavigation();
   const scoped = useHostScope(host, 'cadence');
-  const [view, setView] = usePaneMemory('cadence', 'belt', SCREENS.map((s) => s.key));
+  const [view, setView] = usePaneMemory('cadence', preferredPane ?? 'belt', SCREENS.map((s) => s.key), !!preferredPane);
   const [route, setRoute] = useState({ unit: null, unitLane: null, lane: null, chain: null, family: null });
 
   const go = useCallback((next) => {

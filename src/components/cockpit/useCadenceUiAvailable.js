@@ -1,3 +1,4 @@
+import { getAuthMode } from '../../lib/wsFetch.js';
 import { useEffect, useState } from 'react';
 import { checkAvailability } from './availabilityCheck.js';
 
@@ -10,16 +11,17 @@ import { checkAvailability } from './availabilityCheck.js';
  * Three-valued form (COMP-AUDIT-17): `unknown` while the availability fetch is
  * in flight, then `yes` or `no`. `no` at once when this build did not link the package.
  */
-export function useCadenceUiAvailability() {
-  const built = typeof __CADENCE_UI__ !== 'undefined' && __CADENCE_UI__;
+export function useCadenceUiAvailability(attempt = 0) {
+  const built = getAuthMode() !== 'mobile-paired' && typeof __CADENCE_UI__ !== 'undefined' && __CADENCE_UI__;
   const [state, setState] = useState('unknown');
   useEffect(() => {
     if (!built) return undefined;
+    if (attempt) setState('unknown');
     let live = true;
     checkAvailability({ name: 'cadence', url: '/api/cadence-ui/available', decide: (j) => (j?.available === true ? 'yes' : 'no'), isLive: () => live })
       .then(({ state: s }) => { if (live && s !== 'unknown') setState(s); });
     return () => { live = false; };
-  }, [built]);
+  }, [built, attempt]);
   return built ? state : 'no';
 }
 

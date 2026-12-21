@@ -10,6 +10,7 @@
  * Props: featureCode, item, availability {stratum, cadence, wiki}, wikiWorkspace, clients {stratum, cadence, wiki} (tests inject).
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { forgeApps } from '../../../lib/forge-apps.js';
 import { createStratumDataClient } from '../../lib/clients/stratum.js';
 import { createCadenceDataClient } from '../../lib/clients/cadence.js';
 import { createWikiDataClient } from '../../lib/clients/wiki.js';
@@ -29,8 +30,12 @@ const MAX_UNITS = 5;
 function useSourceRead({ source, key, availability, ready = true, read, pick }) {
   const [answer, setAnswer] = useState(null);
   const gate = sourceGate(availability);
+  const pending = availability === 'unknown' || !ready;
   useEffect(() => {
-    if (!key || gate === 'notConnected' || !ready) return undefined;
+    if (!key || gate === 'notConnected' || pending) {
+      setAnswer(null);
+      return undefined;
+    }
     let live = true;
     Promise.resolve()
       .then(read)
@@ -45,15 +50,19 @@ function useSourceRead({ source, key, availability, ready = true, read, pick }) 
     return () => { live = false; };
     // read and pick are rebuilt per render by the caller; a read is keyed by the feature code, workspace and gate alone.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [key, gate, ready]);
+  }, [key, gate, pending]);
   if (gate === 'notConnected') return { state: 'notConnected', value: null };
-  if (!answer || answer.key !== key) return { state: 'loading', value: null };
+  if (pending || !answer || answer.key !== key) return { state: 'loading', value: null };
   return answer;
 }
 
+const unitKey = ({ lane, id }) => JSON.stringify([lane, id]);
+const hasId = value => typeof value === 'string' && value.trim().length > 0;
 const btn = 'text-[11px] text-muted-foreground hover:text-foreground underline underline-offset-2';
 
 function Card({ source, state, code, children }) {
+  const nav = useNavigation();
+  const app = forgeApps[source];
   return (
     <div
       data-testid={`context-source-${source}`}
@@ -63,6 +72,10 @@ function Card({ source, state, code, children }) {
     >
       <p className="text-[10px] font-medium uppercase tracking-wider text-muted-foreground mb-1">{SOURCES[source]}</p>
       {state === 'data' ? children : <p data-testid={`context-source-${source}-line`}>{stateLine(source, state, code)}</p>}
+      {app && nav?.openRoom && ['unavailable', 'notConnected'].includes(state) &&
+        <button type="button" className={btn} onClick={() => nav.openRoom('settings', { kind: 'app', app: source })}>
+          {app.label} settings
+        </button>}
     </div>
   );
 }
@@ -104,7 +117,7 @@ export default function ContextSources({ featureCode, item, availability = {}, w
     if ((isRun ? runRead : unitRead).state === 'loading') return;
     if (returnTarget.featureId === featureCode) {
       if (isRun && returnTarget.id === runRead.value?.run.id) runButton.current?.focus();
-      if (!isRun) unitButtons.current.get(returnTarget.id)?.focus();
+      if (!isRun) unitButtons.current.get(unitKey(returnTarget))?.focus();
     }
     setReturnTarget(null);
   }, [returnTarget, featureCode, runRead, unitRead]);
@@ -164,7 +177,7 @@ export default function ContextSources({ featureCode, item, availability = {}, w
             <p className="text-[10px] text-muted-foreground" data-testid="context-source-stratum-basis">
               {run.basis ? `latest by ${run.basis}: ${run.run[run.basis]}` : 'no timestamp recorded on this run'}
             </p>
-            {nav?.openRoom && <button ref={runButton} type="button" className={btn} onClick={() => {
+            {nav?.openRoom && hasId(run.run.id) && <button ref={runButton} type="button" className={btn} onClick={() => {
               nav.rememberRoom?.('context-origin', { featureId: featureCode, kind: 'run', id: run.run.id });
               nav.openRoom('stratum', { kind: 'run', id: run.run.id });
             }}>Open run</button>}
@@ -180,12 +193,12 @@ export default function ContextSources({ featureCode, item, availability = {}, w
                 <li key={`${u.lane}/${u.id}`} className="flex items-center gap-2">
                   <span className="font-mono">{u.id}</span>
                   <span className="text-muted-foreground">{u.column}{u.lane ? ` · ${u.lane}` : ''}</span>
-                  {nav?.openRoom && <button type="button" className={btn} ref={button => {
-                    if (button) unitButtons.current.set(u.id, button);
-                    else unitButtons.current.delete(u.id);
+                  {nav?.openRoom && hasId(u.id) && hasId(u.lane) && <button type="button" aria-label={`Open unit ${u.id} in ${u.lane}`} className={btn} ref={button => {
+                    if (button) unitButtons.current.set(unitKey(u), button);
+                    else unitButtons.current.delete(unitKey(u));
                   }} onClick={() => {
-                    nav.rememberRoom?.('context-origin', { featureId: featureCode, kind: 'unit', id: u.id });
-                    nav.openRoom('cadence', { kind: 'unit', id: u.id });
+                    nav.rememberRoom?.('context-origin', { featureId: featureCode, kind: 'unit', id: u.id, lane: u.lane });
+                    nav.openRoom('cadence', { kind: 'unit', id: u.id, lane: u.lane });
                   }}>Open unit {u.id}</button>}
                 </li>
               ))}

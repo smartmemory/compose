@@ -264,3 +264,20 @@ describe('ui nested merge (COMP-PLAN-LOOK-1 fix r1)', () => {
     assert.deepEqual(ui.liveWork, { look: 'sky', other: 'kept' });
   });
 });
+
+test('Forge pane preferences persist per app and reject connection material atomically', () => {
+  const dir = freshDir();
+  const store = makeStore(dir);
+  const patch = appPanes => store.update({ ui: { appPanes } });
+  patch({ wiki: 'sources', cadence: 'chains' });
+  patch({ stratum: 'gates' });
+  patch({ wiki: 'remember' });
+  const expected = { wiki: 'remember', cadence: 'chains', stratum: 'gates' };
+  for (const invalid of [null, [], 'search', { wiki: 'full' }, { wiki: { token: 'x' } },
+    { wiki: 'graph', cadence: 'search' }, { constructor: 'remember' }, { unknown: 'remember' }]) {
+    assert.throws(() => patch(invalid), /Invalid ui.appPanes/);
+  }
+  assert.deepEqual(makeStore(dir).get().ui.appPanes, expected);
+  store.reset('ui');
+  assert.equal(makeStore(dir).get().ui.appPanes, undefined);
+});

@@ -64,6 +64,7 @@ async function fakeWiki(calls) {
   app.post('/query/graph', (req, res) => (req.body.page?.cursor === 'REDIRECT'
     ? res.redirect(303, '/signin')
     : req.body.page?.cursor === 'NOT_MODIFIED' ? res.status(304).end() : res.json({ items: [], edges: [], total: 0, revision: 'r1' })));
+  app.get('/note/history', (req, res) => res.json({ workspace: req.query.workspace, doc_id: req.query.id, versions: [], partial: false }));
   app.get('/note', (req, res) => (req.query.id === 'MISSING'
     ? res.status(404).json({ code: 'not_found', message: 'no such note' })
     : res.json({ workspace: req.query.workspace, note: { id: req.query.id, text: 'hello' }, generated_at: 't' })));
@@ -260,6 +261,10 @@ const ROWS = [
   ['graph: wiki redirect not followed', 'ok', true, 'POST', '/query/graph', { workspace: 'wiki-eng', cursor: 'REDIRECT' }, null, 502, 'bad_response', 1],
   ['graph: an upstream 304 is still a 502 (the 3xx rule is unchanged)', 'ok', true, 'POST', '/query/graph', { workspace: 'wiki-eng', cursor: 'NOT_MODIFIED' }, null, 502, 'bad_response', 1],
   ['graph: GET is not proxied', 'ok', true, 'GET', '/query/graph', null, null, 404, 'not_proxied', 0],
+  ['history: fixed path and checked fields only', 'ok', true, 'GET', '/note/history?workspace=wiki-eng&id=a%2Fb&extra=discard', null, null, 200, null, 1,
+    ['GET', '/note/history', {}], (b, _base, calls) => { assert.equal(calls[0].url, '/note/history?workspace=wiki-eng&id=a%2Fb'); assert.equal(b.doc_id, 'a/b'); }],
+  ['history: other workspace', 'ok', true, 'GET', '/note/history?workspace=wiki-private&id=a', null, null, 403, 'workspace_refused', 0],
+  ['history: missing grant', 'ok', false, 'GET', '/note/history?workspace=wiki-eng&id=a', null, null, 503, 'token_missing', 0],
   ['note: allowed, upstream path built with URLSearchParams', 'ok', true, 'GET', '/note?workspace=wiki-eng&id=docs%2Ffeatures%2FX-1%2Fdesign.md&extra=dropped&page=1', null, null, 200, null, 1,
     ['GET', '/note', {}],
     (b, _base, calls) => { assert.equal(calls[0].url, '/note?workspace=wiki-eng&id=docs%2Ffeatures%2FX-1%2Fdesign.md'); assert.equal(b.note.text, 'hello'); }],

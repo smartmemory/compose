@@ -173,6 +173,21 @@ describe('reads follow the feature code', () => {
 });
 
 describe('links', () => {
+  it('hides pending sources, sends a disconnected app to settings, and waits for a scoped destination', async () => {
+    const clients = fakeClients();
+    const nav = { openRoom: vi.fn() };
+    const { again } = mount({ sourceClients: clients, availability: { ...ok, wiki: 'unknown', cadence: 'no' } }, nav);
+    await waitFor(() => expect(state('stratum')).toBe('data'));
+    expect(clients.wiki.featureHub).not.toHaveBeenCalled();
+    expect(screen.queryByText('Open in Wiki')).toBeNull();
+    fireEvent.click(screen.getByText('Cadence settings'));
+    expect(nav.openRoom).toHaveBeenCalledWith('settings', { kind: 'app', app: 'cadence' });
+    again({ availability: ok });
+    await waitFor(() => expect(state('wiki')).toBe('data'));
+    again({ availability: { ...ok, wiki: 'unknown' } });
+    expect(screen.queryByText('Open in Wiki')).toBeNull();
+  });
+
   it('re-reads Wiki for the same feature on a changed mapping and blocks a missing mapping', async () => {
     const clients = fakeClients();
     const { again } = mount({ sourceClients: clients });
@@ -194,11 +209,11 @@ describe('links', () => {
     fireEvent.click(screen.getByText('Open run'));
     expect(nav.openRoom).toHaveBeenLastCalledWith('stratum', { kind: 'run', id: 'run-new' });
     fireEvent.click(screen.getByText('Open unit UNIT-A'));
-    expect(nav.openRoom).toHaveBeenLastCalledWith('cadence', { kind: 'unit', id: 'UNIT-A' });
+    expect(nav.openRoom).toHaveBeenLastCalledWith('cadence', { kind: 'unit', id: 'UNIT-A', lane: 'forge' });
     fireEvent.click(screen.getByText('Open in Wiki'));
     expect(nav.rememberRoom.mock.calls).toEqual([
       ['context-origin', { featureId: 'FEAT-A', kind: 'run', id: 'run-new' }],
-      ['context-origin', { featureId: 'FEAT-A', kind: 'unit', id: 'UNIT-A' }],
+      ['context-origin', { featureId: 'FEAT-A', kind: 'unit', id: 'UNIT-A', lane: 'forge' }],
       ['wiki-origin', { featureId: 'FEAT-A', kind: 'feature', workspace: 'wk' }],
     ]);
     expect(nav.openRoom).toHaveBeenLastCalledWith('wiki', { kind: 'feature', featureId: 'FEAT-A', workspace: 'wk' });

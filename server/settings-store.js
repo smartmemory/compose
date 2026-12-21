@@ -1,3 +1,4 @@
+import { validateAppPanes } from '../lib/forge-apps.js';
 import { evaluatePolicy } from './policy-evaluator.js';
 import { getModelCatalog } from '../lib/model-catalog.js';
 import { VIEW_KEYS, DEFAULT_VIEW } from '../lib/view-keys.js';
@@ -244,6 +245,7 @@ export class SettingsStore {
     }
 
     if (patch.ui) {
+      if (patch.ui.appPanes !== undefined) validateAppPanes(patch.ui.appPanes);
       if (patch.ui.theme !== undefined && !VALID_THEMES.includes(patch.ui.theme)) {
         throw new Error(`Invalid theme: ${patch.ui.theme} (must be ${VALID_THEMES.join(', ')})`);
       }

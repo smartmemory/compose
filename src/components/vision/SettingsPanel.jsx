@@ -1,3 +1,4 @@
+import ForgeAppSettings from './ForgeAppSettings.jsx';
 import React, { useCallback, useState, useEffect } from 'react';
 import { LIFECYCLE_PHASE_LABELS } from './constants.js';
 import { useConfirm } from '@/components/ui/DialogProvider.jsx';
@@ -43,7 +44,7 @@ function ModelInput({ value: propValue, className, onCommit }) {
 }
 
 // `views`: the view keys reachable by clicks (App computes it with reachableViews); VIEW_KEYS when omitted.
-export default function SettingsPanel({ settings, onSettingsChange, onReset, views }) {
+export default function SettingsPanel({ settings, onSettingsChange, onReset, views, connections }) {
   const viewOptions = views || VIEW_KEYS;
   const confirm = useConfirm(); // COMP-COCKPIT-1: in-app confirm (was window.confirm)
   const handlePolicy = useCallback((phase, value) => {
@@ -104,6 +105,10 @@ export default function SettingsPanel({ settings, onSettingsChange, onReset, vie
   return (
     <div className="flex-1 overflow-auto p-6 max-w-2xl">
       <h2 className="text-lg font-semibold mb-4">Settings</h2>
+
+      {connections && <Section title="Forge applications">
+        <ForgeAppSettings connections={connections} preferences={settings.ui?.appPanes} save={onSettingsChange} />
+      </Section>}
 
       <Section title="Phase Policies">
         <p className="mb-3 text-xs text-muted-foreground">

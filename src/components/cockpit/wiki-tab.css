@@ -8,3 +8,12 @@
 
 /* COMPOSE-WIKI-GRAPH-1b: the cockpit's field colour for the Graph's canvas. Package 0.6.0 (recut) has no reader for it yet, so it is inert until the package honours it. */
 .wiki-tab { --wiki-graph-field: hsl(var(--background)); }
+
+.wiki-tab .wiki-markdown { line-height: 1.7; }
+.wiki-tab .wiki-markdown > * { margin-block: 1em; }
+.wiki-tab .wiki-markdown :is(h1,h2,h3,h4,h5,h6) { font-weight: 600; font-size: 1.15em; }
+.wiki-tab .wiki-markdown :is(h1,h2) { font-size: 1.4em; }
+.wiki-tab .wiki-markdown a { text-decoration: underline; }
+.wiki-tab .wiki-markdown :is(ul,ol) { padding-inline-start: 1.5rem; list-style: revert; }
+.wiki-tab .wiki-markdown pre { overflow: auto; padding: 1rem; background: hsl(var(--muted)); }
+.wiki-tab .wiki-markdown :is(th,td) { border: 1px solid hsl(var(--border)); padding: .4rem; }

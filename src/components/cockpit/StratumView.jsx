@@ -1,3 +1,4 @@
+import { forgeApps } from '../../../lib/forge-apps.js';
 import ExpandVisual from '../ExpandVisual.jsx';
 import { Activity, useCallback, useMemo, useState } from 'react';
 import { DataClientProvider, NavProvider, RunsList, RunDetail, GatesInbox } from '@smartmemory/stratum-ui';
@@ -11,7 +12,7 @@ import { useHostScope } from './HostScopeChip.jsx';
 import { useRoomFocus } from './roomFocus.js';
 
 // COMP-COCKPIT-TAB-DEPTH-1 (M2 fallback): Gates stays its own pane. COMP-SUBAPP-STRAT-AUTHOR-1: "New pipeline" is the flow builder.
-const PANES = [{ key: 'runs', label: 'Runs' }, { key: 'gates', label: 'Gates' }, { key: 'builder', label: 'New pipeline' }];
+const PANES = forgeApps.stratum.panes;
 // SUBAPP-UI-LINKS-REVIEW-1 L1: the runs filter is always explicit, so Back to the default tab shows the default, not the last one.
 export const DEFAULT_RUNS_FILTER = 'recent';
 
@@ -26,11 +27,11 @@ export const DEFAULT_RUNS_FILTER = 'recent';
  * one, else Stratum's Gates pane filtered to the run. A flow name or the drawer's "builder" opens the run's own spec in the builder
  * at that step. The selected step lives here and `onSelectStep` sets it in the same call (RunDetail's stepId contract, review L2).
  */
-function StratumRoom({ client, host }) {
+function StratumRoom({ preferredPane, client, host }) {
   const dataClient = useMemo(() => client ?? createStratumDataClient(), [client]);
   const navigation = useNavigation();
   const scoped = useHostScope(host, 'stratum');
-  const [tab, setTab] = usePaneMemory('stratum', 'runs', PANES.map((p) => p.key));
+  const [tab, setTab] = usePaneMemory('stratum', preferredPane ?? 'runs', PANES.map((p) => p.key), !!preferredPane);
   const [run, setRun] = useState({ id: null, stepId: null });
   const [filter, setFilter] = useState(DEFAULT_RUNS_FILTER);
   const [gateTarget, setGateTarget] = useState(null);

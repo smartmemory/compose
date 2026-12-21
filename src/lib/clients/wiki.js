@@ -23,12 +23,16 @@ async function request(path, body) {
   throw err;
 }
 
+export function hasWikiGrant(identity, workspace) {
+  return !!workspace && Array.isArray(identity?.workspaces) && identity.workspaces.includes(workspace);
+}
+
 export function createWikiDataClient({ onDenied } = {}) {
   async function call(path, body) {
     try {
       return await request(path, body);
     } catch (error) {
-      if (error.status === 401 || error.status === 403 || error.code === 'wiki_disabled') onDenied?.();
+      if (error.status === 401 || error.status === 403 || ['wiki_disabled', 'token_missing', 'config_invalid'].includes(error.code)) onDenied?.();
       throw error;
     }
   }
@@ -52,6 +56,7 @@ export function createWikiDataClient({ onDenied } = {}) {
     graphPage: ({ workspace, cursor, size, view }) => call('/query/graph', { workspace, view, ...(cursor ? { cursor } : {}), ...(size ? { size } : {}) }),
     // One note with its text, for the graph's doc pane; the query string is built, never concatenated.
     note: ({ workspace, id }) => call(`/note?${new URLSearchParams({ workspace, id })}`),
+    noteHistory: ({ workspace, id }) => call(`/note/history?${new URLSearchParams({ workspace, id })}`),
     // COMP-WIKI-DOC-PATH-LINKS-1: a repo-relative doc path to `{workspace, id}` (not part of the wiki's DataClient contract: Compose's own call).
     docByPath: ({ workspace, path, source }) => call('/query/doc_by_path', { workspace, path, ...(source ? { source } : {}) }),
   };

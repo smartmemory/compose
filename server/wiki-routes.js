@@ -2,9 +2,9 @@
  * wiki-routes.js — `/api/wiki/*`: the server side of the Wiki tab (COMPOSE-WIKI-TAB-1).
  *
  * The wiki's data calls are `POST /query/{name}` and the Mac wiki keeps every non-GET strictly
- * same-origin, so the browser cannot call it from Compose. This proxy makes exactly the calls of the
+ * same-origin, so the browser cannot call it from Compose. This proxy supports the calls of the
  * wiki DataClient contract (`forge/wiki/ui/packages/wiki-components/src/data-client.d.ts`,
- * `DATA_CLIENT_CALLS`) and nothing else:
+ * `DATA_CLIENT_CALLS`) and the fixed host reader routes below:
  *
  *   GET  /api/wiki/available           { available, workspace, frameBase } (no upstream call)
  *   GET  /api/wiki/identity            -> GET  /identity, workspaces cut to the one served workspace
@@ -19,6 +19,7 @@
  *   POST /api/wiki/query/search        -> POST /query/search       {workspace, q, workPapers? | container?}
  *   POST /api/wiki/query/graph         -> POST /query/graph        {workspace, view?, all: true} (the whole graph in one answer) or {workspace, view?, cursor?, size?} (paged, size 1-200)
  *   GET  /api/wiki/note?workspace=&id= -> GET  /note?workspace=&id=  (one doc with its text; id is a doc id, never a path)
+ *   GET  /api/wiki/note/history?workspace=&id= -> GET /note/history?workspace=&id= (same scope as the body)
  *   POST /api/wiki/query/doc_by_path   -> GET  /note/by-path?workspace=&path=&source=  {workspace, path, source?} (COMP-WIKI-DOC-PATH-LINKS-1:
  *                                         a repo-relative path to its doc id; answers `{workspace, id}` only, never the note)
  *   anything else under /api/wiki      -> 404 not_proxied (`/commands` included), no upstream call
@@ -264,8 +265,9 @@ export function attachWikiRoutes(app, {
     return send(res, await upstream(cfg, 'POST', `/query/${GRAPH_QUERY}`, { query: GRAPH_QUERY, workspace: cfg.workspace, filters: view ? { view } : {}, page }));
   });
 
-  // The one note read. The workspace must equal the config's, `id` must be one string of a doc id's characters, and nothing else of the request is read.
-  app.get(`${PREFIX}/note`, async (req, res) => {
+  // Only fixed upstream paths. History has the same grant and id checks as the body.
+  const readNote = path => async (req, res) => {
+    res.set('Cache-Control', 'no-store');
     const cfg = config(req);
     if (!cfg.ok) return refuse(res, cfg.code === 'workspace_refused' ? 403 : 503, cfg.code, 'the wiki tab is not configured');
     if (req.query.workspace !== cfg.workspace) return refuse(res, 403, 'workspace_refused', `only ${cfg.workspace} is served here`);
@@ -273,8 +275,10 @@ export function attachWikiRoutes(app, {
     if (typeof id !== 'string' || !NOTE_ID_RE.test(id) || DOTDOT_SEGMENT_RE.test(id)) {
       return refuse(res, 400, 'bad_request', 'id must be a doc id: 1 to 512 characters from A-Z a-z 0-9 _ . : @ / - with no .. segment');
     }
-    return send(res, await upstream(cfg, 'GET', `/note?${new URLSearchParams({ workspace: cfg.workspace, id })}`, null));
-  });
+    return send(res, await upstream(cfg, 'GET', `${path}?${new URLSearchParams({ workspace: cfg.workspace, id })}`, null));
+  };
+  app.get(`${PREFIX}/note`, readNote('/note'));
+  app.get(`${PREFIX}/note/history`, readNote('/note/history'));
 
   // COMP-WIKI-DOC-PATH-LINKS-1: a doc known only by its repo path, to its doc id. Registered before the generic `/query/:name`. The body is
   // `{workspace, path, source?}`, checked here; the path travels upstream only as one URLSearchParams value, beside the token's header, and never

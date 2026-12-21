@@ -1,3 +1,4 @@
+import { getAuthMode } from '../../lib/wsFetch.js';
 import { useEffect, useState } from 'react';
 import { checkUntilSettled } from './availabilityCheck.js';
 
@@ -20,17 +21,18 @@ export const stratumUiBuilt = () => typeof __STRATUM_UI__ !== 'undefined' && !!_
  * Three-valued form (COMP-AUDIT-17): `unknown` while the availability fetch is
  * in flight, then `yes` or `no`. `no` at once when this build did not link the package.
  */
-export function useStratumUiAvailability() {
-  const built = stratumUiBuilt();
+export function useStratumUiAvailability(attempt = 0) {
+  const built = getAuthMode() !== 'mobile-paired' && stratumUiBuilt();
   const [state, setState] = useState('unknown');
   useEffect(() => {
     if (!built) return undefined;
+    if (attempt) setState('unknown');
     // FU-2: a check that failed twice is rechecked slowly, never left `unknown` for the session.
     return checkUntilSettled({
       name: 'stratum', url: '/api/stratum-ui/available', decide: (j) => (j?.available === true ? 'yes' : 'no'),
       recheckMs: STRATUM_RECHECK_MS, onSettled: setState,
     });
-  }, [built]);
+  }, [built, attempt]);
   return built ? state : 'no';
 }
 

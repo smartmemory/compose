@@ -362,6 +362,25 @@ In the roadmap reader, **Parallel paths** shows the longest unblocked chains by 
 
 Select a card to inspect its neighbors without changing the target. Use **Set as target** to trace that card, **Critical only** to hide shorter branches, or **Rows** for a text view. **Focus network** opens the local graph. Follow the hierarchy above the diagram to explore a parent, its children or the wider group. On a narrow screen, use the view selector to switch views and **Tools** to access snapshot controls.
 
+### Forge application access and settings
+
+Use the app settings button in Library or Fleet to focus its card. Browser Back returns to that button. Open **Settings → Forge applications** to check the current project, retry a connection, or set an opening pane. A direct link or a requested item takes priority. **Remember last pane** keeps the choice in the running tab. A fixed pane survives reloads through Compose settings. Resetting UI settings clears those choices.
+
+| Application | What the check verifies | Scope |
+| --- | --- | --- |
+| Wiki | The local proxy is configured and the service confirms access | Current project maps to `wiki-eng` |
+| Stratum | The local handler is mounted | Local runs and gates, project pipeline specs |
+| Cadence | The local read-only handler is mounted | Fleet across projects |
+
+A mounted handler can report missing or stale data on its own screens. For a missing handler, check the UI package and local server installation, then recheck the app. Paired remote sessions cannot use these local handlers. Wiki service credentials stay on the server. **Open in Wiki** enters the standalone app with its own sign-in. If sign-in lands on Wiki home, use the original Compose link again. The Mac Wiki host checks the Compose origin. Use its default loopback origins on ports 4001 or 5195, or explicitly list the local Compose origin in Wiki’s `WIKI_FRAME_PARENTS`.
+
+#### Adding a Forge application
+
+1. Use [the host contract](contracts/subapp-host.schema.json) and a workspace-aware client in [src/lib/clients](src/lib/clients). Let Compose supply credentials through `wsFetch`. Keep service addresses, credentials and grants out of preferences, links and messages.
+2. Mount the local handler with a read-only availability check. Keep configuration and access checks distinct. Give Settings a safe recovery message and let Recheck rerun the same probe used by navigation. Confirm scoped access before reporting a grant. Discard stale replies and unmount protected data when access changes.
+3. Register the label, actual scope and independently openable panes in [lib/forge-apps.js](lib/forge-apps.js). Use those panes in the room switcher. Compose validates and merges `ui.appPanes` by application. Send only the changed key, such as `{"ui":{"appPanes":{"wiki":"sources"}}}`. Keep navigation targets and record IDs out of these defaults.
+4. Pass the validated pane into the room at mount. Preserve explicit navigation and return focus. Test unavailable services, workspace changes, paired mode, preference persistence and recovery alongside [the shared settings tests](test/ui/forge-app-settings.test.jsx).
+
 ### Wiki tab (`@smartmemory/wiki-components`)
 
 In **Library → Wiki**, choose **Open in Wiki** to continue in the mapped workspace. A document opened from a result offers a return to its pane. When available, the selected indexed entry stays visible above the source during that visit. A reload can restore the document ID or graph focus for the same Compose and Wiki workspaces. Excerpts and search text stay out of the reload bookmark.
@@ -382,7 +401,7 @@ Enable a project with a `wiki` block in its `.compose/compose.json`. Set `tokenE
 {"wiki": {"enabled": true, "tokenEnv": "WIKI_OWNER_TOKEN", "baseUrl": "http://127.0.0.1:8791"}}
 ```
 
-Compose restricts Wiki access to `wiki-eng`. With a compatible Wiki host, signing in from the document pane reopens the selected note. **Refresh Wiki** reloads the current pane after a service interruption. Compose checks the workspace grant when the browser becomes visible again. If access fails, the reader closes and **Retry Wiki** checks access again.
+Compose restricts Wiki access to `wiki-eng`. Documents and revision history open through the same Compose client as search. No additional Wiki sign-in is needed inside Compose. **Refresh Wiki** reloads the current pane after a service interruption. Compose checks the workspace grant when the browser becomes visible again. If access fails, the reader closes and **Retry Wiki** checks access again.
 
 Open a review in **Overview → Work handoffs** to see its recorded intervals. In **Fleet → Process → Load lesson history**, expand a guidance revision and select **Compare runs** when a step has both a success and a recurrence. Select the run on each side. Unknown outcomes remain in the results list.
 

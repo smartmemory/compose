@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const SRC = fileURLToPath(new URL('../lib/wiki-components-link.js', import.meta.url));
 
 // The names Compose imports (lib REQUIRED_EXPORTS), written the way the real package writes them.
-const MAIN = 'export { default as FeatureHub, prefixOnly } from "./FeatureHub";\nexport { default as Search } from "./Search";\n'
+const MAIN = 'export { default as NoteBody } from "./parts/NoteBody";\nexport { default as FeatureHub, prefixOnly } from "./FeatureHub";\nexport { default as Search } from "./Search";\n'
   + 'export { default as Decisions } from "./Decisions";\nexport { default as Sources } from "./Sources";\nexport { default as AreaDocs } from "./AreaDocs";\n'
   + 'export { default as Ledger } from "./Ledger";\nexport { default as Features } from "./Features";\n'
   + 'export { WikiDataProvider, useDataClient } from "./data-client";\nexport { wikiPath, wsName } from "./lib";\n';

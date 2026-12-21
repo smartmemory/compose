@@ -1,3 +1,4 @@
+import { forgeApps, openingPane } from '../lib/forge-apps.js';
 import PanelErrorBoundary from './components/PanelErrorBoundary.jsx';
 import React, { Activity, useState, useCallback, useEffect, useMemo, useRef, useReducer } from 'react';
 import AgentStream from './components/AgentStream';
@@ -252,7 +253,7 @@ function CockpitView({
   // COMP-AUDIT-18: Home
   agentErrors, onStopAgent, untriagedIdeas, cadenceAvailable, onJumpToGate, onNavigate, onOpenFleet, onOpenRoom,
   // COMP-AUDIT-17: view keys reachable by clicks (Settings default-view picker)
-  reachableViewKeys,
+  reachableViewKeys, appConnections,
   // COMP-COCKPIT-PROJECT-MODEL-1: the open project graph ({project, lane} | null) and the project model
   projectFocus, projectModel, onProjectItemSelect,
   // COMP-SUBAPP-HOST-1: the host object for the mounted sub-apps (subappHost.js)
@@ -397,14 +398,14 @@ function CockpitView({
     case 'process':
       return <ProcessView />;
     case 'stratum':
-      return <StratumView host={subappHost} />;
+      return <StratumView preferredPane={openingPane('stratum', settings?.ui?.appPanes?.stratum)} host={subappHost} />;
     case 'cadence':
-      return <CadenceView host={subappHost} />;
+      return <CadenceView preferredPane={openingPane('cadence', settings?.ui?.appPanes?.cadence)} host={subappHost} />;
     case 'wiki': {
       // The selected item's feature wins over the session's (COMPOSE-WIKI-TAB-1).
       const item = selectedItemId ? items.find(i => i.id === selectedItemId) : null;
       const code = item?.featureCode || item?.feature_code || item?.lifecycle?.featureCode || featureCode || '';
-      return <WikiView featureCode={code} host={subappHost} workspace={wikiTab?.workspace} frameBase={wikiTab?.frameBase} docOpen={wikiDoc} availability={wikiTab?.availability} recheckFailed={wikiTab?.recheckFailed} urlPane={wikiPane} onPaneChange={onWikiPaneChange} />;
+      return <WikiView preferredPane={openingPane('wiki', settings?.ui?.appPanes?.wiki)} featureCode={code} host={subappHost} workspace={wikiTab?.workspace} frameBase={wikiTab?.frameBase} docOpen={wikiDoc} availability={wikiTab?.availability} recheckFailed={wikiTab?.recheckFailed} urlPane={wikiPane} onPaneChange={onWikiPaneChange} />;
     }
     case 'qa-scope':
       return <QaScopeView featureCode={featureCode} />;
@@ -419,6 +420,7 @@ function CockpitView({
           onSettingsChange={onUpdateSettings}
           onReset={onResetSettings}
           views={reachableViewKeys}
+          connections={appConnections}
         />
       );
     default:
@@ -486,9 +488,11 @@ function AppInner() {
   // dropped only on `no`; while a check is in flight the view shows its own
   // loading or empty state.
   const { availability: opsAvail } = useOpsStatusIndexState();
-  const stratumAvail = useStratumUiAvailability();
-  const cadenceAvail = useCadenceUiAvailability();
-  const wikiTab = useWikiTabState();
+  const [attempts, setAttempts] = useState({});
+  const retryApp = app => setAttempts(prev => ({ ...prev, [app]: (prev[app] ?? 0) + 1 }));
+  const stratumAvail = useStratumUiAvailability(attempts.stratum);
+  const cadenceAvail = useCadenceUiAvailability(attempts.cadence);
+  const wikiTab = useWikiTabState(attempts.wiki);
   const availability = useMemo(
     () => ({ ops: opsAvail, stratum: stratumAvail, cadence: cadenceAvail, wiki: wikiTab.availability }),
     [opsAvail, stratumAvail, cadenceAvail, wikiTab.availability],
@@ -1025,6 +1029,11 @@ function AppInner() {
   // COMP-UI-LINKS-3: the Wiki's pane rides the URL too (`wikiPane` is what WikiView reports; null until it first mounts). A pane
   // that only fills in a URL already on this view without one (the Wiki's first report) replaces the entry: one tab switch, one Back step.
   const [wikiPane, setWikiPane] = useState(() => (parseUrl(window.location.search, '', null).view === 'wiki' ? parseUrl(window.location.search, '', null).pane : null));
+  // Drop the previous visit's pane on exit when a fixed opening pane
+  // is set. Browser Back still supplies its explicit pane via popstate.
+  useEffect(() => {
+    if (activeView !== 'wiki' && openingPane('wiki', settings?.ui?.appPanes?.wiki)) setWikiPane(null);
+  }, [activeView, settings?.ui?.appPanes?.wiki]);
   const urlSynced = useRef(false);
   useEffect(() => {
     const state = { view: activeView, pane: activeView === 'wiki' ? wikiPane : sessionsPane };
@@ -1584,6 +1593,10 @@ function AppInner() {
 
               <RoomFrame
                 framed={!showFirst} mode={isDark ? 'dark' : 'light'} activeView={activeView} availability={availability}
+                onAppSettings={switching ? undefined : app => {
+                  rememberRoom(composeWorkspace?.id, 'app-origin', { app }, activeView);
+                  openRoom('settings', { kind: 'app', app });
+                }}
                 shell={overviewShell} onPage={openOverviewPage} onNavigate={handleViewChange} onOpenRooms={openAllRooms} tabs={panelTabs}
                 focus={focusedFeature && !switching ? { code: focusedFeature, onClear: () => dispatchFocus({ type: 'clear' }) } : null}
                 selected={selectedItem && !switching ? { label: itemFeatureCode(selectedItem) ?? selectedItem.title, onClear: clearSelection } : null}
@@ -1619,7 +1632,7 @@ function AppInner() {
                   <Activity key={switchEpoch} mode={switching ? 'hidden' : 'visible'}>
                   <PanelErrorBoundary view={activeView}>
                     {projectsMode === 'project' && noProjectLane ? <NoComposeProject lane={noProjectLane} /> : tool !== 'yes' ? (
-                      <ToolGate view={activeView} state={tool} wikiDisabled={wikiTab.disabled} onRetry={() => window.location.reload()} onBack={() => handleViewChange('first')} />
+                      <ToolGate view={activeView} state={tool} wikiDisabled={wikiTab.disabled} onRetry={() => Object.hasOwn(forgeApps, activeView) ? retryApp(activeView) : window.location.reload()} onBack={() => handleViewChange('first')} />
                     ) : (
                     <CockpitView
                       onRoadmapSwitch={handleProjectSwitch}
@@ -1687,6 +1700,7 @@ function AppInner() {
                       onNavigate={handleViewChange}
                       onOpenFleet={handleOpenFleet}
                       onOpenRoom={openRoom}
+                      appConnections={{ availability, wikiTab, projectName, retry: retryApp, host: subappHost }}
                       reachableViewKeys={reachableViews(VIEW_KEYS, availability)}
                       projectFocus={projectFocus}
                       projectModel={projectModel}
