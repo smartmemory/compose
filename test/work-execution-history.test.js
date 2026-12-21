@@ -11,6 +11,9 @@ import { applyChange } from '../lib/work-plan.js'
 import { digest } from '../lib/work-contracts.js'
 import { openLocalWork } from '../lib/work-control-host.js'
 import { planDigest } from '../lib/work-execution.js'
+import { createWorkController } from '../lib/work-control.js'
+import { workService } from '../lib/work-service.js'
+import { fingerprint } from '../lib/work-contracts.js'
 
 // ---------------------------------------------------------------- 1. fixture
 const HOST = new URL('../lib/work-control-host.js', import.meta.url).href
@@ -27,7 +30,7 @@ function workspace(t) {
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(root, '.compose/compose.json'), JSON.stringify({ project: { name: 'app', lanes: [], modules: [] } }))
   const created = applyChange(root, { op: 'create', plan_id: plan.planId, by: 'lead', reason: 'prepare',
-    base_version: 0, unit: 'app', steps: [{ step: plan.step, depends_on: [], state: 'READY' }] })
+    base_version: 0, unit: 'app', steps: [plan.step, 'ship-b'].map(step => ({ step, depends_on: [], state: 'READY' })) })
   assert.equal(created.status, 'accepted', created.reason)
   const config = { workspace: name, project: 'app', controller: 'compose', policyRevision: '1', maxMinutes: 30,
     participants: { lead: { roles: ['request', 'verify'], routeRevision: 'l' },
@@ -46,11 +49,12 @@ function workspace(t) {
   const context = (work, actor, baseVersion, idempotencyKey) =>
     ({ subject: subject(work), request: 'R-' + work, actor, baseVersion, idempotencyKey })
   const approve = (work, overrides = {}) => config.executionApprovals.push({ work, ...plan, participant: 'worker',
-    assignment: 'A-' + work, revision: 1, planDigest: planDigest(root, plan.planId), expires: soon(60), ...overrides })
+    assignment: 'A-' + work, revision: 1, planDigest: planDigest(root, plan.planId), expires: soon(60), step: stepOf(work), ...overrides })
+  const stepOf = work => work === 'ship-2' ? 'ship-b' : plan.step
   const offer = (work, permission = 'execute') => ({ context: context(work, 'lead', 0, 'offer-' + work),
     attempt: { assignment: 'A-' + work, revision: 1, attempt: 'offer-' + work },
     change: { op: 'offer', participant: permission === 'execute' ? 'worker' : 'reader', routeRevision: permission === 'execute' ? 'w' : 'r',
-      workflowRevision: 'build', input: source('brief'), plan: permission === 'execute' ? plan : null, permission,
+      workflowRevision: 'build', input: source('brief'), plan: permission === 'execute' ? { ...plan, step: stepOf(work) } : null, permission,
       deliverable: 'Ship it', criteria: ['merged'], returnTo: 'lead', acceptBy: soon(10), policyRevision: '1' } })
   const accept = (work, actor = 'worker') => ({ context: context(work, actor, 1, 'accept-' + work),
     attempt: { assignment: 'A-' + work, revision: 1, attempt: 'offer-' + work },
@@ -139,4 +143,226 @@ test('a request killed after its flushed append is recovered once by subject and
     change: { op: 'block', reason: 'wait', resumeWhen: 'owner', checkAt: soon(5) } })
   assert.equal(held.view.state, 'held')
   assert.equal(held.receipt.version, 5)
+})
+// ---------------------------------------------------------------- 4. assignment prerequisite
+const refuses = (w, fn, pattern) => {
+  const before = (() => { try { return w.journal() } catch { return '' } })()
+  assert.throws(fn, pattern)
+  assert.equal((() => { try { return w.journal() } catch { return '' } })(), before, 'a refusal wrote to the journal')
+}
+const bump = root => assert.equal(applyChange(root, { op: 'add_step', plan_id: plan.planId, by: 'lead', reason: 'grow',
+  base_version: 1, step: { step: 'extra', depends_on: [], state: 'READY' } }).status, 'accepted')
+
+test('execute offers need the host approval for this exact plan, step, participant and revision', t => {
+  const w = workspace(t)
+  refuses(w, () => w.as('lead').execute(w.offer('none')), /Execution approval missing/)
+  w.approve('swap', { participant: 'lead' })
+  w.approve('swap', { assignment: 'A-other' })
+  refuses(w, () => w.as('lead').execute(w.offer('swap')), /Execution approval missing/)
+  w.approve('forged', { planDigest: 'f'.repeat(64) })
+  refuses(w, () => w.as('lead').execute(w.offer('forged')), /does not match the plan/)
+  w.approve('late', { expires: new Date(Date.now() - 1000).toISOString() })
+  refuses(w, () => w.as('lead').execute(w.offer('late')), /expired/)
+  w.approve('twice'); w.approve('twice')
+  refuses(w, () => w.as('lead').execute(w.offer('twice')), /ambiguous/)
+  w.approve('stale')
+  bump(w.root)
+  refuses(w, () => w.as('lead').execute(w.offer('stale')), /plan stale/i)
+})
+
+test('a request rechecks the live assignment, plan, lane, step, input and requester before allocation', t => {
+  const w = workspace(t)
+  w.seed('ship-1')
+  w.seed('look', 'review')
+  const worker = w.as('worker')
+  refuses(w, () => w.as('reader').submitExecution(w.request('look', 'build', { actor: 'reader' })), /execute assignment/)
+  refuses(w, () => w.as('lead').submitExecution(w.request('ship-1', 'build', { actor: 'lead' })), /assigned executor/)
+  refuses(w, () => worker.submitExecution(w.request('ship-1', 'build', { change: { revision: 2 } })), /Wrong request/)
+  refuses(w, () => worker.submitExecution(w.request('ship-1', 'build', { action: { lane: 'other' } })), /Lane not registered/)
+  refuses(w, () => worker.submitExecution(w.request('ship-1', 'custom-x')), /Step not configured/)
+  refuses(w, () => worker.submitExecution(w.request('ship-1', 'build', { action: { input: { locator: 'brief', sha256: 'a'.repeat(64) } } })), /digest mismatch/)
+  refuses(w, () => worker.submitExecution(w.request('ship-1', 'merge', { action: { merge: { other: merge.core } } })), /repositories differ/)
+  refuses(w, () => worker.submitExecution(w.request('ship-1', 'merge', { action: { merge: undefined } })), /Invalid execution command/)
+  refuses(w, () => worker.submitExecution(w.request('ship-1', 'build', { action: { merge } })), /Invalid execution command/)
+  refuses(w, () => worker.submitExecution({ ...w.request('ship-1', 'build'), attempt: { assignment: 'A-ship-1', revision: 1, attempt: 'mine' } }), /Invalid execution command/)
+  // The controller may request on the executor's behalf. A moved plan refuses until approval is renewed.
+  assert.ok(w.system().submitExecution(w.request('ship-1', 'build', { actor: 'compose' })).issuedAttempt)
+  bump(w.root)
+  refuses(w, () => worker.submitExecution(w.request('ship-1', 'test', { baseVersion: 3 })), /Plan stale/)
+})
+
+// ---------------------------------------------------------------- 5. A12 races and scope
+test('A12: same key races to one receipt, a changed payload conflicts, other subjects see nothing, one version advances', async t => {
+  const w = workspace(t)
+  w.seed('ship-1')
+  w.seed('ship-2')
+  w.setPolicy('worker')
+  const sent = w.request('ship-1', 'merge', { key: 'race' })
+  const at = Date.now() + 400
+  const [a, b] = await Promise.all([w.child('submit', sent, at), w.child('submit', sent, at)])
+  assert.ok(a.ok && b.ok, a.error ?? b.error)
+  assert.deepEqual(a.ok, b.ok)
+  assert.equal(w.rows().filter(row => row.receipt.idempotencyKey === 'race').length, 1)
+  const changed = w.request('ship-1', 'merge', { key: 'race', action: { class: 'security' } })
+  refuses(w, () => w.as('worker').submitExecution(changed), /Idempotency key conflict/)
+  const elsewhere = w.as('worker').status('ship-2', 'race')
+  assert.equal(elsewhere.receipt, null)
+  assert.equal(elsewhere.record, null)
+  const otherProject = createWorkController({ root: w.root, actor: 'compose',
+    policy: { workspace: w.name, project: 'other', controller: 'compose', participants: {} } })
+  assert.equal(otherProject.status('ship-1', 'race').record, null)
+  const at2 = Date.now() + 400
+  const [x, y] = await Promise.all([
+    w.child('submit', w.request('ship-1', 'build', { key: 'k1', baseVersion: 3 }), at2),
+    w.child('submit', w.request('ship-1', 'test', { key: 'k2', baseVersion: 3 }), at2)])
+  assert.equal([x, y].filter(r => r.ok).length, 1, JSON.stringify([x.error, y.error]))
+  assert.match([x, y].find(r => r.error).error, /Stale work version/)
+  assert.equal(w.as('worker').status('ship-1').version, 4)
+})
+
+// ---------------------------------------------------------------- 6. stale retry rules
+test('stale retry: a refused key keeps no receipt and may refresh only its version; a lost reply allows lookup and exact replay only', t => {
+  const w = workspace(t)
+  w.seed('ship-1')
+  const worker = w.as('worker')
+  const stale = w.request('ship-1', 'build', { key: 'retry', baseVersion: 1 })
+  refuses(w, () => worker.submitExecution(stale), /Stale work version/)
+  const lookup = worker.status('ship-1', 'retry')
+  assert.equal(lookup.receipt, null)
+  assert.equal(lookup.record, null)
+  const refreshed = { ...stale, context: { ...stale.context, baseVersion: lookup.version } }
+  assert.deepEqual(refreshed.change, stale.change)
+  const first = worker.submitExecution(refreshed)
+  assert.equal(first.receipt.version, 3)
+  // Lost reply: only the stored record answers. A refreshed version under the used key conflicts.
+  assert.deepEqual(w.as('worker').status('ship-1', 'retry').record, first)
+  assert.deepEqual(w.as('worker').submitExecution(refreshed), first)
+  refuses(w, () => w.as('worker').submitExecution({ ...refreshed, context: { ...refreshed.context, baseVersion: 3 } }), /Idempotency key conflict/)
+})
+
+// ---------------------------------------------------------------- 7. A4 distinct tries
+test('A4: six requests under one assignment get six attempts across every step kind, merge maps only on merge', t => {
+  const w = workspace(t)
+  w.seed('ship-1')
+  const steps = ['build', 'test', 'review', 'merge', 'deploy', 'package']
+  const records = steps.map((step, i) => w.as('worker').submitExecution(w.request('ship-1', step, { baseVersion: 2 + i })))
+  assert.equal(new Set(records.map(r => r.issuedAttempt.attempt)).size, 6)
+  for (const r of records) assert.deepEqual([r.issuedAttempt.assignment, r.issuedAttempt.revision], ['A-ship-1', 1])
+  assert.deepEqual(records.map(r => r.receipt.version), [3, 4, 5, 6, 7, 8])
+  assert.ok(records.every(r => (r.entry.change.step === 'merge') === ('merge' in r.entry.change.action)))
+  const status = w.as('lead').status('ship-1')
+  assert.deepEqual(status.executions, records)
+  assert.equal(status.view.state, 'accepted')
+  assert.equal(status.view.version, 8)
+  assert.equal(status.view.history.length, 2, 'execution rows are not assignment progress')
+})
+
+// ---------------------------------------------------------------- 8. mixed journal: replay, restore, tamper
+const proof = { locator: 'policy-proof', sha256: 'c'.repeat(64) }
+function mixed(t) {
+  const w = workspace(t)
+  w.seed('ship-1')
+  const request = w.as('worker').submitExecution(w.request('ship-1', 'merge', { key: 'req' }))
+  const event = request.receipt.event
+  const service = w.system()
+  const decision = service.recordServiceFact({ work: 'ship-1', key: 'decide', baseVersion: 3, op: 'execution_decision',
+    entry: { requestEvent: event, evaluatedVersion: 3, workflowRevision: 'w1', bundleId: 'b1', policy: proof,
+      evidenceEvents: [event], reasonCode: 'missing-review', verdict: 'hold', reason: 'Review required' } })
+  const hold = service.recordServiceFact({ work: 'ship-1', key: 'down', baseVersion: 4, op: 'execution_unavailable',
+    entry: { requestEvent: event, evaluatedVersion: 4, verdict: 'hold', reason: 'Policy unreadable', failure: proof } })
+  const compare = service.recordServiceFact({ work: 'ship-1', key: 'compare', baseVersion: 5, op: 'execution_comparison',
+    entry: { requestEvent: event, observedEvent: event, decisionEvent: decision.receipt.event, classification: 'match' } })
+  return { w, request, decision, hold, compare }
+}
+
+test('service facts: only the service appends them, bound to a request in scope; keyed status keeps the original record', t => {
+  const { w, request, decision, hold, compare } = mixed(t)
+  assert.equal(decision.entry.verdict, 'hold')
+  assert.equal(decision.issuedAttempt, undefined)
+  assert.deepEqual(w.as('worker').status('ship-1', 'req').record, request)
+  assert.deepEqual(w.as('worker').status('ship-1').executions, [request, decision, hold, compare])
+  assert.deepEqual(w.system().recordServiceFact({ work: 'ship-1', key: 'decide', baseVersion: 3, op: 'execution_decision',
+    entry: decision.entry }), decision)
+  const entry = { requestEvent: request.receipt.event, evaluatedVersion: 6, verdict: 'hold', reason: 'x', failure: proof }
+  refuses(w, () => w.as('worker').recordServiceFact({ work: 'ship-1', key: 'n', baseVersion: 6, op: 'execution_unavailable', entry }), /Only the service/)
+  refuses(w, () => w.system().recordServiceFact({ work: 'ship-1', key: 'n', baseVersion: 6, op: 'execution_verdict', entry }), /Unknown service fact/)
+  w.seed('ship-2')
+  refuses(w, () => w.system().recordServiceFact({ work: 'ship-2', key: 'n', baseVersion: 2, op: 'execution_unavailable', entry }), /names no request/)
+  refuses(w, () => w.system().recordServiceFact({ work: 'ship-1', key: 'n', baseVersion: 6, op: 'execution_unavailable',
+    entry: { ...entry, evaluatedVersion: 9 } }), /Rejected journal row: .*input version/)
+  refuses(w, () => w.system().recordServiceFact({ work: 'ship-1', key: 'n', baseVersion: 6, op: 'execution_comparison',
+    entry: { requestEvent: entry.requestEvent, observedEvent: 'nowhere', decisionEvent: decision.receipt.event, classification: 'match' } }), /outside its subject/)
+})
+
+function cleanRoot(t, text) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'compose-restore-')))
+  t.after(() => rmSync(root, { recursive: true, force: true }))
+  mkdirSync(join(root, '.compose/data/work-control'), { recursive: true })
+  writeFileSync(join(root, '.compose/data/work-control/events.jsonl'), text)
+  return root
+}
+const reader = (root, workspace) => createWorkController({ root, actor: 'compose',
+  policy: { workspace, project: 'app', controller: 'compose', participants: {} } })
+const rechain = rows => rows.reduce((out, { checksum, previous, ...row }) => {
+  const record = { ...row, previous: out.at(-1)?.checksum ?? null }
+  return [...out, { ...record, checksum: fingerprint(record) }]
+}, []).map(row => JSON.stringify(row)).join('\n') + '\n'
+
+test('mixed history restores byte for byte to a clean root and every tampering is refused without trimming', t => {
+  const { w, request } = mixed(t)
+  const original = w.journal()
+  const prior = w.as('worker').status('ship-1')
+  const clean = cleanRoot(t, original)
+  const restored = reader(clean, w.name).status('ship-1')
+  assert.deepEqual(restored.executions, prior.executions)
+  assert.deepEqual(reader(clean, w.name).status('ship-1', 'req').record, request)
+  assert.deepEqual(readFileSync(join(clean, '.compose/data/work-control/events.jsonl'), 'utf8'), original)
+  const rows = w.rows()
+  const at = n => rows.findIndex(row => row.receipt.version === n)
+  const variants = {
+    operation: () => { const r = structuredClone(rows); r[at(3)].command.change.action.class = 'security'; return rechain(r) },
+    chain: () => { const r = structuredClone(rows); r[at(4)].previous = 'f'.repeat(64); return r.map(x => JSON.stringify(x)).join('\n') + '\n' },
+    issuedIdentity: () => { const r = structuredClone(rows); r[at(3)].issuedAttempt.assignment = 'forged'; return rechain(r) },
+    droppedIssue: () => { const r = structuredClone(rows); delete r[at(3)].issuedAttempt; return rechain(r) },
+    scope: () => { const r = structuredClone(rows); r[at(4)].receipt.subject.work = 'ship-9'; return rechain(r) },
+    version: () => { const r = structuredClone(rows); r[at(5)].receipt.version = 7; return rechain(r) },
+    truncated: () => original.slice(0, -20),
+  }
+  for (const [name, make] of Object.entries(variants)) {
+    const text = make()
+    const root = cleanRoot(t, text)
+    const work = reader(root, w.name)
+    assert.throws(() => work.status('ship-1'), /Corrupt work journal/, name)
+    assert.throws(() => work.recordServiceFact({ work: 'ship-1', key: 'z', baseVersion: 6, op: 'execution_unavailable',
+      entry: { requestEvent: request.receipt.event, evaluatedVersion: 6, verdict: 'hold', reason: 'x', failure: proof } }), /Corrupt work journal/, name)
+    assert.equal(readFileSync(join(root, '.compose/data/work-control/events.jsonl'), 'utf8'), text, name + ' was modified')
+  }
+  // An original, assignment-only journal still replays unchanged.
+  const legacy = rows.filter(row => !('issuedAttempt' in row) && !row.command.service && row.command.change.op !== 'execution')
+  assert.equal(reader(cleanRoot(t, rechain(legacy)), w.name).status('ship-1').version, 2)
+})
+
+// ---------------------------------------------------------------- 9. public paths stay closed
+test('public entry points cannot submit, forge or replay execution records', t => {
+  const { w, request, decision } = mixed(t)
+  const before = w.journal()
+  const lead = w.as('lead')
+  const sent = w.request('ship-1', 'build', { key: 'public', baseVersion: 6 })
+  assert.throws(() => workService(w.root, 'submit', { command: sent }), /unknown operation/)
+  assert.throws(() => lead.execute(sent), /unknown operation/)
+  const envelope = w.rows().find(row => row.command.service).command
+  for (const forged of [envelope, request, decision, decision.entry, { ...request.entry, issuedAttempt: request.issuedAttempt }]) {
+    assert.throws(() => workService(w.root, 'submit', { command: forged }))
+    assert.throws(() => w.system().execute(forged))
+    assert.throws(() => w.system().submitExecution(forged), /Invalid execution command/)
+  }
+  const worker = w.as('worker')
+  const follow = (attempt, step) => ({ context: w.context('ship-1', 'worker', 6, 'follow'),
+    change: { op: 'execution', attempt, step, action: { op: 'claim_dispatch', decisionEvent: decision.receipt.event, repository: 'core' } } })
+  assert.throws(() => worker.submitExecution(follow(request.issuedAttempt, 'merge')), /not enabled in this slice/)
+  assert.throws(() => worker.submitExecution(follow(request.issuedAttempt, 'build')), /issued attempt/)
+  assert.throws(() => worker.submitExecution(follow({ ...request.issuedAttempt, attempt: 'guess' }, 'merge')), /issued attempt/)
+  assert.throws(() => worker.submitExecution({ context: w.context('ship-1', 'worker', 6, 'stop'),
+    change: { op: 'stop', scope: { work: w.subject('ship-1') }, reason: 'pause' } }), /not enabled in this slice/)
+  assert.equal(w.journal(), before)
 })
