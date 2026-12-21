@@ -51,3 +51,85 @@ for (const reversed of [false, true]) {
     assert.ok([made.broad, made.narrow, cleared, refused, authored].every(r => w.rows().some(row => row.receipt.event === r.receipt.event)))
   })
 }
+
+// ---------------------------------------------------------------- 2. A2: scope matching
+const events = list => list.map(s => s.event)
+
+test('A2: work, step, repository, lane, class, workspace and intersecting filters match exactly, across projects', t => {
+  const w = workspace(t)
+  w.seed('ship-1')
+  w.seed('ship-2')
+  const s1 = w.stop('lead', { work: w.subject('ship-1') }, 's1')
+  const s2 = w.stop('lead', { work: w.subject('ship-2'), step: 'merge', repositories: ['web'] }, 's2')
+  const s3 = w.stop('laner', { workspace: w.name, lane: 'fast' }, 's3')
+  const s4 = w.stop('lead', { workspace: w.name, class: 'security', step: 'deploy' }, 's4')
+  const app = w.as('lead')
+  const check = (work, step, lane, cls, repositories, handle = app, project = 'app') =>
+    events(handle.stopCheck({ subject: w.subject(work, project), step, lane, class: cls, repositories }))
+  const id = r => r.receipt.event
+  assert.deepEqual(check('ship-1', 'merge', 'example', 'ordinary', ['core']), [id(s1)])
+  assert.deepEqual(check('ship-2', 'merge', 'example', 'ordinary', ['web', 'core']), [id(s2)])
+  assert.deepEqual(check('ship-2', 'merge', 'example', 'ordinary', ['core']), [])
+  assert.deepEqual(check('ship-2', 'build', 'example', 'ordinary', ['web']), [])
+  assert.deepEqual(check('ship-2', 'deploy', 'example', 'security', ['core']), [id(s4)])
+  assert.deepEqual(check('ship-2', 'merge', 'example', 'security', ['core']), [])
+  assert.deepEqual(check('ship-2', 'deploy', 'example', 'ordinary', ['core']), [])
+  assert.deepEqual(check('ship-2', 'merge', 'fast', 'ordinary', ['core']), [id(s3)])
+  // The second project: workspace stops reach it, the first project's work stops never do.
+  const other = w.as('lead', { project: 'other' })
+  assert.deepEqual(check('ship-1', 'merge', 'fast', 'ordinary', ['core'], other, 'other'), [id(s3)])
+  assert.deepEqual(check('ship-1', 'merge', 'example', 'ordinary', ['core'], other, 'other'), [])
+  assert.throws(() => other.stopCheck({ subject: w.subject('ship-1') }), /Wrong project scope/)
+  // An unknown value is covered: a stop that might apply holds.
+  assert.deepEqual(check('ship-2', 'merge', undefined, 'ordinary', ['core']), [id(s3)])
+})
+
+test('A2: unknown issuer, caller-selected owner, wrong scope, expired session, stale clearance and wrong event all fail; exact retries replay', t => {
+  const w = workspace(t)
+  w.seed('ship-1')
+  w.seed('ship-2')
+  const req = w.request('ship-1', 'merge', 'req')
+  const before = () => w.journal()
+  const refuses = (fn, pattern) => { const text = before(); assert.throws(fn, pattern); assert.equal(w.journal(), text) }
+  const work = { work: w.subject('ship-1') }
+  refuses(() => w.stop('stranger', work, 'x'), /No execution authority for this account/)
+  refuses(() => w.stop('worker', work, 'x'), /Stop role required/)
+  refuses(() => w.as('lead').submitExecution({ context: { subject: w.subject('ship-1'), request: 'R', actor: 'boss', baseVersion: 3,
+    idempotencyKey: 'x' }, change: { op: 'stop', scope: work, reason: 'r' } }), /Wrong actor/)
+  refuses(() => w.as('lead', { session: 's-old' }).submitExecution({ context: w.context('ship-1', 'lead', 3, 'x'),
+    change: { op: 'stop', scope: work, reason: 'r' } }), /session expired/)
+  for (const session of ['s-boss', null, 'nope'])
+    refuses(() => w.as('lead', { session }).submitExecution({ context: w.context('ship-1', 'lead', 3, 'x'),
+      change: { op: 'stop', scope: work, reason: 'r' } }), /No authenticated execution session/)
+  // Wrong scope: another work, a workspace scope on a work record, unknown repository or lane, more than the authority holds.
+  refuses(() => w.as('lead').submitExecution({ context: w.context('ship-1', 'lead', 3, 'x'),
+    change: { op: 'stop', scope: { work: w.subject('ship-2') }, reason: 'r' } }), /own work subject/)
+  refuses(() => w.as('lead').submitExecution({ context: w.context('ship-1', 'lead', 3, 'x'),
+    change: { op: 'stop', scope: { workspace: w.name }, reason: 'r' } }), /workspace control record/)
+  refuses(() => w.stop('lead', { work: w.subject('ship-1'), repositories: ['nope'] }, 'x'), /Unknown or out-of-scope repository/)
+  refuses(() => w.stop('lead', { workspace: w.name, lane: 'slow' }, 'x'), /Unknown lane/)
+  refuses(() => w.stop('lead', { workspace: 'elsewhere' }, 'x'), /workspace control record|Wrong actor or project scope/)
+  refuses(() => w.stop('laner', { workspace: w.name }, 'x'), /does not cover/)
+  refuses(() => w.stop('laner', { workspace: w.name, lane: 'example' }, 'x'), /does not cover/)
+  refuses(() => w.stop('boss', { workspace: w.name }, 'x'), /Workspace stop role required/)
+  refuses(() => w.stop('lead', { work: w.subject('ship-1', 'other') }, 'x', { project: 'app' }), /Wrong actor or project scope/)
+  // Exact retries replay; a changed payload under the same key conflicts.
+  const s = w.stop('lead', { work: w.subject('ship-1'), step: 'merge' }, 'stop-once')
+  const text = before()
+  assert.deepEqual(w.as('lead').submitExecution(s.entry), s)
+  assert.equal(w.journal(), text)
+  refuses(() => w.as('lead').submitExecution({ ...s.entry, change: { ...s.entry.change, reason: 'other' } }), /Idempotency key conflict/)
+  // Clearances: wrong event, wrong scope, a non-issuer lead, then the owner, then a stale repeat.
+  const clearAs = (actor, stopEvent, scope, key) => w.as(actor).submitExecution({ context: w.context('ship-1', actor, w.version('ship-1'), key),
+    change: { op: 'clear_stop', scope, stopEvent, reason: 'done' } })
+  refuses(() => clearAs('lead', req.receipt.event, s.entry.change.scope, 'c'), /names no stop/)
+  refuses(() => clearAs('lead', s.receipt.event, { work: w.subject('ship-1') }, 'c'), /scope differs/)
+  refuses(() => clearAs('worker', s.receipt.event, s.entry.change.scope, 'c'), /No execution authority|Only the issuer/)
+  const ok = clearAs('boss', s.receipt.event, s.entry.change.scope, 'c1')
+  assert.equal(ok.entry.change.stopEvent, s.receipt.event)
+  refuses(() => clearAs('lead', s.receipt.event, s.entry.change.scope, 'c2'), /Stale clearance/)
+  // A project owner never clears a workspace stop it did not issue.
+  const ws = w.stop('lead', { workspace: w.name }, 'ws')
+  refuses(() => w.clear('boss', ws, 'c3'), /issuer or an authenticated owner/)
+  assert.ok(w.clear('lead', ws, 'c4'))
+})

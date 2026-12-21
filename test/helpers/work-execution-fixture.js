@@ -79,7 +79,7 @@ export function workspace(t) {
     projects: { roots: ['.', 'other'] } }))
   writeFileSync(join(root, 'other/.compose/compose.json'), JSON.stringify({ project: { name: 'other', modules: [] } }))
   const created = applyChange(root, { op: 'create', plan_id: plan.planId, by: 'lead', reason: 'prepare',
-    base_version: 0, unit: 'app', steps: [plan.step].map(step => ({ step, depends_on: [], state: 'READY' })) })
+    base_version: 0, unit: 'app', steps: [plan.step, 'ship-b'].map(step => ({ step, depends_on: [], state: 'READY' })) })
   assert.equal(created.status, 'accepted', created.reason)
   const repos = repositories(parent)
   const config = policies(name, repos)
@@ -89,6 +89,9 @@ export function workspace(t) {
   }
   const setPolicy = (actor, project = 'app') => writeFileSync(join(dir, 'policy.json'),
     JSON.stringify({ ...config[project], accounts: { [userInfo().username]: actor } }))
+  const block = (work, reason) => as('worker').execute({ context: context(work, 'worker', version(work), 'block-' + work),
+    attempt: { assignment: 'A-' + work, revision: 1, attempt: 'offer-' + work },
+    change: { op: 'block', reason, resumeWhen: 'owner', checkAt: soon(5) } })
   const SESSIONS = { lead: 's-lead', observer: 's-obs', boss: 's-boss', laner: 's-laner', worker: 's-worker', stranger: 's-stranger' }
   const as = (actor, { project = 'app', session = project === 'app' ? SESSIONS[actor] : { lead: 'o-lead', keeper: 'o-keeper' }[actor] } = {}) => {
     setPolicy(actor, project)
@@ -98,13 +101,15 @@ export function workspace(t) {
   const subject = (work, project = 'app') => ({ workspace: name, project, work })
   const context = (work, actor, baseVersion, idempotencyKey, project = 'app') =>
     ({ subject: subject(work, project), request: 'R-' + work, actor, baseVersion, idempotencyKey })
+  // One execute assignment per plan step: ship-2 takes the second step.
   function seed(work) {
-    config.app.executionApprovals.push({ work, ...plan, participant: 'worker', assignment: 'A-' + work, revision: 1,
+    const step = work === 'ship-2' ? 'ship-b' : plan.step
+    config.app.executionApprovals.push({ work, ...plan, step, participant: 'worker', assignment: 'A-' + work, revision: 1,
       planDigest: planDigest(root, plan.planId), expires: soon(60) })
     const attempt = { assignment: 'A-' + work, revision: 1, attempt: 'offer-' + work }
     as('lead').execute({ context: context(work, 'lead', 0, 'offer-' + work), attempt,
       change: { op: 'offer', participant: 'worker', routeRevision: 'w', workflowRevision: 'build', input: source('brief'),
-        plan, permission: 'execute', deliverable: 'Ship it', criteria: ['merged'], returnTo: 'lead', acceptBy: soon(10), policyRevision: '1' } })
+        plan: { ...plan, step }, permission: 'execute', deliverable: 'Ship it', criteria: ['merged'], returnTo: 'lead', acceptBy: soon(10), policyRevision: '1' } })
     as('worker').execute({ context: context(work, 'worker', 1, 'accept-' + work), attempt,
       change: { op: 'accept', firstStep: 'Start', firstEvidenceBy: soon(20) } })
   }
@@ -133,7 +138,7 @@ export function workspace(t) {
   const journal = () => readFileSync(join(dir, 'events.jsonl'), 'utf8')
   const rows = () => journal().trim().split('\n').map(line => JSON.parse(line))
   const versionOf = subj => { try { return rows().filter(r => JSON.stringify(r.receipt.subject) === JSON.stringify(subj)).length } catch { return 0 } }
-  return { parent, root, dir, name, repos, config, source, setPolicy, as, system, subject, context, seed, request, follow,
+  return { parent, root, dir, name, repos, config, source, setPolicy, as, system, subject, context, seed, request, follow, block,
     stop, clear, journal, rows, versionOf, version, child: (mode, body) => child(root, mode, body) }
 }
 
