@@ -35,7 +35,7 @@ Compose computes deadlines from versioned policy and validates supplied times ag
 
 ## Execution history and the transition from Claude ops
 
-**Design agreed, build on hold.** Ruze confirmed the three requirements below. Compose, Claude and lane-ops agreed on the design for `OPS-LAND-STRUCTURED-ATTEMPT-RECORDS-1`. No implementation, cutover or live rule change is authorized by this agreement.
+**Design agreed. Isolated Phase 1 build released.** Ruze confirmed the three requirements below. Compose, Claude and lane-ops agreed on the design for `OPS-LAND-STRUCTURED-ATTEMPT-RECORDS-1`. Ruze separately authorized Claude to start the [Phase 1 build](phase-1/README.md) with Astra reviewing each slice. Cutover and live rule changes remain on hold.
 
 Compose owns one work history across builds, tests, reviews, merges and deployments. Merge is the first application. Stratum defines configurable review, retry and hold rules. Compose records the decision and the rule version used. Cadence owns seats, quotas and session switching. The local Compose service operates independently of the browser.
 
@@ -59,7 +59,7 @@ Compose records the applicable rule, decision and evidence on the attempt. A sco
 - [x] Agree on the [Stratum rules and adapter protocol](execution.md). Claude's lane-ops review of Compose `9c146b5d` identified four blockers and seven additional findings. The recheck of `aa897840` closed F1–F11. Both reviews are in the SmartMemory ops unit at `7442d3ea2d`.
 - [x] Review the replacement brief in `smart-memory-ops/units/OPS-LAND-STRUCTURED-ATTEMPT-RECORDS-1/brief-build.md`. Compose requested four revisions to `0faa39b29f` covering attempt identity, service readiness, dispatch races and rollout evidence. Compose verified the fixes at `cb18dfad01` and accepted the aligned brief at `2cf0410f06`, including T0–T5 and A1–A14. Both sides verified the stale-version clarification at `a11827bab6`.
 
-Both reviews cover preparation only. The next step after build authorization is T0(b), an isolated opt-in service. Claude's adapter work depends on that service.
+Both reviews cover preparation only. The next step is T0(b), an isolated opt-in service. Claude's adapter work depends on that service.
 
 ### Landing as the first example
 
