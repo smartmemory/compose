@@ -471,6 +471,10 @@ test('mixed history restores byte for byte to a clean root and every tampering i
     truncated: () => original.slice(0, -20),
     evidenceScope: () => resign(rows, at(4), r => { r.command.change.entry.evidenceEvents = ['nowhere'] }),
     snapshot: () => resign(rows, at(4), r => { r.command.change.entry.evaluatedVersion = 2 }),
+    receiptKey: () => { const r = structuredClone(rows); r[at(3)].receipt.idempotencyKey = 'other'; return rechain(r) },
+    receiptActor: () => { const r = structuredClone(rows); r[at(4)].receipt.actor = 'worker'; return rechain(r) },
+    receiptRequest: () => { const r = structuredClone(rows); r[at(5)].receipt.request = 'R-other'; return rechain(r) },
+    reusedKey: () => resign(rows, at(4), r => { r.command.context.idempotencyKey = 'req'; r.receipt.idempotencyKey = 'req' }),
   }
   for (const [name, make] of Object.entries(variants)) {
     const text = make()
@@ -482,13 +486,42 @@ test('mixed history restores byte for byte to a clean root and every tampering i
     assert.equal(readFileSync(join(root, '.compose/data/work-control/events.jsonl'), 'utf8'), text, name + ' was modified')
   }
   // The re-signed service rows fail on the replay binding rule itself, not on a digest.
-  for (const [name, why] of [['evidenceScope', /outside its subject or snapshot/], ['snapshot', /must equal its base version/]]) {
+  for (const [name, why] of [['evidenceScope', /outside its subject or snapshot/], ['snapshot', /must equal its base version/],
+    ['receiptKey', /Receipt does not match its command context/], ['reusedKey', /Idempotency key reused/]]) {
     const work = reader(cleanRoot(t, variants[name]()), w.name)
     assert.throws(() => work.status('ship-1'), err => why.test(err.cause?.message ?? ''), name)
   }
   // An original, assignment-only journal still replays unchanged.
   const legacy = rows.filter(row => !('issuedAttempt' in row) && !row.command.service && row.command.change.op !== 'execution')
   assert.equal(reader(cleanRoot(t, rechain(legacy)), w.name).status('ship-1').version, 2)
+})
+
+test('F4: a new row must carry the key, actor and request of its command, and a key is used once per subject', t => {
+  const { w } = mixed(t)
+  const rows = w.rows()
+  const root = cleanRoot(t, rows.slice(0, 4).map(row => JSON.stringify(row)).join('\n') + '\n')
+  const store = workJournal(root)
+  const next = structuredClone(rows[4])
+  const body = row => { const { checksum, previous, ...rest } = row; return rest }
+  const attempt = mutate => store.locked(all => { const row = structuredClone(next); mutate(row); return store.append(all, body(row)) })
+  assert.throws(() => attempt(row => { row.receipt.idempotencyKey = 'other' }), /Receipt does not match its command context/)
+  assert.throws(() => attempt(row => { row.receipt.actor = 'worker' }), /Receipt does not match its command context/)
+  assert.throws(() => attempt(row => { row.receipt.request = 'R-x' }), /Receipt does not match its command context/)
+  assert.throws(() => attempt(row => {
+    row.command.context.idempotencyKey = 'req'; row.receipt.idempotencyKey = 'req'
+    row.receipt.operationDigest = fingerprint(row.command)
+  }), /Idempotency key reused in this subject/)
+  // A legacy row appended now gets the same checks.
+  const legacyRoot = cleanRoot(t, JSON.stringify(rows[0]) + '\n')
+  const legacy = workJournal(legacyRoot)
+  assert.throws(() => legacy.locked(all => legacy.append(all, body({ ...structuredClone(rows[1]),
+    receipt: { ...rows[1].receipt, idempotencyKey: 'swapped' } }))), /Receipt does not match its command context/)
+  assert.equal(legacy.locked(all => legacy.append(all, body(rows[1]))), rows[1].checksum)
+  // The untouched row still appends and the restored journal reads back byte for byte.
+  assert.equal(attempt(() => {}), rows[4].checksum)
+  assert.equal(readFileSync(join(root, '.compose/data/work-control/events.jsonl'), 'utf8'),
+    rows.slice(0, 5).map(row => JSON.stringify(row)).join('\n') + '\n')
+  assert.equal(reader(root, w.name).status('ship-1', 'other').record, null)
 })
 
 // ---------------------------------------------------------------- 9. public paths stay closed
