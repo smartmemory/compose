@@ -6,7 +6,9 @@ Open a tracker, graph or document in its own window. Keep identity, scope, displ
 
 **[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 2 Monitor (116, 117).
 
-**Study reference** · `monitor/index.html?inspect=pages` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**[V2.1](../COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21)** · Use expansion and return as shared patterns. Retain independent window behavior and reader tasks below.
+
+**V2 functional example** · `monitor/index.html?inspect=pages` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 116, 117
 

@@ -6,7 +6,9 @@ Keep Journal and Changelog distinct. Follow open questions and source documents 
 
 **[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 3 Control (102, 090).
 
-**Study reference** · `monitor/index.html?inspect=journal/all` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**[V2.1](../COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21)** · Use History and the Wiki outline for evidence and return patterns. Retain the complete journal and library tasks below.
+
+**V2 functional example** · `monitor/index.html?inspect=journal/all` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 090, 102
 

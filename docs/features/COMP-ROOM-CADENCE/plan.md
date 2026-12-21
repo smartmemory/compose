@@ -6,7 +6,9 @@ Follow handoffs, dependencies, queues and activity across teams. Support indepen
 
 **[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 2 Monitor (047, 071, 072, 073, 074, 075).
 
-**Study reference** · `modules/index.html#cadence/chains/0/1700` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**[V2.1](../COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21)** · Use embedded Cadence. Check capacity age and follow a linked launch back to its work.
+
+**V2 functional example** · `modules/index.html#cadence/chains/0/1700` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 047, 071, 072, 073, 074, 075
 

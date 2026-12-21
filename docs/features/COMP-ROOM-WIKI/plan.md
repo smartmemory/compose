@@ -6,7 +6,9 @@ Find ideas and documents from every stage. Explore sources, properties, decision
 
 **[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 2 Monitor (082, 083, 084, 085, 086, 087, 088, 089).
 
-**Study reference** · `modules/index.html#wiki/ledger/7/Northwind` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**[V2.1](../COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21)** · Use embedded Wiki for the document outline and feature return. Keep activation deferred.
+
+**V2 functional example** · `modules/index.html#wiki/ledger/7/Northwind` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 082, 083, 084, 085, 086, 087, 088, 089
 

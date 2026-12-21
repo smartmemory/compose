@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Point Compose room plans to the [V2.1 implementation instructions](docs/features/COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21). New UI starts at V2.1 and existing screens adopt it during integration. The five execution service slices retain their original scope.
+
 - Document the [approved V2.1 suite design and changes from V2](docs/features/COMP-ROOM-ACCEPTANCE/v2.1.md). This design decision preserves the existing execution scope and does not activate new functionality.
 
 - Bundle Wiki screens from the exact public npm release in package builds. Development still prefers a sibling checkout. Remove the private Wiki checkout from the manual workflows.

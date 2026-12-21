@@ -6,7 +6,9 @@ Drill from project to initiative, module and record. Keep Map, Graph, tracker Li
 
 **[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 1A Understand the plan (039, 045, 041, 050, 042, 013, 005, 118) · 2 Monitor (100, 101) · 4 Plan (004, 006, 014, 043, 046).
 
-**Study reference** · `planning/index.html#map` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**[V2.1](../COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21)** · Compare Product planning, Roadmap, Dependencies and History when this work resumes. Keep preview and commitment separate.
+
+**V2 functional example** · `planning/index.html#map` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 004, 005, 006, 013, 014, 039, 041, 042, 043, 045, 046, 050, 100, 101, 118
 

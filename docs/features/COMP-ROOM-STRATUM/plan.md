@@ -6,7 +6,9 @@ Inspect and define arbitrary workflows in Stratum alone or within Compose. Compa
 
 **[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 2 Monitor (067, 068, 069) · 3 Control (070).
 
-**Study reference** · `modules/index.html#stratum/compare/18/2` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**[V2.1](../COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21)** · Use embedded Stratum. Distinguish the recorded run and its steps from the current workflow definition.
+
+**V2 functional example** · `modules/index.html#stratum/compare/18/2` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 067, 068, 069, 070
 

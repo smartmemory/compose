@@ -6,11 +6,36 @@ Use V2.1 for visual comparisons and V2 for functional parity. Check all 118 flow
 
 [Backend plan and data migration](backend-plan.md) · **[Delivery order](wave-audit.md#wave-sequence)** · Check every increment independently. Final sign-off follows the room plans and work recovery. Shell tasks retain their existing COMP-OVERVIEW-2 owner.
 
-**Study reference** · `review/index.html` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**[V2.1](v2.1.md)** · Start in Monitor and follow the linked idea through the suite. Use the original index to check all 118 tasks.
+
+**V2 functional example** · `review/index.html` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 001–117 plus [flow 118](../COMP-ROOM-ROADMAP/plan.md#roadmap-history)
 
 **Inspect first** · `src/overview/Overview.jsx` (existing)
+
+## UI implementation from December 21
+
+**Use [V2.1](v2.1.md) immediately for every new Compose screen.** Bring an existing view to V2.1 when its area is integrated. Implement each interaction once. There is no intermediate V2 screen build or separate suite-wide reskin. V2 supplies functional requirements, including actions and recovery paths absent from the snapshot.
+
+### Which reference to use
+
+Open `smartmemory/index.html` (existing) in the December 21 private bundle and follow the **V2.1** instructions in the relevant room plan. Use the compact layout, linked visuals and transitions in that suite. The bundle root compares Monitor examples only. The older study links in the room plans preserve functional examples. If a task has no matching snapshot screen, use the shared design patterns and keep its original acceptance criteria. Flag material interaction gaps for Astra’s review.
+
+### Implementation order
+
+1. Continue the [isolated service blueprints](../COMP-WORK-CONTROL-1/phase-1/README.md) in their existing sequence. No UI changes or new prerequisites in slices 1.1–1.5. No need to restart or repeat completed service work.
+2. Within each authorized UI increment, start at the existing room entry points. Reuse shared navigation, visual styles, scope controls and the inspector. Keep saved links, preferences, expert controls and the return path. Apply V2.1 in the same increment as the integration. Use the [wave sequence](wave-audit.md#wave-sequence) for functional dependencies, subject to current holds.
+3. Connect the integrated Compose experience first. Follow a feature from its origin through planning, work, review, delivery and a measurable follow-up. Check embedded Stratum, Cadence and Wiki at the relevant handoffs. Preserve independent operation. Defer standalone redesigns until the integrated journey is accepted.
+4. Keep the [current holds](readiness.md) in force. The snapshot does not reopen roadmap work, enable Wiki, connect conversation providers or authorize production actions. The screen examples describe how evidence should appear when available.
+
+### Review each UI increment
+
+- [ ] Identify affected [flow IDs](flows.md), the V2 actions to preserve and the V2.1 view or shared pattern to compare. Record the candidate revision and scope. Preserve prior evidence for unchanged paths.
+- [ ] Load product data through the owning service. Use the existing [observation](observation-contract.json), [assignment](../COMP-WORK-CONTROL-1/assignment-contract.json) and [execution](../COMP-WORK-CONTROL-1/execution-contract.json) contracts where applicable. The [session view](../COMP-WORK-CONTROL-1/session-view-contract.json) is a design reference only. Never import the private HTML, data, paths or screenshots into the product.
+- [ ] Compare a populated desktop and phone view with the approved snapshot. Check legible full names, native text sizing, expansion and keyboard access. Trace a visual count to its rows or a graph node to its neighbors, then reopen the selected subject by link and return with filters and focus intact.
+- [ ] Verify identity, attempt and observation time against the service. Show missing, stale, restricted and unavailable states explicitly. A local draft or plan preview cannot dispatch work or change approval state. Preserve existing authorized commands and recovery.
+- [ ] Hand Astra the revision, affected flow IDs, private comparison evidence and known gaps. Report visual acceptance, functional checks and deployed behavior separately. Escalate changes in scope, UX or authority to the owner before implementation.
 
 ## Acceptance criteria
 

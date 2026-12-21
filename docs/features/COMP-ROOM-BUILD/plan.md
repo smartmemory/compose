@@ -6,7 +6,9 @@ Prepare a launch from planned work, choose or adapt a workflow, inspect steps an
 
 **[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 2 Monitor (056, 060) · 3 Control (055, 057, 058, 051, 097, 098, 099, 059).
 
-**Study reference** · `delivery/index.html#studio` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**[V2.1](../COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21)** · Open Delivery from a feature. Keep the work list scoped while inspecting a unit and its timeline.
+
+**V2 functional example** · `delivery/index.html#studio` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 051, 055, 056, 057, 058, 059, 060, 097, 098, 099
 

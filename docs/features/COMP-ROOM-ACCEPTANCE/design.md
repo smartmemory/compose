@@ -41,11 +41,11 @@ New modules should provide an entry, an object to open when known, availability 
 
 ## How to use the plans
 
-The shared shell builds on COMP-OVERVIEW-1. Nine existing room records and seven additional UX records depend on COMP-OVERVIEW-2 for integrated acceptance. Independent tool studies can proceed separately. COMP-ROOM-ACCEPTANCE depends on all sixteen. Existing positions remain stable. Table order does not schedule builds or assign priority.
+The shared shell builds on COMP-OVERVIEW-1. Nine existing room records and seven additional UX records depend on COMP-OVERVIEW-2 for integrated acceptance. Follow the [V2.1 implementation instructions](plan.md#ui-implementation-from-december-21) in every UI increment. Preserve standalone operation and defer standalone redesigns until integrated acceptance. COMP-ROOM-ACCEPTANCE depends on all sixteen. Existing positions remain stable. Table order does not schedule builds or assign priority.
 
 For each area, review the connected workflow and current information and action inventory, check populated, empty, filtered, stale and unavailable states, compare desktop and phone prototypes and agree the brief after peer review. Keep deep links, expert controls, permissions and existing tools available until the replacement covers them. Use the existing UI audit findings as regression cases. Record any unresolved behavior instead of marking it complete because a design was filed.
 
-Astra owns UX specifications and visual acceptance. Fable owns functionality and implementation. This filing supplies UX requirements and review paths. It grants no approval to start builds, change policy or publish screenshots. For a new cross-component interface, establish its contract in the owning feature folder before implementation.
+Astra owns UX specifications and visual acceptance. Claude owns functionality and implementation within the authorized scope. This filing supplies UX requirements and review paths. It grants no approval to start builds, change policy or publish screenshots. For a new cross-component interface, establish its contract in the owning feature folder before implementation.
 
 | Plan | Focus | Mapped | UX review | Live check |
 | --- | --- | ---: | ---: | ---: |

@@ -6,7 +6,9 @@ Capture evidence and ideas, compare alternatives, discuss and triage them, then 
 
 **[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 4 Plan (032, 033, 036, 037, 038, 034).
 
-**Study reference** · `research/index.html#analytics` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**[V2.1](../COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21)** · Open Research & ideas. Trace a promotion to its feature and distinguish it from a reference.
+
+**V2 functional example** · `research/index.html#analytics` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 032, 033, 034, 036, 037, 038
 
