@@ -68,7 +68,22 @@ describe('COMP-IDEABOX-MIGRATE-DIALECT — the legacy flat dialect', () => {
     const headingCount = (NESTED.split(/^## Killed Ideas/m)[0].match(/^#### IDEA-/gm) || []).length;
     assert.equal(parsed.ideas.length, headingCount, 'every #### IDEA- heading must be read as an idea');
     assert.ok(parsed.clusters.length >= 7, 'umbrellas still captured');
-    assert.ok(parsed.ideas.every((i) => i.cluster), 'nested ideas keep their umbrella');
+    // Only the marked presentation bucket clears the umbrella. A plain
+    // heading named "Unclustered" is still a real cluster.
+    const expected = [];
+    let cluster;
+    for (const line of NESTED.split(/\r?\n/)) {
+      if (line === '## Killed Ideas') break;
+      if (line.startsWith('### ')) {
+        cluster = line === '### Unclustered <!-- compose:ungrouped -->' ? null : line.slice(4).trim();
+      }
+      const idea = line.match(/^#### (IDEA-\d+)\b/);
+      if (idea) {
+        assert.notEqual(cluster, undefined, idea[1] + ' must have a heading');
+        expected.push([idea[1], cluster]);
+      }
+    }
+    assert.deepEqual(parsed.ideas.map(i => [i.id, i.cluster]), expected, 'each idea keeps its exact heading or explicit ungrouped status');
   });
 
   it('migrates a flat-dialect ideabox into an empty store', async () => {

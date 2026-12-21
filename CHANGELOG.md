@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Check each Ideabox entry against its heading, including entries explicitly marked as ungrouped.
+
 - Include the execution schema required at startup in the published Compose package.
 
 - Open app settings from Library, Fleet or a disconnected feature source. Recheck available apps without reloading Compose. Keep Cadence lane identity across feature jumps and browser Back. Send only the Compose origin when opening standalone Wiki.
