@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Reopen the selected Wiki note after the active reader frame confirms sign-in. Preserve the return to the originating pane. Run the same JSX transforms on installed Wiki screens and local checkouts in UI tests.
+
 - Include Wiki in packaged Compose builds and stop a release build if compatible screens are missing. Project configuration still controls visibility. Refresh an interrupted Wiki pane in place and recheck access on return to the browser.
 
 - Restore focus to the originating run or unit after returning to project context. Carry document heading and block references and the selected ledger window or UTC day into standalone Wiki.

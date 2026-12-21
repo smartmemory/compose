@@ -104,6 +104,22 @@ describe.skipIf(!linked)('Wiki tab: the Document pane', () => {
     }
   });
 
+  it('reopens the same document only after the active Wiki frame confirms sign-in', async () => {
+    renderView(client(), { featureCode: 'F-1' });
+    fireEvent.click(await screen.findByText('Doc one'));
+    const frame = screen.getByTitle('wiki');
+    const src = frame.src;
+    const signedIn = { source: WIKI_MESSAGE_SOURCE, type: 'signed-in' };
+    await post({}, signedIn);
+    await post(frame.contentWindow, signedIn, 'http://127.0.0.1:3999');
+    await post(frame.contentWindow, { ...signedIn, source: 'another app' });
+    expect(screen.getByTitle('wiki')).toBe(frame);
+    await post(frame.contentWindow, signedIn);
+    expect(screen.getByTitle('wiki')).not.toBe(frame);
+    expect(screen.getByTitle('wiki').src).toBe(src);
+    expect(screen.getByRole('button', { name: 'Back to Feature' })).toBeTruthy();
+  });
+
   it('preserves the feature link and returns focus after reading a document', async () => {
     renderView(client(), { featureCode: 'F-1' });
     const link = (await screen.findByText('Doc one')).closest('a');

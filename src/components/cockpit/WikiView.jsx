@@ -195,6 +195,7 @@ function WikiSourceLine({ client, workspace, docId, line, ledgerPath }) {
 function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, client, docOpen, availability, recheckFailed, urlPane, onPaneChange }) {
   const dataClient = client;
   const [refresh, setRefresh] = useState(0);
+  const [frameRevision, setFrameRevision] = useState(0);
   const scoped = useHostScope(host, 'wiki');
   const featureCode = scoped.scope ? (scoped.cleared ? '' : scoped.scope.value) : (fallbackCode ?? '');
   const [code, setCode] = useState(featureCode);
@@ -324,7 +325,13 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
     const onMessage = (e) => {
       if (!origin || e.origin !== origin || !frameRef.current || e.source !== frameRef.current.contentWindow) return;
       const d = e.data;
-      if (d?.source !== WIKI_MESSAGE_SOURCE || d.type !== 'navigate' || !validTarget(d.target)) return;
+      if (d?.source !== WIKI_MESSAGE_SOURCE) return;
+      // A fresh frame restores the selected note, anchor and Compose referrer after Wiki sign-in.
+      if (d.type === 'signed-in') {
+        setFrameRevision(value => value + 1);
+        return;
+      }
+      if (d.type !== 'navigate' || !validTarget(d.target)) return;
       onNavigateRef.current(d.target);
     };
     window.addEventListener('message', onMessage);
@@ -492,7 +499,7 @@ function WikiRoom({ featureCode: fallbackCode, host, workspace, frameBase, clien
             )}
             {doc?.docId
               ? (
-                <iframe ref={frameRef} title="wiki" src={documentSrc(frameBase, doc, colorMode.resolved)} referrerPolicy="origin" className="flex-1 w-full border-0 bg-background" />
+                <iframe key={frameRevision} ref={frameRef} title="wiki" src={documentSrc(frameBase, doc, colorMode.resolved)} referrerPolicy="origin" className="flex-1 w-full border-0 bg-background" />
               )
               : (
                 <div className="p-4 text-sm text-muted-foreground" data-testid="document-empty">
