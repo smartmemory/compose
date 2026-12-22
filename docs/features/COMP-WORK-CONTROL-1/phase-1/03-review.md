@@ -18,6 +18,20 @@ Create `test/work-execution-review.test.js` (new) with the scoped setup in `test
 6. **Record finding decisions.** `accept_findings` must name the review, exact current targets, eligible unresolved IDs and reason. Require a verified independent lead, enforce the configured severity ceiling and reject blocking severities. For the agreed merge profile HIGH blocks ordinary acceptance and MEDIUM needs explicit acceptance. Finding acceptance cannot approve a delta. Change acceptance cannot close findings. Hand verified facts to Stratum for final eligibility. Only the owner exception in 1.4 can cover expressly named outstanding blocking findings.
 7. **Bind intent.** Derive preview inputs using the digest pattern in `lib/work-service.js:67–82` (existing). Include the command, subject version, caller identity, relevant stops, pinned policy, mapping, evidence and current target set. Before a new decision require the matching reviewed digest and independently authenticated decision maker. The digest alone is insufficient. Use the same verifier when 1.5 connects all transports.
 
+## Rules as built
+
+These settle what the sequence above left open. Agent defaults, for review with the candidate.
+
+- **Roles.** `review` records a review. Only `lead` decides. Both need the attempt's lane. Actor, session, job and model must match the authenticated session.
+- **Rejected reviews.** A signed-in reviewer whose submission fails a check gets a stored `record_review` row with outcome `rejected` and its reason. The work version moves, so no older allow can be reused. The attempt holds with `review_rejected` until the same reviewer records a valid review. No other review changes.
+- **Authors.** The set covers every unlanded commit behind both the proposed and the reviewed commits, in every repository. It joins the current host builds, recorded authorship and the authors stored on earlier decisions. A contributor added after recording counts, also after an acceptance. A removed build record erases nobody. The assigned executor and anyone on an author's session count as authors. Unknown or conflicting coverage refuses.
+- **Decisions.** `accept_change` and `accept_findings` need the digest from `previewExecution`. The submit proves every fact again under the writer lock. The targets must equal the attempt's own. HIGH is never accepted by a lead. A missing or contradictory `execution.reviewPolicy` refuses.
+- **Standing.** `reviewFacts` proves each review and decision again on every read. An acceptance stops counting when its approver turns out to be an author. The record stays.
+- **Replacement.** Only the same reviewer replaces their own earlier review, by reviewing the current contents. A request for changes stays blocking through an accepted difference.
+- **Open findings.** MEDIUM and HIGH hold. LOW holds only when the host lists it as blocking.
+- **Holds.** Codes are `policy_unavailable`, `targets_unproven`, `base_moved`, `authorship_unknown`, `review_unproven`, `review_rejected`, `review_missing`, `changes_requested` and `findings_open`. An empty list is evidence for 1.4, never an allow.
+- **Registration.** Each repository needs a registered local remote and a `destinations` list. Every proposed commit must differ from its expected base.
+
 ## Acceptance and handoff
 
 - [ ] A3. Original reviewer as eligible lead succeeds. Another eligible lead succeeds. An author of just one contributing commit, a different actor using the same account, missing contributor or changed target fails. Verify both maps and decision provenance on readback.
