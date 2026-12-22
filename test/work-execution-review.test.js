@@ -313,6 +313,48 @@ test('findings are scoped to their review event, and nothing above the host ceil
   }
 })
 
+test('a different lead can resolve a reopened finding and both decisions survive restart', async t => {
+  const w = covered(t), origin = w.propose(w.B)
+  const review = w.review(origin, w.B, { actor: 'plain', verdict: 'findings', findings: listed(finding('M1', 'MEDIUM')) })
+  const decision = w.findings(w.B, ['M1'], review)
+  const first = w.decide('second', origin, decision)
+  assert.deepEqual(w.holds(origin), [])
+  w.build('second', { client: [w.B.client] })
+  const reopened = w.facts(origin)
+  assert.deepEqual(reopened.holds.map(h => h.code), ['findings_open'])
+  assert.deepEqual(reopened.reviews[0].open.map(f => f.id), ['M1'])
+  assert.throws(() => w.decide('second', origin, decision), /Only a non-author lead/)
+  const replacement = w.decide('reviewer', origin, decision)
+  assert.deepEqual(w.holds(origin), [])
+  assert.throws(() => w.decide('lead', origin, decision), /M1 is not open/)
+  w.as('reviewer')
+  const restarted = await w.child('status', { session: 's-reviewer', work: 'ship-1' })
+  assert.deepEqual(restarted.ok.controls.acceptances.map(a => [a.event, a.by]),
+    [[first.receipt.event, 'second'], [replacement.receipt.event, 'reviewer']])
+  // The replacement preserves the earlier contributor evidence even after the host drops it.
+  w.config.app.execution.builds.pop()
+  assert.deepEqual(w.holds(origin), [])
+  assert.throws(() => w.decide('lead', origin, decision), /M1 is not open/)
+})
+
+test('only a superseded review can stop holding on authors of a discarded revision', t => {
+  const w = covered(t)
+  w.core.checkout(w.core.base)
+  const discarded = { ...w.B, corelib: w.core.commit('old.txt', 'discarded revision') }
+  const origin = w.propose(w.B)
+  const old = w.review(origin, discarded, { verdict: 'changes_requested' })
+  w.review(origin, w.B, { actor: 'plain' })
+  assert.deepEqual(w.holds(origin), ['authorship_unknown', 'changes_requested'])
+  w.review(origin, w.B)
+  const current = w.facts(origin)
+  assert.equal(current.reviews[0].event, old.receipt.event)
+  assert.equal(current.reviews[0].superseded, true)
+  assert.equal(current.reviews.at(-1).basis, 'exact')
+  assert.deepEqual(current.holds, [])
+  w.config.app.execution.builds.length = 0
+  assert.deepEqual(w.holds(origin), ['authorship_unknown'])
+})
+
 test('a request for changes blocks through an accepted difference until that reviewer reviews the current commits', t => {
   const w = covered(t), origin = w.propose(w.B), asked = w.review(origin, w.A, { verdict: 'changes_requested' })
   w.decide('reviewer', origin, w.change(w.A, w.B, asked))

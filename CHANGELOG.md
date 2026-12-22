@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Let a different independent lead resolve a finding reopened by new contributor evidence. Keep both decisions on restart. A superseded review no longer blocks current work solely because an abandoned revision has unknown authors.
+
 - Record reviews against exact commits in Compose's private work control ([slice 1.3](docs/features/COMP-WORK-CONTROL-1/phase-1/03-review.md)). A lead who wrote none of the change can accept one exact difference or named findings, each with its own previewed decision. `status().controls` lists reviews and acceptances, and `reviewFacts` proves again what still holds an attempt. No merge permission is granted and no public command changes.
 
 - Record every rejected owner override in the work journal (refusal named, submitter, reason, submission identity), including forged, altered, expired and reused approvals. The record never clears anything, and `status().controls.rejectedOverrides` lists it. Nothing is written while execution writes are disabled.
