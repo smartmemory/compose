@@ -2,7 +2,7 @@
 
 ## [Unreleased]
 
-- Decide each private execution request from proved facts and one pinned policy ([slice 1.4](docs/features/COMP-WORK-CONTROL-1/phase-1/04-policy.md)). The rules run in the Stratum package. Compose discards an answer when a stop, policy or other fact changed meanwhile, and holds when no decision can be made. Owner instructions, owed paperwork and urgent security changes can be recorded with their proofs, and observed tool decisions can be compared with frozen ones. Off by default, and unavailable until a published Stratum package ships the evaluator. No public command changes.
+- Decide each private execution request from proved facts and one pinned policy ([slice 1.4](docs/features/COMP-WORK-CONTROL-1/phase-1/04-policy.md)). The rules run in the Stratum package. Compose discards an answer when a stop, policy or other fact changed meanwhile, and holds when no decision can be made. Owner instructions, owed paperwork and urgent security changes can be recorded with their proofs, and observed tool decisions can be compared with frozen ones. Off by default, and unavailable until a published Stratum package ships the evaluator. No public command changes. After review: another name on an author's login session counts as that author when clearing a refusal or recording an exception, as it already did for reviews. Tests now cover failed checks, refusals and unknown results that follow their commit into a different set of repositories.
 
 - Let a different independent lead resolve a finding reopened by new contributor evidence. Keep both decisions on restart. A superseded review no longer blocks current work solely because an abandoned revision has unknown authors.
 

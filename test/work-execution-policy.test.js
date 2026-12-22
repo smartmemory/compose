@@ -275,6 +275,51 @@ test('real: an author who reviews and a same-model review are not independent', 
   assert.equal(await w.verdict(origin), 'hold:review_not_independent')
 })
 
+test('real: another name on an author session is not an independent reviewer', { skip }, async t => {
+  const w = await real(t), origin = w.propose()
+  w.review(origin, w.B)
+  assert.equal(await w.verdict(origin), 'allow:requirements_met')
+  w.build('someone-else', { corelib: [w.B.corelib] }, { session: 's-reviewer' })
+  assert.equal(await w.verdict(origin), 'hold:review_not_independent')
+})
+
+test('real: a failed check, a refusal and an unknown result follow their commit into any target set', { skip }, async t => {
+  const both = w => w.B, core = w => ({ corelib: w.B.corelib }), older = w => w.A
+  const answer = async (step, status, code, recorded, asked, times = 1) => {
+    const w = await real(t)
+    for (let i = 0; i < times; i++)
+      w.outcome(step === 'merge' ? w.propose(recorded(w)) : w.request('ship-1', step, 'before-' + i, recorded ? { action: { targets: recorded(w) } } : {}), status, code)
+    const origin = w.propose(asked(w))
+    w.review(origin, asked(w))
+    return w.verdict(origin)
+  }
+  assert.equal(await answer('test', 'failed', 'red-tests', both, both), 'refuse:mandatory_check_failed')
+  assert.equal(await answer('test', 'failed', 'red-tests', core, both), 'refuse:mandatory_check_failed')
+  assert.equal(await answer('test', 'failed', 'red-tests', both, core), 'refuse:mandatory_check_failed')
+  assert.equal(await answer('test', 'failed', 'red-tests', null, both), 'hold:check_unbound')
+  assert.equal(await answer('merge', 'refused', 'owner-word', both, core), 'hold:sticky_refusal')
+  assert.equal(await answer('merge', 'failed', 'odd', both, core), 'hold:unknown_outcome')
+  // Retries are counted per exact target set, and a failure on other commits stays with them.
+  assert.equal(await answer('merge', 'failed', 'conflict', both, both, 2), 'hold:retry_limit')
+  assert.equal(await answer('merge', 'failed', 'conflict', both, core, 2), 'allow:requirements_met')
+  assert.equal(await answer('test', 'failed', 'red-tests', older, w => ({ corelib: w.B.corelib })), 'allow:requirements_met')
+})
+
+test('real: a bundle rule that names no step of the policy, or another domain, holds', { skip }, async t => {
+  const { bundleIdForRules } = await import(pathToFileURL(join(ENTRY, '../bundle.js')).href)
+  const source = { record_id: 'd', memory_type: 'decision', version: 1, content_hash: 'a'.repeat(64), chain_hash: 'b'.repeat(64), workspace_id: 'ws' }
+  const rules = [{ rule_id: 'd#0', source, bind: { kind: 'ensure', step_selector: 'Merge' }, predicate: { expr: 'true' }, on_fail: 'refuse' }]
+  const bundle = { workspace_id: 'ws', compiled_at: '2026-12-22T00:00:00.000Z', selector: { status: ['active'] } }
+  for (const [change, failure] of [[{ rules, bundle_id: bundleIdForRules(rules) }, 'selector_unknown'],
+    [{ rules: [], bundle_id: bundleIdForRules([]), selector: { domain: 'other', status: ['active'] } }, 'domain']]) {
+    const w = await real(t, { bundle: { ...bundle, ...change } }), origin = w.propose()
+    w.review(origin, w.B)
+    const { entry } = await w.evaluate(origin)
+    assert.equal(entry.verdict, 'hold')
+    assert.match(JSON.stringify(entry.failure), new RegExp(failure))
+  }
+})
+
 test('real: unconfirmed, sticky, unknown, transient and failed results each get their own answer', { skip }, async t => {
   const w = await real(t), ready = () => { const o = w.propose(); w.review(o, w.B); return o }
   const first = ready()
@@ -327,6 +372,19 @@ function ownerWord(w, change = {}) {
     provenance: { channel: 'compose-ui', recorder: 'keeper', source: w.source('message.txt', 'From the owner: "' + words + '"') }, ...change }
 }
 const enabled = op => [{ ...RULE, exceptions: [op] }]
+
+test('another name on an author session cannot record an exception, on a step without a merge', t => {
+  const w = policyWorkspace(t), tested = w.request('ship-1', 'test', 'tests', { action: { targets: w.B } })
+  const due = { op: 'paperwork_due', targets: w.B, owed: 'Receipt', responsible: 'worker' }
+  const record = () => {
+    const body = w.command('second', tested, due)
+    return w.as('second').submitExecution({ ...body, change: { ...body.change, step: 'test' } })
+  }
+  w.build('someone-else', { corelib: [w.B.corelib] }, { session: 's-second' })
+  assert.throws(record, /author or the executor/)
+  w.config.app.execution.builds.pop()
+  assert.ok(record())
+})
 
 test('A8 owner_instruction: only the owner, their exact words, the named finding and tests of these commits', { skip }, async t => {
   const w = await real(t), origin = w.propose()

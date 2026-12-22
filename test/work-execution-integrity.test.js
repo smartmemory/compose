@@ -42,6 +42,15 @@ test('M1: a second build registered after authorship was recorded still counts',
   assert.ok(clear('boss'))
 })
 
+test('M1: another name on an author session cannot clear the refusal, from a build or a recorded row', t => {
+  const { w, clear, record } = refusedMerge(t)
+  record('authors', author(w, 'J-other', { actor: 'someone-else', session: 's-lead' }))
+  refuses(w, () => clear('lead'), /non-author lead or owner/)
+  w.config.app.execution.builds = []
+  refuses(w, () => clear('lead'), /non-author lead or owner/)
+  assert.ok(clear('boss'))
+})
+
 test('M1: recorded authorship counts after the host drops its build record', t => {
   const { w, clear, record } = refusedMerge(t)
   record('authors', author(w, 'J-boss', { actor: 'boss', session: 'b-sess' }))
