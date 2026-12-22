@@ -29,6 +29,10 @@ const validate = new Ajv2020({ allErrors: true, strict: false }).compile(schema)
 function sandbox() {
   const root = mkdtempSync(join(tmpdir(), 'efforts-'));
   cpSync(FIX, root, { recursive: true });
+  // Directory iteration order and copy timestamps do not encode the release sequence.
+  for (const [file, ms] of [['report.md', NOW - 60000], ['report-core-ship.md', NOW]]) {
+    utimesSync(join(root, 'ops', 'units', REL, file), new Date(ms), new Date(ms));
+  }
   const paths = { opsRoot: join(root, 'ops'), targetRoot: join(root, 'target'), stratumRoot: join(root, 'flows'), claimsDir: join(root, 'claims'), ownerQueueFile: join(root, 'ops', 'coordination', 'owner-queue.jsonl') };
   return { root, paths, done: () => rmSync(root, { recursive: true, force: true }) };
 }
