@@ -258,15 +258,8 @@ export class FileWatcherServer {
      * @param {boolean} [opts.recursive=true] fs.watch recursion.
      * @param {number} [opts.debounceMs=100] leading-edge suppression window.
      *
-     *   PASS 0 FOR ANY WATCH OVER AN ALREADY-WATCHED FILE. `debounceMap` is
-     *   shared across every watchDir call and keyed by the prefixed relative
-     *   path, so two watches whose dir+prefix resolve to the SAME relative path
-     *   for one file suppress each other: whichever fs.watch delivers second
-     *   inside the window is silently dropped, and which one that is depends on
-     *   the OS. (That already happens between `docs/` and `docs/features/`; it is
-     *   left exactly as it was rather than changed underneath callers here.) 0
-     *   opts out of the shared map entirely — for a watch that coalesces its own
-     *   events, which is the only reason to be in that position.
+     *   Pass 0 for watches that coalesce their own events, including
+     *   overlapping Markdown paths under docs, features and Ideabox.
      */
     const watchDir = (dir, prefix, onChanged, fileFilter = (f) => f.endsWith('.md'), opts = {}) => {
       const { recursive = true, debounceMs = 100 } = opts;
@@ -338,24 +331,29 @@ export class FileWatcherServer {
         console.error(`[file-watcher] Error reading ${relativePath}:`, err.message);
       }
     };
+    // A truncate and its following write can deliver separate events. Read
+    // the final contents once, even when both docs and features observe them.
+    const pendingDocs = new Map();
+    this.watchers.push({ close() {
+      for (const timer of pendingDocs.values()) clearTimeout(timer);
+      pendingDocs.clear();
+    } });
+    const queueDoc = (relativePath, fullPath) => {
+      if (fullPath === ideaboxPath && isMarkdownDoc) return this._ideaboxDebouncer.trigger();
+      clearTimeout(pendingDocs.get(fullPath));
+      pendingDocs.set(fullPath, setTimeout(() => {
+        pendingDocs.delete(fullPath);
+        broadcastDoc(relativePath, fullPath);
+      }, 100));
+    };
     // Recursive Linux watches can lose atomic replacements. Coalesce both
     // sources before publishing the projection on the two socket channels.
-    watchDir(docsDir, docsPrefix, (relativePath, fullPath) => {
-      if (fullPath === ideaboxPath) this._ideaboxDebouncer.trigger();
-      else broadcastDoc(relativePath, fullPath);
-    });
+    watchDir(docsDir, docsPrefix, queueDoc, undefined, { debounceMs: 0 });
 
     // Watch features/ — notify for auto-reseed into vision store
     const featuresPrefix = config.paths?.features || 'docs/features';
     watchDir(resolveFeaturesPathFromConfig(this.projectRoot, config), featuresPrefix, (relativePath, fullPath) => {
-      // Also broadcast as fileChanged (features are docs). fullPath comes from
-      // the watched dir (COMP-PATHS-EXTERNAL) — do not re-root under this.projectRoot.
-      try {
-        if (fs.existsSync(fullPath)) {
-          const content = fs.readFileSync(fullPath, 'utf-8');
-          this.broadcast({ type: 'fileChanged', path: relativePath, content });
-        }
-      } catch { /* skip */ }
+      queueDoc(relativePath, fullPath);
       if (typeof this.onFeatureChanged === 'function') {
         this.onFeatureChanged(relativePath);
       }

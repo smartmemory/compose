@@ -147,7 +147,11 @@ test('production HTTP server switches all workspace services and preserves runni
   assert.equal(aFrames.find(frame => frame.type === 'settingsState').settings.ui.theme, 'light');
   const ws = new WebSocket(`ws://127.0.0.1:${port}/ws/files`); sockets.push(ws); await once(ws, 'open');
   const events = []; ws.on('message', msg => events.push(JSON.parse(msg)));
-  write(path.join(a, 'docs/readme.md'), 'A changed'); write(path.join(b, 'docs/readme.md'), 'B changed');
+  write(path.join(a, 'docs/readme.md'), 'A changed');
+  // Simulate a truncate followed by the final contents inside one debounce window.
+  write(path.join(b, 'docs/readme.md'), '');
+  await pause(30);
+  write(path.join(b, 'docs/readme.md'), 'B changed');
   await until(() => events.some(e => e.content === 'B changed'), 'B file watcher');
   assert.ok(!events.some(e => e.content === 'A changed'));
   const bad = path.join(dir, 'blocked'); fs.mkdirSync(bad); write(path.join(bad, '.compose'), 'file blocks data directory');

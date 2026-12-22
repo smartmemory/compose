@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Broadcast the final Markdown contents after rapid edits and cancel pending file updates on a workspace switch.
+
 - Publish both Ideabox notifications on Linux after the projection file is replaced atomically, and prepare its directory before watching docs.
 
 - Exclude shadow comparisons if the policy or evidence changed between the Compose decision and the observation. Cite only effective finding approvals in policy decisions, while retaining earlier approvals in history.
