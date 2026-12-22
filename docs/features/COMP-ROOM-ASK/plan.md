@@ -6,7 +6,9 @@ Ask about a selected object across Compose. Support deeper design discussion, so
 
 **[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 3 Control (104) · 4 Plan (048, 049, 053, 054).
 
-**Study reference** · `planning/index.html?ask=design#map/open/REP-24` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**[V2.1](../COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21)** · Use the work inspector and Agent workspace as a design reference. Keep live conversation and tools deferred.
+
+**V2 functional example** · `planning/index.html?ask=design#map/open/REP-24` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 048, 049, 053, 054, 104
 

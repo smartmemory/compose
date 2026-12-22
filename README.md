@@ -91,6 +91,8 @@ At the end of a build, Compose prints each step's status, elapsed time, retries 
 
 Check what you are running with `compose --version`, and diagnose a setup with `compose doctor` (missing optional skills are reported, not fatal).
 
+The [approved Compose V2.1 design](docs/features/COMP-ROOM-ACCEPTANCE/v2.1.md) compares the suite with V2 and describes the intended experience. See [production readiness](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md) for implementation evidence.
+
 For a roadmap spanning several products, see [Products and projects](docs/features/COMP-ROOM-ROADMAP/model.md#products-and-projects). The optional workspace manifest selects canonical project records for the read-only map. Existing workspaces keep their current source until configured. [Controlled changes](docs/features/COMP-ROOM-ROADMAP/model.md#controlled-changes) require a separate host policy.
 
 Use [Roadmap → Grooming](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#review-the-backlog) to inspect groups and check possible duplicates, priorities, placement, completion evidence and older changes. Choose [Plan selection](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#plan-a-selection) to see dependencies, critical paths and parallel starts across projects. Select items in a writable project to [preview, approve or undo a bulk edit](docs/features/COMP-ROOM-ACCEPTANCE/enrollment.md#bulk-editing).

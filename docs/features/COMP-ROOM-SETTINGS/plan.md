@@ -6,7 +6,9 @@ Make defaults and consequences visible before editing appearance, pairing, phase
 
 **[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 3 Control (105, 106).
 
-**Study reference** · `monitor/index.html?inspect=settings` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**[V2.1](../COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21)** · Apply the shared controls and density to settings. Retain the preferences and policy tasks below.
+
+**V2 functional example** · `monitor/index.html?inspect=settings` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 105, 106
 

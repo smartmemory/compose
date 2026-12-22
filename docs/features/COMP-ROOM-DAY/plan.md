@@ -6,7 +6,9 @@ Keep work and decisions, dependency planning and fleet capacity visible together
 
 **[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 1B Understand the current state (003, 040, 002) · 2 Monitor (001, 012, 015, 016, 017, 018, 019, 021, 025, 026, 027, 008, 009, 023) · 3 Control (007).
 
-**Study reference** · `monitor/index.html#list/3` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**[V2.1](../COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21)** · Compare Monitor, Skyline, Trend, Calendar and Flow. Keep Board available and preserve the interval on return.
+
+**V2 functional example** · `monitor/index.html#list/3` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 001, 002, 003, 007, 008, 009, 012, 015, 016, 017, 018, 019, 021, 023, 025, 026, 027, 040
 

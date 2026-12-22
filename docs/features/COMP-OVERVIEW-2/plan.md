@@ -4,7 +4,9 @@
 
 Keep Monitor at home. Carry project, selection, history, search and approvals across Compose and optional tools. Preserve saved links and explicit preferences.
 
-**Study reference** · `monitor/index.html?inspect=search&find=REP-24` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**[V2.1](../COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21)** · Compare the grouped sidebar and phone menu. Honor explicit entry points and restore focus on return.
+
+**V2 functional example** · `monitor/index.html?inspect=search&find=REP-24` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 010, 011, 052, 091, 092, 095, 096, 107, 108, 109
 

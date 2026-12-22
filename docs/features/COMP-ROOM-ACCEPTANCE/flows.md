@@ -1,6 +1,6 @@
 # Compose interaction register
 
-[Production readiness checklist](readiness.md) · **Related documents** · [Design](design.md) · [Acceptance](plan.md) · [Delivery order and wave audit](wave-audit.md#wave-sequence) · [Roadmap](../../../ROADMAP.md) · [Candidate review](verification.md)
+[Production readiness checklist](readiness.md) · **Related documents** · [Design](design.md) · [Acceptance](plan.md) · [Delivery order and wave audit](wave-audit.md#wave-sequence) · [Roadmap](../../../ROADMAP.md) · [Candidate review](verification.md) · [Approved V2.1 design](v2.1.md)
 
 The 16 December 2026 inventory assigns each original task to one primary UX plan. Related views can span several tools. Select the plan ID to see its acceptance criteria. Use the same three-digit ID in the private review to open the original path and the proposed interaction.
 
@@ -10,7 +10,7 @@ The 16 December 2026 inventory assigns each original task to one primary UX plan
 | UX review | 0 | Finish the interaction and review the remaining design question in its plan. |
 | Live check | 10 | Verify real behavior with the necessary permissions and data. |
 
-These are study results. All filed plans remain PLANNED.
+These counts describe the original design review. The 17 V2.1 views group tasks across rooms. Keep all 118 flow IDs and check the readiness record for production evidence.
 
 ## Overview
 

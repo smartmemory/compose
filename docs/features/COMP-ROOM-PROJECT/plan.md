@@ -6,7 +6,9 @@ Orient by project and initiative, then reveal repositories, modules and lanes. S
 
 **[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 1B Understand the current state (031, 029, 035, 044) · 2 Monitor (020).
 
-**Study reference** · `projects/index.html#northwind/map/all/0` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**[V2.1](../COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21)** · Open Projects and filter Monitor by repository. Preserve project scope independently of the lane.
+
+**V2 functional example** · `projects/index.html#northwind/map/all/0` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 020, 029, 031, 035, 044
 

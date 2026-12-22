@@ -6,7 +6,9 @@ Follow process trends and rework through the evidence, compare guidance and outc
 
 **[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 2 Monitor (024, 064, 065, 066).
 
-**Study reference** · `learning/index.html#lessons/pair/18/21` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**[V2.1](../COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21)** · Compare the Learning cohort with the selected unit in Learning loop. Preserve the source of a proposed follow-up.
+
+**V2 functional example** · `learning/index.html#lessons/pair/18/21` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 024, 064, 065, 066
 

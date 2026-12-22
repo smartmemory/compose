@@ -6,7 +6,9 @@ Show evidence and impact with each request. Keep pending work, validation result
 
 **[Delivery order](../COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence)** · 2 Monitor (063) · 3 Control (030, 061, 062, 093).
 
-**Study reference** · `delivery/index.html?decisions=1#history` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
+**[V2.1](../COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21)** · Follow the feature into Review and inspect a recorded unit. Distinguish review activity from an approval.
+
+**V2 functional example** · `delivery/index.html?decisions=1#history` in the private 16 December study. See the [access notes](../COMP-ROOM-ACCEPTANCE/design.md#study-access).
 
 **Inventory** · 030, 061, 062, 063, 093
 

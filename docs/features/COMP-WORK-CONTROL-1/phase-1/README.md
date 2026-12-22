@@ -1,12 +1,14 @@
 # Phase 1 · Execution service implementation blueprints
 
-[Parent plan](../plan.md#execution-history-and-the-transition-from-claude-ops) · [Agreed behavior](../execution.md) · [Service contract](../api-mcp.md#first-service-boundary) · [Shared schema](../assignment-contract.json) · [Execution schema](../execution-contract.json) · [Examples](../check-execution.mjs)
+[Parent plan](../plan.md#execution-history-and-the-transition-from-claude-ops) · [Agreed behavior](../execution.md) · [Service contract](../api-mcp.md#first-service-boundary) · [Shared schema](../assignment-contract.json) · [Execution schema](../execution-contract.json) · [Examples](../check-execution.mjs) · [Approved suite design](../../COMP-ROOM-ACCEPTANCE/v2.1.md)
 
 **Released for the isolated Phase 1 build.** Updated 2026-12-20 after source code review. Baselines are Compose `abedf65e`, Stratum `cc7b432` and `smart-memory-ops/units/OPS-LAND-STRUCTURED-ATTEMPT-RECORDS-1/brief-build.md` at `a11827bab6`. Paths below start at the Compose root. Recheck the named symbols against the implementation base.
 
 ## Delivery boundary
 
-Claude implements T0(b) starting with 1.1. Astra owns oversight, independent review of each candidate and the final end-to-end recheck. This changes the proposed builder only. Compose still owns the work record and dispatch. Stratum owns configurable decisions. Cadence retains capacity and session management. The approved UX is locked. No screen changes, real launches, production writes, policy activation, new executor, ops adapter work or T1–T5 rollout belong here.
+Claude implements T0(b) starting with 1.1. Astra owns oversight, independent review of each candidate and the final end-to-end recheck. This changes the proposed builder only. Compose still owns the work record and dispatch. Stratum owns configurable decisions. Cadence retains capacity and session management. The V2.1 design approval leaves the V2 service scope and all five blueprints unchanged. No screen changes, real launches, production writes, policy activation, new executor, ops adapter work or T1–T5 rollout belong here.
+
+**Handoff to UI work · December 21.** Continue the numbered service slices and their original acceptance matrix. For any separately authorized Compose UI work, follow the [V2.1 implementation instructions](../../COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21) from the first screen. Update existing views during integration. The private snapshot is a visual reference and adds no dependency to this service build.
 
 The deliverable is an opt-in local service exercised in disposable workspaces. It records every try, can explain a refusal, respects human stops and can recover an interrupted multi-repository merge with the browser closed. Use real local Git objects and temporary bare remotes only. Keep permission to affect an enrolled workspace off. Preserve the existing review and recovery paths throughout.
 
