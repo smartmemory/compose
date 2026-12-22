@@ -68,7 +68,7 @@ export function reviewWorkspace(t) {
     change: { op: 'execution', attempt: origin.issuedAttempt, step: 'merge', action } })
   const report = (text = 'The reviewed commits read well.\n') => w.source('report-' + ++count + '.md', text)
   const NONE = { HIGH: 0, MEDIUM: 0, LOW: 0, items: [] }
-  const reviewAction = (reviewed, { actor = 'reviewer', ...change } = {}) => ({ op: 'record_review', reviewed, trees: trees(reviewed),
+  const reviewAction = (reviewed, { actor = 'reviewer', ...change } = {}) => ({ op: 'record_review', reviewed, trees: change.trees ?? trees(reviewed),
     report: change.report ?? report(), verdict: 'pass', findings: NONE,
     reviewer: { actor, session: 's-' + actor, job: 'job-' + actor, model: 'model-' + actor, source: w.source('session-' + actor + '.txt') }, ...change })
   const review = (origin, reviewed, change = {}) => {
