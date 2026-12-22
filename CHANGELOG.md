@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Record every rejected owner override in the work journal (refusal named, submitter, reason, submission identity), including forged, altered, expired and reused approvals. The record never clears anything, and `status().controls.rejectedOverrides` lists it. Nothing is written while execution writes are disabled.
+
 - Ship `execution-contract.json` in the npm package. Without it an installed `compose start` failed at load. The ideabox test also accepts ideas filed under the marked Unclustered heading.
 
 - Point Compose room plans to the [V2.1 implementation instructions](docs/features/COMP-ROOM-ACCEPTANCE/plan.md#ui-implementation-from-december-21). New UI starts at V2.1 and existing screens adopt it during integration. The five execution service slices retain their original scope.

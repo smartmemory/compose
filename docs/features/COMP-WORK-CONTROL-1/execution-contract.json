@@ -380,7 +380,8 @@
             {"$ref": "#/definitions/command"},
             {"$ref": "#/definitions/decision"},
             {"$ref": "#/definitions/unavailable"},
-            {"$ref": "#/definitions/comparison"}
+            {"$ref": "#/definitions/comparison"},
+            {"$ref": "#/definitions/overrideRejection"}
           ]
         },
         "issuedAttempt": {"$ref": "#/definitions/attempt"}
@@ -517,6 +518,30 @@
         "verdict": {"const": "hold"},
         "reason": {"$ref": "#/definitions/id"},
         "failure": {"$ref": "#/definitions/evidence"}
+      }
+    },
+    "overrideRejection": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["refusalEvent", "rejection", "submitter", "submission"],
+      "properties": {
+        "refusalEvent": {"type": ["string", "null"]},
+        "rejection": {"$ref": "#/definitions/id"},
+        "submitter": {"$ref": "#/definitions/id"},
+        "submission": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["operationDigest", "idempotencyKey", "claimedActor", "claimedSubject", "nonce", "approvedAt", "signatureDigest"],
+          "properties": {
+            "operationDigest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+            "idempotencyKey": {"type": ["string", "null"]},
+            "claimedActor": {"type": ["string", "null"]},
+            "claimedSubject": {"type": ["string", "null"]},
+            "nonce": {"type": ["string", "null"]},
+            "approvedAt": {"type": ["string", "null"]},
+            "signatureDigest": {"type": ["string", "null"]}
+          }
+        }
       }
     }
   },

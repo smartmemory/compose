@@ -11,6 +11,7 @@ import { syncBuiltinESMExports } from 'node:module'
 import { workspace, author, refusal } from './helpers/work-execution-fixture.js'
 import { createTestSigner } from './helpers/sshsig-sign.js'
 import { fingerprint } from '../lib/work-contracts.js'
+import { backup, restore } from '../lib/roadmap-backup.js'
 
 process.env.NODE_ENV = 'test'
 const { _testOnly_setCustodyBackend, GUARD_DIR, PUBKEY_PATH } = await import('../lib/guard-custody.js')
@@ -46,11 +47,23 @@ async function printed(run) {
   process.stderr.write = text => { lines.push(String(text)); return true }
   try { return { value: await run(), text: lines.join('') } } finally { process.stderr.write = write }
 }
+/** A refused override leaves history intact and appends exactly one rejection record. */
 function refuses(w, fn, pattern) {
-  const before = w.journal()
-  assert.throws(fn, pattern)
-  assert.equal(w.journal(), before, 'a refused write appends nothing')
+  const before = w.journal(), count = w.rows().length
+  let message
+  assert.throws(fn, err => { message = err.message; return pattern.test(err.message) })
+  assert.ok(w.journal().startsWith(before), 'existing history is unchanged')
+  const added = w.rows().slice(count)
+  assert.equal(added.length, 1, 'one rejection record: ' + message)
+  const { command: { change }, receipt } = added[0]
+  assert.equal(change.op, 'override_rejected')
+  assert.equal(receipt.outcome, 'rejected')
+  assert.equal(change.entry.rejection, message.slice(0, 500))
+  assert.equal(change.entry.submitter, receipt.actor)
+  return change.entry
 }
+/** The same submission against the work as it is now: a rejection record moves the version on. */
+const current = (w, cmd) => changed(cmd, (a, c) => { c.context.baseVersion = w.version('ship-1') })
 
 /** A refused merge whose requested commit the workspace owner's own agent wrote. */
 function ownRefusal(t, { step = 'merge', builder = 'boss' } = {}) {
@@ -80,7 +93,10 @@ function signed(cmd, req, { nonce = 'a'.repeat(32), approvedAt = new Date().toIS
 // ---------------------------------------------------------------- 2. the approved override
 test('the owner clears a refusal of their own work with one approval, recorded and shown as an override', async t => {
   const s = ownRefusal(t), asked = ready()
-  refuses(s.w, () => s.submit(s.command()), /non-author lead or owner/)
+  // Without an override this is an ordinary refused write: nothing is appended.
+  const before = s.w.journal()
+  assert.throws(() => s.submit(s.command()), /non-author lead or owner/)
+  assert.equal(s.w.journal(), before)
   const { value: approved, text } = await printed(() => approveClearance(s.w.as('boss'), s.command()))
   assert.equal(asked.length, 1)
   assert.equal(asked[0].namespace, 'compose-work-override')
@@ -131,20 +147,20 @@ test('a signature for another reason, refusal, commit, work or time refuses', as
   ready()
   const approved = await s.approve(s.command())
   const bad = /Override signature refused/
-  refuses(s.w, () => s.submit(changed(approved, a => { a.reason = 'something else' })), bad)
-  refuses(s.w, () => s.submit(changed(approved, a => { a.override.nonce = 'b'.repeat(32) })), bad)
-  refuses(s.w, () => s.submit(changed(approved, a => { a.override.approvedAt = new Date(Date.now() - 1000).toISOString() })), bad)
+  refuses(s.w, () => s.submit(current(s.w, changed(approved, a => { a.reason = 'something else' }))), bad)
+  refuses(s.w, () => s.submit(current(s.w, changed(approved, a => { a.override.nonce = 'b'.repeat(32) }))), bad)
+  refuses(s.w, () => s.submit(current(s.w, changed(approved, a => { a.override.approvedAt = new Date(Date.now() - 1000).toISOString() }))), bad)
   const other = structuredClone(s.req)
   other.entry.change.action.targets = { core: s.w.repos.base }
-  refuses(s.w, () => s.submit(signed(s.command(), other)), bad)
+  refuses(s.w, () => s.submit(current(s.w, signed(s.command(), other))), bad)
   // Another refusal of the same attempt.
   const second = s.w.follow('observer', 'ship-1', s.req, 'refuse-2', refusal(s.w, s.req))
   const moved = changed(s.command('m', { refusalEvent: second.receipt.event }), a => { a.override = approved.change.action.override })
-  refuses(s.w, () => s.submit(moved), bad)
+  refuses(s.w, () => s.submit(current(s.w, moved)), bad)
   const elsewhere = s.command()
   for (const field of ['workspace', 'project', 'work']) {
     const cmd = signed(changed(elsewhere, (a, c) => { c.context.subject[field] = 'elsewhere' }), s.req)
-    refuses(s.w, () => s.submit(changed(elsewhere, a => { a.override = cmd.change.action.override })), bad)
+    refuses(s.w, () => s.submit(current(s.w, changed(elsewhere, a => { a.override = cmd.change.action.override }))), bad)
   }
 })
 
@@ -170,7 +186,7 @@ test('a wrong key, a guard-file signature, garbage or no enrolment refuses', asy
   const good = signed(s.command(), s.req)
   for (const [line, options] of [[null], [signer.publicKeyLine, { uid: 501 }], [signer.publicKeyLine, { mode: 0o666 }]]) {
     enrolled(line, options)
-    refuses(s.w, () => s.submit(good), /No enrolled approval key/)
+    refuses(s.w, () => s.submit(current(s.w, good)), /No enrolled approval key/)
     await assert.rejects(approveClearance(s.w.as('boss'), s.command()), /No enrolled approval key/)
   }
 })
@@ -214,7 +230,59 @@ test('an override needs known authorship that includes the owner', t => {
   refuses(unknown.w, () => unknown.submit(signed(unknown.command(), unknown.req)), /Authorship is unknown/)
 })
 
-// ---------------------------------------------------------------- 4. replay
+// ---------------------------------------------------------------- 4. the rejection record
+test('a rejection record names the attempt, clears nothing and leaves the approval usable', async t => {
+  const s = ownRefusal(t)
+  ready()
+  const approved = await s.approve(s.command())
+  const forged = changed(approved, a => { a.reason = 'something else' })
+  const entry = refuses(s.w, () => s.submit(forged), /signature refused/)
+  assert.equal(entry.refusalEvent, s.refused.receipt.event)
+  assert.equal(entry.submitter, 'boss')
+  assert.equal(entry.submission.operationDigest, fingerprint(forged))
+  assert.equal(entry.submission.idempotencyKey, 'c')
+  assert.equal(entry.submission.nonce, approved.change.action.override.nonce)
+  const controls = s.w.as('lead').status('ship-1').controls
+  assert.equal(controls.refusals[0].cleared, null, 'the refusal stays open')
+  assert.equal(controls.rejectedOverrides.length, 1)
+  assert.equal(controls.rejectedOverrides[0].by, 'boss')
+
+  // Same key and nonce as the forged copy: neither was used up.
+  const genuine = current(s.w, approved)
+  const receipt = s.submit(genuine)
+  const journal = s.w.journal()
+  assert.deepEqual(s.submit(genuine), receipt)
+  assert.equal(s.w.journal(), journal, 'an exact retry records nothing')
+})
+
+test('refusals before the signature check are recorded too', t => {
+  const s = ownRefusal(t)
+  ready()
+  const good = () => signed(s.command(), s.req)
+  const as = (actor, edit) => () => s.submit(changed(good(), edit), actor)
+  refuses(s.w, as('boss', (a, c) => { c.context.baseVersion = 0 }), /Stale work version/)
+  refuses(s.w, as('boss', (a, c) => { c.context.idempotencyKey = 'req' }), /Idempotency key conflict/)
+  refuses(s.w, as('boss', a => { a.refusalEvent = 'no-such-event' }), /names no tool refusal/)
+  refuses(s.w, as('boss', (a, c) => { c.change.step = 'build' }), /issued attempt/)
+  assert.equal(refuses(s.w, as('lead', () => {}), /Wrong actor/).submitter, 'lead', 'the host actor, not the claimed one')
+  assert.equal(refuses(s.w, as('boss', a => { delete a.override.nonce }), /Invalid execution/).submission.nonce, null)
+  // A subject altered to another project is filed on the work that owns the named refusal.
+  const moved = refuses(s.w, as('boss', (a, c) => { c.context.subject.project = 'other' }), /Wrong actor or project scope/)
+  assert.equal(moved.submission.claimedSubject, 'ws/other/ship-1')
+  assert.equal(s.w.as('lead').status('ship-1').controls.rejectedOverrides.length, 7)
+})
+
+test('with execution writes disabled a rejected override writes nothing and says so', t => {
+  const s = ownRefusal(t)
+  ready()
+  s.w.config.app.execution.writes = false
+  const warned = t.mock.method(console, 'warn', () => {}), before = s.w.journal()
+  assert.throws(() => s.submit(signed(s.command(), s.req)), /writes are disabled/)
+  assert.equal(s.w.journal(), before)
+  assert.match(warned.mock.calls[0].arguments[0], /NOT recorded/)
+})
+
+// ---------------------------------------------------------------- 5. replay
 test('replay refuses an override row whose text, proof or label was edited', t => {
   const s = ownRefusal(t)
   ready()
@@ -236,4 +304,28 @@ test('replay refuses an override row whose text, proof or label was edited', t =
     fs.writeFileSync(file, original)
   }
   assert.ok(s.w.as('lead').status('ship-1').controls.refusals[0].cleared.override)
+})
+
+test('replay refuses a rejection record that names another submitter', t => {
+  const s = ownRefusal(t)
+  ready()
+  refuses(s.w, () => s.submit(signed(s.command(), s.req, { namespace: 'other' })), /signature refused/)
+  const rows = s.w.rows(), { checksum, ...last } = rows.pop()
+  last.command.change.entry.submitter = 'lead'
+  last.receipt.operationDigest = fingerprint(last.command)
+  fs.writeFileSync(join(s.w.dir, 'events.jsonl'), [...rows, { ...last, checksum: fingerprint(last) }].map(r => JSON.stringify(r)).join('\n') + '\n')
+  assert.throws(() => s.w.as('lead').status('ship-1'), err => /another submitter/.test(err.cause?.message))
+})
+
+test('a backup restores the rejection record', async t => {
+  const s = ownRefusal(t)
+  ready()
+  refuses(s.w, () => s.submit(signed(s.command(), s.req, { namespace: 'other' })), /signature refused/)
+  const before = s.w.journal(), file = join(s.w.dir, 'events.jsonl'), path = join(s.w.parent, 'saved')
+  const enrollment = { digest: 'd'.repeat(64), workspace: 'ws' }, log = { events: [] }
+  backup(s.w.root, enrollment, log, path)
+  fs.rmSync(file)
+  restore(s.w.root, enrollment, log, path)
+  assert.equal(s.w.journal(), before)
+  assert.equal(s.w.as('lead').status('ship-1').controls.rejectedOverrides.length, 1)
 })
