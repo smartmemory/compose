@@ -585,7 +585,8 @@ test('public entry points cannot submit, forge or replay execution records', t =
   assert.throws(() => worker.submitExecution(follow(request.issuedAttempt, 'merge')), /not enabled in this slice/)
   assert.throws(() => worker.submitExecution(follow(request.issuedAttempt, 'build')), /issued attempt/)
   assert.throws(() => worker.submitExecution(follow({ ...request.issuedAttempt, attempt: 'guess' }, 'merge')), /issued attempt/)
-  assert.throws(() => worker.submitExecution({ context: w.context('ship-1', 'worker', 6, 'stop'),
-    change: { op: 'stop', scope: { work: w.subject('ship-1') }, reason: 'pause' } }), /not enabled in this slice/)
+  // 1.2: a stop is enabled, but only for a host-authenticated stop authority. A worker with none is refused.
+  assert.throws(() => worker.submitExecution({ context: w.context('ship-1', 'worker', 5, 'stop'),
+    change: { op: 'stop', scope: { work: w.subject('ship-1') }, reason: 'pause' } }), /No execution authority/)
   assert.equal(w.journal(), before)
 })

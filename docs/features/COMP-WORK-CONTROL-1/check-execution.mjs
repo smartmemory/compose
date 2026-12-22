@@ -48,6 +48,7 @@ const commands = [
     {op:'accept_findings',reviewEvent:'review-1',findings:['finding-1'],targets,reason:'Checked'},
     {op:'paperwork_due',targets,owed:'File receipt',responsible:'lead'},
     {op:'clear_refusal',refusalEvent:'failed-1',reason:'Resolved'},
+    {op:'clear_refusal',refusalEvent:'failed-1',reason:'Resolved',override:{nonce:'a'.repeat(32),approvedAt:'2026-12-22T00:00:00Z',signature:'armored'}},
     {op:'observe_outcome',requestEvent:'req',repository:'core',result},
     {op:'claim_dispatch',decisionEvent:'decision',repository:'core'},
     {op:'report_outcome',claimEvent:'claim-1',result},
@@ -80,6 +81,7 @@ for (const row of internal) {
   assert.equal(commandOnly(row),false);
 }
 const bad = [
+  wrap({op:'clear_refusal',refusalEvent:'failed-1',reason:'Resolved',override:{nonce:'a'.repeat(32),approvedAt:'2026-12-22T00:00:00Z'}}),
   {...wrap(request),actor:'owner'}, wrap({...request,targets:{}}),wrap({...request,targets:undefined}),
   wrap({...request,targets:{app:'main'}}),wrap({...request,targets:{'../app':targets.core}}),
   wrap({...delta,reviewEvent:undefined}),wrap({...delta,reviewed:undefined}),wrap({...delta,accepted:undefined}),

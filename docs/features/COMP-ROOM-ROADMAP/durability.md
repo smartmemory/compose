@@ -25,7 +25,7 @@
 | Canonical roadmap, hierarchy, dependencies, delivery selection and numbered receipts | Git. One commit per approved change after setup. |
 | Legacy lifecycle changes, work handoff receipts, portable workflow settings | Run `compose roadmap durability export`, inspect the files under `.compose/history/`, then commit and push the reviewed files. Allow only `lifecycle.json`, `work.json` and `workflow.json` there. Re-export at handoff or before a migration. Shorter or divergent histories require reconciliation. |
 | Ideas, document journals and workflow definitions | Keep their existing source files versioned in the owning repository. |
-| Import evidence and replay, raw feature events, work journal, decisions, vision and relationships, graph positions and daily ledger | Private backup. The raw streams can contain local paths, notes and operational details. The portable export omits free-form reasons from legacy events. |
+| Import evidence and replay, raw feature events, work journal with the pinned evidence it cites, decisions, vision and relationships, graph positions and daily ledger | Private backup. The raw streams can contain local paths, notes and operational details. The portable export omits free-form reasons from legacy events. |
 | Permissions, accounts, host configuration and credentials | Configure separately on each host. The workflow summary grants no access. |
 | Pending writes, delivery queues, locks, caches, live state and cursors | Keep local. Reconcile outstanding deliveries with the controller before resuming operations. |
 
@@ -49,7 +49,7 @@ compose roadmap durability status
 git status --short
 ```
 
-Restore checks the enrollment, journal tip and file checksums. It skips identical files and refuses to overwrite changed files. Verify counts and linked tasks and confirm that Git is clean before establishing host permissions. A portable checkout alone can display the roadmap and exported changes. It cannot reconstruct private tasks or run a controller.
+Restore checks the enrollment, journal tip and file checksums. It skips identical files and refuses to overwrite changed files. A backup or restore stops when an evidence file the work journal cites is missing or changed. If an older backup lacks one, put the exact file in `.compose/data/work-control/evidence/` and restore again. Verify counts and linked tasks and confirm that Git is clean before establishing host permissions. A portable checkout alone can display the roadmap and exported changes. It cannot reconstruct private tasks or run a controller.
 
 ## Interrupted changes
 
