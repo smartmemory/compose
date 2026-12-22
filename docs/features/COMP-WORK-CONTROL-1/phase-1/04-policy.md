@@ -53,7 +53,8 @@ These settle what the sequence above left open. Agent defaults, for review with 
 - **Two review policies.** The host `execution.reviewPolicy` limits what a lead may accept. The rule's own `reviewPolicy` decides what blocks. Both apply.
 - **Exceptions.** The recorder cannot be the executor or an author. `owner_instruction` needs the `owner` or `workspace_owner` role, or the `record` role for a relayed one, which counts only when the rule names that relay. The other two need `lead` or an owner role. `paperwork_due` covers named LOW findings only. `urgent_security` lifts one named retryable tool failure on class `security` or `security-*`. All are proved again for each decision.
 - **Trusted checks.** `execution.checks` on the host lists `{ kind, status, proof, work, project, targets }` for `merged_tests`, `local_pass`, `tool_failure` and `correction`. A file that claims a result proves nothing without its line.
-- **Comparison.** `compareExecution` pairs an observed decision with the last decision stored before it. Any relevant change between them, a missing outcome of an allow or missing evidence makes the pair not eligible, with the reason. Nothing is written for such a pair.
+- **Comparison.** `compareExecution` pairs an observed decision with the last decision stored before it. Compose records a private digest of the policy, supporting facts and repository settings at each point. Both digests must be present and equal. A later policy change cannot retroactively change the pair. Older rows without this proof remain readable but ineligible. Any intervening relevant journal change, missing outcome of an allow or missing evidence also excludes the pair. No comparison is written for excluded pairs.
+- **Finding evidence.** When a new lead replaces a disqualified acceptance, only the effective decision event contributes to the policy evaluation. Both decisions remain in work history.
 
 **Known gaps**
 

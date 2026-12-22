@@ -171,6 +171,27 @@ test('what Compose could not prove reaches the evaluator as unproven, with no in
 })
 
 // ---------------------------------------------------------------- 4. observation is not permission
+test('A13: compare the policy and facts at observation time, even after they change back', async t => {
+  const w = policyWorkspace(t), origin = w.propose(), evaluator = stub()
+  const original = w.config.app.execution.policy.source.sha256
+  await w.evaluate(origin, { evaluator })
+  w.setPolicy([{ ...RULE, retryLimit: 4 }])
+  assert.notEqual(w.config.app.execution.policy.source.sha256, original)
+  const changed = w.observe(origin, 'allow', 'requirements_met')
+  w.setPolicy()
+  w.build('second', { client: [w.B.client] })
+  const differentAuthors = w.observe(origin, 'allow', 'requirements_met')
+  w.config.app.execution.builds.pop()
+  const unchanged = w.observe(origin, 'allow', 'requirements_met')
+  for (const repo of ['client', 'corelib']) w.outcome(origin, 'failed', 'conflict', repo)
+  const compare = row => w.system().compareExecution({ work: 'ship-1', observedEvent: row.receipt.event })
+  const before = w.journal()
+  for (const row of [changed, differentAuthors]) assert.equal(compare(row).eligible, false)
+  assert.equal(w.journal(), before)
+  w.setPolicy([{ ...RULE, retryLimit: 2 }])
+  assert.equal(compare(unchanged).record.entry.classification, 'match')
+})
+
 test('A13: a frozen decision is compared with a later observation; only a verified correction explains a difference', async t => {
   const w = policyWorkspace(t), evaluator = stub()
   const pair = async (verdict, code) => {
@@ -261,6 +282,22 @@ test('real: an accepted difference allows; a HIGH holds; a MEDIUM holds until a 
   const third = w.propose()
   w.review(third, w.B, { verdict: 'findings', findings: listed({ id: 'H1', severity: 'HIGH' }) })
   assert.equal(await w.verdict(third), 'hold:findings_open')
+})
+
+test('real: a replacement finding acceptance preserves history but only the current decision is cited', { skip }, async t => {
+  const w = await real(t), origin = w.propose()
+  const review = w.review(origin, w.B, { actor: 'plain', verdict: 'findings', findings: listed({ id: 'M1', severity: 'MEDIUM' }) })
+  const accept = w.findings(w.B, ['M1'], review)
+  const first = w.decide('second', origin, accept)
+  w.build('second', { client: [w.B.client] })
+  assert.equal(await w.verdict(origin), 'hold:findings_open')
+  const replacement = w.decide('reviewer', origin, accept)
+  const { entry } = await w.evaluate(origin)
+  assert.equal(entry.verdict, 'allow')
+  assert.ok(entry.evidenceEvents.includes(replacement.receipt.event))
+  assert.ok(!entry.evidenceEvents.includes(first.receipt.event))
+  assert.deepEqual(w.as('lead').status('ship-1').controls.acceptances.map(a => a.event),
+    [first.receipt.event, replacement.receipt.event])
 })
 
 test('real: an author who reviews and a same-model review are not independent', { skip }, async t => {
