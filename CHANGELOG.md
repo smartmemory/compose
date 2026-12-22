@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Decide each private execution request from proved facts and one pinned policy ([slice 1.4](docs/features/COMP-WORK-CONTROL-1/phase-1/04-policy.md)). The rules run in the Stratum package. Compose discards an answer when a stop, policy or other fact changed meanwhile, and holds when no decision can be made. Owner instructions, owed paperwork and urgent security changes can be recorded with their proofs, and observed tool decisions can be compared with frozen ones. Off by default, and unavailable until a published Stratum package ships the evaluator. No public command changes.
+
 - Let a different independent lead resolve a finding reopened by new contributor evidence. Keep both decisions on restart. A superseded review no longer blocks current work solely because an abandoned revision has unknown authors.
 
 - Record reviews against exact commits in Compose's private work control ([slice 1.3](docs/features/COMP-WORK-CONTROL-1/phase-1/03-review.md)). A lead who wrote none of the change can accept one exact difference or named findings, each with its own previewed decision. `status().controls` lists reviews and acceptances, and `reviewFacts` proves again what still holds an attempt. No merge permission is granted and no public command changes.

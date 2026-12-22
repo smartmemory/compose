@@ -35,6 +35,30 @@ In `test/work-execution-policy.test.js` (new), build a real pinned local bundle 
 - [ ] `urgent_security` covers an eligible security class with proof that only tooling blocks, one logged passing local run and a matching pre-merge security review. Bind every proof to the same target.
 - [ ] A8. Run each case enabled, disabled, missing one proof, with an unrelated stop and with a matching stop. Combining exceptions cannot bypass a stop, mandatory failure or required review. An executor cannot approve itself.
 
+## Rules as built
+
+These settle what the sequence above left open. Agent defaults, for review with the candidate.
+
+- **Where the rules live.** `ts/src/policy/execution.ts` in Stratum resolves the rule and decides. Compose proves the facts, checks the answer and stores it. Compose holds no copy of the rules.
+- **Disabled by default.** The host sets `execution.policy` with `enabled`, `source`, `bundle`, `workflowRevision` and an optional `timeoutMs` (default 5000). Without `enabled: true` an evaluation refuses and writes nothing. The published Stratum package has no evaluator yet, so an enabled host gets an unavailable hold with `evaluator_missing`.
+- **Service only.** `evaluateExecution({ work, attempt })` runs for the controller. No public command reaches it.
+- **Own thread.** The evaluator runs in a worker thread with plain data, no environment variables and no journal. A crash, a loop past the timeout or a missing export is an unavailable hold. This bounds a faulty package. It is not a sandbox for a hostile one.
+- **Proved again.** Each capture repeats the request, review, authorship and evidence checks. A failed one is passed on as unproven and always holds. An observer's verdict is never a fact.
+- **Snapshot.** The digest covers the facts, proofs, policy settings, repository registration, evaluator entry file and every matching stop or clearance. A stop that came and went therefore ends the earlier decision. The answer is discarded when the version or digest moved, at most three times, then `unstable_inputs` holds.
+- **One row per snapshot.** A repeated question returns the stored decision. An unavailable hold is always tried again and stored once per failure and snapshot.
+- **Answer check.** Every binding must equal the input. An allow must cite every fact and is refused over an active stop or a missing proof.
+- **Checks and retries.** A failure of a `build` or `test` step that the rule does not list is a proven failure and refuses. A later success of the same step, repository and targets retires an ordinary failure, never a sticky one. With `retryLimit` n, the first n failed attempts may be retried.
+- **Two review policies.** The host `execution.reviewPolicy` limits what a lead may accept. The rule's own `reviewPolicy` decides what blocks. Both apply.
+- **Exceptions.** The recorder cannot be the executor or an author. `owner_instruction` needs the `owner` or `workspace_owner` role, or the `record` role for a relayed one, which counts only when the rule names that relay. The other two need `lead` or an owner role. `paperwork_due` covers named LOW findings only. `urgent_security` lifts one named retryable tool failure on class `security` or `security-*`. All are proved again for each decision.
+- **Trusted checks.** `execution.checks` on the host lists `{ kind, status, proof, work, project, targets }` for `merged_tests`, `local_pass`, `tool_failure` and `correction`. A file that claims a result proves nothing without its line.
+- **Comparison.** `compareExecution` pairs an observed decision with the last decision stored before it. Any relevant change between them, a missing outcome of an allow or missing evidence makes the pair not eligible, with the reason. Nothing is written for such a pair.
+
+**Known gaps**
+
+- Nothing resolves a `paperwork_due` obligation yet. `status().controls.obligations` keeps listing it.
+- Compose has no source of proved `RuleVerdict` rows. A bundle rule that applies to the step holds with `rule_unproven`.
+- Review debt after a merge is visible only as the reason `requirements_met_followup_owed`.
+
 ## Acceptance and handoff
 
 - [ ] A1, A4, A6. Five refused attempts survive. Distinguish refusal, retry, hold and unavailable. Exercise an unreadable bundle, missing package, stale result, overlapping codes, wrong digest and restart. No inferred allow.
