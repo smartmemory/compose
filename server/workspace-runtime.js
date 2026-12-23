@@ -202,6 +202,8 @@ export class WorkspaceRuntime {
       // only the OS watchers (paths may have moved) and re-arm the background
       // services that a config refresh stopped. Neither closes a socket.
       withProjectContext(next.binding, () => {
+        // The document sockets stay open, so an update still waiting is sent, not dropped.
+        next.fileWatcher.flushPending();
         next.fileWatcher.stopWatching(); next.fileWatcher.startWatching();
         next.visionServer.resume(); switchProject(next.binding.targetRoot);
       });

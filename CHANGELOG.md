@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep statuses and links set in the cockpit when a feature document is saved. On the default paths a save no longer starts a feature re-scan, as before the watcher fix below. Selecting the open workspace again also sends a document update that was still waiting, instead of dropping it.
+
 - Tolerate a signer that refuses its arguments before reading stdin in the guard signer test, so the test holds on Linux hosts that have `ssh-keygen`.
 
 - Broadcast the final Markdown contents after rapid edits and cancel pending file updates on a workspace switch.

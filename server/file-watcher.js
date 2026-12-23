@@ -102,7 +102,27 @@ export function createTrailingDebouncer(fn, waitMs) {
     cancel() {
       if (timer) { clearTimeout(timer); timer = null; }
     },
+    /** Fire a waiting call now instead of at the end of its window. */
+    flush() {
+      if (timer) { clearTimeout(timer); timer = null; fn(); }
+    },
   };
+}
+
+/**
+ * True when the recursive docs watch reports the files of the features
+ * directory under the same display paths. Another spelling of the path does not
+ * count, nor does a symlink, which a recursive watch does not follow.
+ */
+function isReportedByDocsWatch({ docsDir, docsPrefix, featuresDir, featuresPrefix }) {
+  const inDocs = path.relative(docsDir, featuresDir);
+  if (inDocs === '..' || inDocs.startsWith('..' + path.sep) || path.isAbsolute(inDocs)) return false;
+  if (path.join(docsPrefix, inDocs, 'x') !== path.join(featuresPrefix, 'x')) return false;
+  try {
+    return fs.realpathSync(featuresDir) === path.join(fs.realpathSync(docsDir), inDocs);
+  } catch {
+    return false; // a missing directory is not watched, so nothing is reported
+  }
 }
 
 export class FileWatcherServer {
@@ -334,27 +354,40 @@ export class FileWatcherServer {
     // A truncate and its following write can deliver separate events. Read
     // the final contents once, even when both docs and features observe them.
     const pendingDocs = new Map();
-    this.watchers.push({ close() {
-      for (const timer of pendingDocs.values()) clearTimeout(timer);
-      pendingDocs.clear();
-    } });
+    const sendPending = (relativePath, fullPath) => {
+      clearTimeout(pendingDocs.get(fullPath)?.timer);
+      pendingDocs.delete(fullPath);
+      broadcastDoc(relativePath, fullPath);
+    };
+    this.watchers.push({
+      flush() {
+        for (const [fullPath, { relativePath }] of [...pendingDocs]) sendPending(relativePath, fullPath);
+      },
+      close() {
+        for (const { timer } of pendingDocs.values()) clearTimeout(timer);
+        pendingDocs.clear();
+      },
+    });
     const queueDoc = (relativePath, fullPath) => {
       if (fullPath === ideaboxPath && isMarkdownDoc) return this._ideaboxDebouncer.trigger();
-      clearTimeout(pendingDocs.get(fullPath));
-      pendingDocs.set(fullPath, setTimeout(() => {
-        pendingDocs.delete(fullPath);
-        broadcastDoc(relativePath, fullPath);
-      }, 100));
+      clearTimeout(pendingDocs.get(fullPath)?.timer);
+      const timer = setTimeout(() => sendPending(relativePath, fullPath), 100);
+      pendingDocs.set(fullPath, { relativePath, timer });
     };
     // Recursive Linux watches can lose atomic replacements. Coalesce both
     // sources before publishing the projection on the two socket channels.
     watchDir(docsDir, docsPrefix, queueDoc, undefined, { debounceMs: 0 });
 
-    // Watch features/ — notify for auto-reseed into vision store
+    // Watch features/ — notify for auto-reseed into vision store.
+    // Not where the docs watch already reports the same files (the default
+    // paths): the reseed resets every status and drops every blocks/supports
+    // link that lives only in the store, so a document save must not start it.
     const featuresPrefix = config.paths?.features || 'docs/features';
-    watchDir(resolveFeaturesPathFromConfig(this.projectRoot, config), featuresPrefix, (relativePath, fullPath) => {
+    const featuresDir = resolveFeaturesPathFromConfig(this.projectRoot, config);
+    const docsReportFeatures = isReportedByDocsWatch({ docsDir, docsPrefix, featuresDir, featuresPrefix });
+    watchDir(featuresDir, featuresPrefix, (relativePath, fullPath) => {
       queueDoc(relativePath, fullPath);
-      if (typeof this.onFeatureChanged === 'function') {
+      if (!docsReportFeatures && typeof this.onFeatureChanged === 'function') {
         this.onFeatureChanged(relativePath);
       }
     });
@@ -479,6 +512,12 @@ export class FileWatcherServer {
       // Directory might not exist or be readable
     }
     return results;
+  }
+
+  /** Send updates still waiting out their window; stopWatching() drops them. */
+  flushPending() {
+    for (const watcher of this.watchers) watcher.flush?.();
+    this._ideaboxDebouncer?.flush();
   }
 
   stopWatching() {
