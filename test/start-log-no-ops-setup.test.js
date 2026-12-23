@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { freeTestPort, packagedCopy } from './helpers/packaged-copy.js';
+import { pollUntil } from './helpers/poll-until.js';
 
 // The sources of our own operations panels. None of them exists on another person's machine.
 const INTERNAL = /smart-memory-ops|spend_attr|usage_watch|owner.queue|gate\.log|snapshots|ledger|queues dir|stamp file|\bseats\b/i;
@@ -14,7 +15,8 @@ async function serve(t, prepare = () => {}) {
   prepare(copy);
   const port = await freeTestPort();
   const run = copy.start('server/index.js', { PORT: String(port), AGENT_PORT: String(await freeTestPort()) });
-  for (let i = 0; i < 150 && !/Vision WebSocket: /.test(run.output()); i++) await new Promise((done) => setTimeout(done, 200));
+  // A timeout falls through: the assert below reports it with the output.
+  await pollUntil(() => /Vision WebSocket: /.test(run.output()), 'the Vision WebSocket start line').catch(() => {});
   assert.match(run.output(), /Vision WebSocket: /);
   await new Promise((done) => setTimeout(done, 1500));
   const atStart = run.output();

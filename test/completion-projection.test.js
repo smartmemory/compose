@@ -15,7 +15,7 @@
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, rmSync } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
@@ -226,9 +226,14 @@ describe('PATCH /api/vision/items/:id — AC-10', () => {
   test('refuses status: complete for a build item whose feature.json is MALFORMED (fail closed)', async () => {
     mkdirSync(join(projectRoot, 'docs', 'features', 'R-BAD'), { recursive: true });
     writeFileSync(join(projectRoot, 'docs', 'features', 'R-BAD', 'feature.json'), '{{{');
-    const id = await makeItem('R-BAD', 'build', 'ship');
-    const r = await call('PATCH', `/api/vision/items/${id}`, { status: 'complete' });
-    assert.equal(r.status, 422);
+    try {
+      const id = await makeItem('R-BAD', 'build', 'ship');
+      const r = await call('PATCH', `/api/vision/items/${id}`, { status: 'complete' });
+      assert.equal(r.status, 422);
+    } finally {
+      // The project root is shared: an unreadable record left behind refuses every later status write.
+      rmSync(join(projectRoot, 'docs', 'features', 'R-BAD'), { recursive: true, force: true });
+    }
   });
 
   test('a FIX item still completes through PATCH (§2.3d — round 5)', async () => {

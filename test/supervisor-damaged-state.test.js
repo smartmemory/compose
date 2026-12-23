@@ -5,6 +5,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 import net from 'node:net';
 import { join } from 'node:path';
 import { freeTestPort, packagedCopy } from './helpers/packaged-copy.js';
+import { pollUntil } from './helpers/poll-until.js';
 
 const count = (text, pattern) => (text.match(pattern) ?? []).length;
 const answers = (port) => new Promise((done) => {
@@ -45,7 +46,8 @@ test('any other failure of the API server is still retried', { timeout: 60000 },
     PORT: String(await freeTestPort()), AGENT_PORT: String(await freeTestPort()), VITE_PORT: String(await freeTestPort()),
     COMPOSE_HOST: '0.0.0.0', // refused without remote auth
   });
-  for (let i = 0; i < 100 && !/Restarting api-server/.test(run.output()); i++) await new Promise((done) => setTimeout(done, 200));
+  // A timeout falls through: the assert below reports it with the output.
+  await pollUntil(() => /Restarting api-server/.test(run.output()), 'the supervisor restart line').catch(() => {});
   const text = run.output();
   run.child.kill('SIGTERM');
   await run.exited;
