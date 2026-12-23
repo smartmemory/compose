@@ -1712,11 +1712,21 @@ if (cmd === 'roadmap') {
         : `mirror off: nothing queued (${b.records} feature records)`)
       process.exit(0)
     }
-    if (subcmd === 'set-status' && !explicit && !isNarrativeOwned(cwd)) {
-      const { setOrdinaryStatus } = await import('../lib/roadmap-status-cli.js')
-      process.exit(await setOrdinaryStatus(cwd, args.slice(1)))
+    // With both paths given, the project that generates this roadmap (if any) decides how it is written, not the caller.
+    let generatedRoot = null
+    if (explicit && ['file', 'rephase', 'set-status'].includes(subcmd)) {
+      const { generatedRootFor } = await import('../lib/roadmap-generated-entry.js')
+      try { generatedRoot = generatedRootFor(roadmapPath, featuresDir) } catch (error) {
+        console.error(`compose roadmap ${subcmd}: ${error.message}`)
+        process.exit(1)
+      }
     }
-    if (['file', 'rephase'].includes(subcmd) && !explicit && !isNarrativeOwned(cwd)) {
+    const ordinaryRoot = explicit ? generatedRoot : (isNarrativeOwned(cwd) ? null : cwd)
+    if (subcmd === 'set-status' && ordinaryRoot) {
+      const { setOrdinaryStatus } = await import('../lib/roadmap-status-cli.js')
+      process.exit(await setOrdinaryStatus(ordinaryRoot, args.slice(1)))
+    }
+    if (ordinaryRoot && (subcmd === 'rephase' || (subcmd === 'file' && !explicit))) {
       console.error(`compose roadmap ${subcmd}: this workspace's roadmap is not narrative-owned; use \`compose roadmap add\``)
       process.exit(1)
     }
@@ -1735,12 +1745,15 @@ if (cmd === 'roadmap') {
       } else if (subcmd === 'file') {
         if (!lead) { console.error('usage: compose roadmap file <CODE> --title "..." [--status S] [--priority P] ...'); process.exit(1) }
         const list = (f) => (val(f) ? val(f).split(',').map((s) => s.trim()).filter(Boolean) : [])
+        const mirrorRoot = args.includes('--dry-run') ? null : (await import('../lib/records-sm-mirror.js')).mirrorRootForRoadmap(roadmapPath)
+        // A generated roadmap is rendered from every record, so it waits for a status change that is under way.
+        if (generatedRoot && !args.includes('--dry-run')) (await import('../lib/status-lock.js')).holdStatusLockUntilExit(generatedRoot)
         const r = fileNarrativeEntry({ roadmapPath, featuresDir, code: lead, title: val('--title') ?? '', status: val('--status') ?? 'PLANNED',
           priority: val('--priority') ?? '', severity: val('--severity') ?? '', target: val('--target') ?? '', kind: val('--kind') ?? '',
           lane: val('--lane') ?? '', dependsOn: list('--depends'), blocks: list('--blocks'),
           body: val('--body-file') ? readFileSync(val('--body-file'), 'utf-8') : '', cameFrom: val('--came-from') ?? '', source: val('--source') ?? '', phase: val('--phase') ?? '',
-          dryRun: args.includes('--dry-run'), mirrorRoot: args.includes('--dry-run') ? null : (await import('../lib/records-sm-mirror.js')).mirrorRootForRoadmap(roadmapPath) })
-        console.log(`${r.dryRun ? 'would file' : 'filed'} ${r.code}: ${r.featureJson} and ROADMAP.md:${r.line} under "${r.phase}" (+${r.addedBytes} bytes, nothing else changed)`)
+          dryRun: args.includes('--dry-run'), mirrorRoot })
+        console.log(`${r.dryRun ? 'would file' : 'filed'} ${r.code}: ${r.featureJson} and ROADMAP.md:${r.line} under "${r.phase}" (${r.generated ? 'with its row, ROADMAP.md rendered from the records' : `+${r.addedBytes} bytes, nothing else changed`})`)
         if (r.dryRun) process.stdout.write(r.section)
       } else if (subcmd === 'set-status') {
         const to = args[2] && !args[2].startsWith('--') ? args[2] : null
@@ -1754,7 +1767,7 @@ if (cmd === 'roadmap') {
         process.exit(d.drift.length ? 2 : 0)
       }
     } catch (err) {
-      if (err instanceof NarrativeWriteRefused) { console.error(`refused (${err.code}): ${err.message}`); process.exit(err.code === 'drift' ? 2 : 1) }
+      if (err instanceof NarrativeWriteRefused || err.refused || err.code === 'ROADMAP_RECORD_UNREADABLE') { console.error(`refused (${err.code}): ${err.message}`); process.exit(err.code === 'drift' ? 2 : 1) }
       throw err
     }
     process.exit(0)

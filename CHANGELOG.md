@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `compose roadmap file` with `--roadmap` and `--features` keeps a generated `ROADMAP.md` in step: the entry gets its table row as well as its section, and the file is what `compose roadmap generate` makes. Filing under a phase that shows a status works. `set-status` with both paths goes through the project's usual checks there (`COMPLETE` needs its evidence) and changes the row and the section together. `rephase`, a body with a table, and a records folder of another project are refused before anything is written. Hand-written roadmaps are kept as before.
+
 - Write the roadmap, feature records and `vision-state.json` beside the old file and swap them in only when complete. A full disk no longer cuts `ROADMAP.md` short: the old text stands and the message says what was and was not changed. Links stay links and files keep their mode.
 
 - Make overlapping status changes wait for each other, from the command line, the cockpit, builds, completion records and link checks. The second one sees the result of the first, so a killed feature stays killed.
