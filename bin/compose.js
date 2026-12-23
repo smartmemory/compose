@@ -1592,6 +1592,7 @@ if (cmd === 'roadmap') {
   //   compose roadmap rephase --from "<phase>" [--to "<phase>"] [--start <CODE>] [--write]
   //       repair entries recorded under the wrong phase: one heading added, phase set in their feature.json; dry run unless --write
   //   compose roadmap set-status <CODE> <STATUS> [--note "..."] [--dry-run]   exit 2 on drift (nothing written)
+  //       ordinary projects (ROADMAP.md generated from the records): the same change through lib/feature-writer.js, no --dry-run
   //   compose roadmap complete <CODE> --commit <repository>=<sha> [--commit ...] --owner-said "<quote>" [--by <who>] [--dry-run] [--no-fetch]
   //       enrolled workspaces: historical completion on landed commits, approval and repositories from the host binding
   //   compose roadmap drift                                              every feature.json against its section
@@ -1630,7 +1631,11 @@ if (cmd === 'roadmap') {
     }
     if (subcmd === 'file' || subcmd === 'set-status') {
       const { enrolledCommand } = await import('../lib/roadmap-enrolled-cli.js')
-      const result = enrolledCommand(args, roadmapPath, featuresDir)
+      let result
+      try { result = enrolledCommand(args, roadmapPath, featuresDir) } catch (error) {
+        console.error('Roadmap ' + subcmd + ' failed: ' + error.message)
+        process.exit(1)
+      }
       if (result) {
         await new Promise(done => process.stdout.write(JSON.stringify(result, null, 2) + '\n', done))
         process.exit(0)
@@ -1681,7 +1686,11 @@ if (cmd === 'roadmap') {
         : `mirror off: nothing queued (${b.records} feature records)`)
       process.exit(0)
     }
-    if (['file', 'rephase', 'set-status'].includes(subcmd) && !explicit && !isNarrativeOwned(cwd)) {
+    if (subcmd === 'set-status' && !explicit && !isNarrativeOwned(cwd)) {
+      const { setOrdinaryStatus } = await import('../lib/roadmap-status-cli.js')
+      process.exit(await setOrdinaryStatus(cwd, args.slice(1)))
+    }
+    if (['file', 'rephase'].includes(subcmd) && !explicit && !isNarrativeOwned(cwd)) {
       console.error(`compose roadmap ${subcmd}: this workspace's roadmap is not narrative-owned; use \`compose roadmap add\``)
       process.exit(1)
     }

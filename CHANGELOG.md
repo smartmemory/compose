@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Let `compose roadmap set-status` change a feature in an ordinary project, through the same writer as the cockpit. A project that lies inside an enrolled workspace gets a readable message instead of a stack trace.
+
 - Add backup, restore, way-back and doubled-rows instructions to [docs/install.md](docs/install.md). `compose roadmap durability backup` and `restore` in an ordinary project now name the folder copy to use instead.
 
 - Keep statuses and links set in the cockpit when a feature document is saved. On the default paths a save no longer starts a feature re-scan, as before the watcher fix below. Selecting the open workspace again also sends a document update that was still waiting, instead of dropping it.
