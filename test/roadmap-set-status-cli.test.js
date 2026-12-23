@@ -94,3 +94,36 @@ test('a damaged enrollment file is named, without a stack trace', (t) => {
   assert.doesNotMatch(r.stderr, NO_STACK);
   assert.equal(p.status(), 'PLANNED');
 });
+
+test('a path option this command cannot honour is refused before anything is written', (t) => {
+  const p = fixture(t);
+  const other = join(p.root, 'other/ONE-1');
+  mkdirSync(other, { recursive: true });
+  const record = readFileSync(join(p.root, 'docs/features/ONE-1/feature.json'));
+  writeFileSync(join(other, 'feature.json'), record);
+  const before = p.roadmap();
+  for (const [args, reason] of [
+    [['--features', 'other'], /--features needs --roadmap/],
+    [['--roadmap', 'ROADMAP.md'], /--roadmap needs --features/],
+    [['--features'], /--features needs a value/],
+    [['--features', '--roadmap', 'ROADMAP.md'], /--features needs a value/],
+    [['--features=other'], /Write --features <path>/],
+    [['--features=other', '--roadmap=ROADMAP.md'], /Write --features <path>/],
+  ]) {
+    const r = p.run(['set-status', 'ONE-1', 'IN_PROGRESS', ...args]);
+    assert.equal(r.status, 1, args.join(' ') + r.stdout);
+    assert.match(r.stderr, reason);
+    assert.match(r.stderr, /Nothing was changed/);
+    assert.deepEqual(readFileSync(join(p.root, 'docs/features/ONE-1/feature.json')), record);
+    assert.deepEqual(readFileSync(join(other, 'feature.json')), record);
+    assert.equal(p.roadmap(), before);
+  }
+});
+
+test('the usage names both paths and the exemption for COMPLETE', (t) => {
+  const r = fixture(t).run(['set-status']);
+  assert.equal(r.status, 1);
+  assert.match(r.stderr, /--roadmap <ROADMAP\.md> --features <dir>/);
+  assert.match(r.stderr, /COMPLETE.*record-completion/);
+  assert.match(r.stderr, /narrative/);
+});

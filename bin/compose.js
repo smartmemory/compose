@@ -1376,7 +1376,7 @@ if (cmd === 'roadmap') {
   // converging to a fixed point before finishing.
   if (subcmd === 'generate' || subcmd === 'gen') {
     const { checkRoundtrip } = await import('../lib/roadmap-roundtrip.js')
-    const { generateRoadmapFromBase } = await import('../lib/roadmap-gen.js')
+    const { assertRecordsReadable, generateRoadmapFromBase } = await import('../lib/roadmap-gen.js')
     const { listFeatures } = await import('../lib/feature-json.js')
     const { loadExternalPrefixes, resolveRoadmapPath, loadFeaturesDir } = await import('../lib/project-paths.js')
     const { isNarrativeOwned } = await import('../lib/roadmap-config.js')
@@ -1429,6 +1429,11 @@ if (cmd === 'roadmap') {
     // project using one regenerates from the wrong/empty feature set.
     const featuresDir = loadFeaturesDir(cwd)
     const features = listFeatures(cwd, featuresDir)
+    try { assertRecordsReadable(cwd) } catch (err) {
+      if (err.code !== 'ROADMAP_RECORD_UNREADABLE') throw err
+      console.error(`Refusing to write ${path}: ${err.message}`)
+      process.exit(1)
+    }
 
     // Emit the phase-override drift warning + roadmap_drift audit event, which the
     // old writeRoadmap-first path produced and the pure roundtrip path suppresses.
@@ -1608,6 +1613,7 @@ if (cmd === 'roadmap') {
   //       repair entries recorded under the wrong phase: one heading added, phase set in their feature.json; dry run unless --write
   //   compose roadmap set-status <CODE> <STATUS> [--note "..."] [--dry-run]   exit 2 on drift (nothing written)
   //       ordinary projects (ROADMAP.md generated from the records): the same change through lib/feature-writer.js, no --dry-run
+  //       COMPLETE needs `compose record-completion`, except in a narrative (hand-written) roadmap, where set-status takes it
   //   compose roadmap complete <CODE> --commit <repository>=<sha> [--commit ...] --owner-said "<quote>" [--by <who>] [--dry-run] [--no-fetch]
   //       enrolled workspaces: historical completion on landed commits, approval and repositories from the host binding
   //   compose roadmap drift                                              every feature.json against its section
@@ -1615,9 +1621,14 @@ if (cmd === 'roadmap') {
   //   compose roadmap narrative-convert [--write] [--out <dir>] [--codes A,B] [--limit N] [--status-source narrative|record] [--leftovers <out.json>] [--roadmap-rel docs/ROADMAP.md] [--fill-descriptions [--samples N] [--list-left]]
   //       --fill-descriptions: set description from the title (else the first prose sentence) on records whose description is empty or the bare code; never another field
   //       additive records for open entries (feature.json, notes.md for a new folder); ROADMAP.md is only read
-  // Paths: --roadmap <ROADMAP.md> and --features <dir> override the workspace's paths.roadmap / paths.features.
+  // Paths: --roadmap <ROADMAP.md> and --features <dir> override the workspace's paths.roadmap / paths.features. set-status takes both or neither.
   if (['read', 'file', 'rephase', 'set-status', 'complete', 'drift', 'narrative-convert', 'mirror-backfill'].includes(subcmd)) {
     const val = (f) => { const i = args.indexOf(f); return i >= 0 && args[i + 1] !== undefined ? args[i + 1] : null }
+    if (subcmd === 'set-status') {
+      const { pathOptionFault } = await import('../lib/roadmap-status-cli.js')
+      const fault = pathOptionFault(args)
+      if (fault) { console.error(`compose roadmap set-status: ${fault}. Nothing was changed`); process.exit(1) }
+    }
     const { resolveRoadmapPath, loadFeaturesDir } = await import('../lib/project-paths.js')
     const { featuresBase } = await import('../lib/feature-json.js')
     const { isNarrativeOwned } = await import('../lib/roadmap-config.js')
@@ -1733,7 +1744,7 @@ if (cmd === 'roadmap') {
         if (r.dryRun) process.stdout.write(r.section)
       } else if (subcmd === 'set-status') {
         const to = args[2] && !args[2].startsWith('--') ? args[2] : null
-        if (!lead || !to) { console.error('usage: compose roadmap set-status <CODE> <STATUS> [--note "..."]'); process.exit(1) }
+        if (!lead || !to) { console.error((await import('../lib/roadmap-status-cli.js')).USAGE); process.exit(1) }
         const r = setNarrativeStatus({ roadmapPath, featuresDir, code: lead, status: to, note: val('--note') ?? '', dryRun: args.includes('--dry-run'), mirrorRoot: args.includes('--dry-run') ? null : (await import('../lib/records-sm-mirror.js')).mirrorRootForRoadmap(roadmapPath) })
         console.log(`${r.dryRun ? 'would set' : 'set'} ${r.code} ${r.from} -> ${r.to}: feature.json and ROADMAP.md:${r.line}`)
       } else {

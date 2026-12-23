@@ -144,6 +144,9 @@ describe('COMP-VISION-PERSIST-1 — state a map would collapse is not loaded, an
     'items[0] has no id': { items: [null] },
     'connections[1] has the id c1, which is repeated': { items: [item], connections: [conn, { ...conn, type: 'blocks' }] },
     'connections[0] has no id': { items: [item], connections: [{ ...conn, id: '' }] },
+    'gates[0] has no id': { gates: [{ title: 'First' }, { title: 'Second' }] },
+    'gates[1] has no id': { items: [item], gates: [{ id: 'g1' }, { id: 7 }] },
+    'gates[2] is not a gate record': { items: [item], gates: [{ id: 'g1' }, { id: 'g1' }, null] },
   };
   const stateFile = () => path.join(dataDir, 'vision-state.json');
 

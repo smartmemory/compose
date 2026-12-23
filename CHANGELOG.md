@@ -6,6 +6,12 @@
 
 - Make overlapping status changes wait for each other, from the command line, the cockpit, builds, completion records and link checks. The second one sees the result of the first, so a killed feature stays killed.
 
+- Refuse to change a status, add an entry or run `compose roadmap generate` while a `feature.json` cannot be read, before anything is written, and name the file. Before, the roadmap lost that feature's row. Commands that only read still warn and go on.
+
+- Refuse `compose roadmap set-status` with only one of `--roadmap` and `--features`, or with a path it would not read. Before, it changed the record in the default folder and reported success. The help says when `COMPLETE` is accepted.
+
+- Refuse a `vision-state.json` with a gate that has no id, and leave the file as it is. Before, only one of several such gates was kept.
+
 - `NOTICE` names every package whose code is in the built web app, with its copyright lines and licence text. `npm run build:package` writes it from the build itself, and stops when a bundled package has no known licence (`COMPOSE_NOTICE=check` fails when the file is out of date, `off` leaves it alone).
 
 - On a machine without the optional operations sources, the start log no longer lists each of their missing files. One neutral line says those panels stay empty. A source that is set up and then goes missing, or one that cannot be read, is still reported.

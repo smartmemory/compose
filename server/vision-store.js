@@ -258,9 +258,6 @@ export class VisionStore {
     if (this.loadError) throw this.loadError;
     assertUniqueIds(state);
     for (const item of state.items ?? []) assertLoadable(item);
-    for (const [index, gate] of (state.gates ?? []).entries()) {
-      if (!gate || typeof gate !== 'object' || Array.isArray(gate)) throw new Error(`gates[${index}] is not a gate record`);
-    }
     for (const kind of KINDS) {
       this[kind].clear();
       for (const record of state[kind] ?? []) this[kind].set(record.id, record);
