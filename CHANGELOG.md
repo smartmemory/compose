@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Test only: the Wiki workspace-switch test waits for the read the screen starts after drawing its label, instead of checking it at once. It failed one full run that way.
+
 - Anchor the MCP workspace-switch test at its disposable parent so nested temporary directories discover both projects reliably.
 
 - Push an allowed change once, and find out from the remote whether it landed ([slice 1.5](docs/features/COMP-WORK-CONTROL-1/phase-1/05-service.md)). Each repository uses up its own permission. After a crash Compose asks the remote before anything else may start, and an unknown result is never shown as success. Clients prepare and submit execution commands through the existing `prepare`, `submit` and `status` operations. Off by default, isolated test mode only: no production executor exists.
