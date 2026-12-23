@@ -1,9 +1,14 @@
-// Run from any working directory with node. Draft schema checks only, no service writes.
+// Run from any working directory with node. Schema and registry checks, then refusals by a
+// disabled and by an unauthorized host in a disposable workspace. Nothing is written there.
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {existsSync,mkdirSync,mkdtempSync,readFileSync,realpathSync,rmSync,writeFileSync} from 'node:fs';
+import {tmpdir,userInfo} from 'node:os';
+import {join} from 'node:path';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import {commandKind} from '../../../lib/work-contracts.js';
+import {openLocalWork} from '../../../lib/work-control-host.js';
+import {workService} from '../../../lib/work-service.js';
 
 const ajv = new Ajv({strict:true, ownProperties:true});
 addFormats(ajv);
@@ -58,7 +63,7 @@ const commands = [
 for (const command of commands) {
   assert.ok(commandOnly(command),ajv.errorsText(commandOnly.errors));
   assert.ok(validate(command));
-  assert.throws(()=>commandKind(command), /unknown operation/);
+  assert.equal(commandKind(command),'execution');
 }
 const rule = {class:'security',step:'merge',reviewPolicy:{timing:'before_merge',
   blockingSeverities:['HIGH'],leadAcceptsUpTo:'MEDIUM',reviewerConstraints:['non_author','different_model']},
@@ -79,6 +84,7 @@ const internal = [rule,record,evaluation,answer,comparison,{receipt,entry:{
 for (const row of internal) {
   assert.ok(validate(row),ajv.errorsText(validate.errors));
   assert.equal(commandOnly(row),false);
+  assert.throws(()=>commandKind(row),/Invalid|unknown operation/);
 }
 const bad = [
   wrap({op:'clear_refusal',refusalEvent:'failed-1',reason:'Resolved',override:{nonce:'a'.repeat(32),approvedAt:'2026-12-22T00:00:00Z'}}),
@@ -104,11 +110,39 @@ const bad = [
   wrap({...owner,provenance:undefined}),{...wrap(request),change:{...wrap(request).change,attempt}},
   {receipt,entry:wrap(request)}, {...rule,reviewPolicy:undefined}
 ];
-for (const row of bad) assert.equal(validate(row),false, JSON.stringify(row));
+for (const row of bad) {
+  assert.equal(validate(row),false, JSON.stringify(row));
+  assert.throws(()=>commandKind(row),/Invalid|unknown operation/,JSON.stringify(row));
+}
+// A valid command is still not a permission. A host that did not opt in refuses it, and so
+// does one that did when the account holds no execution authority.
+const host = realpathSync(mkdtempSync(join(tmpdir(),'compose-check-')));
+try {
+  const dir = join(host,'.compose/data/work-control'), {workspace,project} = subject;
+  mkdirSync(dir,{recursive:true});
+  writeFileSync(join(host,'.compose/compose.json'),JSON.stringify({workspaceId:workspace,project:{name:project,lanes:[],modules:[]}}));
+  const policy = execution => writeFileSync(join(dir,'policy.json'),JSON.stringify({workspace,project,controller:'compose',policyRevision:'1',maxMinutes:30,
+    accounts:{[userInfo().username]:'operator'},participants:{operator:{roles:['request','execute'],routeRevision:'1'}},execution}));
+  const refused = (execution,why) => {
+    policy(execution);
+    for (const command of commands) {
+      const {override} = command.change.action ?? {};
+      assert.throws(()=>workService(host,'submit',{command}),override&&execution?.enabled?/./:why);
+      assert.throws(()=>openLocalWork(host).execute(command),/not permitted on the assignment path/);
+      assert.throws(()=>openLocalWork(host).relay(command));
+    }
+  };
+  refused(undefined,/not enabled at this host/);
+  assert.equal(existsSync(join(dir,'events.jsonl')),false);
+  refused({enabled:true,mode:'production',workflow:'release'},/Unknown execution mode/);
+  refused({enabled:true,mode:'shadow',workflow:'release',lanes:['example'],authority:{},sessions:[]},/No execution authority/);
+  const rows = existsSync(join(dir,'events.jsonl'))?readFileSync(join(dir,'events.jsonl'),'utf8').trim().split('\n').map(JSON.parse):[];
+  assert.ok(rows.every(row=>row.command.service),'only refused overrides are on record');
+} finally { rmSync(host,{recursive:true,force:true}); }
 // Draft-07 cannot compare two arrays for overlap. This is a required semantic rule check.
 const validRule = candidate => ajv.getSchema(root+'#/definitions/rule')(candidate) &&
   candidate.retryable.every(code => !candidate.sticky.includes(code));
 assert.ok(validRule(rule));
 assert.equal(validRule({...rule,sticky:['conflict']}),false);
-console.log(commands.length,'draft commands,',internal.length,'internal shapes,',bad.length,
-  'invalid shapes and conflicting policy codes checked. Live command registry unchanged.');
+console.log(commands.length,'commands,',internal.length,'internal shapes,',bad.length,
+  'invalid shapes and conflicting policy codes checked. Every command is recognized and refused without host opt in and authority.');

@@ -3,6 +3,7 @@ import { requireSensitiveToken } from './security.js'
 import { workService } from '../lib/work-service.js'
 import { openLocalWork } from '../lib/work-control-host.js'
 import { wakeWork } from '../lib/work-handoff.js'
+import { executionStatus } from '../lib/work-execution-service.js'
 import { getTargetRoot, getStartupRoot } from './project-root.js'
 
 export function attachWorkControlRoutes(app,{remote=false,root,intervalMs=30000}={}) {
@@ -23,14 +24,17 @@ export function attachWorkControlRoutes(app,{remote=false,root,intervalMs=30000}
     }
   })
   for (const operation of ['prepare','submit','status']) {
-    app.post('/api/work-control/'+operation,requireSensitiveToken,(req,res)=>{
+    app.post('/api/work-control/'+operation,requireSensitiveToken,async (req,res)=>{
       res.set('Cache-Control','no-store')
       const target=root??getTargetRoot()
       if (target!==startup && operation==='submit')
         return res.status(409).json({error:'Open the project as the monitored workspace before submitting'})
       try {
-        res.json(workService(target,operation,req.body))
+        res.json(await workService(target,operation,req.body))
       } catch (error) {
+        const status=executionStatus(error)
+        // 503 here means the write or its outcome is unknown. Look the key up before a retry.
+        if (status) return res.status(status).json({error:error.message,...(status===503?{uncertain:true}:{})})
         if (error.code || /corrupt/i.test(error.message))
           return res.status(503).json({error:'Work store or evidence unavailable'})
         const conflict=/changed|stale|conflict|already|mismatch|version|expire/i.test(error.message)

@@ -420,10 +420,11 @@ export const TOOLS = [
     inputSchema: {
       type: 'object',
       additionalProperties: false,
-      required: ['description'],
+      anyOf: [{ required: ['description'] }, { required: ['mode', 'change'], properties: { mode: { const: 'execution' } } }],
       properties: {
-        description: { type: 'string', description: 'Original request in the requester’s words.' },
-        mode: { enum: ['intake'], description: 'Omit for a review. Intake requires a work ID, deliverable, criteria and either features or a standalone reason.' },
+        description: { type: 'string', description: 'Original request in the requester’s words. Required for a review or intake.' },
+        mode: { enum: ['intake', 'execution'], description: 'Omit for a review. Intake requires a work ID, deliverable, criteria and either features or a standalone reason. Execution takes work and change only, on a host that opted in.' },
+        change: { type: 'object', description: 'Execution draft: {op:"stop"|"clear_stop",scope,reason} or {op:"execution",step,attempt,action}. Compose fills in the actor, version, key and assignment, and lists what is missing.' },
         project: { type: 'string', description: 'Optional intake assertion against the bound project.' },
         module: { type: ['string', 'null'], description: 'Optional intake assertion against the working folder.' },
         deliverable: { type: 'string', description: 'Expected output for a filed work item.' },

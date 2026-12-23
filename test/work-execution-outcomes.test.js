@@ -124,7 +124,7 @@ test('results: cross-attempt refused, uncertain stays unresolved, a late result 
   w.follow('observer', 'ship-1', first, 'late', outcome(first, 'core', result(w, 'succeeded')))
   ;({ unresolved } = w.as('lead').status('ship-1').controls)
   assert.deepEqual(unresolved, [{ attempt: second.issuedAttempt.attempt, repository: 'core', event: u2.receipt.event }])
-  // Live outcome writes stay closed until 1.5 supplies claims.
+  // A live result answers a claim. An observed attempt has none.
   refuses(w, () => w.follow('worker', 'ship-1', second, 'rep', { op: 'report_outcome', claimEvent: second.receipt.event,
     result: result(w, 'succeeded') }), /live claim of this attempt/)
 })
