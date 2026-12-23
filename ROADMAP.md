@@ -1972,3 +1972,36 @@ Source: smart-memory-ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row nu
 | 1 | COMP-WORK-CONTROL-1 | Track each work request through a specific offer, acceptance, first progress and verified return. Preserve one current assignment and next check across restarts. | PLANNED |
 | 2 | COMP-WORK-LINKS-1 | Keep typed work relationships and their correction history in Compose. Preview scoped changes, preserve independent work and verify each authorized correction. | PLANNED |
 | 3 | COMP-WORK-RECOVERY-1 | Recover overdue handoffs in Monitor and Delivery. Reconcile an uncertain attempt before another start and verify each result against its assignment. | PLANNED |
+
+---
+
+## Unsorted / filed — PLANNED
+
+### COMP-DESKTOP-APP-1 — Compose as a desktop app with its own icon and automatic updates
+
+**Status:** `PLANNED` (filed 2026-12-23) · **Priority:** P3 · **Kind:** Feature
+
+Today Compose runs as a local server and opens in the browser. This entry is a desktop app: an icon to double-click, its own window, starts and stops the local server by itself, updates itself.
+Build it with Tauri 2, as our earlier apps are, no framework comparison (OWNER 2026-12-23, to s1-chat, verbatim: "we've done tauri apps before see Lectern etc"). Start from ours: Marky (~/reg/my/marky, updater, release workflow with optional Apple signing and notarization, builds so far not notarized), Lectern (~/reg/my/books, window state, single instance), Harmonia (~/reg/my/music-gen/desktop, read how its lib.rs starts processes). Same screens as the browser, no second interface. New for Compose: starting and stopping its Node server. Cover safe automatic updates with a way back and multiple projects.
+Closing the window with jobs running: OWNER 2026-12-23, to s1-chat, verbatim: "ask whether to keep the process running in the background or terminate (and reconnect when restarted).  also make these settings."
+- [ ] On close with work running, ask: keep running in the background, or stop. The question names the running jobs and has "remember my choice" (agent default).
+- [ ] Setting "When I close the window": ask (agent default), keep running, stop.
+- [ ] Setting "When I open Compose again": reconnect to what is running or was stopped (agent default on), or start fresh.
+- [ ] Keep running: a menu bar icon shows that work is running and can reopen or quit (agent default). Opening again attaches to the same server, never a second one.
+- [ ] Stop: jobs end cleanly and their state is saved. On the next start each shows as stopped with Resume where its agent can resume, otherwise Start again; nothing restarts by itself (agent default).
+- [ ] With nothing running, closing asks nothing.
+- [ ] Quit, a crash, a Mac restart and an update follow the same rules, each with a test.
+Session model: OWNER 2026-12-23, to s1-chat, verbatim: "think about the herdr model for disconnected work, and we'll also be managing offsite sessions etc". Proposal by s1-chat, not owner-set, for Astra's design:
+- [ ] Jobs belong to a small background host, not to the window. The window, a browser tab and a phone only attach and detach, several at once, and none of them ends a job by closing. This is what Herdr does (`hc run`, `attach`, `keep`, `machine`).
+- [ ] The close question then means: detach (jobs go on), or stop the jobs. Opening again always attaches to live jobs; the "start fresh" choice covers only the layout and stopped jobs.
+- [ ] The same host runs on another machine (rented box, mini, cloud session). Compose shows all jobs in one list with the machine named, and the same actions: attach, message, stop, resume.
+- [ ] A lost connection is not a lost job: show "not reachable, last seen at", keep the last known state, reconnect by itself, never start a second copy.
+- [ ] On close the question covers jobs on this Mac. Offsite jobs go on and are listed as such. Sleep or shutdown of the Mac stops only its own jobs.
+- [ ] Decide before any build: use Herdr underneath, or our own host with the same behaviour. Seat, quota and session moves stay in Cadence (OWNER 2026-12-20), so the machine list and the moves come from there. Offsite needs its own sign-in per machine, one security review.
+Origin: OWNER 2026-12-23, to s1-chat, verbatim: "sure but file the app work", answering whether opening Compose in the browser is enough for this release. Filed only, not scheduled, not part of the current release.
+
+Came from: COMPOSE-RELEASE-NPM-1
+
+| # | Feature | Description | Status |
+|---|---------|-------------|--------|
+| — | COMP-DESKTOP-APP-1 | Compose as a desktop app with its own icon and automatic updates | PLANNED |

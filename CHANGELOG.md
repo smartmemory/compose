@@ -32,6 +32,12 @@
 
 - Add backup, restore, way-back and doubled-rows instructions to [docs/install.md](docs/install.md). `compose roadmap durability backup` and `restore` in an ordinary project now name the folder copy to use instead.
 
+- Test only: the Wiki workspace-switch test waits for the read the screen starts after drawing its label, instead of checking it at once. It failed one full run that way.
+
+- Anchor the MCP workspace-switch test at its disposable parent so nested temporary directories discover both projects reliably.
+
+- Push an allowed change once, and find out from the remote whether it landed ([slice 1.5](docs/features/COMP-WORK-CONTROL-1/phase-1/05-service.md)). Each repository uses up its own permission. After a crash Compose asks the remote before anything else may start, and an unknown result is never shown as success. Clients prepare and submit execution commands through the existing `prepare`, `submit` and `status` operations. Off by default, isolated test mode only: no production executor exists.
+
 - Keep statuses and links set in the cockpit when a feature document is saved. On the default paths a save no longer starts a feature re-scan, as before the watcher fix below. Selecting the open workspace again also sends a document update that was still waiting, instead of dropping it.
 
 - Tolerate a signer that refuses its arguments before reading stdin in the guard signer test, so the test holds on Linux hosts that have `ssh-keygen`.

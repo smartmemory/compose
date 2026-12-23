@@ -121,7 +121,8 @@ describe.skipIf(!wikiLinked)('Wiki room on a workspace switch', () => {
     render(<WorkspaceProvider><Harness client={client} /></WorkspaceProvider>);
     await screen.findByText('wiki-wa');
     expect(calls).toBe(1);
-    expect(client.featuresPage).toHaveBeenCalledWith({ workspace: 'wiki-wa', size: 50 });
+    // The label is drawn before the effect that reads has run, so each read is waited for.
+    await waitFor(() => expect(client.featuresPage).toHaveBeenCalledWith({ workspace: 'wiki-wa', size: 50 }));
     ws.id = 'wb';
     fireEvent.click(screen.getByText('switch'));
     await screen.findByTestId('wiki-checking');
@@ -132,7 +133,7 @@ describe.skipIf(!wikiLinked)('Wiki room on a workspace switch', () => {
     expect(calls).toBe(2);
     expect(globalThis.fetch.mock.calls.filter(([url]) => url === '/api/wiki/available')
       .map(([,options]) => options.headers['X-Compose-Workspace-Id'])).toEqual(['wa', 'wb']);
-    expect(client.featuresPage).toHaveBeenLastCalledWith({ workspace: 'wiki-wb', size: 50 });
+    await waitFor(() => expect(client.featuresPage).toHaveBeenLastCalledWith({ workspace: 'wiki-wb', size: 50 }));
     // The same workspace id again: no re-check.
     fireEvent.click(screen.getByText('switch'));
     await act(async () => { await new Promise((r) => setTimeout(r, 30)); });

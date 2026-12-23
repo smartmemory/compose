@@ -450,8 +450,8 @@ test('review details stay private and unreachable from public entry points, and 
   w.review(origin, w.A)
   w.decide('second', origin, accept)
   const body = w.command('second', origin, accept), before = w.journal(), facts = w.facts(origin)
-  assert.throws(() => w.as('second').execute(body), /unknown operation/)
-  assert.throws(() => workService(w.root, 'submit', { command: body }), /unknown operation/)
+  assert.throws(() => w.as('second').execute(body), /not permitted on the assignment path/)
+  assert.throws(() => workService(w.root, 'submit', { command: body }), /Execution is not enabled at this host/)
   assert.throws(() => workService(w.root, 'preview', { command: body }))
   assert.equal(w.journal(), before)
 

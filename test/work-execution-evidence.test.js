@@ -272,12 +272,12 @@ test('a mixed journal with stops, clearances and refusals restores byte for byte
   }
 })
 
-test('public entry points cannot submit a stop, and the workspace control subject takes nothing else', t => {
+test('the assignment path and a host without opt in cannot submit a stop, and the workspace control subject takes nothing else', t => {
   const { w, broad } = controlled(t)
   const before = w.journal()
   const lead = w.as('lead')
-  assert.throws(() => lead.execute(broad.entry), /unknown operation/)
-  assert.throws(() => workService(w.root, 'submit', { command: broad.entry }), /unknown operation/)
+  assert.throws(() => lead.execute(broad.entry), /not permitted on the assignment path/)
+  assert.throws(() => workService(w.root, 'submit', { command: broad.entry }), /not enabled at this host/)
   assert.throws(() => lead.relay(broad.entry, 'A'.repeat(86) + '=='))
   const control = broad.receipt.subject
   assert.throws(() => lead.execute({ context: { ...broad.entry.context, idempotencyKey: 'file', baseVersion: w.versionOf(control) },

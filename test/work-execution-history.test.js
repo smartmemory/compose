@@ -565,14 +565,14 @@ test('F4: a new row must carry the key, actor and request of its command, and a 
   assert.equal(reader(root, w.name).status('ship-1', 'other').record, null)
 })
 
-// ---------------------------------------------------------------- 9. public paths stay closed
+// ---------------------------------------------------------------- 9. public paths need the host's opt in
 test('public entry points cannot submit, forge or replay execution records', t => {
   const { w, request, decision } = mixed(t)
   const before = w.journal()
   const lead = w.as('lead')
   const sent = w.request('ship-1', 'build', { key: 'public', baseVersion: 5 })
-  assert.throws(() => workService(w.root, 'submit', { command: sent }), /unknown operation/)
-  assert.throws(() => lead.execute(sent), /unknown operation/)
+  assert.throws(() => workService(w.root, 'submit', { command: sent }), /Execution is not enabled at this host/)
+  assert.throws(() => lead.execute(sent), /not permitted on the assignment path/)
   const envelope = w.rows().find(row => row.command.service).command
   for (const forged of [envelope, request, decision, decision.entry, { ...request.entry, issuedAttempt: request.issuedAttempt }]) {
     assert.throws(() => workService(w.root, 'submit', { command: forged }))
@@ -582,7 +582,7 @@ test('public entry points cannot submit, forge or replay execution records', t =
   const worker = w.as('worker')
   const follow = (attempt, step) => ({ context: w.context('ship-1', 'worker', 5, 'follow'),
     change: { op: 'execution', attempt, step, action: { op: 'claim_dispatch', decisionEvent: decision.receipt.event, repository: 'core' } } })
-  assert.throws(() => worker.submitExecution(follow(request.issuedAttempt, 'merge')), /not enabled in this slice/)
+  assert.throws(() => worker.submitExecution(follow(request.issuedAttempt, 'merge')), /A claim starts only through dispatch/)
   assert.throws(() => worker.submitExecution(follow(request.issuedAttempt, 'build')), /issued attempt/)
   assert.throws(() => worker.submitExecution(follow({ ...request.issuedAttempt, attempt: 'guess' }, 'merge')), /issued attempt/)
   // 1.2: a stop is enabled, but only for a host-authenticated stop authority. A worker with none is refused.

@@ -97,6 +97,55 @@ Use the [intake contract](intake-contract.json) (new) with the same three tools.
 
 The [intake tests](../../../test/work-intake.test.js) (new) cover separate CLI processes, HTTP, catalog drift, conflicting work and follow-up reviews. The [stdio test](../../../test/work-control-mcp.test.js) (existing) checks MCP restart and CLI receipt parity. Install readers supporting the new command schema before enabling filing. Older journal readers will refuse a journal containing a filing. Retain the journal when disabling writes.
 
+## Execution requests (isolated proof)
+
+Slice [1.5](phase-1/05-service.md) puts the [execution contract](execution-contract.json) behind the same three operations. It is off by default. There is no production mode: a claim can only push to a local remote registered in the private host policy. The three clients share one service, so a command prepared in one can be submitted in another.
+
+Without `execution.enabled` in the private policy every execution call is refused with 403 and a wake writes nothing. The host settings below switch on the isolated test mode. The repositories, authorities, sessions and policy pins of slices 1.2 to 1.4 are still needed next to them.
+
+```json
+{
+  "enabled": true,
+  "mode": "authoritative_test",
+  "workflow": "release",
+  "clientSessions": {"worker": "s-worker"},
+  "dispatch": {
+    "enabled": true,
+    "workflow": "release",
+    "lanes": ["example"],
+    "repositories": ["client", "corelib"],
+    "executor": "worker"
+  }
+}
+```
+
+`clientSessions` names the host session of each participant. A client never sends a session, an actor, a mode or a path. Exactly one participant may hold the `dispatch` authority, and it must be the `executor`. Use `"mode": "shadow"` to record decisions while every claim is refused.
+
+1. **Prepare.** Send the action only. The host adds the actor, version, key, assignment and attempt. Nothing is written.
+
+```json
+{"mode":"execution","work":"W1","change":{"op":"execution","step":"merge","attempt":"ATTEMPT_ID","action":{"op":"claim_dispatch","repository":"client"}}}
+```
+
+The reply is `{"mode":"execution","command":{…},"missing":[],"previewDigest":"…"}`. With something missing, `command` is null and `missing` lists it. A claim without a current allow lists `allow`, and `holds` says what still blocks it. For a stop send `{"mode":"execution","change":{"op":"stop","scope":{"workspace":"example"},"reason":"…"}}`. Add `work` to stop one work item.
+
+2. **Submit.** Send `{"command":…,"previewDigest":"…"}` unchanged. The order is identity, exact replay of the key, digest, then the current facts. A claim replies when the push has ended and carries `dispatch.status`. That reply is a receipt. It cannot be used to push again.
+3. **Status.** Send `{"work":"W1","idempotencyKey":"…"}` for the stored receipt. Leave out the key for attempts, stops, claims and results per repository under `controls`.
+
+| HTTP | Meaning | Next |
+| --- | --- | --- |
+| 400 | Invalid request | Correct it |
+| 403 | Not enabled, or no authority | Ask the host operator |
+| 409 | Stale draft, changed payload, used permission or an open claim | Read the status and prepare again |
+| 503 with `uncertain` | The write may have happened | Look the original key up before any retry |
+| 503 without `uncertain` | The store or execution writes are unavailable | Retry later |
+
+The CLI and MCP return the same message without an HTTP code. `work-control apply` sends no digest, so for execution it can only replay a stored command.
+
+A wake reconciles open claims with the registered remote and asks the policy again. It never claims. A claim is `succeeded` only when the remote holds the approved commit, and stays `unconfirmed` when nothing proves either outcome.
+
+**Restore.** Disable dispatch first. Restore into a separate folder with the same name, run `tick` and read the status there. Enable dispatch only when no claim is open. Never resume from a journal that is older than the last stop or claim: Compose cannot see what such a backup leaves out. The expected base still protects a repository that has already moved.
+
 ## Local pilot
 
 The [host](../../../lib/work-control-host.js) (new) reads a private `.compose/data/work-control/policy.json` from the bound workspace. Leave it absent outside a disposable pilot. Match the workspace ID and registered project exactly. Bind the host OS account to a lead with request and verify roles. A reviewer needs a separate Ed25519 public key in SPKI PEM form. Keep private signing material outside the service, project and agent prompts. Change the route revision when the key changes. The following placeholders must be replaced before use.

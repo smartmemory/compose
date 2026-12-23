@@ -200,13 +200,13 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
           result = await submitIdea(await ideaboxContext(root, { origin: 'mcp:compose' }), args);
           break;
         }
-        case 'work_prepare':             result = workService(getTargetRoot(), 'prepare', args); break;
+        case 'work_prepare':             result = await workService(getTargetRoot(), 'prepare', args); break;
         case 'work_submit':
           if (getTargetRoot() !== getStartupRoot()) throw Error('Open the project as the monitored workspace before submitting')
-          result = workService(getTargetRoot(), 'submit', args)
+          result = await workService(getTargetRoot(), 'submit', args)
           break;
         case 'get_lesson_history':      result = await readLessonEvidence(getTargetRoot(), args); break;
-        case 'work_status':              result = workService(getTargetRoot(), 'status', args); break;
+        case 'work_status':              result = await workService(getTargetRoot(), 'status', args); break;
         case 'add_roadmap_entry':        result = await toolAddRoadmapEntry(args); break;
         case 'set_feature_status':       result = await toolSetFeatureStatus(args); break;
         case 'roadmap_diff':             result = await toolRoadmapDiff(args); break;
