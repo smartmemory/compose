@@ -21,7 +21,8 @@
 
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { statSync, chmodSync, writeFileSync, readdirSync, mkdtempSync, rmSync, readFileSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -655,4 +656,30 @@ describe('refresh token with nonexistent device id prefix', () => {
     const r2 = store.refresh(rt);
     assert.ok(!r2.error, `Original token should still work: ${r2.error}`);
   });
+});
+
+test('pairing state stays private on creation, migration and rotation without losing existing rules', t => {
+  const dir = freshDir();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const git = (...args) => execFileSync('git', args, { cwd: dir, encoding: 'utf8' });
+  git('init', '-q');
+  const ignore = join(dir, '.gitignore');
+  const state = join(dir, 'remote-auth.json');
+  writeFileSync(ignore, '/other-local-file');
+  const store = makeStore(dir);
+  const { code } = store.createPairingCode();
+  store.consumePairingCode(code, { name: 'Desktop' });
+  assert.equal(statSync(state).mode & 0o777, 0o600);
+  const rules = readFileSync(ignore, 'utf8');
+  for (const file of ['other-local-file', 'remote-auth.json', 'remote-auth.json.example.tmp', 'remote-auth-audit.log']) {
+    assert.equal(git('check-ignore', '--', file).trim(), file);
+  }
+  chmodSync(state, 0o644);
+  const reopened = makeStore(dir);
+  assert.equal(statSync(state).mode & 0o777, 0o600);
+  assert.equal(reopened.listDevices().length, 1);
+  reopened.rotateSecret();
+  assert.equal(statSync(state).mode & 0o777, 0o600);
+  assert.equal(readFileSync(ignore, 'utf8'), rules);
+  assert.equal(readdirSync(dir).some(file => file.endsWith('.tmp')), false);
 });

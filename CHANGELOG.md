@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Keep remote pairing state owner-only on creation, reload and rotation. Add local Git ignore rules for pairing files without replacing project rules. Previously tracked files require separate cleanup.
+
 - Open the packaged local desktop directly without a pairing code when Compose can verify the same-account browser connection. Remote access, integration credentials and approval rules are unchanged.
 
 - Overview keeps open decisions visible when the roadmap cannot be read. Design folders without feature records no longer trigger warnings. Broken records still show a warning.

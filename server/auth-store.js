@@ -13,6 +13,7 @@
  */
 
 import {
+  closeSync, constants, fchmodSync, fstatSync, openSync, unlinkSync,
   readFileSync,
   writeFileSync,
   mkdirSync,
@@ -29,6 +30,36 @@ import { randomBytes, createHmac, timingSafeEqual, createHash } from 'node:crypt
 
 const STATE_FILE = 'remote-auth.json';
 const AUDIT_FILE = 'remote-auth-audit.log';
+
+// Keep state and in-flight replacements out of the project's Git history.
+// Append only missing rules. Never follow a project-supplied symlink.
+function ignoreAuthFiles(dir) {
+  const path = join(dir, '.gitignore');
+  const fd = openSync(path, constants.O_RDWR | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW, 0o644);
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.nlink !== 1) throw Error('Expected a regular data ignore file');
+    const existing = readFileSync(fd, 'utf8');
+    const rules = new Set(existing.split(/\r?\n/));
+    const missing = ['/remote-auth.json', '/remote-auth.json.*', '/remote-auth-audit.log'].filter(rule => !rules.has(rule));
+    if (missing.length) {
+      const prefix = existing && !existing.endsWith('\n') ? '\n' : '';
+      appendFileSync(fd, prefix + missing.join('\n') + '\n');
+    }
+  } finally { closeSync(fd); }
+}
+
+function secureExistingState(dir) {
+  const path = join(dir, STATE_FILE);
+  if (!existsSync(path)) return;
+  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+  try {
+    const stat = fstatSync(fd);
+    if (!stat.isFile() || stat.nlink !== 1) throw Error('Expected a regular pairing state file');
+    if ((stat.mode & 0o777) !== 0o600) fchmodSync(fd, 0o600);
+  } finally { closeSync(fd); }
+  ignoreAuthFiles(dir);
+}
 
 /**
  * Fixed accepted JWT header base64url: base64url({"alg":"HS256","typ":"JWT"})
@@ -91,6 +122,7 @@ function bytesToCode(bytes) {
  *             listDevices, revokeDevice, rotateSecret, touchDevice }}
  */
 export function createAuthStore(dataDir) {
+  secureExistingState(dataDir);
   /**
    * In-memory pairing codes.
    * code → { expires_ts: number, consumed: boolean }
@@ -128,16 +160,21 @@ export function createAuthStore(dataDir) {
     return { secret: null, devices: [] };
   }
 
-  /**
-   * Atomic write: write to <path>.tmp then rename into place.
-   * Same pattern as lib/build.js writeActiveBuild.
-   */
+  // Create privately before the first byte is written, including on rotation.
   function _persist(state) {
     mkdirSync(dataDir, { recursive: true });
+    ignoreAuthFiles(dataDir);
     const target = _statePath();
-    const tmp = target + '.tmp';
-    writeFileSync(tmp, JSON.stringify(state, null, 2));
-    renameSync(tmp, target);
+    const tmp = target + '.' + randomBytes(12).toString('hex') + '.tmp';
+    const fd = openSync(tmp, 'wx', 0o600);
+    try {
+      try { writeFileSync(fd, JSON.stringify(state, null, 2)); }
+      finally { closeSync(fd); }
+      renameSync(tmp, target);
+    } catch (error) {
+      unlinkSync(tmp);
+      throw error;
+    }
   }
 
   // -------------------------------------------------------------------------
