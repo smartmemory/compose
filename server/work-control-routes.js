@@ -33,10 +33,13 @@ export function attachWorkControlRoutes(app,{remote=false,root,intervalMs=30000}
         res.json(await workService(target,operation,req.body))
       } catch (error) {
         const status=executionStatus(error)
-        // 503 here means the write or its outcome is unknown. Look the key up before a retry.
-        if (status) return res.status(status).json({error:error.message,...(status===503?{uncertain:true}:{})})
+        // Uncertain: a submit may have been written although no receipt came back. Look the
+        // original key up before a retry. A plain refusal is never marked this way.
+        const uncertain=operation==='submit' && !status ? {uncertain:true} : {}
+        if (/^Unconfirmed write/.test(error.message)) return res.status(503).json({error:error.message,uncertain:true})
+        if (status) return res.status(status).json({error:error.message})
         if (error.code || /corrupt/i.test(error.message))
-          return res.status(503).json({error:'Work store or evidence unavailable'})
+          return res.status(503).json({error:'Work store or evidence unavailable',...uncertain})
         const conflict=/changed|stale|conflict|already|mismatch|version|expire/i.test(error.message)
         const denied=/unauthorized|wrong actor|role required|permission|controller/i.test(error.message)
         res.status(denied?403:conflict?409:400).json({error:error.message})

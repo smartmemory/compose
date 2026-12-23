@@ -20,9 +20,10 @@ export function enable(w, change = {}) {
 // ---------------------------------------------------------------- 2. one controller process
 const url = file => JSON.stringify(new URL('../../lib/' + file, import.meta.url).href)
 const script = `
-const [root, session, body, mode] = process.argv.slice(1)
+const [root, session, body, mode, entry] = process.argv.slice(1)
 const { openLocalWork } = await import(${url('work-control-host.js')})
 const { startPush } = await import(${url('work-execution-push.js')})
+const { packageEvaluator } = await import(${url('work-execution-policy.js')})
 const die = () => process.kill(process.pid, 'SIGKILL')
 // Named crash points: after the claim is stored but before the effect, and after it.
 const start = { 'die-before': die, 'die-after': (...args) => ({ done: startPush(...args).done.then(die) }) }[mode] ?? startPush
@@ -30,14 +31,14 @@ process.stdout.write('ready\\n')
 await new Promise(resolve => process.stdin.once('data', resolve))
 process.stdin.destroy()
 try {
-  const record = await openLocalWork(root, { session }).dispatchExecution(JSON.parse(body), { evaluator: {}, start })
+  const record = await openLocalWork(root, { session }).dispatchExecution(JSON.parse(body), { evaluator: entry ? packageEvaluator({ entry }) : {}, start })
   process.stdout.write(JSON.stringify({ record }))
 } catch (error) { process.stdout.write(JSON.stringify({ error: error.message })) }
 `
 
 /** Resolves once the process is loaded and waiting. go() releases it, done is its answer. */
-export async function claimer(root, command, { mode = 'run', session = 's-worker' } = {}) {
-  const proc = spawn(process.execPath, ['--input-type=module', '-e', script, root, session, JSON.stringify(command), mode], { stdio: ['pipe', 'pipe', 'inherit'] })
+export async function claimer(root, command, { mode = 'run', session = 's-worker', entry = '' } = {}) {
+  const proc = spawn(process.execPath, ['--input-type=module', '-e', script, root, session, JSON.stringify(command), mode, entry], { stdio: ['pipe', 'pipe', 'inherit'] })
   let out = '', loaded
   const ready = new Promise(resolve => { loaded = resolve })
   proc.stdout.on('data', data => { out += data; if (out.startsWith('ready\n')) loaded() })
