@@ -1,0 +1,14 @@
+{
+  "code": "COMP-DESKTOP-APP-1",
+  "description": "Compose as a desktop app with its own icon and automatic updates",
+  "status": "PLANNED",
+  "phase": "Unsorted / filed",
+  "created": "2026-12-23",
+  "source": "roadmap-narrative",
+  "roadmap": {
+    "priority": "P3",
+    "kind": "Feature",
+    "came_from": "COMPOSE-RELEASE-NPM-1"
+  },
+  "updated": "2026-12-23"
+}

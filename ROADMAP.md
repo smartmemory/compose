@@ -1972,3 +1972,15 @@ Source: smart-memory-ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row nu
 | 1 | COMP-WORK-CONTROL-1 | Track each work request through a specific offer, acceptance, first progress and verified return. Preserve one current assignment and next check across restarts. | PLANNED |
 | 2 | COMP-WORK-LINKS-1 | Keep typed work relationships and their correction history in Compose. Preview scoped changes, preserve independent work and verify each authorized correction. | PLANNED |
 | 3 | COMP-WORK-RECOVERY-1 | Recover overdue handoffs in Monitor and Delivery. Reconcile an uncertain attempt before another start and verify each result against its assignment. | PLANNED |
+
+## Unsorted / filed
+
+### COMP-DESKTOP-APP-1 — Compose as a desktop app with its own icon and automatic updates
+
+**Status:** `PLANNED` (filed 2026-12-23) · **Priority:** P3 · **Kind:** Feature
+
+Today Compose runs as a local server and opens in the browser. This entry is a desktop app: an icon to double-click, its own window, starts and stops the local server by itself, updates itself.
+Start with a half-page comparison before any build: installing the existing web page as an app from the browser (cheapest), a thin native shell around the same screens, a full desktop framework. Same screens in every case, no second interface. Cover signing, notarization and safe automatic updates with a way back, multiple projects, and what happens to a running job when the window closes.
+Origin: OWNER 2026-12-23, to s1-chat, verbatim: "sure but file the app work", answering whether opening Compose in the browser is enough for this release. Filed only, not scheduled, not part of the current release.
+
+Came from: COMPOSE-RELEASE-NPM-1
