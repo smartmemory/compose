@@ -74,6 +74,30 @@ export function packagesOf(files) {
   return [...found.values()].sort((a, b) => (a.name + a.version < b.name + b.version ? -1 : 1));
 }
 
+/**
+ * Vite and the CommonJS plugin inside it write small helpers of their own into the bundle. They have no file, so their
+ * licences are read from Vite's LICENSE.md. `ids`: the virtual modules of the build.
+ */
+export function helperPackages(ids, viteDir) {
+  const unknown = ids.filter((id) => !/^\0(vite\/|commonjs)/.test(id));
+  if (unknown.length) throw new Error(`NOTICE: helper code of unknown origin in the bundle: ${unknown.map((id) => id.slice(1)).join(', ')}`);
+  if (!ids.length) return [];
+  const { version } = JSON.parse(readFileSync(join(viteDir, 'package.json'), 'utf8'));
+  const all = readFileSync(join(viteDir, 'LICENSE.md'), 'utf8').replace(/\r/g, '');
+  const entry = (name, text) => {
+    if (!text || !/Permission is hereby granted/.test(text)) throw new Error(`NOTICE: no licence text for ${name} in the LICENSE.md of vite ${version}`);
+    return { name, version, declared: 'MIT', text: text.trim() };
+  };
+  const found = [];
+  if (ids.some((id) => id.startsWith('\0commonjs'))) {
+    const section = all.split(/^## /m).find((part) => part.split('\n')[0].includes('@rollup/plugin-commonjs'));
+    const quoted = section?.split('\n').filter((line) => line.startsWith('>')).map((line) => line.replace(/^> ?/, ''));
+    found.push(entry('@rollup/plugin-commonjs inside vite', quoted?.join('\n')));
+  }
+  if (ids.some((id) => id.startsWith('\0vite/'))) found.push(entry('vite', all.split(/^# Licenses of bundled/m)[0].match(/^MIT License$[^]*/m)?.[0]));
+  return found;
+}
+
 // 3. Licence texts
 
 function shipped(dir, pattern) {
@@ -82,7 +106,7 @@ function shipped(dir, pattern) {
 }
 
 function licenceOf(pkg) {
-  let text = shipped(pkg.dir, /^(licen[cs]e|copying)/i).join('\n\n');
+  let text = pkg.text ?? shipped(pkg.dir, /^(licen[cs]e|copying)/i).join('\n\n');
   let licence = CHOSEN[`${pkg.name}|${pkg.declared}`] ?? pkg.declared;
   if (!licence && /Permission is hereby granted, free of charge/.test(text) && /\bMIT\b/.test(text)) licence = 'MIT';
   if (!ALLOWED.has(licence)) return { problem: `${pkg.name} ${pkg.version}: licence ${licence ?? 'not stated'} is not on the list` };
@@ -93,6 +117,21 @@ function licenceOf(pkg) {
 
 const isCopyrightLine = (line) => /^\s*(copyright\b|\(c\)|©)/i.test(line) && /\(c\)|©|\d{4}|copyright [A-Z]/i.test(line)
   && !/copyright (notice|holder|owner|license|statement)/i.test(line);
+const isTitleLine = (line) => /^[\s#*_=-]*((the )?(mit|isc|bsd)( license)?( \((mit|isc)\))?:?)?[\s*_]*$/i.test(line);
+
+/**
+ * The copyright lines above the terms go to the package's entry. From the first line of the terms on, nothing moves:
+ * a clause can start with "(c)", and a text can hold a second licence with its own copyright line.
+ */
+function splitText(text) {
+  const lines = text.split('\n');
+  const start = lines.findIndex((line) => !isTitleLine(line) && !isCopyrightLine(line));
+  const head = start < 0 ? lines : lines.slice(0, start);
+  return {
+    copyright: head.filter(isCopyrightLine).map((line) => line.trim()),
+    terms: [...head.filter((line) => !isCopyrightLine(line)), ...(start < 0 ? [] : lines.slice(start))],
+  };
+}
 
 /** Equal terms print once, so the key ignores the title, markup, quotes and line breaks. */
 const termsKey = (terms) => terms.join(' ').replace(/^\s*#*\s*(the )?(mit|isc) license( \(mit\)|\(mit\))?:?\s*/i, '')
@@ -113,12 +152,11 @@ export function renderNotice(own, packages) {
   for (const pkg of packages) {
     const { licence, text, problem } = licenceOf(pkg);
     if (problem) { problems.push(problem); continue; }
-    const lines = text.split('\n');
-    const terms = lines.filter((line) => !isCopyrightLine(line));
+    const { copyright, terms } = splitText(text);
     const key = termsKey(terms);
     if (!groups.has(key)) groups.set(key, { text: terms.join('\n').replace(/\n{3,}/g, '\n\n').trim(), entries: [] });
-    groups.get(key).entries.push([`${pkg.name} ${pkg.version} (${licence})`, ...lines.filter(isCopyrightLine).map((line) => `    ${line.trim()}`)]);
-    for (const notice of shipped(pkg.dir, /^notice/i)) notices.push(`${LINE}\nNotice shipped with ${pkg.name}\n\n${notice}`);
+    groups.get(key).entries.push([`${pkg.name} ${pkg.version} (${licence})`, ...copyright.map((line) => `    ${line}`)]);
+    for (const notice of pkg.text ? [] : shipped(pkg.dir, /^notice/i)) notices.push(`${LINE}\nNotice shipped with ${pkg.name}\n\n${notice}`);
   }
   if (problems.length) {
     throw new Error(`NOTICE: ${problems.length} bundled package(s) need a look before a release (scripts/notice.mjs):\n  ${problems.join('\n  ')}`);
@@ -143,13 +181,18 @@ export function noticePlugin({ mode, root }) {
   const on = mode === 'write' || mode === 'check';
   if (!on && mode && mode !== 'off') throw new Error(`COMPOSE_NOTICE must be write, check or off, not ${mode}`);
   const files = new Set();
+  const helpers = new Set();
   const target = join(root, 'NOTICE');
   const isFile = (id) => !id.startsWith('\0') && id.startsWith('/');
   let text = null;
   const collect = (context, bundle) => {
     for (const out of Object.values(bundle)) {
       if (out.type === 'chunk') {
-        for (const [id, module] of Object.entries(out.modules)) if (module.renderedLength > 0 && isFile(id)) files.add(id);
+        for (const [id, module] of Object.entries(out.modules)) {
+          if (!module.renderedLength) continue;
+          if (isFile(id)) files.add(id);
+          else if (!/^\0\/|\?commonjs-/.test(id)) helpers.add(id); // the rest wraps a file that is listed itself
+        }
       } else if (/\.css$/.test(out.fileName) && /--tw-/.test(String(out.source))) {
         files.add(join(root, 'node_modules/tailwindcss/package.json')); // its base styles are part of the CSS
       } else {
@@ -164,7 +207,8 @@ export function noticePlugin({ mode, root }) {
       name: 'compose-notice', apply: () => on, enforce: 'post',
       generateBundle: { order: 'post', handler(_, bundle) {
         collect(this, bundle);
-        text = renderNotice(ownNotice(readFileSync(target, 'utf8')), packagesOf(files));
+        text = renderNotice(ownNotice(readFileSync(target, 'utf8')), [
+          ...packagesOf(files), ...helperPackages([...helpers], join(root, 'node_modules/vite'))]);
         if (mode === 'check' && text !== readFileSync(target, 'utf8')) throw new Error('NOTICE is out of date: run npm run build:package and commit it');
       } },
       writeBundle() { if (mode === 'write') writeFileSync(target, text); },

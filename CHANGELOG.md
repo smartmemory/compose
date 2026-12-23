@@ -12,6 +12,8 @@
 
 - Refuse a `vision-state.json` with a gate that has no id, and leave the file as it is. Before, only one of several such gates was kept.
 
+- Keep each licence text in `NOTICE` whole and in its own order. Before, clauses that mention copyright were moved to the top (for example in class-variance-authority and DOMPurify). Vite's own helper code in the built web app is now named too.
+
 - `NOTICE` names every package whose code is in the built web app, with its copyright lines and licence text. `npm run build:package` writes it from the build itself, and stops when a bundled package has no known licence (`COMPOSE_NOTICE=check` fails when the file is out of date, `off` leaves it alone).
 
 - On a machine without the optional operations sources, the start log no longer lists each of their missing files. One neutral line says those panels stay empty. A source that is set up and then goes missing, or one that cannot be read, is still reported.
