@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Name what is wrong when a `feature.json` is left out of the roadmap: not valid JSON, a `code` that is missing or does not match its folder, or a `status` that is missing, empty or not text. `compose validate` reports the same as the warning `FEATURE_JSON_LEFT_OUT`.
+
 - Let `compose roadmap set-status` change a feature in an ordinary project, through the same writer as the cockpit. A project that lies inside an enrolled workspace gets a readable message instead of a stack trace.
 
 - Add backup, restore, way-back and doubled-rows instructions to [docs/install.md](docs/install.md). `compose roadmap durability backup` and `restore` in an ordinary project now name the folder copy to use instead.

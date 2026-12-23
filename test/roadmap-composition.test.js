@@ -325,10 +325,8 @@ test('malformed folder-only records are reported by both library readers and CLI
     listFeatures(common, undefined, warn).map((r) => r.code),
     ['SHARED-1'],
   );
-  assert.deepEqual(problems, [
-    { code, reason: 'unreadable-record' },
-    { code, reason: 'unreadable-record' },
-  ]);
+  const problem = { code, reason: 'unreadable-record', detail: 'feature.json is not valid JSON' };
+  assert.deepEqual(problems, [problem, problem]);
   const cli = getRoadmap(common, { limit: 50 });
   assert.ok(cli.diagnostics.some((d) => d.code === code && d.reason === 'unreadable-record'));
   assert.ok(!JSON.stringify(cli).includes('private invalid text'));
@@ -363,7 +361,14 @@ test('mirror and registry diagnostics agree about malformed and misfiled records
   const { readFeatureRecords } = await import('../lib/roadmap-sm-mirror.js');
   const dir = join(common, 'docs/features');
   mkdirSync(join(dir, 'BAD-1'));
-  for (const value of ['', { code: 'GHOST-1', status: 'DONE' }, { code: 'BAD-1', status: '' }]) {
+  for (const [value, detail] of [
+    ['', /not valid JSON/],
+    [{ code: 'GHOST-1', status: 'DONE' }, /field "code" does not match the folder name/],
+    [{ status: 'DONE' }, /field "code" is missing/],
+    [{ code: 'BAD-1' }, /field "status" is missing/],
+    [{ code: 'BAD-1', status: '' }, /field "status" is empty/],
+    [{ code: 'BAD-1', status: 3 }, /field "status" is not text/],
+  ]) {
     put(join(dir, 'BAD-1', 'feature.json'), value);
     const errors = [],
       warn = (e) => errors.push(e);
@@ -378,6 +383,8 @@ test('mirror and registry diagnostics agree about malformed and misfiled records
     assert.equal(readFeature(common, 'BAD-1', undefined, warn), null);
     assert.equal(errors.length, 3);
     assert.ok(errors.every((e) => e.code === 'BAD-1' && e.reason === 'unreadable-record'));
+    for (const e of errors) assert.match(e.detail, detail);
+    assert.ok(!errors.some((e) => e.detail.includes('GHOST-1')));
     assert.ok(!getRoadmap(common, { limit: 50 }).rows.some((r) => r.code === 'GHOST-1'));
   }
 });
