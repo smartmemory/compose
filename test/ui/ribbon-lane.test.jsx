@@ -30,6 +30,9 @@ vi.mock('../../src/components/cockpit/useCadenceUiAvailable.js', () => ({
   useCadenceUiAvailability: () => (cadence.up ? 'yes' : 'no'),
 }));
 
+// False where the sibling Cadence checkout is absent (a rented box, CI): `@cadence/ui` is then the stub, which draws nothing.
+const cadenceLinked = typeof __CADENCE_UI__ !== 'undefined' && __CADENCE_UI__;
+
 const FIXTURE = JSON.parse(readFileSync(resolve(process.cwd(), 'test/fixtures/ribbon/day.json'), 'utf8'));
 const ok = (body) => ({ ok: true, status: 200, json: async () => body, text: async () => '' });
 const PAST = '#ribbon.from=2026-10-30T18:00-07:00&to=2026-11-01T06:00-07:00';
@@ -115,14 +118,15 @@ describe('lane drawer and lane page (COMP-COCKPIT-RIBBON-LANE-1)', () => {
         </NavigationContext.Provider>,
       );
       const graph = await screen.findByTestId('lane-chain-graph');
-      expect([!!graph.querySelector('.cb-graph'), screen.queryByTestId('lane-chain-error') == null], 'graph drawn, no error').toEqual([true, true]);
-      await waitFor(() => expect(client.getBelt).toHaveBeenCalled());
+      expect(graph.textContent, 'the previewed chain is the lane\'s own').toContain(chain.title);
+      expect([!!graph.querySelector('.cb-graph'), screen.queryByTestId('lane-chain-error') == null], 'graph drawn (by the real package only), no error').toEqual([cadenceLinked, true]);
+      if (cadenceLinked) await waitFor(() => expect(client.getBelt).toHaveBeenCalled()); // read by the real graph
       try {
         fireEvent.click(screen.getByRole('button', { name: 'Open in Cadence Chains' }));
         expect(openRoom).toHaveBeenCalledWith('cadence', { kind: 'chain', id: chain.id });
         rerender(<CadenceView client={client} />);
         expect((await screen.findByRole('tab', { name: 'Chains' })).getAttribute('aria-selected')).toBe('true');
-        expect(await screen.findByRole('heading', { name: chain.title })).toBeTruthy();
+        if (cadenceLinked) expect(await screen.findByRole('heading', { name: chain.title })).toBeTruthy(); // drawn by the real Chains screen
       } finally {
         resetRoomFocus();
       }

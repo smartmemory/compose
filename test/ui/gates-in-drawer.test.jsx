@@ -12,6 +12,11 @@ vi.mock('mermaid', () => ({
   default: { initialize: vi.fn(), render: vi.fn().mockResolvedValue({ svg: '<svg></svg>' }) },
 }));
 
+// The store opens its live socket on import. Nothing serves it here, so the refused connection's close used to arrive at an
+// arbitrary moment and unplace the records (`snapshotWorkspace: null`); on a slow machine that was mid-test, and the store then
+// rightly refused the decision before sending. A socket that never opens or closes leaves the placement to the test.
+vi.stubGlobal('WebSocket', class IdleSocket { readyState = 0; send() {} close() {} });
+
 const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
 const { default: GateView } = await import('../../src/components/vision/GateView.jsx');
 const { default: NotifyActions } = await import('../../src/components/cockpit/notify/NotifyActions.jsx');
