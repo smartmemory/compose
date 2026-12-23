@@ -94,7 +94,8 @@ export class VisionStore {
     try { this._load(this._dataDir, this._dataFile); }
     catch (err) {
       this.loadError = err;
-      console.error('[vision] Failed to load state, starting empty:', err.message);
+      // Not the whole message: the owner of the store reports that one, and nothing is saved over the file.
+      console.error(`[vision] The saved state was not loaded (${err.cause?.message ?? err.message})`);
     }
   }
 

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Stop Compose once, with the clear message, when `vision-state.json` cannot be read at the start. Before, the server was restarted again and again. The file is left as it is, and any other failure is still retried.
+
 - Name what is wrong when a `feature.json` is left out of the roadmap: not valid JSON, a `code` that is missing or does not match its folder, or a `status` that is missing, empty or not text. `compose validate` reports the same as the warning `FEATURE_JSON_LEFT_OUT`.
 
 - Let `compose roadmap set-status` change a feature in an ordinary project, through the same writer as the cockpit. A project that lies inside an enrolled workspace gets a readable message instead of a stack trace.

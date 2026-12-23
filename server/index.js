@@ -36,6 +36,7 @@ import { attachLocalReader } from './roadmap-reader.js';
 import { attachRoadmapMapRoutes } from './roadmap-map-routes.js';
 import { loopbackGuard, guardUpgrade } from './loopback-guard.js';
 import { attachRecordsMirrorDrain } from './records-mirror-drain.js';
+import { VISION_STATE_UNREADABLE_EXIT } from '../lib/vision-state-guard.js';
 
 // Re-export for Boundary Map (S02) and tests
 export { resolveComposeHost, attachAgentProxy };
@@ -226,7 +227,7 @@ const workspaces = new WorkspaceRuntime(server, { agentPort: _agentPort });
 try { workspaces.switch(getTargetRoot(), projectConfig); }
 catch (err) {
   console.error(`[compose] Workspace startup failed: ${err.message}`);
-  process.exit(1);
+  process.exit(err.code === 'VisionStateUnreadable' ? VISION_STATE_UNREADABLE_EXIT : 1);
 }
 
 // Accessors always select the current context; old requests retain their own router.

@@ -21,6 +21,7 @@ import { fileURLToPath } from 'node:url';
 import { COMPOSE_HOME, getTargetRoot, ensureDataDir } from './project-root.js';
 import { wikiChildEnv, checkWikiConfig, readWikiConfig } from './wiki-routes.js';
 import { getSmartmemoryConfig } from '../lib/smartmemory-config.js';
+import { VISION_STATE_UNREADABLE_EXIT } from '../lib/vision-state-guard.js';
 import {
   decideSupervisorOwnership,
   readSupervisorRecord,
@@ -221,6 +222,12 @@ function startProcess(proc) {
     console.error(`[supervisor] ${proc.name} exited (code: ${code}, signal: ${signal}, uptime: ${uptime}ms)`);
     proc.child = null;
 
+    if (proc.name === 'api-server' && code === VISION_STATE_UNREADABLE_EXIT) {
+      console.error('[supervisor] The project data file named above needs a repair. Compose stopped. Nothing is retried.');
+      stopAll('SIGTERM', 1);
+      return;
+    }
+
     if (uptime > HEALTHY_THRESHOLD) {
       proc.backoff = MIN_BACKOFF;
       proc.firstFailTime = null;
@@ -239,6 +246,15 @@ function startProcess(proc) {
   });
 }
 
+function stopAll(sig, exitCode) {
+  stopping = true;
+  for (const proc of PROCESSES) {
+    if (proc.child) proc.child.kill(sig);
+  }
+  removePidFile();
+  setTimeout(() => process.exit(exitCode), 2000);
+}
+
 // Start all processes
 for (const proc of PROCESSES) {
   proc.backoff = MIN_BACKOFF;
@@ -250,12 +266,7 @@ for (const proc of PROCESSES) {
 // Forward termination signals to all children, then exit cleanly
 for (const sig of ['SIGINT', 'SIGTERM']) {
   process.on(sig, () => {
-    stopping = true;
     console.log(`[supervisor] ${sig} received, stopping all processes...`);
-    for (const proc of PROCESSES) {
-      if (proc.child) proc.child.kill(sig);
-    }
-    removePidFile();
-    setTimeout(() => process.exit(0), 2000);
+    stopAll(sig, 0);
   });
 }
