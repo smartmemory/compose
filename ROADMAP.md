@@ -1989,6 +1989,13 @@ Closing the window with jobs running: OWNER 2026-12-23, to s1-chat, verbatim: "a
 - [ ] Stop: jobs end cleanly and their state is saved. On the next start each shows as stopped with Resume where its agent can resume, otherwise Start again; nothing restarts by itself (agent default).
 - [ ] With nothing running, closing asks nothing.
 - [ ] Quit, a crash, a Mac restart and an update follow the same rules, each with a test.
+Session model: OWNER 2026-12-23, to s1-chat, verbatim: "think about the herdr model for disconnected work, and we'll also be managing offsite sessions etc". Proposal by s1-chat, not owner-set, for Astra's design:
+- [ ] Jobs belong to a small background host, not to the window. The window, a browser tab and a phone only attach and detach, several at once, and none of them ends a job by closing. This is what Herdr does (`hc run`, `attach`, `keep`, `machine`).
+- [ ] The close question then means: detach (jobs go on), or stop the jobs. Opening again always attaches to live jobs; the "start fresh" choice covers only the layout and stopped jobs.
+- [ ] The same host runs on another machine (rented box, mini, cloud session). Compose shows all jobs in one list with the machine named, and the same actions: attach, message, stop, resume.
+- [ ] A lost connection is not a lost job: show "not reachable, last seen at", keep the last known state, reconnect by itself, never start a second copy.
+- [ ] On close the question covers jobs on this Mac. Offsite jobs go on and are listed as such. Sleep or shutdown of the Mac stops only its own jobs.
+- [ ] Decide before any build: use Herdr underneath, or our own host with the same behaviour. Seat, quota and session moves stay in Cadence (OWNER 2026-12-20), so the machine list and the moves come from there. Offsite needs its own sign-in per machine, one security review.
 Origin: OWNER 2026-12-23, to s1-chat, verbatim: "sure but file the app work", answering whether opening Compose in the browser is enough for this release. Filed only, not scheduled, not part of the current release.
 
 Came from: COMPOSE-RELEASE-NPM-1
