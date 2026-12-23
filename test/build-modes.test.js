@@ -8,6 +8,7 @@
  * feature/bug assertions are regression guards for the planInputs refactor.
  */
 
+import './helpers/own-port.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';

@@ -8,6 +8,7 @@
  * sidecar pre-seeded and asserts, via the actual dispatched step, that the sidecar
  * is gone before any step runs — i.e. triage would take the FIRST RUN PATH.
  */
+import './helpers/own-port.js';
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';

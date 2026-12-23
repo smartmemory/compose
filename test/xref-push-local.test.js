@@ -5,6 +5,7 @@
  * by delegating to the sibling's own setFeatureStatus (transition policy +
  * ROADMAP roundtrip apply, never force). Golden flow uses a real temp sibling.
  */
+import './helpers/own-port.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync } from 'node:fs';

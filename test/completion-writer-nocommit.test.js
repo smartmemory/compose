@@ -4,6 +4,7 @@
  * non-git records completion without a commit; the writer stamps git's
  * null-SHA sentinel (40 zeros, schema-valid) instead of failing.
  */
+import './helpers/own-port.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync } from 'node:fs';

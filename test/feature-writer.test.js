@@ -2,6 +2,7 @@
  * feature-writer.test.js — coverage for lib/feature-writer.js
  * (COMP-MCP-ROADMAP-WRITER T3).
  */
+import './helpers/own-port.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, existsSync, readFileSync, mkdirSync, writeFileSync } from 'node:fs';

@@ -4,6 +4,7 @@
  * applies. Off-lifecycle statuses (BLOCKED/PARKED/PARTIAL/SUPERSEDED) have no
  * phase and remain set_feature_status's domain.
  */
+import './helpers/own-port.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { resolve, dirname } from 'node:path';

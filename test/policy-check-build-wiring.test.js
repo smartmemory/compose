@@ -12,6 +12,7 @@
  * Harness shape borrowed from retry-cap-enforcement.test.js.
  */
 // COMPOSE-GOLDEN-LEAK-1: scrub inherited GIT_* redirection before any git call, even under a bare `node --test`.
+import './helpers/own-port.js';
 import './helpers/git-env-scrub.js';
 import { describe, test, afterEach } from 'node:test';
 import assert from 'node:assert/strict';

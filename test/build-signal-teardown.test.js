@@ -10,6 +10,7 @@
  * dispatch — see the assertion's own comment.
  */
 
+import './helpers/own-port.js';
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';

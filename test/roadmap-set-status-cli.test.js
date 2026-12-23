@@ -1,3 +1,4 @@
+import './helpers/own-port.js';
 import './helpers/git-env-scrub.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -19,7 +20,7 @@ function project(root) {
   );
   const run = (args, cwd = root) =>
     spawnSync(process.execPath, [BIN, 'roadmap', ...args], {
-      cwd, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: join(root, '..') },
+      cwd, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: join(root, '..'), COMPOSE_PORT: process.env.COMPOSE_PORT },
     });
   assert.equal(run(['generate']).status, 0);
   const status = () => JSON.parse(readFileSync(join(root, 'docs/features/ONE-1/feature.json'), 'utf8')).status;

@@ -46,7 +46,7 @@ await import('./helpers/compose-data-guard.js');
 // falls back to direct file writes into the test's temp dir.  Tests that need a
 // LIVE server (compose-mcp-tools-http.test.js) override COMPOSE_PORT themselves
 // to their own listen(0) ephemeral port, so they are unaffected.  The port comes
-// from helpers/dead-port.js (runtime-chosen, never a fixed number in the shared test range); a stand-in that
+// from helpers/dead-port.js (runtime-chosen, outside the shared test range and the range listen(0) draws from); a stand-in that
 // copies this preload must copy that helper too (test/git-sandbox-guard.test.js).
 if (!process.env.COMPOSE_PORT) process.env.COMPOSE_PORT = deadPortSync();
 

@@ -1,3 +1,4 @@
+import './helpers/own-port.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, writeFileSync, rmSync } from 'node:fs';

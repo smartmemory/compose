@@ -7,6 +7,7 @@
  * Skip if the live TS MCP bin is unavailable.
  */
 
+import './helpers/own-port.js';
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {

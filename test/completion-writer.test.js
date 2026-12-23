@@ -2,6 +2,7 @@
  * completion-writer.test.js — coverage for lib/completion-writer.js
  * (COMP-MCP-COMPLETION T1–T4).
  */
+import './helpers/own-port.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {

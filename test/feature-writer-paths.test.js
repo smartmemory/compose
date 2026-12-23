@@ -3,6 +3,7 @@
  * .compose/compose.json `paths.features` override.
  * COMP-MCP-MIGRATION-2.
  */
+import './helpers/own-port.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';

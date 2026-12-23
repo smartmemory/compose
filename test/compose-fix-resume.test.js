@@ -13,6 +13,7 @@
  *    here against a tmpdir-backed `.compose/data/active-build.json`.
  */
 
+import './helpers/own-port.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, rmSync, readFileSync, existsSync } from 'node:fs';

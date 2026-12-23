@@ -2,6 +2,7 @@
  * completion-writer-mcp.test.js — end-to-end tests for COMP-MCP-COMPLETION.
  * Spawns the MCP server, speaks JSON-RPC over stdio.
  */
+import './helpers/own-port.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';

@@ -14,6 +14,7 @@
  * against the accumulator's 808,002, short 218,629 (27.1%). That measurement is the
  * failing case these tests pin; it is real-world evidence, not a synthetic control.
  */
+import './helpers/own-port.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync, writeFileSync, mkdirSync } from 'node:fs';

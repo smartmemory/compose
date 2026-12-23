@@ -1,3 +1,4 @@
+import './helpers/own-port.js';
 import { tier, thinking } from './helpers/model-catalog.js';
 /**
  * TS-cutover acceptance test for lib/build.js's simple (non-parallel) path.

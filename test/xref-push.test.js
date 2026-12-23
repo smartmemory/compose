@@ -8,6 +8,7 @@
  * and write are injected — no network. Degrade (no-opt-in / no-token / 404 / PR /
  * non-2xx write) never writes.
  */
+import './helpers/own-port.js';
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';

@@ -3,6 +3,7 @@
  * (COMP-MCP-ROADMAP-WRITER T4). Spawns the MCP server as a child process,
  * speaks JSON-RPC over stdio, asserts the tools are reachable and functional.
  */
+import './helpers/own-port.js';
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';

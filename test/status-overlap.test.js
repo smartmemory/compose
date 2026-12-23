@@ -1,3 +1,4 @@
+import './helpers/own-port.js';
 import './helpers/git-env-scrub.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -51,7 +52,7 @@ test('the same holds for two commands started together', async (t) => {
   writeRoadmap(p.root); // the command needs a roadmap to start from
   const run = (status) => new Promise((done) => {
     const child = spawn(process.execPath, [BIN, 'roadmap', 'set-status', 'ONE-1', status],
-      { cwd: p.root, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH, HOME: join(p.root, '..') } });
+      { cwd: p.root, stdio: ['ignore', 'pipe', 'pipe'], env: { PATH: process.env.PATH, HOME: join(p.root, '..'), COMPOSE_PORT: process.env.COMPOSE_PORT } });
     let said = '';
     child.stdout.on('data', (text) => { said += text; });
     child.stderr.on('data', (text) => { said += text; });

@@ -5,6 +5,7 @@
  * without real agent calls or stratum subprocess.
  */
 
+import './helpers/own-port.js';
 import { test, before, after, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, existsSync, rmSync } from 'node:fs';

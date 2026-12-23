@@ -6,6 +6,7 @@
  * cwd Compose assigns to each consumer item.
  */
 
+import './helpers/own-port.js';
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, execSync } from 'node:child_process';

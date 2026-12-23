@@ -1,3 +1,4 @@
+import './helpers/own-port.js';
 import './helpers/git-env-scrub.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -22,7 +23,7 @@ function fixture(t) {
     writeFileSync(file(code), JSON.stringify({ code, description: `Thing ${position}`, status: 'PLANNED', phase: 'Phase 1', position }));
   }
   writeRoadmap(root);
-  const run = (...args) => spawnSync(process.execPath, [BIN, ...args], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: join(root, '..') } });
+  const run = (...args) => spawnSync(process.execPath, [BIN, ...args], { cwd: root, encoding: 'utf8', env: { PATH: process.env.PATH, HOME: join(root, '..'), COMPOSE_PORT: process.env.COMPOSE_PORT } });
   return { root, file, run, read: () => [readFileSync(join(root, 'ROADMAP.md'), 'utf8'), readFileSync(file('ONE-1'), 'utf8')] };
 }
 

@@ -9,6 +9,7 @@
  * and build.js consumes the resumed { runId, ready: [{ id }] } dispatch.
  */
 
+import './helpers/own-port.js';
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';

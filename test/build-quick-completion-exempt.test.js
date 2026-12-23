@@ -7,6 +7,7 @@
  * feature as expected, not as completion debt — while still flagging normal
  * COMPLETE features that lack a report.
  */
+import './helpers/own-port.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
