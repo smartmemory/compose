@@ -14,6 +14,7 @@ export const VALID_STATUSES = ['planned', 'ready', 'in_progress', 'review', 'com
 export const VALID_CONNECTION_TYPES = ['informs', 'blocks', 'supports', 'contradicts', 'implements'];
 export const VALID_PHASES = ['vision', 'specification', 'planning', 'implementation', 'verification', 'release'];
 
+import { replaceFile } from '../lib/replace-file.js';
 import { getDataDir as getDefaultDataDir } from './project-root.js';
 import { migrateVisionItemFeatureCode, normalizeGateOutcome } from '../lib/state-migrations.js';
 import { assertUniqueIds, visionStateNotSaved, visionStateUnreadable } from '../lib/vision-state-guard.js';
@@ -179,18 +180,15 @@ export class VisionStore {
       console.error(`[vision] Not saved: ${refusal}, so what is in memory must not replace ${this._dataFile}`);
       return false;
     }
-    const tmp = path.join(this._dataDir, `vision-state.json.tmp.${Date.now()}`);
     try {
       fs.mkdirSync(this._dataDir, { recursive: true });
       const data = JSON.stringify(this.getState(), null, 2) + '\n';
-      fs.writeFileSync(tmp, data, 'utf-8');
-      fs.renameSync(tmp, this._dataFile);
+      replaceFile(this._dataFile, data);
       this._base = data;
       return true;
     } catch (err) {
       this._saveFailure = err.message;
       console.error('[vision] Failed to save state:', err.message);
-      try { fs.rmSync(tmp, { force: true }); } catch { /* the failed save is already reported */ }
       return false;
     }
   }

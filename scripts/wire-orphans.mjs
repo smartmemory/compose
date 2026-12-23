@@ -5,7 +5,8 @@
  * by creating `implements` connections (fromId=item, toId=track).
  */
 
-import { readFileSync, writeFileSync } from 'fs';
+import { readFileSync } from 'fs';
+import { replaceFile } from '../lib/replace-file.js';
 import { v4 as uuidv4 } from 'uuid';
 import { resolve, dirname } from 'path';
 import { fileURLToPath } from 'url';
@@ -146,7 +147,7 @@ for (const [itemSemantic, trackSemantic] of MAPPINGS) {
 }
 
 // Save
-writeFileSync(dataPath, JSON.stringify(state, null, 2) + '\n', 'utf-8');
+replaceFile(dataPath, JSON.stringify(state, null, 2) + '\n');
 
 // Print summary
 console.log(`\n=== Wire Orphans Summary ===`);

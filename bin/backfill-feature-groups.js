@@ -8,6 +8,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { replaceFile } from '../lib/replace-file.js';
 
 const CODE_PREFIX_RE = /^([A-Z][A-Z0-9-]*)/;
 function deriveGroup(code) {
@@ -37,7 +38,7 @@ for (const entry of fs.readdirSync(featuresDir, { withFileTypes: true })) {
   const group = deriveGroup(code);
   if (!group) { skipped++; continue; }
   spec.group = group;
-  fs.writeFileSync(specPath, JSON.stringify(spec, null, 2) + '\n');
+  replaceFile(specPath, JSON.stringify(spec, null, 2) + '\n');
   console.log(`  ${entry.name} → ${group}`);
   updated++;
 }

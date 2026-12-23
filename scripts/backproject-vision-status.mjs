@@ -18,10 +18,10 @@
  *   node scripts/backproject-vision-status.mjs --root /path/to/project --apply
  */
 
-import { readFileSync, writeFileSync, renameSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import crypto from 'node:crypto';
+import { replaceFile } from '../lib/replace-file.js';
 import { loadFeaturesDir } from '../lib/project-paths.js';
 import { featureStatusToVisionStatus } from '../lib/status-projection.js';
 
@@ -65,9 +65,7 @@ export function backprojectVisionStatus({ root, apply = false }) {
   }
 
   if (apply && changes.length > 0) {
-    const tmp = `${visionPath}.tmp.${crypto.randomUUID()}`;
-    writeFileSync(tmp, JSON.stringify(state, null, 2) + '\n', 'utf-8');
-    renameSync(tmp, visionPath);
+    replaceFile(visionPath, JSON.stringify(state, null, 2) + '\n');
   }
 
   return { changes, skipped, total: items.length, applied: apply && changes.length > 0 };

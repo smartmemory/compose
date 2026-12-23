@@ -20,6 +20,7 @@ import { resolveWorkspace, getWorkspaceFlag } from '../lib/resolve-workspace.js'
 import { deriveId } from '../lib/discover-workspaces.js'
 import { resolvePort } from '../lib/resolve-port.js'
 import { resolveRoadmapPath, resolveFeaturesPath, resolveContextPathFromConfig, resolveFeaturesPathFromConfig, resolveRoadmapPathFromConfig } from '../lib/project-paths.js'
+import { replaceRoadmap } from '../lib/replace-file.js'
 import { installAgentDefs } from '../lib/install-agent-defs.js'
 import { validateAgentString } from '../lib/agent-string.js'
 import {
@@ -30,6 +31,17 @@ import {
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const PACKAGE_ROOT = resolve(__dirname, '..')
+
+/** Write a roadmap whole or not at all. On failure say what stands, and stop. */
+function saveRoadmap(path, text, made = 'Nothing else was changed.') {
+  const stands = existsSync(path) ? 'Its old text stands.' : 'There is no roadmap yet.'
+  try {
+    replaceRoadmap(path, text)
+  } catch (err) {
+    console.error(`${err.message}. ${stands} ${made}`)
+    process.exit(1)
+  }
+}
 
 function dieOnWorkspaceError(err) {
   switch (err.code) {
@@ -588,7 +600,7 @@ async function runInit(flags, cwdOverride) {
         .replace(/\{\{PROJECT_NAME\}\}/g, projectName)
         .replace(/\{\{PROJECT_DESCRIPTION\}\}/g, 'describe your project here')
         .replace(/\{\{DATE\}\}/g, today)
-      writeFileSync(roadmapDest, template)
+      saveRoadmap(roadmapDest, template, 'The files named above were made. Run `compose init` again.')
       console.log('Created ROADMAP.md from template')
     }
   }
@@ -1280,7 +1292,7 @@ _This is a seed design doc created by \`compose feature\`. The \`compose build\`
     roadmap = appended.text
     const nextNum = appended.itemNumber
 
-    writeFileSync(roadmapPath, roadmap)
+    saveRoadmap(roadmapPath, roadmap, `The record and design.md of ${featureCode} were made. Its row is missing.`)
     console.log(`Added ${featureCode} to ROADMAP.md (item #${nextNum})`)
   }
 
@@ -1290,7 +1302,7 @@ _This is a seed design doc created by \`compose feature\`. The \`compose build\`
     if (roadmap.includes('describe your project here')) {
       // Use the first feature description as a hint
       roadmap = roadmap.replace('describe your project here', description)
-      writeFileSync(roadmapPath, roadmap)
+      saveRoadmap(roadmapPath, roadmap, `${featureCode} was added. Only the project description is still the placeholder.`)
     }
   }
 
@@ -1433,7 +1445,7 @@ if (cmd === 'roadmap') {
       const rt2 = checkRoundtrip(protectedBase, features, { now, externalPrefixes, featuresDir })
       const stillLost = computeResidue(protectedBase, rt2.canonical, { featureCodes })
       if (stillLost.length === 0) {
-        writeFileSync(path, rt2.canonical)
+        saveRoadmap(path, rt2.canonical)
         console.log(`Generated ${path} — wrapped ${residue.length} line(s) in preserved-section markers`)
         process.exit(0)
       }
@@ -1459,7 +1471,7 @@ if (cmd === 'roadmap') {
       for (const r of residue) console.log(`  line ${r.lineNo}: ${r.text}`)
     }
 
-    writeFileSync(path, finalText)
+    saveRoadmap(path, finalText)
     if (!rt.fixedPoint) console.log(`Generated ${path} (canonicalized over ${rt.passes} passes)`)
     else console.log(`Generated ${path} from feature.json files`)
     process.exit(0)

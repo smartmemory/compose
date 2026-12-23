@@ -238,7 +238,7 @@ The rethrown error carries `err.code = 'JOURNAL_PARTIAL_WRITE'` and `err.cause =
 
 **Three failure subcases for the status flip** (all surface as thrown `STATUS_FLIP_AFTER_COMPLETION_RECORDED`; the completion record is **always persisted** before the flip is attempted):
 1. **Transition rejected** (KILLED → COMPLETE, etc.). `err.cause.message` contains `invalid transition`. Status NOT flipped.
-2. **`ROADMAP_PARTIAL_WRITE`** — `set_feature_status` flipped `feature.json` but `writeRoadmap` failed. Status WAS flipped on disk; ROADMAP.md is stale. `err.cause.code === 'ROADMAP_PARTIAL_WRITE'`. Recover with `compose roadmap generate`.
+2. **`ROADMAP_PARTIAL_WRITE`** — `set_feature_status` flipped `feature.json` but `writeRoadmap` failed. Status WAS flipped on disk; ROADMAP.md keeps its old text whole and is stale. `err.cause.code === 'ROADMAP_PARTIAL_WRITE'`. Recover with `compose roadmap generate`.
 3. **Other underlying error.** `err.cause` carries the original.
 
 In all three subcases, the completion record is on disk; only the status flip path failed. Caller can retry the flip via `set_feature_status` directly.

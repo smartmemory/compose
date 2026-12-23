@@ -19,6 +19,7 @@ import { parse as parseYaml } from 'yaml';
 import { getTargetRoot, loadProjectConfig, resolveProjectPath } from './project-root.js';
 import { moduleOwnedCodes } from './project-model.js';
 import { sendWriteError } from './vision-store.js';
+import { replaceFile } from '../lib/replace-file.js';
 import { relForDisplay } from '../lib/project-paths.js';
 import { featureStatusToVisionStatus } from '../lib/status-projection.js';
 import { narrativeStatusMap } from '../lib/status-source.js';
@@ -461,9 +462,7 @@ export function writeFeatureGroupToDisk(item, newGroup, featuresDir) {
   }
 
   try {
-    const tmp = path.join(featureDir, `feature.json.tmp.${Date.now()}.${process.pid}`);
-    fs.writeFileSync(tmp, JSON.stringify(spec, null, 2) + '\n', 'utf-8');
-    fs.renameSync(tmp, specPath);
+    replaceFile(specPath, JSON.stringify(spec, null, 2) + '\n');
     return true;
   } catch (err) {
     console.warn(`[feature-scan] writeFeatureGroupToDisk: failed to write ${specPath}: ${err.message}`);
