@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Tolerate a signer that refuses its arguments before reading stdin in the guard signer test, so the test holds on Linux hosts that have `ssh-keygen`.
+
 - Broadcast the final Markdown contents after rapid edits and cancel pending file updates on a workspace switch.
 
 - Publish both Ideabox notifications on Linux after the projection file is replaced atomically, and prepare its directory before watching docs.
