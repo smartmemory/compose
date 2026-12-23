@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `NOTICE` names every package whose code is in the built web app, with its copyright lines and licence text. `npm run build:package` writes it from the build itself, and stops when a bundled package has no known licence (`COMPOSE_NOTICE=check` fails when the file is out of date, `off` leaves it alone).
+
 - On a machine without the optional operations sources, the start log no longer lists each of their missing files. One neutral line says those panels stay empty. A source that is set up and then goes missing, or one that cannot be read, is still reported.
 
 - Stop Compose once, with the clear message, when `vision-state.json` cannot be read at the start. Before, the server was restarted again and again. The file is left as it is, and any other failure is still retried.

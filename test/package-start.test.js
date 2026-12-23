@@ -150,6 +150,7 @@ test('a real production install can start the packaged cockpit without Vite', as
     ...process.env,
     RESEND_API_KEY: '',
     STRIPE_API_KEY: '',
+    COMPOSE_NOTICE: 'off', // a test run must not rewrite the tracked NOTICE
   };
 
   // `dist/` is gitignored build output that package.json `files` ships. A fresh

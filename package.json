@@ -19,7 +19,7 @@
     "dev:watch": "bash scripts/watch-server.sh",
     "dev:client": "vite",
     "build": "vite build",
-    "build:package": "COMPOSE_REQUIRE_WIKI=npm vite build",
+    "build:package": "COMPOSE_REQUIRE_WIKI=npm COMPOSE_NOTICE=${COMPOSE_NOTICE:-write} vite build",
     "preview": "vite preview",
     "test": "node --import ./test/suppress-expected-drift.js --test --test-concurrency=4 --test-timeout=900000 test/*.test.js test/comp-obs-branch/*.test.js test/integration/*.test.js test/golden/*.test.js test/tracker/*.test.js && npm run test:ui && npm run test:tracker",
     "test:ui": "vitest run",
