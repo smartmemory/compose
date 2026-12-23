@@ -237,6 +237,11 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
     }
   }, [efforts.refresh, initiatives.refresh]);
   const { data, error, loading, changed, version } = efforts;
+  useEffect(() => {
+    if (!data?.projectWork) return;
+    window.addEventListener('compose:feature-created', efforts.refresh);
+    return () => window.removeEventListener('compose:feature-created', efforts.refresh);
+  }, [data?.projectWork, efforts.refresh]);
   const ctx = useMemo(() => ({ changed, version, openRoom: onOpenRoom }), [changed, version, onOpenRoom]);
   const view = useMemo(
     () => (data ? model(workspaceName || 'Compose', data, fleet.data, fleet) : null),

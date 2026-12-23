@@ -11,6 +11,8 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import ProjectWork from './ProjectWork.jsx';
+import { openAlertsTray } from '../components/cockpit/notify/NotifyChip.jsx';
 import { Relationships } from './Relationships.jsx';
 import { useHandoffs } from './useHandoffs.js';
 import { Handoffs, HandoffDetail, HANDOFF } from './Handoffs.jsx';
@@ -174,7 +176,7 @@ export function OverviewView({ data, handoffs, refresh, busy, error, page = 'hom
         {data && <main>
           <div className="title">
             <h1>{OVERVIEW_PAGE_LABELS[page] ?? OVERVIEW_PAGE_LABELS.home}</h1>
-            {page === 'home' && <Attention {...props} />}
+            {page === 'home' && !data.projectWork && <Attention {...props} />}
           </div>
           {error && (
             <p className="caution" role="alert" data-testid="overview-refresh-failed">
@@ -196,7 +198,7 @@ export function OverviewView({ data, handoffs, refresh, busy, error, page = 'hom
               )}
             </p>
           )}
-          {!!data.missing.length && <p className="caution">Incomplete sources · {data.missing.join(', ')}</p>}
+          {!(data.projectWork && ['home', 'work'].includes(page)) && !!data.missing.length && <p className="caution">Incomplete sources · {data.missing.join(', ')}</p>}
           {(page === 'home' || page === 'work') && <Handoffs {...props} />}
           {page === 'work' && handoffs?.editor && <Relationships key={handoffs.workspace} handoffs={handoffs} />}
           <Content {...props} />
@@ -208,7 +210,7 @@ export function OverviewView({ data, handoffs, refresh, busy, error, page = 'hom
 }
 
 /** COMP-OVERVIEW-2: the one header, drawn by the Overview and by every room. A room has no reading, so no time and no refresh. */
-export function Header({ page, data = null, workspace = data?.workspace, refresh, busy, show, shell }) {
+export function Header({ page, alerts, data = null, workspace = data?.workspace, refresh, busy, show, shell }) {
   return (
     <header>
       <button className="menu" aria-label="Navigation" onClick={() => show({ kind: 'Navigation' })}>
@@ -236,7 +238,9 @@ export function Header({ page, data = null, workspace = data?.workspace, refresh
       )}
       {/* fix r2 (Astra Q4): one labelled Status control; alerts once (home: Attention's count opens this tray) */}
       {shell?.status}
-      {page === 'home' ? shell?.alertsTray : shell?.alerts}
+      {data?.projectWork && (page === 'home' || page === 'work') && alerts?.state === 'unknown'
+        ? <>{shell?.alertsTray}<button onClick={openAlertsTray} title="View alert sources">Alerts</button></>
+        : page === 'home' && !data?.projectWork ? shell?.alertsTray : shell?.alerts}
       {shell?.controls}
     </header>
   );
@@ -244,6 +248,7 @@ export function Header({ page, data = null, workspace = data?.workspace, refresh
 
 function Content(props) {
   const { page, data, renderPage } = props;
+  if (data.projectWork && (page === 'home' || page === 'work')) return <ProjectWork {...props} />;
   if (page === 'home')
     return (
       <>

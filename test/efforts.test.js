@@ -621,3 +621,39 @@ test('window samples survive the efforts schema independently from the summary t
     assert.equal(b.sevenD.observedAt, null);
   } finally { s.done(); }
 });
+
+test('local Overview follows project records and never masks a configured operations outage', async (t) => {
+  const express = (await import('express')).default;
+  const home = mkdtempSync(join(tmpdir(), 'efforts-local-'));
+  t.after(() => rmSync(home, { recursive: true, force: true }));
+  const env = { HOME: home };
+  const paths = { opsRoot: join(home, 'ops'), targetRoot: home, stratumRoot: join(home, 'flows'),
+    claimsDir: join(home, 'claims'), ownerQueueFile: join(home, 'owner.jsonl') };
+  const app = express();
+  attachEffortsRoutes(app, { env, deps: { paths, warn: () => {}, loadSeats: async () => ({ seats: [] }) } });
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await new Promise(resolve => server.once('listening', resolve));
+  const read = async () => {
+    const { body, status } = await get(server.address().port, '/api/efforts');
+    assert.equal(status, 200, JSON.stringify(body));
+    assert.ok(validate(body), JSON.stringify(validate.errors));
+    return body;
+  };
+  assert.deepEqual((await read()).projectWork, { items: [], skipped: 0 });
+  const dir = join(home, 'docs/features/AUTH-1');
+  mkdirSync(dir, { recursive: true });
+  const file = join(dir, 'feature.json');
+  writeFileSync(file, '{}');
+  assert.deepEqual((await read()).projectWork, { items: [], skipped: 1 });
+  for (const status of ['PLANNED', 'IN_PROGRESS']) {
+    writeFileSync(file, JSON.stringify({ code: 'AUTH-1', description: 'Passkeys', status }));
+    const doc = await read();
+    assert.deepEqual(doc.projectWork, { items: [{ id: 'AUTH-1', title: 'Passkeys', status }], skipped: 0 });
+    assert.equal(doc.efforts.length, 0);
+  }
+  env.COMPOSE_EFFORTS_OPS_ROOT = paths.opsRoot;
+  const configured = await read();
+  assert.equal(configured.projectWork, undefined);
+  assert.equal(configured.sources.ledger.ok, false);
+});

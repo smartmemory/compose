@@ -379,6 +379,27 @@
     }
   },
   "properties": {
+    "projectWork": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["items", "skipped"],
+      "properties": {
+        "skipped": { "type": "integer", "minimum": 0 },
+        "items": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["id", "title", "status"],
+            "properties": {
+              "id": { "type": "string" },
+              "title": { "type": "string" },
+              "status": { "type": "string" }
+            }
+          }
+        }
+      }
+    },
     "asOf": {
       "type": "string"
     },

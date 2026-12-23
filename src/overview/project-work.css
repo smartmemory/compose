@@ -1,0 +1,14 @@
+.ov .projectWork { max-width: 1000px; }
+.ov .projectWork a { display: inline-flex; align-items: center; gap: 6px; color: var(--accent); text-decoration: none; }
+.ov .projectWork a:hover { text-decoration: underline; }
+.ov .projectWork .featureBar { display: flex; height: 10px; gap: 3px; border-radius: 5px; overflow: hidden; margin: 18px 0 12px; }
+.ov .projectWork .featureFilters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+.ov .projectWork .featureFilters button[aria-pressed=true] { background: var(--accentBg); color: var(--accent); }
+.ov .projectWork i { width: 9px; height: 9px; border-radius: 50%; }
+.ov .projectWork .featureRow { display: grid; grid-template-columns: minmax(0, 1fr) auto 18px; gap: 12px; padding: 14px 4px; border-top: 1px solid var(--rule); color: var(--text); overflow-wrap: anywhere; }
+.ov .projectWork .featureRow:hover { background: var(--hover); text-decoration: none; }
+.ov .projectWork .featureRow:hover strong { color: var(--accent); }
+.ov .projectWork small { display: block; color: var(--muted); font-weight: 400; margin-top: 2px; }
+.ov .projectWork .featureRow span { font-size: 13px; max-width: 28vw; }
+.ov .projectWork .featureStart { background: var(--surface); padding: 20px; border-radius: 10px; }
+.ov .projectWork .featureStart code { display: block; color: var(--accent); overflow-wrap: anywhere; margin: 12px 0; }

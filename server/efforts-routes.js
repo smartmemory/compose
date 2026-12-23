@@ -17,6 +17,8 @@
  */
 import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
+import { hasOpsSetup } from '../lib/ops-setup.js';
+import { capture } from '../lib/roadmap-reader/snapshot.js';
 import { buildEfforts } from '../lib/efforts.js';
 import { createEffortSummarizer } from '../lib/effort-summaries.js';
 import { createSourceFileCache, readEffortsSources, resolveCite } from '../lib/efforts-sources.js';
@@ -111,10 +113,20 @@ export function attachEffortsRoutes(app, { remote = false, env = process.env, de
       return res.status(400).json({ error: 'since must be an ISO 8601 date-time' });
     }
     try {
-      const src = await readEffortsSources({ ...paths(), now: now(), since: since ?? null, settings: effortsSettings(warn), cache, loadSeats, warn, state });
+      const scope = paths();
+      const src = await readEffortsSources({ ...scope, now: now(), since: since ?? null, settings: effortsSettings(warn), cache, loadSeats, warn, state });
       lastSeats = src.seats;
-      const summ = summarizerFor(paths().targetRoot);
+      const summ = summarizerFor(scope.targetRoot);
       const { doc, plan } = summ.merge(buildEfforts(src), src);
+      // Project records are neither live efforts nor candidates for model summaries.
+      if (!hasOpsSetup(env, env.HOME || homedir()) && !doc.efforts.some(e => e.kind !== 'ask')) {
+        const { data } = capture(scope.targetRoot, { allowEmpty: true });
+        doc.projectWork = {
+          items: data.features.map(({ id, title, status }) => ({ id, title: title || id, status: status || 'UNKNOWN' })),
+          // The starter roadmap includes example table rows without feature IDs.
+          skipped: data.skipped.filter(row => row.reason !== 'unnamed-table-row').length,
+        };
+      }
       res.json(doc);
       setImmediate(() => {
         try { summ.schedule(plan)?.catch((e) => warn('[efforts] WARNING the summaries pass stopped (' + (e?.message ?? e) + '): source titles show')); }

@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Overview and Work show local project features, statuses and links to their roadmap records on installations without operations sources. Empty projects show how to create the first feature in the CLI or open the creation dialog when authorized. Configured monitoring still reports missing readings.
+
 - Test only: tests that need "no server" use a port the system never hands to another test, and keep it when a test file is run on its own or starts the command line. Before, a long run could reach another test's server, and a single file asked the default port 4001.
 
 - `compose roadmap file` with `--roadmap` and `--features` keeps a generated `ROADMAP.md` in step: the entry gets its table row as well as its section, and the file is what `compose roadmap generate` makes. Filing under a phase that shows a status works. `set-status` with both paths goes through the project's usual checks there (`COMPLETE` needs its evidence) and changes the row and the section together. `rephase`, a body with a table, and a records folder of another project are refused before anything is written. Hand-written roadmaps are kept as before.

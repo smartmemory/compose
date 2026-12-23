@@ -88,7 +88,7 @@ import CommandPalette from './components/vision/shared/CommandPalette.jsx';
 import { openRoadmapMatch } from './lib/roadmapFind.js';
 import ItemFormDialog from './components/vision/shared/ItemFormDialog.jsx';
 import { computeBuildStateMap, computeAgentOverlay } from './components/vision/graphOpsOverlays.js';
-import { withComposeToken } from './lib/compose-api.js';
+import { getSensitiveToken, withComposeToken } from './lib/compose-api.js';
 import { wsFetch, getAuthMode, getWorkspaceId } from './lib/wsFetch.js';
 import { openLocalFile } from './lib/openLocalFile.js';
 import { isSafeLocalPath } from './lib/entityParts.js';
@@ -1476,6 +1476,8 @@ function AppInner() {
   const overviewSeen = useRef(false);
   overviewSeen.current ||= showFirst;
   const overviewShell = {
+    // The scaffold route accepts the cockpit token only. Packaged readers can use the CLI.
+    onCreateFeature: getAuthMode() === 'cockpit' && getSensitiveToken() ? handleCreateFeature : null,
     availability,
     lastByRoom: lastByRoom.current,
     onSearch: () => setPaletteOpen((v) => !v),
@@ -1852,6 +1854,7 @@ function AppInner() {
         {/* New feature scaffold dialog (PARITY-9) */}
         <NewFeatureDialog
           open={newFeatureOpen}
+          onCreated={() => window.dispatchEvent(new Event('compose:feature-created'))}
           onClose={() => setNewFeatureOpen(false)}
         />
 
