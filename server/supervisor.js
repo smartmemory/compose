@@ -192,6 +192,7 @@ writePidFile();
 
 // --- Process management ---
 
+let pairOnStart = process.argv.includes('--pair-browser');
 function startProcess(proc) {
   if (stopping) return;
   if (proc.port) freePort(proc.port, proc.child ? proc.child.pid : null);
@@ -206,7 +207,9 @@ function startProcess(proc) {
       delete forkEnv.COMPOSE_HOST;
       delete forkEnv.COMPOSE_REMOTE_AUTH;
     }
-    proc.child = fork(proc.path, { stdio: 'inherit', env: forkEnv });
+    const pair = proc.name === 'api-server' && pairOnStart;
+    if (pair) pairOnStart = false;
+    proc.child = fork(proc.path, pair ? ['--pair-browser'] : [], { stdio: 'inherit', env: forkEnv });
   } else {
     proc.child = spawn(proc.command, [], {
       stdio: 'inherit',

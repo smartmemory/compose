@@ -188,6 +188,7 @@ describe('<PairPage> with code', () => {
     });
     await waitFor(() => {
       const err = screen.getByTestId('mobile-pair-error');
+      expect(screen.getByTestId('mobile-pair-url-input')).toBeTruthy();
       expect(err.textContent).toContain('Code expired');
       expect(err.textContent).toContain('compose remote pair');
     });

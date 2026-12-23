@@ -1,4 +1,4 @@
-import { createInterface } from 'node:readline';
+import { attachDesktopAccess } from './desktop-access.js';
 import express from 'express';
 import cors from 'cors';
 import http from 'node:http';
@@ -202,6 +202,10 @@ attachAuthRoutes(app, {
 // Each workspace installs its agent proxy after workspace resolution. The
 // proxy stamps the selected root and sensitive token for the SDK process.
 // ---------------------------------------------------------------------------
+// Keep device enrollment and credential administration on their own explicit guards.
+if (process.env.COMPOSE_LOCAL_DESKTOP !== 'off') {
+  attachDesktopAccess(app, { remote: remoteMode, packaged: process.env.COMPOSE_PACKAGED_UI === '1' });
+}
 const _agentPort = parseInt(process.env.AGENT_PORT || '4002', 10);
 
 attachWorkspaceRoutes(app);
@@ -350,17 +354,11 @@ server.on('upgrade', (req, socket, head) => {
 
 server.listen(PORT, _host, () => {
   serverListening = true;
-  // Only an interactive local operator can request a code. Never print one on
-  // startup or to redirected logs. Reuse the same single-use store as remote pair.
-  if (!remoteMode && process.env.COMPOSE_PACKAGED_UI === '1' && process.stdin.isTTY && process.stdout.isTTY) {
-    const terminal = createInterface({ input: process.stdin, terminal: false });
-    console.log('[compose] To authorize a browser, type pair and press Enter.');
-    terminal.on('line', line => {
-      if (line.trim() !== 'pair') return;
-      const { code } = _authStore.createPairingCode();
-      process.stdout.write('[compose] Private browser pairing code (5 minutes, one use): ' + code + '\n');
-    });
-    server.once('close', () => terminal.close());
+  // No stdin listener: background jobs must never take input from the shell.
+  if (process.argv.includes('--pair-browser') && !remoteMode && process.env.COMPOSE_PACKAGED_UI === '1' &&
+      process.stdin.isTTY && process.stdout.isTTY) {
+    const { code } = _authStore.createPairingCode();
+    process.stdout.write('[compose] Private browser pairing code (5 minutes, one use): ' + code + '\n');
   }
   if (hasOpsSetup()) {
     workspaces.active?.visionServer?.warmUsage?.(); // not awaited: the ~29 s first hourly read fills while the server is already answering

@@ -85,6 +85,27 @@ export function safeNextPath(p) {
   return p;
 }
 
+// This marker is not a credential. The server independently verifies the
+// page origin and browser process on every connection, including after reload.
+let desktop = false;
+export function localDesktop() { return desktop; }
+
+export async function startDesktop() {
+  if (getSensitiveToken()) { adoptStoredPairing(); return; }
+  if (window.top === window && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname)) {
+    try {
+      const response = await fetch('/api/desktop/access', {
+        method: 'POST', headers: { 'X-Compose-Desktop': '1' }, cache: 'no-store',
+        mode: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(3500),
+      });
+      desktop = response.ok && (await response.json()).local === true;
+    } catch {
+      console.warn('[compose] WARNING automatic desktop sign-in unavailable. Checking device pairing.');
+    }
+  }
+  if (!desktop) adoptStoredPairing();
+}
+
 export async function wsFetch(url, opts = {}) {
   if (_mode === 'mobile-paired') {
     // Ensure access token is fresh BEFORE the request. Refresh failure does
@@ -95,6 +116,9 @@ export async function wsFetch(url, opts = {}) {
   }
 
   const headers = { ...(opts.headers || {}) };
+  if (desktop && !['GET', 'HEAD'].includes((opts.method || 'GET').toUpperCase()) && typeof url === 'string' && url.startsWith('/api/') && !url.startsWith('/api/auth/')) {
+    headers['X-Compose-Desktop'] = '1';
+  }
   if (_workspaceId) headers['X-Compose-Workspace-Id'] = _workspaceId;
   const tok = getSensitiveToken();
   if (tok) {

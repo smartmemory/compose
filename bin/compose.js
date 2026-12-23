@@ -3813,6 +3813,7 @@ if (cmd === 'build') {
 
   const supervisorArgs = [join(PACKAGE_ROOT, 'server', 'supervisor.js')]
   if (args.includes('--takeover')) supervisorArgs.push('--takeover')
+  if (args.includes('--pair-browser')) supervisorArgs.push('--pair-browser')
 
   const child = spawn('node', supervisorArgs, {
     stdio: 'inherit',

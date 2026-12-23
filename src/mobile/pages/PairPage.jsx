@@ -96,7 +96,11 @@ export default function PairPage() {
         const message = problem === 'CodeExpired' ? 'Code expired.'
           : problem === 'CodeInvalid' ? 'This code is invalid or no longer active.'
             : `Pairing failed. ${data?.error || `HTTP ${res.status}`}`;
-        setError(`${message} Open Display → Pair phone on your desktop or run compose remote pair for a new code.`);
+        if (problem === 'CodeExpired' || problem === 'CodeInvalid' || res.status === 410) {
+          setPastedUrl('');
+          setCode(null);
+        }
+        setError(`${message} Use a fresh local code or a link from compose remote pair.`);
         return;
       }
       localStorage.setItem(ACCESS_KEY, data.access_token);
@@ -125,8 +129,8 @@ export default function PairPage() {
         </header>
         <main className="m-main m-pair-page">
           <p data-testid="mobile-pair-codeless-instructions" className="m-pair-instructions">
-            In the local terminal running <code>compose start</code>, type <code>pair</code> and press Enter.
-            Enter the one-time code below within five minutes. Only pair a browser you trust.
+            For a local pairing code, start Compose with <code>compose start --pair-browser</code>.
+            Enter the one-time code below within five minutes. Only pair a browser you trust. Pairing also allows build operations.
             For remote access, paste the link from <code>compose remote pair</code>.
           </p>
           <div className="m-pair-field">

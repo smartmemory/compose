@@ -530,7 +530,9 @@ Signed descriptors live in `.compose/guard-upgrades/<sha256>/` (immutable) with 
 
 ## Remote access (mobile PWA from anywhere)
 
-For a local packaged install, choose **Pair browser to create features** in Overview. In the interactive terminal running `compose start`, type `pair` and press Enter. Enter the private code in the browser within five minutes, name the device and confirm. Pairing grants this browser access to paired operations, including feature creation. Only pair a trusted device. After returning to Overview, choose **New feature**. The local prompt is disabled for remote servers and redirected input or output.
+For a packaged local install, open the address printed by `compose start` and choose **New feature** in Overview. Compose checks the browser connection against the OS account running the server. Automatic access applies to desktop writes on that exact local origin. Workspace checks, approvals and device administration still apply. The browser receives no API key.
+
+Automatic access requires a recognized browser and `lsof` on macOS or Linux. If verification is unavailable, choose **Pair browser to create features**. For a one-time fallback code, start the packaged server interactively with `compose start --pair-browser`. Enter the private code within five minutes and confirm the device. Only pair a trusted browser. This fallback grants the existing paired-device permissions. Remote servers and redirected terminals never print a code. To turn off automatic desktop access, restart with `COMPOSE_LOCAL_DESKTOP=off compose start`. Existing paired devices retain their separate permissions.
 
 The mobile cockpit at `/m` can be reached from outside localhost, bring your own tunnel, compose handles auth and pairing:
 

@@ -15,6 +15,7 @@
  */
 
 import { requireSensitiveOrPaired as _makeComposite } from './auth-middleware.js';
+import { isDesktopRequest } from './desktop-access.js';
 
 let _store = null;
 
@@ -31,10 +32,11 @@ export function configureAuthStore(store) {
 }
 
 /**
- * Original single-path guard — kept for back-compat.
+ * Accept the verified local desktop or the configured integration token.
  * Call sites that already import this continue to work unchanged.
  */
 export function requireSensitiveToken(req, res, next) {
+  if (isDesktopRequest(req)) return next();
   const expected = process.env.COMPOSE_API_TOKEN;
   if (!expected) {
     return res.status(503).json({
@@ -51,7 +53,7 @@ export function requireSensitiveToken(req, res, next) {
 }
 
 /**
- * Composite guard: accepts EITHER the sensitive token OR a valid pairing JWT.
+ * Composite guard: also accepts a valid pairing JWT.
  *
  * When _store is null (no pairing configured) the JWT branch is never reached
  * and behavior is byte-identical to requireSensitiveToken.
@@ -59,6 +61,7 @@ export function requireSensitiveToken(req, res, next) {
  * Exported so build-routes.js / vision-routes.js can import it directly.
  */
 export function requireSensitiveOrPaired(req, res, next) {
+  if (isDesktopRequest(req)) return next();
   if (_store) {
     // Delegate to auth-middleware's factory with the configured store
     return _makeComposite(_store)(req, res, next);

@@ -89,7 +89,7 @@ import { openRoadmapMatch } from './lib/roadmapFind.js';
 import ItemFormDialog from './components/vision/shared/ItemFormDialog.jsx';
 import { computeBuildStateMap, computeAgentOverlay } from './components/vision/graphOpsOverlays.js';
 import { getSensitiveToken, withComposeToken } from './lib/compose-api.js';
-import { wsFetch, getAuthMode, getWorkspaceId } from './lib/wsFetch.js';
+import { wsFetch, getAuthMode, getWorkspaceId, localDesktop } from './lib/wsFetch.js';
 import { openLocalFile } from './lib/openLocalFile.js';
 import { isSafeLocalPath } from './lib/entityParts.js';
 import { buildSubappHost, attentionSink, opsLaneOf } from './components/cockpit/subappHost.js';
@@ -1475,7 +1475,7 @@ function AppInner() {
   // The Overview stays mounted, hidden, once it has been shown: Back or Esc returns to the page, filter and drawer left there.
   const overviewSeen = useRef(false);
   overviewSeen.current ||= showFirst;
-  const canCreateFeature = getAuthMode() === 'mobile-paired' || !!getSensitiveToken();
+  const canCreateFeature = localDesktop() || getAuthMode() === 'mobile-paired' || !!getSensitiveToken();
   const overviewShell = {
     onCreateFeature: canCreateFeature ? handleCreateFeature : null,
     availability,
