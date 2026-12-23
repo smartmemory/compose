@@ -702,3 +702,17 @@ test('restore refuses evidence no journal row cites and evidence that is not the
   assert.throws(() => durability(dest, 'restore', bin), /Pinned evidence changed/)
   assert.equal(existsSync(join(dest, '.compose/data/work-control/events.jsonl')), false)
 })
+
+test('backup and restore in an ordinary project refuse and name the folder copy', (t) => {
+  const dir = realpathSync(mkdtempSync(join(tmpdir(), 'test-compose-durability-plain-')))
+  t.after(() => rmSync(dir, { recursive: true, force: true }))
+  for (const action of ['backup', 'restore'])
+    assert.throws(() => durability(dir, action, join(dir, 'out')), (error) => {
+      assert.match(error.message, /^Expected an enrolled workspace/)
+      assert.match(error.message, /copy the whole project folder, hidden files included/)
+      assert.match(error.message, /docs\/install\.md/)
+      return true
+    })
+  assert.equal(existsSync(join(dir, 'out')), false)
+  assert.throws(() => durability(dir), (error) => !/copy the whole/.test(error.message))
+})

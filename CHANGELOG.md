@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Add backup, restore, way-back and doubled-rows instructions to [docs/install.md](docs/install.md). `compose roadmap durability backup` and `restore` in an ordinary project now name the folder copy to use instead.
+
 - Keep statuses and links set in the cockpit when a feature document is saved. On the default paths a save no longer starts a feature re-scan, as before the watcher fix below. Selecting the open workspace again also sends a document update that was still waiting, instead of dropping it.
 
 - Tolerate a signer that refuses its arguments before reading stdin in the guard signer test, so the test holds on Linux hosts that have `ssh-keygen`.

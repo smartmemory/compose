@@ -114,6 +114,62 @@ Check the installed version, git SHA, and root path:
 compose --version
 ```
 
+## Back up before you upgrade
+
+Compose keeps a project's data inside the project folder: `.compose/`, `docs/features/`, `ROADMAP.md`, `pipelines/` and `.mcp.json`. A copy of the folder is a full backup of the project.
+
+1. Stop Compose with Ctrl+C in the window where it runs.
+2. Copy the whole folder, hidden files included:
+
+```bash
+cd ..
+tar czf my-project-backup.tgz my-project
+```
+
+A git commit alone is not enough if `.compose/` is ignored or not committed.
+
+`compose roadmap durability backup` is only for enrolled workspaces. In an ordinary project it stops with "Expected an enrolled workspace" and points here. Use the folder copy.
+
+## Restore a backup
+
+1. Stop Compose.
+2. Move the damaged folder aside, then unpack the backup under the same name and in the same place:
+
+```bash
+mv my-project my-project-damaged
+tar xzf my-project-backup.tgz
+```
+
+3. Start Compose in the restored folder. Delete the damaged copy when you have checked your features.
+
+If Compose stops at the start and the window says `vision-state.json cannot be read`, it has left that file unchanged. Repair the file or restore a backup, then start Compose again.
+
+## Go back to an earlier version
+
+1. Stop Compose and make a backup. If `vision-state.json` is damaged, repair it first: an earlier version may start empty and replace it.
+2. Install the version you want, by number:
+
+```bash
+npm install -g @smartmemory/compose@0.7.3
+compose setup
+cd my-project
+compose init
+```
+
+3. Check with `compose --version`, then run `compose roadmap` and `compose start`.
+
+Features, statuses, ideas and open reviews made with the newer version stay. Question and decision records (`.compose/data/records.json`) are newer than 0.7.3: that version does not show them, and leaves the file alone. They are back when you upgrade again.
+
+## Doubled roadmap rows after 0.7.3
+
+In 0.7.3 a status change could list features twice in `ROADMAP.md`. After the upgrade, run this once:
+
+```bash
+compose roadmap generate
+```
+
+Your own paragraphs stay.
+
 ## Checking a clean npm install
 
 `npm run test:npm-install` installs Compose from the npm registry into an empty temp directory with a fresh HOME (no sibling checkouts, no links), then runs `setup`, `init`, `feature`, `build` up to its first step and `start` with a headless load of the cockpit and the Stratum view. It needs network access and takes several minutes on a cold cache. `COMPOSE_NPM_SPEC` picks what to install (default `@smartmemory/compose@latest`, a tarball path works) and `COMPOSE_NPM_EXTRA` adds packages, for example local Stratum tarballs before they are published. Run it before a release: a sibling `stratum/` checkout hides a stale npm Stratum from every other test.
