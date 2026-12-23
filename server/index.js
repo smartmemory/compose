@@ -37,6 +37,7 @@ import { attachRoadmapMapRoutes } from './roadmap-map-routes.js';
 import { loopbackGuard, guardUpgrade } from './loopback-guard.js';
 import { attachRecordsMirrorDrain } from './records-mirror-drain.js';
 import { VISION_STATE_UNREADABLE_EXIT } from '../lib/vision-state-guard.js';
+import { hasOpsSetup } from '../lib/ops-setup.js';
 
 // Re-export for Boundary Map (S02) and tests
 export { resolveComposeHost, attachAgentProxy };
@@ -348,8 +349,12 @@ server.on('upgrade', (req, socket, head) => {
 
 server.listen(PORT, _host, () => {
   serverListening = true;
-  workspaces.active?.visionServer?.warmUsage?.(); // not awaited: the ~29 s first hourly read fills while the server is already answering
-  app.locals.warmRibbon?.(); // not awaited: the ribbon's slow first read fills while the server is already answering
+  if (hasOpsSetup()) {
+    workspaces.active?.visionServer?.warmUsage?.(); // not awaited: the ~29 s first hourly read fills while the server is already answering
+    app.locals.warmRibbon?.(); // not awaited: the ribbon's slow first read fills while the server is already answering
+  } else {
+    console.log('[compose] Optional operations panels have no sources on this machine and stay empty.');
+  }
   console.log(`Compose server running on http://${_host}:${PORT}`);
   console.log(`File watcher WebSocket: ws://${_host}:${PORT}/ws/files`);
   console.log(`Vision WebSocket: ws://${_host}:${PORT}/ws/vision`);

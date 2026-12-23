@@ -49,6 +49,7 @@ import { optionsOf, choiceText } from '../lib/ask-options.js';
 import { foldQueueText, versionOf, readOpenQueuePanel, readOwnerGates, resolveOwnerQueueFile } from '../lib/owner-gates.js';
 import { requireSensitiveOrPaired } from './security.js';
 import { OPEN_PATH_ROUTE, openLocalPath, defaultSpawner } from './open-path.js';
+import { isExpectedAbsence } from '../lib/ops-setup.js';
 
 export const FLEET_ROUTE = '/api/fleet';
 export const OWNER_ANSWER_ROUTE = '/api/fleet/owner-answer';
@@ -293,7 +294,7 @@ export function createSourceCache(name, load, { ttlMs, now = Date.now, warn = co
       } catch (error) {
         const reason = scrubHome(error?.message ?? error).slice(0, 300);
         entry = { value: null, error: reason, ts: now() };
-        if (!down) warn(`${logPrefix} ${name} unavailable: ${reason}`);
+        if (!down && !isExpectedAbsence(warn, reason)) warn(`${logPrefix} ${name} unavailable: ${reason}`);
         down = true;
       } finally {
         fetchedAt = now();
