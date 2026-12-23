@@ -116,15 +116,25 @@ compose --version
 
 ## Back up before you upgrade
 
-Compose keeps a project's data inside the project folder: `.compose/`, `docs/features/`, `ROADMAP.md`, `pipelines/` and `.mcp.json`. A copy of the folder is a full backup of the project.
+Compose keeps a project's data in `.compose/`, `docs/features/`, `ROADMAP.md`, `pipelines/` and `.mcp.json`. They lie inside the project folder unless the settings name another place, so a backup is the project folder plus every folder the settings place outside it.
 
 1. Stop Compose with Ctrl+C in the window where it runs.
-2. Copy the whole folder, hidden files included:
+2. Look at `paths` in `.compose/compose.json`. `docs`, `roadmap`, `features`, `journal`, `context` and `ideabox` can each name a place outside the project folder, for example `../catalog` or a path that starts with `/`. Write those places down. A link inside the project folder is saved only as a link, so the folder it points to counts as outside too.
+3. Copy the whole project folder, hidden files included. The date and time in the name keep an earlier backup from being replaced:
 
 ```bash
 cd ..
-tar czf my-project-backup.tgz my-project
+stamp=$(date +%Y-%m-%d-%H%M%S)
+tar czf "my-project-$stamp.tgz" my-project && tar tzf "my-project-$stamp.tgz" > /dev/null && echo "Backup is readable: my-project-$stamp.tgz"
 ```
+
+4. Make one more archive for each outside place, from the folder that holds it:
+
+```bash
+tar czf "my-project-catalog-$stamp.tgz" -C /path/to/parent catalog && tar tzf "my-project-catalog-$stamp.tgz" > /dev/null && echo "Backup is readable: my-project-catalog-$stamp.tgz"
+```
+
+Go on only when each command has printed `Backup is readable`. If one did not, there is no backup yet: read its error, for example a full disk, and repeat it.
 
 A git commit alone is not enough if `.compose/` is ignored or not committed.
 
@@ -132,33 +142,54 @@ A git commit alone is not enough if `.compose/` is ignored or not committed.
 
 ## Restore a backup
 
-1. Stop Compose.
-2. Move the damaged folder aside, then unpack the backup under the same name and in the same place:
+1. Stop Compose. Never unpack a backup over a folder that Compose is using.
+2. Check that the archive can be read, move the damaged folder aside under a new name, then unpack. Each step runs only when the one before it worked. Put the name of your archive in the first line:
 
 ```bash
-mv my-project my-project-damaged
-tar xzf my-project-backup.tgz
+backup=my-project-2026-12-24-101500.tgz
+aside="my-project-aside-$(date +%Y-%m-%d-%H%M%S)"
+tar tzf "$backup" > /dev/null && mv my-project "$aside" && tar xzf "$backup" && echo "Restored. The earlier folder is $aside"
 ```
 
-3. Start Compose in the restored folder. Delete the damaged copy when you have checked your features.
+If `Restored` is not printed, stop and read the error. When the move worked and the unpacking did not, the earlier folder is complete under its new name.
+
+3. Do the same for each outside folder that needs it, in the folder that holds it. The project and its outside folders belong together: restore them from backups made at the same time.
+4. Start Compose in the restored folder and check your features.
+5. Bring over what is newer than the backup from the folder you moved aside: uncommitted files, features, statuses, ideas, open reviews, questions and decisions. Some of them exist nowhere else, because `.compose/` is usually not in git. Keep that folder until all of it is brought over and checked, not only the features.
 
 If Compose stops at the start and the window says `vision-state.json cannot be read`, it has left that file unchanged. Repair the file or restore a backup, then start Compose again.
 
 ## Go back to an earlier version
 
-1. Stop Compose and make a backup. If `vision-state.json` is damaged, repair it first: an earlier version may start empty and replace it.
-2. Install the version you want, by number:
+1. Stop Compose and make a new backup as above, outside folders included. It is your way back to the newer version, so keep it apart from the backup you made before the upgrade. If `vision-state.json` is damaged, repair it first: an earlier version may start empty and replace it.
+2. Install the version you want, by number, and check which one answers:
 
 ```bash
 npm install -g @smartmemory/compose@0.7.3
+command -v compose
+compose --version
+```
+
+Go on only when `compose --version` prints that number and its `root:` line lies in the folder that `npm root -g` prints. If not, another `compose` comes first on your `PATH`, often a link in `~/bin` to a git clone. Remove that link or move it behind npm's folder, open a new terminal and check again. `setup` and `init` would otherwise run the newer version.
+
+3. Set up again with that version:
+
+```bash
 compose setup
 cd my-project
 compose init
 ```
 
-3. Check with `compose --version`, then run `compose roadmap` and `compose start`.
+4. Run `compose roadmap` and `compose start`.
 
-Features, statuses, ideas and open reviews made with the newer version stay. Question and decision records (`.compose/data/records.json`) are newer than 0.7.3: that version does not show them, and leaves the file alone. They are back when you upgrade again.
+Features, statuses, ideas and open reviews are in files that 0.7.3 reads too. It does not keep everything as the newer version wrote it:
+
+- It writes `vision-state.json` again in its own form. It sorts tracker items into groups by its own rules, and of two entries with the same id it keeps one.
+- It does not check `vision-state.json` first. It opens a damaged file as an empty tracker, and the next change replaces the file.
+- A status change can list features twice in `ROADMAP.md` (see the next section).
+- It does not show question and decision records (`.compose/data/records.json`) and leaves that file alone. They are back when you upgrade again.
+
+Versions before 0.7.3 may keep less. When something is missing after you upgrade again, take it from the backup of step 1.
 
 ## Doubled roadmap rows after 0.7.3
 

@@ -710,7 +710,7 @@ test('backup and restore in an ordinary project refuse and name the folder copy'
     assert.throws(() => durability(dir, action, join(dir, 'out')), (error) => {
       assert.match(error.message, /^Expected an enrolled workspace/)
       assert.match(error.message, /copy the whole project folder, hidden files included/)
-      assert.match(error.message, /docs\/install\.md/)
+      assert.match(error.message, /docs\/install\.md in the folder that `compose --version` prints as root/)
       return true
     })
   assert.equal(existsSync(join(dir, 'out')), false)

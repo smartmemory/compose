@@ -13,7 +13,7 @@
     "./package.json": "./package.json"
   },
   "scripts": {
-    "dev": "node server/supervisor.js 2>&1 | tee /tmp/compose-server.log",
+    "dev": "bash -o pipefail -c 'node server/supervisor.js 2>&1 | tee /tmp/compose-server.log'",
     "dev:server": "node server/supervisor.js",
     "dev:server:bare": "node server/index.js",
     "dev:watch": "bash scripts/watch-server.sh",
@@ -75,6 +75,7 @@
     "docs/features/COMP-WORK-CONTROL-1/intake-contract.json",
     "docs/features/COMP-WORK-LINKS-1/relationship-contract.json",
     "docs/features/COMP-WORK-RECOVERY-1/recovery-contract.json",
+    "docs/install.md",
     "scripts/**",
     "skills/**",
     "README.md",

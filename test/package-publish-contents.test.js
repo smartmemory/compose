@@ -42,6 +42,7 @@ test('npm package contains every shipped .claude runtime input', async (t) => {
     '.claude/hooks/canon-guard.mjs',
     '.claude/agents/compose-explorer.md',
     '.claude/agents/compose-architect.md',
+    'docs/install.md', // the backup message of an ordinary project points here
   ]) {
     assert.ok(packedPaths.has(requiredPath), `npm pack output is missing runtime path: ${requiredPath}`);
   }
