@@ -60,7 +60,7 @@ const ALLOWLIST = [
   { file: 'lib/tracker/github-provider.js', match: /async persistFeatureRaw\(/, why: 'provider interface implementation; COMPLETE parity for remote trackers is COMP-COMPLETION-GATE-REMOTE' },
   { file: 'lib/feature-writer.js', match: /provider\.persistFeatureRaw\(args\.code, updated\)/, why: 'setFeatureStatus — COMPLETE is refused above this line unconditionally (AC-9)' },
   { file: 'lib/completion-writer.js', match: /provider\.persistFeatureRaw\(feature_code, \{/, why: 'writes the completions array only, never status (§2.3a step 1; the completing path delegates to the gate)' },
-  { file: 'lib/build.js', match: /persistFeatureRaw\(featureCode, \{ \.\.\._feat, status: 'PLANNED' \}\)/, why: 'build start/abort rollbacks to PLANNED — not a completion' },
+  { file: 'lib/build.js', match: /persistFeatureRaw\(featureCode, \{ \.\.\.feature, status: 'PLANNED' \}\)/, why: 'build start/abort rollbacks to PLANNED — not a completion' },
   { file: 'lib/build.js', match: /persistFeatureRaw\(featureCode, \{ \.\.\._feat, status: 'IN_PROGRESS' \}\)/, why: 'build start → IN_PROGRESS — not a completion' },
 
   // ── vision-item completion: the seam and the non-governed callers ─────────
@@ -81,7 +81,7 @@ const ALLOWLIST = [
   { file: 'lib/tracker/local-provider.js', match: /writeFeature\(this\.cwd, \{ \.\.\.obj, code \}, this\.featuresDir, opts\);/, why: 'putFeature — rejects any status delta by contract' },
   { file: 'lib/migrate-roadmap.js', match: /^writeFeature\(cwd, feature, featuresDir\);/, why: 'the AC-17 migration exemption write (logged above it)' },
   { file: 'lib/state-migrations.js', match: /writeFeature\(cwd, feature, featuresDir, \{ validate: false \}\);/, why: 'schema migrations (pure/total migrateFeature) — shape, not status' },
-  { file: 'lib/xref-sync.js', match: /writeFeature\(cwd, fj, featuresDir\);/, why: 'xref-sync rewrites link.expect only' },
+  { file: 'lib/xref-sync.js', match: /writeFeature\(cwd, \{ \.\.\.now, links: fj\.links \}, featuresDir\);/, why: 'xref-sync rewrites link.expect only' },
   { file: 'lib/fluid/ideabox-ops.js', match: /^writeFeature\(ctx\.cwd, \{/, why: 'idea promotion creates a PLANNED feature' },
   { file: 'bin/compose.js', match: /^writeFeature\(cwd, \{/, why: '`compose feature` scaffold creates a PLANNED feature' },
   { file: 'bin/compose.js', match: /^writeFeature\(trCwd, \{/, why: 'triage persists a PLANNED feature' },

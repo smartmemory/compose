@@ -1394,6 +1394,9 @@ if (cmd === 'roadmap') {
       console.log('Preserving combined or enrolled roadmap. Read current records in Compose.')
       process.exit(0)
     }
+    // No status may change between reading the records and writing the roadmap. The command ends with process.exit().
+    const { holdStatusLockUntilExit } = await import('../lib/status-lock.js')
+    holdStatusLockUntilExit(cwd)
     const path = resolveRoadmapPath(cwd)
     const base = existsSync(path) ? readFileSync(path, 'utf-8') : ''
     const acceptLoss = args.includes('--accept-loss')

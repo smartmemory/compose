@@ -4,6 +4,8 @@
 
 - Write the roadmap, feature records and `vision-state.json` beside the old file and swap them in only when complete. A full disk no longer cuts `ROADMAP.md` short: the old text stands and the message says what was and was not changed. Links stay links and files keep their mode.
 
+- Make overlapping status changes wait for each other, from the command line, the cockpit, builds, completion records and link checks. The second one sees the result of the first, so a killed feature stays killed.
+
 - `NOTICE` names every package whose code is in the built web app, with its copyright lines and licence text. `npm run build:package` writes it from the build itself, and stops when a bundled package has no known licence (`COMPOSE_NOTICE=check` fails when the file is out of date, `off` leaves it alone).
 
 - On a machine without the optional operations sources, the start log no longer lists each of their missing files. One neutral line says those panels stay empty. A source that is set up and then goes missing, or one that cannot be read, is still reported.
