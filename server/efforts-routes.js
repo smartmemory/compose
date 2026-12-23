@@ -120,12 +120,23 @@ export function attachEffortsRoutes(app, { remote = false, env = process.env, de
       const { doc, plan } = summ.merge(buildEfforts(src), src);
       // Project records are neither live efforts nor candidates for model summaries.
       if (!hasOpsSetup(env, env.HOME || homedir()) && !doc.efforts.some(e => e.kind !== 'ask')) {
-        const { data } = capture(scope.targetRoot, { allowEmpty: true });
-        doc.projectWork = {
-          items: data.features.map(({ id, title, status }) => ({ id, title: title || id, status: status || 'UNKNOWN' })),
-          // The starter roadmap includes example table rows without feature IDs.
-          skipped: data.skipped.filter(row => row.reason !== 'unnamed-table-row').length,
-        };
+        try {
+          const { data } = capture(scope.targetRoot, { allowEmpty: true });
+          doc.projectWork = {
+            items: data.features.map(({ id, title, status }) => ({ id, title: title || id, status: status || 'UNKNOWN' })),
+            // The starter roadmap includes example table rows without feature IDs.
+            skipped: data.skipped.filter(row => row.reason !== 'unnamed-table-row').length,
+          };
+        } catch (error) {
+          // Preserve decisions and other readings. Never expose raw file paths or record contents.
+          warn('[efforts] WARNING project features unavailable: ' + error.message);
+          const reason = {
+            'Roadmap source outside workspace': 'The roadmap source is outside this workspace.',
+            'Dependency cycle in roadmap': 'The roadmap contains a dependency cycle.',
+            'Pending roadmap change. Run compose roadmap durability recover.': 'A pending roadmap change needs recovery.',
+          }[error.message];
+          doc.projectWork = { items: [], skipped: 0, unavailable: reason || 'Check the roadmap files, history and folder permissions.' };
+        }
       }
       res.json(doc);
       setImmediate(() => {

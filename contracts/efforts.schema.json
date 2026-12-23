@@ -384,6 +384,7 @@
       "additionalProperties": false,
       "required": ["items", "skipped"],
       "properties": {
+        "unavailable": { "type": "string", "minLength": 1 },
         "skipped": { "type": "integer", "minimum": 0 },
         "items": {
           "type": "array",

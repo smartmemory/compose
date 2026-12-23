@@ -644,6 +644,8 @@ test('local Overview follows project records and never masks a configured operat
   const dir = join(home, 'docs/features/AUTH-1');
   mkdirSync(dir, { recursive: true });
   const file = join(dir, 'feature.json');
+  writeFileSync(join(dir, 'design.md'), 'Early design');
+  assert.deepEqual((await read()).projectWork, { items: [], skipped: 0 });
   writeFileSync(file, '{}');
   assert.deepEqual((await read()).projectWork, { items: [], skipped: 1 });
   for (const status of ['PLANNED', 'IN_PROGRESS']) {
@@ -652,6 +654,15 @@ test('local Overview follows project records and never masks a configured operat
     assert.deepEqual(doc.projectWork, { items: [{ id: 'AUTH-1', title: 'Passkeys', status }], skipped: 0 });
     assert.equal(doc.efforts.length, 0);
   }
+  mkdirSync(join(home, '.compose'), { recursive: true });
+  const config = join(home, '.compose/compose.json');
+  writeFileSync(config, JSON.stringify({ paths: { features: '../external' } }));
+  writeFileSync(paths.ownerQueueFile, JSON.stringify({ id: 'open-one', text: 'Review the plan?', by: 'owner', ts: NOW / 1000, status: 'open' }) + '\n');
+  const partial = await read();
+  assert.equal(partial.waiting.length, 1);
+  assert.match(partial.projectWork.unavailable, /outside this workspace/);
+  unlinkSync(config);
+  assert.equal((await read()).projectWork.items[0].id, 'AUTH-1');
   env.COMPOSE_EFFORTS_OPS_ROOT = paths.opsRoot;
   const configured = await read();
   assert.equal(configured.projectWork, undefined);

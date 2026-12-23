@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Overview keeps open decisions visible when the roadmap cannot be read. Design folders without feature records no longer trigger warnings. Broken records still show a warning.
+
 - Packaged Overview now recognizes paired browsers for feature creation. An interactive local server accepts `pair` to issue a five-minute, single-use browser code. Existing API permissions are unchanged.
 
 - Overview and Work show local project features, statuses and links to their roadmap records on installations without operations sources. Empty projects show how to create the first feature in the CLI or open the creation dialog when authorized. Configured monitoring still reports missing readings.

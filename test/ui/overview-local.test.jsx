@@ -46,3 +46,19 @@ it('offers a working CLI starting point without browser write access', () => {
     unmount();
   }
 });
+
+it('keeps decisions during a read failure and shows start help for a partial scan', () => {
+  const data = { asks: [{ title: 'Check plan' }], projectWork: { items: [], skipped: 0, unavailable: 'Check permissions.' } };
+  const { container, unmount, rerender } = render(<ProjectWork page="home" data={data} />);
+  try {
+    const view = within(container);
+    expect(view.getByRole('alert').textContent).toContain('Project features unavailable. Check permissions.');
+    expect(view.getByText('Awaiting your decision (1)')).toBeTruthy();
+    expect(view.queryByText('Create your first feature')).toBeNull();
+    rerender(<ProjectWork page="home" data={{ projectWork: { items: [], skipped: 1 } }} />);
+    expect(view.getByRole('alert').textContent).toContain('Could not read 1');
+    expect(view.getByText('Create your first feature')).toBeTruthy();
+  } finally {
+    unmount();
+  }
+});

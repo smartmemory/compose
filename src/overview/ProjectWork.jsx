@@ -20,7 +20,7 @@ function recordLink(workspace, id) {
 }
 
 export default function ProjectWork({ data, page, go, shell, workspaceId, refresh }) {
-  const { items, skipped } = data.projectWork;
+  const { items, skipped, unavailable } = data.projectWork;
   const [selected, select] = useState(null);
   const [query, search] = useState('');
   const compact = page === 'home';
@@ -41,8 +41,9 @@ export default function ProjectWork({ data, page, go, shell, workspaceId, refres
           ? <button className="ghost" onClick={shell.onCreateFeature}><Plus /> New feature</button>
           : <a href={pairLinkBackTo(window.location.pathname + window.location.search)}>Pair browser to create features <ArrowRight /></a>}
       </div>
+      {unavailable && <p className="caution" role="alert">Project features unavailable. {unavailable} <button onClick={refresh}>Retry</button></p>}
       {skipped > 0 && <p className="caution" role="alert">Could not read {skipped} roadmap {skipped === 1 ? 'entry' : 'entries'}. <button onClick={refresh}>Retry</button></p>}
-      {!items.length && !skipped && (shell?.onCreateFeature
+      {!items.length && !unavailable && (shell?.onCreateFeature
         ? <p>Create your first feature to start tracking work on the roadmap.</p>
         : <div className="featureStart">
             <h3>Create your first feature</h3>
