@@ -1980,7 +1980,15 @@ Source: smart-memory-ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row nu
 **Status:** `PLANNED` (filed 2026-12-23) · **Priority:** P3 · **Kind:** Feature
 
 Today Compose runs as a local server and opens in the browser. This entry is a desktop app: an icon to double-click, its own window, starts and stops the local server by itself, updates itself.
-Build it with Tauri 2, as our earlier apps are, no framework comparison (OWNER 2026-12-23, to s1-chat, verbatim: "we've done tauri apps before see Lectern etc"). Start from ours: Marky (~/reg/my/marky, updater, release workflow with optional Apple signing and notarization, builds so far not notarized), Lectern (~/reg/my/books, window state, single instance), Harmonia (~/reg/my/music-gen/desktop, read how its lib.rs starts processes). Same screens as the browser, no second interface. New for Compose: starting and stopping its Node server, including what happens to a running job when the window closes. Cover safe automatic updates with a way back and multiple projects.
+Build it with Tauri 2, as our earlier apps are, no framework comparison (OWNER 2026-12-23, to s1-chat, verbatim: "we've done tauri apps before see Lectern etc"). Start from ours: Marky (~/reg/my/marky, updater, release workflow with optional Apple signing and notarization, builds so far not notarized), Lectern (~/reg/my/books, window state, single instance), Harmonia (~/reg/my/music-gen/desktop, read how its lib.rs starts processes). Same screens as the browser, no second interface. New for Compose: starting and stopping its Node server. Cover safe automatic updates with a way back and multiple projects.
+Closing the window with jobs running: OWNER 2026-12-23, to s1-chat, verbatim: "ask whether to keep the process running in the background or terminate (and reconnect when restarted).  also make these settings."
+- [ ] On close with work running, ask: keep running in the background, or stop. The question names the running jobs and has "remember my choice" (agent default).
+- [ ] Setting "When I close the window": ask (agent default), keep running, stop.
+- [ ] Setting "When I open Compose again": reconnect to what is running or was stopped (agent default on), or start fresh.
+- [ ] Keep running: a menu bar icon shows that work is running and can reopen or quit (agent default). Opening again attaches to the same server, never a second one.
+- [ ] Stop: jobs end cleanly and their state is saved. On the next start each shows as stopped with Resume where its agent can resume, otherwise Start again; nothing restarts by itself (agent default).
+- [ ] With nothing running, closing asks nothing.
+- [ ] Quit, a crash, a Mac restart and an update follow the same rules, each with a test.
 Origin: OWNER 2026-12-23, to s1-chat, verbatim: "sure but file the app work", answering whether opening Compose in the browser is enough for this release. Filed only, not scheduled, not part of the current release.
 
 Came from: COMPOSE-RELEASE-NPM-1
