@@ -231,6 +231,14 @@ describe('<PairPage> codeless screen (no ?code)', () => {
     expect(screen.getByTestId('mobile-pair-url-input')).toBeTruthy();
   });
 
+  it('accepts a local terminal code and waits for explicit device confirmation', async () => {
+    const { default: PairPage } = await import('../../src/mobile/pages/PairPage.jsx');
+    render(<PairPage />);
+    fireEvent.change(screen.getByTestId('mobile-pair-url-input'), { target: { value: ' abc234xyz ' } });
+    expect(screen.getByTestId('mobile-pair-submit-btn')).toBeTruthy();
+    expect(vi.mocked(fetch).mock.calls.length).toBe(0);
+  });
+
   it('pasting a pairing URL extracts the code and shows the device-name form', async () => {
     const { default: PairPage } = await import('../../src/mobile/pages/PairPage.jsx');
     render(<PairPage />);

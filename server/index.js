@@ -1,3 +1,4 @@
+import { createInterface } from 'node:readline';
 import express from 'express';
 import cors from 'cors';
 import http from 'node:http';
@@ -349,6 +350,18 @@ server.on('upgrade', (req, socket, head) => {
 
 server.listen(PORT, _host, () => {
   serverListening = true;
+  // Only an interactive local operator can request a code. Never print one on
+  // startup or to redirected logs. Reuse the same single-use store as remote pair.
+  if (!remoteMode && process.env.COMPOSE_PACKAGED_UI === '1' && process.stdin.isTTY && process.stdout.isTTY) {
+    const terminal = createInterface({ input: process.stdin, terminal: false });
+    console.log('[compose] To authorize a browser, type pair and press Enter.');
+    terminal.on('line', line => {
+      if (line.trim() !== 'pair') return;
+      const { code } = _authStore.createPairingCode();
+      process.stdout.write('[compose] Private browser pairing code (5 minutes, one use): ' + code + '\n');
+    });
+    server.once('close', () => terminal.close());
+  }
   if (hasOpsSetup()) {
     workspaces.active?.visionServer?.warmUsage?.(); // not awaited: the ~29 s first hourly read fills while the server is already answering
     app.locals.warmRibbon?.(); // not awaited: the ribbon's slow first read fills while the server is already answering

@@ -1475,9 +1475,9 @@ function AppInner() {
   // The Overview stays mounted, hidden, once it has been shown: Back or Esc returns to the page, filter and drawer left there.
   const overviewSeen = useRef(false);
   overviewSeen.current ||= showFirst;
+  const canCreateFeature = getAuthMode() === 'mobile-paired' || !!getSensitiveToken();
   const overviewShell = {
-    // The scaffold route accepts the cockpit token only. Packaged readers can use the CLI.
-    onCreateFeature: getAuthMode() === 'cockpit' && getSensitiveToken() ? handleCreateFeature : null,
+    onCreateFeature: canCreateFeature ? handleCreateFeature : null,
     availability,
     lastByRoom: lastByRoom.current,
     onSearch: () => setPaletteOpen((v) => !v),
@@ -1854,6 +1854,7 @@ function AppInner() {
         {/* New feature scaffold dialog (PARITY-9) */}
         <NewFeatureDialog
           open={newFeatureOpen}
+          needsPairing={!canCreateFeature}
           onCreated={() => window.dispatchEvent(new Event('compose:feature-created'))}
           onClose={() => setNewFeatureOpen(false)}
         />

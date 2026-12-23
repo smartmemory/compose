@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, ChevronRight, Plus } from 'lucide-react';
 import { showRecords } from '../../lib/url-state.js';
+import { pairLinkBackTo } from '../lib/wsFetch.js';
 import './project-work.css';
 
 const order = ['BLOCKED', 'IN_PROGRESS', 'IN_REVIEW', 'PLANNED', 'BACKLOG'];
@@ -36,14 +37,16 @@ export default function ProjectWork({ data, page, go, shell, workspaceId, refres
       <div className="sectionHead">
         <h2>Project features {items.length > 0 && <span className="number">{items.length}</span>}</h2>
         <a href="?view=tree">Roadmap <ArrowRight /></a>
-        {shell?.onCreateFeature && <button className="ghost" onClick={shell.onCreateFeature}><Plus /> New feature</button>}
+        {shell?.onCreateFeature
+          ? <button className="ghost" onClick={shell.onCreateFeature}><Plus /> New feature</button>
+          : <a href={pairLinkBackTo(window.location.pathname + window.location.search)}>Pair browser to create features <ArrowRight /></a>}
       </div>
       {skipped > 0 && <p className="caution" role="alert">Could not read {skipped} roadmap {skipped === 1 ? 'entry' : 'entries'}. <button onClick={refresh}>Retry</button></p>}
       {!items.length && !skipped && (shell?.onCreateFeature
         ? <p>Create your first feature to start tracking work on the roadmap.</p>
         : <div className="featureStart">
             <h3>Create your first feature</h3>
-            <p>Run this example in your project folder, then refresh to see it here.</p>
+            <p>Pair this browser to create features here. Or run this example in your project folder and refresh.</p>
             <code>compose feature APP-1 "Set up the project"</code>
             <button className="ghost" onClick={refresh}>Refresh features</button>
           </div> )}

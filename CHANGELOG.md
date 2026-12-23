@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Packaged Overview now recognizes paired browsers for feature creation. An interactive local server accepts `pair` to issue a five-minute, single-use browser code. Existing API permissions are unchanged.
+
 - Overview and Work show local project features, statuses and links to their roadmap records on installations without operations sources. Empty projects show how to create the first feature in the CLI or open the creation dialog when authorized. Configured monitoring still reports missing readings.
 
 - Test only: tests that need "no server" use a port the system never hands to another test, and keep it when a test file is run on its own or starts the command line. Before, a long run could reach another test's server, and a single file asked the default port 4001.

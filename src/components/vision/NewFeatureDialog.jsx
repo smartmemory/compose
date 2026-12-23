@@ -13,14 +13,16 @@ import React, { useState, useRef, useEffect } from 'react';
 import { FilePlus, Check } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog.jsx';
 import { Button } from '@/components/ui/button.jsx';
-import { wsFetch } from '@/lib/wsFetch.js';
+import { pairLinkBackTo, wsFetch } from '@/lib/wsFetch.js';
 
 const CODE_RE = /^[A-Z][A-Z0-9-]*[A-Z0-9]$/; // mirror lib/feature-code.js FEATURE_CODE_RE_STRICT
 
-export default function NewFeatureDialog({ open, onClose, onCreated }) {
+export default function NewFeatureDialog({ open, onClose, onCreated, needsPairing = false }) {
   const [code, setCode] = useState('');
   const [description, setDescription] = useState('');
   const [phase, setPhase] = useState('');
+  const [expired, setExpired] = useState(false);
+  const pairLink = () => <a className="underline" href={pairLinkBackTo(window.location.pathname + window.location.search)}>Pair this browser</a>;
   const [error, setError] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null); // { code, featurePath }
@@ -29,7 +31,7 @@ export default function NewFeatureDialog({ open, onClose, onCreated }) {
   useEffect(() => {
     if (open) {
       setCode(''); setDescription(''); setPhase('');
-      setError(''); setResult(null); setSubmitting(false);
+      setExpired(false); setError(''); setResult(null); setSubmitting(false);
       setTimeout(() => inputRef.current?.focus(), 50);
     }
   }, [open]);
@@ -46,6 +48,10 @@ export default function NewFeatureDialog({ open, onClose, onCreated }) {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ code: c, description: description.trim(), phase: phase.trim() || undefined }),
       });
+      if (res.status === 401) {
+        setExpired(true);
+        return;
+      }
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
       setResult({ code: data.code, featurePath: data.featurePath });
@@ -67,7 +73,11 @@ export default function NewFeatureDialog({ open, onClose, onCreated }) {
           </DialogTitle>
         </DialogHeader>
 
-        {result ? (
+        {(needsPairing || expired) && !result ? (
+          <p role="status" className="px-6 pb-6 text-sm">
+            {pairLink()} to create features. Return here after pairing to start a new feature.
+          </p>
+        ) : result ? (
           <div className="px-6 pb-2 flex flex-col items-center gap-3 py-4 text-center">
             <div className="w-10 h-10 rounded-full bg-emerald-400/20 flex items-center justify-center">
               <Check className="w-5 h-5 text-emerald-400" />

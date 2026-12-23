@@ -35,6 +35,9 @@ it('offers a working CLI starting point without browser write access', () => {
   const { container, unmount, rerender } = render(<ProjectWork page="home" data={data} />);
   try {
     const view = within(container);
+    const link = view.getByRole('link', { name: /Pair browser/ });
+    expect(new URL(link.href).pathname).toBe('/m/pair');
+    expect(new URL(link.href).searchParams.get('next')).toBe(window.location.pathname + window.location.search);
     expect(view.getByText('compose feature APP-1 "Set up the project"')).toBeTruthy();
     rerender(<ProjectWork page="home" data={data} shell={{ onCreateFeature: () => {} }} />);
     expect(view.getByRole('button', { name: 'New feature' })).toBeTruthy();

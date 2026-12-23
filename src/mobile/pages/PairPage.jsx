@@ -70,7 +70,8 @@ export default function PairPage() {
   const handlePastedUrl = useCallback((e) => {
     const val = e.target.value;
     setPastedUrl(val);
-    const extracted = extractCodeFromUrl(val);
+    const raw = val.trim().toUpperCase();
+    const extracted = /^[A-Z2-9]{9}$/.test(raw) ? raw : extractCodeFromUrl(val);
     if (extracted) {
       setCode(extracted);
       setError(null);
@@ -124,19 +125,18 @@ export default function PairPage() {
         </header>
         <main className="m-main m-pair-page">
           <p data-testid="mobile-pair-codeless-instructions" className="m-pair-instructions">
-            This device is no longer paired (or pairing has expired). On your
-            desktop, run <code>compose remote pair</code> or open Cockpit →
-            Pair mobile, then scan the new QR code. If your camera is
-            unavailable, paste the pairing URL below:
+            In the local terminal running <code>compose start</code>, type <code>pair</code> and press Enter.
+            Enter the one-time code below within five minutes. Only pair a browser you trust.
+            For remote access, paste the link from <code>compose remote pair</code>.
           </p>
           <div className="m-pair-field">
-            <label htmlFor="m-pair-url-input" className="m-pair-label">Pairing URL</label>
+            <label htmlFor="m-pair-url-input" className="m-pair-label">Pairing code or URL</label>
             <input
               id="m-pair-url-input"
               data-testid="mobile-pair-url-input"
               className="m-pair-input"
               type="text"
-              placeholder="https://your-host/m/pair?code=..."
+              placeholder="9-character code or pairing URL"
               value={pastedUrl}
               onChange={handlePastedUrl}
               autoComplete="off"
