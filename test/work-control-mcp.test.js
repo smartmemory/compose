@@ -50,6 +50,8 @@ test('prepare, submit and recover a single scoped receipt via MCP and CLI', { ti
   const parent = mkdtempSync(join(tmpdir(), 'test_work_mcp_'));
   t.after(() => rmSync(parent, { recursive: true, force: true }));
   const a = workspace(parent, 'test-app');
+  // Anchor discovery at the fixture even if TMPDIR sits inside another workspace.
+  mkdirSync(join(parent, '.git'));
   const b = workspace(parent, 'test-other');
   const { client, call, tools } = await session(t, parent, a.root);
   for (const name of ['work_prepare', 'work_submit', 'work_status', 'add_roadmap_entry']) assert.ok(tools.includes(name), name);
