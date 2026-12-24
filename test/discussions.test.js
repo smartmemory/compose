@@ -136,6 +136,18 @@ test('applied is noted once, only for an accepted proposal and only after the re
   await refused({ action: 'applied', mark: mark(), id }, /already noted/);
 });
 
+test('writing the discussion down does not count as a change of the item, a commit does', async () => {
+  const id = await start(project.item);
+  const of = await propose(id, project.item);
+  project.git('add', '-A');
+  project.git('commit', '-qm', 'The discussion so far');
+  await ok({ action: 'accept', mark: mark(), id, version: (await read(project.item)).mark, of, reason: 'Yes' });
+  assert.equal((await read(project.item)).version.uncommitted, false);
+  await refused({ action: 'applied', mark: mark(), id }, /Nothing has changed/);
+  project.git('commit', '--allow-empty', '-qm', 'The work');
+  await ok({ action: 'applied', mark: mark(), id });
+});
+
 test('another project, a missing record, no token, a phone and unusable words are refused', async () => {
   const { mark: version } = await read();
   const opening = { action: 'open', mark: mark(), subject: project.idea, version, text: 'Why?' };

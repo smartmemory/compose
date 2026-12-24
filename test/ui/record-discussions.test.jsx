@@ -79,6 +79,8 @@ it('asks, proposes with alternatives and accepts one with a reason, and says tha
     expect(box.textContent).toContain('Alternative 1 · Accepted');
     expect(box.textContent).toContain('Accepting changed nothing yet.');
     expect(screen.queryByRole('button', { name: 'Reply' })).toBeNull();
+    const link = new URL(screen.getByRole('link', { name: 'Link to this discussion' }).href).searchParams;
+    expect([link.get(subject.kind), link.has('discussion')]).toEqual([subject.id, true]);
     press('The change is made');
     await shown(/Nothing has changed/);
     cleanup();
