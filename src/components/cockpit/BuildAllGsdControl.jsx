@@ -7,8 +7,8 @@
  * with two actions, both dispatched through the shared `startBuild` helper (the
  * one POST /api/build/start seam) — no new fetch path, no shared launcher.
  *
- *   - Build all PLANNED → confirm-gated (roadmap-wide + expensive) via
- *     useConfirm(), then startBuild({ mode: 'all' }) (no featureCode).
+ *   - Build all → the service says what it would build, one question via useConfirm()
+ *     shows that list, then startBuild({ mode: 'all', features }) sends exactly it.
  *   - GSD <CODE>        → the service checks the code, then the same question, then
  *     startBuild({ featureCode, mode: 'gsd' }).
  *
@@ -17,16 +17,44 @@
  * shaping lives in buildAllGsdControlState.js so it is testable without JSX.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { checkGsd, startBuild } from '../../lib/startBuild.js';
+import { checkBuildAll, checkGsd, startBuild } from '../../lib/startBuild.js';
 import { notify } from './NotificationBar.jsx';
 import { useConfirm } from '../ui/DialogProvider.jsx';
 import {
-  BUILD_ALL_CONFIRM,
+  buildAllConfirm,
   buildAllPayload,
+  buildAllRemark,
   canSubmitGsd,
   gsdConfirm,
   gsdPayload,
+  nothingToBuild,
 } from './buildAllGsdControlState.js';
+
+/** The body of the question: what is built, in which order, and what is left out and why. Long lists scroll. */
+function BuildAllList({ order, leftOut, intro, approvals }) {
+  return (
+    <span className="block space-y-2">
+      <span className="block">{intro}</span>
+      <span className="block max-h-[40vh] overflow-y-auto space-y-2" tabIndex={0} data-testid="build-all-list">
+        <span className="block" role="list" aria-label="Features to build">
+          {order.map((row, i) => (
+            <span key={row.code} role="listitem" className="block text-foreground">
+              {i + 1}. {row.code}{row.title ? ` ${row.title}` : ''}
+              {buildAllRemark(row) ? <span className="text-muted-foreground"> ({buildAllRemark(row)})</span> : null}
+            </span>
+          ))}
+        </span>
+        {leftOut.length > 0 ? (
+          <span className="block" role="list" aria-label="Left out">
+            <span className="block">Left out:</span>
+            {leftOut.map((row) => <span key={row.code} role="listitem" className="block">{row.code}: {row.why}</span>)}
+          </span>
+        ) : null}
+      </span>
+      <span className="block">{approvals}</span>
+    </span>
+  );
+}
 
 export default function BuildAllGsdControl({ inline = false }) {
   const confirm = useConfirm();
@@ -83,10 +111,24 @@ export default function BuildAllGsdControl({ inline = false }) {
   }
 
   async function handleBuildAll() {
+    setSubmitting(true);
+    setErr(null);
+    let plan;
+    try {
+      plan = await checkBuildAll();
+    } catch (e) {
+      refuse(e.message || 'The list could not be read, nothing was started');
+      return;
+    }
+    if (plan.order.length === 0) {
+      refuse(nothingToBuild(plan));
+      return;
+    }
+    setSubmitting(false);
     // Roadmap-wide and expensive → confirm first (COMP-PARITY-8 design).
-    const ok = await confirm(BUILD_ALL_CONFIRM);
-    if (!ok) return;
-    await dispatch(buildAllPayload());
+    const { title, ...words } = buildAllConfirm(plan);
+    if (!await confirm({ title, body: <BuildAllList {...plan} {...words} /> })) return;
+    await dispatch(buildAllPayload(plan));
   }
 
   async function handleGsd(ev) {
@@ -117,7 +159,7 @@ export default function BuildAllGsdControl({ inline = false }) {
         data-testid="build-all-gsd-trigger"
         className={inline ? 'compose-btn-icon w-full justify-start' : 'compose-btn-icon'}
         onClick={() => { setOpen((v) => !v); reset(); }}
-        title="Batch builds: build all PLANNED features or run GSD on one feature"
+        title="Batch builds: build all open features or run GSD on one feature"
         aria-label="Batch builds"
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -146,7 +188,7 @@ export default function BuildAllGsdControl({ inline = false }) {
                 disabled={submitting}
                 onClick={handleBuildAll}
               >
-                {submitting ? 'Starting…' : 'Build all PLANNED features'}
+                {submitting ? 'One moment…' : 'Build all open features'}
               </button>
             </div>
 

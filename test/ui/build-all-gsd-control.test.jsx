@@ -17,12 +17,13 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 vi.mock('../../src/lib/startBuild.js', () => ({
   startBuild: vi.fn(async () => new Response('{}', { status: 200 })),
   checkGsd: vi.fn(),
+  checkBuildAll: vi.fn(),
 }));
 vi.mock('../../src/components/cockpit/NotificationBar.jsx', () => ({ notify: vi.fn() }));
 
 import { DialogProvider } from '../../src/components/ui/DialogProvider.jsx';
 import BuildAllGsdControl from '../../src/components/cockpit/BuildAllGsdControl.jsx';
-import { checkGsd, startBuild } from '../../src/lib/startBuild.js';
+import { checkBuildAll, checkGsd, startBuild } from '../../src/lib/startBuild.js';
 import { notify } from '../../src/components/cockpit/NotificationBar.jsx';
 
 function renderControl() {
@@ -33,12 +34,22 @@ function renderControl() {
   );
 }
 
+const PLAN = {
+  order: [
+    { code: 'BD-1', title: 'The desk', status: 'PLANNED' },
+    { code: 'BD-4', title: 'The lamp', status: 'IN_PROGRESS', waitsFor: ['BD-6'] },
+  ],
+  leftOut: [{ code: 'BD-3', title: 'Old', status: 'COMPLETE', why: 'already done' }],
+};
+
 describe('<BuildAllGsdControl>', () => {
   beforeEach(() => {
     startBuild.mockReset();
     startBuild.mockResolvedValue(new Response('{}', { status: 200 }));
     checkGsd.mockReset();
     checkGsd.mockImplementation(async (featureCode) => ({ featureCode, title: 'The desk' }));
+    checkBuildAll.mockReset();
+    checkBuildAll.mockResolvedValue(PLAN);
     notify.mockReset();
   });
   afterEach(() => { vi.clearAllMocks(); });
@@ -50,19 +61,36 @@ describe('<BuildAllGsdControl>', () => {
     expect(screen.getByTestId('build-all-gsd-popover')).toBeTruthy();
   });
 
-  it('Build all → confirms then dispatches { mode: "all" } (no featureCode)', async () => {
+  it('Build all → shows the list, then dispatches exactly it (no featureCode)', async () => {
     renderControl();
     fireEvent.click(screen.getByTestId('build-all-gsd-trigger'));
     fireEvent.click(screen.getByTestId('build-all-submit'));
 
     // Confirm dialog appears; nothing dispatched until confirmed.
-    await screen.findByText('Build all PLANNED features?');
+    await screen.findByText('Build these 2 features?');
     expect(startBuild).not.toHaveBeenCalled();
+    const said = screen.getByTestId('build-all-list').textContent;
+    expect(said).toMatch(/1\. BD-1 The desk.*2\. BD-4 The lamp \(already started, waits for BD-6/);
+    expect(said).toMatch(/Left out:BD-3: already done/);
+    expect(screen.getByText(/Approvals inside these builds are given automatically/)).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('dialog-confirm'));
 
     await waitFor(() => expect(startBuild).toHaveBeenCalledTimes(1));
-    expect(startBuild).toHaveBeenCalledWith({ mode: 'all' });
+    expect(startBuild).toHaveBeenCalledWith({ mode: 'all', features: ['BD-1', 'BD-4'] });
+  });
+
+  it('Build all with nothing to build, or a list that cannot be read → says so, no question', async () => {
+    checkBuildAll.mockResolvedValueOnce({ order: [], leftOut: PLAN.leftOut });
+    renderControl();
+    fireEvent.click(screen.getByTestId('build-all-gsd-trigger'));
+    fireEvent.click(screen.getByTestId('build-all-submit'));
+    await waitFor(() => expect(screen.getByTestId('build-all-gsd-error').textContent).toMatch(/Nothing to build/));
+    checkBuildAll.mockRejectedValueOnce(new Error('The roadmap could not be read, so nothing was started.'));
+    fireEvent.click(screen.getByTestId('build-all-submit'));
+    await waitFor(() => expect(screen.getByTestId('build-all-gsd-error').textContent).toMatch(/could not be read/));
+    expect(screen.queryByTestId('dialog-confirm')).toBeNull();
+    expect(startBuild).not.toHaveBeenCalled();
   });
 
   it('Build all cancel → nothing dispatched', async () => {
@@ -70,10 +98,10 @@ describe('<BuildAllGsdControl>', () => {
     fireEvent.click(screen.getByTestId('build-all-gsd-trigger'));
     fireEvent.click(screen.getByTestId('build-all-submit'));
 
-    await screen.findByText('Build all PLANNED features?');
+    await screen.findByText('Build these 2 features?');
     fireEvent.click(screen.getByTestId('dialog-cancel'));
 
-    await waitFor(() => expect(screen.queryByText('Build all PLANNED features?')).toBeNull());
+    await waitFor(() => expect(screen.queryByText('Build these 2 features?')).toBeNull());
     expect(startBuild).not.toHaveBeenCalled();
   });
 

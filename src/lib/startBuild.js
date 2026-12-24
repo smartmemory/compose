@@ -16,15 +16,18 @@ import { withComposeToken } from './compose-api.js';
  * key is omitted from the payload when absent. `resume` (PARITY-2) is only
  * sent when true, so existing feature/bug callers post an unchanged body.
  *
- * @param {{ featureCode?: string, mode?: string, description?: string, resume?: boolean }} args
+ * `features` goes with mode 'all': exactly the list the person was shown.
+ *
+ * @param {{ featureCode?: string, mode?: string, description?: string, resume?: boolean, features?: string[] }} args
  * @returns {Promise<Response>} the ok response
  */
-export async function startBuild({ featureCode, mode = 'feature', description = '', resume = false, retryOf, expectedFlowId }) {
+export async function startBuild({ featureCode, mode = 'feature', description = '', resume = false, retryOf, expectedFlowId, features }) {
   const payload = { mode, description };
   if (featureCode) payload.featureCode = featureCode;
   if (expectedFlowId) payload.expectedFlowId = expectedFlowId;
   if (retryOf) payload.retryOf = retryOf;
   if (resume) payload.resume = resume;
+  if (features) payload.features = features;
   const res = await wsFetch('/api/build/start', {
     method: 'POST',
     headers: withComposeToken({ 'Content-Type': 'application/json' }),
@@ -38,6 +41,13 @@ export async function startBuild({ featureCode, mode = 'feature', description = 
 export async function checkGsd(featureCode) {
   const res = await wsFetch('/api/build/gsd-check?featureCode=' + encodeURIComponent(featureCode));
   if (!res.ok) throw await refusal(res, 'The code could not be checked, nothing was started');
+  return res.json();
+}
+
+/** What "Build all" would build: `{order, leftOut}`. Throws the service's own words when the roadmap cannot be read. */
+export async function checkBuildAll() {
+  const res = await wsFetch('/api/build/all-check');
+  if (!res.ok) throw await refusal(res, 'The list could not be read, nothing was started');
   return res.json();
 }
 

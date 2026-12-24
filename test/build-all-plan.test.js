@@ -1,0 +1,77 @@
+import './helpers/own-port.js';
+import './helpers/git-env-scrub.js';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { runBuildAll } from '../lib/build-all.js';
+import { enroll, prepareEnrollment } from '../lib/roadmap-enrollment.js';
+import { capture } from '../lib/roadmap-reader/snapshot.js';
+
+function folder(t) {
+  const parent = realpathSync(mkdtempSync(join(tmpdir(), 'build-all-plan-')));
+  t.after(() => rmSync(parent, { recursive: true, force: true }));
+  const root = join(parent, 'sample');
+  mkdirSync(join(root, '.compose/data'), { recursive: true });
+  mkdirSync(join(root, 'docs/features'), { recursive: true });
+  writeFileSync(join(root, '.compose/compose.json'), JSON.stringify({ version: 2, paths: { roadmap: 'docs/ROADMAP.md', features: 'docs/features' } }));
+  return root;
+}
+
+function record(root, code, over = {}) {
+  mkdirSync(join(root, 'docs/features', code), { recursive: true });
+  writeFileSync(join(root, 'docs/features', code, 'feature.json'), JSON.stringify({ code, status: 'PLANNED', phase: 'Desk', description: 'Title of ' + code, ...over }));
+}
+
+/** What the dry run of the command line prints. */
+async function dryRun(root) {
+  const lines = [];
+  const log = console.log;
+  console.log = (...args) => lines.push(args.join(' '));
+  try { await runBuildAll({ cwd: root, dryRun: true }); } finally { console.log = log; }
+  return lines.join('\n');
+}
+
+const TABLE = `# Roadmap
+
+## Phase 1: Desk
+
+| # | Feature | Description | Status |
+|---|---|---|---|
+| 1 | BD-1 | First | PLANNED |
+| 2 | BD-2 | Second | IN_PROGRESS |
+| 3 | BD-3 | Third | COMPLETE |
+| 4 | BD-4 | Fourth | PLANNED |
+| 5 | BD-5 | Fifth | PARKED |
+| 6 | BD-6 | Sixth | BLOCKED |
+`;
+
+test('the list names order, state and open prerequisites, and every feature left out with its reason', async (t) => {
+  const root = folder(t);
+  writeFileSync(join(root, 'docs/ROADMAP.md'), TABLE);
+  const states = { 'BD-1': 'PLANNED', 'BD-2': 'IN_PROGRESS', 'BD-3': 'COMPLETE', 'BD-4': 'PLANNED', 'BD-5': 'PARKED', 'BD-6': 'BLOCKED' };
+  for (const [code, status] of Object.entries(states)) record(root, code, { status, ...(code === 'BD-4' ? { depends_on: ['BD-1', 'BD-6'] } : {}) });
+  const said = await dryRun(root);
+  assert.match(said, /1\. BD-1.*PLANNED[\s\S]*2\. BD-2.*IN_PROGRESS[\s\S]*3\. BD-4.*waits for BD-6/);
+  assert.match(said, /BD-3: already done/);
+  assert.match(said, /BD-5: parked/);
+  assert.match(said, /BD-6: blocked/);
+  const { planBuildAll } = await import('../lib/build-all-plan.js');
+  const { order, leftOut } = planBuildAll({ cwd: root });
+  assert.deepEqual(order.map((row) => row.code), ['BD-1', 'BD-2', 'BD-4']);
+  assert.deepEqual(order[2].waitsFor, ['BD-6'], 'BD-1 is built before it');
+  assert.deepEqual(leftOut.map((row) => row.code), ['BD-3', 'BD-5', 'BD-6']);
+  assert.deepEqual(planBuildAll({ cwd: root, features: ['bd-4'] }).order.map((row) => row.code), ['BD-4']);
+});
+
+test('an enrolled roadmap is read through its own reader, in the order of its dependencies', async (t) => {
+  const root = folder(t);
+  writeFileSync(join(root, 'docs/ROADMAP.md'), ['FIX-1', 'FIX-2', 'FIX-3'].map((code) => `### ${code} — Item ${code}\n**Status:** ${code === 'FIX-3' ? 'PARKED' : 'PLANNED'}\n`).join('\n'));
+  const review = { decisions: { sourceRevision: capture(root).data.revision, links: [{ from: 'FIX-2', to: 'FIX-1', disposition: 'propose', evidence: 'plan' }] }, work: [] };
+  enroll(root, review, prepareEnrollment(root, review).receipt.digest);
+  const said = await dryRun(root);
+  assert.match(said, /1\. FIX-2[\s\S]*2\. FIX-1/);
+  assert.match(said, /FIX-3: parked/);
+});

@@ -13,14 +13,35 @@
  * No React imports; fully testable in Node.js.
  */
 
+/** How a status reads in the list. The ordinary one (planned) is not repeated on every line. */
+const STATE_WORDS = { IN_PROGRESS: 'already started', PARTIAL: 'partly done', PROPOSED: 'only proposed' };
+
+/** What stands behind a feature in the list, or an empty string for an ordinary planned one. */
+export function buildAllRemark({ status, waitsFor }) {
+  const state = status === 'PLANNED' ? '' : STATE_WORDS[status] ?? String(status ?? '').toLowerCase().replaceAll('_', ' ');
+  const waits = waitsFor?.length ? `waits for ${waitsFor.join(', ')}, which is not done and not built before it` : '';
+  return [state, waits].filter(Boolean).join(', ');
+}
+
 /**
- * Copy for the "Build all PLANNED" confirm dialog. Roadmap-wide and expensive,
- * so the action is gated behind a confirm (COMP-PARITY-8 design).
+ * The words around the list in the "Build all" question. Roadmap-wide and expensive, so the action is gated behind a
+ * confirm (COMP-PARITY-8 design).
  */
-export const BUILD_ALL_CONFIRM = {
-  title: 'Build all PLANNED features?',
-  body: 'This builds every still-buildable (PLANNED/PARTIAL) feature on the roadmap in dependency order. It is roadmap-wide and expensive.',
-};
+export function buildAllConfirm({ order }) {
+  const many = order.length !== 1;
+  return {
+    title: `Build ${many ? `these ${order.length} features` : 'this feature'}?`,
+    intro: many ? 'They are built one after another, in this order. It can take long and is expensive.' : 'It can take long and is expensive.',
+    approvals: 'Approvals inside these builds are given automatically. Nobody is asked.',
+  };
+}
+
+/** Said instead of a question when the roadmap has nothing to build. */
+export function nothingToBuild({ leftOut }) {
+  return leftOut.length > 0
+    ? `Nothing to build. All ${leftOut.length} features on the roadmap are done, blocked or set aside.`
+    : 'Nothing to build. The roadmap lists no features that can be built together.';
+}
 
 /** The same question before a GSD run: it names the one feature and says what starts. */
 export function gsdConfirm({ featureCode, title }) {
@@ -31,13 +52,13 @@ export function gsdConfirm({ featureCode, title }) {
 }
 
 /**
- * Payload for the roadmap-wide batch build. No featureCode — `mode:'all'` is
- * roadmap-wide and reads ROADMAP.md under the server cwd (runBuildAll).
+ * Payload for the roadmap-wide batch build. No featureCode. `features` is the list the person was shown, so a feature
+ * added to the roadmap in the meantime is not built along.
  *
- * @returns {{ mode: 'all' }}
+ * @returns {{ mode: 'all', features: string[] }}
  */
-export function buildAllPayload() {
-  return { mode: 'all' };
+export function buildAllPayload({ order }) {
+  return { mode: 'all', features: order.map((row) => row.code) };
 }
 
 /**

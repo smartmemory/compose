@@ -19,6 +19,7 @@ import path from 'node:path';
 import { runBuild as defaultRunBuild, abortBuild as defaultAbortBuild } from '../lib/build.js';
 import { runNew as defaultRunNew } from '../lib/new.js';
 import { runBuildAll as defaultRunBuildAll } from '../lib/build-all.js';
+import { planBuildAll } from '../lib/build-all-plan.js';
 import { runGsd as defaultRunGsd } from '../lib/gsd.js';
 import { checkGsdStart } from '../lib/gsd-start.js';
 import { requireSensitiveOrPaired as requireSensitiveToken } from './security.js';
@@ -113,6 +114,17 @@ export function attachBuildRoutes(app, deps = {}) {
     res.json({ featureCode: known.code, title: known.title });
   });
 
+  // What "Build all" would build, in order, and what it leaves out. Read-only. The start is sent exactly the list shown.
+  app.get('/api/build/all-check', (_req, res) => {
+    try {
+      const { order, leftOut } = planBuildAll({ cwd: getTargetRoot() });
+      res.json({ order, leftOut });
+    } catch (err) {
+      console.warn('[build] the list for "Build all" could not be read:', err.message);
+      res.status(503).json({ error: 'The roadmap could not be read, so nothing was started.' });
+    }
+  });
+
   app.post('/api/build/start', requireSensitiveToken, async (req, res) => {
     const body = req.body || {};
     const { featureCode, mode = 'feature', description = '', resume = false } = body;
@@ -152,8 +164,12 @@ export function attachBuildRoutes(app, deps = {}) {
 
     // PARITY-8: build-all sweep.
     if (mode === 'all') {
+      const { features } = body;
+      if (features !== undefined && !(Array.isArray(features) && features.length > 0 && features.every((code) => typeof code === 'string' && code.trim()))) {
+        return res.status(400).json({ error: 'features must be a list of feature codes' });
+      }
       try {
-        const result = await runBuildAll({ cwd: getTargetRoot() });
+        const result = await runBuildAll({ cwd: getTargetRoot(), ...(features ? { features } : {}) });
         return res.json(result ?? { ok: true });
       } catch (err) {
         return res.status(launcherErrorStatus(err)).json({ error: err.message || String(err) });

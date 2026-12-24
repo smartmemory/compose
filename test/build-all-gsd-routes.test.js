@@ -122,6 +122,20 @@ describe('Build-all / GSD routes (PARITY-8)', () => {
     assert.equal(res.body.ok, true);
   });
 
+  test('the list is told before the start, and the start builds exactly the list that was sent', async () => {
+    let seen = null;
+    server = await listen(makeApp({ runBuildAll: async (opts) => { seen = opts; return { ok: true }; }, getDataDir: () => '/tmp/x' }));
+    const list = await request(server, '/api/build/all-check', { method: 'GET' });
+    assert.equal(list.status, 200);
+    assert.deepEqual(list.body.order.map((row) => row.code), ['COMP-X-3']);
+    const start = (features) => request(server, '/api/build/start', { headers: { 'x-compose-token': TOKEN }, body: { mode: 'all', features } });
+    assert.equal((await start(['COMP-X-3'])).status, 200);
+    assert.deepEqual(seen.features, ['COMP-X-3']);
+    seen = null;
+    assert.equal((await start([])).status, 400, 'an empty list is not "everything"');
+    assert.equal(seen, null);
+  });
+
   test('mode=gsd calls runGsd with the featureCode', async () => {
     let seen = null;
     server = await listen(makeApp({
