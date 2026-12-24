@@ -6,8 +6,8 @@ import { ProjectTree } from './vision/ProjectsHome.jsx';
  * The project selector. COMP-COCKPIT-PROJECTS-TAB-1: it sits at the left of the Projects sub-row (`brand={false}`), and its
  * popover lists the known projects (fleet lanes whose root has a `.compose`) above the path box. A row calls the same `onSwitch`.
  * COMP-COCKPIT-PROJECT-MODEL-1: with the project model configured it lists the projects with lanes and modules nested
- * instead. A project or lane opens that project's merged graph (no switch); a module with a store binds the cockpit to
- * it through `onSwitch`, on that explicit click only.
+ * instead. A project or lane opens that project's merged graph (no switch, except that a project picked from one of its own
+ * modules is the way back and switches to it); a module with a store binds the cockpit to it through `onSwitch`, on that click only.
  */
 export default function ProjectSwitchPopover({ projectName, projectRoot, onSwitch, brand = true }) {
   const { roots } = useFleetRoots(!brand);
@@ -72,8 +72,8 @@ export default function ProjectSwitchPopover({ projectName, projectRoot, onSwitc
             Current: {projectRoot}
           </div>
           {projectList ? (
-            <div className="mb-1 max-h-[60vh] overflow-auto" onClick={(e) => { if (e.target.closest('button[data-testid*="-open-"], button[data-testid*="-lane-"]')) setOpen(false); }}>
-              <ProjectTree model={model} focus={focus} testid="project-tree"
+            <div className="mb-1 max-h-[60vh] overflow-auto" onClick={(e) => { if (e.target.closest('button[data-testid*="-lane-"]')) setOpen(false); }}>
+              <ProjectTree model={model} focus={focus} testid="project-tree" projectRoot={projectRoot} onSwitch={onSwitch} onOpened={() => setOpen(false)}
                 onSwitchModule={async (root) => { if (root === projectRoot || (await onSwitch?.(root))) setOpen(false); }} />
             </div>
           ) : null}

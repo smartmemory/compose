@@ -268,7 +268,7 @@ function CockpitView({
     case 'dashboard':
       return (
         <div className="flex h-full min-h-0 flex-col overflow-auto">
-        <ProjectsHome focus={projectFocus} />
+        <ProjectsHome focus={projectFocus} projectRoot={projectRoot} onSwitch={onRoadmapSwitch} />
         <DashboardView
           items={phaseFilteredItems}
           gates={phaseFilteredGates}
@@ -1527,7 +1527,7 @@ function AppInner() {
       key: 'projects', label: 'Projects', node: (
         <FleetProjectsSection
           mode={projectsMode} projectRoot={projectRoot} noProjectLane={noProjectLane} onSelectProject={handleSelectProject}
-          switchRefused={switchRefused} onViewChange={handleViewChange}
+          onSwitch={handleProjectSwitch} switchRefused={switchRefused} onViewChange={handleViewChange}
         />
       ),
     },

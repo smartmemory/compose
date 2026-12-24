@@ -14,7 +14,7 @@
  *
  * COMP-COCKPIT-PROJECT-MODEL-1: in `mode="project"`, when the server has the project model, the list is the projects
  * with their lanes and modules nested (`ProjectTree`), and a lane opens its project's merged graph: a read, never a
- * switch. `mode="lane"` (Fleet, Library) and an unconfigured server keep the lane list above.
+ * switch. A project picked from one of its own modules switches back to it (`onSwitch`). `mode="lane"` (Fleet, Library) and an unconfigured server keep the lane list above.
  */
 import React from 'react';
 import { ChevronUp, ChevronDown, X, Plus } from 'lucide-react';
@@ -38,7 +38,7 @@ export function NoComposeProject({ lane }) {
   );
 }
 
-export default function FleetProjectsSection({ onViewChange, mode = 'lane', projectRoot = null, noProjectLane = null, onSelectProject, switchRefused = null }) {
+export default function FleetProjectsSection({ onViewChange, mode = 'lane', projectRoot = null, noProjectLane = null, onSelectProject, onSwitch = null, switchRefused = null }) {
   const projectMode = mode === 'project';
   const { data, error, loading } = useProcess();
   const lanes = useFleetProjects();
@@ -52,7 +52,7 @@ export default function FleetProjectsSection({ onViewChange, mode = 'lane', proj
     return (
       <div data-testid="fleet-projects">
         <p className={`${HEAD} mb-1`} style={MUTED}>Projects</p>
-        <ProjectTree model={model} focus={focus} testid="fleet-project-tree" />
+        <ProjectTree model={model} focus={focus} testid="fleet-project-tree" projectRoot={projectRoot} onSwitch={onSwitch} />
       </div>
     );
   }

@@ -2,13 +2,14 @@
  * ProjectsHome.jsx — COMP-COCKPIT-PROJECT-MODEL-1: the projects, each with its lanes and modules nested.
  *
  * `ProjectTree` is the compact list (the project rooms' left bar and the Projects-tab selector); `ProjectsHome` is the
- * card strip at the top of Project home. Both read GET /api/projects (`useProjectModel`, plain fetch). A lane or a
- * project name opens that project's merged graph (`openProjectGraph`): a read, never a project switch. A module row
+ * card strip at the top of Project home. Both read GET /api/projects (`useProjectModel`, plain fetch). A lane
+ * opens that project's merged graph (`openProjectGraph`): a read, never a project switch. So does a project name, except while
+ * the cockpit is bound to one of that project's own modules: then it first switches back to the project (`openProject`). A module row
  * binds that module through the existing switch only when the caller passes `onSwitchModule` (the selector), and only
  * on that explicit click. Every model error, a module with no store and the unassigned lanes are shown, never hidden.
  */
 import React from 'react';
-import { modelConfigured, openProjectGraph, useProjectModel } from '../../lib/fleetProjects.js';
+import { modelConfigured, openProject, openProjectGraph, useProjectModel } from '../../lib/fleetProjects.js';
 
 const MUTED = { color: 'hsl(var(--muted-foreground))' };
 const WARN = { color: 'hsl(var(--warning))' };
@@ -19,7 +20,7 @@ function moduleNote(m) {
   return null;
 }
 
-export function ProjectTree({ model, focus = null, onSwitchModule = null, compact = true, testid = 'project-tree' }) {
+export function ProjectTree({ model, focus = null, projectRoot = null, onSwitch = null, onOpened = null, onSwitchModule = null, compact = true, testid = 'project-tree' }) {
   if (!modelConfigured(model)) return null;
   const row = compact ? 'text-xs' : 'text-sm';
   return (
@@ -28,7 +29,7 @@ export function ProjectTree({ model, focus = null, onSwitchModule = null, compac
         const isOpen = focus?.project === p.name;
         return (
           <div key={p.name} data-testid={`${testid}-project-${p.name}`} className="flex flex-col">
-            <button type="button" onClick={() => openProjectGraph(p.name)} aria-pressed={isOpen && !focus?.lane}
+            <button type="button" onClick={async () => { if (await openProject(p, { projectRoot, onSwitch })) onOpened?.(); }} aria-pressed={isOpen && !focus?.lane}
               title={`Open the ${p.label} graph (${p.root})`} data-testid={`${testid}-open-${p.name}`}
               className={`flex items-center justify-between rounded-md px-2 py-0.5 text-left font-medium ${row} hover:bg-sidebar-accent/50 ${isOpen ? 'bg-sidebar-accent' : ''}`}>
               <span className="truncate">{p.label}</span>
@@ -81,7 +82,7 @@ export function ProjectTree({ model, focus = null, onSwitchModule = null, compac
 }
 
 /** Project home's top strip: one card per project. Renders nothing while the model is absent or unconfigured. */
-export default function ProjectsHome({ focus = null }) {
+export default function ProjectsHome({ focus = null, projectRoot = null, onSwitch = null }) {
   const { model, error } = useProjectModel();
   if (error) return <p className="px-4 pt-3 text-xs" style={WARN} data-testid="projects-home-error">Projects unavailable: {error}</p>;
   if (!modelConfigured(model)) return null;
@@ -93,7 +94,7 @@ export default function ProjectsHome({ focus = null }) {
           <div key={p.name} data-testid={`projects-home-card-${p.name}`} className="rounded-lg border p-3"
             style={{ borderColor: 'hsl(var(--border))', background: 'hsl(var(--card))' }}>
             <div className="flex items-baseline justify-between gap-2">
-              <button type="button" className="truncate text-sm font-semibold hover:underline" onClick={() => openProjectGraph(p.name)}
+              <button type="button" className="truncate text-sm font-semibold hover:underline" onClick={() => openProject(p, { projectRoot, onSwitch })}
                 data-testid={`projects-home-open-${p.name}`}>{p.label}</button>
               <span className="shrink-0 text-[10px]" style={MUTED}>{p.hasStore ? 'roadmap store' : 'no store'}</span>
             </div>
