@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Ideas: ask a question before there is an idea. Attach user observations and documents with what they do not show, keep a finding and its earlier versions, keep open points, and compare only the ideas linked to the question.
+- Roadmap: planning drafts made from an idea can be edited, set aside and reopened. The roadmap changes only with "Add to plan", which makes one item even when it is pressed again after a lost answer.
+- Roadmap: an item made from a draft shows why it is planned and leads back to the question.
+
 - Added: the budget of a feature shows measured spend, the limit someone set and the number of calls without a price as three separate values. With a call that has no price the spend says "at least".
 - Added: a person can set, change and remove the limit of a feature. Who did it and when is kept.
 - Added: a setting per project for what happens at the limit: warn and go on (default), or start no new step. A stopped build goes on after the limit is raised or removed.
