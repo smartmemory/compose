@@ -125,8 +125,8 @@ export default function StratumBuilderPane({ client, openRun = null, memory: kep
       const place = openRun.stepId ? ` at ${openRun.stepId}` : '';
       showDocument(found ?? { doc, name: '', source: null }, { key: openRun.at, stepId: openRun.stepId ?? null });
       setStatus({ tone: 'ok', text: found
-        ? `Opened ${found.name}${place}, the saved workflow run ${openRun.runId} was started with`
-        : `Opened run ${openRun.runId}'s spec${place} (save to keep a copy)${why ? `. Without a name: ${why}` : ''}` });
+        ? `Opened ${found.name}${place}, the saved workflow run ${openRun.runId.slice(0, 8)} was started with`
+        : `Opened run ${openRun.runId.slice(0, 8)}'s spec${place} (save to keep a copy)${why ? `. Without a name: ${why}` : ''}` });
     }, (error) => {
       if (live && token === operation.current) { setBusy(false); setStatus({ tone:'error', text:error.message }); }
     });
