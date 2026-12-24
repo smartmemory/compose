@@ -1,5 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { isTerminalBuildStatus } from '../../lib/pipeline-steps.js';
+import { stopWords } from './stopWords.js';
 
 function formatRelative(ts) {
   if (!ts) return '';
@@ -26,7 +27,8 @@ export default function BuildCard({ active, onOpen, onAbort, aborting }) {
   const [err, setErr] = useState(null);
   const featureCode = active?.featureCode || '(unknown)';
   const mode = active?.mode || 'feature';
-  const status = active?.status || 'unknown';
+  const words = stopWords(active?.status || 'unknown', aborting);
+  const status = words.status;
   const startedAt = active?.startedAt || active?.started_at || null;
   const tail = tailLines(active);
 
@@ -68,6 +70,7 @@ export default function BuildCard({ active, onOpen, onAbort, aborting }) {
           ))}
         </div>
       )}
+      {words.note && <div className="m-build-card-meta" role="status">{words.note}</div>}
       <div className="m-build-card-actions">
         <button
           type="button"
@@ -76,7 +79,7 @@ export default function BuildCard({ active, onOpen, onAbort, aborting }) {
           disabled={aborting || isTerminalBuildStatus(status)}
           onClick={handleAbort}
         >
-          {aborting ? 'Aborting…' : 'Abort'}
+          {words.button}
         </button>
       </div>
       {err && <div className="m-agent-card-error">{err}</div>}

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAgentStream } from '../../hooks/useAgentStream.js';
 import { isTerminalBuildStatus } from '../../lib/pipeline-steps.js';
 import BuildStepsList from './BuildStepsList.jsx';
+import { stopWords } from './stopWords.js';
 
 function eventLine(evt, idx) {
   if (typeof evt === 'string') return evt;
@@ -40,7 +41,8 @@ export default function BuildDetailView({ active, onClose, onAbort }) {
   }, [featureCode, onAbort]);
 
   if (!active) return null;
-  const status = active.status || 'unknown';
+  const words = stopWords(active.status || 'unknown', aborting);
+  const status = words.status;
   const mode = active.mode || 'feature';
 
   return (
@@ -59,7 +61,7 @@ export default function BuildDetailView({ active, onClose, onAbort }) {
             onClick={handleAbort}
             data-testid="mobile-build-detail-abort"
           >
-            {aborting ? 'Aborting…' : 'Abort'}
+            {words.button}
           </button>
           <button
             type="button"
@@ -71,6 +73,7 @@ export default function BuildDetailView({ active, onClose, onAbort }) {
           </button>
         </div>
       </header>
+      {words.note && <div className="m-build-card-meta" role="status">{words.note}</div>}
       {active.flowId && <div className="m-build-card-meta" style={{ overflowWrap: 'anywhere' }}>Run · {active.flowId}</div>}
 
       {/* Steps / Log toggle */}

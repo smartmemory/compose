@@ -23,6 +23,7 @@ import { runGsd as defaultRunGsd } from '../lib/gsd.js';
 import { requireSensitiveOrPaired as requireSensitiveToken } from './security.js';
 import { getDataDir as defaultGetDataDir, getTargetRoot as defaultGetTargetRoot, trackProjectWork } from './project-root.js';
 import { readBuildHistory, reviewedRetry } from '../lib/build-history.js';
+import { buildStateView, stopSentence } from '../lib/build-stop.js';
 
 // A launcher conflict (another build/GSD run already owns the feature) is a
 // user-facing 409, not a 500. runBuild surfaces "already active"; runGsd
@@ -53,7 +54,7 @@ export function attachBuildRoutes(app, deps = {}) {
       if (!record || typeof record.featureCode !== 'string' || !record.featureCode.trim()) {
         return res.status(503).json({ error: 'Invalid current build record.' });
       }
-      return res.json({ state: liveBuildState(record) });
+      return res.json({ state: buildStateView(liveBuildState(record), getDataDir()) });
     } catch (error) {
       if (error.code === 'ENOENT') return res.json({ state: null });
       return res.status(503).json({ error: 'Cannot read the current build record.' });
@@ -195,9 +196,10 @@ export function attachBuildRoutes(app, deps = {}) {
       }
       const result = await tracked(abortBuild)(getDataDir(), featureCode, getTargetRoot(), options);
       if (result?.ok !== true && !(result?.ok === undefined && result?.aborted === true)) {
-        return res.status(409).json({ ...result, ok: false, error: result?.reason || 'Stop unconfirmed' });
+        return res.status(409).json({ ...result, ok: false, error: result?.reason || 'Stop unconfirmed', message: stopSentence(result ?? {}) });
       }
-      res.json(result);
+      const message = stopSentence(result);
+      res.json(message ? { ...result, message } : result);
     } catch (err) {
       res.status(500).json({ error: err.message || String(err) });
     }

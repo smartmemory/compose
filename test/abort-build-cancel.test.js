@@ -213,6 +213,19 @@ for (const present of [true, false]) test(`no flow skips stratum; fallback ident
   if (!present) { assert.equal(result.reason, 'ownership_unverifiable'); f.assertUntouched(); }
 });
 
+// The number and start moment of the stand-in driver, alive until it is told to end.
+const START = 'Thu Dec 24 01:02:03 2026';
+const foreignDriver = (t, f, onTerm) => {
+  let ended = false;
+  t.mock.method(process, 'kill', (pid, signal) => {
+    assert.notEqual(pid, process.pid);
+    f.kills.push([pid, signal]);
+    if (ended) throw Object.assign(new Error('gone'), { code: 'ESRCH' });
+    if (signal === 'SIGTERM') { onTerm(); ended = true; }
+  });
+  return { identify: pid => ended ? null : { pid, ppid: 1, startId: START, command: 'node' } };
+};
+
 for (const settles of [true, false]) test(`same-process handle: driver settles=${settles}`, async t => {
   const f = fixture(t, { pid: process.pid });
   const handle = createBuildCancel();
@@ -229,32 +242,28 @@ for (const settles of [true, false]) test(`same-process handle: driver settles=$
     }, { once: true });
   }
   const result = await abortBuild(f.dataDir, null, f.root, { stratum: f.client() });
-  assert.equal(result?.ok, true);
+  // COMP-ROOM-ACCEPTANCE A15-R1: a build that is still running after the wait is not reported as stopped.
+  assert.equal(result?.ok, settles);
+  assert.equal(result.reason, settles ? null : 'driver_still_running');
   assert.equal(handle.reason, 'abort');
   assert.equal(result.driverMode, 'in-process');
   assert.equal(result.driverSignalled, false);
   assert.equal(result.driverExited, settles);
-  assert.equal(result.terminalWriter, settles ? 'driver' : 'abort');
+  assert.equal(result.terminalWriter, settles ? 'driver' : 'none');
   assert.deepEqual(f.kills, []);
   if (settles) {
     assert.deepEqual(f.readActive(), terminal);
     assert.equal(readFileSync(f.visionPath, 'utf8'), f.original.vision);
     assert.equal(readFileSync(f.accumulatorPath, 'utf8'), f.original.accumulator);
     assert.equal(readEvents(f.root, { kind: 'build-actuals' }).length, 0);
-  } else assert.equal(f.readActive().pid, process.pid);
+  } else f.assertUntouched();
 });
 
 for (const outcome of [ack(), refusal(), ack({ status: 'completed', flowSettled: false, reason: 'already_completed' })]) {
   test(`foreign driver: flowSettled=${outcome.flowSettled}, reason=${outcome.reason}`, async t => {
-    const f = fixture(t);
-    t.mock.method(process, 'kill', (pid, signal) => {
-      assert.notEqual(pid, process.pid);
-      f.kills.push([pid, signal]);
-      if (signal === 'SIGTERM') {
-        f.writeActive({ ...f.active, status: 'aborted', completedAt: 'driver-time' });
-      }
-    });
-    const result = await abortBuild(f.dataDir, null, f.root, { stratum: f.client([outcome]) });
+    const f = fixture(t, { pidStartId: START });
+    const { identify } = foreignDriver(t, f, () => f.writeActive({ ...f.active, status: 'aborted', completedAt: 'driver-time' }));
+    const result = await abortBuild(f.dataDir, null, f.root, { stratum: f.client([outcome]), identify });
     assert.equal(result?.driverMode, 'foreign-pid');
     assert.equal(result.driverSignalled, outcome.flowSettled);
     assert.equal(f.kills.filter(([, signal]) => signal === 'SIGTERM').length, outcome.flowSettled ? 1 : 0);
@@ -276,12 +285,9 @@ test('current pid without a registry handle is never probed or signalled', async
 });
 
 test('a pre-plan foreign driver is stopped without connecting to stratum', async t => {
-  const f = fixture(t, { flowId: null });
-  t.mock.method(process, 'kill', (pid, signal) => {
-    f.kills.push([pid, signal]);
-    if (signal === 'SIGTERM') f.writeActive({ ...f.active, status: 'aborted' });
-  });
-  const result = await abortBuild(f.dataDir, null, f.root, { stratum: f.client() });
+  const f = fixture(t, { flowId: null, pidStartId: START });
+  const { identify } = foreignDriver(t, f, () => f.writeActive({ ...f.active, status: 'aborted' }));
+  const result = await abortBuild(f.dataDir, null, f.root, { stratum: f.client(), identify });
   assert.equal(result?.ok, true);
   assert.equal(result.flowSettled, true);
   assert.equal(result.driverSignalled, true);
@@ -320,10 +326,10 @@ test('a completed driver record is not overwritten when its handle is still unwi
 });
 
 test('a delivered SIGTERM remains reported if ownership is subsequently lost', async t => {
-  const f = fixture(t);
+  const f = fixture(t, { pidStartId: START });
   const replacement = { ...f.active, flowId: 'replacement' };
-  t.mock.method(process, 'kill', (_pid, signal) => { if (signal === 'SIGTERM') f.writeActive(replacement); });
-  const result = await abortBuild(f.dataDir, null, f.root, { stratum: f.client() });
+  const { identify } = foreignDriver(t, f, () => f.writeActive(replacement));
+  const result = await abortBuild(f.dataDir, null, f.root, { stratum: f.client(), identify });
   assert.equal(result?.ok, false);
   assert.equal(result.reason, 'ownership_lost');
   assert.equal(result.driverSignalled, true, 'do not falsify a signal already delivered');

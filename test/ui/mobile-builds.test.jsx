@@ -200,6 +200,26 @@ describe('<BuildsTab>', () => {
     expect(screen.queryByText('Aborted TEST-1')).toBeNull();
   });
 
+  it('says "stopping" while the program of a stopped build still runs, and offers to ask again', () => {
+    const active = { featureCode: 'TEST-1', status: 'stopping', flowId: 'flow-1' };
+    render(<BuildsTab active={active} loading={false} abortBuild={vi.fn()} />);
+    expect(screen.getByText('stopping')).toBeTruthy();
+    expect(screen.getByText(/still running/)).toBeTruthy();
+    expect(screen.getByTestId('mobile-build-abort').textContent).toBe('Stop again');
+    expect(screen.queryByTestId('mobile-build-empty')).toBeNull();
+  });
+
+  it('says "stopping" from the press on, until the answer is there', async () => {
+    let answer;
+    const abortBuild = vi.fn(() => new Promise((done) => { answer = done; }));
+    render(<BuildsTab active={{ featureCode: 'TEST-1', status: 'running' }} loading={false} abortBuild={abortBuild} />);
+    fireEvent.click(screen.getByTestId('mobile-build-abort'));
+    expect(await screen.findByText('stopping')).toBeTruthy();
+    expect(screen.queryByText(/Aborted TEST-1/)).toBeNull();
+    await act(async () => answer({ ok: true }));
+    expect(screen.getByText('Aborted TEST-1')).toBeTruthy();
+  });
+
   it('409 already-active surfaces a toast', async () => {
     startResponse = {
       ok: false,

@@ -16,6 +16,7 @@ import { scanFeatures, seedFeatures, scanSubPackages, seedSubPackages } from './
 import { prepareProject, withProjectContext, resolveProjectPath, switchProject } from './project-root.js';
 import { deriveId } from '../lib/discover-workspaces.js';
 import { probeStratumBin, resolveStratumBin } from '../lib/stratum-engine.js';
+import { buildStateView } from '../lib/build-stop.js';
 
 /** Methods that must not initialize a workspace for writing. */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
@@ -179,7 +180,7 @@ export class WorkspaceRuntime {
           catch (err) { console.error('[compose] Feature reseed error:', err.message); }
         };
         fileWatcher.onBuildStateChanged = (state) => {
-          if (state) visionServer.broadcastMessage({ type: 'buildState', ...state });
+          if (state) visionServer.broadcastMessage({ type: 'buildState', ...buildStateView(state, binding.dataDir) });
         };
         fileWatcher.onSpecChanged = fileWatcher.onIdeaboxChanged = (msg) => visionServer.broadcastMessage(msg);
         return context;

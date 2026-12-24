@@ -24,7 +24,7 @@ async function apiJSON(url, opts = {}) {
   let data = null;
   try { data = await res.json(); } catch { /* */ }
   if (!res.ok) {
-    const msg = (data && data.error) || `HTTP ${res.status}`;
+    const msg = (data && (data.message || data.error)) || `HTTP ${res.status}`;
     const err = new Error(msg);
     err.status = res.status;
     err.data = data;
@@ -32,6 +32,8 @@ async function apiJSON(url, opts = {}) {
   }
   return data;
 }
+
+const STOPPING_POLL_MS = 2000;
 
 export function useActiveBuild() {
   const [active, setActive] = useState(null);
@@ -61,6 +63,14 @@ export function useActiveBuild() {
     refetch();
     return () => { aliveRef.current = false; };
   }, [refetch]);
+
+  // The record does not change when the program of a stopped build finally ends, so look again until it has.
+  const stopping = active?.status === 'stopping';
+  useEffect(() => {
+    if (!stopping) return undefined;
+    const timer = setInterval(refetch, STOPPING_POLL_MS);
+    return () => clearInterval(timer);
+  }, [stopping, refetch]);
 
   // WS subscription — server broadcasts { type: 'buildState', ...state } when
   // active-build.json changes (server/index.js → fileWatcher.onBuildStateChanged).

@@ -1,0 +1,110 @@
+/**
+ * A stop says "aborted" only when the program of the build is gone (COMP-ROOM-ACCEPTANCE A15-R1), and only a program whose
+ * number AND start moment match the record is signalled (review r4, L5). Real processes, no mocks.
+ */
+import './helpers/git-env-scrub.js';
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import http from 'node:http';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import express from 'express';
+import { abortBuild } from '../lib/build.js';
+import { attachBuildRoutes } from '../server/build-routes.js';
+
+const DRIVER = fileURLToPath(new URL('./fixtures/stop-driver.mjs', import.meta.url));
+const lives = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
+
+async function project(t, mode, waitMs) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'build-stop-')));
+  const dataDir = join(root, '.compose', 'data');
+  mkdirSync(dataDir, { recursive: true });
+  writeFileSync(join(root, '.compose', 'compose.json'), '{"capabilities":{"stratum":false}}');
+  const child = spawn(process.execPath, [DRIVER, dataDir, 'STOP-1', mode], { stdio: ['ignore', 'pipe', 'inherit'] });
+  const saved = process.env.COMPOSE_ABORT_DRIVER_WAIT_MS;
+  process.env.COMPOSE_ABORT_DRIVER_WAIT_MS = String(waitMs);
+  const app = express();
+  attachBuildRoutes(app, { getDataDir: () => dataDir, getTargetRoot: () => root });
+  const server = http.createServer(app).listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  t.after(async () => {
+    if (child.exitCode === null && child.signalCode === null) { child.kill('SIGKILL'); await once(child, 'exit'); }
+    if (saved === undefined) delete process.env.COMPOSE_ABORT_DRIVER_WAIT_MS; else process.env.COMPOSE_ABORT_DRIVER_WAIT_MS = saved;
+    await new Promise((done) => server.close(done));
+    rmSync(root, { recursive: true, force: true });
+  });
+  await once(child.stdout, 'data');
+  const file = join(dataDir, 'active-build.json');
+  return {
+    child, root, dataDir,
+    record: () => JSON.parse(readFileSync(file, 'utf8')),
+    put: (patch) => writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), ...patch })),
+    shown: async () => (await (await fetch(`http://127.0.0.1:${server.address().port}/api/build/state`)).json()).state,
+    stop: () => abortBuild(dataDir, 'STOP-1', root),
+  };
+}
+const until = async (check, ms = 5000) => {
+  for (const end = Date.now() + ms; Date.now() < end;) { if (await check()) return true; await new Promise((r) => setTimeout(r, 25)); }
+  return false;
+};
+
+test('a program that writes its end and lives on 6 seconds: "stopping" until it is gone, then "aborted"', async (t) => {
+  const p = await project(t, 'slow', 15000);
+  const answer = p.stop();
+  assert.ok(await until(() => p.record().status === 'aborted'), 'the program writes its end');
+  assert.ok(lives(p.child.pid));
+  assert.equal((await p.shown()).status, 'stopping');
+  const result = await answer;
+  assert.equal(lives(p.child.pid), false, 'the answer comes after the end of the program');
+  assert.deepEqual([result.ok, result.driverExited, result.terminalWriter], [true, true, 'driver']);
+  assert.equal((await p.shown()).status, 'aborted');
+});
+
+test('a program that ignores the signal: still running, no false end, and a way forward', async (t) => {
+  const p = await project(t, 'ignore', 700);
+  const result = await p.stop();
+  assert.deepEqual([result.ok, result.reason, result.driverSignalled, result.driverExited], [false, 'driver_still_running', true, false]);
+  assert.equal(p.record().status, 'running');
+  assert.equal((await p.shown()).status, 'stopping');
+  p.child.kill('SIGKILL');
+  await once(p.child, 'exit');
+  assert.equal((await p.shown()).status, 'aborted', 'the true end follows by itself');
+});
+
+test('a program that dies without a last word: the stop writes the end for it', async (t) => {
+  const p = await project(t, 'silent', 5000);
+  const result = await p.stop();
+  assert.deepEqual([result.ok, result.driverExited, result.terminalWriter], [true, true, 'abort']);
+  assert.equal(p.record().status, 'aborted');
+});
+
+test('a program that wrote its end and never leaves can be asked again', async (t) => {
+  const p = await project(t, 'hung-after-end', 700);
+  assert.equal((await p.stop()).reason, 'driver_still_running');
+  assert.equal(p.record().status, 'aborted');
+  assert.equal((await p.shown()).status, 'stopping');
+  const again = await p.stop();
+  assert.deepEqual([again.ok, again.driverExited], [true, true]);
+  assert.equal((await p.shown()).status, 'aborted');
+});
+
+test('a record without a start moment: the program is not signalled, the build is closed and says so', async (t) => {
+  const p = await project(t, 'silent', 700);
+  p.put({ pidStartId: undefined });
+  const result = await p.stop();
+  assert.equal(lives(p.child.pid), true);
+  assert.deepEqual([result.ok, result.driverSignalled, result.driverExited, result.note], [true, false, false, 'driver_unproven']);
+  assert.equal(p.record().status, 'aborted');
+});
+
+test('the number belongs to another program by now: it is left alone and the build is closed', async (t) => {
+  const p = await project(t, 'silent', 700);
+  p.put({ pidStartId: 'Mon Jan 1 00:00:00 2001' });
+  const result = await p.stop();
+  assert.equal(lives(p.child.pid), true);
+  assert.deepEqual([result.ok, result.driverSignalled, result.driverMode], [true, false, 'none']);
+});
