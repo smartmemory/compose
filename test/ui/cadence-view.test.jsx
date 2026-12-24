@@ -92,6 +92,17 @@ describe('Compose cadence DataClient', () => {
     expect(calls).toEqual(['/api/cadence-ui/diary?family=all&limit=200&unit=U-1', '/api/cadence-ui/diary', '/api/cadence-ui/diary?later=x']);
   });
 
+  // CADENCE-LANE-HISTORY-1: without this method the Cadence screens offer no look back and no unit history
+  it('asks the board history for a time, for one unit, or for what it covers', async () => {
+    const calls = [];
+    vi.stubGlobal('fetch', vi.fn(async (url, opts = {}) => { calls.push([String(url), opts.method || 'GET']); return { ok: true, status: 200, json: async () => ({}) }; }));
+    const client = createCadenceDataClient();
+    await client.getHistory();
+    await client.getHistory({ at: '2026-12-24T09:00:00.000Z' });
+    await client.getHistory({ lane: 'desk', unit: 'U-1' });
+    expect(calls).toEqual([['/api/cadence-ui/history', 'GET'], ['/api/cadence-ui/history?at=2026-12-24T09%3A00%3A00.000Z', 'GET'], ['/api/cadence-ui/history?lane=desk&unit=U-1', 'GET']]);
+  });
+
   it('throws the server message on an error status', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 400, json: async () => ({ error: { message: 'family must be one of' } }) })));
     await expect(createCadenceDataClient().getDiary({ family: 'x' })).rejects.toThrow('family must be one of');

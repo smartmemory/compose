@@ -40,6 +40,7 @@ export function createCadenceDataClient() {
     getJobs: () => getJson('/jobs'),
     getGates: () => getJson('/gates'),
     getVitals: () => getJson('/vitals'),
+    getHistory: (query = {}) => getJson(`/history${queryString(query)}`), // cadence CADENCE-LANE-HISTORY-1: look back and one unit's history
     getDiary(query = {}) {
       return getJson(`/diary${queryString(query)}`);
     },
