@@ -288,7 +288,7 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
             </span>
           )}
           {activeBuild.status === LIMIT_REACHED && activeBuild.reason && (
-            <div className="mt-1 text-amber-300" data-testid="pipeline-limit-reason">{activeBuild.reason}</div>
+            <div className="mt-1 text-foreground font-medium" data-testid="pipeline-limit-reason">{activeBuild.reason}</div>
           )}
         </div>
       )}

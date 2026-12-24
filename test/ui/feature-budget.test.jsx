@@ -16,6 +16,7 @@ const { createAttentionSink } = await import('../../src/components/cockpit/subap
 const { collect, chipState, chipLabel, rowTarget } = await import('../../src/components/cockpit/notify/notifyLogic.js');
 const { default: NotifyActions } = await import('../../src/components/cockpit/notify/NotifyActions.jsx');
 const { setWorkspaceId } = await import('../../src/lib/wsFetch.js');
+const { default: PipelineView } = await import('../../src/components/vision/PipelineView.jsx');
 const { Feature } = await import('../../src/components/roadmap/reader/Feature.jsx');
 
 const SPEND = { state: 'complete', usd: 1.2, calls: 4, unpricedCalls: 0, estimatedCalls: 0, buildsWithoutCalls: 0, damagedLines: 0 };
@@ -283,5 +284,23 @@ describe('on the feature opened in the roadmap', () => {
     useVisionStore.setState({ items: [] });
     card();
     expect(screen.queryByTestId('budget-panel')).toBeNull();
+  });
+});
+
+describe('in the Build room', () => {
+  const REASON = 'This feature has reached its limit of $2.00: $3.10 measured. No new step starts.';
+  const live = (status, reason) => render(<PipelineView onSelectStep={() => {}}
+    activeBuild={{ featureCode: 'FEAT-1', status, reason, currentStepId: 'write_code', steps: [], flowId: 'run-1' }} />);
+
+  it('a stop at the limit is named with its reason, in the color of the words around it', () => {
+    const { container } = live('limit_reached', REASON);
+    expect(container.textContent).toContain('stopped at its limit');
+    expect(screen.getByTestId('pipeline-limit-reason').textContent).toBe(REASON);
+    expect(screen.getByTestId('pipeline-limit-reason').className).toMatch(/text-foreground/);
+  });
+
+  it('a running build shows no such reason', () => {
+    live('running', REASON);
+    expect(screen.queryByTestId('pipeline-limit-reason')).toBeNull();
   });
 });
