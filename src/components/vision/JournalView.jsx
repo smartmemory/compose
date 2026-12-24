@@ -27,6 +27,10 @@ const SECTION_META = [
   ['open_threads', 'Open threads'],
 ];
 
+/** One mark per note: a second try after a lost answer sends the same one, so the note is stored once. */
+const newMark = () => globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const wordsOf = ({ mark: _mark, ...words }) => words;
+
 const EMPTY_FORM = {
   summary: '',
   feature_code: '',
@@ -47,11 +51,12 @@ export default function JournalView() {
   const [form, setForm] = useState(() => ({ ...EMPTY_FORM, ...readDraft(slot) }));
   const [showForm, setShowForm] = useState(() => !!readDraft(slot));
   const edit = (change) => {
-    const next = { ...form, ...change };
+    const next = { ...form, ...change, mark: form.mark ?? newMark() };
     setForm(next);
-    saveDraft(slot, next);
+    saveDraft(slot, next, wordsOf(next));
+    return next;
   };
-  const hasText = Object.values(form).some(text => text.trim());
+  const hasText = Object.values(wordsOf(form)).some(text => text.trim());
   const [submitting, setSubmitting] = useState(false);
   // Monotonic request id: a response only lands if it is still the latest
   // request, so a slow fetch can't overwrite state after the user switches
@@ -90,12 +95,14 @@ export default function JournalView() {
 
   const handleSubmit = async () => {
     setSubmitting(true);
+    const mark = form.mark ?? edit({}).mark;
     const sent = readDraft(slot);
     try {
       const res = await wsFetch('/api/journal', {
         method: 'POST',
         headers: withComposeToken({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({
+          mark,
           summary: form.summary,
           // Pre-filled from the active filter; without it a filtered refresh
           // would hide the just-written (unscoped) entry.
@@ -119,6 +126,10 @@ export default function JournalView() {
       notify('Journal entry written', 'info');
       dropDraft(slot, sent);
       const typedSince = readDraft(slot);
+      if (typedSince) { // typed while the note was on its way: the next note
+        typedSince.mark = newMark();
+        saveDraft(slot, typedSince, wordsOf(typedSince));
+      }
       setForm(typedSince ?? EMPTY_FORM);
       setShowForm(!!typedSince);
       fetchRef.current();

@@ -209,6 +209,29 @@ describe('Journal routes', () => {
     assert.equal(files.length, 2);
   });
 
+  test('A12 F1: the second try of a note whose answer was lost gets the first note back', async () => {
+    const send = (body) => request(server, '/api/journal', {
+      method: 'POST', headers: { 'x-compose-token': TOKEN }, body: { summary: 'Same Summary', sections: SECTIONS, ...body },
+    });
+    const [first, again] = await Promise.all([send({ mark: 'note-1' }), send({ mark: 'note-1' })]); // the first may still be running
+    assert.equal(first.status, 200);
+    assert.deepEqual(again.body, first.body);
+    assert.equal((await send({ mark: 'note-1' })).body.path, first.body.path);
+    // Another note with the same title, and the same mark with other words, are notes of their own.
+    assert.match((await send({ mark: 'note-2' })).body.path, /same-summary-2\.md$/);
+    const changed = await send({ mark: 'note-1', sections: { ...SECTIONS, what_happened: 'Something else.' } });
+    assert.match(changed.body.path, /same-summary-3\.md$/);
+    assert.equal((await request(server, '/api/journal')).body.count, 3);
+  });
+
+  test('A12 F1: a mark that is not text is refused, nothing is stored', async () => {
+    const res = await request(server, '/api/journal', {
+      method: 'POST', headers: { 'x-compose-token': TOKEN }, body: { summary: 'Odd mark', sections: SECTIONS, mark: { a: 1 } },
+    });
+    assert.equal(res.status, 400);
+    assert.equal((await request(server, '/api/journal')).body.count, 0);
+  });
+
   test('POST /api/journal 400 on missing summary', async () => {
     const res = await request(server, '/api/journal', {
       method: 'POST',

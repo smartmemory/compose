@@ -182,6 +182,33 @@ describe('JournalView (COCKPIT-9)', () => {
     });
   });
 
+  it('A12 F1: the second try of a note carries the same mark, the next note another one', async () => {
+    const fill = () => {
+      for (const [label, value] of [['Summary', 'Same title'], ['What happened', 'h'], ['What we built', 'b'], ['What we learned', 'l'], ['Open threads', 't']])
+        fireEvent.change(screen.getByLabelText(label), { target: { value } });
+    };
+    const write = async (count) => {
+      fireEvent.click(screen.getByRole('button', { name: /write entry/i }));
+      await waitFor(() => expect(notifications.length).toBe(count));
+    };
+    const marks = () => fetchCalls.filter(c => c.opts.method === 'POST').map(c => JSON.parse(c.opts.body).mark);
+    render(<JournalView />);
+    await waitFor(() => expect(screen.getByText('A big session')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: /new entry/i }));
+    fill();
+    postResponse = { status: 502, body: {} };
+    await write(1);
+    postResponse = { status: 200, body: { path: 'docs/journal/x.md' } };
+    await write(2);
+    fireEvent.click(screen.getByRole('button', { name: /new entry/i }));
+    fill();
+    await write(3);
+    const [first, again, other] = marks();
+    expect(first).toEqual(expect.any(String));
+    expect(again).toBe(first);
+    expect(other).not.toBe(first);
+  });
+
   it('hides the New entry control on the changelog source', async () => {
     render(<JournalView />);
     await waitFor(() => expect(screen.getByText('A big session')).toBeTruthy());

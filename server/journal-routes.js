@@ -15,12 +15,16 @@
  * `summary` → `summary_for_index`. Storage-level dedup in writeJournalEntry
  * returns `idempotent: true` on a (date, slug) collision; the route retries
  * with -2, -3, … suffixes (≤ 20) so two same-day entries with the same
- * summary produce two distinct files.
+ * summary produce two distinct files. A page sends a `mark` per note: the same
+ * mark with the same words is a second try after a lost answer and gets the
+ * first note back.
  *
  * Error mapping: 400 on missing summary/sections and on writer errors with
  * code === 'INVALID_INPUT'; anything else (incl. JOURNAL_INDEX_FORMAT) → 500.
  */
 
+import { createHash } from 'node:crypto';
+import { checkOrInsert } from '../lib/idempotency.js';
 import { writeJournalEntry, getJournalEntries } from '../lib/journal-writer.js';
 import { getChangelogEntries } from '../lib/changelog-writer.js';
 
@@ -89,7 +93,7 @@ export function attachJournalRoutes(app, { projectRoot, requireSensitiveToken })
 
   app.post('/api/journal', requireSensitiveToken, async (req, res) => {
     const body = req.body || {};
-    const { summary, feature_code, sections } = body;
+    const { summary, feature_code, sections, mark } = body;
 
     if (typeof summary !== 'string' || summary.trim().length === 0) {
       return res.status(400).json({ error: 'summary is required' });
@@ -103,19 +107,22 @@ export function attachJournalRoutes(app, { projectRoot, requireSensitiveToken })
       }
     }
 
+    if (mark !== undefined && (typeof mark !== 'string' || !mark || mark.length > 200)) {
+      return res.status(400).json({ error: 'mark must be a short text' });
+    }
+
     const date = todayLocal();
     const baseSlug = slugify(summary);
     if (!baseSlug) {
       return res.status(400).json({ error: 'summary must contain at least one alphanumeric character' });
     }
 
-    try {
-      // Write-retry loop: (date, slug) collisions come back idempotent:true;
-      // suffix -2, -3, … until a fresh file lands.
-      let result = null;
+    // Write-retry loop: (date, slug) collisions come back idempotent:true;
+    // suffix -2, -3, … until a fresh file lands.
+    const write = async () => {
       for (let attempt = 1; attempt <= MAX_SLUG_RETRIES; attempt++) {
         const slug = attempt === 1 ? baseSlug : `${baseSlug}-${attempt}`;
-        result = await writeJournalEntry(root(), {
+        const result = await writeJournalEntry(root(), {
           date,
           slug,
           sections,
@@ -123,13 +130,19 @@ export function attachJournalRoutes(app, { projectRoot, requireSensitiveToken })
           ...(feature_code ? { feature_code } : {}),
         });
         if (result.idempotent !== true) {
-          return res.json(result);
+          return result;
         }
       }
-      return res.status(500).json({
-        error: `journal write: could not find a free slug for "${baseSlug}" after ${MAX_SLUG_RETRIES} attempts`,
-      });
+      throw Object.assign(new Error(`journal write: could not find a free slug for "${baseSlug}" after ${MAX_SLUG_RETRIES} attempts`), { code: 'NO_FREE_SLUG' });
+    };
+
+    try {
+      if (mark === undefined) return res.json(await write());
+      const words = createHash('sha256').update(JSON.stringify([summary, feature_code ?? null, sections])).digest('hex');
+      const { result } = await checkOrInsert(root(), `journal-note:${mark}:${words}`, write);
+      return res.json(result);
     } catch (err) {
+      if (err?.code === 'NO_FREE_SLUG') return res.status(500).json({ error: err.message });
       const status = err && err.code === 'INVALID_INPUT' ? 400 : 500;
       return res.status(status).json({ error: plainError(err, 'The entry was not saved.') });
     }
