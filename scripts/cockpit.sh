@@ -37,16 +37,28 @@ if [ -z "${COCKPIT_ENV_EXEC+set}" ] && [ -x "$HOME/.claude/scripts/fleet_env_exe
 fi
 
 alive() { [ -n "${1:-}" ] && kill -0 "$1" 2>/dev/null; }
+# The moment a process began. A number in the pidfile can belong to another program by now (after a reboot, say), so a process is
+# ours only when this matches what start wrote down. A pidfile of an older version has no moment: the command must name $ENTRY.
+began() {
+  if [ -r "/proc/$1/stat" ]; then sed 's/.*) //' "/proc/$1/stat" 2>/dev/null | awk '{print $20}'
+  else LC_ALL=C TZ=UTC ps -o lstart= -p "$1" 2>/dev/null; fi
+}
+same() { alive "$1" && [ -n "$2" ] && [ "$(began "$1")" = "$2" ]; }
+ours() {
+  alive "${1:-}" || return 1
+  if [ -s "$PIDFILE.start" ]; then same "$1" "$(cat "$PIDFILE.start")"
+  else ps -ww -o command= -p "$1" 2>/dev/null | grep -qF -- "$ENTRY"; fi
+}
 sup_pid() { [ -f "$PIDFILE" ] && cat "$PIDFILE"; }
 listening() { lsof -nP -iTCP@127.0.0.1:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
 
 cmd_status() {
   local pid; pid="$(sup_pid)"
-  if alive "$pid"; then echo "supervisor: running pid $pid"; else echo "supervisor: stopped"; fi
+  if ours "$pid"; then echo "supervisor: running pid $pid"; else echo "supervisor: stopped"; fi
   for p in $PORTS; do
     if listening "$p"; then echo "port $p: listening on 127.0.0.1"; else echo "port $p: down"; fi
   done
-  alive "$pid"
+  ours "$pid"
 }
 
 # The wiki owner token: when the project's `.compose/compose.json` wiki block names a token env var that is not already set,
@@ -85,7 +97,7 @@ load_sm_key() {
 
 cmd_start() {
   mkdir -p "$RUN"
-  if alive "$(sup_pid)"; then echo "already running pid $(sup_pid)"; return 0; fi
+  if ours "$(sup_pid)"; then echo "already running pid $(sup_pid)"; return 0; fi
   for p in $PORTS; do
     if lsof -nP -iTCP:"$p" -sTCP:LISTEN >/dev/null 2>&1; then
       echo "port $p is already in use, refusing to start (python3 ~/.claude/scripts/port_check.py $p)"; return 1
@@ -100,6 +112,7 @@ cmd_start() {
     # shellcheck disable=SC2086
     nohup ${COCKPIT_ENV_EXEC:-} "$NODE" "$ENTRY" < /dev/null > "$LOG" 2>&1 &
     echo $! > "$PIDFILE"
+    began $! > "$PIDFILE.start"
   )
   local deadline=$((SECONDS+90))
   for p in $PORTS; do
@@ -114,17 +127,18 @@ cmd_start() {
 
 cmd_stop() {
   local pid; pid="$(sup_pid)"
-  if ! alive "$pid"; then echo "not running"; rm -f "$PIDFILE"; return 0; fi
-  local kids; kids="$(pgrep -P "$pid" || true)"
-  kill -TERM "$pid" 2>/dev/null
+  if ! ours "$pid"; then echo "not running"; rm -f "$PIDFILE" "$PIDFILE.start"; return 0; fi
+  local start; start="$(began "$pid")"
+  # Only the supervisor's own children, by pid and start moment captured here. Never pkill.
+  local kids=() k; for k in $(pgrep -P "$pid" || true); do kids+=("$k $(began "$k")"); done
+  same "$pid" "$start" && kill -TERM "$pid" 2>/dev/null
   local i=0
-  while alive "$pid" && [ $i -lt 10 ]; do sleep 1; i=$((i+1)); done
-  alive "$pid" && kill -KILL "$pid" 2>/dev/null
-  # Only the supervisor's own children, by pid captured above. Never pkill.
-  for k in $kids; do alive "$k" && kill -TERM "$k" 2>/dev/null; done
+  while same "$pid" "$start" && [ $i -lt 10 ]; do sleep 1; i=$((i+1)); done
+  same "$pid" "$start" && kill -KILL "$pid" 2>/dev/null
+  for k in ${kids[@]+"${kids[@]}"}; do same "${k%% *}" "${k#* }" && kill -TERM "${k%% *}" 2>/dev/null; done
   sleep 1
-  for k in $kids; do alive "$k" && kill -KILL "$k" 2>/dev/null; done
-  rm -f "$PIDFILE"
+  for k in ${kids[@]+"${kids[@]}"}; do same "${k%% *}" "${k#* }" && kill -KILL "${k%% *}" 2>/dev/null; done
+  rm -f "$PIDFILE" "$PIDFILE.start"
   echo "stopped"
 }
 

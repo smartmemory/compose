@@ -11,9 +11,12 @@
  * Singleton enforcement: Uses an ownership record to ensure only one supervisor
  * runs. Same-project restarts replace the old process; cross-project starts must
  * be explicit takeovers.
+ *
+ * Compose ends only processes it can prove to be its own (server/port-owner.js). Any other program on one of its ports is left
+ * alone, and Compose says in one sentence who holds the port and how to choose another one.
  */
 
-import { fork, spawn, execFileSync } from 'node:child_process';
+import { fork, spawn } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -27,6 +30,15 @@ import {
   readSupervisorRecord,
   writeSupervisorRecord,
 } from './supervisor-ownership.js';
+import {
+  blockedSentence,
+  endProcess,
+  identifyProcess,
+  inspectPort,
+  nextFreePort,
+  proveProcess,
+  proveSupervisor,
+} from './port-owner.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 console.log('[supervisor] Target project:', getTargetRoot());
@@ -43,12 +55,14 @@ const PROCESSES = [
     name: 'api-server',
     path: path.join(__dirname, 'index.js'),
     port: process.env.PORT || 4001,
+    portEnv: 'PORT',
     type: 'fork',
   },
   {
     name: 'agent-server',
     path: path.join(__dirname, 'agent-server.js'),
     port: process.env.AGENT_PORT || 4002,
+    portEnv: 'AGENT_PORT',
     type: 'fork',
   },
 ];
@@ -64,6 +78,7 @@ if (IS_SOURCE_CHECKOUT) {
     name: 'vite',
     command: VITE_BIN,
     port: process.env.VITE_PORT || 5195,
+    portEnv: 'VITE_PORT',
     type: 'spawn',
   });
 } else {
@@ -88,27 +103,72 @@ function ensureComposeApiToken() {
   // Expose AGENT_PORT so AgentStream.jsx can reach the right port
 }
 
-// --- Singleton enforcement ---
+// --- Singleton enforcement: end only what is provably ours ---
 
-function isProcessAlive(pid) {
-  try {
-    process.kill(pid, 0);
-    return true;
-  } catch (err) {
-    // EPERM still proves that the process exists; only ESRCH means it is stale.
-    return err?.code !== 'ESRCH';
+const SUPERVISOR_STOP_MS = 10_000; // longer than its own stopAll takes
+const TAKEOVER = process.argv.includes('--takeover');
+const samePath = (a, b) => path.resolve(a) === path.resolve(b);
+/** Leftovers of other projects that share this installation: kept in the record so that they stay provable. */
+let otherProjects = [];
+
+function refuseStart(sentence) {
+  console.error(`[compose] ${sentence}`);
+  process.exit(1);
+}
+
+function checkPortNumbers() {
+  const seen = new Map();
+  for (const proc of PROCESSES) {
+    const port = Number(proc.port);
+    if (!Number.isInteger(port) || port < 0 || port > 65535) {
+      refuseStart(`Compose did not start: "${proc.port}" is not a port number, so set ${proc.portEnv} to a number between 1 and 65535`);
+    }
+    if (port && seen.has(port)) {
+      refuseStart(`Compose did not start: ${seen.get(port)} and ${proc.portEnv} are both ${port}, and each needs a port of its own`);
+    }
+    proc.port = port;
+    seen.set(port, proc.portEnv);
   }
 }
 
-function killExistingSupervisor() {
+/** The ports of `procs` that a program outside `ownPids` holds. */
+async function blockedPorts(procs, ownPids = new Set()) {
+  const blocked = [];
+  for (const proc of procs) {
+    const seen = proc.port ? await inspectPort(proc.port) : null;
+    if (!seen) continue;
+    const holders = seen.holders.filter(({ pid }) => !ownPids.has(pid));
+    if (holders.length || !seen.holders.length) blocked.push({ ...seen, holders, env: proc.portEnv });
+  }
+  return blocked;
+}
+
+async function describeBlocked(blocked, lead) {
+  const taken = PROCESSES.map((proc) => proc.port);
+  const free = {};
+  for (const { port, env } of blocked) taken.push(free[env] = await nextFreePort(port, taken));
+  return blockedSentence(blocked, free, lead);
+}
+
+/**
+ * Make room for this start. Every port is looked at first, so a refusal happens before anything of ours is stopped. Then the
+ * previous supervisor and left-over children are ended, each proven again before each signal.
+ */
+async function makeRoom() {
   const record = readSupervisorRecord(PID_FILE);
   const targetRoot = getTargetRoot();
+  const script = fileURLToPath(import.meta.url);
+  const supervisorState = record && record.pid !== process.pid ? proveSupervisor(record, script) : 'gone';
+  if (supervisorState === 'unknown') {
+    refuseStart(`Compose did not start: an earlier Compose (process ${record.pid}) may still be running and could not be checked, so stop it in its own window and start again`);
+  }
+  // A number that now belongs to another program is a stale record.
   const decision = decideSupervisorOwnership({
     record,
     currentPid: process.pid,
     currentTargetRoot: targetRoot,
-    takeover: process.argv.includes('--takeover'),
-    processAlive: record ? isProcessAlive(record.pid) : false,
+    takeover: TAKEOVER,
+    processAlive: supervisorState === 'own',
   });
 
   if (decision.action === 'refuse') {
@@ -121,71 +181,100 @@ function killExistingSupervisor() {
     process.exit(1);
   }
 
-  if (decision.action === 'takeover') {
-    console.log(
-      `[supervisor] Taking over from ${decision.targetRoot} (PID ${decision.pid})...`,
-    );
-  } else if (decision.action === 'restart') {
-    console.log(`[supervisor] Killing previous supervisor (PID ${decision.pid})...`);
-  } else {
-    return;
+  const mayEnd = (entry) => TAKEOVER || samePath(entry.targetRoot, targetRoot);
+  const known = (record?.children ?? []).filter((entry) => proveProcess(entry) === 'own');
+  const leftovers = known.filter(mayEnd);
+  const others = known.filter((entry) => !mayEnd(entry));
+  const replaces = decision.action === 'restart' || decision.action === 'takeover';
+
+  if (replaces) {
+    // An older Compose did not write its children down: a listener whose parent is that proven supervisor is its child.
+    for (const proc of PROCESSES) {
+      for (const { pid } of (proc.port && (await inspectPort(proc.port))?.holders) || []) {
+        if (leftovers.some((entry) => entry.pid === pid)) continue;
+        const now = identifyProcess(pid);
+        if (now?.ppid === decision.pid && now.command) leftovers.push({ pid, startId: now.startId, script: now.command, targetRoot });
+      }
+    }
   }
 
-  try {
-    process.kill(decision.pid, 'SIGTERM');
-    // Give it time to clean up children
-    execFileSync('sleep', ['2']);
-  } catch {
-    // The process exited between the liveness check and the signal.
+  const blocked = await blockedPorts(PROCESSES, new Set(leftovers.map(({ pid }) => pid)));
+  if (blocked.length) {
+    const otherOnPort = blocked.some(({ holders }) => holders.some(({ pid }) => others.some((entry) => entry.pid === pid)));
+    const sentence = await describeBlocked(blocked);
+    refuseStart(otherOnPort
+      ? `${sentence}, or, since it was left over by Compose in another project, end it with: compose start --takeover`
+      : sentence);
   }
+
+  if (replaces) {
+    console.log(decision.action === 'takeover'
+      ? `[supervisor] Taking over from ${decision.targetRoot} (PID ${decision.pid})...`
+      : `[supervisor] Stopping the previous supervisor (PID ${decision.pid})...`);
+    const startId = identifyProcess(decision.pid)?.startId;
+    const prove = () => {
+      const state = proveSupervisor(record, script);
+      return state === 'own' && identifyProcess(decision.pid)?.startId !== startId ? 'other' : state;
+    };
+    if (!await endProcess(prove, decision.pid, { politeMs: SUPERVISOR_STOP_MS })) {
+      refuseStart(`Compose did not start: the earlier Compose (process ${decision.pid}) did not stop, so stop it in its own window and start again`);
+    }
+    // It may have restarted a child while it was being stopped.
+    for (const entry of readSupervisorRecord(PID_FILE)?.children ?? []) {
+      if (mayEnd(entry) && !leftovers.some(({ pid }) => pid === entry.pid)) leftovers.push(entry);
+    }
+  }
+
+  for (const entry of leftovers) {
+    if (proveProcess(entry) !== 'own') continue;
+    console.log(`[supervisor] Ending a part of an earlier Compose that was left over (PID ${entry.pid})...`);
+    if (!await endProcess(() => proveProcess(entry), entry.pid)) {
+      refuseStart(`Compose did not start: a part of an earlier Compose (process ${entry.pid}) did not stop`);
+    }
+  }
+
+  const late = await blockedPorts(PROCESSES);
+  if (late.length) refuseStart(await describeBlocked(late));
+  otherProjects = others;
 }
 
+let ownStartId;
 function writePidFile() {
+  ownStartId ??= identifyProcess(process.pid)?.startId ?? '';
+  const startId = ownStartId;
+  if (!startId) console.warn('[supervisor] WARNING the start time of this Compose could not be read. The next start may ask you to stop it by hand.');
   writeSupervisorRecord(PID_FILE, {
     pid: process.pid,
     targetRoot: getTargetRoot(),
-    startedAt: new Date().toISOString(),
+    startedAt: STARTED_AT,
+    ...(startId ? { startId } : {}),
+    children: [...otherProjects, ...PROCESSES.map((proc) => proc.entry).filter(Boolean)],
   });
 }
 
+/** Write down a child just started: the proof that lets a later start clean it up after a crash. */
+function recordChild(proc) {
+  const now = proc.child.pid ? identifyProcess(proc.child.pid) : null;
+  proc.entry = now?.startId
+    ? { pid: proc.child.pid, startId: now.startId, script: proc.path ?? proc.command, targetRoot: getTargetRoot() } : null;
+  if (now?.unknown) {
+    console.warn(`[supervisor] WARNING the start time of ${proc.name} could not be read. After a crash it has to be stopped by hand.`);
+  }
+  writePidFile();
+}
+
+/** Remove our own record, unless a later start has already replaced it or it still names processes that are left. */
 function removePidFile() {
+  if (readSupervisorRecord(PID_FILE)?.pid !== process.pid) return;
+  if (otherProjects.length || PROCESSES.some((proc) => proc.entry)) { writePidFile(); return; }
   try { fs.unlinkSync(PID_FILE); } catch {}
 }
 
-// Kill old supervisor before anything else
-killExistingSupervisor();
+const STARTED_AT = new Date().toISOString();
+checkPortNumbers();
+await makeRoom();
 ensureComposeApiToken();
 ensureDataDir();
-
-// Kill anything listening on our ports (stale children from old supervisor)
-function freePort(port, childPid) {
-  try {
-    const output = execFileSync('lsof', ['-ti', `:${port}`, '-sTCP:LISTEN'], {
-      encoding: 'utf8',
-      timeout: 3000,
-    }).trim();
-    if (!output) return;
-
-    const myPid = process.pid;
-    const pids = output.split('\n').map(p => parseInt(p, 10)).filter(Boolean);
-    const stale = pids.filter(pid => pid !== myPid && pid !== childPid);
-
-    if (stale.length > 0) {
-      console.log(`[supervisor] Killing stale listener(s) on port ${port}: ${stale.join(', ')}`);
-      for (const pid of stale) {
-        try { process.kill(pid, 'SIGKILL'); } catch {}
-      }
-      execFileSync('sleep', ['1']);
-    }
-  } catch {
-    // lsof returns non-zero if no matches — port is free
-  }
-}
-
-// Free all ports before starting (clean slate)
-for (const proc of PROCESSES) {
-  if (proc.port) freePort(proc.port, null);
-}
 
 // Write our PID file
 writePidFile();
@@ -193,9 +282,18 @@ writePidFile();
 // --- Process management ---
 
 let pairOnStart = process.argv.includes('--pair-browser');
-function startProcess(proc) {
+async function startProcess(proc) {
   if (stopping) return;
-  if (proc.port) freePort(proc.port, proc.child ? proc.child.pid : null);
+  const blocked = await blockedPorts([proc]);
+  if (stopping) return;
+  if (blocked.length) {
+    const sentence = await describeBlocked(blocked, `Compose could not start its ${proc.name}`);
+    if (proc.lastBlocked !== sentence) console.error(`[compose] ${sentence}`);
+    proc.lastBlocked = sentence;
+    retryLater(proc);
+    return;
+  }
+  proc.lastBlocked = null;
 
   const startTime = Date.now();
   console.log(`[supervisor] Starting ${proc.name}...`);
@@ -218,8 +316,12 @@ function startProcess(proc) {
     });
   }
 
+  recordChild(proc);
+
   proc.child.on('exit', (code, signal) => {
+    proc.entry = null;
     if (stopping) return;
+    writePidFile();
 
     const uptime = Date.now() - startTime;
     console.error(`[supervisor] ${proc.name} exited (code: ${code}, signal: ${signal}, uptime: ${uptime}ms)`);
@@ -234,36 +336,40 @@ function startProcess(proc) {
     if (uptime > HEALTHY_THRESHOLD) {
       proc.backoff = MIN_BACKOFF;
       proc.firstFailTime = null;
+      restartIn(proc);
     } else {
-      proc.backoff = Math.min((proc.backoff || MIN_BACKOFF) * 2, MAX_BACKOFF);
-      if (!proc.firstFailTime) proc.firstFailTime = Date.now();
-
-      if (Date.now() - proc.firstFailTime > GIVE_UP_AFTER) {
-        console.error(`[supervisor] ${proc.name} has been failing for >1 min — giving up`);
-        return;
-      }
+      retryLater(proc);
     }
-
-    console.log(`[supervisor] Restarting ${proc.name} in ${proc.backoff}ms...`);
-    setTimeout(() => startProcess(proc), proc.backoff);
   });
 }
 
-function stopAll(sig, exitCode) {
-  stopping = true;
-  for (const proc of PROCESSES) {
-    if (proc.child) proc.child.kill(sig);
-  }
-  removePidFile();
-  setTimeout(() => process.exit(exitCode), 2000);
+function restartIn(proc) {
+  console.log(`[supervisor] Restarting ${proc.name} in ${proc.backoff}ms...`);
+  setTimeout(() => startProcess(proc), proc.backoff);
 }
 
-// Start all processes
-for (const proc of PROCESSES) {
-  proc.backoff = MIN_BACKOFF;
-  proc.child = null;
-  proc.firstFailTime = null;
-  startProcess(proc);
+/** Try again with a growing pause, for a minute at most. */
+function retryLater(proc) {
+  if (stopping) return;
+  proc.backoff = Math.min((proc.backoff || MIN_BACKOFF) * 2, MAX_BACKOFF);
+  if (!proc.firstFailTime) proc.firstFailTime = Date.now();
+  if (Date.now() - proc.firstFailTime > GIVE_UP_AFTER) {
+    console.error(`[supervisor] ${proc.name} has been failing for >1 min — giving up`);
+    return;
+  }
+  restartIn(proc);
+}
+
+/** Politely first, then hard. Only children of this very process, by their handles, so no number can point at a stranger. */
+function stopAll(sig, exitCode) {
+  if (stopping) return;
+  stopping = true;
+  const live = PROCESSES.map((proc) => proc.child).filter((child) => child && child.exitCode === null && child.signalCode === null);
+  const finish = () => { removePidFile(); process.exit(exitCode); };
+  Promise.all(live.map((child) => new Promise((done) => child.once('exit', done)))).then(finish);
+  for (const child of live) child.kill(sig);
+  setTimeout(() => { for (const child of live) if (child.exitCode === null && child.signalCode === null) child.kill('SIGKILL'); }, 5000);
+  setTimeout(finish, 7000);
 }
 
 // Forward termination signals to all children, then exit cleanly
@@ -272,4 +378,12 @@ for (const sig of ['SIGINT', 'SIGTERM']) {
     console.log(`[supervisor] ${sig} received, stopping all processes...`);
     stopAll(sig, 0);
   });
+}
+
+// Start all processes
+for (const proc of PROCESSES) {
+  proc.backoff = MIN_BACKOFF;
+  proc.child = null;
+  proc.firstFailTime = null;
+  await startProcess(proc);
 }

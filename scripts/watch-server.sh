@@ -1,8 +1,7 @@
 #!/usr/bin/env bash
 # watch-server.sh — restart the Compose :4001 API server on source changes (dev).
 #
-# Frees the port first (killing any stale/orphaned `node server/index.js` left by a
-# dead session — exactly the leftover that reds the pre-push test suite), then runs
+# Refuses when the port is in use and names the program that holds it (it never ends one), then runs
 # the server under Node's built-in --watch so any change in the loaded module graph
 # (server/**, lib/**) triggers a clean restart. server/index.js handles SIGTERM with
 # process.exit(0), so the port releases cleanly between restarts.
@@ -17,16 +16,17 @@ PORT="${PORT:-4001}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT"
 
-# Free the port so --watch can bind: kill any current listener (stale orphan or a
-# previous run). lsof exits non-zero when nothing is listening — the `|| true`
-# keeps `set -e` from tripping on the empty case.
-stale="$(lsof -ti ":$PORT" -sTCP:LISTEN 2>/dev/null || true)"
-if [ -n "$stale" ]; then
-  echo "[watch-server] freeing :$PORT — killing listener(s): $(echo "$stale" | tr '\n' ' ')"
-  # shellcheck disable=SC2086  # word-splitting intended: $stale may hold several PIDs
-  kill $stale 2>/dev/null || true
-  sleep 1
-fi
+# Nothing is ended here: this script keeps no record of what it started, so it cannot prove that a listener is its own.
+node --input-type=module -e '
+  import { blockedSentence, inspectPort, nextFreePort } from "./server/port-owner.js";
+  const port = Number(process.argv[1]);
+  const seen = await inspectPort(port);
+  if (seen) {
+    const free = { PORT: await nextFreePort(port, [port]) };
+    console.error("[watch-server] " + blockedSentence([{ ...seen, env: "PORT" }], free, "The server did not start", "npm run dev:watch"));
+    process.exit(1);
+  }
+' "$PORT"
 
 echo "[watch-server] node --watch server/index.js on :$PORT — edit server/** or lib/** to restart (Ctrl-C to stop)"
 exec env PORT="$PORT" node --watch server/index.js

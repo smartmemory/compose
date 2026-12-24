@@ -2,14 +2,14 @@
 // Lets a test start the real supervisor or server without touching a cockpit that runs from this checkout.
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { spawn } from 'node:child_process';
-import net from 'node:net';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { inspectPort } from '../../server/port-owner.js';
 
 const REPO = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 
-/** `{dir, home, project, start}`; everything lives in one temp folder that is removed after the test. */
+/** `{dir, home, install, project, start}`; everything lives in one temp folder that is removed after the test. */
 export function packagedCopy(t) {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), 'test-compose-packaged-')));
   const children = [];
@@ -32,8 +32,8 @@ export function packagedCopy(t) {
   }
   symlinkSync(realpathSync(join(REPO, 'node_modules')), join(install, 'node_modules'));
   /** Start one of the shipped entry files. `output()` is everything printed so far, `exited` resolves to the exit code. */
-  const start = (entry, env) => {
-    const child = spawn(process.execPath, [join(install, entry)], {
+  const start = (entry, env, args = []) => {
+    const child = spawn(process.execPath, [join(install, entry), ...args], {
       cwd: install, stdio: ['ignore', 'pipe', 'pipe'],
       env: { PATH: process.env.PATH, HOME: home, COMPOSE_TARGET: project, ...env },
     });
@@ -42,19 +42,14 @@ export function packagedCopy(t) {
     for (const stream of [child.stdout, child.stderr]) stream.on('data', (chunk) => { text += chunk; });
     return { child, output: () => text, exited: new Promise((done) => child.once('close', done)) };
   };
-  return { dir, home, project, start };
+  return { dir, home, install, project, start };
 }
 
-/** A free port of the test range. The supervisor kills whatever listens on its ports, so never hand it a used one. */
+/** A free port of the test range: nothing listens on it, on any address (Docker listens on all of them, which a bind to 127.0.0.1 does not notice). */
 export async function freeTestPort() {
   for (let i = 0; i < 50; i++) {
     const port = 19000 + Math.floor(Math.random() * 1000);
-    const free = await new Promise((done) => {
-      const probe = net.createServer();
-      probe.once('error', () => done(false));
-      probe.listen(port, '127.0.0.1', () => probe.close(() => done(true)));
-    });
-    if (free) return port;
+    if (!await inspectPort(port)) return port;
   }
   throw new Error('no free port in 19000-19999');
 }
