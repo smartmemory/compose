@@ -385,6 +385,10 @@
     }
   },
   "properties": {
+    "workElsewhere": {
+      "const": true,
+      "description": "Present only when the efforts are read from an operations folder that is not the open project's: Find work then leaves them out."
+    },
     "projectWork": {
       "type": "object",
       "additionalProperties": false,

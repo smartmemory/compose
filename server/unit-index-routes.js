@@ -44,15 +44,19 @@ const within = (child, parent) => {
   return rel === '' || (!rel.startsWith('..') && !isAbsolute(rel));
 };
 
+/** Whether a folder of records belongs to the project at `root`: the project holds it, or sits inside it. */
+export function folderOfProject(folder, root) {
+  const roots = placesOf(root);
+  return placesOf(folder).some((home) => roots.some((project) => within(home, project) || within(project, home)));
+}
+
 /**
  * COMP-V2-ACCEPTANCE-FIXES-1 (A13-F10): the lanes whose records belong to the project at `root`. The index is the same for
  * every project, so a view about one project needs this to leave the others' units out. A lane's records folder is the
  * parent of its `queues` or `status` folder; it belongs to a project that holds it, or that sits inside it.
  */
 export function lanesOfProject(lanes, root, { queuesDir, extra = [] }) {
-  const roots = placesOf(root);
-  const belongs = (file) => placesOf(dirname(dirname(file)))
-    .some((home) => roots.some((project) => within(home, project) || within(project, home)));
+  const belongs = (file) => folderOfProject(dirname(dirname(file)), root);
   const queues = belongs(join(queuesDir, 'lane.json'));
   const extras = new Map(extra.map(([lane, file]) => [lane, belongs(file)]));
   return lanes.filter((lane) => extras.get(lane) ?? queues);

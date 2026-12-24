@@ -225,7 +225,7 @@ export default function CommandPalette({ workspaceId, recordsReady = true, open,
 
     return [
       ...matchedOverview,
-      ...(matchedWork.length ? [{ type: 'section', label: 'Work', scope: 'Shown on Overview' }] : []),
+      ...(matchedWork.length ? [{ type: 'section', label: 'Work' }] : []),
       ...matchedWork,
       ...(matchedItems.length ? [{ type: 'section', label: 'Items' }] : []),
       ...matchedItems,
