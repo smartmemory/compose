@@ -70,6 +70,8 @@ describe('two saved plans beside each other', () => {
     expect(named(earlier, 'F-3')).toContain('Removed later');
     expect(named(later, 'F-3')).toContain('No longer in this plan');
     expect(box(later, 'F-2').dataset.mark).toBe('changed');
+    // No room at all here, as on a phone: the boxes still open with their words.
+    expect(box(later, 'F-2').textContent).toContain('Changed');
     expect(earlier.querySelectorAll('[data-link=lost]')).toHaveLength(1);
     expect(earlier.querySelectorAll('[data-link=gained]')).toHaveLength(0);
     expect(later.querySelectorAll('[data-link=gained]')).toHaveLength(1);

@@ -169,7 +169,7 @@ function MapCard({ card, map, graph, several, alone, choose, scope: setScope, to
             <section className="rr-panel rr-left">
               <NetworkCanvas key={JSON.stringify([mode, heading, layered])} {...{ plot, heading, choose, layered, matches }}
                 label={several ? name + ', dependency map' : undefined}
-                groups={false} selected={selected?.id} zoomToSelection={false}
+                groups={false} selected={selected?.id} zoomToSelection={false} start={['all', 'owner'].includes(mode) ? undefined : selected?.id}
                 toggleLayout={plot.large ? toggle : null} />
               <div className="rr-line net-legend">
                 <span>Arrow keys move. {several ? 'Enter follows the item in this map.' : 'Enter opens the owning record.'}</span>

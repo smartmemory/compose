@@ -140,6 +140,13 @@ function Pair({ joined, belongs, changes, route, go, index, old, recent }) {
   const scope = useMemo(() => scopePlans(joined, belongs, route.plan === 'whole'),
     [joined, route.feature, route.group, route.plan]);
   const pair = useMemo(() => drawPair(scope, layered), [scope, layered]);
+  // Both sides open on the differing item with the most links. The pair moves together, so one start serves both.
+  const start = useMemo(() => {
+    const links = (id) => scope.links.filter((l) => l.from === id || l.to === id).length;
+    const drawn = new Set(scope.items.map((i) => i.id));
+    return changes.map((c) => c.id).filter((id) => drawn.has(id))
+      .reduce((a, b) => (a && links(a) >= links(b) ? a : b), '');
+  }, [scope, changes]);
   const item = scope.items.find((i) => i.id === picked);
   const detail = item && changes.find((r) => r.id === picked);
   if (!scope.items.length)
@@ -151,7 +158,7 @@ function Pair({ joined, belongs, changes, route, go, index, old, recent }) {
         {[['earlier', 'Earlier', old], ['later', 'Later', recent]].map(([side, name, r]) => (
           <section key={side} className="rr-panel plan-map" aria-label={name + ' plan'}>
             <NetworkCanvas key={layered} plot={pair[side]} heading={name + ' · ' + stamp(r.ts)} label={name + ' plan'} sync={sync.current}
-              groups={false} selected={picked} zoomToSelection={false} layered={layered}
+              groups={false} selected={picked} zoomToSelection={false} start={route.plan === 'whole' ? undefined : start} layered={layered}
               choose={(id) => setPicked(id === picked ? '' : id)}
               toggleLayout={pair.large ? () => go({ drawing: layered ? '' : 'layered' }, true) : null} />
           </section>

@@ -43,6 +43,7 @@ it('opens a second map beside the first, and following a link changes only its o
   const first = nodes(1);
   expect(first).toEqual(['suite / NOTES', 'suite / SHIP', 'suite / TOUR', 'web / AUTH']);
   expect(map(2).textContent).toContain('from map 1');
+  expect(node(2, 'web / AUTH').textContent).toContain('Web sign-in'); // readable however narrow the card is
   const row = within(map(2)).getByRole('group', { name: 'suite / SHIP depends on web / AUTH', hidden: true });
   fireEvent.click(row.querySelectorAll('button')[1]);
   expect(nodes(2)).toEqual(['suite / SHIP', 'web / AUTH', 'web / KEYS']);

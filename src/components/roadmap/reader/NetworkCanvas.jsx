@@ -5,14 +5,18 @@ import { GroupPreview, clippedTitle } from './GroupPreview.jsx';
 import { moveFocus } from './networkKeys.js';
 import { done, graphStatus } from './model.js';
 
+/** `start`: open with readable text, on this item. Without it a narrow or large map opens smaller, and Fit always shows it whole. */
+const READABLE = 0.6, READABLE_PHONE = 0.75;
+
 /** `sync`: a Set shared by canvases that show one place at one size. A scroll or zoom in one moves the others along. */
-function useZoom(plot, groups, selected, sync) {
+function useZoom(plot, groups, selected, sync, start) {
   const box = useRef(null);
   const [fit, setFit] = useState(1);
   const [narrow, setNarrow] = useState(false);
+  const [phone, setPhone] = useState(false);
   const [zoom, setZoom] = useState(null);
   // Keep names readable on entry. Explicit Fit still shows the whole map.
-  const minimum = groups ? 0.49 : narrow ? 0.29 : 0;
+  const minimum = groups ? 0.49 : start !== undefined ? (phone ? READABLE_PHONE : READABLE) : narrow ? 0.29 : 0;
   const scale = zoom === 'fit' ? fit : zoom ?? Math.max(minimum, fit);
   const center = useRef(null);
   useLayoutEffect(() => {
@@ -20,6 +24,7 @@ function useZoom(plot, groups, selected, sync) {
     function measure() {
       const maxHeight = window.innerHeight * (el.closest('[data-expanded-visual]') ? 0.78 : 0.64) - 3;
       setNarrow(el.clientWidth < 600);
+      setPhone(el.clientWidth < 420);
       setFit(Math.min(1.15, (el.clientWidth - 2) / plot.width, maxHeight / plot.height));
     }
     measure();
@@ -34,6 +39,8 @@ function useZoom(plot, groups, selected, sync) {
 
   useLayoutEffect(() => {
     const el = box.current;
+    const from = zoom === null && scale > fit && plot.nodes.find((n) => n.id === start);
+    if (from) center.current = from;
     if (!center.current && narrow && !groups && zoom === null && scale > fit && !selected) {
       // Enter near a real junction, including when the largest component has a sparse corner.
       const degree = new Map();
@@ -46,7 +53,7 @@ function useZoom(plot, groups, selected, sync) {
     el.scrollLeft = x * scale - el.clientWidth / 2;
     el.scrollTop = y * scale - el.clientHeight / 2;
     center.current = null;
-  }, [plot, scale, narrow, groups, zoom, fit]);
+  }, [plot, scale, narrow, groups, zoom, fit, start]);
   function resize(value, point) {
     const el = box.current;
     const dest = point ?? {
@@ -103,9 +110,9 @@ function takeFocusBack(button) {
   button.focus();
 }
 
-export function NetworkCanvas({ plot, groups, selected, matches, choose, openPair, heading, toggleLayout, layered, zoomToSelection = true, label = 'Dependency map', sync }) {
+export function NetworkCanvas({ plot, groups, selected, matches, choose, openPair, heading, toggleLayout, layered, zoomToSelection = true, label = 'Dependency map', sync, start }) {
   const arrow = 'net-arrow' + useId();
-  const { box, scale, resize, fit } = useZoom(plot, groups, zoomToSelection ? selected : null, sync);
+  const { box, scale, resize, fit } = useZoom(plot, groups, zoomToSelection ? selected : null, sync, start);
   const [hover, setHover] = useState('');
   const [cursor, setCursor] = useState('');
   const entry = [cursor, selected].find((id) => id && plot.nodes.some((n) => n.id === id)) || plot.nodes[0]?.id;
