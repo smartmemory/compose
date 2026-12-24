@@ -47,7 +47,9 @@ function Row({ row, queued, now }) {
   );
 }
 
-export default function WaitingStarts({ queue, now = Date.now() }) {
+/** `now`: milliseconds (phone) or an ISO time (the desktop Day page's window). */
+export default function WaitingStarts({ queue, now: nowIn = Date.now() }) {
+  const now = typeof nowIn === 'string' ? Date.parse(nowIn) : nowIn;
   const [picked, setPicked] = useState(ALL);
   if (queue === undefined) return null; // a server without this source says nothing
   const heading = 'm-0 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground';

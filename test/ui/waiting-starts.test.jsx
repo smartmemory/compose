@@ -19,6 +19,12 @@ describe('Waiting starts', () => {
     expect(c).toMatch(/Beacon.*Refused.*not tried again by itself.*Tried 2 times/);
     expect(document.body.textContent).not.toMatch(/ready/i);
   });
+  it('the desktop Day page hands the time as text: the wait still reads in minutes', () => {
+    render(<WaitingStarts queue={QUEUE} now="2026-12-24T20:00:00+08:00" />);
+    const [a] = screen.getAllByTestId('waiting-start').map((n) => n.textContent);
+    expect(a).toMatch(/Queued 10 min ago.*Next try after/);
+    expect(document.body.textContent).not.toMatch(/NaN/);
+  });
   it('filters by project, and an emptied project does not widen the list by itself', () => {
     const { rerender } = render(<WaitingStarts queue={QUEUE} now={NOW} />);
     const pick = screen.getByLabelText('Project of the waiting starts');
