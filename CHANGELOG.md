@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Review: the room opens with the work under review: version, commits, changed files, author, findings with severity, tests that ran, missing checks by name and landing attempts.
+- Review: two versions of a piece of work can be compared side by side. Commits Git does not confirm are marked "Not verified".
+- Review: an older review is marked as one of the older version, and a record that cannot be read says "unavailable" instead of showing no findings.
+- API: `GET /api/validate` names the version it checked and, for one feature, the reviewed version and what is missing. New: `GET /api/review-evidence` and `GET /api/review-evidence/compare`. When no check could run, `findings` is now `null`, not an empty list.
+- Phone: the open loops panel starts folded, so the page keeps its width.
+
 - Fixed: a document in a project that is really a link to a file that may hold keys is no longer read, shown, handed to an agent or sent to SmartMemory. Compose names the file and says why.
 - Fixed: ending `compose start` (Ctrl-C, `kill`, closing the terminal) also ends the servers it started, and no other program.
 - Fixed: a journal note that was being saved when the server died is not saved twice.
