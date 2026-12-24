@@ -9,8 +9,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 
 vi.mock('../../src/lib/wsFetch.js', () => ({ wsFetch: vi.fn(), getWorkspaceId: () => null }));
-// The panel above the findings asks its own route. It has its own tests: review-evidence.test.jsx.
+// The panels above the findings ask their own routes. They have their own tests: review-evidence.test.jsx, release-record.test.jsx.
 vi.mock('../../src/components/vision/ReviewEvidence.jsx', () => ({ default: () => null }));
+vi.mock('../../src/components/build/ReleaseRecord.jsx', () => ({ default: () => null }));
 
 import { wsFetch } from '../../src/lib/wsFetch.js';
 import ValidateView from '../../src/components/vision/ValidateView.jsx';
