@@ -112,4 +112,15 @@ describe('Day takes the request', () => {
     await waitFor(() => expect(openUnit).toHaveBeenCalledWith('SVC-1', { replace: true })); // once the unit index has loaded; one Back leaves Day
     expect(localStorage.getItem(UPPER_KEY)).toBe('lanes');
   });
+
+  it.each([['/?view=day&unit=SVC-1&liveDay=2026-12-20', 'Live work'], ['/?view=day', 'Summary']])('on a phone %s opens %s, so a reload keeps the unit on screen', async (address, side) => {
+    resetFleetPoller();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    wsFetch.mockImplementation(async (url) => ok(String(url).startsWith('/api/units/index') ? INDEX : {}));
+    global.fetch = vi.fn(async () => ok({}));
+    window.history.replaceState(null, '', address);
+    vi.spyOn(window, 'innerWidth', 'get').mockReturnValue(390);
+    render(<NavigationContext.Provider value={{ openUnit: vi.fn(), closeUnit: vi.fn(), unit: null }}><DayView onNavigate={() => {}} /></NavigationContext.Provider>);
+    expect((await screen.findByRole('button', { name: side })).getAttribute('aria-pressed')).toBe('true');
+  });
 });
