@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Saved views: keep the current room, filters and selection under a name, open or remove it from the pin button in the header. Kept per project in the current tab. Text typed into forms is never part of a view.
+- A saved view whose selected feature no longer exists says so and opens nothing else in its place.
+
 - Filters and searches in the roadmap reader, Work, Overview, Capacity, Process, Items, events and context files are kept after Back and reload.
 - Fleet, Decisions and the phone name an unreadable source in plain words instead of printing the raw error and its path.
 - Fleet no longer says "No open questions" or "No open jobs" when the list could not be read.
