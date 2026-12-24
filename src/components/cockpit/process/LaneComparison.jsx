@@ -3,6 +3,7 @@ import { wsFetch } from '../../../lib/wsFetch.js';
 import ExpandVisual from '../../ExpandVisual.jsx';
 import { BUCKETS } from '../processLogic.js';
 import TimeEvidence from './TimeEvidence.jsx';
+import LaneMeasures from './LaneMeasures.jsx';
 
 const day = ms => new Date(ms).toISOString().slice(0,10);
 const format = new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
@@ -78,6 +79,7 @@ function Results({ pair, readings, from, through, stale }) {
       })}
     </div>
     <p className="text-muted-foreground">Stages can overlap. Differences may reflect the work mix. Repeated observations count separately.</p>
+    <LaneMeasures rows={rows}/>
     {inspect !== null && <TimeEvidence key={pair[inspect]} lane={pair[inspect]} stale={cached} from={from} through={through}
       reading={{...readings[inspect], timeSplit:rows[inspect].window.timeSplit, value:{rows:rows[inspect].window.count}}}/>}
   </>;
@@ -101,7 +103,7 @@ export default function LaneComparison({ stamps, order, stale, selected }) {
         onClick={() => {if (!choices) choose(pair); toggle(!open);}}>
         Compare lanes <span aria-hidden="true">{open ? '−' : '+'}</span>
       </button>
-      {open ? <ExpandVisual name="Compare lanes"/> : <span className="text-muted-foreground">Time by stage over matching dates</span>}
+      {open ? <ExpandVisual name="Compare lanes"/> : <span className="text-muted-foreground">Time, quality, rework and gate over matching dates</span>}
     </div>
     {open && <>
       <div className="flex flex-wrap gap-3">

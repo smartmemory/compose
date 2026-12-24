@@ -92,4 +92,18 @@ The [evidence endpoint](../../../server/process-evidence.js) accepts paired `fro
 
 Each stage is the sum of minutes divided by included observations. Within a stage the two bars share a scale. Durations can overlap. Do not add stages or treat unknown as zero. Repeated observations count separately. Same dates alone cannot control for differences in work or establish improvement.
 
+### Quality, rework and gate time
+
+Below the minutes the same two samples are read for [three more figures](../../../lib/lane-measures.js). They count every item landed in the range, also one whose time split cannot be read. The evidence route answers them as `window.measures` for the range and as `measures` on each row.
+
+| Figure | What counts | What stays unknown |
+| --- | --- | --- |
+| Right at the first review | The first round 1 entry of `reviews` with a verdict: CLEAN, or sent back (NOT CLEAN, CHANGES REQUIRED, NEEDS FIX) | No such entry is `none`. Any other verdict is `unreadable`. |
+| Fix rounds per item | Rounds in `fix_runs`, each round once, or else entries in `fixes` | Nothing recorded, unless the first review was clean. Then it is 0. |
+| Gate time per item | Minutes covered by `gates` up to landing, overlapping runs once | No run is `none`. One run with a missing, invalid or reversed time is `unreadable`. |
+
+Each figure carries `known`, `none` and `unreadable`. A share or a typical value (the median) is given from `minKnown` known items on, five, as for lessons. Below that the screen shows the counts and says it is too few. An empty range answers `null`, never 0. `models` counts the recorded models of the authors and `modelMissing` the items without one, so a change of model between two periods can be seen.
+
+The lane records do not carry the kind of work. The two samples share their dates, not their work, and the screen says so. No lane is ranked.
+
 Use `node scripts/check-process-evidence.mjs 4001 '*' 2026-10-01 2026-12-19` to check all available lane pages. Retry an expired lane by replacing the asterisk with its name. The check prints counts, revision and warning information without the unit IDs.

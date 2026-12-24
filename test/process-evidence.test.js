@@ -149,3 +149,36 @@ test('the units stamped on a lane are listed by name, whole and pinned to one re
   for (const bad of [{list:'rows'},{page:'2'},{q:'U'},{filter:'known'},{lane:'other'}])
     assert.equal((await get({...q,...bad})).status,400,JSON.stringify(bad));
 });
+
+// The made-up lanes of the acceptance check T6 (Singapore times, landing dates in UTC).
+const sg = (day, time) => '2026-12-' + day + 'T' + time + ':00+08:00';
+const unitOf = (day, [readyAt, startAt, written, landed], more = {}) => ({ ready_at:sg(day,readyAt), dispatched_at:sg(day,startAt),
+  author_done_at:sg(day,written), landed_at:sg(day,landed), ...more });
+const reviewed = (day, from, to, round, verdict) => ({round, verdict, dispatched_at:sg(day,from), at:sg(day,to)});
+const gated = (day, from, to) => [{started_at:sg(day,from), done_at:sg(day,to)}];
+
+test('a period carries quality, rework and gate time with sample size and missing values (T6)', async t => {
+  const {get, save} = await serve(t);
+  save({
+    A2:unitOf(21,['09:00','09:00','11:00','13:00'],{author_model:'opus', private:'never publish', gates:gated(21,'12:30','12:45'),
+      reviews:[reviewed(21,'11:00','11:30',1,'NOT CLEAN'), reviewed(21,'12:15','12:30',2,'CLEAN')],
+      fix_runs:[{round:1,dispatched_at:sg(21,'11:30'),done_at:sg(21,'12:15')}]}),
+    A3:unitOf(22,['09:00','09:00','10:00','11:40'],{gates:gated(22,'11:30','11:40'), reviews:[reviewed(22,'09:30','10:30',1,'CLEAN')]}),
+    A4:{ready_at:sg(21,'09:00'), landed_at:sg(21,'10:00')},
+  });
+  const reading = (await (await get()).json()).sources.stamps.value.lanes.one;
+  const q = {lane:'one', revision:reading.revision, from:'2026-12-21', through:'2026-12-21'};
+  const body = await (await get(q)).json();
+  const {measures} = body.window;
+  assert.equal(body.window.count,2);
+  assert.deepEqual(measures.firstReview,{known:1,none:1,unreadable:0,clean:0,share:null});
+  assert.deepEqual(measures.gate,{known:1,none:1,unreadable:0,total:15,typical:null,least:15,most:15});
+  assert.deepEqual(measures.fixRounds,{known:1,none:1,unreadable:0,total:1,typical:null,least:1,most:1});
+  assert.deepEqual(measures.models,{opus:1});
+  assert.deepEqual(body.rows.find(r=>r.id==='A2').measures.gate,{value:15,missing:null}, 'each work item shows what it added');
+  assert.deepEqual(body.rows.find(r=>r.id==='A4').measures.gate,{value:null,missing:'none'});
+  assert.ok(!JSON.stringify(body).includes('never publish'));
+  const none = await (await get({...q,from:'2026-12-25',through:'2026-12-25'})).json();
+  assert.equal(none.window.measures.gate.total,null,'no observation is not 0');
+  assert.equal(none.window.measures.firstReview.share,null);
+});

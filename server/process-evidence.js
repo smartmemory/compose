@@ -2,6 +2,7 @@
 // off the poll response and retire with their cache entry.
 import { createHash } from 'node:crypto';
 import { laneTimeSplit, sumTimeSplits, RULES, toLocal } from '../lib/process-metrics.js';
+import { rowMeasures, sumMeasures } from '../lib/lane-measures.js';
 
 const observations = new WeakMap();
 const filters = new Set(['all', 'known', 'unknown', 'outside', ...RULES]);
@@ -13,7 +14,7 @@ export function splitReading(lane, rows, origins, warnings) {
     details.push({
       id: typeof row.id === 'string' && row.id.trim() ? row.id : null,
       source: origins[details.length],
-      ready: toLocal(row.ready_at), landed: toLocal(row.landed_at), ...result,
+      ready: toLocal(row.ready_at), landed: toLocal(row.landed_at), ...result, measures: rowMeasures(row),
     });
   });
   const revision = createHash('sha256').update(JSON.stringify([lane, warnings, details])).digest('hex');
@@ -65,7 +66,7 @@ export function evidenceRoute(cache) {
     if (start && start >= rows.length) return invalid();
     res.json({ lane, revision, ts: current.ts, stale: current.stale, page:Number(page), size,
       ...(dated && { window: { from, through, count:sample.length,
-        undated:all.filter(r => r.landed === null).length, timeSplit:sumTimeSplits(sample) } }),
+        undated:all.filter(r => r.landed === null).length, timeSplit:sumTimeSplits(sample), measures:sumMeasures(sample) } }),
       total: rows.length, rows: rows.slice(start, start + size) });
   };
 }

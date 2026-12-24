@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { wsFetch } from '../../../lib/wsFetch.js';
 import { BUCKETS } from '../processLogic.js';
+import { ItemMeasures } from './LaneMeasures.jsx';
 
 const RULE = {
   'U-e': 'Invalid or reversed time', 'U-d': 'Missing author finish',
@@ -39,6 +40,7 @@ function Observation({ row }) {
           </div>
         </>
       )}
+      <ItemMeasures measures={row.measures}/>
     </li>
   );
 }
