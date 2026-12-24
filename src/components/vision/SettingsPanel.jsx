@@ -4,7 +4,7 @@ import { useConfirm } from '@/components/ui/DialogProvider.jsx';
 import { Button } from '@/components/ui/button.jsx';
 import DisplayForm from '../settings/DisplayForm.jsx';
 import RulesForm, { POLICY_PHASES } from '../settings/RulesForm.jsx';
-import { CONTROL, Field, Section } from '../settings/settingsParts.jsx';
+import { CONTROL, Field, Section, settingName } from '../settings/settingsParts.jsx';
 import { VIEW_KEYS, VIEW_LABELS, DEFAULT_VIEW } from '../../../lib/view-keys.js';
 import { DISPLAY_DEFAULTS } from '../../../lib/settings-fields.js';
 
@@ -24,7 +24,7 @@ export function resetLosses(settings) {
     policies.length ? `Phase policies of this project: ${policies.join(', ')}` : 'Phase policies: none is changed in this project',
     ...(steps.length ? [`Rules for build steps: ${steps.join(', ')}`] : []),
     `Iteration limits: review ${iterations.review?.maxIterations ?? 10}, coverage ${iterations.coverage?.maxIterations ?? 15}`,
-    `Agent models: ${Object.entries(models).map(([key, model]) => `${key} ${model}`).join(', ')}`,
+    `Agent models: ${Object.entries(models).map(([key, model]) => `${settingName('models.' + key).replace('Model for ', '')} ${model}`).join(', ')}`,
     `Appearance: theme ${ui.theme || 'system'}, density ${ui.density || DISPLAY_DEFAULTS.density}, text size ${ui.textSize ?? DISPLAY_DEFAULTS.textSize}, contrast ${ui.contrast || DISPLAY_DEFAULTS.contrast}, motion ${ui.motion || DISPLAY_DEFAULTS.motion}, first view ${VIEW_LABELS[ui.defaultView] || ui.defaultView || DEFAULT_VIEW}, and saved layout choices`,
     `Capability enforcement: ${capabilities.enforcement || 'log'}`,
     `Quality score: ${health.gate_threshold == null ? 'no lowest score' : `lowest score ${health.gate_threshold}`}, and its weights`,

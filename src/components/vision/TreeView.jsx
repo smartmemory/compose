@@ -37,8 +37,8 @@ function FilterBtn({ active, onClick, children }) {
     <button
       onClick={onClick}
       aria-pressed={active}
+      className="text-[11px]"
       style={{
-        fontSize: 11,
         padding: '2px 7px',
         borderRadius: 4,
         cursor: 'pointer',
@@ -107,7 +107,7 @@ function TreeItem({ item, children, depth, selectedItemId, onSelect, onOpenDoc, 
 
         {/* Type badge */}
         <span
-          className="text-[9px] uppercase tracking-wider shrink-0 w-12"
+          className="text-[9px] uppercase tracking-wider shrink-0 min-w-12 pr-1"
           style={{ color: typeColor }}
         >
           {item.type}
