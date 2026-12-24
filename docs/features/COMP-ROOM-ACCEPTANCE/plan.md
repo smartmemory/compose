@@ -16,7 +16,7 @@ Use V2.1 for visual comparisons and V2 for functional parity. Check all 118 flow
 
 ## UI implementation from December 21
 
-**Use [V2.1](v2.1.md) immediately for every new Compose screen.** Bring an existing view to V2.1 when its area is integrated. Implement each interaction once. There is no intermediate V2 screen build or separate suite-wide reskin. V2 supplies functional requirements, including actions and recovery paths absent from the snapshot.
+Follow the [December 24 release sequence](v2.1.md#release-sequence) after V2.0 ship readiness. Preserve V2 functionality and recovery paths beyond the visual reference.
 
 ### Which reference to use
 
