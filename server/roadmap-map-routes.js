@@ -20,7 +20,8 @@ import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { dirname, isAbsolute, join } from 'node:path';
 import { homedir } from 'node:os';
 import YAML from 'yaml';
-import { TEST_RECORDS_FILE, FEATURE_FLAGS } from '../lib/roadmap-map.js';
+import { TEST_RECORDS_FILE, FEATURE_FLAGS, buildMap } from '../lib/roadmap-map.js';
+import { pageStatuses } from '../lib/roadmap-reader/record-status.js';
 import { loadScreenSources, readScreenLevel, readBlockIdeas, localSourcePath, findInTree, SORTS, MAX_QUERY } from '../lib/roadmap-screen-read.js';
 import { liveRecordsConfig, ensureLiveRecords, recordsFileId, UnsupportedRoadmapError } from '../lib/roadmap-live-records.js';
 import { RecordsWriteRefused } from '../lib/roadmap-safe-write.js';
@@ -116,6 +117,7 @@ export function roadmapUnitLinks(src) {
     const f = map.featureById.get(feature);
     return {
       id: rec.id, level: rec.level, via, title: rec.title ?? null, status: rec.status ?? null,
+      ...(rec.statusNote && { statusNote: rec.statusNote }),
       ...(f?.canonicalId && {canonicalId: f.canonicalId}),
       feature, featureTitle: f?.title ?? null, block: f?.parent ?? null,
       source: rec.source?.file ? `${rec.source.file}${rec.source.line ? `:${rec.source.line}` : ''}` : null,
@@ -160,9 +162,9 @@ function scopedPlan(view, feature, withText) {
 export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => process.cwd(), warn = console.warn } = {}) {
   if (remote) return false;
   app.get([ROADMAP_MAP_ROUTE, ROADMAP_FIND_ROUTE, ROADMAP_ENTRY_ROUTE, ROADMAP_IDEAS_ROUTE, ROADMAP_UNITS_ROUTE], mapSnapshots(getRoot));
-  let cached = null; // { path, id, workspaceRoot, src, notParsed?, links? }
+  let cached = null; // { path, id, workspaceRoot, src, text?, stamp?, notParsed?, links? }
   function sources() {
-    const { path, rebuilt, workspace } = resolveRoadmapRecords(getRoot(), { warn });
+    const { path, live, rebuilt, workspace } = resolveRoadmapRecords(getRoot(), { warn });
     statSync(path); // a missing file fails here, as before
     // fix r1 MEDIUM 1: the parsed Map, rejects and unit links are dropped on every rebuild and whenever the file's
     // mtime, size, inode or ctime differ (a replacement with a tied mtime is still a new file)
@@ -171,7 +173,27 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
     if (rebuilt || !cached || cached.path !== path || cached.id !== id || cached.workspaceRoot !== workspaceRoot) {
       cached = { path, id, workspaceRoot, src: loadScreenSources(path, { warn, workspaceRoot }) };
     }
+    if (live) withRecordStatuses();
     return cached;
+  }
+  // The live records come from the roadmap text alone. The page also reads each feature's own record, so the map does
+  // too: one status for one feature, before counts, flags and unit links are built, and again when a record changes.
+  function withRecordStatuses() {
+    try {
+      const read = pageStatuses(getRoot());
+      cached.text ??= cached.src;
+      const { map } = cached.text;
+      const stamp = read.stamp(map.features);
+      if (stamp === cached.stamp) return;
+      const tasks = [...map.tasksOf.values()].flat();
+      cached.src = { ...cached.text, map: buildMap([...map.blocks, ...map.features.map(read.apply), ...tasks], map.meta) };
+      cached.stamp = stamp;
+      cached.links = undefined;
+    } catch (e) {
+      warn(`WARNING roadmap map: feature records unreadable (${e.message}); showing the statuses of the roadmap text`);
+      if (cached.text) cached.src = cached.text;
+      cached.stamp = cached.links = undefined;
+    }
   }
   const errStatus = (e, otherwise) => (e instanceof NoRoadmapError ? 404 : e instanceof RecordsWriteRefused ? 409 : e instanceof UnsupportedRoadmapError ? 422 : otherwise);
   const bad = (res, msg) => res.status(400).json({ error: msg });
@@ -279,7 +301,7 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
       }
       const block = (f.archived && c.archive || c.src.map).blockById.get(f.parent);
       const out = {
-        id, title: f.title ?? null, status: f.status ?? null, block: block ? { id: block.id, title: block.title ?? null } : null,
+        id, title: f.title ?? null, status: f.status ?? null, ...(f.statusNote && { statusNote: f.statusNote }), block: block ? { id: block.id, title: block.title ?? null } : null,
         flags: c.src.map.flagsOf.get(id) ?? [],
         source: f.source?.file ? `${f.source.file}${f.source.line ? `:${f.source.line}` : ''}` : null,
         source_path: localSourcePath(c.src, f.source),

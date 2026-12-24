@@ -36,7 +36,7 @@ function entryAnswer(q) {
     source: `smart-memory-docs/docs/ROADMAP.md:${line}`, source_path: '~/ws/smart-memory-docs/docs/ROADMAP.md',
     entry: { line, text: `### ${f.id} — ${f.title}\n**Status:** ${f.status}`, shown: 2, total: q.id === FEATURE ? 300 : 2,
       truncated: q.id === FEATURE, continues_from: q.id === FEATURE ? line + 120 : null },
-    entry_missing: null,
+    entry_missing: null, ...(q.id === FEATURE && { statusNote: 'Roadmap: COMPLETE · Record: PLANNED' }),
     plan: { name: 'plan.md', exists: q.id === NO_TASK },
     waves: q.id === FEATURE ? [{ unit: src.map.tasksOf.get(FEATURE)[0].id, wave: 'WAVE-X', step: 's1' }] : [],
   });
@@ -81,6 +81,7 @@ describe('feature panel (COMP-USABILITY-S5)', () => {
     const p = within(panel());
     expect(p.getByTestId('feature-title').textContent).toBe(f.title);
     expect(p.getByTestId('feature-status').textContent).toBe(f.status.toLowerCase().replace(/_/g, ' '));
+    expect(p.getByTestId('feature-status-note').textContent).toBe('Roadmap: COMPLETE · Record: PLANNED'); // the difference is named
     expect(p.getByTestId('feature-block').textContent).toBe(`block ${BIG} ${src.map.blockById.get(BIG).title}`);
     expect(p.getByTestId('feature-source').textContent).toMatch(/ROADMAP\.md:\d+$/);
     expect(p.getByTestId('feature-entry-continues').textContent).toMatch(/^entry continues in ROADMAP\.md from line \d+$/);

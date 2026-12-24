@@ -140,7 +140,7 @@ export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas, on
       </div>
         {node.level !== 'block' && <div className="pl-5"><SourceLine node={node} noOpen={isTask} /></div>}
       </div>
-      {isBlock && !node.status ? <MapProgress node={node} /> : <span className={cn('text-[11px]', STATUS_TONE[node.status])}>{node.status ? node.status.toLowerCase().replaceAll('_', ' ') : 'No status'}</span>}
+      {isBlock && !node.status ? <MapProgress node={node} /> : <span className={cn('text-[11px]', STATUS_TONE[node.status])} title={node.statusNote}>{node.status ? node.status.toLowerCase().replaceAll('_', ' ') : 'No status'}</span>}
       <span className="text-[11px] text-muted-foreground truncate" title={byStatus.map(([s, n]) => `${s} ${n}`).join(', ')}>
         {isBlock && !node.status && node.taskEvidenceUnavailable
           ? byStatus.filter(([s])=>s !== 'COMPLETE').map(([s,n])=>n+' '+s.toLowerCase().replaceAll('_',' ')).join(' · ') || ''

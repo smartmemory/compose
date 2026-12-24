@@ -170,6 +170,7 @@ export default function FeaturePanel({ id, cut, node = null, onUnit = null, onCl
   const body = entry.body;
   const title = body?.title ?? node?.title ?? null;
   const status = body?.status ?? node?.status ?? null;
+  const note = body?.statusNote ?? node?.statusNote ?? null;
   const copy = () => { try { navigator.clipboard?.writeText(body?.source ?? ''); } catch { /* refused clipboard: the path text is selectable */ } };
   const onKey = (e) => { if (onClose && e.key === 'Escape') { e.stopPropagation(); onClose(); } };
   return (
@@ -191,6 +192,7 @@ export default function FeaturePanel({ id, cut, node = null, onUnit = null, onCl
                 {body?.block && <span data-testid="feature-block">block {body.block.id}{body.block.title && body.block.title !== body.block.id ? ` ${body.block.title}` : ''}</span>}
               </div>
             </div>
+            {note && <div className="text-amber-400" data-testid="feature-status-note">{note}</div>}
             <InitiativeLinks id={id} />
             {entry.loading && <div className="text-muted-foreground">loading the roadmap entry…</div>}
             {entry.error && <div className="text-rose-400" data-testid="feature-entry-error">could not read the entry: {entry.error}</div>}
