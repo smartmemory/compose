@@ -9,8 +9,11 @@ const STATE = { recorded: 'Recorded', failed: 'Failed', claimed: 'Claimed, no re
 const DONE = { reviewed: 'No open findings', checks: 'Passed', read_back: 'Answered as expected' };
 export function stateWords({ step, state, entries }) {
   if (step === 'reviewed' && state === 'failed') return 'Findings open';
+  if (state === 'claimed' && entries[0]?.result === 'failed') return 'Claimed failed, no receipt';
   const words = state === 'recorded' ? DONE[step] ?? STATE.recorded : STATE[state] ?? 'Unknown';
-  return state !== 'failed' && entries.some(e => e.result === 'failed' && e.basis === 'evidence') ? `${words}, failed before` : words;
+  const failed = basis => state !== 'failed' && entries.some(e => e.result === 'failed' && e.basis === basis);
+  if (failed('evidence') || (state === 'claimed' && failed('claim'))) return `${words}, failed before`;
+  return failed('claim') ? `${words}, a failure is claimed` : words;
 }
 
 /** The commit and the package of one version. Two builds can carry the same number, so the number alone is never the name. */

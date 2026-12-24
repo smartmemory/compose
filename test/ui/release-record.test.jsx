@@ -95,6 +95,17 @@ describe('ReleaseRecord', () => {
     expect((await screen.findAllByTestId('release-version'))[0].textContent).toContain('Current candidate');
   });
 
+  it('a claimed failure reads as one, alone and beside evidence of a success', async () => {
+    const claim = entry({ result: 'failed', basis: 'claim' });
+    reply([group([version(TWO, { steps: steps({
+      checks: { state: 'claimed', entries: [claim] }, served: { state: 'claimed', entries: [entry({ basis: 'claim' }), claim] }, read_back: { state: 'recorded', entries: [claim, entry()] },
+    }) })])]);
+    render(<ReleaseRecord />);
+    expect((await screen.findByTestId('release-step-checks')).textContent).toContain('Claimed failed, no receipt');
+    expect(screen.getByTestId('release-step-served').textContent).toContain('Claimed, no receipt, failed before');
+    expect(screen.getByTestId('release-step-read_back').textContent).toContain('Answered as expected, a failure is claimed');
+  });
+
   it('says unknown and unavailable, never an empty success', async () => {
     reply([group([version(null ?? TWO, { version: null, commit: null, fingerprint: null })])]);
     render(<ReleaseRecord />);

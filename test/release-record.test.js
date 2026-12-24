@@ -175,6 +175,8 @@ test('the command records, refuses and lists, and a hand-made release record is 
   assert.equal(add.status, 0, add.stderr);
   assert.equal(cli('add', 'deployed', '--commit', one.commit, '--by', 'x', '--environment', 'y', '--receipt', JSON.stringify({ ...receipt, output_line: 'live: not in the log' })).status, 1);
   const out = cli('list'); assert.match(out.stdout, /deployed +recorded/); assert.match(out.stdout, /read back +not recorded/); assert.match(out.stdout, /Go back to: not known/);
+  assert.equal(cli('add', 'checks', '--commit', one.commit, '--by', 'tester', '--environment', 'test machine', '--failed').status, 0);
+  assert.match(cli('list').stdout, /checks +claimed FAILED, no receipt/);
   const hand = spawnSync(process.execPath, ['lib/records-cli.js', 'open', '--kind', 'release', '--title', 'x', '--by', 'me', '--root', p.root], { encoding: 'utf8', env: { ...p.env, COMPOSE_SESSION_PROFILE: 'orchestrator' } });
   assert.notEqual(hand.status, 0); assert.match(hand.stderr + hand.stdout, /compose release/);
   const valid = ajv.compile(JSON.parse(readFileSync('contracts/records.schema.json', 'utf8')));
