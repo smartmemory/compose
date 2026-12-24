@@ -39,6 +39,7 @@ import { attachRoadmapChanges } from './roadmap-changes.js';
 import { attachLessonEvidence } from './lesson-evidence.js';
 import { attachProductObservation } from './product-observation.js';
 import { attachReleaseRecord, healthIdentity, noteServed } from './release-record.js';
+import { attachModelComparisons } from './model-comparisons.js';
 import { attachLocalReader } from './roadmap-reader.js';
 import { attachRoadmapMapRoutes } from './roadmap-map-routes.js';
 import { loopbackGuard, guardUpgrade } from './loopback-guard.js';
@@ -329,6 +330,7 @@ if (!remoteMode) {
   attachLocalReader(app, workspaces);
   attachLessonEvidence(app);
   attachProductObservation(app);
+  attachModelComparisons(app);
   attachRoadmapChanges(app);
 }
 // COMP-RECORDS-SM-DRAIN-1: this process holds the SmartMemory key, so it sends the records mirror queue (startup root and

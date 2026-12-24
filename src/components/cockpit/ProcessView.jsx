@@ -20,6 +20,7 @@ import LaneLessons, { useLessonsPlace } from './process/LaneLessons.jsx';
 import { isRemoteMode } from '../../lib/wsUrl.js';
 import LaneComparison from './process/LaneComparison.jsx';
 import HandoffComparison from './process/HandoffComparison.jsx';
+import ModelComparisons, { ComparisonsEntry, useComparisonsPlace } from './process/ModelComparisons.jsx';
 
 /**
  * ProcessView — the read-only Process tab (COMP-COCKPIT-13 U2, layout COMP-COCKPIT-13-POLISH): how unit work has
@@ -76,6 +77,7 @@ export default function ProcessView() {
   const closeDrawer = useCallback(() => setDrawer((d) => ({ ...d, open: false })), []);
   const surface = useRef(null);
   const lessons = useLessonsPlace(surface);
+  const comparisons = useComparisonsPlace(surface);
   if (loading && !data) return <div className="p-4 text-xs text-muted-foreground" data-testid="process-loading">Loading process metrics…</div>;
 
   const builder = data?.sources?.builder;
@@ -104,11 +106,13 @@ export default function ProcessView() {
 
   // The lessons and runs of a lane may not be read from a remote page (as LessonHistory): no way there, and a link shows Process.
   const lessonsAt = isRemoteMode() ? null : lessons.place;
+  const comparing = !lessonsAt && !isRemoteMode() && comparisons.open;
   const labelOf = (lane) => pages[lane]?.value?.label ?? (table?.projects ?? []).find((p) => p.name === lane)?.label ?? lane;
 
   return (<>
     {lessonsAt && <LaneLessons key={lessonsAt.lane} place={lessonsAt} label={labelOf(lessonsAt.lane)} stamps={stamps} onBack={lessons.back} />}
-    <div ref={surface} className={`process-surface ${lessonsAt ? 'hidden' : 'flex'} min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden p-3`} data-testid="process-view">
+    {comparing && <ModelComparisons onBack={comparisons.back} />}
+    <div ref={surface} className={`process-surface ${lessonsAt || comparing ? 'hidden' : 'flex'} min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden p-3`} data-testid="process-view">
       <ProcessHeader data={data} error={error} builder={builder} stamps={stamps} />
       <TrendReading reading={reading} selected={readingLane} history={(readingLane && hist?.value?.lanes?.[readingLane]) || []} trends={!!selected} clear={() => setReading(null)} />
       {!bv ? (
@@ -148,6 +152,7 @@ export default function ProcessView() {
       </>)}
       <LaneComparison stamps={stamps} order={order} selected={selected} stale={!!error}/>
       <HandoffComparison />
+      {!isRemoteMode() && <ComparisonsEntry onOpen={comparisons.go} />}
       <LessonHistory />
       <ProductFeedback />
       <div className="process-bottom grid items-start gap-3">

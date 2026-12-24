@@ -121,3 +121,20 @@ One item is one attempt, so a repeated delivery counts once. The period is the U
 | Recovered | Late, then accepted, reported on, returned or verified, or a new attempt of the same assignment that took over from a late one |
 
 Three times are read per attempt: delivered to accepted, accepted to first evidence, returned to verified. A missing step is `none`, a reversed time `unreadable`. The typical value needs `minKnown` known items, five. A handoff bound to a run has its own checks and is counted apart, as is one whose offer time cannot be read. Each attempt opens to its receipts: step, time, who, and whether evidence is on file. The section changes no workflow.
+
+## Model comparisons
+
+[Model comparisons](../../../src/components/cockpit/process/ModelComparisons.jsx) opens from Process on a page of its own. Its place is in the address, so Back and a copied link work. It reads what `compose experiment` stored, through [one reader](../../../lib/experiment-comparison.js) and `GET /api/process/comparisons` ([contract](model-comparison-contract.json)). It is absent in remote mode. It starts no comparison and has no control that changes which model does which work.
+
+Comparisons are folders ending in `-exp`, beside a feature (`<feature>/experiments/` or the feature folder) or in `experiments/` at the top of the project. A comparison run with an output folder elsewhere is not found. Links are not followed.
+
+The run records are the source, not `results.json`, which holds only the sides of the last start. Runs on two versions of a problem are two comparisons. Where only the summary is left, a value without its number of runs is not shown.
+
+| Shown | Rule |
+| --- | --- |
+| Typical value | The median, from `minKnown` runs that recorded it, five. Below that only the range |
+| Not recorded | The run did not finish or stored no value. A cost with unpriced calls in it, and 0 tokens or 0 time, count here too |
+| Not usable | The run finished, but the checks of its answer did not hold, so its quality says nothing |
+| A side named | Every run of every side finished, five known values on each side, and one typical value ahead of the others. Else the reason stands there. Overlapping ranges are said |
+
+A named side describes these runs. No model is recommended.
