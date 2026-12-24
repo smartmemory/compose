@@ -12,7 +12,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
-vi.mock('../../src/lib/wsFetch.js', () => ({ wsFetch: vi.fn() }));
+vi.mock('../../src/lib/wsFetch.js', () => ({ wsFetch: vi.fn(), getWorkspaceId: () => 'sample' }));
 import { wsFetch } from '../../src/lib/wsFetch.js';
 import NewFeatureDialog from '../../src/components/vision/NewFeatureDialog.jsx';
 
