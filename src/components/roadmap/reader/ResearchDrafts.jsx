@@ -78,7 +78,7 @@ function Aside({ draft, read }) {
     {aside && <p>Set aside. Reason: {draft.closed?.reason ?? 'unknown'} · {signed(draft.closed ?? {})}</p>}
     {asking ? <Form label={words} submit={words} route={DRAFTS} fields={REASON} names={['reason', 'by']} read={read} onClose={() => setAsking(false)}
       make={(typed) => ({ action: aside ? 'reopen' : 'set-aside', id: draft.id, ...typed })} />
-      : <button type="button" className={button} onClick={() => setAsking(true)}>{words}</button>}
+      : <button type="button" className={`${button} justify-self-start`} onClick={() => setAsking(true)}>{words}</button>}
   </>;
 }
 
@@ -97,7 +97,7 @@ function Placed({ draft, index, go }) {
       <Part title="Required for">{placed.target ? name(placed.target) : 'Left unlinked'}</Part>
       <Part title="Prerequisites">{placed.prerequisites.map(name).join('\n') || 'None chosen'}</Part>
     </dl>
-    {row ? <button type="button" className="rr-primary" onClick={() => go({ tab: 'list', item: row.id })}>Open the work item</button>
+    {row ? <button type="button" className={`${button} rr-primary`} onClick={() => go({ tab: 'list', item: row.id })}>Open the work item</button>
       : <p>The item is not in this reading of the roadmap.</p>}
   </>;
 }
@@ -113,7 +113,7 @@ function Draft({ workspace, draft, question, read, refresh, index, go }) {
         <div>
           <div className="rr-line rr-between"><small>From Research & ideas</small><State draft={draft} /></div>
           <h2>{draft.title}</h2>
-          <small>Saved {signed({ at: draft.savedAt, by: draft.savedBy })}{draft.saves > 1 && ` · edited ${draft.saves - 1} ${draft.saves === 2 ? 'time' : 'times'}`}</small>
+          <small>Saved · {signed({ at: draft.savedAt, by: draft.savedBy })}{draft.saves > 1 && ` · edited ${draft.saves - 1} ${draft.saves === 2 ? 'time' : 'times'}`}</small>
         </div>
         <Origin {...{ workspace, draft, question }} />
         {open && draft.current === false && <p role="status" className="rr-warn">The idea has changed since this draft was saved. Read the draft again, edit it if needed, and save it.</p>}

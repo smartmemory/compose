@@ -34,7 +34,7 @@ function DraftOf({ workspace, idea, question, drafts, ideas, read }) {
   const titles = new Map([...ideas].map(([id, row]) => [id, row.title]));
   return <>
     {own.map((draft) => <p key={draft.id}><a className="underline" href={draftHref(workspace, draft.id)}>Planning draft: {draft.title}</a> · {DRAFT_STATE[draft.state]}</p>)}
-    {free && !starting && <button type="button" className={button} onClick={() => setStarting(true)}>Preview for planning</button>}
+    {free && !starting && <button type="button" className={`${button} mr-2`} onClick={() => setStarting(true)}>Preview for planning</button>}
     {starting && <StartDraft {...{ idea, question, titles, read }} onClose={() => setStarting(false)} />}
   </>;
 }
@@ -84,7 +84,7 @@ export function QuestionIdeas({ workspace, question, drafts, read, onSelect, onC
     <h4 className="font-semibold">Ideas</h4>
     {!question.ideas.length && <p className="text-muted-foreground">No idea is linked yet. A question does not need one.</p>}
     <ul className="space-y-2">{question.ideas.map((id) => <LinkedIdea key={id} id={id} idea={ideas.get(id)} {...{ workspace, question, drafts, ideas, read, onSelect }} />)}</ul>
-    {question.ideas.length > 1 && <button type="button" className={button} onClick={onCompare}>Compare these ideas</button>}
+    {question.ideas.length > 1 && <button type="button" className={`${button} mr-2`} onClick={onCompare}>Compare these ideas</button>}
     {question.state === 'open' && <>
       {capturing ? <CaptureForm workspace={workspace} onAdd={add} onClose={() => setCapturing(false)} />
         : <button type="button" className={button} onClick={() => setCapturing(true)}>＋ Capture idea</button>}

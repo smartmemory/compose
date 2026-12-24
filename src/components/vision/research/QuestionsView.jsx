@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { count, stamp } from '../../../lib/lessonView.js';
+import { count } from '../../../lib/lessonView.js';
 import { button, Form, signed } from '../../shared/RecordDiscussions.jsx';
 import { Evidence, Source } from './QuestionEvidence.jsx';
 import { QuestionIdeas } from './QuestionIdeas.jsx';
@@ -90,7 +90,7 @@ function Question({ workspace, question, drafts, read, address, returned, onSele
     <button type="button" className={button} onClick={() => address.go({ question: '' })}>‹ All questions</button>
     <div className="space-y-1">
       <h3 className="whitespace-pre-wrap text-base font-semibold">{question.text}</h3>
-      <p className="text-muted-foreground">Asked {stamp(question.askedAt)} · {signed(question)}</p>
+      <p className="text-muted-foreground">Asked · {signed({ at: question.askedAt, by: question.by })}</p>
       {question.state === 'open' && (wording
         ? <Form label="Change the question" submit="Save" route={QUESTIONS} fields={long('Question')} names={NAMES} initial={{ text: question.text }} read={read} onClose={() => setWording(false)} make={(typed) => ({ action: 'reword', id: question.id, of: question.mark, ...typed })} />
         : <button type="button" className={button} onClick={() => setWording(true)}>Change the wording</button>)}
