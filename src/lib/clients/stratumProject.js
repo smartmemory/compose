@@ -29,6 +29,12 @@ export function ofAnotherProject(project, chosen) {
   return !!name && !!ownName && name !== ownName;
 }
 
+/** True only for a run recorded in the chosen project's own folder (by name where the page may not see folders). */
+function sameFolder(project, chosen) {
+  const [root, own] = [trimmed(project?.root), trimmed(chosen?.root)];
+  return root && own ? root === own : !!projectName(project) && !ofAnotherProject(project, chosen);
+}
+
 /** "side-desk", "side-desk (another project)" or "project not recorded". */
 export function projectWords(project, chosen) {
   const name = projectName(project);
@@ -42,11 +48,15 @@ export const otherProjects = (gates, chosen) =>
 
 /** The client with each run's and gate's project in its shown name; `onGates` gets every gate list as Stratum answered it. */
 export function withProjects(client, chosen, onGates) {
+  // A run's documents are paths in its own project, so only a run recorded for the chosen one may open them here.
+  const here = new Map();
   // A row with no flow name (a run file Stratum could not read) says what it is itself.
-  const named = (row) => (str(row?.flowName) ? { ...row, flowName: `${row.flowName} · ${projectWords(row.project, chosen)}`, projectShown: true } : row);
+  const named = (row) => { if (row?.id) here.set(row.id, sameFolder(row.project, chosen)); return words(row); };
+  const words = (row) => (str(row?.flowName) ? { ...row, flowName: `${row.flowName} · ${projectWords(row.project, chosen)}`, projectShown: true } : row);
   const each = (rows) => (Array.isArray(rows) ? rows.map(named) : rows);
   return {
     ...client,
+    documentsHere: (runId) => here.get(runId) === true,
     listRuns: async (...args) => each(await client.listRuns(...args)),
     getRun: async (...args) => named(await client.getRun(...args)),
     listGates: async (...args) => {

@@ -1,8 +1,9 @@
 // Files for the selected feature, with an independent reader when Wiki is unavailable.
-import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
+import React, { useState, useEffect } from 'react';
 import { FileText } from 'lucide-react';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { useNavigation } from '@/lib/navigation.jsx';
+import DocumentReader from './DocumentReader.jsx';
 
 /**
  * COMP-ROADMAP-DOC-LINKS-1: the doc a roadmap item opens on double-click: `design.md` when the item lists it, else its first file,
@@ -45,39 +46,6 @@ function FileLabel({ file }) {
           title={date.toLocaleString()}>{date.toLocaleDateString()}</time>}
       </small>
     </span>
-  );
-}
-
-function Document({ feature, file, close, refresh }) {
-  const dialog = useRef(null);
-  const { path, revision } = file;
-  const result = useFiles('/api/file?' + new URLSearchParams({ feature, path, revision }));
-  const data = result?.data;
-  useLayoutEffect(() => {
-    const el = dialog.current;
-    const source = document.activeElement;
-    el.showModal();
-    return () => { el.close(); source?.focus(); };
-  }, []);
-  return (
-    <dialog ref={dialog} onCancel={close} aria-label={path}
-      className="m-auto w-[min(52rem,94vw)] max-h-[88dvh] rounded-lg bg-background text-foreground border border-border backdrop:bg-black/50">
-      <div className="sticky top-0 bg-background p-3 flex items-center justify-between gap-3 border-b border-border">
-        <strong className="text-sm break-all">{path}</strong>
-        <button type="button" className="p-2 text-sky-500" onClick={close}>Close</button>
-      </div>
-      <div className="p-4">
-        {!result ? <p role="status">Reading document…</p>
-          : data?.feature === feature && data.path === path && data.revision === revision && typeof data.content === 'string'
-            ? <pre className="whitespace-pre-wrap [overflow-wrap:anywhere] text-sm">{data.content}</pre>
-            : <div role="alert">
-                {result.error === '413' ? 'This document exceeds the 1 MB preview limit.'
-                  : result.error === '409' ? 'Document changed. Refresh files before opening it again.'
-                    : result.sentence ?? 'This version is unavailable.'}
-                <button type="button" className="p-2 underline" onClick={refresh}>Refresh files</button>
-              </div>}
-      </div>
-    </dialog>
   );
 }
 
@@ -140,7 +108,7 @@ export default function ContextFilesTab({ featureCode, onOpenFile }) {
       {hits.length > limit && <button type="button" className="p-2 underline" onClick={() => show(limit + 40)}>
         More files ({hits.length - limit} left)
       </button>}
-      {selected && <Document feature={featureCode} file={selected} close={() => open(null)} refresh={refresh} />}
+      {selected && <DocumentReader feature={featureCode} path={selected.path} revision={selected.revision} close={() => open(null)} refresh={refresh} />}
     </div>
   );
 }

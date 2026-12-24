@@ -74,6 +74,7 @@ describe('attachCadenceUiRoutes', () => {
     const ran = [];
     const run = async ({ argv }) => {
       ran.push(argv);
+      if (argv[2] === 'cadence' && argv[3] === 'history') return JSON.stringify({ first: null, last: null, damaged: [], plans: [] });
       const key = argv[2] === 'cadence' ? 'page' : BY_SCRIPT[argv[1].split('/').pop()];
       return readFileSync(join(FIX, 'cmd', `${key}.json`), 'utf8');
     };

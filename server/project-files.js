@@ -9,6 +9,7 @@
  * fromPhone() answers it for a request.
  */
 
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -135,6 +136,9 @@ function openChecked(root, name, flags, forPhone) {
   }
   throw new ProjectFileError(409, 'The file keeps changing. Try again in a moment.');
 }
+
+/** The mark of a text: the SHA-256 the Roadmap map reader and the approvals name a version by. */
+export const textVersion = (text) => createHash('sha256').update(text).digest('hex');
 
 export function readProjectFile(root, name, forPhone) {
   const fd = openChecked(root, name, fs.constants.O_RDONLY, forPhone);

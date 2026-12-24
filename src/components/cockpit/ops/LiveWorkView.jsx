@@ -19,6 +19,7 @@ import { buildLookData, itemsFor, quietFor, stateBreakdown, zoneCounts, savedLoo
 import { WorkNames } from './looks/WorkNames.jsx';
 import './looks/monitor.css';
 import ProjectsList from './looks/ProjectsList.jsx';
+import { motionReduced } from '../../../lib/motion.js';
 import { useProjectModel } from '../../../lib/fleetProjects.js';
 import { LookState, FOCUS, Block } from './looks/lookUi.jsx';
 import { LookPanel, LookTip } from './looks/LookDetail.jsx';
@@ -30,10 +31,6 @@ import { buildUrl } from '../../../../lib/url-state.js';
 
 const NO_CODES = Object.freeze([]);
 const LOOK_COMPONENT = { flow: FlowLook, sky: SkylineLook, board: BoardLook };
-
-const prefersReducedMotion = () => {
-  try { return !!globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches; } catch { return false; }
-};
 
 // 1. Small parts --------------------------------------------------------------------------------------------------------
 
@@ -289,7 +286,7 @@ function rememberLive(changes) {
 }
 
 function useFade(look, reducedMotion) {
-  const reduced = reducedMotion ?? prefersReducedMotion();
+  const reduced = reducedMotion ?? motionReduced();
   const [shown, setShown] = useState(true);
   const first = useRef(true);
   useEffect(() => {

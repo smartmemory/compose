@@ -319,6 +319,16 @@ export async function queryGates() {
 }
 
 /**
+ * What each step would run on: runner, account, model, tools and where every value comes from.
+ * Stratum reads settings only, no agent starts. A Stratum without this command answers `{ error }`.
+ * @param {{ cwd?: string, steps: object[] }} request
+ * @returns {Promise<{ lookedUpAt: string, steps: { id: string, facts: object }[] }|ErrorResult>}
+ */
+export async function queryRunners(request) {
+  return runQuery(['query', 'runners', JSON.stringify(request)]);
+}
+
+/**
  * Approve a gate step. Stratum is the mutation authority.
  * @param {string} flowId
  * @param {string} stepId

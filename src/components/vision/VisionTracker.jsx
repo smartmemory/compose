@@ -32,7 +32,7 @@ export default function VisionTracker({ workspaceId, projectName, onContextSelec
     createItem, updateItem, deleteItem, createConnection, deleteConnection,
     agentActivity, agentErrors, sessionState, registerSnapshotProvider,
     gates, gateEvent, resolveGate,
-    settings, updateSettings, resetSettings,
+    settings, updateSettings, resetSettings, saveSettingsDraft, applySettingsDraft, discardSettingsDraft,
     activeBuild,
     setActiveBuild,
     pipelineDraft,
@@ -335,8 +335,12 @@ export default function VisionTracker({ workspaceId, projectName, onContextSelec
         {activeView === 'settings' && (
           <SettingsPanel
             settings={settings}
+            items={items}
             onSettingsChange={updateSettings}
             onReset={resetSettings}
+            onSaveDraft={saveSettingsDraft}
+            onApplyDraft={applySettingsDraft}
+            onDiscardDraft={discardSettingsDraft}
           />
         )}
         <NotificationBar />

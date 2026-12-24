@@ -10,7 +10,7 @@ const page = (settings) => render(<DialogProvider><SettingsPanel settings={{ pol
 it('names the damaged file and holds every control', () => {
   page({ unreadable: 'The saved settings cannot be read. Repair the file.' });
   expect(screen.getByRole('alert').textContent).toContain('Repair the file');
-  for (const control of [...screen.getAllByRole('combobox'), ...screen.getAllByRole('radio'), screen.getByText('Reset to Defaults')]) expect(control.matches(':disabled')).toBe(true);
+  for (const control of [...screen.getAllByRole('combobox'), ...screen.getAllByRole('spinbutton'), screen.getByText('Reset to Defaults')]) expect(control.matches(':disabled')).toBe(true);
 });
 
 it('says nothing when the settings are readable', () => {

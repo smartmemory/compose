@@ -25,7 +25,7 @@ import { loadValidator, resolveStratumEngineDist } from './stratum-spec-routes.j
  * literals to the engine. Any known agent stands in for them, but only for an input a flow declares: another
  * name stays undefined and is refused.
  */
-function standInInputs(spec) {
+export function standInInputs(spec) {
   const inputs = {};
   for (const flow of Object.values(spec?.flows ?? {})) {
     for (const name of Object.keys(flow?.input ?? {})) if (/agent$/.test(name)) inputs[name] = 'claude';

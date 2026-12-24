@@ -89,6 +89,7 @@ test('runNew carries kickoff token and cost usage through stepDone', async (t) =
     {
       output: { summary: 'Kickoff complete' },
       usage: { tokens: 15, usd: 0.42, ms: 37 },
+      telemetry: { durationMs: 37, model: 'claude-test' },
     },
     'kickoff-token',
   ]);

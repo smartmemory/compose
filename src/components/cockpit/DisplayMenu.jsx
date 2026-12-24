@@ -1,17 +1,20 @@
 import React, { useCallback, useRef, useState } from 'react';
+import { TEXT_SIZE } from '../../../lib/settings-fields.js';
 import useDismissable from './useDismissable.js';
 
 /**
  * Display ▾ (COMP-AUDIT-17): theme, font size and device pairing in one
  * labelled popover, so the header carries words instead of a row of glyphs.
+ * Theme and font size are saved for the open project. More choices and a
+ * preview are on the Settings page.
  */
 export default function DisplayMenu({
-  isDark, onToggleTheme,
-  fontSize, minFontSize, maxFontSize, defaultFontSize, onChangeFont, onResetFont,
+  display, onChange, isDark, unreadable = false,
   onPairDevice, inline = false,
 }) {
   const [open, setOpen] = useState(false);
   const rootRef = useRef(null);
+  const fontSize = display?.textSize ?? TEXT_SIZE.default;
   const close = useCallback(() => setOpen(false), []);
   useDismissable(open, rootRef, close);
 
@@ -35,12 +38,13 @@ export default function DisplayMenu({
           className={`${inline ? 'static w-full' : 'absolute top-full right-0 w-56 z-50'} mt-1 rounded-md border border-border bg-popover shadow-lg p-2 space-y-2`}
           data-testid="display-menu-popover"
         >
-          <p className="px-1 text-xs font-medium text-muted-foreground">Appearance</p>
+          <p className="px-1 text-xs font-medium text-muted-foreground">Appearance of this project</p>
           <button
             type="button"
             role="menuitem"
-            onClick={onToggleTheme}
-            className="w-full text-left px-1 py-1 rounded text-[11px] text-foreground hover:bg-muted/50"
+            onClick={() => onChange({ theme: isDark ? 'light' : 'dark' })}
+            disabled={unreadable}
+            className="w-full text-left px-1 py-1 rounded text-[11px] text-foreground hover:bg-muted/50 disabled:opacity-40"
             data-testid="display-theme"
           >
             {isDark ? 'Switch to light theme' : 'Switch to dark theme'}
@@ -50,8 +54,8 @@ export default function DisplayMenu({
             <button
               type="button"
               className="compose-btn-icon"
-              onClick={() => onChangeFont(-1)}
-              disabled={fontSize <= minFontSize}
+              onClick={() => onChange({ textSize: fontSize - 1 })}
+              disabled={unreadable || fontSize <= TEXT_SIZE.min}
               title="Decrease font size"
             >
               A&#x2212;
@@ -60,8 +64,8 @@ export default function DisplayMenu({
             <button
               type="button"
               className="compose-btn-icon"
-              onClick={() => onChangeFont(1)}
-              disabled={fontSize >= maxFontSize}
+              onClick={() => onChange({ textSize: fontSize + 1 })}
+              disabled={unreadable || fontSize >= TEXT_SIZE.max}
               title="Increase font size"
             >
               A+
@@ -70,8 +74,8 @@ export default function DisplayMenu({
           <button
             type="button"
             role="menuitem"
-            onClick={onResetFont}
-            disabled={fontSize === defaultFontSize}
+            onClick={() => onChange({ textSize: TEXT_SIZE.default })}
+            disabled={unreadable || fontSize === TEXT_SIZE.default}
             className="w-full text-left px-1 py-1 rounded text-[11px] text-foreground hover:bg-muted/50 disabled:opacity-40"
             title="Reset to default size"
           >

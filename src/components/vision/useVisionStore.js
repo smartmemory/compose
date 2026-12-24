@@ -3,6 +3,7 @@ import YAML from 'yaml';
 import { handleVisionMessage } from './visionMessageHandler.js';
 import { composeGateRef, gateRefKey } from '../cockpit/notify/gatePublishers.js';
 import { wsFetch, getWorkspaceId } from '../../lib/wsFetch.js';
+import { createSettingsWrites } from '../../lib/settingsWrites.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import { createReconnectingWS } from '../../lib/wsReconnect.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
@@ -202,11 +203,11 @@ export const useVisionStore = create((set, get) => {
   // through the app's existing toast (`notify`) and returned as `{error}`; it never throws.
   // `silent` is for callers that render the error on their own surface (inline form error).
   async function apiCall(url, options, { silent = false } = {}) {
-    const fail = (message) => {
+    const fail = (message, more) => {
       console.error(`[vision] API error ${url}:`, message);
       if (!silent) notify(`Request failed: ${message}`, 'error');
       // `notified` tells runVisionMutation the user already saw this failure (one toast per failure).
-      return { error: message, notified: !silent };
+      return { error: message, notified: !silent, ...more };
     };
     let res;
     try {
@@ -220,9 +221,18 @@ export const useVisionStore = create((set, get) => {
     } catch {
       return res.ok ? fail('Unreadable server response') : fail(`HTTP ${res.status}`);
     }
-    if (!res.ok) return fail(data?.error || `HTTP ${res.status}`);
+    // A refusal that carries the newer state (settings changed meanwhile) hands it on.
+    if (!res.ok) return fail(data?.error || `HTTP ${res.status}`, data?.settings ? { code: data.code, settings: data.settings } : undefined);
     return data;
   }
+
+  const settingsWrites = createSettingsWrites({
+    send: (path, method, body) => apiCall(path, { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }, { silent: true }),
+    getSettings: () => get().settings,
+    setSettings: (settings) => set({ settings }),
+    getWorkspace: getWorkspaceId,
+    notify: (message) => notify(/^This was not saved/.test(message) ? message : `Request failed: ${message}`, 'error'),
+  });
 
   // Fix r2 (M1, M2): one gate record updated in place, only while the store still holds the reference's workspace.
   function markGate(ref, patch) {
@@ -1336,14 +1346,11 @@ export const useVisionStore = create((set, get) => {
       }
     },
 
-    updateSettings: (patch) => apiCall('/api/settings', {
-      method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(patch),
-    }),
-
-    resetSettings: (section) => apiCall('/api/settings/reset', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(section ? { section } : {}),
-    }),
+    updateSettings: settingsWrites.update,
+    resetSettings: settingsWrites.reset,
+    saveSettingsDraft: settingsWrites.saveDraft,
+    applySettingsDraft: settingsWrites.applyDraft,
+    discardSettingsDraft: settingsWrites.discardDraft,
   };
 });
 

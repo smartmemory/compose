@@ -69,7 +69,10 @@ it('the alert shows before, after and the changed lines, in plain words and with
   expect(within(box).getByTestId('gate-change-after').textContent).toMatch(/as the file is now/);
   expect(within(box).getByTestId('gate-change-counts').textContent).toBe('1 line added, 1 line removed');
   expect(within(box).getByTestId('gate-change-lines').textContent).toBe('From line 1- first line+ second line');
-  expect(box.textContent).not.toMatch(/secret-folder|plan_gate|1111|2222|api/);
+  // Each side names its version by the first signs only (COMP-ROOM-ACCEPTANCE, A14); the full number stays out.
+  expect(within(box).getByTestId('gate-change-before').textContent).toMatch(/Version 1{12}(?!1)/);
+  expect(within(box).getByTestId('gate-change-after').textContent).toMatch(/Version 2{12}(?!2)/);
+  expect(box.textContent).not.toMatch(/secret-folder|plan_gate|1{13}|2{13}|api/);
 });
 
 it('a text that changes while the page is open is shown at once, and the old answer waits for a look', async () => {

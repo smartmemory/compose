@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { scrollBehavior } from '../lib/motion.js';
 import { streamUrl } from '../lib/wsUrl.js';
 import { wsFetch } from '../lib/wsFetch.js';
 import { useWorkspace } from '../contexts/WorkspaceContext.jsx';
@@ -474,7 +475,7 @@ export default function AgentStream() {
 
   useEffect(() => {
     if (!userHasScrolledUp.current) {
-      bottomRef.current?.scrollIntoView({ behavior: 'smooth' });
+      bottomRef.current?.scrollIntoView({ behavior: scrollBehavior() });
     }
   }, [messages.length]);
 

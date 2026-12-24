@@ -2,8 +2,8 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://compose.smartmemory.dev/contracts/design-session.schema.json",
   "title": "design-session",
-  "version": "1.0.0",
-  "description": "One design conversation, of the product or of one feature: the `session` that POST /api/design/start, /message, /revise, /complete and GET /api/design/session answer with, and the entries of GET /api/design/earlier (server/design-session.js). `author`, `item`, `about` and `startedFrom` came with COMP-V2-GAPS-WAVE-2 (B-DS2): a design or message without them is of an unknown author or version and is never filled in. POST /message, /revise and /complete take the optional `designId` and `designVersion` of the design the page shows; when the stored design is another one the answer is 409 with `code: DESIGN_CHANGED` and nothing is saved.",
+  "version": "1.1.0",
+  "description": "One design conversation, of the product or of one feature: the `session` that POST /api/design/start, /message, /revise, /complete and GET /api/design/session answer with, and the entries of GET /api/design/earlier (server/design-session.js). `author`, `item`, `about` and `startedFrom` came with COMP-V2-GAPS-WAVE-2 (B-DS2): a design or message without them is of an unknown author or version and is never filled in. POST /message, /revise and /complete take the optional `designId` and `designVersion` of the design the page shows; when the stored design is another one the answer is 409 with `code: DESIGN_CHANGED` and nothing is saved. `askedAgainAt` and `replacedBy` of a decision came with COMP-V2-GAPS-WAVE-3 (A05-N13): a changed decision without `replacedBy` has no recorded successor, and none is guessed.",
   "_roadmap": "COMP-V2-GAPS-WAVE-2 (B-DS2)",
   "type": "object",
   "required": [
@@ -78,6 +78,16 @@
         "properties": {
           "superseded": {
             "type": "boolean"
+          },
+          "askedAgainAt": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Set by POST /api/design/revise: place in `messages` of the message that asks for this question again."
+          },
+          "replacedBy": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Set by POST /api/design/message (card_select): place in `decisions` of the answer that took this one's place. Written with that answer, in one save. Missing: not answered again yet, or changed before this was recorded."
           }
         }
       }

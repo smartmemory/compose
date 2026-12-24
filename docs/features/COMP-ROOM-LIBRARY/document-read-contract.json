@@ -1,0 +1,59 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "compose/document-read",
+  "title": "Reading one document of the project (A14-F1, row 050)",
+  "description": "GET /api/file?path=<path> answers `projectFile`: any file of the project the caller may read. GET /api/file?feature=<code>&path=<path>&revision=<revision> answers `featureDocument`: a Markdown file of one feature folder, 409 when the file is not the listed one any more, 404 when it is gone, 413 over 1 MB. GET /api/files?feature=<code> lists the paths with their `revision`. A phone gets 403 with code ComputerOnly for a file that may hold keys. `version` is the SHA-256 of the text sent, the same mark the Roadmap map reader and the approvals show. A server before 2.0 sends none: the reader then says that the version is unknown.",
+  "definitions": {
+    "projectFile": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "path",
+        "version",
+        "content"
+      ],
+      "properties": {
+        "path": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "content": {
+          "type": "string"
+        }
+      }
+    },
+    "featureDocument": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "feature",
+        "path",
+        "revision",
+        "version",
+        "content"
+      ],
+      "properties": {
+        "feature": {
+          "type": "string"
+        },
+        "path": {
+          "type": "string"
+        },
+        "revision": {
+          "type": "string",
+          "description": "The mark of the listed file (path and file state). It only asks for the same file again and is not shown."
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "content": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

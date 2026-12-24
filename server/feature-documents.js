@@ -5,7 +5,7 @@ import { isAbsolute, join, relative, sep } from 'node:path';
 import { resolveFeaturesPathFromConfig } from '../lib/project-paths.js';
 import { checkEntryId, EntryReadError, guardedFile, looksSealed } from '../lib/roadmap-entry-read.js';
 import { fileVersion } from '../lib/roadmap-reader/file-version.js';
-import { COMPUTER_ONLY, COMPUTER_ONLY_CODE, holdsKeys } from './project-files.js';
+import { COMPUTER_ONLY, COMPUTER_ONLY_CODE, holdsKeys, textVersion } from './project-files.js';
 
 /** The answer a phone gets for a file or folder that holds keys. */
 function refuseKeys(file, forPhone) {
@@ -63,7 +63,7 @@ function read({ dir, prefix }, { path, revision }, forPhone) {
   if (statSync(file).size > 1024 * 1024) throw new EntryReadError(413, 'Document exceeds 1 MB');
   const content = readFileSync(file, 'utf8');
   if (revision !== version(file)) changed();
-  return { path, revision, content };
+  return { path, revision, version: textVersion(content), content };
 }
 
 export function featureDocuments(res, root, config, query, single, forPhone) {

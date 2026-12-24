@@ -1,6 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync, renameSync } from 'node:fs';
+import Ajv from 'ajv';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, renameSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { createServer } from 'node:http';
@@ -38,6 +40,17 @@ test('tracker documents use the configured feature folder and recheck the select
   const { path, revision } = list.files[1];
   const choice = { ...scope, path, revision };
   assert.equal((await get('file', choice)).content, 'first');
+  // A14-F1: both reads name the version, the SHA-256 of the text sent (document-read-contract.json).
+  const ajv = new Ajv();
+  const contract = JSON.parse(readFileSync(new URL('../docs/features/COMP-ROOM-LIBRARY/document-read-contract.json', import.meta.url), 'utf8'));
+  ajv.addSchema(contract);
+  const first = createHash('sha256').update('first').digest('hex');
+  for (const [params, kind] of [[choice, 'featureDocument'], [{ path }, 'projectFile']]) {
+    const answer = await get('file', params);
+    assert.equal(answer.version, first);
+    const check = ajv.getSchema(contract.$id + '#/definitions/' + kind);
+    assert.ok(check(answer), JSON.stringify(check.errors));
+  }
   writeFileSync(join(dir, 'plan.md'), 'later');
   await get('file', choice, 409);
   const fresh = (await get('files', scope)).files[1];

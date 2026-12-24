@@ -63,6 +63,12 @@ const CALL = {
   session: (h, id) => h('fleet', { kind: 'session', name: id }),
 };
 
+/** Whether a click on a document opens it: in the Wiki, or, while the Wiki is off, in the shell's own reader (A14-F2). */
+export function canOpenFile(nav, path) {
+  if (typeof nav?.canNavigate !== 'function' || nav.canNavigate('file', path)) return true;
+  return nav.readsDocument?.(path) === true;
+}
+
 /** Whether `nav` can open `kind`/`id` right now: the callback exists, the id is well formed, and the provider does not call the target stale or its room unavailable. The one question every link path asks. */
 export function canOpenEntity(nav, kind, id) {
   const cb = nav?.[callbackName(nav, kind)];
@@ -70,6 +76,7 @@ export function canOpenEntity(nav, kind, id) {
   if (kind === 'unit' && unitOpensPanel(nav)) return typeof id === 'string'; // the panel needs no room: the record read says what it finds
   if (kind === 'file' && !isSafeRepoPath(id)) return false;
   if (kind === 'localfile' && !isSafeLocalPath(id)) return false;
+  if (kind === 'file') return canOpenFile(nav, id);
   return typeof nav.canNavigate === 'function' ? nav.canNavigate(kind, id) : true;
 }
 
