@@ -51,6 +51,7 @@ const keys = [
   'since',
   'until',
   'compare',
+  'plan',
   'old',
   'recent',
   'feature',

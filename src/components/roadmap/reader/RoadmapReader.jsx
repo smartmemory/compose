@@ -151,7 +151,7 @@ function Reader({ workspace, data, refresh, classic, entry, onRoadmapSwitch }) {
       target: route.target,
       item,
       feature: id === 'history' ? item : '',
-      ...(id === 'history' ? { group: '', compare: '', since: '', until: '' } : {}),
+      ...(id === 'history' ? { group: '', compare: '', since: '', until: '', old: '', recent: '', plan: '' } : {}),
       event: '',
     });
   }
