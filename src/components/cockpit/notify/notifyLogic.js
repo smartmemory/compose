@@ -202,6 +202,8 @@ export function reviewAdapter(review, now = Date.now()) {
         title: `Post-land review over ${Number.isFinite(v.reviewMaxH) ? v.reviewMaxH : 24} h: ${g.lane}`,
         detail: `${g.rows?.length ?? 0} landed ${g.rows?.length === 1 ? 'row' : 'rows'} waiting in review`,
         since: ageS, sourceLabel: label, action: 'cadence', lane: g.lane,
+        // A08-F3: the group's landed rows and its hand-over time, never its age: a change brings a dismissed row back.
+        textHash: fnv1a(JSON.stringify([g.lane, g.rows ?? [], g.dispatchedAt ?? null])),
       };
     });
   return { rows, unavailable: null };

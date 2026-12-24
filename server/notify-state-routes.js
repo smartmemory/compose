@@ -5,7 +5,8 @@
  * File: `~/.compose/notify-state.json` (env `COMPOSE_NOTIFY_STATE` overrides). Home-scoped, because the per-project data
  * dir moves on a project switch and an acknowledgement is about the fleet, not a project. Written with an atomic
  * temp+rename (the `settings-store.js` `_save` pattern), entries older than 30 days pruned on every write.
- * Shape: `{v: 1, entries: {<key>: {action, at, until?, title?, lane?, seat?, sinceAt?, textHash?, answer?, first?, was?}}}`.
+ * Shape: `{v: 1, entries: {<key>: {action, at, until?, title?, lane?, seat?, sinceAt?, textHash?, answer?, first?, was?, answered?}}}`.
+ * `answered` is the answer a row had before it was put away; Restore and release put it back (lib/notify-entry.js).
  *
  *   GET  /api/notify/state  -> {v, entries, generated}
  *   POST /api/notify/state  {key, action, until?, meta?} -> {ok, v, entries, generated}   (requireSensitiveOrPaired)
@@ -18,12 +19,17 @@
 import fs from 'node:fs';
 import { homedir } from 'node:os';
 import path from 'node:path';
+import { nextEntry } from '../lib/notify-entry.js';
 import { requireSensitiveOrPaired } from './security.js';
 
 export const NOTIFY_STATE_ROUTE = '/api/notify/state';
 export const PRUNE_MS = 30 * 86_400_000;
 export const MAX_SNOOZE_MS = 8 * 86_400_000;
-const PREFIXES = ['security:', 'ask:', 'queue:', 'ctx:', 'attention:'];
+const PREFIXES = ['security:', 'ask:', 'queue:', 'ctx:', 'attention:', 'review:'];
+/** Gate keys (gatePublishers.js) hold a project and a gate name, URI-encoded, so they may be longer. `compose-gate:` is an older build's. */
+const GATE_PREFIXES = ['stratum-gate:', 'compose-gate@', 'compose-gate:'];
+const KEY_MAX = 200;
+const GATE_KEY_MAX = 600;
 const EXACT = ['disk', 'outage'];
 const ACTIONS = ['ack', 'snooze', 'dismiss', 'restore', 'release'];
 const SECURITY_ACTIONS = ['ack', 'restore', 'release'];
@@ -39,16 +45,19 @@ export function resolveNotifyStatePath(env = process.env) {
   return env.COMPOSE_NOTIFY_STATE || path.join(homedir(), '.compose', 'notify-state.json');
 }
 
-/** A known key: at most 200 characters, a known prefix with something after it, or an exact single-row key. */
+const isGateKey = (key) => typeof key === 'string' && GATE_PREFIXES.some((p) => key.startsWith(p));
+const keyMax = (key) => (isGateKey(key) ? GATE_KEY_MAX : KEY_MAX);
+
+/** A known key: at most 200 characters (600 for a gate), a known prefix with something after it, or an exact single-row key. */
 export function validKey(key) {
-  if (typeof key !== 'string' || key.length === 0 || key.length > 200) return false;
+  if (typeof key !== 'string' || key.length === 0 || key.length > keyMax(key)) return false;
   if (EXACT.includes(key)) return true;
-  return PREFIXES.some((p) => key.startsWith(p) && key.length > p.length);
+  return [...PREFIXES, ...GATE_PREFIXES].some((p) => key.startsWith(p) && key.length > p.length);
 }
 
 /** `null` when the request is valid, else the refusal reason. */
 export function validateWrite({ key, action, until, meta } = {}, nowMs = Date.now()) {
-  if (!validKey(key)) return 'key must be at most 200 characters and start with a known prefix';
+  if (!validKey(key)) return `key must be at most ${keyMax(key)} characters and start with a known prefix`;
   if (!ACTIONS.includes(action)) return `action must be one of ${ACTIONS.join('|')}`;
   if (key.startsWith('security:') && !SECURITY_ACTIONS.includes(action)) return 'a security row can only be acknowledged, restored or released';
   if (action === 'snooze') {
@@ -117,16 +126,9 @@ export function createNotifyStateStore({ file = resolveNotifyStatePath(), now = 
       if (reason) return { ok: false, status: 400, reason };
       const { key, action, until, meta } = body;
       const { entries } = read();
-      const prev = entries[key] ?? null;
-      if (action === 'restore') delete entries[key];
-      else if (action === 'release') {
-        if (prev && (prev.action === 'ack' || prev.action === 'dismiss')) {
-          const { action: was, until: _u, ...rest } = prev;
-          entries[key] = { ...rest, action: 'released', was, at: stamp() };
-        }
-      } else {
-        entries[key] = { action, at: stamp(), ...(action === 'snooze' ? { until: new Date(Date.parse(until)).toISOString() } : {}), ...(meta ?? {}) };
-      }
+      const next = nextEntry(entries[key], { action, until: action === 'snooze' ? new Date(Date.parse(until)).toISOString() : null, meta }, stamp());
+      if (next) entries[key] = next;
+      else delete entries[key];
       return { ok: true, state: save(entries) };
     },
     /** The answer route's write: `{action: 'answered', at, answer, first?, ts?}` (`ts` = the answered queue record's, so a re-ask is not hidden); keeps a prior `sinceAt` for the ribbon. */

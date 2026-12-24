@@ -14,6 +14,7 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import { useFleet } from '../../../lib/fleetPoller.js';
 import { wsFetch } from '../../../lib/wsFetch.js';
+import { nextEntry } from '../../../../lib/notify-entry.js';
 import { withComposeToken } from '../../../lib/compose-api.js';
 
 export const NOTIFY_STATE_URL = '/api/notify/state';
@@ -22,7 +23,7 @@ export const OWNER_ANSWER_URL = '/api/fleet/owner-answer';
 const subscribers = new Set();
 let version = 0;
 let latest = null; // {state, generated} from the newest POST reply
-const overlay = new Map(); // key -> entry | null (deleted), while a write is in flight or an answer is not yet on a fleet body
+const overlay = new Map(); // key -> an `answered` entry not yet on a fleet body, or `{write, at, over}`: a write in flight over it
 const errors = new Map(); // key -> reason of the last failed write
 const answers = new Map(); // owner-queue id -> {phase, reason?, winning?, channel?, answer?, at?}
 const released = new Set(); // keys with a `release` sent for the current ack/dismiss (cleared by the next ack/dismiss or a failed POST)
@@ -70,7 +71,7 @@ function settleOverlay(fleet) {
   const entries = fleet?.notify?.entries;
   if (!entries) return;
   for (const [key, e] of overlay) {
-    if (e?.action === 'answered' && entries[key]?.action === 'answered') overlay.delete(key);
+    if (e.action === 'answered' && entries[key]?.action === 'answered') overlay.delete(key);
   }
 }
 
@@ -91,9 +92,9 @@ async function post(url, body) {
  */
 export async function writeState(key, action, { until, meta, onFail } = {}) {
   const at = new Date().toISOString();
-  overlay.set(key, action === 'restore' ? null
-    : action === 'release' ? { action: 'released', at }
-      : { action, at, ...(until ? { until } : {}), ...(meta ?? {}) });
+  const under = overlay.get(key);
+  const over = under?.write ? under.over : under ?? null; // an answer the fleet body does not carry yet
+  overlay.set(key, { write: { action, until, meta }, at, over });
   errors.delete(key);
   // A new ack/dismiss starts a new alert life: the next release for this key is a new release, not a repeat.
   if (action === 'ack' || action === 'dismiss') released.delete(key);
@@ -107,7 +108,7 @@ export async function writeState(key, action, { until, meta, onFail } = {}) {
     return { ok: true };
   } catch (err) {
     const reason = String(err?.message ?? err);
-    overlay.delete(key);
+    if (over) overlay.set(key, over); else overlay.delete(key);
     errors.set(key, reason);
     onFail?.();
     console.warn(`[notify] ${action} ${key} failed: ${reason}`);
@@ -177,9 +178,8 @@ export function useNotifyState() {
     if (base && overlay.size) {
       const entries = { ...base.entries };
       for (const [key, e] of overlay) {
-        if (e === null) delete entries[key];
-        else if (e.action === 'released') { if (entries[key]) entries[key] = { ...entries[key], action: 'released', was: entries[key].action, at: e.at }; }
-        else entries[key] = e;
+        const next = e.write ? nextEntry(e.over ?? entries[key], e.write, e.at) : e;
+        if (next) entries[key] = next; else delete entries[key];
       }
       state = { v: 1, entries };
     }
