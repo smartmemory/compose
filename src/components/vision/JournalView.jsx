@@ -6,6 +6,7 @@ import LinkedMarkdown from './shared/LinkedMarkdown.jsx';
 import EntityLink, { LinkedText } from '../shared/EntityLink.jsx';
 import { getWorkspaceId, wsFetch } from '../../lib/wsFetch.js';
 import { draftSlot, dropDraft, readDraft, saveDraft } from '../../lib/formDraft.js';
+import useKeptFilter from '../../lib/useKeptFilter.js';
 import { withComposeToken } from '../../lib/compose-api.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
 
@@ -41,8 +42,8 @@ const EMPTY_FORM = {
 };
 
 export default function JournalView() {
-  const [source, setSource] = useState('journal');           // 'journal' | 'changelog'
-  const [featureFilter, setFeatureFilter] = useState('');
+  const [source, setSource] = useKeptFilter(['journal', 'source'], 'journal');         // 'journal' | 'changelog'
+  const [featureFilter, setFeatureFilter] = useKeptFilter(['journal', 'feature']);
   const [entries, setEntries] = useState([]);
   const [unplaced, setUnplaced] = useState(0); // damaged entries nobody can tell the feature of, left out by the filter
   const [loading, setLoading] = useState(true);

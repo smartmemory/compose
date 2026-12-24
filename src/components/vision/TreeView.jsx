@@ -10,6 +10,7 @@ import { TYPE_COLORS, STATUS_COLORS } from './constants.js';
 import ConfidenceDots from './ConfidenceDots.jsx';
 import { VisionChangesContext } from './VisionChangesContext.js';
 import EmptyState from './shared/EmptyState.jsx';
+import useKeptFilter from '../../lib/useKeptFilter.js';
 
 // ─── Filter presets ──────────────────────────────────────────────────────────
 
@@ -150,9 +151,9 @@ function TreeItem({ item, children, depth, selectedItemId, onSelect, onOpenDoc, 
 
 export default function TreeView({ items, connections, selectedItemId, onSelect, onOpenDoc, onCreate, onCreateFeature, isEmptyProject, featureCode, focusActive }) {
   const [expandedIds, setExpandedIds] = useState(() => new Set());
-  const [searchQuery, setSearchQuery] = useState('');
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [typeFilter, setTypeFilter] = useState('all');
+  const [searchQuery, setSearchQuery] = useKeptFilter(['items', 'search']);
+  const [statusFilter, setStatusFilter] = useKeptFilter(['items', 'status'], 'all');
+  const [typeFilter, setTypeFilter] = useKeptFilter(['items', 'type'], 'all');
 
   const onToggle = useCallback((id) => {
     setExpandedIds(prev => {

@@ -8,7 +8,7 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 
-vi.mock('../../src/lib/wsFetch.js', () => ({ wsFetch: vi.fn() }));
+vi.mock('../../src/lib/wsFetch.js', () => ({ wsFetch: vi.fn(), getWorkspaceId: () => null }));
 
 import { wsFetch } from '../../src/lib/wsFetch.js';
 import ValidateView from '../../src/components/vision/ValidateView.jsx';

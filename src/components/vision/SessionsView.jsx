@@ -12,6 +12,7 @@ import { anyReaderUp } from '../cockpit/fleetLogic.js';
 import { useFleet } from '../../lib/fleetPoller.js';
 import { sessionLink, featureBindings } from './sessionFeature.js';
 import PaneSwitcher from '../cockpit/PaneSwitcher.jsx';
+import useKeptFilter from '../../lib/useKeptFilter.js';
 
 /**
  * SessionsView — Browse and filter agent sessions.
@@ -33,9 +34,9 @@ export default function SessionsView({ confirmed = false, sessions = [], items =
   const activePane = onPaneChange ? (pane ?? 'sessions') : ownPane;
   const setPane = onPaneChange ?? setOwnPane;
   const showFleet = activePane === 'fleet' && fleetShown;
-  const [search, setSearch] = useState('');
-  const [agentFilter, setAgentFilter] = useState('all');
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [search, setSearch] = useKeptFilter(['sessions', 'search']);
+  const [agentFilter, setAgentFilter] = useKeptFilter(['sessions', 'agent'], 'all');
+  const [statusFilter, setStatusFilter] = useKeptFilter(['sessions', 'status'], 'all');
 
   const bindings = useMemo(() => featureBindings(items), [items]);
   const activeCount = useMemo(

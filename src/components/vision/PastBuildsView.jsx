@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo } from 'react';
 import { Search, History, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import RelativeTime from './shared/RelativeTime.jsx';
@@ -6,6 +6,7 @@ import EmptyState from './shared/EmptyState.jsx';
 import { useBuildReview, buildOutcome } from '../build/BuildReview.jsx';
 import { startBuild } from '../../lib/startBuild.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
+import useKeptFilter from '../../lib/useKeptFilter.js';
 import { failureWords } from '../../lib/buildFailure.js';
 import { buildCostText, formatCost as sharedFormatCost } from '../../lib/format-cost.js';
 
@@ -47,9 +48,8 @@ const formatCost = (usd) => (usd === 0 ? null : sharedFormatCost(usd, { unknown:
 
 export default function PastBuildsView({ builds = [], loading = false, error, items = [], onSelectItem, featureFilter = null, onRefresh }) {
   // COMP-AUDIT-17: the focus chip pre-fills the feature search box; the user can still edit it.
-  const [search, setSearch] = useState(featureFilter || '');
-  useEffect(() => { setSearch(featureFilter || ''); }, [featureFilter]);
-  const [statusFilter, setStatusFilter] = useState('all');
+  const [search, setSearch] = useKeptFilter(['past builds', 'search', featureFilter || ''], featureFilter || '');
+  const [statusFilter, setStatusFilter] = useKeptFilter(['past builds', 'status'], 'all');
 
   const filtered = useMemo(() => {
     let result = builds;

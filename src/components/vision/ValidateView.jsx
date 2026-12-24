@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import EntityLink, { LinkedText } from '../shared/EntityLink.jsx';
 import { ShieldCheck } from 'lucide-react';
 import { wsFetch } from '../../lib/wsFetch.js';
+import useKeptFilter from '../../lib/useKeptFilter.js';
 import EmptyState from './shared/EmptyState.jsx';
 import { Skeleton } from '@/components/ui/skeleton.jsx';
 
@@ -24,18 +25,18 @@ const SEV_ORDER = ['error', 'warning', 'info'];
  *   featureCode — active feature code (enables feature-scope toggle); from App.
  */
 export default function ValidateView({ featureCode }) {
-  const [scope, setScope] = useState('project');
+  const [scope, setScope] = useKeptFilter(['validate', 'scope'], 'project');
   const [reading, setReading] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const reqIdRef = useRef(0);
-  const [query, filter] = useState('');
   const [limit, expand] = useState({});
 
   // A feature-scope request needs a code; fall back to project if none.
   const effectiveScope = scope === 'feature' && featureCode ? 'feature' : 'project';
 
   const target = effectiveScope === 'project' ? 'project' : 'feature/' + featureCode;
+  const [query, filter] = useKeptFilter(['validate', 'search', target]);
   const data = reading?.target === target ? reading.data : null;
   const fetchFindings = useCallback(async () => {
     const myId = ++reqIdRef.current;
@@ -74,7 +75,7 @@ export default function ValidateView({ featureCode }) {
   const matches = !needle ? findings : findings.filter(f =>
     [f.kind, f.detail, f.feature_code, f.severity].some(value => String(value ?? '').toLowerCase().includes(needle)));
   const grouped = SEV_ORDER.map((sev) => [sev, matches.filter((f) => f.severity === sev)]);
-  useEffect(() => { filter(''); expand({}); }, [target]);
+  useEffect(() => { expand({}); }, [target]);
 
   return (
     <div className="flex-1 flex flex-col min-h-0" data-testid="validate-view">
