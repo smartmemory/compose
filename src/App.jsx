@@ -1043,15 +1043,16 @@ function AppInner() {
   useEffect(() => { setUnitPanel(parseUrl(window.location.search, '', null).unit ?? null); }, [activeView]);
   // Day's own block panel shows the unit beside its block when it has one; it says so here and the host stays out of the way.
   const [dayHeldUnit, setDayHeldUnit] = useState(null);
-  const writeUnit = useCallback((id) => {
+  const writeUnit = useCallback((id, { replace = false } = {}) => {
     const next = typeof id === 'string' && id ? id : null;
     setUnitPanel(next);
     if ((parseUrl(window.location.search, '', null).unit ?? null) === next) return;
     const { ribbonHash } = parseUrl(window.location.search, window.location.hash, isRibbonHash);
     const state = { view: activeView, pane: activeView === 'wiki' ? wikiPane : sessionsPane, ribbonHash, unit: next };
-    window.history.pushState(window.history.state, '', `${window.location.pathname}${buildUrl(state, window.location.search)}`);
+    // `replace`: the unit is what this view was opened for (Overview to Day), so one Back leaves the view again.
+    window.history[replace ? 'replaceState' : 'pushState'](window.history.state, '', `${window.location.pathname}${buildUrl(state, window.location.search)}`);
   }, [activeView, wikiPane, sessionsPane]);
-  const openUnit = useCallback((id) => writeUnit(id), [writeUnit]);
+  const openUnit = useCallback((id, options) => writeUnit(id, { replace: options?.replace === true }), [writeUnit]);
   const closeUnit = useCallback(() => writeUnit(null), [writeUnit]);
   const unitLinkOpens = settings?.ui?.unit_link_opens === 'board' ? 'board' : 'panel';
   useEffect(() => {

@@ -508,7 +508,7 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
       rememberLive({ liveDay: found.date });
       blockUi.ui.open(found.hit, null);
     } else blockUi.dismiss();
-    onUnitAddress?.(asked.id);
+    onUnitAddress?.(asked.id, { replace: true });
     onAsked?.();
   }, [asked, all]); // eslint-disable-line react-hooks/exhaustive-deps -- once per request, on the first data that can answer it
 
@@ -578,7 +578,7 @@ export default function LiveWorkView({ asked = null, onAsked = null } = {}) {
   // COMP-USABILITY-S4: the block panel and the shell's `unit=` address are one place (writeUnit in App.jsx)
   const openUnit = navigation?.openUnit;
   const closeUnit = navigation?.closeUnit;
-  const onUnitAddress = useMemo(() => (openUnit && closeUnit ? (id) => (id ? openUnit(id) : closeUnit()) : null), [openUnit, closeUnit]);
+  const onUnitAddress = useMemo(() => (openUnit && closeUnit ? (id, ...how) => (id ? openUnit(id, ...how) : closeUnit()) : null), [openUnit, closeUnit]);
   return (
     <LiveWork source={source} roadmap={roadmap} belt={belt} roadmapCodes={roadmapCodes} projects={projects} settings={settings} onSaveLook={onSaveLook}
       onRetry={onRetry} onRetryRoadmap={roadmap.reload} onOpenUnit={onOpenUnit} onOpenRoadmap={onOpenRoadmap}

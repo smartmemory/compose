@@ -109,7 +109,7 @@ describe('Day takes the request', () => {
     const openUnit = vi.fn();
     render(<NavigationContext.Provider value={{ openUnit, closeUnit: vi.fn(), unit: null }}><DayView onNavigate={() => {}} /></NavigationContext.Provider>);
     expect(await screen.findByTestId('day-look')).toBeTruthy();
-    await waitFor(() => expect(openUnit).toHaveBeenCalledWith('SVC-1')); // once the unit index has loaded
+    await waitFor(() => expect(openUnit).toHaveBeenCalledWith('SVC-1', { replace: true })); // once the unit index has loaded; one Back leaves Day
     expect(localStorage.getItem(UPPER_KEY)).toBe('lanes');
   });
 });
