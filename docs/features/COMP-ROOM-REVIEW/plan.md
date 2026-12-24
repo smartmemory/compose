@@ -14,7 +14,7 @@ Show evidence and impact with each request. Keep pending work, validation result
 
 **Inspect first** · `src/components/vision/DashboardView.jsx` (existing), `src/components/vision/ValidateView.jsx` (existing), `src/components/cockpit/DecisionsPane.jsx` (existing)
 
-**Contract** · [review-evidence-contract.json](review-evidence-contract.json) (new): `GET /api/review-evidence`, `/api/review-evidence/compare` and the `version` and `review` parts of `GET /api/validate`.
+**Contract** · [review-evidence-contract.json](review-evidence-contract.json) (new): `GET /api/review-evidence`, `/api/review-evidence/compare` and the `version` and `review` parts of `GET /api/validate`. [gate-change-contract.json](gate-change-contract.json) (new): `GET /api/vision/gates/:id/change`, `/api/vision/gates/:id/versions/:version` and the `changes` part of `GET /api/vision/items/:id/artifacts`.
 
 ## Acceptance criteria
 

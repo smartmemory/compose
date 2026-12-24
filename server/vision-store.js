@@ -16,6 +16,7 @@ export const VALID_PHASES = ['vision', 'specification', 'planning', 'implementat
 
 import { replaceFile } from '../lib/replace-file.js';
 import { getDataDir as getDefaultDataDir } from './project-root.js';
+import { keepText, noteAnswered } from './gate-change.js';
 import { migrateVisionItemFeatureCode, normalizeGateOutcome } from '../lib/state-migrations.js';
 import { assertUniqueIds, visionStateNotSaved, visionStateUnreadable } from '../lib/vision-state-guard.js';
 
@@ -493,11 +494,12 @@ export class VisionStore {
   }
 
   /** Resolve a pending gate */
-  resolveGate(gateId, { outcome, comment, resolvedBy, reviewedVersion } = {}) {
+  resolveGate(gateId, { outcome, comment, resolvedBy, reviewedVersion, root, file } = {}) {
     const gate = this.gates.get(gateId);
     if (!gate) throw new Error(`Gate not found: ${gateId}`);
     if (gate.status !== 'pending') throw new Error(`Gate ${gateId} is not pending (status: ${gate.status})`);
     if (reviewedVersion) gate.reviewedVersion = reviewedVersion;
+    noteAnswered(root, gate, file);
     gate.status = 'resolved';
     gate.outcome = outcome;
     gate.resolvedAt = new Date().toISOString();
@@ -506,6 +508,22 @@ export class VisionStore {
     this.gates.set(gateId, gate);
     this._commit(`the decision on gate ${gateId}`);
     return gate;
+  }
+
+  /**
+   * Keep the text of a gate's file that was just shown, so its address answers it later. False when it cannot be kept: the
+   * reader then gets the text without an address.
+   */
+  keepGateText(root, gate, file) {
+    if (this.readOnly) return false;
+    try {
+      const kept = keepText(root, gate, file);
+      if (kept) this._commit(`the shown text of gate ${gate.id}`);
+      return kept;
+    } catch (error) {
+      console.warn(`[vision] WARNING the shown text of gate ${gate.id} is not kept, so it has no address: ${error.message}`);
+      return false;
+    }
   }
 
   /** Mark pending gates whose time has passed. A store opened for reading only shows them as expired and saves nothing. */

@@ -1,0 +1,495 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "compose/gate-change",
+  "title": "What an approval is about (COMP-ROOM-REVIEW 093, B-AR)",
+  "description": "The version before, the version after and the difference of a gate's file. Read only, for the readers of a gate. GET /api/vision/gates/:id/change answers `change` (404 unknown gate). With ?to=<version> it answers the difference to that version (404 when the gate does not have it). GET /api/vision/gates/:id/versions/:version answers `text` (404 otherwise). GET /api/vision/items/:id/artifacts carries `changes`, one `itemChange` per file, the newest gate of each. An address names a text by its SHA-256, so it answers that text or nothing. A gate records `artifactVersions` ({opened, before, answered}) and `artifactTexts` (hash to text). The texts are never sent with a gate.",
+  "definitions": {
+    "change": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gateId",
+        "file",
+        "state",
+        "before",
+        "after",
+        "difference",
+        "reviewVersion"
+      ],
+      "properties": {
+        "gateId": {
+          "type": "string"
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "changed",
+            "same",
+            "first",
+            "unknown",
+            "gone",
+            "withheld",
+            "no_file",
+            "no_text"
+          ],
+          "description": "first: there is no earlier version. unknown: nobody recorded one (an older gate, a shallow repository). gone: recorded, but its text is no longer there. withheld and no_text carry a reason"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source",
+                "version",
+                "at",
+                "address",
+                "text"
+              ],
+              "properties": {
+                "source": {
+                  "enum": [
+                    "commit",
+                    "gate"
+                  ],
+                  "description": "commit: Git holds the text. gate: an earlier gate of the same item and file kept it"
+                },
+                "commit": {
+                  "type": "string"
+                },
+                "gate": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "at": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "text": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "address": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^/api/vision/gates/"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "version",
+                "now",
+                "address",
+                "text"
+              ],
+              "properties": {
+                "version": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "text": {
+                  "type": "string"
+                },
+                "now": {
+                  "type": "boolean",
+                  "description": "true: the file has this text now"
+                },
+                "address": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^/api/vision/gates/"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "difference": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "added",
+                "removed",
+                "patch",
+                "address"
+              ],
+              "properties": {
+                "added": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "removed": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "patch": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "unified difference; null when the comparison took too long"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "address": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^/api/vision/gates/"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "only with state changed"
+        },
+        "reviewVersion": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "the version an answer to this gate has to name, as GET /api/vision/gates/:id"
+        }
+      }
+    },
+    "itemChange": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gateId",
+        "file",
+        "state",
+        "before",
+        "after",
+        "difference"
+      ],
+      "properties": {
+        "gateId": {
+          "type": "string"
+        },
+        "file": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "state": {
+          "enum": [
+            "changed",
+            "same",
+            "first",
+            "unknown",
+            "gone",
+            "withheld",
+            "no_file",
+            "no_text"
+          ],
+          "description": "first: there is no earlier version. unknown: nobody recorded one (an older gate, a shallow repository). gone: recorded, but its text is no longer there. withheld and no_text carry a reason"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "before": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "source",
+                "version",
+                "at",
+                "address"
+              ],
+              "properties": {
+                "source": {
+                  "enum": [
+                    "commit",
+                    "gate"
+                  ],
+                  "description": "commit: Git holds the text. gate: an earlier gate of the same item and file kept it"
+                },
+                "commit": {
+                  "type": "string"
+                },
+                "gate": {
+                  "type": "string"
+                },
+                "version": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "at": {
+                  "anyOf": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "address": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^/api/vision/gates/"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "after": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "version",
+                "now",
+                "address"
+              ],
+              "properties": {
+                "version": {
+                  "type": "string",
+                  "pattern": "^[0-9a-f]{64}$"
+                },
+                "now": {
+                  "type": "boolean",
+                  "description": "true: the file has this text now"
+                },
+                "address": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^/api/vision/gates/"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "difference": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "added",
+                "removed",
+                "patch",
+                "address"
+              ],
+              "properties": {
+                "added": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "removed": {
+                  "anyOf": [
+                    {
+                      "type": "integer",
+                      "minimum": 0
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "patch": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "description": "unified difference; null when the comparison took too long"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "address": {
+                  "anyOf": [
+                    {
+                      "type": "string",
+                      "pattern": "^/api/vision/gates/"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "only with state changed"
+        }
+      }
+    },
+    "text": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "gateId",
+        "file",
+        "version",
+        "text"
+      ],
+      "properties": {
+        "gateId": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "version": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "text": {
+          "type": "string"
+        }
+      }
+    },
+    "recorded": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "opened"
+      ],
+      "properties": {
+        "opened": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "answered": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "before": {
+          "type": "object",
+          "required": [
+            "source"
+          ],
+          "properties": {
+            "source": {
+              "enum": [
+                "commit",
+                "gate",
+                "none"
+              ]
+            }
+          },
+          "description": "absent: unknown"
+        }
+      }
+    }
+  }
+}

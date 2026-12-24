@@ -43,7 +43,7 @@ beforeEach(async () => {
   watcher = new FileWatcherServer({ projectRoot: root });
   watcher.broadcast = message => sent.push(message);
   watcher.attach(server, app, { watch: false });
-  const store = { getGateById: id => gates.get(id) ?? null, findPendingGate: () => null, addGate: g => gates.set(g.id, g), createGate: g => gates.set(g.id, g), items: new Map() };
+  const store = { getGateById: id => gates.get(id) ?? null, findPendingGate: () => null, getAllGates: () => [...gates.values()], addGate: g => gates.set(g.id, g), createGate: g => gates.set(g.id, g), items: new Map() };
   attachVisionRoutes(app, { store, scheduleBroadcast() {}, broadcastMessage() {}, projectRoot: root });
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   base = 'http://127.0.0.1:' + server.address().port;

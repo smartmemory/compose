@@ -332,6 +332,27 @@ describe('the document of a gate', () => {
     assert.ok(!JSON.stringify(page).includes(MADE_UP));
   });
 
+  test('and what changed in it: no text under any address, also when the file is an ordinary one by now', async () => {
+    link('../.env', 'docs/plain.md');
+    const at = await serve(true);
+    await make(at, asComputer(), 'secret', 'docs/plain.md');
+    await make(at, asComputer(), 'open', 'docs/note.md');
+    put('docs/note.md', 'open text, second');
+    const route = step => '/api/vision/gates/' + encodeURIComponent('f:' + step + ':1') + '/change';
+    const own = await ask(at, asComputer(), 'GET', route('secret'));
+    assert.equal(own.body.after.text, MADE_UP);
+    fs.unlinkSync(path.join(root, 'docs/plain.md'));
+    put('docs/plain.md', 'ordinary by now');
+    for (const address of [route('secret'), own.body.after.address, route('secret') + '?to=' + own.body.after.version]) {
+      const seen = await ask(at, asPhone(), 'GET', address);
+      assert.ok(!seen.text.includes(MADE_UP) && !seen.text.includes('plain.md'), address);
+    }
+    assert.equal((await ask(at, asPhone(), 'GET', route('secret'))).body.reason, SENTENCE);
+    const open = await ask(at, asPhone(), 'GET', route('open'));
+    assert.equal(open.body.after.text, 'open text, second');
+    assert.equal((await ask(at, asPhone(), 'GET', open.body.after.address)).body.text, 'open text, second');
+  });
+
   test('is not read for a gate a phone makes', async () => {
     const at = await serve(true);
     const made = await make(at, asPhone(), 'mine', 'docs/.env.md');

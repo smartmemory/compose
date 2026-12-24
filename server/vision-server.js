@@ -1,4 +1,5 @@
 import { gateForPhone, gateReview } from './gate-review.js';
+import { withoutTexts } from './gate-change.js';
 import express from 'express';
 /**
  * Vision Server — REST endpoints + WebSocket broadcast for the vision surface.
@@ -462,7 +463,7 @@ export class VisionServer {
     const root = this._snapshotRoot ?? getTargetRoot();
     try { workspaceId = deriveId({ root }).id; } catch { workspaceId = null; }
     const state = this.store.getState();
-    return { ...state, workspaceId, gates: (state.gates ?? []).map(g => gateReview(this.store, g, root)) };
+    return { ...state, workspaceId, gates: (state.gates ?? []).map(g => withoutTexts(gateReview(this.store, g, root))) };
   }
 
   /** A message as phones get it: the documents of its gates go through the file check. */
