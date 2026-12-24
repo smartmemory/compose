@@ -6,6 +6,7 @@ import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import express from 'express';
+import { isolatedGitEnv } from './git-sandbox.js';
 import { attachProductObservation } from '../../server/product-observation.js';
 
 export const TOKEN = 'test-token';
@@ -22,7 +23,7 @@ export function observationProject(name = 'example', compose = {}) {
   put(INTERVIEW, '# Interview\nThe reader expected one row for each open order.\n');
   put('.env', 'EXAMPLE=1\n');
   const git = (...args) => execFileSync('git', ['-c', 'user.name=Test', '-c', 'user.email=test@example.com', '-c', 'commit.gpgsign=false', '-c', 'tag.gpgsign=false', ...args],
-    { cwd: root, encoding: 'utf8', env: { ...process.env, GIT_CONFIG_GLOBAL: '/dev/null' } }).trim();
+    { cwd: root, encoding: 'utf8', env: isolatedGitEnv() }).trim();
   git('init', '-q');
   git('add', 'ROADMAP.md', 'docs');
   git('commit', '-qm', 'Export');
