@@ -75,7 +75,7 @@ function RecordRow({ node, selected, go, toggle }) {
           <strong>{row.title}</strong>
           {row.itemParent && <small>Parent · {row.itemParent}</small>}
         </span>
-        <Status value={row.status} />
+        <Status value={row.status} id={row.id} />
         <small>{row.depends_on.length} required</small>
       </button>
     </div>

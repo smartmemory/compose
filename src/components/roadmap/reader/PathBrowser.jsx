@@ -199,7 +199,7 @@ export function PathSelection({ selected: row, go, aim, open, index, target }) {
           <strong>
             {row.id} · {row.title}
           </strong>
-          <Status value={row.status} />
+          <Status value={row.status} id={row.id} />
         </div>
         <div className="rr-line">
           {target !== row && (

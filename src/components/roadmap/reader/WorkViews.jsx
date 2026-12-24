@@ -67,6 +67,7 @@ export function WorkViews(ctx) {
   );
 }
 function Picker({ row, summary, focus, go }) {
+  const working = summary.running.some((r) => r.feature === row?.id);
   const [query, search] = useState('');
   const results = query.trim() ? summary.items.filter((f) => match(f, query)) : [];
   return (
@@ -79,7 +80,7 @@ function Picker({ row, summary, focus, go }) {
                 {row.id} · {row.title}
               </strong>
               <small>
-                {row.status === 'PLANNED' ? 'Not started' : label(row.status)} · {row.priority ?? 'No priority'}
+                {row.status !== 'PLANNED' ? label(row.status) : working ? 'Running' : 'Not started'} · {row.priority ?? 'No priority'}
               </small>
             </>
           ) : (

@@ -10,24 +10,13 @@
  *     (the job waits for its launcher's word and gives up when the launcher is gone: detach_job.py, "go pipe")
  *   - anything else                                     -> unproven, with what to check and the way on
  */
-import { spawnSync } from 'node:child_process';
 import { readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
+import { jobAlive, readPrograms } from '../lib/job-life.js';
 import { liveReceipts } from '../lib/roadmap-dispatch.js';
 import { launchReceipts, machineId, unclearAnswer, withStartLedger } from '../lib/roadmap-launch-receipts.js';
 
-const START_SLACK_S = 5; // ps tells the start to the second, the job record to the fraction
 const WAY_ON = 'Look for it in Fleet. If it runs, wait for its end. If it does not, start it again from the command line.';
-
-/** Every program of this computer as `{pid, group, started, command}`, or null when the list cannot be read. Never printed: a command line can carry a secret. */
-export function readPrograms() {
-  const { stdout, status, error } = spawnSync('ps', ['-axww', '-o', 'pid=,pgid=,lstart=,command='],
-    { encoding: 'utf8', timeout: 10_000, maxBuffer: 64 * 1024 * 1024, env: { PATH: process.env.PATH, LC_ALL: 'C', TZ: 'UTC' } });
-  if (error || status !== 0) return null;
-  const rows = stdout.split('\n').map((line) => /^\s*(\d+)\s+(\d+)\s+(\w{3}\s+\w{3}\s+\d+\s+[\d:]+\s+\d{4})\s(.*)$/.exec(line))
-    .filter(Boolean).map((m) => ({ pid: Number(m[1]), group: Number(m[2]), started: Date.parse(m[3] + ' UTC') / 1000, command: m[4] }));
-  return rows.some((r) => r.pid === process.pid) ? rows : null; // a list without this very program is not the whole list
-}
 
 /** A launcher at work for this unit, whoever called it: it names the unit, or a file in the unit's folder. */
 const launching = (programs, unit) => programs.some(({ command }) => {
@@ -36,13 +25,7 @@ const launching = (programs, unit) => programs.some(({ command }) => {
     (/(detach_job|wave_plan)\.py/.test(command) && command.includes(`/units/${unit}/`));
 });
 
-/** A job is alive while anything is left in its process group. A leader that began at another moment only took over the number. */
-function jobAlive(programs, job) {
-  if (programs.some((p) => p.command.includes(`detach-job-mark ${job.mark};`))) return true;
-  const group = programs.filter((p) => p.group === job.pid);
-  const leader = group.find((p) => p.pid === job.pid);
-  return group.length > 0 && !(leader && Math.abs(leader.started - job.started_ts) > START_SLACK_S);
-}
+export { readPrograms };
 
 /** The job's own last word: 'ended', 'stopped', 'failed' or null (it never wrote one). */
 function lastWord(folder, label) {
@@ -107,6 +90,10 @@ export function readAttempts(root, unitsDir, programs = readPrograms) {
   return {
     of,
     get settled() { return new Set(live.filter(gone).map((r) => r.request)); },
+    /** What is known of every start that counts: `{request: {state: 'running'|'gone'|'unproven', end}}`, for the screens. */
+    get outcomes() {
+      return Object.fromEntries(live.map((r) => { const { state, end } = of(r.unit); return [r.request, { state, ...(end && { end }) }]; }));
+    },
     get waiting() { return live.filter((r) => r.state === 'pending' && !gone(r)); },
   };
 }

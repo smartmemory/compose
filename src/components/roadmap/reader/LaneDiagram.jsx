@@ -101,7 +101,7 @@ function StageRows({ items, i, selected, inspect, path, plan }) {
       {items.slice(0, end).map((r) => (
         <button key={r.id} aria-pressed={r.id === selected} data-rm={'lane-' + r.id} onClick={() => inspect(r.id)}>
           <b>{r.code ?? r.id}</b> {path.critical.has(r.id) && <span>Critical</span>}
-          <Status value={r.status} />
+          <Status value={r.status} id={r.id} />
           {!plan.inside(r) && <small>Outside scope</small>}
           <small>{r.title}</small>
           <small>{r.depends_on.length ? 'Depends on ' + r.depends_on.join(', ') : 'No recorded prerequisites'}</small>

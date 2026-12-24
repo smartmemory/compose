@@ -186,7 +186,7 @@ function FiledWork({workspace, api, onClose}) {
   };
 
   return <>
-    <LaunchRecovery recovery={recovery} onDismiss={reread} settled={list?.settled} />
+    <LaunchRecovery recovery={recovery} onDismiss={reread} settled={list?.settled} outcomes={list?.outcomes} />
     {!entry && workspace && <ReceiptFinder recovery={recovery} />}
     {result ? <ResultView entry={entry} result={result} onBack={back} onClose={() => onClose?.()} />
       : entry ? <ConfirmView entry={entry} plan={plan} busy={busy} onLaunch={launch} onBack={back} />

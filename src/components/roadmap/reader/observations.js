@@ -55,11 +55,15 @@ export function useActivity(data, enabled) {
   const stale = age > 120 || result.status !== 'ok';
   const rows = (result.last?.rows ?? []).map((r) => ({
     ...r,
-    fresh: r.fresh && !stale && time - Date.parse(r.at) <= 120000,
+    // A job seen at work is as fresh as the reading that saw it, however long ago it began.
+    fresh: r.fresh && !stale && (r.alive || time - Date.parse(r.at) <= 120000),
   }));
   const status = result.status === 'ok' && !rows.some((r) => r.current && r.fresh) ? 'stale' : result.status;
   return { ...result, age, rows, status, refresh: () => bump((n) => n + 1) };
 }
+/** The features whose job was seen at work in the last reading. */
+export const atWork = ({ rows }) => new Set(rows.filter((r) => r.current && r.fresh && r.alive).map((r) => r.feature));
+
 export function projectsFor(data) {
   return data.portfolio?.projects ?? [{ id: data.project, name: data.project, resources: [] }];
 }

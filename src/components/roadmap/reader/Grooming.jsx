@@ -300,7 +300,7 @@ function Items({ entries, route, show, change, data, refresh, go }) {
               >
                 <span className="rr-line">
                   <b>{row.id}</b>
-                  <Status value={row.status} />
+                  <Status value={row.status} id={row.id} />
                   {row.priority && <small>{row.priority}</small>}
                 </span>
                 <strong>{row.title}</strong>

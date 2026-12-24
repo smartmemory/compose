@@ -1,4 +1,5 @@
 import LaunchReview from './LaunchReview.jsx';
+import { outcomeWords } from '../../lib/roadmap-dispatch.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { getWorkspaceId, wsFetch } from '../lib/wsFetch.js';
 
@@ -124,14 +125,15 @@ export function ReceiptFinder({ recovery }) {
   </div>;
 }
 
-export function LaunchRecovery({ recovery, onDismiss, settled = [] }) {
+export function LaunchRecovery({ recovery, onDismiss, settled = [], outcomes = {} }) {
   if (!recovery.rows.length) return null;
   return <section aria-label="Launch receipts" className="space-y-2 text-xs break-words mb-2">
     {recovery.temporary && <p role="alert">Tab storage unavailable. Keep this request ID before closing.</p>}
     {recovery.rows.map(row => {
       const { state, request, unit, job, reason } = row;
       const over = row.followed ? 'A new try followed this start.'
-        : settled.includes(request) && ['pending', 'accepted'].includes(state) ? 'This start does not run any more. You can try the unit again.' : null;
+        : settled.includes(request) && ['pending', 'accepted'].includes(state) ? (outcomeWords(outcomes[request]) ?? 'This start does not run any more.') + ' You can try the unit again.' : null;
+      const running = !over && outcomes[request]?.state === 'running' ? outcomeWords(outcomes[request]) : null;
       return <div key={request} className="rounded-lg border border-border bg-muted/40 p-3 space-y-2">
         <div className="flex items-center gap-2">
           <span aria-hidden="true" className={'w-2 h-2 rounded-full shrink-0 ' +
@@ -148,10 +150,11 @@ export function LaunchRecovery({ recovery, onDismiss, settled = [] }) {
         <p role="status">
           {state === 'sending' && 'Sending approved request…'}
           {state === 'checking' && 'Checking the original receipt…'}
-          {over ?? (state === 'pending' && 'Request recorded. Launcher outcome unconfirmed. Do not start again.')}
+          {over ?? (state === 'pending' && !running && 'Request recorded. Launcher outcome unconfirmed. Do not start again.')}
+          {state === 'pending' && running}
           {state === 'unknown' && 'No verified receipt yet. Check the original job before taking further action.'}
           {state === 'unavailable' && 'Receipt unavailable. Keep this request ID and check again.'}
-          {!over && state === 'accepted' && <>Launcher accepted {job}. Execution attempt still unverified.</>}
+          {!over && state === 'accepted' && <>Launcher accepted {job}. {running ?? 'Execution attempt still unverified.'}</>}
           {state === 'refused' && <>Launcher refused. {reason}</>}
         </p>
         {over || ['accepted','refused'].includes(state)

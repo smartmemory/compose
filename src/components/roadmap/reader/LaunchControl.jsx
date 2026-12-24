@@ -8,6 +8,7 @@ import {
   deliveryHold,
   fileHold,
   laneBusy,
+  outcomeWords,
   resourceHold,
   runningFeatures,
   occupiedKeys,
@@ -19,8 +20,8 @@ import { useExecution } from './useExecution.js';
 import { post, useCommand } from './useRoadmapCommand.js';
 import { stamp, label } from './model.js';
 
-/** `over` = this start is proven not to run any more, or a new try followed it. */
-export function Receipt({ receipt, over }) {
+/** `over` = this start is proven not to run any more, or a new try followed it. `running` = its job was seen at work. */
+export function Receipt({ receipt, over, running }) {
   return (
     <div role="status">
       <b>
@@ -30,10 +31,11 @@ export function Receipt({ receipt, over }) {
       <small> · Request {receipt.request}</small>
       {receipt.reason && <p>{receipt.reason}</p>}
       {over && <p>{over}</p>}
-      {!over && receipt.state === 'pending' && (
+      {running && <p>{running}</p>}
+      {!over && !running && receipt.state === 'pending' && (
         <p className="rr-warn">Outcome unconfirmed. Check the existing job before any new launch.</p>
       )}
-      {!over && receipt.state === 'accepted' && (
+      {!over && !running && receipt.state === 'accepted' && (
         <p>Launcher accepted the request. The exact execution attempt is still unverified.</p>
       )}
     </div>
@@ -56,7 +58,8 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
   const counting = liveReceipts(receipts);
   const over = (r) => r.state === 'refused' ? null
     : !counting.includes(r) ? 'A new try followed this start.'
-    : settled.has(r.request) ? 'This start does not run any more. It can be tried again.' : null;
+    : settled.has(r.request) ? (outcomeWords(reading?.outcomes?.[r.request]) ?? 'This start does not run any more.') + ' It can be tried again.' : null;
+  const running = (r) => reading?.outcomes?.[r.request]?.state === 'running' && counting.includes(r) ? outcomeWords(reading.outcomes[r.request]) : null;
   const open = row.depends_on.filter(
     (id) => !['COMPLETE', 'DONE', 'SHIPPED', 'LANDED'].includes(index.byId.get(id)?.status),
   );
@@ -124,9 +127,9 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
         <button onClick={() => go({ mode: 'monitor', wave: '' })}>Monitor feature</button>
       </div>
       <small>{live.capacity} The launcher selects a seat and applies its gates.</small>
-      <LaunchRecovery recovery={recovery} onDismiss={live.refresh} settled={reading?.settled} />
+      <LaunchRecovery recovery={recovery} onDismiss={live.refresh} settled={reading?.settled} outcomes={reading?.outcomes} />
       {receipts.filter(r => !recovery.rows.some(item => item.request === r.request)).map((receipt) => (
-        <Receipt key={receipt.request} receipt={receipt} over={over(receipt)} />
+        <Receipt key={receipt.request} receipt={receipt} over={over(receipt)} running={running(receipt)} />
       ))}
       {disputed.map((d) => (
         <div key={d.id} className="rr-warn">

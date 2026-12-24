@@ -1,7 +1,7 @@
 import { ideaHref } from '../../vision/ideaLinks.js';
 import { FactorSummary } from './PlanningFactors.jsx';
 // The open feature is independent of the path target, so a prerequisite can be inspected in place.
-import React, { useEffect, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Assignments, Conditions } from './Portfolio.jsx';
 import { LinkReview } from './LinkReview.jsx';
 import { FileText, History, Network, X } from 'lucide-react';
@@ -9,10 +9,14 @@ import { returnToRow } from './navigation.js';
 import { label } from './model.js';
 import { useRead } from './useReader.js';
 
-export function Status({ value }) {
+/** The features whose job runs now: work that is running must not read "Not started" (observations.js atWork). */
+export const AtWork = createContext(new Set());
+
+export function Status({ value, id }) {
+  const running = useContext(AtWork).has(id) && value === 'PLANNED';
   return (
-    <span className="rr-status" data-status={value}>
-      {value === 'PLANNED' ? 'Not started' : label(value)}
+    <span className="rr-status" data-status={running ? 'IN_PROGRESS' : value}>
+      {running ? 'Running' : value === 'PLANNED' ? 'Not started' : label(value)}
     </span>
   );
 }
@@ -60,7 +64,7 @@ export function Feature({ workspace, data, go, tab, index, selected: row, childr
       </button>
       <div className="rr-line rr-between">
         <b>{row.id}</b>
-        <Status value={row.status} />
+        <Status value={row.status} id={row.id} />
       </div>
       <h2>{row.title}</h2>
       {row.class && <small>Work class · {label(row.class)}</small>}

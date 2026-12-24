@@ -4,7 +4,7 @@ import ExpandVisual from '../../ExpandVisual.jsx';
 import { Grooming } from './Grooming.jsx';
 import { WorkViews } from './WorkViews.jsx';
 import { ActivityView, PortfolioView } from './Activity.jsx';
-import { useActivity } from './observations.js';
+import { atWork, useActivity } from './observations.js';
 import { Activity, Boxes, GitBranch, ListChecks } from 'lucide-react';
 import { ExportRelationships } from './LinkReview.jsx';
 import { ProjectMap } from './ProjectMap.jsx';
@@ -16,7 +16,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Compass, History, Layers, List, Network, RefreshCw } from 'lucide-react';
 import { stamp, catalog, dependencyPlan, done } from './model.js';
 import { useRead, useRoute } from './useReader.js';
-import { Feature, Status } from './Feature.jsx';
+import { AtWork, Feature, Status } from './Feature.jsx';
 import { Paths, Target } from './Paths.jsx';
 import { Changes } from './Changes.jsx';
 import { readOwnerPlan } from './ownerPlan.js';
@@ -102,7 +102,8 @@ function Reader({ workspace, data, refresh, classic, entry, onRoadmapSwitch }) {
       error: continuation.error,
     };
   }, [base, older, before, continuation.error]);
-  const observations = useActivity(data, ['portfolio', 'activity', 'work'].includes(tab));
+  const observations = useActivity(data, tab !== 'history');
+  const working = useMemo(() => atWork(observations), [observations.last, observations.status]);
   const ctx = {
     onRoadmapSwitch,
     refresh,
@@ -155,6 +156,7 @@ function Reader({ workspace, data, refresh, classic, entry, onRoadmapSwitch }) {
     });
   }
   return (
+    <AtWork.Provider value={working}>
     <section data-visual="panel" className="rr" ref={root} aria-label="Roadmap reader">
       <div className="rr-mobile-head">
         <select aria-label="Roadmap view" value={activeTab} onChange={(e) => navigate(e.target.value)}>
@@ -238,6 +240,7 @@ function Reader({ workspace, data, refresh, classic, entry, onRoadmapSwitch }) {
         <Plan {...ctx} />
       )}
     </section>
+    </AtWork.Provider>
   );
 }
 

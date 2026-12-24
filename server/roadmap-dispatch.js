@@ -250,6 +250,7 @@ export function filedPlans(ctx) {
         if (other && entry.launchable) Object.assign(entry, { launchable: false, why: laneWait(attempts, other) });
       }
       list.settled = [...attempts.settled];
+      list.outcomes = attempts.outcomes;
       return list;
     },
     async preview(req, target) {
@@ -321,11 +322,11 @@ export function attachRoadmapDispatch(app, ctx) {
       // Share only overlapping reads. Approval and start always read the launcher again.
       reading ??= (async () => {
         const attempts = ctx.attempts(root);
-        return { ...await ctx.load(attempts), settled: [...attempts.settled] };
+        return { ...await ctx.load(attempts), settled: [...attempts.settled], outcomes: attempts.outcomes };
       })().finally(() => {
         reading = null;
       });
-      const { entries, sources, disputes, settled } = await reading;
+      const { entries, sources, disputes, settled, outcomes } = await reading;
       res.json({
         workspace: req.workspace.id,
         waveLimit: await waveLimit(ctx),
@@ -336,6 +337,7 @@ export function attachRoadmapDispatch(app, ctx) {
         disputes,
         receipts: launchReceipts(root),
         settled,
+        outcomes,
       });
     } catch {
       res.status(409).json({ error: 'No current launch reading for this workspace' });

@@ -208,7 +208,7 @@ function Rows({ graph, index, go, selected }) {
             <small>{f.planningFactors.remainingMinutes} min recorded</small>
           )}
         </span>
-        <Status value={f.status} />
+        <Status value={f.status} id={f.id} />
         {graph.longest.has(id) && <b>Longest</b>}
       </button>
     );
@@ -310,7 +310,7 @@ function Plot({ graph, index, go, selected }) {
               >
                 <small>{n.id}</small>
                 <strong>{index.byId.get(n.id).title}</strong>
-                <Status value={index.byId.get(n.id).status} />
+                <Status value={index.byId.get(n.id).status} id={n.id} />
               </button>
             ))}
           </div>
