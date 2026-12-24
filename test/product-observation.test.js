@@ -10,6 +10,7 @@ import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { INTERVIEW, interview, mark, observationProject, serve, TOKEN } from './helpers/observation-project.js';
 import { listRecords, openRecord, readRecordsStore } from '../lib/records.js';
+import { run } from '../lib/records-cli.js';
 import { drainMirror, readOutbox } from '../lib/records-sm-mirror.js';
 
 let project, host;
@@ -228,4 +229,16 @@ test('with the consent decisions use, an observation goes the same way, as an ev
   openRecord(project.dataDir, { id: 'D-1', kind: 'decision', title: 'Keep', by: 'test' });
   await drainMirror(project.dataDir, { client });
   assert.equal(calls.at(-1)[1].memoryType, 'decision');
+});
+
+test('an agent may neither write nor withdraw an observation on the command line', async () => {
+  await host.post(interview());
+  const [{ id }] = await observations();
+  const as = (profile, ...argv) => run([...argv, '--root', project.root, '--by', 'agent'], { env: { COMPOSE_SESSION_PROFILE: profile } });
+  const add = ['open', '--kind', 'observation', '--title', 'Made up', '--text', 'Made up', '--id', 'observation:made-up'];
+  for (const argv of [add, ['void', id, '--why', 'gone']]) await assert.rejects(async () => as('implementer', ...argv), (error) => error.refused === true);
+  const rows = await observations();
+  assert.deepEqual(rows.map((row) => [row.id, row.withdrawn]), [[id, false]]);
+  await run([...add, '--root', project.root, '--by', 'agent'], { env: {} });
+  assert.equal((await observations()).length, 2, 'only the profile was in the way');
 });
