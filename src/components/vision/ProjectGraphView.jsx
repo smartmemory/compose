@@ -90,6 +90,10 @@ export default function ProjectGraphView({ project, lane = null, model = null, o
         <span className="ml-auto text-[10px]" style={MUTED} data-testid="project-graph-counts">
           {graph ? `${shown.items.length} items · ${shown.connections.length} edges${focusModules.length ? ` · focus ${focusModules.join(' + ')}` : ''}` : ''}
         </span>
+        {graph?.revision ? (
+          <span className="text-[10px]" style={MUTED} data-testid="project-graph-version"
+            title="Worked out from the records of the project and its modules. It changes when one of them changes.">Map version {graph.revision.slice(0, 8)}</span>
+        ) : null}
         <button type="button" onClick={closeProjectGraph} className="text-[11px] underline" style={MUTED} data-testid="project-graph-close"
           title="Back to the bound workspace's graph">Workspace graph</button>
       </div>

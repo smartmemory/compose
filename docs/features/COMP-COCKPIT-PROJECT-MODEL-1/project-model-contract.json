@@ -34,6 +34,7 @@
       "query": { "lane": "optional lane id: echoed back as focus" },
       "response": {
         "project": "string",
+        "revision": "string: sha256 over what the merged map was read from (B-PG), see rules",
         "items": [
           "a vision item as the store holds it, with: id = '<member>:<storeId>', module = '<member>' (the root store's member is the project name), memberRoot = realpath of the owning store's root"
         ],
@@ -47,6 +48,7 @@
         "Collision on featureCode: a module store beats the root store (owner Q1 2026-11-01: the module store is the truth). Between modules, the one with <features>/<CODE>/ on disk wins, then config order. The loser is dropped and its edges are re-pointed to the winner.",
         "Root-store track items titled like a configured module are dropped: modules[] replaces them.",
         "A member whose capabilities.lifecycle is false contributes no items.",
+        "revision covers every member's items and connections as read, which members were skipped and why, the module names and the lanes. The order of records, the lane in the query and the file's own bytes do not count, so two reads of unchanged records answer the same revision.",
         "404 {error} for an unknown project name."
       ]
     },
@@ -55,6 +57,31 @@
       "response": { "id": "string", "module": "string", "path": "string: absolute path inside the owning member's root", "text": "string: the file contents" },
       "rules": [
         "DOC-LINKS on the merged graph: the item's design.md, else its first file, resolved against the OWNING member's root. A path that escapes that root, or a missing file, is 404."
+      ]
+    },
+    "GET /api/graph/layout": {
+      "note": "Saved card positions of ONE workspace's own graph (B-GL1). Unlike the routes above it is workspace-bound: X-Compose-Workspace-Id picks the workspace.",
+      "response": {
+        "positions": "{ [positionKey]: {x, y} }",
+        "project": "string: the workspace id these positions belong to",
+        "version": "string|null: the version of the map as it is now, 14 hex digits (lib/graph-version.js)",
+        "madeFor": "{project, version}|null: the map the positions were made for. null = nobody recorded it (a file from before this field)"
+      },
+      "rules": [
+        "version covers the ids and groups of the points and the links between them (from, to, type), in any order. Titles, states and texts do not count: they move no card.",
+        "Positions of an older map are answered whole. The page uses them for every point that still exists and says that the map has changed since."
+      ]
+    },
+    "POST /api/graph/layout": {
+      "body": {
+        "positions": "{ [positionKey]: {x, y} | null }: merged into the saved ones, null removes one",
+        "project": "string, optional: the project the page read. Another project than the workspace's own is 409 and nothing is written",
+        "version": "string, optional: the version of the map the page drew. Not a map version is 400 and nothing is written",
+        "arranged": "boolean, optional: true when a person moved a card"
+      },
+      "response": { "ok": true, "positions": "as saved", "madeFor": "as saved" },
+      "rules": [
+        "madeFor becomes {project, version} with the first positions of a file and whenever arranged is true. Places the page fills in for new cards leave it as it was, unknown included."
       ]
     }
   },

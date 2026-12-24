@@ -2,7 +2,7 @@
  * graph-layout-routes.test.js — GET/POST /api/graph/layout
  *
  * Acceptance:
- *   - GET on empty store returns { positions: {} }
+ *   - GET on empty store returns no positions and no version they were made for
  *   - POST stores; subsequent GET returns the stored positions
  *   - POST merges with existing (partial update preserves untouched entries)
  *   - Invalid body returns 400
@@ -61,7 +61,8 @@ describe('GET /api/graph/layout', () => {
     const r = await fetch(`${baseUrl}/api/graph/layout`);
     assert.equal(r.status, 200);
     const body = await r.json();
-    assert.deepEqual(body, { positions: {} });
+    assert.deepEqual(body.positions, {});
+    assert.equal(body.madeFor, null);
   });
 });
 
