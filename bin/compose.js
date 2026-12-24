@@ -888,6 +888,19 @@ async function runUpdate(flags) {
 
   console.log('')
   console.log(`compose updated to v${getPkgVersion()}${style === 'git' ? ` @ ${getGitSha(root) || '?'}` : ''}`)
+  return cwd
+}
+
+/** Notes in the project's release record which package is installed now. A failure is said and never fails the command. */
+async function noteInstalled(cwd, by) {
+  if (!existsSync(join(cwd, '.compose', 'compose.json'))) return
+  try {
+    const { folderIdentity } = await import('../lib/release-identity.js')
+    const { recordHere } = await import('../lib/release-record.js')
+    recordHere(cwd, 'installed', folderIdentity(PACKAGE_ROOT), { by })
+  } catch (err) {
+    console.warn(`Warning: this installation is missing in the release record: ${err.message}`)
+  }
 }
 
 /** Hard ceiling on how long the update nudge may delay a command. */
@@ -958,6 +971,7 @@ async function emitDriftNudge() {
 if (cmd === 'init') {
   await emitDriftNudge()
   await runInit(args)
+  await noteInstalled(process.cwd(), 'compose init')
   process.exit(0)
 }
 
@@ -1008,8 +1022,16 @@ if (cmd === 'preflight') {
 }
 
 if (cmd === 'update' || cmd === 'upgrade') {
-  await runUpdate(args)
+  await noteInstalled(await runUpdate(args), 'compose update')
   process.exit(0)
+}
+
+if (cmd === 'release') {
+  // COMP-ROOM-REVIEW, B-RV: records what happened to one exact version. Publishes, deploys and rolls back nothing.
+  const { runRelease, RELEASE_USAGE } = await import('../lib/release-cli.js')
+  if (!args.length || args.includes('--help')) { console.log(RELEASE_USAGE); process.exit(args.length ? 0 : 2) }
+  const { root } = resolveCwdWithWorkspace(args)
+  process.exit(await runRelease(root, args))
 }
 
 if (cmd === 'migrate-state') {
@@ -1061,6 +1083,7 @@ if (cmd === 'install') {
   // Backwards-compat: run both init + setup
   await runInit(args)
   runSetup(args)
+  await noteInstalled(process.cwd(), 'compose install')
   process.exit(0)
 }
 

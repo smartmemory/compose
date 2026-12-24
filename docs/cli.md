@@ -53,6 +53,7 @@ The Command Index below is generated from the command table and lists every ship
 | `compose validate` | Validate feature/project artifacts against contracts |
 | `compose record-completion` | Record a completion bound to a commit SHA (flips status to COMPLETE) |
 | `compose verify` | Run the project's declared user flows (verify.flows), or --show what a completion proved |
+| `compose release` | What happened to one exact version: packed \| add \| check \| list |
 | `compose lineage` | PROV-O artifact lineage: stamp \| stale \| show |
 | `compose context` | Show the build decision log |
 
@@ -96,6 +97,7 @@ The index above lists top-level commands. These take a subcommand as their first
 | `compose hooks` | `install`, `uninstall`, `status` |
 | `compose gates` | `report`, `answer`, `list`, `resolve` |
 | `compose loops` | `add`, `list`, `resolve` |
+| `compose release` | `packed`, `add`, `check`, `list` |
 | `compose lineage` | `stamp`, `stale`, `show` |
 | `compose context` | `decisions` |
 | `compose items` | `list` (default), `show` |
@@ -472,6 +474,23 @@ Checks: the built-in **`stratum-engine`** check (the Stratum engine file Compose
 `COMPOSE_SKIP_PREFLIGHT=1` skips every check (one WARNING names them). The run lock is not a check and is unaffected.
 
 ## Server
+
+### `compose release`
+
+What happened to one exact version: reviewed, checks, merged, packed, installed, served, deployed, read back, rolled back. A version is a commit plus the fingerprint of the package made from it, because two builds can carry the same number. The record is shown under Validate in the Review room and by `compose release list`. The command records and shows. It never publishes, deploys or rolls back.
+
+```bash
+npm pack && compose release packed smartmemory-compose-0.8.0.tgz
+compose release add deployed --commit 1a2b3c4 --environment app.example.com --by deploy-job --receipt '<json>'
+compose release check https://app.example.com --package 5f0c9a1b2c3d
+compose release list
+```
+
+- **Compose records itself:** a package file (`packed`), an installation (`compose init`, `install`, `update`, or the first start that finds it), the first start of a version (`served`), and going back to a version that was in place before (`rolled_back`, on the version that was left). Reviews, checks and merges are read from the work journal, the recorded runs and Git. A source folder is no package and leaves no record.
+- **Another tool hands in a step** with `add`. With `--receipt` (or `--ev` for a receipt that is already recorded) it is evidence: the answered line must be in the log and name the commit. A receipt for another commit is refused. Without a receipt the step is kept as a claim and shown as one.
+- **`check`** asks a running Compose for its version, commit and package (`GET /api/health`, not answered in remote mode) and records the answer. If it runs another version, that failure stays in the record and the command exits 3.
+- A failed step (`--failed`) stays beside a later success. An address on this computer is never called a deployment.
+- `npm pack` writes the commit into the package. A package made before this existed says "commit unknown".
 
 ### `compose start`
 

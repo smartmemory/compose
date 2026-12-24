@@ -174,6 +174,8 @@ command -v compose
 compose --version
 ```
 
+To see which version worked here before, look at the [release record](cli.md#compose-release): `compose release list`, or the Validate screen in the Review room.
+
 Go on only when `compose --version` prints that number and its `root:` line lies in the folder that `npm root -g` prints. If not, another `compose` comes first on your `PATH`, often a link in `~/bin` to a git clone. Remove that link or move it behind npm's folder, open a new terminal and check again. `setup` and `init` would otherwise run the newer version.
 
 3. Set up again with that version:
