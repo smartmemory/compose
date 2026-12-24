@@ -629,6 +629,34 @@ describe('COMP-MODEL-AB S3: the cost axis never derives a price', () => {
     }
   });
 
+  test('a 0 beside unpriced calls is an unknown cost, not a free run', () => {
+    const ws = makeWorkspace();
+    try {
+      writeBuildHistory(ws, {
+        status: 'complete', input_tokens: 10, output_tokens: 10,
+        stepCount: 1, durationMs: 1, cost_usd: 0, usd_unknown_count: 2,
+      });
+      assert.equal(collect({ sandbox: { workspace: ws, runDir: ws } }).cost.usd, null);
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+
+  test('a sum with unpriced calls is marked as a lower bound', () => {
+    const ws = makeWorkspace();
+    try {
+      writeBuildHistory(ws, {
+        status: 'complete', input_tokens: 10, output_tokens: 10,
+        stepCount: 1, durationMs: 1, cost_usd: 0.5, usd_unknown_count: 1,
+      });
+      const { cost } = collect({ sandbox: { workspace: ws, runDir: ws } });
+      assert.equal(cost.usd, 0.5, 'the budget still counts what is known');
+      assert.equal(cost.usdIsLowerBound, true);
+    } finally {
+      rmSync(ws, { recursive: true, force: true });
+    }
+  });
+
   test('compose ships no experiment price table any more', async () => {
     await assert.rejects(
       () => import('../lib/experiment-pricing.js'),

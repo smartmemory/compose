@@ -42,3 +42,9 @@ test('a side that did not finish all its runs leaves every metric without a winn
 test('one side alone wins nothing', () => {
   assert.doesNotMatch(winnersOf([run('model-a', { usd: 0.1 })]), /: model-a\n/);
 });
+
+test('a sum with unpriced calls in it is not a lower price', () => {
+  const text = winnersOf([run('model-a', { usd: 0.4 }), run('model-b', { usd: 0.1, usdIsLowerBound: true })]);
+  assert.match(text, /no winner \(unknown for model-b\)/);
+  assert.doesNotMatch(text, /cost.*: model-b\n/i);
+});
