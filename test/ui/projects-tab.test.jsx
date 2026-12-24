@@ -3,6 +3,7 @@
  * (COMP-OVERVIEW-2 put all of them in one frame).
  * One row table per behaviour. App rows render the whole shell; selector rows render the real popover with the roots mocked.
  */
+import '../helpers/idle-socket.js'; // first: the store connects when it is loaded
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, act } from '@testing-library/react';

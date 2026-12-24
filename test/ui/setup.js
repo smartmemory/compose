@@ -1,8 +1,7 @@
 import { configure } from '@testing-library/react';
 
 // `findBy...` and `waitFor` give up after one second by default. A box that runs the whole suite sometimes needs longer for
-// a first render (dashboard-kill-guardrail, 24 December 2026: red in 1 of 2 whole runs of the same files, 3 of 3 green alone).
-// They still return as soon as the condition holds.
+// a first render. They still return as soon as the condition holds.
 configure({ asyncUtilTimeout: 5000 });
 
 // No extra matchers; tests use plain DOM assertions + @testing-library/react's

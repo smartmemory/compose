@@ -10,7 +10,8 @@
       "required": [
         "path",
         "version",
-        "content"
+        "content",
+        "followed"
       ],
       "properties": {
         "path": {
@@ -22,6 +23,10 @@
         },
         "content": {
           "type": "string"
+        },
+        "followed": {
+          "type": "boolean",
+          "description": "Whether a later change of this file reaches an open window by itself. False: the window offers to read it again."
         }
       }
     },

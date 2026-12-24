@@ -3,6 +3,7 @@
  * offers the decision, a sentence where there is no difference, and a page for each fixed address. The replies used here
  * are checked against the contract, the service itself is tested in test/gate-change.test.js.
  */
+import '../helpers/idle-socket.js'; // first: the store connects when it is loaded
 import React from 'react';
 import { it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -11,7 +12,6 @@ import { createTwoFilesPatch } from 'diff';
 import { render, screen, fireEvent, cleanup, waitFor, within } from '@testing-library/react';
 
 vi.mock('mermaid', () => ({ default: { initialize: vi.fn(), render: vi.fn().mockResolvedValue({ svg: '<svg></svg>' }) } }));
-vi.stubGlobal('WebSocket', class IdleSocket { readyState = 0; send() {} close() {} addEventListener() {} removeEventListener() {} });
 vi.mock('../../src/contexts/WorkspaceContext.jsx', () => ({ useWorkspace: () => ({ workspace: { id: 'ws-1', root: '/home/me/report-desk' }, loading: false, error: null }) }));
 const { default: GateControls } = await import('../../src/components/cockpit/notify/GateControls.jsx');
 const { default: GateChange } = await import('../../src/components/shared/GateChange.jsx');

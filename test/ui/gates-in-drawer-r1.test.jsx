@@ -3,6 +3,7 @@
  * components, the real vision store's `resolveGate` and the real publishers. fetch is faked at the boundary (it records each
  * resolve body and answers what the case needs, after a delay so a second click lands while the first is in flight).
  */
+import '../helpers/idle-socket.js'; // first: the store connects when it is loaded
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';

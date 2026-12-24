@@ -2,6 +2,7 @@
  * COMP-COCKPIT-6: killing a gate from the Dashboard now requires a reason,
  * matching GateView / ItemDetailPanel. No more instant no-undo kills.
  */
+import '../helpers/idle-socket.js'; // first: the store connects when it is loaded
 import React from 'react';
 import { describe, it, expect, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';

@@ -2,6 +2,7 @@
  * COMP-UI-GATES-IN-DRAWER-1 fix round 2: the delta review's findings as a user hits them (notes G17+), through the real
  * drawer, the real vision store's `resolveGate` and the real publishers. fetch is faked at the boundary.
  */
+import '../helpers/idle-socket.js'; // first: the store connects when it is loaded
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';

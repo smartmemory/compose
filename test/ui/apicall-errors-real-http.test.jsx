@@ -4,6 +4,7 @@
  * (ECONNREFUSED). Nothing in the store or fetch path is mocked; the only shim prefixes the
  * relative /api URL with the server's origin (jsdom has no origin to resolve against).
  */
+import '../helpers/idle-socket.js'; // first: the store connects when it is loaded
 import React from 'react';
 import http from 'node:http';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, afterEach, vi } from 'vitest';

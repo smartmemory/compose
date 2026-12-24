@@ -2,6 +2,7 @@
  * COMP-APICALL-ERRORS-1: a failed server call through the vision store's apiCall
  * must show a toast (compose:notify, level error), return {error}, and never throw.
  */
+import '../helpers/idle-socket.js'; // first: the store connects when it is loaded
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { useVisionStore } from '../../src/components/vision/useVisionStore.js';
 
