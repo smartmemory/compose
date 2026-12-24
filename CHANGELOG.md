@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- Settings: try theme, density, text size, contrast and motion on a sample chart and document, then use the look or cancel.
+- Settings: the look is saved for each project. A project without its own look follows the defaults.
+- Settings: every value says whether it is personal, a project default or a project rule, where it comes from and what it affects.
+- Settings: a save from an old page is refused and the newer values are shown.
+- Settings: changes to rules and defaults are shown first and can be kept as a draft.
+- Settings: a wrong limit or an unknown phase name is refused with a reason.
+- A link to a page that does not exist says so. A file window that does not follow changes says so and can read the file again.
+- List: arrows and filters have names for screen readers, and the filter buttons follow the theme.
+- Find work no longer opens over an open form.
+
 - Added: an approval shows the version before, the version after and the difference, in the alert drawer, the feature panel, Project home and on the phone. A first version and an unrecorded one are named as such.
 - Added: `GET /api/vision/gates/:id/change`, `GET /api/vision/gates/:id/versions/:version`, and `changes` in `GET /api/vision/items/:id/artifacts`. Every version and difference has a fixed address.
 - Fixed: the changes since the last round are only shown between versions of the same file.
