@@ -24,6 +24,7 @@ import { useVisionStore } from './useVisionStore.js';
 import { flowSteps } from '../../lib/pipeline-model.js';
 import { isStructured, valueToText } from '../../lib/value-text.js';
 import { CommitInput, INPUT_CLS, ValueField } from './editorFields.jsx';
+import PipelineRunnerFacts from './PipelineRunnerFacts.jsx';
 
 const LABEL_CLS = 'text-[10px] text-muted-foreground uppercase tracking-wider';
 
@@ -171,6 +172,8 @@ export default function StepInspector() {
           className={cn(INPUT_CLS, disabled && 'opacity-60 cursor-not-allowed')}
         />
       </Field>
+
+      <PipelineRunnerFacts step={step} />
 
       {/* intent */}
       <Field label="Intent">
