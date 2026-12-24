@@ -16,6 +16,7 @@ import { scanFeatures, seedFeatures } from '../server/feature-scan.js';
 import { VisionStore } from '../server/vision-store.js';
 import { attachVisionRoutes } from '../server/vision-routes.js';
 import { itemTitle, itemPriority, codeBeside, recordOf } from '../lib/item-record.js';
+import { isolatedGitEnv } from './helpers/git-sandbox.js';
 
 const made = [];
 after(() => made.forEach((dir) => rmSync(dir, { recursive: true, force: true })));
@@ -23,7 +24,7 @@ after(() => made.forEach((dir) => rmSync(dir, { recursive: true, force: true }))
 function project(records) {
   const root = mkdtempSync(join(tmpdir(), 'item-record-'));
   made.push(root);
-  const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8' }).trim();
+  const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { encoding: 'utf8', env: isolatedGitEnv() }).trim();
   for (const [code, record] of Object.entries(records)) write(root, code, record);
   git('init', '-q');
   git('add', '-A');
