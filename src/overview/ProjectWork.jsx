@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, ChevronRight, Plus } from 'lucide-react';
 import { showRecords } from '../../lib/url-state.js';
 import { pairLinkBackTo } from '../lib/wsFetch.js';
+import { DecisionsUnread } from './DecisionsUnread.jsx';
 import './project-work.css';
 
 const order = ['BLOCKED', 'IN_PROGRESS', 'IN_REVIEW', 'PLANNED', 'BACKLOG'];
@@ -19,7 +20,7 @@ function recordLink(workspace, id) {
   return '?' + params;
 }
 
-export default function ProjectWork({ data, page, go, shell, workspaceId, refresh }) {
+export default function ProjectWork({ data, page, go, shell, workspaceId, refresh, busy }) {
   const { items, skipped, unavailable } = data.projectWork;
   const [selected, select] = useState(null);
   const [query, search] = useState('');
@@ -33,6 +34,7 @@ export default function ProjectWork({ data, page, go, shell, workspaceId, refres
     .sort((a, b) => rank(a.status) - rank(b.status) || a.id.localeCompare(b.id, 'en', { numeric: true }));
   return (
     <section className="projectWork">
+      {data.asksUnread && <DecisionsUnread {...{ data, refresh, busy }} />}
       {!!data.asks?.length && <button className="ghost" onClick={() => go('review')}>Awaiting your decision ({data.asks.length}) <ArrowRight /></button>}
       <div className="sectionHead">
         <h2>Project features {items.length > 0 && <span className="number">{items.length}</span>}</h2>

@@ -250,7 +250,7 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
   );
   // COMP-OVERVIEW-1 (plan section 3): the shell's one search (Cmd-K) finds this workspace's efforts and steps; the
   // entry is taken back on unmount, so a workspace switch never leaves the old workspace's work in the search.
-  const work = view?.efforts;
+  const work = data?.workElsewhere ? null : view?.efforts; // another project's waves stay out of this project's search (A13-F10)
   useEffect(() => (work ? publishOverviewWork(workspaceKey, work) : undefined), [workspaceKey, work]);
   const renderPage = (p) => (p === 'review' ? <WaitingOnYou waiting={data?.waiting ?? []} /> : null);
   const pending = view ? null : loading ? (
@@ -299,7 +299,7 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
   );
 }
 
-/** Keyed on the workspace id: a switch starts a fresh host, so one workspace's reading never shows under another's name. */
+/** Keyed on the workspace id and its folder (two folders can share an id): a switch starts a fresh host, so one workspace's reading never shows under another's name. */
 export default function FirstScreen({
   onOpenRoom = null,
   onNavigate = null,
@@ -313,7 +313,7 @@ export default function FirstScreen({
   const { workspace } = useWorkspace();
   return (
     <OverviewHost
-      key={workspace?.id ?? 'none'}
+      key={workspace?.id ? workspace.id + ' ' + (workspace.root ?? '') : 'none'}
       workspaceKey={workspace?.id ?? 'none'}
       workspaceName={basename(workspace?.root)}
       onOpenRoom={onOpenRoom}

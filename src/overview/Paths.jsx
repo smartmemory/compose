@@ -5,6 +5,7 @@ import {
   CheckCircle2,
   CircleDashed,
   CircleDot,
+  CircleHelp,
   CirclePause,
   Clock3,
   GitFork,
@@ -19,7 +20,7 @@ import { Initiatives, ScopeChoice } from './Initiatives.jsx';
 
 export function State({ state, iconOnly = false }) {
   const Icon =
-    { done: CheckCircle2, moving: CircleDot, next: CircleDashed, held: CirclePause }[state] || Clock3;
+    { done: CheckCircle2, moving: CircleDot, next: CircleDashed, held: CirclePause, unknown: CircleHelp }[state] || Clock3;
   return (
     <span className={'state ' + state} title={statuses[state]}>
       <Icon size={15} />

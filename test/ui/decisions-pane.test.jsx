@@ -95,7 +95,7 @@ describe('DecisionsPane', () => {
     }, (u) => (new URL(u, 'http://x').searchParams.get('cursor') ? body([D2], { total: 2 }) : body([D1], { total: 2, nextCursor: '1' }))],
     ['a failing source is a visible line, the rows still show', async () => {
       expect((await screen.findByTestId('decisions-source-error')).textContent).toBe('ledger unavailable: ENOENT');
-      expect(screen.queryByTestId('decisions-empty')).not.toBeNull();
+      expect(screen.getByTestId('decisions-empty').textContent).toBe('No decision found in what could be read. The list is not complete.'); // A02-F1
     }, () => body([], { sourceErrors: { ledger: 'ENOENT' } })],
   ];
   for (const [name, check, answer] of ROWS) {

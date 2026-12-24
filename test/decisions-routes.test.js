@@ -89,6 +89,10 @@ describe('GET /api/decisions', () => {
     ['a ledger or queue outside the ops repo has no doc path', '', { env: { COMPOSE_DECISIONS_LEDGER: '/elsewhere/ledger.md', COMPOSE_RIBBON_OWNER_QUEUE: '/ops/../x/q.jsonl' } }, ({ body }) => {
       assert.deepEqual([body.ledgerDoc, body.queueDoc], [null, null]);
     }],
+    // A14-F6: a queue row's source is read here when the Wiki is off.
+    ['one queue entry with its answer', '/queue-entry?id=Q-1', {}, ({ status, body }) => assert.deepEqual([status, body], [200, { asked: 'COMP-Q-1 now?', answered: 'OWNER (via s1-chat): yes' }])],
+    ['a queue entry that is gone says so', '/queue-entry?id=nope', {}, ({ status, body }) => assert.deepEqual([status, /not hold/.test(body.message)], [404, true])],
+    ['a queue that cannot be read says so', '/queue-entry?id=Q-1', { loadOwnerQueue: async () => { throw new Error('ENOENT'); } }, ({ status, body }) => assert.deepEqual([status, /could not be read/.test(body.message)], [503, true])],
     ['a bad decider is 400', '?decider=boss', {}, ({ status, body }) => assert.deepEqual([status, /decider/.test(body.error)], [400, true])],
     ['a bad status is 400', '?status=maybe', {}, ({ status }) => assert.equal(status, 400)],
   ];

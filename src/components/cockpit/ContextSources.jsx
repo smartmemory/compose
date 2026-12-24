@@ -11,6 +11,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createStratumDataClient } from '../../lib/clients/stratum.js';
+import { NOT_RECORDED, projectName } from '../../lib/clients/stratumProject.js';
 import { createCadenceDataClient } from '../../lib/clients/cadence.js';
 import { createWikiDataClient } from '../../lib/clients/wiki.js';
 import { useRoomFocus } from './roomFocus.js';
@@ -159,7 +160,7 @@ export default function ContextSources({ featureCode, item, availability = {}, w
           <>
             <p>
               <span className="font-mono">{run.run.flowName ?? run.run.id}</span> · {run.run.displayStatus ?? run.run.status}
-              {run.run.label ? ` · ${run.run.label}` : ''}
+              {run.run.label ? ` · ${run.run.label}` : ''} · {projectName(run.run.project) ?? NOT_RECORDED}
             </p>
             <p className="text-[10px] text-muted-foreground" data-testid="context-source-stratum-basis">
               {run.basis ? `latest by ${run.basis}: ${run.run[run.basis]}` : 'no timestamp recorded on this run'}

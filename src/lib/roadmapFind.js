@@ -23,15 +23,15 @@ export async function fetchRoadmapFind(text, { limit, cut } = {}) {
   if (limit) q.set('limit', String(limit));
   const res = await wsFetch(`/api/roadmap/map/find?${q}`);
   const body = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(body.error || `roadmap find ${res.status}`);
+  if (!res.ok) throw Object.assign(new Error(body.error || `roadmap find ${res.status}`), { noRoadmap: res.status === 404 });
   return body;
 }
 
 /**
  * The find for a typed text, debounced: `{status: 'idle'|'loading'|'ok'|'error', q, body, error}`. Empty text is idle and
- * sends nothing; an answer for an older text is dropped.
+ * sends nothing; an answer for an older text, or for another `project` than the chosen one, is dropped.
  */
-export function useRoadmapFind(text, { limit, cut, enabled = true } = {}) {
+export function useRoadmapFind(text, { limit, cut, enabled = true, project } = {}) {
   const q = enabled ? String(text ?? '').trim() : '';
   const [state, setState] = useState({ status: 'idle', q: '', body: null, error: null });
   useEffect(() => {
@@ -44,11 +44,11 @@ export function useRoadmapFind(text, { limit, cut, enabled = true } = {}) {
         (e) => {
           if (!live) return;
           console.warn(`[roadmap-find] WARNING the roadmap find could not be read: ${e.message ?? e}`);
-          setState({ status: 'error', q, body: null, error: String(e.message ?? e) });
+          setState({ status: 'error', q, body: null, error: String(e.message ?? e), noRoadmap: e.noRoadmap === true });
         });
     }, FIND_DEBOUNCE_MS);
     return () => { live = false; clearTimeout(t); };
-  }, [q, limit, cut]);
+  }, [q, limit, cut, project]);
   return state;
 }
 

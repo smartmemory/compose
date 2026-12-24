@@ -21,6 +21,13 @@ import { buildStateView } from '../lib/build-stop.js';
 /** Methods that must not initialize a workspace for writing. */
 const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 
+/** Which two, in words: the folder and the one it sits in, never the whole path. */
+const placeOf = (root) => root.split(path.sep).filter(Boolean).slice(-2).join('/');
+function sameIdError(id, roots) {
+  const err = new Error(`two projects are both called "${id}" (${roots.map(placeOf).join(' and ')}). Give one its own workspaceId in its Compose settings, then open it again`);
+  return Object.assign(err, { code: 'WorkspaceIdCollision', id, roots });
+}
+
 export class WorkspaceRuntime {
   constructor(httpServer, { agentPort = 4002, maxWorkspaces = 8 } = {}) {
     this.server = httpServer;
@@ -265,15 +272,26 @@ export class WorkspaceRuntime {
     }));
   }
 
+  /**
+   * An open project another folder would share its id with, or null (A02-F2). Opening both would leave every later request
+   * for that id refused, so the switch route asks first and the project on screen stays usable.
+   */
+  sameIdAs(root) {
+    const physical = this.key(root);
+    const names = new Set([deriveId({ root: physical }).id, deriveId({ root: path.resolve(root) }).id]);
+    for (const entry of this.boundIdentities())
+      if (entry.physical !== physical && (names.has(entry.id) || names.has(entry.alias)))
+        return sameIdError(names.has(entry.id) ? entry.id : entry.alias, [entry.root, path.resolve(root)]);
+    return null;
+  }
+
   /** The one bound root with this id, or null. Never looks at ancestors, descendants or siblings of a bound root. */
   resolveKnownWorkspace(id) {
     const matches = [];
     for (const entry of this.boundIdentities())
       if (entry.id === id || entry.alias === id) matches.push(entry.root);
     if (matches.length > 1) {
-      const err = new Error(`Workspace id collision: ${id}`);
-      Object.assign(err, { code: 'WorkspaceIdCollision', id, roots: matches });
-      throw err;
+      throw sameIdError(id, matches);
     }
     return matches.length ? { id, root: matches[0], source: 'explicit-header' } : null;
   }

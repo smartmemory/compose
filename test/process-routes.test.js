@@ -11,7 +11,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachProcessRoutes, resolveProcessSources } from '../server/process-routes.js';
-import { attachUnitIndexRoutes } from '../server/unit-index-routes.js';
+import { attachUnitIndexRoutes, lanesOfProject } from '../server/unit-index-routes.js';
 
 const FIX = fileURLToPath(new URL('./fixtures/process/', import.meta.url));
 const NOW = 1_800_000_000_000;
@@ -283,6 +283,37 @@ const INDEX_ROWS = [
 
 describe('GET /api/units/index', () => {
   for (const [name, mk, query, check] of INDEX_ROWS) it(name, () => withIndex(mk(), query, check));
+});
+
+it('A13-F10: a lane belongs to the project that holds its records, or that sits beside them', () => {
+  const sources = { queuesDir: '/w/Mem/ops/queues', extra: [['forge', '/w/forge/status/units.json']] };
+  const of = (root) => lanesOfProject(['a', 'b', 'forge'], root, sources);
+  assert.deepEqual(of('/w/Mem'), ['a', 'b']);
+  assert.deepEqual(of('/w/Mem/ops'), ['a', 'b']);
+  assert.deepEqual(of('/w/forge/compose'), ['forge']);
+  assert.deepEqual(of('/w/Mem-twin'), []);
+  assert.deepEqual(of('/old/Mem'), []);
+});
+
+it('A13-F10: a lane whose file broke still counts as the project\'s, and says so', async () => {
+  const root = indexRoot({ f: [{ id: 'TEST-OK' }] }, { corrupt: ['g'] });
+  const env = { COMPOSE_OPS_STATUS_DIR: join(root, 'status/out'), COMPOSE_PROCESS_QUEUES_DIR: join(root, 'queues'), COMPOSE_PROCESS_EXTRA: '' };
+  const read = async (project) => {
+    const app = express();
+    attachUnitIndexRoutes(app, { env, sources: resolveProcessSources(env), now: () => IDX_NOW, getRoot: () => project });
+    const server = await new Promise((resolve) => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+    try { return await (await fetch(`http://127.0.0.1:${server.address().port}/api/units/index`)).json(); } finally { server.close(); }
+  };
+  const elsewhere = mkdtempSync(join(tmpdir(), 'unit-index-other-'));
+  try {
+    const own = await read(root);
+    assert.deepEqual(own.projectLanes.filter((l) => ['f', 'g'].includes(l)).sort(), ['f', 'g']);
+    assert.equal(own.projectQueues, true);
+    assert.match(own.coverage.g.error, /not JSON/);
+    const other = await read(elsewhere);
+    assert.deepEqual(other.projectLanes.filter((l) => ['f', 'g'].includes(l)), []);
+    assert.equal(other.projectQueues, false);
+  } finally { rmSync(root, { recursive: true, force: true }); rmSync(elsewhere, { recursive: true, force: true }); }
 });
 
 it('the first index after returning includes new landings even inside the warm cache window', async () => {

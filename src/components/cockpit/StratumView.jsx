@@ -4,6 +4,7 @@ import { DataClientProvider, NavProvider, RunsList, RunDetail, GatesInbox } from
 import '@smartmemory/stratum-ui/styles.css';
 import './stratum-room.css';
 import { createStratumDataClient } from '../../lib/clients/stratum.js';
+import { otherProjects, withProjects } from '../../lib/clients/stratumProject.js';
 import { useNavigation } from '@/lib/navigation.jsx';
 import PaneSwitcher, { usePaneMemory } from './PaneSwitcher.jsx';
 import StratumBuilderPane from './StratumBuilderPane.jsx';
@@ -27,7 +28,10 @@ export const DEFAULT_RUNS_FILTER = 'recent';
  * at that step. The selected step lives here and `onSelectStep` sets it in the same call (RunDetail's stepId contract, review L2).
  */
 function StratumRoom({ client, host }) {
-  const dataClient = useMemo(() => client ?? createStratumDataClient(), [client]);
+  // A05-F3: Stratum lists the runs and gates of every project; each names its own, and one of another project says so.
+  const [gates, setGates] = useState([]);
+  const chosen = host?.workspace;
+  const dataClient = useMemo(() => withProjects(client ?? createStratumDataClient(), { id: chosen?.id, root: chosen?.root }, setGates), [client, chosen?.id, chosen?.root]);
   const navigation = useNavigation();
   const scoped = useHostScope(host, 'stratum');
   const [tab, setTab] = usePaneMemory('stratum', 'runs', PANES.map((p) => p.key));
@@ -65,6 +69,7 @@ function StratumRoom({ client, host }) {
   }, [openRun, openFlow, openPane, openGates, openRuns, navigation]);
   const has = useCallback((target) => (target?.kind === 'feature' ? !!navigation?.canNavigate?.('feature', target.code) : true), [navigation]);
   const nav = useMemo(() => ({ open, has }), [open, has]);
+  const foreign = otherProjects(gates.filter((g) => !gateTarget?.runId || g.runId === gateTarget.runId), chosen);
   useRoomFocus('stratum', open);
 
   return (
@@ -101,6 +106,11 @@ function StratumRoom({ client, host }) {
             {!run.id && tab === 'gates' && gateTarget?.stepId && (
               <p role="status" data-testid="gate-scope" className="px-3 py-2 text-sm text-muted-foreground [overflow-wrap:anywhere]">
                 No unique current Compose approval for <strong>{gateTarget.stepId}</strong>. Showing gates for run <code>{gateTarget.runId}</code>.
+              </p>
+            )}
+            {!run.id && tab === 'gates' && foreign.length > 0 && (
+              <p role="status" data-testid="gates-other-project" className="px-3 py-2 text-sm text-foreground [overflow-wrap:anywhere]">
+                Gates of another project are listed here too: <strong>{foreign.join(', ')}</strong>. Deciding one decides for that project, not for the one you have open.
               </p>
             )}
             {!run.id && tab === 'gates' && (

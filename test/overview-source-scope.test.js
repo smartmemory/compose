@@ -83,3 +83,22 @@ test('Overview follows the workspace for equal ledger and unit IDs, including la
     assert.equal(await cite('slow'), 'beta slow');
   });
 });
+
+test('A13-F10: efforts read from another project\'s operations folder are marked, its own are not', async () => {
+  const root = mkdtempSync(join(tmpdir(), 'efforts-elsewhere-'));
+  const ops = join(root, 'alpha', 'ops');
+  for (const dir of [join(ops, 'units'), join(ops, 'queues'), join(root, 'beta')]) mkdirSync(dir, { recursive: true });
+  const app = express();
+  app.use((req, res, next) => withProjectContext({ workspaceId: req.query.p, targetRoot: join(root, req.query.p) }, next));
+  attachEffortsRoutes(app, { env: { HOME: root, COMPOSE_EFFORTS_OPS_ROOT: ops }, deps: { warn: () => {}, loadSeats: async () => ({ seats: [] }) } });
+  const server = app.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  try {
+    const read = async (p) => (await fetch(`http://127.0.0.1:${server.address().port}/api/efforts?p=${p}`)).json();
+    assert.equal((await read('beta')).workElsewhere, true);
+    assert.equal('workElsewhere' in (await read('alpha')), false);
+  } finally {
+    await new Promise((resolve) => server.close(resolve));
+    rmSync(root, { recursive: true, force: true });
+  }
+});

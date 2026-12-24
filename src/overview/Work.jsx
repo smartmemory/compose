@@ -10,6 +10,15 @@ import { EffortHistory, StepDayLink } from './History.jsx';
 import { AlertCount, heldSteps } from './Alerts.jsx';
 import { DraftButton } from './PlanNext.jsx';
 
+/** "No decisions waiting" is said only when every place they are recorded was read. */
+export function decisionsText({ decisions, asksUnread, asksAbsent }) {
+  const n = decisions?.length;
+  if (n == null) return 'Decisions could not be read';
+  if (asksUnread) return n + ' awaiting your decision, others could not be read';
+  if (n) return n + ' awaiting your decision';
+  return asksAbsent ? 'No decisions recorded yet' : 'No decisions waiting';
+}
+
 // COMP-OVERVIEW-1 (plan section 4): decisions, open alerts, held efforts and held steps are four separate numbers.
 export function Attention({ data, filter, go, alerts = null }) {
   const n = data.decisions?.length;
@@ -18,12 +27,8 @@ export function Attention({ data, filter, go, alerts = null }) {
   return (
     <div className="attention">
       <button onClick={() => go('review')}>
-        <CircleCheck size={18} className={n === 0 ? 'done' : 'next'} />
-        {n === 0
-          ? 'No decisions waiting'
-          : n == null
-            ? 'Decisions unavailable'
-            : n + ' awaiting your decision'}
+        <CircleCheck size={18} className={n === 0 && !data.asksAbsent ? 'done' : 'next'} />
+        {decisionsText(data)}
         <ChevronRight />
       </button>
       <button onClick={() => filter('held')}>
@@ -173,6 +178,8 @@ function EffortRow({ e, open, twin = false }) {
   if (c.held) parts.push(c.held + ' held');
   if (c.wait) parts.push(c.wait + ' waiting');
   if (c.moving) parts.push(c.moving + ' in progress');
+  const unknown = count(e.pieces, 'unknown');
+  if (unknown) parts.push(unknown + ' unknown');
   const groups = states.map((k) => ({ k, n: count(e.pieces, k) })).filter((g) => g.n);
   const keys = groups.map((g) => g.n + ' ' + statuses[g.k].toLowerCase()).join(', ');
   return (
@@ -190,7 +197,7 @@ function EffortRow({ e, open, twin = false }) {
           ))}
         </span>
         <small>
-          {count(e.pieces, 'done')} of {total} done
+          {unknown === total && total ? 'Progress unknown' : c.done + ' of ' + total + ' done' + (unknown ? ', ' + unknown + ' unknown' : '')}
         </small>
       </span>
       <ChevronRight />

@@ -275,6 +275,8 @@ app.post('/api/project/switch', (req, res) => {
   }
   if (typeof projectPath !== 'string' || !projectPath) return res.status(400).json({ error: 'path is required' });
   try {
+    const same = existsSync(projectPath) && workspaces.sameIdAs(projectPath);
+    if (same) return res.status(409).json({ error: same.message, code: same.code });
     const { binding } = workspaces.switch(projectPath);
     res.json({ ok: true, targetRoot: binding.targetRoot, name: path.basename(binding.targetRoot) });
   } catch (err) {

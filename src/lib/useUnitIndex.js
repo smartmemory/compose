@@ -16,6 +16,7 @@ const subscribers = new Set();
 let state = { ...INITIAL_SOURCE, asOf: null };
 let timer = null;
 let inflight = null;
+let project; // the project the last reading was asked for by a view about one project (undefined: never named)
 
 function emit(next) {
   state = next;
@@ -32,15 +33,18 @@ function poll(after = null) {
 }
 
 async function read(after) {
+  const askedFor = project;
   try {
     const res = await wsFetch('/api/units/index', after === null ? {} : {
       headers: { 'X-Compose-Visit-After': String(after) },
     });
     if (!res.ok) throw new Error(`unit index route ${res.status}`);
     const data = await res.json();
-    emit({ ...sourceFromBody(data), asOf: data.asOf ?? null }); // ENVELOPE-1: a producer-reported fault is `partial`
+    if (askedFor !== project) return; // the project changed while this was read: its lanes are the other project's
+    emit({ ...sourceFromBody(data), asOf: data.asOf ?? null, project: askedFor }); // ENVELOPE-1: a producer-reported fault is `partial`
   } catch (error) {
-    emit({ ...sourceFail(state, error), asOf: state.asOf }); // the last good index stays, marked stale
+    if (askedFor !== project) return;
+    emit({ ...sourceFail(state, error), asOf: state.asOf, project: state.project }); // the last good index stays, marked stale
   }
 }
 
@@ -59,9 +63,19 @@ function onVisibility() {
   schedule();
 }
 
-export function subscribeUnitIndex(fn) {
+/**
+ * `forProject` (the chosen project's id) is given by a view that shows one project's units: at another project the index
+ * is read again, and `project` in the state says for which project `data` (its `projectLanes`) was read.
+ */
+export function subscribeUnitIndex(fn, forProject) {
+  const changed = forProject !== undefined && forProject !== project;
+  if (changed) {
+    project = forProject;
+    inflight = null;
+  }
   subscribers.add(fn);
   fn(state);
+  if (changed && subscribers.size > 1 && !hidden()) poll();
   if (subscribers.size === 1) {
     if (typeof document !== 'undefined') document.addEventListener('visibilitychange', onVisibility);
     if (!hidden()) poll();
@@ -89,6 +103,7 @@ export async function refreshUnitIndex(after = null) {
 /** Test seam: forget the last result so a fresh mount starts loading again. */
 export function resetUnitIndex() {
   inflight = null;
+  project = undefined;
   state = { ...INITIAL_SOURCE, asOf: null };
 }
 

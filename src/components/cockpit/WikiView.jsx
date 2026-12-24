@@ -45,7 +45,12 @@ const WikiGraph = lazy(() => import('@wiki/components/graph').then(
 // The wiki addresses notes by doc id, so the path is matched against the feature hub's doc list (every DocItem carries both).
 // COMP-UI-LINKS-4: the one sentence for a doc that cannot open because the Wiki is unavailable. WikiView's pane and the App's
 // notice (a refused double-click, a request abandoned when the Wiki settles to `no`) both say it.
-export const wikiUnavailableMessage = (docPath) => (docPath ? `The Wiki is not available here, so ${docPath} cannot be opened.` : 'The Wiki is not available here.');
+// A14-F6: an item's document is read without the Wiki too; the sentence names the button that does it.
+export const wikiUnavailableMessage = (docPath) => {
+  if (!docPath) return 'The Wiki is not available here.';
+  if (!featureOfDocPath(docPath)) return `The Wiki is not available here, so ${docPath} cannot be opened.`;
+  return `The Wiki is not available here, so ${docPath} cannot be opened in it. Select its item, open Files and press "Read here".`;
+};
 
 export const featureOfDocPath = (docPath) => /^docs\/features\/([^/]+)\//.exec(docPath ?? '')?.[1] ?? null;
 const samePath = (wikiPathValue, docPath) => wikiPathValue === docPath || wikiPathValue?.endsWith(`/${docPath}`) || docPath.endsWith(`/${wikiPathValue}`);

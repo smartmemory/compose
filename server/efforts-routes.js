@@ -28,6 +28,7 @@ import { createSourceCache } from './fleet-routes.js';
 import { isLoopbackRequest } from './loopback-guard.js';
 import { resolveProcessSources } from './process-routes.js';
 import { getTargetRoot, loadProjectConfig } from './project-root.js';
+import { folderOfProject } from './unit-index-routes.js';
 import { readSeats } from './usage-routes.js';
 import { summarize } from './summarizer.js';
 
@@ -114,7 +115,7 @@ export function attachEffortsRoutes(app, { remote = false, env = process.env, de
     }
     try {
       const scope = paths();
-      const src = await readEffortsSources({ ...scope, now: now(), since: since ?? null, settings: effortsSettings(warn), cache, loadSeats, warn, state });
+      const src = await readEffortsSources({ ...scope, ownerQueueExpected: hasOpsSetup(env, env.HOME || homedir()), now: now(), since: since ?? null, settings: effortsSettings(warn), cache, loadSeats, warn, state });
       lastSeats = src.seats;
       const summ = summarizerFor(scope.targetRoot);
       const { doc, plan } = summ.merge(buildEfforts(src), src);
@@ -138,6 +139,8 @@ export function attachEffortsRoutes(app, { remote = false, env = process.env, de
           doc.projectWork = { items: [], skipped: 0, unavailable: reason || 'Check the roadmap files, history and folder permissions.' };
         }
       }
+      // A13-F10: Overview shows the machine's waves under every project; a search of one project must not offer another's.
+      if (hasOpsSetup(env, env.HOME || homedir()) && !folderOfProject(scope.opsRoot, scope.targetRoot)) doc.workElsewhere = true;
       res.json(doc);
       setImmediate(() => {
         try { summ.schedule(plan)?.catch((e) => warn('[efforts] WARNING the summaries pass stopped (' + (e?.message ?? e) + '): source titles show')); }

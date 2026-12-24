@@ -2,6 +2,7 @@
 import React, { useState, useEffect, useRef, useLayoutEffect } from 'react';
 import { FileText } from 'lucide-react';
 import { wsFetch } from '../../lib/wsFetch.js';
+import { useNavigation } from '@/lib/navigation.jsx';
 
 /**
  * COMP-ROADMAP-DOC-LINKS-1: the doc a roadmap item opens on double-click: `design.md` when the item lists it, else its first file,
@@ -95,6 +96,7 @@ export default function ContextFilesTab({ featureCode, onOpenFile }) {
   const [selected, open] = useState(null);
   const [query, search] = useState('');
   const [limit, show] = useState(40);
+  const nav = useNavigation();
   const result = useFiles(featureCode && '/api/files?' + new URLSearchParams({ feature: featureCode, load }));
   const refresh = () => { open(null); reload((n) => n + 1); };
   if (!featureCode) return <p className="p-3">No feature is linked to this item.</p>;
@@ -106,6 +108,8 @@ export default function ContextFilesTab({ featureCode, onOpenFile }) {
       <button type="button" className="p-2 underline" onClick={refresh}>Retry</button>
     </div>
   );
+  // A14-F6: with the Wiki off a click on the name reads the document here, as "Read here" does.
+  const readsHere = (file) => result.data.external || !onOpenFile || (!!file.revision && nav?.canNavigate?.('file', file.path) === false);
   const hits = files.filter((f) => f.name.toLowerCase().includes(query.trim().toLowerCase()));
   return (
     <div className="p-2 space-y-1 text-xs">
@@ -120,7 +124,7 @@ export default function ContextFilesTab({ featureCode, onOpenFile }) {
       {hits.slice(0, limit).map((file) => (
         <div key={file.path} className="flex items-center gap-1 border-t border-border">
           <button type="button" className="flex flex-1 min-w-0 gap-2 items-center text-left p-2 hover:bg-accent/10"
-            title={file.path} aria-label={file.name} onClick={() => result.data.external || !onOpenFile ? open(file) : onOpenFile(file.path)}>
+            title={file.path} aria-label={file.name} onClick={() => readsHere(file) ? open(file) : onOpenFile(file.path)}>
             <FileText className="w-4 h-4 shrink-0" />
             <FileLabel file={file} />
           </button>

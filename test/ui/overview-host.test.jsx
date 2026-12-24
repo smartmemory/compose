@@ -55,6 +55,22 @@ describe('COMP-OVERVIEW-1 Overview host', () => {
     for (const p of ['briefing', 'map', 'storylines']) expect(screen.queryByTestId('overview-nav-' + p)).toBeNull();
   });
 
+  it('A13-F10: offers its efforts to Find work, but not those read from another project\'s folder', async () => {
+    const { subscribeOverviewWork } = await import('../../src/overview/searchBridge.js');
+    let published = null;
+    const stop = subscribeOverviewWork((entry) => { published = entry; });
+    try {
+      open('?view=first');
+      await waitFor(() => expect(published?.efforts?.length).toBeGreaterThan(0));
+      cleanup(); resetSourceReads();
+      expect(published).toBeNull();
+      routes.efforts = { ...efforts, workElsewhere: true };
+      open('?view=first');
+      expect((await screen.findAllByText('Release 2.0.28')).length).toBeGreaterThan(0);
+      expect(published).toBeNull();
+    } finally { stop(); }
+  });
+
   it('a failed fleet refresh keeps the last reading, says when it is from, and offers Retry', async () => {
     open('?view=first&tab=capacity');
     expect(await screen.findByText('2 / 4')).toBeTruthy();
