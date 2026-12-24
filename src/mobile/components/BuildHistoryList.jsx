@@ -16,6 +16,7 @@
  * COMP-MOBILE-1 S02
  */
 
+import { failureWords } from '../../lib/buildFailure.js';
 import { buildCostText } from '../../lib/format-cost.js';
 import React, { useState } from 'react';
 
@@ -62,8 +63,9 @@ function HistoryRow({ build, index }) {
   const [expanded, setExpanded] = useState(false);
 
   const rel = formatRelative(build.completedAt);
-  const truncatedReason = build.failureReason
-    ? build.failureReason.slice(0, TRUNCATE_LEN) + (build.failureReason.length > TRUNCATE_LEN ? '…' : '')
+  const why = failureWords(build.failureReason);
+  const truncatedReason = why
+    ? why.text.slice(0, TRUNCATE_LEN) + (why.text.length > TRUNCATE_LEN ? '…' : '')
     : null;
   const cls = statusClass(build.status);
 
@@ -91,8 +93,7 @@ function HistoryRow({ build, index }) {
 
       {expanded && (
         <div className="m-build-history-detail">
-          {build.flowId && <div style={{ overflowWrap: 'anywhere' }}>Run · {build.flowId}</div>}
-          {build.retryOf && <div style={{ overflowWrap: 'anywhere' }}>Retry of {build.retryOf.flowId || build.retryOf.completedAt}</div>}
+          {build.retryOf && <div style={{ overflowWrap: 'anywhere' }}>Retry of the attempt that ended {new Date(build.retryOf.completedAt).toLocaleString()}</div>}
           <div>Run cost · {buildCostText(build)}</div>
           {build.roadmapNote && <div style={{ overflowWrap: 'anywhere' }}>{build.roadmapNote}</div>}
           {build.mode != null && (
@@ -132,10 +133,11 @@ function HistoryRow({ build, index }) {
               ))}
             </div>
           )}
-          {build.failureReason && (
+          {why && (
             <div className="m-build-history-field m-build-history-field--block">
               <span className="m-build-history-field-label">Failure reason</span>
-              <span className="m-build-history-field-value m-build-history-failure">{build.failureReason}</span>
+              <span className="m-build-history-field-value m-build-history-failure">{why.text}</span>
+              {why.raw && <span className="m-build-history-field-value" style={{ overflowWrap: 'anywhere' }}>What the program said · {why.raw}</span>}
             </div>
           )}
           {build.startedAt && (

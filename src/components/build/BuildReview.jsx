@@ -1,5 +1,6 @@
 import React, { useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
+import { failureWords } from '../../lib/buildFailure.js';
 
 // Keep a snapshot, including attempt identity, even when the active build
 // changes underneath an open confirmation. Only the confirm button submits.
@@ -38,8 +39,7 @@ export function useBuildReview(onConfirm) {
               : request.mode === 'new' ? 'Create work from this request.'
               : 'The driver may continue unfinished work for this code.'}
           </Dialog.Description>
-          {request.retryOf && <p>Previous attempt · {request.retryOf.flowId || 'No run ID'} · {request.retryOf.completedAt}</p>}
-          {request.expectedFlowId && <p>Run {request.expectedFlowId}</p>}
+          {request.retryOf && <p>Previous attempt · ended {new Date(request.retryOf.completedAt).toLocaleString()}</p>}
           {request.description && <p className="max-h-[30vh] overflow-auto whitespace-pre-wrap">{request.description}</p>}
           <div className="mt-4 flex justify-end gap-2">
             <Dialog.Close type="button" className="rounded border border-border px-3 py-2">Cancel</Dialog.Close>
@@ -53,10 +53,9 @@ export function useBuildReview(onConfirm) {
 }
 
 export function buildOutcome(result, code, fallback) {
-  const run = result?.flowId ? ' · ' + result.flowId : '';
   const failed = result?.ok === false || ['failed', 'killed', 'aborted'].includes(result?.status);
   const message = result?.status || failed
-    ? [code, result.status || 'failed', result.failureReason].filter(Boolean).join(' · ')
+    ? [code, result.status || 'failed', failureWords(result.failureReason)?.text].filter(Boolean).join(' · ')
     : result?.started ? fallback : 'Request received for ' + code + '. Check build history for the outcome.';
-  return { message: message + run, failed };
+  return { message, failed };
 }

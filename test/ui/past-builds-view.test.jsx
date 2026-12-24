@@ -7,6 +7,7 @@ import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import PastBuildsView from '../../src/components/vision/PastBuildsView.jsx';
+import { failureWords } from '../../src/lib/buildFailure.js';
 import { setSensitiveToken } from '../../src/lib/compose-api.js';
 
 const builds = [
@@ -80,6 +81,28 @@ describe('what a past build cost and where it failed', () => {
   });
 });
 
+describe('why a build failed', () => {
+  const RAW = 'MCP error -32603: Error: Agent failed to start: spawn EPERM';
+  const row = { featureCode: 'RT-1', mode: 'feature', status: 'failed', flowId: 'run-77', completedAt: '2026-12-24T07:41:23.967Z', failureReason: RAW,
+    retryOf: { flowId: 'run-76', completedAt: '2026-12-24T07:00:00.000Z' } };
+
+  it('says it in a sentence, keeps the technical text behind the details and shows no run number', () => {
+    const { container } = render(<PastBuildsView builds={[row]} />);
+    expect(screen.getByText('The agent could not be started: this computer did not allow it.').closest('details')).toBeNull();
+    expect(screen.getByText(new RegExp('spawn EPERM')).closest('details')).toBeTruthy();
+    expect(container.textContent).not.toMatch(/run-7/);
+  });
+
+  it('leaves a plain reason as it is and never invents a cause', () => {
+    expect(failureWords('checks incomplete')).toEqual({ text: 'checks incomplete', raw: null });
+    expect(failureWords('MCP error -32603: odd')).toEqual({ text: 'The build stopped on a technical error.', raw: 'MCP error -32603: odd' });
+    expect(failureWords('flow_cancelled').text).toBe('The build was stopped.');
+    expect(failureWords('setup:config').text).toMatch(/not set up/);
+    expect(failureWords('Health score 40 below threshold 60').text).toBe('The result scored 40. This project asks for at least 60.');
+    expect(failureWords(null)).toBeNull();
+  });
+});
+
 /**
  * COMP-COCKPIT-7: failed-build retry from Past Builds. A Retry button on
  * failed/aborted rows re-dispatches POST /api/build/start with the record's
@@ -142,7 +165,8 @@ describe('PastBuildsView retry (COCKPIT-7)', () => {
     fireEvent.click(screen.getByText(/Attempt details/));
     expect(screen.getByText('Missed output')).toBeTruthy();
     fireEvent.click(screen.getByTestId('past-build-retry'));
-    expect(screen.getByRole('dialog').textContent).toContain('run-origin');
+    expect(screen.getByRole('dialog').textContent).toContain('Previous attempt · ended');
+    expect(document.body.textContent).not.toContain('run-origin');
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(fetchCalls).toHaveLength(0);
   });
@@ -153,7 +177,7 @@ describe('PastBuildsView retry (COCKPIT-7)', () => {
     fireEvent.click(screen.getByTestId('past-build-retry'));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm restart' }));
     await waitFor(() => expect(notifications[0]?.level).toBe('error'));
-    expect(notifications[0].message).toContain('run-2');
+    expect(notifications[0].message).not.toContain('run-2');
     expect(notifications[0].message).toContain('checks incomplete');
   });
 

@@ -6,6 +6,7 @@ import EmptyState from './shared/EmptyState.jsx';
 import { useBuildReview, buildOutcome } from '../build/BuildReview.jsx';
 import { startBuild } from '../../lib/startBuild.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
+import { failureWords } from '../../lib/buildFailure.js';
 import { buildCostText, formatCost as sharedFormatCost } from '../../lib/format-cost.js';
 
 /**
@@ -142,6 +143,7 @@ function BuildRow({ build, items, onSelectItem, latest, onRefresh }) {
     ['feature', 'bug'].includes(build.mode) && Boolean(build.featureCode?.trim()) &&
     Number.isFinite(Date.parse(build.completedAt));
   const [retrying, setRetrying] = useState(false);
+  const why = failureWords(build.failureReason);
 
   const { review, dialog } = useBuildReview(async request => {
     setRetrying(true);
@@ -194,10 +196,10 @@ function BuildRow({ build, items, onSelectItem, latest, onRefresh }) {
       {build.roadmapNote && <p className="text-[11px] text-muted-foreground [overflow-wrap:anywhere]">{build.roadmapNote}</p>}
 
       <details className="min-w-0 text-xs [overflow-wrap:anywhere]">
-        <summary className="cursor-pointer text-muted-foreground">Attempt details{build.flowId && ' · ' + build.flowId}</summary>
+        <summary className="cursor-pointer text-muted-foreground">Attempt details</summary>
         <div className="my-2 space-y-1 border-l-2 border-border pl-2">
           <p>{build.mode || 'Mode unknown'} · {build.startedAt || 'Start unknown'} → {build.completedAt || 'End unknown'}</p>
-          {build.retryOf && <p>Retry of {build.retryOf.flowId || build.retryOf.completedAt}</p>}
+          {build.retryOf && <p>Retry of the attempt that ended {new Date(build.retryOf.completedAt).toLocaleString()}</p>}
           <p>Run cost · {buildCostText(build)}</p>
           {build.steps?.length ? (
             <ol className="space-y-1">
@@ -210,14 +212,15 @@ function BuildRow({ build, items, onSelectItem, latest, onRefresh }) {
               ))}
             </ol>
           ) : <p>Step details unavailable for this attempt.</p>}
+          {why?.raw && <p>What the program said · {why.raw}</p>}
         </div>
       </details>
 
       {/* Row 3: failure reason (only for non-complete) + retry */}
-      {(build.failureReason || canRetry) && (
+      {(why || canRetry) && (
         <div className="flex items-center gap-2 min-w-0">
-          {build.failureReason && (
-            <p className="text-[11px] text-red-400/90 [overflow-wrap:anywhere] flex-1 min-w-0">{build.failureReason}</p>
+          {why && (
+            <p className="text-[11px] text-red-400/90 [overflow-wrap:anywhere] flex-1 min-w-0">{why.text}</p>
           )}
           {canRetry && (
             <button
