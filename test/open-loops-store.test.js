@@ -203,7 +203,7 @@ describe('resolveOpenLoop', () => {
     const id1 = randomUUID();
     const id2 = randomUUID();
     const item = makeItem('FC', [makeLoop(id1), makeLoop(id2)]);
-    const { nextLoops } = resolveOpenLoop(item, id1, { note: '', resolved_by: 'ruze' });
+    const { nextLoops } = resolveOpenLoop(item, id1, { note: 'done', resolved_by: 'ruze' });
     assert.equal(nextLoops.length, 2, 'must retain both loops');
     const unchanged = nextLoops.find(l => l.id === id2);
     assert.ok(unchanged, 'second loop must still be present');
@@ -213,8 +213,16 @@ describe('resolveOpenLoop', () => {
   test('defaults resolved_by to "unknown" when not provided', () => {
     const loopId = randomUUID();
     const item = makeItem('FC', [makeLoop(loopId)]);
-    const { loop } = resolveOpenLoop(item, loopId, {});
+    const { loop } = resolveOpenLoop(item, loopId, { note: 'done' });
     assert.equal(loop.resolution.resolved_by, 'unknown');
+  });
+
+  test('a question is not closed without a reason (A10 F8)', () => {
+    const loopId = randomUUID();
+    const item = makeItem('FC', [makeLoop(loopId)]);
+    for (const note of [undefined, '', '   ', 7]) {
+      assert.throws(() => resolveOpenLoop(item, loopId, { note, resolved_by: 'ruze' }), { status: 400, message: /say why the question is closed/ });
+    }
   });
 });
 

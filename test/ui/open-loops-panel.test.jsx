@@ -16,6 +16,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import OpenLoopsPanel from '../../src/components/vision/OpenLoopsPanel.jsx';
 import { NavigationContext } from '../../src/lib/navigation.jsx';
+import { DialogProvider } from '../../src/components/ui/DialogProvider.jsx';
 
 // ── Helpers ───────────────────────────────────────────────────────────────
 
@@ -226,6 +227,19 @@ describe('<OpenLoopsPanel> — parent feature entity link (COMP-COCKPIT-8)', () 
     expect(screen.getByText('FC-PARENT')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'FC-PARENT' })).toBeNull();
   });
+});
+
+it('closing a question asks for the reason and does not go on without one (A10 F8)', async () => {
+  const onResolveLoop = vi.fn(async () => {});
+  render(<DialogProvider><OpenLoopsPanel featureCode="FC-TEST" items={[makeItem('FC-TEST', [makeLoop({ id: 'loop-why' })])]} onResolveLoop={onResolveLoop} /></DialogProvider>);
+  fireEvent.click(screen.getByTestId('resolve-btn-loop-why'));
+  const field = await screen.findByLabelText('Reason or evidence');
+  const ok = [...screen.getByRole('dialog').querySelectorAll('button')].find((b) => /^(OK|Confirm|Submit|Save)$/i.test(b.textContent.trim()));
+  expect(ok.disabled).toBe(true);
+  fireEvent.change(field, { target: { value: 'the check is green' } });
+  expect(ok.disabled).toBe(false);
+  fireEvent.click(ok);
+  await vi.waitFor(() => expect(onResolveLoop).toHaveBeenCalledWith('FC-TEST', 'loop-why', { note: 'the check is green' }));
 });
 
 it('keeps the recorded resolution with the original feature and out of the open list', () => {

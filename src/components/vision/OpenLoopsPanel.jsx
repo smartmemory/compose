@@ -230,7 +230,8 @@ export default function OpenLoopsPanel({ featureCode, items = [], onAddLoop, onR
       const note = await prompt({
         title: 'Resolve open loop',
         body: `${loop.summary} · This records the resolution for ${featureCode}. Gate approvals stay separate.`,
-        label: 'Reason or evidence (optional)',
+        label: 'Reason or evidence',
+        required: true,
       });
       if (note === null) return; // cancelled
       try { await onResolveLoop(featureCode, loopId, { note }); }

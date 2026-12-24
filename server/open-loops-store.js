@@ -61,9 +61,9 @@ export function addOpenLoop(item, { kind, summary, parent_branch, ttl_days }) {
  * Resolve an open loop in place.
  * @param {object} item — vision store item
  * @param {string} loopId
- * @param {{ note: string, resolved_by: string }} resolution
+ * @param {{ note: string, resolved_by: string }} resolution  `note` is the reason, it is required
  * @returns {{ loop: OpenLoop, nextLoops: OpenLoop[] }}
- * @throws {Error} if loopId not found (404) or already resolved (400)
+ * @throws {Error} if loopId not found (404), already resolved (400) or closed without a reason (400)
  */
 export function resolveOpenLoop(item, loopId, { note, resolved_by }) {
   const existing = item.lifecycle?.lifecycle_ext?.open_loops ?? [];
@@ -76,12 +76,16 @@ export function resolveOpenLoop(item, loopId, { note, resolved_by }) {
     throw Object.assign(new Error(`loop already resolved: ${loopId}`), { status: 400 });
   }
 
+  if (typeof note !== 'string' || !note.trim()) {
+    throw Object.assign(new Error('say why the question is closed: a reason or the evidence'), { status: 400 });
+  }
+
   const resolved = {
     ...loop,
     resolution: {
       resolved_at: new Date().toISOString(),
       resolved_by: resolved_by || 'unknown',
-      note: note || '',
+      note: note.trim(),
     },
   };
 

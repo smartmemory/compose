@@ -214,6 +214,12 @@ describe('compose loops resolve', () => {
   beforeEach(async () => { ctx = await setupServer(); });
   afterEach(() => teardown(ctx));
 
+  test('resolve without a reason is refused before anything is sent (A10 F8)', async () => {
+    const r = await runCLI(['resolve', 'some-loop', '--feature', 'CLI-RESOLVE'], { COMPOSE_URL: `http://127.0.0.1:${ctx.port}` });
+    assert.equal(r.status, 1);
+    assert.match(r.stderr, /Say why the question is closed/);
+  });
+
   test('resolve outputs resolved loop id', async () => {
     const item = ctx.store.createItem({ type: 'feature', title: 'Resolve test' });
     await httpPost(ctx.port, `/api/vision/items/${item.id}/lifecycle/start`, { featureCode: 'CLI-RESOLVE' });

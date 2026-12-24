@@ -4664,7 +4664,12 @@ if (cmd === 'build') {
     const note = flagVal('--note') || ''
 
     if (!loopId || loopId.startsWith('-')) {
-      console.error('Usage: compose loops resolve <loopId> --feature <FC> [--note "<text>"]')
+      console.error('Usage: compose loops resolve <loopId> --feature <FC> --note "<reason or evidence>"')
+      process.exit(1)
+    }
+
+    if (!note.trim()) {
+      console.error('Say why the question is closed: --note "<reason or evidence>"')
       process.exit(1)
     }
 

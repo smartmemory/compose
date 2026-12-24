@@ -786,7 +786,7 @@ describe('Wave 6 integration — COMP-OBS-LOOPS', () => {
 
     const addR = await loPost(ctx.port, `/api/vision/items/${item.id}/loops`, { kind: 'deferred', summary: 'x' });
     const loopId = addR.body.loop.id;
-    await loPost(ctx.port, `/api/vision/items/${item.id}/loops/${loopId}/resolve`, { note: '' });
+    await loPost(ctx.port, `/api/vision/items/${item.id}/loops/${loopId}/resolve`, { note: 'done' });
 
     // Default list: empty (resolved excluded)
     const defaultR = await loGet(ctx.port, `/api/vision/items/${item.id}/loops`);

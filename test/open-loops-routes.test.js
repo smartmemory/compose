@@ -235,6 +235,28 @@ describe('POST /api/vision/items/:id/loops/:loopId/resolve', () => {
     assert.ok(statusBroadcasts.length >= 1, 'statusSnapshot must broadcast after resolve');
   });
 
+  test('A10 F8: closing needs a reason, and a name the request brings is marked as not verified', async () => {
+    const item = ctx.store.createItem({ type: 'feature', title: 'Closer' });
+    await post(ctx.port, `/api/vision/items/${item.id}/lifecycle/start`, { featureCode: 'COMP-LOOPS-WHO' });
+    const add = async () => (await post(ctx.port, `/api/vision/items/${item.id}/loops`, { kind: 'open_question', summary: 'x' })).body.loop.id;
+    const close = async (body) => post(ctx.port, `/api/vision/items/${item.id}/loops/${await add()}/resolve`, body);
+
+    const none = await close({});
+    assert.equal(none.status, 400);
+    assert.match(none.body.error, /say why the question is closed/);
+
+    const before = process.env.USER;
+    process.env.USER = 'keeper';
+    try {
+      const by = async (resolved_by) => (await close({ note: 'checked', resolved_by })).body.loop.resolution.resolved_by;
+      assert.equal(await by(undefined), 'keeper');
+      assert.equal(await by('keeper'), 'keeper');
+      assert.equal(await by('the owner'), 'the owner (name not verified)');
+    } finally {
+      if (before === undefined) delete process.env.USER; else process.env.USER = before;
+    }
+  });
+
   test('404 when loop not found', async () => {
     const item = ctx.store.createItem({ type: 'feature', title: 'No loop' });
     await post(ctx.port, `/api/vision/items/${item.id}/lifecycle/start`, { featureCode: 'COMP-LOOPS-NF' });

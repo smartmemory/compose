@@ -1364,11 +1364,15 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
     try {
       const item = store.items.get(req.params.id);
       if (!item) return res.status(404).json({ error: `Item not found: ${req.params.id}` });
-      const { note, resolved_by } = req.body;
+      const { note, resolved_by } = req.body ?? {};
+      // The server knows only the account it runs under. Another name is kept, marked as what it is: a claim of the request.
+      const account = process.env.USER || '';
+      const named = typeof resolved_by === 'string' ? resolved_by.trim().slice(0, 120) : '';
+      const closer = named && named !== account && named !== 'unknown' ? `${named} (name not verified)` : account || 'unknown';
 
       const { loop, nextLoops } = resolveOpenLoop(item, req.params.loopId, {
         note,
-        resolved_by: resolved_by || process.env.USER || 'unknown',
+        resolved_by: closer,
       });
       store.updateLifecycleExt(item.id, 'open_loops', nextLoops);
 
