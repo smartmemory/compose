@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Stratum: compare a run with another one, start an ended build again from its run, and open the saved workflow of a run by name and version.
+- A gate decided in Compose names Compose in the run log.
+
 - Cadence's board, plans, diary and live work open in an installed Compose without a setting. Without Cadence, the page says so in one sentence.
 - Plans and lanes can be looked at as they stood at a chosen time.
 - A lane's drawer names the seat, what is left of its allowance, and the session.
