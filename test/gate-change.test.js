@@ -126,6 +126,7 @@ test('a document outside Git is compared with the text the earlier gate kept, th
   const second = await open({ itemId: 'i', round: 2 });
   const seen = await change(second.id);
   assert.deepEqual([seen.state, seen.before.source, seen.before.text, seen.after.text], ['changed', 'gate', TWO, THREE]);
+  assert.equal(seen.before.at, (await get(`/api/vision/gates/${encodeURIComponent(first.id)}`)).resolvedAt, 'the time it was answered, not asked for');
   const stranger = await open({ itemId: 'other', flowId: 'g' });
   assert.equal((await change(stranger.id)).state, 'first', 'the gate of another item is no earlier version');
 });

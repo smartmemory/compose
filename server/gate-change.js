@@ -98,7 +98,7 @@ function gateBefore(root, gate, gates) {
   const earlier = gates.filter(same).sort((a, b) => (a.createdAt < b.createdAt ? 1 : -1))
     .find((g) => keptText(g, lastVersion(g)));
   if (!earlier) return null;
-  return { source: 'gate', gate: earlier.id, version: lastVersion(earlier), at: earlier.createdAt };
+  return { source: 'gate', gate: earlier.id, version: lastVersion(earlier), at: earlier.resolvedAt ?? earlier.createdAt };
 }
 
 /** Where the version before is. Undefined when nobody can say, `{ source: 'none' }` for a first version. */
