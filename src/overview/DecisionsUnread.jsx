@@ -7,7 +7,7 @@ export function DecisionsUnread({ data, refresh, busy }) {
   return (
     <p className="caution" role="alert" data-testid="overview-decisions-unread">
       {known ? 'Some decisions could not be read' : 'Decisions could not be read'}
-      {data.asksWhy ? ' (' + data.asksWhy + ')' : ''}.{' '}
+      {data.asksWhy ? ': ' + data.asksWhy : ''}.{' '}
       {known ? 'Only the ' + (known === 1 ? 'one' : known) + ' that could be read ' + (known === 1 ? 'is' : 'are') + ' shown.' : 'There may be some waiting for you.'}{' '}
       {refresh && <button className="ghost" disabled={busy} onClick={refresh}>Retry</button>}
     </p>

@@ -223,7 +223,10 @@ test('N10: an unreadable Stratum flow names itself; its effort says so in words;
     assert.match(e.line.text, /Stratum run a8509449-1f84-43dd-bcff-4fef5cd0ed82 could not be read/);
     assert.ok(e.pieces.every((p) => /state unknown/.test(p.line.text)));
     // A02-F3: unknown, never coded as waiting
-    assert.deepEqual([e.state, ...new Set(e.pieces.map((p) => p.state))], ['unknown', 'unknown']);
+    assert.deepEqual([...new Set(e.pieces.map((p) => p.state))], ['unknown']);
+    assert.equal(e.state, 'you'); // an open ask names it, which wins (rule 4)
+    const noAsk = (await model({ ...s.paths, ownerQueueFile: null })).doc;
+    assert.equal(effort(noAsk, DESK).state, 'unknown');
     assert.ok(validate(doc), JSON.stringify(validate.errors));
     assert.ok(warnings.some((w) => /WARNING DESK-CARD-TYPES-WAVE-1: Stratum run unreadable/.test(w)));
     const others = (d) => JSON.stringify(d.efforts.filter((x) => x.id !== DESK));

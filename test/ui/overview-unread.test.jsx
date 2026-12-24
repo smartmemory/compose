@@ -28,7 +28,7 @@ it('A02-F1: the decisions count never says none while a source is unread', () =>
 
 it('A02-F1: the Decisions page names what could not be read and keeps what is known', () => {
   page(read({ sources: broken, waiting: [ask] }));
-  expect(screen.getByTestId('overview-decisions-unread').textContent).toMatch(/Some decisions could not be read \(decision records unreadable \(damaged\)\)/);
+  expect(screen.getByTestId('overview-decisions-unread').textContent).toMatch(/Some decisions could not be read: decision records unreadable \(damaged\)\./);
   expect(screen.getByText('answer list')).toBeTruthy();
   cleanup();
   page(read({ sources: broken }));
