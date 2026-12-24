@@ -10,6 +10,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { createReconnectingWS } from '../../lib/wsReconnect.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
+import { RECONNECT_WITHIN_MS } from './useFreshness.js';
 
 async function apiJSON(url, opts = {}) {
   const res = await wsFetch(url, opts);
@@ -55,6 +56,7 @@ export function useLiveAgents() {
     if (typeof window === 'undefined' || typeof WebSocket === 'undefined') return undefined;
     const handle = createReconnectingWS({
       url: () => visionWsUrl(),
+      maxBackoffMs: RECONNECT_WITHIN_MS,
       onOpen: () => { if (aliveRef.current) refetch(); },
       onClose: () => {
         if (!aliveRef.current) return;

@@ -166,3 +166,24 @@ it('Ideas: says it too, keeps the list, and recovers without a tap', async () =>
   await pass(6_000); // also after a long absence
   expect(screen.queryByText(/Connection lost/)).toBeNull();
 });
+
+it('Agents: spawned agents and waiting gates are read again soon after the server is back, also after a long absence', async () => {
+  await open('agents');
+  await away();
+  await pass(5 * 60_000 + 5_000);
+  expect(screen.getByTestId('mobile-section-spawned').textContent).toContain('Connection lost');
+  expect(screen.getByTestId('mobile-section-gates').textContent).toContain('Connection lost');
+  up = true;
+  await pass(6_000);
+  expect(screen.getByTestId('mobile-section-spawned').textContent).toContain('No spawned agents.');
+  expect(screen.getByTestId('mobile-section-gates').textContent).toContain('No pending gates.');
+});
+
+it('Roadmap: a card shows its title and group, never the internal id', async () => {
+  items = [{ id: '0f9c2a7e-1111-4222-8333-944455556666', title: 'First item', status: 'planned', group: 'Later' }, { id: '7b1d-untitled', status: 'planned' }];
+  await open('roadmap');
+  expect(screen.getByText('First item')).toBeTruthy();
+  expect(screen.getByTestId('mobile-item-group').textContent).toBe('Later');
+  expect(screen.getByText('Untitled')).toBeTruthy();
+  expect(document.body.textContent).not.toMatch(/0f9c2a7e|7b1d/);
+});

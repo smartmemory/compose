@@ -211,7 +211,7 @@ export default function ItemDetailSheet({
             ×
           </button>
           <div className="m-sheet-title-row">
-            <div className="m-sheet-title">{item.title || item.id}</div>
+            <div className="m-sheet-title">{item.title || 'Untitled'}</div>
             <StatusPill status={status} />
           </div>
         </header>
@@ -342,8 +342,7 @@ export default function ItemDetailSheet({
                         onClick={() => handleAddConn(it)}
                         data-testid={`mobile-item-conn-pick-${it.id}`}
                       >
-                        <span className="m-conn-picker-title">{it.title || it.id}</span>
-                        <span className="m-conn-picker-id">{it.id}</span>
+                        <span className="m-conn-picker-title">{it.title || 'Untitled'}</span>
                       </button>
                     </li>
                   ))}

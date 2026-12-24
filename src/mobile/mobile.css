@@ -411,12 +411,6 @@
   color: var(--m-text);
 }
 
-.m-item-card-id {
-  opacity: 0.7;
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 11px;
-}
-
 .m-item-card-desc {
   margin-top: 6px;
   color: var(--m-text-dim);
@@ -1792,12 +1786,6 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-}
-.m-conn-picker-id {
-  flex: 0 0 auto;
-  font-size: 11px;
-  color: var(--m-text-dim);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 .m-conn-picker-empty {
   font-size: 12px;

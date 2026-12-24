@@ -10,7 +10,7 @@ function trim(str, n = 140) {
 
 export default function ItemCard({ item, onSelect }) {
   if (!item) return null;
-  const title = item.title || item.id || 'Untitled';
+  const title = item.title || 'Untitled';
   const status = item.status || 'unknown';
   const group = item.group || '';
   const desc = trim(item.description || '');
@@ -26,10 +26,11 @@ export default function ItemCard({ item, onSelect }) {
         <div className="m-item-card-title">{title}</div>
         <StatusPill status={status} />
       </div>
-      <div className="m-item-card-meta">
-        {group ? <span className="m-item-card-group" data-testid="mobile-item-group">{group}</span> : null}
-        {item.id ? <span className="m-item-card-id">{item.id}</span> : null}
-      </div>
+      {group ? (
+        <div className="m-item-card-meta">
+          <span className="m-item-card-group" data-testid="mobile-item-group">{group}</span>
+        </div>
+      ) : null}
       {desc ? <div className="m-item-card-desc">{desc}</div> : null}
     </button>
   );
