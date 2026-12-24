@@ -39,6 +39,8 @@ test('G2: a package file, its installed copy and a second pack of the same commi
   p.run('npm', ['install', '--offline', '--no-audit', '--no-fund', one.file], place);
   const copy = join(place, 'node_modules/@example/app'), installed = folderIdentity(copy);
   assert.deepEqual([installed.commit, installed.fingerprint, installed.source], [one.commit, one.fingerprint, 'package']);
+  writeFileSync(join(copy, '.compose-supervisor.pid'), '{}');
+  assert.equal(folderIdentity(copy).fingerprint, one.fingerprint, 'starting it writes a process file there and changes no version');
   writeFileSync(join(copy, 'index.js'), 'changed by hand');
   assert.notEqual(folderIdentity(copy).fingerprint, one.fingerprint);
 
