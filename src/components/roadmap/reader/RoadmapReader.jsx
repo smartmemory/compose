@@ -19,6 +19,7 @@ import { useRead, useRoute } from './useReader.js';
 import { AtWork, Feature, Status } from './Feature.jsx';
 import { Paths, Target } from './Paths.jsx';
 import { Changes } from './Changes.jsx';
+import { joinPages } from './historyModel.js';
 import { readOwnerPlan } from './ownerPlan.js';
 import { OwnerReview } from './OwnerReview.jsx';
 import './reader.css';
@@ -93,10 +94,9 @@ function Reader({ workspace, data, refresh, classic, entry, onRoadmapSwitch }) {
   const report = useMemo(() => {
     if (!base.data) return base;
     const pages = [base.data, ...older];
-    const revisions = pages.flatMap((p, i) => (i === pages.length - 1 ? p.revisions : p.revisions.slice(0, -1)));
     const next = pages.at(-1).next;
     return {
-      data: { ...base.data, revisions },
+      data: joinPages(pages),
       more: next ? () => setBefore(next) : null,
       loading: !!before,
       error: continuation.error,

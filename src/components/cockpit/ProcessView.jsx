@@ -15,6 +15,7 @@ import TimeSplitBars from './process/TimeSplitBars.jsx';
 import DetailsDrawer from './process/DetailsDrawer.jsx';
 import FlowDag from './process/FlowDag.jsx';
 import LessonHistory from './process/LessonHistory.jsx';
+import PlanChanges from './process/PlanChanges.jsx';
 import ProductFeedback from './process/ProductFeedback.jsx';
 import LaneLessons, { useLessonsPlace } from './process/LaneLessons.jsx';
 import { isRemoteMode } from '../../lib/wsUrl.js';
@@ -37,6 +38,7 @@ import ModelComparisons, { ComparisonsEntry, useComparisonsPlace } from './proce
  * no extra read); a click opens that project's graph focused on the lane. No chip when projects.roots is unset.
  */
 
+const NO_RECORDS = [];
 const NOTE = 'text-[11px] text-muted-foreground';
 const warn = { color: 'hsl(var(--warning))' };
 const bad = { color: 'hsl(var(--destructive))' };
@@ -95,7 +97,7 @@ export default function ProcessView() {
   const column = names.indexOf(selected);
   const label = page?.value?.label ?? (table?.projects ?? []).find((p) => p.name === selected)?.label ?? selected;
   const tones = Object.fromEntries(PANEL_IDS.map((k) => [k, tileTone(table, k, column)?.tone ?? null]));
-  const history = (selected && data?.sources?.history?.value?.lanes?.[selected]) || [];
+  const history = (selected && data?.sources?.history?.value?.lanes?.[selected]) || NO_RECORDS;
   const hist = data?.sources?.history;
   const historyNotes = [
     hist?.error ? `trend history unavailable: ${hist.error}` : null,
@@ -115,6 +117,7 @@ export default function ProcessView() {
     <div ref={surface} className={`process-surface ${lessonsAt || comparing ? 'hidden' : 'flex'} min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden p-3`} data-testid="process-view">
       <ProcessHeader data={data} error={error} builder={builder} stamps={stamps} />
       <TrendReading reading={reading} selected={readingLane} history={(readingLane && hist?.value?.lanes?.[readingLane]) || []} trends={!!selected} clear={() => setReading(null)} />
+      {!isRemoteMode() && <PlanChanges records={reading ? (readingLane && hist?.value?.lanes?.[readingLane]) || NO_RECORDS : history} label={reading ? readingLane && labelOf(readingLane) : selected && label} readingDate={reading?.date ?? null} />}
       {!bv ? (
         <Unavailable id="builder" title="Rollup and per-page figures" reason={builder?.error ?? (error ? 'process route not reachable' : 'no builder source')} />
       ) : (<>
