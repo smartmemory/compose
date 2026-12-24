@@ -199,7 +199,10 @@ async function runMutation(args) {
     try {
       return JSON.parse(result.stdout);   // { conflict: true, ... }
     } catch {
-      return { conflict: true, detail: '' };
+      // A real conflict always comes as JSON. Exit 2 without it is the CLI's usage error:
+      // it did not understand the call, nothing was decided.
+      console.error('[stratum-client] mutation usage error stderr:', result.stderr);
+      return { error: { code: 'INVALID', message: 'Stratum did not accept the answer', detail: '' } };
     }
   }
 
@@ -321,10 +324,13 @@ export async function queryGates() {
  * @param {string} stepId
  * @param {string} [note]
  * @param {'human'|'agent'|'system'} [resolvedBy]
+ * @param {string} [gateToken] the `gate_token` of the gate as the person saw it in queryGates();
+ *   the CLI refuses an answer without it
  * @returns {Promise<GateMutationResult|ConflictResult|ErrorResult>}
  */
-export async function gateApprove(flowId, stepId, note = '', resolvedBy = 'human') {
+export async function gateApprove(flowId, stepId, note = '', resolvedBy = 'human', gateToken = '') {
   const args = ['gate', 'approve', flowId, stepId];
+  if (gateToken) args.push('--token', gateToken);
   if (note) args.push('--note', note);
   if (resolvedBy !== 'human') args.push('--resolved-by', resolvedBy);
   return runMutation(args);
@@ -336,10 +342,13 @@ export async function gateApprove(flowId, stepId, note = '', resolvedBy = 'human
  * @param {string} stepId
  * @param {string} [note]
  * @param {'human'|'agent'|'system'} [resolvedBy]
+ * @param {string} [gateToken] the `gate_token` of the gate as the person saw it in queryGates();
+ *   the CLI refuses an answer without it
  * @returns {Promise<GateMutationResult|ConflictResult|ErrorResult>}
  */
-export async function gateReject(flowId, stepId, note = '', resolvedBy = 'human') {
+export async function gateReject(flowId, stepId, note = '', resolvedBy = 'human', gateToken = '') {
   const args = ['gate', 'reject', flowId, stepId];
+  if (gateToken) args.push('--token', gateToken);
   if (note) args.push('--note', note);
   if (resolvedBy !== 'human') args.push('--resolved-by', resolvedBy);
   return runMutation(args);
@@ -351,10 +360,13 @@ export async function gateReject(flowId, stepId, note = '', resolvedBy = 'human'
  * @param {string} stepId
  * @param {string} [note]
  * @param {'human'|'agent'|'system'} [resolvedBy]
+ * @param {string} [gateToken] the `gate_token` of the gate as the person saw it in queryGates();
+ *   the CLI refuses an answer without it
  * @returns {Promise<GateMutationResult|ConflictResult|ErrorResult>}
  */
-export async function gateRevise(flowId, stepId, note = '', resolvedBy = 'human') {
+export async function gateRevise(flowId, stepId, note = '', resolvedBy = 'human', gateToken = '') {
   const args = ['gate', 'revise', flowId, stepId];
+  if (gateToken) args.push('--token', gateToken);
   if (note) args.push('--note', note);
   if (resolvedBy !== 'human') args.push('--resolved-by', resolvedBy);
   return runMutation(args);

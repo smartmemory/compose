@@ -11,6 +11,7 @@
  *   POST /api/stratum/gates/:flowId/:stepId/approve
  *   POST /api/stratum/gates/:flowId/:stepId/reject
  *   POST /api/stratum/gates/:flowId/:stepId/revise
+ *   (the three POSTs need the gate's `gateToken` in the body)
  */
 
 import { Router } from 'express';
@@ -50,26 +51,28 @@ export function createStratumRouter(client) {
 
   // -- Gate mutation routes --------------------------------------------------
 
-  router.post('/gates/:flowId/:stepId/approve', ar(async (req, res) => {
+  // Body: { gateToken, note?, resolvedBy? }. gateToken is the `gate_token` that GET /gates gave
+  // with the gate the person looked at. It is never fetched here: a gate that has moved on since
+  // must refuse the old answer.
+  const answerGate = (method) => ar(async (req, res) => {
     const { flowId, stepId } = req.params;
-    const { note, resolvedBy } = req.body || {};
-    const result = await stratum.gateApprove(flowId, stepId, note, resolvedBy);
+    const { note, resolvedBy, gateToken } = req.body || {};
+    if (typeof gateToken !== 'string' || !gateToken.trim()) {
+      return res.status(400).json({ error: {
+        code: 'INVALID',
+        message: 'The answer does not say which open question it belongs to. Load the open questions again and answer from there.',
+        detail: 'gateToken is required',
+      } });
+    }
+    const result = await stratum[method](flowId, stepId, note, resolvedBy, gateToken);
     res.status(_mutationStatus(result)).json(result);
-  }));
+  });
 
-  router.post('/gates/:flowId/:stepId/reject', ar(async (req, res) => {
-    const { flowId, stepId } = req.params;
-    const { note, resolvedBy } = req.body || {};
-    const result = await stratum.gateReject(flowId, stepId, note, resolvedBy);
-    res.status(_mutationStatus(result)).json(result);
-  }));
+  router.post('/gates/:flowId/:stepId/approve', answerGate('gateApprove'));
 
-  router.post('/gates/:flowId/:stepId/revise', ar(async (req, res) => {
-    const { flowId, stepId } = req.params;
-    const { note, resolvedBy } = req.body || {};
-    const result = await stratum.gateRevise(flowId, stepId, note, resolvedBy);
-    res.status(_mutationStatus(result)).json(result);
-  }));
+  router.post('/gates/:flowId/:stepId/reject', answerGate('gateReject'));
+
+  router.post('/gates/:flowId/:stepId/revise', answerGate('gateRevise'));
 
   // -- Error middleware (catches ENOENT, unexpected throws, etc.) -------------
   // eslint-disable-next-line no-unused-vars

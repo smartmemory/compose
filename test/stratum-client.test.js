@@ -185,6 +185,25 @@ test('gateReject passes correct args including --note', async () => {
   assert.deepEqual(m.lastArgs, ['gate', 'reject', 'f1', 's1', '--note', 'not ready']);
 });
 
+test('each gate answer passes the code of the gate it was given, word for word', async () => {
+  const { gateRevise: revise, gateReject: reject, gateApprove: approve } = await import(`${SERVER_DIR}/stratum-client.js`);
+  for (const [action, call] of Object.entries({ approve, reject, revise })) {
+    const m = makeMock([{ exitCode: 0, stdout: JSON.stringify({ ok: true }) }]);
+    _testOnly_setExecFile(m.exec);
+    await call('f1', 's1', 'why', 'human', 'seen-1');
+    assert.deepEqual(m.lastArgs, ['gate', action, 'f1', 's1', '--token', 'seen-1', '--note', 'why']);
+  }
+});
+
+test('gateApprove: exit 2 without JSON is a refused call, not a conflict', async () => {
+  const m = makeMock([{ exitCode: 2, stdout: '', stderr: 'Usage: stratum gate ...' }]);
+  _testOnly_setExecFile(m.exec);
+  const result = await gateApprove('f1', 's1');
+  assert.equal(result.conflict, undefined);
+  assert.equal(result.error.code, 'INVALID');
+  assert.ok(!JSON.stringify(result).includes('Usage'), 'stderr must not appear in result');
+});
+
 test('gateRevise passes --resolved-by agent', async () => {
   const payload = { _schema_version: '1', ok: true, flow_id: 'f1', step_id: 's1', outcome: 'revise', result: 'ready' };
   const m = makeMock([{ exitCode: 0, stdout: JSON.stringify(payload) }]);
