@@ -86,7 +86,11 @@ test('history retries start a new attempt and cannot resume or replace another r
   const opts = { retryOf: { flowId } };
   const active = { flowId, status: 'failed' };
   assert.equal(decideBuildStart({ active, opts, flowTerminal: true }).action, 'fresh');
-  assert.equal(decideBuildStart({ active, opts, flowTerminal: false }).action, 'refuse');
+  // The agent could not start: failed for Compose, still open at the engine. The retry is for this very run.
+  const open = decideBuildStart({ active, opts, flowTerminal: false });
+  assert.deepEqual([open.action, open.closePrior], ['fresh', flowId]);
+  assert.equal(decideBuildStart({ active: { flowId, status: 'running' }, opts, flowTerminal: false }).action, 'refuse');
+  assert.equal(decideBuildStart({ active, opts, flowTerminal: false, pidAlive: true }).action, 'refuse');
   assert.equal(decideBuildStart({ active: { flowId: 'another' }, opts, flowTerminal: true }).action, 'refuse');
   assert.equal(decideBuildStart({ opts: { ...opts, resumeFlowId: flowId } }).action, 'refuse');
 });
