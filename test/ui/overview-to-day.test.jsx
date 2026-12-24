@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
 
 const { captured } = vi.hoisted(() => ({ captured: { props: null } }));
 vi.mock('../../src/lib/wsFetch.js', async (orig) => ({ ...(await orig()), wsFetch: vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}), text: async () => '' })) }));
@@ -109,7 +109,7 @@ describe('Day takes the request', () => {
     const openUnit = vi.fn();
     render(<NavigationContext.Provider value={{ openUnit, closeUnit: vi.fn(), unit: null }}><DayView onNavigate={() => {}} /></NavigationContext.Provider>);
     expect(await screen.findByTestId('day-look')).toBeTruthy();
-    expect(openUnit).toHaveBeenCalledWith('SVC-1');
+    await waitFor(() => expect(openUnit).toHaveBeenCalledWith('SVC-1')); // once the unit index has loaded
     expect(localStorage.getItem(UPPER_KEY)).toBe('lanes');
   });
 });
