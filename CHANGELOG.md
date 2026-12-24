@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A paired phone no longer gets files that hold keys by their name: `.env`, `.env.*`, `*.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, SSH private keys, `.netrc`, `.npmrc`, `.pypirc`, `.git-credentials` and everything in `.ssh`, `.aws`, `.gnupg` and `.git`. It reads "This file may hold keys, so it opens only on the computer." This holds for opening, saving, file lists, live updates, the canvas and gate documents, also through a link. `.env.example`, `.env.sample` and `.env.template` stay readable, and the page on the computer is unchanged. An agent started from a phone can still read such a file. A phone also no longer gets a snapshot of the computer's screen text.
+
 - Pair phones before loading project data. Bind mobile stop requests to the displayed attempt, report refusals and record confirmed stops in the active workspace. Remote desktop users can open remote status when the local overview is unavailable.
 - Isolate HTML previews, reject linked file paths, respect device revocation on subsequent requests and keep pairing audit writes private. Unusable pairing state disables pairing without blocking local startup.
 

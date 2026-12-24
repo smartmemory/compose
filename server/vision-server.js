@@ -1,4 +1,4 @@
-import { gateReview } from './gate-review.js';
+import { gateForPhone, gateReview } from './gate-review.js';
 import express from 'express';
 /**
  * Vision Server — REST endpoints + WebSocket broadcast for the vision surface.
@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { requireSensitiveOrPaired as requireSensitiveToken } from './security.js';
+import { fromPhone } from './auth-middleware.js';
 import { spawnJournalAgent, extractSlugFromPath } from './vision-utils.js';
 import { attachFeatureScanRoutes } from './feature-scan.js';
 import { attachGraphExportRoutes } from './graph-export.js';
@@ -76,6 +77,7 @@ export class VisionServer {
     this.sessionManager = sessionManager;
     this._config = config || { capabilities: { stratum: true } };
     this.clients = new Set();
+    this.phones = new WeakSet(); // the clients that are phones
     this.wss = null;
     this._coalescingBuffer = new CoalescingBuffer((flushed) => {
       if (flushed.visionState) {
@@ -230,6 +232,8 @@ export class VisionServer {
 
       let target = null;
       for (const client of this.clients) {
+        // The snapshot is the text on that client's screen: a phone gets a phone's, never the computer's.
+        if (fromPhone(req) && !this.phones.has(client)) continue;
         if (client.readyState === 1) { target = client; break; }
       }
       if (!target) {
@@ -400,8 +404,9 @@ export class VisionServer {
     // ── WebSocket ───────────────────────────────────────────────────────────
     this.wss = new WebSocketServer({ noServer: true, perMessageDeflate: false });
 
-    this.wss.on('connection', (ws) => {
+    this.wss.on('connection', (ws, req) => {
       this.clients.add(ws);
+      if (fromPhone(req)) this.phones.add(ws);
       console.log(`[vision] Client connected (${this.clients.size} total)`);
 
       try {
@@ -457,6 +462,13 @@ export class VisionServer {
     return { ...state, workspaceId, gates: (state.gates ?? []).map(g => gateReview(this.store, g)) };
   }
 
+  /** A message as phones get it: the documents of its gates go through the file check. */
+  _forPhone(msg) {
+    if (!Array.isArray(msg?.gates)) return msg;
+    const root = this._snapshotRoot ?? getTargetRoot();
+    return { ...msg, gates: msg.gates.map(g => gateForPhone(root, g)) };
+  }
+
   /** Send a hydrate snapshot to a single newly-connected WebSocket client */
   getVisionSnapshot(ws) {
     try {
@@ -492,7 +504,7 @@ export class VisionServer {
           decisionEventsSnapshot,
         }
       );
-      ws.send(JSON.stringify(snapshot));
+      ws.send(JSON.stringify(this.phones.has(ws) ? this._forPhone(snapshot) : snapshot));
     } catch (err) {
       console.error('[vision] Hydrate error:', err.message);
     }
@@ -506,10 +518,12 @@ export class VisionServer {
   /** Broadcast any message to all connected clients */
   broadcastMessage(msg) {
     const data = JSON.stringify(msg);
+    let phoneData = null;
     for (const client of this.clients) {
       if (client.readyState === 1) {
         try {
-          client.send(data);
+          if (this.phones.has(client)) phoneData ??= JSON.stringify(this._forPhone(msg));
+          client.send(this.phones.has(client) ? phoneData : data);
         } catch (err) {
           console.error('[vision] Broadcast error:', err.message);
         }

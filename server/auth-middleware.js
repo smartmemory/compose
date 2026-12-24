@@ -66,6 +66,23 @@ export function createRateLimiter({ windowMs = 60_000, max = 10 } = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// Phone or computer
+// ---------------------------------------------------------------------------
+
+/** Requests over phone access that did not show the computer's own key. Kept here, so nothing a request says changes it. */
+const _phones = new WeakSet();
+
+/** Over phone access everyone counts as a phone until the computer's own key is shown. */
+function _arrivesByPhone(req) { _phones.add(req); }
+function _showsOwnKey(req) { _phones.delete(req); }
+
+/**
+ * True when a request (or the upgrade request of a socket) came in over phone access without the computer's own key.
+ * Without phone access no gate runs, so the page on the computer is never a phone.
+ */
+export function fromPhone(req) { return _phones.has(req); }
+
+// ---------------------------------------------------------------------------
 // Shared: accept or refuse one phone
 // ---------------------------------------------------------------------------
 
@@ -207,13 +224,15 @@ export function createAuthGate({ store, allowlist = [], streamPaths = [] }) {
   return function authGate(req, res, next) {
     const path = req.path || '/';
 
+    _arrivesByPhone(req);
+
     // 1. Allowlist check
     if (_allowed(path)) return next();
 
     // 2. Sensitive token check
     const expected = process.env.COMPOSE_API_TOKEN;
     const sensitiveHeader = req.get('x-compose-token');
-    if (expected && sensitiveHeader === expected) return next();
+    if (expected && sensitiveHeader === expected) { _showsOwnKey(req); return next(); }
 
     // 3. JWT check (Authorization: Bearer or x-compose-token back-compat)
     const jwt = _extractBearer(req);
@@ -234,7 +253,7 @@ export function createAuthGate({ store, allowlist = [], streamPaths = [] }) {
       const queryToken = _extractQueryToken(req);
       if (queryToken) {
         // Accept sensitive token or JWT
-        if (expected && queryToken === expected) return next();
+        if (expected && queryToken === expected) { _showsOwnKey(req); return next(); }
         const result = store.verifyAccessToken(queryToken);
         if (result.ok) return admitDevice(store, result, req, res, next);
         return refuseDevice(result, res);
@@ -259,11 +278,12 @@ export function createAuthGate({ store, allowlist = [], streamPaths = [] }) {
  * @returns {{ ok: boolean, deviceId: string|null }} deviceId is set when a phone opens it
  */
 export function wsUpgradeAccess(store, req) {
+  _arrivesByPhone(req);
   const queryToken = _extractQueryTokenFromUrl(req.url || '');
   if (!queryToken) return { ok: false, deviceId: null };
 
   const expected = process.env.COMPOSE_API_TOKEN;
-  if (expected && queryToken === expected) return { ok: true, deviceId: null };
+  if (expected && queryToken === expected) { _showsOwnKey(req); return { ok: true, deviceId: null }; }
 
   const result = store.verifyAccessToken(queryToken);
   return { ok: result.ok === true, deviceId: result.ok ? result.device_id : null };

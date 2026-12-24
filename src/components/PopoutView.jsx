@@ -111,7 +111,10 @@ function WindowContent({path, workspace}) {
     wsFetch(`/api/file?path=${encodeURIComponent(path)}`)
       .then(async response => {
         if (response.status === 404) throw new Error('File not found in this project.');
-        if (response.status === 403) throw new Error('This project cannot open that file.');
+        if (response.status === 403) {
+          const refusal = await response.json().catch(() => null);
+          throw new Error(refusal?.code === 'ComputerOnly' ? refusal.error : 'This project cannot open that file.');
+        }
         if (!response.ok) throw new Error(`File unavailable (${response.status}).`);
         const data = await response.json();
         if (data.path !== path || typeof data.content !== 'string') throw new Error('Could not confirm the requested file.');
