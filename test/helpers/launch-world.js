@@ -41,7 +41,7 @@ export async function launchWorld(t) {
   process.env.COMPOSE_ROADMAP_POLICY = JSON.stringify({ root, workspace: WORKSPACE, actor: 'planner', projects: { app: { records: 'docs/features' } } });
   const calls = [];
   const world = {
-    root, units, write, feature, unit, queue, rows, calls,
+    programs: [], root, units, write, feature, unit, queue, rows, calls,
     fleet: (jobs) => write('fleet.json', { ok: true, data: { count: jobs.length, max: 4, jobs } }),
     /** What the launcher answers; the default accepts, as the real one does with its --json line. */
     answer: (args) => {
@@ -58,6 +58,8 @@ export async function launchWorld(t) {
   };
   attachLaunchScopeRoutes(app, {
     cfg, env: { HOME: root, PATH: process.env.PATH, COMPOSE_FLEET_STRATUM_BIN: stratum }, log: () => {},
+    // What runs on this computer: nothing but this test, unless a case says otherwise.
+    programs: () => world.programs,
     guard: (req, res, next) => (req.get('x-compose-token') === TOKEN ? next() : res.status(401).json({ error: 'Unauthorized' })),
     run: async (file, args) => {
       if (args[0].endsWith('cadence_list.py')) return { code: 0, stdout: '{"decision":"pass"}', stderr: '' };
@@ -79,6 +81,11 @@ export async function launchWorld(t) {
   };
   world.get = (path) => call(path);
   world.post = (path, body) => call(path, body);
+  /** What a started job leaves in its unit folder: its record, and its last word when `exit` is given. */
+  world.job = (id, label, { pid = 4242, exit, started = Date.now() / 1000, ...extra } = {}) => {
+    write(`ops/units/${id}/${label}.job.json`, { label, pid, pgid: pid, sid: pid, mark: label + ':abc', started_ts: started, ...extra });
+    if (exit !== undefined) write(`ops/units/${id}/${label}.exit`, `${exit} ${Math.floor(started) + 60}`);
+  };
   /** Preview as the filed-work picker does. */
   world.preview = (id = 'RD1-A') => call('/api/launch/plan?kind=unit&id=' + id);
   world.launch = (plan, id = 'RD1-A') => call('/api/launch', { kind: 'unit', id, planHash: plan.body.planHash });

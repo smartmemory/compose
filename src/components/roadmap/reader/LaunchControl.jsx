@@ -8,13 +8,16 @@ import {
   deliveryHold,
   resourceHold,
   occupiedKeys,
+  liveReceipts,
+  provenRows,
 } from '../../../../lib/roadmap-dispatch.js';
 import { LaunchRecovery, useLaunchRecovery } from '../../LaunchRecovery.jsx';
 import { useExecution } from './useExecution.js';
 import { post, useCommand } from './useRoadmapCommand.js';
 import { stamp, label } from './model.js';
 
-export function Receipt({ receipt }) {
+/** `over` = this start is proven not to run any more, or a new try followed it. */
+export function Receipt({ receipt, over }) {
   return (
     <div role="status">
       <b>
@@ -23,10 +26,11 @@ export function Receipt({ receipt }) {
       {receipt.job} · {stamp(receipt.at)}
       <small> · Request {receipt.request}</small>
       {receipt.reason && <p>{receipt.reason}</p>}
-      {receipt.state === 'pending' && (
+      {over && <p>{over}</p>}
+      {!over && receipt.state === 'pending' && (
         <p className="rr-warn">Outcome unconfirmed. Check the existing job before any new launch.</p>
       )}
-      {receipt.state === 'accepted' && (
+      {!over && receipt.state === 'accepted' && (
         <p>Launcher accepted the request. The exact execution attempt is still unverified.</p>
       )}
     </div>
@@ -41,10 +45,15 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
   const links = executionLinks(data, handoffs, reading?.entries, reading?.disputes);
   const units = links.byFeature.get(row.id) ?? new Set();
   const disputed = links.conflicts.get(row.id) ?? [];
-  const attempts = observations.rows;
+  const settled = new Set(reading?.settled);
+  const attempts = provenRows(observations.rows, reading?.receipts ?? [], settled);
   const entries = (reading?.entries ?? []).filter((e) => units.has(e.id));
   const receipts = (reading?.receipts ?? []).filter((r) => r.feature === row.id);
   if (state.receipt && !receipts.some((r) => r.request === state.receipt.request)) receipts.unshift(state.receipt);
+  const counting = liveReceipts(receipts);
+  const over = (r) => r.state === 'refused' ? null
+    : !counting.includes(r) ? 'A new try followed this start.'
+    : settled.has(r.request) ? 'This start does not run any more. It can be tried again.' : null;
   const open = row.depends_on.filter(
     (id) => !['COMPLETE', 'DONE', 'SHIPPED', 'LANDED'].includes(index.byId.get(id)?.status),
   );
@@ -111,9 +120,9 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
         <button onClick={() => go({ mode: 'monitor', wave: '' })}>Monitor feature</button>
       </div>
       <small>{live.capacity} The launcher selects a seat and applies its gates.</small>
-      <LaunchRecovery recovery={recovery} onDismiss={live.refresh} />
+      <LaunchRecovery recovery={recovery} onDismiss={live.refresh} settled={reading?.settled} />
       {receipts.filter(r => !recovery.rows.some(item => item.request === r.request)).map((receipt) => (
-        <Receipt key={receipt.request} receipt={receipt} />
+        <Receipt key={receipt.request} receipt={receipt} over={over(receipt)} />
       ))}
       {disputed.map((d) => (
         <div key={d.id} className="rr-warn">
@@ -136,6 +145,8 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
           <small>
             Target {state.words.cwd} · Report {state.words.report}
           </small>
+          {state.words.retry && <p>This is try {state.words.retry.attempt}. The last start does not run any more. Its job and report stay.
+            {state.words.retry.handedIn && ' It handed in a result: look at that first.'}</p>}
           <LaunchReview words={state.words} />
           <small>
             Request {state.approved.request} · Expires {stamp(state.approved.expires)}. Approval may spend agent quota.
@@ -164,9 +175,9 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
           )}
           {entries.map((e) => {
             const why =
-              (recovery.held(e.id) && 'Check the original request first') ||
+              (recovery.held(e.id, e.retry) && 'Check the original request first') ||
               entryHold(e, row.id, links) ||
-              (receipts.some((r) => r.state === 'pending' || (r.unit === e.id && r.state === 'accepted')) &&
+              (counting.some((r) => !settled.has(r.request) && (r.state === 'pending' || (r.unit === e.id && r.state === 'accepted'))) &&
                 'Check existing launch') ||
               (live.busy.some((j) => j.session === e.lane) && 'Lane occupied');
             return (
@@ -176,7 +187,7 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
                   <small>{why}</small>
                 ) : (
                   <button disabled={!!hold || state.busy} onClick={() => preview(e)}>
-                    Preview launch
+                    {e.retry ? 'Try again' : 'Preview launch'}
                   </button>
                 )}
               </div>

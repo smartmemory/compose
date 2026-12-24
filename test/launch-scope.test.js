@@ -195,6 +195,12 @@ describe('launch-scope routes (stub launcher)', () => {
   });
 
   const choose = async () => ({kind:'unit', id:'READY-1', planHash:(await get('/api/launch/plan?kind=unit&id=READY-1')).body.planHash});
+  // A start whose end is not known is refused at the preview already, with what to check and the way on.
+  const refusedPreview = async () => {
+    const plan = await get('/api/launch/plan?kind=unit&id=READY-1');
+    assert.equal(plan.status, 409);
+    assert.match(plan.body.error, /Look for it in Fleet[^]*start it again from the command line/);
+  };
   it('checks holds at preview and again before launch',async()=>{
     const chosen=await choose();
     held=true;
@@ -225,7 +231,7 @@ describe('launch-scope routes (stub launcher)', () => {
     const target=await choose();
     assert.match((await post(target)).body.error,/Brief version unconfirmed/);
     assert.equal((await post(target)).status,409);
-    assert.equal((await post(await choose())).status,409);
+    await refusedPreview();
     assert.equal(launches().length,1);
   });
   it('binds the whole wave and its issued step',async()=>{
@@ -248,7 +254,7 @@ describe('launch-scope routes (stub launcher)', () => {
     const a=await choose();
     assert.equal((await post(a)).status,409);
     assert.equal((await post(a)).status,409);
-    assert.equal((await post(await choose())).status,409);
+    await refusedPreview();
     assert.equal(launches().length,1);
   });
   describe('a unit whose own prerequisites are not finished', () => {
@@ -316,7 +322,7 @@ describe('launch-scope routes (stub launcher)', () => {
       const original = await choose();
       assert.equal((await post(original)).status, 409);
       assert.equal((await post(original)).status, 409);
-      assert.equal((await post(await choose())).status, 409);
+      await refusedPreview();
       assert.equal(launches().length, 1);
     });
   }
@@ -325,7 +331,7 @@ describe('launch-scope routes (stub launcher)', () => {
     answer.stdout = '{"refused":true,"reason":"busy"}\n' + answer.stdout;
     const original = await choose();
     assert.equal((await post(original)).status, 409);
-    assert.equal((await post(await choose())).status, 409);
+    await refusedPreview();
     assert.equal(launches().length, 1);
   });
 
