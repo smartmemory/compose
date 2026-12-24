@@ -5,15 +5,13 @@
  * /api/ribbon body). A source that is unknown comes back as `null` (the drawer prints "source unavailable"), never as an
  * empty list, so "nothing is running" and "we could not tell" never look the same.
  */
-import { liveWorkers, quietFor, smPanel } from '../../cockpit/fleetLogic.js';
+import { liveWorkers, quietFor, smPanel, unitOfJob } from '../../cockpit/fleetLogic.js';
 import { etaWord } from '../lane/laneLogic.js';
 import { stripTag } from '../../cockpit/notify/notifyLogic.js';
 import { laneState } from '../ribbonLayout.js';
 
 const ms = (v) => { const t = Date.parse(v ?? ''); return Number.isFinite(t) ? t : null; };
 const laneOfSession = (name) => String(name ?? '').replace(/-main$/, '');
-/** The unit a job works on, from the folder of its report; null when the job names none. */
-const unitOfJob = (j) => /\/units\/([^/]+)\//.exec(String(j.report ?? ''))?.[1] ?? null;
 const oldestFirst = (a, b) => (a.since ?? Infinity) - (b.since ?? Infinity);
 
 /** "2 h 10 m" style span from `from` to `now`; "time not recorded" when `from` is unknown. */

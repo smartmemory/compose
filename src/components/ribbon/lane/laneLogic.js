@@ -4,7 +4,8 @@
  * Input is ONE lane object from the ribbon feed for the current window (`ribbon-contract.json` `lanes[]`): spans, marks,
  * current, next, eta. Nothing here fetches. Every function returns words or numbers a view can print, never an empty cell.
  */
-import { smPanel } from '../../cockpit/fleetLogic.js';
+import { smPanel, unitOfJob } from '../../cockpit/fleetLogic.js';
+import { readingMark, resetIn } from '../../cockpit/cost/costLogic.js';
 import { clock, etaLabel, etaWord, fmtDur, HAS_ZONE, laneState, toMs, when } from '../ribbonLayout.js';
 
 const MIN = 60_000;
@@ -169,12 +170,12 @@ export const LANE_SESSION_ALIASES = { '2.0': ['sm20'] };
 
 /**
  * Plan (2): sm_status `sessions[]` have `{name, busy, ctx, session_id}` and no lane field. A session belongs to a lane when its
- * name is `<lane>-main` or starts with `<lane>-`. No match means the drawer shows the seat only.
+ * name is the lane's own, `<lane>-main` or starts with `<lane>-`. No match means the drawer shows the seat only.
  */
 export function sessionsForLane(sessions, laneName) {
   if (!laneName || !Array.isArray(sessions)) return [];
   const bases = [laneName, ...(LANE_SESSION_ALIASES[laneName] || [])];
-  return sessions.filter((s) => s && typeof s.name === 'string' && bases.some((b) => s.name === `${b}-main` || s.name.startsWith(`${b}-`)));
+  return sessions.filter((s) => s && typeof s.name === 'string' && bases.some((b) => s.name === b || s.name === `${b}-main` || s.name.startsWith(`${b}-`)));
 }
 
 /**
@@ -188,6 +189,63 @@ export function sessionsSource(fleet, laneName) {
   if (!fleet?.data && fleet?.loading) return { status: 'loading', sessions: [], reason: null };
   const reason = panel ? panel.error : (sm?.error ?? fleet?.error ?? (fleet?.data ? 'sm_status reader is down' : 'no fleet data'));
   return { status: 'unavailable', sessions: [], reason: String(reason ?? 'no sessions source') };
+}
+
+/**
+ * Who works on this lane's work, from the job list (`fleet`): the waiting unit's newest job first, running or ended, then a
+ * running job of the current unit, of any other unit of the lane, of the session named like the lane, then the current unit's
+ * last job. `{seat, session, running, work}`, `work` being the title of the unit the job is for; null when no job is known.
+ * Another unit's job is always named with its work, never passed off as the waiting one's.
+ */
+export function laneWorker(lane, fleet, now, asOf = now) {
+  const jobs = smPanel(fleet?.data, 'jobs')?.value;
+  if (!lane || !Array.isArray(jobs)) return null;
+  const unitOf = (j) => unitOfJob(j) ?? j.id;
+  const age = (j) => (Number.isFinite(j.age) ? j.age : Infinity);
+  const newest = (match) => jobs.filter((j) => j && match(j)).sort((a, b) => (b.alive === true) - (a.alive === true) || age(a) - age(b))[0] ?? null;
+  const state = laneState(lane, now, asOf);
+  const waiting = state?.kind === 'wait' ? state.span?.unit : null;
+  const current = lane.current?.id ?? null;
+  const ids = laneUnitIds(lane);
+  const alive = (j) => j.alive === true;
+  const job = (waiting && newest((j) => unitOf(j) === waiting))
+    || (current && newest((j) => alive(j) && unitOf(j) === current))
+    || newest((j) => alive(j) && ids.has(unitOf(j)))
+    || newest((j) => alive(j) && String(j.session ?? '').replace(/-main$/, '') === lane.lane)
+    || (current && newest((j) => unitOf(j) === current));
+  if (!job) return null;
+  const unit = unitOf(job);
+  const named = [lane.current, ...(lane.next || []), ...(lane.spans || []).map((s) => ({ id: s.unit, title: s.title }))].find((x) => x?.id === unit && x.title);
+  return { seat: job.seat ?? null, session: job.session || null, running: alive(job), work: named?.title ?? 'other work of this lane' };
+}
+
+/** "Seat 1" for `seat1`; any other account by its label. */
+export const seatWord = (id, row) => (/^seat\s*\d+$/i.test(id) ? `Seat ${id.replace(/\D+/g, '')}` : row?.label || id);
+
+/** What is left of one allowance window, in words; "unknown" when nobody read it or it began anew since the reading. */
+export function leftWords(w, now) {
+  if (typeof w?.used_pct !== 'number' || !Number.isFinite(w.used_pct)) return 'unknown';
+  const at = toMs(now);
+  if (toMs(w.resets_at) <= at) return 'unknown, it began anew since the last reading';
+  const reset = resetIn(w.resets_at, at);
+  const old = readingMark(w, at);
+  return `${Math.max(0, 100 - Math.round(w.used_pct))}% left${reset === '—' ? ', reset time unknown' : `, resets in ${reset}`}${old ? ` (${old})` : ''}`;
+}
+
+/**
+ * The seat lines of the drawer (022): `{seat, note, five, seven}`, each "unknown" when no record has it. The seat is the
+ * worker's; without one, the last seat a unit of this lane named (`lane.seat`), said as that. `meter` is `useCostMeterProps()`.
+ */
+export function seatLines({ lane, worker, meter, live = true, loading = false, now }) {
+  if (loading && !worker) return { seat: 'reading…', note: null, five: 'reading…', seven: 'reading…' };
+  const id = worker?.seat ?? lane?.seat ?? null;
+  const row = id ? (meter?.seats || []).find((s) => s.id === id) : null;
+  const note = worker?.seat ? `${worker.running ? 'working on' : 'last used for'} ${worker.work}` : lane?.seat ? 'the last seat noted for this lane' : null;
+  if (!id) return { seat: 'unknown', note, five: 'unknown', seven: 'unknown' };
+  const seat = seatWord(id, row);
+  if (!live) return { seat, note, five: 'past window', seven: 'past window' };
+  if (!row && meter?.loading) return { seat, note, five: 'reading…', seven: 'reading…' };
+  return { seat, note, five: leftWords(row?.five_h, now), seven: leftWords(row?.seven_d, now) };
 }
 
 export { clock, etaWord };

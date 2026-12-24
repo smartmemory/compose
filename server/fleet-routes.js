@@ -311,6 +311,39 @@ export async function withLogAge(jobs, dir, now = Date.now()) {
   }));
 }
 
+/**
+ * The seat each job was started on (COMP-ROOM-DAY 022): `seat` on a job whose start line in the job registry
+ * (`<dir>/<session>.jsonl`, written at launch) names an account. The status list has the job but not its seat. A job without
+ * one keeps no `seat`: unknown. `seen` keeps each file's answer until the file changes.
+ */
+export async function withSeat(jobs, dir, seen = new Map()) {
+  if (!Array.isArray(jobs) || !dir) return jobs;
+  const seats = async (session) => {
+    if (!/^[\w.-]+$/.test(String(session ?? ''))) return null;
+    try {
+      const path = join(dir, `${session}.jsonl`);
+      const { mtimeMs, size } = await stat(path);
+      const hit = seen.get(session);
+      if (hit?.mtimeMs === mtimeMs && hit.size === size) return hit.byId;
+      const byId = new Map();
+      for (const line of (await readFile(path, 'utf8')).split('\n')) {
+        if (!line.includes('"account"')) continue;
+        try {
+          const row = JSON.parse(line);
+          if (row.op === 'add' && typeof row.id === 'string' && /^[\w.-]{1,40}$/.test(row.account)) byId.set(row.id, row.account);
+        } catch { /* a line being written: the next read has it */ }
+      }
+      seen.set(session, { mtimeMs, size, byId });
+      return byId;
+    } catch { return null; }
+  };
+  const bySession = new Map(await Promise.all([...new Set(jobs.map((j) => j?.session))].map(async (s) => [s, await seats(s)])));
+  return jobs.map((j) => {
+    const seat = bySession.get(j?.session)?.get(j?.id);
+    return seat ? { ...j, seat } : j;
+  });
+}
+
 /** Single-flight cache with stale-while-revalidate and one warn line per outage. */
 export function createSourceCache(name, load, { ttlMs, now = Date.now, warn = console.warn, info = console.log, logPrefix = '[fleet]' }) {
   let entry = null; // {value, error, ts}
@@ -461,6 +494,7 @@ export function attachFleetRoutes(app, {
   // An env with no queue path (no HOME: only a hermetic test env) keeps sm_status's own panel, a reader of the same file,
   // so nothing is lost; /api/fleet/owner-gates then answers unreadable with readOwnerGates' WARNING.
   const ownerGates = () => readOwnerGates({ file: ownerQueueFile, env, now: now(), warn });
+  const jobSeats = new Map();
   const caches = {
     stratum: createSourceCache('stratum', () => readStratum(readers, env, timeoutMs.stratum), opts('stratum')),
     sm_status: createSourceCache('sm_status', () => readSmStatus(readers, env, timeoutMs.sm_status), opts('sm_status')),
@@ -471,7 +505,7 @@ export function attachFleetRoutes(app, {
     try {
       const [stratum, smStatus, cadence] = await Promise.all([caches.stratum.get(), caches.sm_status.get(), caches.cadence.get()]);
       if (smStatus.value?.jobs) {
-        smStatus.value = { ...smStatus.value, jobs: { ...smStatus.value.jobs, value: await withJobFacts(await withLogAge(mergeJobs(smStatus.value.jobs.value, stratum.value), readers.detachedDir, now()), readers) } };
+        smStatus.value = { ...smStatus.value, jobs: { ...smStatus.value.jobs, value: await withJobFacts(await withSeat(await withLogAge(mergeJobs(smStatus.value.jobs.value, stratum.value), readers.detachedDir, now()), readers.jobsDir, jobSeats), readers) } };
       }
       // The cached sm_status entry is never mutated: the owner-gates panel goes on a copy, read fresh per request.
       const sm = ownerQueueFile && smStatus.value ? { ...smStatus, value: { ...smStatus.value, queue: readOpenQueuePanel({ file: ownerQueueFile, env, now: now(), warn }) } } : smStatus;

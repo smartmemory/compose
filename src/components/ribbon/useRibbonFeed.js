@@ -59,7 +59,8 @@ export function useRibbonFeed(win, { enabled = true } = {}) {
         const at = Date.now();
         remember(data, at);
         const errs = data?.sourceErrors || {};
-        const known = ['stamps', 'quota', 'ownerQueue', 'holds', 'ledger', 'outage', 'seats', 'eta', ...Object.keys(errs)];
+        const known = ['stamps', 'quota', 'ownerQueue', 'holds', 'ledger', 'outage', 'seats', 'eta', ...Object.keys(errs),
+          ...(errs.stamps ? [] : (data?.lanes || []).map((l) => `stamps.${l.lane}`))]; // each lane has its own last good read
         known.forEach((k) => { if (!errs[k]) good.current[k] = at; });
         setSourceGood({ ...good.current });
         setLast(data);

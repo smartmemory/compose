@@ -119,6 +119,9 @@ export function liveWorkers(sessions, jobs) {
   return { sessions: (Array.isArray(sessions) ? sessions : []).filter((s) => s?.busy === true && !launched.has(s.name)), jobs: alive };
 }
 
+/** The unit a job works on, from the folder of its report; null when the job names none. */
+export const unitOfJob = (j) => /\/units\/([^/]+)\//.exec(String(j?.report ?? ''))?.[1] ?? null;
+
 /** A running job whose log got nothing for this long is "quiet" (A08 F6): the 30 minutes after which the Fleet page says stalled. */
 export const JOB_QUIET_S = 30 * 60;
 
