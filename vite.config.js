@@ -56,6 +56,7 @@ export default defineConfig({
   server: {
     // Loopback only: WIKI-FRAME-LOOSEN-1 allows exactly http://127.0.0.1:5195 as a frame origin.
     host: '127.0.0.1',
+    headers: { 'Content-Security-Policy': "frame-ancestors 'none'" }, // as refuseFraming in server/desktop-access.js
     fs: { allow: [searchForWorkspaceRoot(process.cwd()), fontFiles, ...(wikiComponents ? [wikiComponents] : [])] },
     port: Number(process.env.VITE_PORT) || 5195, // the supervisor and cockpit.sh already honour VITE_PORT
     strictPort: true,

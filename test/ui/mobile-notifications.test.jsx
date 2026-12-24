@@ -200,6 +200,23 @@ describe('useMonitorEvents: gate appearance triggers alert', () => {
     window.removeEventListener('compose:notify', handler);
   });
 
+  it('waits for the items, then names the feature, and never says "Gate pending" twice', async () => {
+    const { default: useMonitorEvents } = await import('../../src/mobile/hooks/useMonitorEvents.js');
+    const said = [];
+    const handler = (e) => said.push(e.detail.message);
+    window.addEventListener('compose:notify', handler);
+    const first = { gates: [], items: [], itemsLoading: true };
+    const { rerender } = renderHook((p) => useMonitorEvents({ active: null, ...p }), { initialProps: first });
+    const gates = [{ id: 'gate-1', itemId: 'item-1' }];
+    act(() => rerender({ gates, items: [], itemsLoading: true }));
+    expect(said).toEqual([]);
+    act(() => rerender({ gates, items: [{ id: 'item-1', title: 'Alpha feature' }], itemsLoading: false }));
+    expect(said).toEqual(['Gate pending: Alpha feature']);
+    act(() => rerender({ gates: [...gates, { id: 'gate-2', itemId: 'gone' }], items: [], itemsLoading: false }));
+    expect(said[1]).toBe('A gate is waiting for your answer. Open Agents to read it.');
+    window.removeEventListener('compose:notify', handler);
+  });
+
   it('initial gate population does NOT trigger an alert', async () => {
     const { default: useMonitorEvents } = await import('../../src/mobile/hooks/useMonitorEvents.js');
 

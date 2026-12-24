@@ -80,10 +80,10 @@ describe('Projects tab (COMP-COCKPIT-PROJECTS-TAB-1)', () => {
     wsFetch.mockImplementation(async (url) => {
       if (String(url).startsWith('/api/fleet/roots')) return ok({ roots: ROOTS });
       if (String(url) === '/api/project') return ok({ name: 'compose', targetRoot: '/p/forge' });
+      if (String(url).startsWith('/api/workspace')) return ok({ id: workspace, root: '/p/' + workspace }); // read through wsFetch since bf494fd2
       if (String(url) === '/api/project/switch') return new Promise((r) => { answer = (body) => r(ok(body)); });
       return ok({});
     });
-    global.fetch = vi.fn(async (url) => (String(url).startsWith('/api/workspace') ? ok({ id: workspace, root: '/p/' + workspace }) : ok({})));
     const pick = async () => {
       if (!screen.queryByTestId('project-popover')) fireEvent.click(screen.getByTestId('project-btn')); // a refusal leaves the list open
       fireEvent.click(await screen.findByTestId('project-row-cadence'));

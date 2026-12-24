@@ -203,7 +203,7 @@ describe('Fleet UI with every reader down', () => {
     const { container } = render(<OpsStrip activeView="dashboard" onOpenFleet={() => {}} />);
     await waitFor(() => expect(container.querySelector('.ops-strip')).toBeNull());
     render(<StatusTab />);
-    await screen.findByTestId('mobile-status-empty');
+    expect((await screen.findByTestId('mobile-status-empty')).textContent).toMatch(/Open Builds .* and Agents/);
     expect(document.querySelector('[data-testid^="fleet-owner"]')).toBeNull();
   }, 20_000);
 });

@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
 import { once } from 'node:events';
-import { attachDesktopAccess, browserOwnsConnection, desktopOrigin } from '../server/desktop-access.js';
+import { attachDesktopAccess, browserOwnsConnection, desktopOrigin, refuseFraming } from '../server/desktop-access.js';
 import { requireSensitiveToken } from '../server/security.js';
 
 test('local desktop eligibility binds the browser request to one listener and origin', () => {
@@ -48,5 +48,18 @@ test('only packaged loopback enables the desktop check, ordinary API calls retai
     if (options.remote || !options.packaged) assert.equal(response.status, 404);
     else assert.deepEqual(await response.json(), { local: false });
     assert.ok([401, 503].includes((await post('/api/write')).status));
+  }
+});
+
+test('no page address may be framed: desktop, phone, another case of the name, and an answer that is not a page', async t => {
+  const app = express();
+  refuseFraming(app);
+  app.get(['/', '/index.html', '/overview', /^\/m(\/|$)/i], (_req, res) => res.type('html').send('<p>page</p>'));
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  for (const path of ['/', '/index.html', '/overview', '/OVERVIEW', '/m', '/m/', '/m/pair', '/m/status?x=1', '/M/pair', '/%6d/pair', '/not-there']) {
+    const response = await fetch('http://127.0.0.1:' + server.address().port + path);
+    assert.equal(response.headers.get('content-security-policy'), "frame-ancestors 'none'", path);
   }
 });

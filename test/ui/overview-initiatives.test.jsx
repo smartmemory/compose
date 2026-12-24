@@ -484,7 +484,7 @@ describe('Initiatives: the home line and the Roadmap link', () => {
       const lands = async () => {
         const entry = await screen.findByTestId('initiative-selected');
         const row = within(entry).getByRole('button');
-        expect(document.activeElement).toBe(row);
+        await waitFor(() => expect(document.activeElement).toBe(row)); // the focus is set after the entry is drawn
         expect(row.textContent).toContain(state);
         expect(row.textContent).toContain(source);
         expect(screen.queryByTestId('initiative-step-' + code)).toBeNull();

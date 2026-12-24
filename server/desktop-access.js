@@ -56,12 +56,20 @@ async function ownerMatches(socket) {
   return !socket.destroyed && browserOwnsConnection(stdout, uid, endpoint);
 }
 
+/**
+ * No page of this server may be shown inside another page. Set on every answer, before any route, in local and remote
+ * mode: a list of page addresses would miss /m, another case of the name or an address added later.
+ */
+export function refuseFraming(app) {
+  app.use((_req, res, next) => {
+    res.set('Content-Security-Policy', "frame-ancestors 'none'");
+    next();
+  });
+}
+
 export function attachDesktopAccess(app, { remote, packaged }) {
   if (remote !== false || packaged !== true) return;
   app.use((req, res, next) => {
-    if (req.path === '/' || req.path === '/index.html') {
-      res.set('Content-Security-Policy', "frame-ancestors 'none'");
-    }
     if (!req.path.startsWith('/api/') || !desktopOrigin(req)) return next();
     const socket = req.socket;
     if (!peers.has(socket)) {

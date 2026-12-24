@@ -9,7 +9,7 @@ import { notify } from '../../components/cockpit/NotificationBar.jsx';
  *
  * Detection logic:
  * - New gate id appearing in `gates` after first load (skips initial population)
- *   → notify('Gate pending: <item title>', 'warn', 0) [sticky]
+ *   → notify('Gate pending: <item title>', 'warn', 0) [sticky], once the items are read, so that it can name one
  * - active build status transitions per flowId:
  *   → to 'failed':             notify('Build failed: <featureCode>', 'error', 0) [sticky]
  *   → to 'complete'/'completed': notify('Build complete: <featureCode>', 'info', 4000)
@@ -18,8 +18,9 @@ import { notify } from '../../components/cockpit/NotificationBar.jsx';
  * @param {object|null} params.active — active build from useActiveBuild
  * @param {Array}  params.gates       — pending gates from usePendingGates
  * @param {Array}  params.items       — vision items from useRoadmapItems (for gate title lookup)
+ * @param {boolean} params.itemsLoading — the items are not read yet
  */
-export default function useMonitorEvents({ active, gates, items }) {
+export default function useMonitorEvents({ active, gates, items, itemsLoading = false }) {
   // null = not yet initialized; after first non-empty render → Set of known ids
   const seenGateIds = useRef(null);
 
@@ -29,6 +30,7 @@ export default function useMonitorEvents({ active, gates, items }) {
   // ── Gate monitoring ───────────────────────────────────────────────────────
   useEffect(() => {
     if (!Array.isArray(gates)) return;
+    if (itemsLoading && seenGateIds.current !== null) return;
 
     if (seenGateIds.current === null) {
       // First render: seed the set without alerting
@@ -41,11 +43,11 @@ export default function useMonitorEvents({ active, gates, items }) {
         seenGateIds.current.add(gate.id);
         // Look up item title for the alert message
         const item = (Array.isArray(items) ? items : []).find(i => i.id === gate.itemId);
-        const title = item?.title || 'Gate pending';
-        notify(`Gate pending: ${title}`, 'warn', 0);
+        const name = item?.title || gate.featureCode;
+        notify(name ? `Gate pending: ${name}` : 'A gate is waiting for your answer. Open Agents to read it.', 'warn', 0);
       }
     }
-  }, [gates, items]);
+  }, [gates, items, itemsLoading]);
 
   // ── Build status transition monitoring ────────────────────────────────────
   useEffect(() => {

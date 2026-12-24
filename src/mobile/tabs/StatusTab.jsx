@@ -14,7 +14,7 @@ export default function StatusTab() {
     <section data-testid="mobile-tab-status" className="m-status-tab">
       {loading && !data && <div className="m-empty" data-testid="mobile-status-loading">Loading…</div>}
       {data && !anyReaderUp(data) && (
-        <div className="m-empty" data-testid="mobile-status-empty">Fleet status is not available on this host.</div>
+        <div className="m-empty" data-testid="mobile-status-empty">The computer has no session or job overview to show here. Open Builds to follow or stop a build, and Agents to answer a gate.</div>
       )}
       {error && <div className="m-fleet-note" style={{ color: 'hsl(var(--warning))' }}>last poll failed: {error}</div>}
       {data && <FleetPanels data={data} variant="mobile" />}

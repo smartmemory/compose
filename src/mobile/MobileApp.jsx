@@ -129,7 +129,7 @@ function MobileShell() {
   } = useRoadmapItems();
 
   // Monitor build + gate transitions → compose:notify alerts (uses lifted data, no extra WS)
-  useMonitorEvents({ active, gates, items });
+  useMonitorEvents({ active, gates, items, itemsLoading });
 
   // ── Badge computation ─────────────────────────────────────────────────────
   const badges = {};

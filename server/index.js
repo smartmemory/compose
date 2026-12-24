@@ -1,4 +1,4 @@
-import { attachDesktopAccess } from './desktop-access.js';
+import { attachDesktopAccess, refuseFraming } from './desktop-access.js';
 import express from 'express';
 import cors from 'cors';
 import http from 'node:http';
@@ -136,6 +136,7 @@ const app = express();
 // alone cannot stop it). Remote mode is reached by a non-loopback Host on purpose and the auth gate below covers it.
 // ---------------------------------------------------------------------------
 if (!remoteMode) app.use(loopbackGuard());
+refuseFraming(app);
 
 // ---------------------------------------------------------------------------
 // Auth store — created early so the gate can be mounted before route handlers.
