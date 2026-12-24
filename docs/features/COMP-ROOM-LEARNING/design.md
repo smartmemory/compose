@@ -92,4 +92,49 @@ The [evidence endpoint](../../../server/process-evidence.js) accepts paired `fro
 
 Each stage is the sum of minutes divided by included observations. Within a stage the two bars share a scale. Durations can overlap. Do not add stages or treat unknown as zero. Repeated observations count separately. Same dates alone cannot control for differences in work or establish improvement.
 
+### Quality, rework and gate time
+
+Below the minutes the same two samples are read for [three more figures](../../../lib/lane-measures.js). They count every item landed in the range, also one whose time split cannot be read. The evidence route answers them as `window.measures` for the range and as `measures` on each row.
+
+| Figure | What counts | What stays unknown |
+| --- | --- | --- |
+| Right at the first review | The first round 1 entry of `reviews` with a verdict: CLEAN, or sent back (NOT CLEAN, CHANGES REQUIRED, NEEDS FIX) | No such entry is `none`. Any other verdict is `unreadable`. |
+| Fix rounds per item | Rounds in `fix_runs`, each round once, or else entries in `fixes` | Nothing recorded, unless the first review was clean. Then it is 0. |
+| Gate time per item | Minutes covered by `gates` up to landing, overlapping runs once | No run is `none`. One run with a missing, invalid or reversed time is `unreadable`. |
+
+Each figure carries `known`, `none` and `unreadable`. A share or a typical value (the median) is given from `minKnown` known items on, five, as for lessons. Below that the screen shows the counts and says it is too few. An empty range answers `null`, never 0. `models` counts the recorded models of the authors and `modelMissing` the items without one, so a change of model between two periods can be seen.
+
+The lane records do not carry the kind of work. The two samples share their dates, not their work, and the screen says so. No lane is ranked.
+
 Use `node scripts/check-process-evidence.mjs 4001 '*' 2026-10-01 2026-12-19` to check all available lane pages. Retry an expired lane by replacing the asterisk with its name. The check prints counts, revision and warning information without the unit IDs.
+
+## Compare handoffs
+
+[Compare handoffs](../../../src/components/cockpit/process/HandoffComparison.jsx) stands below the lanes in Process. It reads the work journal through [one reader](../../../lib/work-handoff-comparison.js) and `GET /api/work-control/comparison` ([contract](handoff-comparison-contract.json)). Nothing is stored for it.
+
+One item is one attempt, so a repeated delivery counts once. The period is the UTC day of the offer, the same for all three groups.
+
+| Group | Rule |
+| --- | --- |
+| On time | No check missed so far |
+| Late | A check time passed while somebody was expected to act, and no step of the work followed |
+| Recovered | Late, then accepted, reported on, returned or verified, or a new attempt of the same assignment that took over from a late one |
+
+Three times are read per attempt: delivered to accepted, accepted to first evidence, returned to verified. A missing step is `none`, a reversed time `unreadable`. The typical value needs `minKnown` known items, five. A handoff bound to a run has its own checks and is counted apart, as is one whose offer time cannot be read. Each attempt opens to its receipts: step, time, who, and whether evidence is on file. The section changes no workflow.
+
+## Model comparisons
+
+[Model comparisons](../../../src/components/cockpit/process/ModelComparisons.jsx) opens from Process on a page of its own. Its place is in the address, so Back and a copied link work. It reads what `compose experiment` stored, through [one reader](../../../lib/experiment-comparison.js) and `GET /api/process/comparisons` ([contract](model-comparison-contract.json)). It is absent in remote mode. It starts no comparison and has no control that changes which model does which work.
+
+Comparisons are folders ending in `-exp`, beside a feature (`<feature>/experiments/` or the feature folder) or in `experiments/` at the top of the project. A comparison run with an output folder elsewhere is not found. Links are not followed.
+
+The run records are the source, not `results.json`, which holds only the sides of the last start. Runs on two versions of a problem are two comparisons. Where only the summary is left, a value without its number of runs is not shown.
+
+| Shown | Rule |
+| --- | --- |
+| Typical value | The median, from `minKnown` runs that recorded it, five. Below that only the range |
+| Not recorded | The run did not finish or stored no value. A cost with unpriced calls in it, and 0 tokens or 0 time, count here too |
+| Not usable | The run finished, but the checks of its answer did not hold, so its quality says nothing |
+| A side named | Every run of every side finished, five known values on each side, and one typical value ahead of the others. Else the reason stands there. Overlapping ranges are said. Never for tokens, which providers count differently |
+
+A named side describes these runs. No model is recommended.

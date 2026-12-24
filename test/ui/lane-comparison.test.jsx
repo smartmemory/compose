@@ -29,6 +29,8 @@ it('matches dates, opens the same lane observations and clears results if either
     set('Through','2026-10-30');
     fireEvent.click(await screen.findByText('Inspect hub'));
     await screen.findByText('FX-LIST-1');
+    expect(screen.getByRole('group',{name:'Right at the first review'})).toBeTruthy();
+    expect(screen.getAllByText(/^First review: /).length).toBeGreaterThan(0);
     set('From','2026-10-31');
     expect(screen.queryByText('FX-LIST-1')).toBeNull();
     expect(screen.getByRole('alert').textContent).toMatch(/valid date/);

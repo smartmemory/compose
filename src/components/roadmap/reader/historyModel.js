@@ -29,6 +29,12 @@ function summarize(change) {
   return { ...change, title: fields.map((key) => names[key]).join(', ') + ' changed', fields };
 }
 
+/** Pages newest first. A page starts with the row that closed the one before it, this time with its changes. */
+export const joinPages = (pages) => ({
+  ...pages[0],
+  revisions: pages.flatMap((page, i) => (i === pages.length - 1 ? page.revisions : page.revisions.slice(0, -1))),
+});
+
 export function timeline(history) {
   const commits = history.revisions.flatMap(({ sha, ts, actor, reason, changes }) =>
     (changes || []).map((c) => ({

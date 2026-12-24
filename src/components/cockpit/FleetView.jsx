@@ -2,11 +2,12 @@ import ExpandVisual from '../ExpandVisual.jsx';
 import FleetWarning from './FleetWarning.jsx';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
-  DataClientProvider, NavProvider, SeatStrip, OwnerAsks, SessionsPanel, JobsPanel, GatePanel, ReadyUnits, VitalsPanel, LedgerTail,
+  DataClientProvider, NavProvider, SeatStrip, OwnerAsks, SessionsPanel, GatePanel, ReadyUnits, VitalsPanel, LedgerTail,
 } from '@cadence/ui';
 import '@cadence/ui/styles.css';
 import { createCadenceDataClient } from '../../lib/clients/cadence.js';
 import { useNavigation } from '@/lib/navigation.jsx';
+import FleetJobs from './FleetJobs.jsx';
 import FleetPanels, { FleetSkeleton } from './FleetPanels.jsx';
 import { readerUp } from './fleetLogic.js';
 import { useCadenceUiAvailability } from './useCadenceUiAvailable.js';
@@ -18,6 +19,8 @@ import { useRoomFocus } from './roomFocus.js';
  * fed by Compose's read-only Cadence DataClient. Every row opens something: a session, job, seat or ask selects it here (the
  * session's jobs, the job highlighted, the ask expanded); a unit, lane or chain opens the Cadence room on it (roomFocus.js).
  * Read-only: nothing here answers, resolves or starts anything.
+ *
+ * The jobs card is Compose's own (FleetJobs.jsx): Cadence's reading plus each job's start, unit, folder and branch from GET /api/fleet.
  *
  * Without the Cadence package (published npm build, CI) the parts are stubs, so the pane keeps its own cards (`FleetPanels`, fed by
  * GET /api/fleet), which the mobile Status tab and the Process view also render.
@@ -69,7 +72,7 @@ function LegacyFleet({ fleet }) {
 }
 
 /** The Cadence-fed Fleet. `client` is injectable for tests. */
-export function CadenceFleet({ client, focus }) {
+export function CadenceFleet({ client, focus, fleet }) {
   const dataClient = useMemo(() => client ?? createCadenceDataClient(), [client]);
   const navigation = useNavigation();
   const [compare, setCompare] = useState(false);
@@ -121,7 +124,7 @@ export function CadenceFleet({ client, focus }) {
           <div className="px-3 pb-3 [&>*]:mb-2 [&>*]:break-inside-avoid" style={{ columnWidth: '360px', columnGap: '0.5rem' }} data-testid="fleet-cards">
             <OwnerAsks selected={sel.ask ?? null} onOpenUnit={onOpenUnit} />
             <SessionsPanel selected={sel.session ?? null} seat={sel.seat ?? null} />
-            <JobsPanel selected={sel.job ?? null} session={sel.session ?? null} onOpenUnit={onOpenUnit} />
+            <FleetJobs selected={sel.job ?? null} session={sel.session ?? null} fleet={fleet} onClear={() => setSel({})} />
             <GatePanel />
             <ReadyUnits onOpenUnit={onOpenUnit} />
             <VitalsPanel onOpenUnit={onOpenUnit} />
@@ -140,6 +143,6 @@ export default function FleetView({ fleet, client }) {
   useRoomFocus('fleet', setFocus);
   return <>
     {focus?.kind === 'warning' && <FleetWarning warning={focus} fleet={fleet} close={() => setFocus(null)} />}
-    {client || cadence === 'yes' ? <CadenceFleet client={client} focus={focus} /> : <LegacyFleet fleet={fleet} />}
+    {client || cadence === 'yes' ? <CadenceFleet client={client} focus={focus} fleet={fleet} /> : <LegacyFleet fleet={fleet} />}
   </>;
 }

@@ -191,6 +191,7 @@ describe('optional tools and a project switch say what is happening (COMP-OVERVI
     expect(screen.getByRole('status').textContent).toMatch(/^Checking whether .+ is available/);
     rerender(<ToolGate view="cadence" state="no" onRetry={onRetry} onBack={onBack} />);
     expect(screen.getByRole('alert').textContent).toMatch(/is unavailable/);
+    expect(screen.getByRole('alert').textContent).toContain('Cadence was not found on the computer where Compose runs');
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
     fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
     expect([onRetry.mock.calls.length, onBack.mock.calls.length]).toEqual([1, 1]);

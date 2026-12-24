@@ -18,6 +18,8 @@ export const historyOf = (beats) =>
 
 // ---- 2. Effort history ----------------------------------------------------------------------------------------------
 export function EffortHistory({ e, onNavigate }) {
+  const { openRoom } = useEffortsContext();
+  const unit = /^unit:(.+)$/.exec(e.id ?? '')?.[1]; // an effort that is one unit keeps it in Day; any other names none
   const moments = historyOf(e.beats);
   return (
     <section data-visual="panel" className="ov-history" data-testid="overview-effort-history" aria-label={'History of ' + e.name}>
@@ -38,7 +40,8 @@ export function EffortHistory({ e, onNavigate }) {
         </ol>
       )}
       {e.next && <p className="muted">Next: {e.next}</p>}
-      <button className="ghost" disabled={!onNavigate} onClick={() => onNavigate?.('day')} data-testid="overview-day-history">
+      <button className="ghost" disabled={!onNavigate && !(unit && openRoom)}
+        onClick={() => (unit && openRoom ? openRoom('day', { kind: 'unit', id: unit, at: null }) : onNavigate?.('day'))} data-testid="overview-day-history">
         Day history
       </button>
     </section>
@@ -53,7 +56,7 @@ export function StepDayLink({ p }) {
     <button
       className="ghost"
       disabled={!openRoom}
-      onClick={() => openRoom('day', { kind: 'unit', id: p.unit })}
+      onClick={() => openRoom('day', { kind: 'unit', id: p.unit, at: p.recorded?.at ?? null })}
       data-testid="overview-step-day"
     >
       Open it in the day chart

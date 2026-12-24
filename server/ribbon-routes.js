@@ -282,7 +282,11 @@ export function attachRibbonRoutes(app, { remote = false, env = process.env, dep
       if (outage.error) sourceErrors.outage = outage.error;
       if (st.error) sourceErrors.seats = st.error;
       if (le.error) sourceErrors.launches = le.error;
-      for (const [lane, c] of Object.entries(u.value?.coverage ?? {})) if (c?.error) sourceErrors.stamps = [sourceErrors.stamps, safeReason(c.error)].filter(Boolean).join('; ');
+      // One unreadable lane file is that lane's gap (`stamps.<lane>`), never all lanes'. `stamps` alone = no lane could be read.
+      const laneReads = Object.entries(u.value?.coverage ?? {});
+      const unread = laneReads.filter(([, c]) => c?.error);
+      if (unread.length && unread.length === laneReads.length) sourceErrors.stamps = unread.map(([, c]) => safeReason(c.error)).join('; ');
+      else for (const [lane, c] of unread) sourceErrors[`stamps.${lane}`] = safeReason(c.error);
 
       const unitList = u.value?.units ?? [];
       const live = t0 >= a.ms && t0 <= b.ms;

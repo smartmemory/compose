@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useWorkspace } from '../../../contexts/WorkspaceContext.jsx';
 import { createStratumDataClient } from '../../../lib/clients/stratum.js';
 import { NOT_RECORDED, projectName } from '../../../lib/clients/stratumProject.js';
@@ -7,6 +7,7 @@ import { wsFetch } from '../../../lib/wsFetch.js';
 import { TREND_TITLES } from './KpiTiles.jsx';
 import { History } from './LessonHistory.jsx';
 import LessonRun from './LessonRun.jsx';
+import { usePagePlace } from './usePagePlace.js';
 
 /**
  * LaneLessons — the lessons and runs of the lane whose trend was pressed (COMP-V2-ACCEPTANCE-FIXES-1, row 064). It stands in
@@ -21,40 +22,16 @@ const button = 'rounded-md border border-border px-3 py-1.5 font-medium hover:bg
 const FIRST = 10;
 
 // ---- 1. The way there and back ------------------------------------------------------------------------------------------
-/** The place is in the address, so the browser's Back and a copied link work. `view` is the Process page's scroll container. */
+const PLACE = {
+  read: lessonsPlace, address: lessonsAddress,
+  same: (a, b) => a?.lane === b?.lane && a?.trend === b?.trend,
+  opener: (view, was) => [...view.querySelectorAll('[data-lessons]')].find((el) => el.dataset.lessons === was.trend),
+};
+
+/** `view` is the Process page's scroll container. */
 export function useLessonsPlace(view) {
-  const [place, setPlace] = useState(() => lessonsPlace(window.location.search));
-  const left = useRef(null); // where the reader was; `pushed`: whether the entry behind this one is that page
-  const last = useRef(place);
-  useEffect(() => {
-    const onPop = () => setPlace((was) => {
-      const now = lessonsPlace(window.location.search);
-      return now?.lane === was?.lane && now?.trend === was?.trend ? was : now;
-    });
-    window.addEventListener('popstate', onPop);
-    return () => window.removeEventListener('popstate', onPop);
-  }, []);
-  useLayoutEffect(() => {
-    const was = last.current;
-    last.current = place;
-    if (place || !was) return;
-    const pressed = [...(view.current?.querySelectorAll('[data-lessons]') ?? [])].find((el) => el.dataset.lessons === was.trend);
-    if (left.current) view.current.scrollTop = left.current.scroll;
-    pressed?.focus({ preventScroll: !!left.current });
-  }, [place, view]);
-  const go = useCallback((lane, trend) => {
-    const next = { lane, trend };
-    left.current = { scroll: view.current?.scrollTop ?? 0, pushed: true };
-    window.history.pushState(window.history.state, '', window.location.pathname + lessonsAddress(window.location.search, next));
-    setPlace(next);
-  }, [view]);
-  const back = useCallback(() => {
-    if (left.current?.pushed) { window.history.back(); return; }
-    // Opened from a link: the entry behind this one is somebody else's page.
-    window.history.replaceState(window.history.state, '', window.location.pathname + lessonsAddress(window.location.search, null));
-    setPlace(null);
-  }, []);
-  return { place, go, back };
+  const { place, go, back } = usePagePlace(view, PLACE);
+  return { place, back, go: useCallback((lane, trend) => go({ lane, trend }), [go]) };
 }
 
 // ---- 2. The reading -----------------------------------------------------------------------------------------------------

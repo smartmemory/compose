@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+- Cadence's board, plans, diary and live work open in an installed Compose without a setting. Without Cadence, the page says so in one sentence.
+- Plans and lanes can be looked at as they stood at a chosen time.
+- A lane's drawer names the seat, what is left of its allowance, and the session.
+- One unreadable lane file no longer hides every lane on the phone.
+- Selected rows in the Cadence screens are readable.
+
+- Overview shows the last recorded roadmap change with its time and opens it in History.
+- History and Learning open each other for the same period. Learning lists the roadmap changes of that period beside its daily records and claims no cause.
+- A unit chosen in Overview is still chosen in Day, on the day of its attempt, also after a reload and on a phone.
+- Choosing a project from one of its modules brings page, header and server back to the project.
+- On a phone the project list stays on the screen.
+- Added: open jobs in Fleet show their start, unit, folder and branch, with links. What was not recorded reads "unknown".
+- Added: Capacity answers "Could another job start?" for a seat that is released, from the recorded allowance. It starts and reserves nothing.
+- Changed: Fleet draws its job list itself instead of using Cadence's list, which has no place for these facts.
+
+- Compare two lanes on quality, rework and gate time over the same dates, with sample size and missing values beside each figure.
+- Compare handoffs that were on time, late or recovered, and open each one down to its receipts.
+- Results of model comparisons have a page of their own in Process.
+- Experiment reports no longer let a run with no recorded tokens, time or calls win.
+
 - Added: Release record under Validate in the Review room: for each exact version (commit and package fingerprint) what was reviewed, checked, merged, packed, installed, served, deployed, read back and rolled back, with receipts. A failure stays beside a later success, and the page names the version one can go back to.
 - Added: `compose release packed | add | check | list` records a package file, a step another tool hands in with its receipt, or what a running Compose answers. It publishes, deploys and rolls back nothing.
 - Added: `GET /api/release-record`, and `GET /api/health` names version, commit and package fingerprint of the running server on this computer. A remote client is not told.

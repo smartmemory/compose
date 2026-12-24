@@ -136,7 +136,7 @@ describe('history', () => {
     fireEvent.click(within(drawer).getByText('Core landing'));
     await waitFor(() => expect(screen.getByTestId('overview-step-day')).toBeTruthy());
     fireEvent.click(screen.getByTestId('overview-step-day'));
-    expect(onOpenRoom).toHaveBeenCalledWith('day', { kind: 'unit', id: 'UNIT-1' });
+    expect(onOpenRoom).toHaveBeenCalledWith('day', expect.objectContaining({ kind: 'unit', id: 'UNIT-1' }));
     fireEvent.click(screen.getByText('Back'));
     drawer = screen.getByTestId('overview-drawer');
     fireEvent.click(within(drawer).getAllByText('Docs flip')[0].closest('button'));

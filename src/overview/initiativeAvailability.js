@@ -64,9 +64,12 @@ function allowanceIssue(row) {
 }
 const spent = (row) => [row.fiveH,row.sevenD].some(w => !w.issue && w.left === 0);
 
+/** Why the slot reading is not from now, or null. */
+const slotGapIsAge = (data, now) => (data?.fleetStale ? 'Slot reading is out of date' : notCurrent('Slot reading', data?.times?.slots, now));
+
 /** Why the slot count cannot be used, or null. */
 function slotGapOf(data, now) {
-  const gap = data?.fleetStale ? 'Slot reading is out of date' : notCurrent('Slot reading', data?.times?.slots, now);
+  const gap = slotGapIsAge(data, now);
   if (gap) return gap;
   if (!Number.isInteger(data.active) || !Number.isInteger(data.max) || data.active < 0 || data.max < data.active) return 'Slot count unavailable';
   return Array.isArray(data.agents) && data.agents.length === data.active ? null : 'The slot count and the job list disagree';
@@ -158,6 +161,40 @@ export function roomFacts(data, now = Date.now()) {
   const resets = seats.flatMap((s) => [s.fiveH, s.sevenD].filter((w) => !w.issue && !w.idle && Date.parse(w.resetsAt) > now)
     .map((w) => ({ seat: s.title, at: w.resetsAt }))).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
   return { free, max: data.max, open: open.map((s) => s.title), nextReset: resets[0] ?? null };
+}
+
+const WINDOWS = [['fiveH', '5 hour'], ['sevenD', '7 day']];
+const issueOf = (w) => (w.left == null && w.issue !== 'rate limited' ? 'no reading' : w.issue || (!w.observedAt ? 'the time of the reading is unknown' : !w.idle && !w.resetsAt ? 'reset unknown' : null));
+
+/**
+ * COMP-ROOM-FLEET (A06): would the recorded allowance of one seat, once it is released, carry a job that needs these shares of
+ * its 5 hour and 7 day windows, before either resets? `needs` = {fiveH, sevenD} in percent of the whole allowance.
+ * -> null (no such active seat) or {answer: 'yes'|'no'|'unknown', reasons, left: {fiveH, sevenD}|null, resets: [{name, at}], slots}.
+ * A known shortfall is "no" even when the other window is not known. Slots are a second question: a release frees at most
+ * the one slot its job held, a reset frees none. It reads only: nothing is started, reserved or asked of the launcher.
+ */
+export function afterRelease(seatKey, needs, data, now = Date.now()) {
+  const seat = seatRows(data?.seats, now)?.active.find((s) => s.key === seatKey);
+  if (!seat) return null;
+  const slot = slotEvidence(data, now);
+  const slots = slot.free == null ? { free: null, max: null, why: slot.gap } : { free: slot.free, max: data.max };
+  const resets = WINDOWS.map(([k, name]) => ({ name, at: seat[k].resetsAt })).filter((r) => Date.parse(r.at) > now);
+  const answer = (a, reasons, left = null) => ({ answer: a, reasons, left, resets, slots });
+  const old = notCurrent('Seat reading', data?.times?.seats, now);
+  if (old) return answer('unknown', [old]);
+  if (seat.status !== 'active') return answer('unknown', ['Seat status uncertain: ' + seat.why]);
+  const short = WINDOWS.filter(([k]) => !issueOf(seat[k]) && seat[k].left < needs[k])
+    .map(([k, name]) => {
+      const n = Math.ceil(needs[k] - seat[k].left);
+      return name + ' allowance is short by ' + n + (n === 1 ? ' point (' : ' points (') + Math.floor(seat[k].left) + '% left)';
+    });
+  // Active may exceed the limit (5 of 4): then one release still leaves none.
+  if (slot.free == null && Number.isInteger(data?.active) && !slotGapIsAge(data, now) && data.active > data.max)
+    short.push(data.active + ' of ' + data.max + ' slots are in use, so one release still leaves none free');
+  if (short.length) return answer('no', short);
+  const gaps = WINDOWS.filter(([k]) => issueOf(seat[k])).map(([k, name]) => name + ' allowance: ' + issueOf(seat[k]));
+  if (gaps.length) return answer('unknown', gaps);
+  return answer('yes', [], { fiveH: Math.floor(seat.fiveH.left - needs.fiveH), sevenD: Math.floor(seat.sevenD.left - needs.sevenD) });
 }
 
 // ---- 3. The answer ----------------------------------------------------------------------------------------------------

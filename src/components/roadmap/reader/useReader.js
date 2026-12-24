@@ -61,6 +61,37 @@ function readState(workspace) {
   return Object.fromEntries(keys.map((k) => [k, p.get('rm_' + k) || '']));
 }
 
+/** Put back the scroll, the open dialog's scroll and the focus that `leavePlace` noted. */
+export function restorePlace(root, place) {
+  if (!root || !place) return;
+  root.scrollTop = place.scroll;
+  const dialog = root.querySelector('dialog[open]');
+  if (dialog && place.dialogScroll != null) dialog.scrollTop = place.dialogScroll;
+  const dependents = (dialog ?? root).querySelector('.rc-impact-list');
+  if (dependents && place.impactScroll != null) dependents.scrollTop = place.impactScroll;
+  if (place.key)
+    [...(dialog ?? root).querySelectorAll('[data-rm]')]
+      .find((el) => el.dataset.rm === place.key)
+      ?.focus({ preventScroll: true });
+}
+
+/** Note where the reader is on the entry about to be left, for this room or another one. */
+export function leavePlace(root) {
+  const { reader, ...rest } = history.state ?? {};
+  history.replaceState(
+    {
+      ...rest,
+      reader: {
+        scroll: root.scrollTop,
+        dialogScroll: root.querySelector('dialog[open]')?.scrollTop,
+        impactScroll: root.querySelector('.rc-impact-list')?.scrollTop,
+        key: document.activeElement?.dataset.rm,
+      },
+    },
+    '',
+  );
+}
+
 export function useRoute(workspace, root, entry) {
   const loadRoute = () => {
     const route = readState(workspace);
@@ -97,18 +128,7 @@ export function useRoute(workspace, root, entry) {
     const restore = () => {
       setRoute(loadRoute());
       const place = history.state?.reader;
-      requestAnimationFrame(() => {
-        if (!root.current || !place) return;
-        root.current.scrollTop = place.scroll;
-        const dialog = root.current.querySelector('dialog[open]');
-        if (dialog && place.dialogScroll != null) dialog.scrollTop = place.dialogScroll;
-        const dependents = (dialog ?? root.current).querySelector('.rc-impact-list');
-        if (dependents && place.impactScroll != null) dependents.scrollTop = place.impactScroll;
-        if (place.key)
-          [...(dialog ?? root.current).querySelectorAll('[data-rm]')]
-            .find((el) => el.dataset.rm === place.key)
-            ?.focus({ preventScroll: true });
-      });
+      requestAnimationFrame(() => restorePlace(root.current, place));
     };
     window.addEventListener('popstate', restore);
     return () => window.removeEventListener('popstate', restore);
@@ -126,19 +146,7 @@ export function useRoute(workspace, root, entry) {
       else url.searchParams.delete('rm_' + key);
     }
     const { reader, ...rest } = history.state ?? {};
-    if (!replace)
-      history.replaceState(
-        {
-          ...rest,
-          reader: {
-            scroll: root.current.scrollTop,
-            dialogScroll: root.current.querySelector('dialog[open]')?.scrollTop,
-            impactScroll: root.current.querySelector('.rc-impact-list')?.scrollTop,
-            key: document.activeElement?.dataset.rm,
-          },
-        },
-        '',
-      );
+    if (!replace) leavePlace(root.current);
     history[replace ? 'replaceState' : 'pushState'](rest, '', url);
     setRoute(updated);
     if (changes.tab || ('offset' in changes && !replace) || 'page' in changes || changes.target) root.current.scrollTop = 0;

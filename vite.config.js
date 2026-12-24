@@ -6,6 +6,7 @@ import { resolveStratumUi } from './lib/stratum-ui-link.js'
 import { resolveCadenceUiDir } from './lib/cadence-ui-link.js'
 import { resolveWikiComponentsDir } from './lib/wiki-components-link.js'
 import { noticePlugin } from './scripts/notice.mjs'
+import { cadenceServerPlugin } from './scripts/cadence-server.mjs'
 
 // COMPOSE-STRAT-TAB-1 / STRAT-COMPONENTS-PUBLISH-1: `@smartmemory/stratum-ui` is the sibling stratum/ui
 // source on the Mac, else the installed npm package (CI, published npm); with neither, the alias points at
@@ -29,7 +30,7 @@ export default defineConfig({
   // Linked worktrees share packages, but their optimized React chunks refer
   // to different checkout roots. Never replace another running app's cache.
   cacheDir: path.join(__dirname, '.vite'),
-  plugins: [react(), notice.main],
+  plugins: [react(), notice.main, cadenceServerPlugin({ uiDir: cadenceUi })],
   worker: { plugins: notice.worker },
   define: { __STRATUM_UI__: JSON.stringify(Boolean(stratumUi)), __CADENCE_UI__: JSON.stringify(Boolean(cadenceUi)), __WIKI_COMPONENTS__: JSON.stringify(Boolean(wikiComponents)) },
   resolve: {

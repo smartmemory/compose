@@ -2,7 +2,7 @@ import ExpandVisual from '../components/ExpandVisual.jsx';
 import React, { useState } from 'react';
 import { ArrowRight, AlertCircle, Search } from 'lucide-react';
 import { matches, stamp } from './model.js';
-import { capacityFor, capacityLine, roomFacts, slotEvidence } from './initiativeAvailability.js';
+import { afterRelease, capacityFor, capacityLine, roomFacts, slotEvidence } from './initiativeAvailability.js';
 import { seatRows } from './seats.js';
 import { figureLine } from './figures.js';
 
@@ -98,6 +98,65 @@ function Seats({ bars }) {
   );
 }
 
+const WORD = { yes: 'Yes, the allowance would be enough', no: 'No', unknown: 'Unknown' };
+
+function Need({ name, value, set }) {
+  return (
+    <label className="need">
+      <span>{name} share needed</span>
+      <input type="range" min="1" max="100" value={value} aria-valuetext={value + ' percent'} onChange={(e) => set(Number(e.target.value))} />
+      <output>{value}%</output>
+    </label>
+  );
+}
+
+/** COMP-ROOM-FLEET (A06): a what-if over the recorded allowance. It starts nothing, reserves nothing and sends no request. */
+function AnotherJob({ data, now }) {
+  const [key, pick] = useState('');
+  const [fiveH, setFive] = useState(30);
+  const [sevenD, setSeven] = useState(10);
+  const seats = seatRows(data.seats, now)?.active ?? [];
+  const r = key ? afterRelease(key, { fiveH, sevenD }, data, now) : null;
+  const name = seats.find((s) => s.key === key)?.title;
+  return (
+    <section className="whatif" data-testid="another-job">
+      <h3>Could another job start?</h3>
+      <p className="muted">Before the next reset, if a seat is released and the job needs this much of its allowance. Nothing starts here.</p>
+      {!seats.length ? <p>No seat reading to answer from.</p> : (
+        <div className="needs">
+          <label className="need">
+            <span>Seat released</span>
+            <select value={key} onChange={(e) => pick(e.target.value)}>
+              <option value="">Pick a seat</option>
+              {seats.map((s) => <option key={s.key} value={s.key}>{s.title}{s.label ? ' · ' + s.label : ''}</option>)}
+            </select>
+          </label>
+          <Need name="5 hour" value={fiveH} set={setFive} />
+          <Need name="7 day" value={sevenD} set={setSeven} />
+        </div>
+      )}
+      <div role="status" data-testid="another-job-answer" data-answer={r?.answer}>
+        {key && !r && <p>This seat is no longer in the reading. Pick another.</p>}
+        {r && <>
+          <p className={r.answer === 'yes' ? '' : 'caution'}>
+            <span>
+            <strong>{WORD[r.answer]}.</strong>{' '}
+            {r.left && 'After the job ' + name + ' would have ' + r.left.fiveH + '% of its 5 hours and ' + r.left.sevenD + '% of its 7 days left.'}
+            {r.reasons.length > 0 && r.reasons.join('. ') + '.'}
+            </span>
+          </p>
+          <p className="muted">
+            {r.resets.length ? 'Next reset of ' + name + ': ' + r.resets.map((x) => x.name + ' ' + stamp(x.at)).join(', ') + '. ' : 'Next reset of ' + name + ' unknown. '}
+            {r.slots.free == null ? 'Free slots unknown now: ' + r.slots.why + '. ' : r.slots.free + ' of ' + r.slots.max + ' slots free now. '}
+            A reset gives allowance back, it adds no slot.
+          </p>
+        </>}
+      </div>
+      {seats.length > 0 && <small className="muted">Shares are of the whole allowance of a seat. That the running job ends, and that a new one may start, is decided elsewhere.</small>}
+    </section>
+  );
+}
+
 export function Capacity({ data, go, compact = false, refresh, busy: refreshing }) {
   const { seats, active, max, openJobs, busy, agents, launchable } = data;
   const now = Date.now();
@@ -134,6 +193,7 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
           Seat reading <When t={data.times?.seats} k="seats" />
         </p>
       )}
+      {!compact && <AnotherJob data={data} now={now} />}
       <div className="fleet">
         <div className="pair">
           <span>

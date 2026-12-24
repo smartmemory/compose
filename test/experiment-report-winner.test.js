@@ -48,3 +48,14 @@ test('a sum with unpriced calls in it is not a lower price', () => {
   assert.match(text, /no winner \(unknown for model-b\)/);
   assert.doesNotMatch(text, /cost.*: model-b\n/i);
 });
+
+test('a run without a history record wrote 0 tokens and 0 time: that is unknown, not the smallest', () => {
+  const runs = [run('model-a', { usd: 0.4 }), run('model-b', { usd: 0.4, tokensIn: 0, wallMs: 0 })];
+  assert.doesNotMatch(winnersOf(runs), /: model-b\n/);
+  assert.match(winnersOf(runs), /no winner \(unknown for model-b\)/);
+});
+
+test('every value carries the number of runs behind it', () => {
+  const { configs: [side] } = aggregate([run('model-a', { usd: 0.4 }), run('model-a', {})], 'x');
+  assert.deepEqual(side.metrics['cost.usd'], { median: 0.4, min: 0.4, max: 0.4, n: 1 });
+});

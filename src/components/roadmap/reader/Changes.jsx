@@ -1,6 +1,9 @@
 // Read the event log independently of Git. Only compare verified pairs from the same roadmap.
-import React, { useMemo } from 'react';
+import React, { useEffect, useMemo, useRef } from 'react';
 import { History, ArrowRight } from 'lucide-react';
+import { useNavigation } from '../../../lib/navigation.jsx';
+import { openLearning, periodLabel } from './historyLinks.js';
+import { leavePlace, restorePlace } from './useReader.js';
 import { returnToRow } from './navigation.js';
 import { compare, day, describe, timeline } from './historyModel.js';
 import { stamp } from './model.js';
@@ -68,8 +71,44 @@ export function Changes(ctx) {
   );
 }
 
-function Timeline({ history, route, go, index, data }) {
+// A link can name a change on an older page. Read back to it, at most this many pages.
+const PAGES_BACK = 10;
+
+/** 'found' | 'reading' | 'absent' for the change the address names, null when it names none. Loads older pages on the way. */
+function useAskedChange(route, all, { more, loading, error }, revisions) {
+  const pages = useRef({ event: null, read: 0 });
+  if (pages.current.event !== route.event) pages.current = { event: route.event, read: 0 };
+  const found = !!route.event && all.some((e) => e.key === route.event);
+  const oldest = revisions.at(-1)?.ts;
+  const reach = !found && !!route.event && !!more && !error && pages.current.read < PAGES_BACK &&
+    (!route.since || !oldest || day(oldest) >= route.since);
+  useEffect(() => {
+    if (!reach || loading) return;
+    pages.current.read++;
+    more();
+  }, [reach, loading, more]);
+  return !route.event ? null : found ? 'found' : !error && (reach || loading) ? 'reading' : 'absent';
+}
+
+/** Back from another room: this tab is drawn again after the browser's Back step, so it puts the place back itself. */
+function useReturnPlace(list, ready) {
+  const back = useRef(false);
+  useEffect(() => {
+    if (!ready || back.current) return;
+    back.current = true;
+    const { reader: place, ...rest } = window.history.state ?? {};
+    if (!place) return;
+    window.history.replaceState(rest, '');
+    restorePlace(list.current?.closest('.rr'), place);
+  }, [list, ready]);
+}
+
+function Timeline({ history, route, go, index, data, report }) {
   const all = useMemo(() => timeline(history), [history]);
+  const navigation = useNavigation();
+  const list = useRef(null);
+  const asked = useAskedChange(route, all, report, history.revisions);
+  useReturnPlace(list, asked !== 'reading');
   const filter = (change) => go({ ...change, event: '' }, true);
   const ids = [...new Set([route.feature, ...all.map((e) => e.id)].filter(Boolean))].sort();
   const events = all.filter(
@@ -79,10 +118,19 @@ function Timeline({ history, route, go, index, data }) {
       (!route.until || day(e.ts) <= route.until) &&
       (!route.group || index.byId.get(e.id)?.parent === route.group),
   );
-  const current = events.find((e) => e.key === route.event) || events[0];
+  // A change that was asked for and is not here is said so. Another one is never shown in its place.
+  const current = asked ? events.find((e) => e.key === route.event) : events[0];
+  const period = route.since || route.until
+    ? { from: route.since, to: route.until }
+    : current && { from: day(current.ts), to: day(current.ts) };
+  function learn() {
+    if (current) go({ event: current.key }, true); // so Back shows this change, also when a newer one is recorded meanwhile
+    leavePlace(list.current.closest('.rr'));
+    openLearning(period, navigation.openView);
+  }
   return (
     <>
-      <div className="rr-line rr-filters">
+      <div className="rr-line rr-filters" ref={list}>
         <label>
           From
           <input type="date" value={route.since || ''} onChange={(e) => filter({ since: e.target.value })} />
@@ -114,7 +162,23 @@ function Timeline({ history, route, go, index, data }) {
         <button onClick={() => filter({ since: '', until: '', feature: '', group: '' })}>Clear</button>
         <span role="status">{events.length} changes</span>
       </div>
-      {!current ? (
+      {navigation?.openView && period && !(period.from && period.to && period.from > period.to) && (
+        <div className="rr-line rr-key">
+          <button data-rm="learning-period" onClick={learn}>
+            Learning for {periodLabel(period)}
+            <ArrowRight />
+          </button>
+          A change and a result in one period stand beside each other. That does not show that one caused the other.
+        </div>
+      )}
+      {asked && !current && (
+        <p className="rr-key" role="status">
+          {asked === 'reading'
+            ? 'Reading older revisions for the change you opened…'
+            : 'The change you opened is not among the changes shown. Choose another one, widen the dates or load older revisions.'}
+        </p>
+      )}
+      {!events.length ? (
         <p className="rr-panel rr-pad">No recorded changes match this scope. Coverage is partial.</p>
       ) : (
         <div className="rr-layout rr-history">
@@ -127,7 +191,7 @@ function Timeline({ history, route, go, index, data }) {
                 <button
                   className="rr-event"
                   data-rm={e.key}
-                  aria-pressed={current === e}
+                  aria-pressed={current?.key === e.key}
                   onClick={() => {
                     go({ event: e.key });
                     requestAnimationFrame(() => document.querySelector('.rr-change')?.focus());
@@ -144,7 +208,7 @@ function Timeline({ history, route, go, index, data }) {
               </React.Fragment>
             ))}
           </div>
-          <aside className="rr-panel rr-pad rr-side rr-change" tabIndex={-1} key={current.key}>
+          {current && <aside className="rr-panel rr-pad rr-side rr-change" tabIndex={-1} key={current.key}>
             <button className="rr-return" onClick={returnToRow}>
               ↑ Return to timeline
             </button>
@@ -178,7 +242,7 @@ function Timeline({ history, route, go, index, data }) {
                 {current.ts} · {current.sequence ? 'Change time' : current.source === 'Feature log' ? 'Event time' : 'Commit time and subject'}. Approval unknown.
               </small>}
             </details>
-          </aside>
+          </aside>}
         </div>
       )}
     </>

@@ -18,6 +18,7 @@ import { openAlertsTray } from '../components/cockpit/notify/NotifyChip.jsx';
 import { Relationships } from './Relationships.jsx';
 import { useHandoffs } from './useHandoffs.js';
 import { Handoffs, HandoffDetail, HANDOFF } from './Handoffs.jsx';
+import { LatestChange, useLatestChange } from './LatestChange.jsx';
 import { OVERVIEW_PAGE_LABELS } from '../../lib/view-keys.js';
 import { Attention, Efforts, EffortDetail, Detail } from './Work.jsx';
 import { Capacity, Queue } from './Capacity.jsx';
@@ -47,11 +48,15 @@ import { OVERVIEW_OPEN_EVENT, takeOverviewOpen } from './searchBridge.js';
 export function Overview(props) {
   const monitoring = !props.hidden && !props.pending && ['home', 'work'].includes(props.page ?? 'home');
   const handoffs = useHandoffs(monitoring ? props.workspaceId : null);
-  const refresh = props.refresh && (() => Promise.allSettled([props.refresh(), handoffs.refresh()]));
-  return <OverviewView {...props} refresh={refresh} handoffs={handoffs} />;
+  const roadmap = useLatestChange(props.workspaceId, monitoring && (props.page ?? 'home') === 'home');
+  const refresh = props.refresh && (() => {
+    roadmap?.refresh();
+    return Promise.allSettled([props.refresh(), handoffs.refresh()]);
+  });
+  return <OverviewView {...props} refresh={refresh} handoffs={handoffs} roadmap={roadmap} />;
 }
 
-export function OverviewView({ data, handoffs, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, approvals = undefined, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, workspaceId, pending = null }) {
+export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, approvals = undefined, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, workspaceId, pending = null }) {
   const [stack, setStack] = useState([]);
   const [initiativeView, setInitiativeView] = useState(null);
   const [state, setState] = useState('all');
@@ -204,6 +209,7 @@ export function OverviewView({ data, handoffs, refresh, busy, error, page = 'hom
           {!(data.projectWork && ['home', 'work'].includes(page)) && !!data.missing.length && <p className="caution">Incomplete sources · {data.missing.join(', ')}</p>}
           {(page === 'home' || page === 'work') && <Handoffs {...props} />}
           {page === 'work' && handoffs?.editor && <Relationships key={handoffs.workspace} handoffs={handoffs} />}
+          {page === 'home' && <LatestChange roadmap={roadmap} workspaceId={workspaceId} onNavigate={onNavigate} />}
           <Content {...props} />
         </main>}
       </div>

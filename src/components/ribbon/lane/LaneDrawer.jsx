@@ -1,5 +1,5 @@
 import React, { useEffect, useRef } from 'react';
-import { CAUSE_WORD, expectedLanding, lastLanded, minutesWord, nextLines, nowLine, timeLost } from './laneLogic.js';
+import { CAUSE_WORD, expectedLanding, lastLanded, minutesWord, nextLines, nowLine, seatLines, timeLost } from './laneLogic.js';
 import { when } from '../ribbonLayout.js';
 
 const H = 'm-0 mb-1 text-[11px] font-semibold tracking-wide text-muted-foreground';
@@ -9,17 +9,30 @@ function Section({ id, title, children }) {
   return <section className="py-2 border-b border-border" data-testid={`drawer-${id}`}><h3 className={H}>{title}</h3>{children}</section>;
 }
 
+/** One named value of WHO AND WHERE, with a quieter line below it for where the value comes from. */
+function Fact({ id, name, note, children }) {
+  return (
+    <div className="flex items-baseline gap-2 py-0.5" data-testid={`drawer-${id}`}>
+      <dt className="w-[112px] shrink-0 text-[12px] text-muted-foreground">{name}</dt>
+      <dd className="m-0 min-w-0 break-words text-[13px] text-foreground">{children}{note && <span className="block text-[12px] text-muted-foreground">{note}</span>}</dd>
+    </div>
+  );
+}
+
 /**
  * LaneDrawer — the right-hand side drawer for one lane (COMP-COCKPIT-RIBBON-LANE-1): NOW, NEXT, EXPECTED LANDING, LAST LANDED,
- * TIME LOST, WHO AND WHERE, then the link to the lane page. All wording comes from laneLogic.js; this file only lays it out.
+ * TIME LOST, WHO AND WHERE (seat, what is left of its allowance, session), then the link to the lane page. All wording comes from laneLogic.js; this file only lays it out.
  * Esc is handled by the layer, so it works the same on the page.
  */
-export default function LaneDrawer({ lane, live, now, sessions = { status: 'ok', sessions: [] }, onClose, onOpenPage, onTrend }) {
+export default function LaneDrawer({ lane, live, now, sessions = { status: 'ok', sessions: [] }, worker = null, meter = null, onClose, onOpenPage, onTrend }) {
   const closeRef = useRef(null);
   useEffect(() => { closeRef.current?.focus(); }, []);
   const landing = expectedLanding(lane, now);
   const landed = lastLanded(lane, 3);
   const lost = timeLost(lane);
+  const who = seatLines({ lane, worker, meter, live, loading: sessions.status === 'loading', now });
+  const noSession = sessions.status !== 'loading' && sessions.sessions.length === 0;
+  const sessionNote = !noSession ? null : worker?.session ? 'the session that started this work' : sessions.status === 'ok' ? 'no session found for this lane' : null;
   const causes = Object.entries(lost.byCause).filter(([, m]) => m > 0);
   return (
     <div className="fixed inset-0 z-40" data-testid="lane-drawer-root">
@@ -50,11 +63,17 @@ export default function LaneDrawer({ lane, live, now, sessions = { status: 'ok',
             {lost.notRecorded > 0 && <p className="m-0 text-[13px] text-muted-foreground" data-testid="drawer-lost-notrecorded">not recorded: {minutesWord(lost.notRecorded)}</p>}
           </Section>
           <Section id="who" title="WHO AND WHERE">
-            <p className={P}>{lane.seat ? `seat ${lane.seat.replace(/^seat/i, '')}` : 'no seat recorded'}</p>
-            {sessions.status === 'loading' && <p className="m-0 text-[12px] text-muted-foreground" data-testid="drawer-sessions-loading">reading…</p>}
+            <dl className="m-0">
+              <Fact id="seat" name="Seat" note={who.note}>{who.seat}</Fact>
+              <Fact id="five" name="5-hour allowance">{who.five}</Fact>
+              <Fact id="seven" name="7-day allowance">{who.seven}</Fact>
+              <Fact id="session" name="Session" note={sessionNote}>
+                {sessions.status === 'loading' && <span data-testid="drawer-sessions-loading">reading…</span>}
+                {sessions.sessions.map((s) => <span key={s.name} className="block">{s.name} <span className="text-muted-foreground text-[12px]">· {s.busy ? 'busy' : 'idle'}</span></span>)}
+                {noSession && (worker?.session ?? 'unknown')}
+              </Fact>
+            </dl>
             {sessions.status === 'unavailable' && <p className="m-0 text-[12px] text-muted-foreground" data-testid="drawer-sessions-unavailable">sessions unavailable: {sessions.reason}</p>}
-            {sessions.status === 'ok' && sessions.sessions.length === 0 && <p className="m-0 text-[12px] text-muted-foreground">no session found for this lane</p>}
-            {sessions.sessions.map((s) => <p key={s.name} className={P}>{s.name} <span className="text-muted-foreground text-[12px]">· {s.busy ? 'busy' : 'idle'}</span></p>)}
           </Section>
         </div>
         <footer className="flex flex-wrap gap-4 px-4 py-3 border-t border-border">

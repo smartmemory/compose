@@ -1,47 +1,69 @@
 /**
  * cadence-ui-routes.js — `/api/cadence-ui/*` for the `@cadence/ui` Cadence tab (COMPOSE-CADENCE-TAB-1).
  *
- * Mounts the sibling package's own read-only (req, res) handler (`cadence/ui/server/handler.mjs`,
- * CADENCE-UI-BOARD-1) with the same defaults its standalone `serve.mjs` uses. The handler owns the
- * command list (four read-only argv lists, `commands()` there); Compose adds none and passes no
- * request input to them. GET/HEAD only (the handler answers 405 otherwise), no static dir.
- * Absent sibling: nothing is mounted. Skipped in remote mode: the handler has no Compose auth gate.
+ * Mounts the package's own read-only (req, res) handler (`cadence/ui/server/handler.mjs`, CADENCE-UI-BOARD-1) with the
+ * same defaults its standalone `serve.mjs` uses: from the Cadence checkout, or in an installed Compose from its own build
+ * (`resolveCadenceServer`). The handler owns the command list (read-only argv lists, `commands()` there); Compose adds none
+ * and passes no request input to them. GET/HEAD only (the handler answers 405 otherwise), no static dir.
+ * No screens in this build: nothing is mounted. Skipped in remote mode: the handler has no Compose auth gate.
+ *
+ * Screens but no Cadence on this computer (neither the program nor anything it wrote): `/available` says so and the other
+ * reads answer 404. That is looked up per request, so Cadence's first record opens the tab without a restart.
  */
+import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
-import { join, resolve } from 'node:path';
-import { pathToFileURL } from 'node:url';
-import { resolveCadenceUiDir } from '../lib/cadence-ui-link.js';
+import { dirname, join, resolve } from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { resolveCadenceServer } from '../lib/cadence-ui-link.js';
 import { loopbackAllowedHosts } from './loopback-guard.js';
 
 const PREFIX = '/api/cadence-ui';
+const COMPOSE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
+export const NO_CADENCE = 'Cadence was not found on the computer where Compose runs.';
+const NO_ENGINE = 'the Cadence program was not found on the computer where Compose runs';
+
+/** A folder from Cadence's settings: `~` is the home folder, a relative path starts at the settings. Null when not set. */
+function folderOf(value, root, home) {
+  if (typeof value !== 'string' || !value) return null;
+  return resolve(root, value === '~' ? home : value.startsWith('~/') ? join(home, value.slice(2)) : value);
+}
 
 /** Returns true when mounted, false when skipped. */
-// `opsRoot`, `stateDir`, `scriptsDir` and `run` exist for tests (scratch dirs, a fake runner); the cockpit
-// passes none of them and gets serve.mjs's defaults.
+// `opsRoot`, `stateDir`, `scriptsDir`, `home` and `run` exist for tests (scratch dirs, a fake runner); the cockpit
+// passes none of them and gets Cadence's own settings, then serve.mjs's defaults.
 export async function attachCadenceUiRoutes(app, {
   remote = false,
-  uiDir = resolveCadenceUiDir(),
   env = process.env,
-  opsRoot = env.CADENCE_UI_OPS_ROOT || join(homedir(), 'reg', 'my', 'SmartMemory', 'smart-memory-ops'),
-  stateDir = join(homedir(), '.cadence'),
-  scriptsDir = join(homedir(), '.claude', 'scripts'),
+  home = homedir(),
+  uiDir,
+  source = uiDir === null ? null : resolveCadenceServer({ env, home, ...(uiDir ? { uiDir } : {}) }),
+  opsRoot = env.CADENCE_UI_OPS_ROOT,
+  stateDir,
+  scriptsDir = join(home, '.claude', 'scripts'),
   run,
 } = {}) {
-  if (!uiDir || remote) return false;
-  const { createHandler } = await import(pathToFileURL(join(uiDir, 'server', 'handler.mjs')).href);
+  if (!source || remote) return false;
+  const { createHandler, runCommand, cadenceConfig } = await import(pathToFileURL(source.handler).href);
+  const { cfg = {} } = cadenceConfig ? await cadenceConfig(source.root, env) : {};
+  const ops = resolve(opsRoot || folderOf(cfg.ops_root, source.root, home) || join(home, 'reg', 'my', 'SmartMemory', 'smart-memory-ops'));
+  const state = resolve(stateDir || folderOf(cfg.state_dir, source.root, home) || join(home, '.cadence'));
+  const runner = run ?? (source.engine ? null : (cmd) => (cmd.argv[2] === 'cadence' ? Promise.reject(new Error(NO_ENGINE)) : runCommand(cmd)));
   const handler = createHandler({
     allowedHosts: loopbackAllowedHosts, // defense in depth: the handler refuses a non-loopback Host even if mounted without the app guard
-    opsRoot: resolve(opsRoot),
-    stateDir: resolve(stateDir),
+    opsRoot: ops,
+    stateDir: state,
     scriptsDir: resolve(scriptsDir),
-    cadenceRoot: resolve(uiDir, '..'),
-    ...(run ? { run } : {}),
+    cadenceRoot: source.root,
+    composeRoot: env.CADENCE_COMPOSE_ROOT || COMPOSE_ROOT, // the plan reader of this Compose
+    ...(runner ? { run: runner } : {}),
   });
+  const found = () => Boolean(source.engine) || [join(state, 'snapshot.json'), join(state, 'decisions.jsonl'), join(ops, 'queues')].some((p) => existsSync(p));
   // COMP-COCKPIT-12: the Fleet route calls the same handler in-process (shared cache, no second HTTP hop).
-  if (app.locals) app.locals.cadenceUiHandler = handler;
-  app.get(`${PREFIX}/available`, (_req, res) => res.json({ available: true }));
+  if (app.locals) Object.defineProperty(app.locals, 'cadenceUiHandler', { configurable: true, enumerable: true, get: () => (found() ? handler : undefined) });
+  app.get(`${PREFIX}/available`, (_req, res) => res.json(found() ? { available: true } : { available: false, reason: NO_CADENCE }));
   // The handler routes on `/api/...`; Express strips the mount path, so put `/api` back.
   app.use(PREFIX, (req, res) => {
+    if (!found()) return res.status(404).json({ error: NO_CADENCE });
     req.url = `/api${req.url === '/' ? '' : req.url}`;
     return handler(req, res);
   });

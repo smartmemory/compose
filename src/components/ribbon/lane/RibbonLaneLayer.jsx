@@ -3,7 +3,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useFleet } from '../../../lib/fleetPoller.js';
 import LaneDrawer from './LaneDrawer.jsx';
 import LanePage from './LanePage.jsx';
-import { sessionsSource } from './laneLogic.js';
+import { laneWorker, sessionsSource } from './laneLogic.js';
 
 const OPEN_LANE = 'compose:ribbon-open-lane'; // same string as DayView's EVT.openLane (not imported: DayView mounts this file)
 const NO_SESSIONS = { status: 'ok', sessions: [], reason: null };
@@ -13,7 +13,7 @@ const NO_SESSIONS = { status: 'ok', sessions: [], reason: null };
  * the feed DayView already loaded for the current window, so the drawer and the page show the same window as the ribbon and
  * fetch nothing. Esc closes (page → ribbon, drawer → row), and focus returns to the row that opened it.
  */
-export default function RibbonLaneLayer({ data, from, to, now, onNavigate }) {
+export default function RibbonLaneLayer({ data, from, to, now, meter = null, onNavigate }) {
   const [open, setOpen] = useState(null); // {lane, mode: 'drawer' | 'page'}
   const dataRef = useRef(data);
   dataRef.current = data;
@@ -56,5 +56,5 @@ export default function RibbonLaneLayer({ data, from, to, now, onNavigate }) {
   const at = data?.now || now;
   return open.mode === 'page'
     ? <LanePage lane={lane} from={from} to={to} now={at} onBack={close} />
-    : <LaneDrawer onTrend={onNavigate && (() => openTrend(onNavigate, lane.lane, now, from, to))} lane={lane} live={live} now={at} sessions={sessions} onClose={close} onOpenPage={() => setOpen({ lane: open.lane, mode: 'page' })} />;
+    : <LaneDrawer onTrend={onNavigate && (() => openTrend(onNavigate, lane.lane, now, from, to))} lane={lane} live={live} now={at} sessions={sessions} worker={live ? laneWorker(lane, fleet, at) : null} meter={meter} onClose={close} onOpenPage={() => setOpen({ lane: open.lane, mode: 'page' })} />;
 }

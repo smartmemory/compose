@@ -27,7 +27,7 @@ See [design and recovery](design.md) and the [real data check](../COMP-ROOM-ACCE
 
 - [ ] [Flow 118](../COMP-ROOM-ROADMAP/plan.md#roadmap-history) · Return from outcome trends to the relevant dated roadmap change. Preserve the source and distinguish later observations from proven effect.
 
-- [ ] Separate time to acceptance, first evidence and verification. Compare late handoffs and recovered attempts over matched periods. Drill down from the flow to receipts. Count a retried delivery once and show missing observations separately. Require review before changing the workflow.
+- [x] Separate time to acceptance, first evidence and verification. Compare late handoffs and recovered attempts over matched periods. Drill down from the flow to receipts. Count a retried delivery once and show missing observations separately. Require review before changing the workflow. (`lib/work-handoff-comparison.js` (new), `src/components/cockpit/process/HandoffComparison.jsx` (new), `handoff-comparison-contract.json` (new), `test/work-handoff-comparison.test.js` (new), `test/ui/handoff-comparison.test.jsx` (new))
 - [x] Stack trend cards at 320 and 390 px. Keep the weighted flow readable in a pannable viewport with keyboard source details and matching rows. Preserve counts, denominators, freshness and derived values. [Candidate review](../COMP-ROOM-ACCEPTANCE/verification.md)
 
 - [ ] Keep the visual trend cards and sparklines for waiting share, first-pass quality, review rounds, gate time and reporting coverage. Inspect sample size, denominator, freshness, time range and source behind each value.
@@ -56,7 +56,9 @@ See [design and recovery](design.md) and the [real data check](../COMP-ROOM-ACCE
 - [x] Match two lane samples by UTC landing date and preserve source warnings, unknown counts and observation identity in [Process evidence](../../../server/process-evidence.js) (existing).
 - [x] Show paired means, exclusions, full screen and dated row inspection in [Compare lanes](../../../src/components/cockpit/process/LaneComparison.jsx) (new). Test stale revisions and invalid dates in [browser component tests](../../../test/ui/lane-comparison.test.jsx) (new) and [route tests](../../../test/process-evidence.test.js) (existing).
 - [x] Recompute date membership, counts, exclusion rules and minutes on every page using [the reconciliation script](../../../scripts/check-process-evidence.mjs) (existing).
-- [ ] Compare equivalent work populations and repeat the checks for quality, rework and gate measures. Record historical coverage and input changes before attributing a trend.
+- [x] Show quality, rework and gate time of both lanes over the same dates, each with its sample and its missing values, and no share or typical value below five known items (`lib/lane-measures.js` (new), `src/components/cockpit/process/LaneMeasures.jsx` (new), `test/lane-measures.test.js` (new), `test/ui/lane-measures.test.jsx` (new)). Count the recorded author models, the one input the lane records carry.
+- [x] Open the results of a model comparison on a page of their own: problem and version, models, quality, cost, time, sample size and missing values. Name a side only from five known runs on each side. Change no routing. (`lib/experiment-comparison.js` (new), `server/model-comparisons.js` (new), `src/components/cockpit/process/ModelComparisons.jsx` (new), `model-comparison-contract.json` (new), `test/experiment-comparison.test.js` (new), `test/ui/model-comparisons.test.jsx` (new))
+- [ ] Compare equivalent work populations. The lane records do not carry the kind of work, so this needs a new field at the producer first.
 
 ## Measured delivery and outcomes
 

@@ -271,6 +271,18 @@ export function openProjectGraph(project, lane = null) {
   for (const fn of focusSubscribers) fn(focus);
 }
 
+/**
+ * A project's own name was picked. While the cockpit is bound to one of that project's modules this is the way back: the
+ * cockpit switches to the project first (page, header and server together), then its graph opens, since a switch closes any
+ * open graph. A refused switch opens nothing and answers false. In every other case it stays a plain read, never a switch.
+ */
+export async function openProject(p, { projectRoot = null, onSwitch = null } = {}) {
+  const inModule = !!projectRoot && projectRoot !== p.root && (p.modules ?? []).some((m) => m.realpath === projectRoot);
+  if (inModule && p.hasStore && onSwitch && (await onSwitch(p.root)) === false) return false;
+  openProjectGraph(p.name);
+  return true;
+}
+
 export function closeProjectGraph() { openProjectGraph(null); }
 
 /** React hook: the open project graph `{project, lane}` or null (the Roadmap graph shows the bound workspace). */
