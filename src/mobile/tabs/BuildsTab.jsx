@@ -40,16 +40,20 @@ export default function BuildsTab({ active, loading, error, startBuild, abortBui
   const handleAbort = useCallback(async ({ featureCode }) => {
     setAborting(true);
     try {
-      await abortBuild({ featureCode });
+      const attempt = { flowId: active.flowId ?? null, pid: active.pid ?? null, startedAt: active.startedAt ?? null };
+      const result = await abortBuild({ featureCode, attempt });
+      if (result?.ok !== true && !(result?.ok === undefined && result?.aborted === true)) {
+        throw new Error(result?.reason || 'Stop was not confirmed');
+      }
       setToast({ kind: 'ok', message: `Aborted ${featureCode}` });
       setDetailOpen(false);
     } catch (err) {
-      setToast({ kind: 'error', message: err?.message || 'Failed to abort' });
+      setToast({ kind: 'error', message: `Could not confirm stop for ${featureCode}. ${err?.message || 'Refresh and check the build.'}` });
       throw err;
     } finally {
       setAborting(false);
     }
-  }, [abortBuild]);
+  }, [abortBuild, active]);
 
   return (
     <section data-testid="mobile-tab-builds" className="m-builds-tab">

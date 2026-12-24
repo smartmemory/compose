@@ -178,7 +178,7 @@ function WindowContent({path, workspace}) {
           <iframe
             srcDoc={content}
             className="w-full h-full border-0"
-            sandbox="allow-scripts allow-same-origin"
+            sandbox="allow-scripts"
             title={path}
           />
         </div>

@@ -95,15 +95,17 @@ export function useActiveBuild() {
     return data;
   }, [refetch]);
 
-  const abortBuild = useCallback(async ({ featureCode } = {}) => {
+  const abortBuild = useCallback(async ({ featureCode, attempt } = {}) => {
     if (!featureCode) throw new Error('featureCode required');
-    const data = await apiJSON('/api/build/abort', {
-      method: 'POST',
-      headers: withComposeToken({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ featureCode }),
-    });
-    refetch();
-    return data;
+    try {
+      return await apiJSON('/api/build/abort', {
+        method: 'POST',
+        headers: withComposeToken({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({ featureCode, attempt }),
+      });
+    } finally {
+      refetch();
+    }
   }, [refetch]);
 
   return { active, loading, error, refetch, startBuild, abortBuild };

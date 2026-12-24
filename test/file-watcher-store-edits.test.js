@@ -139,3 +139,30 @@ test('switching to another workspace still drops the waiting updates', async (t)
   await pause(250);
   assert.deepEqual(sent, []);
 });
+
+test('project file routes read and save ordinary files and refuse linked paths', async t => {
+  const { FileWatcherServer } = await import('../server/file-watcher.js');
+  const root = fs.mkdtempSync(path.join(tmpdir(), 'compose-file-routes-'));
+  const app = express();
+  app.use(express.json());
+  const server = http.createServer(app);
+  const watcher = new FileWatcherServer({ projectRoot: root });
+  t.after(() => {
+    watcher.close();
+    server.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  watcher.attach(server, app, { watch: false });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  const url = 'http://127.0.0.1:' + server.address().port + '/api/file';
+  const save = name => fetch(url, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ path: name, content: 'Example' }) });
+  assert.equal((await save('note.md')).status, 200);
+  assert.equal((await (await fetch(url + '?path=note.md')).json()).content, 'Example');
+  fs.symlinkSync('note.md', path.join(root, 'alias'));
+  fs.symlinkSync('.', path.join(root, 'folder'));
+  for (const name of ['alias', 'folder/note.md']) {
+    assert.equal((await fetch(url + '?path=' + name)).status, 403);
+    assert.equal((await save(name)).status, 403);
+  }
+});

@@ -18,7 +18,7 @@
  *   - refresh: () => Promise<void>; re-fetches /api/workspace and updates cache
  */
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { setWorkspaceId } from '../lib/wsFetch.js';
+import { setWorkspaceId, wsFetch } from '../lib/wsFetch.js';
 import { setRemoteMode } from '../lib/wsUrl.js';
 
 const WorkspaceContext = createContext({
@@ -40,7 +40,7 @@ export function WorkspaceProvider({ children }) {
     // A late boot read must not rebind requests after a project switch.
     const ticket = ++request.current;
     try {
-      const r = await fetch('/api/workspace');
+      const r = await wsFetch('/api/workspace');
       if (!r.ok) throw new Error(`GET /api/workspace failed: ${r.status}`);
       const ws = await r.json();
       if (ticket !== request.current) return;
@@ -61,6 +61,7 @@ export function WorkspaceProvider({ children }) {
   }, []);
 
   useEffect(() => {
+    if (/^\/m\/pair\/?$/.test(window.location.pathname)) return;
     fetchWorkspace();
     return () => {
       request.current++;

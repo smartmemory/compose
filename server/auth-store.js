@@ -214,7 +214,14 @@ export function createAuthStore(dataDir) {
       mkdirSync(dataDir, { recursive: true });
       const record = { ts: new Date().toISOString(), event };
       if (device_id) record.device_id = device_id;
-      appendFileSync(_auditPath(), JSON.stringify(record) + '\n');
+      const fd = openSync(_auditPath(), constants.O_APPEND | constants.O_WRONLY | constants.O_CREAT |
+        constants.O_NOFOLLOW | constants.O_NONBLOCK, 0o600);
+      try {
+        const stat = fstatSync(fd);
+        if (!stat.isFile() || stat.nlink !== 1) return;
+        fchmodSync(fd, 0o600);
+        appendFileSync(fd, JSON.stringify(record) + '\n');
+      } finally { closeSync(fd); }
     } catch {
       // best-effort — must not throw
     }
@@ -308,6 +315,10 @@ export function createAuthStore(dataDir) {
       return { ok: false, code: 'TokenExpired' };
     }
 
+    const { devices } = _readState();
+    if (!Array.isArray(devices) || devices.some(d => d.id === claims.sub && d.revoked)) {
+      return { ok: false, code: 'TokenInvalid' };
+    }
     return { ok: true, device_id: claims.sub, name: claims.name };
   }
 

@@ -36,9 +36,12 @@ export default function MobileApp() {
   // COMP-MOBILE-REMOTE S05: /m/pair renders the pairing page (no BottomNav),
   // checked BEFORE tab parsing (the tab regex maps unknown segments to the
   // default tab, which would swallow the pair route).
-  const isPairPage = window.location.pathname === '/m/pair';
+  return /^\/m\/pair\/?$/.test(window.location.pathname) ? <PairPage /> : <MobileBoot />;
+}
 
-  const [tab, setTab] = useState(() => readTabFromPathname(window.location.pathname));
+function MobileBoot() {
+
+  const [ready, setReady] = useState(false);
 
   // COMP-MOBILE-REMOTE S05 dual-mode boot contract: a stored refresh token
   // means this device completed pairing → enter paired mode. Otherwise stay
@@ -76,8 +79,14 @@ export default function MobileApp() {
     } catch {
       // best-effort; absence of localStorage / URL parse failures must not crash the shell
     }
+    setReady(true);
   }, []);
 
+  return ready ? <MobileShell /> : null;
+}
+
+function MobileShell() {
+  const [tab, setTab] = useState(() => readTabFromPathname(window.location.pathname));
   // Service worker registration (deferred / best-effort).
   useEffect(() => {
     if (typeof navigator === 'undefined') return;
@@ -133,9 +142,6 @@ export default function MobileApp() {
     badges.builds = { level: 'warn' };
   }
 
-  if (isPairPage) {
-    return <PairPage />;
-  }
 
   // ── Tab content ───────────────────────────────────────────────────────────
   let content = null;

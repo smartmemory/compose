@@ -683,3 +683,18 @@ test('pairing state stays private on creation, migration and rotation without lo
   assert.equal(readFileSync(ignore, 'utf8'), rules);
   assert.equal(readdirSync(dir).some(file => file.endsWith('.tmp')), false);
 });
+
+test('revocation ends access immediately and audit writes stay private', t => {
+  const dir = freshDir();
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const store = makeStore(dir);
+  const { code } = store.createPairingCode();
+  const { access_token, device } = store.consumePairingCode(code, { name: 'Phone' });
+  assert.equal(store.verifyAccessToken(access_token).ok, true);
+  const log = join(dir, 'remote-auth-audit.log');
+  assert.equal(statSync(log).mode & 0o777, 0o600);
+  chmodSync(log, 0o644);
+  store.revokeDevice(device.id);
+  assert.equal(store.verifyAccessToken(access_token).ok, false);
+  assert.equal(statSync(log).mode & 0o777, 0o600);
+});

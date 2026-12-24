@@ -133,7 +133,16 @@ const app = express();
 // ensureDataDir() called here so getDataDir() is stable for the store.
 // ---------------------------------------------------------------------------
 ensureDataDir();
-const _authStore = createAuthStore(getDataDir());
+let _authStore = null;
+try {
+  _authStore = createAuthStore(getDataDir());
+} catch {
+  console.warn('[compose] WARNING pairing unavailable. Check pairing state and data directory permissions.');
+}
+if (!_authStore) {
+  app.use(remoteMode ? '/' : '/api/auth', (_req, res) =>
+    res.status(503).json({ error: 'Pairing unavailable' }));
+}
 configureAuthStore(_authStore);
 
 // COMP-LOOPBACK-HOST-GUARD-1: local mode answers only a loopback Host/Origin (DNS rebinding makes a hostile page same-origin, so CORS
@@ -151,8 +160,8 @@ app.use(express.json());
 // Auth gate (remote mode ONLY) — mounted AFTER express.json(), BEFORE all
 // route handlers. When off: this block does not execute — zero behavior change.
 // ---------------------------------------------------------------------------
-if (remoteMode) {
-  app.use(createAuthGate({
+if (remoteMode && _authStore) {
+  const gate = createAuthGate({
     store: _authStore,
     allowlist: [
       '/m',                        // PWA shell + pair page and all sub-paths
@@ -160,7 +169,6 @@ if (remoteMode) {
       '/manifest.webmanifest',
       '/m-sw.js',
       '/api/health',               // health check (read-only, no secrets)
-      '/api/workspace',            // boot fetch: WorkspaceContext.jsx:40
       '/api/auth/pair/complete',   // pairing bootstrap (code is the auth)
       '/api/auth/refresh',         // token refresh (refresh token is the auth)
     ],
@@ -170,7 +178,12 @@ if (remoteMode) {
       '/api/agent/proxy/stream',
       '/api/design/stream',
     ],
-  }));
+  });
+  app.use((req, res, next) => {
+    if (process.env.COMPOSE_PACKAGED_UI === '1' && ['GET', 'HEAD'].includes(req.method) &&
+        ['/', '/index.html', '/overview'].includes(req.path)) return next();
+    return gate(req, res, next);
+  });
 }
 
 // ---------------------------------------------------------------------------
@@ -179,7 +192,7 @@ if (remoteMode) {
 // is declared below; by the time any pairing request arrives the server is
 // listening and visionServer is fully initialized.
 // ---------------------------------------------------------------------------
-attachAuthRoutes(app, {
+if (_authStore) attachAuthRoutes(app, {
   store: _authStore,
   // Configured public host (compose remote pair --public-host=...) so the
   // cockpit modal can compose the real pair URL. Read per-request: the CLI
@@ -203,7 +216,7 @@ attachAuthRoutes(app, {
 // proxy stamps the selected root and sensitive token for the SDK process.
 // ---------------------------------------------------------------------------
 // Keep device enrollment and credential administration on their own explicit guards.
-if (process.env.COMPOSE_LOCAL_DESKTOP !== 'off') {
+if (!['off', 'false', '0', 'no'].includes(process.env.COMPOSE_LOCAL_DESKTOP?.trim().toLowerCase())) {
   attachDesktopAccess(app, { remote: remoteMode, packaged: process.env.COMPOSE_PACKAGED_UI === '1' });
 }
 const _agentPort = parseInt(process.env.AGENT_PORT || '4002', 10);
@@ -309,6 +322,10 @@ app.use(express.static(_distDir, {
   index: process.env.COMPOSE_PACKAGED_UI === '1' ? 'index.html' : false,
 }));
 
+if (process.env.COMPOSE_PACKAGED_UI === '1') {
+  app.get('/overview', (_req, res) => res.sendFile(path.join(_distDir, 'index.html')));
+}
+
 // /m/* SPA fallback — paths matching /m or /m/...
 app.get(/^\/m(\/|$)/, (_req, res) => {
   if (!_distExists()) {
@@ -323,7 +340,7 @@ server.on('upgrade', (req, socket, head) => {
   if (!remoteMode && !guardUpgrade(req, socket)) return;
   // S02: remote-mode WS auth — check ?token= (sensitive or JWT) before upgrade
   // Token value is never logged.
-  if (remoteMode && !wsUpgradeTokenOk(_authStore, req)) {
+  if (remoteMode && (!_authStore || !wsUpgradeTokenOk(_authStore, req))) {
     socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
     socket.destroy();
     return;
@@ -355,7 +372,7 @@ server.on('upgrade', (req, socket, head) => {
 server.listen(PORT, _host, () => {
   serverListening = true;
   // No stdin listener: background jobs must never take input from the shell.
-  if (process.argv.includes('--pair-browser') && !remoteMode && process.env.COMPOSE_PACKAGED_UI === '1' &&
+  if (_authStore && process.argv.includes('--pair-browser') && !remoteMode && process.env.COMPOSE_PACKAGED_UI === '1' &&
       process.stdin.isTTY && process.stdout.isTTY) {
     const { code } = _authStore.createPairingCode();
     process.stdout.write('[compose] Private browser pairing code (5 minutes, one use): ' + code + '\n');
@@ -371,7 +388,7 @@ server.listen(PORT, _host, () => {
   console.log(`Vision WebSocket: ws://${_host}:${PORT}/ws/vision`);
   if (remoteMode) {
     console.log('[compose] WARNING: bound to ' + _host + ' — accessible from local network and beyond');
-    console.log('[compose] Auth gate active: localhost trusted; remote requests require pairing token.');
+    console.log('[compose] Auth gate active: protected requests require authorization, including localhost.');
     console.log('[compose] Run `compose remote pair --public-host=<URL>` from the cockpit terminal to add a device.');
   }
 });

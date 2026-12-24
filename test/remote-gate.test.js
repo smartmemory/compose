@@ -186,7 +186,6 @@ describe('Gate ON (remote mode)', () => {
         '/manifest.webmanifest',
         '/m-sw.js',
         '/api/health',
-        '/api/workspace',
         '/api/auth/pair/complete',
         '/api/auth/refresh',
       ],
@@ -225,9 +224,10 @@ describe('Gate ON (remote mode)', () => {
     assert.equal(r.status, 200);
   });
 
-  test('allowlisted /api/workspace passes bare (GET)', async () => {
+  test('workspace requires pairing before disclosing project details', async () => {
     const r = await request(server, '/api/workspace');
-    assert.equal(r.status, 200);
+    assert.equal(r.status, 401);
+    assert.equal((await request(server, '/api/workspace', { headers: { Authorization: 'Bearer ' + validJwt } })).status, 200);
   });
 
   test('allowlisted /m/ prefix passes bare (no route = 404, not 401)', async () => {
@@ -620,18 +620,12 @@ describe('Guard-swap parity (build routes + requireSensitiveOrPaired)', () => {
   });
 
   test('POST /api/build/start with revoked-device JWT → 401', async () => {
-    // Revoked device's JWT: store.verifyAccessToken succeeds (JWT is not expired)
-    // but requireSensitiveOrPaired still accepts it as long as signature is valid.
-    // NOTE: the composite only checks JWT validity (signature + expiry), NOT revocation.
-    // Revocation is enforced at the refresh layer. This test verifies the gate still
-    // accepts a valid-signature JWT even from a revoked device (design intent).
     const r = await request(server, '/api/build/start', {
       method: 'POST',
       body: { featureCode: 'TEST-1' },
       headers: { Authorization: `Bearer ${revokedJwt}` },
     });
-    // JWT signature is still valid; revocation is a refresh-layer concern, not a per-request lookup.
-    assert.equal(r.status, 200);
+    assert.equal(r.status, 401);
   });
 });
 

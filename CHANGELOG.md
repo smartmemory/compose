@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Pair phones before loading project data. Bind mobile stop requests to the displayed attempt, report refusals and record confirmed stops in the active workspace. Remote desktop users can open remote status when the local overview is unavailable.
+- Isolate HTML previews, reject linked file paths, respect device revocation on subsequent requests and keep pairing audit writes private. Unusable pairing state disables pairing without blocking local startup.
+
 - Keep remote pairing state owner-only on creation, reload and rotation. Add local Git ignore rules for pairing files without replacing project rules. Previously tracked files require separate cleanup.
 
 - Open the packaged local desktop directly without a pairing code when Compose can verify the same-account browser connection. Remote access, integration credentials and approval rules are unchanged.

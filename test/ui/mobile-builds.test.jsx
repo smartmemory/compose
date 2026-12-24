@@ -189,6 +189,17 @@ describe('<BuildsTab>', () => {
     expect(body.featureCode).toBe('COMP-MOBILE');
   });
 
+  it('sends the displayed attempt and never announces a refused stop as successful', async () => {
+    const attempt = { flowId: 'flow-1', pid: 123, startedAt: '2026-12-24T00:00:00Z' };
+    const active = { ...attempt, featureCode: 'TEST-1', status: 'running' };
+    const abortBuild = vi.fn(async () => ({ ok: false, reason: 'attempt_mismatch' }));
+    render(<BuildsTab active={active} loading={false} abortBuild={abortBuild} />);
+    fireEvent.click(screen.getByTestId('mobile-build-abort'));
+    await screen.findByText(/Could not confirm stop/);
+    expect(abortBuild).toHaveBeenCalledWith({ featureCode: 'TEST-1', attempt });
+    expect(screen.queryByText('Aborted TEST-1')).toBeNull();
+  });
+
   it('409 already-active surfaces a toast', async () => {
     startResponse = {
       ok: false,

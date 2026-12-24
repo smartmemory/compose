@@ -17,6 +17,7 @@
  * - COMP-OVERVIEW-2: the shell keeps this screen mounted but hidden behind a room (React Activity: its effects stop, its state
  *   stays), so Back or Esc returns to the same page, filter, drawer, scroll and focus. `hidden` draws no rail or header.
  */
+import { isRemoteMode } from '../../lib/wsUrl.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FIRST_TAB_EVENT, initiativeFromSearch, OVERVIEW_PAGES, OVERVIEW_PAGE_PARAM, overviewPageFromSearch, searchWithInitiative,
@@ -254,6 +255,11 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
   const renderPage = (p) => (p === 'review' ? <WaitingOnYou waiting={data?.waiting ?? []} /> : null);
   const pending = view ? null : loading ? (
     'Reading what is being worked on…'
+  ) : error === 'HTTP 404' && isRemoteMode() ? (
+    <p className="caution" role="status">
+      The full work overview is available on the local server.{' '}
+      <a href="/m/status">Open remote status</a>
+    </p>
   ) : (
     <p className="caution" role="alert">
       What is being worked on could not be read: {error}.{' '}

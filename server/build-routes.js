@@ -188,8 +188,16 @@ export function attachBuildRoutes(app, deps = {}) {
       // C2: thread the ACTIVE PROJECT ROOT so abortBuild resolves the stratum
       // engine from the project's capabilities (the route may have switched
       // projects at runtime; process.cwd() is not the project root).
-      const result = await abortBuild(getDataDir(), featureCode, getTargetRoot());
-      res.json(result ?? { ok: true });
+      const options = { visionWriter: deps.visionWriter };
+      // Only legacy non-browser integration clients may omit an attempt.
+      if (Object.hasOwn(body, 'attempt') || req.device || req.get('origin') || !req.get('x-compose-token')) {
+        options.attempt = body.attempt;
+      }
+      const result = await tracked(abortBuild)(getDataDir(), featureCode, getTargetRoot(), options);
+      if (result?.ok !== true && !(result?.ok === undefined && result?.aborted === true)) {
+        return res.status(409).json({ ...result, ok: false, error: result?.reason || 'Stop unconfirmed' });
+      }
+      res.json(result);
     } catch (err) {
       res.status(500).json({ error: err.message || String(err) });
     }

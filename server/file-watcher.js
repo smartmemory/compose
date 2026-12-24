@@ -135,11 +135,34 @@ export class FileWatcherServer {
 
   /** Resolve and validate a relative path stays within project root */
   safePath(relativePath) {
-    const resolved = path.resolve(this.projectRoot, relativePath);
-    if (!resolved.startsWith(this.projectRoot + path.sep) && resolved !== this.projectRoot) {
-      return null;
-    }
-    return resolved;
+    if (typeof relativePath !== 'string' || relativePath.includes('\0')) return null;
+    const rel = path.relative(this.projectRoot, path.resolve(this.projectRoot, relativePath));
+    if (!rel || rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) return null;
+    try {
+      let current = fs.realpathSync(this.projectRoot);
+      const parts = rel.split(path.sep);
+      for (const [i, part] of parts.entries()) {
+        current = path.join(current, part);
+        const stat = fs.lstatSync(current, { throwIfNoEntry: false });
+        if (i === parts.length - 1) {
+          if (stat && (!stat.isFile() || stat.nlink !== 1)) return null;
+        } else if (!stat?.isDirectory()) return null;
+      }
+      return current;
+    } catch { return null; }
+  }
+
+  fileContent(resolved, content) {
+    const { O_RDONLY, O_WRONLY, O_CREAT, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
+    const writing = content !== undefined;
+    const fd = fs.openSync(resolved, (writing ? O_WRONLY | O_CREAT : O_RDONLY) | O_NOFOLLOW | O_NONBLOCK);
+    try {
+      const stat = fs.fstatSync(fd);
+      if (!stat.isFile() || stat.nlink !== 1) throw new Error('Expected a regular project file');
+      if (!writing) return fs.readFileSync(fd, 'utf8');
+      fs.ftruncateSync(fd);
+      fs.writeFileSync(fd, content, 'utf8');
+    } finally { fs.closeSync(fd); }
   }
 
   /** `watch: false` registers the routes only: startWatching() creates the directories it watches. */
@@ -155,7 +178,7 @@ export class FileWatcherServer {
       if (!resolved) return res.status(403).json({ error: 'path outside project' });
 
       try {
-        const content = fs.readFileSync(resolved, 'utf-8');
+        const content = this.fileContent(resolved);
         res.json({ path: filePath, content });
       } catch (err) {
         if (err.code === 'ENOENT') return res.status(404).json({ error: 'file not found' });
@@ -174,7 +197,7 @@ export class FileWatcherServer {
       if (!resolved) return res.status(403).json({ error: 'path outside project' });
 
       try {
-        fs.writeFileSync(resolved, content, 'utf-8');
+        this.fileContent(resolved, content);
         res.json({ ok: true, path: filePath });
       } catch (err) {
         res.status(500).json({ error: err.message });
@@ -221,7 +244,7 @@ export class FileWatcherServer {
       if (!resolved) return res.status(403).json({ error: 'path outside project' });
 
       try {
-        const content = fs.readFileSync(resolved, 'utf-8');
+        const content = this.fileContent(resolved);
         this.broadcast({ type: 'openFile', path: filePath, content, anchor });
         res.json({ ok: true, path: filePath, anchor });
       } catch (err) {

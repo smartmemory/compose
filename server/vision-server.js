@@ -40,6 +40,7 @@ import { DesignSessionManager } from './design-session.js';
 import { attachPipelineRoutes } from './pipeline-routes.js';
 import { attachPipelineChatRoutes } from './pipeline-chat-routes.js';
 import { attachIdeaboxRoutes } from './ideabox-routes.js';
+import { matchFeatureItem } from '../lib/vision-writer.js';
 import { attachBuildRoutes } from './build-routes.js';
 import { attachFeatureScaffoldRoutes } from './feature-scaffold-routes.js';
 import { attachUsageRoutes } from './usage-routes.js';
@@ -203,7 +204,17 @@ export class VisionServer {
     });
 
     // ── Build start/abort routes (sensitive) ───────────────────────────────
-    attachBuildRoutes(app);
+    // Use the active store directly. A loopback HTTP request loses the caller's authorization.
+    attachBuildRoutes(app, {
+      visionWriter: {
+        findFeatureItem: code => matchFeatureItem(this.store.getState().items || [], code),
+        updateItemStatus(id, status) { return this._directUpdateItemStatus(id, status); },
+        _directUpdateItemStatus: (id, status) => {
+          this.store.updateItem(id, { status });
+          this.scheduleBroadcast();
+        },
+      },
+    });
 
     // ── Feature scaffolding (COMP-PARITY-9, sensitive) ─────────────────────
     // POST /api/features/scaffold — writes feature.json + a ROADMAP row.

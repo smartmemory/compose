@@ -413,3 +413,15 @@ for (const command of ['build', 'fix', 'plan']) for (const success of [false, tr
     assert.match(child.stdout, success ? /Build aborted\./ : /Build NOT aborted.*already_complete/);
   });
 }
+
+test('same feature, different attempt refuses before contacting the driver or engine', async t => {
+  const f = fixture(t);
+  const { flowId, pid, startedAt } = f.active;
+  for (const attempt of [null, {}, { flowId, pid, startedAt: 'earlier' }, { flowId: randomUUID(), pid, startedAt }]) {
+    const result = await abortBuild(f.dataDir, f.active.featureCode, f.root, { attempt });
+    assert.equal(result.reason, 'attempt_mismatch');
+    assert.equal(result.ok, false);
+  }
+  assert.deepEqual(f.kills, []);
+  f.assertUntouched();
+});
