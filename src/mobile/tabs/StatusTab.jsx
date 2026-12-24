@@ -16,7 +16,7 @@ export default function StatusTab() {
       {data && !anyReaderUp(data) && (
         <div className="m-empty" data-testid="mobile-status-empty">The computer has no session or job overview to show here. Open Builds to follow or stop a build, and Agents to answer a gate.</div>
       )}
-      {error && <div className="m-fleet-note" style={{ color: 'hsl(var(--warning))' }}>last poll failed: {error}</div>}
+      {error && <div className="m-fleet-note" style={{ color: 'hsl(var(--warning))' }}>The last reading failed. Compose tries again by itself.</div>}
       {data && <FleetPanels data={data} variant="mobile" />}
     </section>
   );

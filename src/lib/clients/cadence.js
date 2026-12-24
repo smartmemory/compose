@@ -6,6 +6,7 @@
  * `cadence/ui/src/data-client.ts` (CONTRACT_VERSION 1): one GET per screen, the screens poll.
  */
 import { wsFetch } from '../wsFetch.js';
+import { sourceWords, sourceWordsAll } from '../sourceWords.js';
 
 const BASE = '/api/cadence-ui';
 
@@ -13,9 +14,44 @@ async function getJson(path, options) {
   const res = await wsFetch(`${BASE}${path}`, { signal: options?.signal, headers: { accept: 'application/json', ...(options?.workspace ? { 'X-Compose-Workspace-Id': options.workspace } : {}) } });
   if (!res.ok) {
     const body = await res.json().catch(() => undefined);
-    throw new Error(body?.error?.message ?? `${path}: HTTP ${res.status}`);
+    const said = body?.error?.message;
+    if (res.status < 500 && said) throw new Error(said); // a refused question, in the server's own words
+    sourceWords(`cadence ${path}: ${said ?? `HTTP ${res.status}`}`); // keeps the raw text in the console
+    throw new Error('Cadence could not be read.');
   }
-  return res.json();
+  return plain(await res.json());
+}
+
+/** Cadence's raw source errors as sentences. `ownerQueueLost` is what `errors` said about the owner's queue by its prefix. */
+function plain(body) {
+  const lost = Array.isArray(body?.errors) && body.errors.length > 0;
+  const rows = Array.isArray(body?.sessions) && body.sessions.some((s) => s?.error);
+  if (!lost && !rows) return body;
+  return {
+    ...body,
+    ...(lost ? { errors: sourceWordsAll(body.errors), ownerQueueLost: body.errors.some((e) => /^owner_queue:/.test(String(e))) } : {}),
+    ...(rows ? { sessions: body.sessions.map((s) => (s?.error ? { ...s, error: sessionFault(s.error) } : s)) } : {}),
+  };
+}
+
+function sessionFault(raw) {
+  sourceWords(raw, 'session'); // keeps the raw text in the console
+  return 'Some facts of this session could not be read.';
+}
+
+/**
+ * The client for Cadence's own questions card. That card knows a lost queue only by the raw prefix in `errors` and would otherwise say
+ * "No open questions.", so a lost queue is a failed read for it: it says so and keeps the last known questions.
+ */
+export function ownerAsksClient(client) {
+  return {
+    ...client,
+    getAttention: async () => {
+      const got = await client.getAttention();
+      if (got?.ownerQueueLost) throw new Error(got.errors.find((e) => e.startsWith("The owner's queue")) ?? "The owner's queue could not be read.");
+      return got;
+    },
+  };
 }
 
 /** A query object as `?k=v&...` from every defined key (a later key needs no edit here); an undefined, null or empty value is left out. */

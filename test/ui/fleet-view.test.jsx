@@ -87,10 +87,10 @@ describe('Fleet UI on the real route (fixture readers)', () => {
     const from = screen.getAllByTestId('fleet-job-row').map((r) => r.querySelector('[data-alive-from]').getAttribute('data-alive-from'));
     expect(from).toEqual(['sm_status', 'stratum', 'stratum']);
     expect(screen.getByTestId('fleet-stratum').textContent).toContain('1 / 16');
-    expect(screen.getByTestId('fleet-unavailable-spend').textContent).toBe('unavailable: RuntimeError: exit 2: attribute script missing');
+    expect(screen.getByTestId('fleet-unavailable-spend').textContent).toBe('The spending was not found.');
     expect(screen.getByTestId('fleet-disk').textContent).toContain('80 GB free');
     expect(screen.getByTestId('fleet-ledger').textContent).toContain('fixture ledger line two');
-    expect(screen.getByTestId('fleet-partial-ledger').textContent).toBe('unknown: UncertainSource: fixture partial read, line 3 unreadable (rows shown are a lower bound)');
+    expect(screen.getByTestId('fleet-partial-ledger').textContent).toBe('The ledger could only be read in part. The rows shown are a lower bound.');
     expect(document.body.textContent).not.toContain('must not leak');
     if (srv.cadence) {
       expect(screen.getByTestId('fleet-proposed').textContent).toBe('Cadence would start: forge/FIXTURE-1 · top blockers: parked-until 153, no-brief 125, held 49, claimed 22');
@@ -181,7 +181,7 @@ describe('Fleet UI: reader warnings (COMP-COCKPIT-12-FU-1 M2)', () => {
     fireEvent.click(await screen.findByTestId('sessions-pane-fleet'));
     rerender(<SessionsView sessions={[]} pane={pane} onPaneChange={(p) => { pane = p; }} />);
     const note = await screen.findByTestId('fleet-warnings-owner', {}, { timeout: 10_000 });
-    expect(note.textContent).toBe('may be incomplete: owner_queue.py: line 7 unreadable (+4 more)');
+    expect(note.textContent).toBe("The owner's queue could only be read in part. Rows may be missing. (5 notices)");
     expect(screen.queryByTestId('fleet-partial-owner')).toBeNull();
     expect(screen.queryByTestId('fleet-warnings-ledger')).toBeNull();
   }, 20_000);

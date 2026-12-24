@@ -96,7 +96,7 @@ describe('Fleet > Sessions layout contract', () => {
     const data = fleetData();
     data.sources.sm_status.value.sessions = { value: null, error: 'RuntimeError: osascript timed out' };
     view(data);
-    expect(screen.getByTestId('fleet-unavailable-sessions').textContent).toBe('unavailable: RuntimeError: osascript timed out');
+    expect(screen.getByTestId('fleet-unavailable-sessions').textContent).toBe('The list of sessions took too long to answer.');
     expect(screen.getByTestId('fleet-cards').children).toHaveLength(9);
   });
 
