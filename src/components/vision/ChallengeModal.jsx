@@ -8,6 +8,7 @@ import { VisionChangesContext } from './VisionChangesContext.js';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { agentServerUrl } from '../../lib/agentServer.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
+import { itemCode } from '../../../lib/item-record.js';
 
 export function ChallengeRow({ item, onUpdate }) {
   const { newIds, changedIds } = useContext(VisionChangesContext);
@@ -41,7 +42,7 @@ export function ChallengeRow({ item, onUpdate }) {
       const res = await wsFetch(agentServerUrl('/api/agent/message'), {
         method: 'POST',
         headers: withComposeToken({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({ prompt: text }),
+        body: JSON.stringify({ prompt: text, featureCode: itemCode(item) ?? undefined }),
       });
       if (!res.ok) {
         notify(`Could not send to terminal (${res.status})`, 'error');

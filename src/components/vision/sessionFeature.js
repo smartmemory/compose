@@ -21,7 +21,9 @@ export function featureBindings(items) {
 
 export function sessionLink(session, bindings, confirmed) {
   const names = codes(session);
-  if (!names.length) return { reason: 'No feature recorded' };
+  if (!names.length) {
+    return { reason: session.startedFor ? `Started for ${session.startedFor}, which is not in this project` : 'No feature recorded' };
+  }
   if (names.length > 1) return { reason: 'Conflicting feature codes' };
   const code = names[0];
   if (!confirmed) return { code, reason: 'Waiting for current project records' };

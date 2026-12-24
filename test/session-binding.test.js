@@ -562,10 +562,10 @@ test('GET /api/session/history says when the saved sessions cannot be read, neve
   }
 });
 
-test('GET /api/session/history with missing featureCode returns 400', async () => {
+test('GET /api/session/history without a featureCode lists the sessions of the project', async () => {
   const { status, body } = await get('/api/session/history');
-  assert.equal(status, 400);
-  assert.ok(body.error);
+  assert.equal(status, 200);
+  assert.ok(Array.isArray(body.sessions) && body.sessions.length > 0);
 });
 
 test('GET /api/session/history?featureCode=gate-ui returns filtered sessions', async () => {

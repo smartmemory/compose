@@ -15,7 +15,7 @@ import { loadFeaturesDir } from '../lib/project-paths.js';
 import { getStartupRoot, getTargetRoot, getDataDir, resolveProjectPath, switchProject, setCurrentWorkspaceId, getCurrentWorkspaceId, loadProjectConfig, isLifecycleEnabled } from './project-root.js';
 import { resolveProfile, isToolAllowed, ownerOrderWriterDenial, WORK_MANAGEMENT } from './mcp-tool-policy.js';
 import { getRoadmap } from '../lib/get-roadmap.js';
-import { readSessionHistory } from './session-store.js';
+import { originOf, readSessionHistory } from './session-store.js';
 
 /**
  * COMP-MCP-ENFORCE Slice 3 — kill the `force` escape hatch at the MCP tool
@@ -411,6 +411,7 @@ async function _sessionPart(featureCode) {
   return {
     session: {
       id: last.id,
+      ...originOf(last),
       startedAt: last.startedAt,
       endedAt: last.endedAt ?? null,
       source: last.source,

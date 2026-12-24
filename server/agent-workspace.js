@@ -2,6 +2,7 @@ import { getModelCatalog } from '../lib/model-catalog.js';
 import { readProjectSettings } from '../lib/project-rules.js';
 import { prepareProject, withProjectContext, getTargetRoot } from './project-root.js';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { readFileSync, realpathSync } from 'node:fs';
 import express from 'express';
 import { requireSensitiveToken } from './security.js';
@@ -114,15 +115,16 @@ export function createAgentWorkspace(binding, { query }) {
   // ---------------------------------------------------------------------------
 
   app.post('/api/agent/session', requireSensitiveToken, (req, res) => {
-    const { prompt = '' } = req.body || {};
+    const { prompt = '', featureCode } = req.body || {};
     if (!prompt.trim()) return res.status(400).json({ error: 'prompt is required' });
     if (!_settingsReadable(res)) return;
 
     _killCurrentSession();
 
     try {
-      const q = _startQuery(prompt, null);
-      _session = { id: null, queryIter: q };
+      const origin = _newOrigin(featureCode);
+      const q = _startQuery(prompt, null, origin);
+      _session = { id: null, queryIter: q, origin };
       _consumeStream(q);
       res.json({ ok: true });
     } catch (err) {
@@ -135,16 +137,18 @@ export function createAgentWorkspace(binding, { query }) {
   // ---------------------------------------------------------------------------
 
   app.post('/api/agent/message', requireSensitiveToken, (req, res) => {
-    const { prompt } = req.body || {};
+    const { prompt, featureCode } = req.body || {};
     if (!prompt?.trim()) return res.status(400).json({ error: 'prompt is required' });
     if (!_settingsReadable(res)) return;
 
     const resumeId = _session.id;
+    // Going on with a session is the same attempt at the same work; without one this message starts it.
+    const origin = resumeId ? _session.origin : _newOrigin(featureCode);
     _killCurrentSession();
 
     try {
-      const q = _startQuery(prompt, resumeId);
-      _session = { id: resumeId, queryIter: q };
+      const q = _startQuery(prompt, resumeId, origin);
+      _session = { id: resumeId, queryIter: q, origin };
       _consumeStream(q);
       res.json({ ok: true, resumeSessionId: resumeId });
     } catch (err) {
@@ -193,7 +197,12 @@ export function createAgentWorkspace(binding, { query }) {
   // Internals
   // ---------------------------------------------------------------------------
 
-  function _buildOptions(prompt, resumeId) {
+  /** What a new session is for, as the caller said it (COMP-ROOM-PROJECT B-SE1): its work when named, and a fresh attempt. */
+  function _newOrigin(featureCode) {
+    return { featureCode: typeof featureCode === 'string' && featureCode ? featureCode : null, attemptId: randomUUID() };
+  }
+
+  function _buildOptions(resumeId, origin) {
     return {
       cwd: binding.targetRoot,
       env: cleanSpawnEnv({ COMPOSE_TARGET: binding.targetRoot }),
@@ -201,13 +210,13 @@ export function createAgentWorkspace(binding, { query }) {
       permissionMode: 'acceptEdits',
       settingSources: ['project'],
       tools: { type: 'preset', preset: 'claude_code' },
-      hooks: hooksForProject(binding),
+      hooks: hooksForProject(binding, origin),
       ...(resumeId ? { resume: resumeId } : {}),
     };
   }
 
-  function _startQuery(prompt, resumeId) {
-    return query({ prompt, options: _buildOptions(prompt, resumeId) });
+  function _startQuery(prompt, resumeId, origin) {
+    return query({ prompt, options: _buildOptions(resumeId, origin) });
   }
 
   function _killCurrentSession() {

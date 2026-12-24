@@ -1,0 +1,82 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://smartmemory.ai/compose/contracts/session.schema.json",
+  "title": "An agent session",
+  "version": "1.0.0",
+  "description": "One row of GET /api/session/history, `session` of GET /api/session/current, and a row of `sessions` in the visionState message (the broadcast has counters in place of items). POST /api/session/start takes {source, sessionId, featureCode?, attemptId?}: project comes from the workspace the start was sent to, work and attempt from the start. A later start of the same session fills what is open and replaces nothing. /history?featureCode=<code> gives the ended sessions of that work, newest first; without featureCode every session of the project, open and ended, without transcriptPath; `limit` 1 to 500, default 10; a repeated featureCode answers 400. Reading writes nothing.",
+  "type": "object",
+  "required": [
+    "id",
+    "startedAt",
+    "projectId",
+    "project",
+    "featureCode",
+    "featureItemId",
+    "attemptId",
+    "startedFor",
+    "unresolved"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "startedAt": {
+      "type": "string"
+    },
+    "endedAt": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "projectId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The workspace id. null = not recorded (sessions from before this field)."
+    },
+    "project": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The project's name when the session started."
+    },
+    "featureCode": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The work it is bound to."
+    },
+    "featureItemId": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "attemptId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The attempt that started it. Never taken from a report."
+    },
+    "startedFor": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The work its start named when this project has none of that name."
+    },
+    "unresolved": {
+      "enum": [
+        "none_recorded",
+        "not_in_project",
+        null
+      ],
+      "description": "Why it is tied to no work; null when it is."
+    }
+  }
+}

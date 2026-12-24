@@ -40,6 +40,10 @@ export function serializeSession(session) {
     phaseAtBind: session.phaseAtBind || null,
     phaseAtEnd: session.phaseAtEnd || null,
     boundAt: session.boundAt || null,
+    projectId: session.projectId || null,
+    project: session.project || null,
+    attemptId: session.attemptId || null,
+    ...(session.startedFor && { startedFor: session.startedFor }),
     ...(session.agentSessionId && { agentSessionId: session.agentSessionId }),
     ...(session.reportIds?.size && { reportIds: [...session.reportIds].slice(-MAX_REPORT_IDS) }),
   };
@@ -68,6 +72,19 @@ export function reviveSession(stored) {
     heardAt: Date.now(),                                // when a report last came in
   };
 }
+
+/** Why a session is tied to no work of this project, or null when it is: nothing named, or a name this project does not have. */
+export const unresolvedOf = (session) => (session.featureCode ? null : session.startedFor ? 'not_in_project' : 'none_recorded');
+
+/**
+ * What the start said about a session: project, work and attempt. null = nobody recorded it (every session from before these fields).
+ * Contract: contracts/session.schema.json.
+ */
+export const originOf = (session) => ({
+  projectId: session.projectId ?? null, project: session.project ?? null,
+  featureCode: session.featureCode ?? null, featureItemId: session.featureItemId ?? null,
+  attemptId: session.attemptId ?? null, startedFor: session.startedFor ?? null, unresolved: unresolvedOf(session),
+});
 
 /** The stored session added last that matches, or null. */
 export function findStoredSession(sessionsFile, matches) {
