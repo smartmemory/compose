@@ -22,7 +22,7 @@ const { ROWS } = vi.hoisted(() => ({
   ],
 }));
 vi.mock('../../src/components/cockpit/notify/useNotifySources.js', () => ({
-  useNotifySources: () => ({ loading: false, collected: { rows: ROWS, unknown: [], defaults: [] }, chip: { state: 'alerts', count: ROWS.length, critical: 0, unavailable: 0 } }),
+  useNotifySources: () => ({ loading: false, collected: { rows: ROWS, unknown: [], defaults: [] }, chip: { state: 'alerts', count: ROWS.length, critical: 0, unavailable: 0 }, notify: { state: null, unavailable: false } }),
 }));
 import { wsFetch } from '../../src/lib/wsFetch.js';
 import DayView from '../../src/components/ribbon/DayView.jsx';

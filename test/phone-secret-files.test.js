@@ -17,6 +17,7 @@ import { createAuthGate, wsUpgradeAccess } from '../server/auth-middleware.js';
 import { WorkspaceRuntime } from '../server/workspace-runtime.js';
 import { deriveId } from '../lib/discover-workspaces.js';
 import * as files from '../server/project-files.js';
+import { pollUntil } from './helpers/poll-until.js';
 
 const SENTENCE = 'This file may hold keys, so it opens only on the computer.';
 const MADE_UP = 'made-up-value-0001';
@@ -81,10 +82,7 @@ async function listen(at, route, key) {
   await new Promise((done, fail) => { ws.on('open', done); ws.on('error', fail); });
   return got;
 }
-async function until(check, what) {
-  for (let i = 0; i < 400; i++) { if (check()) return; await new Promise(done => setTimeout(done, 20)); }
-  assert.fail('waited in vain: ' + what);
-}
+const until = (check, what) => pollUntil(check, what);
 
 beforeEach(() => {
   dir = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir(), 'phone-files-')));
