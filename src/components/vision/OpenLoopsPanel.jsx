@@ -378,7 +378,7 @@ export default function OpenLoopsPanel({ featureCode, items = [], onAddLoop, onR
                   <strong>{summary}</strong>
                   <p className="whitespace-pre-wrap">{resolution.note?.trim() || 'No reason recorded'}</p>
                   <p className="text-slate-400">
-                    {resolution.resolved_at && <time dateTime={resolution.resolved_at}>{resolution.resolved_at}</time>}
+                    {resolution.resolved_at && <time dateTime={resolution.resolved_at}>{new Date(resolution.resolved_at).toLocaleString('en-US')}</time>}
                     {resolution.resolved_by && ` · ${resolution.resolved_by}`}
                   </p>
                   <About word="Opened" record={loop} />

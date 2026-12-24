@@ -6,6 +6,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 vi.mock('../../src/lib/fleetPoller.js', async (real) => ({ ...(await real()), useFleet: () => ({ data: null, loading: false }) }));
 
 import { setWorkspaceId } from '../../src/lib/wsFetch.js';
+import GraphView from '../../src/components/vision/GraphView.jsx';
 import JournalView from '../../src/components/vision/JournalView.jsx';
 import PastBuildsView from '../../src/components/vision/PastBuildsView.jsx';
 import SessionsView from '../../src/components/vision/SessionsView.jsx';
@@ -53,6 +54,17 @@ it('the choices beside the search are kept too', () => {
   first.unmount();
   render(<PastBuildsView builds={[]} />);
   expect(screen.getByLabelText('Build status').value).toBe('failed');
+});
+
+it('the status chosen on the graph is kept', () => {
+  const pressed = (name) => screen.getByRole('button', { name }).getAttribute('aria-pressed');
+  const first = render(<GraphView items={[]} connections={[]} />);
+  expect(pressed('Active')).toBe('true');
+  fireEvent.click(screen.getByRole('button', { name: 'All' }));
+  first.unmount();
+  render(<GraphView items={[]} connections={[]} />);
+  expect(pressed('All')).toBe('true');
+  expect(pressed('Active')).toBe('false');
 });
 
 it('a focused feature fills the search of past builds, and leaves nothing behind when it is gone', () => {
