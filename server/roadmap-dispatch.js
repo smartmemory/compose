@@ -11,7 +11,8 @@ import { writableProjects } from '../lib/roadmap-service.js';
 import { nothingStarted, readActivity } from '../lib/roadmap-activity.js';
 import { openLocalWork } from '../lib/work-control-host.js';
 import { laneBusy, launchReview, entryHold, executionLinks, liveReceipts, deliveryHold, fileHold, occupiedKeys, provenRows, resourceHold, runningFeatures } from '../lib/roadmap-dispatch.js';
-import { launchReceipts, claimStart, finishStart, keepRefusal, startStatus, noteUnclearAnswer } from '../lib/roadmap-launch-receipts.js';
+import { launchReceipts, claimStart, finishStart, keepRefusal, noteUnclearAnswer } from '../lib/roadmap-launch-receipts.js';
+import { requestStatus } from '../lib/build-start-receipts.js';
 import { buildArgv, planWords, parseLauncherResult, matchesTarget } from '../lib/launch-scope.js';
 import { resolveFleetReaders, readStratum } from './fleet-routes.js';
 
@@ -308,7 +309,7 @@ export function attachRoadmapDispatch(app, ctx) {
     try {
       const root = workspace(req, ctx.cfg);
       if (Object.keys(req.query).some(k => k !== 'request')) return res.status(400).json({ error: 'Expected only request' });
-      res.json(startStatus(root, req.workspace.id, req.query.request));
+      res.json(requestStatus(root, req.workspace.id, req.query.request));
     } catch (error) {
       if (error.message === 'Invalid launch request ID') return res.status(400).json({ error: error.message });
       res.status(409).json({ error: 'Launch receipt unavailable in this workspace. Check the original request.' });

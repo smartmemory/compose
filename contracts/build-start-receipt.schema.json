@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "build-start-receipt.schema.json",
+  "title": "What became of a start of a build",
+  "description": "Answer of GET /api/build/start-status?request, and of POST /api/build/start for a `request` that was already sent (with `repeated: true`). `first` in a 409 answer of POST /api/build/start is a `receipt`. The page sends `request` with every start: letters, digits and . _ : -, at most 200. The same request again starts nothing. The same request with other contents is refused (409). Every answer of POST /api/build/start that is not 400 carries `request`.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["workspace", "request", "state", "receipt"],
+  "properties": {
+    "workspace": { "type": "string" },
+    "request": { "type": "string" },
+    "state": { "$ref": "#/$defs/state" },
+    "receipt": {
+      "description": "null: no record of this request in this project. That is neither failed nor done. The start of a unit answers with its own receipt (`unit`, `outcome`).",
+      "oneOf": [{ "type": "null" }, { "$ref": "#/$defs/receipt" }, { "type": "object", "required": ["unit"] }]
+    },
+    "repeated": { "const": true }
+  },
+  "$defs": {
+    "state": {
+      "enum": ["running", "ended", "refused", "interrupted", "unproven", "unknown", "pending", "accepted"],
+      "description": "running: its program is working on it. ended: see `outcome`. refused: nothing was started, see `reason`. interrupted: its program closed before the end was written. unproven: it was made on another computer or by a program that cannot be told apart, so a second start has to wait. unknown: no record. pending, accepted: only for the start of a unit."
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "request", "code", "mode", "state", "at"],
+      "properties": {
+        "kind": { "const": "build" },
+        "request": { "type": ["string", "null"], "description": "null: started from the command line." },
+        "code": { "type": ["string", "null"], "description": "null for `new` and `all`." },
+        "mode": { "type": "string" },
+        "state": { "$ref": "#/$defs/state" },
+        "at": { "type": "string" },
+        "retryOf": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["completedAt", "flowId"],
+          "properties": { "completedAt": { "type": ["string", "null"] }, "flowId": { "type": ["string", "null"] } }
+        },
+        "features": { "type": "integer", "description": "How many features the list of a \"Build all\" named." },
+        "outcome": { "type": ["string", "null"], "description": "complete, failed, partial or the status the run gave. null: the run did not say." },
+        "flowId": { "type": "string" },
+        "reason": { "type": "string" },
+        "answeredAt": { "type": "string" },
+        "built": { "type": "array" },
+        "failed": { "type": "array" },
+        "skipped": { "type": "array" },
+        "busy": { "type": "array" }
+      }
+    }
+  }
+}
