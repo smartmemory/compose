@@ -8,7 +8,7 @@
 - Process no longer carries a "Read-only" badge beside its Publish button.
 - A build whose program ended with Compose is shown as interrupted instead of building. The design page no longer says an agent is thinking when none is.
 - The row of a past build and the strip at the bottom say "at least" when a call had no price.
-- Day without Cadence or without the operations files says which sources were not found. It no longer shows the readers' own text, and it no longer promises to try again for a source that is not there.
+- Day without Cadence or without the operations files says which sources were not found. It no longer shows the readers' own text. In the list of sources, one that is not there reads "not found, so not shown" instead of "retrying".
 - A project without a roadmap says that there is none yet and how one starts, on Overview, Process, Day, the map and "Build all". Before, it read as a failed read.
 - Ideas: Questions can be opened while the review of the original file is shown, with a way back to it.
 - An item on release hold cannot be reviewed for a start by hand. The page and the last check before a start both say "On release hold".
