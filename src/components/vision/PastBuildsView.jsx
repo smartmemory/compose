@@ -153,6 +153,7 @@ function BuildRow({ build, items, onSelectItem, latest, onRefresh }) {
       const outcome = buildOutcome(result, request.featureCode, 'Build restarted for ' + request.featureCode);
       notify(outcome.message, outcome.failed ? 'error' : 'info');
     } catch (e) {
+      if (e.preview) return { preview: e.preview };
       notify(e.message || 'Failed to restart build', e.status === 409 ? 'warn' : 'error');
     } finally {
       setRetrying(false);
