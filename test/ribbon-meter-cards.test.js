@@ -129,3 +129,10 @@ const ROWS = [
 ];
 
 for (const [name, fn] of ROWS) test(name, fn);
+
+test('COMP-V2-ACCEPTANCE-FIXES-1 A06 F9: the seat card says how old its numbers are', () => {
+  const w = { used_pct: 40, resets_at: '2026-10-31T13:30:00.000Z', status: 'ok' };
+  const c = seatCard({ id: 'seat1', five_h: { ...w, observed_at: '2026-10-31T11:20:00Z' }, seven_d: { ...w, observed_at: '2026-10-31T11:55:00Z' } }, NOW);
+  assert.equal(val(c, '5h used').value, '40% (old, read 40m ago)');
+  assert.equal(val(c, '7d used').value, '40%');
+});

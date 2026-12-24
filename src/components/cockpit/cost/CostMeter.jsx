@@ -66,9 +66,9 @@ export default function CostMeter({ seats, seatsError = null, loading = false, s
             {...pressable(onSeatOpen && ((rect) => onSeatOpen((Array.isArray(seats) && seats.find((r) => r.id === s.id)) || s, rect)), `${s.label}: where this seat stands`)}
           >
             <span>{s.label}</span>
-            <span className="font-mono" data-testid={`cost-meter-5h-${s.id}`}>5h {s.five.pct}<span className={MUTED}> · {s.five.reset}</span></span>
+            <span className="font-mono" data-testid={`cost-meter-5h-${s.id}`}>5h {s.five.pct}<span className={MUTED}> · {s.five.reset}{s.five.old && ` · ${s.five.old}`}</span></span>
             <span className={cn('font-mono', s.seven.fiveOnly && MUTED)} data-testid={`cost-meter-7d-${s.id}`}>
-              {s.seven.fiveOnly ? s.seven.text : <>7d {s.seven.text}<span className={MUTED}> · {s.seven.reset}</span></>}
+              {s.seven.fiveOnly ? s.seven.text : <>7d {s.seven.text}<span className={MUTED}> · {s.seven.reset}{s.seven.old && ` · ${s.seven.old}`}</span></>}
             </span>
           </div>
         ))}

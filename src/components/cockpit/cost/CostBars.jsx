@@ -41,16 +41,16 @@ function Bar({ pct, state = 'ok', testId }) {
  * One vertical bar with its value above and its own reset under it. `n` null renders the muted empty track labelled "n/a".
  * `base` is the ok fill (5h = primary, weekly = chart-2); amber and red replace it. `tick` is a 0-100 mark on the weekly bar.
  */
-function Col({ n, state, base, tick = null, reset, title, testId, pctText }) {
+function Col({ n, state, base, tick = null, reset, title, testId, pctText, old = null }) {
   const h = fillPct(n);
   // U2 M10 + F4: 28 px columns (wide enough for "↻2.1h" under the bar), 4 px apart inside a pair. COMP-DAYVIEW-SPLIT-2
   // (owner "the bars are still a bit thick"): the bar is 6 px wide on the same 36 px height, half the old 12 px; the column
   // keeps its 28 px, so the value and the reset text fit exactly as before.
   return (
-    <div className="flex w-7 flex-col items-center gap-0.5" title={title} data-testid={testId}>
+    <div className="flex w-7 flex-col items-center gap-0.5" title={old && h !== null ? `${title}. This number is ${old}` : title} data-testid={testId} data-old={old && h !== null ? 'true' : undefined}>
       <span className={cn('text-[10px] leading-3 font-mono', h === null ? MUTED : 'text-card-foreground')}>{h === null ? 'n/a' : pctText}</span>
       <div className="relative h-9 w-1.5 rounded bg-muted" role="progressbar" aria-valuemin={0} aria-valuemax={100} aria-valuenow={h === null ? undefined : Math.round(h)} data-state={h === null ? 'empty' : state} data-height={h === null ? '' : Math.round(h)}>
-        {h !== null && <div className={cn('absolute inset-x-0 bottom-0 rounded', FILL[state] ?? base)} style={{ height: `${h}%` }} />}
+        {h !== null && <div className={cn('absolute inset-x-0 bottom-0 rounded', FILL[state] ?? base, old && 'opacity-50')} style={{ height: `${h}%` }} />}
         {tick !== null && <div className="absolute -inset-x-0.5 h-0.5 bg-foreground" title="pace" style={{ bottom: `calc(${Math.min(100, Math.max(0, tick))}% - 1px)` }} data-testid={`${testId}-tick`} data-tick={Math.round(tick)} />}
       </div>
       <span className={cn('text-[10px] leading-3 tabular-nums', MUTED)} data-testid={`${testId}-reset`}>{h === null || reset === '—' || reset == null ? '\u00a0' : `↻${reset}`}</span>
@@ -79,7 +79,7 @@ function Key() {
  * two 24 px columns touch, so the bars sit 12 px apart inside a pair and 32 px apart across pairs (6 + 6 band padding + 8 gap
  * + 6 + 6), and the pairs read as groups.
  */
-function Pair({ name, title, testId, flash, press, over = null, children }) {
+function Pair({ name, title, testId, flash, press, over = null, old = null, children }) {
   return (
     <div className={cn('flex shrink-0 flex-col items-center gap-0.5 rounded-md bg-muted/40 px-1.5 py-1', press && PRESS, flash && 'ring-2 ring-primary')} title={title} data-testid={testId} data-band="seat" data-flash={flash ? 'true' : undefined} {...(press ?? {})}>
       <div className="flex gap-1">{children}</div>
@@ -88,7 +88,8 @@ function Pair({ name, title, testId, flash, press, over = null, children }) {
           when 'over pace' offsets them"): the label row is always there, a non-breaking space when there is nothing to say,
           so every pair is the same height and a seat over pace keeps its bars level with its neighbours'. */}
       <span className="h-3 text-[10px] leading-3 whitespace-nowrap" data-testid={`${testId}-label`}>
-        {over ? <span className={over === 'full' ? 'text-destructive' : 'text-[hsl(var(--warning-ink))]'} data-testid={`${testId}-over`}>{over === 'full' ? 'at cap' : 'over pace'}</span> : '\u00a0'}
+        {over ? <span className={over === 'full' ? 'text-destructive' : 'text-[hsl(var(--warning-ink))]'} data-testid={`${testId}-over`}>{over === 'full' ? 'at cap' : 'over pace'}</span> : old ? null : '\u00a0'}
+        {old && <span className={MUTED} title={`Last known numbers: ${old}`} data-testid={`${testId}-old`}>{over ? ' · old' : 'old reading'}</span>}
       </span>
     </div>
   );
@@ -133,6 +134,7 @@ export default function CostBars({ rows, seats, seatsError, pending, spend, spen
             return (
               <Pair
                 over={overOf(fiveState, weekState)}
+                old={p.five.old ?? w?.old ?? null}
                 key={p.id}
                 name={p.name}
                 testId={`cost-meter-seat-${p.id}`}
@@ -140,10 +142,10 @@ export default function CostBars({ rows, seats, seatsError, pending, spend, spen
                 title={`${p.label}: 5h ${p.five.pct}, resets in ${p.five.reset}. ${p.seven.fiveOnly ? p.seven.text : `7d ${p.seven.text}, resets in ${p.seven.reset}`}`}
                 press={pressable(onSeatOpen && ((rect) => onSeatOpen((Array.isArray(seats) && seats.find((r) => r.id === p.id)) || p, rect)), `${p.label}: where this seat stands`)}
               >
-                <Col n={p.five.n} pctText={p.five.pct} reset={p.five.reset} base={FIVE} state={fiveState} testId={`cost-meter-5h-${p.id}`} title={`${p.label} 5h used ${p.five.pct}, resets in ${p.five.reset}`} />
+                <Col n={p.five.n} pctText={p.five.pct} reset={p.five.reset} base={FIVE} state={fiveState} old={p.five.old} testId={`cost-meter-5h-${p.id}`} title={`${p.label} 5h used ${p.five.pct}, resets in ${p.five.reset}`} />
                 <Col
                   n={w ? w.n : null} pctText={w?.pct} reset={w?.reset} base={WEEK} tick={w ? w.tick : null}
-                  state={weekState}
+                  state={weekState} old={w?.old}
                   testId={`cost-meter-fable-${p.id}`} title={w ? `${p.label} weekly (7d, overall) ${w.pct}${w.cap ? ` of ${w.cap} cap` : ''}, resets in ${w.reset}${w.tick !== null ? `, pace line ${Math.round(w.tick)}%` : ''}` : `${p.label}: no 7d reading`}
                 />
               </Pair>
@@ -154,11 +156,12 @@ export default function CostBars({ rows, seats, seatsError, pending, spend, spen
               <Pair
                 name="Codex"
                 testId="cost-meter-codex"
+                old={(cx.five.n !== null && cx.five.old) || cx.seven.old || null}
                 over={overOf(cx.five.n !== null ? barState(fillPct(cx.five.n), false) : 'ok', barState(null, cx.reported && cx.state !== 'ok'))}
                 title={cx.reported ? `${cx.label}: ${cx.pts ?? '—'}/${cx.cap ?? '—'} pts today against the daily cap${cx.state !== 'ok' ? ` (${cx.state})` : ''}` : `${cx.label}: ${CODEX_DAILY_NOT_REPORTED}`}
               >
-                {cx.five.n !== null && <Col n={cx.five.n} pctText={`${Math.round(cx.five.n ?? 0)}%`} reset={cx.five.reset} base={FIVE} state={barState(fillPct(cx.five.n), false)} testId="cost-meter-5h-codex" title={`Codex 5h used ${Math.round(cx.five.n)}%, resets in ${cx.five.reset}`} />}
-                <Col n={cx.seven.n} pctText={`${Math.round(cx.seven.n ?? 0)}%`} reset={cx.seven.reset} base={WEEK} state={barState(null, cx.reported && cx.state !== 'ok')} testId="cost-meter-7d-codex" title={`Codex 7d used ${cx.seven.n === null ? 'n/a' : `${Math.round(cx.seven.n)}%`}, resets in ${cx.seven.reset}`} />
+                {cx.five.n !== null && <Col n={cx.five.n} pctText={`${Math.round(cx.five.n ?? 0)}%`} reset={cx.five.reset} base={FIVE} state={barState(fillPct(cx.five.n), false)} old={cx.five.old} testId="cost-meter-5h-codex" title={`Codex 5h used ${Math.round(cx.five.n)}%, resets in ${cx.five.reset}`} />}
+                <Col n={cx.seven.n} pctText={`${Math.round(cx.seven.n ?? 0)}%`} reset={cx.seven.reset} base={WEEK} state={barState(null, cx.reported && cx.state !== 'ok')} old={cx.seven.old} testId="cost-meter-7d-codex" title={`Codex 7d used ${cx.seven.n === null ? 'n/a' : `${Math.round(cx.seven.n)}%`}, resets in ${cx.seven.reset}`} />
               </Pair>
               {!cx.reported && <span className={cn('block text-[10px]', MUTED)} data-testid="cost-meter-codex-unreported">{CODEX_DAILY_NOT_REPORTED}</span>}
             </div>

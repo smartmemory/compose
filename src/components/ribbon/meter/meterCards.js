@@ -4,7 +4,7 @@
  * (never a number from the prototype); Plan 2 of the unit report names the command that proved each one has no source.
  * Numbers go through costLogic's `fmtPct`/`resetIn`, so the card and the meter cannot round one seat two ways.
  */
-import { fmtPct, resetIn, creditValue, FIVE_H_ONLY } from '../../cockpit/cost/costLogic.js';
+import { fmtPct, resetIn, creditValue, readingMark, FIVE_H_ONLY } from '../../cockpit/cost/costLogic.js';
 
 export const NOT_RECORDED = 'not recorded';
 export const SEAT_LINK = 'Where did this seat go? ▸';
@@ -22,9 +22,10 @@ export function seatCard(seat, now = Date.now()) {
   const seven = seat?.seven_d;
   const resetMs = five?.resets_at ? Date.parse(five.resets_at) : NaN;
   const idle = seat?.seat_idle;
+  const used = (w) => { const old = readingMark(w, now); return fmtPct(w?.used_pct) + (old ? ` (${old})` : ''); };
   const rows = [
-    row('5h used', fmtPct(five?.used_pct)),
-    seven?.status === 'missing' ? { label: '7d used', value: FIVE_H_ONLY, missing: false } : row('7d used', fmtPct(seven?.used_pct)),
+    row('5h used', used(five)),
+    seven?.status === 'missing' ? { label: '7d used', value: FIVE_H_ONLY, missing: false } : row('7d used', used(seven)),
     row('resets', Number.isFinite(resetMs) ? `${hhmm(resetMs)} (in ${resetIn(five.resets_at, now)})` : null),
     row('burn', null), // usage_watch status prints no burn rate
     row('on it', null), // no lane-per-seat field (owner_sessions are chat tabs, not lanes)

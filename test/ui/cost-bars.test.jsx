@@ -145,3 +145,31 @@ describe('Day money block as bars (COMP-COCKPIT-MONEY-COMPACT-1)', () => {
   ];
   it.each(ROW_TABLE)('%s', (_name, run) => { run(); });
 });
+
+describe('COMP-V2-ACCEPTANCE-FIXES-1 A06 F9: an old seat number says it is old', () => {
+  const win = (used, seen, extra = {}) => ({ used_pct: used, resets_at: at(100), status: 'ok', observed_at: at(seen), ...extra });
+  const row = (n, five, seven) => ({ id: 'seat' + n, label: 'Claude Team seat ' + n, status: 'ok', five_h: five, seven_d: seven });
+  const seats = [
+    row(1, win(40, -180), win(20, -180)),
+    row(2, win(41, -2), win(21, -2)),
+    row(3, win(100, -180, { status: 'stale' }), win(22, -2)),
+    row(4, win(43, -2), win(23, -2, { old: true })),
+    row(5, win(44, -5, { resets_at: at(-1) }), win(24, -5)),
+    { id: 'codex', label: 'Codex', vendor: 'codex', five_h: win(null, -2), seven_d: win(30, -200) },
+  ];
+  for (const bars of [true, false]) {
+    it(bars ? 'bars on Day' : 'list form', () => {
+      render(<CostMeter seats={seats} now={NOW} bars={bars} />);
+      const text = (n) => screen.getByTestId('cost-meter-seat-seat' + n).textContent;
+      expect(text(1)).toMatch(bars ? /40%.*old reading/ : /40%.*old, read 3h ago/);
+      expect(text(2)).not.toMatch(/old/);
+      expect(text(3)).toMatch(bars ? /at cap · old/ : /100%.*old, read 3h ago/);
+      expect(text(4)).toMatch(/old/);
+      expect(text(5)).toMatch(/old/);
+      if (bars) {
+        expect(screen.getByTestId('cost-meter-5h-seat1').title).toContain('old, read 3h ago');
+        expect(screen.getByTestId('cost-meter-codex').textContent).toMatch(/old reading/);
+      }
+    });
+  }
+});

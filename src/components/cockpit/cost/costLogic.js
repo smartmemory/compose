@@ -6,6 +6,8 @@
  * Usage cannot round the same seat two ways.
  */
 
+import { QUOTA_AGE_MS } from '../../../overview/seats.js';
+
 /** The one rounding: an integer percent, `—` for null/NaN. */
 export function fmtPct(v) {
   return typeof v === 'number' && Number.isFinite(v) ? `${Math.round(v)}%` : '—';
@@ -19,6 +21,24 @@ export function resetIn(iso, now) {
   if (mins <= 0) return 'reset';
   return mins < 60 ? `${mins}m` : mins < 2880 ? `${(mins / 60).toFixed(1)}h` : `${Math.round(mins / 1440)}d`;
 }
+
+/**
+ * How a window's reading stands: null when it is current, else the words that go beside its number ("old, read 33m ago").
+ * Old is what the reader says itself (`old`, status `stale`) or a reading past the same ten minutes the Overview allows. A reading
+ * whose window has reset since is old too. A row that carries no reading time says nothing about its age, so it gets no mark.
+ */
+export function readingMark(w, now) {
+  if (!w || typeof w.used_pct !== 'number') return null;
+  const seen = Date.parse(w.observed_at);
+  const reset = Date.parse(w.resets_at);
+  const ago = Number.isFinite(seen) && seen <= now ? Math.round((now - seen) / 60_000) : null;
+  const old = w.old === true || w.status === 'stale' || (ago !== null && (now - seen > QUOTA_AGE_MS || reset <= now));
+  if (!old) return null;
+  if (ago === null) return 'old, read time unknown';
+  return `old, read ${ago < 60 ? `${ago}m` : ago < 2880 ? `${Math.round(ago / 60)}h` : `${Math.round(ago / 1440)}d`} ago`;
+}
+/** One mark for a whole seat: the shorter window first, since that one goes out of date first. */
+export const seatMark = (s, now) => readingMark(s?.five_h, now) ?? readingMark(s?.seven_d, now);
 
 export const FIVE_H_ONLY = 'Team seats are 5h-only';
 
@@ -68,10 +88,10 @@ export function meterRows(seats, spend, now) {
   const seatLines = active.filter((s) => !isCodexAccount(s)).map((s) => ({
     id: s.id,
     label: s.label,
-    five: { pct: fmtPct(s.five_h?.used_pct), n: num(s.five_h?.used_pct), reset: resetIn(s.five_h?.resets_at, now) },
+    five: { pct: fmtPct(s.five_h?.used_pct), n: num(s.five_h?.used_pct), reset: resetIn(s.five_h?.resets_at, now), old: readingMark(s.five_h, now) },
     seven: s.seven_d?.status === 'missing'
       ? { fiveOnly: true, text: FIVE_H_ONLY }
-      : { fiveOnly: false, text: fmtPct(s.seven_d?.used_pct), n: num(s.seven_d?.used_pct), reset: resetIn(s.seven_d?.resets_at, now) },
+      : { fiveOnly: false, text: fmtPct(s.seven_d?.used_pct), n: num(s.seven_d?.used_pct), reset: resetIn(s.seven_d?.resets_at, now), old: readingMark(s.seven_d, now) },
   }));
   const fable = active.filter((s) => s.fable).map((s) => ({
     id: s.id,
@@ -92,8 +112,8 @@ export function meterRows(seats, spend, now) {
     state: !codexRow.codex_daily ? 'not reported' : codexRow.codex_daily.off ? 'cap off' : codexRow.codex_daily.state ?? '—',
     off: codexRow.codex_daily?.off === true,
     // F2: the Codex row's own windows, when the reader carries them (null n renders the "n/a" track).
-    five: { n: num(codexRow.five_h?.used_pct), reset: resetIn(codexRow.five_h?.resets_at, now) },
-    seven: { n: num(codexRow.seven_d?.used_pct), reset: resetIn(codexRow.seven_d?.resets_at, now) },
+    five: { n: num(codexRow.five_h?.used_pct), reset: resetIn(codexRow.five_h?.resets_at, now), old: readingMark(codexRow.five_h, now) },
+    seven: { n: num(codexRow.seven_d?.used_pct), reset: resetIn(codexRow.seven_d?.resets_at, now), old: readingMark(codexRow.seven_d, now) },
   } : null;
   const hour = spend && Array.isArray(spend.spend?.rows) ? { ...cut(spend.spend.rows, LAST_HOUR_SHOWN), all: spend.spend.rows } : null;
   return { seats: seatLines, fable, codex, retired: { count: retired.length, names: retired.map((s) => s.label) }, hour };
@@ -131,9 +151,9 @@ export function seatPairs(rows) {
     const seven = s.seven;
     return {
       id: s.id, label: s.label, name: shortSeat(s.label), seven,
-      five: { n: s.five.n, pct: s.five.pct, reset: s.five.reset },
+      five: { n: s.five.n, pct: s.five.pct, reset: s.five.reset, old: s.five.old ?? null },
       week: seven && !seven.fiveOnly
-        ? { n: seven.n ?? null, pct: seven.text, reset: seven.reset, over: false, cap: null, capN: 100, tick: null }
+        ? { n: seven.n ?? null, pct: seven.text, reset: seven.reset, old: seven.old ?? null, over: false, cap: null, capN: 100, tick: null }
         : null,
     };
   });
