@@ -44,6 +44,7 @@ function mapHit(hit) {
     memoryType: hit?.memory_type ?? hit?.memoryType ?? null,
     ts: hit?.context?.event?.ts ?? hit?.context?.ts ?? hit?.ts ?? null,
     project: hit?.context?.project ?? null,
+    source: hit?.context?.source_path ?? hit?.source_path ?? null,
   };
 }
 

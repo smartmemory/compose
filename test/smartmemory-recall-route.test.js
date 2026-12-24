@@ -158,7 +158,7 @@ describe('GET /api/smartmemory/recall', () => {
           content: 'x'.repeat(400),
           score: 0.9,
           memory_type: 'decision',
-          context: { event: { ts: '2026-05-02T16:11:11Z' }, project: 'projA' },
+          context: { event: { ts: '2026-05-02T16:11:11Z' }, project: 'projA', source_path: 'compose/projA/docs/a.md' },
         },
       ]),
     });
@@ -180,6 +180,7 @@ describe('GET /api/smartmemory/recall', () => {
     assert.equal(r.memoryType, 'decision');
     assert.equal(r.ts, '2026-05-02T16:11:11Z');
     assert.equal(r.project, 'projA');
+    assert.equal(r.source, 'compose/projA/docs/a.md');
 
     assert.deepEqual(calls.search, [['COMP-X Desc words', { top_k: 10 }]]);
     assert.deepEqual(calls.readFeature, [['/repo/one', 'COMP-X', '/abs/features']]);

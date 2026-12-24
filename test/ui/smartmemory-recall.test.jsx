@@ -30,6 +30,7 @@ vi.mock('../../src/components/vision/useVisionStore.js', () => ({
 import { wsFetch } from '../../src/lib/wsFetch.js';
 import useRecallEnabled, { __resetRecallEnabledCache } from '../../src/components/cockpit/useRecallEnabled.js';
 import RecallTab from '../../src/components/cockpit/RecallTab.jsx';
+import { NavigationContext } from '../../src/lib/navigation.jsx';
 import DetailTabs from '../../src/components/cockpit/DetailTabs.jsx';
 import ContextItemDetail from '../../src/components/cockpit/ContextItemDetail.jsx';
 
@@ -174,6 +175,42 @@ describe('<RecallTab>', () => {
     render(<RecallTab featureCode="COMP-X" />);
     await waitFor(() => expect(screen.getByTestId('recall-unreachable')).toBeTruthy());
     expect(screen.queryByTestId('recall-empty')).toBeNull();
+  });
+
+  it('says why there is no answer (A10 F7)', async () => {
+    const rows = [
+      ['smartmemory: missing api key', /No SmartMemory key is set/],
+      ['smartmemory: search refused (HTTP 401)', /refused the key/],
+      ['smartmemory: search failed (HTTP 500)', /answered with an error \(500\)/],
+      ['smartmemory: search request failed: fetch failed', /did not answer/],
+      ['smartmemory: search returned a 2xx (HTTP 200) with a non-JSON body', /cannot read/],
+    ];
+    for (const [error, words] of rows) {
+      mockWsFetchRouting({ perFeature: { enabled: true, available: false, error } });
+      const { unmount } = render(<RecallTab featureCode="COMP-X" />);
+      expect((await screen.findByTestId('recall-unreachable')).textContent, error).toMatch(words);
+      unmount();
+    }
+  });
+
+  it('says unknown for a value the hit does not carry, and the score as a number (A10 F7)', async () => {
+    mockWsFetchRouting({ perFeature: { enabled: true, available: true, project: 'projB', results: [
+      { id: 'bare', snippet: 'x', score: null, memoryType: null, ts: null, project: null, source: null },
+      { id: 'full', snippet: 'y', score: 0.8123, ts: '2026-05-02T16:11:11Z', project: 'projB', source: 'compose/projB/docs/journal/a.md' },
+      { id: 'other', snippet: 'z', score: 0.1, ts: '2026-05-02T16:11:11Z', project: 'projA', source: 'compose/projA/docs/b.md' },
+      { id: 'record', snippet: 'r', score: 0.1, ts: 'not a date', project: 'projB', source: 'compose/projB/.compose/data/gate-log.jsonl' },
+    ] } });
+    const openFile = vi.fn();
+    render(<NavigationContext.Provider value={{ openFile }}><RecallTab featureCode="COMP-X" /></NavigationContext.Provider>);
+    const bare = (await screen.findByTestId('recall-row-bare')).textContent;
+    for (const word of ['score unknown', 'age unknown', 'project unknown', 'source unknown']) expect(bare).toContain(word);
+    expect(screen.getByTestId('recall-row-full').textContent).toContain('score 0.81');
+    fireEvent.click(screen.getByRole('button', { name: 'docs/journal/a.md' }));
+    expect(openFile).toHaveBeenCalledWith('docs/journal/a.md');
+    expect(screen.getByTestId('recall-row-other').textContent).toContain('source: docs/b.md');
+    expect(screen.queryByRole('button', { name: 'docs/b.md' })).toBeNull();
+    expect(screen.getByTestId('recall-row-record').textContent).toContain('a record kept by Compose');
+    expect(screen.getByTestId('recall-row-record').textContent).toContain('age unknown');
   });
 
   it('renders unreachable state when the fetch rejects', async () => {

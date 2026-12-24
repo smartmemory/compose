@@ -3,7 +3,7 @@
  *
  * Fetch-on-open, no streaming: mirrors ContextFilesTab's useEffect([featureCode])
  * + AbortController pattern. States: loading skeleton → ranked list → empty
- * ("no prior context") → unreachable ("SmartMemory unreachable").
+ * ("no prior context") → no answer, with the reason in plain words. A value a hit does not carry is "unknown".
  *
  * Props:
  *   featureCode {string}       canonical feature code to query recall for
@@ -15,20 +15,44 @@
 import React, { useEffect, useState } from 'react';
 import { Brain } from 'lucide-react';
 import { wsFetch } from '../../lib/wsFetch.js';
+import EntityLink from '../shared/EntityLink.jsx';
+import { isDocPath } from '../../lib/entityParts.js';
 
 function relativeTime(ts) {
-  if (!ts) return '';
-  const diff = Date.now() - new Date(ts).getTime();
+  const diff = ts ? Date.now() - new Date(ts).getTime() : NaN;
+  if (!Number.isFinite(diff)) return '';
   if (diff < 60000) return 'just now';
   if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
   if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`;
   return `${Math.floor(diff / 86400000)}d ago`;
 }
 
+/** Why there is no answer, in plain words. `error` is the route's text (lib/smartmemory-client.js). */
+export function noAnswerReason(error) {
+  const text = String(error || '');
+  if (/missing api key/.test(text)) return 'No SmartMemory key is set on this computer. Set it and start Compose again.';
+  const status = Number(text.match(/HTTP (\d{3})/)?.[1]);
+  if (status === 401 || status === 403) return 'SmartMemory refused the key.';
+  if (/malformed|non-JSON|body missing/.test(text)) return 'SmartMemory gave an answer Compose cannot read.';
+  if (status) return `SmartMemory answered with an error (${status}).`;
+  return 'SmartMemory did not answer.';
+}
+
+/** Where a hit comes from: Compose stores `compose/<project>/<path in that project>` (sourcePathFor). */
+function Source({ path, currentProject }) {
+  if (typeof path !== 'string' || !path) return <span>source unknown</span>;
+  const own = path.match(/^compose\/([^/]+)\/(.+)$/);
+  const inProject = own ? own[2] : path;
+  if (inProject.startsWith('.compose/')) return <span>source: a record kept by Compose</span>;
+  if (own && own[1] === currentProject && isDocPath(inProject)) return <span>source: <EntityLink kind="file" id={inProject} className="text-[9px]" /></span>;
+  return <span className="break-all">source: {inProject}</span>;
+}
+
 export default function RecallTab({ featureCode, workspaceId = null }) {
   const [state, setState] = useState('loading'); // 'loading' | 'unreachable' | 'results'
   const [results, setResults] = useState([]);
   const [currentProject, setCurrentProject] = useState(null);
+  const [reason, setReason] = useState('');
 
   useEffect(() => {
     const controller = new AbortController();
@@ -39,6 +63,7 @@ export default function RecallTab({ featureCode, workspaceId = null }) {
       .then((data) => {
         if (controller.signal.aborted) return;
         if (data?.available === false) {
+          setReason(noAnswerReason(data.error));
           setState('unreachable');
           return;
         }
@@ -48,6 +73,7 @@ export default function RecallTab({ featureCode, workspaceId = null }) {
       })
       .catch(() => {
         if (controller.signal.aborted) return;
+        setReason('Compose could not ask SmartMemory.');
         setState('unreachable');
       });
 
@@ -66,7 +92,7 @@ export default function RecallTab({ featureCode, workspaceId = null }) {
     return (
       <div data-testid="recall-unreachable" className="p-3 flex flex-col items-center gap-2 text-muted-foreground">
         <Brain style={{ width: 20, height: 20, opacity: 0.5 }} />
-        <span className="text-[11px] italic">SmartMemory unreachable</span>
+        <span className="text-[11px] italic text-center">{reason}</span>
       </div>
     );
   }
@@ -94,7 +120,7 @@ export default function RecallTab({ featureCode, workspaceId = null }) {
           >
             <p className="text-xs text-foreground">{row.snippet}</p>
             <div className="flex items-center gap-2 mt-1 flex-wrap">
-              {scorePct != null && (
+              {scorePct != null ? (
                 <div
                   data-testid={`recall-score-${row.id}`}
                   title={`score ${row.score}`}
@@ -102,15 +128,14 @@ export default function RecallTab({ featureCode, workspaceId = null }) {
                 >
                   <div style={{ width: `${scorePct}%`, height: '100%', background: 'hsl(var(--accent))' }} />
                 </div>
-              )}
+              ) : null}
+              <span className="text-[9px] text-muted-foreground">{scorePct != null ? `score ${Number(row.score.toPrecision(2))}` : 'score unknown'}</span>
               {row.memoryType && (
                 <span className="text-[9px] uppercase tracking-wider text-muted-foreground">
                   {row.memoryType}
                 </span>
               )}
-              {row.ts && (
-                <span className="text-[9px] text-muted-foreground">{relativeTime(row.ts)}</span>
-              )}
+              <span className="text-[9px] text-muted-foreground">{relativeTime(row.ts) || 'age unknown'}</span>
               {showProjectBadge && (
                 <span
                   data-testid={`recall-project-${row.id}`}
@@ -120,6 +145,8 @@ export default function RecallTab({ featureCode, workspaceId = null }) {
                   {row.project}
                 </span>
               )}
+              {!row.project && <span className="text-[9px] text-muted-foreground">project unknown</span>}
+              <span className="text-[9px] text-muted-foreground"><Source path={row.source} currentProject={currentProject} /></span>
             </div>
           </div>
         );
