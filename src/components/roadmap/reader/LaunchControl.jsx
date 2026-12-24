@@ -6,7 +6,9 @@ import {
   executionLinks,
   entryHold,
   deliveryHold,
+  fileHold,
   resourceHold,
+  runningFeatures,
   occupiedKeys,
   liveReceipts,
   provenRows,
@@ -62,6 +64,7 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
     (row.depends_on.some(id => index.byId.get(id)?.ownershipHold) && 'Verify prerequisites in their owning workspaces before launching') ||
     deliveryHold(row, links, attempts) ||
     resourceHold(row.id, occupiedKeys(data, links, attempts)) ||
+    fileHold(data, row, runningFeatures(attempts, reading?.receipts ?? [], settled)) ||
     (open.length && 'Waiting for ' + open.join(', ')) ||
     (!data.writableProjects?.includes(row.project) && 'No project authorization') ||
     (live.free === 0 && 'All fleet slots are occupied') ||

@@ -10,7 +10,7 @@ import { hash } from '../lib/roadmap-journal.js';
 import { writableProjects } from '../lib/roadmap-service.js';
 import { nothingStarted, readActivity } from '../lib/roadmap-activity.js';
 import { openLocalWork } from '../lib/work-control-host.js';
-import { launchReview, entryHold, executionLinks, deliveryHold, occupiedKeys, provenRows, resourceHold } from '../lib/roadmap-dispatch.js';
+import { launchReview, entryHold, executionLinks, deliveryHold, fileHold, occupiedKeys, provenRows, resourceHold, runningFeatures } from '../lib/roadmap-dispatch.js';
 import { launchReceipts, claimStart, finishStart, startStatus, noteUnclearAnswer } from '../lib/roadmap-launch-receipts.js';
 import { buildArgv, planWords, parseLauncherResult, matchesTarget } from '../lib/launch-scope.js';
 import { resolveFleetReaders, readStratum } from './fleet-routes.js';
@@ -56,7 +56,8 @@ function checkFeature(data, body, root, entries, settled) {
   });
   const rows = provenRows(activity.rows, receipts, settled);
   const occupancy = occupiedKeys(data, links, rows);
-  const hold = deliveryHold(row, links, rows) || resourceHold(row.id, occupancy);
+  const hold = deliveryHold(row, links, rows) || resourceHold(row.id, occupancy) ||
+    fileHold(data, row, runningFeatures(rows, receipts, settled));
   if (hold) throw Error(hold);
   if (activity.replayError || (activity.coverage === 'unknown' && !(activity.status === 'unavailable' && nothingStarted(root, settled))))
     throw Error('The history of started jobs cannot be read, so nobody can tell what already runs. ' +
