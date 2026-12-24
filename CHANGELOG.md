@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+- Fixed: a feature is built once at a time. A second start, from the page, the command line or "Build all", is refused with the reason.
+- Fixed: Retry works after an agent that could not start.
+- Fixed: a build that failed or was stopped is no longer shown as running.
+- Fixed: builds work in a project whose roadmap is enrolled, and say which status they could not set.
+- Fixed: build history names the step that failed and its output. A cost nobody measured reads "Unknown".
+- Fixed: "Build all" names the features and their order before it starts.
+- Fixed: work that changes a file a running job also changes waits for that job, and says so.
+- Fixed: a refused start says why and stays in the list of starts.
+- Fixed: running work reads "Running" on the roadmap, and its receipt says how the job ended.
+- Fixed: a GSD budget no longer counts a cost nobody reported as free. It says the sum is incomplete.
+
+- Fixed: agent reports are counted once, in the session they belong to, and survive a crash or restart of Compose.
+- Fixed: an agent that survived a restart of Compose can be stopped from the page.
+- Fixed: "Waiting on you" on the phone and the inbox include approvals and reviews.
+- Fixed: Capacity, Overview and Usage say when a number is unknown or old.
+- Fixed: Day shows a worker without output for 30 minutes as quiet, and counts a session and its job as one worker.
+- Fixed: Live work names the project and the running job. A stopped agent's clock stands still.
+
 - Fixed: an unsaved edit in the flow editor is kept when another workflow is chosen.
 - Fixed: a journal note sent again after a lost answer is stored once.
 - Fixed: damaged, contradictory or undated journal and changelog entries are named as such.
