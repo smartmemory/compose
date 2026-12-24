@@ -46,7 +46,13 @@ const TREND_WHAT = {
   review_rounds: 'median review rounds', gate_minutes: 'median gate minutes', standard: 'share of units stamped',
 };
 
-function Tile({ id, title, tone, stale, staleId, empty, emptyId, onDetails, children, sub, align, trend, trendKey }) {
+/** The five trends by panel id, as their tiles are headed. */
+export const TREND_TITLES = {
+  waiting_share: 'Waiting share', first_pass_clean: 'First-pass CLEAN', review_rounds: 'Review rounds / unit',
+  gate_minutes: 'Gate min / land', standard: 'Std-process feeds',
+};
+
+function Tile({ id, title, tone, stale, staleId, empty, emptyId, onDetails, onLessons, children, sub, align, trend, trendKey }) {
   const t = TONES[tone] ?? TONES.neutral;
   const days = trend ? trend.points.filter((p) => p.value !== null).length : 0;
   return (
@@ -73,34 +79,40 @@ function Tile({ id, title, tone, stale, staleId, empty, emptyId, onDetails, chil
         <button type="button" onClick={onDetails} className="shrink-0 text-[11px] text-primary underline decoration-dotted underline-offset-2 hover:decoration-solid focus:outline-none focus-visible:ring-1 focus-visible:ring-ring rounded"
           aria-label={`${title} details`}>details</button>
       </div>
+      {onLessons ? (
+        <button type="button" onClick={onLessons} data-lessons={trendKey} aria-label={`Lessons and runs for ${title}`}
+          className="self-start rounded text-left text-[11px] text-primary underline decoration-dotted underline-offset-2 hover:decoration-solid focus:outline-none focus-visible:ring-1 focus-visible:ring-ring">Lessons and runs →</button>
+      ) : null}
     </section>
   );
 }
 
 /**
- * `tones` maps a panel id to its rollup tone for this page; `onDetails(panelId)` opens the drawer there; `history`
+ * `tones` maps a panel id to its rollup tone for this page; `onDetails(panelId)` opens the drawer there; `onLessons(panelId)`
+ * opens this lane's lessons and runs (left out where they may not be read); `history`
  * is this lane's recorded days from GET /api/process `sources.history` (oldest first, may be empty).
  */
-export default function KpiTiles({ name, summary, tones, onDetails, history = [] }) {
+export default function KpiTiles({ name, summary, tones, onDetails, onLessons, history = [] }) {
   const nd = summary.no_data ?? {};
   const f = (k) => `${name}-${k}`;
   const has = (k) => present(summary[k]);
   const ws = summary.waiting_share, fp = summary.first_pass_clean, rr = summary.review_rounds;
   const gm = summary.gate_minutes, st = summary.standard;
   // Tips on the two right-hand tiles open leftwards so they stay inside the view.
-  const tile = (k, title, align = 'left') => ({
-    id: f(k), align, title, tone: tones?.[k] ?? 'neutral', onDetails: () => onDetails(k),
+  const tile = (k, align = 'left') => ({
+    id: f(k), align, title: TREND_TITLES[k], tone: tones?.[k] ?? 'neutral', onDetails: () => onDetails(k),
+    onLessons: onLessons && (() => onLessons(k)),
     empty: has(k) ? undefined : (nd[k] ?? null), emptyId: `empty-${f(k)}`,
     trend: trendOf(history, k), trendKey: k,
   });
   return (
     <>
     <div className="process-trends grid grid-cols-5 gap-2" data-testid="process-kpis">
-      <Tile {...tile('waiting_share', 'Waiting share')} stale={ws?.stale} staleId={`stale-${f('waiting_share')}`}
+      <Tile {...tile('waiting_share')} stale={ws?.stale} staleId={`stale-${f('waiting_share')}`}
         sub={has('waiting_share') ? <Fig id={f('waiting_units_stamped')} label="units stamped" value={summary.waiting_units_stamped} /> : null}>
         {has('waiting_share') ? <Fig id={f('waiting_share-pct')} value={ws.pct} suffix="%" big /> : null}
       </Tile>
-      <Tile {...tile('first_pass_clean', 'First-pass CLEAN')}
+      <Tile {...tile('first_pass_clean')}
         sub={has('first_pass_clean') ? <span className="text-muted-foreground">clean of reviewed</span> : null}>
         {has('first_pass_clean') ? (<>
           <Fig id={f('first_pass_clean-clean')} value={fp.clean} big />
@@ -108,14 +120,14 @@ export default function KpiTiles({ name, summary, tones, onDetails, history = []
           <Pct id={f('first_pass_clean')} part={fp.clean} whole={fp.total} />
         </>) : null}
       </Tile>
-      <Tile {...tile('review_rounds', 'Review rounds / unit')}
+      <Tile {...tile('review_rounds')}
         sub={has('review_rounds') ? (<>
           <Fig id={f('review_rounds-max')} label="worst" value={rr.max} />
           <Fig id={f('review_rounds-n')} label="units" value={rr.n} />
         </>) : null}>
         {has('review_rounds') ? <Fig id={f('review_rounds-median')} value={rr.median} suffix="median" big /> : null}
       </Tile>
-      <Tile {...tile('gate_minutes', 'Gate min / land', 'right')} stale={gm?.stale} staleId={`stale-${f('gate_minutes')}`}
+      <Tile {...tile('gate_minutes', 'right')} stale={gm?.stale} staleId={`stale-${f('gate_minutes')}`}
         sub={has('gate_minutes') ? (<>
           <Fig id={f('gate_minutes-max')} label="longest" value={gm.max} />
           <Fig id={f('gate_minutes-lands')} label="lands" value={gm.lands} />
@@ -123,7 +135,7 @@ export default function KpiTiles({ name, summary, tones, onDetails, history = []
         </>) : null}>
         {has('gate_minutes') ? <Fig id={f('gate_minutes-median')} value={gm.median} suffix="min median" big /> : null}
       </Tile>
-      <Tile {...tile('standard', 'Std-process feeds', 'right')}
+      <Tile {...tile('standard', 'right')}
         sub={has('standard') ? <span className="text-muted-foreground">units stamped</span> : null}>
         {has('standard') ? (<>
           <Fig id={f('standard-with')} value={st.stamps?.with} big />

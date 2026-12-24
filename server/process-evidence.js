@@ -28,6 +28,12 @@ function utcDay(date) {
   return Number.isFinite(time) && new Date(time).toISOString().startsWith(date) ? time : NaN;
 }
 
+// The lane's work items by name, each once: what a run's own work item is compared with (COMP-V2-ACCEPTANCE-FIXES-1, 064).
+function unitNames(details) {
+  const ids = details.map(r => r.id);
+  return { unitIds:[...new Set(ids.filter(id => id !== null))], unnamed:ids.filter(id => id === null).length };
+}
+
 export function evidenceRoute(cache) {
   return async (req, res) => {
     res.set('Cache-Control', 'private, no-store');
@@ -36,7 +42,9 @@ export function evidenceRoute(cache) {
     if (!lane || typeof lane !== 'string' || typeof revision !== 'string' || !/^[a-f0-9]{64}$/.test(revision) ||
         !filters.has(filter) || typeof q !== 'string' || q.length > 160 ||
         typeof page !== 'string' || !/^[1-9]\d{0,7}$/.test(page) ||
-        Object.keys(req.query).some(k => !['lane', 'revision', 'filter', 'q', 'page', 'from', 'through'].includes(k))) return invalid();
+        Object.keys(req.query).some(k => !['lane', 'revision', 'filter', 'q', 'page', 'from', 'through', 'list'].includes(k))) return invalid();
+    const named = req.query.list === 'ids';
+    if (named ? Object.keys(req.query).length !== 3 : req.query.list !== undefined) return invalid();
     const { from, through } = req.query;
     const dated = from !== undefined || through !== undefined;
     const first = utcDay(from), until = utcDay(through) + 86_400_000;
@@ -46,6 +54,7 @@ export function evidenceRoute(cache) {
     if (!Object.hasOwn(current.value.lanes, lane)) return invalid();
     const reading = current.value.lanes[lane];
     if (reading.revision !== revision) return res.status(409).json({ error: 'Time readings changed.' });
+    if (named) return res.json({ lane, revision, ts: current.ts, stale: current.stale, ...unitNames(observations.get(reading)) });
     const query = q.trim().toLowerCase();
     const all = observations.get(reading);
     const sample = dated ? all.filter(r => r.landed !== null && r.landed >= first && r.landed < until) : all;

@@ -1,6 +1,6 @@
 import { useRoomFocus } from './roomFocus.js';
 import { TrendReading } from '../ribbon/dayReading.jsx';
-import React, { useCallback, useState } from 'react';
+import React, { useCallback, useRef, useState } from 'react';
 import { useProcess } from '../../lib/processPoller.js';
 import { useFleet } from '../../lib/fleetPoller.js';
 import SourceNote from './SourceNote.jsx';
@@ -15,6 +15,8 @@ import TimeSplitBars from './process/TimeSplitBars.jsx';
 import DetailsDrawer from './process/DetailsDrawer.jsx';
 import FlowDag from './process/FlowDag.jsx';
 import LessonHistory from './process/LessonHistory.jsx';
+import LaneLessons, { useLessonsPlace } from './process/LaneLessons.jsx';
+import { isRemoteMode } from '../../lib/wsUrl.js';
 import LaneComparison from './process/LaneComparison.jsx';
 
 /**
@@ -70,6 +72,8 @@ export default function ProcessView() {
   const [drawer, setDrawer] = useState({ open: false, focus: null });
   const openDrawer = useCallback((focus) => setDrawer({ open: true, focus }), []);
   const closeDrawer = useCallback(() => setDrawer((d) => ({ ...d, open: false })), []);
+  const surface = useRef(null);
+  const lessons = useLessonsPlace(surface);
   if (loading && !data) return <div className="p-4 text-xs text-muted-foreground" data-testid="process-loading">Loading process metrics…</div>;
 
   const builder = data?.sources?.builder;
@@ -96,8 +100,13 @@ export default function ProcessView() {
   ].filter(Boolean);
   const chip = selected ? laneTarget(data?.fleet?.laneIndex, selected) : null;
 
-  return (
-    <div className="process-surface flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden p-3" data-testid="process-view">
+  // The lessons and runs of a lane may not be read from a remote page (as LessonHistory): no way there, and a link shows Process.
+  const lessonsAt = isRemoteMode() ? null : lessons.place;
+  const labelOf = (lane) => pages[lane]?.value?.label ?? (table?.projects ?? []).find((p) => p.name === lane)?.label ?? lane;
+
+  return (<>
+    {lessonsAt && <LaneLessons key={lessonsAt.lane} place={lessonsAt} label={labelOf(lessonsAt.lane)} stamps={stamps} onBack={lessons.back} />}
+    <div ref={surface} className={`process-surface ${lessonsAt ? 'hidden' : 'flex'} min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden p-3`} data-testid="process-view">
       <ProcessHeader data={data} error={error} builder={builder} stamps={stamps} />
       <TrendReading reading={reading} selected={readingLane} history={(readingLane && hist?.value?.lanes?.[readingLane]) || []} trends={!!selected} clear={() => setReading(null)} />
       {!bv ? (
@@ -119,7 +128,8 @@ export default function ProcessView() {
               </div>
               {page.failed ? <div className={NOTE} style={bad} data-testid="process-page-failed">build failed {page.failed.time}: {page.failed.reason} (figures are the last good build)</div> : null}
               {historyNotes.length ? <div className={NOTE} style={warn} data-testid="process-history-note">{historyNotes.join(' · ')}</div> : null}
-              <KpiTiles name={selected} summary={page.value} tones={tones} onDetails={openDrawer} history={history} />
+              <KpiTiles name={selected} summary={page.value} tones={tones} onDetails={openDrawer} history={history}
+                onLessons={isRemoteMode() ? undefined : (trend) => lessons.go(selected, trend)} />
               <FlowDag name={selected} label={label} summary={page.value} pace={paceCell(table, column)} />
             </section>
           ) : <Unavailable id={`page-${selected}`} title={selected} reason={page?.error ?? 'no summary.json for this page'} />
@@ -150,5 +160,5 @@ export default function ProcessView() {
           summary={page?.value ?? null} pace={paceCell(table, column)} table={table} />
       ) : null}
     </div>
-  );
+  </>);
 }

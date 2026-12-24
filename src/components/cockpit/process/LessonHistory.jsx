@@ -48,7 +48,7 @@ function Outcomes({ rows }) {
   </div>;
 }
 
-function History({ reading }) {
+export function History({ reading }) {
   const { revisions, decisions, issues, offers } = reading;
   const byRevision = useMemo(() => {
     const grouped = new Map();
