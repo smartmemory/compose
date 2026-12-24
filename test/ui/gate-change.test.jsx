@@ -19,6 +19,8 @@ const { default: GatePromptSheet } = await import('../../src/mobile/components/G
 const { default: PopoutView } = await import('../../src/components/PopoutView.jsx');
 const { popoutName } = await import('../../src/components/popoutName.js');
 const { priorRevisionOf } = await import('../../src/components/cockpit/notify/gatePublishers.js');
+const { default: DashboardView } = await import('../../src/components/vision/DashboardView.jsx');
+const { DialogProvider } = await import('../../src/components/ui/DialogProvider.jsx');
 const { NavigationContext } = await import('../../src/lib/navigation.jsx');
 const { setWorkspaceId } = await import('../../src/lib/wsFetch.js');
 
@@ -109,6 +111,14 @@ it('a gate about no file asks for nothing, and a failed read says so and can be 
   answers[`${API}/change`] = kept;
   fireEvent.click(screen.getByText('Try again'));
   await screen.findByTestId('gate-change-lines');
+});
+
+it('Project home shows the change under each waiting gate of the current feature, once', async () => {
+  const last = { ...GATE, id: 'e', status: 'resolved', resolvedAt: '2026-12-24T09:00:00Z', outcome: 'revise', comment: 'More.', artifactSnapshot: 'old\n', artifact: 'docs/letter.md' };
+  render(<DialogProvider><DashboardView items={[{ id: 'i', title: 'Report', featureCode: 'R-1' }]} gates={[last, GATE]} featureCode="R-1" onResolveGate={vi.fn()} /></DialogProvider>);
+  expect((await screen.findByTestId('gate-change-lines')).textContent).toMatch(/second line/);
+  expect(screen.getAllByTestId('gate-change')).toHaveLength(1);
+  expect(document.body.textContent).not.toMatch(/Since the last round/); // that round was about another file
 });
 
 it('the changes since the last round are only shown for the same file, not between two files of one step', () => {
