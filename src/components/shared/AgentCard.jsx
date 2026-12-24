@@ -1,6 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils.js';
-import { agentStatusWord, isUnseenEnd } from '@/lib/agentStatus.js';
+import { agentElapsed, agentStatusWord, isUnseenEnd } from '@/lib/agentStatus.js';
 
 function formatElapsed(ms) {
   const totalSec = Math.floor(ms / 1000);
@@ -19,20 +19,13 @@ export default function AgentCard({ agent, toolCount, errorCount, currentTool, c
   const isComplete = !isRunning && !isFailed && !isUnseen;
   const isSilent = agent.silent;
 
-  const [elapsed, setElapsed] = useState(() => {
-    const start = agent.startedAt ? new Date(agent.startedAt).getTime() : Date.now();
-    const end = agent.completedAt ? new Date(agent.completedAt).getTime() : Date.now();
-    return end - start;
-  });
-
+  const [, tick] = useState(0);
   useEffect(() => {
     if (!isRunning) return;
-    const start = agent.startedAt ? new Date(agent.startedAt).getTime() : Date.now();
-    const tick = () => setElapsed(Date.now() - start);
-    tick();
-    const id = setInterval(tick, 1000);
+    const id = setInterval(() => tick((n) => n + 1), 1000);
     return () => clearInterval(id);
-  }, [isRunning, agent.startedAt]);
+  }, [isRunning]);
+  const elapsed = agentElapsed(agent);
 
   const agentLabel = agent.agentType || agent.type || agent.agent || 'agent';
 
@@ -73,7 +66,7 @@ export default function AgentCard({ agent, toolCount, errorCount, currentTool, c
           )}>
             {isSilent ? 'silent' : agentStatusWord(agent.status)}
           </span>
-          {!isUnseen && <span className="text-[10px] text-muted-foreground tabular-nums">
+          {!isUnseen && elapsed !== null && <span className="text-[10px] text-muted-foreground tabular-nums">
             {formatElapsed(elapsed)}
           </span>}
           {isRunning && onStop && (

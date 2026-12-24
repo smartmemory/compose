@@ -2,7 +2,7 @@ import React from 'react';
 import AgentLogViewer from './shared/AgentLogViewer.jsx';
 import AgentRelayFeed from './shared/AgentRelayFeed.jsx';
 import { cn } from '@/lib/utils.js';
-import { agentStatusWord, isUnseenEnd } from '@/lib/agentStatus.js';
+import { agentElapsed, agentStatusWord, isUnseenEnd } from '@/lib/agentStatus.js';
 import { AGENT_CATEGORY_COLORS } from './constants.js';
 
 const CATEGORY_LABELS = {
@@ -94,7 +94,7 @@ function AgentPanel({ agentActivity, agentErrors, sessionState, onSelectItem, sp
     <>
       {/* COMP-UX-6: Tab bar — only shown when agents exist */}
       {spawnedAgents && spawnedAgents.length > 0 && (
-        <div className="flex items-center gap-0.5 mb-1.5 overflow-x-auto px-3">
+        <div className="flex flex-wrap items-center gap-0.5 mb-1.5 px-3">
           <button
             onClick={() => setSelectedAgent(null)}
             className={cn(
@@ -105,11 +105,11 @@ function AgentPanel({ agentActivity, agentErrors, sessionState, onSelectItem, sp
             )}
           >Session</button>
           {spawnedAgents.map(a => (
-            <span key={a.agentId} className="flex items-center gap-0 shrink-0">
+            <span key={a.agentId} className="flex max-w-full items-center gap-0">
               <button
                 onClick={() => setSelectedAgent({ id: a.agentId, attempt: a.attemptId })}
                 className={cn(
-                  'text-[10px] px-2 py-0.5 rounded-l cursor-pointer transition-colors border flex items-center gap-1 shrink-0',
+                  'text-[10px] px-2 py-0.5 rounded-l cursor-pointer transition-colors border flex min-w-0 items-center gap-1 [overflow-wrap:anywhere]',
                   selectedAgent === a
                     ? 'bg-primary text-primary-foreground border-primary'
                     : 'bg-transparent text-muted-foreground border-border hover:text-foreground'
@@ -198,7 +198,7 @@ function AgentPanel({ agentActivity, agentErrors, sessionState, onSelectItem, sp
 
           {/* Agent activity */}
           <div className="px-3 pb-2">
-            <div className="rounded-md p-2 empty:hidden" style={{ background: 'hsl(var(--accent))' }}>
+            <div className="rounded-md bg-muted/50 p-2 empty:hidden">
               {agentState.status === 'working' && <div className="flex items-center gap-1.5 mb-1">
                 {/* Idle/working pill moved to the header (COMP-COCKPIT-HEADER-COUNTERS-1) */}
                 {agentState.status === 'working' && agentState.tool && (
@@ -315,7 +315,7 @@ function AgentPanel({ agentActivity, agentErrors, sessionState, onSelectItem, sp
                       <span className="font-medium shrink-0">{agent.agentType}</span>
                       <span className="truncate opacity-60">{agentStatusWord(agent.status)}</span>
                       <span className="tabular-nums ml-auto opacity-50">
-                        {!isUnseenEnd(agent.status) && formatElapsed(Date.now() - new Date(agent.startedAt).getTime())}
+                        {!isUnseenEnd(agent.status) && agentElapsed(agent) !== null && formatElapsed(agentElapsed(agent))}
                       </span>
                     </div>
                   ))}

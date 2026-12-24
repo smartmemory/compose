@@ -24,17 +24,25 @@ import React from 'react';
 import { useFleet } from '../../lib/fleetPoller.js';
 import { runningNow } from './fleetLogic.js';
 import { useAgentState } from './what/useAgentState.js';
+import { useVisionStore } from '../vision/useVisionStore.js';
 import StatusReadings from './StatusReadings.jsx';
 import SourceNote from './SourceNote.jsx';
+
+/** The agents started from Compose that run right now (the list the Agents panel shows), in words; '' when none does (A08 F9). */
+const useStartedAgents = () => {
+  const n = useVisionStore((s) => (s.spawnedAgents ?? []).filter((a) => a.status === 'running').length);
+  return n > 0 ? n + (n === 1 ? ' agent running' : ' agents running') : '';
+};
 
 export function AgentStatusPill({ wrap = false }) {
   const agentState = useAgentState();
   const fleetSrc = useFleet();
   const fleet = fleetSrc.error ? null : fleetSrc.data; // retained data after a failed refresh is not a current count
   const now = React.useMemo(() => runningNow(fleet, agentState), [fleet, agentState]);
-  const working = now.composeWorking;
+  const started = useStartedAgents();
+  const working = now.composeWorking || started !== '';
   const fleetBusy = now.fleetKnown && now.busy + now.jobs > 0;
-  const agentText = wrap ? 'Compose agent events · '+(now.composeWorking ? now.composeLabel : 'No current activity reported') : `Compose agent: ${now.composeLabel}`;
+  const agentText = wrap ? 'Compose agent events · '+(now.composeWorking ? now.composeLabel : started || 'No current activity reported') : `Compose agent: ${now.composeWorking ? now.composeLabel : started || now.composeLabel}`;
   const fleetText = `Fleet: ${now.fleetKnown ? now.text || 'quiet' : now.text || 'unknown'}`;
   return (
     <span data-testid="header-agent-pill" className={wrap ? "flex min-w-0 flex-col items-start gap-1 text-[12px] font-medium" : "flex min-w-0 shrink items-center gap-1.5 text-[11px] font-medium"}>
@@ -74,13 +82,14 @@ export function AgentStatusPill({ wrap = false }) {
  * says "Status" plus a short state; a failure (fleet unreadable, agent error) is written on the button itself in the
  * caution colour, never only inside the panel. The panel holds the full, wrapped lines.
  */
-export function statusSummary(now, fleetError, agentState) {
+export function statusSummary(now, fleetError, agentState, started = '') {
   const agentFailed = /fail|error/i.test(String(now.composeLabel ?? '')) || /fail|error/i.test(String(agentState?.status ?? ''));
   if (fleetError && agentFailed) return { text: 'agent failed · fleet unreadable', failing: true };
   if (fleetError) return { text: 'fleet unreadable', failing: true };
   if (agentFailed) return { text: 'agent failed', failing: true };
   if (now.composeWorking) return { text: 'agent working', failing: false };
   if (now.fleetKnown && now.busy + now.jobs > 0) return { text: now.busy + ' busy', failing: false };
+  if (started) return { text: started, failing: false };
   if (!now.fleetKnown) return { text: 'fleet unknown', failing: false };
   return { text: 'quiet', failing: false };
 }
@@ -90,7 +99,8 @@ export function StatusControl({ workspace } = {}) {
   const fleetSrc = useFleet();
   const fleet = fleetSrc.error ? null : fleetSrc.data;
   const now = React.useMemo(() => runningNow(fleet, agentState), [fleet, agentState]);
-  const sum = statusSummary(now, !!fleetSrc.error, agentState);
+  const started = useStartedAgents();
+  const sum = statusSummary(now, !!fleetSrc.error, agentState, started);
   const [open, setOpen] = React.useState(false);
   const root = React.useRef(null);
   React.useEffect(() => {
@@ -116,7 +126,7 @@ export function StatusControl({ workspace } = {}) {
         className="flex items-center gap-1.5 whitespace-nowrap text-[12px]"
         style={sum.failing ? { color: 'hsl(var(--destructive))' } : undefined}
       >
-        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: sum.failing ? 'hsl(var(--destructive))' : now.composeWorking || (now.fleetKnown && now.busy + now.jobs > 0) ? 'hsl(var(--primary))' : 'hsl(var(--success))' }} />
+        <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ background: sum.failing ? 'hsl(var(--destructive))' : now.composeWorking || started || (now.fleetKnown && now.busy + now.jobs > 0) ? 'hsl(var(--primary))' : 'hsl(var(--success))' }} />
         <span>Status</span>
         <span data-testid="header-status-summary" className="status-summary">· {sum.text}</span>
       </button>
