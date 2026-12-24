@@ -776,8 +776,6 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
       if (req.body.templateRevision !== undefined) {
         if (req.body.templateRevision !== template.summary.revision)
           return res.status(409).json({ error: 'Template changed. Refresh the list and review it again.' });
-        if (existsSync(join(dataDir, DRAFT_FILE)))
-          return res.status(409).json({ error: 'A draft already exists. Refresh to review it first.' });
       }
       spec = template.spec;
       metadata = template.metadata;
@@ -796,6 +794,10 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
     } else {
       return res.status(400).json({ error: 'Provide either templateId or spec + metadata' });
     }
+
+    // A draft waits for a person's answer. No other one takes its place, however it is sent.
+    if (existsSync(join(dataDir, DRAFT_FILE)))
+      return res.status(409).json({ error: 'A draft already exists. Refresh to review it first.' });
 
     const steps = template?.steps ?? extractSteps(parsed);
     const draftId = randomUUID();

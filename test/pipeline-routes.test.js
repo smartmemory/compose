@@ -4,7 +4,7 @@
  * Spins up a real Express server on an ephemeral port with pipeline routes.
  * Tests template listing, spec fetching, draft lifecycle (create, get, approve, reject).
  */
-import { test, describe, before, after } from 'node:test';
+import { test, describe, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
 import { rmSync, mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
@@ -145,6 +145,9 @@ after(() => new Promise(res => {
   httpServer.close(res);
 }));
 
+// A waiting draft is not replaced by another one, so each test starts without one.
+beforeEach(() => rmSync(join(dataDir, 'pipeline-draft.json'), { force: true }));
+
 // ---------------------------------------------------------------------------
 // GET /api/pipeline/templates
 // ---------------------------------------------------------------------------
@@ -240,6 +243,17 @@ describe('POST /api/pipeline/draft', () => {
     });
     assert.equal(status, 200);
     assert.ok(data.draftId);
+  });
+
+  test('a draft that waits is not replaced, however the next one is sent', async () => {
+    const waiting = (await json('/api/pipeline/draft', { method: 'POST', body: { templateId: 'build' } })).data;
+    const inline = { spec: 'version: "0.1"\nflows: {}\n', metadata: { id: 'other' } };
+    for (const body of [{ templateId: 'review-fix' }, { templateId: 'build' }, inline]) {
+      const { status, data } = await json('/api/pipeline/draft', { method: 'POST', body });
+      assert.equal(status, 409);
+      assert.match(data.error, /draft already exists/);
+    }
+    assert.deepEqual((await json('/api/pipeline/draft')).data.draft, waiting);
   });
 
   test('rejects invalid YAML', async () => {
