@@ -51,7 +51,7 @@ function stubFetch(answer = () => body([D1, D2, ABS])) {
 }
 const decisionCalls = (calls) => calls.filter(([u]) => u.startsWith('/api/decisions')).map(([u]) => new URL(u, 'http://x').searchParams);
 
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); resetFleetProjects(); });
+afterEach(() => { cleanup(); sessionStorage.clear(); vi.unstubAllGlobals(); resetFleetProjects(); });
 
 describe('DecisionsPane', () => {
   // [name, setup(calls) -> assertions]
@@ -105,6 +105,26 @@ describe('DecisionsPane', () => {
       await check(calls);
     });
   }
+  it('leaving the page and coming back finds the search and the filters as they were, per project (A10 F4)', async () => {
+    const calls = stubFetch();
+    const first = render(<DecisionsPane projectRoot="/r/forge/compose" />);
+    await screen.findAllByTestId('decision-row');
+    fireEvent.click(screen.getByTestId('decisions-scope-all'));
+    fireEvent.click(screen.getByTestId('decisions-decider-lane'));
+    fireEvent.click(screen.getByTestId('decisions-status-standing'));
+    fireEvent.change(screen.getByTestId('decisions-search'), { target: { value: 'boxes' } });
+    first.unmount();
+    calls.length = 0;
+    const back = render(<DecisionsPane projectRoot="/r/forge/compose" />);
+    expect(screen.getByTestId('decisions-search').value).toBe('boxes');
+    expect(screen.getByTestId('decisions-scope-all').getAttribute('aria-pressed')).toBe('true');
+    await waitFor(() => expect(decisionCalls(calls).length).toBeGreaterThan(0));
+    const asked = decisionCalls(calls).at(-1);
+    expect([asked.get('project'), asked.get('decider'), asked.get('status'), asked.get('q')]).toEqual(['all', 'owner,absent,queue', 'standing', 'boxes']);
+    back.rerender(<DecisionsPane projectRoot="/r/sm" />);
+    expect(screen.getByTestId('decisions-search').value).toBe('');
+    expect(screen.getByTestId('decisions-scope-this').getAttribute('aria-pressed')).toBe('true');
+  });
   it('logic: root to project (module, root, nested path, none), URL defaults, the last decider stays on', () => {
     expect([
       projectOfRoot(MODEL.projects, '/r/forge/compose')?.name, projectOfRoot(MODEL.projects, '/r/sm')?.name,

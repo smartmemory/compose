@@ -19,6 +19,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useProjectModel } from '../../lib/fleetProjects.js';
 import EntityLink from '../shared/EntityLink.jsx';
 import DecisionSource from './DecisionSource.jsx';
+import { draftSlot, readDraft, saveDraft } from '../../lib/formDraft.js';
 import { useNavigation } from '@/lib/navigation.jsx';
 import { isDocPath } from '../../lib/entityParts.js';
 import {
@@ -121,13 +122,33 @@ function DecisionRow({ row, openLine, openQueue, onOpenFile, onFilter }) {
 /** Items separated by ", ". */
 const joined = (items) => items.flatMap((el, i) => (i ? [', ', el] : [el]));
 
-export default function DecisionsPane({ projectRoot, onOpenFile }) {
+/** What the person chose here last in this window, so Back finds the list as it was left (A10 F4). */
+function lastView(slot) {
+  const saved = readDraft(slot);
+  const deciders = Array.isArray(saved?.deciders) ? DECIDER_KEYS.filter((k) => saved.deciders.includes(k)) : [];
+  return {
+    scope: ['this', 'fleet', 'all'].includes(saved?.scope) ? saved.scope : 'this',
+    deciders: deciders.length ? deciders : DECIDER_KEYS,
+    standing: saved?.standing === true,
+    q: typeof saved?.q === 'string' ? saved.q : '',
+  };
+}
+
+/** One list per project: its filters are kept apart from those of another project. */
+export default function DecisionsPane(props) {
+  return <DecisionList key={props.projectRoot ?? ''} {...props} />;
+}
+
+function DecisionList({ projectRoot, onOpenFile }) {
   const { model } = useProjectModel();
   const project = projectOfRoot(model?.projects, projectRoot);
-  const [scope, setScope] = useState('this');
-  const [deciders, setDeciders] = useState(DECIDER_KEYS);
-  const [standing, setStanding] = useState(false);
-  const [q, setQ] = useState('');
+  const slot = draftSlot(projectRoot, 'decisions');
+  const [first] = useState(() => lastView(slot));
+  const [scope, setScope] = useState(first.scope);
+  const [deciders, setDeciders] = useState(first.deciders);
+  const [standing, setStanding] = useState(first.standing);
+  const [q, setQ] = useState(first.q);
+  useEffect(() => { saveDraft(slot, { scope, deciders, standing, q }, scope); }, [slot, scope, deciders, standing, q]);
   const [data, setData] = useState(null);
   const [rows, setRows] = useState([]);
   const [error, setError] = useState(null);
