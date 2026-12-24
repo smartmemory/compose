@@ -181,3 +181,22 @@ it('the queue shows when Cadence decided, marks a decision older than 10 minutes
   open({ stratum: ok(slots(1), Date.now()), cadence: at(null), tab: 'queue' });
   await screen.findByText(/Cadence does not say when it decided/);
 });
+
+it('COMP-ROOM-FLEET: a person picks the seat that frees up and what the job needs, and reads yes, no or unknown; nothing is sent', async () => {
+  open({ stratum: ok(slots(4), Date.now()) });
+  fireEvent.change(await screen.findByLabelText('Seat released'), { target: { value: 'seat1' } });
+  const answer = () => screen.getByTestId('another-job-answer');
+  const before = routes.calls.length;
+  expect(answer().textContent).toContain('Yes, the allowance would be enough. After the job seat1 would have 30% of its 5 hours and 35% of its 7 days left.');
+  expect(answer().textContent).toContain('0 of 4 slots free now. A reset gives allowance back, it adds no slot.');
+  fireEvent.change(screen.getByLabelText(/5 hour share needed/), { target: { value: '70' } });
+  expect(answer().textContent).toContain('No. 5 hour allowance is short by 10 points (60% left).');
+  fireEvent.change(screen.getByLabelText('Seat released'), { target: { value: 'seat2' } });
+  expect(answer().dataset.answer).toBe('no');
+  expect(routes.calls.length).toBe(before);
+  cleanup(); resetSourceReads(); resetFleetPoller(); resetWorkspaceFleet();
+  routes.efforts = { ...efforts, asOf: ago(1), seats: { line: '', bars: [seatBar('seat1', 60, 90, { observedAt: ago(40) })] } };
+  render(<FirstScreen search="?view=first&tab=capacity" since={null} pollMs={600000} />);
+  fireEvent.change(await screen.findByLabelText('Seat released'), { target: { value: 'seat1' } });
+  expect(answer().textContent).toContain('Unknown. 5 hour allowance: stale.');
+});

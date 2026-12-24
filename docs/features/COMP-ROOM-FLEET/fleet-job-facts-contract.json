@@ -1,0 +1,74 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "compose/fleet-job-facts",
+  "title": "What an open job is (COMP-ROOM-FLEET, A08-G4)",
+  "description": "Fields GET /api/fleet adds to each open job (sources.sm_status.value.jobs.value), and the job form of POST /api/fleet/open-path. Read from the records of the job's own start: the launch record, else the session's job list and the record beside the report, plus the list of worktrees that start made. Never from the job's name. A field that is absent was not recorded and is shown as unknown. No whole path is sent. The phone may read the fields; the open-path guard is unchanged (requireSensitiveOrPaired).",
+  "definitions": {
+    "jobFacts": {
+      "type": "object",
+      "properties": {
+        "startedAt": {
+          "type": "string",
+          "description": "When this start began",
+          "format": "date-time"
+        },
+        "unit": {
+          "type": "string",
+          "description": "The unit the launch was recorded for"
+        },
+        "places": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 5,
+          "description": "The folders this start works in, those with a branch first",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "folder"
+            ],
+            "properties": {
+              "folder": {
+                "type": "string",
+                "description": "The last two parts of the folder's path"
+              },
+              "branch": {
+                "type": "string",
+                "description": "Absent when it was not recorded"
+              }
+            }
+          }
+        },
+        "morePlaces": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "Folders beyond the five"
+        }
+      }
+    },
+    "openJobFolder": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "job",
+        "session",
+        "folder"
+      ],
+      "description": "Body of POST /api/fleet/open-path for a job's folder. The server finds the path and passes it through the same checks as {path}. Answer as for {path}: {status: accepted, path} or {status: rejected, reason}; rejected when no folder, or more than one, of that job has this short name.",
+      "properties": {
+        "job": {
+          "type": "string",
+          "description": "Job id"
+        },
+        "session": {
+          "type": "string",
+          "description": "The session that started it"
+        },
+        "folder": {
+          "type": "string",
+          "description": "places[].folder"
+        }
+      }
+    }
+  }
+}

@@ -4,6 +4,7 @@ import AskFacts from '@/components/shared/AskFacts.jsx';
 import { groupOf } from './notify/notifyLogic.js';
 import Freshness from '@/components/shared/Freshness.jsx';
 import { Skeleton } from '@/components/ui/skeleton.jsx';
+import JobFacts from './JobFacts.jsx';
 import {
   blockerReasons, ctxLevel, fmtAge, fmtK, proposedLine, readerUp, smPanel, sortJobs, sortReady, DISK_RED_GB,
 } from './fleetLogic.js';
@@ -175,7 +176,8 @@ export default function FleetPanels({ data, variant = 'desktop' }) {
       <Card key="jobs" id="jobs" title="Open jobs" extra={String(rows.length)} cls={cls}>
         <div className={cls.list}>
         {sorted.map((j) => (
-          <div key={`${j.session}/${j.id}`} className={cls.rowJob} data-testid="fleet-job-row">
+          <div key={`${j.session}/${j.id}`} className="min-w-0" data-testid="fleet-job-row">
+            <div className={cls.rowJob}>
             <span
               style={j.alive === true ? TONE.ok : j.alive === false ? TONE.red : TONE.dim}
               title={`alive: ${j.alive ?? 'unknown'} (from ${j.aliveFrom ?? 'sm_status'})`}
@@ -184,6 +186,8 @@ export default function FleetPanels({ data, variant = 'desktop' }) {
             <span className={cls.mono}>{fmtAge(j.age)}</span>
             <span className={cls.text}>{j.session} / <UnitName id={j.id} compact /></span>
             <span className={cls.mono} style={TONE.dim} title={j.kind}>{j.kind}</span>
+            </div>
+            <JobFacts job={j} links={variant === 'desktop'} />
           </div>
         ))}
         </div>
