@@ -10,8 +10,8 @@ import { hash } from '../lib/roadmap-journal.js';
 import { writableProjects } from '../lib/roadmap-service.js';
 import { nothingStarted, readActivity } from '../lib/roadmap-activity.js';
 import { openLocalWork } from '../lib/work-control-host.js';
-import { launchReview, entryHold, executionLinks, deliveryHold, fileHold, occupiedKeys, provenRows, resourceHold, runningFeatures } from '../lib/roadmap-dispatch.js';
-import { launchReceipts, claimStart, finishStart, startStatus, noteUnclearAnswer } from '../lib/roadmap-launch-receipts.js';
+import { laneBusy, launchReview, entryHold, executionLinks, liveReceipts, deliveryHold, fileHold, occupiedKeys, provenRows, resourceHold, runningFeatures } from '../lib/roadmap-dispatch.js';
+import { launchReceipts, claimStart, finishStart, keepRefusal, startStatus, noteUnclearAnswer } from '../lib/roadmap-launch-receipts.js';
 import { buildArgv, planWords, parseLauncherResult, matchesTarget } from '../lib/launch-scope.js';
 import { resolveFleetReaders, readStratum } from './fleet-routes.js';
 
@@ -70,7 +70,8 @@ async function authorize(root, body, env, entries, entry, settled) {
   const fleet = await readStratum(resolveFleetReaders(env), env);
   if (!Number.isInteger(fleet.max) || fleet.count !== fleet.jobs.length || fleet.count >= fleet.max)
     throw Error('No confirmed free fleet slot');
-  if (fleet.jobs.some((j) => j.session === entry.lane || j.label === entry.label)) throw Error('Lane already occupied');
+  const busy = fleet.jobs.find((j) => j.session === entry.lane || j.label === entry.label);
+  if (busy) throw Error(laneBusy(entry.lane, busy.label));
   const data = projectRoadmap(capture(root).data);
   if (data.workspace !== body.workspace || (body.revision !== undefined && data.revision !== body.revision))
     throw Error('Roadmap changed. Reload before starting.');
@@ -89,7 +90,8 @@ async function proposal(root, body, ctx, target) {
   const { entries, sources } = await load(attempts);
   if (!sources.readable) throw Error('Unit queue is incomplete');
   const matches = entries.filter((e) => (target ? matchesTarget(e, target) : e.id === body.unit));
-  if (!matches.length) throw Object.assign(Error('No filed unit available'), { status: 404 });
+  if (!matches.length) throw Object.assign(
+    Error('This unit is not on the list of work that can be started. It may be finished, withdrawn or filed under another name. Read the list again.'), { status: 404 });
   if (matches.length !== 1) throw Error('Ambiguous launch target');
   const [entry] = matches;
   if (!entry.launchable) throw Error(entry.why || 'Unit unavailable');
@@ -137,7 +139,7 @@ async function proposal(root, body, ctx, target) {
     wave: words.wave,
     briefSha256,
     request: body.request ?? randomUUID(),
-    expires: body.expires ?? Date.now() + 120000,
+    expires: body.expires ?? Date.now() + PREVIEW_MS,
   };
   const digest = hash([
     summary,
@@ -152,6 +154,24 @@ async function proposal(root, body, ctx, target) {
     ...(binding.member ? [binding.member] : []),
   ]);
   return { summary: { ...summary, digest }, argv, words, entry, settled };
+}
+
+const PREVIEW_MS = 120000;
+const clock = (at) => new Date(at).toTimeString().slice(0, 5);
+
+/** The start of the same unit that was made after this preview was opened, or undefined. */
+const madeMeanwhile = (root, { unit, expires }) =>
+  liveReceipts(launchReceipts(root)).find((r) => r.unit === unit && Date.parse(r.at) >= expires - PREVIEW_MS);
+
+/** An approval that is held before the launcher is asked: say who was first, and keep the refusal with its reason. */
+function heldApproval(root, input, error) {
+  const first = madeMeanwhile(root, input);
+  if (first) error = Error(`Another approval already started ${input.unit} at ${clock(first.at)}${first.job ? `, as job ${first.job}` : ''}. Nothing was started twice.`);
+  const reason = error.code ? 'The checks before the start could not be read' : String(error.message).slice(0, 600);
+  try { keepRefusal(root, input, reason); } catch (e) {
+    console.warn(`[launch] ${input.unit}: the refusal is not kept in the list of starts (${e.code ?? e.message})`);
+  }
+  return error;
 }
 
 const matchesSummary = (job, s) => job.briefSha256 === s.briefSha256 && job.label === s.label && job.session === s.lane;
@@ -169,19 +189,24 @@ async function start(root, input, ctx) {
     return previous;
   }
   let summary, argv, settled;
+  if (!Number.isSafeInteger(input.expires) || input.expires < Date.now() || input.expires > Date.now() + PREVIEW_MS)
+    throw Object.assign(Error('Preview expired. Check readiness again.'), { notSubmitted: true });
   try {
-    if (!Number.isSafeInteger(input.expires) || input.expires < Date.now() || input.expires > Date.now() + 120000)
-      throw Error('Preview expired. Check readiness again.');
     ({ summary, argv, settled } = await proposal(root, input, ctx));
     if (summary.digest !== input.digest || summary.expires < Date.now())
       throw Error('The launch plan changed. Choose again.');
   } catch (error) {
     // Only a failed preflight is known not to have reached the launcher.
     // A lost answer or an error after claiming work remains unconfirmed.
-    throw Object.assign(error, { notSubmitted: true });
+    throw Object.assign(heldApproval(root, input, error), { notSubmitted: true });
   }
   let launched;
-  const same = claimStart(root, summary, { settled, launch: () => { launched = ctx.execute(argv); } });
+  let same;
+  try { same = claimStart(root, summary, { settled, launch: () => { launched = ctx.execute(argv); } }); } catch (error) {
+    // Another Compose was faster. Without a claim of our own the launcher was not asked.
+    if (launched || launchReceipts(root).some((r) => r.request === input.request)) throw error;
+    throw Object.assign(heldApproval(root, input, error), { notSubmitted: true });
+  }
   if (same) return same;
   const result = await launched;
   const answer = parseLauncherResult(result);

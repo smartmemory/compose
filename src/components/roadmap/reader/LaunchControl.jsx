@@ -7,6 +7,7 @@ import {
   entryHold,
   deliveryHold,
   fileHold,
+  laneBusy,
   resourceHold,
   runningFeatures,
   occupiedKeys,
@@ -177,12 +178,13 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
             </p>
           )}
           {entries.map((e) => {
+            const atWork = live.busy.find((j) => j.session === e.lane);
             const why =
               (recovery.held(e.id, e.retry) && 'Check the original request first') ||
               entryHold(e, row.id, links) ||
               (counting.some((r) => !settled.has(r.request) && (r.state === 'pending' || (r.unit === e.id && r.state === 'accepted'))) &&
                 'Check existing launch') ||
-              (live.busy.some((j) => j.session === e.lane) && 'Lane occupied');
+              (atWork && laneBusy(e.lane, atWork.label));
             return (
               <div key={e.id} className="rr-line">
                 <b>{e.id}</b> {e.lane} · {e.model}
