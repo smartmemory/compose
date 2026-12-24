@@ -11,7 +11,7 @@
     "PUT /api/settings/draft": "{ changes, revision, draftRevision: string|null } -> settings | 409 DRAFT_CHANGED with `settings`. Nothing in it is in effect.",
     "POST /api/settings/draft/apply": "{ revision, draftRevision } -> settings, without the draft",
     "DELETE /api/settings/draft": "{ draftRevision } -> settings",
-    "phones": "The three draft routes answer 403 to a phone."
+    "phones": "The three draft routes answer 403 to a phone, and so does a change or reset of the section budget, or a full reset where it is saved."
   },
   "type": "object",
   "required": [
@@ -22,6 +22,7 @@
     "ui",
     "capabilities",
     "health",
+    "budget",
     "thinking",
     "governance",
     "revision",
@@ -113,6 +114,22 @@
     },
     "health": {
       "type": "object"
+    },
+    "budget": {
+      "type": "object",
+      "required": [
+        "at_ceiling"
+      ],
+      "properties": {
+        "at_ceiling": {
+          "enum": [
+            "warn",
+            "stop"
+          ],
+          "description": "What happens when a feature reaches the limit a person set for it. stop: no new step starts."
+        }
+      },
+      "additionalProperties": false
     },
     "thinking": {
       "type": "object"

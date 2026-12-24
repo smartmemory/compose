@@ -218,6 +218,20 @@ Active build state for resume/abort:
 }
 ```
 
+## `.compose/data/budget-ledger.json`
+
+What each feature has used, and the limit a person set for it: loop rounds, actions and time, the sums of its autonomous runs, and `ceiling` (`usd`, `setBy`, `setAt`) with `ceilingRevision` and every change in `ceilingChanges`. An entry without these fields has no limit set. The measured spend is not stored here: it is added up from the record of agent calls each time it is read.
+
+The limit is set on the feature or over `PUT` and `DELETE /api/lifecycle/budget/ceiling` (`contracts/feature-budget.schema.json`), not from a phone.
+
+What happens at the limit is a rule of the project in `.compose/data/settings.json`:
+
+| Key | Default | Effect |
+|---|---|---|
+| `budget.at_ceiling` | `warn` | `warn`: work goes on and the screen says that the limit is reached. `stop`: no new step starts, what runs ends, and the build waits until a person raises or removes the limit and starts it again. |
+
+Spend that is only partly known counts with what is known. When that is under the limit, nothing is stopped and the screen says that more may have been spent.
+
 ## `pipelines/build.stratum.yaml`
 
 The build pipeline spec. Editable via `compose pipeline` or by hand. See [The Build Pipeline](pipelines.md#the-build-pipeline).

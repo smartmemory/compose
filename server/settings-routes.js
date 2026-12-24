@@ -43,8 +43,13 @@ export function attachSettingsRoutes(app, { settingsStore, broadcastMessage }) {
     res.json(settingsStore.get());
   });
 
-  app.patch('/api/settings', write(({ revision, ...patch }) => settingsStore.update(patch, { revision })));
-  app.post('/api/settings/reset', write(({ section, revision }) => settingsStore.reset(section || undefined, { revision })));
+  // What happens at the limit of a feature is not a phone's to change, also not by putting everything back to the defaults.
+  const limitRuleSaved = () => settingsStore.get().fields['budget.at_ceiling']?.origin === 'saved';
+  const limitRuleNotByPhone = (touches) => (req, res, next) => (fromPhone(req) && touches(req.body ?? {})
+    ? res.status(403).json({ error: 'What happens at the limit of a feature can be changed only on the computer Compose runs on.' }) : next());
+
+  app.patch('/api/settings', limitRuleNotByPhone((body) => Object.hasOwn(body, 'budget')), write(({ revision, ...patch }) => settingsStore.update(patch, { revision })));
+  app.post('/api/settings/reset', limitRuleNotByPhone(({ section }) => (section ? section === 'budget' : limitRuleSaved())), write(({ section, revision }) => settingsStore.reset(section || undefined, { revision })));
 
   const notByPhone = (req, res, next) => (fromPhone(req)
     ? res.status(403).json({ error: 'A draft of the rules can be changed only on the computer Compose runs on.' }) : next());

@@ -1,0 +1,81 @@
+/**
+ * budget-routes.js: the budget of one feature over HTTP. Shapes: contracts/feature-budget.schema.json.
+ *
+ *   GET    /api/lifecycle/budget?featureCode=  rounds and time, and apart from them the measured spend, the limit and the unpriced calls
+ *   PUT    /api/lifecycle/budget/ceiling       set or change the limit, `revision` = the version the person saw
+ *   DELETE /api/lifecycle/budget/ceiling       take it away, `revision` as above
+ */
+import path from 'node:path';
+import { isFeatureCode } from '../lib/feature-code.js';
+import { readFeatureBudget, removeCeiling, setCeiling } from '../lib/feature-budget.js';
+import { fromPhone } from './auth-middleware.js';
+import { personName } from './person-name.js';
+
+// ── 1. Words and answers of a refusal ────────────────────────────────────────
+
+const UNREADABLE = 'The budget of this feature cannot be read. The terminal where Compose runs shows the reason.';
+const NOT_WRITTEN = 'This was not saved. What was set before still applies. The terminal where Compose runs shows the reason.';
+const NOT_BY_PHONE = 'The limit of a feature can be changed only on the computer Compose runs on.';
+
+function refusal(status, error) {
+  return Object.assign(new Error(error), { status });
+}
+
+/** What the request names, checked like its neighbours: the feature is one of this project and the version is the one seen. */
+function requireChange(req, store) {
+  const { featureCode, revision } = req.body ?? {};
+  if (fromPhone(req)) throw refusal(403, NOT_BY_PHONE);
+  if (!isFeatureCode(featureCode)) throw refusal(400, 'A valid featureCode is required.');
+  if (!Number.isInteger(revision) || revision < 0) throw refusal(400, 'The version of the budget this change was made on is required.');
+  if (!store.getItemByFeatureCode(featureCode)) throw refusal(404, 'This project has no such feature.');
+  return { featureCode, revision, by: personName(req.body.by) };
+}
+
+// ── 2. Routes ────────────────────────────────────────────────────────────────
+
+/**
+ * @param {object} app Express app
+ * @param {{ store: object, projectRoot: string, settingsStore?: object, broadcastMessage: function }} deps
+ */
+export function attachBudgetRoutes(app, { store, projectRoot, settingsStore, broadcastMessage }) {
+  const composeDir = path.join(projectRoot, '.compose');
+  const read = (featureCode) => readFeatureBudget(projectRoot, featureCode, settingsStore?.get());
+
+  /** The budget as it is now, to every open page too: after a refusal the page shows what somebody else set. */
+  const tell = (featureCode) => {
+    const budget = read(featureCode);
+    broadcastMessage({ type: 'featureBudgetUpdate', featureCode, budget });
+    return budget;
+  };
+
+  const refuse = (res, err, featureCode) => {
+    if (err.status) return res.status(err.status).json({ error: err.message });
+    if (err.code === 'CeilingAmountInvalid') return res.status(400).json({ error: err.message, code: err.code });
+    if (err.code === 'CeilingChanged') return res.status(409).json({ error: err.message, code: err.code, budget: tell(featureCode) });
+    console.error(`[budget] WARNING the limit of ${featureCode} was not saved: ${err.message}`);
+    return res.status(500).json({ error: NOT_WRITTEN });
+  };
+
+  const write = (change) => (req, res) => {
+    let seen;
+    try {
+      seen = requireChange(req, store);
+      change(seen, req.body);
+    } catch (err) { return refuse(res, err, seen?.featureCode); }
+    return res.json(tell(seen.featureCode));
+  };
+
+  app.get('/api/lifecycle/budget', (req, res) => {
+    const { featureCode } = req.query;
+    if (!featureCode) return res.status(400).json({ error: 'featureCode query param is required' });
+    try {
+      return res.json(read(featureCode));
+    } catch (err) {
+      console.error(`[budget] WARNING the budget of ${featureCode} cannot be read: ${err.message}`);
+      return res.status(500).json({ error: UNREADABLE });
+    }
+  });
+
+  app.put('/api/lifecycle/budget/ceiling', write(({ featureCode, ...seen }, { usd }) => setCeiling(composeDir, featureCode, { usd, ...seen })));
+  app.delete('/api/lifecycle/budget/ceiling', write(({ featureCode, ...seen }) => removeCeiling(composeDir, featureCode, seen)));
+}
