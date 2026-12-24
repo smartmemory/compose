@@ -35,6 +35,7 @@ import { recordIteration, checkCumulativeBudget, readBudget } from '../lib/budge
 import { SchemaValidator, loadSchema } from './schema-validator.js';
 import { appendPhaseHistory } from './lifecycle-phase-history.js';
 import { workVersion } from './work-version.js';
+import { DISCUSSION_REFUSED, discussionLink } from '../lib/discussion-link.js';
 import { emitDecisionEvent, buildPhaseTransitionEvent, buildIterationEvent, buildGateEvent } from './decision-event-emit.js';
 import { emitStatusSnapshot } from './status-emit.js';
 import { computeStatusSnapshot } from './status-snapshot.js';
@@ -1319,7 +1320,15 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
     }
   });
 
-  // POST /api/vision/items/:id/loops — add a new open loop
+  /** The optional link of a question to its discussion: undefined when none was sent, a refusal (400) when it is no address. */
+  const discussionOf = (body) => {
+    if (body?.discussion === undefined || body.discussion === null || body.discussion === '') return undefined;
+    const link = discussionLink(body.discussion);
+    if (!link) throw Object.assign(new Error(DISCUSSION_REFUSED), { status: 400 });
+    return link;
+  };
+
+  // POST /api/vision/items/:id/loops — add a new open loop. The version it is about is read here, never taken from the request.
   app.post('/api/vision/items/:id/loops', (req, res) => {
     try {
       const item = store.items.get(req.params.id);
@@ -1344,7 +1353,11 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         return res.status(400).json({ error: 'ttl_days must be a non-negative integer' });
       }
 
-      const { loop, nextLoops } = addOpenLoop(item, { kind, summary, parent_branch, ttl_days });
+      const { loop, nextLoops } = addOpenLoop(item, {
+        kind, summary, parent_branch, ttl_days,
+        discussion: discussionOf(req.body),
+        version: workVersion(projectRoot, item.lifecycle.featureCode),
+      });
       store.updateLifecycleExt(item.id, 'open_loops', nextLoops);
 
       const updatedItem = store.items.get(item.id);
@@ -1375,6 +1388,8 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       const { loop, nextLoops } = resolveOpenLoop(item, req.params.loopId, {
         note,
         resolved_by: closer,
+        discussion: discussionOf(req.body),
+        version: workVersion(projectRoot, item.lifecycle?.featureCode),
       });
       store.updateLifecycleExt(item.id, 'open_loops', nextLoops);
 

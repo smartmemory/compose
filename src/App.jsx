@@ -1111,7 +1111,7 @@ function AppInner() {
     });
     if (!r.ok) throw new Error(`Add loop failed: ${r.status}`);
   }, [findItemByFeature, composeWorkspace?.id]);
-  const handleResolveLoop = useCallback(async (featureCode, loopId, { note }) => {
+  const handleResolveLoop = useCallback(async (featureCode, loopId, { note, discussion }) => {
     const item = findItemByFeature(featureCode);
     if (!item) throw new Error(`No item found for feature ${featureCode}`);
     const workspace = composeWorkspace?.id;
@@ -1120,7 +1120,7 @@ function AppInner() {
     const r = await wsFetch(`/api/vision/items/${encodeURIComponent(item.id)}/loops/${encodeURIComponent(loopId)}/resolve`, {
       method: 'POST',
       headers: withComposeToken({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ note }),
+      body: JSON.stringify({ note, discussion }),
     });
     if (!r.ok) throw new Error(`Resolve loop failed: ${r.status}`);
   }, [findItemByFeature, composeWorkspace?.id]);

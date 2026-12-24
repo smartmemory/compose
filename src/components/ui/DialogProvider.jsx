@@ -19,6 +19,9 @@
  * `opts.check(value)` (COMP-UI-GATES-IN-DRAWER-1 fix r3): runs on confirm; a returned message keeps the dialog open with
  * its typed value and shows the message (a gate decision whose project changed since it was opened), else it settles.
  *
+ * `opts.extra` ({ label }) adds one optional second field to a prompt. It then settles with { value, extra } instead of the
+ * text alone, and `opts.check(value, extra)` sees both.
+ *
  * One dialog is shown at a time (sequential). This is an additive provider —
  * mounting it changes no existing behavior until a hook is called.
  */
@@ -40,6 +43,7 @@ const DialogContext = createContext(null);
 export function DialogProvider({ children }) {
   const [req, setReq] = useState(null); // { kind, opts } | null
   const [value, setValue] = useState('');
+  const [extra, setExtra] = useState('');
   const [checkError, setCheckError] = useState(null);
   const resolveRef = useRef(null);
   const reqRef = useRef(null); // synchronous mirror of `req` for reentrancy handling
@@ -57,6 +61,7 @@ export function DialogProvider({ children }) {
       resolveRef.current = resolve;
       reqRef.current = { kind, opts };
       setValue(opts.defaultValue || '');
+      setExtra('');
       setCheckError(null);
       setReq({ kind, opts });
     });
@@ -68,6 +73,7 @@ export function DialogProvider({ children }) {
     reqRef.current = null;
     setReq(null);
     setValue('');
+    setExtra('');
     setCheckError(null);
     if (resolve) resolve(outcome);
   }, []);
@@ -91,10 +97,10 @@ export function DialogProvider({ children }) {
     const trimmed = value.trim();
     if ((req.kind === 'reason' || req.opts?.required) && !trimmed) return; // blocked
     const out = req.kind === 'reason' ? trimmed : value;
-    const refused = typeof req.opts?.check === 'function' ? req.opts.check(out) : null;
+    const refused = typeof req.opts?.check === 'function' ? req.opts.check(out, extra.trim()) : null;
     if (refused) { setCheckError(String(refused)); return; } // kept open: the value stays, the message shows
-    settle(out);
-  }, [req, value, settle]);
+    settle(req.opts?.extra ? { value: out, extra: extra.trim() } : out);
+  }, [req, value, extra, settle]);
 
   const api = { confirm, prompt, confirmWithReason };
 
@@ -119,6 +125,18 @@ export function DialogProvider({ children }) {
                     if (e.key === 'Enter') onConfirm();
                   }}
                   data-testid="dialog-input"
+                />
+              )}
+              {needsInput && req.opts.extra && (
+                <Input
+                  value={extra}
+                  placeholder={req.opts.extra.label}
+                  aria-label={req.opts.extra.label}
+                  onChange={(e) => setExtra(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter') onConfirm();
+                  }}
+                  data-testid="dialog-extra"
                 />
               )}
               {checkError && (

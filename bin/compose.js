@@ -4590,13 +4590,14 @@ if (cmd === 'build') {
     const summary = flagVal('--summary')
     const ttlDays = flagVal('--ttl-days') ? parseInt(flagVal('--ttl-days'), 10) : undefined
     const parentBranch = flagVal('--parent-branch') || undefined
+    const discussion = flagVal('--discussion') || undefined
 
     if (!kind) { console.error('--kind is required'); process.exit(1) }
     if (!summary) { console.error('--summary is required'); process.exit(1) }
 
     try {
       const item = await getItemByFeatureCode(featureCode)
-      const r = await httpPost(`${baseUrl}/api/vision/items/${item.id}/loops`, { kind, summary, ttl_days: ttlDays, parent_branch: parentBranch }, _loopsWorkspaceId)
+      const r = await httpPost(`${baseUrl}/api/vision/items/${item.id}/loops`, { kind, summary, ttl_days: ttlDays, parent_branch: parentBranch, discussion }, _loopsWorkspaceId)
       if (r.status !== 201) {
         console.error(`Error: ${JSON.stringify(r.body)}`)
         process.exit(1)
@@ -4645,6 +4646,7 @@ if (cmd === 'build') {
       const RED = '\x1b[31m'
       const RESET = '\x1b[0m'
 
+      const { versionWords } = await import('../lib/work-version-words.js')
       for (const loop of sorted) {
         const { isStaleLoop } = await import('../server/open-loops-store.js')
         const stale = isStaleLoop(loop, nowMs)
@@ -4652,6 +4654,9 @@ if (cmd === 'build') {
         const suffix = stale ? RESET : ''
         const status = loop.resolution ? '[resolved]' : '[open]'
         console.log(`${prefix}${loop.id.slice(0, 8)}  ${status}  [${loop.kind}]  ${loop.summary}${suffix}`)
+        const about = (word, { version, discussion }) => `               ${word} about ${versionWords(version)}${discussion ? ` · ${discussion}` : ''}`
+        console.log(about('opened', loop))
+        if (loop.resolution) console.log(about('closed', loop.resolution))
       }
       process.exit(0)
     } catch (err) {
@@ -4678,6 +4683,7 @@ if (cmd === 'build') {
       const r = await httpPost(`${baseUrl}/api/vision/items/${item.id}/loops/${loopId}/resolve`, {
         note,
         resolved_by: process.env.USER || 'unknown',
+        discussion: flagVal('--discussion') || undefined,
       }, _loopsWorkspaceId)
       if (r.status !== 200) {
         console.error(`Error: ${JSON.stringify(r.body)}`)

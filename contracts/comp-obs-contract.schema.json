@@ -128,6 +128,18 @@
       "additionalProperties": false
     },
 
+    "WorkVersion": {
+      "description": "The version of the work a question is about, read by the server at that moment (server/work-version.js, the same shape as in contracts/vision-state.schema.json phaseHistory). Absent on older records: that means unknown, and nothing fills it in.",
+      "type": "object",
+      "required": ["commit", "uncommitted", "plan"],
+      "properties": {
+        "commit":      { "type": ["string", "null"], "pattern": "^[0-9a-f]{40,64}$", "description": "Full commit the project was on. Null when it could not be read." },
+        "uncommitted": { "type": ["boolean", "null"], "description": "Whether project files outside .compose/ differed from that commit. Null when unknown." },
+        "plan":        { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the feature's plan.md. Null when there was no readable plan." }
+      },
+      "additionalProperties": false
+    },
+
     "OpenLoop": {
       "description": "Structured deferred/blocked/open-question item with mechanical TTL. `open_loops[]` is append-only: a loop is closed by setting `resolution` in-place, never by deletion. Ids are UUID v4 so concurrent writers (BRANCH reader + manual CLI + future automation) cannot collide.",
       "type": "object",
@@ -145,11 +157,15 @@
           "properties": {
             "resolved_at": { "type": "string", "format": "date-time" },
             "resolved_by": { "type": "string" },
-            "note":        { "type": "string" }
+            "note":        { "type": "string" },
+            "version":     { "$ref": "#/definitions/WorkVersion" },
+            "discussion":  { "type": "string", "maxLength": 2048, "pattern": "^(https?://|/(?!/))", "description": "Optional link to the discussion the closing refers to: a web address, or an address of this Compose without its host (lib/discussion-link.js)." }
           },
           "required": ["resolved_at", "resolved_by"],
           "additionalProperties": false
         },
+        "version":        { "$ref": "#/definitions/WorkVersion" },
+        "discussion":     { "type": "string", "maxLength": 2048, "pattern": "^(https?://|/(?!/))", "description": "Optional link to the discussion the question refers to: a web address, or an address of this Compose without its host (lib/discussion-link.js)." },
         "ttl_days":       { "type": "integer", "default": 90, "description": "Flag for review/archive when (now - created_at) > ttl_days and resolution is null" }
       },
       "additionalProperties": false

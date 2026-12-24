@@ -7,7 +7,7 @@ import React, { useEffect, useState } from 'react';
 import { cn } from '@/lib/utils.js';
 import { LIFECYCLE_PHASE_LABELS } from './constants.js';
 import { wsFetch } from '../../lib/wsFetch.js';
-import { changedSince, versionWords } from '../../lib/workVersion.js';
+import { changedSince, versionWords } from '../../../lib/work-version-words.js';
 
 /** null while asking, { version } or { failed: true } after. Asked again when a step is added and when the window gets the focus back. */
 function useCurrentVersion(itemId, steps, skip) {

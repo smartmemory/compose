@@ -5,7 +5,7 @@
  * COMP-UX-11: Feature Event Timeline
  */
 import { GATE_STEP_LABELS, LIFECYCLE_PHASE_LABELS } from './constants.js';
-import { versionWords } from '../../lib/workVersion.js';
+import { versionWords } from '../../../lib/work-version-words.js';
 
 /**
  * @typedef {Object} TimelineEvent

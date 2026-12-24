@@ -8,8 +8,10 @@
  * Props:
  *   featureCode  {string|null}  — the active feature (panel hides when null)
  *   items        {object[]}     — vision items array (to look up the active item)
- *   onAddLoop    {function}     — (featureCode, {kind, summary, ttl_days}) => Promise
- *   onResolveLoop{function}     — (featureCode, loopId, {note}) => Promise
+ *   onAddLoop    {function}     — (featureCode, {kind, summary, ttl_days, discussion}) => Promise
+ *   onResolveLoop{function}     — (featureCode, loopId, {note, discussion?}) => Promise
+ *
+ * Each question shows the version it was about when opened and when closed, and the link to its discussion when it has one.
  */
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -17,6 +19,8 @@ import { sortByAge, formatAge, isStaleLoop } from './openLoopsPanelLogic.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import { usePrompt } from '@/components/ui/DialogProvider.jsx';
 import EntityLink from '../shared/EntityLink.jsx';
+import { versionWords } from '../../../lib/work-version-words.js';
+import { DISCUSSION_REFUSED, discussionLink } from '../../../lib/discussion-link.js';
 
 const PANEL_WIDTH = 320;
 const COLLAPSED_WIDTH = 40;
@@ -43,17 +47,40 @@ function saveCollapsed(featureCode, value) {
   try { localStorage.setItem(key, value ? 'true' : 'false'); } catch { /* ignore */ }
 }
 
+const DISCUSSION_LABEL = 'Link to the discussion (optional)';
+const ownLink = (text) => discussionLink(text, window.location.origin);
+const linkRefusal = (text) => (text?.trim() && !ownLink(text) ? DISCUSSION_REFUSED : null);
+
+/** "Opened about version abc1234 · Discussion on example.org". A stored text that is no web address is never made a link. */
+function About({ word, record }) {
+  const link = discussionLink(record.discussion);
+  const outside = link && !link.startsWith('/');
+  return (
+    <p className="text-[11px] text-slate-400 break-words" style={{ margin: '0 0 6px' }}>
+      {word} about {versionWords(record.version)}
+      {link && <> · <a href={link} className="underline underline-offset-2" {...(outside && { target: '_blank', rel: 'noopener noreferrer' })}>
+        {outside ? `Discussion on ${new URL(link).host}` : 'Discussion in Compose'}
+      </a></>}
+    </p>
+  );
+}
+
 // ── Add Modal ─────────────────────────────────────────────────────────────────
 
 function AddLoopModal({ onConfirm, onCancel }) {
   const [kind, setKind] = useState('deferred');
   const [summary, setSummary] = useState('');
   const [ttlDays, setTtlDays] = useState('');
+  const [discussion, setDiscussion] = useState('');
+  const [refusal, setRefusal] = useState(null);
 
   const handleSubmit = (e) => {
     e.preventDefault();
     if (!summary.trim()) return;
-    onConfirm({ kind, summary: summary.trim(), ttl_days: ttlDays ? parseInt(ttlDays, 10) : undefined });
+    const refused = linkRefusal(discussion);
+    setRefusal(refused);
+    if (refused) return;
+    onConfirm({ kind, summary: summary.trim(), ttl_days: ttlDays ? parseInt(ttlDays, 10) : undefined, discussion: ownLink(discussion) ?? undefined });
   };
 
   return (
@@ -104,6 +131,17 @@ function AddLoopModal({ onConfirm, onCancel }) {
             style={{ display: 'block', width: '100%', marginTop: 4, background: '#313244', color: '#cdd6f4', border: '1px solid #45475a', borderRadius: 4, padding: '4px 8px', boxSizing: 'border-box' }}
           />
         </label>
+        <label style={{ color: '#a6adc8', fontSize: 12 }}>
+          {DISCUSSION_LABEL}
+          <input
+            type="text"
+            inputMode="url"
+            value={discussion}
+            onChange={e => setDiscussion(e.target.value)}
+            style={{ display: 'block', width: '100%', marginTop: 4, background: '#313244', color: '#cdd6f4', border: '1px solid #45475a', borderRadius: 4, padding: '4px 8px', boxSizing: 'border-box' }}
+          />
+        </label>
+        {refusal && <p role="alert" style={{ margin: 0, color: '#f38ba8', fontSize: 12 }}>{refusal}</p>}
         <div style={{ display: 'flex', gap: 8, justifyContent: 'flex-end', marginTop: 4 }}>
           <button type="button" onClick={onCancel} style={{ padding: '6px 16px', background: '#313244', color: '#cdd6f4', border: '1px solid #45475a', borderRadius: 4, cursor: 'pointer' }}>
             Cancel
@@ -154,6 +192,7 @@ function LoopRow({ loop, onResolve, nowMs }) {
       <p style={{ margin: '4px 0 6px', fontSize: 12, color: stale && !resolved ? '#f38ba8' : '#cdd6f4', lineHeight: 1.4 }}>
         {loop.summary}
       </p>
+      <About word="Opened" record={loop} />
       {!resolved && (
         <button
           data-testid={`resolve-btn-${loop.id}`}
@@ -227,14 +266,19 @@ export default function OpenLoopsPanel({ featureCode, items = [], onAddLoop, onR
     if (onResolveLoop) {
       const loop = openLoops.find(row => row.id === loopId);
       if (!loop) return;
-      const note = await prompt({
+      const answer = await prompt({
         title: 'Resolve open loop',
         body: `${loop.summary} · This records the resolution for ${featureCode}. Gate approvals stay separate.`,
         label: 'Reason or evidence',
         required: true,
+        extra: { label: DISCUSSION_LABEL },
+        check: (_note, link) => linkRefusal(link),
       });
-      if (note === null) return; // cancelled
-      try { await onResolveLoop(featureCode, loopId, { note }); }
+      if (answer === null) return; // cancelled
+      // Without the app's own window (native fallback) the answer is the reason alone.
+      const { value: note, extra } = typeof answer === 'string' ? { value: answer } : answer;
+      const discussion = ownLink(extra);
+      try { await onResolveLoop(featureCode, loopId, { note, ...(discussion && { discussion }) }); }
       catch (err) {
         console.error('[OpenLoopsPanel] resolveLoop failed:', err.message);
         notify(`Could not resolve loop: ${err.message}`, 'error');
@@ -327,7 +371,7 @@ export default function OpenLoopsPanel({ featureCode, items = [], onAddLoop, onR
                 onClick={() => setHistoryFor(historyFor === featureCode ? null : featureCode)}>
                 Resolved loops ({history.length})
               </button>
-              {historyFor === featureCode && history.map(({ id, summary, resolution }) => (
+              {historyFor === featureCode && history.map(({ id, summary, resolution, ...loop }) => (
                 <article key={id} className="mt-3 space-y-1 break-words">
                   <strong>{summary}</strong>
                   <p className="whitespace-pre-wrap">{resolution.note?.trim() || 'No reason recorded'}</p>
@@ -335,6 +379,8 @@ export default function OpenLoopsPanel({ featureCode, items = [], onAddLoop, onR
                     {resolution.resolved_at && <time dateTime={resolution.resolved_at}>{resolution.resolved_at}</time>}
                     {resolution.resolved_by && ` · ${resolution.resolved_by}`}
                   </p>
+                  <About word="Opened" record={loop} />
+                  <About word="Closed" record={resolution} />
                 </article>
               ))}
             </section>

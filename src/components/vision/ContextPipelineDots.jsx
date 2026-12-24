@@ -12,7 +12,7 @@ import ExpandVisual from '../ExpandVisual.jsx';
 import React, { useState } from 'react';
 import { PIPELINE_STATUS_COLORS } from './constants.js';
 import { PIPELINE_STEPS } from '../../lib/pipeline-steps.js';
-import { versionWords } from '../../lib/workVersion.js';
+import { versionWords } from '../../../lib/work-version-words.js';
 import { itemFeatureCode } from '../cockpit/focusedFeature.js';
 
 const LIFECYCLE_STEPS = [

@@ -316,10 +316,12 @@ Reports per-gate stats: total decisions, approve/deny/interrupt percentages, med
 Open-loop tracker (COMP-OBS-LOOPS). Communicates with the running compose server (default `http://127.0.0.1:4001`, matching `COMPOSE_PORT`/`PORT`; override via `COMPOSE_URL`).
 
 ```bash
-compose loops add --feature FEAT-1 --kind decision --summary "Pick auth provider" [--ttl-days 14] [--parent-branch <bid>]
+compose loops add --feature FEAT-1 --kind decision --summary "Pick auth provider" [--ttl-days 14] [--parent-branch <bid>] [--discussion <address>]
 compose loops list --feature FEAT-1 [--include-resolved] [--format json]
-compose loops resolve <loopId> --feature FEAT-1 --note "Picked Clerk"
+compose loops resolve <loopId> --feature FEAT-1 --note "Picked Clerk" [--discussion <address>]
 ```
+
+Each question keeps the version it is about, once when it is opened and once when it is closed: the commit the project was on, whether there were uncommitted changes, and a mark of the feature's plan. `list` prints it. A question from before this was recorded says `version unknown`. `--discussion` is an optional link to where it was talked about, a web address or an address of this Compose (`/?view=...`). Closing a question answers no gate.
 
 `--feature <code>` is required on every subcommand.
 
