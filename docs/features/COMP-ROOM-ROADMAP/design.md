@@ -15,6 +15,10 @@ Use Lanes for status by step, Graph to follow ties and List for a linear reading
 
 The [initiative reading](../COMP-ROOM-ACCEPTANCE/work-views.md#held-initiative-readings) and the [roadmap history](history-contract.json) cover different sources. A temporary reading ID cannot stand in for a committed roadmap revision, journal receipt or another workspace's history. Combined views must retain each source identity and flag unavailable members. Linking effort shortlists across those sources remains open.
 
+## Several maps beside each other
+
+In the combined roadmap, choose an item in the dependency map and select **Open a map beside**. From then on each map has its own item, scope, search and way back. Following an item or a link changes only the map it is in, and opening a record leaves all maps as they are. The address keeps up to six maps, so a reload or browser Back shows them again. A search and "Only this map" are not kept. Closing down to one map brings back the ordinary map, which follows the open record.
+
 ## Compare two saved plans
 
 History offers Timeline and **Compare plans**. Both use one set of dates, group and feature, kept in the address. From a day compares with the plan as it stood before that day. Through a day counts to its end.

@@ -6,6 +6,7 @@ const keys = [
   'tab',
   'branch',
   'topology',
+  'maps',
   'peers',
   'fromInitiative',
   'batch',

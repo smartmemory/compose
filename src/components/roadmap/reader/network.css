@@ -124,3 +124,10 @@
 .plan-key i[data-link=lost] { border-top:3px dashed var(--warn); }
 .plan-links { margin-top:10px; padding-left:18px; list-style:disc; }
 @container (width < 700px) { .plan-pair,.plan-sources { grid-template-columns:minmax(0,1fr); } }
+/* Several maps, each its own card. One column when the room is narrow. */
+.net-beside { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+.net-card { min-width:0; border-top:3px solid var(--accent); padding-top:10px; }
+.net-card-head { margin-bottom:8px; }
+.net-find { width:min(330px,100%); }
+.net-chosen { margin-block:10px; overflow-wrap:anywhere; }
+@container (width < 870px) { .net-beside { grid-template-columns:minmax(0,1fr); } }
