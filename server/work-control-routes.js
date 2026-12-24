@@ -7,8 +7,15 @@ import { utcDay } from '../lib/work-handoff-comparison.js'
 import { executionStatus } from '../lib/work-execution-service.js'
 import { getTargetRoot, getStartupRoot } from './project-root.js'
 
+// Work control that was never switched on is an answer, not a failed request.
+const OFF={configured:false,reason:'Work control is off in this project.'}
+
 export function attachWorkControlRoutes(app,{remote=false,root,intervalMs=30000}={}) {
-  if (remote) return ()=>{}
+  if (remote) {
+    for (const path of ['/api/work-control','/api/work-control/comparison'])
+      app.get(path,(_req,res)=>res.json({...OFF,reason:'Work control is only shown on the computer where Compose runs.'}))
+    return ()=>{}
+  }
   const startup=root??getStartupRoot()
   let busy=false, lastError=null
   app.post('/api/work-control/editor',requireSensitiveToken,(req,res)=>{
@@ -51,7 +58,7 @@ export function attachWorkControlRoutes(app,{remote=false,root,intervalMs=30000}
     res.set('Cache-Control','no-store')
     try {
       const work=openLocalWork(root??getTargetRoot(),{system:true})
-      if (!work) return res.status(404).json({error:'Work control disabled'})
+      if (!work) return res.json(OFF)
       if (req.workspace && req.workspace.id!==work.workspace) return res.status(409).json({error:'Workspace changed'})
       const snapshot=work.monitoring()
       const items=snapshot.items.map(monitorView)
@@ -73,7 +80,7 @@ export function attachWorkControlRoutes(app,{remote=false,root,intervalMs=30000}
       return res.status(400).json({error:'Choose a valid date range'})
     try {
       const work=openLocalWork(root??getTargetRoot(),{system:true})
-      if (!work) return res.status(404).json({error:'Work control disabled'})
+      if (!work) return res.json(OFF)
       if (req.workspace && req.workspace.id!==work.workspace) return res.status(409).json({error:'Workspace changed'})
       res.json({asOf:new Date().toISOString(),workspace:work.workspace,...work.handoffComparison({from,through})})
     } catch (error) {

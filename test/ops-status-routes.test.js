@@ -41,6 +41,8 @@ describe('ops-status routes', () => {
     const r = await get(`${base}/api/ops-status/index`);
     assert.equal(r.status, 200);
     assert.deepEqual(await r.json(), { pages: ['forge', 'wiki'] });
+    const absent = await get(`${absentBase}/api/ops-status/index`);
+    assert.deepEqual([absent.status, await absent.json()], [200, { pages: [] }], 'no folder: no pages, not a failed request');
   });
 
   test('route table', async () => {
@@ -53,7 +55,6 @@ describe('ops-status routes', () => {
       ['traversal double-encoded', `${base}/ops-status/..%2fsecret.txt`, 'GET', 404],
       ['non-GET refused', `${base}/ops-status/wiki/status.html`, 'POST', 405],
       ['dir absent: page', `${absentBase}/ops-status/wiki/status.html`, 'GET', 404],
-      ['dir absent: index route absent', `${absentBase}/api/ops-status/index`, 'GET', 404],
     ];
     for (const [label, url, method, want] of rows) {
       const r = await get(url, method);

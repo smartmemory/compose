@@ -38,7 +38,8 @@ test('CLI offer is readable by local Monitor, actor substitution and remote acce
   t.after(()=>{close();server.close()})
   await once(server,'listening')
   const read=()=>fetch('http://127.0.0.1:'+server.address().port+'/api/work-control')
-  assert.equal((await read()).status,404)
+  const off=await read()
+  assert.deepEqual([off.status,await off.json()],[200,{configured:false,reason:'Work control is off in this project.'}])
   assert.equal(existsSync(dir),false)
   enable()
   const input={locator:'brief',sha256:digest('Review example')}
@@ -73,7 +74,8 @@ test('CLI offer is readable by local Monitor, actor substitution and remote acce
   const other=remote.listen(0,'127.0.0.1')
   t.after(()=>other.close())
   await once(other,'listening')
-  assert.equal((await fetch('http://127.0.0.1:'+other.address().port+'/api/work-control')).status,404)
+  const far=await fetch('http://127.0.0.1:'+other.address().port+'/api/work-control')
+  assert.deepEqual([far.status,(await far.json()).configured],[200,false])
 })
 
 test('scope mappings bind exact observations, never a lane or changed source',t=>{

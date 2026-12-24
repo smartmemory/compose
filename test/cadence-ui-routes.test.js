@@ -58,15 +58,17 @@ const ROWS = [
 ];
 
 describe('attachCadenceUiRoutes', () => {
-  it('mounts nothing when the sibling is absent or in remote mode', async () => {
+  it('answers "not configured" when the sibling is absent or in remote mode', async () => {
     await withApp({ uiDir: null }, async (base, mounted) => {
       assert.equal(mounted, false);
-      assert.equal((await fetch(`${base}/api/cadence-ui/available`)).status, 404);
-      assert.equal((await fetch(`${base}/api/cadence-ui/belt`)).status, 404);
+      const [available, belt] = await Promise.all(['available', 'belt'].map((p) => fetch(`${base}/api/cadence-ui/${p}`)));
+      assert.deepEqual([available.status, (await available.json()).available], [200, false]);
+      assert.deepEqual([belt.status, await belt.json()], [200, { configured: false, reason: 'Cadence was not found on the computer where Compose runs.' }]);
     });
     if (uiDir) await withApp({ uiDir, remote: true }, async (base, mounted) => {
       assert.equal(mounted, false);
-      assert.equal((await fetch(`${base}/api/cadence-ui/belt`)).status, 404);
+      const belt = await fetch(`${base}/api/cadence-ui/belt`);
+      assert.deepEqual([belt.status, await belt.json()], [200, { configured: false, reason: 'Cadence is only shown on the computer where Compose runs.' }]);
     });
   });
 
@@ -125,7 +127,7 @@ describe('an installed Compose, no Cadence checkout beside it', { skip: !uiDir }
     const base = `http://127.0.0.1:${server.address().port}`;
     try {
       assert.deepEqual(await get(base, 'available'), { status: 200, body: { available: false, reason: 'Cadence was not found on the computer where Compose runs.' } });
-      assert.equal((await get(base, 'belt')).status, 404);
+      assert.deepEqual(await get(base, 'belt'), { status: 200, body: { configured: false, reason: 'Cadence was not found on the computer where Compose runs.' } });
       assert.equal(app.locals.cadenceUiHandler, undefined, 'Day and Fleet see no Cadence either');
       put(join(home, ...OPS, 'queues', 'print-units.json'), JSON.stringify({ units: [{ id: 'PR-1', state: 'ready', filed_at: new Date().toISOString() }] }));
       put(join(home, ...OPS, 'events', 'live', `${new Date().toISOString().slice(0, 10)}.jsonl`), '');
