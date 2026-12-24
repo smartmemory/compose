@@ -40,6 +40,7 @@ export function openRow(row, { nav, onNavigate, onOpenFleet }) {
   if (t.to === 'room' && nav?.openRoom) nav.openRoom(t.room, t.focus);
   else if (t.to === 'room') onNavigate?.(t.room);
   else if (t.to === 'gate' && nav?.openGate) nav.openGate(t.id, { workspaceId: t.workspaceId }); // fix r2 (H1): its project rides along
+  else if (t.to === 'feature-budget' && nav?.openFeatureBudget) nav.openFeatureBudget(t.code, { workspaceId: t.workspaceId });
   else if (t.to === 'inbox') openInbox(onOpenFleet);
   else if (t.to === 'view') onNavigate?.(t.view);
   else onOpenFleet?.();

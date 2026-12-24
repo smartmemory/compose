@@ -27,7 +27,7 @@ const ms = (iso) => { const t = Date.parse(iso ?? ''); return Number.isFinite(t)
  * a row whose source changed since it was cleared (both carry a `textHash` and they differ): it is an alert again.
  */
 export function isCleared(key, row, state, now = Date.now()) {
-  if (String(key).startsWith('security:')) return false;
+  if (/^(security|limit):/.test(String(key))) return false; // a feature at its limit warns while its cause stays
   const e = entryOf(state, key);
   if (!e) return false;
   if (e.textHash && row?.textHash && e.textHash !== row.textHash) return false;

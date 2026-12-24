@@ -60,6 +60,7 @@ import { useShallow } from 'zustand/react/shallow';
 import AgentPanel from './components/vision/AgentPanel.jsx';
 import StatusBand from './components/vision/StatusBand.jsx';
 import TreeView from './components/vision/TreeView.jsx';
+import useBudgetLimits from './components/vision/BudgetLimits.jsx';
 import { loopRefusal } from './components/vision/openLoopsPanelLogic.js';
 import RoadmapRoom from './components/roadmap/reader/RoadmapRoom.jsx';
 import { primaryDocPath } from './components/vision/ContextFilesTab.jsx';
@@ -483,6 +484,7 @@ function AppInner() {
 
   // Context panel visibility (the side panel is the frame's: RoomFrame.jsx useRoomPanel)
   const [contextOpen, setContextOpen] = useState(loadContextOpen);
+  const keepPanelClosed = useRef(false); // a way back to a closed panel (leaveFeatureBudget) does not open it
 
   // COMP-UI-3: Context selection
   const [contextSelection, setContextSelection] = useState(null);
@@ -529,6 +531,7 @@ function AppInner() {
   // COMP-SUBAPP-ATTENTION-1 / FU-2: the gate publishers (useNotifySources.js useGatePublishers). Compose's pending gates are
   // published per workspace, as an answer only after that workspace's first hydrate; Stratum's are polled while it is
   // available, and a built Stratum whose check is still unknown shows as unknown, never "All clear".
+  useBudgetLimits({ workspaceId: composeWorkspace?.id ?? null, activeBuild, settings });
   useGatePublishers({ stratumAvail, stratumBuilt: stratumUiBuilt(), store: useVisionStore, createStratumClient: createStratumDataClient, sink: attentionSink });
 
   // COMP-AUDIT-17 §2.5: focus is explicit state, separate from selection. Only the
@@ -1141,6 +1144,7 @@ function AppInner() {
   // ── Auto-open context panel on selection ────────────────────────────────
   useEffect(() => {
     // On a phone the panel covers the page, so the design document waits there until it is asked for.
+    if (keepPanelClosed.current) { keepPanelClosed.current = false; return; }
     if (contextSelection && !contextOpen && !(contextSelection.type === 'design-doc' && window.innerWidth < 640)) {
       setContextOpen(true);
       saveContextOpen(true);
@@ -1249,6 +1253,33 @@ function AppInner() {
   // gate banner with the same Approve / Revise / Kill. A gate that is gone does nothing (no item is derivable from it).
   const openGate = handleOpenGate;
 
+  // The way from a budget warning to its feature and back. The view stays, only the panel beside it changes; what the panel
+  // showed before rides along and is put back.
+  const openFeatureBudget = useCallback((code, { workspaceId } = {}) => {
+    if (!workspaceId || workspaceId !== snapshotWorkspace) {
+      console.warn('[budget] Open ignored: the warning belongs to another project than the loaded records');
+      return false;
+    }
+    const item = findItemByFeature(code);
+    if (!item) { notify('This feature is not on the board any more.', 'warn'); return false; }
+    setContextSelection((current) => ({
+      type: 'item', id: item.id,
+      budget: { requestedAt: Date.now(), back: current?.budget?.back ?? { selection: current, selectedItemId, open: contextOpen } },
+    }));
+    setSelectedItemId(item.id);
+    setContextOpen(true);
+    return true;
+  }, [findItemByFeature, snapshotWorkspace, selectedItemId, contextOpen]);
+  const leaveFeatureBudget = useCallback(() => {
+    const back = contextSelection?.budget?.back;
+    if (!back) return;
+    setContextSelection(back.selection);
+    setSelectedItemId(back.selectedItemId);
+    setContextOpen(back.open);
+    keepPanelClosed.current = !back.open;
+    document.querySelector('[data-testid="notify-chip"]')?.focus?.(); // the door the warning was opened from
+  }, [contextSelection]);
+
   // COMP-COCKPIT-8: jump to a feature's vision item by feature code.
   const openFeature = useCallback((code) => {
     if (!code) return;
@@ -1341,6 +1372,7 @@ function AppInner() {
     rememberRoom: (room, focus) => rememberRoom(composeWorkspace?.id, room, focus, activeView),
     openItem: handleSelect,
     openGate,
+    openFeatureBudget,
     openView: handleViewChange,
     openFeature,
     canNavigate,
@@ -1354,7 +1386,7 @@ function AppInner() {
     // COMP-USABILITY-S4: the one open-unit door (EntityLink kind `unit` uses it while `unitLinkOpens` is 'panel'), the open
     // unit (Day reads it to open its own block panel) and Day's claim on it
     openUnit, closeUnit, unit: unitPanel, unitLinkOpens, holdUnit: setDayHeldUnit,
-  }), [activeView, composeWorkspace?.id, handleSelect, openGate, handleViewChange, openFeature, canNavigate, openRoom, openFlowGate, navigateToWiki, resolveGate, gateOf,
+  }), [activeView, composeWorkspace?.id, handleSelect, openGate, openFeatureBudget, handleViewChange, openFeature, canNavigate, openRoom, openFlowGate, navigateToWiki, resolveGate, gateOf,
     openUnit, closeUnit, unitPanel, unitLinkOpens]);
 
   const handleCreateConnection = useCallback(async (data) => {
@@ -1692,6 +1724,8 @@ function AppInner() {
                       itemId={contextSelection.id}
                       external={contextSelection.external ?? null}
                       doc={contextSelection.doc ?? null}
+                      budgetRequest={contextSelection.budget ?? null}
+                      onBudgetBack={leaveFeatureBudget}
                       onSelect={(id) => {
                         // A related item of a read-only project item is another project graph item.
                         const ext = contextSelection.external;

@@ -231,6 +231,8 @@ export default function NotifyActions({ row, notify, now = Date.now(), children 
   let body;
   if (cls === 'ask') body = <AskControls row={row} notify={n} state={state} />;
   else if (cls === 'security') body = <SecurityControls row={row} notify={n} state={state} now={now} resolveOpen={resolveOpen} setResolveOpen={setResolveOpen} />;
+  // The limit of a feature: the warning stays while its cause stays, so there is nothing to clear here.
+  else if (row?.kind === 'feature-limit') body = <div className={note}>This stays until the limit is raised or removed.</div>;
   else body = <ClearControls row={row} state={state} notify={n} now={now} />;
   // COMP-UI-GATES-IN-DRAWER-1 (#62): an open Compose gate row is resolved here, above its clear controls.
   // Fix r2 (one door): the row's own scoped reference (composeGateRef), else the same pair read back from its key.

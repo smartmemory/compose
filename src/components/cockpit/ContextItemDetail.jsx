@@ -42,7 +42,7 @@ import ContextDocTab from './ContextDocTab.jsx';
 
 const DOC_TAB = { id: 'doc', label: 'Doc' };
 
-export default function ContextItemDetail({ itemId, onSelect, onClose, onOpenFile, onViewInGraph, onViewInTree, focusedFeature, onFocusFeature, wikiWorkspace, availability, sourceClients, external = null, doc = null }) {
+export default function ContextItemDetail({ itemId, onSelect, onClose, onOpenFile, onViewInGraph, onViewInTree, focusedFeature, onFocusFeature, wikiWorkspace, availability, sourceClients, external = null, doc = null, budgetRequest = null, onBudgetBack }) {
   const {
     items, connections, gates, updateItem, deleteItem,
     createConnection, deleteConnection, resolveGate,
@@ -89,6 +89,11 @@ export default function ContextItemDetail({ itemId, onSelect, onClose, onOpenFil
   useEffect(() => {
     if (docRequest != null) setActiveDetailTab('doc');
   }, [docRequest]);
+  // A warning about the budget leads to the Overview, where the budget stands.
+  const budgetAsked = budgetRequest?.requestedAt ?? null;
+  useEffect(() => {
+    if (budgetAsked != null) setActiveDetailTab('overview');
+  }, [budgetAsked]);
   // Active-tab reset rule: whenever the visible-tab set is computed and the
   // active tab is not in it, reset to overview — derived at render so a
   // hidden tab never renders its body for even one frame, and persisted into
@@ -162,6 +167,8 @@ export default function ContextItemDetail({ itemId, onSelect, onClose, onOpenFil
               onPressureTest={() => setChallengeOpen(true)}
               onResolveGate={resolveGate}
               onOpenFile={onOpenFile}
+              budgetRequest={budgetRequest}
+              onBudgetBack={onBudgetBack}
             />
             <ContextSources featureCode={featureCode} item={item} availability={availability} wikiWorkspace={wikiWorkspace} clients={sourceClients} builds={{ activeBuild, buildHistory }} />
             {challengeOpen && (
