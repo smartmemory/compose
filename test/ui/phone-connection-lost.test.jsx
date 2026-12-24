@@ -70,7 +70,7 @@ it('Builds: says the connection is lost and how old the picture is, offers no st
   await away();
   expect(notice().textContent).toContain('Connection lost. What you see was read less than a minute ago.');
   expect(screen.getByTestId('mobile-build-start').disabled).toBe(true);
-  await pass(5 * 60_000);
+  await pass(5 * 60_000 + 5_000); // between two tries of a client that waits ever longer
   expect(notice().textContent).toContain('read 5 minutes ago');
   expect(screen.getByTestId('mobile-build-history-0').textContent).toContain('OLD-1');
 
@@ -120,7 +120,7 @@ it('Roadmap: says the connection is lost and how old the list is, changes nothin
   expect(screen.getByTestId('mobile-item-sheet-save').disabled).toBe(true);
   expect(screen.getByTestId('mobile-item-sheet-delete').disabled).toBe(true);
   expect(screen.getByTestId('mobile-item-conn-add').disabled).toBe(true);
-  await pass(2 * 3_600_000);
+  await pass(2 * 3_600_000 + 5_000);
   expect(notice().textContent).toContain('read 2 hours ago');
 
   items = [{ id: 'two', title: 'Second item', status: 'planned' }];
