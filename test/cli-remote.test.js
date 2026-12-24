@@ -801,6 +801,67 @@ describe('remote pair — --public-host trailing-slash normalization', () => {
   });
 });
 
+describe('remote — a server that listens on ::1 only', () => {
+  /** An app on ::1, on a port where nothing listens on 127.0.0.1. */
+  async function onlyIpv6(app) {
+    const server = await new Promise((resolve, reject) => {
+      const s = http.createServer(app);
+      s.on('error', reject);
+      s.listen(0, '::1', () => resolve(s));
+    });
+    return { server, port: server.address().port };
+  }
+
+  test('status, list and pair reach it, and the localhost pair URL uses its address', async () => {
+    const calls = [];
+    const app = express();
+    app.use((req, _res, next) => { calls.push(`${req.method} ${req.path}`); next(); });
+    app.get('/api/health', (_q, r) => r.json({ ok: true, remote: true }));
+    app.get('/api/auth/devices', (_q, r) => r.json({ devices: [{ id: 'dev_six', name: 'Phone', revoked: false }] }));
+    app.post('/api/auth/pair/init', (_q, r) => r.json({ code: 'SIXCODE', expires_at: 'soon' }));
+    app.get('/api/auth/pair/status', (_q, r) => r.json({ status: 'consumed' }));
+    const { server, port } = await onlyIpv6(app);
+    const dir = makeComposeDir({ config: { version: 2, remote: { public_host: `http://[::1]:${port}` } } });
+    const plain = makeComposeDir();
+    try {
+      const run = async (args, cwd = dir) => {
+        const lines = [];
+        await runRemoteCommand(args, { port, token: 'tok', cwd, lines, qr: () => {}, poll: () => Promise.resolve() });
+        return lines.join('\n');
+      };
+      const status = await run(['status']);
+      assert.match(status, /Remote auth: +enabled/);
+      assert.ok(status.includes(`answers at http://[::1]:${port}`), status);
+      assert.match(status, /Paired devices: +1 active/);
+      assert.match(status, /Public host: +reachable \(HTTP 200\)/);
+      assert.match(await run(['list']), /dev_six/);
+      const pair = await run(['pair'], plain);
+      assert.ok(pair.includes(`Pair URL: http://[::1]:${port}/m/pair?code=SIXCODE`), pair);
+      assert.match(pair, /Paired!/);
+      assert.equal(calls.filter((c) => c === 'POST /api/auth/pair/init').length, 1);
+    } finally {
+      server.close();
+      rmSync(dir, { recursive: true, force: true });
+      rmSync(plain, { recursive: true, force: true });
+    }
+  });
+
+  test('another program on ::1 never gets the key, and the text says where was looked', async () => {
+    const keys = [];
+    const app = express();
+    app.use((req, res) => { keys.push(req.headers['x-compose-token']); res.send('some other page'); });
+    const { server, port } = await onlyIpv6(app);
+    const lines = [];
+    try {
+      await runRemoteCommand(['list'], { port, token: 'tok', lines });
+      assert.deepEqual(keys.filter(Boolean), []);
+      assert.match(lines.join('\n'), /Could not reach compose server[^]*127\.0\.0\.1 and at ::1[^]*COMPOSE_HOST/);
+    } finally {
+      server.close();
+    }
+  });
+});
+
 describe('remote status — what the running server says, not this terminal (A15-R4)', () => {
   async function status(health, env = {}) {
     const server = await makeStubServer({ health });
