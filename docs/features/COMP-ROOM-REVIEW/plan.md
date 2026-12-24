@@ -14,6 +14,8 @@ Show evidence and impact with each request. Keep pending work, validation result
 
 **Inspect first** · `src/components/vision/DashboardView.jsx` (existing), `src/components/vision/ValidateView.jsx` (existing), `src/components/cockpit/DecisionsPane.jsx` (existing)
 
+**Contract** · [review-evidence-contract.json](review-evidence-contract.json) (new): `GET /api/review-evidence`, `/api/review-evidence/compare` and the `version` and `review` parts of `GET /api/validate`.
+
 ## Acceptance criteria
 
 - [ ] Follow a request through delivery, acceptance, first evidence, submission and verification on one timeline. Return responsibility to the requester when a verdict arrives. Distinguish an outdated reply from the current attempt and keep both inspectable.

@@ -183,8 +183,8 @@ describe('GET /api/validate (injected stubs)', () => {
     const { status, body } = await getValidate(server.baseUrl);
     assert.equal(status, 200);
     assert.equal(body.unavailable, true);
-    assert.deepEqual(body.findings, []);
-    assert.deepEqual(body.bySeverity, { error: 0, warning: 0, info: 0 });
+    assert.equal(body.findings, null); // nothing was checked, which is not "0 findings"
+    assert.equal(body.bySeverity, null);
     assert.equal(c.feature.length, 0);
     assert.equal(c.project.length, 0);
   });
@@ -204,8 +204,8 @@ describe('GET /api/validate (injected stubs)', () => {
     assert.equal(body.unavailable, true);
     assert.equal(body.scope, 'project');
     assert.equal(body.error, 'disk on fire');
-    assert.deepEqual(body.findings, []);
-    assert.deepEqual(body.bySeverity, { error: 0, warning: 0, info: 0 });
+    assert.equal(body.findings, null); // nothing was checked, which is not "0 findings"
+    assert.equal(body.bySeverity, null);
   });
 
   test('severity grouping: mixed-severity stub → correct rollup, findings pass through verbatim', async () => {

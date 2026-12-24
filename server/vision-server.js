@@ -33,6 +33,7 @@ import { SettingsStore } from './settings-store.js';
 import { attachSettingsRoutes } from './settings-routes.js';
 import { attachHealthRoutes } from './health-routes.js';
 import { attachValidateRoutes } from './validate-routes.js';
+import { resolveComposeHost } from './remote-utils.js';
 import { attachQaScopeRoutes } from './qa-scope-routes.js';
 import { attachSmartmemoryRoutes } from './smartmemory-routes.js';
 import { attachMayaRoutes } from './maya-routes.js';
@@ -123,7 +124,7 @@ export class VisionServer {
 
     // ── Cross-artifact validation findings (COMP-PARITY-6) ─────────────────
     // Read-only GET /api/validate; reads workspace off req.workspace.
-    attachValidateRoutes(app);
+    attachValidateRoutes(app, { remote: !['127.0.0.1', 'localhost'].includes(resolveComposeHost()) });
 
     // ── QA-scope affected-routes panel (COMP-PARITY-10) ────────────────────
     // Read-only GET /api/qa-scope?featureCode=…; reads off req.workspace.

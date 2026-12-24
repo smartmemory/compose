@@ -89,6 +89,6 @@ describe('GET /api/validate (real validator)', () => {
     const { status, body } = await getValidate(server.baseUrl);
     assert.equal(status, 200);
     assert.equal(body.unavailable, true);
-    assert.deepEqual(body.findings, []);
+    assert.equal(body.findings, null);
   });
 });

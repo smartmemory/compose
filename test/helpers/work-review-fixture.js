@@ -41,9 +41,22 @@ function enroll(w, repos) {
   }
 }
 
+/** File ship-1 for these features before it is assigned, as a person does. */
+function file(w, codes) {
+  w.config.app.participants.lead.roles.push('file')
+  for (const code of codes) {
+    mkdirSync(join(w.root, 'docs/features', code), { recursive: true })
+    writeFileSync(join(w.root, 'docs/features', code, 'feature.json'), JSON.stringify({ code, description: 'Work ' + code, status: 'IN_PROGRESS' }))
+  }
+  const lead = w.as('lead')
+  const { command } = lead.prepareIntake({ mode: 'intake', work: 'ship-1', request: 'R-ship-1', description: 'Filtered export',
+    deliverable: 'An export of the chosen rows', criteria: ['Only chosen rows'], features: codes.map(code => ({ code })), dependencies: [] })
+  lead.execute(command)
+}
+
 // ---------------------------------------------------------------- 3. review workspace
 /** client A, core A and core B exist. Every commit has one author, worker, unless a test says otherwise. */
-export function reviewWorkspace(t) {
+export function reviewWorkspace(t, { filed } = {}) {
   const w = workspace(t)
   const client = repository(w.parent, 'client'), core = repository(w.parent, 'core-lib')
   const repos = { client, corelib: core }
@@ -57,6 +70,7 @@ export function reviewWorkspace(t) {
   }
   const clientA = client.commit('c.txt', 'client A\n'), coreA = core.commit('d.txt', 'core A\n')
   const coreB = core.commit('d.txt', 'core B\n')
+  if (filed) file(w, filed)
   w.seed('ship-1')
   const trees = targets => Object.fromEntries(Object.entries(targets).map(([r, sha]) => [r, repos[r].tree(sha)]))
   const mergeOf = (targets, change = {}) => Object.fromEntries(Object.keys(targets).map(r =>

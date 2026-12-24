@@ -108,10 +108,10 @@ export function workspace(t) {
     config.app.executionApprovals.push({ work, ...plan, step, participant: 'worker', assignment: 'A-' + work, revision: 1,
       planDigest: planDigest(root, plan.planId), expires: soon(60) })
     const attempt = { assignment: 'A-' + work, revision: 1, attempt: 'offer-' + work }
-    as('lead').execute({ context: context(work, 'lead', 0, 'offer-' + work), attempt,
+    as('lead').execute({ context: context(work, 'lead', version(work), 'offer-' + work), attempt,
       change: { op: 'offer', participant: 'worker', routeRevision: 'w', workflowRevision: 'build', input: source('brief'),
         plan: { ...plan, step }, permission: 'execute', deliverable: 'Ship it', criteria: ['merged'], returnTo: 'lead', acceptBy: soon(10), policyRevision: '1' } })
-    as('worker').execute({ context: context(work, 'worker', 1, 'accept-' + work), attempt,
+    as('worker').execute({ context: context(work, 'worker', version(work), 'accept-' + work), attempt,
       change: { op: 'accept', firstStep: 'Start', firstEvidenceBy: soon(20) } })
   }
   // The work version, read from the journal itself so no handle is opened (opening rewrites the policy file).

@@ -1,0 +1,880 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "compose/review-evidence",
+  "title": "Review evidence (COMP-ROOM-REVIEW 061, 101, B-VA)",
+  "description": "What is under review and what landed, read from the private work journal, the host settings and Git. Read only and loopback only. GET /api/review-evidence?featureCode= answers `evidence` (404 unknown feature, 409 workspace changed, 503 {unavailable:true} when a record cannot be read). GET /api/review-evidence/compare?work=&from=&to= answers `comparison` (404 no such version). GET /api/validate carries `version` (server/work-version.js) and, for a feature and never for a remote client, `review` as `validateReview`. A null value is not known. It never stands for zero.",
+  "definitions": {
+    "commits": {
+      "type": "object",
+      "description": "repository name to full commit id",
+      "additionalProperties": {
+        "type": "string"
+      }
+    },
+    "commit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "commit",
+        "verified"
+      ],
+      "properties": {
+        "commit": {
+          "type": "string"
+        },
+        "verified": {
+          "type": "boolean",
+          "description": "false: Git does not confirm this commit"
+        }
+      }
+    },
+    "files": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "total",
+            "rows"
+          ],
+          "properties": {
+            "total": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "rows": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "change",
+                  "path"
+                ],
+                "properties": {
+                  "change": {
+                    "enum": [
+                      "added",
+                      "changed",
+                      "deleted",
+                      "renamed",
+                      "copied"
+                    ]
+                  },
+                  "path": {
+                    "type": "string"
+                  },
+                  "from": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "As Git has them. null: Git cannot say"
+    },
+    "repository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "base",
+        "head",
+        "files",
+        "newer"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "base": {
+          "$ref": "#/definitions/commit"
+        },
+        "head": {
+          "$ref": "#/definitions/commit"
+        },
+        "files": {
+          "$ref": "#/definitions/files"
+        },
+        "newer": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "commit",
+                "branch",
+                "commits"
+              ],
+              "properties": {
+                "commit": {
+                  "type": "string"
+                },
+                "branch": {
+                  "type": "string"
+                },
+                "commits": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A local branch that builds on the head and was not handed in"
+        }
+      }
+    },
+    "test": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "kind",
+        "passed",
+        "at"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "kind": {
+          "enum": [
+            "flow",
+            "project_tests",
+            "merged_tests",
+            "local_pass",
+            "tool_failure"
+          ]
+        },
+        "passed": {
+          "type": "boolean"
+        },
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "description": "Ran against exactly the head commits of the version"
+    },
+    "landedRepository": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "name",
+        "state",
+        "branch",
+        "commit",
+        "at"
+      ],
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "description": "outstanding, unresolved, unconfirmed, succeeded, failed or refused"
+        },
+        "branch": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "the commit the remote was seen to hold"
+        },
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "attempt": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "number",
+        "at",
+        "by",
+        "state",
+        "repositories",
+        "reported"
+      ],
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "at": {
+          "type": "string"
+        },
+        "by": {
+          "type": "string"
+        },
+        "state": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "enum": [
+            "uncertain",
+            "landed",
+            "pushed",
+            "partial",
+            "not_started",
+            "not_landed",
+            null
+          ],
+          "description": "landed = main or master; pushed = another branch. Never a deployment"
+        },
+        "repositories": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/landedRepository"
+          }
+        },
+        "reported": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "repository",
+              "state",
+              "at"
+            ],
+            "properties": {
+              "repository": {
+                "type": "string"
+              },
+              "state": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              }
+            }
+          },
+          "description": "another tool's word, which confirms nothing"
+        }
+      }
+    },
+    "finding": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "severity",
+        "state",
+        "words"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "severity": {
+          "enum": [
+            "HIGH",
+            "MEDIUM",
+            "LOW"
+          ]
+        },
+        "state": {
+          "enum": [
+            "open",
+            "accepted"
+          ]
+        },
+        "words": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "the line of the reviewer's report that names it"
+        }
+      }
+    },
+    "review": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "by",
+        "model",
+        "at",
+        "verdict",
+        "commits",
+        "version",
+        "current",
+        "covers",
+        "basis",
+        "replaced",
+        "rejected",
+        "findings"
+      ],
+      "properties": {
+        "by": {
+          "type": "string"
+        },
+        "model": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "at": {
+          "type": "string"
+        },
+        "verdict": {
+          "type": "string"
+        },
+        "commits": {
+          "$ref": "#/definitions/commits"
+        },
+        "version": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "the version it was made for"
+        },
+        "current": {
+          "type": "boolean",
+          "description": "made for the current version"
+        },
+        "covers": {
+          "type": "boolean",
+          "description": "counts for the current version by the rules of the work control"
+        },
+        "basis": {
+          "enum": [
+            "exact",
+            "replay",
+            "accepted_change",
+            null
+          ]
+        },
+        "replaced": {
+          "type": "boolean"
+        },
+        "rejected": {
+          "type": "boolean"
+        },
+        "findings": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/finding"
+          }
+        }
+      }
+    },
+    "missing": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "code",
+        "name",
+        "reason"
+      ],
+      "properties": {
+        "code": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "reason": {
+          "type": "string"
+        }
+      }
+    },
+    "version": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "number",
+        "commits",
+        "handedInAt",
+        "repositories",
+        "authors",
+        "tests",
+        "attempts",
+        "landing"
+      ],
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "commits": {
+          "$ref": "#/definitions/commits"
+        },
+        "handedInAt": {
+          "type": "string"
+        },
+        "repositories": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/repository"
+          }
+        },
+        "authors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null: it is not on record who wrote every commit"
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/test"
+          }
+        },
+        "attempts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/attempt"
+          }
+        },
+        "landing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "repositories"
+          ],
+          "properties": {
+            "state": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "repositories": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/landedRepository"
+              }
+            }
+          }
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "work",
+        "title",
+        "features",
+        "current",
+        "versions",
+        "reviews",
+        "version",
+        "requiredTests",
+        "missing",
+        "landed",
+        "severity"
+      ],
+      "properties": {
+        "work": {
+          "type": "string"
+        },
+        "title": {
+          "type": "string"
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "current": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "versions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "number",
+              "commits",
+              "handedInAt"
+            ],
+            "properties": {
+              "number": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "commits": {
+                "$ref": "#/definitions/commits"
+              },
+              "handedInAt": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "reviews": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/review"
+          }
+        },
+        "version": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/version"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "requiredTests": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "[] = the project declares none; null = the list cannot be read"
+        },
+        "missing": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/missing"
+          }
+        },
+        "landed": {
+          "type": "boolean"
+        },
+        "severity": {
+          "enum": [
+            "HIGH",
+            "MEDIUM",
+            "LOW",
+            null
+          ]
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "featureCode",
+        "recorded",
+        "items",
+        "more"
+      ],
+      "properties": {
+        "featureCode": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "recorded": {
+          "type": "boolean",
+          "description": "false: this project keeps no work record"
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/item"
+          }
+        },
+        "more": {
+          "type": "integer",
+          "minimum": 0
+        }
+      }
+    },
+    "side": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "number",
+        "commits",
+        "handedInAt",
+        "repositories",
+        "authors",
+        "tests",
+        "attempts",
+        "landing",
+        "reviews"
+      ],
+      "properties": {
+        "number": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "commits": {
+          "$ref": "#/definitions/commits"
+        },
+        "handedInAt": {
+          "type": "string"
+        },
+        "repositories": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/repository"
+          }
+        },
+        "authors": {
+          "anyOf": [
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "null: it is not on record who wrote every commit"
+        },
+        "tests": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/test"
+          }
+        },
+        "attempts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/attempt"
+          }
+        },
+        "landing": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "state",
+            "repositories"
+          ],
+          "properties": {
+            "state": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "repositories": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/landedRepository"
+              }
+            }
+          }
+        },
+        "reviews": {
+          "type": "array",
+          "items": {
+            "$ref": "#/definitions/review"
+          }
+        }
+      }
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "work",
+        "from",
+        "to",
+        "between"
+      ],
+      "properties": {
+        "work": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/definitions/side"
+        },
+        "to": {
+          "$ref": "#/definitions/side"
+        },
+        "between": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "files"
+            ],
+            "properties": {
+              "name": {
+                "type": "string"
+              },
+              "files": {
+                "$ref": "#/definitions/files"
+              }
+            }
+          }
+        }
+      }
+    },
+    "validateReview": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "recorded",
+            "none",
+            "unavailable"
+          ]
+        },
+        "works": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "version",
+              "landed",
+              "repositories",
+              "requiredTests",
+              "missing",
+              "findings"
+            ],
+            "properties": {
+              "title": {
+                "type": "string"
+              },
+              "version": {
+                "type": "integer",
+                "minimum": 1
+              },
+              "landed": {
+                "type": "boolean"
+              },
+              "repositories": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name",
+                    "base",
+                    "head"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string"
+                    },
+                    "base": {
+                      "$ref": "#/definitions/commit"
+                    },
+                    "head": {
+                      "$ref": "#/definitions/commit"
+                    }
+                  }
+                }
+              },
+              "requiredTests": {
+                "anyOf": [
+                  {
+                    "type": "array",
+                    "items": {
+                      "type": "string"
+                    }
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "missing": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/definitions/missing"
+                }
+              },
+              "findings": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "id",
+                    "severity",
+                    "state",
+                    "version",
+                    "current",
+                    "commits"
+                  ],
+                  "properties": {
+                    "id": {
+                      "type": "string"
+                    },
+                    "severity": {
+                      "type": "string"
+                    },
+                    "state": {
+                      "type": "string"
+                    },
+                    "version": {
+                      "type": [
+                        "integer",
+                        "null"
+                      ]
+                    },
+                    "current": {
+                      "type": "boolean"
+                    },
+                    "commits": {
+                      "$ref": "#/definitions/commits"
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

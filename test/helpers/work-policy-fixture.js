@@ -13,8 +13,8 @@ export const EMPTY_BUNDLE = { bundle_id: 'stub-bundle', workspace_id: 'ws', comp
 
 // ---------------------------------------------------------------- 2. workspace
 /** The worker wrote every commit. `keeper` is a project owner and `relay` may only record. */
-export function policyWorkspace(t, { rules = [RULE], bundle = EMPTY_BUNDLE, evaluator } = {}) {
-  const w = reviewWorkspace(t), { app } = w.config, { execution } = app
+export function policyWorkspace(t, { rules = [RULE], bundle = EMPTY_BUNDLE, evaluator, filed } = {}) {
+  const w = reviewWorkspace(t, { filed }), { app } = w.config, { execution } = app
   w.build('worker', { client: [w.A.client], corelib: [w.A.corelib, w.B.corelib] })
   for (const [name, roles] of Object.entries({ keeper: ['owner'], relay: ['record'] })) {
     app.participants[name] = { roles: [], routeRevision: 'r-' + name }

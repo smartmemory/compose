@@ -25,6 +25,7 @@ import { attachNotifyStateRoutes } from './notify-state-routes.js';
 import { attachProcessRoutes } from './process-routes.js';
 import { attachUnitIndexRoutes } from './unit-index-routes.js';
 import { attachUnitRecordRoutes } from './unit-record-routes.js';
+import { attachReviewEvidenceRoutes } from './review-evidence-routes.js';
 import { attachLaunchScopeRoutes } from './launch-scope-routes.js';
 import { attachRibbonRoutes } from './ribbon-routes.js';
 import { attachEffortsRoutes } from './efforts-routes.js';
@@ -303,6 +304,8 @@ attachProcessRoutes(app, { remote: remoteMode });
 attachWorkControlRoutes(app, {
   remote: remoteMode, intervalMs: process.env.COMPOSE_WORK_MONITOR === 'enabled' ? 30000 : 0,
 });
+// COMP-ROOM-REVIEW: GET /api/review-evidence (+ /compare), what is under review and what landed (loopback only, absent in remote mode).
+attachReviewEvidenceRoutes(app, { remote: remoteMode });
 attachUnitIndexRoutes(app, { remote: remoteMode });
 // COMP-UNIT-RECORD-PANEL-1: GET /api/units/:id/record and /api/units/:id/file (one unit's record in place; loopback only, absent in remote mode).
 attachUnitRecordRoutes(app, { remote: remoteMode });
