@@ -156,6 +156,7 @@ export default function PairDeviceModal({ open, onClose, publicHost }) {
   const [pairedDevice, setPairedDevice] = useState(null); // success state
   const [devices, setDevices] = useState([]);
   const [devicesLoading, setDevicesLoading] = useState(false);
+  const [devicesUnread, setDevicesUnread] = useState(false); // the list could not be read, which is not "no devices"
   const canvasRef = useRef(null);
   const countdownRef = useRef(null);
 
@@ -171,8 +172,9 @@ export default function PairDeviceModal({ open, onClose, publicHost }) {
         const data = await res.json();
         setDevices(data.devices || []);
       }
+      setDevicesUnread(!res.ok);
     } catch {
-      // non-fatal — device list is best-effort
+      setDevicesUnread(true); // pairing itself still works
     } finally {
       setDevicesLoading(false);
     }
@@ -483,7 +485,13 @@ export default function PairDeviceModal({ open, onClose, publicHost }) {
             </div>
 
             <div data-testid="pair-device-list" className="space-y-1.5">
-              {!devicesLoading && devices.length === 0 && (
+              {!devicesLoading && devicesUnread && (
+                <p role="status" data-testid="pair-device-list-unread" className="text-xs text-foreground py-1">
+                  The paired devices cannot be shown here. On the computer, run <code>compose remote list</code> to
+                  see them and <code>compose remote revoke</code> to end one.
+                </p>
+              )}
+              {!devicesLoading && !devicesUnread && devices.length === 0 && (
                 <p className="text-xs text-muted-foreground text-center py-3">
                   No paired devices yet
                 </p>

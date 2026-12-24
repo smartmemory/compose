@@ -71,6 +71,17 @@ describe('PairDeviceModal — closed', () => {
   });
 });
 
+// ─── the list cannot be read ──────────────────────────────────────────────────
+
+describe('PairDeviceModal — list not readable', () => {
+  it('says so and where to look, instead of "No paired devices yet"', async () => {
+    makeWsFetch({ devicesResponse: { ok: false, status: 401, json: async () => ({ error: 'Unauthorized' }) } });
+    render(<PairDeviceModal open onClose={vi.fn()} />);
+    expect((await screen.findByTestId('pair-device-list-unread')).textContent).toContain('compose remote list');
+    expect(screen.queryByText('No paired devices yet')).toBeNull();
+  });
+});
+
 // ─── open: pair/init ──────────────────────────────────────────────────────────
 
 describe('PairDeviceModal — open', () => {
