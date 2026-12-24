@@ -60,6 +60,7 @@ function Version({ title, words, change, part, side, pages }) {
     <div className="min-w-0 rounded border border-border bg-muted/30 px-2 py-1" data-testid={`gate-change-${part}`}>
       <p className="font-medium text-foreground">{title}</p>
       <p className="text-muted-foreground">{words}</p>
+      <p className="text-muted-foreground" title={side.version}>{side.version ? `Version ${side.version.slice(0, 12)}` : 'Version unknown'}</p>
       {pages && side.address && <OpenPage change={change} part={part} version={side.version}>Open this version</OpenPage>}
       {!pages && side.text != null && (
         <details>
@@ -142,7 +143,7 @@ export default function GateChange({ gate, closed = false, pages = true }) {
   const [open, setOpen] = React.useState(!closed);
   const wanted = !!gate?.artifact;
   const { body, error, again } = useRead(wanted && open ? changeUrl(gate.id) : null, `${gate?.status} ${gate?.reviewVersion}`);
-  if (!wanted) return null;
+  if (!wanted) return closed || !gate ? null : <p className="text-[11px] text-muted-foreground" data-testid="no-document">No document is linked to this approval.</p>;
   return (
     <div className="ov-plain min-w-0 text-[11px]">
       {closed && (

@@ -34,6 +34,7 @@ import ContextStepDetail from './components/cockpit/ContextStepDetail.jsx';
 import DesignDocPanel from './components/cockpit/DesignDocPanel.jsx';
 import NotificationBar, { notify } from './components/cockpit/NotificationBar.jsx';
 import PairDeviceModal from './components/cockpit/PairDeviceModal.jsx';
+import UnknownLinkNotice from './components/cockpit/UnknownLinkNotice.jsx';
 import OpsStrip from './components/cockpit/OpsStrip.jsx';
 import { HeaderControls } from './components/cockpit/HeaderOverflowMenu.jsx';
 import { AgentStatusPill, StatusControl } from './components/cockpit/HeaderStatus.jsx';
@@ -62,6 +63,7 @@ import TreeView from './components/vision/TreeView.jsx';
 import { loopRefusal } from './components/vision/openLoopsPanelLogic.js';
 import RoadmapRoom from './components/roadmap/reader/RoadmapRoom.jsx';
 import { primaryDocPath } from './components/vision/ContextFilesTab.jsx';
+import DocumentReader, { readsDocument } from './components/vision/DocumentReader.jsx';
 import GraphView from './components/vision/GraphView.jsx';
 import SettingsPanel from './components/vision/SettingsPanel.jsx';
 import PipelineView from './components/vision/PipelineView.jsx';
@@ -100,6 +102,7 @@ import { rememberRoom, returningTo, withoutRoomReturn } from './components/cockp
 import { requestRoomFocus } from './components/cockpit/roomFocus.js';
 import UnitRecordPanel from './components/shared/UnitRecordPanel.jsx';
 import { useWorkspace } from './contexts/WorkspaceContext.jsx';
+import { useProjectDisplay } from './lib/projectDisplay.js';
 
 /** The track an item is listed and filtered under, by the Graph's own rule: an item with no group goes by its type. */
 const trackName = (item) => itemTrack(item) || item.type || 'other';
@@ -178,21 +181,6 @@ class SafeModeBoundary extends React.Component {
 // Constants
 // ---------------------------------------------------------------------------
 
-const FONT_SIZE_KEY    = 'compose:fontSize';
-const THEME_KEY        = 'compose:theme';
-const DEFAULT_FONT_SIZE = 13;
-const MIN_FONT_SIZE     = 10;
-const MAX_FONT_SIZE     = 20;
-
-function loadFontSize() {
-  try {
-    const v = parseInt(localStorage.getItem(FONT_SIZE_KEY), 10);
-    return v >= MIN_FONT_SIZE && v <= MAX_FONT_SIZE ? v : DEFAULT_FONT_SIZE;
-  } catch {
-    return DEFAULT_FONT_SIZE;
-  }
-}
-
 // ---------------------------------------------------------------------------
 // App root
 // ---------------------------------------------------------------------------
@@ -230,7 +218,7 @@ function CockpitView({
   // callbacks
   onSelect, onUpdate, onCreate, onCreateFeature, isEmptyProject, onDelete, onOpenGate,
   onCreateConnection, onDeleteConnection, onRefreshBuild, onSelectStep,
-  onResolveGate, onUpdateSettings, onResetSettings,
+  onResolveGate, onUpdateSettings, onResetSettings, settingsActions,
   projectRoot,
   // COMP-UX-2a: Feature focus
   featureCode, filterCode,
@@ -417,9 +405,11 @@ function CockpitView({
       return (
         <SettingsPanel
           settings={settings}
+          items={items}
           onSettingsChange={onUpdateSettings}
           onReset={onResetSettings}
           views={reachableViewKeys}
+          {...settingsActions}
         />
       );
     default:
@@ -478,10 +468,6 @@ function AppInner() {
   const designStatus = useDesignStore(s => s.status);
 
   // ── Persistent UI state ─────────────────────────────────────────────────
-  const [fontSize, setFontSize] = useState(loadFontSize);
-  const [isDark, setIsDark] = useState(() =>
-    document.documentElement.classList.contains('dark')
-  );
 
   // COMP-AUDIT-17: availability is three-valued (unknown | yes | no). A view is
   // dropped only on `no`; while a check is in flight the view shows its own
@@ -513,7 +499,7 @@ function AppInner() {
     createItem, updateItem, deleteItem, createConnection, deleteConnection,
     agentActivity, agentErrors, spawnedAgents, agentRelays, sessionState, registerSnapshotProvider,
     gates, resolveGate, snapshotWorkspace,
-    settings, updateSettings, resetSettings,
+    settings, updateSettings, resetSettings, saveSettingsDraft, applySettingsDraft, discardSettingsDraft,
     activeBuild, setActiveBuild, pipelineDraft,
     sessions, iterationStates,
     buildHistory, buildHistoryLoading, buildHistoryError, fetchBuildHistory,
@@ -528,6 +514,7 @@ function AppInner() {
     sessionState: s.sessionState, registerSnapshotProvider: s.registerSnapshotProvider,
     gates: s.gates, resolveGate: s.resolveGate, snapshotWorkspace: s.snapshotWorkspace,
     settings: s.settings, updateSettings: s.updateSettings, resetSettings: s.resetSettings,
+    saveSettingsDraft: s.saveSettingsDraft, applySettingsDraft: s.applySettingsDraft, discardSettingsDraft: s.discardSettingsDraft,
     activeBuild: s.activeBuild, setActiveBuild: s.setActiveBuild, pipelineDraft: s.pipelineDraft,
     sessions: s.sessions, iterationStates: s.iterationStates,
     buildHistory: s.buildHistory, buildHistoryLoading: s.buildHistoryLoading,
@@ -535,6 +522,9 @@ function AppInner() {
     selectedPhase: s.selectedPhase, setSelectedPhase: s.setSelectedPhase,
     statusSnapshots: s.statusSnapshots, setStatusSnapshot: s.setStatusSnapshot,
   })));
+
+  // ── The look of the open project ────────────────────────────────────────
+  const { display, dark: isDark, change: changeDisplay } = useProjectDisplay({ settings, project: composeWorkspace?.id ?? null, save: updateSettings });
 
   // COMP-SUBAPP-ATTENTION-1 / FU-2: the gate publishers (useNotifySources.js useGatePublishers). Compose's pending gates are
   // published per workspace, as an answer only after that workspace's first hydrate; Stratum's are polled while it is
@@ -644,6 +634,10 @@ function AppInner() {
   // COMP-COCKPIT-5: preselected type for the create dialog (empty-state CTA → 'feature').
   const [createInitialType, setCreateInitialType] = useState('task');
   const [pairDeviceOpen, setPairDeviceOpen] = useState(false);
+  const settingsActions = useMemo(() => ({
+    onSaveDraft: saveSettingsDraft, onApplyDraft: applySettingsDraft, onDiscardDraft: discardSettingsDraft,
+    onPairDevice: () => setPairDeviceOpen(true),
+  }), [saveSettingsDraft, applySettingsDraft, discardSettingsDraft]);
   const [launchOpen, setLaunchOpen] = useState(false);       // PARITY-2: launch popover
   const [newFeatureOpen, setNewFeatureOpen] = useState(false); // PARITY-9: New Feature dialog
 
@@ -901,7 +895,12 @@ function AppInner() {
   // ── Keyboard shortcuts ──────────────────────────────────────────────────
   useEffect(() => {
     const handler = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); setPaletteOpen(v => !v); }
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        // Find work never opens over another open window (a half-filled form): only over the page, or to close itself.
+        const covered = document.querySelector('[role="dialog"][data-state="open"]:not([data-side]), [aria-modal="true"]');
+        setPaletteOpen(open => !open && !covered);
+      }
       if ((e.metaKey || e.ctrlKey) && e.key === 'n') { e.preventDefault(); setCreateOpen(true); }
     };
     window.addEventListener('keydown', handler);
@@ -1139,18 +1138,6 @@ function AppInner() {
     }));
   }, [registerSnapshotProvider, activeView, selectedPhase, searchQuery, selectedItemId, items.length, filteredItems.length, connected]);
 
-  // ── Theme tracking ──────────────────────────────────────────────────────
-  useEffect(() => {
-    const observer = new MutationObserver(() => {
-      setIsDark(document.documentElement.classList.contains('dark'));
-    });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
-    });
-    return () => observer.disconnect();
-  }, []);
-
   // ── Auto-open context panel on selection ────────────────────────────────
   useEffect(() => {
     // On a phone the panel covers the page, so the design document waits there until it is asked for.
@@ -1183,30 +1170,6 @@ function AppInner() {
   }, [activeView, projectRoot, fetchBuildHistory]);
 
   // ── Callbacks ───────────────────────────────────────────────────────────
-  const toggleTheme = useCallback(() => {
-    const next = isDark ? 'light' : 'dark';
-    document.documentElement.classList.toggle('dark', next === 'dark');
-    localStorage.setItem(THEME_KEY, next);
-    wsFetch('/api/settings', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ui: { theme: next } }),
-    }).catch(() => {});
-  }, [isDark]);
-
-  const changeFontSize = useCallback((delta) => {
-    setFontSize(prev => {
-      const next = Math.min(Math.max(prev + delta, MIN_FONT_SIZE), MAX_FONT_SIZE);
-      localStorage.setItem(FONT_SIZE_KEY, next);
-      return next;
-    });
-  }, []);
-
-  const resetFontSize = useCallback(() => {
-    setFontSize(DEFAULT_FONT_SIZE);
-    localStorage.setItem(FONT_SIZE_KEY, DEFAULT_FONT_SIZE);
-  }, []);
-
   const clearSelection = useCallback(() => {
     setSelectedItemId(null);
     onContextSelect(null);
@@ -1325,8 +1288,11 @@ function AppInner() {
   const [wikiDoc, setWikiDoc] = useState(null);
   // COMP-UI-LINKS-3: every caller (roadmap file buttons, gate artifacts, row and node double-clicks) goes through `canNavigate('file')`:
   // with no Wiki tab the click does nothing here (the controls render as text with the reason) rather than switching to a room that bounces to Day.
+  // A14-F2: with no Wiki a document of the project opens in the shell's own reader, over the room the person is in.
+  const [localDoc, setLocalDoc] = useState(null);
   const navigateToWiki = useCallback((path, options) => {
     if (!canNavigate('file', typeof path === 'string' && path ? path : 'wiki')) {
+      if (readsDocument(path)) { setLocalDoc({ path: path.replace(/#.*$/, ''), hostId: composeWorkspace?.id }); return; }
       notify(wikiUnavailableMessage(typeof path === 'string' ? path : null), 'warn'); // COMP-UI-LINKS-4: a refused doc request always says why
       return;
     }
@@ -1339,7 +1305,8 @@ function AppInner() {
     if (!wikiDoc) return;
     const refused = activeView === 'wiki' && wikiTab.availability === 'no';
     if (activeView === 'wiki' && !refused && wikiDoc.hostId === composeWorkspace?.id) return;
-    if (refused && wikiDoc.path) notify(wikiUnavailableMessage(wikiDoc.path), 'warn');
+    if (refused && readsDocument(wikiDoc.path)) setLocalDoc({ path: wikiDoc.path.replace(/#.*$/, ''), hostId: wikiDoc.hostId });
+    else if (refused && wikiDoc.path) notify(wikiUnavailableMessage(wikiDoc.path), 'warn');
     setWikiDoc(null);
   }, [activeView, wikiDoc, wikiTab.availability, composeWorkspace?.id]);
 
@@ -1380,6 +1347,7 @@ function AppInner() {
     openRoom,
     openFlowGate,
     openFile: navigateToWiki,
+    readsDocument, // A14-F2: which documents `openFile` reads here while the Wiki is off (EntityLink.jsx `canOpenFile`)
     openLocalFile, // COMP-INBOX-LOCAL-FILE-LINKS-1: an absolute home-dir path opens on the Mac (POST /api/fleet/open-path)
     resolveGate, // COMP-UI-GATES-IN-DRAWER-1: the alert drawer's Approve / Revise / Kill (the store's one resolve request)
     gateOf,
@@ -1501,14 +1469,10 @@ function AppInner() {
         onNewFeature={() => setNewFeatureOpen(true)}
         onNewItem={() => setCreateOpen(true)}
         display={{
+          display,
+          onChange: changeDisplay,
           isDark,
-          onToggleTheme: toggleTheme,
-          fontSize,
-          minFontSize: MIN_FONT_SIZE,
-          maxFontSize: MAX_FONT_SIZE,
-          defaultFontSize: DEFAULT_FONT_SIZE,
-          onChangeFont: changeFontSize,
-          onResetFont: resetFontSize,
+          unreadable: !!settings?.unreadable,
           onPairDevice: () => setPairDeviceOpen(true),
         }}
       />
@@ -1571,13 +1535,14 @@ function AppInner() {
     <VisionChangesContext.Provider value={recentChanges}>
       <div
         className="h-screen w-screen flex flex-col bg-background overflow-hidden"
-        style={{ fontSize: `${fontSize}px`, '--compose-font-size': `${fontSize}px` }}
+        style={{ fontSize: `${display.textSize}px`, '--compose-font-size': `${display.textSize}px` }}
       >
         {/* ================================================================ */}
         {/* HEADER                                                            */}
         {/* ================================================================ */}
         <PanelErrorBoundary zone="header">
         <SecurityBanner onOpenFleet={handleOpenFleet} />
+        <UnknownLinkNotice activeView={activeView} />
         </PanelErrorBoundary>
         {/* ================================================================ */}
         {/* WORKSPACE                                                         */}
@@ -1661,6 +1626,7 @@ function AppInner() {
                       onResolveGate={resolveGate}
                       onUpdateSettings={updateSettings}
                       onResetSettings={resetSettings}
+                      settingsActions={settingsActions}
                       visibleTracks={visibleTracks}
                       hiddenGroups={hiddenGroups}
                       onToggleGroup={handleToggleGroup}
@@ -1797,6 +1763,12 @@ function AppInner() {
         {/* COMP-UI-DROP-FIRST-1 item 3 (audit #34): the shell's challenge dialog is gone; nothing ever opened it. The item
             panel keeps its own (ContextItemDetail). */}
 
+        {/* A14-F2: a document of the open project, read here while the Wiki is off; another project's never stays open */}
+        {localDoc && !switching && localDoc.hostId === composeWorkspace?.id && (
+          <PanelErrorBoundary zone="document">
+            <DocumentReader path={localDoc.path} close={() => setLocalDoc(null)} />
+          </PanelErrorBoundary>
+        )}
         <PanelErrorBoundary zone="command palette">
         <CommandPalette
           key={JSON.stringify([switchEpoch, composeWorkspace?.id, composeWorkspace?.root])}

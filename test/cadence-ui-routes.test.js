@@ -72,6 +72,7 @@ describe('attachCadenceUiRoutes', () => {
     const ran = [];
     const run = async ({ argv }) => {
       ran.push(argv);
+      if (argv[2] === 'cadence' && argv[3] === 'history') return JSON.stringify({ first: null, last: null, damaged: [], plans: [] });
       const key = argv[2] === 'cadence' ? 'page' : BY_SCRIPT[argv[1].split('/').pop()];
       return readFileSync(join(FIX, 'cmd', `${key}.json`), 'utf8');
     };
@@ -88,8 +89,9 @@ describe('attachCadenceUiRoutes', () => {
       }
     });
     // The four fixed ops commands, plus the two read-only reads the Cadence plan view makes since COMP-PLAN-STEP-STATE-1
-    // (process liveness `ps`, and the plan store's list; `--root` is the fixture path, normalised away).
+    // (process liveness `ps`, and the plan store's list; `--root` is the fixture path, normalised away), plus the stored
+    // plan versions (CADENCE-LANE-HISTORY-1), a command that writes nothing.
     const shapes = new Set(ran.map((a) => (a[2] === 'cadence' ? a.slice(1).join(' ') : `${a[1].split('/').pop()} ${a.slice(2).join(' ')}`.replace(/--root \S+/, '--root <fixtures>'))));
-    assert.deepEqual([...shapes].sort(), ['-axo pid=,lstart=', '-m cadence page --json', 'jobs.py list --json --diagnostics', 'owner_queue.py list --json', 'usage_watch.py status --json', 'work-plan-cli.js list --full --json --root <fixtures>']);
+    assert.deepEqual([...shapes].sort(), ['-axo pid=,lstart=', '-m cadence history --json --plans', '-m cadence page --json', 'jobs.py list --json --diagnostics', 'owner_queue.py list --json', 'usage_watch.py status --json', 'work-plan-cli.js list --full --json --root <fixtures>']);
   });
 });

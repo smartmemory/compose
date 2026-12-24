@@ -302,6 +302,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
         // card_select — extract question and full card from the originating decision block
         let question = 'pending';
         let card = { id: cardId };
+        let answered = null;
 
         const currentSession = sessionManager.getSession(scope, featureCode);
         if (currentSession) {
@@ -320,6 +321,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
               const { parts } = parseDecisionBlocks(msg.content);
               const decisionPart = parts.find(p => p.type === 'decision');
               if (decisionPart) {
+                answered = currentSession.messages.indexOf(msg);
                 const block = decisionPart.content;
                 if (block.question) {
                   question = block.question;
@@ -336,7 +338,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
           }
         }
 
-        sessionManager.recordDecision(scope, featureCode, question, card, comment);
+        sessionManager.recordDecision(scope, featureCode, question, card, comment, answered);
         session = sessionManager.appendMessage(scope, featureCode, {
           role: 'human',
           type: 'card_select',

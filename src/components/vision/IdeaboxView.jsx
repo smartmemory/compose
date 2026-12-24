@@ -25,6 +25,7 @@ import { useIdeaCapture, CaptureDetails, CaptureRecovery } from '../shared/IdeaC
 import IdeaSourceReview from '../shared/IdeaSourceReview.jsx';
 import { featureHref } from './ideaLinks.js';
 import EntityLink, { LinkedText } from '../shared/EntityLink.jsx';
+import { namesDocument } from '../../lib/entityParts.js';
 
 // COMP-UI-LINKS-2: the feature a promoted idea became, from its status (`PROMOTED (→ FEAT-X)`); null for any other status.
 export const promotedFeature = (status) => /^PROMOTED\s*\(\s*(?:→|->)?\s*([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)\s*\)/.exec(status || '')?.[1] ?? null;
@@ -283,7 +284,7 @@ function IdeaDetailPanel({ workspace, idea, onSelect, onClose, onPromote, onKill
         {idea.description && (
           <div>
             <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Description</p>
-            <p className="text-[11px] text-muted-foreground leading-relaxed">{idea.description}</p>
+            <p className="text-[11px] text-muted-foreground leading-relaxed"><LinkedText text={idea.description} /></p>
           </div>
         )}
 
@@ -296,6 +297,7 @@ function IdeaDetailPanel({ workspace, idea, onSelect, onClose, onPromote, onKill
             <p className="text-[11px] text-muted-foreground"><LinkedText text={idea.source} /></p>
           </div>
         )}
+        {!namesDocument(idea.source, idea.description) && <p className="text-xs text-muted-foreground" data-testid="no-document">No document is linked to this idea.</p>}
 
         {idea.cluster && (
           <div>

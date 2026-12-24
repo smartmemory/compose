@@ -6,6 +6,7 @@ import remarkGfm from 'remark-gfm';
 import VisionTracker from './vision/VisionTracker.jsx';
 import ProductGraph from './ProductGraph.jsx';
 import GatePage from './GatePage.jsx';
+import { OwnFileControls, OwnFileView, useOwnFile } from './OwnFile.jsx';
 import { readGatePage } from '../lib/gateChange.js';
 import { wsFetch } from '../lib/wsFetch.js';
 import { filesWsUrl } from '../lib/wsUrl.js';
@@ -21,7 +22,7 @@ import { popoutName, projectOf } from './popoutName.js';
 
 const CHANNEL_NAME = 'compose-popout';
 
-function PopoutBar({ path }) {
+function PopoutBar({ path, own }) {
   const project = projectOf(useWorkspace().workspace);
   return (
     <div
@@ -33,8 +34,9 @@ function PopoutBar({ path }) {
       }}
     >
       <span className="text-[11px] text-muted-foreground truncate">
-        {project && <strong className="font-medium text-foreground">{project}</strong>}{project && ' · '}{popoutName(path)}
+        {project && <strong className="font-medium text-foreground">{project}</strong>}{project && ' · '}{own.file?.name ?? popoutName(path)}
       </span>
+      <OwnFileControls own={own} />
       <WindowHistory path={path} />
     </div>
   );
@@ -52,6 +54,7 @@ export default function PopoutView({ path }) {
 function WindowContent({path, workspace, project}) {
   const [file, setFile] = useState(null);
   const [visit, setVisit] = useState(0);
+  const own = useOwnFile();
 
   // Determine renderer type
   const rendererType = path.startsWith('gate://') ? 'gate'
@@ -62,8 +65,8 @@ function WindowContent({path, workspace, project}) {
 
   // Set document title
   useEffect(() => {
-    document.title = [popoutName(path), project, 'Compose'].filter(Boolean).join(' — ');
-  }, [path, project]);
+    document.title = [own.file?.name ?? popoutName(path), project, 'Compose'].filter(Boolean).join(' — ');
+  }, [path, project, own.file]);
 
   // BroadcastChannel: announce mount and unmount
   useEffect(() => {
@@ -113,7 +116,7 @@ function WindowContent({path, workspace, project}) {
         if (!response.ok) throw new Error(`File unavailable (${response.status}).`);
         const data = await response.json();
         if (data.path !== path || typeof data.content !== 'string') throw new Error('Could not confirm the requested file.');
-        if (live && !updated) setFile({ path, visit, content: data.content });
+        if (live && !updated) setFile({ path, visit, content: data.content, followed: data.followed });
       })
       .catch(err => {
         if (live && !updated) setFile({ path, visit, error: err.message || 'File unavailable.' });
@@ -121,10 +124,22 @@ function WindowContent({path, workspace, project}) {
     return () => { live = false; ws.close(); };
   }, [path, visit, isFile]);
 
+  // Row 117: a file of the person's own over the window's document, which is still there after "Forget file".
+  if (own.file || own.problem) {
+    return (
+      <div className="h-screen flex flex-col bg-background">
+        <PopoutBar path={path} own={own} />
+        {own.problem && <p role="alert" className="flex items-center justify-between gap-2 px-3 py-1 text-sm">{own.problem}
+          {!own.file && <button type="button" className="underline" onClick={own.forget}>Back to the document</button>}</p>}
+        {own.file && <OwnFileView file={own.file} />}
+      </div>
+    );
+  }
+
   if (isFile && (current?.error || content === '')) {
     return (
       <div className="h-screen flex flex-col bg-background">
-        <PopoutBar path={path} />
+        <PopoutBar path={path} own={own} />
         <div className="m-auto p-4 text-center text-sm">
           <p role="status">{current.error || 'This file is empty.'}</p>
           <button className="mt-3 rounded border px-3 py-1" onClick={() => setVisit(n => n + 1)}>
@@ -147,7 +162,7 @@ function WindowContent({path, workspace, project}) {
     const page = readGatePage(path);
     return (
       <div className="h-screen w-screen flex flex-col bg-background">
-        <PopoutBar path={path} />
+        <PopoutBar path={path} own={own} />
         <div className="flex-1 min-h-0 overflow-y-auto">
           {page ? <GatePage page={page} /> : <p role="alert" className="p-4 text-sm">This address names no version of an approval.</p>}
         </div>
@@ -158,7 +173,7 @@ function WindowContent({path, workspace, project}) {
   if (rendererType === 'vision') {
     return (
       <div className="h-screen w-screen flex flex-col bg-background">
-        <PopoutBar path={path} />
+        <PopoutBar path={path} own={own} />
         <div className="flex-1 min-h-0">
           <VisionTracker workspaceId={workspace} projectName={project} />
         </div>
@@ -169,7 +184,7 @@ function WindowContent({path, workspace, project}) {
   if (rendererType === 'graph') {
     return (
       <div className="h-screen w-screen flex flex-col bg-background">
-        <PopoutBar path={path} />
+        <PopoutBar path={path} own={own} />
         <div className="flex-1 min-h-0">
           {path === 'graph://product' ? <ProductGraph /> : (
             <div className="p-4 text-sm">
@@ -182,10 +197,18 @@ function WindowContent({path, workspace, project}) {
     );
   }
 
+  const unfollowed = current?.followed === false && (
+    <div role="status" className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5 text-sm">
+      <span>Changes to this file do not show here by themselves.</span>
+      <button type="button" className="rounded border border-border px-2 py-0.5" onClick={() => setVisit(n => n + 1)}>Read it again</button>
+    </div>
+  );
+
   if (rendererType === 'html') {
     return (
       <div className="h-screen w-screen flex flex-col bg-background">
-        <PopoutBar path={path} />
+        <PopoutBar path={path} own={own} />
+        {unfollowed}
         <div className="flex-1 min-h-0">
           <iframe
             srcDoc={content}
@@ -201,7 +224,8 @@ function WindowContent({path, workspace, project}) {
   // Markdown
   return (
     <div className="h-screen w-screen flex flex-col bg-background">
-      <PopoutBar path={path} />
+      <PopoutBar path={path} own={own} />
+      {unfollowed}
       <div className="flex-1 overflow-y-auto px-8 py-6">
         <div className="canvas-markdown max-w-4xl mx-auto">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>

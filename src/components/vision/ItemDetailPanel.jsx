@@ -15,7 +15,7 @@ import BranchComparePanel from './BranchComparePanel.jsx';
 import DriftRibbon from './DriftRibbon.jsx';
 import LifecycleHistory, { useCurrentVersion } from './LifecycleHistory.jsx';
 import StartBuildPopover from './StartBuildPopover.jsx';
-import EntityLink, { LinkedText, noTargetReason } from '../shared/EntityLink.jsx';
+import EntityLink, { canOpenFile, LinkedText, noTargetReason } from '../shared/EntityLink.jsx';
 import GateChange from '../shared/GateChange.jsx';
 import RecordDiscussions from '../shared/RecordDiscussions.jsx';
 import { useNavigation } from '../../lib/navigation.jsx';
@@ -70,7 +70,6 @@ export function ItemFiles({ files, onOpenFile }) {
   const list = Array.isArray(files) ? files.filter((f) => typeof f === 'string' && f) : [];
   // COMP-UI-LINKS-3: the same rule as EntityLink's file links: with no Wiki tab to open it (canNavigate says so) the file is text with the reason.
   const nav = useNavigation();
-  const canOpen = (path) => (nav?.canNavigate ? nav.canNavigate('file', path) : true);
   if (list.length === 0) return null;
   return (
     <div data-testid="item-files">
@@ -78,7 +77,7 @@ export function ItemFiles({ files, onOpenFile }) {
       <ul className="space-y-0.5">
         {list.map((path) => (
           <li key={path}>
-            {canOpen(path) ? (
+            {canOpenFile(nav, path) ? (
               <button
                 type="button"
                 title={path}
@@ -110,7 +109,7 @@ export function GateArtifact({ name, featureCode, onOpenFile }) {
   if (!name) return null;
   if (!featureCode || !onOpenFile) return <span className="font-mono">{name}</span>;
   const path = `docs/features/${featureCode}/${name}`;
-  if (nav?.canNavigate && !nav.canNavigate('file', path)) return <span className="font-mono text-muted-foreground" title={noTargetReason({ openFile: onOpenFile }, 'file', path)} data-no-target="">{name}</span>;
+  if (!canOpenFile(nav, path)) return <span className="font-mono text-muted-foreground" title={noTargetReason({ openFile: onOpenFile }, 'file', path)} data-no-target="">{name}</span>;
   return (
     <button type="button" title={path} onClick={() => onOpenFile(path)} data-testid="gate-artifact-link" className="font-mono text-accent hover:underline">
       {name}
@@ -691,6 +690,7 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
 
           {/* COMP-ROADMAP-DOC-LINKS-1: the item's docs; a click opens that doc in the wiki pane */}
           <ItemFiles files={item.files} onOpenFile={onOpenFile} />
+          {itemCode(item) && Array.isArray(item.files) && !item.files.length && <p className="text-xs text-muted-foreground" data-testid="no-document">No document is linked to this feature.</p>}
 
           {/* Related items */}
           <RelatedItems

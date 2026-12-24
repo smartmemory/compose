@@ -1,4 +1,5 @@
 import ExpandVisual from '../ExpandVisual.jsx';
+import { motionReduced } from '../../lib/motion.js';
 import { itemTrack } from '../../lib/itemTrack.js';
 import { itemFeatureCode } from '../cockpit/focusedFeature.js';
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
@@ -958,7 +959,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
       highlightChain(cy, node);
       // Only pan when navigated from outside (View in Graph, ops strip click, etc.)
       if (!clickedInGraphRef.current) {
-        cy.animate({ center: { eles: node }, duration: 200 });
+        cy.animate({ center: { eles: node }, duration: motionReduced() ? 0 : 200 });
       }
       clickedInGraphRef.current = false;
     }

@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { scrollBehavior } from '../../lib/motion.js';
 import { runVisionMutation } from './shared/visionMutation.js';
 import { ChevronRight, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
@@ -405,7 +406,7 @@ export default function GateView({ gates, items, onResolve, onSelect, featureCod
     if (!focusedGateId) return undefined;
     const el = gateRefs.current.get(focusedGateId);
     if (!el) return undefined; // gate not rendered (yet) — wait for next update
-    el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    el.scrollIntoView?.({ behavior: scrollBehavior(), block: 'center' });
     setHighlightedGateId(focusedGateId);
     onFocusHandled?.();
     const timer = setTimeout(() => setHighlightedGateId(null), 1600);

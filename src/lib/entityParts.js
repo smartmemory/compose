@@ -115,5 +115,8 @@ export function remarkLinkEntities(ok) {
   return () => (tree, file) => walk(tree, String(file?.value ?? ''));
 }
 
+/** Whether a text names a document of the project (what `LinkedText` makes a link of when it can be opened). */
+export const namesDocument = (...texts) => texts.some((text) => entityParts(text).some((part) => part.kind === 'file'));
+
 /** True for a path the wiki can open as a document (markdown, optionally with a `#L<n>` anchor). */
 export const isDocPath = (p) => typeof p === 'string' && /\.md(#.*)?$/i.test(p);

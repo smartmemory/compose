@@ -74,13 +74,17 @@ describe('rewrite fade and cites', () => {
   });
 
   it('a polled change rewrites the line in place without a reload', async () => {
-    let n = 0;
+    let moved = false;
     const ask = (text) => ({ id: 'q1', title: 'Cut 2.0.28?', line: { text, cites: [] }, options: [], src: 'owner-queue', effort: null });
-    routes.handler = baseHandler(() => (n++ < 1 ? payload({ waiting: [ask('core is held')] }) : payload({ waiting: [ask('core is moving again')] })));
+    routes.handler = baseHandler(() => payload({ waiting: [ask(moved ? 'core is moving again' : 'core is held')] }));
     render(<FirstScreen search="?tab=review" since={null} pollMs={40} />);
     expect(await screen.findByText('core is held')).toBeTruthy();
-    await waitFor(() => expect(screen.getByText('core is moving again')).toBeTruthy());
-    expect(document.querySelector('.first-rewrite')).toBeTruthy();
+    moved = true;
+    // both in one look: the next poll without a change, 40 ms on, takes the mark away again
+    await waitFor(() => {
+      expect(screen.getByText('core is moving again')).toBeTruthy();
+      expect(document.querySelector('.first-rewrite')).toBeTruthy();
+    });
   });
 
   it('hover shows the source of a sentence; no cites means plain text', async () => {
