@@ -5,13 +5,14 @@
  * Cadence checkout, so an installed Compose had screens and nobody to answer them. This plugin builds that handler and the
  * files it imports into `dist/cadence-server/handler.mjs`. Cadence's own program (Python, its settings) is not packed.
  */
-import { writeFileSync } from 'node:fs';
+import { realpathSync, writeFileSync } from 'node:fs';
 import { join, relative, resolve } from 'node:path';
 import { build } from 'vite';
 import { CADENCE_SERVER_DIR } from '../lib/cadence-ui-link.js';
 
 /** Build the handler of `uiDir` into `outDir`; returns the bundled files, relative to `uiDir`. Throws on code from elsewhere. */
-export async function packCadenceServer({ uiDir, outDir }) {
+export async function packCadenceServer({ uiDir: givenDir, outDir }) {
+  const uiDir = realpathSync(givenDir); // the build names files by their real place, also when the checkout is a link
   const result = await build({
     configFile: false,
     envFile: false,

@@ -5,7 +5,7 @@
 import { after, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
@@ -108,7 +108,9 @@ describe('an installed Compose, no Cadence checkout beside it', { skip: !uiDir }
   const OPS = ['reg', 'my', 'SmartMemory', 'smart-memory-ops'];
 
   it('the build carries the read-only server, its own files only and no path of this computer', async () => {
-    const files = await packCadenceServer({ uiDir, outDir: packed });
+    const link = join(tmp, 'cadence-ui-link'); // a checkout that is a link packs the same
+    symlinkSync(uiDir, link);
+    const files = await packCadenceServer({ uiDir: link, outDir: packed });
     assert.ok(files.includes('server/handler.mjs') && files.every((f) => f.startsWith('server/')), files.join());
     assert.doesNotMatch(readFileSync(join(packed, 'handler.mjs'), 'utf8'), /\/Users\//);
     assert.equal(readFileSync(join(packed, 'config.example.json'), 'utf8').trim(), '{}');

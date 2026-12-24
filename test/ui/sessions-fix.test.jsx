@@ -63,7 +63,7 @@ describe('Fleet > Sessions layout contract', () => {
 
   it('job and ready rows are four-cell fixed-track grids, long text clips with the full text in title', () => {
     view(fleetData({ readyOver: { blocker: LONG } }));
-    const jobRow = screen.getAllByTestId('fleet-job-row')[0];
+    const jobRow = screen.getAllByTestId('fleet-job-row')[0].firstElementChild; // below it stands what the job is about
     expect(jobRow.className).toContain('grid-cols-[1rem_3.25rem_minmax(0,1fr)_5rem]');
     expect(jobRow.className).toContain('[&>*]:truncate');
     expect(jobRow.children).toHaveLength(4);
@@ -102,7 +102,7 @@ describe('Fleet > Sessions layout contract', () => {
 
   it('the mobile variant keeps its own row class (not the desktop grid)', () => {
     render(<FleetPanels data={fleetData()} variant="mobile" />);
-    expect(screen.getAllByTestId('fleet-job-row')[0].className).toBe('m-fleet-row');
+    expect(screen.getAllByTestId('fleet-job-row')[0].firstElementChild.className).toBe('m-fleet-row');
     expect(screen.getAllByTestId('fleet-ready-row')[0].className).toBe('m-fleet-row');
   });
 });

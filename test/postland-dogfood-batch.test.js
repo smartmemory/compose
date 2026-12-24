@@ -59,6 +59,7 @@ function attach(workspace) {
   attachVisionRoutes({
     get() {},
     patch() {},
+    put() {},
     delete() {},
     post: (path, ...handlers) => routes.set(path, handlers),
   }, { store, projectRoot: root, capabilities, scheduleBroadcast() {}, broadcastMessage() {} });
