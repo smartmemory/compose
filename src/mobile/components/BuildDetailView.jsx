@@ -73,7 +73,7 @@ export default function BuildDetailView({ active, onClose, onAbort }) {
           </button>
         </div>
       </header>
-      {words.note && <div className="m-build-card-meta" role="status">{words.note}</div>}
+      {words.note && <div className="m-build-card-meta m-build-detail-note" role="status">{words.note}</div>}
       {active.flowId && <div className="m-build-card-meta" style={{ overflowWrap: 'anywhere' }}>Run · {active.flowId}</div>}
 
       {/* Steps / Log toggle */}

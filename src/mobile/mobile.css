@@ -1394,6 +1394,27 @@
   font-style: italic;
 }
 
+/* What a stop is waiting for, under the title of an open build */
+.m-build-detail-note { padding: var(--m-pad) var(--m-pad-lg); color: var(--m-text); }
+
+/* Pairing page */
+.m-pair-page { padding: var(--m-pad-lg); display: flex; flex-direction: column; gap: var(--m-pad-lg); }
+.m-pair-page p { margin: 0; line-height: 1.45; }
+.m-pair-error { color: var(--m-danger); }
+.m-pair-form { display: flex; flex-direction: column; gap: var(--m-pad-lg); }
+.m-pair-field { display: flex; flex-direction: column; gap: 6px; }
+.m-pair-label { font-size: 13px; color: var(--m-text-dim); }
+.m-pair-input,
+.m-pair-btn {
+  min-height: var(--m-touch);
+  padding: 0 var(--m-pad);
+  font-size: 16px;
+  color: var(--m-text);
+  background: var(--m-surface-2);
+  border: 1px solid var(--m-border);
+  border-radius: var(--m-radius);
+}
+
 /* ── S02: Build detail Steps/Log toggle tabs ──────────────────────────────── */
 
 .m-build-detail-tabs {

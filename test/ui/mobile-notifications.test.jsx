@@ -213,7 +213,7 @@ describe('useMonitorEvents: gate appearance triggers alert', () => {
     act(() => rerender({ gates, items: [{ id: 'item-1', title: 'Alpha feature' }], itemsLoading: false }));
     expect(said).toEqual(['Gate pending: Alpha feature']);
     act(() => rerender({ gates: [...gates, { id: 'gate-2', itemId: 'gone' }], items: [], itemsLoading: false }));
-    expect(said[1]).toBe('A gate is waiting for your answer. Open Agents to read it.');
+    expect(said[1]).toBe('A gate needs your answer. Open Agents.');
     window.removeEventListener('compose:notify', handler);
   });
 

@@ -44,7 +44,7 @@ export default function useMonitorEvents({ active, gates, items, itemsLoading = 
         // Look up item title for the alert message
         const item = (Array.isArray(items) ? items : []).find(i => i.id === gate.itemId);
         const name = item?.title || gate.featureCode;
-        notify(name ? `Gate pending: ${name}` : 'A gate is waiting for your answer. Open Agents to read it.', 'warn', 0);
+        notify(name ? `Gate pending: ${name}` : 'A gate needs your answer. Open Agents.', 'warn', 0);
       }
     }
   }, [gates, items, itemsLoading]);
