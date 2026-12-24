@@ -10,12 +10,17 @@ import { localPathOf } from './entityParts.js';
 
 export const OPEN_PATH_URL = '/api/fleet/open-path';
 
-export async function openLocalFile(path, { fetcher = wsFetch } = {}) {
+/** COMP-ROOM-FLEET: opens the folder a job works in. The page knows only its short name; the server finds the path. */
+export const openJobFolder = ({ job, session, folder }, opts) => post({ job, session, folder }, opts);
+
+export const openLocalFile = (path, opts) => post({ path: localPathOf(path) }, opts);
+
+async function post(body, { fetcher = wsFetch } = {}) {
   try {
     const res = await fetcher(OPEN_PATH_URL, {
       method: 'POST',
       headers: withComposeToken({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ path: localPathOf(path) }),
+      body: JSON.stringify(body),
     });
     let data = null;
     try { data = await res.json(); } catch { /* not JSON */ }

@@ -32,11 +32,15 @@
  *   keeps sm_status's panel, which reads the same file.
  * COMP-INBOX-LOCAL-FILE-LINKS-1 adds the second: POST /api/fleet/open-path `{path}` (requireSensitiveOrPaired) opens a file
  *   or folder under the home dir in the Mac's default app (server/open-path.js holds every check), argv only, never a shell.
+ *   With `{job, session, folder}` it opens that job's recorded folder: the path is looked up here, then checked the same way.
+ * COMP-ROOM-FLEET (A08-G4): every open job carries `startedAt`, `unit`, `places: [{folder, branch?}]` and `morePlaces` where its
+ *   start recorded them (server/fleet-job-facts.js); a missing one is unknown. No whole path is in the body.
  * When a notify store is wired (server/notify-state-routes.js), every GET /api/fleet body also carries `notify`
  * (Compose's own ack/snooze/dismiss/answered list, read fresh per request) so the cockpit needs no second poll.
  *
  * Overrides (tests and the live walk): COMPOSE_FLEET_PYTHON, COMPOSE_FLEET_SM_STATUS,
- * COMPOSE_FLEET_STRATUM_BIN, COMPOSE_FLEET_CADENCE_SHADOW, COMPOSE_FLEET_OWNER_QUEUE.
+ * COMPOSE_FLEET_STRATUM_BIN, COMPOSE_FLEET_CADENCE_SHADOW, COMPOSE_FLEET_OWNER_QUEUE, COMPOSE_FLEET_JOBS_DIR,
+ * COMPOSE_FLEET_WORKTREES_DIR.
  */
 import { spawn } from 'node:child_process';
 import { existsSync } from 'node:fs';
@@ -48,6 +52,7 @@ import { groupOf, stripTag } from '../lib/owner-queue-class.js';
 import { optionsOf, choiceText } from '../lib/ask-options.js';
 import { foldQueueText, versionOf, readOpenQueuePanel, readOwnerGates, resolveOwnerQueueFile } from '../lib/owner-gates.js';
 import { requireSensitiveOrPaired } from './security.js';
+import { jobFolderPath, withJobFacts } from './fleet-job-facts.js';
 import { OPEN_PATH_ROUTE, openLocalPath, defaultSpawner } from './open-path.js';
 import { isExpectedAbsence } from '../lib/ops-setup.js';
 
@@ -82,6 +87,8 @@ export function resolveFleetReaders(env = process.env) {
     cadenceSnapshot: env.COMPOSE_FLEET_CADENCE_SNAPSHOT || join(homedir(), '.cadence', 'snapshot.json'),
     ownerQueue: env.COMPOSE_FLEET_OWNER_QUEUE || join(homedir(), '.claude', 'scripts', 'owner_queue.py'),
     detachedDir: env.COMPOSE_FLEET_DETACHED_DIR || join(homedir(), '.claude', 'session-state', 'detached'),
+    jobsDir: env.COMPOSE_FLEET_JOBS_DIR || join(homedir(), '.claude', 'session-state', 'jobs'),
+    worktreesDir: env.COMPOSE_FLEET_WORKTREES_DIR || join(homedir(), '.claude', 'state', 'job-worktrees'),
   };
 }
 
@@ -464,7 +471,7 @@ export function attachFleetRoutes(app, {
     try {
       const [stratum, smStatus, cadence] = await Promise.all([caches.stratum.get(), caches.sm_status.get(), caches.cadence.get()]);
       if (smStatus.value?.jobs) {
-        smStatus.value = { ...smStatus.value, jobs: { ...smStatus.value.jobs, value: await withLogAge(mergeJobs(smStatus.value.jobs.value, stratum.value), readers.detachedDir, now()) } };
+        smStatus.value = { ...smStatus.value, jobs: { ...smStatus.value.jobs, value: await withJobFacts(await withLogAge(mergeJobs(smStatus.value.jobs.value, stratum.value), readers.detachedDir, now()), readers) } };
       }
       // The cached sm_status entry is never mutated: the owner-gates panel goes on a copy, read fresh per request.
       const sm = ownerQueueFile && smStatus.value ? { ...smStatus, value: { ...smStatus.value, queue: readOpenQueuePanel({ file: ownerQueueFile, env, now: now(), warn }) } } : smStatus;
@@ -500,7 +507,9 @@ export function attachFleetRoutes(app, {
   });
 
   app.post(OPEN_PATH_ROUTE, requireSensitiveOrPaired, async (req, res) => {
-    const reply = await openLocalPath(req.body, { spawner: defaultSpawner, warn, ...openPath });
+    // COMP-ROOM-FLEET: a job's folder is named by the job; its path is found here and passes the same checks as any other.
+    const body = req.body?.job === undefined ? req.body : { path: await jobFolderPath(req.body, readers) };
+    const reply = body.path === null ? { status: 'rejected', reason: 'no such folder is recorded for this job' } : await openLocalPath(body, { spawner: defaultSpawner, warn, ...openPath });
     res.set('cache-control', 'no-store');
     res.json(reply);
   });
