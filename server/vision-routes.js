@@ -132,7 +132,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
     if (!featureCode) return;
     const timeMs = Date.now() - new Date(iter.startedAt).getTime();
     try {
-      recordIteration(path.join(projectRoot, '.compose'), featureCode, { iterations: iter.count, actions: iter.totalActions ?? 0, timeMs });
+      recordIteration(path.join(projectRoot, '.compose'), featureCode, { iterations: iter.count, actions: iter.totalActions ?? 0, timeMs, loopType: iter.loopType });
     } catch (err) {
       console.error(`[vision-routes] loop ${iter.loopId} of ${featureCode} is missing from the budget ledger: ${err.message}`);
     }

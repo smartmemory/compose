@@ -10,6 +10,7 @@ import express from 'express';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import { recordIteration } from '../lib/budget-ledger.js';
 import { appendEvent } from '../lib/dispatch-ledger.js';
 import { SettingsStore } from '../server/settings-store.js';
 import { VisionStore } from '../server/vision-store.js';
@@ -22,8 +23,8 @@ const CONTRACT = {
   iterationDefaults: { review: { maxIterations: 4, maxTotal: 5 }, coverage: { maxIterations: 15 } },
   policyModes: ['gate', 'flag', 'skip'],
 };
-const schema = (name) => new Ajv({ strict: false, allErrors: true })
-  .compile(JSON.parse(readFileSync(new URL(`../contracts/${name}.schema.json`, import.meta.url), 'utf8')));
+const contract = (name) => JSON.parse(readFileSync(new URL(`../contracts/${name}.schema.json`, import.meta.url), 'utf8'));
+const schema = (name) => new Ajv({ strict: false, allErrors: true }).compile(contract(name));
 const valid = (check, value) => assert.ok(check(value), JSON.stringify(check.errors));
 const cleanup = [];
 after(() => cleanup.forEach((undo) => undo()));
@@ -85,6 +86,53 @@ describe('reading', () => {
     assert.equal(answer.status, 500);
     assert.match(answer.body.error, /budget of this feature cannot be read/);
     assert.doesNotMatch(answer.body.error, /\//);
+  });
+});
+
+describe('rounds of one kind of loop', () => {
+  const roundsOf = async (sessions) => {
+    const { root, read } = await serve();
+    for (const session of sessions) recordIteration(join(root, '.compose'), 'BUD-1', session);
+    const budget = await read();
+    valid(schema('feature-budget'), budget);
+    return [budget.per_loop_type.review.rounds, budget.per_loop_type.coverage.rounds];
+  };
+
+  test('review and coverage are counted apart, the limit still counts all of them', async () => {
+    assert.deepEqual(await roundsOf([{ iterations: 3, loopType: 'review' }, { iterations: 2, loopType: 'coverage' }]),
+      [{ used: 3, state: 'complete' }, { used: 2, state: 'complete' }]);
+  });
+
+  test('rounds recorded without their kind are unknown, or "at least" beside known ones', async () => {
+    assert.deepEqual(await roundsOf([{ iterations: 4 }, { iterations: 1, loopType: 'review' }]),
+      [{ used: 1, state: 'at_least' }, { used: null, state: 'unknown' }]);
+  });
+});
+
+describe('the limits that are reached', () => {
+  test('named with the sentence to read, gone after a raise, and "stop" says that it stops', async () => {
+    const { root, call, set } = await serve();
+    const limits = async () => (await call('GET', '/api/lifecycle/budget/limits')).body.limits;
+    assert.deepEqual(await limits(), []);
+    spend(root, 3); await set(10, 0);
+    assert.deepEqual(await limits(), [], 'under the limit');
+    await set(3, 1);
+    const [row] = await limits();
+    valid(new Ajv({ strict: false }).compile({ ...contract('feature-budget').definitions.reachedLimit }), row);
+    assert.deepEqual([row.featureCode, row.title, row.stops], ['BUD-1', 'BUD-1', false]);
+    assert.match(row.text, /limit of \$3\.00/);
+    await call('PATCH', '/api/settings', { budget: { at_ceiling: 'stop' } });
+    assert.equal((await limits())[0].stops, true);
+    await set(30, 2);
+    assert.deepEqual(await limits(), []);
+  });
+
+  test('a ledger that cannot be read is an error, not "no limit is reached"', async () => {
+    const { dataDir, call } = await serve();
+    writeFileSync(join(dataDir, 'budget-ledger.json'), '{broken');
+    const answer = await call('GET', '/api/lifecycle/budget/limits');
+    assert.equal(answer.status, 500);
+    assert.match(answer.body.error, /limits of the features cannot be read/);
   });
 });
 

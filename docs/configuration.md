@@ -220,9 +220,9 @@ Active build state for resume/abort:
 
 ## `.compose/data/budget-ledger.json`
 
-What each feature has used, and the limit a person set for it: loop rounds, actions and time, the sums of its autonomous runs, and `ceiling` (`usd`, `setBy`, `setAt`) with `ceilingRevision` and every change in `ceilingChanges`. An entry without these fields has no limit set. The measured spend is not stored here: it is added up from the record of agent calls each time it is read.
+What each feature has used, and the limit a person set for it: loop rounds (each session names its `loopType`), actions and time, the sums of its autonomous runs, and `ceiling` (`usd`, `setBy`, `setAt`) with `ceilingRevision` and every change in `ceilingChanges`. An entry without these fields has no limit set. The measured spend is not stored here: it is added up from the record of agent calls each time it is read.
 
-The limit is set on the feature or over `PUT` and `DELETE /api/lifecycle/budget/ceiling` (`contracts/feature-budget.schema.json`), not from a phone.
+The limit is set on the feature or over `PUT` and `DELETE /api/lifecycle/budget/ceiling` (`contracts/feature-budget.schema.json`), not from a phone. `GET /api/lifecycle/budget/limits` names the features whose limit is reached. The page asks it for the warning that stays in the alerts as long as its cause does.
 
 What happens at the limit is a rule of the project in `.compose/data/settings.json`:
 

@@ -6,6 +6,7 @@
   "description": "The budget of one feature. Rounds and time as before, and apart from them `money`: the measured spend, the limit a person set and the calls without a price, as separate values. Spend comes from the record of agent calls (contracts/ledger-record.schema.json), the limit is kept in .compose/data/budget-ledger.json. Code: lib/feature-budget.js, words: lib/budget-words.js.",
   "_routes": {
     "GET /api/lifecycle/budget?featureCode=": "-> feature-budget | 400 without a featureCode | 500 when the stored budget cannot be read",
+    "GET /api/lifecycle/budget/limits": "-> { limits: [definitions.reachedLimit] }, only features whose limit is reached or cannot be checked under \"stop\" | 500 when the stored limits cannot be read",
     "PUT /api/lifecycle/budget/ceiling": "{ featureCode, usd, revision, by? } -> feature-budget | 400 amount, code or missing version | 403 phone | 404 no such feature | 409 CeilingChanged with `budget` | 500 not written",
     "DELETE /api/lifecycle/budget/ceiling": "{ featureCode, revision, by? } -> feature-budget, refusals as above",
     "message": "featureBudgetUpdate { featureCode, budget } to every open page of the workspace after a change and after a 409",
@@ -76,13 +77,14 @@
       "required": [
         "usedIterations",
         "maxTotal",
-        "remaining"
+        "remaining",
+        "rounds"
       ],
       "properties": {
         "usedIterations": {
           "type": "integer",
           "minimum": 0,
-          "description": "Of the whole feature: the store does not split them by loop."
+          "description": "Of the whole feature: this is what the limit of a loop kind is checked against."
         },
         "maxTotal": {
           "type": [
@@ -98,6 +100,32 @@
           ],
           "minimum": 0,
           "description": "null when no limit is set, never 0 for that."
+        },
+        "rounds": {
+          "type": "object",
+          "required": [
+            "used",
+            "state"
+          ],
+          "properties": {
+            "used": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "description": "Rounds this kind of loop has run. null when nobody recorded it, never 0 for that."
+            },
+            "state": {
+              "enum": [
+                "complete",
+                "at_least",
+                "unknown"
+              ],
+              "description": "at_least, unknown: rounds were recorded before loops named their kind."
+            }
+          },
+          "additionalProperties": false
         }
       },
       "additionalProperties": false
@@ -269,6 +297,35 @@
         "unreadable": {
           "const": true,
           "description": "The record of calls could not be read, every number is null."
+        }
+      },
+      "additionalProperties": false
+    },
+    "reachedLimit": {
+      "type": "object",
+      "required": [
+        "featureCode",
+        "title",
+        "text",
+        "stops"
+      ],
+      "properties": {
+        "featureCode": {
+          "type": "string"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "type": "string",
+          "description": "The sentence a person reads."
+        },
+        "stops": {
+          "type": "boolean",
+          "description": "true: no new step starts. false: a warning only."
         }
       },
       "additionalProperties": false

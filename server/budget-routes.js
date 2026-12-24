@@ -2,18 +2,20 @@
  * budget-routes.js: the budget of one feature over HTTP. Shapes: contracts/feature-budget.schema.json.
  *
  *   GET    /api/lifecycle/budget?featureCode=  rounds and time, and apart from them the measured spend, the limit and the unpriced calls
+ *   GET    /api/lifecycle/budget/limits        the features whose limit is reached, for the warning that stays
  *   PUT    /api/lifecycle/budget/ceiling       set or change the limit, `revision` = the version the person saw
  *   DELETE /api/lifecycle/budget/ceiling       take it away, `revision` as above
  */
 import path from 'node:path';
 import { isFeatureCode } from '../lib/feature-code.js';
-import { readFeatureBudget, removeCeiling, setCeiling } from '../lib/feature-budget.js';
+import { reachedLimits, readFeatureBudget, removeCeiling, setCeiling } from '../lib/feature-budget.js';
 import { fromPhone } from './auth-middleware.js';
 import { personName } from './person-name.js';
 
 // ── 1. Words and answers of a refusal ────────────────────────────────────────
 
 const UNREADABLE = 'The budget of this feature cannot be read. The terminal where Compose runs shows the reason.';
+const LIMITS_UNREADABLE = 'The limits of the features cannot be read. The terminal where Compose runs shows the reason.';
 const NOT_WRITTEN = 'This was not saved. What was set before still applies. The terminal where Compose runs shows the reason.';
 const NOT_BY_PHONE = 'The limit of a feature can be changed only on the computer Compose runs on.';
 
@@ -73,6 +75,17 @@ export function attachBudgetRoutes(app, { store, projectRoot, settingsStore, bro
     } catch (err) {
       console.error(`[budget] WARNING the budget of ${featureCode} cannot be read: ${err.message}`);
       return res.status(500).json({ error: UNREADABLE });
+    }
+  });
+
+  app.get('/api/lifecycle/budget/limits', (_req, res) => {
+    try {
+      const limits = reachedLimits(projectRoot, settingsStore?.get())
+        .map((limit) => ({ ...limit, title: store.getItemByFeatureCode(limit.featureCode)?.title ?? null }));
+      return res.json({ limits });
+    } catch (err) {
+      console.error(`[budget] WARNING the limits of the features cannot be read: ${err.message}`);
+      return res.status(500).json({ error: LIMITS_UNREADABLE });
     }
   });
 

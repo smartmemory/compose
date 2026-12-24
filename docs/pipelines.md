@@ -225,7 +225,7 @@ the flow ID, gate token and reason in `.compose/data/active-build.json`; its str
 ends with `build_paused` instead of a terminal `build_end`.
 
 This ceiling belongs to one build. The limit a person sets for a whole feature is
-another value (see [Budget of a feature](configuration.md)): with "stop" a build,
+another value (see [the budget ledger](configuration.md)): with "stop" a build,
 a GSD run and "Build all" start no new step once the measured spend has reached it,
 and the build waits with the status `limit_reached` and the reason until somebody
 raises or removes the limit and starts it again.
