@@ -24,6 +24,48 @@ export function attachLocalReader(app, workspaces, env = process.env) {
   attachReader(app, sources);
 }
 
+const PAGE = 10;
+
+/** An enrolled roadmap kept its old text under old IDs. Every place in a committed plan that names one says today's ID. */
+function currentNames(value, resolve) {
+  if (!resolve) return value;
+  const name = (id) => resolve.get(id) ?? id;
+  const row = (r) => r && { ...r, depends_on: r.depends_on.map(name).sort() };
+  const change = (c) => ({ ...c, id: name(c.id), before: row(c.before), after: row(c.after) });
+  return {
+    ...value,
+    ...(value.changes && { changes: value.changes.map(change) }),
+    ...(value.omitted && { omitted: value.omitted.map(name) }),
+    ...(value.earlier && { earlier: value.earlier.map((r) => ({ ...row(r), id: name(r.id) })) }),
+    ...(value.later && { later: value.later.map((r) => ({ ...row(r), id: name(r.id) })) }),
+  };
+}
+
+/**
+ * One page of committed plans. Records come first, an enrolled roadmap goes on with the text it was imported from. Every
+ * plan is noted with its kind, so a later request can name it and only plans of one kind are compared.
+ */
+async function revisionPage(entry, before) {
+  const { snapshot } = entry;
+  const { records, path, resolve } = snapshot;
+  entry.issued ??= new Map();
+  const from = before && entry.issued.get(before).kind;
+  let revisions = [], full = false;
+  if (records && from !== 'text') {
+    const expected = records.combined ? [...new Set(snapshot.data.features.map((row) => row.project))] : [];
+    revisions = await run({ records, head: before ?? records.head, expected: before ? [] : expected });
+    full = revisions.length === PAGE;
+  }
+  if (path && !full) {
+    const text = await run({ path, head: from === 'text' ? before : snapshot.head });
+    full = text.length === PAGE;
+    revisions = [...revisions, ...text.map((r) => currentNames(r, resolve))];
+  }
+  for (const { sha, kind = 'text' } of revisions)
+    if (!entry.issued.has(sha)) entry.issued.set(sha, { kind, at: entry.issued.size });
+  return { revisions, next: full ? revisions.at(-1).sha : null };
+}
+
 /** What the projects themselves say about the copies this roadmap keeps of their items, where that differs. */
 async function ownerStatuses(root, resolve) {
   try {
@@ -55,6 +97,7 @@ export function attachReader(app, {
       route + '/comparison',
       route + '/activity',
       route + '/history',
+      route + '/history/plans',
       route + '/file',
       route + '/export',
     ],
@@ -164,8 +207,6 @@ export function attachReader(app, {
           return res.json(exportRelationships(snapshot.data));
         }
         if (req.path === route + '/history') {
-          if (snapshot.data.portfolio && !snapshot.path)
-            return res.json({ ...snapshot.history, revisions: [], next: null });
           // Only continue from a baseline this cut already returned. Client input never selects a Git ref.
           const { before } = req.query;
           entry.pages ??= new Map();
@@ -174,22 +215,29 @@ export function attachReader(app, {
           if (!entry.pages.has(before)) {
             entry.pages.set(
               before,
-              run({ path: snapshot.path, head: before ?? snapshot.head }).catch((e) => {
+              revisionPage(entry, before).catch((e) => {
                 entry.pages.delete(before);
                 throw e;
               }),
             );
           }
-          let revisions = await entry.pages.get(before);
-          if (snapshot.resolve)
-            revisions = revisions.map((r) => ({
-              ...r,
-              changes: r.changes?.map((c) => ({ ...c, id: snapshot.resolve.get(c.id) ?? c.id })),
-            }));
+          const { revisions, next } = await entry.pages.get(before);
           if (before && revisions[0]?.sha !== before) return expired();
-          const next = revisions.length === 10 ? revisions.at(-1).sha : null;
           if (next) entry.cursors.add(next);
           return res.json({ ...(before ? {} : snapshot.history), revisions, next });
+        }
+        if (req.path === route + '/history/plans') {
+          // Both plans were named by this cut before, the later one first. Client input never selects a Git ref.
+          const [old, recent] = [req.query.old, req.query.recent].map((sha) => entry.issued?.get(sha));
+          if (!old || !recent || old.at <= recent.at) return res.sendStatus(400);
+          if (old.kind !== recent.kind) return res.json({ readable: false, reason: 'source' });
+          const plans = await run({
+            ...(old.kind === 'records' ? { records: snapshot.records } : { path: snapshot.path }),
+            plans: { old: req.query.old, recent: req.query.recent },
+          });
+          if (cuts.get(req.query.cut) !== entry) return expired();
+          if (!plans.readable) return res.json({ readable: false, reason: 'unread' });
+          return res.json({ kind: old.kind, ...(old.kind === 'text' ? currentNames(plans, snapshot.resolve) : plans) });
         }
         const file = documentAt(snapshot, req.query.id, req.query.name);
         if (file?.changed) return expired();

@@ -1,3 +1,4 @@
+import { statusWord } from '../../../lib/statusWord.js';
 import { summarizeFactors } from './planningFactors.js';
 // Timeline dates and filter boundaries use the same local calendar.
 export function day(ts) {
@@ -21,7 +22,7 @@ const names = {
   depends_on: 'Prerequisites',
 };
 
-function summarize(change) {
+export function summarize(change) {
   const { before, after } = change;
   if (!before || !after)
     return { ...change, title: !before ? 'Added to roadmap' : 'Removed from roadmap', fields: Object.keys(names) };
@@ -36,8 +37,10 @@ export const joinPages = (pages) => ({
 });
 
 export function timeline(history) {
-  const commits = history.revisions.flatMap(({ sha, ts, actor, reason, changes }) =>
-    (changes || []).map((c) => ({
+  // Numbered receipts already say what a commit of the same records says.
+  const receipts = history.events.some((e) => e.sequence);
+  const commits = history.revisions.flatMap(({ sha, ts, actor, reason, changes, kind }) =>
+    (receipts && kind === 'records' ? [] : changes || []).map((c) => ({
       ...summarize(c),
       key: sha + '-' + c.id,
       ts,
@@ -101,7 +104,8 @@ export function describe(row, fields) {
     .map((k) =>
       k === 'planningFactors'
         ? summarizeFactors(row[k]).join('\n') || 'Planning factors unknown'
-        : names[k] + ': ' + (Array.isArray(row[k]) ? row[k].join(', ') || 'None' : row[k] || 'Unknown'),
+        : names[k] + ': ' + (Array.isArray(row[k]) ? row[k].join(', ') || 'None'
+          : k === 'status' ? statusWord(row[k]) : row[k] || 'Unknown'),
     )
     .join('\n');
 }

@@ -5,7 +5,9 @@ import { useNavigation } from '../../../lib/navigation.jsx';
 import { openLearning, periodLabel } from './historyLinks.js';
 import { leavePlace, restorePlace } from './useReader.js';
 import { returnToRow } from './navigation.js';
-import { compare, day, describe, timeline } from './historyModel.js';
+import { day, describe, timeline } from './historyModel.js';
+import { HistoryFilters } from './HistoryFilters.jsx';
+import { PlanComparison } from './PlanComparison.jsx';
 import { stamp } from './model.js';
 
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -30,40 +32,34 @@ export function Changes(ctx) {
             Timeline
           </button>
           <button
-            disabled={revisions.length < 2}
             aria-pressed={!!route.compare}
-            onClick={() => go({ compare: 'yes' })}
+            onClick={() => go({ compare: 'yes', event: '' })}
           >
             Compare plans
           </button>
         </div>
       </div>
-      {data.portfolio && !data.enrollment ? (
-        <p className="rr-key">
-          Recorded project changes since this workspace enabled history. Earlier and outside edits may be missing.
-        </p>
-      ) : (
-        <>
-          <p className="rr-key">
-            {revisions.length >= 2
-              ? 'Recent changes across ' + revisions.length + ' committed roadmap revisions. '
-              : 'Comparison needs two readable roadmap revisions. '}
-            {hasLog ? 'Git and feature log entries can overlap. ' : 'Feature log unavailable. '}
-            {invalid > 0 && invalid + ' unreadable entries. '}Gaps may include unrecorded edits.
-          </p>
-          <div className="rr-line rr-key">
-            Git compares committed roadmap text. Record-only edits appear only when logged.
-            {result.more && (
-              <button disabled={result.loading} onClick={result.more}>
-                {result.loading ? 'Reading older revisions…' : 'Load older revisions'}
-              </button>
-            )}
-            {result.error && <span role="alert">{result.error}</span>}
-          </div>
-        </>
+      <p className="rr-key">
+        {data.portfolio && !data.enrollment
+          ? 'Recorded project changes since this workspace enabled history. Earlier and outside edits may be missing. '
+          : 'Gaps may include unrecorded edits. '}
+        {revisions.length} {revisions.length === 1 ? 'plan' : 'plans'} saved in Git read so far.{' '}
+        {hasLog && revisions.length > 0 && 'Git and feature log entries can overlap. '}
+        {!hasLog && 'Feature log unavailable. '}
+        {invalid > 0 && invalid + ' unreadable entries.'}
+      </p>
+      {(result.more || result.error) && (
+        <div className="rr-line rr-key">
+          {result.more && (
+            <button disabled={result.loading} onClick={result.more}>
+              {result.loading ? 'Reading older plans…' : 'Load older plans'}
+            </button>
+          )}
+          {result.error && <span role="alert">{result.error}</span>}
+        </div>
       )}
-      {route.compare && !data.portfolio ? (
-        <Compare {...ctx} revisions={revisions} />
+      {route.compare ? (
+        <PlanComparison {...ctx} renderTimeline={() => <Timeline {...ctx} history={result.data} bare />} />
       ) : (
         <Timeline {...ctx} history={result.data} />
       )}
@@ -103,7 +99,8 @@ function useReturnPlace(list, ready) {
   }, [list, ready]);
 }
 
-function Timeline({ history, route, go, index, data, report }) {
+/** `bare`: the page around it already has the filters. */
+function Timeline({ history, route, go, index, data, report, bare }) {
   const all = useMemo(() => timeline(history), [history]);
   const navigation = useNavigation();
   const list = useRef(null);
@@ -130,37 +127,9 @@ function Timeline({ history, route, go, index, data, report }) {
   }
   return (
     <>
-      <div className="rr-line rr-filters" ref={list}>
-        <label>
-          From
-          <input type="date" value={route.since || ''} onChange={(e) => filter({ since: e.target.value })} />
-        </label>
-        <label>
-          Through
-          <input type="date" value={route.until || ''} onChange={(e) => filter({ until: e.target.value })} />
-        </label>
-        <label>
-          Current group
-          <select value={route.group || ''} onChange={(e) => filter({ group: e.target.value })}>
-            <option value="">All groups</option>
-            {data.blocks.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.title}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Feature
-          <select value={route.feature || ''} onChange={(e) => filter({ feature: e.target.value })}>
-            <option value="">All features</option>
-            {ids.map((id) => (
-              <option key={id}>{id}</option>
-            ))}
-          </select>
-        </label>
-        <button onClick={() => filter({ since: '', until: '', feature: '', group: '' })}>Clear</button>
-        <span role="status">{events.length} changes</span>
+      <div ref={list}>
+        {bare ? <p className="rr-key" role="status">{events.length} recorded changes</p>
+          : <HistoryFilters {...{ route, data, ids }} set={filter} status={events.length + ' changes'} />}
       </div>
       {navigation?.openView && period && !(period.from && period.to && period.from > period.to) && (
         <div className="rr-line rr-key">
@@ -175,7 +144,7 @@ function Timeline({ history, route, go, index, data, report }) {
         <p className="rr-key" role="status">
           {asked === 'reading'
             ? 'Reading older revisions for the change you opened…'
-            : 'The change you opened is not among the changes shown. Choose another one, widen the dates or load older revisions.'}
+            : 'The change you opened is not among the changes shown. Choose another one, widen the dates or load older plans.'}
         </p>
       )}
       {!events.length ? (
@@ -261,76 +230,5 @@ function Delta({ row }) {
         {describe(row.after, row.fields)}
       </div>
     </div>
-  );
-}
-
-function Compare({ revisions, route, go }) {
-  const find = (sha, fallback) => (sha ? revisions.findIndex((r) => r.sha === sha) : fallback);
-  const old = find(route.old, revisions.length - 1),
-    recent = find(route.recent, 0);
-  const diff = compare(revisions, old, recent);
-  return (
-    <>
-      <div className="rr-line rr-filters">
-        {['old', 'recent'].map((key) => (
-          <label key={key}>
-            {key === 'old' ? 'Earlier' : 'Later'}
-            <select
-              value={revisions[key === 'old' ? old : recent]?.sha || ''}
-              onChange={(e) => go({ [key]: e.target.value })}
-            >
-              <option value="" disabled>
-                Choose revision
-              </option>
-              {revisions.map((r) => (
-                <option value={r.sha} key={r.sha}>
-                  {stamp(r.ts)} · {r.sha.slice(0, 9)}
-                </option>
-              ))}
-            </select>
-          </label>
-        ))}
-      </div>
-      {!diff ? (
-        <p>Choose a later revision that follows the earlier one.</p>
-      ) : (
-        <>
-          <div className="rr-panel rr-pad">
-            <h3>Changes across the roadmap</h3>
-            <div className="rr-line rr-summary">
-              {['Added', 'Changed', 'Removed'].map((kind, i) => {
-                const group = diff.rows.filter((row) =>
-                  i === 0 ? !row.before : i === 1 ? row.before && row.after : !row.after,
-                );
-                return (
-                  <div key={kind}>
-                    <strong>
-                      {group.length} {kind.toLowerCase()}
-                    </strong>
-                    <span className="rr-dots" aria-hidden="true">
-                      {group.slice(0, 60).map((row) => (
-                        <i key={row.id} />
-                      ))}
-                    </span>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-          <p className="rr-key">
-            Whole roadmap · {diff.rows.length} changed features · {diff.ignored} ambiguous IDs excluded. Committed
-            fields only.
-          </p>
-          {diff.rows.map((row) => (
-            <section key={row.id} className="rr-panel rr-pad rr-compare">
-              <h3>
-                {row.id} · {row.title}
-              </h3>
-              <Delta row={row} />
-            </section>
-          ))}
-        </>
-      )}
-    </>
   );
 }

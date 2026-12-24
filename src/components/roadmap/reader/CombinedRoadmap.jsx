@@ -11,6 +11,7 @@ import { RoadmapComparison } from './RoadmapComparison.jsx';
 import { initiativeFromSearch, searchWithInitiative } from '../../../../lib/view-keys.js';
 import { InitiativeReview } from './InitiativeReview.jsx';
 import { PortfolioNetwork } from './PortfolioNetwork.jsx';
+import { MOST_MAPS, addMap, readMaps, writeMaps } from './mapCards.js';
 import './combined.css';
 
 export function CombinedRoadmap(ctx) {
@@ -61,7 +62,11 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
   const record = visible.find((r) => r.id === route.record);
   const mapPanel = React.useRef(null);
   function showMap(topology) {
-    go({ topology });
+    // Several maps are open: this record gets one of its own, the others stay.
+    const held = topology === 'direct' ? readMaps(route.maps) : [];
+    const maps = held.length > 1 && held.length < MOST_MAPS
+      && writeMaps(addMap(held, held.at(-1).n, { id: workKey(current.id, record.id), owner: current.id }));
+    go({ topology, ...(maps && { maps }) });
     if (topology) requestAnimationFrame(() => {
       mapPanel.current?.focus({ preventScroll: true });
       mapPanel.current?.scrollIntoView({ block: 'start' });
@@ -98,7 +103,7 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
       <div className="rr-line">
         <button aria-expanded={!!route.topology} data-rm="portfolio-map"
           onClick={() => showMap(route.topology ? '' : 'all')}>
-          {route.topology ? 'Hide dependency map' : 'Show dependency map'}
+          {(route.topology ? 'Hide dependency map' : 'Show dependency map') + (readMaps(route.maps).length > 1 ? 's' : '')}
         </button>
       </div>
       {route.topology && (
@@ -195,7 +200,7 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
                           </div>
                         )}
                         {graph.byId.has(workKey(current.id, record.id)) && (
-                          <button data-rm="portfolio-neighbors" onClick={() => showMap('direct')}>Map this record</button>
+                          <button data-rm="portfolio-neighbors" disabled={readMaps(route.maps).length >= MOST_MAPS} onClick={() => showMap('direct')}>Map this record</button>
                         )}
                         <Dependents graph={graph} id={workKey(current.id, record.id)} open={open} />
                       </section>

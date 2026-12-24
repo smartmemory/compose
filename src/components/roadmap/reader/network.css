@@ -104,3 +104,30 @@
   .net-link-row > span { margin-left:11px; }
   .net-link-row button:last-child { margin-left:14px; }
 }
+/* Two plans at the same places. Every mark also has words, colour is never the only sign. */
+.plan-pair { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-block:12px; align-items:start; }
+.plan-map { min-width:0; overflow:hidden; }
+.plan-sources { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:12px; }
+.plan-sources > div { display:grid; gap:2px; overflow-wrap:anywhere; }
+.rr .net-node[data-mark] { outline:3px solid var(--mark); outline-offset:1px; }
+[data-mark=added] { --mark:var(--good); }
+[data-mark=changed] { --mark:var(--link); }
+[data-mark=removed] { --mark:var(--warn); }
+.rr .net-node[data-mark=absent] { outline:0; background:transparent; box-shadow:none; border:1.5px dashed var(--sub); color:var(--sub); }
+.net-field path[data-link=gained] { stroke:var(--good); stroke-width:4; stroke-opacity:1; }
+.net-field path[data-link=lost] { stroke:var(--warn); stroke-width:4; stroke-opacity:1; stroke-dasharray:9 6; }
+.plan-legend { gap:7px 19px; }
+.plan-key { display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap; }
+.plan-key i[data-mark] { width:12px; height:12px; border:3px solid var(--mark); }
+.plan-key i[data-mark=absent] { border:1.5px dashed var(--sub); }
+.plan-key i[data-link] { width:20px; border-top:3px solid var(--good); }
+.plan-key i[data-link=lost] { border-top:3px dashed var(--warn); }
+.plan-links { margin-top:10px; padding-left:18px; list-style:disc; }
+@container (width < 700px) { .plan-pair,.plan-sources { grid-template-columns:minmax(0,1fr); } }
+/* Several maps, each its own card. One column when the room is narrow. */
+.net-beside { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px; align-items:start; }
+.net-card { min-width:0; border-top:3px solid var(--accent); padding-top:10px; }
+.net-card-head { margin-bottom:8px; }
+.net-find { width:min(330px,100%); }
+.net-chosen { margin-block:10px; overflow-wrap:anywhere; }
+@container (width < 870px) { .net-beside { grid-template-columns:minmax(0,1fr); } }
