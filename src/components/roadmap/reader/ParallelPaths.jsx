@@ -1,13 +1,15 @@
 import React, { useMemo } from 'react';
-import { ArrowRight, GitMerge, List, Network } from 'lucide-react';
+import { ArrowRight, CircleHelp, GitCompare, GitMerge, List, Network } from 'lucide-react';
 import { done } from './model.js';
 import { PathBrowser, PathSelection } from './PathBrowser.jsx';
 import { parallelPlan, traceLanes } from './parallel.js';
 import { LaneDiagram } from './LaneDiagram.jsx';
 import { parallelAddress, pickedIds } from './navigation.js';
+import { PathPair } from './PathPair.jsx';
+import { DecisionScenario } from './DecisionScenario.jsx';
 import './parallel.css';
 
-export function ParallelPaths({ index, data, route, go }) {
+export function ParallelPaths({ workspace, index, data, route, go }) {
   const cluster = route.cluster || '';
   const plan = useMemo(
     () =>
@@ -36,6 +38,22 @@ export function ParallelPaths({ index, data, route, go }) {
   return (
     <section className="lane-plan" aria-label="Parallel paths">
       <PathBrowser {...{ cluster, data, route, plan, go, aim, path }} />
+      {route.panel === 'pair' ? (
+        <PathPair {...{ index, route, go, open }} />
+      ) : route.panel === 'decision' ? (
+        <DecisionScenario {...{ workspace, data, index, route, go, open }} />
+      ) : (
+        <div className="rr-line">
+          <button data-rm="pp-open" onClick={() => go({ panel: 'pair', left: route.left || route.target || route.item })}>
+            <GitCompare />
+            Compare two targets
+          </button>
+          <button data-rm="ds-open" onClick={() => go({ panel: 'decision' })}>
+            <CircleHelp />
+            Try a decision
+          </button>
+        </div>
+      )}
       <div className="rr-panel lp-chart">
         <PathHeader {...{ target, route, path, depth, plan, criticalOnly }}>
           <PathTools {...{ route, all, depth, criticalOnly, go, rows }} />
