@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Filters and searches in the roadmap reader, Work, Overview, Capacity, Process, Items, events and context files are kept after Back and reload.
+- Fleet, Decisions and the phone name an unreadable source in plain words instead of printing the raw error and its path.
+- Fleet no longer says "No open questions" or "No open jobs" when the list could not be read.
+- The phone's Agents and approvals lists read again by themselves after a failed reading.
+
 - Queue shows when Cadence looks next, also when the last decision is old, and says when that time has passed.
 
 - Added: Compare plans draws two saved roadmap plans beside each other at the same places and marks added, removed and changed work and links. It works for text, generated and combined roadmaps, and can be limited to a group, one feature and dates.
