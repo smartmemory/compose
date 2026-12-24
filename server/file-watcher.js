@@ -10,6 +10,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { isListable, ProjectFileError, readPlainFile, readProjectFile, writeProjectFile } from './project-files.js';
 import { getTargetRoot, loadProjectConfig, ensureDataDir } from './project-root.js';
 import {
   resolveDocsPathFromConfig,
@@ -125,6 +126,11 @@ function isReportedByDocsWatch({ docsDir, docsPrefix, featuresDir, featuresPrefi
   }
 }
 
+function sendFileError(res, err) {
+  if (err instanceof ProjectFileError) return res.status(err.status).json({ error: err.message });
+  return res.status(500).json({ error: err.message });
+}
+
 export class FileWatcherServer {
   constructor({ projectRoot = getTargetRoot() } = {}) {
     this.projectRoot = projectRoot;
@@ -133,36 +139,18 @@ export class FileWatcherServer {
     this.watchers = [];
   }
 
-  /** Resolve and validate a relative path stays within project root */
-  safePath(relativePath) {
-    if (typeof relativePath !== 'string' || relativePath.includes('\0')) return null;
-    const rel = path.relative(this.projectRoot, path.resolve(this.projectRoot, relativePath));
-    if (!rel || rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel)) return null;
-    try {
-      let current = fs.realpathSync(this.projectRoot);
-      const parts = rel.split(path.sep);
-      for (const [i, part] of parts.entries()) {
-        current = path.join(current, part);
-        const stat = fs.lstatSync(current, { throwIfNoEntry: false });
-        if (i === parts.length - 1) {
-          if (stat && (!stat.isFile() || stat.nlink !== 1)) return null;
-        } else if (!stat?.isDirectory()) return null;
-      }
-      return current;
-    } catch { return null; }
+  /**
+   * The folder a watched file has to stay in: the project, or the watched folder itself when the settings put it
+   * outside the project (COMP-PATHS-EXTERNAL).
+   */
+  checkedRoot(dir) {
+    const rel = path.relative(this.projectRoot, dir);
+    return rel === '..' || rel.startsWith('..' + path.sep) || path.isAbsolute(rel) ? dir : this.projectRoot;
   }
 
-  fileContent(resolved, content) {
-    const { O_RDONLY, O_WRONLY, O_CREAT, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
-    const writing = content !== undefined;
-    const fd = fs.openSync(resolved, (writing ? O_WRONLY | O_CREAT : O_RDONLY) | O_NOFOLLOW | O_NONBLOCK);
-    try {
-      const stat = fs.fstatSync(fd);
-      if (!stat.isFile() || stat.nlink !== 1) throw new Error('Expected a regular project file');
-      if (!writing) return fs.readFileSync(fd, 'utf8');
-      fs.ftruncateSync(fd);
-      fs.writeFileSync(fd, content, 'utf8');
-    } finally { fs.closeSync(fd); }
+  /** A listed name (shown under `prefix`) as a path below the folder checkedRoot() gives for `dir`. */
+  pathBelow(dir, prefix, name) {
+    return path.relative(this.checkedRoot(dir), path.join(dir, path.relative(prefix, name)));
   }
 
   /** `watch: false` registers the routes only: startWatching() creates the directories it watches. */
@@ -174,16 +162,9 @@ export class FileWatcherServer {
       const filePath = req.query.path;
       if (!filePath) return res.status(400).json({ error: 'path required' });
 
-      const resolved = this.safePath(filePath);
-      if (!resolved) return res.status(403).json({ error: 'path outside project' });
-
       try {
-        const content = this.fileContent(resolved);
-        res.json({ path: filePath, content });
-      } catch (err) {
-        if (err.code === 'ENOENT') return res.status(404).json({ error: 'file not found' });
-        res.status(500).json({ error: err.message });
-      }
+        res.json({ path: filePath, content: readProjectFile(this.projectRoot, filePath) });
+      } catch (err) { sendFileError(res, err); }
     });
 
     // REST endpoint: PUT /api/file — write content to a file
@@ -193,15 +174,10 @@ export class FileWatcherServer {
       if (!filePath) return res.status(400).json({ error: 'path required' });
       if (typeof content !== 'string') return res.status(400).json({ error: 'content required (string)' });
 
-      const resolved = this.safePath(filePath);
-      if (!resolved) return res.status(403).json({ error: 'path outside project' });
-
       try {
-        this.fileContent(resolved, content);
+        writeProjectFile(this.projectRoot, filePath, content);
         res.json({ ok: true, path: filePath });
-      } catch (err) {
-        res.status(500).json({ error: err.message });
-      }
+      } catch (err) { sendFileError(res, err); }
     });
 
     // REST endpoint: GET /api/files — list markdown files in docs/
@@ -213,7 +189,8 @@ export class FileWatcherServer {
       // COMP-PATHS-EXTERNAL: list the RESOLVED docs dir (may be relocated).
       const docsDir = resolveDocsPathFromConfig(this.projectRoot, config);
       try {
-        const files = this.listMarkdownFiles(docsDir, docsPrefix);
+        const files = this.listMarkdownFiles(docsDir, docsPrefix)
+          .filter(name => isListable(this.checkedRoot(docsDir), this.pathBelow(docsDir, docsPrefix, name)));
         res.json({ files });
       } catch (err) {
         res.status(500).json({ error: err.message });
@@ -240,17 +217,11 @@ export class FileWatcherServer {
         return res.json({ ok: true, path: filePath });
       }
 
-      const resolved = this.safePath(filePath);
-      if (!resolved) return res.status(403).json({ error: 'path outside project' });
-
       try {
-        const content = this.fileContent(resolved);
+        const content = readProjectFile(this.projectRoot, filePath);
         this.broadcast({ type: 'openFile', path: filePath, content, anchor });
         res.json({ ok: true, path: filePath, anchor });
-      } catch (err) {
-        if (err.code === 'ENOENT') return res.status(404).json({ error: 'file not found' });
-        res.status(500).json({ error: err.message });
-      }
+      } catch (err) { sendFileError(res, err); }
     });
 
     // REST endpoint: POST /api/canvas/scroll — scroll to a heading in an open tab
@@ -362,16 +333,20 @@ export class FileWatcherServer {
     try { fs.mkdirSync(ideaboxDir, { recursive: true }); } catch { /* read-only tree — watchDir skips */ }
     const docsPrefix = config.paths?.docs || 'docs';
     const docsDir = resolveDocsPathFromConfig(this.projectRoot, config);
+    const featuresDir = resolveFeaturesPathFromConfig(this.projectRoot, config);
     const projectionInDocs = path.relative(docsDir, ideaboxPath);
     const isMarkdownDoc = projectionInDocs.endsWith('.md') && !path.isAbsolute(projectionInDocs)
       && !projectionInDocs.startsWith('..' + path.sep);
+    // The same check as the file route: a page gets no text here that it could not open there.
     const broadcastDoc = (relativePath, fullPath) => {
+      const dir = [docsDir, featuresDir, ideaboxDir].find(d => !path.relative(d, fullPath).startsWith('..')) ?? this.projectRoot;
+      const root = this.checkedRoot(dir);
       try {
-        if (!fs.existsSync(fullPath)) return;
-        const content = fs.readFileSync(fullPath, 'utf-8');
+        const content = readProjectFile(root, path.relative(root, fullPath));
         this.broadcast({ type: 'fileChanged', path: relativePath, content });
       } catch (err) {
-        console.error(`[file-watcher] Error reading ${relativePath}:`, err.message);
+        if (err.status === 404) return; // removed again
+        console.warn(`[file-watcher] WARNING the change of ${relativePath} was not sent to open pages: ${err.message}`);
       }
     };
     // A truncate and its following write can deliver separate events. Read
@@ -406,7 +381,6 @@ export class FileWatcherServer {
     // paths): the reseed resets every status and drops every blocks/supports
     // link that lives only in the store, so a document save must not start it.
     const featuresPrefix = config.paths?.features || 'docs/features';
-    const featuresDir = resolveFeaturesPathFromConfig(this.projectRoot, config);
     const docsReportFeatures = isReportedByDocsWatch({ docsDir, docsPrefix, featuresDir, featuresPrefix });
     watchDir(featuresDir, featuresPrefix, (relativePath, fullPath) => {
       queueDoc(relativePath, fullPath);
@@ -493,7 +467,7 @@ export class FileWatcherServer {
         let state = null;
         try {
           if (fs.existsSync(fullPath)) {
-            state = JSON.parse(fs.readFileSync(fullPath, 'utf-8'));
+            state = JSON.parse(readPlainFile(fullPath));
           }
         } catch { /* parse error or ENOENT — state stays null */ }
 

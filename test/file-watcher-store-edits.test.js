@@ -58,10 +58,11 @@ function editInStore({ store }) {
   });
 }
 
-async function saveNote({ features, sent }) {
+async function saveNote({ features, sent }, textIsSent = true) {
   await pause(300); // let the events of the setup writes pass
   write(path.join(features, 'BB-1/design.md'), '# BB\n\nsaved again\n');
-  await pollUntil(() => sent.some((m) => m.path.endsWith('BB-1/design.md') && m.content.includes('saved again')), 'the saved text is sent');
+  const arrived = () => sent.some((m) => m.path.endsWith('BB-1/design.md') && m.content.includes('saved again'));
+  if (textIsSent) await pollUntil(arrived, 'the saved text is sent');
   await pause(300); // a features event may come after the docs one
 }
 
@@ -80,6 +81,7 @@ for (const [name, paths] of [
 for (const [name, options] of [
   ['a features path outside docs', { paths: { features: 'specs/features' } }],
   ['docs/features linked to another directory', {
+    textIsSent: false, // it lies outside the project: the file route does not give it out, so the watcher does not either
     prepare({ dir, root }) {
       fs.mkdirSync(path.join(dir, 'elsewhere'));
       fs.symlinkSync(path.join(dir, 'elsewhere'), path.join(root, 'docs/features'), 'dir');
@@ -89,8 +91,9 @@ for (const [name, options] of [
   test(`${name}: saving a document still re-scans`, async (t) => {
     const workspace = openWorkspace(t, options);
     const read = editInStore(workspace.context);
-    await saveNote(workspace);
+    await saveNote(workspace, options.textIsSent);
     await pollUntil(() => read().status === 'planned', 'the re-scan reads the status from the files');
+    if (options.textIsSent === false) assert.deepEqual(workspace.sent.filter((m) => m.path.includes('BB-1')), []);
     // The status comes from the files again; a link a person drew stays (A16-F2).
     assert.deepEqual(read(), { status: 'planned', blocks: 1 });
   });
@@ -141,7 +144,7 @@ test('switching to another workspace still drops the waiting updates', async (t)
   assert.deepEqual(sent, []);
 });
 
-test('project file routes read and save ordinary files and refuse linked paths', async t => {
+test('project file routes read and save ordinary files, and through links that stay in the project', async t => {
   const { FileWatcherServer } = await import('../server/file-watcher.js');
   const root = fs.mkdtempSync(path.join(tmpdir(), 'compose-file-routes-'));
   const app = express();
@@ -163,7 +166,8 @@ test('project file routes read and save ordinary files and refuse linked paths',
   fs.symlinkSync('note.md', path.join(root, 'alias'));
   fs.symlinkSync('.', path.join(root, 'folder'));
   for (const name of ['alias', 'folder/note.md']) {
-    assert.equal((await fetch(url + '?path=' + name)).status, 403);
-    assert.equal((await save(name)).status, 403);
+    // Refusing every link was the fault A13-R1; links out of the project are in project-files.test.js.
+    assert.equal((await save(name)).status, 200);
+    assert.equal((await (await fetch(url + '?path=' + name)).json()).content, 'Example');
   }
 });

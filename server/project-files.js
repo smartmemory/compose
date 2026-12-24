@@ -1,0 +1,153 @@
+/**
+ * project-files.js: the one check for every place that hands a project file to a page or a phone, or saves one.
+ *
+ * What counts is where a path really leads, not how it is spelled: links are followed first, and the disk's own
+ * spelling of the name is compared. A link that stays inside the project works like the file it leads to.
+ */
+
+import fs from 'node:fs';
+import path from 'node:path';
+
+import { getDataDir, getStartupRoot } from './project-root.js';
+import { AUDIT_FILE, STATE_FILE } from './auth-state-file.js';
+
+const OUTSIDE = 'path outside project';
+const PRIVATE = 'This file is private to Compose and is not shown or changed here.';
+
+/** A refusal with the HTTP status the route answers. */
+export class ProjectFileError extends Error {
+  constructor(status, message) {
+    super(message);
+    this.name = 'ProjectFileError';
+    this.status = status;
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Where a path leads
+// ---------------------------------------------------------------------------
+
+/** The path as the disk spells it, all links followed. Null when nothing is there. */
+function realPath(target) {
+  try { return fs.realpathSync.native(target); } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return null;
+    throw new ProjectFileError(403, OUTSIDE); // a link in a circle, a folder without rights
+  }
+}
+
+function isInside(root, target) {
+  const rel = path.relative(root, target);
+  return rel !== '' && rel !== '..' && !rel.startsWith('..' + path.sep) && !path.isAbsolute(rel);
+}
+
+/** Pairing files under any folder, and everything in a Compose data folder. Takes a path with its links followed. */
+function isPrivate(real) {
+  const parts = real.toLowerCase().split(path.sep);
+  if (parts.some((part, i) => part === '.compose' && parts[i + 1] === 'data')) return true;
+  const name = parts[parts.length - 1];
+  if (name === STATE_FILE || name.startsWith(STATE_FILE + '.') || name === AUDIT_FILE) return true;
+  // The data folder can be reached under another name when .compose itself is a link.
+  return [getDataDir(), path.join(getStartupRoot(), '.compose', 'data')].some(dir => {
+    const data = realPath(dir);
+    return data !== null && (real === data || isInside(data, real));
+  });
+}
+
+/**
+ * The real path of one file of the project, checked. A file that does not exist yet is allowed when its folder does.
+ * @param {string} root the folder the file has to be in
+ * @param {string} name path below that folder
+ * @returns {string}
+ * @throws {ProjectFileError}
+ */
+export function resolveProjectFile(root, name) {
+  if (typeof name !== 'string' || name.includes('\0')) throw new ProjectFileError(403, OUTSIDE);
+  const asked = path.resolve(root, name);
+  if (!isInside(path.resolve(root), asked)) throw new ProjectFileError(403, OUTSIDE);
+  const base = realPath(root);
+  if (base === null) throw new ProjectFileError(404, 'file not found');
+
+  let real = realPath(asked);
+  if (real === null) {
+    // A link that leads nowhere is not a new file: saving would make one wherever it points.
+    if (fs.lstatSync(asked, { throwIfNoEntry: false })) throw new ProjectFileError(403, OUTSIDE);
+    const folder = realPath(path.dirname(asked));
+    if (folder === null) throw new ProjectFileError(404, 'The folder of this file does not exist.');
+    real = path.join(folder, path.basename(asked));
+  }
+  if (!isInside(base, real)) throw new ProjectFileError(403, OUTSIDE);
+  if (isPrivate(real)) throw new ProjectFileError(403, PRIVATE);
+  return real;
+}
+
+// ---------------------------------------------------------------------------
+// Read and write
+// ---------------------------------------------------------------------------
+
+/**
+ * Open the file, then look again where the path leads. A folder that was exchanged for a link in between shows
+ * here, before the first byte is read or changed. Null when a saver put a new file in its place: open that one.
+ */
+function openOnce(root, name, flags) {
+  const real = resolveProjectFile(root, name);
+  const { O_NOFOLLOW, O_NONBLOCK } = fs.constants;
+  let fd;
+  try { fd = fs.openSync(real, flags | O_NOFOLLOW | O_NONBLOCK); } catch (error) {
+    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') throw new ProjectFileError(404, 'file not found');
+    if (error.code === 'ELOOP' || error.code === 'EISDIR') throw new ProjectFileError(403, OUTSIDE);
+    throw error;
+  }
+  try {
+    const open = fs.fstatSync(fd);
+    // A second name of the same file (hard link) could be a file from outside.
+    if (!open.isFile() || open.nlink > 1) throw new ProjectFileError(403, OUTSIDE);
+    const now = fs.lstatSync(resolveProjectFile(root, name), { throwIfNoEntry: false });
+    if (now && now.ino === open.ino && now.dev === open.dev) return fd;
+  } catch (error) {
+    fs.closeSync(fd);
+    throw error;
+  }
+  fs.closeSync(fd);
+  return null;
+}
+
+function openChecked(root, name, flags) {
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const fd = openOnce(root, name, flags);
+    if (fd !== null) return fd;
+  }
+  throw new ProjectFileError(409, 'The file keeps changing. Try again in a moment.');
+}
+
+export function readProjectFile(root, name) {
+  const fd = openChecked(root, name, fs.constants.O_RDONLY);
+  try { return fs.readFileSync(fd, 'utf8'); } finally { fs.closeSync(fd); }
+}
+
+export function writeProjectFile(root, name, content) {
+  const { O_WRONLY, O_CREAT } = fs.constants;
+  const fd = openChecked(root, name, O_WRONLY | O_CREAT);
+  try {
+    fs.ftruncateSync(fd);
+    fs.writeFileSync(fd, content, 'utf8');
+  } finally { fs.closeSync(fd); }
+}
+
+/** True when the file may be named in a list of project files. */
+export function isListable(root, name) {
+  try {
+    const stat = fs.lstatSync(resolveProjectFile(root, name));
+    return stat.isFile() && stat.nlink === 1;
+  } catch { return false; }
+}
+
+/** Compose's own state file, read only when it is a plain file. A link there would send another file's text to pages. */
+export function readPlainFile(file) {
+  const { O_RDONLY, O_NOFOLLOW, O_NONBLOCK } = fs.constants;
+  const fd = fs.openSync(file, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+  try {
+    const stat = fs.fstatSync(fd);
+    if (!stat.isFile() || stat.nlink !== 1) throw new Error('Expected a plain file');
+    return fs.readFileSync(fd, 'utf8');
+  } finally { fs.closeSync(fd); }
+}

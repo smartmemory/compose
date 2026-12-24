@@ -28,6 +28,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { writeFeatureGroupToDisk } from './feature-scan.js';
 import { ArtifactManager } from './artifact-manager.js';
+import { readProjectFile } from './project-files.js';
 import { sendWriteError } from './vision-store.js';
 import { recordIteration, checkCumulativeBudget, readBudget } from '../lib/budget-ledger.js';
 import { SchemaValidator, loadSchema } from './schema-validator.js';
@@ -1094,12 +1095,15 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       let artifactSnapshot = null;
       if (artifact) {
         try {
+          // The file check decides, so a link out of the project gives no text here either.
           const docsRoot = path.resolve(projectRoot, 'docs');
           const fullPath = path.resolve(projectRoot, artifact);
-          if (fullPath.startsWith(docsRoot + path.sep) && fullPath.endsWith('.md') && fs.existsSync(fullPath)) {
-            artifactSnapshot = fs.readFileSync(fullPath, 'utf-8');
+          if (fullPath.startsWith(docsRoot + path.sep) && fullPath.endsWith('.md')) {
+            artifactSnapshot = readProjectFile(projectRoot, path.relative(projectRoot, fullPath));
           }
-        } catch (e) { /* snapshot is best-effort */ }
+        } catch (e) {
+          console.warn(`[vision] WARNING the gate is shown without its document: ${e.message}`);
+        }
       }
       if (!flowId || !stepId) {
         return res.status(400).json({ error: 'flowId and stepId are required' });
