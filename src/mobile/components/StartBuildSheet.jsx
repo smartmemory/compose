@@ -19,7 +19,7 @@ async function fetchFeatureCodes() {
   }
 }
 
-export default function StartBuildSheet({ open, onClose, onSubmit }) {
+export default function StartBuildSheet({ open, onClose, onSubmit, offline = false }) {
   const [featureCode, setFeatureCode] = useState('');
   const [mode, setMode] = useState('feature');
   const [description, setDescription] = useState('');
@@ -54,7 +54,7 @@ export default function StartBuildSheet({ open, onClose, onSubmit }) {
 
   function handleSubmit(ev) {
     ev?.preventDefault();
-    if (submitting) return;
+    if (submitting || offline) return;
     if (!featureCode.trim()) {
       setErr('Feature code is required');
       return;
@@ -152,6 +152,7 @@ export default function StartBuildSheet({ open, onClose, onSubmit }) {
             />
           </div>
 
+          {offline && <div className="m-form-error" role="status">Connection lost. What you typed stays here. You can start the build when the connection is back.</div>}
           {err ? <div className="m-form-error" role="alert">{err}</div> : null}
         </form>
 
@@ -167,7 +168,7 @@ export default function StartBuildSheet({ open, onClose, onSubmit }) {
           <button
             type="button"
             className="m-sheet-btn m-sheet-btn-primary"
-            disabled={submitting || !featureCode.trim()}
+            disabled={submitting || offline || !featureCode.trim()}
             data-testid="mobile-build-submit"
             onClick={handleSubmit}
           >{submitting ? 'Starting…' : 'Review build'}</button>

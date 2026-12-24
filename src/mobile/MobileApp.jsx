@@ -115,11 +115,13 @@ function MobileShell() {
   // Single source of truth for shell-level badge/alert state.
   // Each tab receives hook values as props so it doesn't open duplicate WS connections.
   const { gates, loading: gatesLoading, error: gatesError, resolve: resolveGate } = usePendingGates();
-  const { active, loading: buildLoading, error: buildError, startBuild, abortBuild } = useActiveBuild();
+  const { active, loading: buildLoading, error: buildError, offline: buildOffline, asOf: buildAsOf, startBuild, abortBuild } = useActiveBuild();
   const {
     items,
     loading: itemsLoading,
     error: itemsError,
+    offline: itemsOffline,
+    asOf: itemsAsOf,
     applyOptimisticEdit,
     createItem,
     deleteItem,
@@ -160,6 +162,8 @@ function MobileShell() {
         items={items}
         loading={itemsLoading}
         error={itemsError}
+        offline={itemsOffline}
+        asOf={itemsAsOf}
         applyOptimisticEdit={applyOptimisticEdit}
         createItem={createItem}
         deleteItem={deleteItem}
@@ -179,6 +183,8 @@ function MobileShell() {
         active={active}
         loading={buildLoading}
         error={buildError}
+        offline={buildOffline}
+        asOf={buildAsOf}
         startBuild={startBuild}
         abortBuild={abortBuild}
       />

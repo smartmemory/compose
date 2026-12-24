@@ -80,8 +80,11 @@ export function useIdeas() {
   // WS subscription to /ws/vision
   useEffect(() => {
     if (typeof window === 'undefined' || typeof WebSocket === 'undefined') return undefined;
+    let lost = false;
     const handle = createReconnectingWS({
       url: () => visionWsUrl(),
+      onOpen: () => { if (lost) { lost = false; refetch(); } },
+      onClose: () => { lost = true; setLoading(false); setError('Connection lost. It refreshes by itself when the connection is back.'); },
       onMessage: (ev) => {
         try {
           const msg = JSON.parse(ev.data);

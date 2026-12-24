@@ -4,6 +4,7 @@ import ItemCard from '../components/ItemCard.jsx';
 import ItemDetailSheet from '../components/ItemDetailSheet.jsx';
 import CreateItemSheet from '../components/CreateItemSheet.jsx';
 import Toast from '../components/Toast.jsx';
+import ConnectionNotice from '../components/ConnectionNotice.jsx';
 
 function uniqueGroups(items) {
   const set = new Set();
@@ -23,13 +24,15 @@ function matchesKeyword(item, kw) {
 }
 
 /**
- * RoadmapTab — receives items/loading/error/applyOptimisticEdit/createItem/
+ * RoadmapTab — receives items/loading/error/offline/asOf/applyOptimisticEdit/createItem/
  * deleteItem/addConnection/removeConnection/fetchItemDetail from the shell (MobileApp).
  */
 export default function RoadmapTab({
   items = [],
   loading = false,
   error = null,
+  offline = false,
+  asOf = null,
   applyOptimisticEdit,
   createItem,
   deleteItem,
@@ -103,7 +106,7 @@ export default function RoadmapTab({
         onChangeKeyword={setKeyword}
       />
 
-      {error ? (
+      {offline ? <ConnectionNotice asOf={asOf} /> : error ? (
         <div className="m-roadmap-error" data-testid="mobile-roadmap-error">{error}</div>
       ) : null}
 
@@ -113,7 +116,7 @@ export default function RoadmapTab({
             <div key={i} className="m-skel-card" />
           ))}
         </div>
-      ) : filtered.length === 0 ? (
+      ) : (offline || error) && !items.length ? null : filtered.length === 0 ? (
         <div className="m-roadmap-empty" data-testid="mobile-roadmap-empty">
           {items.length === 0 ? 'No roadmap items yet.' : 'No items match the current filters.'}
         </div>
@@ -133,6 +136,7 @@ export default function RoadmapTab({
           onClose={() => setSelectedId(null)}
           onSave={handleSave}
           onDelete={handleDelete}
+          offline={offline}
           allItems={items}
           addConnection={addConnection}
           removeConnection={removeConnection}
@@ -144,6 +148,7 @@ export default function RoadmapTab({
         open={createOpen}
         onClose={() => setCreateOpen(false)}
         onCreate={handleCreate}
+        offline={offline}
         groupOptions={groupOptions}
       />
 
@@ -152,6 +157,7 @@ export default function RoadmapTab({
         className="m-fab"
         data-testid="mobile-roadmap-fab"
         aria-label="Create new roadmap item"
+        disabled={offline}
         onClick={() => setCreateOpen(true)}
       >+</button>
 

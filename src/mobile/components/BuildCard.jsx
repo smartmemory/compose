@@ -23,7 +23,7 @@ function tailLines(active, n = 3) {
   return [];
 }
 
-export default function BuildCard({ active, onOpen, onAbort, aborting }) {
+export default function BuildCard({ active, onOpen, onAbort, aborting, offline = false }) {
   const [err, setErr] = useState(null);
   const featureCode = active?.featureCode || '(unknown)';
   const mode = active?.mode || 'feature';
@@ -76,7 +76,7 @@ export default function BuildCard({ active, onOpen, onAbort, aborting }) {
           type="button"
           className="m-btn m-btn-danger m-btn-sm"
           data-testid="mobile-build-abort"
-          disabled={aborting || isTerminalBuildStatus(status)}
+          disabled={aborting || offline || isTerminalBuildStatus(status)}
           onClick={handleAbort}
         >
           {words.button}

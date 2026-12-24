@@ -13,7 +13,7 @@ const STATUS_OPTIONS = [
   'superseded',
 ];
 
-export default function CreateItemSheet({ open, onClose, onCreate, groupOptions = [] }) {
+export default function CreateItemSheet({ open, onClose, onCreate, groupOptions = [], offline = false }) {
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
   const [group, setGroup] = useState('');
@@ -42,6 +42,7 @@ export default function CreateItemSheet({ open, onClose, onCreate, groupOptions 
 
   async function handleSubmit(ev) {
     ev.preventDefault();
+    if (offline) return;
     if (!title.trim()) {
       setErr('Title is required');
       return;
@@ -163,6 +164,7 @@ export default function CreateItemSheet({ open, onClose, onCreate, groupOptions 
             />
           </div>
 
+          {offline && <div className="m-form-error" role="status">Connection lost. What you typed stays here. You can create it when the connection is back.</div>}
           {err ? <div className="m-form-error" role="alert" data-testid="mobile-create-error">{err}</div> : null}
         </form>
 
@@ -178,7 +180,7 @@ export default function CreateItemSheet({ open, onClose, onCreate, groupOptions 
             <button
               type="button"
               className="m-sheet-btn m-sheet-btn-primary"
-              disabled={submitting || !title.trim()}
+              disabled={submitting || offline || !title.trim()}
               data-testid="mobile-create-submit"
               onClick={handleSubmit}
             >{submitting ? 'Creating…' : 'Create'}</button>

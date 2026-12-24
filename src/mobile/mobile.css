@@ -308,6 +308,16 @@
   font-size: 13px;
 }
 
+.m-connection-notice {
+  background: var(--m-surface);
+  border: 1px solid var(--m-danger);
+  border-radius: var(--m-radius);
+  padding: var(--m-pad);
+  margin-bottom: var(--m-pad);
+  font-size: 13px;
+  line-height: 1.4;
+}
+
 .m-roadmap-empty {
   background: var(--m-surface);
   border: 1px solid var(--m-border);
@@ -1616,6 +1626,7 @@
   z-index: 10;
   transition: transform 0.15s ease, opacity 0.15s ease;
 }
+.m-fab:disabled { opacity: 0.4; cursor: not-allowed; }
 .m-fab:active {
   transform: scale(0.93);
   opacity: 0.85;

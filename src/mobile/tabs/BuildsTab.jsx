@@ -6,19 +6,20 @@ import BuildDetailView from '../components/BuildDetailView.jsx';
 import BuildHistoryList from '../components/BuildHistoryList.jsx';
 import StartBuildSheet from '../components/StartBuildSheet.jsx';
 import Toast from '../components/Toast.jsx';
+import ConnectionNotice from '../components/ConnectionNotice.jsx';
 import { useBuildHistory } from '../hooks/useBuildHistory.js';
 
 /**
- * BuildsTab — receives active/loading/error/startBuild/abortBuild from the shell (MobileApp).
+ * BuildsTab — receives active/loading/error/offline/asOf/startBuild/abortBuild from the shell (MobileApp).
  * Uses isTerminalBuildStatus from shared lib (covers both 'complete' and 'completed').
  */
-export default function BuildsTab({ active, loading, error, startBuild, abortBuild }) {
+export default function BuildsTab({ active, loading, error, offline = false, asOf = null, startBuild, abortBuild }) {
   const [sheetOpen, setSheetOpen] = useState(false);
   const [detailOpen, setDetailOpen] = useState(false);
   const [aborting, setAborting] = useState(false);
   const [toast, setToast] = useState(null);
 
-  const { builds, loading: histLoading, error: histError } = useBuildHistory({ active });
+  const { builds, loading: histLoading, error: histError } = useBuildHistory({ active, offline });
 
   const hasActive = !!(active && active.featureCode && !isTerminalBuildStatus(active.status));
 
@@ -59,9 +60,10 @@ export default function BuildsTab({ active, loading, error, startBuild, abortBui
     <section data-testid="mobile-tab-builds" className="m-builds-tab">
       <div className="m-section">
         <h2 className="m-section-title">Current build</h2>
+        {offline && <ConnectionNotice asOf={asOf} />}
         {loading ? (
           <div className="m-empty" data-testid="mobile-build-loading">Loading…</div>
-        ) : error ? (
+        ) : offline && !asOf ? null : error && !offline ? (
           <div role="alert" className="m-empty" data-testid="mobile-build-error">Current build unavailable. {error}</div>
         ) : hasActive ? (
           <BuildCard
@@ -69,10 +71,11 @@ export default function BuildsTab({ active, loading, error, startBuild, abortBui
             onOpen={() => setDetailOpen(true)}
             onAbort={handleAbort}
             aborting={aborting}
+            offline={offline}
           />
         ) : (
           <div className="m-empty-state" data-testid="mobile-build-empty">
-            <div className="m-empty-title">No active build</div>
+            <div className="m-empty-title">{offline ? 'No active build at that time' : 'No active build'}</div>
             <div className="m-empty-body">
               {active && isTerminalBuildStatus(active.status)
                 ? `Last build: ${active.featureCode} (${active.status})`
@@ -82,6 +85,7 @@ export default function BuildsTab({ active, loading, error, startBuild, abortBui
               type="button"
               className="m-btn m-btn-primary"
               data-testid="mobile-build-start"
+              disabled={offline}
               onClick={() => setSheetOpen(true)}
             >Start build</button>
           </div>
@@ -89,7 +93,7 @@ export default function BuildsTab({ active, loading, error, startBuild, abortBui
 
       </div>
 
-      {hasActive && !loading && !error && (
+      {hasActive && !loading && !error && !offline && (
         <div className="m-section">
           <button
             type="button"
@@ -102,18 +106,20 @@ export default function BuildsTab({ active, loading, error, startBuild, abortBui
 
       <div className="m-section" data-testid="mobile-build-history-section">
         <h2 className="m-section-title">History</h2>
-        <BuildHistoryList builds={builds} loading={histLoading} error={histError} />
+        <BuildHistoryList builds={builds} loading={histLoading} error={histError} offline={offline} />
       </div>
 
-      {!error && <StartBuildSheet
+      {(offline || !error) && <StartBuildSheet
         open={sheetOpen}
+        offline={offline}
         onClose={() => setSheetOpen(false)}
         onSubmit={handleStart}
       />}
 
-      {detailOpen && !error && active && (
+      {detailOpen && (offline || !error) && active && (
         <BuildDetailView
           active={active}
+          offline={offline}
           onClose={() => setDetailOpen(false)}
           onAbort={handleAbort}
         />

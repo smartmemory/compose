@@ -13,7 +13,7 @@ function eventLine(evt, idx) {
   try { return JSON.stringify(evt); } catch { return `(unserializable #${idx})`; }
 }
 
-export default function BuildDetailView({ active, onClose, onAbort }) {
+export default function BuildDetailView({ active, onClose, onAbort, offline = false }) {
   const featureCode = active?.featureCode;
   // Filter the SSE stream to events tied to this build's flow when possible.
   const { events, connected, error: streamError } = useAgentStream({ flowId: active?.flowId, enabled: Boolean(active?.flowId) });
@@ -57,7 +57,7 @@ export default function BuildDetailView({ active, onClose, onAbort }) {
           <button
             type="button"
             className="m-btn m-btn-danger m-btn-sm"
-            disabled={aborting || isTerminalBuildStatus(status)}
+            disabled={aborting || offline || isTerminalBuildStatus(status)}
             onClick={handleAbort}
             data-testid="mobile-build-detail-abort"
           >
@@ -74,6 +74,7 @@ export default function BuildDetailView({ active, onClose, onAbort }) {
         </div>
       </header>
       {words.note && <div className="m-build-card-meta m-build-detail-note" role="status">{words.note}</div>}
+      {offline && <div className="m-build-card-meta m-build-detail-note" role="status">Connection lost. This is an earlier state of the build.</div>}
       {active.flowId && <div className="m-build-card-meta" style={{ overflowWrap: 'anywhere' }}>Run · {active.flowId}</div>}
 
       {/* Steps / Log toggle */}

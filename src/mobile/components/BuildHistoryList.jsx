@@ -155,7 +155,7 @@ function HistoryRow({ build, index }) {
   );
 }
 
-export default function BuildHistoryList({ builds, loading, error }) {
+export default function BuildHistoryList({ builds, loading, error, offline = false }) {
   if (loading) {
     return (
       <div className="m-build-history" data-testid="mobile-build-history">
@@ -164,7 +164,15 @@ export default function BuildHistoryList({ builds, loading, error }) {
     );
   }
 
-  if (error) {
+  if (offline && !builds?.length) {
+    return (
+      <div className="m-build-history" data-testid="mobile-build-history">
+        <div className="m-empty">Past builds are shown when the connection is back.</div>
+      </div>
+    );
+  }
+
+  if (error && !offline) {
     return (
       <div className="m-build-history" data-testid="mobile-build-history">
         <div className="m-empty">Error: {error}</div>

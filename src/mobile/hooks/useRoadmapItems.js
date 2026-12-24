@@ -17,6 +17,7 @@ import { wsFetch } from '../../lib/wsFetch.js';
 import { createReconnectingWS } from '../../lib/wsReconnect.js';
 import { withComposeToken } from '../../lib/compose-api.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
+import { OFFLINE_REFUSAL, useFreshness, useRetryRead } from './useFreshness.js';
 
 export function useRoadmapItems() {
   const [items, setItems] = useState([]);
@@ -29,11 +30,21 @@ export function useRoadmapItems() {
   const pendingCreatesRef = useRef(new Map()); // tmpId → optimistic item, in-flight creates
   const pendingDeletesRef = useRef(new Set()); // ids with in-flight deletes
   const tmpCounterRef = useRef(0);
+  const [errorStatus, setErrorStatus] = useState(null);
+  const sequence = useRef(0);
+  const fresh = useFreshness();
+  const { offline, asOf, offlineRef, opened, lost, wasRead } = fresh;
 
   const refetch = useCallback(async () => {
+    const reading = ++sequence.current;
     try {
       const res = await wsFetch('/api/vision/items');
+      if (!res.ok) {
+        const body = await res.json().catch(() => null); // an unreachable server answers with an empty body
+        throw Object.assign(new Error(body?.error || `HTTP ${res.status}`), { status: res.status });
+      }
       const data = await res.json();
+      if (reading !== sequence.current) return;
       const next = Array.isArray(data?.items)
         ? data.items
         : Array.isArray(data)
@@ -41,20 +52,35 @@ export function useRoadmapItems() {
           : [];
       setItems(next);
       setError(null);
+      wasRead();
     } catch (err) {
+      if (reading !== sequence.current) return;
       setError(err?.message || 'Failed to load items');
+      setErrorStatus(err?.status ?? null);
     } finally {
-      setLoading(false);
+      if (reading === sequence.current) setLoading(false);
     }
-  }, []);
+  }, [wasRead]);
+  useRetryRead({ failed: Boolean(error), status: errorStatus, refetch, fresh });
 
   useEffect(() => {
     let disposed = false;
     refetch();
     const handle = createReconnectingWS({
       url: () => visionWsUrl(),
-      onOpen: () => { if (!disposed) setConnected(true); },
-      onClose: () => { if (!disposed) setConnected(false); },
+      onOpen: () => {
+        if (disposed) return;
+        opened();
+        setConnected(true);
+        if (offlineRef.current) refetch();
+      },
+      onClose: () => {
+        if (disposed) return;
+        sequence.current++; // an answer from before the loss must not pass for a new one
+        setLoading(false);
+        setConnected(false);
+        lost();
+      },
       onMessage: (ev) => {
         if (disposed) return;
         let msg;
@@ -62,6 +88,10 @@ export function useRoadmapItems() {
         if (!msg || typeof msg !== 'object') return;
         const t = msg.type;
         if ((t === 'visionState' || t === 'hydrate') && Array.isArray(msg.items)) {
+          sequence.current++; // the snapshot is newer than a read still under way
+          setLoading(false);
+          setError(null);
+          wasRead();
           // Server snapshot: replace items wholesale, then re-apply ALL in-flight
           // optimistic ops (edits, creates, deletes) so the UI doesn't flicker
           // back to server state while a mutation is still settling.
@@ -109,7 +139,7 @@ export function useRoadmapItems() {
       disposed = true;
       try { handle.close(); } catch { /* ignore */ }
     };
-  }, [refetch]);
+  }, [refetch, opened, lost, wasRead, offlineRef]);
 
   /**
    * Apply an optimistic patch locally, then PATCH the server.
@@ -120,6 +150,7 @@ export function useRoadmapItems() {
     if (!id || !patch || typeof patch !== 'object') {
       return { ok: false, error: 'invalid patch' };
     }
+    if (offlineRef.current) return { ok: false, error: OFFLINE_REFUSAL };
     const prev = itemsRef.current;
     const beforeItem = prev.find((it) => it.id === id);
     if (!beforeItem) return { ok: false, error: 'item not found' };
@@ -156,7 +187,7 @@ export function useRoadmapItems() {
       setItems(prev);
       return { ok: false, error: err?.message || 'Network error' };
     }
-  }, []);
+  }, [offlineRef]);
 
   /**
    * createItem(fields) — POST /api/vision/items with type:'feature' forced.
@@ -165,6 +196,7 @@ export function useRoadmapItems() {
    */
   const createItem = useCallback(async (fields) => {
     if (!fields || typeof fields !== 'object') return { ok: false, error: 'invalid fields' };
+    if (offlineRef.current) return { ok: false, error: OFFLINE_REFUSAL };
     const tmpId = `tmp-${++tmpCounterRef.current}`;
     const optimisticItem = { ...fields, type: 'feature', id: tmpId };
     pendingCreatesRef.current.set(tmpId, optimisticItem);
@@ -198,13 +230,14 @@ export function useRoadmapItems() {
       setItems((prev) => prev.filter((it) => it.id !== tmpId));
       return { ok: false, error: err?.message || 'Network error' };
     }
-  }, []);
+  }, [offlineRef]);
 
   /**
    * deleteItem(id) — optimistic removal, DELETE /api/vision/items/:id, rollback on error.
    */
   const deleteItem = useCallback(async (id) => {
     if (!id) return { ok: false, error: 'id required' };
+    if (offlineRef.current) return { ok: false, error: OFFLINE_REFUSAL };
     const prev = itemsRef.current;
     pendingDeletesRef.current.add(id);
     setItems((cur) => cur.filter((it) => it.id !== id));
@@ -226,13 +259,14 @@ export function useRoadmapItems() {
       setItems(prev);
       return { ok: false, error: err?.message || 'Network error' };
     }
-  }, []);
+  }, [offlineRef]);
 
   /**
    * addConnection({ fromId, toId, type }) — POST /api/vision/connections.
    * No optimistic item-state change; connections are sheet-local.
    */
   const addConnection = useCallback(async ({ fromId, toId, type }) => {
+    if (offlineRef.current) return { ok: false, error: OFFLINE_REFUSAL };
     try {
       const res = await wsFetch('/api/vision/connections', {
         method: 'POST',
@@ -245,12 +279,13 @@ export function useRoadmapItems() {
     } catch (err) {
       return { ok: false, error: err?.message || 'Network error' };
     }
-  }, []);
+  }, [offlineRef]);
 
   /**
    * removeConnection(id) — DELETE /api/vision/connections/:id.
    */
   const removeConnection = useCallback(async (id) => {
+    if (offlineRef.current) return { ok: false, error: OFFLINE_REFUSAL };
     try {
       const res = await wsFetch(`/api/vision/connections/${id}`, {
         method: 'DELETE',
@@ -262,7 +297,7 @@ export function useRoadmapItems() {
     } catch (err) {
       return { ok: false, error: err?.message || 'Network error' };
     }
-  }, []);
+  }, [offlineRef]);
 
   /**
    * fetchItemDetail(id) — GET /api/vision/items/:id; returns { ok, item | error }.
@@ -279,5 +314,5 @@ export function useRoadmapItems() {
     }
   }, []);
 
-  return { items, loading, error, connected, refetch, applyOptimisticEdit, createItem, deleteItem, addConnection, removeConnection, fetchItemDetail };
+  return { items, loading, error, connected, offline, asOf, refetch, applyOptimisticEdit, createItem, deleteItem, addConnection, removeConnection, fetchItemDetail };
 }

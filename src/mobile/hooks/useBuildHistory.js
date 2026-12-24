@@ -8,6 +8,7 @@
  * - If after a terminal-triggered refetch the active flowId is not present in
  *   the returned builds array, schedules exactly one retry after 2500ms
  *   (cleared on unmount)
+ * - When the connection is back (`offline` ends)
  *
  * Corrective health-gate alert:
  * - When a history entry arrives whose status is 'failed' but the
@@ -41,7 +42,7 @@ async function apiJSON(url, opts = {}) {
 // side before the health gate may downgrade it to "failed" in history)
 const ACTIVE_COMPLETE_STATUSES = new Set(['complete', 'completed']);
 
-export function useBuildHistory({ active, limit = 20 } = {}) {
+export function useBuildHistory({ active, offline = false, limit = 20 } = {}) {
   const [builds, setBuilds] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -124,6 +125,13 @@ export function useBuildHistory({ active, limit = 20 } = {}) {
       if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
     };
   }, [refetch]);
+
+  // Builds may have ended while the connection was lost.
+  const wasOffline = useRef(offline);
+  useEffect(() => {
+    if (wasOffline.current && !offline) refetch();
+    wasOffline.current = offline;
+  }, [offline, refetch]);
 
   // Terminal-transition watch: when active.status becomes terminal for a new flowId
   const prevActiveRef = useRef(null);

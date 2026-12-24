@@ -1,0 +1,39 @@
+/**
+ * useFreshness: is what the screen shows still fed by the server, and when was it last read?
+ *
+ * `offline` starts when the live channel closes and ends only with a complete read made while the channel is open again, so
+ * nothing can be started from an old picture in between. `asOf` is the moment of the last complete read, null for none.
+ */
+import { useCallback, useEffect, useRef, useState } from 'react';
+
+export const OFFLINE_REFUSAL = 'The connection is lost. Try again when it is back.';
+const RETRY_MS = 5000;
+
+export function useFreshness() {
+  const [state, setState] = useState({ offline: false, asOf: null });
+  const openRef = useRef(false);
+  const offlineRef = useRef(false);
+
+  const opened = useCallback(() => { openRef.current = true; }, []);
+  const lost = useCallback(() => {
+    openRef.current = false;
+    offlineRef.current = true;
+    setState((s) => (s.offline ? s : { ...s, offline: true }));
+  }, []);
+  const wasRead = useCallback(() => {
+    if (openRef.current) offlineRef.current = false;
+    setState({ offline: offlineRef.current, asOf: Date.now() });
+  }, []);
+
+  return { ...state, openRef, offlineRef, opened, lost, wasRead };
+}
+
+/** A read that failed although the server can be reached is repeated until one succeeds. A refusal (4xx) is not. */
+export function useRetryRead({ failed, status, refetch, fresh: { openRef, offlineRef } }) {
+  const again = failed && !(status >= 400 && status < 500);
+  useEffect(() => {
+    if (!again) return undefined;
+    const timer = setInterval(() => { if (openRef.current || !offlineRef.current) refetch(); }, RETRY_MS);
+    return () => clearInterval(timer);
+  }, [again, refetch, openRef, offlineRef]);
+}

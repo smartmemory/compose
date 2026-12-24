@@ -26,6 +26,7 @@ export default function ItemDetailSheet({
   addConnection,
   removeConnection,
   fetchItemDetail,
+  offline = false,
 }) {
   const initial = useMemo(() => ({
     status: item?.status || 'planned',
@@ -110,7 +111,7 @@ export default function ItemDetailSheet({
   }
 
   const handleSave = async () => {
-    if (!dirty || saving) return;
+    if (!dirty || saving || offline) return;
     const patch = {};
     if (status !== initial.status) patch.status = status;
     if (group !== initial.group) patch.group = group;
@@ -128,6 +129,7 @@ export default function ItemDetailSheet({
   };
 
   const handleDeleteClick = async () => {
+    if (offline) return;
     if (!deleteArmed) {
       setDeleteArmed(true);
       deleteTimerRef.current = setTimeout(() => {
@@ -157,6 +159,7 @@ export default function ItemDetailSheet({
   }, [allItems, item?.id, connSearch]);
 
   const handleAddConn = async (targetItem) => {
+    if (offline) return;
     setAddingConn(true);
     const result = await addConnection?.({ fromId: item.id, toId: targetItem.id, type: connType });
     if (result?.ok) {
@@ -170,6 +173,7 @@ export default function ItemDetailSheet({
   };
 
   const handleConnRemoveClick = async (conn, idx) => {
+    if (offline) return;
     if (armedConnIdx !== idx) {
       // First tap: arm
       if (connArmTimerRef.current) clearTimeout(connArmTimerRef.current);
@@ -212,6 +216,7 @@ export default function ItemDetailSheet({
           </div>
         </header>
         <div className="m-sheet-body">
+          {offline && <div className="m-form-error" role="status">Connection lost. This item can be changed again when the connection is back.</div>}
           {item.description ? (
             <section className="m-sheet-section">
               <div className="m-sheet-label">Description</div>
@@ -270,6 +275,7 @@ export default function ItemDetailSheet({
                   type="button"
                   className="m-conn-add-btn"
                   data-testid="mobile-item-conn-add"
+                  disabled={offline}
                   onClick={() => { handleAnyFieldInteraction(); setShowConnPicker(true); }}
                 >+ Add</button>
               )}
@@ -293,6 +299,7 @@ export default function ItemDetailSheet({
                       <span className="m-conn-type">{conn.type}</span>
                       <button
                         type="button"
+                        disabled={offline}
                         className={`m-conn-remove${armed ? ' m-conn-remove--armed' : ''}`}
                         data-testid={`mobile-item-conn-remove-${idx}`}
                         aria-label={armed ? 'Confirm remove connection' : 'Remove connection'}
@@ -331,7 +338,7 @@ export default function ItemDetailSheet({
                       <button
                         type="button"
                         className="m-conn-picker-item"
-                        disabled={addingConn}
+                        disabled={addingConn || offline}
                         onClick={() => handleAddConn(it)}
                         data-testid={`mobile-item-conn-pick-${it.id}`}
                       >
@@ -359,7 +366,7 @@ export default function ItemDetailSheet({
             type="button"
             className={`m-sheet-btn m-sheet-btn-danger${deleteArmed ? ' m-sheet-btn-danger--armed' : ''}`}
             onClick={handleDeleteClick}
-            disabled={deleting}
+            disabled={deleting || offline}
             data-testid="mobile-item-sheet-delete"
           >
             {deleting ? 'Deleting…' : deleteArmed ? 'Confirm delete' : 'Delete'}
@@ -377,7 +384,7 @@ export default function ItemDetailSheet({
               type="button"
               className="m-sheet-btn m-sheet-btn-primary"
               onClick={handleSave}
-              disabled={!dirty || saving}
+              disabled={!dirty || saving || offline}
               data-testid="mobile-item-sheet-save"
             >
               {saving ? 'Saving…' : 'Save'}
