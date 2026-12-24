@@ -309,6 +309,13 @@ function Eligibility({ data }) {
   return (data.stale.some((s) => s.name === 'Cadence') ? 'Last known eligibility at ' : 'Eligibility at ') + (data.schedulerAt ? stamp(data.schedulerAt) : 'last reading');
 }
 
+/** When Cadence looks next. It checks every 15 minutes, so a decision older than 10 minutes is usual and does not hide the time. */
+function NextLook({ at, stale }) {
+  if (stale || !Number.isFinite(Date.parse(at))) return 'Next evaluation time unavailable. Refresh for a new reading.';
+  return Date.parse(at) > Date.now() ? 'Next evaluation · ' + stamp(at)
+    : 'The next evaluation was due ' + stamp(at) + ' and is not recorded yet. Refresh for a new reading.';
+}
+
 export function Queue({ data }) {
   const [filter, select] = useState('all');
   const [q, search] = useState('');
@@ -344,8 +351,7 @@ export function Queue({ data }) {
         slot.
       </p>
       <p className="muted" data-testid="queue-next">
-        {Date.parse(data.nextEvaluation) > Date.now() && !data.fleetStale && !data.times?.queue?.stale ? 'Next evaluation · ' + stamp(data.nextEvaluation)
-          : 'Next evaluation time unavailable. Refresh for a new reading.'}
+        <NextLook at={data.nextEvaluation} stale={data.fleetStale} />
       </p>
       {results.slice(0, limit).map((x, i) => (
         <details key={JSON.stringify([x.lane, x.id, i])} data-testid="queue-entry">
