@@ -186,7 +186,7 @@ compose build FEAT-1
 compose build FEAT-1 --quick            # trimmed lifecycle (design → implement → ship) for small additive work
 compose build FEAT-1 FEAT-2 FEAT-3      # batch build, multiple codes
 compose build STRAT-COMP                # prefix match — builds all features whose code starts with STRAT-COMP
-compose build --all                     # build all PLANNED features in dependency order
+compose build --all                     # build all PLANNED features in dependency order: the rows of the roadmap's tables, then its "### CODE — Title" headings
 compose build --all --dry-run           # print the planned batch order, do not execute
 compose build FEAT-1 --skip-triage
 compose build FEAT-1 --cwd /path/to/repo

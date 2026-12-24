@@ -104,6 +104,64 @@ test('a roadmap that has only sections and is not enrolled is read from its sect
   assert.doesNotMatch(said, /Notes/);
 });
 
+const MIXED = `# Roadmap
+
+## Phase 1: Desk
+
+| # | Feature | Description | Status |
+|---|---|---|---|
+| 1 | BD-1 | First | PLANNED |
+| 2 | BD-2 | Second | PLANNED |
+| 3 | BD-3 | Third | COMPLETE |
+
+## Phase 2: More
+
+### SC-1 — First section
+**Status:** PLANNED
+
+### SC-2 — Second section
+**Status:** COMPLETE
+
+### BD-1 — The detail of a row of the table
+**Status:** COMPLETE
+
+### Notes
+
+Not a feature.
+`;
+
+test('a roadmap with a table and headings is read from both, no code twice', async (t) => {
+  const root = folder(t);
+  writeFileSync(join(root, 'docs/ROADMAP.md'), MIXED);
+  const { planBuildAll } = await import('../lib/build-all-plan.js');
+  const { order, leftOut } = planBuildAll({ cwd: root });
+  assert.deepEqual(order.map((row) => [row.code, row.title, row.status]),
+    [['BD-1', 'First', 'PLANNED'], ['BD-2', 'Second', 'PLANNED'], ['SC-1', 'First section', 'PLANNED']], 'the table keeps its order and its own state');
+  assert.deepEqual(leftOut.map((row) => [row.code, row.why]), [['BD-3', 'already done'], ['SC-2', 'already done']]);
+  assert.deepEqual(planBuildAll({ cwd: root, features: ['SC-1'] }).order.map((row) => row.code), ['SC-1']);
+});
+
+test('in a roadmap with a table and headings both still name what they wait for', async (t) => {
+  const root = folder(t);
+  writeFileSync(join(root, 'docs/ROADMAP.md'), MIXED);
+  record(root, 'BD-1', { depends_on: ['OUT-1'] });
+  record(root, 'BD-2');
+  record(root, 'BD-3', { status: 'COMPLETE' });
+  record(root, 'SC-1', { links: ['BD-2', 'OUT-2'].map((to_code) => ({ kind: 'depends_on', to_code })) });
+  record(root, 'SC-2', { status: 'COMPLETE' });
+  const { planBuildAll } = await import('../lib/build-all-plan.js');
+  const { order } = planBuildAll({ cwd: root });
+  assert.deepEqual(order.map((row) => [row.code, row.waitsFor]), [['BD-1', ['OUT-1']], ['BD-2', undefined], ['SC-1', ['OUT-2']]]);
+});
+
+test('a feature record that no heading and no row names is not built', async (t) => {
+  const root = folder(t);
+  writeFileSync(join(root, 'docs/ROADMAP.md'), TABLE);
+  record(root, 'LOOSE-1');
+  const { planBuildAll } = await import('../lib/build-all-plan.js');
+  assert.ok(!planBuildAll({ cwd: root }).order.some((row) => row.code === 'LOOSE-1'));
+});
+
 test('a roadmap without any feature says why there is nothing', async (t) => {
   const root = folder(t);
   writeFileSync(join(root, 'docs/ROADMAP.md'), '# Roadmap\n\nIdeas for later.\n');
