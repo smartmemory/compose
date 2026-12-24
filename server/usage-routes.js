@@ -23,7 +23,8 @@
  * GET /api/usage/credit and GET /api/usage/hourly (COMP-COCKPIT-RIBBON-METER-1): the two readers the Day page's money card
  * needs. `credit` runs `api_credit.py status --json` (COMPOSE_API_CREDIT), `hourly` runs `spend_attr.py series --bucket 1h
  * --json` (COMPOSE_SPEND_ATTR) over today's CLOSED hours only (a warm closed hour is cheap, a window that runs to now takes
- * 8-17 s). Both are cached and answer 200 with an `error`, like seats. No balance and no hold flag is ever turned into $0.
+ * 8-17 s). Every hour of today is listed with its end and state (contracts/usage-hourly.schema.json), and `GET /api/usage/hourly/calls
+ * ?start=<start of a listed hour>` splits one hour's calls by session and by model from the same reading. Both are cached and answer 200 with an `error`, like seats. No balance and no hold flag is ever turned into $0.
  */
 import { homedir } from 'node:os';
 import { basename, join } from 'node:path';
@@ -106,10 +107,35 @@ export function creditRow(doc) {
   return { balance_usd: pct(doc.balance_usd), hold: doc.hold === true, reserve_usd: pct(doc.reserve_usd), as_of: typeof doc.as_of === 'string' ? doc.as_of : null };
 }
 
-/** Pure: spend_attr `series --json` -> `[{start, usd}]` (engines and sessions are not carried: the card draws bars). */
+const HOUR_MS = 3_600_000;
+/** spend_attr counts an hour as closed this long after it ended (its SETTLE): late records still arrive before that. */
+const SETTLE_MS = 600_000;
+/** `{name: dollars}` -> `[{name, usd}]`, the largest first; null when the source did not say. */
+const split = (by) => (by && typeof by === 'object' && !Array.isArray(by)
+  ? Object.entries(by).map(([name, usd]) => ({ name, usd: pct(usd) })).sort((a, b) => (b.usd ?? -1) - (a.usd ?? -1)) : null);
+
+/** Pure: spend_attr `series --json` -> `[{start, usd, calls, sessions, models}]`. What it did not state is null. */
 export function hourlyRows(doc) {
   if (!doc || !Array.isArray(doc.buckets)) throw new Error('spend_attr printed no buckets');
-  return doc.buckets.filter((b) => b && typeof b.start === 'string').map((b) => ({ start: b.start, usd: pct(b.usd) }));
+  return doc.buckets.filter((b) => b && typeof b.start === 'string').map((b) => ({
+    start: b.start, usd: pct(b.usd), calls: pct(b.calls), sessions: split(b.by_session), models: split(b.by_engine),
+  }));
+}
+
+/**
+ * Pure: every hour of today up to the one still running, each with `end` and `state`: `complete`, `running` (not over, or over for less
+ * than SETTLE_MS) or `not_recorded` (the source has nothing for it, which is not $0).
+ */
+export function dayHours(doc, nowMs) {
+  const known = new Map(hourlyRows(doc).map((row) => [Date.parse(row.start), row]));
+  const day = new Date(nowMs); day.setHours(0, 0, 0, 0);
+  const rows = [];
+  for (let t = Math.floor(day.getTime() / HOUR_MS) * HOUR_MS; t <= nowMs; t += HOUR_MS) {
+    const { usd = null, calls = null, sessions = null, models = null } = known.get(t) ?? {};
+    const state = t + HOUR_MS + SETTLE_MS > nowMs ? 'running' : usd === null ? 'not_recorded' : 'complete';
+    rows.push({ start: localIso(new Date(t)), end: localIso(new Date(t + HOUR_MS)), state, usd, calls, sessions, models });
+  }
+  return rows;
 }
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -137,12 +163,14 @@ export async function readCredit({ python = 'python3', script, env = process.env
 
 export async function readHourly({ python = 'python3', script, env = process.env, timeoutMs = HOURLY_TIMEOUT_MS, run = runReader, now = Date.now } = {}) {
   if (!existsSync(script)) throw new Error(`reader missing: ${basename(script)}`);
-  const win = closedHoursWindow(now());
-  if (!win) return { buckets: [] };
+  const at = now();
+  const zone = { time_zone: Intl.DateTimeFormat().resolvedOptions().timeZone };
+  const win = closedHoursWindow(at);
+  if (!win) return { ...zone, buckets: dayHours({ buckets: [] }, at) };
   const { stdout } = await run([python, script, 'series', '--from', win.from, '--to', win.to, '--bucket', '1h', '--json'], { timeoutMs, env });
   let doc;
   try { doc = JSON.parse(stdout); } catch { throw new Error('spend_attr printed no JSON document'); }
-  return { buckets: hourlyRows(doc) };
+  return { ...zone, buckets: dayHours(doc, at) };
 }
 
 export async function readSeats({ python = 'python3', script, env = process.env, timeoutMs = SEATS_TIMEOUT_MS, run = runReader } = {}) {
@@ -153,6 +181,12 @@ export async function readSeats({ python = 'python3', script, env = process.env,
   // usage_watch prints `generated_at` as epoch seconds; older fixtures print an ISO string.
   const generated = typeof doc.generated_at === 'string' ? doc.generated_at : iso(doc.generated_at);
   return { generated_at: generated, seats: seatRows(doc) };
+}
+
+/** The reading without the split of each hour, which `/api/usage/hourly/calls` answers. */
+function listOnly(reading) {
+  if (!Array.isArray(reading.value?.buckets)) return reading;
+  return { ...reading, value: { ...reading.value, buckets: reading.value.buckets.map(({ sessions: _s, models: _m, ...row }) => row) } };
 }
 
 function parseIso(value, name) {
@@ -205,7 +239,18 @@ export function attachUsageRoutes(app, deps = {}) {
   });
 
   app.get('/api/usage/hourly', async (_req, res) => {
-    res.json({ v: 1, generated_at: new Date(now()).toISOString(), hourly: await hourlyCache.get() });
+    res.json({ v: 1, generated_at: new Date(now()).toISOString(), hourly: listOnly(await hourlyCache.get()) });
+  });
+
+  // The calls behind one listed hour, from the reading the list came from, so the parts belong to the number beside them.
+  app.get('/api/usage/hourly/calls', async (req, res) => {
+    const start = parseIso(req.query.start, 'start');
+    if (start.error || start.ms === null) return res.status(400).json({ error: start.error || 'start must name an hour of the list' });
+    const { value, error } = await hourlyCache.get();
+    if (!value) return res.status(503).json({ error: `spend by hour could not be read: ${error}` });
+    const hour = (value.buckets ?? []).find((b) => Date.parse(b.start) === start.ms);
+    if (!hour) return res.status(404).json({ error: 'that hour is not in the list of today' });
+    res.json({ v: 1, time_zone: value.time_zone ?? null, hour });
   });
 
   app.get('/api/usage/seats', async (_req, res) => {

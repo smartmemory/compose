@@ -187,7 +187,7 @@ export default function CostBars({ rows, seats, seatsError, pending, spend, spen
 
       {(spend?.spend?.down || rows.hour) && (
         <div className="flex flex-wrap items-baseline gap-x-2 text-[11px] leading-4" data-testid="cost-meter-hour">
-          {spend?.spend?.down && <span className={MUTED} data-testid="cost-meter-hour-down" title={spend.spend.down}>Hourly spend: not read, retrying</span>}
+          {spend?.spend?.down && <span className={MUTED} data-testid="cost-meter-hour-down" title={spend.spend.down}>Spend in the last hour: not read, retrying</span>}
           {rows.hour && <span>{spend.spend.text}</span>}
           {rows.hour && (
             <span className={cn('font-mono', MUTED)} data-testid="cost-meter-sessions">{shown.map(sessionChip).join(' · ')}</span>

@@ -32,11 +32,18 @@ export const defaultUsageClient = {
     if (!res.ok) throw new Error(body.error || `usage credit failed (${res.status})`);
     return body;
   },
-  /** Today's closed hours of fleet spend, `{v, generated_at, hourly: {value: {buckets: [{start, usd}]}, error}}`. */
+  /** Today's fleet spend by hour, `{v, generated_at, hourly: {value: {time_zone, buckets}, error}}` (contracts/usage-hourly.schema.json). */
   async getHourly() {
     const res = await wsFetch('/api/usage/hourly');
     const body = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(body.error || `usage hourly failed (${res.status})`);
+    return body;
+  },
+  /** The calls of one listed hour by session and model, `{v, time_zone, hour}`. */
+  async getHourCalls(start) {
+    const res = await wsFetch(`/api/usage/hourly/calls?start=${encodeURIComponent(start)}`);
+    const body = await res.json().catch(() => ({}));
+    if (!res.ok || !body.hour) throw new Error(body.error || `no answer (${res.status})`);
     return body;
   },
 };

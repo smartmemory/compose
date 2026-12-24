@@ -1,0 +1,132 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://smartmemory.ai/compose/contracts/usage-hourly.schema.json",
+  "title": "Fleet spend by hour, today",
+  "version": "1.0.0",
+  "description": "GET /api/usage/hourly. Every hour of today up to the one still running, in one time zone. GET /api/usage/hourly/calls?start=<start of a listed hour> answers {v, time_zone, hour} with `hour` one of these rows plus `sessions` and `models` (definitions/split), from the same reading; 400 without one start, 404 for an hour not in the list, 503 while the spend cannot be read. Both only read.",
+  "type": "object",
+  "required": [
+    "v",
+    "generated_at",
+    "hourly"
+  ],
+  "properties": {
+    "v": {
+      "const": 1
+    },
+    "generated_at": {
+      "type": "string"
+    },
+    "hourly": {
+      "type": "object",
+      "required": [
+        "value",
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "ts": {
+          "type": "number"
+        },
+        "stale": {
+          "type": "boolean"
+        },
+        "value": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "time_zone",
+            "buckets"
+          ],
+          "properties": {
+            "time_zone": {
+              "type": "string",
+              "description": "IANA name. start and end carry its offset."
+            },
+            "buckets": {
+              "type": "array",
+              "items": {
+                "$ref": "#/definitions/hour"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "hour": {
+      "type": "object",
+      "required": [
+        "start",
+        "end",
+        "state",
+        "usd",
+        "calls"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "start": {
+          "type": "string",
+          "description": "Also the key of the hour's calls."
+        },
+        "end": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "complete",
+            "running",
+            "not_recorded"
+          ],
+          "description": "running = not over, or over for less than 10 minutes (late records still arrive). not_recorded = the source has nothing for this hour, which is not $0."
+        },
+        "usd": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "description": "null = no number yet, or not recorded. Never 0 for either."
+        },
+        "calls": {
+          "type": [
+            "integer",
+            "null"
+          ]
+        }
+      }
+    },
+    "split": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "The largest first. null = the source did not say.",
+      "items": {
+        "type": "object",
+        "required": [
+          "name",
+          "usd"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "usd": {
+            "type": [
+              "number",
+              "null"
+            ]
+          }
+        }
+      }
+    }
+  }
+}

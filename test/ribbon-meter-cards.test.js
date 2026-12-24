@@ -84,7 +84,7 @@ const ROWS = [
     assert.throws(() => creditRow({}), /no status/);
     // api_credit prints {balance_usd:null, hold:true, error} when its state cannot load: a fault, not "balance not set".
     assert.throws(() => creditRow({ balance_usd: null, hold: true, reserve_usd: 10, as_of: '2026-11-03T00:00:00Z', error: 'ledger has a torn record, restore required' }), /api_credit reported: ledger has a torn record/);
-    assert.deepEqual(hourlyRows({ buckets: [{ start: 'a', usd: 1.5, by_engine: {} }, null, { usd: 3 }] }), [{ start: 'a', usd: 1.5 }]);
+    assert.deepEqual(hourlyRows({ buckets: [{ start: 'a', usd: 1.5, by_engine: {} }, null, { usd: 3 }] }), [{ start: 'a', usd: 1.5, calls: null, sessions: null, models: [] }]);
     assert.throws(() => hourlyRows({}), /no buckets/);
     const buckets = hourlyRows({buckets:[{start:localIso(new Date(0))}, {start:localIso(new Date(3600000)), usd:0}]});
     const card = moneyCard({hourly:{value:{buckets}}});

@@ -14,7 +14,10 @@ const row = (label, value) => (value == null || value === '' || value === '—'
   ? { label, value: NOT_RECORDED, missing: true }
   : { label, value, missing: false });
 const hhmm = (ms) => { const d = new Date(ms); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
-const usd = (n) => `$${Math.round(n).toLocaleString('en-US')}`;
+/** Whole dollars, with cents under $10 so a small hour does not read as $0 or as double. */
+export const usd = (n) => (n < 10 ? `$${n.toFixed(2)}` : `$${Math.round(n).toLocaleString('en-US')}`);
+/** The clock of an ISO time in its own offset: the zone the service counts its hours in. */
+const clockOf = (iso) => iso.slice(11, 16);
 
 /** One seat's card from its `seatRows` row (usage_watch). `now` is epoch ms. */
 export function seatCard(seat, now = Date.now()) {
@@ -51,9 +54,12 @@ export function moneyCard({ spend, codex, hourly, credit } = {}) {
   const buckets = Array.isArray(hourly?.value?.buckets) ? hourly.value.buckets : null;
   let bars = null;
   if (buckets?.length && buckets.every(b => Number.isFinite(Date.parse(b.start)))) {
-    const peak = buckets.filter(b => Number.isFinite(b.usd)).reduce((m, b) => (!m || b.usd > m.usd ? b : m), null);
-    bars = { hours: buckets.map((b) => ({ start:b.start, label: hhmm(Date.parse(b.start)).slice(0, 2), usd: b.usd })), max: peak?.usd ?? null };
-    rows.push(row('closed hours', peak ? `peak ${usd(peak.usd)} at ${hhmm(Date.parse(peak.start))}` : null));
+    const closed = buckets.filter(b => b.state !== 'running');
+    const peak = closed.filter(b => Number.isFinite(b.usd)).reduce((m, b) => (!m || b.usd > m.usd ? b : m), null);
+    if (closed.length) {
+      bars = { hours: closed.map((b) => ({ start: b.start, label: clockOf(b.start).slice(0, 2), usd: b.usd })), max: peak?.usd ?? null, all: hourly.value };
+      rows.push(row('closed hours', peak ? `peak ${usd(peak.usd)} at ${clockOf(peak.start)}` : null));
+    } else rows.push(row('hourly', 'no hour of today is complete yet'));
   } else {
     rows.push(row('hourly', null));
   }

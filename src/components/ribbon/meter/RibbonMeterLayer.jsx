@@ -3,6 +3,7 @@ import { openMeterReading } from '../dayReading.jsx';
 import CostMeter from '../../cockpit/cost/CostMeter.jsx';
 import { meterRows } from '../../cockpit/cost/costLogic.js';
 import MeterPopover from './MeterPopover.jsx';
+import { defaultUsageClient } from '../../usage/usageClient.js';
 import useHourlySpend from './useHourlySpend.js';
 import { seatCard, moneyCard } from './meterCards.js';
 
@@ -56,7 +57,7 @@ export default function RibbonMeterLayer({ meter, flashSeat = null, onNavigate, 
         onMoneyOpen={(rect) => show({ kind: 'money', rect })}
       />
       {card && (
-        <MeterPopover card={card} rect={open.rect} onClose={close} onLink={() => { openMeterReading(onNavigate, card, meter); close('nav'); }} />
+        <MeterPopover card={card} loadCalls={defaultUsageClient.getHourCalls} rect={open.rect} onClose={close} onLink={() => { openMeterReading(onNavigate, card, meter); close('nav'); }} />
       )}
     </>
   );
