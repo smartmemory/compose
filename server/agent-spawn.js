@@ -12,6 +12,8 @@ import path from 'node:path';
 import { getTargetRoot } from './project-root.js';
 import { gracefulKill } from './agent-health.js';
 import { resolveSpawnProfile } from './mcp-tool-policy.js';
+import { identifyProcess } from './port-owner.js';
+import { driverState } from '../lib/build-stop.js';
 
 
 // ---------------------------------------------------------------------------
@@ -36,7 +38,20 @@ function deriveAgentType(prompt) {
   return 'claude';
 }
 
-export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), broadcastMessage, requireSensitiveToken, registry, sessionManager, healthMonitor, worktreeGC }) {
+/** What the saved record of an agent this server does not run may be called, by the living process it names. */
+const SEEN_STATUS = { own: 'running', gone: 'ended', unproven: 'unknown', unknown: 'unknown' };
+
+/**
+ * A saved 'running' is a note, the process is the fact (COMP-V2-ACCEPTANCE-FIXES-1, A08-F2): a server that ended could not
+ * write how its agents ended. 'ended' only when number and start moment match no living process, 'unknown' when that cannot
+ * be told. A view: reading the list writes nothing. The start moment stays inside the server.
+ */
+function agentView({ pidStartId, ...agent }, heldHere, identify) {
+  if (agent.status !== 'running' || heldHere) return agent;
+  return { ...agent, status: agent.pid ? SEEN_STATUS[driverState({ pid: agent.pid, pidStartId }, identify)] : 'unknown' };
+}
+
+export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), broadcastMessage, requireSensitiveToken, registry, sessionManager, healthMonitor, worktreeGC, identify = identifyProcess }) {
   const _agents = new Map();
   /** Record an agent change. A failed save must not stop the process handling, so its message is returned for the caller to report. */
   const record = (change) => {
@@ -87,7 +102,7 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
     // Register with persistent registry + broadcast spawn event
     const agentType = deriveAgentType(prompt);
     const parentSessionId = sessionManager?.currentSession?.id ?? null;
-    const persistError = record(r => r.register(agentId, { attemptId, parentSessionId, agentType, prompt, pid: proc.pid }));
+    const persistError = record(r => r.register(agentId, { attemptId, parentSessionId, agentType, prompt, pid: proc.pid, pidStartId: proc.pid && identify(proc.pid)?.startId }));
     broadcastMessage({
       type: 'agentSpawned', attemptId,
       agentId,
@@ -221,7 +236,12 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
     if (!registry) return res.json({ agents: [] });
     const parentId = sessionManager?.currentSession?.id ?? null;
     const agents = parentId ? registry.getChildren(parentId) : registry.getAll();
-    res.json({ sessionId: parentId, agents });
+    // An agent this server started is known first hand: its end is recorded when its process closes.
+    const heldHere = ({ agentId, attemptId }) => {
+      const held = _agents.get(agentId);
+      return held?.status === 'running' && held.attemptId === attemptId;
+    };
+    res.json({ sessionId: parentId, agents: agents.map((a) => agentView(a, heldHere(a), identify)) });
   });
 
   // POST /api/agent/:id/stop — COMP-AGT-1: graceful stop (SIGTERM → 5s → SIGKILL)

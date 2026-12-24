@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAgentStream } from '../../hooks/useAgentStream.js';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { withComposeToken } from '../../lib/compose-api.js';
+import { agentStatusWord } from '../../lib/agentStatus.js';
 
 
 function eventLine(evt, idx) {
@@ -51,7 +52,7 @@ export default function AgentDetailView({ agent, onClose }) {
       <header className="m-overlay-header">
         <div className="m-overlay-header-inner">
           <div className="m-overlay-title" title={id}>{id}</div>
-          <span className="m-status-pill" data-status={agent.status}>{agent.status || 'unknown'}</span>
+          <span className="m-status-pill" data-status={agent.status}>{agentStatusWord(agent.status)}</span>
         </div>
         <div className="m-overlay-actions">
           <button

@@ -1,5 +1,6 @@
 import React, { useState, useEffect } from 'react';
 import { cn } from '@/lib/utils.js';
+import { agentStatusWord, isUnseenEnd } from '@/lib/agentStatus.js';
 
 function formatElapsed(ms) {
   const totalSec = Math.floor(ms / 1000);
@@ -14,7 +15,8 @@ export default function AgentCard({ agent, toolCount, errorCount, currentTool, c
   const isRunning = agent.status === 'running';
   const isKilled = agent.status === 'killed';
   const isFailed = agent.status === 'failed' || agent.status === 'error' || isKilled;
-  const isComplete = !isRunning && !isFailed;
+  const isUnseen = isUnseenEnd(agent.status);
+  const isComplete = !isRunning && !isFailed && !isUnseen;
   const isSilent = agent.silent;
 
   const [elapsed, setElapsed] = useState(() => {
@@ -57,6 +59,7 @@ export default function AgentCard({ agent, toolCount, errorCount, currentTool, c
               isRunning && isSilent && 'bg-yellow-400',
               isComplete && 'bg-emerald-400',
               isFailed && 'bg-red-400',
+              isUnseen && 'bg-muted-foreground',
             )}
             style={isRunning && !isSilent ? { animation: 'phase-active-pulse 2s ease-in-out infinite' } : undefined}
           />
@@ -66,12 +69,13 @@ export default function AgentCard({ agent, toolCount, errorCount, currentTool, c
             isRunning && isSilent && 'text-yellow-400',
             isComplete && 'text-emerald-400',
             isFailed && 'text-red-400',
+            isUnseen && 'text-muted-foreground',
           )}>
-            {isSilent ? 'silent' : agent.status}
+            {isSilent ? 'silent' : agentStatusWord(agent.status)}
           </span>
-          <span className="text-[10px] text-muted-foreground tabular-nums">
+          {!isUnseen && <span className="text-[10px] text-muted-foreground tabular-nums">
             {formatElapsed(elapsed)}
-          </span>
+          </span>}
           {isRunning && onStop && (
             <button
               onClick={(e) => { e.stopPropagation(); onStop(agent.agentId || agent.id); }}

@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { withComposeToken } from '../../lib/compose-api.js';
+import { agentStatusWord } from '../../lib/agentStatus.js';
 
 
 function formatRelative(ts) {
@@ -61,7 +62,7 @@ export default function AgentCard({ agent, onOpen, onAfterKill }) {
     >
       <div className="m-agent-card-row">
         <div className="m-agent-card-id" title={id}>{id || '(no id)'}</div>
-        <span className="m-status-pill" data-status={status}>{status}</span>
+        <span className="m-status-pill" data-status={status}>{agentStatusWord(status)}</span>
       </div>
       <div className="m-agent-card-meta">
         <span className="m-agent-card-time">{formatRelative(lastActivity)}</span>
