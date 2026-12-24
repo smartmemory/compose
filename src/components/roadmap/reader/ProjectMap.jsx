@@ -5,7 +5,7 @@ import React, { useMemo } from 'react';
 import { Search, ChevronRight, ArrowLeft } from 'lucide-react';
 import { network, subgraph, layout, focusGraph } from './network.js';
 import { focusAddress } from './navigation.js';
-import { match, label } from './model.js';
+import { match, statusWord } from './model.js';
 import { NetworkCanvas } from './NetworkCanvas.jsx';
 import { Portfolio } from './Portfolio.jsx';
 import { Feature } from './Feature.jsx';
@@ -120,7 +120,7 @@ export function ProjectMap(ctx) {
               <option value="">All statuses</option>
               {status && !statuses.includes(status) && <option value={status}>Unavailable status</option>}
               {statuses.map((s) => (
-                <option key={s} value={s}>{s === 'PLANNED' ? 'Not started' : label(s)}</option>
+                <option key={s} value={s}>{statusWord(s)}</option>
               ))}
             </select>
           )}

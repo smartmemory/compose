@@ -6,6 +6,7 @@
  */
 import React from 'react';
 import { cn } from '@/lib/utils.js';
+import { statusWord } from '@/lib/statusWord.js';
 import { LEVEL_WORD, pathLine } from '@/lib/roadmapFind.js';
 
 /**
@@ -67,7 +68,7 @@ export default function RoadmapFindResults({ find, active = 0, onChoose, onHover
               <span className="shrink-0 w-12 text-[10px] text-muted-foreground">{LEVEL_WORD[m.level] ?? m.level}</span>
               <span className="shrink-0 font-mono text-muted-foreground">{m.id}</span>
               <span className="min-w-0 flex-1 truncate" title={m.title ?? ''}>{m.title}</span>
-              <span className="shrink-0 text-[10px] text-muted-foreground">{m.status ? m.status.toLowerCase().replace('_', ' ') : ''}</span>
+              <span className="shrink-0 text-[10px] text-muted-foreground">{m.status ? statusWord(m.status).toLowerCase() : ''}</span>
             </button>
           ))}
         </div>

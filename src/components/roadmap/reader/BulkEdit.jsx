@@ -1,7 +1,7 @@
 import React, { useLayoutEffect, useRef, useState } from 'react';
 import { ArrowRight, GitBranch, Pencil, Undo2 } from 'lucide-react';
 import { post, useCommand } from './useRoadmapCommand.js';
-import { label } from './model.js';
+import { label, statusWord } from './model.js';
 import { parallelAddress, pickedIds } from './navigation.js';
 import './bulk.css';
 
@@ -33,7 +33,7 @@ function display(key, value) {
     );
   if (value == null) return 'None';
   if (key === 'commitment') return value === 'active' ? 'Active plan' : 'Backlog';
-  if (key === 'status') return value === 'PLANNED' ? 'Not started' : label(value);
+  if (key === 'status') return statusWord(value);
   return value;
 }
 

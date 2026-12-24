@@ -1,3 +1,7 @@
+import { statusWord } from '../../../lib/statusWord.js';
+
+export { statusWord };
+
 // The graph, inspector and rows all read the same edges. Ordering is structural, never a time estimate.
 export const stamp = (ts) => new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 export const done = (row) => ['COMPLETE', 'DONE', 'LANDED', 'SHIPPED'].includes(row.status);
@@ -11,14 +15,13 @@ export const label = (token) =>
     .replace(/^./, (c) => c.toUpperCase());
 
 /** A copy of another project's item, out of date here: what that project says itself. Empty when they agree. */
-export const ownerSays = (row) => row.ownerSays ? row.ownerSays.workspace + ' says ' + label(row.ownerSays.status) : '';
+export const ownerSays = (row) => row.ownerSays ? row.ownerSays.workspace + ' says ' + statusWord(row.ownerSays.status) : '';
 
 export function graphStatus(row) {
   if (row.uncertain) return 'Check source';
   if (row.release === true) return 'Release hold';
-  if (row.archived) return 'Archived · ' + label(row.status);
-  const word = row.status === 'PLANNED' ? 'Not started' : label(row.status);
-  return [word, ownerSays(row)].filter(Boolean).join(' · ');
+  if (row.archived) return 'Archived · ' + statusWord(row.status);
+  return [statusWord(row.status), ownerSays(row)].filter(Boolean).join(' · ');
 }
 
 export function catalog(features) {

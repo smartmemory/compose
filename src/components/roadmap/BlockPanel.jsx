@@ -15,12 +15,13 @@ import { FOCUS } from '@/components/cockpit/ops/looks/lookUi.jsx';
 import { buildLookData, blockLook, dayKey, hhmm, fmtAge } from '@/components/cockpit/ops/lookData.js';
 import { useUnitIndex } from '@/lib/useUnitIndex.js';
 import { useRoadmapUnits } from '@/components/cockpit/ops/looks/useLookSources.js';
+import { statusWord } from '@/lib/statusWord.js';
 import { buildUrl } from '../../../lib/url-state.js';
 
 const BTN = `rounded-md border px-2 py-0.5 text-xs hover:bg-muted ${FOCUS}`;
 const LINK = `text-left text-sky-400 hover:underline rounded ${FOCUS}`;
 const STATUS_ORDER = ['IN_PROGRESS', 'PARTIAL', 'BLOCKED', 'PLANNED', 'COMPLETE', 'PARKED', 'SUPERSEDED', 'KILLED'];
-const statusWord = (s) => (s ? String(s).toLowerCase().replace(/_/g, ' ') : 'no status');
+const statusText = (s) => (s ? statusWord(s).toLowerCase() : 'no status');
 const MIN = 60_000;
 
 // 1. Navigation ----------------------------------------------------------------------------------------------------------------
@@ -114,14 +115,14 @@ export function BlockPanelView({ id, node = null, look, now, offsetMin, onUnit =
             <div className="space-y-0.5">
               <div className="text-sm font-medium break-words" data-testid="block-title">{node.title}</div>
               <div className="flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">
-                <span data-testid="block-status">{statusWord(node.status)}</span>
+                <span data-testid="block-status">{statusText(node.status)}</span>
                 <span data-testid="block-feature-count">{countWord(node.children ?? 0, 'features')}</span>
                 <span data-testid="block-open">{node.taskEvidenceUnavailable ? 'Task evidence unavailable' : (node.open_tasks ?? 0) + ' open'}</span>
               </div>
             </div>
             <Section label="Features by status" testId="block-by-status">
               {byStatus.length
-                ? <div className="flex flex-wrap gap-x-3 text-[11px]">{byStatus.map(([s, n]) => <span key={s} data-block-status={s}>{statusWord(s)} {n}</span>)}</div>
+                ? <div className="flex flex-wrap gap-x-3 text-[11px]">{byStatus.map(([s, n]) => <span key={s} data-block-status={s}>{statusText(s)} {n}</span>)}</div>
                 : <div className="text-muted-foreground">0 features</div>}
             </Section>
           </>

@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { EvidenceMatches } from './EvidenceMatches.jsx';
 import { Status } from './Feature.jsx';
 import { inspect, ancestors } from './navigation.js';
-import { label, ownerSays } from './model.js';
+import { label, ownerSays, statusWord } from './model.js';
 import { recordType, recordTree, recordPage, pageSize } from './records.js';
 
 export function Filters({ data, route, go, rows }) {
@@ -36,7 +36,7 @@ export function Filters({ data, route, go, rows }) {
         <option value="">All statuses</option>
         {[...new Set(data.features.map((f) => f.status))].sort().map((s) => (
           <option key={s} value={s}>
-            {s === 'PLANNED' ? 'Not started' : label(s)}
+            {statusWord(s)}
           </option>
         ))}
       </select>

@@ -1,5 +1,5 @@
 import React from 'react';
-import { label } from './model.js';
+import { statusWord } from './model.js';
 import { childLink } from './shortlist.js';
 
 // Walk only declared membership. Keep a repeated workspace at its shallowest
@@ -117,7 +117,7 @@ export function Requirement({ id, current, visible, open }) {
   if (link)
     return (
       <button data-rm={'requirement-' + link.workspace + '-' + id} onClick={() => open(link.workspace, link.id ?? link.code)}>
-        {link.workspace} / {id} · {link.status ? label(link.status) : 'Unresolved'}
+        {link.workspace} / {id} · {link.status ? statusWord(link.status) : 'Unresolved'}
       </button>
     );
   if (visible.some((row) => row.id === id))
@@ -142,7 +142,7 @@ export function Dependents({ graph, id, open }) {
           return (
             <button key={key} data-rm={'dependent-' + key} onClick={() => open(row.workspace, row.localId)}>
               <span>{row.localId.startsWith(row.workspace + ':') ? row.localId : key}</span>
-              <small>{row.uncertain ? 'Check source' : row.release ? 'Release hold' : label(row.status)}</small>
+              <small>{row.uncertain ? 'Check source' : row.release ? 'Release hold' : statusWord(row.status)}</small>
               <span>{row.title}</span>
             </button>
           );

@@ -31,6 +31,7 @@ import EntityLink from '@/components/shared/EntityLink.jsx';
 import { Badge } from '@/components/ui/badge.jsx';
 import { ScrollArea } from '@/components/ui/scroll-area.jsx';
 import { cn } from '@/lib/utils.js';
+import { statusWord } from '@/lib/statusWord.js';
 import { useRoadmapLevels, keyOf, ROOT } from '@/lib/useRoadmapLevels.js';
 import { SORT_LABELS, FLAG_SHORT, FLAG_KEYS, countWord, fetchBlockIdeas } from '@/lib/roadmapMapClient.js';
 import { useNavigation } from '@/lib/navigation.jsx';
@@ -140,10 +141,10 @@ export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas, on
       </div>
         {node.level !== 'block' && <div className="pl-5"><SourceLine node={node} noOpen={isTask} /></div>}
       </div>
-      {isBlock && !node.status ? <MapProgress node={node} /> : <span className={cn('text-[11px]', STATUS_TONE[node.status])} title={node.statusNote}>{node.status ? node.status.toLowerCase().replaceAll('_', ' ') : 'No status'}</span>}
-      <span className="text-[11px] text-muted-foreground truncate" title={byStatus.map(([s, n]) => `${s} ${n}`).join(', ')}>
+      {isBlock && !node.status ? <MapProgress node={node} /> : <span className={cn('text-[11px]', STATUS_TONE[node.status])} title={node.statusNote}>{node.status ? statusWord(node.status).toLowerCase() : 'No status'}</span>}
+      <span className="text-[11px] text-muted-foreground truncate" title={byStatus.map(([s, n]) => `${statusWord(s).toLowerCase()} ${n}`).join(', ')}>
         {isBlock && !node.status && node.taskEvidenceUnavailable
-          ? byStatus.filter(([s])=>s !== 'COMPLETE').map(([s,n])=>n+' '+s.toLowerCase().replaceAll('_',' ')).join(' · ') || ''
+          ? byStatus.filter(([s])=>s !== 'COMPLETE').map(([s,n])=>n+' '+statusWord(s).toLowerCase()).join(' · ') || ''
           : isTask && node.verdict
           ? <button type="button" onClick={() => onRecord(node, REPORT_FILE)} data-verdict-for={node.id} title={`open the report of ${node.id} beside the map`}
               className="max-w-full truncate text-left text-sky-400 hover:underline focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-sky-500 rounded">{node.verdict}</button>

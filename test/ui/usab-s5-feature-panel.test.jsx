@@ -14,6 +14,7 @@ import { loadScreenSources, readScreenLevel, findInTree } from '../../lib/roadma
 import { TEST_RECORDS_FILE } from '../../lib/roadmap-map.js';
 import RoadmapMapView from '../../src/components/roadmap/RoadmapMapView.jsx';
 import { notParsedOf, roadmapUnitLinks } from '../../server/roadmap-map-routes.js';
+import { statusWord } from '../../src/lib/statusWord.js';
 
 const src = loadScreenSources(TEST_RECORDS_FILE, { warn: () => {}, workspaceRoot: null });
 const BIG = '2';
@@ -80,7 +81,7 @@ describe('feature panel (COMP-USABILITY-S5)', () => {
     const f = src.map.featureById.get(FEATURE);
     const p = within(panel());
     expect(p.getByTestId('feature-title').textContent).toBe(f.title);
-    expect(p.getByTestId('feature-status').textContent).toBe(f.status.toLowerCase().replace(/_/g, ' '));
+    expect(p.getByTestId('feature-status').textContent).toBe(statusWord(f.status).toLowerCase());
     expect(p.getByTestId('feature-status-note').textContent).toBe('Roadmap: COMPLETE · Record: PLANNED'); // the difference is named
     expect(p.getByTestId('feature-block').textContent).toBe(`block ${BIG} ${src.map.blockById.get(BIG).title}`);
     expect(p.getByTestId('feature-source').textContent).toMatch(/ROADMAP\.md:\d+$/);

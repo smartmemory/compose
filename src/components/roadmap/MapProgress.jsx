@@ -1,4 +1,5 @@
 import React from 'react';
+import { statusWord } from '@/lib/statusWord.js';
 
 const colors = {
   COMPLETE: '#34d399',
@@ -13,7 +14,7 @@ const colors = {
 // Show measured child counts without assigning an inferred status to the group.
 export function MapProgress({ node }) {
   const entries = Object.entries(node.by_status ?? {}).sort(([a], [b]) => a.localeCompare(b));
-  const summary = entries.map(([status, n]) => n + ' ' + status.toLowerCase().replaceAll('_', ' ')).join(', ');
+  const summary = entries.map(([status, n]) => n + ' ' + statusWord(status).toLowerCase()).join(', ');
   if (!entries.length) return <span className="text-muted-foreground">No features</span>;
   return (
     <span className="map-progress" role="img" aria-label={summary} title={summary}>

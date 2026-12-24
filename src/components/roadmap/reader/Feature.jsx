@@ -6,7 +6,7 @@ import { Assignments, Conditions } from './Portfolio.jsx';
 import { LinkReview } from './LinkReview.jsx';
 import { FileText, History, Network, X } from 'lucide-react';
 import { returnToRow } from './navigation.js';
-import { label, ownerSays } from './model.js';
+import { label, ownerSays, statusWord } from './model.js';
 import { useRead } from './useReader.js';
 
 /** The features whose job runs now: work that is running must not read "Not started" (observations.js atWork). */
@@ -16,7 +16,7 @@ export function Status({ value, id }) {
   const running = useContext(AtWork).has(id) && value === 'PLANNED';
   return (
     <span className="rr-status" data-status={running ? 'IN_PROGRESS' : value}>
-      {running ? 'Running' : value === 'PLANNED' ? 'Not started' : label(value)}
+      {running ? 'Running' : statusWord(value)}
     </span>
   );
 }
@@ -165,7 +165,7 @@ export function Feature({ workspace, data, go, tab, index, selected: row, childr
             ) : (
               t.id
             )}{' '}
-            · {label(t.status)}
+            · {statusWord(t.status)}
             <br />
             {t.title}
             <small>{t.source?.file}</small>

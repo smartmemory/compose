@@ -200,7 +200,7 @@ it('traces direct dependents back to their owners without treating inclusion or 
   expect(impact.querySelectorAll('button')).toHaveLength(2);
   expect(impact.textContent).toContain('web / MOBILE');
   fireEvent.click(screen.getByRole('button', { name: /suite \/ RELEASE.*Publish the new version/ }));
-  expect(screen.getByText('RELEASE · Planned')).toBeTruthy();
+  expect(screen.getByText('RELEASE · Not started')).toBeTruthy();
   expect(screen.getByRole('button', { name: /suite \/ LATER.*Notify customers/ })).toBeTruthy();
   fireEvent.click(screen.getByRole('button', { name: 'web / AUTH · Complete' }));
   expect(screen.getByText('Web sign in')).toBeTruthy();

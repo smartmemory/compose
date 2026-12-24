@@ -16,6 +16,7 @@ import EntityLink from '@/components/shared/EntityLink.jsx';
 import { FLAG_SHORT } from '@/lib/roadmapMapClient.js';
 import { InitiativeLinks } from './InitiativeLinks.jsx';
 import { FOCUS } from '@/components/cockpit/ops/looks/lookUi.jsx';
+import { statusWord } from '@/lib/statusWord.js';
 
 export const ENTRY_ROUTE = '/api/roadmap/map/entry';
 const UNITS_LIMIT = 200;
@@ -52,7 +53,7 @@ export async function fetchFeaturePlan(id,cut) {
   return r.body.plan;
 }
 
-const statusWord = (s) => (s ? String(s).toLowerCase().replace(/_/g, ' ') : 'no status');
+const statusText = (s) => (s ? statusWord(s).toLowerCase() : 'no status');
 const fileName = (p) => String(p ?? '').replace(/:\d+$/, '').split('/').pop() || 'the roadmap';
 
 // 2. Parts -------------------------------------------------------------------------------------------------------------------
@@ -95,7 +96,7 @@ function UnitsList({ units, onUnit }) {
         <li key={t.id} className="flex items-start gap-2 min-w-0">
           <button type="button" className={`${LINK} font-mono text-[11px] shrink-0`} data-feature-unit={t.id}
             title={`show the record of ${t.id} in this panel's place`} onClick={() => onUnit?.(t)}>{t.id}</button>
-          <span className="text-[11px] text-muted-foreground truncate" data-unit-state="">{t.verdict ?? statusWord(t.status)}</span>
+          <span className="text-[11px] text-muted-foreground truncate" data-unit-state="">{t.verdict ?? statusText(t.status)}</span>
         </li>
       ))}
       {units.body.total > rows.length && <li className="text-[11px] text-muted-foreground">{rows.length} of {units.body.total} shown</li>}
@@ -188,7 +189,7 @@ export default function FeaturePanel({ id, cut, node = null, onUnit = null, onCl
             <div className="space-y-0.5">
               {title && <div className="text-sm font-medium break-words" data-testid="feature-title">{markdownToPlain(title) || title}</div>}
               <div className="flex flex-wrap gap-x-3 text-[11px] text-muted-foreground">
-                <span data-testid="feature-status">{statusWord(status)}</span>
+                <span data-testid="feature-status">{statusText(status)}</span>
                 {body?.block && <span data-testid="feature-block">block {body.block.id}{body.block.title && body.block.title !== body.block.id ? ` ${body.block.title}` : ''}</span>}
               </div>
             </div>

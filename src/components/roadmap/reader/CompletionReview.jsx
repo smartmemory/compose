@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { statusWord } from './model.js';
 import { post, useCommand } from './useRoadmapCommand.js';
 
 export default function CompletionReview({ row, data, refresh }) {
@@ -38,7 +39,7 @@ export default function CompletionReview({ row, data, refresh }) {
         <p>{row.code} completed · Receipt {state.receipt.sequence} · {state.receipt.request}</p>
         <button onClick={refresh}>Refresh record</button>
       </div> : state.report ? <>
-        <p><strong>{row.code}</strong> · {state.report.before.status} → {state.report.after.status}</p>
+        <p><strong>{row.code}</strong> · {statusWord(state.report.before.status)} → {statusWord(state.report.after.status)}</p>
         <p>{state.report.reason}</p>
         <ul>{state.report.source.commits.map(c => <li className="break-all" key={c.repository+c.commit}>
           <strong>{c.repository}</strong> · {new Date(c.committedAt).toLocaleString('en-US')}<br/>

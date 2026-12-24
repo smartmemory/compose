@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowRight, ChevronRight, Plus } from 'lucide-react';
 import { showRecords } from '../../lib/url-state.js';
+import { statusWord } from '../lib/statusWord.js';
 import { pairLinkBackTo } from '../lib/wsFetch.js';
 import { DecisionsUnread } from './DecisionsUnread.jsx';
 import { ApprovalsLink } from './Approvals.jsx';
@@ -9,7 +10,6 @@ import './project-work.css';
 const order = ['BLOCKED', 'IN_PROGRESS', 'IN_REVIEW', 'PLANNED', 'BACKLOG'];
 const colors = { BLOCKED: 'held', IN_PROGRESS: 'accent', IN_REVIEW: 'next', PLANNED: 'next', COMPLETE: 'done' };
 const rank = status => order.includes(status) ? order.indexOf(status) : status === 'COMPLETE' ? 10 : 9;
-const label = status => status[0] + status.slice(1).toLowerCase().replaceAll('_', ' ');
 const color = status => 'var(--' + (colors[status] || 'wait') + ')';
 
 function recordLink(workspace, id) {
@@ -63,7 +63,7 @@ export default function ProjectWork({ data, page, go, shell, workspaceId, refres
           <button aria-pressed={!active} onClick={() => select(null)}>All {items.length}</button>
           {groups.map(([status, n]) => (
             <button key={status} aria-pressed={active === status} onClick={() => select(active === status ? null : status)}>
-              <i style={{ background: color(status) }} />{label(status)} {n}
+              <i style={{ background: color(status) }} />{statusWord(status)} {n}
             </button>
           ))}
           {!compact && <input type="search" aria-label="Find a feature" placeholder="Find a feature" value={query} onChange={e => search(e.target.value)} />}
@@ -71,7 +71,7 @@ export default function ProjectWork({ data, page, go, shell, workspaceId, refres
         {(compact ? rows.slice(0, 5) : rows).map(({ id, title, status }) => (
           <a key={id} className="featureRow" href={recordLink(workspaceId, id)}>
             <strong>{title}{title !== id && <small>{id}</small>}</strong>
-            <span style={{ color: color(status) }}>{label(status)}</span><ChevronRight />
+            <span style={{ color: color(status) }}>{statusWord(status)}</span><ChevronRight />
           </a>
         ))}
         {!rows.length && <p role="status">No features match this search.</p>}

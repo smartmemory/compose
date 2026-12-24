@@ -1,7 +1,7 @@
 import React from 'react';
 import { ideaHref } from '../../vision/ideaLinks.js';
 import { Maximize2, X } from 'lucide-react';
-import { label, stamp } from './model.js';
+import { stamp, statusWord } from './model.js';
 import { useRead } from './useReader.js';
 import { WorkspaceTree, workspaceMatches, Requirement, Dependents } from './WorkspaceTree.jsx';
 import { useShortlist } from './useShortlist.js';
@@ -166,7 +166,7 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
                       <section className="rc-record" tabIndex={-1} aria-label={record.id}>
                         <div className="rr-line rr-between">
                           <b>
-                            {record.id} · {label(record.status)}
+                            {record.id} · {statusWord(record.status)}
                           </b>
                           <button onClick={() => go({ record: '' })}>Close record</button>
                         </div>
@@ -219,8 +219,8 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
                           {unowned
                             ? 'Check ownership'
                             : r.uncertain
-                              ? label(r.status) + ' · Check source'
-                              : label(r.status)}
+                              ? statusWord(r.status) + ' · Check source'
+                              : statusWord(r.status)}
                         </span>
                       </button>
                       {family.revision && !family.initiative && !unowned && <Pick selection={selection} workspace={workspace} row={r} />}
@@ -254,8 +254,8 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
                           >
                             {l.workspace} / {l.code}
                           </button>
-                          <span>{l.status ? label(l.status) : 'Unresolved'}</span>
-                          {l.drift && <span className="rr-warn">Parent says {label(l.recorded)}</span>}
+                          <span>{l.status ? statusWord(l.status) : 'Unresolved'}</span>
+                          {l.drift && <span className="rr-warn">Parent says {statusWord(l.recorded)}</span>}
                         </div>
                       ))}
                     </details>
@@ -270,8 +270,8 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
       {stale.length > 0 && (
         <p className="rr-warn" role="status">
           {stale.length === 1 ? 'One item is' : stale.length + ' items are'} out of date here:{' '}
-          {stale.slice(0, 3).map((i) => i.code + ' (' + i.workspace + ' says ' + label(i.recorded) + ', its own project ' +
-            i.owner + ' says ' + label(i.status) + ')').join(', ')}
+          {stale.slice(0, 3).map((i) => i.code + ' (' + i.workspace + ' says ' + statusWord(i.recorded) + ', its own project ' +
+            i.owner + ' says ' + statusWord(i.status) + ')').join(', ')}
           {stale.length > 3 && ' and ' + (stale.length - 3) + ' more'}. The project's own status counts.
         </p>
       )}

@@ -1,7 +1,7 @@
 import React from 'react';
 import { matchesType } from './records.js';
 import { inspect } from './navigation.js';
-import { label, match } from './model.js';
+import { match, statusWord } from './model.js';
 
 function Section({ name, items, children, kind }) {
   const [size, show] = React.useState(() => {
@@ -94,7 +94,7 @@ export function EvidenceMatches({ data, index, route, go, hasFeatures = false })
             aria-pressed={route.item === row.id}
             onClick={() => inspect(go, row.id, { target: '' })}
           >
-            {row.id} · {row.title} · {label(row.status)}
+            {row.id} · {row.title} · {statusWord(row.status)}
           </button>
         )}
       </Section>

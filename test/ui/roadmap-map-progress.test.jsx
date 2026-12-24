@@ -18,8 +18,8 @@ it('shows a phase once with a readable completion count and an accessible status
   };
   render(<MapRow node={node} depth={0} onBlock={() => {}} />);
   expect(screen.getAllByText(title)).toHaveLength(1);
-  expect(screen.getByRole('img', { name: '1 blocked, 2 complete, 1 planned' }).textContent).toContain('2/4 complete');
-  expect(screen.getByText('1 blocked · 1 planned')).toBeTruthy();
+  expect(screen.getByRole('img', { name: '1 blocked, 2 complete, 1 not started' }).textContent).toContain('2/4 complete');
+  expect(screen.getByText('1 blocked · 1 not started')).toBeTruthy();
 });
 
 it('preserves a recorded block status and never calls an empty group complete', () => {
