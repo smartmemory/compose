@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Fixed: a document in a project that is really a link to a file that may hold keys is no longer read, shown, handed to an agent or sent to SmartMemory. Compose names the file and says why.
+- Fixed: ending `compose start` (Ctrl-C, `kill`, closing the terminal) also ends the servers it started, and no other program.
+- Fixed: a journal note that was being saved when the server died is not saved twice.
+- Fixed: the changelog page says why a changelog is not shown.
+
 - Fixed: a settings or project file that cannot be read no longer loosens the rules of a build. Nothing starts, and the message names the file.
 - Fixed: a damaged project file is never written over by `compose remote pair`.
 - Fixed: two Compose processes that approve work at the same moment are checked for a shared file.

@@ -20,6 +20,7 @@ import { loadAmbientContext } from '../lib/step-prompt.js';
 import { readIdeabox, loadLens } from '../lib/ideabox.js';
 import { emitSections, writeRollup } from '../lib/sections.js';
 import { generateRoadmap } from '../lib/roadmap-gen.js';
+import { planBuildAll } from '../lib/build-all-plan.js';
 
 const REPO = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const MADE_UP = 'made-up-value-0003';
@@ -176,6 +177,11 @@ test('a roadmap that leads to a key file is refused by name, by the module and o
     assert.match(run.stdout + run.stderr, /may hold keys/, words.join(' '));
     assert.doesNotMatch(run.stderr, /\n\s+at /, 'a sentence, not a stack trace');
   }
+});
+
+test('"Build all" does not take its list from a key file', () => {
+  const root = project(`| Feature | Status |\n|---|---|\n| ${MADE_UP} | PLANNED |\n`, 'ROADMAP.md');
+  assert.throws(() => planBuildAll({ cwd: root }), (error) => /may hold keys/.test(error.message) && !error.message.includes(MADE_UP));
 });
 
 test('documents linked to an ordinary file are read as before', async () => {
