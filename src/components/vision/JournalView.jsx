@@ -4,6 +4,7 @@ import { cn } from '@/lib/utils.js';
 import EmptyState from './shared/EmptyState.jsx';
 import LinkedMarkdown from './shared/LinkedMarkdown.jsx';
 import EntityLink, { LinkedText } from '../shared/EntityLink.jsx';
+import { namesDocument } from '../../lib/entityParts.js';
 import { getWorkspaceId, wsFetch } from '../../lib/wsFetch.js';
 import { draftSlot, dropDraft, readDraft, saveDraft } from '../../lib/formDraft.js';
 import useKeptFilter from '../../lib/useKeptFilter.js';
@@ -347,6 +348,9 @@ function JournalEntry({ entry }) {
       </div>
       {entry.closing_line && (
         <div className="mt-1.5 text-[11px] italic text-muted-foreground"><LinkedText text={entry.closing_line} /></div>
+      )}
+      {!namesDocument(entry.summary, entry.closing_line, ...Object.values(entry.sections ?? {})) && (
+        <p className="mt-1.5 text-[11px] text-muted-foreground" data-testid="no-document">No document is linked to this entry.</p>
       )}
     </div>
   );

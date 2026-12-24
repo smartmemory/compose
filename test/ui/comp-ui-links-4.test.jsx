@@ -9,8 +9,9 @@ import { wikiUnavailableMessage } from '../../src/components/cockpit/WikiView.js
 import { WorkspaceProvider } from '../../src/contexts/WorkspaceContext.jsx';
 
 const DOC = 'docs/features/F-1/design.md';
+const PICTURE = 'docs/features/F-1/flow.png'; // the reader here shows Markdown only (A14-F2)
 const ITEM = { id: 'i1', type: 'feature', title: 'Has docs', status: 'planned', files: [DOC] };
-const MSG = wikiUnavailableMessage(DOC);
+const MSG = wikiUnavailableMessage(PICTURE);
 
 let settleWiki;
 function mockFetch(wiki, { fleet = null } = {}) {
@@ -24,10 +25,10 @@ function mockFetch(wiki, { fleet = null } = {}) {
     return Promise.resolve(json({}));
   });
 }
-async function renderApp(search) {
+async function renderApp(search, item = ITEM) {
   window.history.pushState({}, '', `/${search}`);
   const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
-  useVisionStore.setState({ items: [ITEM] });
+  useVisionStore.setState({ items: [item] });
   const { default: App } = await import('../../src/App.jsx');
   // Mounted as src/main.jsx mounts it: inside the WorkspaceProvider, whose settled read (here `{}`, no id) the Wiki check waits on.
   return render(<WorkspaceProvider><App /></WorkspaceProvider>);
@@ -35,7 +36,11 @@ async function renderApp(search) {
 const FLEET = { generated: '2026-11-03T08:00:00Z', sources: { sm_status: { value: { sessions: { value: [{ name: 's1', busy: true }], error: null }, jobs: { value: [], error: null }, queue: { value: [], error: null } }, error: null, ts: 1, stale: false } } };
 const row = (container) => container.querySelector('[data-item-id="i1"]');
 
-beforeEach(() => { Element.prototype.scrollIntoView = vi.fn(); localStorage.clear(); sessionStorage.clear(); vi.spyOn(console, 'warn').mockImplementation(() => {}); });
+const dialog = HTMLDialogElement.prototype;
+beforeEach(() => {
+  dialog.showModal = function showModal() { this.setAttribute('open', ''); };
+  dialog.close = function close() { this.removeAttribute('open'); };
+  Element.prototype.scrollIntoView = vi.fn(); localStorage.clear(); sessionStorage.clear(); vi.spyOn(console, 'warn').mockImplementation(() => {}); });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); window.history.pushState({}, '', '/'); });
 
 describe('one message for the class', () => {
@@ -46,28 +51,29 @@ describe('one message for the class', () => {
 });
 
 describe('App: a refused doc request says why', () => {
-  it('M2: Wiki availability no, double-click a tree row with a doc shows the notice and does not navigate', async () => {
+  it.each([[DOC, 'opens it here'], [PICTURE, 'shows the notice']])('M2: Wiki availability no, double-click a tree row with %s %s and does not navigate', async (path) => {
     mockFetch({ available: false });
-    const { container } = await renderApp('?view=tree');
+    const { container } = await renderApp('?view=tree', { ...ITEM, files: [path] });
     await waitFor(() => expect(row(container)).toBeTruthy());
     await waitFor(() => expect(global.fetch.mock.calls.some((c) => String(c[0]).includes('/api/wiki/available'))).toBe(true));
     await act(async () => { await new Promise((r) => setTimeout(r, 50)); });
     fireEvent.doubleClick(row(container));
-    expect(await screen.findByText(MSG)).toBeTruthy();
+    if (path === DOC) expect((await screen.findByTestId('document-reader')).getAttribute('aria-label')).toBe(DOC);
+    else expect(await screen.findByText(MSG)).toBeTruthy();
     expect(window.location.search).toContain('view=tree');
   }, 30000);
 
-  it('M1: availability pending, double-click, then the check settles to no: the Wiki room says it is unavailable, with the notice visible', async () => {
+  it('M1: availability pending, double-click, then the check settles to no: the Wiki room says it is unavailable, and the document is open', async () => {
     mockFetch('pending');
     const { container } = await renderApp('?view=tree');
     await waitFor(() => expect(row(container)).toBeTruthy());
     await waitFor(() => expect(settleWiki).toBeTypeOf('function'));
     fireEvent.doubleClick(row(container));
-    expect(screen.queryByText(MSG)).toBeNull(); // still being checked: not yet "unavailable"
+    expect(screen.queryByTestId('document-reader')).toBeNull(); // still being checked: not yet "unavailable"
     await act(async () => { settleWiki({ available: false }); });
     expect((await screen.findByTestId('tool-unavailable')).textContent).toMatch(/unavailable|not available/i); // COMP-OVERVIEW-2 (N8): never another room in its place
     expect(window.location.search).toContain('view=wiki');
-    expect(await screen.findByText(MSG)).toBeTruthy();
+    expect(await screen.findByTestId('document-reader')).toBeTruthy();
   }, 30000);
 });
 

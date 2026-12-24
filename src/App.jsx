@@ -63,6 +63,7 @@ import TreeView from './components/vision/TreeView.jsx';
 import { loopRefusal } from './components/vision/openLoopsPanelLogic.js';
 import RoadmapRoom from './components/roadmap/reader/RoadmapRoom.jsx';
 import { primaryDocPath } from './components/vision/ContextFilesTab.jsx';
+import DocumentReader, { readsDocument } from './components/vision/DocumentReader.jsx';
 import GraphView from './components/vision/GraphView.jsx';
 import SettingsPanel from './components/vision/SettingsPanel.jsx';
 import PipelineView from './components/vision/PipelineView.jsx';
@@ -1287,8 +1288,11 @@ function AppInner() {
   const [wikiDoc, setWikiDoc] = useState(null);
   // COMP-UI-LINKS-3: every caller (roadmap file buttons, gate artifacts, row and node double-clicks) goes through `canNavigate('file')`:
   // with no Wiki tab the click does nothing here (the controls render as text with the reason) rather than switching to a room that bounces to Day.
+  // A14-F2: with no Wiki a document of the project opens in the shell's own reader, over the room the person is in.
+  const [localDoc, setLocalDoc] = useState(null);
   const navigateToWiki = useCallback((path, options) => {
     if (!canNavigate('file', typeof path === 'string' && path ? path : 'wiki')) {
+      if (readsDocument(path)) { setLocalDoc({ path: path.replace(/#.*$/, ''), hostId: composeWorkspace?.id }); return; }
       notify(wikiUnavailableMessage(typeof path === 'string' ? path : null), 'warn'); // COMP-UI-LINKS-4: a refused doc request always says why
       return;
     }
@@ -1301,7 +1305,8 @@ function AppInner() {
     if (!wikiDoc) return;
     const refused = activeView === 'wiki' && wikiTab.availability === 'no';
     if (activeView === 'wiki' && !refused && wikiDoc.hostId === composeWorkspace?.id) return;
-    if (refused && wikiDoc.path) notify(wikiUnavailableMessage(wikiDoc.path), 'warn');
+    if (refused && readsDocument(wikiDoc.path)) setLocalDoc({ path: wikiDoc.path.replace(/#.*$/, ''), hostId: wikiDoc.hostId });
+    else if (refused && wikiDoc.path) notify(wikiUnavailableMessage(wikiDoc.path), 'warn');
     setWikiDoc(null);
   }, [activeView, wikiDoc, wikiTab.availability, composeWorkspace?.id]);
 
@@ -1342,6 +1347,7 @@ function AppInner() {
     openRoom,
     openFlowGate,
     openFile: navigateToWiki,
+    readsDocument, // A14-F2: which documents `openFile` reads here while the Wiki is off (EntityLink.jsx `canOpenFile`)
     openLocalFile, // COMP-INBOX-LOCAL-FILE-LINKS-1: an absolute home-dir path opens on the Mac (POST /api/fleet/open-path)
     resolveGate, // COMP-UI-GATES-IN-DRAWER-1: the alert drawer's Approve / Revise / Kill (the store's one resolve request)
     gateOf,
@@ -1757,6 +1763,12 @@ function AppInner() {
         {/* COMP-UI-DROP-FIRST-1 item 3 (audit #34): the shell's challenge dialog is gone; nothing ever opened it. The item
             panel keeps its own (ContextItemDetail). */}
 
+        {/* A14-F2: a document of the open project, read here while the Wiki is off; another project's never stays open */}
+        {localDoc && !switching && localDoc.hostId === composeWorkspace?.id && (
+          <PanelErrorBoundary zone="document">
+            <DocumentReader path={localDoc.path} close={() => setLocalDoc(null)} />
+          </PanelErrorBoundary>
+        )}
         <PanelErrorBoundary zone="command palette">
         <CommandPalette
           key={JSON.stringify([switchEpoch, composeWorkspace?.id, composeWorkspace?.root])}
