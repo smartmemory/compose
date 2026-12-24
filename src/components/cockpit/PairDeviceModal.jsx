@@ -41,6 +41,12 @@ function formatCountdown(expiresAt) {
   return `${m}:${String(s).padStart(2, '0')}`;
 }
 
+/** 401 and 403: this browser is paired or signed in, but only the computer's own key manages phones. Says where it works. */
+function notAllowedHere(res, what, command) {
+  if (res.status !== 401 && res.status !== 403) return null;
+  return `This browser cannot ${what}. On the computer that runs Compose, open a terminal and run: ${command}`;
+}
+
 // ─── DeviceRow ────────────────────────────────────────────────────────────────
 
 function DeviceRow({ device, idx, onRevoke }) {
@@ -157,6 +163,7 @@ export default function PairDeviceModal({ open, onClose, publicHost }) {
   const [devices, setDevices] = useState([]);
   const [devicesLoading, setDevicesLoading] = useState(false);
   const [devicesUnread, setDevicesUnread] = useState(false); // the list could not be read, which is not "no devices"
+  const [revokeNote, setRevokeNote] = useState(''); // why ending one phone did not work
   const canvasRef = useRef(null);
   const countdownRef = useRef(null);
 
@@ -183,6 +190,7 @@ export default function PairDeviceModal({ open, onClose, publicHost }) {
   // ── revoke ─────────────────────────────────────────────────────────────────
 
   const handleRevoke = useCallback(async (deviceId) => {
+    setRevokeNote('');
     try {
       const res = await wsFetch(`/api/auth/devices/${deviceId}`, {
         method: 'DELETE',
@@ -190,9 +198,11 @@ export default function PairDeviceModal({ open, onClose, publicHost }) {
       });
       if (res.ok) {
         await fetchDevices();
+        return;
       }
+      setRevokeNote(notAllowedHere(res, 'end a phone', 'compose remote revoke') || 'The phone was not ended. Try again.');
     } catch {
-      // tolerate
+      setRevokeNote('The phone was not ended: Compose did not answer. Try again.');
     }
   }, [fetchDevices]);
 
@@ -227,7 +237,7 @@ export default function PairDeviceModal({ open, onClose, publicHost }) {
       if (!res.ok) {
         const body = await res.json().catch(() => ({}));
         setInitState('error');
-        setErrorMsg(body.error || `Server returned ${res.status}`);
+        setErrorMsg(notAllowedHere(res, 'pair a phone', 'compose remote pair') || body.error || `Server returned ${res.status}`);
         return;
       }
 
@@ -258,7 +268,9 @@ export default function PairDeviceModal({ open, onClose, publicHost }) {
     try {
       const res = await wsFetch('/api/auth/revoke-all', { method: 'POST', headers: withComposeToken() });
       const body = await res.json().catch(() => ({}));
-      if (!res.ok) return body.error || 'The phones were not ended. Try again.';
+      if (!res.ok) {
+        return notAllowedHere(res, 'end the phones', 'compose remote revoke-all --yes') || body.error || 'The phones were not ended. Try again.';
+      }
       await fetchDevices();
       initPairing(); // the code on screen went with the old secret
       return 'Every phone is ended. Pair again the ones you want to keep.';
@@ -505,6 +517,7 @@ export default function PairDeviceModal({ open, onClose, publicHost }) {
                 />
               ))}
             </div>
+            {revokeNote && <p role="status" data-testid="pair-device-revoke-note" className="text-[10px] text-foreground">{revokeNote}</p>}
             {devices.length > 0 && <RevokeAll onRevokeAll={handleRevokeAll} />}
           </div>
         </div>

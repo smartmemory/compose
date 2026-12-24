@@ -60,6 +60,37 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+// ─── a browser that is only paired ────────────────────────────────────────────
+
+describe('PairDeviceModal — a browser that may not manage phones', () => {
+  const refused = { ok: false, status: 401, json: async () => ({ error: 'Unauthorized' }) };
+
+  it('says where a phone is paired, not "Unauthorized"', async () => {
+    makeWsFetch({ initResponse: refused, devicesResponse: refused });
+    render(<PairDeviceModal open onClose={vi.fn()} />);
+    const said = (await screen.findByTestId('pair-device-error')).textContent;
+    expect(said).toContain('This browser cannot pair a phone');
+    expect(said).toContain('compose remote pair');
+    expect(screen.queryByText(/Unauthorized/)).toBeNull();
+  });
+
+  it('says the same when it ends one phone or all of them', async () => {
+    makeWsFetch();
+    const allowed = wsFetch.getMockImplementation();
+    wsFetch.mockImplementation(async (url, opts) => (url === '/api/auth/revoke-all' || opts?.method === 'DELETE' ? refused : allowed(url, opts)));
+    render(<PairDeviceModal open onClose={vi.fn()} />);
+    const one = await screen.findByTestId('pair-device-revoke-0');
+    fireEvent.click(one);
+    fireEvent.click(one);
+    expect((await screen.findByTestId('pair-device-revoke-note')).textContent).toMatch(/cannot end a phone.*compose remote revoke$/);
+    const all = screen.getByTestId('pair-device-revoke-all');
+    fireEvent.click(all);
+    fireEvent.click(all);
+    expect(await screen.findByText(/cannot end the phones.*compose remote revoke-all --yes/)).toBeTruthy();
+    expect(screen.queryByText(/Unauthorized/)).toBeNull();
+  });
+});
+
 // ─── closed modal ─────────────────────────────────────────────────────────────
 
 describe('PairDeviceModal — closed', () => {
