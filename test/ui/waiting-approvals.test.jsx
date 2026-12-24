@@ -137,3 +137,19 @@ it('the waiting list names a source it could not read and never says "None" then
   expect(screen.getByTestId('now-group-you').textContent).toContain('Waiting on you (?)');
   expect(screen.getByTestId('now-group-you').textContent).not.toContain('None');
 });
+
+it('an approval whose alert a person cleared still counts in "needs you" and in the waiting list: clearing the alert does not answer the approval', async () => {
+  server({ entries: { [GATE.key]: { action: 'dismiss', at: new Date().toISOString() } } });
+  publish([GATE]);
+  day();
+  await waitFor(() => expect(you()).toBe('1 needs you: Approve the export plan'));
+  cleanup();
+  waitingList();
+  await waitFor(() => expect(screen.getByTestId('now-group-you').textContent).toContain('Waiting on you (1)'));
+  expect(screen.getByTestId('now-group-you').textContent).toContain('Approve the export plan');
+  // The approval is answered: now nothing waits.
+  cleanup();
+  attentionSink.publish('stratum', []);
+  waitingList();
+  await waitFor(() => expect(screen.getByTestId('now-group-you').textContent).toContain('None.'));
+});
