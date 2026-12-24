@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Added: Compare plans draws two saved roadmap plans beside each other at the same places and marks added, removed and changed work and links. It works for text, generated and combined roadmaps, and can be limited to a group, one feature and dates.
+- Added: Two to six dependency maps can stand beside each other in a combined roadmap. Following an item changes only its own map, and the address keeps them all.
+- Changed: Roadmap history says statuses in plain words.
+- Fixed: Focused dependency maps open with readable boxes on a phone.
+
 - Every build start has a receipt. When the answer to a start, a retry or "Build all" is lost, the page shows what became of the first attempt and offers no second start until that is known, also after a reload and on the phone.
 - The same start sent twice starts once. A second start of a running feature is refused and names the first.
 - "Build all" also takes the features a roadmap lists as headings beside a table.
