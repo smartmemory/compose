@@ -49,7 +49,7 @@ See [design and recovery](design.md) and the [real data check](../COMP-ROOM-ACCE
 
 - [x] A dated observation is stored with who saw it, the release and the feature, apart from technical checks (`lib/product-observation.js` (new), `test/product-observation.test.js` (new)). Contract: `observation-contract.json`.
 - [x] A correction keeps the earlier text. A release Compose cannot confirm is said to be so.
-- [ ] It is written, read, filtered by release and corrected in Process and on the feature's page (`src/components/cockpit/process/ProductFeedback.jsx` (new)).
+- [x] It is written, read, filtered by release and corrected in Process and on the feature's page (`src/components/cockpit/process/ProductFeedback.jsx` (new), `test/ui/product-feedback.test.jsx` (new)).
 
 ## Compare lanes
 

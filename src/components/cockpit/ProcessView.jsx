@@ -15,6 +15,7 @@ import TimeSplitBars from './process/TimeSplitBars.jsx';
 import DetailsDrawer from './process/DetailsDrawer.jsx';
 import FlowDag from './process/FlowDag.jsx';
 import LessonHistory from './process/LessonHistory.jsx';
+import ProductFeedback from './process/ProductFeedback.jsx';
 import LaneLessons, { useLessonsPlace } from './process/LaneLessons.jsx';
 import { isRemoteMode } from '../../lib/wsUrl.js';
 import LaneComparison from './process/LaneComparison.jsx';
@@ -146,6 +147,7 @@ export default function ProcessView() {
       </>)}
       <LaneComparison stamps={stamps} order={order} selected={selected} stale={!!error}/>
       <LessonHistory />
+      <ProductFeedback />
       <div className="process-bottom grid items-start gap-3">
         {!stamps || stamps.value == null
           ? <Unavailable id="p6" title="Time split" reason={stamps?.error ?? 'no stamps source'} />
