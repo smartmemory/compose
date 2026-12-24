@@ -39,7 +39,7 @@ describe('one unreadable lane file', () => {
     assert.equal(body.sourceErrors.stamps, undefined);
     assert.equal(body.sourceErrors['stamps.side'], 'side: stamp file not found');
     assert.deepEqual(phoneLines(body, null, NOW).map((l) => [l.lane, l.title]), [['print', 'Print the report']]);
-    assert.deepEqual(sourceErrorLines(body.sourceErrors).map((l) => l.text), ['What the side lane is doing: not read yet, retrying']);
+    assert.deepEqual(sourceErrorLines(body.sourceErrors).map((l) => l.text), ['What the side lane is doing: not found, so not shown']);
   });
 
   it('no lane readable: every lane is unknown, not empty', async () => {

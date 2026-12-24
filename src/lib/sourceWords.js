@@ -80,6 +80,13 @@ export function lostWords(what, raw) {
   return why ? `${what} could not be read. ${why}` : `${what} ${faultVerb(raw)}.`;
 }
 
+/** One line of the unit index about its lanes ("print: stamp file not found") as a sentence that names the lane. */
+export function laneFaultWords(raw) {
+  const text = String(raw ?? '').trim();
+  const lane = /^([\w.-]+): /.exec(text)?.[1];
+  return lostWords(lane ? `The work of ${lane}` : 'The list of work', text);
+}
+
 /** A list of raw failures as sentences, equal ones once. A list with an entry never comes back empty. */
 export function sourceWordsAll(errors) {
   return [...new Set(errors.map((e) => sourceWords(e)))];

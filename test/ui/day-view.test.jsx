@@ -207,6 +207,9 @@ describe('Day front page (COMP-COCKPIT-RIBBON-TOP-1)', () => {
       { name: 'unknown key keeps its name', got: sourceErrorLines({ weird: 'y' }), want: [{ key: 'weird', text: 'weird: not read yet, retrying', title: 'y' }] },
       { name: 'one line per top-level source, reasons joined', got: sourceErrorLines({ 'quota.seat3': 'a', 'quota.seat4': 'b' }), want: [{ key: 'quota', text: 'Seat resets and quota waits: not read yet, retrying', title: 'a; b' }] },
       { name: 'a last clean read is named in the ref offset', got: sourceErrorLines({ seats: 'z' }, { seats: Date.parse('2026-11-03T06:02:00Z') }, '2026-11-03T16:00:00+08:00'), want: [{ key: 'seats', text: 'Seat usage: not read since 14:02, retrying', title: 'z' }] },
+      { name: 'a source that is not there promises no retry', got: sourceErrorLines({ stamps: 'queues dir not found; forge: stamp file not found', outage: 'Cadence was not found on the computer where Compose runs.' }).map((l) => l.text), want: ['What each lane is doing: not found, so not shown', 'Outage notices: not found, so not shown'] },
+      { name: 'one missing and one broken part is still a failed read', got: sourceErrorLines({ 'quota.seat3': 'ENOENT', 'quota.seat4': 'b' }).map((l) => l.text), want: ['Seat resets and quota waits: not read yet, retrying'] },
+      { name: 'a source that was read before and is gone now names the time', got: sourceErrorLines({ ledger: 'ENOENT' }, { ledger: Date.parse('2026-11-03T06:02:00Z') }, '2026-11-03T16:00:00+08:00').map((l) => l.text), want: ['Landings and deploys: not read since 14:02, retrying'] },
       { name: 'none', got: sourceErrorLines(undefined), want: [] },
       { name: 'seats: retired and the codex row are left out, a missing reading is null', got: seatPcts([
         { label: 'seat1', five_h: { used_pct: 40 } }, { label: 'seat2', retired: true, five_h: { used_pct: 10 } },
