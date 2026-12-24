@@ -19,6 +19,8 @@ import { featureHref } from '../../vision/ideaLinks.js';
 const ROUTE = '/api/process/observations';
 const button = 'rounded-md border border-border px-3 py-1.5 font-medium hover:bg-accent disabled:opacity-60';
 const field = 'mt-1 block w-full rounded border border-border bg-background px-2 py-1.5 text-foreground';
+/** Two columns where the panel has room for them, however wide the window is: a feature's page is a narrow column. */
+const columns = 'grid grid-cols-[repeat(auto-fit,minmax(min(100%,max(14rem,40%)),1fr))]';
 
 // ---- 1. Reading and sending ----------------------------------------------------------------------------------------------
 /** The answer for project `id`, or an error in plain words. Another project's answer is never shown. */
@@ -100,13 +102,13 @@ function ObservationForm({ id, feature, row, read, onClose }) {
     onClose();
   }
   return <form aria-label={row ? 'Correct this observation' : 'New observation'} className="space-y-3 rounded border border-border p-3" onSubmit={submit}>
-    <div className="grid gap-3 sm:grid-cols-2">
+    <div className={`${columns} gap-3`}>
       {(row || !feature) && <label className="block" htmlFor={`${at}feature`}>Feature
         <input {...input('feature', { required: true, maxLength: 160, list: `${at}features`, autoComplete: 'off' })} /></label>}
       <label className="block" htmlFor={`${at}seenBy`}>Who saw it (a role is enough)
         <input {...input('seenBy', { required: true, maxLength: 120, autoComplete: 'off' })} /></label>
       <label className="block" htmlFor={`${at}seenOn`}>Date it was seen
-        <input {...input('seenOn', { required: true, type: 'date', max: today() })} /></label>
+        <input {...input('seenOn', { required: true, type: 'date', max: today(), className: `${field} dark:[color-scheme:dark]` })} /></label>
       <label className="block" htmlFor={`${at}release`}>Release they used (version or commit)
         <input {...input('release', { maxLength: 120, autoComplete: 'off' })} /></label>
     </div>
@@ -144,19 +146,20 @@ function Source({ id, row }) {
       setState({ error: error.status ? error.message : 'Compose does not answer.' });
     }
   }
-  return <div className="space-y-2">
+  // The words take the whole width below the buttons, which stay where they are.
+  return <>
     <button type="button" className={button} aria-expanded={!!state} onClick={toggle}>{state ? 'Close' : 'Read'} {row.sourceName}</button>
-    {state?.busy && <p role="status">Reading…</p>}
-    {state?.error && <p role="alert">{state.error}</p>}
-    {state?.text !== undefined && <div>
+    {state?.busy && <p role="status" className="order-last basis-full">Reading…</p>}
+    {state?.error && <p role="alert" className="order-last basis-full">{state.error}</p>}
+    {state?.text !== undefined && <div className="order-last min-w-0 basis-full">
       {state.changed && <p role="status" className="font-medium">This file has changed since the observation was written down.</p>}
       <div role="region" aria-label={row.sourceName} tabIndex={0} className="mt-1 max-h-72 overflow-auto whitespace-pre-wrap rounded border border-border bg-background p-2">{state.text}</div>
     </div>}
-  </div>;
+  </>;
 }
 
 function Facts({ row }) {
-  return <dl className="grid gap-x-4 gap-y-2 sm:grid-cols-2">
+  return <dl className={`${columns} gap-x-4 gap-y-2`}>
     {[['Expected', row.expected ?? 'Not recorded'], ['What happened', row.happened]].map(([name, value]) => <div key={name}>
       <dt className="text-muted-foreground">{name}</dt><dd className="whitespace-pre-wrap">{value}</dd></div>)}
   </dl>;
@@ -231,7 +234,7 @@ export function Observations({ id, feature }) {
       {releases.length > 1 && <Filter label="Release" value={byRelease} onChange={setRelease} choices={releases} />}
       {features.length > 1 && <Filter label="Feature" value={byFeature} onChange={setOf} choices={features} />}
     </div>}
-    {rows && all.length > 0 && <p role="status" className="text-muted-foreground">{shown.length} of {all.length} shown</p>}
+    {shown.length < all.length && <p role="status" className="text-muted-foreground">{shown.length} of {all.length} shown</p>}
     <ul className="space-y-3">{shown.map((row) => <Observation key={firstId(row)} id={id} row={row} here={feature} read={read} />)}</ul>
   </div>;
 }
