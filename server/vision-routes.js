@@ -274,7 +274,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
   // POST /api/vision/connections — create connection
   app.post('/api/vision/connections', (req, res) => {
     try {
-      const conn = store.createConnection(req.body);
+      const conn = store.createConnection({ ...req.body, source: 'drawn' });
       scheduleBroadcast();
       res.status(201).json(conn);
     } catch (err) {

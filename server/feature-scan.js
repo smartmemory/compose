@@ -642,7 +642,7 @@ export function seedFeatures(features, store) {
       if (exists) continue;
 
       try {
-        store.createConnection({ fromId, toId, type: 'informs' });
+        store.createConnection({ fromId, toId, type: 'informs', source: 'scan' });
         seeded.connections++;
       } catch { /* skip duplicate or invalid */ }
     }
@@ -658,7 +658,7 @@ export function seedFeatures(features, store) {
     );
     if (exists) return;
     try {
-      store.createConnection({ fromId, toId, type: 'informs' });
+      store.createConnection({ fromId, toId, type: 'informs', source: 'scan' });
       seeded.connections++;
     } catch { /* skip */ }
   };
@@ -674,12 +674,11 @@ export function seedFeatures(features, store) {
   }
 
   // Fourth pass (COMP-ROADMAP-GRAPH-2 S3a): deps.yaml dependency edges as typed
-  // connections — `dep` -> blocks (directed), `concurrent` -> supports. These
-  // structural edges are RECONCILED, not appended: deps.yaml is canon, so a
-  // removed/retargeted dep must drop the stale edge from the live store too
-  // (else the cockpit export drifts from the canonical projection). Endpoints
-  // that resolve to no local item (external/missing) are skipped — buildGraph
-  // would drop their edges anyway.
+  // connections — `dep` -> blocks (directed), `concurrent` -> supports. The links
+  // that came from deps.yaml are RECONCILED, not appended: when deps.yaml no
+  // longer lists one, it leaves the store too. A link a person drew is theirs and
+  // is never removed here. Endpoints that resolve to no local item
+  // (external/missing) are skipped — buildGraph would drop their edges anyway.
   const DEP_EDGE_CONN_TYPE = { dep: 'blocks', concurrent: 'supports' };
   const STRUCTURAL_TYPES = new Set(['blocks', 'supports']);
   const managedIds = new Set(featureItemMap.values());
@@ -694,14 +693,33 @@ export function seedFeatures(features, store) {
       desiredStructural.add(`${fromId}|${toId}|${connType}`);
     }
   }
-  // Remove stale structural edges between two managed features that deps.yaml no
-  // longer declares (feature relationships are source-managed, not hand-edited).
+  const linkKey = (c) => `${c.fromId}|${c.toId}|${c.type}`;
+  const removed = [];
+  const kept = new Map(); // one link per from, to and type; a drawn one wins
+  let marked = false;
   for (const c of Array.from(store.connections.values())) {
     if (!STRUCTURAL_TYPES.has(c.type)) continue;
     if (!managedIds.has(c.fromId) || !managedIds.has(c.toId)) continue;
-    if (!desiredStructural.has(`${c.fromId}|${c.toId}|${c.type}`)) {
-      store.deleteConnection(c.id);
+    const key = linkKey(c);
+    const listed = desiredStructural.has(key);
+    // Links saved before `source` existed: one that deps.yaml lists came from
+    // there. For any other nobody can tell, so it counts as drawn and stays.
+    if (!c.source) { c.source = listed ? 'deps.yaml' : 'drawn'; marked = true; }
+    if (!listed && c.source === 'deps.yaml') {
+      removed.push(c);
+      continue;
     }
+    const twin = kept.get(key);
+    if (!twin) { kept.set(key, c); continue; }
+    if (c.source === 'drawn' && twin.source !== 'drawn') { twin.source = 'drawn'; marked = true; }
+    store.deleteConnection(c.id);
+  }
+  if (marked) store.saveConnectionSources();
+  if (removed.length) {
+    const title = (id) => store.items.get(id)?.title ?? id;
+    const names = removed.map(c => `"${title(c.fromId)}" ${c.type} "${title(c.toId)}"`);
+    for (const c of removed) store.deleteConnection(c.id);
+    console.log(`[vision] Removed ${removed.length} ${removed.length === 1 ? 'link' : 'links'} that deps.yaml no longer lists: ${names.join(', ')}`);
   }
   // Add any missing desired structural edges.
   for (const key of desiredStructural) {
@@ -711,7 +729,7 @@ export function seedFeatures(features, store) {
     );
     if (exists) continue;
     try {
-      store.createConnection({ fromId, toId, type: connType });
+      store.createConnection({ fromId, toId, type: connType, source: 'deps.yaml' });
       seeded.connections++;
     } catch { /* skip invalid */ }
   }
