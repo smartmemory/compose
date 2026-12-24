@@ -120,7 +120,7 @@ export default function IdeaDetailSheet({
             type="button"
             className="m-sheet-btn m-sheet-btn-primary"
             data-testid="detail-promote"
-            disabled={busy}
+            disabled={busy || !!idea.setAside}
             onClick={() => withBusy(() => onPromote?.(idea.id))}
           >Promote</button>
         </footer>

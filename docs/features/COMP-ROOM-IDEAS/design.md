@@ -67,3 +67,11 @@ The [review checkpoint](../../../src/components/vision/triageSession.js) holds t
 The [dialog](../../../src/components/vision/IdeaboxTriagePanel.jsx) records intent before a write and the decision on success. A saved intent alone proves nothing. Show the latest state and keep a separate review outcome after a missing reply. Skip does not change a record. Ending a review only clears the local checkpoint.
 
 [HTTP](../../../server/ideabox-routes.js) accepts POST `/api/ideabox/ideas/:id/kill` with workspace, revision and reason, or POST `/api/ideabox/ideas/:id/resurrect` with workspace and revision. Use [review_idea](../../../lib/fluid/idea-review-schema.js) with the corresponding action and ID or the [CLI](../../../lib/ideabox-cli.js) with `--revision`. Old unversioned calls remain compatible and cannot detect an intervening edit. Both writers check the revision before a transition. Restoration returns the idea to NEW and moves the prior reason and dates into the [record](../../../contracts/fluid-record.schema.json). Missing imported dates stay unknown. [Test results](../COMP-ROOM-ACCEPTANCE/idea-triage.md)
+
+## Setting an idea aside
+
+POST `/api/ideabox/ideas/:id/set-aside` takes workspace, revision and a one-line reason. POST `/api/ideabox/ideas/:id/reopen` takes workspace and revision. Both answer with the idea. A missing workspace, revision or reason is a 400, a changed idea or another workspace a 409. `review_idea` has the same two actions and the [CLI](../../cli.md) has `set-aside` and `reopen`. There is no unversioned form over HTTP.
+
+The [record](../../../contracts/fluid-record.schema.json) gets status `deferred` and `set_aside` with the date, the reason and the state to return to. Setting it aside again keeps the first reason. Reopening restores that state and moves the date and reason to `set_aside_history`. Killing a set-aside idea does the same. A set-aside idea is out of triage and has to be reopened before it can go to the backlog.
+
+Older files say DEFERRED, PARKED or HOLD as free text. Those ideas are set aside too, with the original word, an unknown date and an unknown reason. The status filter therefore has one entry, Deferred. An idea in NEW with at least one comment counts as Discussing. Nothing is written for that.

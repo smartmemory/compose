@@ -54,7 +54,7 @@ function Review({ state, warning, checkpoint, onClose, finish }) {
   const row = queue[currentIndex];
   const done = !row;
   const currentIdea = records.get(row?.id);
-  const available = currentIdea && currentIdea.status !== 'KILLED' && !currentIdea.promotedTo &&
+  const available = currentIdea && currentIdea.status !== 'KILLED' && !currentIdea.setAside && !currentIdea.promotedTo &&
     !currentIdea.status?.startsWith('PROMOTED');
   const changed = row && currentIdea?.revision !== row.revision;
   const similarIdeas = (row?.related ?? []).map(id => records.get(id) ?? { id, title: 'Unavailable' });

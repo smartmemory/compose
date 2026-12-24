@@ -149,6 +149,12 @@ export const useIdeaboxStore = create((set, get) => {
     resurrectIdea: idea =>
       changeLifecycle(apiFetch, get().hydrate, get().roadmap?.workspace, idea, 'resurrect'),
 
+    setIdeaAside: (idea, reason) =>
+      changeLifecycle(apiFetch, get().hydrate, get().roadmap?.workspace, idea, 'set-aside', reason),
+
+    reopenIdea: idea =>
+      changeLifecycle(apiFetch, get().hydrate, get().roadmap?.workspace, idea, 'reopen'),
+
     addDiscussion: (id, message) => postComment(apiFetch, get().hydrate, id, message),
 
     updateIdea: (idea, fields) => editIdea(apiFetch, get().hydrate, get().roadmap?.workspace, idea, fields),

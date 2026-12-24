@@ -35,7 +35,7 @@ A four-surface E2E UX sweep (CLI journey, cockpit completeness, cross-surface co
 
 **Already shipped / not separately filed:** per-step token+cost breakdown (`COMP-OBS-COST-4`, COMPLETE); failed-step retry/postcondition surfacing (`COMP-OBS-SURFACE-1`/`-2`, PLANNED — covers the failed-step signal, minus raw-log drill-down); state-sync write-back + guard enforcement (`COMP-MCP-ENFORCE`, COMPLETE — reduces `COMP-PARITY-5` to a UI view). The mobile app still omits Design/Docs/Graph/Tree/Pipeline (`COMP-MOBILE` umbrella, no follow-on filed).
 
-**Still un-filed (deliberately):** `compose import`, `compose roadmap check` drift surfacing, `compose ideabox triage` lens-batch in UI, ideabox effort/impact matrix↔CLI, ideabox resurrect↔CLI, agent-interrupt from CLI, sessions-list from CLI — lower-impact asymmetries; revisit if they bite.
+**Still un-filed (deliberately):** `compose import`, `compose roadmap check` drift surfacing, `compose ideabox triage` lens-batch in UI, ideabox effort/impact matrix↔CLI, agent-interrupt from CLI, sessions-list from CLI — lower-impact asymmetries; revisit if they bite.
 
 ## Legend
 
@@ -86,10 +86,11 @@ Each stage below is a table. The right two columns are the parity verdict and th
 | Discuss idea | `compose ideabox discuss <ID> "<comment>"` | Idea detail → discussion input | ✅ Both | |
 | Promote to feature | `compose ideabox promote <ID> [CODE]` | Idea detail → Promote dialog | ✅ Both | |
 | Kill idea | `compose ideabox kill <ID> "<reason>"` | Idea detail → Kill form | ✅ Both | |
-| Resurrect killed idea | — | Graveyard → resurrect | 🖥️ UI-only | **Gap:** no `compose ideabox resurrect`. |
+| Resurrect killed idea | `compose ideabox resurrect <ID>` | Graveyard → resurrect | ✅ Both | |
+| Set an idea aside, reopen it | `compose ideabox set-aside <ID> "<reason>"`, `reopen <ID>` | Idea detail → Set aside, Reopen idea | ✅ Both | Phone shows it, no control. |
 | Interactive batch triage | `compose ideabox triage [--lens]` | — | ⌨️ CLI-only | UI triages one-at-a-time; no guided batch walk with priority lens. |
 
-**Verdict:** Strong parity. Two small asymmetries: matrix/effort-impact (UI-only) and resurrect (UI-only) vs. lens-driven batch triage (CLI-only).
+**Verdict:** Strong parity. One small asymmetry each way: matrix/effort-impact (UI-only) vs. lens-driven batch triage (CLI-only).
 
 ---
 
@@ -223,7 +224,7 @@ Each stage below is a table. The right two columns are the parity verdict and th
 - Item editing: status/phase/confidence/group/rename/description
 - Connections (create/delete) & **pressure-test**
 - Sessions list, agent tree, **agent interrupt**
-- Ideabox: effort/impact matrix, **resurrect**
+- Ideabox: effort/impact matrix
 - Pipeline draft approve/reject
 
 ### 🟡 Divergences (both sides exist but differ)

@@ -16,7 +16,7 @@ test('the current status accounts for each idea once, with full source and group
   const result = ideaMetrics(board, killed);
   assert.equal(result.total, 7);
   assert.deepEqual(result.counts, {
-    New: 1, Promoted: 2, Discussing: 0, Deferred: 1, Parked: 1, 'On hold': 0, Other: 1, Killed: 1,
+    New: 1, Promoted: 2, Discussing: 0, Deferred: 2, Other: 1, Killed: 1,
   });
   assert.equal(result.withoutLink, 1);
   assert.equal(result.sources.find(s => s.name === source + ' A').total, 2);

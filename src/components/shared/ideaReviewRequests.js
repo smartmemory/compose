@@ -33,13 +33,13 @@ export function newRequestKey() {
 }
 
 export async function changeLifecycle(request, refresh, workspace, idea, action, reason = '') {
-  if (!workspace || !idea?.revision || !['kill', 'resurrect'].includes(action))
+  if (!workspace || !idea?.revision || !['kill', 'resurrect', 'set-aside', 'reopen'].includes(action))
     throw Error('Reload this idea to verify the workspace and revision.');
   try {
     const result = await request('/api/ideabox/ideas/' + encodeURIComponent(idea.id) + '/' + action, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ workspace, revision: idea.revision, ...(action === 'kill' && { reason }) }),
+      body: JSON.stringify({ workspace, revision: idea.revision, ...(['kill', 'set-aside'].includes(action) && { reason }) }),
     });
     if (result?.id !== idea.id) throw Error('No matching receipt received.');
     return result;

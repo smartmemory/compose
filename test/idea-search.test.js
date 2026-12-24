@@ -22,8 +22,8 @@ test('source, priority, original questions and individual replies find the same 
 
 test('status filters and analytics agree even with legacy annotations', () => {
   for (const [status, key, label] of [
-    ['PROMOTED(→ WEB-7)', 'PROMOTED', 'Promoted'], ['HOLD: follow up', 'HOLD', 'On hold'],
-    ['DEFERRED', 'DEFERRED', 'Deferred'], ['PARKED', 'PARKED', 'Parked'], ['CUSTOM', 'OTHER', 'Other'],
+    ['PROMOTED(→ WEB-7)', 'PROMOTED', 'Promoted'], ['HOLD: follow up', 'DEFERRED', 'Deferred'],
+    ['DEFERRED', 'DEFERRED', 'Deferred'], ['PARKED', 'DEFERRED', 'Deferred'], ['CUSTOM', 'OTHER', 'Other'],
   ]) {
     assert.equal(ideaStatusKey({ status }), key);
     assert.equal(ideaState({ status }), label);
