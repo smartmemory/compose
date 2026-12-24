@@ -6,9 +6,9 @@ import React from 'react';
 
 /** What to say about saved positions: null when they were made for the map on screen. */
 export function layoutNote({ project, madeFor }, version) {
-  if (!madeFor) return 'The cards stand where they were saved. Which map that was made for is unknown.';
+  if (!madeFor) return 'These card positions were saved earlier. Which version of the map they were made for is unknown.';
   if (madeFor.project !== project) return 'The cards stand where they were saved for another project.';
-  if (madeFor.version !== version) return 'The map has changed since these card positions were saved. New cards were placed automatically.';
+  if (madeFor.version !== version) return 'The map has changed since these card positions were saved. Any new card was placed automatically.';
   return null;
 }
 
