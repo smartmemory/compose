@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- Added: Parallel paths compares two targets of one plan by remaining steps or estimated effort and shows what only one of them needs and what both share.
+- Added: Parallel paths can try an open decision. It shows which work would clear, which holds stay and how steps and effort change. Nothing is saved or approved.
+
 - Saved views: keep the current room, filters and selection under a name, open or remove it from the pin button in the header. Kept per project in the current tab. Text typed into forms is never part of a view.
 - A saved view whose selected feature no longer exists says so and opens nothing else in its place.
 
