@@ -8,6 +8,7 @@ import ProductGraph from './ProductGraph.jsx';
 import { wsFetch } from '../lib/wsFetch.js';
 import { filesWsUrl } from '../lib/wsUrl.js';
 import { announceChannelClosed } from '../lib/compose-api.js';
+import { popoutName, projectOf } from './popoutName.js';
 
 /*
  * PopoutView — renders a single tab's content in a standalone browser window.
@@ -18,17 +19,8 @@ import { announceChannelClosed } from '../lib/compose-api.js';
 
 const CHANNEL_NAME = 'compose-popout';
 
-function displayName(path) {
-  if (path === 'vision://surface') return 'Vision Tracker';
-  if (path.startsWith('graph://')) {
-    const name = path.replace('graph://', '');
-    return name.charAt(0).toUpperCase() + name.slice(1) + ' Graph';
-  }
-  const parts = path.split('/');
-  return parts.length > 1 ? parts.slice(-2).join('/') : parts[parts.length - 1];
-}
-
 function PopoutBar({ path }) {
+  const project = projectOf(useWorkspace().workspace);
   return (
     <div
       className="flex items-center justify-between px-3 shrink-0"
@@ -39,7 +31,7 @@ function PopoutBar({ path }) {
       }}
     >
       <span className="text-[11px] text-muted-foreground truncate">
-        {displayName(path)}
+        {project && <strong className="font-medium text-foreground">{project}</strong>}{project && ' · '}{popoutName(path)}
       </span>
       <WindowHistory path={path} />
     </div>
@@ -52,10 +44,10 @@ export default function PopoutView({ path }) {
   if (loading) return <p role="status">Opening workspace…</p>;
   if (requested && (error || requested !== workspace?.id))
     return <p role="alert">This window belongs to another workspace. Open its project before retrying.</p>;
-  return <WindowContent key={workspace?.id} path={path} workspace={workspace?.id} />;
+  return <WindowContent key={workspace?.id} path={path} workspace={workspace?.id} project={projectOf(workspace)} />;
 }
 
-function WindowContent({path, workspace}) {
+function WindowContent({path, workspace, project}) {
   const [file, setFile] = useState(null);
   const [visit, setVisit] = useState(0);
 
@@ -67,8 +59,8 @@ function WindowContent({path, workspace}) {
 
   // Set document title
   useEffect(() => {
-    document.title = displayName(path) + ' — Compose';
-  }, [path]);
+    document.title = [popoutName(path), project, 'Compose'].filter(Boolean).join(' — ');
+  }, [path, project]);
 
   // BroadcastChannel: announce mount and unmount
   useEffect(() => {
@@ -153,7 +145,7 @@ function WindowContent({path, workspace}) {
       <div className="h-screen w-screen flex flex-col bg-background">
         <PopoutBar path={path} />
         <div className="flex-1 min-h-0">
-          <VisionTracker workspaceId={workspace} />
+          <VisionTracker workspaceId={workspace} projectName={project} />
         </div>
       </div>
     );

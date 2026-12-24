@@ -26,9 +26,9 @@ import { wsFetch } from '../../lib/wsFetch.js';
 import { updateWindowSelection } from '../WindowHistory.jsx';
 import { popoutView } from './popoutViews.js';
 
-export default function VisionTracker({ workspaceId, onContextSelect, sidebarOpen = true, onToggleSidebar }) {
+export default function VisionTracker({ workspaceId, projectName, onContextSelect, sidebarOpen = true, onToggleSidebar }) {
   const {
-    items, connections, connected, recentChanges,
+    items, connections, connected, recentChanges, snapshotWorkspace,
     createItem, updateItem, deleteItem, createConnection, deleteConnection,
     agentActivity, agentErrors, sessionState, registerSnapshotProvider,
     gates, gateEvent, resolveGate,
@@ -51,6 +51,10 @@ export default function VisionTracker({ workspaceId, onContextSelect, sidebarOpe
   const explicitView = initial.get('view');
   const [selectedItemId, setSelectedItemId] = useState(() => initial.has('item')
     ? initial.get('item') : explicitView ? null : sessionStorage.getItem(itemKey) || null);
+  // The item this window was opened for. Only its absence is worth a sentence, and only from this project's own records.
+  const [openedFor] = useState(selectedItemId);
+  const itemMissing = !!openedFor && selectedItemId === openedFor && connected && snapshotWorkspace === workspaceId
+    && !items.some(i => i.id === openedFor);
   const hadSessionView = useRef(!!explicitView || !!sessionStorage.getItem(viewKey));
   const [activeView, setActiveView] = useState(() => popoutView(explicitView || sessionStorage.getItem(viewKey)));
   useEffect(() => {
@@ -284,6 +288,12 @@ export default function VisionTracker({ workspaceId, onContextSelect, sidebarOpe
           <div className="text-center text-[10px] py-0.5 bg-destructive text-destructive-foreground">
             Disconnected — reconnecting...
           </div>
+        )}
+
+        {itemMissing && (
+          <p role="alert" className="px-3 py-2 text-xs text-foreground border-b border-border">
+            The item this window was opened for is not in {projectName || 'this project'}. It may have been removed, or the link belongs to another project. Choose another item here.
+          </p>
         )}
 
         {/* View content */}

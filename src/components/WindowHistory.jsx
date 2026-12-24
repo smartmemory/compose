@@ -1,4 +1,5 @@
 import React, { useEffect, useState } from 'react';
+import { popoutName } from './popoutName.js';
 import { useWorkspace } from '../contexts/WorkspaceContext.jsx';
 
 // Keep file paths on this device, separate for every workspace. Store only
@@ -65,8 +66,8 @@ export default function WindowHistory({ path }) {
     <summary className="cursor-pointer px-2">Recent</summary>
     <div className="absolute right-0 z-50 mt-2 max-h-[60vh] w-80 max-w-[92vw] overflow-auto rounded border border-border bg-background p-2 shadow-lg">
       {rows.map(row => <div className="flex items-center gap-2 p-1" key={row.path}>
-        <a className="min-w-0 flex-1 break-all hover:underline" href={windowLink(row,workspace.id)}>{row.path}</a>
-        <button type="button" aria-label={'Remove ' + row.path + ' from recent windows'}
+        <a className="min-w-0 flex-1 break-all hover:underline" href={windowLink(row,workspace.id)}>{popoutName(row.path)}</a>
+        <button type="button" aria-label={'Remove ' + popoutName(row.path) + ' from recent windows'}
           className="p-2 text-muted-foreground" onClick={() => forget(row.path)}>Remove</button>
       </div>)}
       {!rows.length && <p>No recent windows for this workspace.</p>}
