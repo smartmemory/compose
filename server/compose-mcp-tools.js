@@ -1308,7 +1308,7 @@ export async function toolRecordEvidence({ evidence, subject } = {}, o = {}) {
   if (!named) {
     throw evidenceError('EVIDENCE_SUBJECT_REQUIRED', 'record_evidence', ['subject needs a `unit` or `feature` code and a `claim` (the state word or a short phrase)']);
   }
-  const accepted = checkEvidence(evidence, 'record_evidence', o);
+  const accepted = checkEvidence(evidence, 'record_evidence', { ...o, claim: subject.claim });
   const rec = recordEvidence(accepted.evidence, { checks: accepted.checks, subject, ...o });
   return { evidence_id: rec.id, checks: rec.checks, subject: rec.subject };
 }

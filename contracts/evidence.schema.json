@@ -121,15 +121,19 @@
       }
     },
     "command": {
-      "description": "A command printed a line. The server never re-runs the command: `output_line` must appear in `log`, the file the caller wrote the output to, which must be fresh (as `file`).",
+      "description": "A command printed a line. The server never re-runs the command: `output_line` must appear in `log`, the file the caller wrote the output to, which must be fresh (as `file`). When the line is the answer of a running service, `sha` and `repo` name the commit it serves (DEPLOYED needs both): that commit must be on the default branch or a declared land branch, and `output_line` must name it with 7 or more of its characters.",
       "type": "object",
       "required": ["kind", "command", "output_line", "log", "at", "by"],
+      "dependencies": { "sha": ["repo"], "repo": ["sha"], "branch": ["sha"] },
       "additionalProperties": false,
       "properties": {
         "kind": { "const": "command" },
         "command": { "type": "string", "minLength": 1, "maxLength": 2000 },
         "output_line": { "$ref": "#/definitions/claimedLine" },
         "log": { "$ref": "#/definitions/absPath" },
+        "sha": { "type": "string", "pattern": "^[0-9a-fA-F]{7,40}$" },
+        "repo": { "$ref": "#/definitions/absPath" },
+        "branch": { "type": "string", "minLength": 1, "maxLength": 200 },
         "at": { "$ref": "#/definitions/at" },
         "by": { "$ref": "#/definitions/by" }
       }

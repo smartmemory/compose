@@ -130,7 +130,7 @@ describe('step 1: the review repros (F1, F2, QUESTION 1)', () => {
 describe('the words table (contracts/evidence-words.json): one row each, a right kind passes and a wrong one is refused', () => {
   const KINDS = ['sha', 'process', 'file', 'log', 'screenshot', 'command', 'pixel'];
   const rows = {
-    RUNNING: ['process'], LANDED: ['sha'], DEPLOYED: ['sha'], COMPLETE: ['sha', 'command'],
+    RUNNING: ['process'], LANDED: ['sha'], DEPLOYED: ['command'], COMPLETE: ['sha', 'command'],
     READY: KINDS, CLEAN: KINDS, DONE: KINDS,
   };
   test('the table holds exactly these rows', () => {
@@ -150,6 +150,53 @@ describe('the words table (contracts/evidence-words.json): one row each, a right
     assert.match(r.evidence_id, /^ev:[0-9a-f]{16}$/);
     await assert.rejects(() => tools.withEvidence('record_completion', { evidence: logReceipt() }, { feature: 'EB-T', claim: 'COMPLETE' }, ok),
       (e) => e.code === 'EVIDENCE_WRONG_KIND' && /COMPLETE takes sha or command, not log/.test(e.message));
+  });
+});
+
+describe('DEPLOYED needs a served answer that names the commit (A11 F2)', () => {
+  const served = ({ cwd, sha }, answer, extra = {}) => {
+    const log = join(SCRATCH, 'served.log');
+    writeFileSync(log, answer + '\n');
+    return { kind: 'command', command: 'curl -s http://127.0.0.1:1/health', output_line: answer, log, repo: cwd, sha, at: AT(), by: BY, ...extra };
+  };
+  const subject = { unit: 'EB-DEP', claim: 'DEPLOYED' };
+  const refused = (evidence, re) => assert.rejects(() => tools.toolRecordEvidence({ evidence, subject }), (e) => {
+    assert.match(e.message, re);
+    return true;
+  });
+
+  test('a commit alone is refused when it is recorded, with a sentence that names what is needed', async () => {
+    const before = storeLines();
+    await refused(shaReceipt(makeRepo()), /needs the answer of the running service.*A commit alone.*output_line.*sha and repo/);
+    await refused(cmdReceipt(), /without sha and repo/);
+    assert.equal(storeLines(), before);
+  });
+
+  test('the answer of an older commit is refused, the answer of this commit is stored and can be cited', async () => {
+    const repo = makeRepo(), old = repo.sha;
+    writeFileSync(join(repo.cwd, 'f.txt'), 'y');
+    repo.g('commit', '-qam', 'next');
+    const now = { cwd: repo.cwd, sha: repo.g('rev-parse', 'HEAD').stdout.trim() };
+    await refused(served(now, `{"commit":"${old}"}`), /does not name commit .*it names .*another commit/);
+    await refused(served(now, '{"status":"ok"}'), /does not say which one/);
+    const r = await tools.toolRecordEvidence({ evidence: served(now, `{"commit":"${now.sha.slice(0, 12)}"}`), subject });
+    assert.equal(ev.checkCite(ev.readEvidence(r.evidence_id), 'DEPLOYED').ok, true);
+  });
+
+  test('a commit receipt recorded earlier is refused when it is cited for DEPLOYED', () => {
+    const rec = ev.recordEvidence(shaReceipt(makeRepo()), { subject });
+    const c = ev.checkCite(rec, 'DEPLOYED');
+    assert.deepEqual([c.ok, c.code], [false, 'EVIDENCE_WRONG_KIND']);
+    assert.match(c.reasons[0], /is a sha receipt/);
+  });
+
+  test('a commit that is on no landed branch is refused, also with a matching answer', async () => {
+    const repo = makeRepo();
+    repo.g('checkout', '-q', '-b', 'side');
+    writeFileSync(join(repo.cwd, 'f.txt'), 'z');
+    repo.g('commit', '-qam', 'side');
+    const side = { cwd: repo.cwd, sha: repo.g('rev-parse', 'HEAD').stdout.trim() };
+    await refused(served(side, side.sha), /not on the default branch/);
   });
 });
 

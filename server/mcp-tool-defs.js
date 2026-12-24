@@ -188,7 +188,7 @@ export const TOOLS = [
     name: 'record_evidence',
     effect: 'mutating',
     writes: [],
-    description: 'Mint a checked receipt id (ev:<id>) to quote in a status line. The server re-checks the evidence against the machine (contracts/evidence.schema.json) and stores it with the subject in the evidence store; a refused receipt writes nothing. An ev:<id> string is refused (nothing to mint).',
+    description: 'Mint a checked receipt id (ev:<id>) to quote in a status line. The server re-checks the evidence against the machine (contracts/evidence.schema.json) and stores it with the subject in the evidence store; a refused receipt writes nothing. A state word takes only the kinds that can back it: DEPLOYED takes a command receipt whose output_line is the answer of the running service and names the commit given in sha and repo; a commit alone is refused. An ev:<id> string is refused (nothing to mint).',
     inputSchema: {
       type: 'object',
       required: ['evidence', 'subject'],
