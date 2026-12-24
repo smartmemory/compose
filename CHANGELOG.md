@@ -15,6 +15,8 @@
 - What a paired phone writes in a design, or a question it closes, is kept under the phone's name and not under the account of the computer Compose runs on.
 - Settings: a change of a rule that was neither put into effect nor kept as a draft is still there after leaving the page.
 - Process, the page of a lane, Usage, Sessions, past builds and the phone say what could not be read. Raw error texts and paths are only in the browser console.
+- Added: Parallel paths compares two targets of one plan by remaining steps or estimated effort and shows what only one of them needs and what both share.
+- Added: Parallel paths can try an open decision. It shows which work would clear, which holds stay and how steps and effort change. Nothing is saved or approved.
 - Saved views: keep the current room, filters and selection under a name, open or remove it from the pin button in the header. Kept per project in the current tab. Text typed into forms is never part of a view.
 - A saved view whose selected feature no longer exists says so and opens nothing else in its place.
 - Filters and searches in the roadmap reader, Work, Overview, Capacity, Process, Items, events and context files are kept after Back and reload.
