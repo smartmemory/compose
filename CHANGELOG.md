@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Added: the budget of a feature shows measured spend, the limit someone set and the number of calls without a price as three separate values. With a call that has no price the spend says "at least".
+- Added: a person can set, change and remove the limit of a feature. Who did it and when is kept.
+- Added: a setting per project for what happens at the limit: warn and go on (default), or start no new step. A stopped build goes on after the limit is raised or removed.
+- Added: a feature at its limit stays among the alerts, leads to its budget and back to where you were.
+
 - Stratum: compare a run with another one, start an ended build again from its run, and open the saved workflow of a run by name and version.
 - A gate decided in Compose names Compose in the run log.
 
