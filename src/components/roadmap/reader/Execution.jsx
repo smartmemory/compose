@@ -11,6 +11,7 @@ import { QueueConflicts } from './QueueConflicts.jsx';
 import { WaveSeats } from './WaveSeats.jsx';
 import { WorkflowRuns } from './WorkflowRuns.jsx';
 import './execution.css';
+import useKeptFilter from '../../../lib/useKeptFilter.js';
 
 const minutes = (ms) => Math.max(1, Math.round(ms / 60000)) + ' min';
 const scopes = { all: 'All open', active: 'Active plan', backlog: 'Backlog', picked: 'Grooming selection', shortlist: 'Portfolio shortlist' };
@@ -242,7 +243,7 @@ const jobTiles = {
 export function Learning(ctx) {
   const { summary, index, observations, go } = ctx;
   const rows = summary.rows;
-  const [filter, choose] = useState('ended');
+  const [filter, choose] = useKeptFilter(['roadmap learning', 'outcome'], 'ended');
   const groups = learnFrom(rows, index);
   const counts = ['ended', 'failed', 'refused', 'retry', 'recovered'].map((id) => ({
     id,

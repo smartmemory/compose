@@ -1,10 +1,12 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { LOOK_STATES, hhmm } from '../lookData.js';
 import { FOCUS } from './lookUi.jsx';
+import useKeptFilter from '../../../../lib/useKeptFilter.js';
 
 // All looks pass their already scoped items. No second read or ID-only join.
 export function WorkNames({ items, data, ui, searchable = false }) {
-  const [query, setQuery] = useState('');
+  const [kept, setQuery] = useKeptFilter(['live work', 'names']);
+  const query = searchable ? kept : ''; // a list without the box shows all it is given
   const term = query.trim().toLowerCase();
   const rows = term ? items.filter(i =>
     [i.name, i.id, i.lane, i.date, LOOK_STATES[i.state].label].some(s => s.toLowerCase().includes(term))) : items;

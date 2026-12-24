@@ -1,5 +1,5 @@
 import ExpandVisual from '../components/ExpandVisual.jsx';
-import React, { useState } from 'react';
+import React from 'react';
 import { ArrowRight, ChevronRight, CircleCheck, CirclePause, Search } from 'lucide-react';
 import { count, matches, stamp, statuses } from './model.js';
 import { State } from './Paths.jsx';
@@ -11,6 +11,7 @@ import { AlertCount, heldSteps } from './Alerts.jsx';
 import { DraftButton } from './PlanNext.jsx';
 import { approvalsCount } from './Approvals.jsx';
 import { unreadWords } from '../components/cockpit/notify/notifyLogic.js';
+import useKeptFilter from '../lib/useKeptFilter.js';
 
 /** "No decisions waiting" is said only when every place they are recorded was read. */
 export function decisionsText({ decisions, asksUnread, asksAbsent }, approvals = { rows: [], unread: [] }) {
@@ -55,7 +56,7 @@ export function Attention({ data, filter, go, alerts = null, approvals }) {
 
 const states = ['done', 'moving', 'next', 'held', 'you', 'wait', 'unknown'];
 export function Efforts({ data, compact = false, open, filter, state, area = '', pick }) {
-  const [query, search] = useState('');
+  const [query, search] = useKeptFilter(['overview', 'efforts']);
   const listed = withoutAnswerable(data.efforts, data.asks);
   const unread = data.effortsUnread && !listed.length; // nothing to list because it could not be read, which is not "none"
   const scoped = inArea(listed, area);
@@ -215,8 +216,8 @@ function EffortRow({ e, open, twin = false }) {
 }
 
 export function EffortDetail({ e, open, choose, data, onNavigate }) {
-  const [query, search] = useState('');
-  const [state, setState] = useState('all');
+  const [query, search] = useKeptFilter(['overview', 'steps', e.id]);
+  const [state, setState] = useKeptFilter(['overview', 'step status', e.id], 'all');
   const pieces = e.pieces
     .filter((p) => (state === 'all' || p.state === state) && matches(query, p.name, p.text, p.id, p.unit))
     .sort((a, b) => rank(a.state) - rank(b.state));

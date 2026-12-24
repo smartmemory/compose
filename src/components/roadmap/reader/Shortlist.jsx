@@ -7,6 +7,7 @@ import { isOpen } from './schedule.js';
 import './parallel.css';
 import { OwnerDestinations } from './OwnerReview.jsx';
 import './shortlist.css';
+import useKeptFilter from '../../../lib/useKeptFilter.js';
 
 export function Pick({ selection, workspace, row }) {
   const id = workKey(workspace, row.id);
@@ -45,7 +46,9 @@ function Preview({ selection, family, open, selected, graph: index, ...navigatio
     const row = index.byId.get(id);
     if (row) open(row.workspace, row.localId);
   };
-  const [critical, filter] = useState(false);
+  const [kept, keep] = useKeptFilter(['shortlist', 'critical']);
+  const critical = kept === 'only';
+  const filter = on => keep(on ? 'only' : '');
   const [fleet, compare] = useState(false);
   const [reading, refresh] = useState(0);
   const missing = picks.some(id => !index.byId.has(id) || selection.outside(id));

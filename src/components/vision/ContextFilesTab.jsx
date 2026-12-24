@@ -4,6 +4,7 @@ import { FileText } from 'lucide-react';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { useNavigation } from '@/lib/navigation.jsx';
 import DocumentReader from './DocumentReader.jsx';
+import useKeptFilter from '../../lib/useKeptFilter.js';
 
 /**
  * COMP-ROADMAP-DOC-LINKS-1: the doc a roadmap item opens on double-click: `design.md` when the item lists it, else its first file,
@@ -66,7 +67,7 @@ function selection(data, feature) {
 export default function ContextFilesTab({ featureCode, onOpenFile }) {
   const [load, reload] = useState(0);
   const [selected, open] = useState(null);
-  const [query, search] = useState('');
+  const [query, search] = useKeptFilter(['feature files', featureCode || '']);
   const [limit, show] = useState(40);
   const nav = useNavigation();
   const result = useFiles(featureCode && '/api/files?' + new URLSearchParams({ feature: featureCode, load }));

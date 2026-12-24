@@ -5,7 +5,7 @@ import {
   DataClientProvider, NavProvider, SeatStrip, OwnerAsks, SessionsPanel, GatePanel, ReadyUnits, VitalsPanel, LedgerTail,
 } from '@cadence/ui';
 import '@cadence/ui/styles.css';
-import { createCadenceDataClient } from '../../lib/clients/cadence.js';
+import { createCadenceDataClient, ownerAsksClient } from '../../lib/clients/cadence.js';
 import { useNavigation } from '@/lib/navigation.jsx';
 import FleetJobs from './FleetJobs.jsx';
 import FleetPanels, { FleetSkeleton } from './FleetPanels.jsx';
@@ -61,7 +61,7 @@ function LegacyFleet({ fleet }) {
           <span>Read-only. Act in chat.</span>
           <span data-testid="fleet-readers">readers up: {up.map(([, l]) => l).join(', ') || 'none'}</span>
           {data?.generated && <span>as of {new Date(data.generated).toLocaleTimeString()}</span>}
-          {error && <span style={{ color: 'hsl(var(--warning))' }}>last poll failed: {error}</span>}
+          {error && <span style={{ color: 'hsl(var(--warning))' }}>The last reading failed. Compose tries again by itself.</span>}
         </div>
         <div className="[&>section]:mb-2 [&>section]:break-inside-avoid" style={{ columnWidth: '320px', columnGap: '0.5rem' }} data-testid="fleet-cards">
           <FleetPanels data={data} variant="desktop" />
@@ -74,6 +74,7 @@ function LegacyFleet({ fleet }) {
 /** The Cadence-fed Fleet. `client` is injectable for tests. */
 export function CadenceFleet({ client, focus, fleet }) {
   const dataClient = useMemo(() => client ?? createCadenceDataClient(), [client]);
+  const asksClient = useMemo(() => ownerAsksClient(dataClient), [dataClient]);
   const navigation = useNavigation();
   const [compare, setCompare] = useState(false);
   const [sel, setSel] = useState({});
@@ -122,7 +123,7 @@ export function CadenceFleet({ client, focus, fleet }) {
             <p className="px-3 py-1 text-xs text-muted-foreground">Ready units still need an available seat and passing launch gates. Quota alone cannot confirm a free slot.</p>
           </section>}
           <div className="px-3 pb-3 [&>*]:mb-2 [&>*]:break-inside-avoid" style={{ columnWidth: '360px', columnGap: '0.5rem' }} data-testid="fleet-cards">
-            <OwnerAsks selected={sel.ask ?? null} onOpenUnit={onOpenUnit} />
+            <DataClientProvider client={asksClient}><OwnerAsks selected={sel.ask ?? null} onOpenUnit={onOpenUnit} /></DataClientProvider>
             <SessionsPanel selected={sel.session ?? null} seat={sel.seat ?? null} />
             <FleetJobs selected={sel.job ?? null} session={sel.session ?? null} fleet={fleet} onClear={() => setSel({})} />
             <GatePanel />

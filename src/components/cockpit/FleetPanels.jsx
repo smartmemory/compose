@@ -5,6 +5,7 @@ import { groupOf } from './notify/notifyLogic.js';
 import Freshness from '@/components/shared/Freshness.jsx';
 import { Skeleton } from '@/components/ui/skeleton.jsx';
 import JobFacts from './JobFacts.jsx';
+import { sourceWords } from '../../lib/sourceWords.js';
 import {
   blockerReasons, ctxLevel, fmtAge, fmtK, proposedLine, readerUp, smPanel, sortJobs, sortReady, DISK_RED_GB,
 } from './fleetLogic.js';
@@ -15,7 +16,7 @@ import {
  *
  * Order: owner questions, sessions, open jobs, detached fleet (Stratum), disk and spend, Cadence, ledger tail.
  * A reader that is down renders none of its cards. A failing source inside a reader renders its own
- * `unavailable: <reason>` card. No actions in v1: watch here, act in chat.
+ * card with the reason in words (sourceWords). No actions in v1: watch here, act in chat.
  * Colours come from the index.css tokens (--destructive, --warning, --success, --muted-foreground).
  */
 
@@ -67,7 +68,7 @@ function Card({ id, title, extra, fresh, cls, children }) {
 function Unavailable({ id, title, reason, cls }) {
   return (
     <Card id={id} title={title} cls={cls}>
-      <div className={cls.note} data-testid={`fleet-unavailable-${id}`} style={TONE.yellow}>unavailable: {reason}</div>
+      <div className={cls.note} data-testid={`fleet-unavailable-${id}`} style={TONE.yellow}>{reason == null ? 'No reading yet.' : sourceWords(reason, id)}</div>
     </Card>
   );
 }
@@ -82,7 +83,7 @@ function panelOr(panel, id, title, cls, render, fresh) {
     const card = React.cloneElement(render(panel.value), { fresh });
     return React.cloneElement(card, {}, (
       <div className={cls.note} data-testid={`fleet-partial-${id}`} style={TONE.yellow}>
-        unknown: {panel.error} (rows shown are a lower bound)
+        {sourceWords(panel.error, id)} The rows shown are a lower bound.
       </div>
     ), card.props.children);
   }
@@ -92,12 +93,12 @@ function panelOr(panel, id, title, cls, render, fresh) {
     const card = React.cloneElement(render(panel.value), { fresh });
     return React.cloneElement(card, {}, (
       <div className={cls.note} data-testid={`fleet-warnings-${id}`} style={TONE.yellow}>
-        may be incomplete: {warnings[0]}{warnings.length > 1 ? ` (+${warnings.length - 1} more)` : ''}
+        {sourceWords(warnings[0], id)} Rows may be missing.{warnings.length > 1 ? ` (${warnings.length} notices)` : ''}
       </div>
     ), card.props.children);
   }
   if (panel.value == null) {
-    return <Unavailable key={id} id={id} title={title} reason={panel.error ?? 'no data'} cls={cls} />;
+    return <Unavailable key={id} id={id} title={title} reason={panel.error} cls={cls} />;
   }
   return React.cloneElement(render(panel.value), { fresh });
 }
@@ -163,7 +164,7 @@ export default function FleetPanels({ data, variant = 'desktop' }) {
             </span>
             <span className={cls.text}>{s.name}</span>
             <span className={cls.mono} data-ctx={level ?? 'ok'} style={level ? TONE[level] : TONE.dim}>{fmtK(s.ctx)}</span>
-            {s.error && <span className={cls.note} style={TONE.yellow}>{s.error}</span>}
+            {s.error && <span className={cls.note} style={TONE.yellow}>Some facts of this session could not be read.</span>}
           </div>
         );
       })}
@@ -244,8 +245,8 @@ export default function FleetPanels({ data, variant = 'desktop' }) {
     out.push(
       <Card key="cadence" id="cadence" title="Ready units (Cadence)" extra={String(ready.length)} fresh={Object.hasOwn(c, 'decidedAt') ? Date.parse(c.decidedAt ?? '') || null : data.sources.cadence.ts} cls={cls}>
         <div className={cls.note} data-testid="fleet-proposed">{proposedLine(c)}</div>
-        {c.wouldLaunch?.error && <div className={cls.note} style={TONE.yellow}>unavailable: {c.wouldLaunch.error}</div>}
-        {c.errors?.length > 0 && <div className={cls.note} style={TONE.yellow}>unavailable: {c.errors[0]}</div>}
+        {c.wouldLaunch?.error && <div className={cls.note} style={TONE.yellow}>{sourceWords(c.wouldLaunch.error, 'launch_gate')}</div>}
+        {c.errors?.length > 0 && <div className={cls.note} style={TONE.yellow}>{sourceWords(c.errors[0])}{c.errors.length > 1 ? ` (${c.errors.length} notices)` : ''}</div>}
         <div className={cls.list}>
         {shown.map((u) => (
           <div key={`${u.lane}/${u.id}`} className={cls.rowReady} data-testid="fleet-ready-row">

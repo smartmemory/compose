@@ -13,6 +13,7 @@ import { parallelAddress, pickedIds } from './navigation.js';
 import { ordering } from './schedule.js';
 import { Scenario, Intake, ReviewRequest } from './ChangesForm.jsx';
 import './work-views.css';
+import useKeptFilter from '../../../lib/useKeptFilter.js';
 
 const modes = [
   ['monitor', Activity, 'Monitoring'],
@@ -68,7 +69,7 @@ export function WorkViews(ctx) {
 }
 function Picker({ row, summary, focus, go }) {
   const working = summary.running.some((r) => r.feature === row?.id);
-  const [query, search] = useState('');
+  const [query, search] = useKeptFilter(['roadmap work', 'feature']);
   const results = query.trim() ? summary.items.filter((f) => match(f, query)) : [];
   return (
     <div className="rr-panel rr-pad">
@@ -152,7 +153,7 @@ function Monitor(ctx) {
     ['ended', 'Ended'],
     ['dequeued', 'Dequeued'],
   ];
-  const [filter, set] = useState('');
+  const [filter, set] = useKeptFilter(['roadmap work', 'attempts']);
   const shown = filter ? current.filter((r) => r.state === filter) : attempts;
   return (
     <>

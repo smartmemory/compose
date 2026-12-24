@@ -25,6 +25,7 @@ import StatusBand from './StatusBand.jsx';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { updateWindowSelection } from '../WindowHistory.jsx';
 import { popoutView } from './popoutViews.js';
+import useKeptFilter from '../../lib/useKeptFilter.js';
 
 export default function VisionTracker({ workspaceId, projectName, onContextSelect, sidebarOpen = true, onToggleSidebar }) {
   const {
@@ -66,7 +67,7 @@ export default function VisionTracker({ workspaceId, projectName, onContextSelec
     if (activeView !== 'sessions' || sessionsPane !== 'sessions') setFocusedSessionId(null);
   }, [activeView, sessionsPane]);
   // selectedPhase is now global in useVisionStore — persisted there automatically
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useKeptFilter(['item window', 'search']);
   const [challengeItemId, setChallengeItemId] = useState(null);
   // COMP-UI-5: interaction component state
   const [paletteOpen,  setPaletteOpen]  = useState(false);

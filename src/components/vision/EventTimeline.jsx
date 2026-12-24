@@ -11,6 +11,7 @@ import { assembleTimeline } from './timelineAssembler.js';
 import TimelineEvent from './TimelineEvent.jsx';
 import { useVisionStore } from './useVisionStore.js';
 import { wsFetch } from '../../lib/wsFetch.js';
+import useKeptFilter from '../../lib/useKeptFilter.js';
 
 const CATEGORIES = ['all', 'phase', 'gate', 'session', 'iteration', 'error'];
 
@@ -24,7 +25,7 @@ const CATEGORY_LABELS = {
 };
 
 export default function EventTimeline({ featureCode, itemId, onSelectItem }) {
-  const [filter, setFilter] = useState('all');
+  const [filter, setFilter] = useKeptFilter(['timeline', featureCode || ''], 'all');
   const [hydrated, setHydrated] = useState([]);
   const [unread, setUnread] = useState(null); // why the stored sessions could not be read
   const scrollRef = useRef(null);

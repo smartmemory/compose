@@ -110,5 +110,5 @@ const SOURCES = {
 /** What a source that could not be read means for the list. The raw reason (it can carry a path) stays out of it. */
 export function sourceFaultWords(source, reason) {
   const [name, lost] = SOURCES[source] ?? ['One source', 'this list may not be complete'];
-  return `${name} ${/ENOENT|no such file/i.test(String(reason)) ? 'was not found' : 'could not be read'}, so ${lost}.`;
+  return `${name} ${/ENOENT|no such file|was not found/i.test(String(reason)) ? 'was not found' : 'could not be read'}, so ${lost}.`;
 }

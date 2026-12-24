@@ -9,7 +9,8 @@
  * `lib/decisions-feed.js`. Projects come from COMP-COCKPIT-PROJECT-MODEL-1 (`readProjects` laneIndex + store prefixes).
  * Each row's commit comes from a cached `git blame` of the ledger (`<dataDir>/ledger-blame.json`) built in the background:
  * while it is cold, rows say "commit pending". Read-only. Loopback only: absent in remote mode, like `/api/ribbon`. A
- * failing source goes to `sourceErrors`; the route never answers 500 for one source.
+ * failing source goes to `sourceErrors` as `was not found` or `could not be read`, the raw reason (a file path) only to the log;
+ * the route never answers 500 for one source.
  *
  * The ribbon's `decide` marks read the same ledger reader (`ledgerDecisions`), so both views agree on what a decision is.
  */
@@ -64,6 +65,9 @@ export function ledgerDecisions(file, { now = Date.now, warn = console.warn, inf
   }
   return shared.get(file);
 }
+
+/** The reason a page may show. Each source has already logged the raw error, which names files of this computer. */
+const plainFault = (error) => (/ENOENT|no such file/i.test(String(error)) ? 'was not found' : 'could not be read');
 
 /** Feature codes of a store file, `[]` when unreadable (logged). */
 async function storeCodes(dir, warn) {
@@ -173,11 +177,11 @@ export function attachDecisionsRoutes(app, { remote = false, env = process.env, 
       blame?.refresh();
       const [l, q, s] = await Promise.all([ledger.get(), queue.get(), scope.get()]);
       const sourceErrors = {};
-      if (l.error) sourceErrors.ledger = l.error;
-      if (q.error) sourceErrors.ownerQueue = q.error;
-      if (s.error) sourceErrors.projects = s.error;
+      if (l.error) sourceErrors.ledger = plainFault(l.error);
+      if (q.error) sourceErrors.ownerQueue = plainFault(q.error);
+      if (s.error) sourceErrors.projects = plainFault(s.error);
       const b = blame ? blame.snapshot() : null;
-      if (b?.error) sourceErrors.blame = b.error;
+      if (b?.error) sourceErrors.blame = plainFault(b.error);
       const warmBlame = b && b.head ? b : null;
       const rows = [...(l.value ? ledger.rows(l.value, warmBlame) : []), ...queueDecisions(q.value ?? [])];
       const sc = s.value ?? { projects: [], laneIndex: {}, prefixMap: new Map() };
@@ -196,7 +200,7 @@ export function attachDecisionsRoutes(app, { remote = false, env = process.env, 
       });
     } catch (error) {
       warn(`${LOG} failed: ${String(error?.message ?? error)}`);
-      res.status(500).json({ error: String(error?.message ?? error) });
+      res.status(500).json({ error: 'The decisions could not be read.' });
     }
   });
   return true;
