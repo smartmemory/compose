@@ -286,7 +286,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
         return res.status(409).json({ error: 'Session is complete. Start a new session to continue.' });
       }
       if (refuseStale(res, existingSession, req.body)) return;
-      const marks = messageMarks(projectRoot, existingSession, personAuthor(req.body.author));
+      const marks = messageMarks(projectRoot, existingSession, personAuthor(req.body.author, req));
       const key = sessionKey(scope, featureCode, projectRoot);
       const timestamp = new Date().toISOString();
       let session;
@@ -553,7 +553,7 @@ Output ONLY the Markdown content, no code fences.`;
       if (refuseStale(res, existingSession, req.body)) return;
       const projectRoot = getProjectRoot();
       const key = sessionKey(scope, featureCode, projectRoot);
-      const marks = messageMarks(projectRoot, existingSession, personAuthor(req.body.author));
+      const marks = messageMarks(projectRoot, existingSession, personAuthor(req.body.author, req));
       const decision = existingSession.decisions[decisionIndex];
       const session = sessionManager.reviseDecision(scope, featureCode, decisionIndex);
       // Atomically append the re-ask message so revision + message are one operation
