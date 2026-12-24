@@ -7,8 +7,8 @@ const NOW = '2026-12-24T12:00:00Z';
 const LANE = {
   lane: 'print', seat: null, current: { id: 'PR-LIVE-1', title: 'Print preview' }, next: [], marks: [],
   spans: [
-    { kind: 'work', start: '2026-12-24T10:00:00Z', end: null, unit: 'PR-LIVE-1', title: 'Print preview', job: 'authoring' },
-    { kind: 'wait', start: '2026-12-24T11:00:00Z', end: null, unit: 'PR-HELD-1', title: 'Paper size', cause: 'owner', why: 'ASK-PAPER' },
+    { kind: 'work', start: '2026-12-24T10:00:00Z', end: NOW, unit: 'PR-LIVE-1', title: 'Print preview', job: 'authoring' },
+    { kind: 'wait', start: '2026-12-24T11:00:00Z', end: NOW, unit: 'PR-HELD-1', title: 'Paper size', cause: 'owner', why: 'ASK-PAPER', queueId: 'ASK-PAPER' },
   ],
 };
 const job = (unit, more = {}) => ({ id: `${unit}-job`, session: 'print', report: `/x/units/${unit}/report.md`, alive: true, age: 60, seat: 'seat1', ...more });
