@@ -32,6 +32,7 @@ import { pushUrl, restorePlace, takePlace } from '../../overview/place.js';
 import { publishOverviewWork } from '../../overview/searchBridge.js';
 import { useInitiativePaths } from '../../overview/useInitiativePaths.js';
 import { useNotifySources } from '../cockpit/notify/useNotifySources.js';
+import { waitingApprovals } from '../cockpit/notify/notifyLogic.js';
 import '../../overview/overview.css';
 import '../../overview/details.css';
 import '../../overview/initiatives.css';
@@ -228,6 +229,7 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
   // COMP-OVERVIEW-1 (plan section 4): the alert chip's own read (one shared loop), so the count matches its tray row for row.
   const notify = useNotifySources();
   const alerts = notify.loading ? null : notify.chip;
+  const approvals = notify.loading ? null : waitingApprovals(notify.collected); // A08-F4: the same read, for the lines that say what waits
   const [busy, setBusy] = useState(false);
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -252,7 +254,7 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
   // entry is taken back on unmount, so a workspace switch never leaves the old workspace's work in the search.
   const work = data?.workElsewhere ? null : view?.efforts; // another project's waves stay out of this project's search (A13-F10)
   useEffect(() => (work ? publishOverviewWork(workspaceKey, work) : undefined), [workspaceKey, work]);
-  const renderPage = (p) => (p === 'review' ? <WaitingOnYou waiting={data?.waiting ?? []} /> : null);
+  const renderPage = (p) => (p === 'review' ? <WaitingOnYou waiting={data?.waiting ?? []} empty={approvals && !approvals.rows.length && !approvals.unread.length ? undefined : 'No questions wait on you.'} /> : null);
   const pending = view ? null : loading ? (
     'Reading what is being worked on…'
   ) : error === 'HTTP 404' && isRemoteMode() ? (
@@ -288,6 +290,7 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
         onOpenRooms={onOpenRooms}
         shell={shell}
         alerts={alerts}
+        approvals={approvals}
         initiatives={withCurrent(initiatives)}
         initiative={pick}
         setInitiative={choose}

@@ -13,6 +13,7 @@ import {
 } from 'lucide-react';
 import ProjectWork from './ProjectWork.jsx';
 import { DecisionsUnread } from './DecisionsUnread.jsx';
+import { Approvals } from './Approvals.jsx';
 import { openAlertsTray } from '../components/cockpit/notify/NotifyChip.jsx';
 import { Relationships } from './Relationships.jsx';
 import { useHandoffs } from './useHandoffs.js';
@@ -50,7 +51,7 @@ export function Overview(props) {
   return <OverviewView {...props} refresh={refresh} handoffs={handoffs} />;
 }
 
-export function OverviewView({ data, handoffs, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, workspaceId, pending = null }) {
+export function OverviewView({ data, handoffs, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, approvals = undefined, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, workspaceId, pending = null }) {
   const [stack, setStack] = useState([]);
   const [initiativeView, setInitiativeView] = useState(null);
   const [state, setState] = useState('all');
@@ -160,6 +161,7 @@ export function OverviewView({ data, handoffs, refresh, busy, error, page = 'hom
     onOpenRooms,
     shell,
     alerts,
+    approvals,
     initiatives,
     initiative,
     setInitiative,
@@ -274,6 +276,7 @@ function Content(props) {
     return (
       <section className="narrow" data-testid="overview-decisions">
         {data.asksUnread && <DecisionsUnread data={data} refresh={props.refresh} busy={props.busy} />}
+        <Approvals approvals={props.approvals} />
         {data.asks != null && (data.asksAbsent && !data.asks.length ? (
           <p className="muted">No decisions are recorded for this project yet.</p>
         ) : (

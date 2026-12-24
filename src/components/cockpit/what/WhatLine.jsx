@@ -17,8 +17,9 @@ import { useFleet } from '../../../lib/fleetPoller.js';
 import { useUnitIndex } from '../../../lib/useUnitIndex.js';
 import { useAgentState } from './useAgentState.js';
 import { WHAT_RULES, LAST_VISIT_KEY, whatRule, whatCounts, readLastVisit } from './whatRules.js';
-import { useNotifyState } from '../notify/useNotifyState.js';
-import { ownerAsks, stripTag } from '../notify/notifyLogic.js';
+import { useNotifySources } from '../notify/useNotifySources.js';
+import { openAlertsTray } from '../notify/NotifyChip.jsx';
+import { ownerAsks, stripTag, waitingApprovals, unreadWords } from '../notify/notifyLogic.js';
 import { smPanel, runningNow } from '../fleetLogic.js';
 import SourceNote from '../SourceNote.jsx';
 import { sourceNoteText } from '../../../lib/sourceState.js';
@@ -101,8 +102,9 @@ function Count({ id, n, label, why, onClick, updating }) {
 /**
  * C3: the owner count leads the line. Above zero, a filled chip in the one loud hue (`--needs-you`, the ribbon's owner
  * color) naming the first ask, which opens it; at zero, "Nothing needs you" in muted text; unknown, the C6 words.
+ * A08-F4: `n` counts open approvals and reviews too; `unread` names a source that could not be read beside a known count.
  */
-function NeedsYou({ n, rows, why, onClick }) {
+function NeedsYou({ n, first, why, unread, onClick }) {
   if (n === null || n === undefined) return <Count id="you" n={null} label="waiting on you" why={why} onClick={onClick} />;
   if (n === 0) {
     LAST_KNOWN.set('you', { n, at: Date.now() });
@@ -112,9 +114,8 @@ function NeedsYou({ n, rows, why, onClick }) {
     );
   }
   LAST_KNOWN.set('you', { n, at: Date.now() });
-  const first = rows?.[0] ? stripTag(rows[0].text) : '';
   const title = first.length > 60 ? `${first.slice(0, 59)}…` : first;
-  return (
+  return (<>
     <button
       type="button"
       data-testid="what-count-you"
@@ -125,7 +126,8 @@ function NeedsYou({ n, rows, why, onClick }) {
     >
       {n} needs you{title ? `: ${title}` : ''}
     </button>
-  );
+    {unread && <span className="text-muted-foreground" data-testid="what-you-unread">{unread}</span>}
+  </>);
 }
 
 export default function WhatLine({ visit, updating, onOpenFleet, onNavigate, onCountOpen, paused = null }) {
@@ -144,7 +146,9 @@ export default function WhatLine({ visit, updating, onOpenFleet, onNavigate, onC
   const agent = useAgentState();
   const [saved] = React.useState(readLastVisit);
   const lastVisitAt = visit === undefined ? saved : visit;
-  const { state: notifyState } = useNotifyState(); // NOTIFY-ACTIONS-1: the chip's state, so the owner counts agree
+  const { loading: notifyLoading, collected, notify } = useNotifySources();
+  const notifyState = notify.state; // NOTIFY-ACTIONS-1: the chip's state, so the owner counts agree
+  const approvals = React.useMemo(() => (notifyLoading ? null : waitingApprovals(collected, paused?.lanes)), [notifyLoading, collected, paused]);
 
   // Written when the page is hidden or unloaded, never on load: "since your last visit" must not move while you look.
   React.useEffect(() => {
@@ -160,8 +164,8 @@ export default function WhatLine({ visit, updating, onOpenFleet, onNavigate, onC
   }, [visit === undefined]);
 
   const raw = React.useMemo(
-    () => ({ fleet, agent, index, now: Date.now(), lastVisitAt, notifyState }),
-    [fleet, agent, index, lastVisitAt, notifyState],
+    () => ({ fleet, agent, index, now: Date.now(), lastVisitAt, notifyState, approvals }),
+    [fleet, agent, index, lastVisitAt, notifyState, approvals],
   );
   const rule = React.useMemo(() => whatRule(raw), [raw]);
   const counts = React.useMemo(() => whatCounts(raw), [raw]);
@@ -176,11 +180,15 @@ export default function WhatLine({ visit, updating, onOpenFleet, onNavigate, onC
     const ev = new CustomEvent('compose:open-inbox', { cancelable: true });
     if (window.dispatchEvent(ev)) onOpenFleet?.(); // nobody handled it yet (before NOTIFY-INBOX-1): the fleet pane lists owner questions
   };
+  const queueWhy = fleetWhy ?? 'owner queue not reachable, retrying';
+  const approvalsWhy = approvals ? unreadWords(approvals.unread) : 'still reading approvals';
+  const youUnread = [ownerRows ? '' : queueWhy, approvalsWhy].filter(Boolean).join('; ');
   const asOf = freshness(fleet, index);
 
   return (
     <div data-testid="what-line" className="flex flex-wrap items-baseline gap-x-2 gap-y-1 text-sm">
-      <NeedsYou n={counts.waitingYou} rows={ownerRows} why={fleetWhy ?? 'owner queue not reachable, retrying'} onClick={openInbox} />
+      <NeedsYou n={counts.waitingYou} first={ownerRows?.[0] ? stripTag(ownerRows[0].text) : approvals?.rows[0]?.title ?? ''} why={ownerRows ? approvalsWhy : queueWhy} unread={youUnread}
+        onClick={!ownerRows?.length && approvals?.rows.length ? openAlertsTray : openInbox} />
       <span className="group relative">
         <button
           type="button"

@@ -45,9 +45,10 @@ function stub(ribbon, queue, units = []) {
     if (u.startsWith('/api/ribbon')) return ok(ribbon);
     if (u.startsWith('/api/fleet')) return ok(fleetWith(queue));
     if (u.startsWith('/api/units/index')) return ok({ asOf: new Date().toISOString(), units });
+    if (u.endsWith('/review')) return ok({ inReview: [] }); // read, and none waits: "nothing" is said only then (A08-F4)
     return ok({});
   });
-  global.fetch = vi.fn(async () => ok({}));
+  global.fetch = vi.fn(async (url) => ok(String(url).endsWith('/review') ? { inReview: [] } : {}));
 }
 
 beforeEach(() => {

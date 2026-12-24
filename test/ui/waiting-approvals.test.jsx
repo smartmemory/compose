@@ -1,0 +1,108 @@
+/**
+ * COMP-V2-ACCEPTANCE-FIXES-1 (A08-F4): Day, Decisions and the Overview never say "nothing" while an approval or a review
+ * waits. fetch is faked at the boundary only; the gates come through the real attention sink the header's alerts read.
+ */
+import React from 'react';
+import { it, expect, vi, afterEach, beforeEach } from 'vitest';
+import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+
+vi.mock('../../src/components/vision/useVisionStore.js', () => {
+  const s = { activeBuild: null, gates: new Map(), items: new Map(), recentErrors: [], resolveGate: null, iterationStates: new Map() };
+  return { useVisionStore: (sel) => (typeof sel === 'function' ? sel(s) : s) };
+});
+
+const { resetFleetPoller } = await import('../../src/lib/fleetPoller.js');
+const { resetUnitIndex } = await import('../../src/lib/useUnitIndex.js');
+const { resetNotifyPoller } = await import('../../src/components/cockpit/notify/useNotifySources.js');
+const { resetNotifyState } = await import('../../src/components/cockpit/notify/useNotifyState.js');
+const { attentionSink } = await import('../../src/components/cockpit/subappHost.js');
+const { STRATUM_LABEL } = await import('../../src/components/cockpit/notify/gatePublishers.js');
+const { default: WhatLine } = await import('../../src/components/cockpit/what/WhatLine.jsx');
+const { OPEN_ALERTS_EVENT } = await import('../../src/components/cockpit/notify/NotifyChip.jsx');
+const { default: FirstScreen } = await import('../../src/components/first/FirstScreen.jsx');
+
+const up = (value) => ({ value, error: null });
+const NOW = '2026-12-24T04:44:00Z';
+const GATE = { key: 'stratum-gate:run-1:review:1', kind: 'stratum-gate', severity: 'warn', title: 'Approve the export plan', sinceAt: NOW, sourceLabel: STRATUM_LABEL, runId: 'run-1', stepId: 'review' };
+const REVIEW = { id: 'g1', lane: 'desk', overdue: true, ageMs: 90_000_000, rows: [1] };
+
+function server({ inReview = [], reviewDown = false, queue = [], entries = {} } = {}) {
+  const reply = (status, json) => ({ ok: status < 400, status, json: async () => json, text: async () => '' });
+  vi.stubGlobal('fetch', async (url) => {
+    const u = String(url);
+    if (u === '/api/fleet') return reply(200, { sources: { sm_status: up({ queue: up(queue), sessions: up([]), jobs: up([]), df: up({ free_gb: 500 }) }) }, generated: new Date().toISOString(), notify: { v: 1, entries } });
+    if (u.startsWith('/api/units/index')) return reply(200, { units: [], asOf: NOW });
+    if (u.startsWith('/api/efforts')) return reply(200, { asOf: NOW, waiting: [], efforts: [], areas: [], sources: { asks: { ok: true } } });
+    if (u.endsWith('/outage')) return reply(200, { state: 'ok' });
+    if (u.endsWith('/attention')) return reply(200, { alerts: [] });
+    if (u.endsWith('/review')) return reviewDown ? reply(500, { error: 'down' }) : reply(200, { reviewMaxH: 24, inReview, errors: [] });
+    return reply(404, {});
+  });
+}
+let unpublish = [];
+const publish = (rows) => { attentionSink.publish('stratum', rows); unpublish.push(() => attentionSink.clear?.('stratum') ?? attentionSink.publish('stratum', [])); };
+beforeEach(() => { resetFleetPoller(); resetUnitIndex(); resetNotifyPoller(); resetNotifyState(); localStorage.clear(); });
+afterEach(() => { cleanup(); for (const fn of unpublish) fn(); unpublish = []; vi.unstubAllGlobals(); vi.restoreAllMocks(); });
+
+const day = () => render(<WhatLine onOpenFleet={() => {}} onNavigate={() => {}} />);
+const overview = (tab) => render(<FirstScreen search={`?view=first&tab=${tab}`} pollMs={0} />);
+const you = () => screen.getByTestId('what-count-you').textContent;
+
+it('Day counts an open gate and an overdue review, and opens the alerts that hold them', async () => {
+  server({ inReview: [REVIEW] });
+  publish([GATE]);
+  const opened = vi.fn((e) => e.preventDefault());
+  window.addEventListener(OPEN_ALERTS_EVENT, opened);
+  day();
+  await waitFor(() => expect(you()).toMatch(/^2 needs you: /));
+  expect(screen.getByTestId('what-line').textContent).not.toContain('Nothing needs you');
+  expect(screen.getByTestId('what-state').textContent).toBe('Stalled');
+  fireEvent.click(screen.getByTestId('what-count-you'));
+  expect(opened).toHaveBeenCalledTimes(1);
+  window.removeEventListener(OPEN_ALERTS_EVENT, opened);
+});
+
+it('Day: a dismissed gate is quiet in the alerts but still waits', async () => {
+  server({ entries: { [GATE.key]: { action: 'dismiss', at: new Date().toISOString() } } });
+  publish([GATE]);
+  day();
+  await waitFor(() => expect(you()).toBe('1 needs you: Approve the export plan'));
+});
+
+it('Day says nothing waits only when every source was read, else names the one that was not', async () => {
+  server();
+  day();
+  await waitFor(() => expect(you()).toBe('Nothing needs you'));
+  cleanup();
+  resetFleetPoller(); resetUnitIndex(); resetNotifyPoller();
+  server({ reviewDown: true, inReview: [] });
+  publish([GATE]);
+  day();
+  await waitFor(() => expect(you()).toBe('1 needs you: Approve the export plan'));
+  expect(screen.getByTestId('what-you-unread').textContent).toBe('reviews of landed work could not be read');
+});
+
+it('the Overview counts them beside the decisions', async () => {
+  server({ inReview: [REVIEW] });
+  publish([GATE]);
+  overview('home');
+  await screen.findByText(/2 approvals and reviews waiting/);
+  expect(screen.queryByText(/No decisions waiting/)).toBeNull();
+});
+
+it('the Overview names a source that could not be read', async () => {
+  server({ reviewDown: true });
+  overview('home');
+  await screen.findByText(/No questions waiting, reviews of landed work could not be read/);
+});
+
+it('the Decisions page lists them and never says nothing waits', async () => {
+  server({ inReview: [REVIEW] });
+  publish([GATE]);
+  overview('review');
+  const list = await screen.findByTestId('overview-approvals');
+  expect(list.textContent).toContain('Approve the export plan');
+  expect(list.textContent).toContain('Post-land review over 24 h: desk');
+  expect(screen.queryByText('Nothing waits on you.')).toBeNull();
+  expect(screen.getByText('No questions wait on you.')).toBeTruthy();
+});
