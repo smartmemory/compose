@@ -17,6 +17,7 @@
  */
 import { useEffect, useRef, useState } from 'react';
 import { wsFetch } from '../../lib/wsFetch.js';
+import { onThisClock } from './rangeLogic.js';
 
 export const RIBBON_POLL_MS = 120_000;
 export const RIBBON_CACHE_WINDOWS = 5;
@@ -52,7 +53,8 @@ export function useRibbonFeed(win, { enabled = true } = {}) {
       try {
         const res = await wsFetch(`/api/ribbon?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`, { signal: ac.signal });
         if (!res.ok) throw new Error(`ribbon route ${res.status}`);
-        const data = await res.json();
+        const body = await res.json();
+        const data = body && typeof body === 'object' ? { ...body, now: onThisClock(body.now) } : body; // A08-F5: its clock words are this computer's
         if (dead || ac.signal.aborted) return;
         const at = Date.now();
         remember(data, at);
