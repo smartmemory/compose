@@ -35,7 +35,7 @@ export function releaseProject(t) {
     const [{ filename }] = JSON.parse(run('npm', ['pack', '--json', '--pack-destination', to]));
     return join(to, filename.replace('@', '').replace('/', '-'));
   };
-  p.version = (text, number, name = text) => { const commit = p.commit(text, number), file = p.pack(name); return { commit, file, ...packageFileIdentity(file) }; };
+  p.version = (text, number, name = text) => { const commit = p.commit(text, number), file = p.pack(name); return { ...packageFileIdentity(file), commit }; };
   p.land = (sha) => run('git', ['push', '-q', 'origin', `${sha}:refs/heads/main`]);
   p.receipt = (sha, change = {}) => recordEvidence({ kind: 'command', command: 'curl https://app.example.test/version', output_line: `commit ${sha}`, log: join(dir, 'log'),
     at: '2026-12-24T10:00:00.000Z', by: 'deployer', sha, repo: root, ...change }, { store: p.store }).id;

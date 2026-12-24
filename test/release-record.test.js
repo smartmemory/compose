@@ -36,7 +36,7 @@ test('G2: a package file, its installed copy and a second pack of the same commi
   assert.equal(existsSync(join(p.root, '.compose-release.json')), false, 'the stamp does not stay in the source folder');
 
   const place = join(p.dir, 'place'); mkdirSync(place); writeFileSync(join(place, 'package.json'), '{"private":true}');
-  p.run('npm', ['install', '--offline', '--no-audit', '--no-fund', one.file], place);
+  p.run('npm', ['install', '--offline', '--no-audit', '--no-fund', one.file.path], place);
   const copy = join(place, 'node_modules/@example/app'), installed = folderIdentity(copy);
   assert.deepEqual([installed.commit, installed.fingerprint, installed.source], [one.commit, one.fingerprint, 'package']);
   writeFileSync(join(copy, '.compose-supervisor.pid'), '{}');
@@ -113,7 +113,7 @@ test('T9, T10, T13: a failed read back stays beside the good one, after a new st
   assert.equal(candidate.running, true);
   assert.deepEqual([step(candidate, 'read_back').state, step(candidate, 'read_back').entries.map((e) => e.result)], ['recorded', ['passed', 'failed']]);
   assert.deepEqual([answer.packages[0].goBackTo.commit, answer.packages[0].goBackTo.packageFile], [one.commit, 'there']);
-  rmSync(one.file);
+  rmSync(one.file.path);
   assert.equal(read(p.root, two).packages[0].goBackTo.packageFile, 'gone');
 
   assert.equal(recordHere(p.root, 'served', two, minute(6)).added, false, 'the same version again is no news');
@@ -140,7 +140,7 @@ test('a package made with uncommitted changes takes no review, check or merge of
   const p = releaseProject(t), commit = p.commit('one'); p.land(commit);
   writeFileSync(join(p.root, 'index.js'), 'later');
   const file = p.pack();
-  const out = spawnSync(process.execPath, ['bin/compose.js', 'release', 'packed', file, '--workspace=release-test'], { encoding: 'utf8', env: { ...p.env, COMPOSE_TARGET: p.root } });
+  const out = spawnSync(process.execPath, ['bin/compose.js', 'release', 'packed', file], { encoding: 'utf8', env: { ...p.env, COMPOSE_TARGET: p.root } });
   assert.equal(out.status, 0, out.stderr); assert.match(out.stdout, /changes its commit does not have/);
   const [version] = read(p.root).packages[0].versions;
   assert.deepEqual([version.commit, version.uncommitted, states(version).merged], [commit, true, 'not_recorded']);
@@ -165,7 +165,7 @@ test('the command records, refuses and lists, and a hand-made release record is 
   const p = releaseProject(t), one = p.version('one', '1.0.0');
   p.land(one.commit);
   const cli = (...args) => spawnSync(process.execPath, ['bin/compose.js', 'release', ...args], { encoding: 'utf8', env: { ...p.env, COMPOSE_TARGET: p.root, COMPOSE_EVIDENCE_STORE: p.store, HOME: p.dir } });
-  assert.equal(cli('packed', one.file).status, 0);
+  assert.equal(cli('packed', one.file.path).status, 0);
   assert.equal(cli('add', 'served', '--commit', one.commit, '--by', 'me').status, 1);
   assert.equal(cli('add', 'served', '--comit', one.commit).status, 2);
   assert.equal(cli('add', 'packed', '--commit', one.commit, '--by', 'me').status, 1);
@@ -175,7 +175,7 @@ test('the command records, refuses and lists, and a hand-made release record is 
   assert.equal(add.status, 0, add.stderr);
   assert.equal(cli('add', 'deployed', '--commit', one.commit, '--by', 'x', '--environment', 'y', '--receipt', JSON.stringify({ ...receipt, output_line: 'live: not in the log' })).status, 1);
   const out = cli('list'); assert.match(out.stdout, /deployed +recorded/); assert.match(out.stdout, /read back +not recorded/); assert.match(out.stdout, /Go back to: not known/);
-  const hand = spawnSync(process.execPath, ['lib/records-cli.js', 'open', '--kind', 'release', '--title', 'x', '--by', 'me', '--root', p.root], { encoding: 'utf8', env: p.env });
+  const hand = spawnSync(process.execPath, ['lib/records-cli.js', 'open', '--kind', 'release', '--title', 'x', '--by', 'me', '--root', p.root], { encoding: 'utf8', env: { ...p.env, COMPOSE_SESSION_PROFILE: 'orchestrator' } });
   assert.notEqual(hand.status, 0); assert.match(hand.stderr + hand.stdout, /compose release/);
   const valid = ajv.compile(JSON.parse(readFileSync('contracts/records.schema.json', 'utf8')));
   assert.ok(valid(readRecordsStore(join(p.root, '.compose/data'))), JSON.stringify(valid.errors));
