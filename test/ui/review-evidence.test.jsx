@@ -117,6 +117,15 @@ describe('ReviewEvidence', () => {
     expect(screen.queryByTestId('review-missing-list')).toBeNull();
   });
 
+  it('L1: a landed version still names the required tests without a passing run', async () => {
+    reply(answers(item({ landed: true, version: version(1, ONE, { landing: { state: 'landed', repositories: [] } }) })));
+    show();
+    const missing = await screen.findByTestId('review-missing-list');
+    expect(textOf(missing)).toContain('Required, without a passing run');
+    expect(textOf(missing)).toContain('export-flow');
+    expect(textOf(screen.getByTestId('review-work'))).toContain('Landed, 1 required test without a passing run');
+  });
+
   it('061: all open work keeps the order of the answer and says what is not listed', async () => {
     reply(meets('evidence', { featureCode: null, recorded: true, more: 3, items: [item({ work: 'w-2', title: 'Severe', severity: 'HIGH' }), item()] }));
     show({});

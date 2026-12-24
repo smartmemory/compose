@@ -212,4 +212,8 @@ test('L17: a confirmed push to main is a landing with its commit', async t => {
   assert.deepEqual(item.version.landing.repositories.map(r => [r.name, r.branch, r.commit]), [['client', 'main', w.B.client], ['corelib', 'main', w.B.corelib]])
   assert.equal(item.landed, true)
   assert.deepEqual(item.missing, [])
+  // A landing proves no test: a required one without a passing run stays named, the conditions for landing do not.
+  writeFileSync(join(w.root, '.compose/compose.json'), JSON.stringify({ project: { name: 'app', lanes: [], modules: [] },
+    projects: { roots: ['.', 'other'] }, guard: { testCommand: ['npm', 'test'] } }))
+  assert.deepEqual(only(w).missing.map(m => [m.code, m.name]), [['test_missing', 'Project tests']])
 })

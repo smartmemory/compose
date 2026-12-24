@@ -57,11 +57,16 @@ function WorkEvidence({ item }) {
       <Part title="Changes"><Repositories repositories={version.repositories} /></Part>
       <Part title="Findings" testid="review-findings"><Reviews reviews={item.reviews} /></Part>
       <Part title="Tests that ran" testid="review-tests"><Tests tests={version.tests} required={item.requiredTests} /></Part>
-      {!item.landed && <Part title="Still missing" testid="review-missing-list"><Missing missing={item.missing} /></Part>}
+      {(!item.landed || item.missing.length > 0) && <Part title={item.landed ? 'Required, without a passing run' : 'Still missing'} testid="review-missing-list"><Missing missing={item.missing} /></Part>}
       <Part title="Versions"><Compare item={item} /></Part>
       <Part title="Landed" testid="review-landing"><Landing version={version} /></Part>
     </>
   );
+}
+
+function landedWords({ version, missing }) {
+  const words = landingWords(version.landing.state);
+  return missing.length ? `${words}, ${countOf(missing.length, 'required test')} without a passing run` : words;
 }
 
 function Summary({ item }) {
@@ -73,7 +78,7 @@ function Summary({ item }) {
       {item.features.map(code => <EntityLink key={code} kind="feature" id={code} className="text-[10px]" />)}
       {version && <Badge variant="outline" className="text-[10px]">Version {version.number}</Badge>}
       {version && <span className="text-muted-foreground">
-        {item.landed ? landingWords(version.landing.state) : item.missing.length ? `${countOf(item.missing.length, 'check')} missing` : 'nothing missing'}
+        {item.landed ? landedWords(item) : item.missing.length ? `${countOf(item.missing.length, 'check')} missing` : 'nothing missing'}
       </span>}
     </summary>
   );

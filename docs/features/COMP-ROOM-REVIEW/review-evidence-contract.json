@@ -576,6 +576,7 @@
         },
         "missing": {
           "type": "array",
+          "description": "Open work: what still holds the landing and the required tests without a passing run. Landed work: only those tests",
           "items": {
             "$ref": "#/definitions/missing"
           }
