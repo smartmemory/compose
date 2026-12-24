@@ -5,6 +5,11 @@ function isPositivePid(value) {
   return Number.isInteger(value) && value > 0;
 }
 
+function isChildEntry(entry) {
+  return Boolean(entry) && isPositivePid(entry.pid)
+    && ['startId', 'script', 'targetRoot'].every((key) => typeof entry[key] === 'string' && entry[key]);
+}
+
 /**
  * Read the supervisor ownership record. Legacy files containing only a PID are
  * accepted so upgrades do not fail during their first restart.
@@ -36,6 +41,9 @@ export function readSupervisorRecord(file) {
       pid: record.pid,
       targetRoot: record.targetRoot,
       startedAt: record.startedAt,
+      // The moment the system says this process began, and the children it started (server/port-owner.js). Older records have neither.
+      ...(typeof record.startId === 'string' && record.startId ? { startId: record.startId } : {}),
+      ...(Array.isArray(record.children) ? { children: record.children.filter(isChildEntry) } : {}),
     };
   } catch {
     return null;
@@ -44,7 +52,10 @@ export function readSupervisorRecord(file) {
 
 /** Write a project-owned supervisor record at the legacy PID-file path. */
 export function writeSupervisorRecord(file, record) {
-  fs.writeFileSync(file, `${JSON.stringify(record)}\n`);
+  // In one move: a crash in the middle must not lose the proof which processes are ours.
+  const next = `${file}.${process.pid}.new`;
+  fs.writeFileSync(next, `${JSON.stringify(record)}\n`);
+  fs.renameSync(next, file);
 }
 
 /**

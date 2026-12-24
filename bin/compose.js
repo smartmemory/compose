@@ -173,6 +173,15 @@ if (!cmd || cmd === '--help' || cmd === '-h') {
   process.exit(0)
 }
 
+if (args.includes('--help') || args.includes('-h')) {
+  const { commandHelp } = await import('../lib/cli-commands.js')
+  const help = commandHelp(cmd, args)
+  if (help) {
+    console.log(help)
+    process.exit(0)
+  }
+}
+
 // ---------------------------------------------------------------------------
 // compose init — project-local setup
 // ---------------------------------------------------------------------------
@@ -3791,6 +3800,13 @@ if (cmd === 'build') {
     })
   })
 } else if (cmd === 'start') {
+  const { unknownStartWord } = await import('../lib/cli-commands.js')
+  const unknown = unknownStartWord(args)
+  if (unknown !== null) {
+    console.error(`Compose did not start: it does not know "${unknown}"; for the options, run: compose start --help`)
+    process.exit(1)
+  }
+
   // Resolve target root BEFORE spawning supervisor.
   // Use the unified resolver — it handles COMPOSE_TARGET as either ID or absolute path,
   // --workspace=<id>, and discovery. No need for the legacy explicitTarget short-circuit.
