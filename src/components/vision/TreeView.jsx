@@ -1,4 +1,5 @@
 import ExpandVisual from '../ExpandVisual.jsx';
+import { scrollBehavior } from '../../lib/motion.js';
 import { itemFeatureCode } from '../cockpit/focusedFeature.js';
 import React, { useState, useMemo, useCallback, useContext } from 'react';
 import { cn } from '@/lib/utils.js';
@@ -313,7 +314,7 @@ export default function TreeView({ items, connections, selectedItemId, onSelect,
     // Scroll after a tick so the DOM has expanded
     const frame = requestAnimationFrame(() => {
       const el = treeRoot.current?.querySelector('[data-item-id][aria-current="true"]');
-      el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+      el?.scrollIntoView?.({ block: 'center', behavior: scrollBehavior() });
     });
     return () => cancelAnimationFrame(frame);
   }, [selectedItemId, tree]);

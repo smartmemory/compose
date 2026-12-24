@@ -33,14 +33,25 @@
           regs.forEach(r => { r.unregister(); console.log('[compose] Unregistered stale service worker'); });
         });
       }
-      // Restore theme preference before React renders (prevents flash)
+      // The look the open project had last, before the page is drawn (no flash). The saved settings of the project follow at once
+      // and win (src/lib/projectDisplay.js, same names). The phone pages keep their own light or dark choice.
       (function() {
-        var theme = localStorage.getItem('compose:theme');
-        if (theme === 'light') {
-          document.documentElement.classList.remove('dark');
-        } else {
-          document.documentElement.classList.add('dark');
+        var root = document.documentElement;
+        var read = function (key) { try { return localStorage.getItem(key); } catch (e) { return null; } };
+        if (window.location.pathname.startsWith('/m')) {
+          root.classList.toggle('dark', read('compose:theme') !== 'light');
+          return;
         }
+        var look = {};
+        try { look = JSON.parse(read('compose:look')) || {}; } catch (e) { /* the default look */ }
+        var light = look.theme === 'light' || (look.theme !== 'dark' && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+        root.classList.toggle('dark', !light);
+        root.classList.toggle('theme-light', light);
+        root.classList.toggle('contrast-high', look.contrast === 'high');
+        root.classList.toggle('density-compact', look.density === 'compact');
+        root.classList.add(look.motion === 'reduced' ? 'motion-reduced' : 'motion-system');
+        if (look.textSize >= 10 && look.textSize <= 20) root.style.setProperty('--text-scale', String(look.textSize / 13));
+        if (look.density === 'compact') root.style.setProperty('--density', '0.6');
       })();
     </script>
     <script type="module" src="/src/main.jsx"></script>

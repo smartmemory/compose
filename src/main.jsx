@@ -6,6 +6,7 @@ import { watchForMissingScripts } from './lib/missingScriptNotice.js';
 import { DialogProvider } from './components/ui/DialogProvider.jsx';
 import '@fontsource-variable/inter';
 import './index.css';
+import './display.css';
 
 watchForMissingScripts();
 const isMobile = window.location.pathname.startsWith('/m');

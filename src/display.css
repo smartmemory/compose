@@ -1,0 +1,57 @@
+/* display.css: the choices of the display that are more than a size. The page (<html>) and the sample on the Settings page
+   wear the same classes (src/lib/projectDisplay.js). Text size and spacing: lib/postcss-display-scale.js. */
+
+/* 1. Contrast: stronger lines and no faint words. */
+.theme-light.contrast-high {
+  --foreground: 0 0% 0%;
+  --card-foreground: 0 0% 0%;
+  --muted-foreground: 220 25% 18%;
+  --border: 220 14% 42%;
+  --input: 220 14% 42%;
+  --accent: 217 80% 36%;
+  --primary: 0 0% 0%;
+}
+.dark.contrast-high {
+  --background: 222 47% 2%;
+  --card: 217 33% 7%;
+  --popover: 217 33% 7%;
+  --foreground: 0 0% 100%;
+  --card-foreground: 0 0% 100%;
+  --muted-foreground: 210 30% 90%;
+  --border: 215 18% 58%;
+  --input: 215 18% 58%;
+  --accent: 213 97% 76%;
+  --primary: 213 97% 76%;
+  --primary-foreground: 222 47% 6%;
+  --accent-foreground: 222 47% 6%;
+}
+.contrast-high .ov { --bg: #050709; --surface: #0c0f13; --text: #fff; --muted: #dde4ee; --rule: #7d8999; --line: #a9b6c7; --wait: #cdd6e2; }
+.contrast-high .ov.light { --bg: #fff; --surface: #fff; --text: #000; --muted: #232b36; --rule: #5b6675; --line: #465160; --wait: #333c48; }
+.theme-light.contrast-high .rr { --ink: #000; --sub: #232d3b; --line: #55657a; --link: #0a3c75; --bg: #fff; }
+.dark.contrast-high .rr { --ink: #fff; --sub: #dde7f5; --line: #8ba0bb; --link: #bcdcff; --bg: #05080d; --panel: #0a1018; }
+
+/* 2. Motion: nothing moves, a state that was shown by moving stays visible. */
+.motion-reduced,
+.motion-reduced *,
+.motion-reduced *::before,
+.motion-reduced *::after {
+  animation-duration: 0.01ms !important;
+  animation-delay: 0s !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  transition-delay: 0s !important;
+  scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  .motion-system,
+  .motion-system *,
+  .motion-system *::before,
+  .motion-system *::after {
+    animation-duration: 0.01ms !important;
+    animation-delay: 0s !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    transition-delay: 0s !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState, useCallback } from 'react';
+import { scrollBehavior } from '../../lib/motion.js';
 import { useDesignStore } from './useDesignStore.js';
 import DesignCard from './DesignCard.jsx';
 import EarlierDesigns from './EarlierDesigns.jsx';
@@ -46,7 +47,7 @@ export default function DesignView() {
 
   // Auto-scroll on new messages
   useEffect(() => {
-    messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    messagesEndRef.current?.scrollIntoView({ behavior: scrollBehavior() });
   }, [messages, streamingMessage]);
 
   // Handle text submit

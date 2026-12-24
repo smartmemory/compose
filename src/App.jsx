@@ -100,6 +100,7 @@ import { rememberRoom, returningTo, withoutRoomReturn } from './components/cockp
 import { requestRoomFocus } from './components/cockpit/roomFocus.js';
 import UnitRecordPanel from './components/shared/UnitRecordPanel.jsx';
 import { useWorkspace } from './contexts/WorkspaceContext.jsx';
+import { useProjectDisplay } from './lib/projectDisplay.js';
 
 /** The track an item is listed and filtered under, by the Graph's own rule: an item with no group goes by its type. */
 const trackName = (item) => itemTrack(item) || item.type || 'other';
@@ -177,21 +178,6 @@ class SafeModeBoundary extends React.Component {
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-
-const FONT_SIZE_KEY    = 'compose:fontSize';
-const THEME_KEY        = 'compose:theme';
-const DEFAULT_FONT_SIZE = 13;
-const MIN_FONT_SIZE     = 10;
-const MAX_FONT_SIZE     = 20;
-
-function loadFontSize() {
-  try {
-    const v = parseInt(localStorage.getItem(FONT_SIZE_KEY), 10);
-    return v >= MIN_FONT_SIZE && v <= MAX_FONT_SIZE ? v : DEFAULT_FONT_SIZE;
-  } catch {
-    return DEFAULT_FONT_SIZE;
-  }
-}
 
 // ---------------------------------------------------------------------------
 // App root
@@ -478,10 +464,6 @@ function AppInner() {
   const designStatus = useDesignStore(s => s.status);
 
   // ── Persistent UI state ─────────────────────────────────────────────────
-  const [fontSize, setFontSize] = useState(loadFontSize);
-  const [isDark, setIsDark] = useState(() =>
-    document.documentElement.classList.contains('dark')
-  );
 
   // COMP-AUDIT-17: availability is three-valued (unknown | yes | no). A view is
   // dropped only on `no`; while a check is in flight the view shows its own
@@ -535,6 +517,9 @@ function AppInner() {
     selectedPhase: s.selectedPhase, setSelectedPhase: s.setSelectedPhase,
     statusSnapshots: s.statusSnapshots, setStatusSnapshot: s.setStatusSnapshot,
   })));
+
+  // ── The look of the open project ────────────────────────────────────────
+  const { display, dark: isDark, change: changeDisplay } = useProjectDisplay({ settings, project: composeWorkspace?.id ?? null, save: updateSettings });
 
   // COMP-SUBAPP-ATTENTION-1 / FU-2: the gate publishers (useNotifySources.js useGatePublishers). Compose's pending gates are
   // published per workspace, as an answer only after that workspace's first hydrate; Stratum's are polled while it is
@@ -1139,18 +1124,6 @@ function AppInner() {
     }));
   }, [registerSnapshotProvider, activeView, selectedPhase, searchQuery, selectedItemId, items.length, filteredItems.length, connected]);
 
-  // ── Theme tracking ──────────────────────────────────────────────────────
-  useEffect(() => {
-    const observer = new MutationObserver(() => {
-      setIsDark(document.documentElement.classList.contains('dark'));
-    });
-    observer.observe(document.documentElement, {
-      attributes: true,
-      attributeFilter: ['class'],
-    });
-    return () => observer.disconnect();
-  }, []);
-
   // ── Auto-open context panel on selection ────────────────────────────────
   useEffect(() => {
     // On a phone the panel covers the page, so the design document waits there until it is asked for.
@@ -1183,30 +1156,6 @@ function AppInner() {
   }, [activeView, projectRoot, fetchBuildHistory]);
 
   // ── Callbacks ───────────────────────────────────────────────────────────
-  const toggleTheme = useCallback(() => {
-    const next = isDark ? 'light' : 'dark';
-    document.documentElement.classList.toggle('dark', next === 'dark');
-    localStorage.setItem(THEME_KEY, next);
-    wsFetch('/api/settings', {
-      method: 'PATCH',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ui: { theme: next } }),
-    }).catch(() => {});
-  }, [isDark]);
-
-  const changeFontSize = useCallback((delta) => {
-    setFontSize(prev => {
-      const next = Math.min(Math.max(prev + delta, MIN_FONT_SIZE), MAX_FONT_SIZE);
-      localStorage.setItem(FONT_SIZE_KEY, next);
-      return next;
-    });
-  }, []);
-
-  const resetFontSize = useCallback(() => {
-    setFontSize(DEFAULT_FONT_SIZE);
-    localStorage.setItem(FONT_SIZE_KEY, DEFAULT_FONT_SIZE);
-  }, []);
-
   const clearSelection = useCallback(() => {
     setSelectedItemId(null);
     onContextSelect(null);
@@ -1501,14 +1450,10 @@ function AppInner() {
         onNewFeature={() => setNewFeatureOpen(true)}
         onNewItem={() => setCreateOpen(true)}
         display={{
+          display,
+          onChange: changeDisplay,
           isDark,
-          onToggleTheme: toggleTheme,
-          fontSize,
-          minFontSize: MIN_FONT_SIZE,
-          maxFontSize: MAX_FONT_SIZE,
-          defaultFontSize: DEFAULT_FONT_SIZE,
-          onChangeFont: changeFontSize,
-          onResetFont: resetFontSize,
+          unreadable: !!settings?.unreadable,
           onPairDevice: () => setPairDeviceOpen(true),
         }}
       />
@@ -1571,7 +1516,7 @@ function AppInner() {
     <VisionChangesContext.Provider value={recentChanges}>
       <div
         className="h-screen w-screen flex flex-col bg-background overflow-hidden"
-        style={{ fontSize: `${fontSize}px`, '--compose-font-size': `${fontSize}px` }}
+        style={{ fontSize: `${display.textSize}px`, '--compose-font-size': `${display.textSize}px` }}
       >
         {/* ================================================================ */}
         {/* HEADER                                                            */}

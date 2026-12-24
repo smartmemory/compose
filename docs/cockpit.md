@@ -89,8 +89,11 @@ Selection persists across view switches. Graph pans to selected node, Tree scrol
 | `compose:agentBarState` | `'collapsed'` |
 | `compose:contextPanel` | `'open'` |
 | `compose:contextWidthPx` | `420` |
-| `compose:fontSize` | `13` |
-| `compose:theme` | system |
+| `compose:look` | none (the last look of a project, only so the first moment of a start is not in other colours) |
+| `compose:fontSize` | read only: the text size of a browser from before 2.0, used while the project has none saved |
+| `compose:theme` | phone pages only |
+
+The theme, density, text size, contrast and motion belong to the project (`ui` in its settings). `src/lib/projectDisplay.js` puts them on the page as classes (`dark`, `theme-light`, `contrast-high`, `density-compact`, `motion-reduced`) and variables (`--text-scale`, `--density`), and `lib/postcss-display-scale.js` multiplies the px and rem sizes of every style sheet with those variables at build time. Text drawn on a canvas (graphs, the terminal), sizes written in a component's own `style` and the lanes of the Day view keep their size.
 
 ## Error Boundaries
 
