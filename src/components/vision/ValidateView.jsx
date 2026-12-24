@@ -5,6 +5,7 @@ import { wsFetch } from '../../lib/wsFetch.js';
 import useKeptFilter from '../../lib/useKeptFilter.js';
 import EmptyState from './shared/EmptyState.jsx';
 import ReviewEvidence from './ReviewEvidence.jsx';
+import ReleaseRecord from '../build/ReleaseRecord.jsx';
 import { versionWords } from '../../../lib/work-version-words.js';
 import { Skeleton } from '@/components/ui/skeleton.jsx';
 
@@ -82,6 +83,7 @@ export default function ValidateView({ featureCode }) {
   return (
     <div className="flex-1 min-h-0 overflow-auto" data-testid="validate-view">
       <ReviewEvidence featureCode={featureCode || null} />
+      <ReleaseRecord />
       <h3 className="px-3 pt-2 text-sm font-semibold">Project records</h3>
       {/* Toolbar: scope toggle + counts + refresh */}
       <div data-testid="validate-toolbar" className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-border shrink-0">
