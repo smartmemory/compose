@@ -34,6 +34,8 @@ const {
   verifiedCompleteProjection, applyVerifiedProjection, isManagedBuildItem, VERIFIED_BY,
 } = await import(`${ROOT}/server/completion-projection.js`);
 const { _testOnly_setHistoryClient, _testOnly_resetHistoryClient } = await import(`${ROOT}/lib/completion-gate.js`);
+const { capture } = await import(`${ROOT}/lib/roadmap-reader/snapshot.js`);
+const { prepareEnrollment, enroll } = await import(`${ROOT}/lib/roadmap-enrollment.js`);
 const guard = await import(`${ROOT}/server/lifecycle-guard.js`);
 
 // ---------------------------------------------------------------------------
@@ -160,6 +162,70 @@ describe('verifiedCompleteProjection — the predicate carries no authority', ()
       assert.match(v.reasons.join(), /could not be parsed/);
     }
     assert.equal(isManagedBuildItem(item, root), true, 'malformed canon is still MANAGED — the refusals apply');
+  });
+
+  describe('a feature of an enrolled roadmap is read from its record there', () => {
+    // Real enrollment of a text roadmap: DONE-1 and OPEN-1 leave the feature folders.
+    function enrolledRoot(options) {
+      const root = freshProjectRoot(options);
+      writeFileSync(join(root, '.compose', 'compose.json'), JSON.stringify({
+        workspaceId: 'sample', paths: { features: 'docs/features', roadmap: 'docs/ROADMAP.md' }, capabilities: { guard: options?.guard ?? false } }));
+      writeFileSync(join(root, 'docs', 'ROADMAP.md'),
+        '### DONE-1 — Finished work\n**Status:** COMPLETE\n\n### OPEN-1 — Open work\n**Status:** PLANNED\n');
+      const review = { decisions: { sourceRevision: capture(root).data.revision }, work: [] };
+      enroll(root, review, prepareEnrollment(root, review).receipt.digest);
+      return root;
+    }
+    const verdict = (root, code) => verifiedCompleteProjection({ item: buildItem(code), featureCode: code, cwd: root });
+
+    test('a finished one is accepted, an open one is refused with its own status', async () => {
+      const root = enrolledRoot();
+      assert.deepEqual(await verdict(root, 'DONE-1'), { ok: true, verified_by: VERIFIED_BY.CANONICAL, reasons: [], guardState: null });
+      const open = await verdict(root, 'OPEN-1');
+      assert.equal(open.ok, false);
+      assert.match(open.reasons.join(), /roadmap record for OPEN-1 reads PLANNED, not COMPLETE/);
+    });
+
+    test('a leftover feature folder does not overrule the roadmap', async () => {
+      const root = enrolledRoot();
+      writeFeature(root, 'OPEN-1', 'COMPLETE');
+      writeFeature(root, 'DONE-1', 'PLANNED');
+      assert.equal((await verdict(root, 'OPEN-1')).ok, false);
+      assert.equal((await verdict(root, 'DONE-1')).ok, true);
+    });
+
+    test('a guard that has not finished still refuses, and a code the roadmap does not have still has no record', async () => {
+      const root = enrolledRoot({ guard: true });
+      _testOnly_setHistoryClient(async () => ({ current_state: 'ship' }));
+      assert.match((await verdict(root, 'DONE-1')).reasons.join(), /state "ship"/);
+      _testOnly_setHistoryClient(async () => { throw new Error('timeout'); });
+      assert.match((await verdict(root, 'DONE-1')).reasons.join(), /refusing rather than downgrading/);
+      assert.match((await verdict(root, 'NONE-1')).reasons.join(), /no feature.json for NONE-1/);
+    });
+
+    test('a roadmap that cannot be read refuses, without falling back to the folder', async () => {
+      const root = enrolledRoot();
+      writeFeature(root, 'DONE-1', 'COMPLETE');
+      writeFileSync(join(root, '.compose', 'roadmap-portfolio.json'), '{ broken');
+      const v = await verdict(root, 'DONE-1');
+      assert.equal(v.ok, false);
+      assert.match(v.reasons.join(), /roadmap cannot be read right now/);
+    });
+
+    test('the same code in two projects is refused, not guessed', async () => {
+      const root = freshProjectRoot();
+      mkdirSync(join(root, 'app', 'shared'), { recursive: true });
+      const project = (id) => ({ id, resources: [{ kind: 'folder', path: 'shared' }] });
+      writeFileSync(join(root, '.compose', 'roadmap-portfolio.json'), JSON.stringify({ version: 1, products: [
+        { id: 'app', root: 'app', projects: [project('one'), project('two')] }] }));
+      for (const id of ['one', 'two']) {
+        const dir = join(root, 'app', 'docs', 'features', id, 'TWIN-1');
+        mkdirSync(dir, { recursive: true });
+        writeFileSync(join(dir, 'feature.json'),
+          JSON.stringify({ code: 'TWIN-1', level: 'feature', description: 'Twin', status: 'COMPLETE', links: [] }));
+      }
+      assert.match((await verdict(root, 'TWIN-1')).reasons.join(), /more than one item on this roadmap/);
+    });
   });
 
   test('isManagedBuildItem: build + feature.json only', () => {

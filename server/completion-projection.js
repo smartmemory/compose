@@ -21,7 +21,7 @@
  * mistake a weaker one for a stronger one (AC-16b):
  *
  *   'guarded'                — a guard resource exists and its state is complete
- *   'canonical-status-only'  — feature.json is COMPLETE, no guard resource exists
+ *   'canonical-status-only'  — feature.json (or the enrolled roadmap's record) is COMPLETE, no guard resource exists
  *                              (the 230 legacy features; startup seeding)
  *   'document-derived'       — no feature.json at all; the scanner derived
  *                              completion from documents (unmanaged folders).
@@ -86,6 +86,36 @@ export function canonicalFile(cwd, code) {
 }
 
 /**
+ * The record a completion is read from. On a roadmap that owns its records (enrolled, or a portfolio) that is the
+ * roadmap's own record, found by its code or by a name it had before; a feature folder left behind does not overrule it.
+ * Any other code keeps its folder. `reason` is set when nothing can be trusted: fail closed, never fall back.
+ * (`isManagedBuildItem` stays on the folder: a build of an enrolled roadmap says the status, it does not set it.)
+ */
+async function completionRecord(cwd, code) {
+  if (existsSync(path.join(cwd, '.compose', 'roadmap-portfolio.json'))) {
+    let data;
+    try {
+      data = (await import('../lib/roadmap-reader/snapshot.js')).capture(cwd).data;
+    } catch (error) {
+      console.warn('[completion] enrolled roadmap unreadable:', error.message);
+      return { reason: `the roadmap cannot be read right now, so nothing confirms that ${code} is complete` };
+    }
+    const rows = [...data.features, ...(data.references ?? [])]
+      .filter((row) => row.code === code || row.id === code || row.legacyId === code || row.aliases?.includes(code));
+    if (rows.length > 1) return { reason: `${code} is more than one item on this roadmap, so it is not clear which one is complete` };
+    if (rows[0]?.invalidRecord) return { reason: `the roadmap record of ${code} could not be read` };
+    if (rows[0]) return { feature: rows[0], place: 'the roadmap record', codes: [...new Set([code, rows[0].code])] };
+  }
+  const canon = canonicalFile(cwd, code);
+  if (canon.exists && !canon.feature) {
+    // Present but unreadable: canon is BROKEN, not absent. Never downgrade to
+    // the document tier; nothing can be verified against a corrupt file.
+    return { reason: `feature.json for ${code} exists but could not be parsed — refusing to project a completion against broken canon` };
+  }
+  return { feature: canon.feature, place: 'feature.json', codes: [code] };
+}
+
+/**
  * Decide whether `item` may be projected as complete for `featureCode`.
  *
  * @param {object}  a
@@ -121,13 +151,8 @@ export async function verifiedCompleteProjection({
   }
 
   // 1. canonical status
-  const canon = canonicalFile(cwd, featureCode);
-  if (canon.exists && !canon.feature) {
-    // Present but unreadable: canon is BROKEN, not absent. Never downgrade to
-    // the document tier; nothing can be verified against a corrupt file.
-    return { ok: false, reasons: [`feature.json for ${featureCode} exists but could not be parsed — refusing to project a completion against broken canon`] };
-  }
-  const feature = canon.feature;
+  const { feature, place, codes, reason } = await completionRecord(cwd, featureCode);
+  if (reason) return { ok: false, reasons: [reason] };
   if (!feature) {
     if (allowDocumentDerived) {
       return { ok: true, verified_by: VERIFIED_BY.DOCUMENT, reasons: [] };
@@ -135,7 +160,7 @@ export async function verifiedCompleteProjection({
     return { ok: false, reasons: [`no feature.json for ${featureCode} — nothing canonical records a completion`] };
   }
   if (feature.status !== 'COMPLETE') {
-    reasons.push(`feature.json for ${featureCode} reads ${feature.status ?? '(no status)'}, not COMPLETE`);
+    reasons.push(`${place} for ${featureCode} reads ${feature.status ?? '(no status)'}, not COMPLETE`);
     return { ok: false, reasons };
   }
 
@@ -151,8 +176,11 @@ export async function verifiedCompleteProjection({
   if (!consultGuard || !guardOn) {
     return { ok: true, verified_by: VERIFIED_BY.CANONICAL, reasons: [], guardState: null };
   }
-  const rid = resourceId(featureCode, cwd, itemMode(item));
-  const g = await currentGuardState(rid);
+  // A record found by an earlier name may have its guard under either name: both have to agree.
+  const states = [];
+  for (const code of codes) states.push(await currentGuardState(resourceId(code, cwd, itemMode(item))));
+  const known = states.filter((s) => s.error || s.state !== null);
+  const g = known.find((s) => s.error || !GUARDED_TERMINAL_STATES.has(s.state)) ?? known[0] ?? { state: null };
   if (g.error) {
     // Fail closed. An unreachable guard is not a legacy feature.
     return {
