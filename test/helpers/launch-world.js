@@ -56,6 +56,7 @@ export async function launchWorld(t) {
     sources: { queuesDir: join(root, 'ops/queues') }, python: 'py-stub', scriptsDir: join(root, 'scripts'), unitsDir: units,
     queuesDir: join(root, 'ops/queues'), cwd: root, claimsDir: join(root, 'claims'), stratumRoot: join(root, 'flows'),
   };
+  world.cfg = cfg;
   attachLaunchScopeRoutes(app, {
     cfg, env: { HOME: root, PATH: process.env.PATH, COMPOSE_FLEET_STRATUM_BIN: stratum }, log: () => {},
     // What runs on this computer: nothing but this test, unless a case says otherwise.

@@ -56,14 +56,14 @@ function checkFeature(data, body, root, entries, settled) {
   });
   const rows = provenRows(activity.rows, receipts, settled);
   const occupancy = occupiedKeys(data, links, rows);
-  const hold = deliveryHold(row, links, rows) || resourceHold(row.id, occupancy) ||
-    fileHold(data, row, runningFeatures(rows, receipts, settled));
+  const sharedFile = (starts) => fileHold(data, row, runningFeatures(rows, starts, settled));
+  const hold = deliveryHold(row, links, rows) || resourceHold(row.id, occupancy) || sharedFile(receipts);
   if (hold) throw Error(hold);
   if (activity.replayError || (activity.coverage === 'unknown' && !(activity.status === 'unavailable' && nothingStarted(root, settled))))
     throw Error('The history of started jobs cannot be read, so nobody can tell what already runs. ' +
       'Check that Compose can open the project folder, then try again.');
   if (unresolved || activity.invalid) throw Error('An unverified attempt needs review');
-  return { row, links, member: rules.member, review: launchReview(data, row, occupancy.active) };
+  return { row, links, sharedFile, member: rules.member, review: launchReview(data, row, occupancy.active) };
 }
 
 async function authorize(root, body, env, entries, entry, settled) {
@@ -75,10 +75,10 @@ async function authorize(root, body, env, entries, entry, settled) {
   const data = projectRoadmap(capture(root).data);
   if (data.workspace !== body.workspace || (body.revision !== undefined && data.revision !== body.revision))
     throw Error('Roadmap changed. Reload before starting.');
-  const { row, links, member, review } = checkFeature(data, body, root, entries, settled);
+  const { row, links, sharedFile, member, review } = checkFeature(data, body, root, entries, settled);
   const hold = entryHold(entry, row.id, links);
   if (hold) throw Error(hold);
-  return { workspace: data.workspace, revision: data.revision, feature: row.id, member, review, requirements: row.build_requirements };
+  return { workspace: data.workspace, revision: data.revision, feature: row.id, member, review, sharedFile, requirements: row.build_requirements };
 }
 
 /** Another start on the same lane still has no answer: name it and say what is known. */
@@ -153,7 +153,7 @@ async function proposal(root, body, ctx, target) {
     entry.approvalWave,
     ...(binding.member ? [binding.member] : []),
   ]);
-  return { summary: { ...summary, digest }, argv, words, entry, settled };
+  return { summary: { ...summary, digest }, argv, words, entry, settled, sharedFile: binding.sharedFile };
 }
 
 const PREVIEW_MS = 120000;
@@ -188,11 +188,11 @@ async function start(root, input, ctx) {
       throw Error('Start request changed');
     return previous;
   }
-  let summary, argv, settled;
+  let summary, argv, settled, sharedFile;
   if (!Number.isSafeInteger(input.expires) || input.expires < Date.now() || input.expires > Date.now() + PREVIEW_MS)
     throw Object.assign(Error('Preview expired. Check readiness again.'), { notSubmitted: true });
   try {
-    ({ summary, argv, settled } = await proposal(root, input, ctx));
+    ({ summary, argv, settled, sharedFile } = await proposal(root, input, ctx));
     if (summary.digest !== input.digest || summary.expires < Date.now())
       throw Error('The launch plan changed. Choose again.');
   } catch (error) {
@@ -202,7 +202,7 @@ async function start(root, input, ctx) {
   }
   let launched;
   let same;
-  try { same = claimStart(root, summary, { settled, launch: () => { launched = ctx.execute(argv); } }); } catch (error) {
+  try { same = claimStart(root, summary, { settled, held: sharedFile, launch: () => { launched = ctx.execute(argv); } }); } catch (error) {
     // Another Compose was faster. Without a claim of our own the launcher was not asked.
     if (launched || launchReceipts(root).some((r) => r.request === input.request)) throw error;
     throw Object.assign(heldApproval(root, input, error), { notSubmitted: true });

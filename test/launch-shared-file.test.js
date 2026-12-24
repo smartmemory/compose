@@ -2,6 +2,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { launchWorld } from './helpers/launch-world.js';
+import { claimStart, launchReceipts } from '../lib/roadmap-launch-receipts.js';
 
 const label = (args) => args[args.indexOf('--label') + 1];
 async function twoFeatures(t, second) {
@@ -36,4 +37,42 @@ test('a folder that holds the file counts as the same file, a person in common d
   const person = await twoFeatures(t, 'src/other.js');
   const plan = await person.preview('RD2-A');
   assert.equal(plan.status, 200, JSON.stringify(plan.body));
+});
+
+/** RD-2 is approved here. Between its checks and its claim another Compose process claims RD-1, which changes `file`. */
+async function otherComposeIsFaster(t, file) {
+  const w = await launchWorld(t);
+  w.feature('RD-1', { planningFactors: { version: 1, people: ['Ann'], files: [file] } });
+  w.feature('RD-2', { planningFactors: { version: 1, people: ['Bea'], files: ['src/report.js'] } });
+  w.unit('RD2-A', 'RD-2');
+  const other = await w.preview('RD1-A');
+  const plan = await w.preview('RD2-A');
+  assert.equal(plan.status, 200, JSON.stringify(plan.body));
+  // The launcher's command line is put together after the checks and before the claim.
+  let claimed = false;
+  Object.defineProperty(w.cfg, 'python', { get() {
+    if (!claimed) {
+      claimed = true;
+      claimStart(w.root, { workspace: 'desk', revision: null, unit: 'RD1-A', feature: other.body.feature, lane: 'another',
+        request: 'other-1', digest: 'other' });
+    }
+    return 'py-stub';
+  } });
+  const answer = await w.launch(plan, 'RD2-A');
+  assert.equal(claimed, true);
+  return { w, answer };
+}
+
+test('two Compose processes approve at the same moment: the second one waits for the shared file', async (t) => {
+  const { w, answer } = await otherComposeIsFaster(t, 'src/report.js');
+  assert.equal(answer.status, 409, JSON.stringify(answer.body));
+  assert.match(answer.body.error, /^Waits for RD-1 .*both change src\/report\.js\.$/);
+  assert.equal(w.calls.length, 0, 'the launcher was not asked');
+  assert.equal(launchReceipts(w.root).find((r) => r.unit === 'RD2-A')?.state, 'refused', 'the refusal is kept with its reason');
+});
+
+test('two approvals at the same moment without a shared file both start', async (t) => {
+  const { w, answer } = await otherComposeIsFaster(t, 'src/other.js');
+  assert.equal(answer.status, 200, JSON.stringify(answer.body));
+  assert.equal(w.calls.length, 1);
 });
