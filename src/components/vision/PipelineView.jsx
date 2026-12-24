@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, Bot, Cpu, User, ShieldCheck, RefreshCw, Check, X } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import { PIPELINE_STEPS, PIPELINE_PHASE_CONFIG } from './constants.js';
-import { mergePipelineSteps } from '../../lib/pipeline-steps.js';
+import { mergePipelineSteps, isTerminalBuildStatus, endedUnfinished } from '../../lib/pipeline-steps.js';
 import EmptyState from './shared/EmptyState.jsx';
 import TemplateSelector from './TemplateSelector.jsx';
 import { wsFetch } from '../../lib/wsFetch.js';
@@ -213,7 +213,9 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
   }
 
   // ── Mode: Active — existing live pipeline view ────────────────────────
-  const currentStepId = activeBuild?.currentStepId ?? null;
+  // The record of a build stays after it ended: then no step is at work, and the last one is where it stopped.
+  const ended = isTerminalBuildStatus(activeBuild?.status);
+  const currentStepId = ended ? null : activeBuild?.currentStepId ?? null;
 
   // COMP-UX-2b / COMP-MOBILE-1: Use shared mergePipelineSteps for desktop/mobile parity.
   const stepSource = mergePipelineSteps(PIPELINE_STEPS, activeBuild?.steps ?? [], currentStepId);
@@ -245,7 +247,7 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
         <div className="ml-auto flex items-center gap-2">
           {activeBuild && (
             <span className="text-[10px] text-muted-foreground">
-              Live: <span className="text-blue-400 font-medium">{activeBuild.featureCode}</span>
+              {ended ? 'Last build' : 'Live'}: <span className="text-blue-400 font-medium">{activeBuild.featureCode}</span>
             </span>
           )}
           <button
@@ -262,13 +264,18 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
       {/* Live banner */}
       {activeBuild && (
         <div className="mx-3 mt-3 px-3 py-2 rounded-lg border ring-1 ring-blue-500/30 border-blue-500/20 bg-blue-500/5 text-[11px]">
-          <span className="text-blue-400 font-medium">Active Build: {activeBuild.featureCode}</span>
+          <span className="text-blue-400 font-medium">{ended ? 'Last build' : 'Active Build'}: {activeBuild.featureCode}</span>
           <span className="text-muted-foreground ml-2">
             status: {activeBuild.status} · step {activeBuild.stepNum ?? '?'}/{activeBuild.totalSteps ?? PIPELINE_STEPS.length}
           </span>
           {currentStepId && (
             <span className="text-foreground ml-2">
               · Current: <span className="font-medium">{currentStepId}</span>
+            </span>
+          )}
+          {ended && activeBuild.currentStepId && endedUnfinished(activeBuild.status) && (
+            <span className="text-foreground ml-2">
+              · Stopped at: <span className="font-medium">{activeBuild.currentStepId}</span>
             </span>
           )}
         </div>

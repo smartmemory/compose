@@ -46,12 +46,12 @@ export default function ContextItemDetail({ itemId, onSelect, onClose, onOpenFil
   const {
     items, connections, gates, updateItem, deleteItem,
     createConnection, deleteConnection, resolveGate,
-    activeBuild, agentErrors,
+    activeBuild, buildHistory, agentErrors,
   } = useVisionStore(useShallow(s => ({
     items: s.items, connections: s.connections, gates: s.gates,
     updateItem: s.updateItem, deleteItem: s.deleteItem,
     createConnection: s.createConnection, deleteConnection: s.deleteConnection,
-    resolveGate: s.resolveGate, activeBuild: s.activeBuild,
+    resolveGate: s.resolveGate, activeBuild: s.activeBuild, buildHistory: s.buildHistory,
     agentErrors: s.agentErrors,
   })));
 
@@ -162,7 +162,7 @@ export default function ContextItemDetail({ itemId, onSelect, onClose, onOpenFil
               onResolveGate={resolveGate}
               onOpenFile={onOpenFile}
             />
-            <ContextSources featureCode={featureCode} item={item} availability={availability} wikiWorkspace={wikiWorkspace} clients={sourceClients} />
+            <ContextSources featureCode={featureCode} item={item} availability={availability} wikiWorkspace={wikiWorkspace} clients={sourceClients} builds={{ activeBuild, buildHistory }} />
             {challengeOpen && (
               <ChallengeModal
                 item={item}

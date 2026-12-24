@@ -37,6 +37,12 @@ describe('deriveHomeSections', () => {
     assert.deepEqual([s.running.build, s.running.agents, s.inProgress, s.recentlyChanged, s.recentBuilds], [null, [], [], [], []]);
   });
 
+  test('Running now: a build that failed, stopped or finished is not running (A09 F3)', () => {
+    const at = (status) => deriveHomeSections({ activeBuild: { featureCode: 'RT-1', status, currentStepId: 'explore_design' } }).running.build;
+    assert.equal(at('running').featureCode, 'RT-1');
+    for (const status of ['failed', 'aborted', 'killed', 'complete']) assert.equal(at(status), null, status);
+  });
+
   test('In progress = features with status in_progress only', () => {
     const items = [feat('a', 'in_progress'), feat('b', 'planned'), { id: 't', type: 'task', status: 'in_progress' }];
     assert.deepEqual(deriveHomeSections({ items }).inProgress.map(i => i.id), ['a']);

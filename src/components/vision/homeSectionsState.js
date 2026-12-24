@@ -5,6 +5,7 @@
  * UNFILTERED items and gates (not the phase-filtered ones), so a sidebar phase
  * filter can never hide a pending gate from "Needs you".
  */
+import { isTerminalBuildStatus } from '../../lib/pipeline-steps.js';
 import { computeAttentionQueue, ATTENTION_PRIORITY } from './attentionQueueState.js';
 
 export const HOME_RECENT_LIMIT = 5;
@@ -53,7 +54,7 @@ export function deriveHomeSections({ items = [], gates = [], agentErrors = [], a
 
   return {
     needsYou: { gates: pendingGates, queue, errors },
-    running: { build: activeBuild || null, agents: spawnedAgents.filter(a => a.status === 'running') },
+    running: { build: activeBuild && !isTerminalBuildStatus(activeBuild.status) ? activeBuild : null, agents: spawnedAgents.filter(a => a.status === 'running') },
     inProgress,
     recentlyChanged,
     recentBuilds: buildHistory.slice(0, HOME_RECENT_LIMIT),

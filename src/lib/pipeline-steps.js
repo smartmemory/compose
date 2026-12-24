@@ -51,6 +51,12 @@ export function isTerminalBuildStatus(status) {
   return TERMINAL_STATUSES.has(status);
 }
 
+// A build that ENDED without finishing (aborted, failed, killed) is not running. active-build.json keeps
+// its last state after the run stops, so without this the rail labelled a cancelled build "building" for
+// as long as the file existed (BUG-27, aborted 2026-09-19, still on the rail 2026-10-31: COMP-TEST-STATE-LEAK-1).
+const SUCCESS_STATUSES = new Set(['complete', 'completed', 'done']);
+export const endedUnfinished = (status) => isTerminalBuildStatus(status) && !SUCCESS_STATUSES.has(status);
+
 /**
  * Merge template PIPELINE_STEPS with live build step data.
  *

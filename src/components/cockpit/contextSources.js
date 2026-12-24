@@ -7,6 +7,8 @@
  * that as "unavailable", never as empty).
  */
 
+import { isTerminalBuildStatus } from '../../lib/pipeline-steps.js';
+
 export const SOURCES = {
   roadmap: 'Roadmap',
   wiki: 'Wiki',
@@ -47,6 +49,19 @@ export function pickLastRun(runs, code) {
     if (best === null || key > bestKey) { best = run; bestKey = key; bestBasis = basis; }
   }
   return best ? { run: best, basis: bestBasis } : null;
+}
+
+/**
+ * What the run card says of a run: the engine's word, except when Compose itself recorded that this run's build ended. An
+ * engine run whose driver died stays "running" at the engine until somebody closes it, and nobody works on it. The active
+ * record is asked first: a resumed build is at work again although an older history row of the same run says failed.
+ * @param {object} run @param {{activeBuild?: object|null, buildHistory?: object[]}} builds
+ */
+export function runStatus(run, { activeBuild = null, buildHistory = [] } = {}) {
+  const said = run.displayStatus ?? run.status;
+  const build = [activeBuild, ...(buildHistory ?? [])].find((b) => b?.flowId && b.flowId === run.id);
+  if (!build || !isTerminalBuildStatus(build.status) || isTerminalBuildStatus(run.status)) return said;
+  return build.status;
 }
 
 /**

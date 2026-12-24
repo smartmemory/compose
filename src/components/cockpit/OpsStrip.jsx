@@ -5,6 +5,7 @@ import { captureGateRef, decisionOpts } from '../vision/shared/gateDecision.js';
 import { useShallow } from 'zustand/react/shallow';
 import OpsStripEntry from './OpsStripEntry.jsx';
 import { deriveEntries } from './opsStripLogic.js';
+import { endedUnfinished } from '../../lib/pipeline-steps.js';
 import { formatBudgetCompact } from './stepDetailLogic.js';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { useFleet } from '../../lib/fleetPoller.js';
@@ -70,7 +71,7 @@ export default function OpsStrip({ onSelectFeature, onOpenFleet, onOpenHome }) {
   const [completedBuild, setCompletedBuild] = useState(null);
   useEffect(() => {
     const prev = prevBuildRef.current;
-    if (prev && prev.featureCode && !activeBuild) {
+    if (prev && prev.featureCode && !activeBuild && !endedUnfinished(prev.status)) {
       // Build just disappeared — synthesize a 'done' entry for 3s
       setCompletedBuild({ ...prev, status: 'complete' });
       const timer = setTimeout(() => setCompletedBuild(null), 3000);

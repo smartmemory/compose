@@ -13,6 +13,7 @@ import { useNavigation } from '@/lib/navigation.jsx';
 import EventTimeline from './EventTimeline.jsx';
 import PhaseTimeline, { PHASES } from './PhaseTimeline.jsx';
 import HomeSections from './HomeSections.jsx';
+import { isTerminalBuildStatus } from '../../lib/pipeline-steps.js';
 import { deriveHomeSections } from './homeSectionsState.js';
 import { useConfirmWithReason } from '@/components/ui/DialogProvider.jsx';
 import { useShownGateScope, captureGateRef, refusalNow, decisionOpts } from './shared/gateDecision.js';
@@ -250,7 +251,9 @@ export default function DashboardView({
     });
   }, []);
 
-  const currentPhase = featureItem?.lifecycle?.currentPhase || featureItem?.phase || activeBuild?.currentStepId || activeBuild?.currentStep || null;
+  // A build that ended keeps its record: its last step is no phase the project is in.
+  const liveBuild = isTerminalBuildStatus(activeBuild?.status) ? null : activeBuild;
+  const currentPhase = featureItem?.lifecycle?.currentPhase || featureItem?.phase || liveBuild?.currentStepId || liveBuild?.currentStep || null;
 
   const phaseIdx = PHASES.indexOf(currentPhase);
   const progress = currentPhase ? Math.max(0, (phaseIdx + 1) / PHASES.length) : 0;

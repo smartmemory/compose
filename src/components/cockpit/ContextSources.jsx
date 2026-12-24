@@ -7,7 +7,8 @@
  * succeeded, nothing matched), "<source> unavailable" (the read failed or the body is not the contract's shape; one WARNING),
  * "<source> not connected" (availability `no`; the client is not called). Reads happen when the feature code changes, never on a timer.
  *
- * Props: featureCode, item, availability {stratum, cadence, wiki}, wikiWorkspace, clients {stratum, cadence, wiki} (tests inject).
+ * Props: featureCode, item, availability {stratum, cadence, wiki}, wikiWorkspace, clients {stratum, cadence, wiki} (tests inject),
+ * builds {activeBuild, buildHistory} (what Compose recorded, so a run whose build ended does not read as running).
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createStratumDataClient } from '../../lib/clients/stratum.js';
@@ -17,7 +18,7 @@ import { createWikiDataClient } from '../../lib/clients/wiki.js';
 import { useRoomFocus } from './roomFocus.js';
 import { useNavigation } from '../../lib/navigation.jsx';
 import {
-  SOURCES, pickLastRun, pickUnits, pickHub, roadmapOf, sourceGate, stateLine,
+  SOURCES, pickLastRun, runStatus, pickUnits, pickHub, roadmapOf, sourceGate, stateLine,
 } from './contextSources.js';
 
 const MAX_UNITS = 5;
@@ -68,7 +69,7 @@ function Card({ source, state, code, children }) {
   );
 }
 
-export default function ContextSources({ featureCode, item, availability = {}, wikiWorkspace = null, clients = {} }) {
+export default function ContextSources({ featureCode, item, availability = {}, wikiWorkspace = null, clients = {}, builds }) {
   const nav = useNavigation();
   const stratum = useMemo(() => clients.stratum ?? createStratumDataClient(), [clients.stratum]);
   const cadence = useMemo(() => clients.cadence ?? createCadenceDataClient(), [clients.cadence]);
@@ -159,7 +160,7 @@ export default function ContextSources({ featureCode, item, availability = {}, w
         {run && (
           <>
             <p>
-              <span className="font-mono">{run.run.flowName ?? run.run.id}</span> · {run.run.displayStatus ?? run.run.status}
+              <span className="font-mono">{run.run.flowName ?? run.run.id}</span> · {runStatus(run.run, builds)}
               {run.run.label ? ` · ${run.run.label}` : ''} · {projectName(run.run.project) ?? NOT_RECORDED}
             </p>
             <p className="text-[10px] text-muted-foreground" data-testid="context-source-stratum-basis">
