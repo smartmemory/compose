@@ -9,7 +9,10 @@ import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
-vi.mock('../../src/lib/wsFetch.js', () => ({ wsFetch: vi.fn() }));
+vi.mock('../../src/lib/wsFetch.js', () => ({
+  // the store reads the session when it is loaded: a read that finds nothing
+  wsFetch: vi.fn(async () => ({ ok: false, status: 404, json: async () => ({}) })),
+}));
 import { wsFetch } from '../../src/lib/wsFetch.js';
 import PipelineView from '../../src/components/vision/PipelineView.jsx';
 

@@ -14,6 +14,8 @@ vi.mock('../../src/components/vision/useVisionStore.js', () => ({
   useVisionStore: (selector) => (typeof selector === 'function' ? selector(_state) : _state),
 }));
 // the Recall probe is another feature's own fetch; it is off here so the spy sees only this block's reads
+// The Errors badge reads the stored sessions when a feature is shown (feature-errors-stored.test.jsx). Here only the source cards count.
+vi.mock('../../src/components/vision/useFeatureSessions.js', () => ({ default: () => ({ sessions: [], error: null }) }));
 vi.mock('../../src/components/cockpit/useRecallEnabled.js', () => ({ default: () => false }));
 vi.mock('../../src/components/vision/ItemDetailPanel.jsx', () => ({ default: () => <div data-testid="detail-stub" /> }));
 
