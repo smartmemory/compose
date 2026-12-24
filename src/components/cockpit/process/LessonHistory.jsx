@@ -7,6 +7,7 @@ import { lessonsOf } from '../../../lib/lessonView.js';
 import { useWorkspace } from '../../../contexts/WorkspaceContext.jsx';
 import { isRemoteMode } from '../../../lib/wsUrl.js';
 import { wsFetch } from '../../../lib/wsFetch.js';
+import useKeptFilter from '../../../lib/useKeptFilter.js';
 
 const button = 'rounded-md border border-border px-3 py-1.5 font-medium hover:bg-accent disabled:opacity-60';
 const outcomeLabels = {
@@ -17,8 +18,8 @@ const verbs = { ack:'Acknowledged', dismiss:'Dismissed', retire:'Retired', react
 const stamp = at => at ? new Date(at).toLocaleString() : 'Time unavailable';
 const newest = (a,b) => (Date.parse(b.at) || 0) - (Date.parse(a.at) || 0);
 
-function Outcomes({ rows }) {
-  const [filter, setFilter] = useState('');
+function Outcomes({ rows, of }) {
+  const [filter, setFilter] = useKeptFilter(['lesson outcomes', of]);
   if (!rows.length) return <p>No matching offers in this reading.</p>;
   const shown = filter ? rows.filter(o => o.outcome === filter) : rows;
   return <div className="space-y-2">
@@ -26,7 +27,7 @@ function Outcomes({ rows }) {
     <div className="flex flex-wrap gap-2">
       {Object.entries(outcomeLabels).map(([key,label]) => {
         const count = rows.filter(o => o.outcome === key).length;
-        return <button key={key} type="button" disabled={!count} aria-pressed={filter === key}
+        return <button key={key} type="button" disabled={!count && filter !== key} aria-pressed={filter === key}
           className={button + ' flex-1 whitespace-nowrap aria-pressed:border-primary'}
           onClick={() => setFilter(filter === key ? '' : key)}>
           {label} · {count}
@@ -66,7 +67,7 @@ function TextVersion({ text: r, before, offers, group, open }) {
         <p className="my-2 whitespace-pre-wrap border-l-2 border-primary pl-3">{r.claim}</p>
         <ul>{r.origins.map((o,i) => <li key={i}>{stamp(o.at)} · {o.stepId ?? 'No step'} · <code>{o.runId}</code> <LessonRun runId={o.runId} stepId={o.stepId}/></li>)}</ul>
       </details>
-      <Outcomes rows={offers}/>
+      <Outcomes rows={offers} of={r.revisionId}/>
       {group && <RunsWithout group={group}/>}
       <details><summary className="cursor-pointer text-muted-foreground">Record IDs</summary>
         <p>Revision <code>{r.revisionId}</code></p>

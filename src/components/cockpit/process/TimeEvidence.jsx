@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { wsFetch } from '../../../lib/wsFetch.js';
 import { BUCKETS } from '../processLogic.js';
 import { ItemMeasures } from './LaneMeasures.jsx';
+import useKeptFilter from '../../../lib/useKeptFilter.js';
 
 const RULE = {
   'U-e': 'Invalid or reversed time', 'U-d': 'Missing author finish',
@@ -47,8 +48,11 @@ function Observation({ row }) {
 
 export default function TimeEvidence({ lane, reading, stale, from, through }) {
   const { revision, timeSplit: split, warnings } = reading;
-  const [filter, select] = useState(split.unknown ? 'unknown' : 'all');
-  const [query, search] = useState('');
+  const start = split.unknown ? 'unknown' : 'all';
+  const [chosen, select] = useKeptFilter(['time evidence', 'rows', lane], start);
+  const [query, search] = useKeptFilter(['time evidence', 'unit', lane]);
+  // A kept rule that no row of this reading has is not offered below, so it does not count as chosen.
+  const filter = RULE[chosen] && !split.byRule[chosen] ? start : chosen;
   const [page, turn] = useState(1);
   const [retry, refresh] = useState(0);
   const status = useRef(null);
@@ -101,9 +105,9 @@ export default function TimeEvidence({ lane, reading, stale, from, through }) {
         <select aria-label="Time evidence filter" value={filter} onChange={e => { select(e.target.value); turn(1); }}>
           {filters.map(([key,name,count]) => <option key={key} value={key}>{name} ({count})</option>)}
         </select>
-        <input type="search" name="unit" aria-label="Unit ID" maxLength={160} placeholder="Find a unit" />
+        <input type="search" name="unit" defaultValue={query} aria-label="Unit ID" maxLength={160} placeholder="Find a unit" />
         <button type="submit">Find</button>
-        {query && <button type="reset" onClick={() => {search(''); turn(1);}}>Clear</button>}
+        {query && <button type="button" onClick={e => {e.currentTarget.form.elements.unit.value = ''; search(''); turn(1);}}>Clear</button>}
       </form>
       <div tabIndex={-1} ref={status}>
       {error ? <p role="alert">{error} <button onClick={() => {show(null); refresh(n=>n+1);}}>Check again</button></p>

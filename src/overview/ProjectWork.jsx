@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { ArrowRight, ChevronRight, Plus } from 'lucide-react';
 import { showRecords } from '../../lib/url-state.js';
 import { statusWord } from '../lib/statusWord.js';
@@ -6,6 +6,7 @@ import { pairLinkBackTo } from '../lib/wsFetch.js';
 import { DecisionsUnread } from './DecisionsUnread.jsx';
 import { ApprovalsLink } from './Approvals.jsx';
 import './project-work.css';
+import useKeptFilter from '../lib/useKeptFilter.js';
 
 const order = ['BLOCKED', 'IN_PROGRESS', 'IN_REVIEW', 'PLANNED', 'BACKLOG'];
 const colors = { BLOCKED: 'held', IN_PROGRESS: 'accent', IN_REVIEW: 'next', PLANNED: 'next', COMPLETE: 'done' };
@@ -23,8 +24,8 @@ function recordLink(workspace, id) {
 
 export default function ProjectWork({ data, page, go, shell, workspaceId, refresh, busy, approvals }) {
   const { items, skipped, unavailable } = data.projectWork;
-  const [selected, select] = useState(null);
-  const [query, search] = useState('');
+  const [selected, select] = useKeptFilter(['project features', 'status']);
+  const [query, search] = useKeptFilter(['project features', 'search']);
   const compact = page === 'home';
   const counts = new Map();
   for (const { status } of items) counts.set(status, (counts.get(status) || 0) + 1);
@@ -60,7 +61,7 @@ export default function ProjectWork({ data, page, go, shell, workspaceId, refres
           {groups.map(([status, n]) => <span key={status} style={{ flex: n, background: color(status) }} />)}
         </div>
         <div className="featureFilters" role="group" aria-label="Filter by feature status">
-          <button aria-pressed={!active} onClick={() => select(null)}>All {items.length}</button>
+          <button aria-pressed={!active} onClick={() => select('')}>All {items.length}</button>
           {groups.map(([status, n]) => (
             <button key={status} aria-pressed={active === status} onClick={() => select(active === status ? null : status)}>
               <i style={{ background: color(status) }} />{statusWord(status)} {n}

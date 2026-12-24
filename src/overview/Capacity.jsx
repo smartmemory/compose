@@ -5,6 +5,7 @@ import { matches, stamp } from './model.js';
 import { afterRelease, capacityFor, capacityLine, roomFacts, slotEvidence } from './initiativeAvailability.js';
 import { seatRows } from './seats.js';
 import { figureLine } from './figures.js';
+import useKeptFilter from '../lib/useKeptFilter.js';
 
 /** fix r1 (Capacity recovery): one figure's source time, or why it is stale or missing. */
 function When({ t, k }) {
@@ -317,8 +318,8 @@ function NextLook({ at, stale }) {
 }
 
 export function Queue({ data }) {
-  const [filter, select] = useState('all');
-  const [q, search] = useState('');
+  const [filter, select] = useKeptFilter(['queue', 'status'], 'all');
+  const [q, search] = useKeptFilter(['queue', 'search']);
   const [limit, show] = useState(40);
   if (!data.queue) return <p>Cadence queue unavailable. Check the source in Compose.</p>;
   const results = data.queue.filter(

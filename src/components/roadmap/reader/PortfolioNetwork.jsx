@@ -7,6 +7,7 @@ import { NetworkCanvas } from './NetworkCanvas.jsx';
 import { FeatureLinks } from './FeatureLinks.jsx';
 import { MOST_MAPS, addMap, backInMap, readMaps, stepMap, writeMaps } from './mapCards.js';
 import './network.css';
+import useKeptFilter from '../../../lib/useKeptFilter.js';
 
 const modes = [
   ['all', 'All roadmaps'],
@@ -106,7 +107,7 @@ function scopeOf(map, { mode, id, owner }) {
 
 function MapCard({ card, map, graph, several, alone, choose, scope: setScope, toggle, beside, openRecord, back, expand, close }) {
   const { n, from, mode, id, owner, layered } = card;
-  const [q, setQ] = useState('');
+  const [q, setQ] = useKeptFilter(['roadmap map', String(n)]);
   const scope = useMemo(() => scopeOf(map, { mode, id, owner }), [map, mode, id, owner]);
   const plot = useMemo(() => scope && layout(scope.nodes, scope.links, false, layered), [scope, layered]);
   const selected = graph.byId.get(id);
@@ -126,7 +127,7 @@ function MapCard({ card, map, graph, several, alone, choose, scope: setScope, to
           <div className="rr-line">
             {back && <button data-rm={'map-back-' + n} onClick={back}><ArrowLeft />Back in this map</button>}
             <button aria-pressed={alone} onClick={expand}><Maximize2 />{alone ? 'Show all maps' : 'Only this map'}</button>
-            <button aria-label={'Close map ' + n} onClick={close}><X /></button>
+            <button aria-label={'Close map ' + n} onClick={() => { setQ(''); close(); }}><X /></button>
           </div>
         </div>
       )}

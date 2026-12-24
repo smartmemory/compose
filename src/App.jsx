@@ -104,6 +104,7 @@ import { requestRoomFocus } from './components/cockpit/roomFocus.js';
 import UnitRecordPanel from './components/shared/UnitRecordPanel.jsx';
 import { useWorkspace } from './contexts/WorkspaceContext.jsx';
 import { useProjectDisplay } from './lib/projectDisplay.js';
+import useKeptFilter from './lib/useKeptFilter.js';
 
 /** The track an item is listed and filtered under, by the Graph's own rule: an item with no group goes by its type. */
 const trackName = (item) => itemTrack(item) || item.type || 'other';
@@ -574,7 +575,7 @@ function AppInner() {
     if (hasRibbonHash(window.location.hash, parseRibbonHash)) return 'day';
     return navAtLoad.view;
   });
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useKeptFilter(['item panel', 'search']);
   const untriagedIdeas = useIdeaboxStore(s => s.ideas.filter(i => !i.priority || i.priority === '—').length);
 
   const handleContextResizePx = useCallback((px) => {

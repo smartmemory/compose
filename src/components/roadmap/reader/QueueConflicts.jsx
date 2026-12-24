@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import useKeptFilter from '../../../lib/useKeptFilter.js';
 
 const labels = {
   'multiple-ready': 'Multiple ready rows',
@@ -8,8 +9,8 @@ const labels = {
 };
 
 export function QueueConflicts({ reading }) {
-  const [scope, setScope] = useState('ready');
-  const [query, setQuery] = useState('');
+  const [scope, setScope] = useKeptFilter(['duplicate units', 'scope'], 'ready');
+  const [query, setQuery] = useKeptFilter(['duplicate units', 'search']);
   const [page, setPage] = useState(0);
   const rows = reading?.disputes ?? [];
   if (!reading?.disputed) return null;

@@ -29,6 +29,7 @@ import { planScope } from './readiness.js';
 import { Navigation } from './Navigation.jsx';
 import { shortStamp, stamp } from './model.js';
 import { OVERVIEW_OPEN_EVENT, takeOverviewOpen } from './searchBridge.js';
+import useKeptFilter from '../lib/useKeptFilter.js';
 
 /**
  * @param data      the model (model.js)
@@ -59,11 +60,11 @@ export function Overview(props) {
 export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, error, page = 'home', go: goPage, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, approvals = undefined, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, workspaceId, pending = null }) {
   const [stack, setStack] = useState([]);
   const [initiativeView, setInitiativeView] = useState(null);
-  const [state, setState] = useState('all');
+  const [state, setState] = useKeptFilter(['overview', 'status'], 'all');
   const [focus, choose] = useState('');
   // COMP-OVERVIEW-1 (plan section 4): one draft per scope (readiness.js planScope), so changing scope never mixes them.
   const [drafts, setDrafts] = useState({});
-  const [area, pick] = useState('');
+  const [area, pick] = useKeptFilter(['overview', 'area']);
   const root = useRef(null);
   // An area that a refresh no longer reports is dropped, never kept as a silent empty scope.
   useEffect(() => {
