@@ -121,7 +121,7 @@ function ProposalForm({ id, version, ...rest }) {
 }
 
 // ---- 3. What was said --------------------------------------------------------------------------------------------------------
-const signed = (row) => `${row.by ?? 'author unknown'} · ${row.at ? stamp(row.at) : 'time unknown'}`;
+const signed = (row) => `${row.by && row.by !== 'unknown' ? row.by : 'name unknown'} · ${row.at ? stamp(row.at) : 'time unknown'}`;
 
 /** Only what somebody noted: a reply is no proof that this message arrived. */
 function Delivery({ id, entry, read }) {
@@ -185,13 +185,15 @@ function discussionHref(workspace, kind, id, discussion) {
 function Discussion({ row, data, workspace, usual, read, asked }) {
   const [form, setForm] = useState(null);
   const box = useRef(null);
+  // It stays as the person left it: ending it must not fold away the reason and what is left to do.
+  const [shown, setShown] = useState(asked || row.state === 'open' || (row.ended?.outcome === 'accepted' && !row.applied));
   useEffect(() => { if (asked) box.current?.scrollIntoView?.({ block: 'start' }); }, [asked]);
   const close = () => setForm(null);
   const open = row.state === 'open';
   const changed = row.current === false ? ['this has been edited', ...changedSince(row.version, data.version)] : changedSince(row.version, data.version);
   const href = discussionHref(workspace, data.subject.kind, data.subject.id, row.id);
   const shared = { read, onClose: close };
-  return <li><details ref={box} open={open || asked || undefined} className="space-y-2 rounded border border-border p-2" data-discussion={row.state}>
+  return <li><details ref={box} open={shown} onToggle={(event) => setShown(event.currentTarget.open)} className="space-y-2 rounded border border-border p-2" data-discussion={row.state}>
     <summary className="cursor-pointer font-medium">{row.entries[0].text.length > 90 ? `${row.entries[0].text.slice(0, 90)}…` : row.entries[0].text}
       <span className="font-normal text-muted-foreground"> · {open ? 'Open' : row.state === 'withdrawn' ? 'Withdrawn' : OUTCOMES[row.ended.outcome] ?? 'Ended'}</span></summary>
     <p className="text-muted-foreground">About {versionWords(row.version)}</p>

@@ -75,6 +75,7 @@ it('asks, proposes with alternatives and accepts one with a reason, and says tha
     type('Reason', 'Easier to send');
     fireEvent.submit(screen.getByRole('form', { name: 'Accept: Alternative 1' }));
     await shown('Reason: Easier to send');
+    expect(box.open).toBe(true);
     expect(box.textContent).toContain('Alternative 1 · Accepted');
     expect(box.textContent).toContain('Accepting changed nothing yet.');
     expect(screen.queryByRole('button', { name: 'Reply' })).toBeNull();

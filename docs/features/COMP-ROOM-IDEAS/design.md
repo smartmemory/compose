@@ -44,7 +44,7 @@ A discussion belongs to one idea or one work item and to the version of it that 
 - **The version** is the one a question carries (`server/work-version.js`) plus a hash of the idea record without its comments, or of the title, description and other fields a person edits on an item. The page sends back the `mark` of the version it showed. Starting, proposing and accepting are refused when the record has changed. Replying, answering and setting aside stay possible.
 - **Delivery.** Compose sends a message to nobody. Whether it arrived is unknown until somebody notes it, and a reply is not taken as that note.
 - **Sending again** with the same mark keeps one of each. The same mark with other words is refused.
-- **Where.** On an idea and on an item of the open project, on the desktop page. The route is not mounted for a remote client. `compose records list --kind discussion` reads them. A record without a version or entries shows its text, and the rest as unknown.
+- **Where.** On an idea and on an item of the open project, on the desktop page. The route is not mounted for a remote client. `node lib/records-cli.js list --kind discussion` reads them. A record without a version or entries shows its text, and the rest as unknown.
 
 ## Mobile promotion
 
