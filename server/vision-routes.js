@@ -1,4 +1,4 @@
-import { gateReview } from './gate-review.js';
+import { gateForPhone, gateReview } from './gate-review.js';
 /**
  * vision-routes.js — Vision CRUD + lifecycle routes.
  *
@@ -28,7 +28,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { writeFeatureGroupToDisk } from './feature-scan.js';
 import { ArtifactManager } from './artifact-manager.js';
-import { readProjectFile } from './project-files.js';
+import { fromPhone } from './auth-middleware.js';
+import { holdsKeys, readProjectFile } from './project-files.js';
 import { sendWriteError } from './vision-store.js';
 import { recordIteration, checkCumulativeBudget, readBudget } from '../lib/budget-ledger.js';
 import { SchemaValidator, loadSchema } from './schema-validator.js';
@@ -168,13 +169,16 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
     }
   });
 
+  /** Gates as this request may see them: every route that answers with a gate goes through here. */
+  const gatesOut = (req, gates) => (fromPhone(req) ? gates.map(g => gateForPhone(projectRoot, g)) : gates);
+
   // GET /api/vision/items — full state (optional ?group= filter)
   app.get('/api/vision/items', (req, res) => {
     let state = store.getState();
     if (req.query.group) {
       state = { ...state, items: state.items.filter(i => i.group === req.query.group) };
     }
-    res.json(state);
+    res.json({ ...state, gates: gatesOut(req, state.gates) });
   });
 
   // POST /api/vision/items — create item
@@ -1068,9 +1072,9 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
     try {
       const statusFilter = req.query.status;
       if (statusFilter === 'all') {
-        res.json({ gates: store.getAllGates().map(g => gateReview(store, g)) });
+        res.json({ gates: gatesOut(req, store.getAllGates().map(g => gateReview(store, g))) });
       } else if (statusFilter === 'resolved') {
-        res.json({ gates: store.getAllGates().filter(g => g.status === 'resolved') });
+        res.json({ gates: gatesOut(req, store.getAllGates().filter(g => g.status === 'resolved')) });
       } else {
         const itemId = req.query.itemId || undefined;
         // COMP-DOGFOOD-OWNER-QUEUE-1: the same lazy expiry as GET /:id and resolve, so this list, the MCP
@@ -1080,7 +1084,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         const pending = store.getPendingGates(itemId);
         const expired = new Set(pending.filter((g) => isComposeGateExpired(g, now, gateTimeout)));
         store.expireGates([...expired]);
-        res.json({ gates: pending.filter((g) => !expired.has(g)).map(g => gateReview(store, g)) });
+        res.json({ gates: gatesOut(req, pending.filter((g) => !expired.has(g)).map(g => gateReview(store, g))) });
       }
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -1099,7 +1103,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
           const docsRoot = path.resolve(projectRoot, 'docs');
           const fullPath = path.resolve(projectRoot, artifact);
           if (fullPath.startsWith(docsRoot + path.sep) && fullPath.endsWith('.md')) {
-            artifactSnapshot = readProjectFile(projectRoot, path.relative(projectRoot, fullPath));
+            artifactSnapshot = readProjectFile(projectRoot, path.relative(projectRoot, fullPath), fromPhone(req));
           }
         } catch (e) {
           console.warn(`[vision] WARNING the gate is shown without its document: ${e.message}`);
@@ -1111,7 +1115,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       const id = `${flowId}:${stepId}:${round}`;
       const existing = store.getGateById(id);
       if (existing) {
-        return res.status(200).json(existing); // idempotent
+        return res.status(200).json(gatesOut(req, [existing])[0]); // idempotent
       }
       // Dedup: if a pending gate already exists for the same item+step in THIS
       // flow, reuse it. Scoped to flowId so a fresh run never inherits a stale
@@ -1119,7 +1123,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       if (itemId) {
         const dupGate = store.findPendingGate(itemId, stepId, flowId);
         if (dupGate) {
-          return res.status(200).json(dupGate);
+          return res.status(200).json(gatesOut(req, [dupGate])[0]);
         }
       }
       const gate = {
@@ -1136,6 +1140,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         summary: summary || null,
         comment: comment || null,
         artifactSnapshot: artifactSnapshot || null,
+        ...(typeof artifact === 'string' && artifact && holdsKeys(path.resolve(projectRoot, artifact)) && { artifactHoldsKeys: true }),
         status: 'pending',
         createdAt: new Date().toISOString(),
       };
@@ -1151,7 +1156,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
           emitStatusSnapshot(broadcastMessage, store, gateItem.lifecycle.featureCode, gate.createdAt);
         }
       }
-      res.status(201).json(gate);
+      res.status(201).json(gatesOut(req, [gate])[0]);
     } catch (err) {
       sendWriteError(res, err, 400);
     }
@@ -1166,7 +1171,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       if (gate.status === 'pending' && (Date.now() - new Date(gate.createdAt).getTime()) > gateTimeout) {
         store.expireGates([gate]);
       }
-      res.json(gateReview(store, gate));
+      res.json(gatesOut(req, [gateReview(store, gate)])[0]);
     } catch (err) {
       res.status(500).json({ error: err.message });
     }

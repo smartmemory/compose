@@ -10,7 +10,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { isListable, ProjectFileError, readPlainFile, readProjectFile, writeProjectFile } from './project-files.js';
+import { fromPhone } from './auth-middleware.js';
+import { holdsKeys, isListable, ProjectFileError, readPlainFile, readProjectFile, writeProjectFile } from './project-files.js';
 import { getTargetRoot, loadProjectConfig, ensureDataDir } from './project-root.js';
 import {
   resolveDocsPathFromConfig,
@@ -127,7 +128,7 @@ function isReportedByDocsWatch({ docsDir, docsPrefix, featuresDir, featuresPrefi
 }
 
 function sendFileError(res, err) {
-  if (err instanceof ProjectFileError) return res.status(err.status).json({ error: err.message });
+  if (err instanceof ProjectFileError) return res.status(err.status).json({ error: err.message, code: err.code });
   return res.status(500).json({ error: err.message });
 }
 
@@ -135,6 +136,7 @@ export class FileWatcherServer {
   constructor({ projectRoot = getTargetRoot() } = {}) {
     this.projectRoot = projectRoot;
     this.clients = new Set();
+    this.phones = new WeakSet(); // the clients that are phones
     this.wss = null;
     this.watchers = [];
   }
@@ -158,12 +160,12 @@ export class FileWatcherServer {
     // REST endpoint: GET /api/file?path=docs/brainstorm.md
     app.get('/api/file', (req, res) => {
       if (req.query.feature !== undefined)
-        return featureDocuments(res, this.projectRoot, loadProjectConfig(), req.query, true);
+        return featureDocuments(res, this.projectRoot, loadProjectConfig(), req.query, true, fromPhone(req));
       const filePath = req.query.path;
       if (!filePath) return res.status(400).json({ error: 'path required' });
 
       try {
-        res.json({ path: filePath, content: readProjectFile(this.projectRoot, filePath) });
+        res.json({ path: filePath, content: readProjectFile(this.projectRoot, filePath, fromPhone(req)) });
       } catch (err) { sendFileError(res, err); }
     });
 
@@ -175,7 +177,7 @@ export class FileWatcherServer {
       if (typeof content !== 'string') return res.status(400).json({ error: 'content required (string)' });
 
       try {
-        writeProjectFile(this.projectRoot, filePath, content);
+        writeProjectFile(this.projectRoot, filePath, content, fromPhone(req));
         res.json({ ok: true, path: filePath });
       } catch (err) { sendFileError(res, err); }
     });
@@ -184,13 +186,13 @@ export class FileWatcherServer {
     app.get('/api/files', (req, res) => {
       const config = loadProjectConfig();
       if (req.query.feature !== undefined)
-        return featureDocuments(res, this.projectRoot, config, req.query, false);
+        return featureDocuments(res, this.projectRoot, config, req.query, false, fromPhone(req));
       const docsPrefix = config.paths?.docs || 'docs';
       // COMP-PATHS-EXTERNAL: list the RESOLVED docs dir (may be relocated).
       const docsDir = resolveDocsPathFromConfig(this.projectRoot, config);
       try {
         const files = this.listMarkdownFiles(docsDir, docsPrefix)
-          .filter(name => isListable(this.checkedRoot(docsDir), this.pathBelow(docsDir, docsPrefix, name)));
+          .filter(name => isListable(this.checkedRoot(docsDir), this.pathBelow(docsDir, docsPrefix, name), fromPhone(req)));
         res.json({ files });
       } catch (err) {
         res.status(500).json({ error: err.message });
@@ -218,8 +220,8 @@ export class FileWatcherServer {
       }
 
       try {
-        const content = readProjectFile(this.projectRoot, filePath);
-        this.broadcast({ type: 'openFile', path: filePath, content, anchor });
+        const content = readProjectFile(this.projectRoot, filePath, fromPhone(req));
+        this.broadcast({ type: 'openFile', path: filePath, content, anchor }, this.namedFile(filePath));
         res.json({ ok: true, path: filePath, anchor });
       } catch (err) { sendFileError(res, err); }
     });
@@ -229,7 +231,7 @@ export class FileWatcherServer {
     app.post('/api/canvas/scroll', (req, res) => {
       const { anchor, path: filePath } = req.body;
       if (!anchor) return res.status(400).json({ error: 'anchor required' });
-      this.broadcast({ type: 'scrollTo', anchor, path: filePath });
+      this.broadcast({ type: 'scrollTo', anchor, path: filePath }, this.namedFile(filePath));
       res.json({ ok: true, anchor, path: filePath });
     });
 
@@ -237,15 +239,16 @@ export class FileWatcherServer {
     // { path? } — close specific tab, or omit to close all
     app.post('/api/canvas/close', (req, res) => {
       const filePath = req.body.path;
-      this.broadcast({ type: 'closeFile', path: filePath || null });
+      this.broadcast({ type: 'closeFile', path: filePath || null }, this.namedFile(filePath));
       res.json({ ok: true, path: filePath || 'all' });
     });
 
     // WebSocket endpoint: /ws/files
     this.wss = new WebSocketServer({ noServer: true, perMessageDeflate: false });
 
-    this.wss.on('connection', (ws) => {
+    this.wss.on('connection', (ws, req) => {
       this.clients.add(ws);
+      if (fromPhone(req)) this.phones.add(ws);
       console.log(`[file-watcher] Client connected (${this.clients.size} total)`);
 
       ws.on('close', () => {
@@ -342,8 +345,8 @@ export class FileWatcherServer {
       const dir = [docsDir, featuresDir, ideaboxDir].find(d => !path.relative(d, fullPath).startsWith('..')) ?? this.projectRoot;
       const root = this.checkedRoot(dir);
       try {
-        const content = readProjectFile(root, path.relative(root, fullPath));
-        this.broadcast({ type: 'fileChanged', path: relativePath, content });
+        const content = readProjectFile(root, path.relative(root, fullPath), false); // broadcast() leaves the phones out
+        this.broadcast({ type: 'fileChanged', path: relativePath, content }, fullPath);
       } catch (err) {
         if (err.status === 404) return; // removed again
         console.warn(`[file-watcher] WARNING the change of ${relativePath} was not sent to open pages: ${err.message}`);
@@ -480,9 +483,22 @@ export class FileWatcherServer {
     registerDataWatcher();
   }
 
-  broadcast(message) {
+  /** The file a canvas message names, as an absolute path. Null for the surfaces that are no file. */
+  namedFile(name) {
+    if (typeof name !== 'string' || !name || /^(vision|graph):\/\//.test(name)) return null;
+    return path.resolve(this.projectRoot, name);
+  }
+
+  /**
+   * Send a message to every open page.
+   * @param {object} message
+   * @param {string|null} [file] the file the message names or carries; one that holds keys goes to no phone
+   */
+  broadcast(message, file = null) {
     const data = JSON.stringify(message);
+    const notForPhones = file !== null && holdsKeys(file);
     for (const client of this.clients) {
+      if (notForPhones && this.phones.has(client)) continue;
       if (client.readyState === 1) {
         try {
           client.send(data);

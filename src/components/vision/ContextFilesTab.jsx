@@ -19,11 +19,15 @@ function useFiles(url) {
     if (!url) return;
     const controller = new AbortController();
     wsFetch(url, { signal: controller.signal }).then(async (response) => {
-      if (!response.ok) throw new Error(String(response.status));
+      if (!response.ok) {
+        const refusal = response.status === 403 ? await response.json().catch(() => null) : null;
+        if (refusal?.code === 'ComputerOnly') throw Object.assign(new Error('403'), { sentence: refusal.error });
+        throw new Error(String(response.status));
+      }
       const data = await response.json();
       if (!controller.signal.aborted) set({ url, data });
     }).catch((error) => {
-      if (!controller.signal.aborted) set({ url, error: error.message || 'unavailable' });
+      if (!controller.signal.aborted) set({ url, error: error.message || 'unavailable', sentence: error.sentence });
     });
     return () => controller.abort();
   }, [url]);
@@ -69,7 +73,7 @@ function Document({ feature, file, close, refresh }) {
             : <div role="alert">
                 {result.error === '413' ? 'This document exceeds the 1 MB preview limit.'
                   : result.error === '409' ? 'Document changed. Refresh files before opening it again.'
-                    : 'This version is unavailable.'}
+                    : result.sentence ?? 'This version is unavailable.'}
                 <button type="button" className="p-2 underline" onClick={refresh}>Refresh files</button>
               </div>}
       </div>
@@ -104,7 +108,7 @@ export default function ContextFilesTab({ featureCode, onOpenFile }) {
   const files = selection(result.data, featureCode);
   if (!files) return (
     <div role="alert" className="p-3">
-      {result.error === '404' ? 'Feature folder unavailable.' : 'Could not load feature documents.'}
+      {result.error === '404' ? 'Feature folder unavailable.' : result.sentence ?? 'Could not load feature documents.'}
       <button type="button" className="p-2 underline" onClick={refresh}>Retry</button>
     </div>
   );
