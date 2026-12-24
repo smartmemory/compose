@@ -1,5 +1,5 @@
 import ExpandVisual from '../ExpandVisual.jsx';
-import { Activity, useCallback, useMemo, useState } from 'react';
+import { Activity, useCallback, useEffect, useMemo, useState } from 'react';
 import { DataClientProvider, NavProvider, RunsList, RunDetail, GatesInbox } from '@smartmemory/stratum-ui';
 import '@smartmemory/stratum-ui/styles.css';
 import './stratum-room.css';
@@ -9,6 +9,7 @@ import { useNavigation } from '@/lib/navigation.jsx';
 import PaneSwitcher, { usePaneMemory } from './PaneSwitcher.jsx';
 import StratumBuilderPane from './StratumBuilderPane.jsx';
 import { builderMemory } from './builderMemory.js';
+import { keepRuns, readRuns } from './runsMemory.js';
 import { useHostScope } from './HostScopeChip.jsx';
 import { useRoomFocus } from './roomFocus.js';
 
@@ -36,8 +37,11 @@ function StratumRoom({ client, host }) {
   const navigation = useNavigation();
   const scoped = useHostScope(host, 'stratum');
   const [tab, setTab] = usePaneMemory('stratum', 'runs', PANES.map((p) => p.key));
-  const [run, setRun] = useState({ id: null, stepId: null });
-  const [filter, setFilter] = useState(DEFAULT_RUNS_FILTER);
+  const [kept] = useState(() => readRuns(chosen?.id)); // what this browser tab showed before a reload
+  const [run, setRun] = useState(kept.run);
+  const [filter, setFilter] = useState(kept.filter ?? DEFAULT_RUNS_FILTER);
+  const [query, setQuery] = useState(kept.query); // an older Stratum keeps its search text itself and ignores these
+  useEffect(() => keepRuns(chosen?.id, { filter, query, run }), [chosen?.id, filter, query, run]);
   const [gateTarget, setGateTarget] = useState(null);
   const [builderKept] = useState(() => builderMemory(chosen?.id)); // N7: what the builder had open, while it is off screen
   const [builderRun, setBuilderRun] = useState(null); // {runId, stepId, at}: a run spec the builder opens
@@ -91,6 +95,8 @@ function StratumRoom({ client, host }) {
                   onOpenBuilder={() => openPane('builder')}
                   filter={filter}
                   onFilterChange={setFilter}
+                  query={query}
+                  onQueryChange={setQuery}
                 />
               </Activity>
             )}
