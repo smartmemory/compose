@@ -17,6 +17,7 @@ const sub = 'text-[12px] text-muted-foreground';
 const DOT = {
   working: { background: 'var(--rb-work)' },
   stale: { background: 'transparent', boxShadow: 'inset 0 0 0 1.5px var(--rb-work)' },
+  quiet: { background: 'hsl(var(--warning))' },
   owner: { background: 'hsl(var(--needs-you))' },
   review: { background: 'var(--rb-wait)' },
   gate: { background: 'var(--rb-gate)' },

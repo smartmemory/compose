@@ -81,6 +81,7 @@ export function resolveFleetReaders(env = process.env) {
     shadowPath: env.COMPOSE_FLEET_CADENCE_SHADOW || join(homedir(), '.cadence', 'shadow.jsonl'),
     cadenceSnapshot: env.COMPOSE_FLEET_CADENCE_SNAPSHOT || join(homedir(), '.cadence', 'snapshot.json'),
     ownerQueue: env.COMPOSE_FLEET_OWNER_QUEUE || join(homedir(), '.claude', 'scripts', 'owner_queue.py'),
+    detachedDir: env.COMPOSE_FLEET_DETACHED_DIR || join(homedir(), '.claude', 'session-state', 'detached'),
   };
 }
 
@@ -288,6 +289,21 @@ export function mergeJobs(smJobs, stratum) {
   });
 }
 
+/**
+ * How long each running job has written nothing to its own log (A08 F6): `logAge` in seconds on a live job whose launch record
+ * (`<dir>/<id>.json`) names a log that can be read. A job without one keeps no `logAge`: unknown, never "just now".
+ */
+export async function withLogAge(jobs, dir, now = Date.now()) {
+  if (!Array.isArray(jobs) || !dir) return jobs;
+  return Promise.all(jobs.map(async (j) => {
+    if (j?.alive !== true || !/^[\w.-]+$/.test(String(j.id ?? ''))) return j;
+    try {
+      const { log } = JSON.parse(await readFile(join(dir, `${j.id}.json`), 'utf8'));
+      return { ...j, logAge: Math.max(0, Math.round((now - (await stat(log)).mtimeMs) / 1000)) };
+    } catch { return j; }
+  }));
+}
+
 /** Single-flight cache with stale-while-revalidate and one warn line per outage. */
 export function createSourceCache(name, load, { ttlMs, now = Date.now, warn = console.warn, info = console.log, logPrefix = '[fleet]' }) {
   let entry = null; // {value, error, ts}
@@ -448,7 +464,7 @@ export function attachFleetRoutes(app, {
     try {
       const [stratum, smStatus, cadence] = await Promise.all([caches.stratum.get(), caches.sm_status.get(), caches.cadence.get()]);
       if (smStatus.value?.jobs) {
-        smStatus.value = { ...smStatus.value, jobs: { ...smStatus.value.jobs, value: mergeJobs(smStatus.value.jobs.value, stratum.value) } };
+        smStatus.value = { ...smStatus.value, jobs: { ...smStatus.value.jobs, value: await withLogAge(mergeJobs(smStatus.value.jobs.value, stratum.value), readers.detachedDir, now()) } };
       }
       // The cached sm_status entry is never mutated: the owner-gates panel goes on a copy, read fresh per request.
       const sm = ownerQueueFile && smStatus.value ? { ...smStatus, value: { ...smStatus.value, queue: readOpenQueuePanel({ file: ownerQueueFile, env, now: now(), warn }) } } : smStatus;

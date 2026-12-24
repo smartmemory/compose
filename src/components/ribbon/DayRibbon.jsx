@@ -27,7 +27,7 @@ const PX = { body: 13, label: 11 };
 const f1 = (n) => Math.round(n * 10) / 10;
 const SPAN_CLASS = { review: 's-review', owner: 's-owner', quota: 's-quota', gate: 's-gate', unknown: 's-unknown' };
 /** The span class of a lane state (laneState's kind, or its wait cause): the swatch before the NOW text and the legend key. */
-const STATE_CLASS = { working: 's-work', stale: 's-stale', ...SPAN_CLASS };
+const STATE_CLASS = { working: 's-work', stale: 's-stale', quiet: 's-quiet', ...SPAN_CLASS };
 /** U3 (DV#18, IMP#18): every mark, pin and estimate gets a 24 px hit area, cut at the midpoint to a neighbour on a dense row. */
 const HIT_PX = 24;
 /** U3 (DV#18): the surface gap between two spans on a row. */
@@ -86,6 +86,7 @@ const rectOf = (e) => e.currentTarget.getBoundingClientRect();
 /** The legend's entries, in reading order: `[key, swatch class or glyph, words]`. Only the keys drawn this render are shown (M9). */
 const LEGEND = [
   ['owner', 's-owner', 'waiting on you'], ['work', 's-work', 'working'], ['stale', 's-stale', 'stale (no stamp in 24h)'],
+  ['quiet', 's-quiet', 'running, no output for 30 min or more'],
   ['review', 's-review', 'waiting on review'], ['gate', 's-gate', 'waiting on gate'], ['quota', 's-quota', 'waiting on quota'],
   ['unknown', 's-unknown', 'waiting, cause not recorded'], ['norec', 's-norec', 'not recorded'],
   ['paused', 's-paused', 'paused project (muted, never counted)'],
@@ -281,6 +282,7 @@ export default function DayRibbon({
     const st = live ? states.get(lane.lane) : null;
     const waiting = st?.kind === 'wait' ? st : null;
     const stale = st?.kind === 'stale';
+    if (st?.kind === 'quiet') drawn.add('quiet');
     const empty = !updating && !(lane.spans || []).length && !(lane.marks || []).length && !cur;
     const laneAlerts = alerts.filter((a) => alertLane(a) === lane.lane && a.since && inWindow(a.since));
     if (laneAlerts.length) drawn.add('alert');
@@ -328,6 +330,10 @@ export default function DayRibbon({
         const head = `stale ${fmtDur(nowMs - st.since)} · `;
         const t = fitText(title, room - textWidth(head, PX.body), PX.body);
         curText = t ? `${head}${t}` : fitText(head.replace(/ · $/, ''), room, PX.body);
+      } else if (st.kind === 'quiet') {
+        const tail = ` · no output ${fmtDur(lane.quiet * 1000)}`;
+        const t = fitText(title, room - textWidth(tail, PX.body, 550), PX.body, 550);
+        curText = t ? `${t}${tail}` : fitText(st.phrase, room, PX.body, 550);
       } else {
         const tail = st.since === null ? '' : ` · ${fmtDur(nowMs - st.since)}`;
         const t = fitText(title, room - textWidth(tail, PX.body, 550), PX.body, 550);

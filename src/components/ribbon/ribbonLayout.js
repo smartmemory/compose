@@ -520,7 +520,7 @@ function lastStampOf(lane, cur, n) {
  * current interval (a wait that began after the work ended is a wait, work that resumed after a wait is work).
  * `asOf` is the feed's own `now` (refOf). A wait's age counts from its own real start, never from the unit's dispatch
  * (U2, RIBBON-ROWS-1 M1; F2's fold for stamp spans the window clipped).
- * `{kind: 'wait', cause, since, phrase, span}` | `{kind: 'stale' | 'working', since, phrase}` | null (nothing at now).
+ * `{kind: 'wait', cause, since, phrase, span}` | `{kind: 'stale' | 'working' | 'quiet', since, phrase}` | null (nothing at now).
  * `stale` (S2, F3): the current unit has no stamp within `STALE_MS` of now (dispatch, any span start, any closed end), so
  * it reads as old work, not live. Dispatch age alone never makes a unit stale.
  */
@@ -541,6 +541,8 @@ export function laneState(lane, now, asOf = null) {
   }
   if (!cur) return null;
   const since = toMs(cur.since);
+  // A08 F6: its job runs but writes nothing any more (`withQuiet`), so it is not shown as plain work.
+  if (Number.isFinite(lane.quiet)) return { kind: 'quiet', since: Number.isFinite(since) ? since : null, phrase: `running, no output for ${fmtDur(lane.quiet * 1000)}` };
   if (!Number.isFinite(since)) return { kind: 'working', since: null, phrase: 'working' };
   const age = n - since;
   const last = Math.max(since, lastStampOf(lane, cur, n) ?? -Infinity);

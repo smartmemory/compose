@@ -29,6 +29,7 @@ export const RIBBON_CSS = `
 .day-ribbon .base{stroke:var(--rb-line)}
 .day-ribbon .s-work{fill:var(--rb-work)}
 .day-ribbon .s-stale{fill:var(--rb-work);fill-opacity:.12;stroke:var(--rb-work);stroke-opacity:.8;stroke-width:1;stroke-dasharray:5 3}
+.day-ribbon .s-quiet{fill:hsl(var(--warning))}
 .day-ribbon .s-owner{fill:var(--rb-you)}
 .day-ribbon .s-review{fill:var(--rb-wait)}
 .day-ribbon .s-quota{fill:url(#rb-hz-quota)}

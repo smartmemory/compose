@@ -119,6 +119,12 @@ export function liveWorkers(sessions, jobs) {
   return { sessions: (Array.isArray(sessions) ? sessions : []).filter((s) => s?.busy === true && !launched.has(s.name)), jobs: alive };
 }
 
+/** A running job whose log got nothing for this long is "quiet" (A08 F6): the 30 minutes after which the Fleet page says stalled. */
+export const JOB_QUIET_S = 30 * 60;
+
+/** Seconds since a live job last wrote to its log when that is over the limit; null when it writes, or when nobody knows. */
+export const quietFor = (job) => (job?.alive === true && Number.isFinite(job.logAge) && job.logAge >= JOB_QUIET_S ? job.logAge : null);
+
 /**
  * COMP-COCKPIT-WHAT-LINE-1: the one source for "is anything running". Compose's own agent (`agentState`, the
  * `compose:agent-status` event detail) plus the fleet's busy sessions (sm_status `sessions[].busy === true`) and live

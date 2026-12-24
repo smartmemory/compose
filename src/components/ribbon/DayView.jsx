@@ -22,6 +22,7 @@ import { useAgentState } from '../cockpit/what/useAgentState.js';
 import { useDayVisit } from './now/useDayVisit.js';
 import NowDrawer from './now/NowDrawer.jsx';
 import DayPhone from './now/DayPhone.jsx';
+import { withQuiet } from './now/nowLists.js';
 import { usePhoneLayout } from './now/usePhoneLayout.js';
 import RibbonMeterLayer from './meter/RibbonMeterLayer.jsx';
 import { SplitHandle, useUpperHeight } from './DaySplit.jsx';
@@ -111,10 +112,11 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
     const open = body?.owner?.open;
     return Array.isArray(open) ? (ownerAsks(open, notify.notify?.state ?? null, Date.now())?.rows ?? []).map((r) => r.id) : null;
   };
-  const ribbonData = useMemo(() => withOwnerOpen(feed.data, openIds(feed.data), win.now), [feed.data, notify.notify?.state, win.now]); // eslint-disable-line react-hooks/exhaustive-deps
+  const fleet = useFleet().data;
+  const ribbonData = useMemo(() => withQuiet(withOwnerOpen(feed.data, openIds(feed.data), win.now), fleet), [feed.data, fleet, notify.notify?.state, win.now]); // eslint-disable-line react-hooks/exhaustive-deps
   // One filtered Now feed, through the same owner-ask rule as the ribbon, so the phone's Now line, the drawer and the ribbon's
   // NOW words cannot disagree after an ask is answered from the cockpit (F1).
-  const nowData = useMemo(() => (live ? ribbonData : withOwnerOpen(nowFeed.data, openIds(nowFeed.data), win.now)), [live, ribbonData, nowFeed.data, notify.notify?.state, win.now]); // eslint-disable-line react-hooks/exhaustive-deps
+  const nowData = useMemo(() => (live ? ribbonData : withQuiet(withOwnerOpen(nowFeed.data, openIds(nowFeed.data), win.now), fleet)), [live, fleet, ribbonData, nowFeed.data, notify.notify?.state, win.now]); // eslint-disable-line react-hooks/exhaustive-deps
   const openOwner = useCallback(() => {
     if (window.dispatchEvent(new CustomEvent('compose:open-inbox', { cancelable: true }))) onOpenFleet?.(); // same fallback as the WHAT line
   }, [onOpenFleet]);
@@ -157,7 +159,6 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
   // RIBBON-NOW-1: the WHAT counts open "now" lists here; the phone layout drops the ribbon.
   const phone = usePhoneLayout();
   const [charts, showCharts] = useState(false);
-  const fleet = useFleet().data;
   const unitSrc = useUnitIndex();
   const lastVisitAt = useDayVisit();
   const updating = lastVisitAt !== null && unitSrc.data && Date.parse(unitSrc.asOf) <= lastVisitAt;

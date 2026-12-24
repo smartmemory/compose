@@ -5,7 +5,7 @@
  * /api/ribbon body). A source that is unknown comes back as `null` (the drawer prints "source unavailable"), never as an
  * empty list, so "nothing is running" and "we could not tell" never look the same.
  */
-import { liveWorkers, smPanel } from '../../cockpit/fleetLogic.js';
+import { liveWorkers, quietFor, smPanel } from '../../cockpit/fleetLogic.js';
 import { etaWord } from '../lane/laneLogic.js';
 import { stripTag } from '../../cockpit/notify/notifyLogic.js';
 import { laneState } from '../ribbonLayout.js';
@@ -34,6 +34,23 @@ export function sinceWords(t, now) {
   if (diff === 0) return `today ${hhmm(t)}`;
   if (diff === 1) return `yesterday ${hhmm(t)}`;
   return `${new Date(t).toLocaleDateString([], { month: 'short', day: 'numeric' })} ${hhmm(t)}`;
+}
+
+/**
+ * The feed with `quiet` (seconds) on each lane whose current unit is worked on by jobs that all stopped writing (A08 F6).
+ * laneState turns it into its own state, so ribbon, phone and legend agree. A lane with a job of unknown log age is left alone.
+ */
+export function withQuiet(feed, fleet) {
+  const jobs = smPanel(fleet, 'jobs')?.value;
+  if (!Array.isArray(feed?.lanes) || !Array.isArray(jobs)) return feed;
+  const live = liveWorkers([], jobs).jobs;
+  return { ...feed, lanes: feed.lanes.map((l) => {
+    if (!l.current) return l;
+    const mine = live.filter((j) => laneOfSession(j.session) === l.lane);
+    const named = mine.filter((j) => (unitOfJob(j) ?? j.id) === l.current.id);
+    const quiet = (named.length ? named : mine).map(quietFor);
+    return quiet.length && quiet.every((q) => q !== null) ? { ...l, quiet: Math.min(...quiet) } : l;
+  }) };
 }
 
 const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
@@ -66,7 +83,7 @@ export function workingNow(fleet, feed, agent = null, now = Date.now()) {
       const alone = workers.jobs.filter((o) => o.session === j.session).length === 1;
       const unit = unitOfJob(j) ?? j.id ?? (alone ? cur?.id : null) ?? null;
       const same = cur && unit === cur.id;
-      rows.push({ kind: 'job', lane, unit, title: (same ? cur.title : null) ?? j.kind ?? null, since: Number.isFinite(j.age) ? now - j.age * 1000 : same ? ms(cur.since) : null });
+      rows.push({ kind: 'job', lane, unit, title: (same ? cur.title : null) ?? j.kind ?? null, since: Number.isFinite(j.age) ? now - j.age * 1000 : same ? ms(cur.since) : null, quiet: quietFor(j) });
     }
   } else if (lanes && !feed?.sourceErrors?.stamps) {
     // S2: only a lane whose current unit is live work stands in; a stale or waiting one is not "working". U2 NOW M1: with the

@@ -44,7 +44,7 @@ function Working({ rows, now, loading }) {
       {rows.map((r, i) => (
         <li key={`${r.kind}-${r.lane}-${r.unit}-${i}`} className={rowCls} data-testid="now-row">
           <span><b>{r.lane}</b>: <UnitText r={r} /></span>
-          <span className={sub}>{r.kind === 'job' ? 'job' : r.kind === 'compose' ? 'agent' : 'session'} · {r.since === null ? 'start not recorded' : `running ${agoWords(r.since, now)}`}</span>
+          <span className={sub}>{r.kind === 'job' ? 'job' : r.kind === 'compose' ? 'agent' : 'session'} · {r.since === null ? 'start not recorded' : `running ${agoWords(r.since, now)}`}{Number.isFinite(r.quiet) && <span className="text-[hsl(var(--warning-ink))]" data-testid="now-quiet">{` · no output for ${agoWords(now - r.quiet * 1000, now)}`}</span>}</span>
         </li>
       ))}
     </ul>
