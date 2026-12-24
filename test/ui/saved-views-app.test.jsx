@@ -16,6 +16,8 @@ globalThis.fetch = vi.fn(async (url) => {
   return ok({});
 });
 const { default: App } = await import('../../src/App.jsx');
+const { WorkspaceProvider } = await import('../../src/contexts/WorkspaceContext.jsx');
+const show = () => render(<WorkspaceProvider><App /></WorkspaceProvider>);
 const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
 
 const item = (id, title, code) => ({ id, title, type: 'feature', status: 'planned', phase: 'planning', description: '', lifecycle: { featureCode: code } });
@@ -30,10 +32,10 @@ afterEach(() => { cleanup(); useVisionStore.setState({ connected: false, items: 
 const search = () => screen.getByLabelText('Search build history');
 const status = () => screen.getByLabelText('Build status');
 const start = async (items = [PAY, SHIP]) => {
-  render(<App />);
+  show();
   await screen.findByRole('button', { name: 'Saved views' }, { timeout: 10000 });
   await records(items);
-  await waitFor(() => expect(search()).toBeTruthy());
+  await waitFor(() => { expect(search()).toBeTruthy(); expect(screen.getByRole('button', { name: 'Saved views' }).disabled).toBe(false); });
 };
 const drawer = () => { fireEvent.click(screen.getByRole('button', { name: 'Saved views' })); return within(screen.getByTestId('saved-views')); };
 const save = (name) => {
@@ -75,7 +77,7 @@ it('two views: leave, return, remove one, reload, reopen the other', async () =>
   fireEvent.click(drawer().getByRole('button', { name: 'Remove Shipping done' }));
   cleanup();
   window.history.replaceState(null, '', '/?view=sessions');
-  render(<App />); // the reloaded tab
+  show(); // the reloaded tab
   await records([PAY, SHIP]);
   await screen.findByRole('button', { name: 'Saved views' }, { timeout: 10000 });
   await waitFor(() => expect(screen.getByRole('button', { name: 'Saved views' }).disabled).toBe(false));

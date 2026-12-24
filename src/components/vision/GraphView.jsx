@@ -23,6 +23,7 @@ import { sortElements, withSeededRandom } from './graphStableLayout.js';
 import GroupFilter from './GroupFilter.jsx';
 import { markdownToPlain } from '../../lib/markdownPlain.js';
 import { itemTitle } from '../../../lib/item-record.js';
+import useKeptFilter from '../../lib/useKeptFilter.js';
 
 try { cytoscape.use(cytoscapeDagre); } catch (e) { /* already registered */ }
 try { cytoscape.use(cytoscapeFcose); } catch (e) { /* already registered */ }
@@ -618,7 +619,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
   const [savedLayout, setSavedLayout] = useState(null);
   const [usesSaved, setUsesSaved] = useState(false);
   const [tooltip, setTooltip] = useState(null);
-  const [statusFilter, setStatusFilter] = useState('active');
+  const [statusFilter, setStatusFilter] = useKeptFilter(['graph', 'status'], 'active');
   const [grouped, setGrouped] = useState(true);
   const [compactChoice, setCompactChoice] = useState(null);
   const [showLegend, setShowLegend] = useState(false);
