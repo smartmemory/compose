@@ -27,7 +27,7 @@ const validSpec = () => ({
     main: {
       input: {},
       output: { from: '${set_1.output}', contract: 'Result' },
-      steps: [{ id: 'set_1', set: { summary: 'yes' }, out: 'Result' }],
+      steps: [{ id: 'set_1', set: { summary: '"yes"' }, out: 'Result' }], // an expression: text needs its own quotes
     },
   },
 });
@@ -75,7 +75,7 @@ describe('stratum spec routes', { skip: !engineDist && 'no built Stratum engine'
       assert.deepEqual(list.map((r) => r.name), ['smoke-one']);
       // A second save of a builder file overwrites it.
       const again = validSpec();
-      again.flows.main.steps[0].set.summary = 'no';
+      again.flows.main.steps[0].set.summary = '"no"';
       const res2 = await post(`${base}/smoke-one`, { spec: again });
       assert.equal(res2.status, 200);
       assert.equal((await res2.json()).created, false);
@@ -217,7 +217,7 @@ it('preserves a changed pipeline across two editors, including save as and stale
       assert.deepEqual(await get.json(),spec);
       const edits = ['one','two'].map(summary => {
         const doc = validSpec();
-        doc.flows.main.steps[0].set.summary = summary;
+        doc.flows.main.steps[0].set.summary = JSON.stringify(summary);
         return doc;
       });
       const results = await Promise.all(edits.map(doc => post(url,{spec:doc,expectedVersion:version})));
