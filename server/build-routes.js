@@ -24,6 +24,7 @@ import { runGsd as defaultRunGsd } from '../lib/gsd.js';
 import { checkGsdStart } from '../lib/gsd-start.js';
 import { requireSensitiveOrPaired as requireSensitiveToken } from './security.js';
 import { getDataDir as defaultGetDataDir, getTargetRoot as defaultGetTargetRoot, trackProjectWork } from './project-root.js';
+import { RULES_UNREADABLE } from '../lib/project-rules.js';
 import { readBuildHistory, reviewedRetry } from '../lib/build-history.js';
 import { buildStateView, stopSentence } from '../lib/build-stop.js';
 
@@ -31,6 +32,7 @@ import { buildStateView, stopSentence } from '../lib/build-stop.js';
 // user-facing 409, not a 500. runBuild surfaces "already active"; runGsd
 // refuses a concurrent run ("Refusing to start a concurrent run").
 function launcherErrorStatus(err) {
+  if (err?.code === RULES_UNREADABLE) return 409;
   const msg = err && err.message ? err.message : '';
   return /already active|already running|concurrent run|refusing to start/i.test(msg) ? 409 : 500;
 }

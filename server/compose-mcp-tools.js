@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
+import { readComposeJson } from '../lib/compose-json.js';
 import { ArtifactManager, artifactKeysForMode } from './artifact-manager.js';
 import { readFeature, updateFeature } from '../lib/feature-json.js';
 import { loadFeaturesDir } from '../lib/project-paths.js';
@@ -44,7 +45,7 @@ export async function assertCompletionEvidence(args, capsOverride, cwd = getTarg
   if (capsOverride && typeof capsOverride.guard === 'boolean') {
     guardOn = capsOverride.guard;
   } else {
-    try { guardOn = loadProjectConfig()?.capabilities?.guard === true; } catch { guardOn = false; }
+    guardOn = _capabilityOn('guard');
   }
   if (!guardOn) return;
   const { verifyCompletionEvidence, guardTestCommand } = await import('./lifecycle-guard.js');
@@ -134,7 +135,12 @@ const LIFECYCLE_OWNED_STATUS = new Set(['COMPLETE', 'KILLED']);
 
 function _guardOn(capsOverride) {
   if (capsOverride && typeof capsOverride.guard === 'boolean') return capsOverride.guard;
-  try { return loadProjectConfig()?.capabilities?.guard === true; } catch { return false; }
+  return _capabilityOn('guard');
+}
+
+/** A capability of the project. A configuration that is there and cannot be read throws: it does not switch a guard off. */
+function _capabilityOn(name) {
+  return readComposeJson(getTargetRoot())?.capabilities?.[name] === true;
 }
 
 /**
@@ -1370,7 +1376,7 @@ function _targetMatchesBoundFeature(tool, args) {
  * reading). `_testCtx` lets tests drive flag/profile/phase/target without disk/env.
  */
 export function assertToolPhaseAllowed(tool, args = {}, _testCtx) {
-  const guardOn = _testCtx?.phaseScopedTools ?? (loadProjectConfig()?.capabilities?.phaseScopedTools === true);
+  const guardOn = _testCtx?.phaseScopedTools ?? _capabilityOn('phaseScopedTools');
   if (!guardOn && !WORK_MANAGEMENT.has(tool)) return;
 
   const profile = _testCtx?.profile ?? sessionContext().profile;

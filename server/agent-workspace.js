@@ -1,4 +1,5 @@
 import { getModelCatalog } from '../lib/model-catalog.js';
+import { readProjectSettings } from '../lib/project-rules.js';
 import { prepareProject, withProjectContext, getTargetRoot } from './project-root.js';
 import path from 'node:path';
 import { readFileSync, realpathSync } from 'node:fs';
@@ -34,14 +35,14 @@ export function createAgentWorkspace(binding, { query }) {
     return _recentMessages.length > 0 ? [..._recentMessages] : null;
   }
 
-  const SETTINGS_FILE = path.join(binding.dataDir, 'settings.json');
+  /** The model a person chose, null when none is saved. Throws when the settings are there and cannot be read. */
+  const _readModelSetting = () => readProjectSettings(binding.dataDir).models?.interactive || null;
 
-  function _readModelSetting() {
-    try {
-      const raw = readFileSync(SETTINGS_FILE, 'utf-8');
-      return JSON.parse(raw)?.models?.interactive || null;
-    } catch {
-      return null;
+  /** Answers 409 when the settings cannot be read. Asked before the running session is ended, so that one goes on. */
+  function _settingsReadable(res) {
+    try { readProjectSettings(binding.dataDir); return true; } catch (err) {
+      res.status(409).json({ error: err.message, code: err.code });
+      return false;
     }
   }
 
@@ -115,6 +116,7 @@ export function createAgentWorkspace(binding, { query }) {
   app.post('/api/agent/session', requireSensitiveToken, (req, res) => {
     const { prompt = '' } = req.body || {};
     if (!prompt.trim()) return res.status(400).json({ error: 'prompt is required' });
+    if (!_settingsReadable(res)) return;
 
     _killCurrentSession();
 
@@ -135,6 +137,7 @@ export function createAgentWorkspace(binding, { query }) {
   app.post('/api/agent/message', requireSensitiveToken, (req, res) => {
     const { prompt } = req.body || {};
     if (!prompt?.trim()) return res.status(400).json({ error: 'prompt is required' });
+    if (!_settingsReadable(res)) return;
 
     const resumeId = _session.id;
     _killCurrentSession();

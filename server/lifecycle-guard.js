@@ -16,6 +16,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { execFile, spawnSync } from 'node:child_process';
 import path from 'node:path';
+import { readComposeJson } from '../lib/compose-json.js';
 import { promisify } from 'node:util';
 
 import { descriptorIdFor, deriveBackfillPolicy, ensureSignedDescriptors } from '../lib/guard-descriptors.js';
@@ -407,13 +408,9 @@ export function _testOnly_featureRelDir(featureCode, workspaceRoot, mode = 'buil
  * requiring an explicit tests_pass=true (still no silent default).
  */
 export function guardTestCommand(workspaceRoot) {
-  try {
-    const cfg = JSON.parse(readFileSync(path.join(workspaceRoot, '.compose', 'compose.json'), 'utf-8'));
-    const cmd = cfg?.guard?.testCommand;
-    return Array.isArray(cmd) && cmd.length > 0 ? cmd : null;
-  } catch {
-    return null;
-  }
+  // A file that cannot be read throws: a claimed pass never stands in for the configured test run.
+  const cmd = readComposeJson(workspaceRoot)?.guard?.testCommand;
+  return Array.isArray(cmd) && cmd.length > 0 ? cmd : null;
 }
 
 /**

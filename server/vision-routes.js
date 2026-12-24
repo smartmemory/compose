@@ -798,8 +798,10 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       // COMP-BUDGET: check cumulative budget before starting a new loop
       const composeDir = path.join(projectRoot, '.compose');
       const featureCode = item.lifecycle.featureCode;
+      const settings = settingsStore?.get();
+      // The saved limits are unknown: no loop starts on the defaults instead.
+      if (settings?.unreadable) return res.status(409).json({ error: settings.unreadable, code: 'SETTINGS_UNREADABLE' });
       if (featureCode) {
-        const settings = settingsStore?.get();
         const maxTotal = settings?.iterations?.[loopType]?.maxTotal;
         if (maxTotal != null) {
           const check = checkCumulativeBudget(composeDir, featureCode, { maxTotalIterations: maxTotal });

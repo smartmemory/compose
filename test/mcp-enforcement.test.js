@@ -43,11 +43,11 @@ describe('readEnforcementMode', () => {
     const d = freshDataDir(); writeSettings(d, { enforcement: { mcpForFeatureMgmt: 'log' } });
     assert.equal(readEnforcementMode(d), 'log');
   });
-  test('off on malformed JSON', () => {
+  test('block on malformed JSON: an unreadable file is never "off"', () => {
     const d = freshDataDir();
     mkdirSync(d, { recursive: true });
     writeFileSync(join(d, 'settings.json'), '{not valid', 'utf-8');
-    assert.equal(readEnforcementMode(d), 'off');
+    assert.equal(readEnforcementMode(d), 'block');
   });
   test('off when flag is unknown string', () => {
     const d = freshDataDir(); writeSettings(d, { enforcement: { mcpForFeatureMgmt: 'random' } });
