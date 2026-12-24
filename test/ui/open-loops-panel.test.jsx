@@ -233,8 +233,8 @@ it('closing a question asks for the reason and does not go on without one (A10 F
   const onResolveLoop = vi.fn(async () => {});
   render(<DialogProvider><OpenLoopsPanel featureCode="FC-TEST" items={[makeItem('FC-TEST', [makeLoop({ id: 'loop-why' })])]} onResolveLoop={onResolveLoop} /></DialogProvider>);
   fireEvent.click(screen.getByTestId('resolve-btn-loop-why'));
-  const field = await screen.findByLabelText('Reason or evidence');
-  const ok = [...screen.getByRole('dialog').querySelectorAll('button')].find((b) => /^(OK|Confirm|Submit|Save)$/i.test(b.textContent.trim()));
+  const field = await screen.findByPlaceholderText('Reason or evidence');
+  const ok = screen.getByTestId('dialog-confirm');
   expect(ok.disabled).toBe(true);
   fireEvent.change(field, { target: { value: 'the check is green' } });
   expect(ok.disabled).toBe(false);
