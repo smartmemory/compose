@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- A replaced design decision links to the one that followed it, and back. Old designs without that record say so.
+- The document reader names the version you read, says when the file has changed or gone, and offers the newest text.
+- Ideas, features, run steps, approvals and journal entries open their linked document, also with the Wiki off, or say that none is linked.
+- A separate window can open a Markdown or HTML file of your own and forget it again. The file stays in that window.
+
 - Added: The step panel of the flow editor shows what a step will run on: runner, account name, model, effort, tools, files, network and approval, with where each is set and when it was looked up.
 - Added: Runs record which runner, account, model and tools were planned and which were really used.
 - Added: `GET /api/pipeline/runners?file=` answers the same per step of a saved workflow. It starts no agent.
