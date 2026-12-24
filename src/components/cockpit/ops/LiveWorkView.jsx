@@ -15,7 +15,7 @@ import { useUnitIndex, refreshUnitIndex } from '../../../lib/useUnitIndex.js';
 import { useVisionStore } from '../../vision/useVisionStore.js';
 import { useNavigation } from '../../../lib/navigation.jsx';
 import { itemFeatureCode } from '../focusedFeature.js';
-import { buildLookData, itemsFor, quietFor, stateBreakdown, zoneCounts, savedLook, lookPatch, LOOKS, LOOK_STATES, hhmm, projectRows, projectView, projectsFrom, blockView } from './lookData.js';
+import { buildLookData, dayKey, itemsFor, quietFor, stateBreakdown, zoneCounts, savedLook, lookPatch, LOOKS, LOOK_STATES, hhmm, projectRows, projectView, projectsFrom, blockView } from './lookData.js';
 import { WorkNames } from './looks/WorkNames.jsx';
 import './looks/monitor.css';
 import ProjectsList from './looks/ProjectsList.jsx';
@@ -373,6 +373,18 @@ function useFollowUnitAddress({ unitAddress, blocks, panel, open, drop, onHoldUn
   useEffect(() => () => { if (typeof onHoldUnit === 'function') onHoldUnit(null); }, [onHoldUnit]);
 }
 
+/** The day and block a jump asked for: the recorded attempt's day when the unit is on it, else the last shown day that has it. */
+export function askedBlock(all, { id, at }) {
+  const t = Date.parse(at ?? '');
+  const wanted = Number.isFinite(t) ? dayKey(t, all.offsetMin) : null;
+  const days = [...all.days].reverse();
+  for (const d of [...days.filter((x) => x.date === wanted), ...days]) {
+    const hit = [...d.items, ...d.quiet].find((i) => i.id === id);
+    if (hit) return { date: d.date, hit };
+  }
+  return null;
+}
+
 /** Below this width of the Live work panel itself, the Projects list is a select (default by COMP-DAY-PROJECTS-LIST-1, not owner-set). */
 export const NARROW_PX = 640;
 
@@ -417,7 +429,7 @@ export function openRoadmapRow(featureCode, openView) {
  * The view on plain props (tests drive this). `source` is a sourceState (data = the unit index body); `roadmap` the records
  * lookup (useRoadmapUnits); `belt` the Cadence board rows (useCadenceBelt).
  */
-export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = NO_CODES, projects = null, settings, onSaveLook, onRetry, onRetryRoadmap, onOpenUnit, onOpenRoadmap, now, reducedMotion, initialView, narrow: narrowForced, unitAddress = null, onUnitAddress = null, onHoldUnit = null }) {
+export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = NO_CODES, projects = null, settings, onSaveLook, onRetry, onRetryRoadmap, onOpenUnit, onOpenRoadmap, now, reducedMotion, initialView, narrow: narrowForced, unitAddress = null, onUnitAddress = null, onHoldUnit = null, asked = null, onAsked = null }) {
   // fix r1 (review MEDIUM 2): `records` goes through to the join, else a declared roadmap_id that exists reads "missing".
   const roadmapIn = useMemo(() => (roadmap ? { status: roadmap.status, units: roadmap.units, records: roadmap.records, error: roadmap.error } : null),
     [roadmap?.status, roadmap?.units, roadmap?.records, roadmap?.error]); // eslint-disable-line react-hooks/exhaustive-deps -- fields, not the reload fn
@@ -482,6 +494,26 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
     if (button) strip.scrollLeft = button.offsetLeft - strip.offsetLeft - (strip.clientWidth - button.offsetWidth) / 2;
   }, [current, narrow]);
   useFollowUnitAddress({ unitAddress, blocks, panel, open: blockUi.ui.open, drop: blockUi.dismiss, onHoldUnit, active: typeof onUnitAddress === 'function' });
+  // COMP-ROOM-ROADMAP G9: a unit chosen in the Overview (DayView's room focus) is shown once, on its day. Declared after the
+  // address effect, so its day wins over today's block of the same unit. Filters go only when they would hide it.
+  const [absent, setAbsent] = useState(null);
+  useEffect(() => {
+    if (!asked || !all) return;
+    const found = askedBlock(all, asked);
+    setAbsent(found ? null : asked.id);
+    if (found) {
+      const shownDay = data.days.find((d) => d.date === found.date);
+      if (![...shownDay.items, ...shownDay.quiet].some((i) => i.key === found.hit.key)) {
+        setLaneRaw(null); setProjectRaw(null); setBlockRaw(null);
+        rememberLive({ liveLane: null }); writeProjectParam(null); clearBlockParam();
+      }
+      setDayRaw(found.date);
+      rememberLive({ liveDay: found.date });
+      blockUi.ui.open(found.hit, null);
+    } else blockUi.dismiss();
+    onUnitAddress?.(asked.id);
+    onAsked?.();
+  }, [asked, all]); // eslint-disable-line react-hooks/exhaustive-deps -- once per request, on the first data that can answer it
 
   let body;
   if (!data && source?.error) body = <LookState kind="error" look={look} message={source.error} onRetry={onRetry} />;
@@ -504,6 +536,8 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
         {data && <Toggle value={current} options={dayOptions} onChange={setDay} label="Day" testPrefix="look-day" />}
       </div>
       {data && block != null && <BlockLine block={block} count={blocks.length} dayName={dayName} roadmapStatus={all?.roadmapStatus} onClear={clearBlock} />}
+      {data && absent && absent === unitAddress && <p role="status" className="shrink-0 text-xs text-muted-foreground" data-testid="look-asked-absent">{data.incomplete
+        ? `${absent} was not found. Not every lane could be read.` : `${absent} has no activity recorded on the days shown here.`}</p>}
       {data && <LaneChips items={allItems} quiet={allQuiet} lane={lane} onLane={setLane} />}
       {data && <Header items={items} quiet={quiet} data={data} />}
       <Notices data={data} source={source} onRetry={onRetry} onRetryRoadmap={onRetryRoadmap} />
@@ -526,7 +560,7 @@ export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = N
 }
 
 /** Wired to the shared unit index, the roadmap records, the Cadence board, the user's settings and navigation. */
-export default function LiveWorkView() {
+export default function LiveWorkView({ asked = null, onAsked = null } = {}) {
   const source = useUnitIndex();
   const roadmap = useRoadmapUnits();
   const belt = useCadenceBelt();
@@ -551,6 +585,7 @@ export default function LiveWorkView() {
   return (
     <LiveWork source={source} roadmap={roadmap} belt={belt} roadmapCodes={roadmapCodes} projects={projects} settings={settings} onSaveLook={onSaveLook}
       onRetry={onRetry} onRetryRoadmap={roadmap.reload} onOpenUnit={onOpenUnit} onOpenRoadmap={onOpenRoadmap}
-      unitAddress={navigation?.unit ?? null} onUnitAddress={onUnitAddress} onHoldUnit={navigation?.holdUnit ?? null} />
+      unitAddress={navigation?.unit ?? null} onUnitAddress={onUnitAddress} onHoldUnit={navigation?.holdUnit ?? null}
+      asked={asked} onAsked={onAsked} />
   );
 }

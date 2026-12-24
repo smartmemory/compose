@@ -27,6 +27,7 @@ import { usePhoneLayout } from './now/usePhoneLayout.js';
 import RibbonMeterLayer from './meter/RibbonMeterLayer.jsx';
 import { SplitHandle, useUpperHeight } from './DaySplit.jsx';
 import LiveWorkView from '../cockpit/ops/LiveWorkView.jsx';
+import { useRoomFocus } from '../cockpit/roomFocus.js';
 
 /**
  * DayView — the front page (COMP-COCKPIT-RIBBON-TOP-1): the WHAT line, the range bar, the ribbon and the cost meter on one
@@ -159,6 +160,15 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
   // RIBBON-NOW-1: the WHAT counts open "now" lists here; the phone layout drops the ribbon.
   const phone = usePhoneLayout();
   const [charts, showCharts] = useState(false);
+  // COMP-ROOM-ROADMAP G9: a unit chosen in the Overview opens in the Live work look; the viewer's saved side stays as it was.
+  const [asked, setAsked] = useState(null);
+  const onAsked = useCallback(() => setAsked(null), []);
+  useRoomFocus('day', (f) => {
+    if (f?.kind !== 'unit' || !f.id) return;
+    setUpperRaw('look');
+    showCharts(true);
+    setAsked({ id: f.id, at: f.at ?? null });
+  });
   const unitSrc = useUnitIndex();
   const lastVisitAt = useDayVisit();
   const updating = lastVisitAt !== null && unitSrc.data && Date.parse(unitSrc.asOf) <= lastVisitAt;
@@ -251,7 +261,7 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
                 className="rounded border border-border px-3 py-2 aria-pressed:bg-sky-500/20">{label}</button>
             ))}
           </div>
-          {charts && <div className="flex-1 min-h-0 p-2"><LiveWorkView /></div>}
+          {charts && <div className="flex-1 min-h-0 p-2"><LiveWorkView asked={asked} onAsked={onAsked} /></div>}
           <div hidden={charts} className="flex-1 min-h-0">
         <DayPhone feed={nowData} sources={sources} index={unitIndex} updating={updating} meter={meter} lastVisitAt={lastVisitAt} onOpenFleet={onOpenFleet} onNavigate={onNavigate} onCountOpen={setNowKind} paused={paused} />
           </div>
@@ -301,7 +311,7 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
         <DaySourceNotes sources={sources} />
         {upper === 'look' && (
           <div className="flex-1 min-h-0" data-testid="day-look">
-            <LiveWorkView />
+            <LiveWorkView asked={asked} onAsked={onAsked} />
           </div>
         )}
         {upper === 'lanes' && (feed.data || feed.loading) && (
