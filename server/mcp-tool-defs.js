@@ -395,7 +395,7 @@ export const TOOLS = [
     name: 'review_idea',
     effect: 'mutating',
     writes: [],
-    description: 'Review an idea in the bound workspace. Read with workspace, id and action=read. For edit add fields and the revision you reviewed. For discuss add author, text and a unique requestKey. Reuse that key only when retrying the same comment. Kill requires revision and reason. Resurrect requires revision. Use set-aside with revision and reason to pause an idea, and reopen with revision to bring it back.',
+    description: 'Review an idea in the bound workspace. Read with workspace, id and action=read. For edit add fields and the revision you reviewed. For discuss add author, text and a unique requestKey. Reuse that key only when retrying the same comment. Kill requires revision and reason. Resurrect requires revision. Use set-aside with revision and reason to pause an idea, and reopen with revision to bring it back. Use duplicate with revision and of (the original idea) to record a duplicate, and not-duplicate with revision to undo it.',
     inputSchema: reviewSchema,
   },
   {

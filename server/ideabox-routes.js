@@ -12,6 +12,8 @@
  *   POST   /api/ideabox/ideas/:id/resurrect — return a killed idea to the live set
  *   POST   /api/ideabox/ideas/:id/set-aside — pause with a reason (needs workspace and revision)
  *   POST   /api/ideabox/ideas/:id/reopen    — end that pause (needs workspace and revision)
+ *   POST   /api/ideabox/ideas/:id/duplicate — record it as a duplicate of the idea named in `of` (same two)
+ *   POST   /api/ideabox/ideas/:id/not-duplicate — undo that (same two)
  *   POST   /api/ideabox/ideas/:id/discuss   — append to the deliberation trail
  *   DELETE /api/ideabox/ideas/:id           — not allowed (use kill)
  *
@@ -288,7 +290,7 @@ export function attachIdeaboxRoutes(app, { getProjectRoot, broadcastMessage }) {
 
   // Newer changes have no unversioned form: each names the workspace and the
   // revision that was on screen, and nothing else than its own fields.
-  for (const action of ['set-aside', 'reopen']) {
+  for (const action of ['set-aside', 'reopen', 'duplicate', 'not-duplicate']) {
     app.post('/api/ideabox/ideas/:id/' + action, async (req, res) => {
       await send(res, async () => {
         const ctx = await context()

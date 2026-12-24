@@ -88,6 +88,7 @@ Each stage below is a table. The right two columns are the parity verdict and th
 | Kill idea | `compose ideabox kill <ID> "<reason>"` | Idea detail → Kill form | ✅ Both | |
 | Resurrect killed idea | `compose ideabox resurrect <ID>` | Graveyard → resurrect | ✅ Both | |
 | Set an idea aside, reopen it | `compose ideabox set-aside <ID> "<reason>"`, `reopen <ID>` | Idea detail → Set aside, Reopen idea | ✅ Both | Phone shows it, no control. |
+| Record a duplicate, undo it | `compose ideabox duplicate <ID> <ORIGINAL-ID>`, `not-duplicate <ID>` | Idea detail → This is a duplicate, Not a duplicate | ✅ Both | Phone shows it, no control. |
 | Interactive batch triage | `compose ideabox triage [--lens]` | — | ⌨️ CLI-only | UI triages one-at-a-time; no guided batch walk with priority lens. |
 
 **Verdict:** Strong parity. One small asymmetry each way: matrix/effort-impact (UI-only) vs. lens-driven batch triage (CLI-only).

@@ -75,3 +75,9 @@ POST `/api/ideabox/ideas/:id/set-aside` takes workspace, revision and a one-line
 The [record](../../../contracts/fluid-record.schema.json) gets status `deferred` and `set_aside` with the date, the reason and the state to return to. Setting it aside again keeps the first reason. Reopening restores that state and moves the date and reason to `set_aside_history`. Killing a set-aside idea does the same. A set-aside idea is out of triage and has to be reopened before it can go to the backlog.
 
 Older files say DEFERRED, PARKED or HOLD as free text. Those ideas are set aside too, with the original word, an unknown date and an unknown reason. The status filter therefore has one entry, Deferred. An idea in NEW with at least one comment counts as Discussing. Nothing is written for that.
+
+## Duplicates and what an idea belongs to
+
+POST `/api/ideabox/ideas/:id/duplicate` takes workspace, revision and `of`, the original idea. POST `/api/ideabox/ideas/:id/not-duplicate` takes workspace and revision. `review_idea` has the same two actions and the [CLI](../../cli.md) has `duplicate` and `not-duplicate`. The refusals are those of setting aside. The link is one `duplicate_of` entry on the duplicate. The original is not written: its answer lists `duplicates`, read from the links. An idea has one original, an original cannot itself be a duplicate, and status and priority of both stay as they are. The file shows `**Duplicate of:** IDEA-n`.
+
+"Belongs to" is the existing `mapsTo` text, set with an ordinary edit. A word that names a module of a known project [opens that module](../../../src/components/vision/ideaLinks.js) on the project map (`lane=module:<name>`). A name used by several projects gives one link for each. Any other word is looked up as a feature code, and stays plain text when nothing has it.

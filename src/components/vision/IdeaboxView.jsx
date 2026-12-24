@@ -86,6 +86,7 @@ function useIdeaAddress(roadmap, select) {
 const filterTag = (tag) => useIdeaboxStore.getState().updateFilters({ tag });
 const TAG_BTN = 'cursor-pointer hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent';
 import IdeaPause from './IdeaPause.jsx';
+import IdeaConnections from './IdeaConnections.jsx';
 import IdeaboxTriagePanel from './IdeaboxTriagePanel.jsx';
 import IdeaboxPromoteDialog from './IdeaboxPromoteDialog.jsx';
 import IdeaboxMatrixView from './IdeaboxMatrixView.jsx';
@@ -183,6 +184,7 @@ function IdeaCard({ idea, match, selected, onClick, onDragStart, onDragEnd }) {
       <button type="button" className="text-left text-[13px] text-foreground font-medium leading-snug mb-1 line-clamp-2">
         {idea.title}
       </button>
+      {idea.duplicateOf && <p className="text-xs text-muted-foreground">Duplicate of {idea.duplicateOf}</p>}
       {match && match !== 'title' && <p className="text-xs text-muted-foreground">Matched in {match}</p>}
       {idea.priorityLabel && <div className="mb-1 text-xs break-words">Source priority · {idea.priorityLabel}</div>}
       {(idea.promotedTo || promotedFeature(idea.status)) &&
@@ -218,7 +220,7 @@ function IdeaCard({ idea, match, selected, onClick, onDragStart, onDragEnd }) {
 // IdeaDetailPanel (side panel shown on card click)
 // ---------------------------------------------------------------------------
 
-function IdeaDetailPanel({ workspace, idea, onClose, onPromote, onKill, onSetPriority, onAddDiscussion }) {
+function IdeaDetailPanel({ workspace, idea, onSelect, onClose, onPromote, onKill, onSetPriority, onAddDiscussion }) {
   const [killReason, setKillReason] = useState('');
   const [killSelection, setKillSelection] = useState(null);
   const [removing, setRemoving] = useState(false);
@@ -316,12 +318,7 @@ function IdeaDetailPanel({ workspace, idea, onClose, onPromote, onKill, onSetPri
           </div>
         )}
 
-        {idea.mapsTo && (
-          <div>
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Maps To</p>
-            <p className="text-[11px] text-muted-foreground font-mono">{idea.mapsTo}</p>
-          </div>
-        )}
+        <IdeaConnections idea={idea} workspace={workspace} onSelect={onSelect} />
 
         {/* Discussion thread */}
         <div>
@@ -964,6 +961,7 @@ export default function IdeaboxView() {
       {selectedIdea && (
         <IdeaDetailPanel key={JSON.stringify([roadmap?.workspace, selectedIdea.id])} workspace={roadmap?.workspace}
           idea={selectedIdea}
+          onSelect={setSelectedIdea}
           onClose={() => setSelectedIdea(null)}
           onPromote={(idea) => setPromoteIdea(idea)}
           onKill={killIdea}

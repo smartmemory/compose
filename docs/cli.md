@@ -99,7 +99,7 @@ The index above lists top-level commands. These take a subcommand as their first
 | `compose lineage` | `stamp`, `stale`, `show` |
 | `compose context` | `decisions` |
 | `compose items` | `list` (default), `show` |
-| `compose ideabox` | `add`, `list`, `promote`, `kill`, `resurrect`, `set-aside`, `reopen`, `pri`, `discuss`, `triage`, `render`, `adopt-file`, `discard-edits` |
+| `compose ideabox` | `add`, `list`, `promote`, `kill`, `resurrect`, `set-aside`, `reopen`, `duplicate`, `not-duplicate`, `pri`, `discuss`, `triage`, `render`, `adopt-file`, `discard-edits` |
 | `compose judgment` | `trace <slug>` |
 | `compose process` | `publish` |
 | `compose smartmemory` | `sync` |
@@ -288,6 +288,8 @@ compose ideabox promote <ID>
 compose ideabox kill <ID> "reason"
 compose ideabox set-aside <ID> "reason" [--revision REV]
 compose ideabox reopen <ID> [--revision REV]
+compose ideabox duplicate <ID> <ORIGINAL-ID> [--revision REV]
+compose ideabox not-duplicate <ID> [--revision REV]
 compose ideabox render
 ```
 
