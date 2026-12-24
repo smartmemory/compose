@@ -9,6 +9,7 @@ import { useExecution } from './useExecution.js';
 import { Attempts } from './Activity.jsx';
 import { QueueConflicts } from './QueueConflicts.jsx';
 import { WaveSeats } from './WaveSeats.jsx';
+import { WorkflowRuns } from './WorkflowRuns.jsx';
 import './execution.css';
 
 const minutes = (ms) => Math.max(1, Math.round(ms / 60000)) + ' min';
@@ -231,6 +232,9 @@ function Wave({ wave, go, live }) {
   );
 }
 
+const jobTiles = {
+  ended: 'Ended jobs', failed: 'Failed jobs', refused: 'Refused jobs', retry: 'Gate retries', recovered: 'Recovered jobs',
+};
 export function Learning(ctx) {
   const { summary, index, observations, go } = ctx;
   const rows = summary.rows;
@@ -249,18 +253,19 @@ export function Learning(ctx) {
           <button onClick={() => go({ mode: 'waves', watch: '' })}>Plan waves</button>
         </div>
         <small>
-          {rows.length} verified attempts in this project scope · {observations.last?.coverage ?? 'Unknown'} coverage.
+          Jobs: {rows.length} verified attempts in this project scope · {observations.last?.coverage ?? 'Unknown'} coverage.
           Ended includes stopped jobs. A result alone does not prove delivery.
         </small>
         <div className="ex-summary">
           {counts.map(({ id, items }) => (
             <button key={id} aria-pressed={id === filter} onClick={() => choose(id)}>
-              <small>{id === 'retry' ? 'Gate retries' : label(id)}</small>
+              <small>{jobTiles[id]}</small>
               <b>{rows.length || observations.status === 'empty' ? items.length : '—'}</b>
               <i style={{ width: (100 * items.length) / Math.max(1, rows.length) + '%' }} />
             </button>
           ))}
         </div>
+        <WorkflowRuns workspace={ctx.data.workspace} narrowed={!!ctx.route?.project} />
         <h3>Planning estimates</h3>
         <small>
           Waves use median elapsed time from at least three jobs in a project and work class. With less evidence they
