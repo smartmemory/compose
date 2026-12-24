@@ -11,9 +11,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getDataDir as getDefaultDataDir } from './project-root.js';
 import { readJsonFile } from './damaged-file.js';
+import { CONTRASTS, DENSITIES, DISPLAY_DEFAULTS, DRAFT_SECTIONS, MOTIONS, SETTING_SECTIONS, TEXT_SIZE, THEMES, flattenSettings } from '../lib/settings-fields.js';
+import { describeDraft, describeFields, makeDraft, settingsRevision } from './settings-meta.js';
 
 const VALID_VIEWS = VIEW_KEYS;
-const VALID_THEMES = ['light', 'dark', 'system'];
 // COMP-USABILITY-S4: where a unit link opens. 'panel' = the record panel over the current view; 'board' = the old jump to Fleet > Cadence board.
 export const VALID_UNIT_LINK_OPENS = ['panel', 'board'];
 const VALID_THINKING_MODES = ['adaptive', 'off'];
@@ -27,15 +28,22 @@ export const SETTINGS_UNREADABLE_TEXT = 'The saved settings of this project cann
 export const SETTINGS_BROKE_TEXT = 'The saved settings of this project cannot be read any more. Compose left the file as it is, goes on with the settings it read before and saves no change. '
   + 'The terminal where Compose runs shows which file it is. Repair it or move it away, then reload this page.';
 
-function settingsUnreadable(text) {
-  return Object.assign(new Error(text), { code: 'SETTINGS_UNREADABLE' });
-}
+/** A save made on values that are not the saved ones any more. */
+export const SETTINGS_CHANGED_TEXT = 'This was not saved: the settings changed after you read them. The newer values are shown now.';
+export const DRAFT_CHANGED_TEXT = 'This was not saved: the draft changed after you read it. The newer draft is shown now.';
+const NOT_WRITTEN_TEXT = 'This was not saved: the settings of this project cannot be written. What was saved before still applies. '
+  + 'The terminal where Compose runs shows the reason.';
+
+const refusal = (text, code) => Object.assign(new Error(text), { code });
+const clone = (value) => JSON.parse(JSON.stringify(value));
 
 export class SettingsStore {
-  constructor(dataDir, contract) {
+  /** `stepIds()`: the step names a policy may be about, beside the phases of the contract and what is saved already. */
+  constructor(dataDir, contract, { stepIds = () => [] } = {}) {
     const dir = dataDir || getDefaultDataDir();
     this._file = path.join(dir, 'settings.json');
     this._contract = contract;
+    this._stepIds = stepIds;
     this._userSettings = {};
     this._damaged = null; // damaged when it was read: defaults are in use
     this._broke = false;  // damaged after it was read: the values read before are in use
@@ -51,15 +59,18 @@ export class SettingsStore {
     this._userSettings = value ?? {};
   }
 
-  /** What is wrong with the file now, in a sentence, or null. One that was repaired or moved away meanwhile is read again. */
+  /**
+   * What is wrong with the file now, in a sentence, or null. One that was repaired or moved away meanwhile is read again, and so
+   * is a good one that was changed by hand: the version a read gives is then the one of the file, and a save keeps that change.
+   */
   _problem() {
     if (this._damaged) this._load();
     else {
-      const { damaged } = readJsonFile(this._file);
+      const { value, damaged } = readJsonFile(this._file);
       if (damaged && !this._broke) {
         console.error(`[settings] WARNING ${this._file} cannot be read any more (${damaged}). It was left as it is, the settings read before stay in use and nothing is saved until it is repaired or moved away.`);
       }
-      if (!damaged && this._broke) this._load();
+      if (!damaged) this._userSettings = value ?? {};
       this._broke = Boolean(damaged);
     }
     if (this._damaged) return SETTINGS_UNREADABLE_TEXT;
@@ -69,7 +80,7 @@ export class SettingsStore {
   /** A file that is damaged now is never replaced. */
   _requireReadable() {
     const problem = this._problem();
-    if (problem) throw settingsUnreadable(problem);
+    if (problem) throw refusal(problem, 'SETTINGS_UNREADABLE');
   }
 
   _save() {
@@ -89,7 +100,7 @@ export class SettingsStore {
       // Never report a save as successful when it did not reach disk. update()/
       // reset() roll back in-memory state and rethrow; the routes surface it as an
       // error response so the modal shows "Save failed" instead of "Saved".
-      throw new Error(`Failed to persist settings: ${err.message}`);
+      throw refusal(NOT_WRITTEN_TEXT, 'SETTINGS_NOT_WRITTEN');
     }
   }
 
@@ -104,7 +115,7 @@ export class SettingsStore {
         agentRun: process.env.CLAUDE_MODEL || getModelCatalog().catalog.claude.default.model,
         summarizer: process.env.SUMMARIZER_MODEL || getModelCatalog().catalog.tiers.claude.fast.model,
       },
-      ui: { theme: 'system', defaultView: DEFAULT_VIEW, unit_link_opens: 'panel' },
+      ui: { ...DISPLAY_DEFAULTS, defaultView: DEFAULT_VIEW, unit_link_opens: 'panel' },
       // COMP-CAPS-ENFORCE: runtime capability enforcement policy
       capabilities: { enforcement: 'log' },
       // COMP-HEALTH: quantified quality score settings
@@ -124,10 +135,21 @@ export class SettingsStore {
     };
   }
 
-  /** Returns merged defaults + user overrides. */
+  /** Returns merged defaults + user overrides, with their version, the scope and origin of each value, and the draft if there is one. */
   get() {
     const unreadable = this._problem();
     const defaults = this._defaults();
+    const merged = this._merged(defaults, unreadable);
+    const draft = describeDraft(this._userSettings.draft, merged);
+    return {
+      ...merged,
+      revision: settingsRevision(this._userSettings),
+      fields: describeFields(defaults, this._userSettings),
+      ...(draft ? { draft } : {}),
+    };
+  }
+
+  _merged(defaults, unreadable) {
     const user = this._userSettings;
     return {
       // Only there when the saved file is damaged: everything below is then a default or what was read before, not what is saved.
@@ -162,39 +184,22 @@ export class SettingsStore {
     };
   }
 
-  /** Validate and apply a partial settings update. */
-  update(patch) {
-    this._validate(patch);
-    this._requireReadable();
-    // AUDIT-2: transactional apply — if the persist below fails, roll memory
-    // back so the store never reports a failed save while holding the change.
-    const prev = JSON.parse(JSON.stringify(this._userSettings));
-    // Deep merge into user settings
-    for (const section of ['policies', 'iterations', 'models', 'ui', 'capabilities', 'health', 'thinking', 'governance']) {
-      if (patch[section]) {
-        if (!this._userSettings[section]) this._userSettings[section] = {};
-        if (section === 'iterations') {
-          for (const [key, val] of Object.entries(patch.iterations)) {
-            this._userSettings.iterations[key] = { ...this._userSettings.iterations[key], ...val };
-          }
-        } else if (section === 'governance') {
-          this._userSettings.governance.phases = {
-            ...this._userSettings.governance.phases,
-            ...patch.governance.phases,
-          };
-        } else if (section === 'ui') {
-          // COMP-PLAN-LOOK-1 fix r1: a nested ui object (e.g. `liveWork`) merges by key, so a patch of one key never drops a sibling.
-          const cur = this._userSettings.ui;
-          for (const [key, val] of Object.entries(patch.ui)) {
-            const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
-            cur[key] = plain(val) && plain(cur[key]) ? { ...cur[key], ...val } : val;
-          }
-        } else {
-          Object.assign(this._userSettings[section], patch[section]);
-        }
-      }
-    }
+  /** A write made for a version is refused when that is not the one that is saved. `undefined` = the caller names none. */
+  _requireVersion(revision) {
+    if (revision !== undefined && revision !== settingsRevision(this._userSettings)) throw refusal(SETTINGS_CHANGED_TEXT, 'SETTINGS_CHANGED');
+  }
+
+  /** `draftRevision`: the draft the caller saw, null for none. */
+  _requireDraft(draftRevision) {
+    const saved = describeDraft(this._userSettings.draft, {})?.revision ?? null;
+    if ((draftRevision ?? null) !== saved) throw refusal(DRAFT_CHANGED_TEXT, 'DRAFT_CHANGED');
+  }
+
+  /** AUDIT-2: transactional: when the write fails, memory goes back to what is on disk. */
+  _commit(change) {
+    const prev = clone(this._userSettings);
     try {
+      change(this._userSettings);
       this._save();
     } catch (err) {
       this._userSettings = prev;
@@ -203,35 +208,78 @@ export class SettingsStore {
     return this.get();
   }
 
-  /** Reset user overrides. If section given, reset only that section. */
-  reset(section) {
+  /** Validate and apply a partial settings update. */
+  update(patch, { revision } = {}) {
     this._requireReadable();
-    const prev = JSON.parse(JSON.stringify(this._userSettings));
-    if (section) {
-      delete this._userSettings[section];
-    } else {
-      this._userSettings = {};
-    }
-    try {
-      this._save();
-    } catch (err) {
-      this._userSettings = prev;
-      throw err;
-    }
-    return this.get();
+    this._validate(patch);
+    this._requireVersion(revision);
+    return this._commit((user) => mergeInto(user, patch));
+  }
+
+  /** Reset user overrides. If section given, reset only that section. A draft is not in effect, so it stays. */
+  reset(section, { revision } = {}) {
+    this._requireReadable();
+    this._requireVersion(revision);
+    return this._commit((user) => {
+      for (const key of section ? [section] : Object.keys(user)) if (key !== 'draft') delete user[key];
+    });
+  }
+
+  // ── The draft: a change of rules or project defaults that is written down and not in effect ──
+
+  /** Keep `changes` as the draft of this project. */
+  saveDraft(changes, { revision, draftRevision } = {}) {
+    this._requireReadable();
+    const sections = Object.keys(changes ?? {});
+    if (sections.some((section) => !DRAFT_SECTIONS.includes(section))) throw new Error('A draft holds only rules and project defaults.');
+    if (!Object.keys(flattenSettings(changes)).length) throw new Error('There is no change to keep.');
+    this._validate(changes);
+    this._requireVersion(revision ?? null);
+    this._requireDraft(draftRevision);
+    const current = this.get();
+    return this._commit((user) => { user.draft = makeDraft(changes, current); });
+  }
+
+  /** Put the draft into effect. Both versions are the ones the person saw. */
+  applyDraft({ revision, draftRevision } = {}) {
+    this._requireReadable();
+    this._requireVersion(revision ?? null);
+    this._requireDraft(draftRevision);
+    const { changes } = this._userSettings.draft ?? {};
+    if (!changes) throw new Error('There is no draft.');
+    this._validate(changes);
+    return this._commit((user) => { mergeInto(user, changes); delete user.draft; });
+  }
+
+  discardDraft({ draftRevision } = {}) {
+    this._requireReadable();
+    this._requireDraft(draftRevision);
+    return this._commit((user) => { delete user.draft; });
+  }
+
+  /** The names a policy may have: the phases, the steps of the pipelines, and what is saved already. */
+  _requireKnownSteps(names, saved) {
+    const known = (name) => this._contract.phases.some((phase) => phase.id === name) || Object.hasOwn(saved ?? {}, name);
+    const open = names.filter((name) => !known(name));
+    if (!open.length) return;
+    const steps = new Set(this._stepIds());
+    const unknown = open.find((name) => !steps.has(name));
+    if (unknown) throw new Error(`Unknown phase: ${unknown}. It is not a phase of Compose or a step of a pipeline in this project.`);
   }
 
   _validate(patch) {
+    if (!patch || typeof patch !== 'object' || Array.isArray(patch)) throw new Error('Settings must be an object');
     const validModes = new Set(this._contract.policyModes);
 
     // Reject unknown top-level keys
     for (const key of Object.keys(patch)) {
-      if (!['policies', 'iterations', 'models', 'ui', 'capabilities', 'health', 'thinking', 'governance'].includes(key)) {
+      if (!SETTING_SECTIONS.includes(key)) {
         throw new Error(`Unknown settings section: ${key}`);
       }
     }
 
     if (patch.policies) {
+      this._requireKnownSteps(Object.keys(patch.policies), this._userSettings.policies);
       for (const [phase, mode] of Object.entries(patch.policies)) {
         if (mode !== null && !validModes.has(mode)) {
           throw new Error(`Invalid policy mode for ${phase}: ${mode}`);
@@ -243,6 +291,7 @@ export class SettingsStore {
       if (!patch.governance.phases || typeof patch.governance.phases !== 'object' || Array.isArray(patch.governance.phases)) {
         throw new Error('Invalid governance.phases: must be an object');
       }
+      this._requireKnownSteps(Object.keys(patch.governance.phases), this._userSettings.governance?.phases);
       for (const [phase, mode] of Object.entries(patch.governance.phases)) {
         if (mode !== null && !validModes.has(mode)) {
           throw new Error(`Invalid governance policy mode for ${phase}: ${mode}`);
@@ -252,6 +301,7 @@ export class SettingsStore {
 
     if (patch.iterations) {
       for (const [type, config] of Object.entries(patch.iterations)) {
+        if (!config || typeof config !== 'object') throw new Error(`Invalid iterations for ${type}: must be an object`);
         if (config.maxIterations !== undefined) {
           const n = config.maxIterations;
           if (!Number.isInteger(n) || n < 1 || n > 100) {
@@ -282,8 +332,14 @@ export class SettingsStore {
     }
 
     if (patch.ui) {
-      if (patch.ui.theme !== undefined && !VALID_THEMES.includes(patch.ui.theme)) {
-        throw new Error(`Invalid theme: ${patch.ui.theme} (must be ${VALID_THEMES.join(', ')})`);
+      for (const [key, choices] of Object.entries({ theme: THEMES, density: DENSITIES, contrast: CONTRASTS, motion: MOTIONS })) {
+        if (patch.ui[key] !== undefined && !choices.includes(patch.ui[key])) {
+          throw new Error(`Invalid ${key}: ${patch.ui[key]} (must be ${choices.join(', ')})`);
+        }
+      }
+      const size = patch.ui.textSize;
+      if (size !== undefined && (!Number.isInteger(size) || size < TEXT_SIZE.min || size > TEXT_SIZE.max)) {
+        throw new Error(`Invalid textSize: must be a whole number from ${TEXT_SIZE.min} to ${TEXT_SIZE.max}`);
       }
       if (patch.ui.defaultView !== undefined && !VALID_VIEWS.includes(patch.ui.defaultView)) {
         throw new Error(`Invalid defaultView: ${patch.ui.defaultView} (must be ${VALID_VIEWS.join(', ')})`);
@@ -337,6 +393,23 @@ export class SettingsStore {
           }
         }
       }
+    }
+  }
+}
+
+/** Deep merge of a checked patch into the saved record. Existing keys keep their place: a running build compares the policies. */
+function mergeInto(user, patch) {
+  const plain = (v) => v && typeof v === 'object' && !Array.isArray(v);
+  for (const section of SETTING_SECTIONS.filter((name) => patch[name])) {
+    if (!user[section]) user[section] = {};
+    if (section === 'governance') {
+      user.governance.phases = { ...user.governance.phases, ...patch.governance.phases };
+    } else if (section === 'iterations' || section === 'ui') {
+      // COMP-PLAN-LOOK-1 fix r1: a nested object (e.g. `ui.liveWork`) merges by key, so a patch of one key never drops a sibling.
+      const cur = user[section];
+      for (const [key, val] of Object.entries(patch[section])) cur[key] = plain(val) && plain(cur[key]) ? { ...cur[key], ...val } : val;
+    } else {
+      Object.assign(user[section], patch[section]);
     }
   }
 }

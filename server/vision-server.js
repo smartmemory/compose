@@ -73,6 +73,10 @@ export const SETTINGS_DEFAULTS = {
 
 import { getTargetRoot, getDataDir, resolveProjectPath } from './project-root.js';
 import { relForDisplay } from '../lib/project-paths.js';
+import { pipelineStepIds } from './settings-meta.js';
+
+/** The pipelines Compose ships: a policy may be about one of their steps. */
+const PACKAGED_PIPELINES = fileURLToPath(new URL('../pipelines', import.meta.url));
 
 export class VisionServer {
   constructor(store, sessionManager = null, { config } = {}) {
@@ -110,7 +114,9 @@ export class VisionServer {
    */
   attach(httpServer, app, { startServices = true } = {}) {
     // ── Settings store ────────────────────────────────────────────────────
-    this.settingsStore = new SettingsStore(this.store?._dataDir, SETTINGS_DEFAULTS);
+    this.settingsStore = new SettingsStore(this.store?._dataDir, SETTINGS_DEFAULTS, {
+      stepIds: () => pipelineStepIds([PACKAGED_PIPELINES, path.join(getTargetRoot(), 'pipelines')]),
+    });
 
     // ── Settings routes ───────────────────────────────────────────────────
     attachSettingsRoutes(app, {

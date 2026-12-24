@@ -1,0 +1,184 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://compose.smartmemory.dev/contracts/settings.schema.json",
+  "title": "settings",
+  "version": "1.0.0",
+  "description": "What GET /api/settings and every write of it answers: the values in effect in this project, the version they have, for whom each one is and where it comes from, and the draft beside them. Writes carry `revision`, the version they were made on. A PATCH or a reset without one is accepted as before (scripts), a draft write always needs it. Shared names and words: lib/settings-fields.js.",
+  "_routes": {
+    "GET /api/settings": "-> settings",
+    "PATCH /api/settings": "{ revision?, <section>: {...} } -> settings | 400 refused value | 409 SETTINGS_CHANGED with `settings` | 409 SETTINGS_UNREADABLE | 500 SETTINGS_NOT_WRITTEN",
+    "POST /api/settings/reset": "{ revision?, section? } -> settings. A draft stays.",
+    "PUT /api/settings/draft": "{ changes, revision, draftRevision: string|null } -> settings | 409 DRAFT_CHANGED with `settings`. Nothing in it is in effect.",
+    "POST /api/settings/draft/apply": "{ revision, draftRevision } -> settings, without the draft",
+    "DELETE /api/settings/draft": "{ draftRevision } -> settings",
+    "phones": "The three draft routes answer 403 to a phone."
+  },
+  "type": "object",
+  "required": [
+    "policies",
+    "policySources",
+    "iterations",
+    "models",
+    "ui",
+    "capabilities",
+    "health",
+    "thinking",
+    "governance",
+    "revision",
+    "fields"
+  ],
+  "properties": {
+    "revision": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{16}$",
+      "description": "Name of the saved content without the draft. The same after a restart."
+    },
+    "unreadable": {
+      "type": "string",
+      "description": "Only when the saved file is damaged: the values are defaults or what was read before."
+    },
+    "fields": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "#/definitions/field"
+      },
+      "description": "By dotted path, for example policies.plan or ui.theme."
+    },
+    "draft": {
+      "$ref": "#/definitions/draft"
+    },
+    "policies": {
+      "type": "object"
+    },
+    "policySources": {
+      "type": "object"
+    },
+    "iterations": {
+      "type": "object"
+    },
+    "models": {
+      "type": "object"
+    },
+    "ui": {
+      "type": "object",
+      "required": [
+        "theme",
+        "density",
+        "textSize",
+        "contrast",
+        "motion"
+      ],
+      "properties": {
+        "theme": {
+          "enum": [
+            "light",
+            "dark",
+            "system"
+          ]
+        },
+        "density": {
+          "enum": [
+            "comfortable",
+            "compact"
+          ]
+        },
+        "textSize": {
+          "type": "integer",
+          "minimum": 10,
+          "maximum": 20
+        },
+        "contrast": {
+          "enum": [
+            "standard",
+            "high"
+          ]
+        },
+        "motion": {
+          "enum": [
+            "system",
+            "reduced"
+          ]
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object"
+    },
+    "health": {
+      "type": "object"
+    },
+    "thinking": {
+      "type": "object"
+    },
+    "governance": {
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "definitions": {
+    "field": {
+      "type": "object",
+      "required": [
+        "scope",
+        "origin"
+      ],
+      "properties": {
+        "scope": {
+          "enum": [
+            "personal",
+            "project",
+            "rule"
+          ]
+        },
+        "origin": {
+          "enum": [
+            "saved",
+            "default",
+            "environment"
+          ],
+          "description": "saved in this project, shipped with Compose, or decided by the environment Compose was started in"
+        },
+        "default": {
+          "description": "What applies when nothing is saved. Absent for a saved value Compose has no default for."
+        }
+      },
+      "additionalProperties": false
+    },
+    "draft": {
+      "type": "object",
+      "required": [
+        "changes",
+        "before",
+        "savedAt",
+        "revision",
+        "moved"
+      ],
+      "properties": {
+        "changes": {
+          "type": "object"
+        },
+        "before": {
+          "type": "object",
+          "description": "By path: the value in effect when the draft was written, null when there was none."
+        },
+        "savedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "revision": {
+          "type": "string"
+        },
+        "moved": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Paths whose value in effect changed after the draft was written."
+        }
+      },
+      "additionalProperties": false
+    }
+  }
+}
