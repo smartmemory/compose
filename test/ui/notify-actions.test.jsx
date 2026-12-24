@@ -7,7 +7,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
+import { render, renderHook, screen, fireEvent, waitFor, act, within } from '@testing-library/react';
 import { resetFleetPoller } from '../../src/lib/fleetPoller.js';
 
 vi.mock('../../src/components/vision/useVisionStore.js', () => {
@@ -18,7 +18,7 @@ vi.mock('../../src/components/vision/useVisionStore.js', () => {
 const { default: NotifyChip } = await import('../../src/components/cockpit/notify/NotifyChip.jsx');
 const { default: SecurityBanner } = await import('../../src/components/cockpit/notify/SecurityBanner.jsx');
 const { resetNotifyPoller } = await import('../../src/components/cockpit/notify/useNotifySources.js');
-const { resetNotifyState, publishSeats } = await import('../../src/components/cockpit/notify/useNotifyState.js');
+const { resetNotifyState, publishSeats, useNotifyState, writeState } = await import('../../src/components/cockpit/notify/useNotifyState.js');
 
 const up = (value) => ({ value, error: null });
 const Q = {
@@ -31,8 +31,8 @@ const WALL = { name: 'seat1 5h', state: 'tripped', value: 99, trip: 95 };
 
 /** The fake server. `answer(body)` returns `[status, json]`; `hold` delays the answer until released. */
 // COMP-UI-DROP-FIRST-1 item 4: the chip counts every open row it lists (3 asks + the Cadence wall = "4 alerts · Cadence").
-function fakeServer({ queue = [Q.sec, Q.opt, Q.free, Q.fyi], alerts = [WALL] } = {}) {
-  const s = { queue: [...queue], alerts, entries: {}, posts: [], failState: null, hold: null };
+function fakeServer({ queue = [Q.sec, Q.opt, Q.free, Q.fyi], alerts = [WALL], reviews = [] } = {}) {
+  const s = { queue: [...queue], alerts, reviews, entries: {}, posts: [], failState: null, hold: null };
   s.answer = (body) => {
     s.entries[`${body.resolve ? 'security' : 'ask'}:${body.id}`] = { action: 'answered', at: new Date().toISOString(), answer: `OWNER (via cockpit): ${body.choice ? `(${body.choice})` : body.text}`, first: 'answered row' };
     s.queue = s.queue.filter((q) => q.id !== body.id);
@@ -53,7 +53,7 @@ function fakeServer({ queue = [Q.sec, Q.opt, Q.free, Q.fyi], alerts = [WALL] } =
     }
     if (u.endsWith('/outage')) return reply(200, { state: 'ok' });
     if (u.endsWith('/attention')) return reply(200, { alerts: s.alerts });
-    if (u.endsWith('/review')) return reply(200, { reviewMaxH: 24, inReview: [], inReviewByLane: {}, ungrouped: { count: 0, oldestLanded: null }, errors: [] });
+    if (u.endsWith('/review')) return reply(200, { reviewMaxH: 24, inReview: s.reviews, inReviewByLane: {}, ungrouped: { count: 0, oldestLanded: null }, errors: [] });
     if (u === '/api/notify/state' && method === 'POST') {
       if (s.failState && (!s.failOnly || s.failOnly === body.action)) return reply(500, { ok: false, error: s.failState });
       if (body.action === 'restore' || body.action === 'release') delete s.entries[body.key];
@@ -361,6 +361,36 @@ const ROWS = [
     s.queue = [{ ...Q.sec, age: 5 }];
     await repoll();
     await waitFor(() => expect(within(trayRow('a token in history')).queryByTestId('notify-resolved')).toBeNull(), { timeout: 1500 });
+  }],
+  ['A08-F3: a dismissed review alert leaves the count and comes back when its group changes', async () => {
+    const group = { id: 'g1', lane: 'web', rows: ['U-1'], dispatchedAt: new Date(Date.now() - 30 * 3_600_000).toISOString(), ageMs: 30 * 3_600_000, overdue: true };
+    const s = fakeServer({ queue: [], alerts: [], reviews: [group] });
+    await openTray();
+    expect(chipText()).toContain('1 alert');
+    fireEvent.click(within(trayRow('Post-land review over 24 h: web')).getByTestId('notify-dismiss'));
+    await waitFor(() => expect(chipText()).not.toContain('1 alert'));
+    expect(posted(s, '/api/notify/state')[0]).toMatchObject({ key: 'review:g1', action: 'dismiss', meta: { textHash: expect.stringMatching(/^[0-9a-f]{8}$/) } });
+    s.reviews = [{ ...group, rows: ['U-1', 'U-2'] }];
+    resetNotifyPoller();
+    await repoll();
+    await waitFor(() => expect(chipText()).toContain('1 alert'));
+  }],
+  ['A08-F3: an answered question put away stays answered while the write is on its way, and when it fails', async () => {
+    const s = fakeServer();
+    const answered = { action: 'answered', at: new Date().toISOString(), answer: 'OWNER (via cockpit): (b) no' };
+    s.entries['ask:ask-opt'] = answered;
+    const { result } = renderHook(() => useNotifyState());
+    const entry = () => result.current.state?.entries['ask:ask-opt'];
+    await waitFor(() => expect(entry()).toEqual(answered));
+    s.failState = 'disk full';
+    let done;
+    act(() => { done = writeState('ask:ask-opt', 'dismiss'); });
+    expect(entry()).toMatchObject({ action: 'dismiss', answered });
+    await act(async () => { await done; });
+    expect(entry()).toEqual(answered);
+    act(() => { done = writeState('ask:ask-opt', 'restore'); });
+    expect(entry()).toEqual(answered);
+    await act(async () => { await done; });
   }],
 ];
 

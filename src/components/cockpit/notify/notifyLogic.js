@@ -202,6 +202,8 @@ export function reviewAdapter(review, now = Date.now()) {
         title: `Post-land review over ${Number.isFinite(v.reviewMaxH) ? v.reviewMaxH : 24} h: ${g.lane}`,
         detail: `${g.rows?.length ?? 0} landed ${g.rows?.length === 1 ? 'row' : 'rows'} waiting in review`,
         since: ageS, sourceLabel: label, action: 'cadence', lane: g.lane,
+        // A08-F3: the group's landed rows and its hand-over time, never its age: a change brings a dismissed row back.
+        textHash: fnv1a(JSON.stringify([g.lane, g.rows ?? [], g.dispatchedAt ?? null])),
       };
     });
   return { rows, unavailable: null };
@@ -262,6 +264,32 @@ export function collect(sources, now = Date.now(), state = null) {
 
 /** The row kinds that wait on the owner: the count `ownerAsks` makes (the chip, WHAT and the NOW drawer show this one number). */
 const OWNER_KINDS = new Set(['security', 'ask', 'ask-overdue']);
+/** The other rows that wait on the owner: approvals (Stratum and Compose gates) and landed work whose review is overdue. */
+const APPROVAL_KINDS = new Set(['stratum-gate', 'compose-gate', 'review']);
+/** Those sources in plain words, for a line that says one of them could not be read. */
+const APPROVAL_SOURCES = { [COMPOSE_LABEL]: 'project approvals', [STRATUM_LABEL]: 'workflow approvals', 'post-land review': 'reviews of landed work' };
+
+/**
+ * COMP-V2-ACCEPTANCE-FIXES-1 (A08-F4): the approvals and reviews that wait on the owner, from the chip's own `collect`, for
+ * every line that says whether something waits (Day, Home, the Overview, Decisions). `{rows, unread}`: `unread` names the
+ * sources that could not be read, so none of those lines says "nothing" for them. A row the owner acknowledged, snoozed or
+ * dismissed is quiet in the chip but its gate is still open, so it still waits (as an acknowledged ask does). `null` (the
+ * sources have not answered yet) stays null. `pausedLanes` leaves out rows of lanes that are paused on purpose.
+ */
+export function waitingApprovals(collected, pausedLanes = []) {
+  if (!collected) return null;
+  const paused = new Set(pausedLanes);
+  const rows = [...(collected.rows ?? []), ...(collected.cleared ?? [])]
+    .filter((r) => APPROVAL_KINDS.has(r.kind) && !(r.lane && paused.has(r.lane)));
+  return { rows, unread: (collected.unknown ?? []).map((l) => APPROVAL_SOURCES[l]).filter(Boolean) };
+}
+
+/** "project approvals and reviews of landed work could not be read"; '' when every source was read. */
+export function unreadWords(unread) {
+  if (!unread?.length) return '';
+  return `${unread.length > 1 ? `${unread.slice(0, -1).join(', ')} and ${unread.at(-1)}` : unread[0]} could not be read`;
+}
+
 const OTHER_WORD = { context: 'context', disk: 'disk', outage: 'outage', attention: 'Cadence', review: 'review', 'stratum-gate': 'gates', 'compose-gate': 'gates' };
 
 /**

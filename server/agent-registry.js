@@ -59,7 +59,7 @@ export class AgentRegistry {
     this.reload();
   }
 
-  register(agentId, { attemptId, parentSessionId, agentType, prompt, pid }) {
+  register(agentId, { attemptId, parentSessionId, agentType, prompt, pid, pidStartId }) {
     assertAgentId(agentId);
     const record = {
       agentId,
@@ -69,6 +69,7 @@ export class AgentRegistry {
       prompt: (prompt ?? '').slice(0, 200),
       status: 'running',
       pid: pid ?? null,
+      ...(pidStartId && { pidStartId }), // with the number it names one process; left out when the system does not tell
       startedAt: new Date().toISOString(),
       completedAt: null,
       exitCode: null,

@@ -8,7 +8,8 @@
  * COMP-SUBAPP-ATTENTION-FU-2: a row key names ONE gate instance, `<source>:<scope>:<gate>:<round>` (`gateKeyOf` reads it
  * back), and every publish carries its scope, so an answer from another round or another project is never this gate's answer.
  */
-// No imports: notifyLogic.js imports this file (its sink adapter merges these rows), never the other way round.
+// Imports only the pure lib rule: notifyLogic.js imports this file (its sink adapter merges these rows), never the other way round.
+import { fnv1a } from '../../../../lib/notify-entry.js';
 
 /** Age in seconds of an ISO time, null when unparseable (moved here from notifyLogic.js, which imports it back). */
 export const ageSince = (iso, now) => {
@@ -47,6 +48,7 @@ export function stratumGateRows(gates, now = Date.now()) {
       detail: `Stratum flow gate${Number.isFinite(g.round) && g.round > 0 ? `, round ${g.round}` : ''} · ${str(g.project?.name) ?? 'project not recorded'}`,
       since: sinceAt ? ageSince(sinceAt, now) : null,
       sinceAt,
+      ...(sinceAt ? { textHash: fnv1a(sinceAt) } : {}), // A08-F3: waiting anew = the source changed
       sourceLabel: STRATUM_LABEL,
       action: 'stratum',
       runId,
@@ -172,6 +174,8 @@ export function composeGateRows(gates, { items = [], now = Date.now(), scope, la
       detail: str(g.summary) ?? (g.fromPhase && g.toPhase ? `${g.fromPhase} → ${g.toPhase}` : null),
       since: sinceAt ? ageSince(sinceAt, now) : null,
       sinceAt,
+      // A08-F3: what the gate asks, never its age or the item's title (it loads later): a change brings a dismissed row back.
+      textHash: fnv1a(JSON.stringify([sinceAt, str(g.summary), str(g.fromPhase), str(g.toPhase)])),
       sourceLabel: COMPOSE_LABEL,
       action: 'gate',
       gateId: g.id,

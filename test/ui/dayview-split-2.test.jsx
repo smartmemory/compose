@@ -215,7 +215,8 @@ const fleetBody = (queue) => ({
 const routeFetch = (routes) => {
   global.fetch = vi.fn(async (url) => {
     const hit = Object.entries(routes).find(([p]) => String(url).startsWith(p));
-    return { ok: true, status: 200, json: async () => (hit ? hit[1] : {}), text: async () => '' };
+    const none = String(url).endsWith('/review') ? { inReview: [] } : {}; // read, and none waits (A08-F4)
+    return { ok: true, status: 200, json: async () => (hit ? hit[1] : none), text: async () => '' };
   });
 };
 const unit = (id, lane, waiting) => ({ id, lane, landedAt: null, waiting });

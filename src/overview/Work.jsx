@@ -9,26 +9,35 @@ import SourceCite from '../components/first/shared/SourceCite.jsx';
 import { EffortHistory, StepDayLink } from './History.jsx';
 import { AlertCount, heldSteps } from './Alerts.jsx';
 import { DraftButton } from './PlanNext.jsx';
+import { approvalsCount } from './Approvals.jsx';
+import { unreadWords } from '../components/cockpit/notify/notifyLogic.js';
 
 /** "No decisions waiting" is said only when every place they are recorded was read. */
-export function decisionsText({ decisions, asksUnread, asksAbsent }) {
+export function decisionsText({ decisions, asksUnread, asksAbsent }, approvals = { rows: [], unread: [] }) {
   const n = decisions?.length;
-  if (n == null) return 'Decisions could not be read';
-  if (asksUnread) return n + ' awaiting your decision, others could not be read';
-  if (n) return n + ' awaiting your decision';
-  return asksAbsent ? 'No decisions recorded yet' : 'No decisions waiting';
+  const open = approvals?.rows.length ?? 0;
+  const unread = approvals ? unreadWords(approvals.unread) : 'still reading approvals';
+  // A08-F4: open approvals and reviews are said here too, and one that could not be read is named.
+  const more = [open ? approvalsCount(open) : '', unread].filter(Boolean);
+  const say = (first) => [first, ...more].join(', ');
+  if (n == null) return say('Decisions could not be read');
+  if (asksUnread) return say(n + ' awaiting your decision, others could not be read');
+  if (n) return say(n + ' awaiting your decision');
+  if (open) return more.join(', ');
+  return say(asksAbsent ? 'No decisions recorded yet' : unread ? 'No questions waiting' : 'No decisions waiting');
 }
 
 // COMP-OVERVIEW-1 (plan section 4): decisions, open alerts, held efforts and held steps are four separate numbers.
-export function Attention({ data, filter, go, alerts = null }) {
+export function Attention({ data, filter, go, alerts = null, approvals }) {
   const n = data.decisions?.length;
+  const clear = n === 0 && !data.asksAbsent && (approvals === undefined || (approvals && !approvals.rows.length && !approvals.unread.length));
   const held = count(data.efforts, 'held');
   const steps = heldSteps(data.efforts);
   return (
     <div className="attention">
       <button onClick={() => go('review')}>
-        <CircleCheck size={18} className={n === 0 && !data.asksAbsent ? 'done' : 'next'} />
-        {decisionsText(data)}
+        <CircleCheck size={18} className={clear ? 'done' : 'next'} />
+        {decisionsText(data, approvals)}
         <ChevronRight />
       </button>
       <button onClick={() => filter('held')}>

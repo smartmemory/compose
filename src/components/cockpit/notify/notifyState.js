@@ -2,39 +2,35 @@
  * notifyState.js — COMP-COCKPIT-NOTIFY-ACTIONS-1: the pure rules over Compose's own notify list (`~/.compose/notify-state.json`,
  * served by server/notify-state-routes.js and carried on every GET /api/fleet body as `notify`). No React, no network.
  *
- * State: `{v: 1, entries: {<key>: {action, at, until?, title?, lane?, seat?, sinceAt?, textHash?, answer?, first?, was?}}}`.
+ * State: `{v: 1, entries: {<key>: {action, at, until?, title?, lane?, seat?, sinceAt?, textHash?, answer?, first?, was?, answered?}}}`.
  * Keys are the row keys already in use: `security:<id>`, `ask:<id>`, `queue:<id>` (inbox info rows), `ctx:<session>`,
- * `disk`, `outage`, `attention:<name>`.
+ * `disk`, `outage`, `attention:<name>`, `review:<group>`, and the gate keys of gatePublishers.js.
  *
  * ONE predicate decides "cleared": `isCleared`. A security row is never cleared (it always counts and keeps the chip red);
  * its acknowledgement only hides the banner until the row's text changes (`escalated`).
  */
 import { groupOf } from '../../../../lib/owner-queue-class.js';
+import { answerOf, fnv1a } from '../../../../lib/notify-entry.js';
 import { gateKeyOf } from './gatePublishers.js';
 
-export const NOTIFY_KEY_PREFIXES = ['security:', 'ask:', 'queue:', 'ctx:', 'attention:'];
+export { fnv1a };
+
+export const NOTIFY_KEY_PREFIXES = ['security:', 'ask:', 'queue:', 'ctx:', 'attention:', 'review:', 'stratum-gate:', 'compose-gate@', 'compose-gate:'];
 export const NOTIFY_KEYS_EXACT = ['disk', 'outage'];
 export const CLEAR_ACTIONS = ['ack', 'dismiss', 'snooze'];
-
-/** FNV-1a 32-bit, hex, over the UTF-8 bytes of the full text. Change detection only: it makes no security claim. */
-export function fnv1a(text) {
-  const bytes = new TextEncoder().encode(String(text ?? ''));
-  let h = 0x811c9dc5;
-  for (const b of bytes) {
-    h ^= b;
-    h = Math.imul(h, 0x01000193) >>> 0;
-  }
-  return h.toString(16).padStart(8, '0');
-}
 
 const entryOf = (state, key) => (state && state.entries && Object.hasOwn(state.entries, key) ? state.entries[key] : null);
 const ms = (iso) => { const t = Date.parse(iso ?? ''); return Number.isFinite(t) ? t : null; };
 
-/** True when the row is cleared: `ack`, `dismiss`, or `snooze` with `now < until`. Always false for a `security:` key. */
-export function isCleared(key, _row, state, now = Date.now()) {
+/**
+ * True when the row is cleared: `ack`, `dismiss`, or `snooze` with `now < until`. Always false for a `security:` key, and for
+ * a row whose source changed since it was cleared (both carry a `textHash` and they differ): it is an alert again.
+ */
+export function isCleared(key, row, state, now = Date.now()) {
   if (String(key).startsWith('security:')) return false;
   const e = entryOf(state, key);
   if (!e) return false;
+  if (e.textHash && row?.textHash && e.textHash !== row.textHash) return false;
   if (e.action === 'ack' || e.action === 'dismiss') return true;
   if (e.action === 'snooze') { const u = ms(e.until); return u !== null && now < u; }
   return false;
@@ -51,15 +47,16 @@ export function clearedOf(key, row, state, now = Date.now()) {
 export const REASK_SLACK_MS = 120_000;
 
 /**
- * The `answered` entry for an owner-queue id (`ask:` or `security:` key), else null.
+ * The `answered` entry for an owner-queue id (`ask:` or `security:` key), else null. An answered row that was put away since
+ * (acknowledged, snoozed, dismissed) is still answered.
  * With `{age}` (the open queue row's age in seconds) the entry counts only while it answered THIS record: a re-ask under
  * the same id opens a new record, so it is not hidden by the old answer. An entry stores the answered record's `ts`
  * (epoch seconds): same record while the row's opened time (`now - age`) is within `REASK_SLACK_MS` of it. A legacy entry
  * with no `ts` hides only if it was answered after the row opened. No `age` (the opened time is unknown) keeps the entry.
  */
 export function answeredOf(state, key, opts = {}) {
-  const e = entryOf(state, key);
-  return e && e.action === 'answered' && answerHolds(e, opts) ? e : null;
+  const e = answerOf(entryOf(state, key));
+  return e && answerHolds(e, opts) ? e : null;
 }
 
 /** True when an answer (`{at, ts?}`: a notify entry or the page's accepted answer) is for the open row, per `answeredOf`. */
@@ -157,6 +154,7 @@ function sourceDown(key, entry, unknown, answered) {
   if (key === 'disk') return has('sm_status') || has('sm_status df');
   if (key === 'outage') return has('cadence outage');
   if (key.startsWith('attention:')) return has('cadence attention');
+  if (key.startsWith('review:')) return has('post-land review');
   // Gate sources: only an answer for the key's own (source, scope) after the dismissal says the source answered.
   if (gateKeyOf(key)) return !gateAnswered(key, entry, unknown, answered);
   return true;
@@ -243,7 +241,8 @@ export const hhmm = (t) => {
 export function answeredFold(state, queueRows, now = Date.now()) {
   const ids = new Set((Array.isArray(queueRows) ? queueRows : []).map((q) => String(q?.id ?? '')));
   return Object.entries(state?.entries ?? {})
-    .filter(([key, e]) => e?.action === 'answered' && /^(ask|security):/.test(key) && !ids.has(key.slice(key.indexOf(':') + 1)))
+    .map(([key, e]) => [key, answerOf(e)])
+    .filter(([key, e]) => e && /^(ask|security):/.test(key) && !ids.has(key.slice(key.indexOf(':') + 1)))
     .filter(([, e]) => { const t = ms(e.at); return t !== null && now - t <= 86_400_000; })
     .map(([key, e]) => ({ key, id: key.slice(key.indexOf(':') + 1), at: e.at, answer: e.answer ?? '', first: e.first ?? '' }))
     .sort((a, b) => (ms(b.at) ?? 0) - (ms(a.at) ?? 0));

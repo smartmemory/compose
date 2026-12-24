@@ -18,10 +18,13 @@ export const LAST_VISIT_KEY = 'compose:lastVisitAt';
 const ms = (v) => { const t = Date.parse(v ?? ''); return Number.isFinite(t) ? t : null; };
 
 /** Everything the rules and counts read, derived once from the raw inputs. null = that source is unknown. */
-export function whatInputs({ fleet, agent, index, now = Date.now(), lastVisitAt = null, notifyState = null } = {}) {
+export function whatInputs({ fleet, agent, index, now = Date.now(), lastVisitAt = null, notifyState = null, approvals = undefined } = {}) {
   const running = runningNow(fleet, agent);
   const units = Array.isArray(index?.units) ? index.units : null;
   const owner = ownerAsks(smPanel(fleet, 'queue')?.value, notifyState, now); // COUNT-ONE-1: the chip's own count; NOTIFY-ACTIONS-1: same state as the chip
+  // A08-F4: `approvals` is `waitingApprovals` of the chip's rows: null = not read yet, undefined = the caller has no such source.
+  const approvalRows = approvals?.rows?.length ?? 0;
+  const approvalsUnread = approvals === null || Boolean(approvals?.unread?.length);
   const landed = units ? units.map((u) => ms(u?.landedAt)).filter((t) => t !== null) : null;
   const windowStart = now - MOVING_WINDOW_H * 3_600_000;
   const waitingIndex = units ? units.filter((u) => u?.waiting === 'review' || u?.waiting === 'owner').length : null;
@@ -31,9 +34,11 @@ export function whatInputs({ fleet, agent, index, now = Date.now(), lastVisitAt 
     running,
     isRunning: running.composeWorking || (running.busy ?? 0) > 0 || (running.jobs ?? 0) > 0 ? true : running.fleetKnown ? false : null,
     landedInWindow: landed ? landed.some((t) => t >= windowStart) : null,
-    waitingAny: (waitingIndex ?? 0) + (owner?.n ?? 0) > 0 ? true : waitingIndex === null || owner === null ? null : false,
+    waitingAny: (waitingIndex ?? 0) + (owner?.n ?? 0) + approvalRows > 0 ? true : waitingIndex === null || owner === null || approvalsUnread ? null : false,
     landed,
     ownerCount: owner ? owner.n : null,
+    approvalRows,
+    approvalsUnread,
     lastVisitAt: Number.isFinite(lastVisitAt) ? lastVisitAt : null,
   };
 }
@@ -45,7 +50,7 @@ const RUNNING_UNKNOWN = 'the fleet is unreadable';
 export function unknownWhat(i) {
   const parts = [];
   if (i.landedInWindow === null) parts.push(LANDINGS_UNKNOWN);
-  if (i.waitingAny === null) parts.push(i.units ? 'the owner queue is unreadable' : 'the unit index or the owner queue is unreadable');
+  if (i.waitingAny === null) parts.push(i.units && i.ownerCount !== null ? 'the approvals are not all readable' : i.units ? 'the owner queue is unreadable' : 'the unit index or the owner queue is unreadable');
   if (i.isRunning === null) parts.push(RUNNING_UNKNOWN);
   return parts.length ? [...new Set(parts)].join('; ') : null;
 }
@@ -101,7 +106,8 @@ export function whatCounts(raw) {
   return {
     working: running.fleetKnown ? running.busy + running.jobs + (running.composeWorking ? 1 : 0) : null,
     waitingReview: i.units ? i.units.filter((u) => u?.waiting === 'review').length : null,
-    waitingYou: i.ownerCount,
+    // Everything known to wait on the owner; null when nothing is known to wait and a source was not read (never a false zero).
+    waitingYou: (i.ownerCount ?? 0) + i.approvalRows || (i.ownerCount === null || i.approvalsUnread ? null : 0),
     landedSinceVisit: i.landed && i.lastVisitAt !== null ? i.landed.filter((t) => t > i.lastVisitAt).length : null,
   };
 }

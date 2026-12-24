@@ -41,6 +41,17 @@ export function isoAt(ms, off) {
   return `${d.getUTCFullYear()}-${pad(d.getUTCMonth() + 1)}-${pad(d.getUTCDate())}T${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}:${pad(d.getUTCSeconds())}${zone}`;
 }
 
+/**
+ * A08-F5: a UTC stamp (`...Z`) names an instant, not the zone it is to be read in; every ribbon word is read in the offset
+ * of its `now`. So a feed's `now` in UTC becomes the same instant in this computer's offset. A stamp that carries an offset
+ * of its own keeps it; anything else is returned as it is.
+ */
+export function onThisClock(iso) {
+  if (typeof iso !== 'string' || !iso.endsWith('Z')) return iso;
+  const ms = Date.parse(iso);
+  return Number.isFinite(ms) ? isoAt(ms, zoneOf(ms)) : iso;
+}
+
 /** ms of local midnight that starts the day holding `ms`, in zone `off`. */
 const dayStart = (ms, off) => Math.floor((ms + off) / DAY) * DAY - off;
 

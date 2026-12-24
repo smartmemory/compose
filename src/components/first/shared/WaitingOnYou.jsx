@@ -19,7 +19,7 @@ export function refusedBeforeWrite(status) {
   return status === 401 || status === 403;
 }
 
-export default function WaitingOnYou({ waiting = [] }) {
+export default function WaitingOnYou({ waiting = [], empty = 'Nothing waits on you.' }) {
   const ctx = useEffortsContext();
   const [phase, setPhase] = useState({});
   const [pending, setPending] = useState({});
@@ -35,7 +35,7 @@ export default function WaitingOnYou({ waiting = [] }) {
   return (
     <section aria-label="Waiting on you" data-testid="waiting-on-you" className="space-y-1">
       <h3 className="text-[11px] uppercase tracking-wide text-muted-foreground">Waiting on you</h3>
-      {waiting.length === 0 && <p className="text-[13px] text-muted-foreground">Nothing waits on you.</p>}
+      {waiting.length === 0 && <p className="text-[13px] text-muted-foreground">{empty}</p>}
       {waiting.map((a) => {
         const ph = phase[revision(a)];
         const busy = ph?.phase === 'sending' || ph?.phase === 'accepted';

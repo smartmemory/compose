@@ -48,6 +48,7 @@ const payload = (over = {}) => ({
 const baseHandler = (p) => (url) => {
   if (url.startsWith('/api/efforts/cite')) return { cite: 'ledger:2026-12-13:r1', text: 'core held until review', path: 'ledger/2026-12-13.jsonl', line: 7 };
   if (url.startsWith('/api/efforts')) return typeof p === 'function' ? p() : p;
+  if (url.endsWith('/review')) return { inReview: [] }; // read, and none waits: "nothing" is said only then (A08-F4)
   return null;
 };
 const openEffort = async (id) => {

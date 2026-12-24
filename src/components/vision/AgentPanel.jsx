@@ -2,6 +2,7 @@ import React from 'react';
 import AgentLogViewer from './shared/AgentLogViewer.jsx';
 import AgentRelayFeed from './shared/AgentRelayFeed.jsx';
 import { cn } from '@/lib/utils.js';
+import { agentStatusWord, isUnseenEnd } from '@/lib/agentStatus.js';
 import { AGENT_CATEGORY_COLORS } from './constants.js';
 
 const CATEGORY_LABELS = {
@@ -116,6 +117,7 @@ function AgentPanel({ agentActivity, agentErrors, sessionState, onSelectItem, sp
               >
                 <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{
                   background: a.status === 'killed' ? 'hsl(var(--destructive))'
+                    : isUnseenEnd(a.status) ? 'hsl(var(--muted-foreground))'
                     : a.silent ? 'hsl(45 93% 47%)'
                     : a.status === 'running' ? 'hsl(var(--success))'
                     : a.status === 'complete' ? 'hsl(142 71% 45%)' : 'hsl(var(--destructive))',
@@ -141,7 +143,7 @@ function AgentPanel({ agentActivity, agentErrors, sessionState, onSelectItem, sp
       {/* COMP-UX-6: Per-agent view or Session (existing) content */}
       {selectedAgent ? (
         <div className="px-3 pb-2 space-y-2">
-          <p className="text-xs break-all">{selectedAgent.status} · {selectedAgent.attemptId
+          <p className="text-xs break-all">{agentStatusWord(selectedAgent.status)} · {selectedAgent.attemptId
             ? 'Attempt ' + selectedAgent.attemptId
             : 'Attempt unavailable'}</p>
           <AgentLogViewer key={JSON.stringify([selectedAgent.agentId, selectedAgent.attemptId])}
@@ -306,13 +308,14 @@ function AgentPanel({ agentActivity, agentErrors, sessionState, onSelectItem, sp
                       <span className="w-1.5 h-1.5 rounded-full shrink-0" style={{
                         background: agent.status === 'running'
                           ? 'var(--color-category-executing)'
+                          : isUnseenEnd(agent.status) ? 'hsl(var(--muted-foreground))'
                           : agent.status === 'complete' ? 'hsl(var(--success))' : 'hsl(var(--destructive))',
                         animation: agent.status === 'running' ? 'pulse 1.5s ease-in-out infinite' : 'none',
                       }} />
                       <span className="font-medium shrink-0">{agent.agentType}</span>
-                      <span className="truncate opacity-60">{agent.status}</span>
+                      <span className="truncate opacity-60">{agentStatusWord(agent.status)}</span>
                       <span className="tabular-nums ml-auto opacity-50">
-                        {formatElapsed(Date.now() - new Date(agent.startedAt).getTime())}
+                        {!isUnseenEnd(agent.status) && formatElapsed(Date.now() - new Date(agent.startedAt).getTime())}
                       </span>
                     </div>
                   ))}

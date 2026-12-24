@@ -247,10 +247,15 @@ export const useVisionStore = create((set, get) => {
         if (current.length === 0) {
           set({ spawnedAgents: (data.agents || []).map(a => ({
             agentId: a.agentId, attemptId: a.attemptId, parentSessionId: a.parentSessionId,
-            agentType: a.agentType, status: a.status || 'running',
+            agentType: a.agentType, status: a.status || 'unknown',
             startedAt: a.startedAt, prompt: a.prompt,
           }))});
+          return;
         }
+        // A08-F2: after a restart nobody reports the end of an agent the old server ran, so an open page asks the list.
+        const seen = new Map((data.agents || []).map(a => [a.agentId, a]));
+        const over = (a) => { const now = seen.get(a.agentId); return a.status === 'running' && now?.attemptId === a.attemptId && now.status && now.status !== 'running'; };
+        if (current.some(over)) set({ spawnedAgents: current.map(a => (over(a) ? { ...a, status: seen.get(a.agentId).status, silent: false } : a)) });
       })
       .catch(() => {});
   }
