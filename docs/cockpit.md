@@ -59,6 +59,14 @@ Persistent 36px bar with three entry types (blue build pills, amber gate pills w
 
 Fleet pills (COMP-COCKPIT-12), from the same `GET /api/fleet` poll as the Fleet view: a red pill when any session is at or over 250K context (`N sessions >250K`), an amber pill when owner questions are open (`N owner questions`), and a red pill when disk is under 100 GB free (`disk N GB free`). They use the `--destructive` and `--warning` tokens (`fleet-red`, `fleet-amber` in `OpsStripEntry`). Clicking one opens the Sessions view on its Fleet pane. They have no approve or dismiss control. When the `sm_status` reader is down they are hidden, and the strip itself still hides when it has no entries.
 
+## Retry in Past builds
+
+**Retry** first asks, and the question shows what the retry does before anything starts: the steps that run again, the passed steps that are kept, the results that no longer count, and what a step that joins several branches still needs. Stratum works this out read-only (`stratum_retry_preview`), Compose words it at `GET /api/build/retry-preview` (shape: `contracts/build-retry-preview.schema.json`).
+
+- A run that is still open goes on where it stopped (**Confirm continue**). A run that has ended or was stopped cannot go on, so the retry starts from the beginning and keeps nothing (**Confirm restart**).
+- The start works the same answer out again. When it is no longer the one the person saw, nothing starts (409) and the question shows the new answer.
+- When it cannot be worked out, for example with a Stratum that is too old, the question says so and the retry cannot be confirmed.
+
 ## Sidebar
 
 Build status, attention queue (blocked + pending gates), search, and group filters (feature code prefix groups sorted by active count, click to toggle).

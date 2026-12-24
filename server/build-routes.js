@@ -16,7 +16,7 @@
 import { liveBuildState } from './workspace-activity.js';
 import fs from 'node:fs';
 import path from 'node:path';
-import { runBuild as defaultRunBuild, abortBuild as defaultAbortBuild } from '../lib/build.js';
+import { runBuild as defaultRunBuild, abortBuild as defaultAbortBuild, previewRetry as defaultPreviewRetry } from '../lib/build.js';
 import { runNew as defaultRunNew } from '../lib/new.js';
 import { runBuildAll as defaultRunBuildAll } from '../lib/build-all.js';
 import { planBuildAll } from '../lib/build-all-plan.js';
@@ -37,10 +37,14 @@ function launcherErrorStatus(err) {
   return /already active|already running|concurrent run|refusing to start/i.test(msg) ? 409 : 500;
 }
 
+/** How a feature or a bug is started from here. The preview of a retry asks with the same values. */
+const startOptions = (mode, cwd) => ({ mode, cwd, ...(mode === 'bug' ? { template: 'bug-fix' } : {}) });
+
 export function attachBuildRoutes(app, deps = {}) {
   const tracked = run => (...args) => trackProjectWork(() => run(...args));
   const runBuild = tracked(deps.runBuild || defaultRunBuild);
   const abortBuild = deps.abortBuild || defaultAbortBuild;
+  const previewRetry = tracked(deps.previewRetry || defaultPreviewRetry);
   const runNew = tracked(deps.runNew || defaultRunNew);
   const runBuildAll = tracked(deps.runBuildAll || defaultRunBuildAll);
   const runGsd = tracked(deps.runGsd || defaultRunGsd);
@@ -127,6 +131,25 @@ export function attachBuildRoutes(app, deps = {}) {
     }
   });
 
+  // What "Retry" would run again, asked by the page before its question. Read-only. The start works it out again and refuses when
+  // the answer is not the one the page sends back. Contract: contracts/build-retry-preview.schema.json
+  app.get('/api/build/retry-preview', async (req, res) => {
+    const { featureCode, mode, completedAt, flowId } = req.query;
+    let retryOf;
+    try {
+      retryOf = reviewedRetry(getDataDir(), { featureCode, mode, retryOf: { completedAt, flowId: flowId ?? null } });
+    } catch {
+      return res.status(503).json({ error: 'Build history unavailable. Refresh before retrying.' });
+    }
+    if (!retryOf) return res.status(409).json({ error: 'Retry no longer matches the latest failed or aborted build. Refresh history.' });
+    try {
+      res.json(await previewRetry(featureCode, { ...startOptions(mode, getTargetRoot()), retryOf }));
+    } catch (err) {
+      console.warn(`[build] WARNING: no preview for a retry of ${featureCode}: ${err.message}`);
+      res.status(503).json({ error: 'What a retry runs again could not be worked out. Nothing was started.' });
+    }
+  });
+
   app.post('/api/build/start', requireSensitiveToken, async (req, res) => {
     const body = req.body || {};
     const { featureCode, mode = 'feature', description = '', resume = false } = body;
@@ -139,6 +162,8 @@ export function attachBuildRoutes(app, deps = {}) {
         return res.status(503).json({ error: 'Build history unavailable. Refresh before retrying.' });
       }
       if (!retryOf) return res.status(409).json({ error: 'Retry no longer matches the latest failed or aborted build. Refresh history.' });
+      // What the person was shown. Whatever is sent has to match, so an odd value is refused and never read as "not shown".
+      if (body.retryOf.preview !== undefined) retryOf.preview = body.retryOf.preview;
     }
 
     // featureCode is required for feature/bug/gsd; 'new' takes a free-text
@@ -216,14 +241,12 @@ export function attachBuildRoutes(app, deps = {}) {
     }
 
     try {
-      const opts = mode === 'bug'
-        ? { mode, template: 'bug-fix', description, cwd: getTargetRoot(), ...(resumeFlowId ? { resumeFlowId } : {}) }
-        : { mode, description, cwd: getTargetRoot() };
+      const opts = { ...startOptions(mode, getTargetRoot()), description, ...(resumeFlowId ? { resumeFlowId } : {}) };
       if (retryOf) opts.retryOf = retryOf;
       const result = await runBuild(featureCode, opts);
       res.json(result ?? { ok: true });
     } catch (err) {
-      res.status(launcherErrorStatus(err)).json({ error: err.message || String(err) });
+      res.status(launcherErrorStatus(err)).json({ error: err.message || String(err), ...(err.preview ? { preview: err.preview } : {}) });
     }
   });
 
