@@ -40,7 +40,8 @@ export function buildAllConfirm({ order }) {
 export function nothingToBuild({ leftOut }) {
   return leftOut.length > 0
     ? `Nothing to build. All ${leftOut.length} features on the roadmap are done, blocked or set aside.`
-    : 'Nothing to build. The roadmap lists no features that can be built together.';
+    // The same words as NO_FEATURES in lib/build-all-plan.js, which a page cannot load.
+    : 'Nothing to build. No feature was found on the roadmap. Give each one a row with its code in a table, or a section "### CODE-1 — Title".';
 }
 
 /** The same question before a GSD run: it names the one feature and says what starts. */

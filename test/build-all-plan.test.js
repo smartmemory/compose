@@ -75,3 +75,43 @@ test('an enrolled roadmap is read through its own reader, in the order of its de
   assert.match(said, /1\. FIX-2[\s\S]*2\. FIX-1/);
   assert.match(said, /FIX-3: parked/);
 });
+
+const SECTIONS = `# Roadmap
+
+## Desk
+
+### SC-1 — First thing
+**Status:** PLANNED
+
+### SC-2 — Second thing
+**Status:** COMPLETE
+
+### SC-3 — Third thing
+**Status:** PARKED
+
+### Notes
+
+Not a feature.
+`;
+
+test('a roadmap that has only sections and is not enrolled is read from its sections', async (t) => {
+  const root = folder(t);
+  writeFileSync(join(root, 'docs/ROADMAP.md'), SECTIONS);
+  const said = await dryRun(root);
+  assert.match(said, /Build order \(1 feature\)[\s\S]*1\. SC-1 — First thing \(PLANNED\)/);
+  assert.match(said, /SC-2: already done/);
+  assert.match(said, /SC-3: parked/);
+  assert.doesNotMatch(said, /Notes/);
+});
+
+test('a roadmap without any feature says why there is nothing', async (t) => {
+  const root = folder(t);
+  writeFileSync(join(root, 'docs/ROADMAP.md'), '# Roadmap\n\nIdeas for later.\n');
+  assert.match(await dryRun(root), /No feature was found on the roadmap\. Give each one a row/);
+});
+
+test('one sentence for an empty roadmap, on the page and on the command line', async () => {
+  const { NO_FEATURES } = await import('../lib/build-all-plan.js');
+  const { nothingToBuild } = await import('../src/components/cockpit/buildAllGsdControlState.js');
+  assert.ok(nothingToBuild({ leftOut: [] }).endsWith(NO_FEATURES));
+});
