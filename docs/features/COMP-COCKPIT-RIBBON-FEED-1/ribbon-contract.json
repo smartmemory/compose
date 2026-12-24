@@ -51,6 +51,6 @@
       "<source: stamps.landed_at | stamps.dispatched_at | stamps.author_done_at | stamps.reviews | stamps.fix_runs | stamps.gate_done_at | stamps.deployed_at | stamps.owner_waits | ownerQueue | ledger | quota | holds | spend | expiry>": "{earliest: iso | null, note: string | null}"
     },
     "notRecorded": [{"source": "string", "start": "iso", "end": "iso", "why": "string"}],
-    "sourceErrors": {"<source>": "string (plain words; the source still renders as not recorded)"}
+    "sourceErrors": {"<source>": "string (plain words; the source still renders as not recorded). 'stamps' = no lane file could be read; 'stamps.<lane>' = only that lane's file could not, the other lanes are good"}
   }
 }
