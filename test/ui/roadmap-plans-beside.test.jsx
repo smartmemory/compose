@@ -77,7 +77,7 @@ describe('two saved plans beside each other', () => {
     const links = screen.getByRole('list', { name: 'Links that differ' }).textContent;
     expect(links).toContain('New link · F-4 needs F-1');
     expect(links).toContain('Link that ended · F-2 needed F-1');
-    expect(screen.getByRole('region', { name: 'F-2' }).textContent).toContain('Status: IN_PROGRESS');
+    expect(screen.getByRole('region', { name: 'F-2' }).textContent).toContain('Status: In progress');
   });
 
   it('names the source of each side and never makes up an author or a reason', async () => {

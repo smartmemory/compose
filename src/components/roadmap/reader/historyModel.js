@@ -1,3 +1,4 @@
+import { statusWord } from '../../../lib/statusWord.js';
 import { summarizeFactors } from './planningFactors.js';
 // Timeline dates and filter boundaries use the same local calendar.
 export function day(ts) {
@@ -103,7 +104,8 @@ export function describe(row, fields) {
     .map((k) =>
       k === 'planningFactors'
         ? summarizeFactors(row[k]).join('\n') || 'Planning factors unknown'
-        : names[k] + ': ' + (Array.isArray(row[k]) ? row[k].join(', ') || 'None' : row[k] || 'Unknown'),
+        : names[k] + ': ' + (Array.isArray(row[k]) ? row[k].join(', ') || 'None'
+          : k === 'status' ? statusWord(row[k]) : row[k] || 'Unknown'),
     )
     .join('\n');
 }
