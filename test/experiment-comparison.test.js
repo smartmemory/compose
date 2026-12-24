@@ -66,6 +66,7 @@ test('five finished runs a side: typical value, range, sample and the side that 
   assert.deepEqual([cost.known, cost.none, cost.unreadable, Number(cost.typical.toFixed(6)), cost.least, cost.most], [5, 0, 0, 0.12, 0.1, 0.14]);
   assert.deepEqual(reading(c, 'cost'), { id: 'cost', first: 'b', none: null, overlap: false });
   assert.match(reading(c, 'accuracy').none, /tie/);
+  for (const id of ['tokensIn', 'tokensOut']) assert.match(reading(c, id).none, /do not count tokens the same way/);
   assert.equal(reading(c, 'testsPass'), undefined, 'a measure nobody recorded is not listed');
 });
 

@@ -135,6 +135,6 @@ The run records are the source, not `results.json`, which holds only the sides o
 | Typical value | The median, from `minKnown` runs that recorded it, five. Below that only the range |
 | Not recorded | The run did not finish or stored no value. A cost with unpriced calls in it, and 0 tokens or 0 time, count here too |
 | Not usable | The run finished, but the checks of its answer did not hold, so its quality says nothing |
-| A side named | Every run of every side finished, five known values on each side, and one typical value ahead of the others. Else the reason stands there. Overlapping ranges are said |
+| A side named | Every run of every side finished, five known values on each side, and one typical value ahead of the others. Else the reason stands there. Overlapping ranges are said. Never for tokens, which providers count differently |
 
 A named side describes these runs. No model is recommended.

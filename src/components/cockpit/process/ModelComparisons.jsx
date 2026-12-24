@@ -47,8 +47,8 @@ const MEASURES = {
   correctness: { title:'Quality: correctness as judged by a model', of:grouped, best:'highest' },
   cost: { title:'Cost per run', of:dollars, best:'lowest' },
   time: { title:'Time per run', of:duration, best:'shortest' },
-  tokensIn: { title:'Tokens read per run', of:grouped, best:'fewest', note:'Providers do not count tokens the same way.' },
-  tokensOut: { title:'Tokens written per run', of:grouped, best:'fewest', note:'Providers do not count tokens the same way.' },
+  tokensIn: { title:'Tokens read per run', of:grouped },
+  tokensOut: { title:'Tokens written per run', of:grouped },
 };
 const day = at => (at ? new Date(at).toLocaleDateString() : null);
 
@@ -84,7 +84,7 @@ function Side({ side }) {
 
 function Verdict({ found, words }) {
   if (!found.first) return <p className="text-muted-foreground">No side named: {found.none}.</p>;
-  return <p>{found.first} has the {words.best} typical value in these runs.{found.overlap ? ' The ranges overlap, so single runs came out the other way round.' : ''}</p>;
+  return <p>{found.first} has the {words.best} typical value in these runs.{found.overlap ? ' The ranges overlap, so single runs can stand in another order.' : ''}</p>;
 }
 
 function Comparison({ item, floor }) {
@@ -114,7 +114,6 @@ function Comparison({ item, floor }) {
             </div>;
           })}
           <Verdict found={found} words={words}/>
-          {words.note && <p className="text-muted-foreground">{words.note}</p>}
         </div>;
       })}
     </div>
@@ -158,7 +157,7 @@ export default function ModelComparisons({ onBack }) {
     </div>
     <div>
       <h3 ref={heading} tabIndex={-1} className="text-sm font-semibold focus:outline-none">Model comparisons</h3>
-      <p className="text-muted-foreground">Several models worked on the same problem, each more than once where the budget allowed. A figure here describes these runs only.
+      <p className="text-muted-foreground">Runs of several models or settings on the same problem. A figure here describes these runs only.
         Which model does which work is set elsewhere. Nothing on this page changes it.</p>
     </div>
     {state.reading && <p role="status">Reading the comparisons…</p>}

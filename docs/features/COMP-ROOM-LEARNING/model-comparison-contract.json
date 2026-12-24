@@ -199,7 +199,7 @@
             "string",
             "null"
           ],
-          "description": "Label of the side with the highest quality, or the lowest cost, time or tokens, among these runs. No recommendation."
+          "description": "Label of the side with the highest quality, or the lowest cost or time, among these runs. Never set for tokens, which providers count differently. No recommendation."
         },
         "none": {
           "type": [
