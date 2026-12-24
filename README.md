@@ -249,7 +249,7 @@ Every command in the dispatch, one line each (generated from `lib/cli-commands.j
 | Command | What it does |
 |---|---|
 | `compose start` | Start the compose app (UI + API) for this project |
-| `compose remote` | Manage remote access: pair, list, revoke, status |
+| `compose remote` | Manage remote access: pair, list, revoke, revoke-all, rotate-secret, status |
 | `compose smartmemory` | Sync feature-events/journal/artifacts into SmartMemory |
 
 **Maintenance & info**
@@ -540,14 +540,18 @@ The mobile cockpit at `/m` can be reached from outside localhost, bring your own
 npm run build                                  # source checkouts only; the npm package already ships dist/
 COMPOSE_REMOTE_AUTH=enabled compose start --host=0.0.0.0
 compose remote pair --public-host=https://your-tunnel-host   # prints a QR, scan it with your phone
-compose remote status                          # bind, devices, tunnel reachability
+compose remote status                          # asks the running server: address, sign-in, devices, tunnel
 ```
 
 How it works: binding beyond `127.0.0.1` refuses to start unless `COMPOSE_REMOTE_AUTH=enabled` is set. In remote mode every request needs a credential, there is deliberately **no IP-based trust** (tunnel daemons connect from loopback). Phones pair once via QR (5-minute single-use code) and stay authenticated for 30 days through rotating refresh tokens + 15-minute access JWTs, reuse of a rotated refresh token revokes the device. Devices are listable and revocable (`compose remote list|revoke`, or the cockpit's "Pair mobile" modal). Only port 4001 needs to be exposed, agent-server traffic is proxied through it.
 
 Tunnel layer is yours: Tailscale (serve/funnel), Cloudflare Tunnel, or a reverse proxy on your own VPS+domain all work, the last is the most reliable from restrictive networks (e.g. mainland China, where `trycloudflare.com`/ngrok domains are commonly blocked, plain TLS on 443 to an unremarkable domain travels best). Pair the device *before* traveling: pairing needs a live round-trip, while an already-paired phone only needs refresh.
 
-`compose remote revoke <device-id>` ends one phone and closes what it has open. `compose remote revoke-all --yes` ends every phone and makes a new secret: use it after a leak, or when you do not trust what ran from a phone. `compose remote rotate-secret --yes` only changes the signing secret, paired phones reconnect by themselves.
+**A lost phone.** Only `compose remote revoke-all --yes` (in the pairing window: **Revoke all and make a new secret**) ends its access for certain. It ends every phone at once, and nothing one of them copied lets it back in. Pair the phones you want to keep again. Use it after a leak too.
+
+A job that phone started goes on. Ending the access does not stop work that already runs: look under Builds and Agents and stop there what you do not want.
+
+`compose remote revoke <device-id>` ends one phone and closes what it has open. It is meant for a phone you still trust and no longer use. `compose remote rotate-secret --yes` ends no access: every phone is cut off for a moment, and paired phones come back by themselves.
 
 ## SmartMemory coupling (opt-in)
 
