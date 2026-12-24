@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Added: The step panel of the flow editor shows what a step will run on: runner, account name, model, effort, tools, files, network and approval, with where each is set and when it was looked up.
+- Added: Runs record which runner, account, model and tools were planned and which were really used.
+- Added: `GET /api/pipeline/runners?file=` answers the same per step of a saved workflow. It starts no agent.
+
 - Settings: try theme, density, text size, contrast and motion on a sample chart and document, then use the look or cancel.
 - Settings: the look is saved for each project. A project without its own look follows the defaults.
 - Settings: every value says whether it is personal, a project default or a project rule, where it comes from and what it affects.

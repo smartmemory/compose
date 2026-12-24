@@ -2,7 +2,7 @@
  * B-RC: every attempt carries which model and runner did it, planned next to used.
  *
  * Run with: node --test test/runner-record.test.js
- * The two tests with the real lookup need a Stratum that has it (surface 27); without one they are skipped by name.
+ * The two tests with the real lookup need a Stratum that has it (surface 28); without one they are skipped by name.
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
