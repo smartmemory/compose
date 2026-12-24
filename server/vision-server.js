@@ -44,6 +44,7 @@ import { attachPipelineRoutes } from './pipeline-routes.js';
 import { createEngineCheck } from './pipeline-check.js';
 import { attachPipelineChatRoutes } from './pipeline-chat-routes.js';
 import { attachIdeaboxRoutes } from './ideabox-routes.js';
+import { attachDiscussions } from './discussions.js';
 import { matchFeatureItem } from '../lib/vision-writer.js';
 import { attachBuildRoutes } from './build-routes.js';
 import { attachFeatureScaffoldRoutes } from './feature-scaffold-routes.js';
@@ -198,6 +199,10 @@ export class VisionServer {
       getDataDir: () => getDataDir(),
       broadcastMessage: (msg) => this.broadcastMessage(msg),
     });
+
+    // ── Discussions of an idea or a work item (COMP-ROOM-IDEAS, B-DI) ────────
+    // GET/POST /api/discussions: loopback only, absent in remote mode; POST with the desktop token.
+    attachDiscussions(app, { store: this.store, remote: !['127.0.0.1', 'localhost'].includes(resolveComposeHost()) });
 
     // ── Design conversation routes ──────────────────────────────────────────
     // The workspace owns its manager; pending conversations retain their data root.

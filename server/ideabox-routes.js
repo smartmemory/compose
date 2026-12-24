@@ -343,7 +343,7 @@ export function attachIdeaboxRoutes(app, { getProjectRoot, broadcastMessage }) {
 // Internal: load compose.json config
 // ---------------------------------------------------------------------------
 
-function loadConfig(projectRoot) {
+export function loadConfig(projectRoot) {
   const configPath = path.join(projectRoot, '.compose', 'compose.json')
   try {
     return JSON.parse(fs.readFileSync(configPath, 'utf-8'))

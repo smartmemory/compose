@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { useWorkspace } from '../../../contexts/WorkspaceContext.jsx';
 import { withComposeToken } from '../../../lib/compose-api.js';
 import { day, stamp } from '../../../lib/lessonView.js';
+import { newMark } from '../../../lib/newMark.js';
 import { wsFetch } from '../../../lib/wsFetch.js';
 import { isRemoteMode } from '../../../lib/wsUrl.js';
 import { featureHref } from '../../vision/ideaLinks.js';
@@ -48,12 +49,6 @@ function useObservations(id) {
 }
 
 const NOT_ALLOWED = 'Nothing was saved: this window may not write here. Open Compose in a browser on the computer it runs on.';
-const newMark = () => {
-  if (crypto.randomUUID) return crypto.randomUUID();
-  const hex = [...crypto.getRandomValues(new Uint8Array(16))].map((byte) => byte.toString(16).padStart(2, '0')).join('');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-4${hex.slice(13, 16)}-8${hex.slice(17, 20)}-${hex.slice(20)}`;
-};
-
 /** One mark for as long as the form is open: pressing again after a lost answer saves once. */
 function useSave() {
   const mark = useRef(null);

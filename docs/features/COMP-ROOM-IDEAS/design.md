@@ -36,6 +36,16 @@ The [review schema](../../../lib/fluid/idea-review-schema.js) is shared by HTTP,
 
 The HTTP routes remain `PATCH /api/ideabox/ideas/:id` with workspace, revision and the changed fields at the top level, and `POST /api/ideabox/ideas/:id/discuss` with workspace, author, text and requestKey. Direct clients that omit both workspace and the concurrency fields retain legacy behavior. Use the [CLI commands](../../../README.md) or MCP actions read, edit and discuss. The comment key is scoped to the original idea in its workspace. Matching text and author recover the recorded submission. Use a new key to post the same words intentionally. The key travels with the [canonical trail](../../../contracts/fluid-record.schema.json). Markdown alone cannot restore retry identity. [Plan and checks](plan.md#review-and-discussion)
 
+## Questions and proposals
+
+A discussion belongs to one idea or one work item and to the version of it that was open when it was started. It is a [work record](../../../contracts/records.schema.json) of kind `discussion` in `records.json`, written by `server/discussions.js` over `lib/discussion.js` ([contract](discussion-contract.json)). Its entries are appended, never edited: messages, proposals with their alternatives, a note that a message arrived, the ending with its reason, and a note that an accepted change was made. The comments of an idea stay where they are and are not copied here.
+
+- **It changes nothing else.** Accepting a proposal leaves the idea, the item, its status and its gates as they were. The change is made the ordinary way. Afterwards the discussion takes a note with the version after it, and refuses the note while nothing has changed.
+- **The version** is the one a question carries (`server/work-version.js`) plus a hash of the idea record without its comments, or of the title, description and other fields a person edits on an item. The page sends back the `mark` of the version it showed. Starting, proposing and accepting are refused when the record has changed. Replying, answering and setting aside stay possible.
+- **Delivery.** Compose sends a message to nobody. Whether it arrived is unknown until somebody notes it, and a reply is not taken as that note.
+- **Sending again** with the same mark keeps one of each. The same mark with other words is refused.
+- **Where.** On an idea and on an item of the open project, on the desktop page. The route is not mounted for a remote client. `node lib/records-cli.js list --kind discussion` reads them. A record without a version or entries shows its text, and the rest as unknown.
+
 ## Mobile promotion
 
 Swiping right and selecting **Promote** both open the [same dialog](../../../src/components/shared/IdeaPromotion.jsx). A canceled pointer gesture has no effect. Cancel dismisses the review and returns to the list. The [request helper](../../../src/components/shared/ideaPromotionRequests.js) requires the reviewed feature code and digest before submitting. Verify the workspace shown by the preview against the one that opened the idea. From the phone receipt, open the full roadmap with the qualified feature identity. [Acceptance evidence](../COMP-ROOM-ACCEPTANCE/readiness.md#mobile-promotion)
