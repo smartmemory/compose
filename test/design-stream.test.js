@@ -12,6 +12,7 @@ import Ajv from 'ajv';
 import express from 'express';
 import { DesignSessionManager } from '../server/design-session.js';
 import { attachDesignRoutes, _getDesignStratumForTest } from '../server/design-routes.js';
+import { pollUntil } from './helpers/poll-until.js';
 
 process.env.NODE_ENV = 'test';
 const schema = JSON.parse(readFileSync(new URL('../contracts/design-stream.schema.json', import.meta.url), 'utf8'));
@@ -25,7 +26,7 @@ const url = (path, code) => `${base}/api/design/${path}?scope=feature&featureCod
 const post = async (path, code, body) => (await fetch(`${base}/api/design/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scope: 'feature', featureCode: code, ...body }) })).json();
 const say = (code, content) => post('message', code, { type: 'text', content });
 const page = async (code) => (await fetch(url('session', code))).json();
-const until = async (check, what = 'did not happen') => { for (let i = 0; i < 200; i++) { if (check()) return; await new Promise((r) => setTimeout(r, 10)); } assert.fail(what); };
+const until = (check, what = 'the event') => pollUntil(check, what);
 
 /** A connected reader: `events` as they come in, `last` the id a browser would send when it comes back. */
 async function listen(code, { after: query, header } = {}) {

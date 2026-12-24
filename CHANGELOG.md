@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Added: the list of saved workflows shows version, project and who may start or change each one.
+- Added: every design message keeps its author and the version of the design it was about, and a design says which record and project version it was started from.
+- Added: after a broken connection a design page gets exactly the messages it missed. If that is no longer possible it loads again and says so.
+- Changed: a message sent from an outdated design page is refused and the typed text is kept.
+- Fixed: the last part of an agent's answer could be lost when it arrived together with the result.
+
 - Added: a lesson shows its proposal, who it touches, how it is judged, its review date (due, overdue, done), reported use, every text with its own runs, and the runs that did not get it. People can propose, approve, decline, keep, withdraw and take up a lesson again from the desktop. Needs a Stratum that records proposals.
 - Fixed: a finished feature of an enrolled project is no longer refused as not complete.
 - Fixed: a parent roadmap names an item it calls complete when the item's own project does not.

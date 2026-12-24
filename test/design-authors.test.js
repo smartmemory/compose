@@ -13,6 +13,8 @@ import Ajv from 'ajv';
 import express from 'express';
 import { DesignSessionManager } from '../server/design-session.js';
 import { attachDesignRoutes, _getDesignStratumForTest } from '../server/design-routes.js';
+import { isolatedGitEnv } from './helpers/git-sandbox.js';
+import { pollUntil } from './helpers/poll-until.js';
 
 process.env.NODE_ENV = 'test';
 process.env.USER = 'dana';
@@ -21,7 +23,7 @@ const validate = new Ajv({ strict: false }).compile(schema);
 const block = `Which store?\n\`\`\`decision\n${JSON.stringify({ question: 'Which store?', options: [{ id: 'A', title: 'Files' }, { id: 'B', title: 'SQLite' }] })}\n\`\`\``;
 
 let server; let base; let root; let data; let manager; let agent;
-const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args]);
+const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { env: isolatedGitEnv() });
 const post = async (path, body) => { const r = await fetch(`${base}/api/design/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ scope: 'feature', featureCode: 'RD-4', ...body }) }); return { status: r.status, body: await r.json() }; };
 const say = (content, more) => post('message', { type: 'text', content, ...more });
 const stored = () => new DesignSessionManager(data).getSession('feature', 'RD-4');
@@ -51,7 +53,7 @@ async function withAgent(fn) {
   process.env.NODE_ENV = 'development';
   try { return await fn(); } finally { process.env.NODE_ENV = 'test'; }
 }
-const until = async (check) => { for (let i = 0; i < 200; i++) { if (check()) return; await new Promise((r) => setTimeout(r, 10)); } assert.fail('did not happen'); };
+const until = (check) => pollUntil(check, 'the event');
 
 describe('author and version of design messages', () => {
   test('a design is tied to its feature, the record of it and the project version it started from', async () => {
