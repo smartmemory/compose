@@ -98,13 +98,14 @@ function Steps({ version }) {
 // ---------------------------------------------------------------- 3. versions
 function Version({ version, first }) {
   const words = versionWords(version);
+  const goneBackFrom = !version.running && version.steps.some(s => s.step === 'rolled_back' && s.state === 'recorded');
   return (
     <li>
       <details open={first} className="rounded border border-border p-2" data-testid="release-version">
         <summary className="flex cursor-pointer flex-wrap items-center gap-x-2 gap-y-1">
           <span className="text-sm font-medium">{words.number}</span>
           <span className={muted}><span title={version.commit ?? undefined}>{words.commit}</span> · <span title={version.fingerprint ?? undefined}>{words.package}</span></span>
-          {first && <Badge variant="outline" className="text-[10px]">Current candidate</Badge>}
+          {first && <Badge variant="outline" className="text-[10px]">{goneBackFrom ? 'Newest version, gone back from' : 'Current candidate'}</Badge>}
           {version.running && <Badge variant="secondary" className="text-[10px]">Running now</Badge>}
         </summary>
         <div className="mt-2"><Steps version={version} /></div>

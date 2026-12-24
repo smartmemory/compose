@@ -82,6 +82,19 @@ describe('ReleaseRecord', () => {
     expect(screen.queryAllByRole('button').map(b => b.textContent).join()).not.toMatch(/deploy now|publish|roll back now/i);
   });
 
+  it('a version that was gone back from is not called the current candidate, until it runs again', async () => {
+    const back = steps({ rolled_back: { state: 'recorded', entries: [entry({ to: { version: '1.0.0', commit: ONE } })] } });
+    reply([group([version(TWO, { steps: back }), version(ONE, { running: true })])]);
+    render(<ReleaseRecord />);
+    const [newest] = await screen.findAllByTestId('release-version');
+    expect(newest.textContent).toContain('Newest version, gone back from');
+    expect(newest.textContent).not.toContain('Current candidate');
+    cleanup();
+    reply([group([version(TWO, { steps: back, running: true }), version(ONE)])]);
+    render(<ReleaseRecord />);
+    expect((await screen.findAllByTestId('release-version'))[0].textContent).toContain('Current candidate');
+  });
+
   it('says unknown and unavailable, never an empty success', async () => {
     reply([group([version(null ?? TWO, { version: null, commit: null, fingerprint: null })])]);
     render(<ReleaseRecord />);
