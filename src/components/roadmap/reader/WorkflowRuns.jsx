@@ -81,8 +81,9 @@ export function WorkflowRuns({ workspace, narrowed = false, client }) {
           </div>
           {result.nameless > 0 && (
             <p>
-              {result.nameless === 1 ? '1 run does' : result.nameless + ' runs do'} not say which project they belong to and{' '}
-              {result.nameless === 1 ? 'is' : 'are'} not counted. They can be from this project.
+              {result.nameless === 1
+                ? '1 run does not say which project it belongs to and is not counted. It can be from this project.'
+                : result.nameless + ' runs do not say which project they belong to and are not counted. They can be from this project.'}
             </p>
           )}
           {result.failed.length > 0 && (
