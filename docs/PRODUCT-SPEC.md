@@ -307,6 +307,7 @@ Autonomous retry loops with server-side enforcement.
 | **Coverage sweeps** | Test runner identifies gaps; agent writes tests; loop until passing. Max 15 iterations. | COMPLETE |
 | **Server-side enforcement** | Compose enforces max iterations — agents cannot self-report done without Compose confirming | COMPLETE |
 | **Structured exit signals** | Loops exit on JSON contracts (`ReviewResult`, `TestResult`), not text parsing | COMPLETE |
+| **Budget of a feature** | Measured spend, the limit a person set and calls without a price as separate values. At the limit the project warns or starts no new step | COMPLETE |
 
 ---
 

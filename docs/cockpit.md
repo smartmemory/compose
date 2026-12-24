@@ -50,6 +50,12 @@ Uses `cytoscape-fcose` (force-directed with compound node support):
 - **Badge overlays**: gate badge with approve/revise/kill popover, error badge, agent badge.
 - **Selection**: click to highlight dependency chain. Cross-view navigation via context panel links.
 
+## Budget of a Feature
+
+The Overview of a feature shows its budget (`BudgetPanel.jsx`, `GET /api/lifecycle/budget`, contract `contracts/feature-budget.schema.json`): measured spend, the limit a person set (or "No limit set") and the calls without a price, as three separate values. Rounds of review and coverage and their time stand below, apart from the money. What nobody recorded reads "unknown", and a sum with a gap reads "at least". A person sets, changes and removes the limit there, and the panel shows who did it and when. Only work that Compose ran itself is counted.
+
+At its limit a feature warns on this panel and among the alerts of the header (`BudgetLimits.jsx`, `GET /api/lifecycle/budget/limits`). The alert cannot be put away: it stays until the limit is raised or removed. Open leads to the budget, and "Back to where you were" restores what the panel showed before. When the project is set to stop at the limit (Settings, Rules), the panel offers "Go on with the build" once the limit no longer holds it.
+
 ## Context Panel
 
 Tabbed detail surface (5 tabs: Overview, Pipeline, Sessions, Errors, Files). Resizable via drag handle (min 280px, max 60% viewport), persisted in `localStorage`. Shows project summary when nothing selected.
