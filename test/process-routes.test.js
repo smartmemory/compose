@@ -12,6 +12,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachProcessRoutes, resolveProcessSources } from '../server/process-routes.js';
 import { attachUnitIndexRoutes, lanesOfProject } from '../server/unit-index-routes.js';
+import { pollUntil } from './helpers/poll-until.js';
 
 const FIX = fileURLToPath(new URL('./fixtures/process/', import.meta.url));
 const NOW = 1_800_000_000_000;
@@ -102,10 +103,7 @@ const ROWS = [
     assert.equal((await get()).sources.builder.error, 'status dir not found');
     renameSync(join(root, 'out-later'), join(root, 'out'));
     clock.t += 11_000; // past the ttl: stale-while-revalidate serves the old value once, the refresh runs
-    await get();
-    await new Promise((r) => setTimeout(r, 50));
-    const builder = (await get()).sources.builder;
-    assert.equal(builder.error, null);
+    const builder = await pollUntil(async () => { const now = (await get()).sources.builder; return now.error === null && now; }, 'the status dir that came back');
     assert.deepEqual(Object.keys(builder.value.pages), ['hub', 'main']);
     assert.deepEqual(infos, ['[process] builder recovered']);
   }],
@@ -119,8 +117,7 @@ const ROWS = [
     assert.deepEqual(warns, ['[process] stamps unavailable: queues dir not found']);
     renameSync(join(root, 'queues-later'), join(root, 'queues'));
     clock.t += 11_000;
-    await get(); await new Promise((r) => setTimeout(r, 50));
-    assert.equal((await get()).sources.stamps.error, null);
+    await pollUntil(async () => (await get()).sources.stamps.error === null, 'the queues dir that came back');
     assert.deepEqual(infos, ['[process] stamps recovered']);
   }],
   ['a lane file that is not JSON is that lane\'s error, the other lanes render', { mutate: (root) => writeFileSync(join(root, 'queues/hub-units.json'), '{nope') }, async ({ get, warns }) => {
