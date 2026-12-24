@@ -29,6 +29,7 @@ export function serializeSession(session) {
     endReason: session.endReason || null,
     source: session.source,
     toolCount: session.toolCount,
+    ...(session.reads !== undefined && { reads: session.reads, writes: session.writes }),
     items,
     blocks: session.blocks,
     commits: session.commits,
@@ -44,11 +45,18 @@ export function serializeSession(session) {
   };
 }
 
+/** Files read and written, once per report. A session stored before it had its own count has only those of its items. */
+export function fileCounts(stored) {
+  const sum = (kind) => Object.values(stored.items ?? {}).reduce((n, item) => n + (item?.[kind] || 0), 0);
+  return { reads: stored.reads ?? sum('reads'), writes: stored.writes ?? sum('writes') };
+}
+
 /** The live form of a stored session, or of a new one: the counters, and what only memory holds. */
 export function reviveSession(stored) {
   return {
     toolCount: 0, commits: [], featureCode: null, featureItemId: null, phaseAtBind: null, boundAt: null,
     ...stored,
+    ...fileCounts(stored),
     items: new Map(Object.entries(stored.items ?? {})), // itemId → { title, summaries[], reads, writes, firstTouched, lastTouched }
     blocks: [...(stored.blocks ?? [])],                 // closed blocks: { itemIds[], startedAt, endedAt, toolCount }
     errors: [...(stored.errors ?? [])],                 // { type, severity, tool, message, itemIds, timestamp }

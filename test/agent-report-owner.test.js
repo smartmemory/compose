@@ -18,14 +18,14 @@ import { attachSessionRoutes } from '../server/session-routes.js';
 
 const ITEM = { id: 'item-1', title: 'Gate page', status: 'in_progress' };
 
-async function open(t) {
+async function open(t, items = [ITEM]) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'compose-report-owner-'));
   const sessionsFile = path.join(dir, 'sessions.json');
   const sent = [];
   const manager = new SessionManager({ projectRoot: dir, featureRoot: dir, sessionsFile });
   const app = express().use(express.json());
   const deps = { sessionManager: manager, scheduleBroadcast() {}, broadcastMessage: (m) => sent.push(m) };
-  attachActivityRoutes(app, { ...deps, store: { updateItem() {} }, resolveItems: () => [ITEM] });
+  attachActivityRoutes(app, { ...deps, store: { updateItem() {} }, resolveItems: () => items });
   attachSessionRoutes(app, { ...deps, store: { getItemByFeatureCode: () => null }, spawnJournalAgent() {}, projectRoot: dir });
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
@@ -70,6 +70,17 @@ test('a report that comes twice is counted and shown once, one of a foreign sess
   assert.equal(s.rows()[first.sessionId].toolCount, 1);
   assert.equal(s.sent.filter((m) => m.type === 'agentActivity').length, 1);
   assert.equal(s.manager.currentSession.id, mine);
+});
+
+test('a file read counts once in its session, whether it touches no roadmap item or two', async (t) => {
+  for (const items of [[], [ITEM, { ...ITEM, id: 'item-2' }]]) {
+    const s = await open(t, items);
+    const id = (await s.post('session/start', { sessionId: 'agent-a' })).sessionId;
+    await s.read({ sessionId: 'agent-a', eventId: 'e1' });
+    assert.equal(s.rows()[id].reads, 1, `${items.length} items, open`);
+    await s.post('session/end', { sessionId: 'agent-a' });
+    assert.equal(s.rows()[id].reads, 1, `${items.length} items, ended`);
+  }
 });
 
 test('reports stand at the time they happened, whatever the order they come in', async (t) => {

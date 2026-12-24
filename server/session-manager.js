@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { buildSummaryPrompt, summarize } from './summarizer.js';
 import { updateBlock, closeCurrentBlock, insertPastBlock } from './block-tracker.js';
-import { serializeSession, reviveSession, persistSession, readLastSession, readSessionsByFeature, findStoredSession, writeOpenSessions, readOpenSessions } from './session-store.js';
+import { serializeSession, reviveSession, persistSession, readLastSession, readSessionsByFeature, findStoredSession, writeOpenSessions, readOpenSessions, fileCounts } from './session-store.js';
 
 import { getTargetRoot, getDataDir } from './project-root.js';
 
@@ -167,6 +167,8 @@ export class SessionManager {
 
     const isWrite = ['Write', 'Edit', 'NotebookEdit'].includes(tool);
     const isRead = tool === 'Read';
+    if (isRead) session.reads++;
+    if (isWrite) session.writes++;
 
     for (const item of resolvedItems) {
       let acc = session.items.get(item.id);
@@ -264,10 +266,8 @@ export class SessionManager {
     const sessions = [];
     // Open sessions, the newest first
     for (const s of [...this._open.values()].reverse()) {
-      let reads = 0, writes = 0, lastSummary = null;
+      let lastSummary = null;
       for (const v of s.items.values()) {
-        reads += v.reads || 0;
-        writes += v.writes || 0;
         if (v.summaries?.length) {
           const s_ = v.summaries[v.summaries.length - 1];
           lastSummary = typeof s_ === 'string' ? s_ : s_?.summary || null;
@@ -281,7 +281,7 @@ export class SessionManager {
         featureItemId: s.featureItemId || null,
         summary: lastSummary,
         startedAt: s.startedAt,
-        reads, writes,
+        reads: s.reads, writes: s.writes,
         errors: s.errors?.length || 0,
         workType: s.phaseAtBind || 'general',
         toolCount: s.toolCount || 0,
@@ -293,13 +293,10 @@ export class SessionManager {
       for (const s of persisted) {
         if (sessions.length >= limit) break;
         if (sessions.some(x => x.id === s.id)) continue;
-        // Aggregate reads/writes/summaries from per-item data
-        let reads = 0, writes = 0;
+        const { reads, writes } = fileCounts(s);
         let lastSummary = null;
         if (s.items && typeof s.items === 'object') {
           for (const v of Object.values(s.items)) {
-            reads += v.reads || 0;
-            writes += v.writes || 0;
             if (v.summaries?.length) {
             const s_ = v.summaries[v.summaries.length - 1];
             lastSummary = typeof s_ === 'string' ? s_ : s_?.summary || null;
