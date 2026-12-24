@@ -118,7 +118,7 @@ const useDesignStore = create((set, get) => ({
           draftDoc: editedDraft ?? draftDoc,
           docManuallyEdited: editedDraft != null,
           topicOutline,
-          researchItems: prevResearchItems,
+          researchItems: sameDesign ? prevResearchItems : [],
         });
         // Connect SSE after state is set so scope/featureCode are correct
         get().disconnectSSE();
@@ -128,6 +128,21 @@ const useDesignStore = create((set, get) => ({
         set({ session: null, messages: [], decisions: [], status: 'idle', error: null, streamingMessage: null, scope, featureCode, draftDoc: '', docManuallyEdited: false, researchItems: [], topicOutline: [] });
         get().disconnectSSE();
       }
+    } catch (err) {
+      set({ error: err.message });
+    }
+  },
+
+  /** Go to the design of the product or of a feature: the one that is there, else a new one. */
+  openDesign: async (scope, featureCode = null) => {
+    try {
+      const query = scope === 'feature' ? `?scope=feature&featureCode=${encodeURIComponent(featureCode)}` : `?scope=${scope}`;
+      const res = await wsFetch(`/api/design/session${query}`);
+      if (res.ok === false) throw new Error(await errorText(res, 'The saved design could not be read.'));
+      const { session } = await res.json();
+      if (!session) return await get().startSession(scope, featureCode);
+      try { localStorage.setItem('compose:designSession', JSON.stringify({ scope, featureCode })); } catch {}
+      await get().hydrate(scope, featureCode);
     } catch (err) {
       set({ error: err.message });
     }
@@ -155,8 +170,16 @@ const useDesignStore = create((set, get) => ({
         error: null,
         scope,
         featureCode,
+        // Nothing of the design that was open before belongs to this one.
+        streamingMessage: null,
+        designDocPath: null,
+        draftDoc: '',
+        docManuallyEdited: false,
+        researchItems: [],
+        topicOutline: [],
       });
-      // Auto-connect SSE after starting
+      // Auto-connect SSE after starting. The channel belongs to one design.
+      get().disconnectSSE();
       get().connectSSE();
     } catch (err) {
       set({ error: err.message });
@@ -203,7 +226,19 @@ const useDesignStore = create((set, get) => ({
       });
       if (!res.ok) {
         set({ messages: prevMessages, status: 'active', error: await errorText(res, 'The choice could not be sent.') });
+        return;
       }
+      // The choice is saved, so the document shows it now and not only after the agent has answered.
+      const { session: saved } = await res.json();
+      set((s) => {
+        if (!saved || s.session?.id !== saved.id) return {};
+        const decisions = saved.decisions || [];
+        return {
+          decisions,
+          topicOutline: buildTopicOutline(s.messages, decisions),
+          ...(!s.docManuallyEdited && { draftDoc: buildDraftDoc(s.messages, decisions) }),
+        };
+      });
     } catch (err) {
       set({ messages: prevMessages, status: 'active', error: err.message });
     }

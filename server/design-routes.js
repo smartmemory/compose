@@ -483,7 +483,7 @@ Output ONLY the Markdown content, no code fences.`;
       writeDesignDoc(absPath, docContent);
 
       // Mark session complete only after doc successfully written
-      const completedSession = sessionManager.completeSession(scope, featureCode, docContent);
+      const completedSession = sessionManager.completeSession(scope, featureCode, docContent, designDocPath);
 
       broadcastDesignEvent(key, 'complete', { designDocPath });
 

@@ -212,6 +212,14 @@ describe('completeSession', () => {
     mgr.startSession('product');
     const updated = mgr.completeSession('product');
     assert.equal(updated.status, 'complete');
+    assert.equal(updated.documentFile, null, 'no document was written');
+    mgr.destroy();
+  });
+
+  test('keeps where the document was written', () => {
+    const mgr = new DesignSessionManager(freshDir());
+    mgr.startSession('product');
+    assert.equal(mgr.completeSession('product', null, '# Plan', 'docs/design.md').documentFile, 'docs/design.md');
     mgr.destroy();
   });
 

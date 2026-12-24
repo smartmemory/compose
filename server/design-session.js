@@ -95,12 +95,14 @@ export class DesignSessionManager {
     });
   }
 
-  /** @param {string} document — the text of the design, kept with it because the next one is written to the same file */
-  completeSession(scope, featureCode = null, document = '') {
+  /** @param {string} document — the text of the design, kept with it because the next one is written to the same file
+   *  @param {string|null} documentFile — where it was written, null when no file was made */
+  completeSession(scope, featureCode = null, document = '', documentFile = null) {
     return this._change(scope, featureCode, (session) => {
       session.status = 'complete';
       session.completedAt = new Date().toISOString();
       if (document) session.document = document;
+      session.documentFile = documentFile;
     });
   }
 

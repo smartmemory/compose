@@ -7,6 +7,8 @@ import { cn } from '@/lib/utils.js';
 import { MessageSquare, Send, Sparkles } from 'lucide-react';
 import { usePrompt } from '@/components/ui/DialogProvider.jsx';
 
+const OTHER_DESIGN = 'px-2 py-0.5 text-[10px] rounded border border-border text-muted-foreground hover:text-foreground disabled:opacity-50 transition-colors';
+
 /**
  * DesignView — Interactive design conversation with decision cards.
  *
@@ -19,7 +21,7 @@ export default function DesignView() {
   const {
     session, messages, decisions, status, error, streamingMessage,
     designDocPath, earlierDesigns, loadEarlierDesigns,
-    hydrate, startSession, sendMessage, selectCard, completeDesign,
+    hydrate, startSession, openDesign, sendMessage, selectCard, completeDesign,
     connectSSE, disconnectSSE, reset,
   } = useDesignStore();
 
@@ -68,6 +70,16 @@ export default function DesignView() {
 
   const isStreaming = status === 'streaming' || status === 'summarizing';
 
+  const goToDesign = (scope, code) => {
+    setSelectedCard(null);
+    setCardComment('');
+    return openDesign(scope, code);
+  };
+  const askForFeature = async () => {
+    const code = await prompt({ title: 'Feature code', required: true });
+    if (code) goToDesign('feature', code.trim());
+  };
+
   // Find the last message index that contains decision blocks — only that message's cards are clickable
   const lastDecisionIndex = messages.reduce((acc, msg, i) => {
     if (msg.role === 'assistant' && msg.content && parseDecisionBlocks(msg.content).parts.some(p => p.type === 'decision')) return i;
@@ -103,10 +115,7 @@ export default function DesignView() {
             Product Design
           </button>
           <button
-            onClick={async () => {
-              const code = await prompt({ title: 'Feature code', required: true });
-              if (code) startSession('feature', code);
-            }}
+            onClick={askForFeature}
             className="px-4 py-2 text-[11px] font-medium rounded border border-border text-foreground hover:bg-muted transition-colors"
           >
             Feature Design
@@ -117,9 +126,23 @@ export default function DesignView() {
     );
   }
 
+  const writtenTo = designDocPath || session.documentFile;
+
   // ── Active session ────────────────────────────────────────────────────
   return (
     <div className="flex-1 flex flex-col min-h-0">
+      {/* Which design this is, and the way to another one */}
+      <div className="px-3 py-1.5 text-[11px] border-b border-border shrink-0 flex items-center gap-2">
+        <span className="font-medium text-foreground">
+          {session.scope === 'feature' ? `Design of ${session.featureCode}` : 'Design of the product'}
+        </span>
+        <div className="flex-1" />
+        {session.scope === 'feature' && (
+          <button onClick={() => goToDesign('product')} disabled={isStreaming} className={OTHER_DESIGN}>Product design</button>
+        )}
+        <button onClick={askForFeature} disabled={isStreaming} className={OTHER_DESIGN}>Feature design</button>
+      </div>
+
       {/* Error banner */}
       {error && (
         <div className="px-3 py-1.5 text-[11px] text-red-400 bg-red-500/10 border-b border-red-500/20 shrink-0">
@@ -132,9 +155,14 @@ export default function DesignView() {
         <div className="px-3 py-2 text-[11px] bg-green-500/10 border-b border-green-500/20 shrink-0 flex items-center gap-2">
           <Sparkles style={{ width: 12, height: 12 }} className="text-green-400" />
           <span className="text-green-400 font-medium">Design complete.</span>
-          {designDocPath && (
+          {writtenTo && (
             <span className="text-muted-foreground">
-              Document written to <code className="text-foreground">{designDocPath}</code>
+              Document written to <code className="text-foreground">{writtenTo}</code>
+            </span>
+          )}
+          {!writtenTo && (
+            <span className="text-muted-foreground">
+              {session.documentFile === null ? 'No document was written.' : 'Whether a document was written is unknown.'} The conversation and its decisions stay here.
             </span>
           )}
           <div className="flex-1" />
@@ -314,6 +342,7 @@ function MessageBubble({ message, messageIndex, onCardSelect, selectedCard, isSt
               ) : (
                 <div key={i} className="space-y-2">
                   {/* Decision cards */}
+                  {part.content.question && <div className="font-medium">{part.content.question}</div>}
                   <div className="flex flex-col gap-2 mt-2">
                     {part.content.options?.map(card => (
                       <DesignCard
