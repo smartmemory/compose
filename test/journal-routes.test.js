@@ -244,4 +244,24 @@ describe('Journal routes', () => {
     });
     assert.equal(res.status, 400);
   });
+
+  test('a project without a journal gets its first entry, and an error never shows a folder (A14-F5)', async (t) => {
+    const fresh = mkdtempSync(join(tmpdir(), 'journal-first-'));
+    const other = await listen(makeApp(fresh));
+    t.after(() => { other.close(); rmSync(fresh, { recursive: true, force: true }); });
+    const send = (summary) => request(other, '/api/journal', {
+      method: 'POST', headers: { 'x-compose-token': TOKEN }, body: { summary, sections: SECTIONS },
+    });
+    assert.equal((await send('First entry')).status, 200);
+    assert.equal((await request(other, '/api/journal')).body.entries.length, 1);
+
+    // The journal folder is now a file, so nothing can be written.
+    t.mock.method(console, 'error', () => {});
+    rmSync(join(fresh, 'docs'), { recursive: true });
+    writeFileSync(join(fresh, 'docs'), 'in the way');
+    const failed = await send('Second entry');
+    assert.equal(failed.status, 500);
+    assert.match(failed.body.error, /The entry was not saved/);
+    assert.ok(!failed.body.error.includes(fresh) && !failed.body.error.includes('/docs'), failed.body.error);
+  });
 });

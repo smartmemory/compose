@@ -5,7 +5,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  mkdtempSync, existsSync, readFileSync, mkdirSync, writeFileSync, readdirSync,
+  mkdtempSync, existsSync, readFileSync, mkdirSync, writeFileSync, readdirSync, rmSync,
 } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
@@ -750,6 +750,21 @@ describe('T3 — writeJournalEntry', () => {
     });
     assert.equal(r.idempotent, false);
     assert.ok(existsSync(r.path));
+  });
+
+  test('#23b a project without an index gets one with its first entry (A14-F5)', async () => {
+    const cwd = freshCwd();
+    const args = { date: '2026-05-03', slug: 'first-one', sections: validSections(), summary_for_index: 'First one' };
+    const first = await writeJournalEntry(cwd, args);
+    assert.ok(existsSync(first.path));
+    const index = join(cwd, 'docs', 'journal', 'README.md');
+    assert.equal(parseJournalIndex(readFileSync(index, 'utf-8')).rows.length, 1);
+
+    // The index was lost: entries already written get their rows back.
+    rmSync(index);
+    await writeJournalEntry(cwd, { ...args, slug: 'second-one', summary_for_index: 'Second one' });
+    const rows = parseJournalIndex(readFileSync(index, 'utf-8')).rows;
+    assert.deepEqual(rows.map(r => [r.session_number, r.summary]), [[1, 'Second one'], [0, 'First one']]);
   });
 
   test('#24 index format guard: JOURNAL_INDEX_FORMAT before any disk mutation', async () => {
