@@ -177,10 +177,9 @@ function Ending({ row, usual, read }) {
 }
 
 // ---- 5. One discussion, and the list -------------------------------------------------------------------------------------------
-/** The address that opens this discussion again. An item of another project says so itself when it is not there. */
+/** The address that opens this discussion again. An item has no address of its own yet, so only an idea offers one. */
 function discussionHref(workspace, kind, id, discussion) {
-  const place = kind === 'idea' ? { view: 'ideabox', ideaWorkspace: workspace, idea: id } : { view: 'tree', item: id };
-  return '/?' + new URLSearchParams({ ...place, discussion });
+  return kind === 'idea' ? '/?' + new URLSearchParams({ view: 'ideabox', ideaWorkspace: workspace, idea: id, discussion }) : null;
 }
 
 function Discussion({ row, data, workspace, usual, read, asked }) {
@@ -216,7 +215,7 @@ function Discussion({ row, data, workspace, usual, read, asked }) {
       <button type="button" className={button} onClick={() => setForm({ type: 'close', outcome: 'set-aside' })}>Set aside</button>
     </div>}
     {open && row.current === false && <p>A proposal is about one version. To propose a change now, start a new discussion.</p>}
-    <a className="underline" href={href}>Link to this discussion</a>
+    {href && <a className="underline" href={href}>Link to this discussion</a>}
   </details></li>;
 }
 
