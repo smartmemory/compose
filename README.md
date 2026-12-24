@@ -161,7 +161,7 @@ If Wiki Graph fails to download, you can still use Search. **Reload Compose** re
 
 Use **Inspect run** on a source, result or comparison in Lesson history to read the latest Stratum attempt details. Escape returns to the comparison. **Open full run in Stratum** leaves Process. Within Stratum, returning from a run keeps your search and status filter.
 
-Choose **Load lesson history** in Fleet → Process to inspect local Stratum guidance and filter later results by run and step. Use `compose lesson-history` or MCP `get_lesson_history` for [the same workspace snapshot](docs/features/COMP-ROOM-LEARNING/design.md#workspace-lesson-history). Requires Stratum with `learn evidence` support.
+Choose **Load lesson history** in Fleet → Process to inspect local Stratum guidance and filter later results by run and step. There you can also propose a text, decide on it, review it on its date and withdraw it. Use `compose lesson-history` or MCP `get_lesson_history` for [the same workspace snapshot](docs/features/COMP-ROOM-LEARNING/design.md#workspace-lesson-history). Requires Stratum with `learn evidence` support.
 
 ## Fleet warnings and owner questions
 

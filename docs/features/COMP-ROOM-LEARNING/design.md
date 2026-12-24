@@ -36,6 +36,28 @@ The [HTTP route](../../../server/lesson-evidence.js), CLI and MCP use the [same 
 
 An active receipt is current selection evidence. A decision belongs to a lesson group and can survive a missing revision. The outcome describes the run and step after the first matching offer. A matching repeated failure takes precedence over success on a retry. The date is the deciding event, or the offer when the result is unknown. Compose handles ship internally. Adoption, effectiveness and the reason for a change in trend require additional evidence.
 
+## Proposal, use, comparison and review
+
+One lesson stands in [one place](../../../src/components/cockpit/process/LessonView.jsx): what is still missing, the proposal with its decision and review, whether the guidance was used, the runs without it, every text it has had, and what happened. Stratum owns all of these records. The fields are described in Stratum's STRAT-LEARN-EVIDENCE-1.
+
+`POST /api/process/lessons` records one change by a person. It takes the desktop token, never a paired phone, and does not exist in remote mode. The header `X-Compose-Workspace-Id` must name the open workspace. Every body carries `seen`, the lesson's `version` from the reading the person looked at (`lessons[]`).
+
+| `action` | Other fields | What is recorded |
+| --- | --- | --- |
+| `propose` | `revisionId`, `reason`, `measure`, `reviewOn` (YYYY-MM-DD), optional `lane` | A proposal. It changes and offers nothing. |
+| `decide` | `proposalId`, `decision` (`approved` or `declined`), `reason` | One decision for one proposal. The text is offered only after it is applied in Stratum, whose approval is unchanged. |
+| `keep` | `clusterId`, `proposalId`, `reason` | The review is done and the lesson stays. |
+| `withdraw` | `clusterId`, `reason` | Nothing more is offered. The history stays. |
+| `resume` | `clusterId`, `reason` | The lesson is open again. |
+
+Answers: 200 `{saved: true}`. 400 for a missing or impossible value. 401 without the token. 409 for another workspace or a lesson that has changed since `seen`. 501 when the installed Stratum cannot record proposals. 503 when the record cannot be read or it is not known whether the change was saved. Every error is `{error}` in plain words. The change is refused before writing when the folder's record belongs to another checkout.
+
+- `offers[].reportedUse` is set only when the step's own answer named the text it was offered. `null` is not known and an offer never counts as use.
+- `groups[]` counts runs of the same step in the same period without the text. Below five known results on either side it says too few. It does not show that a lesson caused a result.
+- `proposals`, `groups`, `lessons` and `reportedUse` are absent, not empty, when Stratum is too old. The screen then says what cannot be recorded and offers no action.
+- The review state (due, overdue, done) is worked out on every read. An overdue review starts nothing.
+- Offers go by step, not by lane. A lane on a proposal says whom it is meant for. On a lane's page the comparison counts that lane's runs only.
+
 ## From a trend to the lessons and runs of its lane
 
 Each of the five trend tiles leads to **Lessons and runs** of the lane it shows. The address carries the lane and the trend (`lessonsLane`, `lessonsTrend`), so Back, Forward and a copied link work, and Back returns to the same scroll position and the pressed tile.

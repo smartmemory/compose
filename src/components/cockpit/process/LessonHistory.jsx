@@ -1,7 +1,9 @@
 import OutcomeTrend from './OutcomeTrend.jsx';
 import LessonRun from './LessonRun.jsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import LessonView, { RunsWithout } from './LessonView.jsx';
 import RunComparison from './RunComparison.jsx';
+import { lessonsOf } from '../../../lib/lessonView.js';
 import { useWorkspace } from '../../../contexts/WorkspaceContext.jsx';
 import { isRemoteMode } from '../../../lib/wsUrl.js';
 import { wsFetch } from '../../../lib/wsFetch.js';
@@ -42,13 +44,40 @@ function Outcomes({ rows }) {
         <strong>{o.stepId} · {outcomeLabels[o.outcome]}</strong> · {o.outcome === 'unknown' ? 'Offered ' : 'Observed '}{stamp(o.at)}
         <div className="font-mono">{o.runId}</div>
         <LessonRun runId={o.runId} stepId={o.stepId}/>
+        {o.reportedUse !== undefined && <p>{o.reportedUse ? `The step reported that it followed this text · ${stamp(o.reportedUse.at)}` : 'Whether the text was used is not known.'}</p>}
         {o.stepId === 'ship' && <p>Compose runs ship internally. An offer here does not reach an agent.</p>}
       </li>)}
     </ul>
   </div>;
 }
 
-export function History({ reading }) {
+/** One text: what it came from and the runs that were offered exactly this one, however many came after it. */
+function TextVersion({ text: r, offers, group, open }) {
+  return <details className="rounded-md border border-border p-2" open={open}>
+    <summary className="cursor-pointer">
+      <strong>Text {r.number} · {r.guidance || r.claim}</strong>
+      <span className="block text-muted-foreground">{r.activeReceipt ? 'Active receipt' : 'No active receipt'}
+        {' · '}{countLabel(r.origins.length,'source observation')} · {countLabel(offers.length,'offer')}</span>
+    </summary>
+    <div className="mt-2 space-y-2">
+      {r.activeReceipt && <p>Applied {stamp(r.activeReceipt.at)}</p>}
+      <details><summary className="cursor-pointer">Source observations</summary>
+        <p className="my-2 whitespace-pre-wrap border-l-2 border-primary pl-3">{r.claim}</p>
+        <ul>{r.origins.map((o,i) => <li key={i}>{stamp(o.at)} · {o.stepId ?? 'No step'} · <code>{o.runId}</code> <LessonRun runId={o.runId} stepId={o.stepId}/></li>)}</ul>
+      </details>
+      <Outcomes rows={offers}/>
+      {group && <RunsWithout group={group}/>}
+      <details><summary className="cursor-pointer text-muted-foreground">Record IDs</summary>
+        <p>Revision <code>{r.revisionId}</code></p>
+        <p>Lesson group <code>{r.clusterId}</code></p>
+        {r.activeReceipt && <p>Receipt <code>{r.activeReceipt.applyId}</code></p>}
+      </details>
+    </div>
+  </details>;
+}
+
+/** `lane`: `{id, label}` when the reading is one lane's. `onChanged` reads again after a person's change. */
+export function History({ reading, lane, onChanged }) {
   const { revisions, decisions, issues, offers } = reading;
   const byRevision = useMemo(() => {
     const grouped = new Map();
@@ -58,6 +87,9 @@ export function History({ reading }) {
     }
     return grouped;
   }, [offers]);
+  const lessons = useMemo(() => lessonsOf(reading), [reading]);
+  // Decisions whose lesson left no text in this reading. All others stand with their lesson.
+  const loose = decisions.filter(d => !revisions.some(r => r.clusterId === d.clusterId));
   return <div className="mt-3 space-y-2 border-t border-border pt-2">
     <p className="text-muted-foreground">Snapshot · {stamp(reading.observedAt)} · Inline learning {reading.inline ? 'on' : 'off'}
       {' · '}Guidance delivery {reading.deliver ? 'on' : 'off'}</p>
@@ -69,29 +101,13 @@ export function History({ reading }) {
       <p>{issues.length ? 'No verified history in this reading.' : 'No revisions or decisions recorded for this workspace.'}</p> :
       <p>{countLabel(revisions.length,'revision')} · {countLabel(offers.length,'offer')} · {countLabel(decisions.length,'decision')}.
         An offer does not establish use or explain a later result.</p>}
-    {revisions.map(r => <details className="rounded-md border border-border p-2" key={r.revisionId}>
-      <summary className="cursor-pointer">
-        <strong>{r.flow} · {r.guidance || r.claim}</strong>
-        <span className="block text-muted-foreground">{r.activeReceipt ? 'Active receipt' : 'No active receipt'}
-          {' · '}{countLabel(r.origins.length,'source observation')} · {countLabel(byRevision.get(r.revisionId)?.length ?? 0,'offer')}</span>
-      </summary>
-      <div className="mt-2 space-y-2">
-        {r.activeReceipt && <p>Applied {stamp(r.activeReceipt.at)}</p>}
-        <details><summary className="cursor-pointer">Source observations</summary>
-          <p className="my-2 whitespace-pre-wrap border-l-2 border-primary pl-3">{r.claim}</p>
-          <ul>{r.origins.map((o,i) => <li key={i}>{stamp(o.at)} · {o.stepId ?? 'No step'} · <code>{o.runId}</code> <LessonRun runId={o.runId} stepId={o.stepId}/></li>)}</ul>
-        </details>
-        <Outcomes rows={byRevision.get(r.revisionId) ?? []}/>
-        <details><summary className="cursor-pointer text-muted-foreground">Record IDs</summary>
-          <p>Revision <code>{r.revisionId}</code></p>
-          <p>Lesson group <code>{r.clusterId}</code></p>
-          {r.activeReceipt && <p>Receipt <code>{r.activeReceipt.applyId}</code></p>}
-        </details>
-      </div>
-    </details>)}
-    {decisions.length > 0 && <details>
-      <summary className="cursor-pointer font-semibold">Review decisions by lesson group ({decisions.length})</summary>
-      <ol className="ml-2 border-l border-border pl-3">{[...decisions].sort(newest).map((d,i) =>
+    {lessons.map(lesson => <LessonView key={lesson.clusterId} lesson={lesson} deliver={reading.deliver} lane={lane} onChanged={onChanged}>
+      {lesson.texts.map((text,i) => <TextVersion key={text.revisionId} text={text} open={i === 0} offers={byRevision.get(text.revisionId) ?? []}
+        group={lesson.groups.find(g => g.revisionId === text.revisionId)}/>)}
+    </LessonView>)}
+    {loose.length > 0 && <details>
+      <summary className="cursor-pointer font-semibold">Decisions on lessons without a text here ({loose.length})</summary>
+      <ol className="ml-2 border-l border-border pl-3">{[...loose].sort(newest).map((d,i) =>
         <li className="py-2" key={i}>
           <strong>{verbs[d.kind]}</strong> · {stamp(d.at)}{d.withdrawn && ' · Withdrawn'}
           <p>{d.reason}</p>
@@ -100,8 +116,6 @@ export function History({ reading }) {
           <details><summary className="cursor-pointer text-muted-foreground">Lesson group ID</summary>
             <code>{d.clusterId}</code>
           </details>
-          {revisions.filter(r => r.clusterId === d.clusterId).map(r => <p key={r.revisionId}>{r.flow} · {r.claim}</p>)}
-          {!revisions.some(r => r.clusterId === d.clusterId) && <p>No matching revision in this snapshot.</p>}
         </li>)}</ol>
     </details>}
   </div>;
@@ -112,11 +126,12 @@ export function WorkspaceLessons({ id, name }) {
   const [status, setStatus] = useState('idle');
   const request = useRef(null);
   useEffect(() => () => request.current?.abort(), []);
-  async function load() {
+  /** `quiet`: after a person's change the old reading stays, with what is open in it, until the new one is there. */
+  async function load({ quiet = false } = {}) {
     request.current?.abort();
     const controller = request.current = new AbortController();
     setStatus('loading');
-    setReading(null);
+    if (!quiet) setReading(null);
     try {
       const response = await wsFetch('/api/process/lessons', {signal:controller.signal});
       if (!response.ok) throw Error();
@@ -124,19 +139,19 @@ export function WorkspaceLessons({ id, name }) {
       if (result.workspaceId !== id || result.schema !== 'stratum.lesson-evidence.v1') throw Error();
       if (!controller.signal.aborted) { setReading(result); setStatus('ready'); }
     } catch {
-      if (!controller.signal.aborted) setStatus('failed');
+      if (!controller.signal.aborted) { setReading(null); setStatus('failed'); }
     }
   }
   return <section aria-label="Lesson history" className="min-w-0 rounded-lg border border-border bg-card p-3 text-xs [overflow-wrap:anywhere]">
     <div className="flex flex-wrap items-center justify-between gap-2">
       <div><h3 className="text-sm font-semibold">Lesson history · {name}</h3>
         <p className="text-muted-foreground">Stratum guidance for this workspace across all lanes</p></div>
-      <button className={button} type="button" onClick={load} disabled={status === 'loading'}>
+      <button className={button} type="button" onClick={() => load()} disabled={status === 'loading'}>
         {status === 'loading' ? 'Reading history…' : reading ? 'Refresh history' : 'Load lesson history'}
       </button>
     </div>
     {status === 'failed' && <p role="alert">History unavailable. Check Stratum and the selected workspace, then retry.</p>}
-    {reading && <History reading={reading}/>}
+    {reading && <History reading={reading} onChanged={() => load({ quiet:true })}/>}
   </section>;
 }
 

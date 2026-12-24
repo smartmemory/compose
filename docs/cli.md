@@ -507,4 +507,4 @@ network error cannot be re-run. Compose prints a warning if you configure it. Tr
 
 ## Lesson history
 
-Run `compose lesson-history` in the selected workspace or supply `--workspace=<id>`. The command prints a [local JSON snapshot](features/COMP-ROOM-LEARNING/design.md#workspace-lesson-history). It requires Stratum with the evidence command. A nonzero exit means the selected history could not be verified.
+Run `compose lesson-history` in the selected workspace or supply `--workspace=<id>`. The command prints a [local JSON snapshot](features/COMP-ROOM-LEARNING/design.md#workspace-lesson-history). It includes proposals, reviews, reported use and the runs without a lesson when the installed Stratum records them. It requires Stratum with the evidence command. A nonzero exit means the selected history could not be verified.

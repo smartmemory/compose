@@ -95,12 +95,12 @@ function Runs({ rows }) {
   </>;
 }
 
-function Share({ found }) {
+function Share({ found, lane, onChanged }) {
   const { reading, runs, runsWithoutLane, lessonsOfOtherLanes, lessonsWithoutLane } = found;
   return <>
     <section aria-label="Lessons of this lane" className="rounded-lg border border-border bg-card p-3">
       <h4 className="text-sm font-semibold">Lessons</h4>
-      {reading.revisions.length ? <History reading={reading} /> : <p>No lesson is recorded for this lane.</p>}
+      {reading.revisions.length ? <History reading={reading} lane={lane} onChanged={onChanged} /> : <p>No lesson is recorded for this lane.</p>}
       {!reading.revisions.length && reading.issues.length > 0 && <p>The lesson history has gaps, so one may be missing here.</p>}
       {lessonsOfOtherLanes > 0 && <p className="text-muted-foreground">{plural(lessonsOfOtherLanes, 'lesson belongs', 'lessons belong')} to runs of other lanes.</p>}
       {lessonsWithoutLane > 0 && <p className="text-muted-foreground">{plural(lessonsWithoutLane, 'lesson names no lane', 'lessons name no lane')}: the runs behind {lessonsWithoutLane === 1 ? 'it' : 'them'} name no work item.</p>}
@@ -153,7 +153,7 @@ export default function LaneLessons({ place, label, stamps, onBack }) {
       {absent && <p>There is nothing to look up: no work item is recorded for this lane.</p>}
       {!absent && state === 'reading' && <p role="status">Reading lessons and runs…</p>}
       {!absent && state === 'failed' && <p role="alert">The lessons and runs of this lane could not be read. This does not mean there are none.</p>}
-      {!absent && found && <Share found={found} />}
+      {!absent && found && <Share found={found} lane={{ id: lane, label }} onChanged={() => setTries((n) => n + 1)} />}
     </section>
   );
 }

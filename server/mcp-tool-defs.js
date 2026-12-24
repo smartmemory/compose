@@ -481,7 +481,7 @@ export const TOOLS = [
   {
     name: 'get_lesson_history',
     effect: 'read',
-    description: 'Read local Stratum guidance, active receipts, outcomes and review decisions for the selected workspace. Offers do not establish adoption.',
+    description: 'Read local Stratum guidance, active receipts, outcomes, proposals, review dates, reported use and comparison groups for the selected workspace. Offers do not establish adoption.',
     inputSchema: { type: 'object', properties: {}, additionalProperties: false },
   },
   {

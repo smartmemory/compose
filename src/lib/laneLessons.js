@@ -35,6 +35,20 @@ export function lessonsAddress(search, place) {
 // ---- 2. The lane's share -----------------------------------------------------------------------------------------------
 const newest = (a, b) => (Date.parse(b.startedAt) || 0) - (Date.parse(a.startedAt) || 0);
 
+/** The two counts of a comparison group over this lane's runs only. */
+function laneGroup(group, offers, ownIds) {
+  const within = (at) => at >= group.from && (!group.to || at < group.to);
+  const count = (rows) => {
+    const of = (outcome) => rows.filter((row) => row.outcome === outcome).length;
+    return { runs: rows.length, held: of('held'), cameBack: of('not-holding'), unknown: of('unknown') };
+  };
+  const others = group.others.filter((row) => ownIds.has(row.runId));
+  const offered = count(offers.filter((o) => o.revisionId === group.revisionId && within(o.offeredAt)));
+  const without = count(others);
+  return { ...group, others, offered, without,
+    tooFew: [offered, without].some((side) => side.held + side.cameBack < group.minKnown) };
+}
+
 /**
  * `runs`: Stratum's list rows. `lessons`: a `stratum.lesson-evidence.v1` reading. `reading` is that reading cut down to the
  * lane: its lessons, and of each only the sources and offers this lane's runs saw.
@@ -47,11 +61,16 @@ export function laneEvidence({ unitIds, runs, lessons }) {
   const seenBy = new Map(lessons.revisions.map((r) => [r.revisionId, r.origins.map((o) => o.runId)]));
   for (const offer of lessons.offers) seenBy.get(offer.revisionId)?.push(offer.runId);
 
-  const mine = lessons.revisions.filter((r) => seenBy.get(r.revisionId).some((id) => ownIds.has(id)));
-  const others = lessons.revisions.filter((r) => !mine.includes(r));
-  const elsewhere = others.filter((r) => seenBy.get(r.revisionId).some((id) => named.has(id)));
+  // A lesson keeps all its texts: the one in use now may be another than the one this lane was offered.
+  const lessonsSeenBy = (ids) => new Set(lessons.revisions.filter((r) => seenBy.get(r.revisionId).some((id) => ids.has(id))).map((r) => r.clusterId));
+  const clusterIds = lessonsSeenBy(ownIds);
+  const namedIds = lessonsSeenBy(named);
+  const others = [...new Set(lessons.revisions.map((r) => r.clusterId))].filter((id) => !clusterIds.has(id));
+  const elsewhere = others.filter((id) => namedIds.has(id));
+  const mine = lessons.revisions.filter((r) => clusterIds.has(r.clusterId));
   const revisionIds = new Set(mine.map((r) => r.revisionId));
-  const clusterIds = new Set(mine.map((r) => r.clusterId));
+  const offers = lessons.offers.filter((o) => ownIds.has(o.runId) && revisionIds.has(o.revisionId));
+  const ofMine = (row) => clusterIds.has(row.clusterId);
   return {
     runs: [...own].sort(newest),
     runsWithoutLane: runs.filter((run) => !run.featureCode).length,
@@ -60,8 +79,10 @@ export function laneEvidence({ unitIds, runs, lessons }) {
     reading: {
       ...lessons,
       revisions: mine.map((r) => ({ ...r, origins: r.origins.filter((o) => ownIds.has(o.runId)) })),
-      offers: lessons.offers.filter((o) => ownIds.has(o.runId) && revisionIds.has(o.revisionId)),
-      decisions: lessons.decisions.filter((d) => clusterIds.has(d.clusterId)),
+      offers,
+      decisions: lessons.decisions.filter(ofMine),
+      ...(lessons.proposals && { proposals: lessons.proposals.filter(ofMine) }),
+      ...(lessons.groups && { groups: lessons.groups.filter((g) => revisionIds.has(g.revisionId)).map((g) => laneGroup(g, offers, ownIds)) }),
     },
   };
 }

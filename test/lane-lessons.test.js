@@ -52,3 +52,22 @@ test('the address carries lane and trend, survives inside Process and goes with 
   assert.deepEqual(lessonsPlace(buildUrl({ view: 'process' }, at)), { lane: 'main', trend: 'review_rounds' });
   assert.equal(lessonsPlace(buildUrl({ view: 'fleet' }, at)), null);
 });
+
+test('a lesson of the lane keeps all its texts, and a comparison counts this lane only', () => {
+  const at = (h) => `2026-12-01T0${h}:00:00Z`;
+  const side = { runs: 9, held: 9, cameBack: 0, unknown: 0 };
+  const got = laneEvidence({
+    unitIds: ['A-1'],
+    runs: [run('mine', 'A-1'), run('plain', 'A-1'), run('theirs', 'B-1')],
+    lessons: { revisions: [lesson('old', ['mine'], 'c'), lesson('new', ['theirs'], 'c')], decisions: [],
+      offers: [{ ...offer('old', 'mine'), offeredAt: at(1) }, { ...offer('old', 'theirs'), offeredAt: at(2) }],
+      proposals: [{ clusterId: 'c', proposalId: 'p' }, { clusterId: 'x', proposalId: 'q' }],
+      groups: [{ revisionId: 'old', from: at(1), to: null, minKnown: 1, tooFew: false, offered: side, without: side,
+        others: [{ runId: 'plain', outcome: 'not-holding', at: at(1) }, { runId: 'elsewhere', outcome: 'held', at: at(1) }] }] },
+  });
+  assert.deepEqual(got.reading.revisions.map((r) => r.revisionId), ['old', 'new'], 'the text in use may be one this lane never saw');
+  assert.equal(got.lessonsOfOtherLanes, 0);
+  assert.deepEqual(got.reading.proposals.map((p) => p.proposalId), ['p']);
+  assert.deepEqual(got.reading.groups[0].offered, { runs: 1, held: 1, cameBack: 0, unknown: 0 });
+  assert.deepEqual(got.reading.groups[0].without, { runs: 1, held: 0, cameBack: 1, unknown: 0 });
+});
