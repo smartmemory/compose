@@ -64,9 +64,11 @@ This:
 6. Copies default pipeline specs to `pipelines/`
 7. Installs the Stratum skill to detected agents
 
+A second `compose init` keeps every setting you saved. What it changes, it names with the old and the new value.
+
 Flags:
-- `--no-stratum` — disable Stratum integration
-- `--no-lifecycle` — disable lifecycle tracking
+- `--no-stratum`: turn Stratum off. It stays off until you run `compose init --stratum`
+- `--no-lifecycle`: turn lifecycle tracking off. It stays off until you run `compose init --lifecycle`
 
 ## Global setup (`compose setup`, alias `compose sync`)
 

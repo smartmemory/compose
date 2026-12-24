@@ -6,10 +6,10 @@
 import { test, describe, after } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, chmodSync,
+  mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync, chmodSync, readdirSync,
 } from 'node:fs';
 import { join, resolve, dirname } from 'node:path';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 
@@ -189,25 +189,72 @@ describe('compose init', () => {
     assert.equal(updated.tracker?.provider, 'github', 'tracker config preserved');
   });
 
-  test('re-init refreshes capabilities from detection', () => {
+  function saved(cwd, change) {
+    const path = join(cwd, '.compose', 'compose.json');
+    const config = JSON.parse(readFileSync(path, 'utf-8'));
+    if (change) { change(config); writeFileSync(path, JSON.stringify(config, null, 2)); }
+    return config;
+  }
+  const mcpServers = cwd => JSON.parse(readFileSync(join(cwd, '.mcp.json'), 'utf-8')).mcpServers;
+  const init = (cwd, home, ...flags) => {
+    const run = spawnSync(process.execPath, [COMPOSE_BIN, 'init', ...flags],
+      { cwd, env: makeEnv(cwd, home), encoding: 'utf-8' });
+    assert.equal(run.status, 0, run.stderr);
+    return run.stdout + run.stderr;
+  };
+
+  test('re-init keeps Stratum and lifecycle off, and a flag turns them on again (A16-F1)', () => {
     const cwd = tmpDir();
     const home = tmpDir();
-    const env = makeEnv(cwd, home);
+    init(cwd, home, '--no-stratum', '--no-lifecycle');
 
-    // First init (stratum detected from fake binary)
-    runCmd('init', cwd, env);
-    const configPath = join(cwd, '.compose', 'compose.json');
-    const first = JSON.parse(readFileSync(configPath, 'utf-8'));
-    assert.equal(first.capabilities.stratum, true);
+    const again = init(cwd, home);
+    assert.equal(saved(cwd).capabilities.stratum, false);
+    assert.equal(saved(cwd).capabilities.lifecycle, false);
+    assert.equal(mcpServers(cwd).stratum, undefined, 'no Stratum server for the agents');
+    assert.match(again, /Stratum: +disabled, as saved.*compose init --stratum/);
+    assert.doesNotMatch(again, /Changed in/);
 
-    // Manually set stratum to false (simulating user disabled it)
-    first.capabilities.stratum = false;
-    writeFileSync(configPath, JSON.stringify(first, null, 2));
+    const on = init(cwd, home, '--stratum', '--lifecycle');
+    assert.equal(saved(cwd).capabilities.stratum, true);
+    assert.equal(saved(cwd).capabilities.lifecycle, true);
+    assert.ok(mcpServers(cwd).stratum);
+    assert.match(on, /Changed in \.compose\/compose\.json: capabilities\.stratum: false → true/);
+  });
 
-    // Re-init — detection should refresh stratum back to true
-    runCmd('init', cwd, env);
-    const updated = JSON.parse(readFileSync(configPath, 'utf-8'));
-    assert.equal(updated.capabilities.stratum, true, 're-init should refresh stratum from PATH detection');
+  test('re-init keeps what a person added and names what it changes (A16-F1)', () => {
+    const cwd = tmpDir();
+    const home = tmpDir();
+    init(cwd, home);
+    saved(cwd, c => { c.version = 1; c.agents.claude.note = 'mine'; c.capabilities.toolSurface = 'full'; });
+    const path = join(cwd, '.mcp.json');
+    const mcp = JSON.parse(readFileSync(path, 'utf-8'));
+    mcp.mcpServers.compose = { command: 'node', args: ['/old/compose-mcp.js'], env: { COMPOSE_TOOL_SURFACE: 'full' } };
+    mcp.mcpServers.other = { command: 'other' };
+    writeFileSync(path, JSON.stringify(mcp));
+
+    const out = init(cwd, home);
+    assert.equal(saved(cwd).agents.claude.note, 'mine');
+    assert.equal(saved(cwd).capabilities.toolSurface, 'full');
+    assert.deepEqual(mcpServers(cwd).compose.env, { COMPOSE_TOOL_SURFACE: 'full' });
+    assert.deepEqual(mcpServers(cwd).other, { command: 'other' });
+    assert.match(out, /Changed in \.compose\/compose\.json: version: 1 → 2/);
+    assert.match(out, /Changed in \.mcp\.json: mcpServers\.compose\.args: \["\/old\/compose-mcp\.js"\] → /);
+  });
+
+  test('re-init keeps a copy of a settings file it cannot read (A16-F1)', () => {
+    const cwd = tmpDir();
+    const home = tmpDir();
+    init(cwd, home);
+    writeFileSync(join(cwd, '.compose', 'compose.json'), '{"tracker": broken');
+    writeFileSync(join(cwd, '.mcp.json'), '{"mcpServers": {"other": broken');
+    const out = init(cwd, home);
+    const kept = (dir, name) => readdirSync(dir).filter(f => f.startsWith(`${name}.unreadable-`));
+    const [config] = kept(join(cwd, '.compose'), 'compose.json');
+    const [mcp] = kept(cwd, '.mcp.json');
+    assert.match(readFileSync(join(cwd, '.compose', config), 'utf-8'), /tracker/);
+    assert.match(readFileSync(join(cwd, mcp), 'utf-8'), /other/);
+    assert.match(out, /compose\.json could not be read/);
   });
 });
 

@@ -358,7 +358,9 @@ async function runDoctor(flags = []) {
     cwd = process.cwd()
   }
   // Read-only: `compose doctor` reports stale wiring but never repairs it.
-  const stratumWiring = checkStratumWiring(cwd)
+  const stratumWiring = isStratumCapabilityEnabled(cwd)
+    ? checkStratumWiring(cwd)
+    : { ok: true, skipped: 'Stratum is off in this project' }
 
   const deps = loadDeps(PACKAGE_ROOT)
   if (!deps) {
@@ -416,9 +418,48 @@ async function runDoctor(flags = []) {
 // compose init — project-local setup
 // ---------------------------------------------------------------------------
 
+function isPlainObject(value) {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** Read a settings file init is about to write. Unreadable content is copied to
+ * a file beside it, and named, before anything replaces it. */
+function readJsonOrSetAside(path) {
+  if (!existsSync(path)) return { value: null, corrupt: false }
+  try {
+    const value = JSON.parse(readFileSync(path, 'utf-8'))
+    if (isPlainObject(value)) return { value, corrupt: false }
+  } catch { /* set aside below */ }
+  const stamp = new Date().toISOString().replace(/[:.]/g, '-')
+  const aside = `${path}.unreadable-${stamp}`
+  copyFileSync(path, aside)
+  console.warn(`Warning: ${basename(path)} could not be read, so new settings are written. `
+    + `The old file is kept as ${aside}`)
+  return { value: null, corrupt: true }
+}
+
+/** Name every saved setting that init changed, old and new. */
+function reportSettingChanges(file, before, after) {
+  const show = (value) => value === undefined ? 'not set' : JSON.stringify(value)
+  const walk = (left, right, path) => {
+    if (isPlainObject(right) && (isPlainObject(left) || left === undefined)) {
+      for (const key of new Set([...Object.keys(left ?? {}), ...Object.keys(right)])) {
+        walk(left?.[key], right[key], [...path, key])
+      }
+      return
+    }
+    if (show(left) !== show(right)) {
+      console.log(`Changed in ${file}: ${path.join('.')}: ${show(left)} → ${show(right)}`)
+    }
+  }
+  walk(before, after, [])
+}
+
 async function runInit(flags, cwdOverride) {
   const noStratum = flags.includes('--no-stratum')
   const noLifecycle = flags.includes('--no-lifecycle')
+  const yesStratum = flags.includes('--stratum') && !noStratum
+  const yesLifecycle = flags.includes('--lifecycle') && !noLifecycle
   // init creates the workspace — never go through resolveCwdWithWorkspace (which
   // requires one to exist). Strip --workspace if present to avoid leaving it in
   // the shared args array for downstream subcommands.
@@ -431,39 +472,40 @@ async function runInit(flags, cwdOverride) {
   const composeDir = join(cwd, '.compose')
   mkdirSync(composeDir, { recursive: true })
 
-  // 2. Resolve the TS runtime through the same installed-package -> sibling
-  // chain used by the runtime client.
+  // 2. Read the saved settings. A file that is no settings object is put aside,
+  // never written over: it may hold settings that exist nowhere else.
+  const configPath = join(composeDir, 'compose.json')
+  const configExisted = existsSync(configPath)
+  const { value: savedConfig, corrupt: existingConfigCorrupt } = readJsonOrSetAside(configPath)
+  const existing = savedConfig ?? {}
+  const savedCapabilities = isPlainObject(existing.capabilities) ? existing.capabilities : {}
+  const savedAgents = isPlainObject(existing.agents) ? existing.agents : {}
+
+  // 3. A saved on or off is the person's choice: only a flag changes it, what is
+  // installed only fills in a choice nobody made yet.
+  // The TS runtime comes from the same installed-package -> sibling chain used
+  // by the runtime client.
+  const stratumWanted = !noStratum && (yesStratum || savedCapabilities.stratum !== false)
   let stratumConnection
-  if (!noStratum) {
+  if (stratumWanted) {
     try {
       stratumConnection = resolveStratumMcpConnection(cwd)
     } catch (error) {
       console.warn(`Warning: ${error.message}`)
     }
   }
-  const hasStratum = Boolean(stratumConnection)
-  const hasLifecycle = !noLifecycle
+  const hasStratum = stratumWanted && (Boolean(stratumConnection) || savedCapabilities.stratum === true)
+  const hasLifecycle = !noLifecycle && (yesLifecycle || savedCapabilities.lifecycle !== false)
 
-  // 3. Detect agents
+  // 4. Detect agents and write .compose/compose.json
   const agents = detectAgents()
-
-  // 4. Write .compose/compose.json (merge with existing if present)
-  const configPath = join(composeDir, 'compose.json')
-  let existing = {}
-  let existingConfigCorrupt = false
-  if (existsSync(configPath)) {
-    try { existing = JSON.parse(readFileSync(configPath, 'utf-8')) }
-    catch { existingConfigCorrupt = true }
-  }
-
   const agentsConfig = {}
-  for (const agent of agents) {
-    agentsConfig[agent.name] = { detected: true, skillInstalled: agent.name !== 'gemini' }
-  }
-  for (const name of ['claude', 'codex', 'gemini']) {
-    if (!agentsConfig[name]) {
-      agentsConfig[name] = { detected: false }
-    }
+  for (const name of new Set([...agents.map(agent => agent.name), 'claude', 'codex', 'gemini'])) {
+    const { detected: _detected, skillInstalled: _skillInstalled, ...kept } =
+      isPlainObject(savedAgents[name]) ? savedAgents[name] : {}
+    agentsConfig[name] = agents.some(agent => agent.name === name)
+      ? { ...kept, detected: true, skillInstalled: name !== 'gemini' }
+      : { ...kept, detected: false }
   }
 
   const config = {
@@ -473,12 +515,12 @@ async function runInit(flags, cwdOverride) {
     ...existing,
     version: 2,
     capabilities: {
-      ...(existing.capabilities || {}),
+      ...savedCapabilities,
       stratum: hasStratum,
       lifecycle: hasLifecycle,
     },
     agents: {
-      ...(existing.agents || {}),
+      ...savedAgents,
       ...agentsConfig,
     },
     paths: {
@@ -492,12 +534,9 @@ async function runInit(flags, cwdOverride) {
     },
   }
 
-  // Flags override existing values
-  if (noStratum) config.capabilities.stratum = false
-  if (noLifecycle) config.capabilities.lifecycle = false
-
   writeFileSync(configPath, JSON.stringify(config, null, 2))
   console.log(`Wrote ${configPath}`)
+  if (configExisted && !existingConfigCorrupt) reportSettingChanges('.compose/compose.json', existing, config)
 
   // 5. Create .compose/data/
   mkdirSync(join(composeDir, 'data'), { recursive: true })
@@ -558,12 +597,14 @@ async function runInit(flags, cwdOverride) {
 
   // 6. Register compose-mcp in .mcp.json
   const mcpPath = join(cwd, '.mcp.json')
-  let mcpConfig = {}
-  if (existsSync(mcpPath)) {
-    try { mcpConfig = JSON.parse(readFileSync(mcpPath, 'utf-8')) } catch {}
-  }
-  mcpConfig.mcpServers = mcpConfig.mcpServers || {}
+  const mcpExisted = existsSync(mcpPath)
+  const { value: savedMcp, corrupt: mcpCorrupt } = readJsonOrSetAside(mcpPath)
+  const mcpConfig = structuredClone(savedMcp ?? {})
+  if (!isPlainObject(mcpConfig.mcpServers)) mcpConfig.mcpServers = {}
+  // Only the address of our own servers is refreshed. What a person added to an
+  // entry, for example `env`, stays.
   mcpConfig.mcpServers.compose = {
+    ...mcpConfig.mcpServers.compose,
     command: 'node',
     args: [join(PACKAGE_ROOT, 'server', 'compose-mcp.js')],
   }
@@ -576,8 +617,9 @@ async function runInit(flags, cwdOverride) {
     console.log('Removed retired agents MCP server from .mcp.json (T2-F5). '
       + 'Use stratum_agent_run on the stratum MCP server instead.')
   }
-  if (hasStratum) {
+  if (stratumConnection) {
     mcpConfig.mcpServers.stratum = {
+      ...mcpConfig.mcpServers.stratum,
       command: stratumConnection.command,
       args: stratumConnection.args,
     }
@@ -585,6 +627,7 @@ async function runInit(flags, cwdOverride) {
   }
   writeFileSync(mcpPath, JSON.stringify(mcpConfig, null, 2))
   console.log(`Registered compose-mcp in ${mcpPath}`)
+  if (mcpExisted && !mcpCorrupt) reportSettingChanges('.mcp.json', savedMcp, mcpConfig)
 
   // 7. Scaffold ROADMAP.md from template if absent. COMP-PATHS-EXTERNAL:
   // honor a configured (possibly relocated) paths.roadmap instead of always
@@ -646,8 +689,10 @@ async function runInit(flags, cwdOverride) {
   // 10. Summary
   console.log('')
   console.log('Compose initialized:')
-  console.log(`  Stratum:   ${config.capabilities.stratum ? 'enabled' : 'disabled'}`)
-  console.log(`  Lifecycle: ${config.capabilities.lifecycle ? 'enabled' : 'disabled'}`)
+  const summaryLine = (on, flagOff, flagOn) => on ? 'enabled'
+    : flagOff ? 'disabled' : `disabled, as saved. To turn it on: compose init ${flagOn}`
+  console.log(`  Stratum:   ${summaryLine(hasStratum, noStratum || stratumWanted, '--stratum')}`)
+  console.log(`  Lifecycle: ${summaryLine(hasLifecycle, noLifecycle, '--lifecycle')}`)
   console.log(`  Agents:    ${agents.map(a => a.name).join(', ') || 'none detected'}`)
 }
 
@@ -790,7 +835,10 @@ async function runUpdate(flags) {
 
     // State migrations have completed; now best-effort repair stale Stratum MCP
     // wiring without making an otherwise successful update fail.
-    const wiring = healStratumWiring(cwd)
+    // A project with Stratum off gets no Stratum server from an update.
+    const wiring = isStratumCapabilityEnabled(cwd)
+      ? healStratumWiring(cwd)
+      : { healed: false, skipped: 'Stratum is off in this project' }
     if (wiring.skipped) {
       console.log(`Stratum wiring repair skipped: ${wiring.skipped}`)
     } else if (wiring.healed) {
@@ -821,9 +869,9 @@ const NUDGE_BUDGET_MS = 4000
 /** Stratum is enabled unless this cwd's workspace manifest explicitly opts out.
  * This deliberately does not use resolveWorkspace(): the nudge runs before
  * argument parsing, and workspace resolution may print errors and exit. */
-function isStratumCapabilityEnabled() {
+function isStratumCapabilityEnabled(cwd = process.cwd()) {
   try {
-    const manifest = join(process.cwd(), '.compose', 'compose.json')
+    const manifest = join(cwd, '.compose', 'compose.json')
     const config = JSON.parse(readFileSync(manifest, 'utf-8'))
     return config?.capabilities?.stratum !== false
   } catch {
