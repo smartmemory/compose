@@ -491,6 +491,23 @@
               "string",
               "null"
             ]
+          },
+          "unit": {
+            "type": "string",
+            "description": "The unit the asker said the question holds up. Absent when not recorded."
+          },
+          "holds": {
+            "type": "string",
+            "description": "Name of the effort the question is tied to. Absent when it is tied to none."
+          },
+          "asked_at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When the question was asked. Absent when not recorded."
+          },
+          "recommended": {
+            "type": "string",
+            "description": "The asker's own recommendation (the queue record's `default`). Absent when none was given; never worked out."
           }
         }
       }

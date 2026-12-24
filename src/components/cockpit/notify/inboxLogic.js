@@ -50,6 +50,8 @@ export function groupInbox(rows) {
       .map((q) => ({
         ...(q.unit ? { unit: q.unit } : {}),
         ...(q.version ? { version: q.version } : {}),
+        ...(q.asked_at ? { asked_at: q.asked_at } : {}),
+        ...(q.default ? { default: q.default } : {}),
         ...(Array.isArray(q.options) ? { options: q.options } : {}),
         id: String(q.id ?? ''),
         by: q.by ?? null,

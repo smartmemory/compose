@@ -566,7 +566,7 @@ const INBOX_ROWS = [
     fireEvent.click(screen.getAllByTestId('inbox-copy-id')[1]);
     expect(writeText).toHaveBeenCalledWith('d-new');
   }],
-  ['Escape and the close button shut it; the drawer made no request but /api/fleet and the cadence reads, and no POST', async () => {
+  ['Escape and the close button shut it; the drawer made no request but /api/fleet, the unit names and the cadence reads, and no POST', async () => {
     const calls = inboxFetch();
     await openDrawer();
     await screen.findByTestId('inbox-drawer');
@@ -576,7 +576,7 @@ const INBOX_ROWS = [
     fireEvent.click(await screen.findByTestId('inbox-close'));
     await waitFor(() => expect(screen.queryByTestId('inbox-drawer')).toBeNull());
     expect(calls.filter(([, m]) => m !== 'GET')).toEqual([]);
-    expect([...new Set(calls.map(([u]) => u))].filter((u) => u !== '/api/fleet' && !/\/(outage|attention|review)$/.test(u))).toEqual([]);
+    expect([...new Set(calls.map(([u]) => u))].filter((u) => u !== '/api/fleet' && u !== '/api/units/index' && !/\/(outage|attention|review)$/.test(u))).toEqual([]);
   }],
   ['the chip count equals security plus overdue asks, never the decided or fyi rows', async () => {
     inboxFetch();

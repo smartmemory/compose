@@ -7,6 +7,7 @@ import { useState } from 'react';
 import { answerOwner } from '../../cockpit/notify/useNotifyState.js';
 import { pairLinkBackTo } from '../../../lib/wsFetch.js';
 import { changeIdOf, useEffortsContext } from './EffortsContext.js';
+import AskFacts from '../../shared/AskFacts.jsx';
 import Rewrite from './Rewrite.jsx';
 import SourceCite from './SourceCite.jsx';
 
@@ -40,11 +41,16 @@ export default function WaitingOnYou({ waiting = [], empty = 'Nothing waits on y
         const ph = phase[revision(a)];
         const busy = ph?.phase === 'sending' || ph?.phase === 'accepted';
         const sure = pending[revision(a)];
+        const repeats = !a.line?.text || a.line.text === a.title || a.line.text.startsWith(a.title + ' (holds ');
         return (
           <div key={revision(a)} data-testid={'ask-' + a.id} className="flex items-start gap-3 rounded border border-amber-500/40 bg-amber-500/5 p-2">
             <div className="min-w-0 flex-1">
-              <div className="text-[13px] font-medium text-foreground">{a.title}</div>
-              <Rewrite changeId={changeIdOf(ctx, 'ask:' + a.id)} className="text-[12px] text-muted-foreground"><SourceCite text={a.line?.text ?? ''} cites={a.line?.cites ?? []} /></Rewrite>
+              {/* 007: the reading's line repeats the question; it stands once, and carries the source itself */}
+              {repeats
+                ? <Rewrite changeId={changeIdOf(ctx, 'ask:' + a.id)} className="text-[13px] font-medium text-foreground"><SourceCite text={a.title} cites={a.line?.cites ?? []} /></Rewrite>
+                : <><div className="text-[13px] font-medium text-foreground">{a.title}</div>
+                  <Rewrite changeId={changeIdOf(ctx, 'ask:' + a.id)} className="text-[12px] text-muted-foreground"><SourceCite text={a.line.text} cites={a.line.cites ?? []} /></Rewrite></>}
+              <AskFacts row={{ ...a, default: a.recommended }} answered={ph?.phase === 'accepted' || ph?.phase === 'conflict'} others={waiting} />
               <div className="mt-1 flex flex-wrap gap-1">
                 {(a.options ?? []).map((o) => (
                   <button key={o.value} type="button" disabled={busy || !!sure} aria-pressed={sure?.value === o.value} onClick={() => ask(a, o)}

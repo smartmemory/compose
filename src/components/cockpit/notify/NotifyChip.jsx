@@ -14,6 +14,7 @@ import { useNotifySources } from './useNotifySources.js';
 import { chipLabel, unknownLine, defaultsLine, jumpOf, tryJump, rowTarget } from './notifyLogic.js';
 import { useNavigation } from '../../../lib/navigation.jsx';
 import InboxDrawer from './InboxDrawer.jsx';
+import AskFacts from '../../shared/AskFacts.jsx';
 import NotifyActions, { useRowKeys } from './NotifyActions.jsx';
 import { CLEARED_WORD } from './notifyState.js';
 
@@ -171,6 +172,7 @@ export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false,
                 <div className="text-muted-foreground">
                   {r.sourceLabel}{r.since != null ? ` · ${fmtAge(r.since)}` : ''}{r.detail ? ` · ${r.detail}` : ''}
                 </div>
+                {r.question && !r.cleared && <AskFacts row={r} age={r.since} />}
                 <NotifyActions row={r} notify={notify}>
                   {dayActive && jumpOf(r) && (
                     <button
