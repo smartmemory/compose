@@ -8,13 +8,18 @@ import {
   pickInitialPair,
 } from './branchComparePanelLogic.js';
 
+// Counts come from the text of the agent session. No test output seen there means that nobody counted, not zero.
+function testCounts(tests) {
+  if (!tests) return 'unknown';
+  const counts = [tests.passed ?? 0, tests.failed ?? 0, tests.skipped ?? 0];
+  return counts.some((n) => n > 0) ? counts.join(' / ') : 'unknown';
+}
+
 function MetricRows({ branch, extraRows = [] }) {
-  const files = branch.files_touched || [];
-  const tests = branch.tests || {};
   const cost = branch.cost || {};
   const rows = [
-    { label: 'Files touched', value: files.length },
-    { label: 'Tests', value: `${tests.passed ?? 0} / ${tests.failed ?? 0} / ${tests.skipped ?? 0}` },
+    { label: 'Files touched', value: Array.isArray(branch.files_touched) ? branch.files_touched.length : 'unknown' },
+    { label: 'Tests', title: 'passed / failed / skipped', value: testCounts(branch.tests) },
     { label: 'Tokens in / out', value: `${fmtNum(cost.tokens_in)} / ${fmtNum(cost.tokens_out)}` },
     { label: 'USD', value: fmtUsd(cost.usd) },
     { label: 'Wall clock', value: fmtWallClock(cost.wall_clock_ms) },
@@ -25,7 +30,7 @@ function MetricRows({ branch, extraRows = [] }) {
     <div className="space-y-1">
       {rows.map((r, i) => (
         <div key={i} className="flex justify-between gap-2 text-[10px]">
-          <span className="text-muted-foreground">{r.label}</span>
+          <span className="text-muted-foreground" title={r.title}>{r.label}</span>
           <span className="font-mono text-right truncate" title={typeof r.value === 'string' ? r.value : undefined}>
             {r.value}
           </span>
@@ -89,6 +94,9 @@ export default function BranchComparePanel({
           Collapse
         </button>
       </div>
+      <p className="text-[10px] text-muted-foreground" data-testid="branch-compare-unverified">
+        Not verified. The agent session reported these files, tests and costs, nobody checked them.
+      </p>
       <div className="grid grid-cols-2 gap-4">
         <div>
           <div className="text-[10px] font-semibold mb-1 font-mono truncate" title={branchA?.branch_id}>

@@ -64,6 +64,19 @@ describe('<BranchComparePanel>', () => {
     expect(btn.hasAttribute('disabled')).toBe(false);
   });
 
+  it('says that the reported numbers are not verified, and unknown where nobody counted', () => {
+    const lineage = { feature_code: 'COMP-OBS-BRANCH', branches: [
+      makeBranch({ branch_id: 'aaaa' }),
+      makeBranch({ branch_id: 'bbbb', files_touched: null, tests: { passed: 0, failed: 0, skipped: 0, run_ids: [] } }),
+    ] };
+    const { container } = render(<BranchComparePanel lineage={lineage} now={NOW} />);
+    fireEvent.click(within(container).getByTestId('branch-compare-toggle'));
+    expect(within(container).getByTestId('branch-compare-unverified').textContent).toMatch(/^Not verified\./);
+    expect(within(container).getByText('3 / 0 / 0')).toBeTruthy();
+    expect(within(container).queryByText('0 / 0 / 0')).toBeNull();
+    expect(within(container).getAllByText('unknown').length).toBe(2);
+  });
+
   it('clicking Compare expands the panel and renders two metric columns', () => {
     const lineage = {
       feature_code: 'COMP-OBS-BRANCH',

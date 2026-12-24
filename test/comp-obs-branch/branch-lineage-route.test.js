@@ -130,6 +130,21 @@ describe('POST /api/vision/items/:id/lifecycle/branch-lineage', () => {
     assert.match(res.body.error, /lifecycle\.featureCode/i);
   });
 
+  test('400 when a branch inside the lineage belongs to another feature, and nothing is stored', async () => {
+    const branch = {
+      branch_id: 'b1', cc_session_id: '00000000-0000-4000-8000-000000000001', fork_uuid: null, leaf_uuid: '00000000-0000-4000-8000-000000000002',
+      feature_code: 'SOME-OTHER-FEATURE', state: 'running', started_at: '2026-04-20T10:00:00Z', ended_at: null, turn_count: null,
+      files_touched: null, tests: null, cost: null, final_artifact: null, open_loops_produced: [],
+    };
+    const send = (feature_code) => request(ctx.port, 'POST', `/api/vision/items/${ctx.item.id}/lifecycle/branch-lineage`,
+      validLineage({ branches: [{ ...branch, feature_code }] }));
+    const res = await send('SOME-OTHER-FEATURE');
+    assert.equal(res.status, 400);
+    assert.match(res.body.error, /belongs to SOME-OTHER-FEATURE, not to COMP-OBS-BRANCH/);
+    assert.equal(ctx.store.items.get(ctx.item.id).lifecycle.lifecycle_ext?.branch_lineage, undefined);
+    assert.equal((await send('COMP-OBS-BRANCH')).status, 200, 'its own branch is stored as before');
+  });
+
   test('400 when lineage.feature_code does not match item.lifecycle.featureCode', async () => {
     const res = await request(ctx.port, 'POST',
       `/api/vision/items/${ctx.item.id}/lifecycle/branch-lineage`,

@@ -427,6 +427,13 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         });
       }
 
+      const other = (body.branches ?? []).find((b) => b.feature_code !== itemFC);
+      if (other) {
+        return res.status(400).json({
+          error: `A branch in this lineage belongs to ${other.feature_code}, not to ${itemFC}. Nothing was stored.`,
+        });
+      }
+
       store.updateLifecycleExt(req.params.id, 'branch_lineage', body);
       scheduleBroadcast();
       broadcastMessage({ type: 'branchLineageUpdate', itemId: req.params.id, ...body });
