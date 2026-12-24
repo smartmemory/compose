@@ -199,7 +199,7 @@ export default function PipelineEditor() {
   return (
     <div data-visual="panel" className="w-full h-full flex flex-col bg-background">
       {/* Toolbar */}
-      <div className="shrink-0 flex items-center gap-2 px-3 py-2 border-b border-border">
+      <div data-testid="pipeline-toolbar" className="shrink-0 flex flex-wrap items-center gap-2 px-3 py-2 border-b border-border">
         <ExpandVisual name="Workflow" />
         <select
           value={specFile ?? ''}

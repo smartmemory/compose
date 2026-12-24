@@ -203,4 +203,9 @@ describe('PipelineChatPane', () => {
     expect(screen.queryByTestId('chat-revert-1')).toBeNull();
     expect((await screen.findByTestId('chat-revert-reason-1', {}, { timeout: 5000 })).textContent).toMatch(/edited the spec after Apply/);
   });
+
+  it('A13-F9: the bar wraps, so Save is reachable on a phone screen', () => {
+    render(<PipelineEditor />);
+    expect(screen.getByTestId('pipeline-toolbar').className).toMatch(/\bflex-wrap\b/);
+  });
 });
