@@ -332,7 +332,7 @@ describe('Initiatives: the step drawer', () => {
     expect(drawer.getAllByRole('heading', { level: 2 }).at(-1).textContent).toBe('Crane');
     fireEvent(screen.getByTestId('overview-drawer'), new Event('cancel', { cancelable: true }));
     expect(screen.queryByTestId('overview-drawer')).toBeNull();
-    expect(document.activeElement).toBe(screen.getByTestId('initiative-step-CRANE-1'));
+    await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('initiative-step-CRANE-1')));
     expect(window.location.search).not.toContain('step=');
   });
 
@@ -360,7 +360,7 @@ describe('Initiatives: the step drawer', () => {
   it('a link to a step that no target waits on opens its initiative with that step in focus', async () => {
     openAt(PLAN + '&initiative=HARBOUR-1&step=QUAY-1');
     const row = await screen.findByTestId('initiative-step-QUAY-1');
-    expect(document.activeElement).toBe(row);
+    await waitFor(() => expect(document.activeElement).toBe(row));
     expect(row.getAttribute('aria-current')).toBe('true');
     expect(screen.getByTestId('initiative-targets')).toBeTruthy();
   });
@@ -441,7 +441,8 @@ describe('Initiatives: the home line and the Roadmap link', () => {
     expect(window.location.search).toBe('?view=first&tab=plan&initiative=HARBOUR-1&target=PORT-1');
     await screen.findByTestId('initiative-target');
     await back();
-    expect(document.activeElement).toBe(await screen.findByTestId('home-initiative'));
+    const lineAgain = await screen.findByTestId('home-initiative');
+    await waitFor(() => expect(document.activeElement).toBe(lineAgain));
     expect(window.history.state?.ovPlace).toBeUndefined();
   });
 

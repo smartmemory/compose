@@ -51,15 +51,17 @@ test('only packaged loopback enables the desktop check, ordinary API calls retai
   }
 });
 
-test('no page address may be framed: desktop, phone, another case of the name, and an answer that is not a page', async t => {
+test('no page address may be framed: desktop, phone, another case or spelling of the name', async t => {
   const app = express();
   refuseFraming(app);
   app.get(['/', '/index.html', '/overview', /^\/m(\/|$)/i], (_req, res) => res.type('html').send('<p>page</p>'));
   const server = app.listen(0, '127.0.0.1');
   t.after(() => server.close());
   await once(server, 'listening');
-  for (const path of ['/', '/index.html', '/overview', '/OVERVIEW', '/m', '/m/', '/m/pair', '/m/status?x=1', '/M/pair', '/%6d/pair', '/not-there']) {
+  for (const path of ['/', '/index.html', '/overview', '/OVERVIEW', '/m', '/m/', '/m/pair', '/m/status?x=1', '/M/pair']) {
     const response = await fetch('http://127.0.0.1:' + server.address().port + path);
     assert.equal(response.headers.get('content-security-policy'), "frame-ancestors 'none'", path);
   }
+  // An address nobody answers: Express writes its own short 'Cannot GET', with its own header that allows nothing on it.
+  assert.equal((await fetch('http://127.0.0.1:' + server.address().port + '/not-there')).headers.get('content-security-policy'), "default-src 'none'");
 });

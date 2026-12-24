@@ -1,13 +1,20 @@
+// @vitest-environment node
 // Real HTTP and Git records. Only resolve the browser's relative URL for jsdom.
+// The server modules read their own files by new URL('../file', import.meta.url), which the jsdom environment turns into a
+// page address. So this file runs as server code and puts the page up itself.
 import { mkdtempSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import express from 'express';
-import { expect, it } from 'vitest';
-import { renderHook, waitFor } from '@testing-library/react';
+import { afterAll, expect, it } from 'vitest';
+import { builtinEnvironments } from 'vitest/runtime';
 import { attachInitiativePathsRoutes } from '../../server/initiative-paths-routes.js';
 import { buildWorld, put } from '../fixtures/initiative-paths/build-world.js';
-import { resetInitiativePaths, useInitiativePaths } from '../../src/overview/useInitiativePaths.js';
+
+const page = await builtinEnvironments.jsdom.setup(globalThis, {});
+afterAll(() => page.teardown(globalThis));
+const { renderHook, waitFor } = await import('@testing-library/react');
+const { resetInitiativePaths, useInitiativePaths } = await import('../../src/overview/useInitiativePaths.js');
 
 it('waits for the live answer after a held reading, even when the previous live answer is still fresh', async () => {
   const home = mkdtempSync(join(tmpdir(), 'test_compose_initiative_replay_'));
