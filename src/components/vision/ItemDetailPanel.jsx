@@ -17,6 +17,7 @@ import LifecycleHistory, { useCurrentVersion } from './LifecycleHistory.jsx';
 import StartBuildPopover from './StartBuildPopover.jsx';
 import EntityLink, { LinkedText, noTargetReason } from '../shared/EntityLink.jsx';
 import GateChange from '../shared/GateChange.jsx';
+import RecordDiscussions from '../shared/RecordDiscussions.jsx';
 import { useNavigation } from '../../lib/navigation.jsx';
 import { useVisionStore } from './useVisionStore.js';
 import { wsFetch } from '../../lib/wsFetch.js';
@@ -847,6 +848,8 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
               </div>
             </div>
           )}
+
+          {!readOnly && <RecordDiscussions kind="item" id={item.id} revision={item.updatedAt} />}
 
           {/* Timestamps */}
           <div className="space-y-0.5">

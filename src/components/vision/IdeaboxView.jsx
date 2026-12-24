@@ -68,6 +68,7 @@ function useIdeaAddress(roadmap, select) {
   const selectIdea = id => {
     if (workspace) {
       const url = new URL(location.href);
+      url.searchParams.delete('discussion');
       if (id) {
         url.searchParams.set('ideaWorkspace', workspace);
         url.searchParams.set('idea', id);
@@ -86,6 +87,7 @@ function useIdeaAddress(roadmap, select) {
 const filterTag = (tag) => useIdeaboxStore.getState().updateFilters({ tag });
 const TAG_BTN = 'cursor-pointer hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent';
 import IdeaPause from './IdeaPause.jsx';
+import RecordDiscussions from '../shared/RecordDiscussions.jsx';
 import IdeaConnections from './IdeaConnections.jsx';
 import IdeaboxTriagePanel from './IdeaboxTriagePanel.jsx';
 import IdeaboxPromoteDialog from './IdeaboxPromoteDialog.jsx';
@@ -349,6 +351,7 @@ function IdeaDetailPanel({ workspace, idea, onSelect, onClose, onPromote, onKill
           )}
           <IdeaComment id={idea.id} workspace={workspace} onSubmit={onAddDiscussion} />
         </div>
+        <RecordDiscussions kind="idea" id={idea.id} revision={idea.revision} />
 
         {removalError && <p role="alert" className="text-xs">{removalError}</p>}
         {priorityError && <p role="alert" className="text-xs">{priorityError}</p>}

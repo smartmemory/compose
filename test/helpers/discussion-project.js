@@ -20,12 +20,13 @@ export async function discussionProject() {
   return Object.assign(project, { context, idea: { kind: 'idea', id: idea }, item: { kind: 'item', id: item } });
 }
 
-export async function serve(project, { remote = false } = {}) {
+export async function serve(project, { remote = false, extra } = {}) {
   const host = { workspace: { root: project.root, id: project.id }, store: new VisionStore(project.dataDir) };
   const app = express();
   app.use(express.json());
   app.use((req, res, next) => { req.workspace = host.workspace; next(); });
   attachDiscussions(app, { store: host.store, remote });
+  extra?.(app);
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   host.origin = `http://127.0.0.1:${server.address().port}`;
