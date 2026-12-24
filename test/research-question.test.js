@@ -101,6 +101,19 @@ test('a source opens where the question names it, and a change since then is sai
   await refused({ action: 'drop', id, of }, /changed since you opened it/);
 });
 
+test('correcting the words of evidence keeps its source, and what the document said when it was attached', async () => {
+  const id = await ask();
+  const [first, note] = [mark(), mark()];
+  await ok({ action: 'evidence', mark: first, id, source: 'document', name: INTERVIEW, shows: 'One row each' });
+  await ok({ action: 'evidence', mark: note, id, source: 'note', shows: 'By phone' });
+  project.put(INTERVIEW, 'Other words');
+  await refused({ action: 'evidence', id, of: first, source: 'note', shows: 'x' }, /changed since you opened it/);
+  await ok({ action: 'evidence', id, of: first, source: 'document', shows: 'One row each', limits: 'Only one team' });
+  await ok({ action: 'evidence', id, of: note, source: 'note', shows: 'By phone, twice' });
+  const { evidence } = await question(id);
+  assert.deepEqual(evidence.map((e) => [e.title, e.shows, e.limits, e.changed]), [['rd-4.md', 'One row each', 'Only one team', true], [null, 'By phone, twice', null, null]]);
+});
+
 test('sending again keeps one, other words under the same mark are refused, and only this project may write', async () => {
   const asked = { action: 'ask', mark: mark(), text: 'Why?' };
   const id = await ok(asked);

@@ -11,6 +11,7 @@ import { DiscussionError } from '../lib/discussion.js';
 import { ideaboxContext } from '../lib/fluid/ideabox-ops.js';
 import { draftIdea, parseDraft, readDrafts, saveDraft } from '../lib/planning-draft.js';
 import { itemOf, openWork, placeDraft } from '../lib/planning-placement.js';
+import { CHANGED } from '../lib/research-record.js';
 import { ObservationError, readObservations } from '../lib/product-observation.js';
 import { parseQuestion, questionEvidence, readQuestions, saveQuestion } from '../lib/research-question.js';
 import { loadConfig } from './ideabox-routes.js';
@@ -68,6 +69,12 @@ function evidenceNow(root, observations, { source, name, hash, mark, shows, limi
 async function checked(root, sent) {
   if (sent.action === 'link') return { ...sent, idea: (await ideaOf(root, sent.idea)).handle };
   if (sent.action !== 'evidence') return sent;
+  if (sent.of && !sent.name) {
+    // Only the words are corrected: the source stays, and so does how its document read.
+    const { source, name, hash } = questionEvidence(root, sent.id, sent.of) ?? {};
+    if (source !== sent.source) throw new DiscussionError(409, CHANGED);
+    return { ...sent, name: name ?? null, ...(hash && { hash }) };
+  }
   if (sent.source === 'document') return { ...sent, hash: checkedSource(root, sent.name) };
   if (sent.source === 'observation' && !observationAt(await readObservations(root), sent.name))
     throw new DiscussionError(400, 'This observation is not in this project. Choose one from the list.');

@@ -763,7 +763,7 @@
                 "null"
               ],
               "maxLength": 500,
-              "description": "The observation or the file, as choices lists it"
+              "description": "The observation or the file, as choices lists it. Left out with of: the source stays the one that was attached"
             },
             "shows": {
               "type": "string",
