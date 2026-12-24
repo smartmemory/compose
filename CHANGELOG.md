@@ -10,6 +10,7 @@
 - The row of a past build and the strip at the bottom say "at least" when a call had no price.
 - Day without Cadence or without the operations files says which sources were not found. It no longer shows the readers' own text, and it no longer promises to try again for a source that is not there.
 - A project without a roadmap says that there is none yet and how one starts, on Overview, Process, Day, the map and "Build all". Before, it read as a failed read.
+- Ideas: Questions can be opened while the review of the original file is shown, with a way back to it.
 - Process, the page of a lane, Usage, Sessions, past builds and the phone say what could not be read. Raw error texts and paths are only in the browser console.
 - Filters and searches in the roadmap reader, Work, Overview, Capacity, Process, Items, events and context files are kept after Back and reload.
 - Fleet, Decisions and the phone name an unreadable source in plain words instead of printing the raw error and its path.

@@ -153,3 +153,24 @@ it('saves a question once after a lost answer, and shows no questions on a phone
   await screen.findAllByText('Export the open rows', {}, wait);
   expect(screen.queryByRole('button', { name: 'Questions' })).toBeNull();
 });
+
+it('reaches the questions while the source review is open, and goes back to it', async () => {
+  const served = globalThis.fetch;
+  globalThis.fetch = async (url, options) => {
+    const response = await served(url, options);
+    if (new URL(url, location.href).pathname !== '/api/ideabox' || (options?.method ?? 'GET') !== 'GET') return response;
+    const row = { id: 'IDEA-1', ids: ['IDEA-1'], title: 'First', section: 'Ideas', line: 2 };
+    return Response.json({ ...(await response.json()), ideas: [], killed: [],
+      sourceReview: { revision: 'r1', rows: [row], distinct: 1, repeated: 0, blocked: false } });
+  };
+  await act(() => useIdeaboxStore.getState().hydrate());
+  render(<IdeaboxView />);
+  await screen.findByRole('region', { name: 'Ideabox source' }, wait);
+  press('Questions');
+  await pressed('New question');
+  type('What do you want to find out?', 'Why now?');
+  save('New question');
+  await screen.findByRole('heading', { name: 'Why now?' }, wait);
+  press('‹ Back to the source review');
+  expect(screen.getByRole('region', { name: 'Ideabox source' })).toBeTruthy();
+});
