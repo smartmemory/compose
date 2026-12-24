@@ -13,6 +13,8 @@ const sub = 'text-[12px] text-muted-foreground';
 const clock = (t) => new Date(t).toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit', timeZoneName: 'short' });
 const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
 
+const whenWords = (word, at, now) => (Number.isFinite(at) ? `${word} ${agoWords(at, now)} ago` : `${word}, time not recorded`);
+
 export const projectWords = (row) => row.project ?? 'Project unknown';
 
 /** "Tried once, up to 3 more" / "Tries unknown". `attempt` counts from 0, as the launcher writes it. */
@@ -37,7 +39,7 @@ function Row({ row, queued, now }) {
         <b className="min-w-0">{row.label ?? 'Name unknown'}</b>
         <span data-testid="waiting-start-project" title={row.project_source === 'lane' ? 'From the lane this work is filed in' : row.project_source === 'start' ? 'Recorded at the start' : 'No project was recorded for this start'}
           className={row.project ? '' : 'text-muted-foreground'}>{projectWords(row)}</span>
-        <span className={sub}>{queued ? 'Queued' : 'Refused'} {agoWords(row.at, now)} ago</span>
+        <span className={sub}>{whenWords(queued ? 'Queued' : 'Refused', Date.parse(row.at), now)}</span>
       </div>
       <div className={sub}>{row.reason || 'Reason unknown'}</div>
       <div className={sub}>{queued ? nextTryWords(row, now) : 'Not queued, so it is not tried again by itself'} · {triesWords(row)}</div>

@@ -258,6 +258,7 @@ describe('decisions-ledger', () => {
         { id: 'E', text: 'q', ts: 1, status: 'closed', answer: 's1-chat: stash dropped' },
         { id: 'TEST-COCKPIT-ANSWER-1', text: 'q', ts: 1, status: 'closed', answer: 'OWNER (via cockpit): (b) no' },
       ]);
+      assert.deepEqual([rows[0].asked, rows[0].summary], ['Prune?', 'OWNER (via s1-chat) 2026-10-31: yes'], 'the history says what was asked, not only the answer');
       assert.deepEqual(rows.map((r) => [r.id, r.decider, r.reverse ?? null]), [['Q:A', 'queue', null], ['Q:B:applied', 'absent', 'revert.']]);
     }],
 

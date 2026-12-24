@@ -7,6 +7,7 @@
  * that as "unavailable", never as empty).
  */
 
+import { itemTitle } from '../../../lib/item-record.js';
 import { isTerminalBuildStatus } from '../../lib/pipeline-steps.js';
 
 export const SOURCES = {
@@ -99,7 +100,7 @@ export function pickHub(result) {
 /** The Roadmap card's content from the store item (no fetch). */
 export function roadmapOf(item, code) {
   if (!item || !code) return null;
-  return { code, title: item.title || null, status: item.status || null };
+  return { code, title: itemTitle(item), status: item.status || null };
 }
 
 /**

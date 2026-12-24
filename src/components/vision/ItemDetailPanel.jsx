@@ -165,7 +165,7 @@ function RelatedItems({ item, connections, items, onSelect, onDeleteConnection }
                     className="w-1.5 h-1.5 rounded-full shrink-0"
                     style={{ background: STATUS_COLORS[relItem.status] || STATUS_COLORS.planned }}
                   />
-                  <span className="text-xs text-foreground truncate">{relItem.title}</span>
+                  <span className="text-xs text-foreground truncate">{itemTitle(relItem)}</span>
                   <span className="text-[10px] ml-auto shrink-0" style={{ color: TYPE_COLORS[relItem.type] }}>
                     {relItem.type}
                   </span>

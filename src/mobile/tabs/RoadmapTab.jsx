@@ -4,6 +4,7 @@ import ItemCard from '../components/ItemCard.jsx';
 import ItemDetailSheet from '../components/ItemDetailSheet.jsx';
 import CreateItemSheet from '../components/CreateItemSheet.jsx';
 import Toast from '../components/Toast.jsx';
+import { itemTitle } from '../../../lib/item-record.js';
 import ConnectionNotice from '../components/ConnectionNotice.jsx';
 
 function uniqueGroups(items) {
@@ -18,7 +19,7 @@ function uniqueGroups(items) {
 function matchesKeyword(item, kw) {
   if (!kw) return true;
   const needle = kw.toLowerCase();
-  const t = (item.title || '').toLowerCase();
+  const t = `${item.title || ''} ${itemTitle(item) || ''}`.toLowerCase();
   const d = (item.description || '').toLowerCase();
   return t.includes(needle) || d.includes(needle);
 }

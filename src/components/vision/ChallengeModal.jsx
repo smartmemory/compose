@@ -8,7 +8,7 @@ import { VisionChangesContext } from './VisionChangesContext.js';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { agentServerUrl } from '../../lib/agentServer.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
-import { itemCode } from '../../../lib/item-record.js';
+import { itemCode, itemTitle } from '../../../lib/item-record.js';
 
 export function ChallengeRow({ item, onUpdate }) {
   const { newIds, changedIds } = useContext(VisionChangesContext);
@@ -32,7 +32,7 @@ export function ChallengeRow({ item, onUpdate }) {
   }, [item.description]);
 
   const handleDiscuss = useCallback(async () => {
-    const desc = item.description || item.title;
+    const desc = item.description || itemTitle(item);
     const text = `Be brief. Summarize, give your recommendation, refine the decision wording based on the resolution if needed: ${desc}\n`;
     try {
       // COMP-COCKPIT-11: post to the live agent-server message route. The old
@@ -87,7 +87,7 @@ export function ChallengeRow({ item, onUpdate }) {
           'text-sm font-medium leading-snug flex-1',
           isResolved ? 'text-muted-foreground line-through' : 'text-foreground',
         )}>
-          {item.title}
+          {itemTitle(item)}
         </p>
       </div>
 
@@ -224,7 +224,7 @@ export default function ChallengeModal({ item, items, connections, onUpdate, onC
     const prompt = [
       `Challenge the assumptions of this item and create counter-questions.`,
       ``,
-      `Item: "${item.title}" (type: ${item.type}, status: ${item.status})${desc}`,
+      `Item: "${itemTitle(item)}" (type: ${item.type}, status: ${item.status})${desc}`,
       ``,
       `Create 2-3 challenging questions that probe weaknesses, missing considerations, or alternative approaches. For each question, run:`,
       `node scripts/vision-track.mjs create "<your question>" --type question --phase ${item.phase || 'vision'} --description "<why this matters>" --connects-to ${item.id}:contradicts`,
@@ -268,7 +268,7 @@ export default function ChallengeModal({ item, items, connections, onUpdate, onC
           <Zap className="h-5 w-5 text-amber-400 shrink-0 mt-0.5" />
           <div className="flex-1 min-w-0">
             <h2 className="text-sm font-semibold text-foreground">Pressure Test</h2>
-            <p className="text-xs text-muted-foreground truncate mt-0.5">{item.title}</p>
+            <p className="text-xs text-muted-foreground truncate mt-0.5">{itemTitle(item)}</p>
           </div>
           <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={onClose}>
             <X className="h-3.5 w-3.5" />

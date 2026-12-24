@@ -84,6 +84,7 @@ function DecisionRow({ row, openLine, openQueue, onOpenFile, onFilter }) {
         <span className="font-mono text-[11px] text-muted-foreground whitespace-nowrap pt-px">{rowWhen(row)}</span>
         <span className={`${CHIP} ${DECIDER_CHIP[row.decider] ?? ''}`} data-testid="decision-decider">{DECIDER_LABELS[row.decider] ?? row.decider}</span>
         <button type="button" className="flex-1 min-w-0 text-left hover:underline decoration-dotted" aria-expanded={open} onClick={() => setOpen((v) => !v)} data-testid="decision-summary">
+          {row.asked ? <span className="block text-muted-foreground" data-testid="decision-asked">{row.asked}</span> : null}
           {row.summary}
         </button>
         {(() => {

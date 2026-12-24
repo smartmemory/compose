@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { formatCost } from '../../lib/format-cost.js';
 
 const STATE = { complete: 'Complete', running: 'Still counting', not_recorded: 'Not recorded' };
+const callWords = (n) => `${n} call${n === 1 ? '' : 's'}`;
 const clock = (iso) => String(iso).slice(11, 16);
 const dollars = (hour) => (hour.usd == null ? (hour.state === 'running' ? 'Not yet' : 'Unknown') : formatCost(hour.usd, { digits: 2 }));
 
@@ -62,8 +63,8 @@ export default function HourTable({ value, loadCalls }) {
                   <td className="text-right">{dollars(h)}</td>
                   <td className="text-right">
                     {h.calls > 0 && loadCalls
-                      ? <button type="button" className="underline" aria-expanded={shown} aria-label={`${h.calls} calls, ${span}`} onClick={() => toggle(h.start)}>{h.calls} calls</button>
-                      : h.calls == null ? '' : `${h.calls} calls`}
+                      ? <button type="button" className="underline" aria-expanded={shown} aria-label={`${callWords(h.calls)}, ${span}`} onClick={() => toggle(h.start)}>{callWords(h.calls)}</button>
+                      : h.calls == null ? '' : callWords(h.calls)}
                   </td>
                 </tr>
                 {shown && <tr><td colSpan={4} className="border-l-2 border-border py-1 pl-2" data-testid="hour-calls"><Calls state={open} /></td></tr>}

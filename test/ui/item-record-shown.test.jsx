@@ -5,6 +5,11 @@ import { render, screen, waitFor, fireEvent } from '@testing-library/react';
 import ItemDetailPanel from '../../src/components/vision/ItemDetailPanel.jsx';
 import ItemCard from '../../src/mobile/components/ItemCard.jsx';
 import { gateLabel } from '../../src/components/vision/constants.js';
+import DashboardView from '../../src/components/vision/DashboardView.jsx';
+import ItemDetailSheet from '../../src/mobile/components/ItemDetailSheet.jsx';
+import { DialogProvider } from '../../src/components/ui/DialogProvider.jsx';
+import { composeGateRows } from '../../src/components/cockpit/notify/gatePublishers.js';
+import { roadmapOf } from '../../src/components/cockpit/contextSources.js';
 
 const noop = () => {};
 const props = {
@@ -57,5 +62,16 @@ describe('the title of a work item', () => {
     const card = screen.getByTestId('mobile-item-card-i-1').textContent;
     for (const words of [held.record.title, 'PR-HELD-1', 'Priority P1']) expect(card).toContain(words);
     expect(gateLabel({ stepId: 'x' }, held)).toBe(`Gate — ${held.record.title}`);
+  });
+
+  it('Project home, the alerts, the context card and the phone sheet name the work, not its code', () => {
+    globalThis.fetch = answer(200, { ...held, version });
+    render(<DialogProvider><DashboardView items={[held]} gates={[]} featureCode="PR-HELD-1" onResolveGate={noop} /></DialogProvider>);
+    expect(screen.getByRole('heading', { name: held.record.title })).toBeTruthy();
+    const { container } = render(<ItemDetailSheet item={held} items={[held]} open onClose={noop} />);
+    expect((container.ownerDocument.querySelector('.m-sheet-title')).textContent).toBe(held.record.title);
+    expect(roadmapOf(held, 'PR-HELD-1').title).toBe(held.record.title);
+    const [gate] = composeGateRows([{ id: 'g1', status: 'pending', itemId: 'i-1', stepId: 'review', createdAt: '2026-12-24T10:00:00Z' }], { items: [held], scope: 'ws' });
+    expect(gate.title).toBe(`${held.record.title}: review waiting`);
   });
 });

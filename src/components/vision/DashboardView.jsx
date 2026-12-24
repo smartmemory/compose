@@ -300,7 +300,7 @@ export default function DashboardView({
       <div>
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold text-foreground truncate">
-            {featureItem?.title ?? featureCode}
+            {itemTitle(featureItem) ?? featureCode}
           </h2>
           <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 font-mono shrink-0">
             {featureCode}
