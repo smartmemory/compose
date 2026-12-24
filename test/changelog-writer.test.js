@@ -519,6 +519,18 @@ describe('getChangelogEntries', () => {
     assert.equal(r.entries[1].code, 'AA-1');
   });
 
+  test('a wrapped bullet and a line without a bullet under Added or Fixed are kept', async () => {
+    const cwd = freshCwd();
+    seedChangelog(cwd, [
+      '# Changelog', '',
+      '## 2026-05-02', '', '### BB-2 — newer', '',
+      '**Added:**', '- first line', '  and its second line', '- other', '', '**Fixed:**', 'no bullet here', '',
+    ].join('\n'));
+    const { sections } = getChangelogEntries(cwd).entries[0];
+    assert.deepEqual(sections.added, ['first line\n  and its second line', 'other']);
+    assert.deepEqual(sections.fixed, ['no bullet here']);
+  });
+
   test('#25 code filter', async () => {
     const cwd = freshCwd();
     seedChangelog(cwd, [

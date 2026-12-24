@@ -112,8 +112,8 @@ export default function PastBuildsView({ builds = [], loading = false, error, it
         {!loading && !error && filtered.length === 0 && (
           <EmptyState
             icon={History}
-            title="No past builds yet"
-            description="Only builds started with Compose are shown here, once they have ended. A workflow run started another way does not appear."
+            title={builds.length > 0 ? 'No build matches' : 'No past builds yet'}
+            description={builds.length > 0 ? 'Change the search or the status to see the other builds.' : "Only builds started with Compose are shown here, once they have ended. A workflow run started another way does not appear."}
             className="py-8"
           />
         )}

@@ -289,8 +289,8 @@ export default function JournalView() {
         {!loading && !error && entries.length === 0 && (
           <EmptyState
             icon={BookOpen}
-            title={source === 'journal' ? 'No journal entries' : 'No changelog entries'}
-            description={source === 'journal'
+            title={featureFilter.trim() ? 'No entry matches this feature' : source === 'journal' ? 'No journal entries' : 'No changelog entries'}
+            description={featureFilter.trim() ? 'Clear the feature filter to see the other entries.' : source === 'journal'
               ? 'Journal entries appear as sessions are written up'
               : 'Changelog entries appear as features ship'}
             className="py-8"
@@ -349,6 +349,8 @@ function JournalEntry({ entry }) {
   );
 }
 
+const CHANGELOG_LABELS = [['added', 'Added'], ['changed', 'Changed'], ['fixed', 'Fixed'], ['snapshot', 'Snapshot']];
+
 function ChangelogEntry({ entry }) {
   return (
     <div className="px-3 py-2.5 border-b border-border/50">
@@ -367,6 +369,14 @@ function ChangelogEntry({ entry }) {
           <LinkedMarkdown content={entry.body} className="prose prose-invert prose-sm max-w-none text-xs" />
         </div>
       )}
+      {[...CHANGELOG_LABELS.map(([key, label]) => [label, entry.sections?.[key]]), ...Object.entries(entry.unknownLabels ?? {})]
+        .filter(([, lines]) => lines?.length > 0)
+        .map(([label, lines]) => (
+          <div key={label} className="mt-1.5">
+            <div className="text-[10px] uppercase tracking-wide text-muted-foreground">{label}</div>
+            <LinkedMarkdown content={lines.map(line => `- ${line}`).join('\n')} className="prose prose-invert prose-sm max-w-none text-xs" />
+          </div>
+        ))}
     </div>
   );
 }

@@ -95,6 +95,26 @@ describe('JournalView (COCKPIT-9)', () => {
     expect(fetchCalls.some(c => c.url.startsWith('/api/changelog'))).toBe(true);
   });
 
+  it('a changelog entry shows its Added, Changed and Fixed lines, and headings of its own', async () => {
+    const entry = { ...changelogEntries[0], sections: { added: ['A new page'], changed: [], fixed: ['A crash', 'A typo'], snapshot: [] }, unknownLabels: { Removed: ['An old switch'] } };
+    globalThis.fetch = vi.fn(async (url) => new Response(JSON.stringify({ entries: String(url).startsWith('/api/changelog') ? [entry] : [], count: 1 }), { status: 200 }));
+    render(<JournalView />);
+    fireEvent.click(screen.getByRole('button', { name: 'changelog' }));
+    await waitFor(() => expect(screen.getByText('A new page')).toBeTruthy());
+    for (const words of ['Added', 'Fixed', 'A crash', 'A typo', 'Removed', 'An old switch']) expect(screen.getByText(words)).toBeTruthy();
+    expect(screen.queryByText('Changed')).toBeNull();
+    expect(screen.queryByText('Snapshot')).toBeNull();
+  });
+
+  it('a feature filter that matches nothing does not say there are no entries', async () => {
+    globalThis.fetch = vi.fn(async (url) => new Response(JSON.stringify({ entries: String(url).includes('feature=') ? [] : journalEntries, count: 0 }), { status: 200 }));
+    render(<JournalView />);
+    await waitFor(() => expect(screen.getByText('A big session')).toBeTruthy());
+    fireEvent.change(screen.getByLabelText('Feature filter'), { target: { value: 'NOPE-1' } });
+    await waitFor(() => expect(screen.getByText('No entry matches this feature')).toBeTruthy());
+    expect(screen.queryByText('No journal entries')).toBeNull();
+  });
+
   it('feature filter is passed as ?feature=', async () => {
     render(<JournalView />);
     await waitFor(() => expect(screen.getByText('A big session')).toBeTruthy());

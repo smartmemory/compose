@@ -135,8 +135,8 @@ export default function SessionsView({ confirmed = false, sessions = [], items =
         {filtered.length === 0 && (
           <EmptyState
             icon={Activity}
-            title={focusedSessionId ? "Session is no longer available" : "No sessions"}
-            description={focusedSessionId ? undefined : "Sessions appear when agents start working"}
+            title={focusedSessionId ? "Session is no longer available" : sessions.length > 0 ? "No session matches" : "No sessions"}
+            description={focusedSessionId ? undefined : sessions.length > 0 ? "Change the search or the filters to see the other sessions." : "Sessions appear when agents start working"}
             className="py-8"
           />
         )}

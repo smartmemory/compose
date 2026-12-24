@@ -22,6 +22,16 @@ describe('PastBuildsView (COCKPIT-3)', () => {
     expect(screen.getByText('No past builds yet')).toBeTruthy();
   });
 
+  it('a search or status that matches nothing does not say there are no builds', () => {
+    render(<PastBuildsView builds={builds} items={[]} />);
+    fireEvent.change(screen.getByLabelText('Search build history'), { target: { value: 'nothing-like-it' } });
+    expect(screen.getByText('No build matches')).toBeTruthy();
+    expect(screen.queryByText('No past builds yet')).toBeNull();
+    fireEvent.change(screen.getByLabelText('Search build history'), { target: { value: '' } });
+    fireEvent.change(screen.getByLabelText('Build status'), { target: { value: 'killed' } });
+    expect(screen.getByText('No build matches')).toBeTruthy();
+  });
+
   it('distinguishes a pending or failed history read from empty history', () => {
     const { rerender } = render(<PastBuildsView loading />);
     expect(screen.getByRole('status').textContent).toContain('Loading build history');
