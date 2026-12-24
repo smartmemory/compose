@@ -11,7 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { fromPhone } from './auth-middleware.js';
-import { holdsKeys, isListable, ProjectFileError, readPlainFile, readProjectFile, writeProjectFile } from './project-files.js';
+import { holdsKeys, isListable, ProjectFileError, readPlainFile, readProjectFile, textVersion, writeProjectFile } from './project-files.js';
 import { getTargetRoot, loadProjectConfig, ensureDataDir } from './project-root.js';
 import {
   resolveDocsPathFromConfig,
@@ -180,7 +180,7 @@ export class FileWatcherServer {
 
       try {
         const content = readProjectFile(this.projectRoot, filePath, fromPhone(req));
-        res.json({ path: filePath, content, followed: isFollowed(this.projectRoot, filePath) });
+        res.json({ path: filePath, version: textVersion(content), content, followed: isFollowed(this.projectRoot, filePath) });
       } catch (err) { sendFileError(res, err); }
     });
 

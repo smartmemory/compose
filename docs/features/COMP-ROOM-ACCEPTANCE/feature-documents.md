@@ -16,6 +16,12 @@ In a full Chrome shell with the candidate files service and the existing local S
 
 The isolated Files component and real HTTP routes also matched plan contents and the Wiki destination path for SmartMemory and Compose at 320 and 1,360 px. Filtering a 789-file feature to no matches showed a distinct message. A live Wiki note match, indexing permissions and source freshness remain separate checks. The file reader works independently.
 
+## Version
+
+A14-F1 · Both reads of `/api/file` answer `version`, the SHA-256 of the text sent ([contract](../COMP-ROOM-LIBRARY/document-read-contract.json)). The reader shows its first 12 signs, as the Roadmap map reader does for the same file. While a document is open, the reader looks at the file again every 20 seconds and when the window gets the focus. A changed file is named as changed, with a button for the newest text. The text on the screen is never exchanged by itself.
+
+With the Wiki off, a document named in an idea, an item, an approval or a journal entry opens in the same reader.
+
 ## File service
 
 FI · Run [the feature HTTP test](../../../test/feature-documents.test.js) and [configuration tests](../../../test/config-paths.test.js) in an isolated environment. Select a nested feature, a similarly named folder and a duplicate leaf filename. The scoped response returned only the two paths under the selected folder. An equal-length change returned 409, refresh returned the updated contents and a moved file returned 404. An empty folder was distinguishable from an unavailable one. A relocated root preserved file selection. An external configured folder returned a feature-relative path and the selected text. A preview larger than 1 MiB returned 413. The original unscoped listing remained available. This covers the read contract only.
