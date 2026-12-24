@@ -983,7 +983,7 @@ function AppInner() {
         method: 'POST',
         headers: withComposeToken({ 'Content-Type': 'application/json' }),
       });
-      if (!res.ok) notify(`Could not stop agent (${res.status})`, 'error');
+      if (!res.ok) notify((await res.json().catch(() => null))?.error || `Could not stop agent (${res.status})`, 'error');
     } catch (err) {
       console.error(`[App] Failed to stop agent ${agentId}:`, err.message);
       notify(`Could not stop agent: ${err.message}`, 'error');

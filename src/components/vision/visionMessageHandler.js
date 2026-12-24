@@ -4,6 +4,8 @@
  * Pure function that takes a parsed WS message, ref objects, and setter
  * callbacks. Testable without React or jsdom.
  */
+import { isUnseenEnd } from '../../lib/agentStatus.js';
+
 
 // COMP-UX-9: Per-loopId clear timers for iteration state cleanup
 const iterClearTimers = new Map();
@@ -136,7 +138,7 @@ export function handleVisionMessage(msg, refs, setters) {
     // COMP-AGT-1: Do not downgrade 'killed' status
     setSpawnedAgents(prev => prev.map(a =>
       a.agentId === msg.agentId && a.attemptId === msg.attemptId
-        ? (a.status === 'killed' ? a : { ...a, status: msg.status, completedAt: new Date().toISOString() })
+        ? (a.status === 'killed' ? a : { ...a, status: msg.status, ...(!isUnseenEnd(msg.status) && { completedAt: new Date().toISOString() }) })
         : a
     ));
 
@@ -146,8 +148,8 @@ export function handleVisionMessage(msg, refs, setters) {
   } else if (msg.type === 'sessionStart') {
     // COMP-STATE-4: always clear previous session and its end timer unconditionally
     if (sessionEndTimerRef.current) { clearTimeout(sessionEndTimerRef.current); sessionEndTimerRef.current = null; }
-    // COMP-VIS-1: Clear stale agents and relays from prior session
-    setSpawnedAgents(() => []);
+    // COMP-VIS-1: Clear stale agents and relays from prior session. One that still runs stays, with its Stop.
+    setSpawnedAgents(prev => prev.filter(a => a.status === 'running'));
     setAgentRelays(() => []);
     setSessionState(prev => {
       // If hydration already set this session, preserve accumulated counts

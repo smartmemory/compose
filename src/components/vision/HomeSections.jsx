@@ -86,7 +86,7 @@ export default function HomeSections({
                   <Button
                     variant="outline" size="sm"
                     className="h-5 text-[10px] px-2 shrink-0"
-                    onClick={() => onStopAgent(a.agentId)}
+                    onClick={() => onStopAgent(a.agentId, a.attemptId)}
                     data-testid="home-agent-stop"
                   >
                     Stop

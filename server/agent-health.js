@@ -10,7 +10,7 @@
 
 import { execSync } from 'node:child_process';
 
-const GRACEFUL_KILL_MS = 5000; // 5s grace before SIGKILL
+export const GRACEFUL_KILL_MS = 5000; // 5s grace before SIGKILL
 
 /**
  * Send SIGTERM, then escalate to SIGKILL after a grace period.

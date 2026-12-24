@@ -14,6 +14,7 @@ import { gracefulKill } from './agent-health.js';
 import { resolveSpawnProfile } from './mcp-tool-policy.js';
 import { identifyProcess } from './port-owner.js';
 import { driverState } from '../lib/build-stop.js';
+import { stopSurvivor, SURVIVOR_REFUSALS } from './agent-survivor.js';
 
 
 // ---------------------------------------------------------------------------
@@ -51,8 +52,10 @@ function agentView({ pidStartId, ...agent }, heldHere, identify) {
   return { ...agent, status: agent.pid ? SEEN_STATUS[driverState({ pid: agent.pid, pidStartId }, identify)] : 'unknown' };
 }
 
-export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), broadcastMessage, requireSensitiveToken, registry, sessionManager, healthMonitor, worktreeGC, identify = identifyProcess }) {
+export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), broadcastMessage, requireSensitiveToken, registry, sessionManager, healthMonitor, worktreeGC, identify = identifyProcess, graceMs }) {
   const _agents = new Map();
+  /** Ids of agents of an earlier server that were asked to end and are still being watched. */
+  const _ending = new Set();
   /** Record an agent change. A failed save must not stop the process handling, so its message is returned for the caller to report. */
   const record = (change) => {
     if (!registry) return undefined;
@@ -235,22 +238,53 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
   app.get('/api/agents/tree', (_req, res) => {
     if (!registry) return res.json({ agents: [] });
     const parentId = sessionManager?.currentSession?.id ?? null;
-    const agents = parentId ? registry.getChildren(parentId) : registry.getAll();
     // An agent this server started is known first hand: its end is recorded when its process closes.
     const heldHere = ({ agentId, attemptId }) => {
       const held = _agents.get(agentId);
       return held?.status === 'running' && held.attemptId === attemptId;
     };
-    res.json({ sessionId: parentId, agents: agents.map((a) => agentView(a, heldHere(a), identify)) });
+    // One that still runs is listed whichever session started it, else nobody could stop it after a restart.
+    const agents = registry.getAll()
+      .filter((a) => !parentId || a.parentSessionId === parentId || a.status === 'running')
+      .map((a) => agentView(a, heldHere(a), identify))
+      .filter((a) => !parentId || a.parentSessionId === parentId || a.status === 'running');
+    res.json({ sessionId: parentId, agents });
   });
+
+  /** Stop an agent of which this server has only the saved record. */
+  const stopSaved = (saved, res) => {
+    const { agentId, attemptId, agentType } = saved;
+    const told = { type: 'agentComplete', attemptId, agentId, agentType };
+    if (saved.status !== 'running') return res.json({ ok: true, status: saved.status, note: 'already stopped' });
+    if (_ending.has(agentId)) return res.json({ ok: true, agentId, action: 'already asked to end' });
+    const outcome = stopSurvivor(saved, { identify, graceMs, onEnd: (ended) => {
+      _ending.delete(agentId);
+      if (!ended) {
+        return broadcastMessage({ type: 'agentError', errorType: 'runtime_error', severity: 'error', agentId, attemptId,
+          parentSessionId: saved.parentSessionId, message: 'The agent was asked to stop and still runs.', timestamp: new Date().toISOString() });
+      }
+      const persistError = record((r) => r.updateStatus(agentId, 'killed', 'manual_stop'));
+      broadcastMessage({ ...told, status: 'killed', terminalReason: 'manual_stop', ...(persistError && { persistError }) });
+    } });
+    if (outcome === 'asked') {
+      _ending.add(agentId);
+      return res.json({ ok: true, agentId, action: 'SIGTERM sent, SIGKILL in 5s if needed' });
+    }
+    if (outcome === 'gone') {
+      broadcastMessage({ ...told, status: 'ended' });
+      return res.json({ ok: true, status: 'ended', note: 'already ended' });
+    }
+    res.status(409).json({ error: SURVIVOR_REFUSALS[outcome] });
+  };
 
   // POST /api/agent/:id/stop — COMP-AGT-1: graceful stop (SIGTERM → 5s → SIGKILL)
   app.post('/api/agent/:id/stop', requireSensitiveToken, (req, res) => {
     const agentId = req.params.id;
     const agent = _agents.get(agentId);
+    const saved = agent ? null : registry?.get(agentId);
 
     const scoped = Object.hasOwn(req.body ?? {}, 'attemptId');
-    if (scoped && (!agent || req.body.attemptId !== agent.attemptId))
+    if (scoped && (!(agent ?? saved) || req.body.attemptId !== (agent ?? saved).attemptId))
       return res.status(409).json({ error: 'The selected attempt is no longer available. Refresh the agent list.' });
 
     // For SDK sessions, proxy to agent-server's interrupt endpoint
@@ -272,6 +306,7 @@ export function attachAgentSpawnRoutes(app, { projectRoot = getTargetRoot(), bro
       return;
     }
 
+    if (saved) return stopSaved(saved, res);
     if (!agent) return res.status(404).json({ error: 'Agent not found' });
     if (agent.status !== 'running') return res.json({ ok: true, status: agent.status, note: 'already stopped' });
 

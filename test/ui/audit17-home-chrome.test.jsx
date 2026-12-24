@@ -48,7 +48,7 @@ describe('Home sections', () => {
     expect(screen.queryByTestId('home-in-progress-card')).toBeNull();
     expect(screen.queryByText('Needs you')).toBeNull();
     fireEvent.click(screen.getByTestId('home-agent-stop'));
-    expect(onStopAgent).toHaveBeenCalledWith('ag1');
+    expect(onStopAgent.mock.calls[0][0]).toBe('ag1');
     expect(global.fetch).not.toHaveBeenCalled();
   });
 });

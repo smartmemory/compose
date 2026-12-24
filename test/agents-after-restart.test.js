@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import { once } from 'node:events';
 import { spawn } from 'node:child_process';
-import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { delimiter, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import express from 'express';
@@ -68,6 +68,70 @@ test('a system that does not answer gives unknown, never ended or running', asyn
   const server = await start({ identify: () => ({ unknown: true }) });
   server.registry.register('worker', { pid: kid.pid, pidStartId: 'some moment' });
   assert.deepEqual(await statuses(server), { worker: 'unknown' });
+});
+
+/** What a page sends: the agent and the attempt it shows. */
+const stop = async (server, id, attemptId) => {
+  const res = await fetch(server.url + '/api/agent/' + id + '/stop', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ attemptId }) });
+  return { ...(await res.json()), http: res.status };
+};
+const until = async (yes, what) => {
+  for (const end = Date.now() + 10_000; !yes();) { assert.ok(Date.now() < end, 'no ' + what); await new Promise((r) => setTimeout(r, 20)); }
+};
+
+test('an agent that survived a restart can be stopped, whichever session started it', async (t) => {
+  const { living, start } = fixture(t);
+  const kid = await living();
+  const first = await start();
+  first.registry.register('worker', { attemptId: 'a1', parentSessionId: 'earlier', agentType: 'claude', pid: kid.pid, pidStartId: identifyProcess(kid.pid).startId });
+  first.registry.register('done', { attemptId: 'a2', parentSessionId: 'earlier', pid: kid.pid });
+  first.registry.complete('done', { status: 'complete', exitCode: 0 });
+  const sent = [];
+  const next = await start({ broadcastMessage: (m) => sent.push(m), sessionManager: { currentSession: { id: 'now' } } });
+  assert.deepEqual((await next.tree()).map((a) => [a.agentId, a.status]), [['worker', 'running']]);
+
+  assert.equal((await stop(next, 'worker', 'another attempt')).http, 409);
+  assert.equal((await stop(next, 'worker', 'a1')).http, 200);
+  await until(() => sent.length, 'word that it ended');
+  assert.equal(kid.signalCode, 'SIGTERM');
+  assert.deepEqual([sent[0].type, sent[0].agentId, sent[0].attemptId, sent[0].status], ['agentComplete', 'worker', 'a1', 'killed']);
+  assert.equal(next.registry.get('worker').status, 'killed');
+  assert.equal(next.registry.get('worker').terminalReason, 'manual_stop');
+  assert.equal((await stop(next, 'worker', 'a1')).note, 'already stopped');
+});
+
+test('a survivor that does not listen is ended for good', async (t) => {
+  const { dir, start } = fixture(t);
+  const ready = join(dir, 'ready');
+  const kid = spawn(process.execPath, ['-e', "process.on('SIGTERM', () => {}); require('fs').writeFileSync(process.argv[1], ''); setInterval(() => {}, 1000)", ready], { stdio: 'ignore' });
+  t.after(() => kid.kill('SIGKILL'));
+  await until(() => existsSync(ready), 'process that ignores the first signal');
+  const server = await start({ graceMs: 300 });
+  server.registry.register('worker', { attemptId: 'a1', pid: kid.pid, pidStartId: identifyProcess(kid.pid).startId });
+  assert.equal((await stop(server, 'worker', 'a1')).http, 200);
+  await until(() => server.registry.get('worker').status === 'killed', 'end');
+  assert.equal(kid.signalCode, 'SIGKILL');
+});
+
+test('no signal without number and start moment together', async (t) => {
+  const { living, start } = fixture(t);
+  const kid = await living();
+  const sent = [];
+  const server = await start({ broadcastMessage: (m) => sent.push(m) });
+  server.registry.register('number-reused', { attemptId: 'a1', pid: kid.pid, pidStartId: 'Thu Jan 1 00:00:00 1970' });
+  server.registry.register('older-record', { attemptId: 'a2', pid: kid.pid });
+  const reused = await stop(server, 'number-reused', 'a1');
+  assert.deepEqual([reused.http, reused.note], [200, 'already ended']);
+  assert.deepEqual(sent.map((m) => m.status), ['ended']);
+  const older = await stop(server, 'older-record', 'a2');
+  assert.equal(older.http, 409);
+  assert.match(older.error, /could belong to another program/);
+
+  const silent = await start({ identify: () => ({ unknown: true }) });
+  silent.registry.register('no-answer', { attemptId: 'a3', pid: kid.pid, pidStartId: 'some moment' });
+  assert.equal((await stop(silent, 'no-answer', 'a3')).http, 409);
+  await new Promise((r) => setTimeout(r, 300));
+  assert.equal(kid.exitCode ?? kid.signalCode, null, 'the other program still runs');
 });
 
 test('a spawned agent is running in its own server, saved with its start moment, and ended for the next one', async (t) => {

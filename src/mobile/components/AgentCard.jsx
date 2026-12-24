@@ -34,7 +34,7 @@ export default function AgentCard({ agent, onOpen, onAfterKill }) {
       const res = await wsFetch(`/api/agent/${encodeURIComponent(id)}/stop`, {
         method: 'POST',
         headers: withComposeToken({ 'Content-Type': 'application/json' }),
-        body: JSON.stringify({}),
+        body: JSON.stringify({ attemptId: agent.attemptId }),
       });
       if (!res.ok) {
         let data = null;
@@ -47,7 +47,7 @@ export default function AgentCard({ agent, onOpen, onAfterKill }) {
     } finally {
       setKilling(false);
     }
-  }, [id, onAfterKill]);
+  }, [agent.attemptId, id, onAfterKill]);
 
   const handleClick = useCallback(() => onOpen?.(agent), [onOpen, agent]);
 
