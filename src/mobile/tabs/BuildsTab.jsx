@@ -33,7 +33,8 @@ export default function BuildsTab({ active, loading, error, offline = false, asO
       const outcome = buildOutcome(result, featureCode, 'Build started for ' + featureCode);
       setToast({ kind: outcome.failed ? 'error' : 'ok', message: outcome.message });
     } catch (err) {
-      setToast({ kind: 'error', message: err?.message || 'Failed to start build' });
+      // A lost answer is said in the sheet, beside the receipt of that start.
+      if (!err?.lost) setToast({ kind: 'error', message: err?.message || 'Failed to start build' });
       throw err;
     }
   }, [startBuild]);

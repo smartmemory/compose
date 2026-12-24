@@ -10,6 +10,7 @@ import Ajv from 'ajv/dist/2020.js';
 import StartBuildPopover from '../../src/components/vision/StartBuildPopover.jsx';
 import PastBuildsView from '../../src/components/vision/PastBuildsView.jsx';
 import BuildAllGsdControl from '../../src/components/cockpit/BuildAllGsdControl.jsx';
+import BuildsTab from '../../src/mobile/tabs/BuildsTab.jsx';
 import StartBuildSheet from '../../src/mobile/components/StartBuildSheet.jsx';
 import { DialogProvider } from '../../src/components/ui/DialogProvider.jsx';
 import { startBuild } from '../../src/lib/startBuild.js';
@@ -184,6 +185,21 @@ describe('every place that starts', () => {
     expect(sent).toHaveLength(1);
   });
 
+  it('Past builds is read again when a lost start has ended, so the old attempt does not offer a retry of finished work', async () => {
+    const onRefresh = vi.fn();
+    render(<PastBuildsView builds={[failedBuild]} items={[]} onRefresh={onRefresh} />);
+    fireEvent.click(screen.getByTestId('past-build-retry'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm restart' }));
+    await screen.findByText(/The answer to this start was lost\. It is running/);
+    onRefresh.mockClear();
+    await again();
+    expect(onRefresh).not.toHaveBeenCalled();
+    known = { state: 'ended', outcome: 'complete' };
+    await again();
+    await screen.findByText(/It has ended and is complete/);
+    expect(onRefresh).toHaveBeenCalledTimes(1);
+  });
+
   it('Build all, with what it built', async () => {
     render(<DialogProvider><BuildAllGsdControl inline /></DialogProvider>);
     fireEvent.click(screen.getByTestId('build-all-gsd-trigger'));
@@ -196,6 +212,16 @@ describe('every place that starts', () => {
     await again();
     expect(screen.getByText(/It has ended and failed\. 2 built, 1 failed\./)).toBeTruthy();
     expect(screen.getByTestId('build-all-submit').disabled).toBe(false);
+  });
+
+  it('the phone says it once, not a second time over its buttons', async () => {
+    render(<BuildsTab active={null} startBuild={startBuild} abortBuild={async () => {}} />);
+    fireEvent.click(await screen.findByTestId('mobile-build-start'));
+    fireEvent.change(screen.getByTestId('mobile-build-feature-input'), { target: { value: 'FOO-1' } });
+    fireEvent.click(screen.getByTestId('mobile-build-submit'));
+    await act(async () => { fireEvent.click(screen.getByRole('button', { name: 'Confirm start' })); });
+    await screen.findByText(/The answer to this start was lost\. It is running/);
+    expect(screen.getAllByText(/Nothing was sent again/)).toHaveLength(1);
   });
 
   it('the phone', async () => {

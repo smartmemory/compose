@@ -1,11 +1,11 @@
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Search, History, RotateCcw } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import RelativeTime from './shared/RelativeTime.jsx';
 import EmptyState from './shared/EmptyState.jsx';
 import { useBuildReview, buildOutcome } from '../build/BuildReview.jsx';
 import { startBuild } from '../../lib/startBuild.js';
-import { useStartReceipts } from '../../lib/startReceipts.js';
+import { settled, useStartReceipts } from '../../lib/startReceipts.js';
 import { StartReceipts } from '../LaunchRecovery.jsx';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import useKeptFilter from '../../lib/useKeptFilter.js';
@@ -54,6 +54,11 @@ export default function PastBuildsView({ builds = [], loading = false, error, it
   const [statusFilter, setStatusFilter] = useKeptFilter(['past builds', 'status'], 'all');
 
   const { rows: starts } = useStartReceipts();
+  // A start that has ended is a new row here. Until the list is read again, the row before it would still offer its retry.
+  const over = starts.filter(settled).map(row => row.request).join(' ');
+  const reread = useRef(onRefresh);
+  reread.current = onRefresh;
+  useEffect(() => { if (over) reread.current?.(); }, [over]);
   const filtered = useMemo(() => {
     let result = builds;
     if (statusFilter !== 'all') {
