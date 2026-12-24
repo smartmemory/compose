@@ -37,7 +37,7 @@ export function RunsWithout({ group }) {
   return <section aria-label="Runs without the lesson" className="space-y-1">
     <h5 className={heading}>Runs with and without this text</h5>
     <p>Step {group.steps.join(', ')} of {group.flow}, {stamp(group.from)} to {group.to ? stamp(group.to) : 'now'}.</p>
-    <table className="w-full text-left tabular-nums">
+    <table className="w-full text-left tabular-nums [overflow-wrap:normal] max-sm:text-[11px]">
       <thead className="text-muted-foreground"><tr><th scope="col" className="font-normal"><span className="sr-only">Runs</span></th>
         {['Runs', 'Succeeded', 'Recurred', 'Unknown'].map((name) => <th key={name} scope="col" className="px-1 font-normal">{name}</th>)}</tr></thead>
       <tbody>{rows.map(([name, side]) => <tr key={name} className="border-t border-border"><th scope="row" className="py-1 font-medium">{name}</th>
