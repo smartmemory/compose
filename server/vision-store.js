@@ -354,6 +354,20 @@ export class VisionStore {
     return item;
   }
 
+  /**
+   * What the feature's own feature.json says about the item: `{ title, priority }`, or null for no record. Written by the
+   * scan only, so the ordinary update above does not know the field. Saves only when something changed.
+   */
+  setItemRecord(id, record) {
+    const item = this.items.get(id);
+    if (!item) throw new Error(`Item not found: ${id}`);
+    if (JSON.stringify(item.record ?? null) === JSON.stringify(record)) return item;
+    if (record) item.record = record;
+    else delete item.record;
+    this._commit(`the record of item ${id}`);
+    return item;
+  }
+
   /** Update the lifecycle field on an item — bypasses the generic allowlist.
    *  Only callable by LifecycleManager. */
   updateLifecycle(id, lifecycle) {

@@ -1,5 +1,5 @@
-import { gateFile, gateForPhone, gateReview } from './gate-review.js';
 import { gateChange, gateVersion, itemChanges, openedDocument, openedVersions, withoutTexts } from './gate-change.js';
+import { gateFile, gateForPhone, gateReview, isGateDocument } from './gate-review.js';
 /**
  * vision-routes.js — Vision CRUD + lifecycle routes.
  *
@@ -38,6 +38,7 @@ import { SchemaValidator, loadSchema } from './schema-validator.js';
 import { appendPhaseHistory } from './lifecycle-phase-history.js';
 import { workVersion } from './work-version.js';
 import { personName } from './person-name.js';
+import { itemCode, itemPriority, itemTitle, recordOf } from '../lib/item-record.js';
 import { DISCUSSION_REFUSED, discussionLink } from '../lib/discussion-link.js';
 import { emitDecisionEvent, buildPhaseTransitionEvent, buildIterationEvent, buildGateEvent } from './decision-event-emit.js';
 import { emitStatusSnapshot } from './status-emit.js';
@@ -303,7 +304,25 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
     }
   });
 
-  // GET /api/vision/items/:id — get single item by ID
+  /**
+   * What the feature's record says now, read for this answer and never stored: the real title, the priority and the version
+   * the work stands at (server/work-version.js) with `record`, the hash of the record itself. An item without a feature has none.
+   */
+  const recordNow = (item) => {
+    const code = itemCode(item);
+    if (!code) return { version: null };
+    const file = gateFile(projectRoot, path.relative(projectRoot, path.join(featuresPath(), path.basename(code), 'feature.json')));
+    let { record } = item;
+    if (file?.state === 'missing') record = null;
+    else if (file?.state === 'read') {
+      try { record = recordOf(JSON.parse(file.text)); }
+      catch (err) { console.warn(`[vision] The record of ${code} could not be read, its last known title is shown: ${err.message}`); }
+    }
+    const now = { ...item, record };
+    return { record, title: itemTitle(now), priority: itemPriority(now), version: { ...workVersion(projectRoot, code), record: file?.hash ?? null } };
+  };
+
+  // GET /api/vision/items/:id — one item of this project, with its real title, priority and version
   app.get('/api/vision/items/:id', (req, res) => {
     const items = store.getState().items;
     const item = items.find(i => i.id === req.params.id);
@@ -313,7 +332,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
     const connections = store.getState().connections.filter(
       c => c.fromId === req.params.id || c.toId === req.params.id
     );
-    res.json({ ...item, connections });
+    res.json({ ...item, ...recordNow(item), connections });
   });
 
   // ── Lifecycle endpoints (simplified — no state machine) ──────────────

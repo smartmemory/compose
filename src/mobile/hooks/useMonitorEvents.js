@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { notify } from '../../components/cockpit/NotificationBar.jsx';
+import { itemTitle } from '../../../lib/item-record.js';
 
 /**
  * useMonitorEvents — maps build/gate state transitions to compose:notify alerts.
@@ -43,7 +44,7 @@ export default function useMonitorEvents({ active, gates, items, itemsLoading = 
         seenGateIds.current.add(gate.id);
         // Look up item title for the alert message
         const item = (Array.isArray(items) ? items : []).find(i => i.id === gate.itemId);
-        const name = item?.title || gate.featureCode;
+        const name = itemTitle(item) || gate.featureCode;
         notify(name ? `Gate pending: ${name}` : 'A gate needs your answer. Open Agents.', 'warn', 0);
       }
     }

@@ -13,7 +13,7 @@ import CompletionBadge from './shared/CompletionBadge.jsx';
 import EvidenceChip from './shared/EvidenceChip.jsx';
 import BranchComparePanel from './BranchComparePanel.jsx';
 import DriftRibbon from './DriftRibbon.jsx';
-import LifecycleHistory from './LifecycleHistory.jsx';
+import LifecycleHistory, { useCurrentVersion } from './LifecycleHistory.jsx';
 import StartBuildPopover from './StartBuildPopover.jsx';
 import EntityLink, { LinkedText, noTargetReason } from '../shared/EntityLink.jsx';
 import GateChange from '../shared/GateChange.jsx';
@@ -25,6 +25,8 @@ import { useConfirm } from '@/components/ui/DialogProvider.jsx';
 import MarkdownViewer from './shared/MarkdownViewer.jsx';
 import useFeatureSessions from './useFeatureSessions.js';
 import { useShownGateScope, captureGateRef, refusalNow, decisionOpts } from './shared/gateDecision.js';
+import { codeBeside, itemCode, itemPriority, itemTitle } from '../../../lib/item-record.js';
+import { versionWords } from '../../../lib/work-version-words.js';
 
 // COMP-PROJECT-GRAPH-DOC-PANEL-1 r2: a description is markdown. Its links are relative to the item's own repo, so they
 // show as styled text with the target on hover instead of navigating the cockpit to a path it cannot serve.
@@ -411,6 +413,19 @@ export function GateBannerActions({ gate, onResolveGate }) {
   );
 }
 
+/** The code, the priority and the version the work stands at, under the title. Nothing recorded reads "unknown". */
+function ItemRecord({ item, readOnly }) {
+  const code = itemCode(item);
+  const now = useCurrentVersion(item.id, item.updatedAt, readOnly || !code);
+  if (!code) return null;
+  const line = readOnly ? null : now === null ? 'version is being read' : now.failed ? 'version could not be read' : versionWords(now.version);
+  return (
+    <p className="mt-0.5 text-[11px] text-muted-foreground break-words" data-testid="item-detail-record">
+      {[codeBeside(item), `priority ${itemPriority(item) ?? 'unknown'}`, line].filter(Boolean).join(' · ')}
+    </p>
+  );
+}
+
 /**
  * readOnly (COMP-PROJECT-GRAPH-DOC-PANEL-1 r2): an item from a project graph that is not in the bound workspace's store.
  * Nothing can be edited, connected, started, killed or deleted, and nothing is read from the bound workspace by the
@@ -444,16 +459,16 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
   }, [groupDraft, item?.group, saveItem]);
 
   const startEditTitle = useCallback(() => {
-    setTitleDraft(item.title);
+    setTitleDraft(itemTitle(item));
     setEditingTitle(true);
-  }, [item?.title]);
+  }, [item]);
 
   const commitTitle = useCallback(() => {
-    if (titleDraft.trim() && titleDraft !== item.title) {
+    if (titleDraft.trim() && titleDraft !== itemTitle(item)) {
       saveItem({ title: titleDraft.trim() });
     }
     setEditingTitle(false);
-  }, [titleDraft, item?.title, saveItem]);
+  }, [titleDraft, item, saveItem]);
 
   const startEditDesc = useCallback(() => {
     setDescDraft(item.description || '');
@@ -517,9 +532,10 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
               title={readOnly ? undefined : 'Double-click to edit'}
               data-testid="item-detail-title"
             >
-              {item.title}
+              {itemTitle(item)}
             </h3>
           )}
+          <ItemRecord item={item} readOnly={readOnly} />
         </div>
         <Button variant="ghost" size="icon" className="h-6 w-6 shrink-0" onClick={() => onClose?.()}>
           <X className="h-3.5 w-3.5" />
@@ -936,7 +952,7 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
                 onClick={async () => {
                   if (await confirm({
                     title: 'Delete permanently?',
-                    body: `"${item.title}" cannot be undone.`,
+                    body: `"${itemTitle(item)}" cannot be undone.`,
                     destructive: true,
                   })) {
                     const deleted = await runVisionMutation('Delete item', () => onDelete(item.id));

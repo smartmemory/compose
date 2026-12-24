@@ -11,6 +11,7 @@ import ConfidenceDots from './ConfidenceDots.jsx';
 import { VisionChangesContext } from './VisionChangesContext.js';
 import EmptyState from './shared/EmptyState.jsx';
 import useKeptFilter from '../../lib/useKeptFilter.js';
+import { itemTitle } from '../../../lib/item-record.js';
 
 // ─── Filter presets ──────────────────────────────────────────────────────────
 
@@ -113,7 +114,7 @@ function TreeItem({ item, children, depth, selectedItemId, onSelect, onOpenDoc, 
           'text-sm text-foreground truncate flex-1',
           item.status === 'killed' && 'line-through opacity-50'
         )}>
-          {item.title}
+          {itemTitle(item)}
         </span>
 
         {/* Confidence */}

@@ -21,6 +21,7 @@ import SavedLayoutNote from './SavedLayoutNote.jsx';
 import { sortElements, withSeededRandom } from './graphStableLayout.js';
 import GroupFilter from './GroupFilter.jsx';
 import { markdownToPlain } from '../../lib/markdownPlain.js';
+import { itemTitle } from '../../../lib/item-record.js';
 
 try { cytoscape.use(cytoscapeDagre); } catch (e) { /* already registered */ }
 try { cytoscape.use(cytoscapeFcose); } catch (e) { /* already registered */ }
@@ -354,7 +355,7 @@ function Tooltip({ data }) {
       boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
     }}>
       <div style={{ fontWeight: 700, fontSize: 13, color: '#f8fafc', marginBottom: 3 }}>{item.slug}</div>
-      <div style={{ color: '#94a3b8', marginBottom: 6, lineHeight: 1.4 }}>{item.title}</div>
+      <div style={{ color: '#94a3b8', marginBottom: 6, lineHeight: 1.4 }}>{itemTitle(item)}</div>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
         <Badge color={statusColor}>{(item.status || 'planned').replace('_', ' ')}</Badge>
         <Badge color={typeColor}>{item.itemType}</Badge>

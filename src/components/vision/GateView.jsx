@@ -9,6 +9,7 @@ import ArtifactDiff from '../shared/ArtifactDiff.jsx';
 import MarkdownViewer from './shared/MarkdownViewer.jsx';
 import { GateArtifact } from './ItemDetailPanel.jsx';
 import { useShownGateScope, captureGateRef, refusalNow, decisionOpts } from './shared/gateDecision.js';
+import { itemTitle } from '../../../lib/item-record.js';
 
 function relativeTime(isoString) {
   if (!isoString) return '';
@@ -158,7 +159,7 @@ function PendingGateRow({ gate, item, priorRevision, isExpanded, expandedAction,
             onClick={() => onSelect(gate.itemId)}
             className="text-sm text-foreground hover:text-accent transition-colors truncate block"
           >
-            {item?.title ?? 'Unknown'}
+            {itemTitle(item) ?? 'Unknown'}
           </button>
           <p className="text-[10px] text-muted-foreground">
             {gateLabel(gate)}
@@ -311,7 +312,7 @@ function ResolvedGateRow({ gate, item }) {
     <div className="px-3 py-2 border-l-2 border-l-transparent">
       <div className="flex items-center gap-2">
         <span className="flex-1 text-sm text-muted-foreground truncate">
-          {item?.title ?? 'Unknown'}
+          {itemTitle(item) ?? 'Unknown'}
         </span>
         <Badge variant="outline" className={cn('text-[10px] px-1.5 py-0 h-4', style.color, style.border)}>
           {gate.outcome}

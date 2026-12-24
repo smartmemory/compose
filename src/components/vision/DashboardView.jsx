@@ -19,6 +19,7 @@ import { deriveHomeSections } from './homeSectionsState.js';
 import { useConfirmWithReason } from '@/components/ui/DialogProvider.jsx';
 import { useShownGateScope, captureGateRef, refusalNow, decisionOpts } from './shared/gateDecision.js';
 import WhatLine from '../cockpit/what/WhatLine.jsx';
+import { itemTitle } from '../../../lib/item-record.js';
 
 function relativeTime(isoString) {
   if (!isoString) return '';
@@ -146,7 +147,7 @@ function PendingGates({ gates, allGates, items, onResolveGate }) {
             <div className="flex items-start gap-2">
               <div className="flex-1 min-w-0">
                 <p className="text-[11px] text-foreground truncate">
-                  {item?.title ?? 'Unknown'}
+                  {itemTitle(item) ?? 'Unknown'}
                 </p>
                 <p className="text-[10px] text-muted-foreground">
                   {GATE_STEP_LABELS[gate.stepId] ?? LIFECYCLE_PHASE_LABELS[gate.fromPhase] ?? gate.fromPhase ?? 'Gate'}

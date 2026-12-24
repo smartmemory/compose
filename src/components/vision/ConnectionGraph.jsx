@@ -1,6 +1,7 @@
 import ExpandVisual from '../ExpandVisual.jsx';
 import React, { useMemo, useState, useCallback } from 'react';
 import { TYPE_COLORS, STATUS_COLORS, CONFIDENCE_LABELS } from './constants.js';
+import { itemTitle } from '../../../lib/item-record.js';
 
 const NODE_W = 60;
 const NODE_H = 24;
@@ -107,7 +108,7 @@ function Tooltip({ item, pos }) {
       className="absolute z-50 pointer-events-none px-2 py-1.5 rounded bg-popover border border-border shadow-md"
       style={{ left: pos.x, top: pos.y, transform: 'translate(-50%, -100%)' }}
     >
-      <p className="text-xs font-medium text-foreground whitespace-nowrap">{item.title}</p>
+      <p className="text-xs font-medium text-foreground whitespace-nowrap">{itemTitle(item)}</p>
       <div className="flex items-center gap-2 mt-0.5">
         <span className="text-[10px]" style={{ color: typeColor }}>{item.type}</span>
         <span className="text-[10px] flex items-center gap-1">
