@@ -19,10 +19,12 @@ const POLICY_MODES = ['gate', 'flag', 'skip'];
 const LIMITS = ['iterations.review.maxIterations', 'iterations.coverage.maxIterations'];
 const MODELS = ['models.interactive', 'models.agentRun', 'models.summarizer'];
 const ENFORCEMENT = [['log', 'Log'], ['block', 'Block']];
+const AT_LIMIT = [['warn', 'Warn and go on'], ['stop', 'Start no new step']];
 
 const LIMIT_TEXT = `Use a whole number from ${ITERATION_LIMIT.min} to ${ITERATION_LIMIT.max}.`;
 const EFFECTIVE_LIMITS = { 'iterations.review.maxIterations': 10, 'iterations.coverage.maxIterations': 15 };
-const effectiveOf = (settings, path) => settingAt(settings, path) ?? EFFECTIVE_LIMITS[path] ?? (path === 'capabilities.enforcement' ? 'log' : null);
+const FALLBACKS = { 'capabilities.enforcement': 'log', 'budget.at_ceiling': 'warn' };
+const effectiveOf = (settings, path) => settingAt(settings, path) ?? EFFECTIVE_LIMITS[path] ?? FALLBACKS[path] ?? null;
 
 /** What is wrong with a typed value, or null. */
 export function problemOf(path, value) {
@@ -111,13 +113,12 @@ function ModelField({ settings, path, form }) {
   );
 }
 
-function EnforcementField({ settings, form }) {
-  const path = 'capabilities.enforcement';
+function ChoiceField({ settings, path, form, label, note, choices }) {
   return (
-    <Field settings={settings} path={path} label="When an agent uses a tool it may not" note="Log records the use and goes on. Block stops the build.">
+    <Field settings={settings} path={path} label={label} note={note}>
       {(control) => (
         <select {...control} className={CONTROL} value={form.valueOf(path)} onChange={(e) => form.edit(path, e.target.value)}>
-          {ENFORCEMENT.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+          {choices.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
         </select>
       )}
     </Field>
@@ -137,7 +138,14 @@ export default function RulesForm({ settings, onSettingsChange, onSaveDraft, onA
         </p>
         {POLICY_PHASES.map((phase) => <PolicyField key={phase} settings={settings} phase={phase} form={form} />)}
       </Section>
-      <Section title="Capability Enforcement" scope="rule"><EnforcementField settings={settings} form={form} /></Section>
+      <Section title="Capability Enforcement" scope="rule">
+        <ChoiceField settings={settings} path="capabilities.enforcement" form={form} choices={ENFORCEMENT}
+          label="When an agent uses a tool it may not" note="Log records the use and goes on. Block stops the build." />
+      </Section>
+      <Section title="Budget of a feature" scope="rule">
+        <ChoiceField settings={settings} path="budget.at_ceiling" form={form} choices={AT_LIMIT}
+          label="When a feature reaches its limit" note="You set the limit on the feature itself. With the second choice what runs still ends, and you raise or remove the limit to go on." />
+      </Section>
       <Section title="Iteration Limits" scope="project">
         {LIMITS.map((path) => <LimitField key={path} settings={settings} path={path} form={form} />)}
       </Section>

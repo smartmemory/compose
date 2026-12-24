@@ -320,8 +320,8 @@ export class BuildStreamBridge {
         return age > this.#crashTimeoutMs;
       }
 
-      // Completed/killed/aborted build — stale
-      if (lastEvent.type === 'build_end') return true;
+      // Completed/killed/aborted build, or one that paused (its record says why) — stale
+      if (lastEvent.type === 'build_end' || lastEvent.type === 'build_paused') return true;
 
       // Gate-pending: stale only if older than 24h (gates have unbounded wait)
       if (lastEvent.type === 'build_gate') {
@@ -354,7 +354,7 @@ export class BuildStreamBridge {
     } else if (type === 'build_step_done' || type === 'build_gate') {
       this.#inStep = false;
       this._clearCrashTimer();
-    } else if (type === 'build_end') {
+    } else if (type === 'build_end' || type === 'build_paused') {
       this.#buildActive = false;
       this.#inStep = false;
       this._clearCrashTimer();
@@ -472,6 +472,22 @@ export class BuildStreamBridge {
           total_input_tokens: event.total_input_tokens ?? 0,
           total_output_tokens: event.total_output_tokens ?? 0,
           total_cost_usd: event.total_cost_usd ?? 0,
+          _source: 'build',
+        };
+
+      // The build stopped by itself and stays open: it waits at a gate, or the limit of its feature is reached.
+      case 'build_paused':
+        return {
+          type: 'system', subtype: 'build_paused',
+          status: event.status ?? null, reason: event.reason ?? null, featureCode: event.featureCode,
+          flowId: event.flowId,
+          _source: 'build',
+        };
+
+      case 'budget_warning':
+        return {
+          type: 'system', subtype: 'budget_warning',
+          text: event.text, featureCode: event.featureCode,
           _source: 'build',
         };
 

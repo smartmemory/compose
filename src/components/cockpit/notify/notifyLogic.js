@@ -294,11 +294,11 @@ export function unreadWords(unread) {
   return `${unread.length > 1 ? `${unread.slice(0, -1).join(', ')} and ${unread.at(-1)}` : unread[0]} could not be read`;
 }
 
-const OTHER_WORD = { context: 'context', disk: 'disk', outage: 'outage', attention: 'Cadence', review: 'review', 'stratum-gate': 'gates', 'compose-gate': 'gates' };
+const OTHER_WORD = { context: 'context', disk: 'disk', outage: 'outage', attention: 'Cadence', review: 'review', 'stratum-gate': 'gates', 'compose-gate': 'gates', 'feature-limit': 'budget' };
 
 /**
  * COMP-SUBAPP-ATTENTION-1: what a row's click opens, ONE rule for the chip's tray and the sidebar's list:
- * `{to: 'room', room, focus}` | `{to: 'gate', id}` | `{to: 'view', view}` | `{to: 'inbox'}` | `{to: 'fleet'}`.
+ * `{to: 'room', room, focus}` | `{to: 'gate', id}` | `{to: 'feature-budget', code, workspaceId}` | `{to: 'view', view}` | `{to: 'inbox'}` | `{to: 'fleet'}`.
  * A Stratum gate opens the Stratum room's Gates pane at its run and step; a Compose gate opens its item (the row itself resolves it,
  * COMP-UI-GATES-IN-DRAWER-1); Cadence rows open Cadence.
  */
@@ -306,6 +306,7 @@ export function rowTarget(row) {
   if (row?.kind === 'stratum-gate') return { to: 'room', room: 'stratum', focus: { kind: 'gates', runId: row.runId, stepId: row.stepId } };
   // Fix r2 (H1): Open carries the row's workspace, so the item it selects is decided only in that project.
   if (row?.kind === 'compose-gate') return { to: 'gate', id: row.gateId, workspaceId: row.gateRef?.workspaceId ?? gateKeyOf(row.key)?.scope ?? null };
+  if (row?.kind === 'feature-limit') return { to: 'feature-budget', code: row.limitRef?.featureCode, workspaceId: row.limitRef?.workspaceId ?? null };
   if (row?.action === 'inbox') return { to: 'inbox' };
   if (row?.action === 'cadence') return { to: 'view', view: 'cadence' };
   return { to: 'fleet' };

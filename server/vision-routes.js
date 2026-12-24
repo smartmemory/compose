@@ -33,7 +33,7 @@ import { writeFeatureGroupToDisk } from './feature-scan.js';
 import { ArtifactManager } from './artifact-manager.js';
 import { fromPhone } from './auth-middleware.js';
 import { sendWriteError } from './vision-store.js';
-import { recordIteration, checkCumulativeBudget, readBudget } from '../lib/budget-ledger.js';
+import { recordIteration, checkCumulativeBudget } from '../lib/budget-ledger.js';
 import { SchemaValidator, loadSchema } from './schema-validator.js';
 import { appendPhaseHistory } from './lifecycle-phase-history.js';
 import { workVersion } from './work-version.js';
@@ -47,6 +47,7 @@ import { emitDriftAxes } from './drift-emit.js';
 import { resolveGateTimeoutMs } from '../lib/gate-timeout.js';
 import { isComposeGateExpired } from '../lib/owner-gates.js';
 import { attachEvidenceRoutes } from './evidence-routes.js';
+import { attachBudgetRoutes } from './budget-routes.js';
 import { gitRepositoryRoot } from '../lib/land-sha.js';
 import { deriveId } from '../lib/discover-workspaces.js';
 
@@ -131,7 +132,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
     if (!featureCode) return;
     const timeMs = Date.now() - new Date(iter.startedAt).getTime();
     try {
-      recordIteration(path.join(projectRoot, '.compose'), featureCode, { iterations: iter.count, actions: iter.totalActions ?? 0, timeMs });
+      recordIteration(path.join(projectRoot, '.compose'), featureCode, { iterations: iter.count, actions: iter.totalActions ?? 0, timeMs, loopType: iter.loopType });
     } catch (err) {
       console.error(`[vision-routes] loop ${iter.loopId} of ${featureCode} is missing from the budget ledger: ${err.message}`);
     }
@@ -1476,18 +1477,6 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
     });
   });
 
-  // GET /api/lifecycle/budget?featureCode=<FC> — COMP-OBS-STEPDETAIL
-  // Returns per-loop-type budget breakdown from ledger + settings.
-  // v1 limitation: usedIterations is feature-wide (ledger doesn't split by loopType).
-  app.get('/api/lifecycle/budget', (req, res) => {
-    const { featureCode } = req.query;
-    if (!featureCode) {
-      return res.status(400).json({ error: 'featureCode query param is required' });
-    }
-    const composeDir = path.join(projectRoot, '.compose');
-    const settings = settingsStore?.get();
-    const budget = readBudget(composeDir, featureCode, settings);
-    res.json(budget);
-  });
+  attachBudgetRoutes(app, { store, projectRoot, settingsStore, broadcastMessage });
 
 }

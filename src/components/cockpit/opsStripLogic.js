@@ -3,7 +3,7 @@
  */
 import { GATE_STEP_LABELS } from '../vision/constants.js';
 import { formatCost as sharedFormatCost } from '../../lib/format-cost.js';
-import { endedUnfinished } from '../../lib/pipeline-steps.js';
+import { endedUnfinished, LIMIT_REACHED } from '../../lib/pipeline-steps.js';
 import { itemTitle } from '../../../lib/item-record.js';
 
 /**
@@ -52,7 +52,7 @@ export function deriveEntries({ activeBuild, gates, items, recentErrors, iterati
 
   // Active build entry
   if (activeBuild && activeBuild.featureCode && !endedUnfinished(activeBuild.status)) {
-    const stepLabel = activeBuild.currentStep
+    const stepLabel = activeBuild.status === LIMIT_REACHED ? 'stopped at its limit' : activeBuild.currentStep
       ? `${activeBuild.currentStep}`
       : 'building';
     const progress = activeBuild.totalSteps

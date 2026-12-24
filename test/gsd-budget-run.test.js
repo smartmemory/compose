@@ -26,6 +26,8 @@ import YAML from 'yaml';
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { runGsd } = await import(`${REPO_ROOT}/lib/gsd.js`);
 const { recordGsdUsage } = await import(`${REPO_ROOT}/lib/budget-ledger.js`);
+const { setCeiling } = await import(`${REPO_ROOT}/lib/feature-budget.js`);
+const { appendEvent } = await import(`${REPO_ROOT}/lib/dispatch-ledger.js`);
 
 const RAW_SPEC = readFileSync(join(REPO_ROOT, 'pipelines', 'gsd.stratum.yaml'), 'utf-8');
 const FEATURE = 'COMP-GSD-4-FIX';
@@ -119,5 +121,69 @@ describe('runGsd budget wiring (COMP-GSD-4) — compose-side', () => {
       assert.equal(captured.specYaml, undefined, 'plan must NOT be called when the cumulative ceiling is spent');
       assert.ok(existsSync(join(cwd, '.compose', 'gsd', FEATURE, 'budget.md')), 'a refusal diagnostic is written');
     } finally { rmSync(cwd, { recursive: true, force: true }); }
+  });
+});
+
+describe('the limit a person set for the feature', () => {
+  const limitOf = (cwd, usd, revision = 0) => setCeiling(join(cwd, '.compose'), FEATURE, { usd, by: 'Ruze', revision });
+  const spend = (cwd) => appendEvent(cwd, { kind: 'dispatch', dispatch_id: 'c1', site: 'build-step', agent: 'claude', outcome: 'ok',
+    feature_code: FEATURE, usd: 3, usd_source: 'reported' });
+  const stopRule = (cwd) => {
+    mkdirSync(join(cwd, '.compose', 'data'), { recursive: true });
+    writeFileSync(join(cwd, '.compose', 'data', 'settings.json'), JSON.stringify({ budget: { at_ceiling: 'stop' } }));
+  };
+  const sandbox = (t) => { const cwd = scaffoldRepo(); t.after(() => rmSync(cwd, { recursive: true, force: true })); stopRule(cwd); return cwd; };
+  const file = (cwd, name) => join(cwd, '.compose', 'gsd', FEATURE, name);
+
+  test('reached before the start: refused with the reason, nothing is planned', async (t) => {
+    const cwd = sandbox(t);
+    const captured = {};
+    limitOf(cwd, 1); spend(cwd);
+    const result = await runGsd(FEATURE, { cwd, allowDirtyWorkspace: true, stratum: makeCaptureStub({ captured }) });
+    assert.deepEqual([result.status, result.axis], ['budget', 'limit']);
+    assert.match(result.reason, /limit of \$1\.00/);
+    assert.equal(captured.specYaml, undefined);
+    assert.equal(JSON.parse(readFileSync(file(cwd, 'budget.json'), 'utf8')).reason, result.reason);
+    assert.equal(existsSync(file(cwd, 'pause.json')), false);
+  });
+
+  test('reached before the work is split: no step starts, nothing is left to resume, and a new run starts after a raise', async (t) => {
+    const cwd = sandbox(t);
+    limitOf(cwd, 1);
+    const calls = [];
+    const stub = { ...makeCaptureStub({ captured: {} }),
+      plan: async () => { calls.push('plan'); if (calls.length === 1) spend(cwd); return { status: 'ready', runId: 'F1', ready: [{ id: 'decompose_gsd', kind: 'do' }] }; },
+      runAgentText: async () => { calls.push('agent'); return ''; } };
+    const halted = await runGsd(FEATURE, { cwd, allowDirtyWorkspace: true, stratum: stub });
+    assert.deepEqual([halted.status, halted.axis, halted.flowId], ['budget', 'limit', 'F1']);
+    assert.deepEqual(calls, ['plan']);
+    assert.equal(existsSync(file(cwd, 'pause.json')), false);
+    assert.match(readFileSync(file(cwd, 'budget.md'), 'utf8'), /limit/);
+
+    limitOf(cwd, 50, 1);
+    await runGsd(FEATURE, { cwd, allowDirtyWorkspace: true, stratum: stub }).catch(() => {});
+    assert.equal(calls[1], 'plan', 'the new run is planned');
+  });
+
+  test('a paused run with tasks waits for the raise, then its resume goes on', async (t) => {
+    const cwd = sandbox(t);
+    limitOf(cwd, 1);
+    spend(cwd);
+    const calls = [];
+    const stub = { ...makeCaptureStub({ captured: {} }),
+      plan: async () => { calls.push('plan'); return { status: 'completed', runId: 'F2' }; },
+      resume: async (id) => { calls.push('resume ' + id); return { status: 'completed', runId: id }; } };
+    mkdirSync(dirname(file(cwd, 'pause.json')), { recursive: true });
+    const pause = { flowId: 'F1', stepId: 'execute', decomposedTasks: [{ id: 'T1', depends_on: [], files_owned: ['lib/bar.js'] }], completedTaskIds: [], pid: 999999, mode: 'gsd', kind: 'budget', axis: 'limit' };
+    writeFileSync(file(cwd, 'pause.json'), JSON.stringify(pause));
+
+    const again = await runGsd(FEATURE, { cwd, allowDirtyWorkspace: true, resume: true, stratum: stub });
+    assert.deepEqual([again.status, again.axis], ['budget', 'limit'], 'not before the raise');
+    assert.deepEqual(JSON.parse(readFileSync(file(cwd, 'pause.json'), 'utf8')), pause, 'the paused run is kept');
+    assert.deepEqual(calls, []);
+
+    limitOf(cwd, 50, 1);
+    await runGsd(FEATURE, { cwd, allowDirtyWorkspace: true, resume: true, stratum: stub }).catch(() => {});
+    assert.equal(calls.length > 0, true, 'the run goes on');
   });
 });

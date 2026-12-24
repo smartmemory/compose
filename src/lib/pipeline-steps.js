@@ -55,6 +55,10 @@ export function isTerminalBuildStatus(status) {
 // its last state after the run stops, so without this the rail labelled a cancelled build "building" for
 // as long as the file existed (BUG-27, aborted 2026-09-19, still on the rail 2026-10-31: COMP-TEST-STATE-LEAK-1).
 const SUCCESS_STATUSES = new Set(['complete', 'completed', 'done']);
+/** The build waits for a person to raise or remove the limit of its feature (`lib/build-limit.js`). */
+export const LIMIT_REACHED = 'limit_reached';
+/** At work, or paused and able to go on: this build is still the current one. */
+export const isOpenBuild = (status) => status === 'running' || status === 'waiting_gate' || status === LIMIT_REACHED;
 export const endedUnfinished = (status) => isTerminalBuildStatus(status) && !SUCCESS_STATUSES.has(status);
 
 /**

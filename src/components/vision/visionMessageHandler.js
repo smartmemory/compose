@@ -381,6 +381,12 @@ export function handleVisionMessage(msg, refs, setters) {
       meta: { itemId: msg.itemId, from: msg.from, to: msg.to, outcome: msg.outcome },
     });
 
+  } else if (msg.type === 'featureBudgetUpdate') {
+    // The limit of a feature changed: the open budget and the warnings read again (useFeatureBudget.js FEATURE_BUDGET_EVENT)
+    try {
+      window.dispatchEvent(new CustomEvent('compose:feature-budget', { detail: { featureCode: msg.featureCode } }));
+    } catch { /* test env without window */ }
+
   } else if (msg.type === 'openLoopsUpdate') {
     // COMP-OBS-LOOPS: targeted patch for the affected item's open_loops
     if (setItems && msg.itemId && Array.isArray(msg.loops)) {

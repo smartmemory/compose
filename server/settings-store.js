@@ -12,6 +12,7 @@ import path from 'node:path';
 import { getDataDir as getDefaultDataDir } from './project-root.js';
 import { readJsonFile } from './damaged-file.js';
 import { CONTRASTS, DENSITIES, DISPLAY_DEFAULTS, DRAFT_SECTIONS, MOTIONS, SETTING_SECTIONS, TEXT_SIZE, THEMES, flattenSettings } from '../lib/settings-fields.js';
+import { AT_CEILING } from '../lib/feature-budget.js';
 import { describeDraft, describeFields, makeDraft, settingsRevision } from './settings-meta.js';
 
 const VALID_VIEWS = VIEW_KEYS;
@@ -130,6 +131,8 @@ export class SettingsStore {
         gate_threshold: null, // null = off, number = min_score required
         weights: {},          // dimension weight overrides (must sum to 1.0 ± 0.01)
       },
+      // What happens when a feature reaches the limit a person set for it: 'warn' or 'stop' (no new step starts).
+      budget: { at_ceiling: 'warn' },
       governance: { phases: {} },
       // Claude thinking/effort controls. mode='tier' inherits the tier default
       // (critical → adaptive+xhigh, standard → adaptive+high, fast → off).
@@ -176,6 +179,7 @@ export class SettingsStore {
       models: { ...defaults.models, ...user.models },
       ui: { ...defaults.ui, ...user.ui },
       capabilities: { ...defaults.capabilities, ...user.capabilities },
+      budget: { ...defaults.budget, ...user.budget },
       // COMP-HEALTH: merge health settings
       health: {
         ...defaults.health,
@@ -362,6 +366,14 @@ export class SettingsStore {
         if (!VALID_ENFORCEMENT.includes(patch.capabilities.enforcement)) {
           throw new Error(`Invalid enforcement: ${patch.capabilities.enforcement} (must be ${VALID_ENFORCEMENT.join(', ')})`);
         }
+      }
+    }
+
+    if (patch.budget) {
+      const other = Object.keys(patch.budget).find((key) => key !== 'at_ceiling');
+      if (other) throw new Error(`Unknown budget setting: ${other}`);
+      if (!AT_CEILING.includes(patch.budget.at_ceiling)) {
+        throw new Error(`Invalid budget.at_ceiling: ${patch.budget.at_ceiling} (must be ${AT_CEILING.join(', ')})`);
       }
     }
 

@@ -3816,6 +3816,9 @@ if (cmd === 'build') {
         console.error(`gsd budget: cumulative ceiling for ${gsdCode} is already spent.`)
         console.error(`Diagnostic: .compose/gsd/${gsdCode}/budget.md`)
         console.error(`Raise gsd.budget.cumulative.* or clear it: compose gsd ${gsdCode} --reset-budget`)
+      } else if (result.axis === 'limit') {
+        console.error(`gsd budget: ${result.reason}`)
+        if (result.flowId) console.error(`Then resume: compose gsd ${gsdCode} --resume`)
       } else {
         console.error(`gsd budget: the ${result.axis} ceiling tripped mid-run.`)
         console.error(`Diagnostic: .compose/gsd/${gsdCode}/budget.md`)

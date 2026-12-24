@@ -13,6 +13,7 @@ const NAMES = {
   'models.agentRun': 'Model for agent runs',
   'models.summarizer': 'Model for summaries',
   'capabilities.enforcement': 'Capability enforcement',
+  'budget.at_ceiling': 'When a feature reaches its limit',
   'ui.theme': 'Theme',
   'ui.density': 'Density',
   'ui.textSize': 'Text size',

@@ -12,6 +12,7 @@ import ConfidenceBar from './shared/ConfidenceBar.jsx';
 import CompletionBadge from './shared/CompletionBadge.jsx';
 import EvidenceChip from './shared/EvidenceChip.jsx';
 import BranchComparePanel from './BranchComparePanel.jsx';
+import BudgetPanel from './BudgetPanel.jsx';
 import DriftRibbon from './DriftRibbon.jsx';
 import LifecycleHistory, { useCurrentVersion } from './LifecycleHistory.jsx';
 import StartBuildPopover from './StartBuildPopover.jsx';
@@ -431,7 +432,7 @@ function ItemRecord({ item, readOnly }) {
  * Nothing can be edited, connected, started, killed or deleted, and nothing is read from the bound workspace by the
  * item's feature code (drift, branch compare, evidence, completion, sessions would describe another repo's feature).
  */
-export default function ItemDetailPanel({ item, items, connections, gates, onUpdate, onDelete, onCreateConnection, onDeleteConnection, onSelect, onClose, onPressureTest, onResolveGate, onOpenFile, readOnly = false }) {
+export default function ItemDetailPanel({ item, items, connections, gates, onUpdate, onDelete, onCreateConnection, onDeleteConnection, onSelect, onClose, onPressureTest, onResolveGate, onOpenFile, readOnly = false, budgetRequest = null, onBudgetBack }) {
   const confirm = useConfirm(); // COMP-COCKPIT-1
   const [editingTitle, setEditingTitle] = useState(false);
   const [titleDraft, setTitleDraft] = useState('');
@@ -708,6 +709,11 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
             connections={connections}
             onSelect={onSelect}
           />
+
+          {/* The budget of the feature: spend, limit and calls without a price, and apart from them rounds and time */}
+          {!readOnly && item.lifecycle?.featureCode && (
+            <BudgetPanel featureCode={item.lifecycle.featureCode} request={budgetRequest} onBack={onBudgetBack} />
+          )}
 
           {/* Session history for lifecycle-bound items */}
           {!readOnly && item.lifecycle?.featureCode && (

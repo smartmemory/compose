@@ -296,6 +296,17 @@ export default function MessageCard({ msg }) {
     );
   }
 
+  if (msg.type === 'system' && (msg.subtype === 'build_paused' || msg.subtype === 'budget_warning')) {
+    const paused = msg.subtype === 'build_paused';
+    return (
+      <div className="text-[10px] py-1" style={{ color: 'hsl(38 90% 60%)' }}>
+        <span className="uppercase tracking-wider">{paused ? 'build paused' : 'budget'}</span>
+        {msg.featureCode && <> -- <EntityLink kind="feature" id={msg.featureCode} className="text-[length:inherit]" /></>}
+        {(msg.reason || msg.text) && <span className="normal-case"> {msg.reason || msg.text}</span>}
+      </div>
+    );
+  }
+
   // Build telemetry events
   if (msg.type === 'system' && msg.subtype === 'step_usage') {
     const tokens = (msg.input_tokens ?? 0) + (msg.output_tokens ?? 0);

@@ -156,7 +156,7 @@ export function deriveStatus(msg) {
       if (msg.subtype === 'build_gate') {
         return { status: 'working', tool: null, category: 'waiting', _source: 'build' };
       }
-      if (msg.subtype === 'build_end') {
+      if (msg.subtype === 'build_end' || msg.subtype === 'build_paused') {
         return { status: 'idle', tool: null, category: null, _source: 'build' };
       }
     }
