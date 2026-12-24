@@ -26,6 +26,7 @@ const CATEGORY_LABELS = {
 export default function EventTimeline({ featureCode, itemId, onSelectItem }) {
   const [filter, setFilter] = useState('all');
   const [hydrated, setHydrated] = useState([]);
+  const [unread, setUnread] = useState(null); // why the stored sessions could not be read
   const scrollRef = useRef(null);
 
   const gates = useVisionStore(s => s.gates);
@@ -38,9 +39,14 @@ export default function EventTimeline({ featureCode, itemId, onSelectItem }) {
     let cancelled = false;
 
     wsFetch(`/api/session/history?featureCode=${encodeURIComponent(featureCode)}&limit=50`)
-      .then(r => r.json())
+      .then(async r => {
+        const data = await r.json().catch(() => ({}));
+        if (r.ok === false) throw new Error(data?.error || `HTTP ${r.status}`);
+        return data;
+      })
       .then(data => {
         if (cancelled) return;
+        setUnread(null);
         const featureGates = itemId
           ? (gates || []).filter(g => g.itemId === itemId)
           : gates || [];
@@ -49,8 +55,11 @@ export default function EventTimeline({ featureCode, itemId, onSelectItem }) {
         const events = assembleTimeline(data.sessions || [], featureGates, item);
         setHydrated(events);
       })
-      .catch(() => {
-        if (!cancelled) setHydrated([]);
+      .catch((e) => {
+        if (cancelled) return;
+        console.warn('[EventTimeline] stored sessions unreadable:', e?.message);
+        setHydrated([]);
+        setUnread(e?.message || 'unreadable');
       });
 
     return () => { cancelled = true; };
@@ -126,6 +135,8 @@ export default function EventTimeline({ featureCode, itemId, onSelectItem }) {
           </button>
         ))}
       </div>
+
+      {unread && <p role="alert" className="px-2 py-1 text-[11px] text-destructive">Earlier sessions are missing here: {unread}</p>}
 
       {/* Event count */}
       <div className="px-2 py-1">

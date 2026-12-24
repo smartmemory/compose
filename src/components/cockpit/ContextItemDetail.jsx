@@ -30,6 +30,8 @@ import DetailTabs from './DetailTabs.jsx';
 import ContextPipelineDots from '../vision/ContextPipelineDots.jsx';
 import ContextSessionsTable from '../vision/ContextSessionsTable.jsx';
 import ContextErrorLog from '../vision/ContextErrorLog.jsx';
+import useFeatureSessions from '../vision/useFeatureSessions.js';
+import { featureErrors as errorsOfFeature } from '../../lib/sessionErrors.js';
 import ContextFilesTab from '../vision/ContextFilesTab.jsx';
 import RecallTab from './RecallTab.jsx';
 import useRecallEnabled from './useRecallEnabled.js';
@@ -62,13 +64,12 @@ export default function ContextItemDetail({ itemId, onSelect, onClose, onOpenFil
 
   // Resolve canonical feature code — lifecycle is the authoritative source
   const featureCode = item?.lifecycle?.featureCode || item?.featureCode || item?.feature_code || '';
-  const featureErrors = useMemo(() => {
-    if (!featureCode) return [];
-    return agentErrors.filter(e =>
-      e.featureCode === featureCode ||
-      (featureCode && e.message && e.message.includes(featureCode))
-    );
-  }, [agentErrors, featureCode]);
+  // A10 F6: the errors stored with the feature's sessions count too, not only those that arrived in this window.
+  const storedSessions = useFeatureSessions(readOnly ? '' : featureCode, activeDetailTab === 'errors');
+  const featureErrors = useMemo(
+    () => errorsOfFeature({ featureCode, live: agentErrors, sessions: storedSessions.sessions ?? [], items }),
+    [agentErrors, featureCode, storedSessions.sessions, items],
+  );
 
   // COMP-SMARTMEMORY-RECALL: Recall tab is gated on a workspace-keyed
   // memoized `enabled` probe AND a resolvable feature code (non-feature
@@ -207,7 +208,7 @@ export default function ContextItemDetail({ itemId, onSelect, onClose, onOpenFil
           <ContextSessionsTable featureCode={featureCode} />
         )}
         {effectiveTab === 'errors' && (
-          <ContextErrorLog featureCode={featureCode} errors={agentErrors} items={items} />
+          <ContextErrorLog featureCode={featureCode} errors={agentErrors} items={items} stored={storedSessions} />
         )}
         {effectiveTab === 'files' && (
           <ContextFilesTab key={JSON.stringify([workspaceId, featureCode])} featureCode={featureCode} onOpenFile={onOpenFile} />

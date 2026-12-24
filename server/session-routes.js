@@ -183,10 +183,11 @@ export function attachSessionRoutes(app, { sessionManager, scheduleBroadcast, br
     try {
       const { featureCode, limit } = req.query;
       if (!featureCode) return res.status(400).json({ error: 'featureCode required' });
-      const sessions = readSessionsByFeature(featureCode, parseInt(limit) || 10, sessionManager.sessionsFile);
+      const sessions = readSessionsByFeature(featureCode, parseInt(limit) || 10, sessionManager.sessionsFile, { strict: true });
       res.json({ sessions });
     } catch (err) {
-      res.status(500).json({ error: err.message });
+      console.warn('[session] history unreadable:', err.message);
+      res.status(500).json({ error: 'the saved sessions of this project cannot be read, the file is damaged or closed to Compose' });
     }
   });
 

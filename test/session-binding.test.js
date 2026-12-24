@@ -543,6 +543,25 @@ test('POST /api/session/bind on already-bound session returns 200 with already_b
 // GET /api/session/history
 // ---------------------------------------------------------------------------
 
+test('GET /api/session/history says when the saved sessions cannot be read, never an empty list (A10 F6)', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'session-damaged-'));
+  const file = join(dir, 'sessions.json');
+  writeFileSync(file, '[{"id":"old"');
+  const own = express();
+  attachSessionRoutes(own, { sessionManager: { sessionsFile: file }, scheduleBroadcast: () => {}, broadcastMessage: () => {}, store: { items: new Map() } });
+  const s = await new Promise((done) => { const x = own.listen(0, '127.0.0.1', () => done(x)); });
+  try {
+    const r = await fetch(`http://127.0.0.1:${s.address().port}/api/session/history?featureCode=gate-ui`);
+    const body = await r.json();
+    assert.equal(r.status, 500);
+    assert.match(body.error, /cannot be read/);
+    assert.ok(!body.error.includes(dir), 'no path in the answer');
+  } finally {
+    await new Promise((done) => s.close(done));
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
+
 test('GET /api/session/history with missing featureCode returns 400', async () => {
   const { status, body } = await get('/api/session/history');
   assert.equal(status, 400);

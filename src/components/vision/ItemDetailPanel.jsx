@@ -21,6 +21,7 @@ import { wsFetch } from '../../lib/wsFetch.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import { useConfirm } from '@/components/ui/DialogProvider.jsx';
 import MarkdownViewer from './shared/MarkdownViewer.jsx';
+import useFeatureSessions from './useFeatureSessions.js';
 import { useShownGateScope, captureGateRef, refusalNow, decisionOpts } from './shared/gateDecision.js';
 
 // COMP-PROJECT-GRAPH-DOC-PANEL-1 r2: a description is markdown. Its links are relative to the item's own repo, so they
@@ -205,21 +206,14 @@ function BranchComparePanelMount({ featureCode, lineage }) {
 
 
 function SessionHistory({ featureCode }) {
-  const [sessions, setSessions] = useState([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    setLoading(true);
-    wsFetch(`/api/session/history?featureCode=${encodeURIComponent(featureCode)}&limit=10`, { signal: controller.signal })
-      .then(r => r.json())
-      .then(data => { if (!controller.signal.aborted) setSessions(data.sessions || []); })
-      .catch(e => { if (!controller.signal.aborted) setSessions([]); })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    return () => controller.abort();
-  }, [featureCode]);
-
-  if (loading || sessions.length === 0) return null;
+  const { sessions: read, error } = useFeatureSessions(featureCode);
+  if (error) return <div role="alert" className="text-xs text-destructive">Could not load sessions: {error}</div>;
+  const sessions = (read ?? []).slice(0, 10);
+  if (sessions.length === 0) return null;
+  const minutes = (s) => {
+    const ms = s.startedAt && s.endedAt ? new Date(s.endedAt) - new Date(s.startedAt) : NaN;
+    return Number.isFinite(ms) && ms >= 0 ? `${Math.round(ms / 60000)}m` : 'time unknown';
+  };
 
   return (
     <div>
@@ -235,7 +229,7 @@ function SessionHistory({ featureCode }) {
               {s.phaseAtBind?.replace(/_/g, ' ') || '—'}
               {s.phaseAtEnd && s.phaseAtEnd !== s.phaseAtBind && ` → ${s.phaseAtEnd.replace(/_/g, ' ')}`}
             </div>
-            <div>{s.toolCount} tools · {Math.round((new Date(s.endedAt) - new Date(s.startedAt)) / 60000)}m</div>
+            <div>{s.toolCount ?? 'unknown'} tools · {minutes(s)}</div>
           </div>
         ))}
       </div>
