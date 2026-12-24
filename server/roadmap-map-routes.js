@@ -204,7 +204,7 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
       const c = req.roadmapSnapshot ?? sources();
       c.links ??= roadmapUnitLinks(c.src);
       res.set('cache-control', 'no-store');
-      res.json({ ...(c.scope && { scope: c.scope, unmatched: c.unmatched }), records_file: c.path, count: Object.keys(c.links.units).length, units: c.links.units, records: c.links.records });
+      res.json({ ...(c.scope && { scope: c.scope, unmatched: c.unmatched }), project_root: getRoot(), records_file: c.path, count: Object.keys(c.links.units).length, units: c.links.units, records: c.links.records });
     } catch (e) {
       res.status(errStatus(e, 500)).json({ error: String(e?.message ?? e) });
     }

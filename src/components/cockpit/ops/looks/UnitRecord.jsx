@@ -12,6 +12,8 @@
  */
 import React, { useCallback, useLayoutEffect, useRef, useState } from 'react';
 import { useUnitFile, useUnitRecord } from '../../../../lib/useUnitRecord.js';
+import { useFleet } from '../../../../lib/fleetPoller.js';
+import { smPanel } from '../../fleetLogic.js';
 import { dayKey, hhmm } from '../lookData.js';
 import { FOCUS } from './lookUi.jsx';
 
@@ -41,11 +43,21 @@ function Verdict({ label, v }) {
   return <Row k={label}>{v.line} <span className="text-muted-foreground">({v.file})</span></Row>;
 }
 
+/**
+ * The state of a job whose folder records none (A08 F8): what the Fleet's own list says about the same job right now. A job the
+ * list does not know, or a list that cannot be read, stays "state not recorded".
+ */
+function JobNow({ label }) {
+  const jobs = smPanel(useFleet().data, 'jobs')?.value;
+  const alive = Array.isArray(jobs) ? jobs.find((j) => j?.id === label)?.alive : null;
+  return alive === true ? 'running' : alive === false ? 'no longer running, end not recorded' : 'state not recorded';
+}
+
 function Job({ job, count, off }) {
   if (!job) return <Row k="job" testId="unit-record-job">none recorded in the unit folder</Row>;
   return (
     <Row k="job" testId="unit-record-job">
-      <span className="font-mono">{job.label}</span> <b>{job.status}</b>
+      <span className="font-mono">{job.label}</span> <b>{job.status === 'state not recorded' ? <JobNow label={job.label} /> : job.status}</b>
       {job.session ? ` · ${job.session}` : ''} · started {when(job.startedAt, off)}
       {count > 1 ? <span className="text-muted-foreground"> · {count} jobs in all</span> : null}
     </Row>

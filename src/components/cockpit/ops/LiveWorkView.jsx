@@ -531,7 +531,7 @@ export default function LiveWorkView() {
   const roadmap = useRoadmapUnits();
   const belt = useCadenceBelt();
   const model = useProjectModel();
-  const projects = useMemo(() => projectsFrom(model), [model]);
+  const projects = useMemo(() => projectsFrom(model, roadmap.root), [model, roadmap.root]);
   const items = useVisionStore((s) => s.items);
   const settings = useVisionStore((s) => s.settings);
   const updateSettings = useVisionStore((s) => s.updateSettings);

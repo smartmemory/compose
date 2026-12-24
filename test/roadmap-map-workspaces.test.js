@@ -67,6 +67,7 @@ test('record folders support readable phases, pinned evidence and invalidation a
   assert.equal((await get('map/entry', { id: code, part: 'plan', cut })).plan.text, 'The saved plan');
   assert.equal((await get('map', { feature: code, cut })).total, null);
   assert.equal((await get('map/units', { cut })).records[code].canonicalId, code);
+  assert.match((await get('map/units', { cut })).project_root, /^\//); // whose roadmap this is (A08 F8)
   await get('map', { cut }, 409, 'other');
   await get('map', { block: '../private', cut }, 400);
   write(file, { code, description: 'Renamed', phase, status: 'COMPLETE' });

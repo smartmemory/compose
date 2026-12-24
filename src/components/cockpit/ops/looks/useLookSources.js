@@ -31,7 +31,7 @@ function useJson(url, pick) {
   return { ...state, reload };
 }
 
-const pickRoadmap = (b) => ({ units: b?.units ?? {}, records: b?.records ?? {}, recordsFile: b?.records_file ?? null });
+const pickRoadmap = (b) => ({ units: b?.units ?? {}, records: b?.records ?? {}, recordsFile: b?.records_file ?? null, root: b?.project_root ?? null });
 const pickBelt = (b) => ({ rows: Array.isArray(b?.units) ? b.units.map((u) => ({ id: String(u.id), lane: String(u.lane) })) : [] });
 
 export const useRoadmapUnits = () => useJson('/api/roadmap/map/units', pickRoadmap);

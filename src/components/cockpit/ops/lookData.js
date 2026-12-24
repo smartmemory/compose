@@ -18,6 +18,8 @@
  *   the id), `unlinked` (the lookup was read and names nothing) or `unknown` (the lookup could not be read: never counted as missing). Never dropped.
  */
 
+import { projectOfRoot } from '../decisionsPaneLogic.js';
+
 // 1. Constants ----------------------------------------------------------------------------------------------------------
 
 export const DAY_COUNT = 7;
@@ -103,13 +105,15 @@ export const UNASSIGNED = 'Unassigned';
  * Project of a unit (COMP-DAY-PROJECTS-LIST-1): `{project, projectName, module, projectState}` from the project model
  * (GET /api/projects, server/project-model.js `laneIndex`: each root's `.compose/compose.json` names its ops lanes). The
  * unit's stamp lane is the one declared source: `project` is that lane's project label, `module` the lane's module when it
- * names exactly one. A lane no project claims is `Unassigned`. With no readable model nothing is guessed: `project` is null
+ * names exactly one. A lane no project claims takes the project of the roadmap the unit is linked in (`linked`, A08 F8:
+ * `projects.home`, the project of this workspace, whose records and tracker make the link); without a link it is `Unassigned`. With no readable model nothing is guessed: `project` is null
  * and `projectState` `unknown`. Default by COMP-DAY-PROJECTS-LIST-1, not owner-set (no id-prefix or lane-name table: that
  * would be a second project list).
  */
-export function projectOf(unit, projects) {
+export function projectOf(unit, projects, linked = false) {
   if (projects?.status !== 'ok') return { project: null, projectName: null, module: null, projectState: 'unknown' };
   const e = projects.laneIndex?.[String(unit.lane ?? '')];
+  if (!e && linked && projects.home) return { project: projects.home.label, projectName: projects.home.name, module: null, projectState: 'assigned' };
   if (!e) return { project: UNASSIGNED, projectName: null, module: null, projectState: 'unassigned' };
   const mods = Array.isArray(e.modules) ? e.modules : [];
   return { project: e.label ?? e.project, projectName: e.project, module: mods.length === 1 ? mods[0] : null, projectState: 'assigned' };
@@ -202,7 +206,7 @@ export function buildLookData(index, { roadmap = null, roadmapCodes = [], projec
   for (const unit of Array.isArray(index.units) ? index.units : []) {
     if (!unit || unit.id == null) continue;
     const resolved = resolveLink(String(unit.id), roadmap, codes, { roadmapId: unit.roadmapId, features: unit.features });
-    for (const item of unitItems(unit, days, off, resolved, projectOf(unit, projects))) {
+    for (const item of unitItems(unit, days, off, resolved, projectOf(unit, projects, resolved.linkState === 'linked'))) {
       const d = days.find((x) => x.date === item.date);
       (item.quiet ? d.quiet : d.items).push(item);
     }
@@ -257,14 +261,16 @@ export function quietFor(data, day) {
 /**
  * The join's `projects` input from the `useProjectModel` snapshot `{model, error}`: `{status, laneIndex, order, error}`.
  * `order` is every project label in the model's order (projects with no block in range still get a row). A model that is
- * not configured (no `projects.roots`) or unreadable is not `ok`: no block gets a project, none is guessed.
+ * not configured (no `projects.roots`) or unreadable is not `ok`: no block gets a project, none is guessed. `root` is the
+ * workspace the roadmap lookup was read in; `home` is the model's project it belongs to, null when it belongs to none.
  */
-export function projectsFrom(snap) {
+export function projectsFrom(snap, root = null) {
   if (snap?.error) return { status: 'error', laneIndex: {}, order: [], error: String(snap.error) };
   const m = snap?.model;
   if (!m) return { status: 'loading', laneIndex: {}, order: [], error: null };
   if (m.configured !== true || !Array.isArray(m.projects)) return { status: 'error', laneIndex: {}, order: [], error: 'no project model on this server (projects.roots is not set)' };
-  return { status: 'ok', laneIndex: m.laneIndex ?? {}, order: m.projects.map((p) => p.label ?? p.name), error: null };
+  const home = projectOfRoot(m.projects, root);
+  return { status: 'ok', home: home && { name: home.name, label: home.label ?? home.name }, laneIndex: m.laneIndex ?? {}, order: m.projects.map((p) => p.label ?? p.name), error: null };
 }
 
 /** A row key: a project label, `<label>/<module>` for a module row, or UNASSIGNED. `null` is All. */
