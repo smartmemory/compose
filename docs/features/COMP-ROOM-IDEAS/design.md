@@ -102,3 +102,19 @@ GET `/api/roadmap/map/ideas?block=<id>` reads `idea-clusters.json` beside the ma
 - `reason`: why the group itself matched nothing, or that its count no longer fits. Absent when there is nothing to say.
 
 A group without a list is found by its number or its whole name. A name of 90 characters or more may be the start of one group's name, because the file's builder reads a table that cuts names there. A missing `block` is a 400, a block with no row a 404. Reading converts and writes nothing.
+
+## A question before an idea
+
+A person can look into a question before there is an idea or a feature. The question is a record of kind `discussion` in the project's records store, about a subject of kind `question`. It holds evidence (a user observation from Learning, a project document or an own note) with what that evidence does not show, a finding, what is still open, a next test and links to ideas. Every edit adds an entry, so earlier words stay. Closing a question does not answer what is still open. Linking an idea writes nothing to the idea.
+
+A document keeps how it read when it was attached. A later change is said beside it. A file that may hold keys is never a source.
+
+Code: `lib/research-question.js`, `lib/research-record.js`, `server/research.js`. Shapes: [research contract](research-contract.json). The routes need the desktop token to write and are absent in remote mode.
+
+## A planning draft
+
+An idea can get a draft for the plan before anything is planned: title, expected outcome, rationale, alternatives, uncertainty, evidence with its limits and the check that shows whether it worked. It is a `discussion` record about a subject of kind `draft`, one open draft for each idea. Every save adds the whole draft as an entry. Saving, setting aside and reopening write nothing to the idea or the roadmap. A draft made for an earlier title or text of the idea has to be saved again before it is placed. A new score or comment does not outdate it.
+
+Placing is one confirmation. The person picks what the work is required for and which open items have to come first, or leaves both empty. Finished work cannot be picked, and neither can a prerequisite that waits for the target itself. The choice is recorded first, then the item is made through the existing promotion with `promotedFrom`, then the target gets its dependency, then the draft is marked as placed. The same choice sent again continues where it stopped and makes no second item. A different choice is refused once the item exists. The draft keeps its question, so the item leads back to it through the idea.
+
+Code: `lib/planning-draft.js`, `lib/planning-placement.js`, `server/research.js`.

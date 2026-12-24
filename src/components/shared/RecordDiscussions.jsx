@@ -19,8 +19,8 @@ import { newMark } from '../../lib/newMark.js';
  * 6. Where it stands: RecordDiscussions
  */
 const ROUTE = '/api/discussions';
-const button = 'min-h-7 rounded border border-border px-2 py-1 hover:bg-accent disabled:opacity-60';
-const field = 'mt-0.5 block w-full min-w-0 rounded border border-border bg-background px-2 py-1.5 text-foreground';
+export const button = 'min-h-7 rounded border border-border px-2 py-1 hover:bg-accent disabled:opacity-60';
+export const field = 'mt-0.5 block w-full min-w-0 rounded border border-border bg-background px-2 py-1.5 text-foreground';
 
 // ---- 1. Reading and sending ----------------------------------------------------------------------------------------------
 /** The answer for the open project, or nothing. `revision` is anything that changes when the record does. */
@@ -44,8 +44,8 @@ function useDiscussions(workspace, kind, id, revision) {
 
 const NOT_ALLOWED = 'Nothing was saved: this window may not write here. Open Compose in a browser on the computer it runs on.';
 
-/** One mark until it is saved: sending again after a lost answer keeps it once. */
-function useSend(read) {
+/** One mark until it is saved: sending again after a lost answer keeps it once. Gives back the answer once it is saved. */
+export function useSend(read, route = ROUTE) {
   const mark = useRef(null);
   const [state, setState] = useState({ busy: false, error: null });
   async function send(body) {
@@ -53,15 +53,15 @@ function useSend(read) {
     setState({ busy: true, error: null });
     let error;
     try {
-      const response = await wsFetch(ROUTE, { method: 'POST', headers: withComposeToken({ 'Content-Type': 'application/json' }),
+      const response = await wsFetch(route, { method: 'POST', headers: withComposeToken({ 'Content-Type': 'application/json' }),
         body: JSON.stringify({ ...body, mark: mark.current }) });
+      const answer = await response.json().catch(() => ({}));
       if (response.ok) {
         mark.current = null;
         await read();
         setState({ busy: false, error: null });
-        return true;
+        return answer;
       }
-      const answer = await response.json().catch(() => ({}));
       error = [401, 403].includes(response.status) ? NOT_ALLOWED : answer.error ?? 'This could not be saved.';
       // Refused for good: the next try is a new one. The reading shows what stands now.
       if (response.status < 500) mark.current = null;
@@ -83,17 +83,19 @@ const FIELDS = {
 };
 
 /** `names` are the fields, `make` turns what was typed into the body. What was typed stays until it is saved. */
-function Form({ label, submit, names, labels = {}, more, make, onClose, read }) {
+export function Form({ label, submit, names, fields = FIELDS, labels = {}, initial = {}, before, after, more, make, onClose, read, route }) {
   const at = useId();
-  const [typed, setTyped] = useState({});
-  const { busy, error, send } = useSend(read);
+  const [typed, setTyped] = useState(initial);
+  const { busy, error, send } = useSend(read, route);
   async function save(event) {
     event.preventDefault();
-    if (!busy && await send(make(typed))) onClose();
+    const saved = !busy && await send(make(typed));
+    if (saved) onClose(saved);
   }
   return <form aria-label={label} className="space-y-2 rounded border border-border p-2" onSubmit={save}>
+    {before?.(busy)}
     {names.map((name) => {
-      const { label: words, required, max, rows } = FIELDS[name];
+      const { label: words, required, max, rows } = fields[name];
       const props = { id: at + name, className: field, required, maxLength: max, value: typed[name] ?? '', disabled: busy,
         onChange: (event) => setTyped((was) => ({ ...was, [name]: event.target.value })) };
       return <React.Fragment key={name}>
@@ -101,9 +103,10 @@ function Form({ label, submit, names, labels = {}, more, make, onClose, read }) 
         {name === 'text' && more?.(busy)}
       </React.Fragment>;
     })}
+    {after?.(busy)}
     {error && <p role="alert">{error}</p>}
     <div className="flex flex-wrap gap-2"><button type="submit" className={button} disabled={busy}>{busy ? 'Saving…' : submit}</button>
-      <button type="button" className={button} disabled={busy} onClick={onClose}>Cancel</button></div>
+      <button type="button" className={button} disabled={busy} onClick={() => onClose()}>Cancel</button></div>
   </form>;
 }
 
@@ -121,7 +124,7 @@ function ProposalForm({ id, version, ...rest }) {
 }
 
 // ---- 3. What was said --------------------------------------------------------------------------------------------------------
-const signed = (row) => `${row.by && row.by !== 'unknown' ? row.by : 'name unknown'} · ${row.at ? stamp(row.at) : 'time unknown'}`;
+export const signed = (row) => `${row.by && row.by !== 'unknown' ? row.by : 'name unknown'} · ${row.at ? stamp(row.at) : 'time unknown'}`;
 
 /** Only what somebody noted: a reply is no proof that this message arrived. */
 function Delivery({ id, entry, read }) {

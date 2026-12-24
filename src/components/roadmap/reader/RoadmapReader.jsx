@@ -5,7 +5,9 @@ import { Grooming } from './Grooming.jsx';
 import { WorkViews } from './WorkViews.jsx';
 import { ActivityView, PortfolioView } from './Activity.jsx';
 import { atWork, useActivity } from './observations.js';
-import { Activity, Boxes, GitBranch, ListChecks } from 'lucide-react';
+import { Activity, Boxes, FileText, GitBranch, ListChecks } from 'lucide-react';
+import { DraftsWithoutPlan, ResearchDrafts } from './ResearchDrafts.jsx';
+import { isRemoteMode } from '../../../lib/wsUrl.js';
 import { ExportRelationships } from './LinkReview.jsx';
 import { ProjectMap } from './ProjectMap.jsx';
 import { readSelection, changeSelection, parallelAddress } from './navigation.js';
@@ -34,6 +36,7 @@ export default function RoadmapReader({ workspace, classic, entry, onRoadmapSwit
         <div className="rr-panel rr-pad" role="status">
           {error || (workspace ? 'Reading roadmap records…' : 'Waiting for a workspace…')}
           {error && <button onClick={refresh}>Retry</button>} {classic}
+          {error && workspace && !isRemoteMode() && <DraftsWithoutPlan {...{ workspace, refresh }} />}
         </div>
       </section>
     );
@@ -51,7 +54,10 @@ const tabs = [
   ['portfolio', Boxes, 'Portfolio'],
   ['activity', Activity, 'Current activity'],
   ['work', Layers, 'Work'],
+  ['drafts', FileText, 'Research drafts'],
 ];
+// A paired phone has no research routes (server/research.js).
+const shownTabs = () => (isRemoteMode() ? tabs.filter(([id]) => id !== 'drafts') : tabs);
 
 function Reader({ workspace, data, refresh, classic, entry, onRoadmapSwitch }) {
   const root = useRef(null);
@@ -67,7 +73,7 @@ function Reader({ workspace, data, refresh, classic, entry, onRoadmapSwitch }) {
     const next = changeSelection(route, changes, index, data.project);
     writeRoute(next, replace);
   }
-  const tab = ['graph', 'map', 'list', 'history', 'portfolio', 'activity', 'work', 'lanes', 'grooming'].includes(
+  const tab = ['graph', 'map', 'list', 'history', 'portfolio', 'activity', 'work', 'lanes', 'grooming', ...(isRemoteMode() ? [] : ['drafts'])].includes(
     route.tab,
   )
     ? route.tab
@@ -160,7 +166,7 @@ function Reader({ workspace, data, refresh, classic, entry, onRoadmapSwitch }) {
     <section data-visual="panel" className="rr" ref={root} aria-label="Roadmap reader">
       <div className="rr-mobile-head">
         <select aria-label="Roadmap view" value={activeTab} onChange={(e) => navigate(e.target.value)}>
-          {tabs.map(([id, , title]) => (
+          {shownTabs().map(([id, , title]) => (
             <option key={id} value={id}>
               {title}
             </option>
@@ -188,7 +194,7 @@ function Reader({ workspace, data, refresh, classic, entry, onRoadmapSwitch }) {
       </div>
 
       <nav className="rr-line rr-tabs" aria-label="Plan views">
-        {tabs.map(([id, Icon, title]) => (
+        {shownTabs().map(([id, Icon, title]) => (
           <button
             key={id}
             data-rm={id}
@@ -226,6 +232,8 @@ function Reader({ workspace, data, refresh, classic, entry, onRoadmapSwitch }) {
         <Grooming {...ctx} />
       ) : tab === 'lanes' ? (
         <ParallelPaths {...ctx} />
+      ) : tab === 'drafts' ? (
+        <ResearchDrafts {...ctx} />
       ) : tab === 'work' ? (
         <WorkViews {...ctx} />
       ) : tab === 'portfolio' ? (

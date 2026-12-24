@@ -1,6 +1,8 @@
 import { ideaHref } from '../../vision/ideaLinks.js';
 import { FeatureFeedback } from '../../cockpit/process/ProductFeedback.jsx';
 import { FactorSummary } from './PlanningFactors.jsx';
+import { FeatureOrigin } from './ResearchDrafts.jsx';
+import { isRemoteMode } from '../../../lib/wsUrl.js';
 // The open feature is independent of the path target, so a prerequisite can be inspected in place.
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Assignments, Conditions } from './Portfolio.jsx';
@@ -199,6 +201,7 @@ export function Feature({ workspace, data, go, tab, index, selected: row, childr
             ))}
         </details>
       )}
+      {row.promotedFrom && !row.ownershipHold && !isRemoteMode() && <FeatureOrigin {...{ workspace, row, go }} />}
       <FeatureFeedback workspace={workspace} feature={row.id} />
       {file && <Document {...{ workspace, file, row, data }} close={() => setFile(null)} />}
     </aside>

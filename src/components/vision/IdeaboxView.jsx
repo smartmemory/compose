@@ -90,6 +90,10 @@ const TAG_BTN = 'cursor-pointer hover:underline focus-visible:underline focus-vi
 import IdeaPause from './IdeaPause.jsx';
 import RecordDiscussions from '../shared/RecordDiscussions.jsx';
 import IdeaConnections from './IdeaConnections.jsx';
+import QuestionsView from './research/QuestionsView.jsx';
+import { CompareScope, IdeaResearch, useCompared } from './research/QuestionIdeas.jsx';
+import { useResearchAddress } from './research/useResearch.js';
+import { isRemoteMode } from '../../lib/wsUrl.js';
 import IdeaboxTriagePanel from './IdeaboxTriagePanel.jsx';
 import IdeaboxPromoteDialog from './IdeaboxPromoteDialog.jsx';
 import IdeaboxMatrixView from './IdeaboxMatrixView.jsx';
@@ -223,7 +227,7 @@ function IdeaCard({ idea, match, selected, onClick, onDragStart, onDragEnd }) {
 // IdeaDetailPanel (side panel shown on card click)
 // ---------------------------------------------------------------------------
 
-function IdeaDetailPanel({ workspace, idea, onSelect, onClose, onPromote, onKill, onSetPriority, onAddDiscussion }) {
+function IdeaDetailPanel({ workspace, idea, onSelect, onClose, onPromote, onKill, onSetPriority, onAddDiscussion, onQuestion }) {
   const [killReason, setKillReason] = useState('');
   const [killSelection, setKillSelection] = useState(null);
   const [removing, setRemoving] = useState(false);
@@ -354,6 +358,7 @@ function IdeaDetailPanel({ workspace, idea, onSelect, onClose, onPromote, onKill
           <IdeaComment id={idea.id} workspace={workspace} onSubmit={onAddDiscussion} />
         </div>
         <RecordDiscussions kind="idea" id={idea.id} revision={idea.revision} />
+        {workspace && !isRemoteMode() && <IdeaResearch {...{ workspace, idea, onQuestion }} />}
 
         {removalError && <p role="alert" className="text-xs">{removalError}</p>}
         {priorityError && <p role="alert" className="text-xs">{priorityError}</p>}
@@ -594,7 +599,12 @@ export default function IdeaboxView() {
   const [dragIdea, setDragIdea] = useState(null);
   const [dragOverLane, setDragOverLane] = useState(null);
   const [group, setGroup] = useState('');
-  const [viewMode, setViewMode] = useState('cards'); // 'cards' | 'matrix'
+  const [chosenMode, setChosenMode] = useState('cards');
+  const research = useResearchAddress(roadmap?.workspace);
+  const withQuestions = !!roadmap?.workspace && !isRemoteMode();
+  const viewMode = !withQuestions || research.question === null ? chosenMode : research.compare === null ? 'questions' : 'matrix'; // 'cards' | 'matrix' | 'questions'
+  const setViewMode = (mode) => { setChosenMode(mode); if (withQuestions) research.go({}); };
+  const compared = useCompared(withQuestions ? roadmap.workspace : null, research);
 
   // ── Digest summary ────────────────────────────────────────────────────────
 
@@ -633,8 +643,8 @@ export default function IdeaboxView() {
 
   // ── Group by cluster, then sort by priority within each cluster ───────────
 
-  const matrix = useMemo(() => viewMode === 'matrix' ? matrixRows(filteredIdeas, group) : null,
-    [viewMode, filteredIdeas, group]);
+  const matrix = useMemo(() => viewMode === 'matrix' ? matrixRows(compared ? filteredIdeas.filter(idea => compared.includes(idea.id)) : filteredIdeas, group) : null,
+    [viewMode, filteredIdeas, group, compared]);
   useEffect(() => { setGroup(''); }, [roadmap?.workspace]);
 
   const grouped = useMemo(() => {
@@ -750,6 +760,17 @@ export default function IdeaboxView() {
               >
                 Matrix
               </button>
+              {withQuestions && <button aria-pressed={viewMode === 'questions'}
+                onClick={() => research.go({ question: '' })}
+                className={cn(
+                  'text-[10px] px-2 py-0.5 rounded transition-colors',
+                  viewMode === 'questions'
+                    ? 'bg-muted text-foreground'
+                    : 'text-muted-foreground hover:text-foreground',
+                )}
+              >
+                Questions
+              </button>}
             </div>
             <button
               onClick={() => hydrate()}
@@ -793,7 +814,7 @@ export default function IdeaboxView() {
         </div>
 
         {/* Filter bar */}
-        <div className="px-4 py-2 border-b border-border shrink-0 flex items-center gap-2 flex-wrap">
+        {viewMode !== 'questions' && <div className="px-4 py-2 border-b border-border shrink-0 flex items-center gap-2 flex-wrap">
           <Filter className="w-3 h-3 text-muted-foreground/60 shrink-0" />
 
           {/* Tag filter */}
@@ -853,7 +874,7 @@ export default function IdeaboxView() {
               Clear
             </button>
           )}
-        </div>
+        </div>}
 
         {/* Body */}
         <div className="flex-1 overflow-auto p-4">
@@ -867,6 +888,9 @@ export default function IdeaboxView() {
           )}
 
           {moveError && <p role="alert" className="text-xs">{moveError}</p>}
+          {viewMode === 'questions' && <QuestionsView key={roadmap.workspace} workspace={roadmap.workspace} address={research} revision={ideas} onSelect={setSelectedIdea} CaptureForm={NewIdeaForm} />}
+          {viewMode === 'matrix' && withQuestions && <CompareScope workspace={roadmap.workspace}
+            address={{ ...research, go: (next) => { setChosenMode('matrix'); research.go(next); } }} />}
           {/* Matrix view */}
           {viewMode === 'matrix' && (
             <IdeaboxMatrixView key={roadmap?.workspace}
@@ -972,6 +996,7 @@ export default function IdeaboxView() {
           onKill={killIdea}
           onSetPriority={setPriority}
           onAddDiscussion={addDiscussion}
+          onQuestion={(question) => { setSelectedIdea(null); research.go({ question }); }}
         />
       )}
 
