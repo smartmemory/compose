@@ -30,7 +30,7 @@ test('production HTTP server switches all workspace services and preserves runni
     write(path.join(root, '.compose/compose.json'), JSON.stringify({ workspaceId: id, capabilities: { stratum: false, guardAuth }, paths: { features: 'specs/features' } }));
     write(path.join(root, '.compose/data/settings.json'), JSON.stringify({ ui: { theme }, models: { interactive: `model-${id}` } }));
     write(path.join(root, 'docs/readme.md'), id);
-    write(path.join(root, '.compose/data/pipeline-draft.json'), JSON.stringify({ instruction: id, spec: id }));
+    write(path.join(root, '.compose/data/pipeline-draft.json'), JSON.stringify({ draftId: id, instruction: id, spec: id }));
     fs.mkdirSync(path.join(root, 'specs/features'), { recursive: true });
     fs.mkdirSync(path.join(root, 'pipelines'), { recursive: true });
   }
