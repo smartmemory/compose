@@ -38,6 +38,7 @@ import { attachMayaRoutes } from './maya-routes.js';
 import { attachDesignRoutes } from './design-routes.js';
 import { DesignSessionManager } from './design-session.js';
 import { attachPipelineRoutes } from './pipeline-routes.js';
+import { createEngineCheck } from './pipeline-check.js';
 import { attachPipelineChatRoutes } from './pipeline-chat-routes.js';
 import { attachIdeaboxRoutes } from './ideabox-routes.js';
 import { matchFeatureItem } from '../lib/vision-writer.js';
@@ -172,7 +173,7 @@ export class VisionServer {
       scheduleBroadcast: () => this.scheduleBroadcast(),
       getDataDir: () => getDataDir(),
       getPipelinesDir: () => path.join(getTargetRoot(), 'pipelines'),
-      stratumClient: null, // V1: no MCP client in server context; fallback YAML parse is acceptable
+      stratumClient: createEngineCheck(), // N5: a save or an approval is judged by the engine's own check
     });
 
     // ── Flow editor spec chat (COMP-PIPE-EDIT-CHAT-PANE-1) ─────────────────

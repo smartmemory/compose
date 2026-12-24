@@ -17,6 +17,7 @@ import { join, basename, dirname } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import YAML from 'yaml';
 import { tsCompatibilityOf } from '../lib/pipeline-compat.js';
+import { checkWorkflow } from './pipeline-check.js';
 
 /** sha-256 hex of a string (COMP-PIPE-EDIT-6 conflict-detection baseline). */
 function sha256(text) {
@@ -662,6 +663,11 @@ function createNewFlowNode(doc, model, name) {
   return true;
 }
 
+/** What an answer says about the engine's check: nothing hidden when it did not happen. */
+function checkedFields(check, done) {
+  return check.checked ? { checked: true } : { checked: false, notice: `${done}, but not checked: ${check.why}.` };
+}
+
 // ---------------------------------------------------------------------------
 // Workspace-local draft state (disk is authoritative)
 // ---------------------------------------------------------------------------
@@ -701,10 +707,15 @@ function clearDraft(dataDir) {
  *   scheduleBroadcast: function,
  *   getDataDir: function,
  *   getPipelinesDir: function,
- *   stratumClient?: { validate: function } | null,
+ *   stratumClient?: { validate(text: string): Promise<{ valid: boolean, errors?: object[] }> } | null,
  * }} deps
  */
 export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast, getDataDir, getPipelinesDir, stratumClient }) {
+  // Express 4 does not catch a rejected async handler: answer it instead of leaving the request hanging.
+  const safe = (fn) => (req, res) => fn(req, res).catch((error) => {
+    console.warn(`WARNING pipeline-routes: ${req.method} ${req.path}: ${error?.message ?? error}`);
+    if (!res.headersSent) res.status(500).json({ error: String(error?.message ?? error) });
+  });
 
   // GET /api/pipeline/templates
   app.get('/api/pipeline/templates', (_req, res) => {
@@ -788,7 +799,7 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
   });
 
   // POST /api/pipeline/draft/approve
-  app.post('/api/pipeline/draft/approve', async (req, res) => {
+  app.post('/api/pipeline/draft/approve', safe(async (req, res) => {
     const { draftId } = req.body || {};
     const dataDir = getDataDir();
     const draft = loadDraft(dataDir);
@@ -800,28 +811,13 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
     }
 
     // Validate spec before approval
-    if (stratumClient && typeof stratumClient.validate === 'function') {
-      try {
-        const result = await stratumClient.validate(draft.spec);
-        if (result?.valid === false) {
-          return res.status(422).json({ error: `Spec validation failed: ${result.error || 'unknown error'}` });
-        }
-      } catch (err) {
-        // Stratum unavailable at runtime — fall back to YAML parse check
-        try {
-          YAML.parse(draft.spec);
-        } catch (parseErr) {
-          return res.status(422).json({ error: `Invalid YAML: ${parseErr.message}` });
-        }
-      }
-    } else {
-      // No stratum client — basic YAML parse check
-      try {
-        YAML.parse(draft.spec);
-      } catch (parseErr) {
-        return res.status(422).json({ error: `Invalid YAML: ${parseErr.message}` });
-      }
+    try {
+      YAML.parse(draft.spec);
+    } catch (parseErr) {
+      return res.status(422).json({ error: `Invalid YAML: ${parseErr.message}` });
     }
+    const check = await checkWorkflow(draft.spec, stratumClient);
+    if (!check.ok) return res.status(422).json({ error: check.error, errors: check.errors });
 
     // Validation may have yielded to another reviewer. Keep the replacement draft.
     const current = loadDraft(dataDir);
@@ -844,8 +840,8 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
       specPath,
     });
 
-    res.json({ ok: true, specPath, draftId, started: false });
-  });
+    res.json({ ok: true, specPath, draftId, started: false, ...checkedFields(check, 'Approved') });
+  }));
 
   // POST /api/pipeline/draft/reject
   app.post('/api/pipeline/draft/reject', (req, res) => {
@@ -905,7 +901,7 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
   // Body: { file, model, flowName }. Mutates the on-disk YAML Document in place
   // so the `# metadata:` comment header, body comments, key ordering, and every
   // untouched flow/field survive (COMP-PIPE-EDIT-1).
-  app.post('/api/pipeline/save', (req, res) => {
+  app.post('/api/pipeline/save', safe(async (req, res) => {
     const { file, model, flowName, baseHash, force } = req.body || {};
 
     if (!file || typeof file !== 'string') {
@@ -1091,11 +1087,25 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
       return res.status(400).json({ error: `Refusing to write invalid YAML: ${e.message}` });
     }
 
+    // N5: the engine's own check. A refused workflow never replaces the file.
+    const check = await checkWorkflow(out, stratumClient);
+    if (!check.ok) return res.status(422).json({ error: check.error, errors: check.errors });
+
+    // The check yielded: another save, or a link put in the file's place, may have come in between. This
+    // text was merged into what was read above, so it is not written over anything else (force included).
+    let latest = null;
+    if (assertWithinPipelines(pipelinesDir, filePath, { mustExist: true }).ok) latest = readFileSync(filePath, 'utf-8');
+    if (latest !== diskText) {
+      return res.status(409).json({
+        error: 'Spec changed on disk since it was loaded', conflict: true, currentHash: latest === null ? null : sha256(latest),
+      });
+    }
+
     writeFileSync(filePath, out);
     // COMP-PIPE-EDIT-6: return the hash of the freshly-written text so the editor
     // updates its conflict baseline (editorSpecHash) without an extra GET.
-    res.json({ ok: true, file, hash: sha256(out) });
-  });
+    res.json({ ok: true, file, hash: sha256(out), ...checkedFields(check, 'Saved') });
+  }));
 
   // POST /api/pipeline/save-as-template — write the current model as a NEW
   // discoverable template file (COMP-PIPE-EDIT-7). Body:

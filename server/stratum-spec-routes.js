@@ -55,7 +55,8 @@ export function resolveStratumEngineDist({ requireResolve = require.resolve.bind
   return candidates.find((dir) => existsSync(join(dir, 'ir', 'validate.js'))) ?? null;
 }
 
-function loadValidator(engineDist) {
+/** The engine's `validateSpec`, loaded once on first use (also used by pipeline-check.js). */
+export function loadValidator(engineDist) {
   let loaded;
   return () => (loaded ??= import(pathToFileURL(join(realpathSync(engineDist), 'ir', 'validate.js')).href).then((m) => m.validateSpec));
 }

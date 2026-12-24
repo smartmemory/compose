@@ -55,6 +55,7 @@ export default function PipelineEditor() {
   const readOnly = useVisionStore(s => s.editorReadOnly);
   // COMP-PIPE-EDIT-6: conflict + pending-buffer state.
   const conflict = useVisionStore(s => s.editorConflict);
+  const saveRefusal = useVisionStore(s => s.editorSaveRefusal);
   const yamlBuffer = useVisionStore(s => s.editorYamlBuffer);
   const yamlError = useVisionStore(s => s.editorYamlError);
 
@@ -120,7 +121,7 @@ export default function PipelineEditor() {
       }));
     } else if (res?.ok && typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('compose:notify', {
-        detail: { level: 'info', message: `Saved ${res.file}` },
+        detail: res.notice ? { level: 'warn', message: res.notice } : { level: 'info', message: `Saved ${res.file}` },
       }));
     }
   };
@@ -191,7 +192,7 @@ export default function PipelineEditor() {
     loadSpecList();
     if (typeof window !== 'undefined') {
       window.dispatchEvent(new CustomEvent('compose:notify', {
-        detail: { level: 'info', message: `Saved template ${res.file || filename}` },
+        detail: res.notice ? { level: 'warn', message: res.notice } : { level: 'info', message: `Saved template ${res.file || filename}` },
       }));
     }
   };
@@ -427,6 +428,17 @@ export default function PipelineEditor() {
           >
             Overwrite
           </button>
+        </div>
+      )}
+
+      {/* N5: the engine refused the last save. Stays until the next save, a toast would be gone before it is read. */}
+      {saveRefusal && (
+        <div
+          className="shrink-0 px-3 py-1.5 text-[11px] bg-destructive/10 text-destructive border-b border-destructive/30"
+          data-testid="save-refusal"
+          role="alert"
+        >
+          Not saved. {saveRefusal} Your edits are still here and the file is as it was.
         </div>
       )}
 
