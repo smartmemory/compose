@@ -23,7 +23,7 @@ import { draftSlot, readDraft, saveDraft } from '../../lib/formDraft.js';
 import { useNavigation } from '@/lib/navigation.jsx';
 import { isDocPath } from '../../lib/entityParts.js';
 import {
-  DECIDER_KEYS, DECIDER_LABELS, STANDING_LEGEND, decisionsUrl, projectOfRoot, readDecisionsLedgerLine, readQueueEntry, rowSource, rowTags, rowWhen, statusLabel, toggleDecider,
+  DECIDER_KEYS, DECIDER_LABELS, STANDING_LEGEND, decisionsUrl, projectOfRoot, readDecisionsLedgerLine, readQueueEntry, rowSource, rowTags, rowWhen, sourceFaultWords, statusLabel, toggleDecider,
 } from './decisionsPaneLogic.js';
 
 const PILL_GROUP = 'inline-flex flex-wrap items-center gap-0.5 rounded-full border border-border bg-muted/40 p-0.5';
@@ -174,14 +174,15 @@ function DecisionList({ projectRoot, onOpenFile }) {
       const res = await fetch(decisionsUrl({ scope, project, deciders, standing, q, cursor }), { headers: { accept: 'application/json' } });
       let body = null;
       try { body = await res.json(); } catch { /* no body */ }
-      if (!res.ok) throw new Error(body?.error ?? `decisions ${res.status}`);
+      if (!res.ok) throw new Error(`${res.status} ${body?.error ?? ''}`);
       if (my !== reqId.current) return;
       setData(body);
       setRows((prev) => (cursor ? [...prev, ...body.rows] : body.rows));
       setError(null);
     } catch (e) {
       if (my !== reqId.current) return;
-      setError(String(e?.message ?? e));
+      console.warn('[decisions] not loaded:', e?.message ?? e);
+      setError(e instanceof TypeError ? 'Compose does not answer.' : 'Compose could not read them.');
     } finally {
       if (my === reqId.current) setLoading(false);
     }
@@ -225,8 +226,8 @@ function DecisionList({ projectRoot, onOpenFile }) {
       {data?.blame && data.blame.state !== 'warm' && data.blame.state !== 'off' ? (
         <div className="text-[11px] text-muted-foreground mb-2" data-testid="decisions-blame">Commit links are building ({data.blame.state}); rows show the ledger line until then.</div>
       ) : null}
-      {sourceErrors.map(([k, v]) => <div key={k} className="text-[11px] text-destructive mb-1" data-testid="decisions-source-error">{k} unavailable: {v}</div>)}
-      {error ? <div className="text-[12px] text-destructive" data-testid="decisions-error">Unavailable: {error}</div> : null}
+      {sourceErrors.map(([k, v]) => <div key={k} className="text-[11px] text-destructive mb-1" data-testid="decisions-source-error">{sourceFaultWords(k, v)}</div>)}
+      {error ? <div className="text-[12px] text-destructive" data-testid="decisions-error">The decisions are not shown. {error}</div> : null}
 
       {data && !rows.length && !error ? <div className="text-[12px] text-muted-foreground italic" data-testid="decisions-empty">{sourceErrors.some(([k]) => k === 'ledger' || k === 'ownerQueue') ? 'No decision found in what could be read. The list is not complete.' : 'No decisions match these filters.'}</div> : null}
       {!data && !error ? <div className="text-[12px] text-muted-foreground">Loading…</div> : null}

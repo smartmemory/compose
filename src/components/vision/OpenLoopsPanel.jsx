@@ -15,7 +15,7 @@
  */
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
-import { sortByAge, formatAge, isStaleLoop } from './openLoopsPanelLogic.js';
+import { sortByAge, formatAge, isStaleLoop, loopFailureWords } from './openLoopsPanelLogic.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import { usePrompt } from '@/components/ui/DialogProvider.jsx';
 import EntityLink from '../shared/EntityLink.jsx';
@@ -257,7 +257,7 @@ export default function OpenLoopsPanel({ featureCode, items = [], onAddLoop, onR
       try { await onAddLoop(featureCode, fields); }
       catch (err) {
         console.error('[OpenLoopsPanel] addLoop failed:', err.message);
-        notify(`Could not add loop: ${err.message}`, 'error');
+        notify(`The open loop was not added. ${loopFailureWords(err)}`, 'error');
       }
     }
   }, [featureCode, onAddLoop]);
@@ -281,7 +281,7 @@ export default function OpenLoopsPanel({ featureCode, items = [], onAddLoop, onR
       try { await onResolveLoop(featureCode, loopId, { note, ...(discussion && { discussion }) }); }
       catch (err) {
         console.error('[OpenLoopsPanel] resolveLoop failed:', err.message);
-        notify(`Could not resolve loop: ${err.message}`, 'error');
+        notify(`The open loop is not closed. ${loopFailureWords(err)}`, 'error');
       }
     }
   }, [featureCode, onResolveLoop, openLoops, prompt]);

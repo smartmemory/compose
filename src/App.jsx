@@ -59,6 +59,7 @@ import { useShallow } from 'zustand/react/shallow';
 import AgentPanel from './components/vision/AgentPanel.jsx';
 import StatusBand from './components/vision/StatusBand.jsx';
 import TreeView from './components/vision/TreeView.jsx';
+import { loopRefusal } from './components/vision/openLoopsPanelLogic.js';
 import RoadmapRoom from './components/roadmap/reader/RoadmapRoom.jsx';
 import { primaryDocPath } from './components/vision/ContextFilesTab.jsx';
 import GraphView from './components/vision/GraphView.jsx';
@@ -1109,7 +1110,7 @@ function AppInner() {
       headers: withComposeToken({ 'Content-Type': 'application/json' }),
       body: JSON.stringify(fields),
     });
-    if (!r.ok) throw new Error(`Add loop failed: ${r.status}`);
+    if (!r.ok) throw await loopRefusal(r);
   }, [findItemByFeature, composeWorkspace?.id]);
   const handleResolveLoop = useCallback(async (featureCode, loopId, { note, discussion }) => {
     const item = findItemByFeature(featureCode);
@@ -1122,7 +1123,7 @@ function AppInner() {
       headers: withComposeToken({ 'Content-Type': 'application/json' }),
       body: JSON.stringify({ note, discussion }),
     });
-    if (!r.ok) throw new Error(`Resolve loop failed: ${r.status}`);
+    if (!r.ok) throw await loopRefusal(r);
   }, [findItemByFeature, composeWorkspace?.id]);
 
   // ── Snapshot provider ───────────────────────────────────────────────────

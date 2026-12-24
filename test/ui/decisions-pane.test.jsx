@@ -94,7 +94,7 @@ describe('DecisionsPane', () => {
       expect(decisionCalls(calls).at(-1).get('cursor')).toBe('1');
     }, (u) => (new URL(u, 'http://x').searchParams.get('cursor') ? body([D2], { total: 2 }) : body([D1], { total: 2, nextCursor: '1' }))],
     ['a failing source is a visible line, the rows still show', async () => {
-      expect((await screen.findByTestId('decisions-source-error')).textContent).toBe('ledger unavailable: ENOENT');
+      expect((await screen.findByTestId('decisions-source-error')).textContent).toBe('The decision ledger was not found, so its decisions are missing from this list.');
       expect(screen.getByTestId('decisions-empty').textContent).toBe('No decision found in what could be read. The list is not complete.'); // A02-F1
     }, () => body([], { sourceErrors: { ledger: 'ENOENT' } })],
   ];

@@ -99,3 +99,16 @@ export function statusLabel(row) {
   if (!row.status || row.status === 'standing') return 'standing';
   return row.statusBy?.line ? `${row.status} by L${row.statusBy.line}` : row.status;
 }
+
+const SOURCES = {
+  ledger: ['The decision ledger', 'its decisions are missing from this list'],
+  ownerQueue: ["The owner's queue", 'the answers given there are missing from this list'],
+  projects: ['The list of projects', 'decisions may stand under no project'],
+  blame: ['The history of the ledger', 'the links to commits are missing'],
+};
+
+/** What a source that could not be read means for the list. The raw reason (it can carry a path) stays out of it. */
+export function sourceFaultWords(source, reason) {
+  const [name, lost] = SOURCES[source] ?? ['One source', 'this list may not be complete'];
+  return `${name} ${/ENOENT|no such file/i.test(String(reason)) ? 'was not found' : 'could not be read'}, so ${lost}.`;
+}
