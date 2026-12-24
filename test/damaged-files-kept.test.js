@@ -58,7 +58,28 @@ test('settings: a damaged file is kept, the answer says so, and a change is refu
     assert.equal((await answer.json()).error, seen.unreadable);
     assert.equal(readFileSync(file, 'utf-8'), CUT);
   }
-  assert.deepEqual(sent, []);
+  assert.equal(sent.length, 3, 'open pages are told');
+  for (const m of sent) assert.equal(m.settings.unreadable, seen.unreadable);
+});
+
+test('settings: a file that breaks while Compose runs is named on the page, and its repair is not saved over', async () => {
+  const dir = folder(), file = join(dir, 'settings.json');
+  writeFileSync(file, '{"policies":{"prd":"gate"}}');
+  const store = new SettingsStore(dir, CONTRACT);
+  const call = await serve((app) => attachSettingsRoutes(app, { settingsStore: store, broadcastMessage: () => {} }));
+  assert.equal((await (await call('/api/settings')).json()).unreadable, undefined);
+
+  writeFileSync(file, CUT);
+  const seen = await (await call('/api/settings')).json();
+  assert.match(seen.unreadable, /cannot be read any more.*goes on with the settings it read before/s);
+  assert.equal(seen.policies.prd, 'gate', 'the value read before, as the sentence says');
+  assert.equal((await call('/api/settings', 'PATCH', { ui: { theme: 'light' } })).status, 409);
+  assert.equal(readFileSync(file, 'utf-8'), CUT);
+
+  writeFileSync(file, '{"policies":{"prd":"flag"},"models":{"summarizer":"made-up"}}');
+  assert.equal((await (await call('/api/settings')).json()).policies.prd, 'flag');
+  assert.equal((await call('/api/settings', 'PATCH', { ui: { theme: 'light' } })).status, 200);
+  assert.deepEqual(JSON.parse(readFileSync(file, 'utf-8')), { policies: { prd: 'flag' }, models: { summarizer: 'made-up' }, ui: { theme: 'light' } });
 });
 
 test('settings: a repaired file is used without a restart, a removed one is a fresh start', () => {

@@ -23,8 +23,12 @@ const VALID_EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
 export const SETTINGS_UNREADABLE_TEXT = 'The saved settings of this project cannot be read. Compose left the file as it is, shows the defaults and saves no change. '
   + 'The terminal where Compose runs shows which file it is. Repair it or move it away, then reload this page.';
 
-function settingsUnreadable() {
-  return Object.assign(new Error(SETTINGS_UNREADABLE_TEXT), { code: 'SETTINGS_UNREADABLE' });
+/** The same when the file broke after Compose had read it: what is shown is then what was read before. */
+export const SETTINGS_BROKE_TEXT = 'The saved settings of this project cannot be read any more. Compose left the file as it is, goes on with the settings it read before and saves no change. '
+  + 'The terminal where Compose runs shows which file it is. Repair it or move it away, then reload this page.';
+
+function settingsUnreadable(text) {
+  return Object.assign(new Error(text), { code: 'SETTINGS_UNREADABLE' });
 }
 
 export class SettingsStore {
@@ -33,7 +37,8 @@ export class SettingsStore {
     this._file = path.join(dir, 'settings.json');
     this._contract = contract;
     this._userSettings = {};
-    this._damaged = null;
+    this._damaged = null; // damaged when it was read: defaults are in use
+    this._broke = false;  // damaged after it was read: the values read before are in use
     this._load();
   }
 
@@ -46,14 +51,25 @@ export class SettingsStore {
     this._userSettings = value ?? {};
   }
 
-  /** A file that is damaged now is never replaced; one that was repaired meanwhile is read first. */
-  _requireReadable() {
+  /** What is wrong with the file now, in a sentence, or null. One that was repaired or moved away meanwhile is read again. */
+  _problem() {
     if (this._damaged) this._load();
-    else if (readJsonFile(this._file).damaged) {
-      console.error(`[settings] WARNING ${this._file} was damaged while Compose was running. Nothing was saved over it.`);
-      throw settingsUnreadable();
+    else {
+      const { damaged } = readJsonFile(this._file);
+      if (damaged && !this._broke) {
+        console.error(`[settings] WARNING ${this._file} cannot be read any more (${damaged}). It was left as it is, the settings read before stay in use and nothing is saved until it is repaired or moved away.`);
+      }
+      if (!damaged && this._broke) this._load();
+      this._broke = Boolean(damaged);
     }
-    if (this._damaged) throw settingsUnreadable();
+    if (this._damaged) return SETTINGS_UNREADABLE_TEXT;
+    return this._broke ? SETTINGS_BROKE_TEXT : null;
+  }
+
+  /** A file that is damaged now is never replaced. */
+  _requireReadable() {
+    const problem = this._problem();
+    if (problem) throw settingsUnreadable(problem);
   }
 
   _save() {
@@ -110,12 +126,12 @@ export class SettingsStore {
 
   /** Returns merged defaults + user overrides. */
   get() {
-    if (this._damaged) this._load();
+    const unreadable = this._problem();
     const defaults = this._defaults();
     const user = this._userSettings;
     return {
-      // Only there when the saved file is damaged: everything below is then a default, not what was saved.
-      ...(this._damaged ? { unreadable: SETTINGS_UNREADABLE_TEXT } : {}),
+      // Only there when the saved file is damaged: everything below is then a default or what was read before, not what is saved.
+      ...(unreadable ? { unreadable } : {}),
       policies: { ...defaults.policies, ...user.policies },
       // The builder evaluates the saved settings by step key. The merged
       // phase defaults alone cannot establish the policy a build applied.
