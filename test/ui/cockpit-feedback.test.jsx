@@ -12,6 +12,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 vi.mock('../../src/lib/wsFetch.js', () => ({
   // the store reads the session when it is loaded: a read that finds nothing
   wsFetch: vi.fn(async () => ({ ok: false, status: 404, json: async () => ({}) })),
+  getWorkspaceId: () => null, // the store hands it to the settings writes when it is loaded
 }));
 import { wsFetch } from '../../src/lib/wsFetch.js';
 import PipelineView from '../../src/components/vision/PipelineView.jsx';
