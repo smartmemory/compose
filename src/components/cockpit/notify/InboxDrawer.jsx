@@ -17,6 +17,9 @@ import { useNavigation } from '@/lib/navigation.jsx';
 import { canOpenEntity } from '../../shared/EntityLink.jsx';
 import NotifyActions, { useRowKeys } from './NotifyActions.jsx';
 import { useNotifyState } from './useNotifyState.js';
+import { useNotifySources } from './useNotifySources.js';
+import { waitingApprovals, unreadWords } from './notifyLogic.js';
+import { openAlertsTray } from './NotifyChip.jsx';
 import SourceNote from '../SourceNote.jsx';
 import { isCleared, securityAck, answeredOf, answerHolds, answeredFold, fnv1a, keyOf, hhmm } from './notifyState.js';
 
@@ -134,6 +137,29 @@ function AnsweredFold({ rows }) {
         </div>
       ))}
     </section>
+  );
+}
+
+/**
+ * COMP-V2-ACCEPTANCE-FIXES-1: "3 needs you" opens this drawer, and the queue holds only the questions. The approvals and
+ * reviews of that count are named here with the way to them, so "Waiting on you" never shows less than the count did.
+ * Mounted only while the drawer is open. `empty`: the queue was read and holds nothing.
+ */
+function AlsoWaiting({ empty, onAlerts }) {
+  const { loading, collected } = useNotifySources();
+  const waiting = loading ? null : waitingApprovals(collected);
+  const n = waiting?.rows.length ?? 0;
+  const unread = waiting ? unreadWords(waiting.unread) : 'still reading approvals';
+  return (
+    <>
+      {n > 0 && (
+        <button type="button" data-testid="inbox-approvals" className="mb-3 block text-left underline" onClick={onAlerts}>
+          {n === 1 ? '1 approval or review also waits' : `${n} approvals and reviews also wait`} on you. Open alerts
+        </button>
+      )}
+      {unread && <div data-testid="inbox-approvals-unread" role="status" className="mb-2 text-muted-foreground">{unread}</div>}
+      {empty && !n && !unread && <div className="text-muted-foreground">Nothing open.</div>}
+    </>
   );
 }
 
@@ -262,7 +288,7 @@ export default function InboxDrawer() {
             <SourceNote source="Owner queue" state={partial} />
           </div>
         )}
-        {!unavailable && !faulted && groups.every((g) => g.rows.length === 0) && <div className="text-muted-foreground">Nothing open.</div>}
+        <AlsoWaiting empty={!unavailable && !faulted && groups.every((g) => g.rows.length === 0)} onAlerts={() => { setOpen(false); openAlertsTray(); }} />
         {groups.filter((g) => g.rows.length > 0).map((g) => {
           const folded = g.folded && !unfolded[g.id];
           return (

@@ -4,7 +4,7 @@
  */
 import React from 'react';
 import { it, expect, vi, afterEach, beforeEach } from 'vitest';
-import { render, screen, fireEvent, cleanup, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, cleanup, waitFor, act } from '@testing-library/react';
 
 vi.mock('../../src/components/vision/useVisionStore.js', () => {
   const s = { activeBuild: null, gates: new Map(), items: new Map(), recentErrors: [], resolveGate: null, iterationStates: new Map() };
@@ -20,6 +20,7 @@ const { STRATUM_LABEL } = await import('../../src/components/cockpit/notify/gate
 const { default: WhatLine } = await import('../../src/components/cockpit/what/WhatLine.jsx');
 const { OPEN_ALERTS_EVENT } = await import('../../src/components/cockpit/notify/NotifyChip.jsx');
 const { default: NowDrawer } = await import('../../src/components/ribbon/now/NowDrawer.jsx');
+const { default: InboxDrawer } = await import('../../src/components/cockpit/notify/InboxDrawer.jsx');
 const { default: FirstScreen } = await import('../../src/components/first/FirstScreen.jsx');
 
 const up = (value) => ({ value, error: null });
@@ -152,4 +153,33 @@ it('an approval whose alert a person cleared still counts in "needs you" and in 
   attentionSink.publish('stratum', []);
   waitingList();
   await waitFor(() => expect(screen.getByTestId('now-group-you').textContent).toContain('None.'));
+});
+
+it('the inbox a "needs you" count opens names the approvals and reviews of that count, and leads to them', async () => {
+  server({ inReview: [REVIEW], queue: [{ id: 'q1', text: 'ASK: which name?', at: NOW }] });
+  publish([GATE]);
+  const opened = vi.fn((e) => e.preventDefault());
+  window.addEventListener(OPEN_ALERTS_EVENT, opened);
+  render(<InboxDrawer />);
+  act(() => { window.dispatchEvent(new CustomEvent('compose:open-inbox', { cancelable: true })); });
+  await waitFor(() => expect(screen.getByTestId('inbox-approvals').textContent).toBe('2 approvals and reviews also wait on you. Open alerts'));
+  expect(screen.queryByText('Nothing open.')).toBeNull();
+  fireEvent.click(screen.getByTestId('inbox-approvals'));
+  expect(opened).toHaveBeenCalledTimes(1);
+  expect(screen.queryByTestId('inbox-drawer')).toBeNull();
+  window.removeEventListener(OPEN_ALERTS_EVENT, opened);
+});
+
+it('the inbox says "Nothing open." only when the approvals were read too', async () => {
+  server({ reviewDown: true });
+  render(<InboxDrawer />);
+  act(() => { window.dispatchEvent(new CustomEvent('compose:open-inbox', { cancelable: true })); });
+  await waitFor(() => expect(screen.getByTestId('inbox-approvals-unread').textContent).toBe('reviews of landed work could not be read'));
+  expect(screen.queryByText('Nothing open.')).toBeNull();
+  cleanup();
+  resetFleetPoller(); resetNotifyPoller();
+  server();
+  render(<InboxDrawer />);
+  act(() => { window.dispatchEvent(new CustomEvent('compose:open-inbox', { cancelable: true })); });
+  await screen.findByText('Nothing open.');
 });
