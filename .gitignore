@@ -36,3 +36,4 @@ __pycache__/
 
 # Stratum per-workspace learn state (lesson sidecar, lifecycle log)
 .stratum/
+.compose-release.json

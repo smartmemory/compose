@@ -27,6 +27,8 @@
     "test:integration": "node --import ./test/suppress-expected-drift.js --test --test-timeout=900000 test/integration/*.test.js",
     "test:npm-install": "node scripts/npm-install-test.mjs",
     "test:wave-6": "node --import ./test/suppress-expected-drift.js --test --test-timeout=900000 test/wave-6-integration.test.js test/wave-6-contract-compliance.test.js",
+    "prepack": "node scripts/stamp-release.mjs",
+    "postpack": "node scripts/stamp-release.mjs --remove",
     "prepublishOnly": "npm run build:package"
   },
   "keywords": [
@@ -57,6 +59,7 @@
   },
   "files": [
     ".compose-deps.json",
+    ".compose-release.json",
     ".claude/agents/**",
     ".claude/hooks/**",
     ".claude/skills/**",
