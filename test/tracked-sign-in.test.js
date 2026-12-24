@@ -1,4 +1,5 @@
 /** A16-F3: a sign-in file that Git already tracks is named, with a command that works. */
+import './helpers/git-env-scrub.js';
 import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync, spawnSync } from 'node:child_process';

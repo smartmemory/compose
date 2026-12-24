@@ -456,18 +456,21 @@ describe('COMP-IDEABOX-MIGRATE-DIALECT — round-2 defect E: a typed field must 
     );
   });
 
-  it('renders exactly one promotion target after a re-promotion', async () => {
+  // One idea goes to one feature only (A03-F1): another target is refused, and
+  // the imported link is what makes the refusal and the harmless repeat work.
+  it('refuses a second target and renders exactly one after the same one again', async () => {
     writeIdeabox(WITH_PROMOTION);
     const ctx = await ideaboxContext(root);
     await ensureIdeaboxMigrated(ctx.provider, ctx.ideaboxPath);
     const { promoteIdea } = await import('../lib/fluid/ideabox-ops.js');
-    await promoteIdea(ctx, 'IDEA-1', 'NEW-TARGET-2');
+    await assert.rejects(promoteIdea(ctx, 'IDEA-1', 'NEW-TARGET-2'), /already promoted to OLD-TARGET-1/);
+    await promoteIdea(ctx, 'IDEA-1', 'OLD-TARGET-1');
 
     const text = readFileSync(ideaboxPath(), 'utf8');
     const targets = [...text.matchAll(/\*\*Promoted to:\*\*/g)];
-    assert.equal(targets.length, 1, 'one promotion line, not the stale one alongside the current');
-    assert.ok(text.includes('NEW-TARGET-2'), 'and it is the current target');
-    assert.ok(!text.includes('OLD-TARGET-1'), 'the superseded target is gone');
+    assert.equal(targets.length, 1, 'one promotion line, not the imported one alongside the current');
+    assert.ok(text.includes('OLD-TARGET-1'), 'and it is the target the idea already had');
+    assert.ok(!text.includes('NEW-TARGET-2'), 'the refused target left nothing');
   });
 });
 
