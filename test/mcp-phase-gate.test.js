@@ -4,7 +4,7 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { resolve, dirname } from 'node:path';
+import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,4 +85,16 @@ test('flag ON, denied tool + the retired override token → still denied', () =>
 test('setup tools (set_workspace/bind_session) never gated even for reviewer', () => {
   assert.doesNotThrow(() => assertToolPhaseAllowed('set_workspace', {}, ON({ profile: 'reviewer', phase: 'execute' })));
   assert.doesNotThrow(() => assertToolPhaseAllowed('bind_session', {}, ON({ profile: 'implementer', phase: 'execute' })));
+});
+
+test('a compose.json that cannot be read does not switch the guard off', async (t) => {
+  const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { withProjectContext } = await import(`${REPO_ROOT}/server/project-root.js`);
+  const root = mkdtempSync(join(tmpdir(), 'gate-damaged-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  mkdirSync(join(root, '.compose'));
+  writeFileSync(join(root, '.compose', 'compose.json'), '{"capabilities": {"phaseScopedTools": true},');
+  assert.throws(() => withProjectContext({ targetRoot: root, dataDir: join(root, '.compose', 'data') },
+    () => assertToolPhaseAllowed('complete_feature', {}, { profile: 'implementer', phase: 'execute' })), /compose\.json/);
 });

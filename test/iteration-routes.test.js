@@ -97,6 +97,15 @@ describe('iteration routes', () => {
     assert.ok(ctx.broadcasts.find(b => b.type === 'iterationStarted'));
   });
 
+  test('no loop starts while the saved limits cannot be read', async () => {
+    writeFileSync(join(ctx.tmpDir, 'data', 'settings.json'), '{"iterations": {"review": {"maxTotal": 1}},');
+    const res = await post(ctx.port, `/api/vision/items/${ctx.item.id}/lifecycle/iteration/start`, { loopType: 'review' });
+    assert.equal(res.status, 409);
+    assert.equal(res.body.code, 'SETTINGS_UNREADABLE');
+    assert.ok(!res.body.error.includes(ctx.tmpDir), res.body.error);
+    assert.equal(ctx.store.items.get(ctx.item.id).lifecycle.iterationState, undefined);
+  });
+
   test('start with invalid loopType returns 400', async () => {
     const res = await post(ctx.port, `/api/vision/items/${ctx.item.id}/lifecycle/iteration/start`, { loopType: 'invalid' });
     assert.equal(res.status, 400);

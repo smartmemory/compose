@@ -33,3 +33,14 @@ test('a 0644 file stays 0644 and a new file is created', () => {
     assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')), { b: 2 });
   } finally { rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('a damaged compose.json is not written over: the rules in it would be gone', (t) => {
+  const dir = mkdtempSync(join(tmpdir(), 'cj-damaged-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  mkdirSync(join(dir, '.compose'), { recursive: true });
+  const file = join(dir, '.compose', 'compose.json');
+  const damaged = '{"capabilities": {"guard": true},';
+  writeFileSync(file, damaged);
+  assert.throws(() => writeComposeJson(dir, { remote: { public_host: 'x' } }), /cannot be read/);
+  assert.equal(readFileSync(file, 'utf8'), damaged);
+});
