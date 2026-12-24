@@ -9,6 +9,9 @@ import { FileText, History, Network, X } from 'lucide-react';
 import { returnToRow } from './navigation.js';
 import { label, ownerSays, statusWord } from './model.js';
 import { useRead } from './useReader.js';
+import BudgetPanel from '../../vision/BudgetPanel.jsx';
+import { useVisionStore } from '../../vision/useVisionStore.js';
+import { itemFeatureCode } from '../../cockpit/focusedFeature.js';
 
 /** The features whose job runs now: work that is running must not read "Not started" (observations.js atWork). */
 export const AtWork = createContext(new Set());
@@ -22,6 +25,13 @@ export function Status({ value, id, says = '' }) {
       {says && <span className="rr-warn"> · {says}</span>}
     </span>
   );
+}
+
+/** The budget of a feature the open project has on its board. Work of another project has its budget there, not here. */
+function FeatureBudget({ workspace, row }) {
+  const ours = useVisionStore((s) => s.snapshotWorkspace === workspace && s.items.some((item) => itemFeatureCode(item) === row.id));
+  if (!ours || row.ownershipHold) return null;
+  return <div><BudgetPanel featureCode={row.id} /></div>;
 }
 
 export function Feature({ workspace, data, go, tab, index, selected: row, children: review }) {
@@ -130,6 +140,7 @@ export function Feature({ workspace, data, go, tab, index, selected: row, childr
       {tab !== 'network' && neighborhood}
       <Assignments execution={data.execution} row={row} />
       <Conditions row={row} open={open} />
+      <FeatureBudget workspace={workspace} row={row} />
       <h3>Source & evidence</h3>
       {row.landedWork && (
         <small>Same ID recorded in the landed-work register at import. Verify issue closure separately.</small>

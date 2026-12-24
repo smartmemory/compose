@@ -16,6 +16,7 @@ const { createAttentionSink } = await import('../../src/components/cockpit/subap
 const { collect, chipState, chipLabel, rowTarget } = await import('../../src/components/cockpit/notify/notifyLogic.js');
 const { default: NotifyActions } = await import('../../src/components/cockpit/notify/NotifyActions.jsx');
 const { setWorkspaceId } = await import('../../src/lib/wsFetch.js');
+const { Feature } = await import('../../src/components/roadmap/reader/Feature.jsx');
 
 const SPEND = { state: 'complete', usd: 1.2, calls: 4, unpricedCalls: 0, estimatedCalls: 0, buildsWithoutCalls: 0, damagedLines: 0 };
 const loop = (used, state = 'complete', maxTotal = null) => ({ usedIterations: 7, maxTotal, remaining: null, rounds: { used, state } });
@@ -254,5 +255,33 @@ describe('coming from a warning', () => {
     await waitFor(() => expect(document.activeElement).toBe(screen.getByTestId('budget-panel')));
     fireEvent.click(screen.getByTestId('budget-back'));
     expect(onBack).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('on the feature opened in the roadmap', () => {
+  const ITEM = { id: 'i-1', title: 'Checkout', type: 'feature', status: 'in_progress', files: [], lifecycle: { featureCode: 'FEAT-1' } };
+  const row = (more = {}) => ({ id: 'FEAT-1', title: 'Checkout', status: 'IN_PROGRESS', depends_on: [], source: { file: 'feature.json' }, files: {}, archived: true, ...more });
+  const data = { blocks: [], features: [], tasks: [], graph: {}, revision: 'abc', execution: null };
+  const card = (workspace = 'ws-a', more = {}) => render(<Feature workspace={workspace} data={data} go={() => {}} tab="list"
+    index={{ next: new Map([['FEAT-1', []]]), byId: new Map() }} selected={row(more)} />);
+  beforeEach(() => useVisionStore.setState({ items: [ITEM] }));
+  afterEach(() => useVisionStore.setState({ items: [] }));
+
+  it('stands there with the same values and the way to set a limit', async () => {
+    card();
+    await waitFor(() => expect(shown('budget-limit')).toContain('No limit set'));
+    expect(screen.getByRole('button', { name: 'Set a limit' })).toBeTruthy();
+  });
+
+  it('is not shown for a feature of another project or one the board does not have', () => {
+    card('ws-b');
+    expect(screen.queryByTestId('budget-panel')).toBeNull();
+    cleanup();
+    card('ws-a', { ownershipHold: 'Belongs to another project' });
+    expect(screen.queryByTestId('budget-panel')).toBeNull();
+    cleanup();
+    useVisionStore.setState({ items: [] });
+    card();
+    expect(screen.queryByTestId('budget-panel')).toBeNull();
   });
 });
