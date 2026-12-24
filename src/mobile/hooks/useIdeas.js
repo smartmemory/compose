@@ -15,6 +15,7 @@ import { changeLifecycle, editIdea, postComment } from '../../components/shared/
 import { wsFetch } from '../../lib/wsFetch.js';
 import { createReconnectingWS } from '../../lib/wsReconnect.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
+import { RECONNECT_WITHIN_MS } from './useFreshness.js';
 
 export const UNTRIAGED = '—';
 
@@ -83,6 +84,7 @@ export function useIdeas() {
     let lost = false;
     const handle = createReconnectingWS({
       url: () => visionWsUrl(),
+      maxBackoffMs: RECONNECT_WITHIN_MS,
       onOpen: () => { if (lost) { lost = false; refetch(); } },
       onClose: () => { lost = true; setLoading(false); setError('Connection lost. It refreshes by itself when the connection is back.'); },
       onMessage: (ev) => {

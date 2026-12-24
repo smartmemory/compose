@@ -17,7 +17,7 @@ import { wsFetch } from '../../lib/wsFetch.js';
 import { createReconnectingWS } from '../../lib/wsReconnect.js';
 import { withComposeToken } from '../../lib/compose-api.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
-import { OFFLINE_REFUSAL, useFreshness, useRetryRead } from './useFreshness.js';
+import { OFFLINE_REFUSAL, RECONNECT_WITHIN_MS, useFreshness, useRetryRead } from './useFreshness.js';
 
 export function useRoadmapItems() {
   const [items, setItems] = useState([]);
@@ -68,6 +68,7 @@ export function useRoadmapItems() {
     refetch();
     const handle = createReconnectingWS({
       url: () => visionWsUrl(),
+      maxBackoffMs: RECONNECT_WITHIN_MS,
       onOpen: () => {
         if (disposed) return;
         opened();

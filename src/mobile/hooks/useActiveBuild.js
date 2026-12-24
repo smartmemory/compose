@@ -19,7 +19,7 @@ import { wsFetch } from '../../lib/wsFetch.js';
 import { withComposeToken } from '../../lib/compose-api.js';
 import { createReconnectingWS } from '../../lib/wsReconnect.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
-import { OFFLINE_REFUSAL, useFreshness, useRetryRead } from './useFreshness.js';
+import { OFFLINE_REFUSAL, RECONNECT_WITHIN_MS, useFreshness, useRetryRead } from './useFreshness.js';
 
 async function apiJSON(url, opts = {}) {
   const res = await wsFetch(url, opts);
@@ -88,6 +88,7 @@ export function useActiveBuild() {
     if (typeof window === 'undefined' || typeof WebSocket === 'undefined') return undefined;
     const handle = createReconnectingWS({
       url: () => visionWsUrl(),
+      maxBackoffMs: RECONNECT_WITHIN_MS,
       onOpen: () => {
         opened();
         if (aliveRef.current && offlineRef.current) refetch();

@@ -77,7 +77,7 @@ it('Builds: says the connection is lost and how old the picture is, offers no st
   state = { featureCode: 'NEW-1', status: 'running', flowId: 'n', startedAt: '2026-12-24T10:01:00Z' };
   builds = [{ flowId: 'b2', featureCode: 'ENDED-MEANWHILE', status: 'complete' }];
   up = true;
-  await pass(31_000);
+  await pass(6_000); // also after a long absence
   expect(notice()).toBeNull();
   expect(screen.getByTestId('mobile-build-card').dataset.feature).toBe('NEW-1');
   expect(screen.getByTestId('mobile-build-history-0').textContent).toContain('ENDED-MEANWHILE');
@@ -102,7 +102,7 @@ it('Builds: an open start sheet keeps what was typed and cannot be sent until th
   expect(screen.getByTestId('mobile-build-feature-input').value).toBe('TYPED-1');
   expect(screen.getByTestId('mobile-build-submit').disabled).toBe(true);
   up = true;
-  await pass(31_000);
+  await pass(6_000); // also after a long absence
   expect(screen.getByTestId('mobile-build-feature-input').value).toBe('TYPED-1');
   expect(screen.getByTestId('mobile-build-submit').disabled).toBe(false);
   expect(posts.filter((u) => u.includes('/api/build/start'))).toEqual([]);
@@ -125,7 +125,7 @@ it('Roadmap: says the connection is lost and how old the list is, changes nothin
 
   items = [{ id: 'two', title: 'Second item', status: 'planned' }];
   up = true;
-  await pass(31_000);
+  await pass(6_000); // also after a long absence
   expect(notice()).toBeNull();
   expect(screen.getByText('Second item')).toBeTruthy();
   expect(screen.getByTestId('mobile-roadmap-fab').disabled).toBe(false);
@@ -138,7 +138,7 @@ it.each(['builds', 'roadmap'])('%s opened with the server already away: nothing 
   expect(notice().textContent).toContain('Nothing was read yet');
   expect(document.body.textContent).not.toMatch(/No active build|No past builds|No roadmap items yet|HTTP 503/);
   up = true;
-  await pass(31_000);
+  await pass(6_000); // also after a long absence
   expect(notice()).toBeNull();
   expect(document.body.textContent).toMatch(/No active build|First item/);
 });
@@ -149,7 +149,7 @@ it('the channel is open again but the first read fails: still old, and the read 
   const real = globalThis.fetch;
   globalThis.fetch = vi.fn(async (url, opts) => (String(url).includes('/api/build/state') ? answer(undefined, 503) : real(url, opts)));
   up = true;
-  await pass(31_000);
+  await pass(6_000); // also after a long absence
   expect(notice()).toBeTruthy();
   expect(screen.getByTestId('mobile-build-start').disabled).toBe(true);
   globalThis.fetch = real;
@@ -163,6 +163,6 @@ it('Ideas: says it too, keeps the list, and recovers without a tap', async () =>
   expect(screen.getByRole('alert').textContent).toContain('Connection lost');
   expect(screen.getByText('An idea')).toBeTruthy();
   up = true;
-  await pass(31_000);
+  await pass(6_000); // also after a long absence
   expect(screen.queryByText(/Connection lost/)).toBeNull();
 });

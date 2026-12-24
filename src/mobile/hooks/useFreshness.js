@@ -8,6 +8,8 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 export const OFFLINE_REFUSAL = 'The connection is lost. Try again when it is back.';
 const RETRY_MS = 5000;
+/** The longest wait between two tries to reach the server again: "connection lost" must not stay long after it is back. */
+export const RECONNECT_WITHIN_MS = 5000;
 
 export function useFreshness() {
   const [state, setState] = useState({ offline: false, asOf: null });
