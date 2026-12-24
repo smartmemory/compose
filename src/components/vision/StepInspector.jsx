@@ -7,7 +7,9 @@
  *
  * Fields: id, agent, intent (textarea), inputs (key/value add/remove rows),
  * output_contract (select of the spec's contracts + TaskGraph + (none)), ensure
- * (string rows), retries (number), on_fail (select of other step ids + (none)).
+ * (rows), retries (number), on_fail (select of other step ids + (none)).
+ * An input or a check that is not a text keeps its kind (ValueField): a check of a
+ * v1 workflow is an object, `{ expr }` is edited as its expression, any other as YAML.
  *
  * Every edit routes through the store: updateStep(id, patch), except an id edit
  * which routes through renameStep(oldId, newId) so all reference fields are
@@ -20,9 +22,9 @@ import { Plus, X } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import { useVisionStore } from './useVisionStore.js';
 import { flowSteps } from '../../lib/pipeline-model.js';
+import { isStructured, valueToText } from '../../lib/value-text.js';
+import { CommitInput, INPUT_CLS, ValueField } from './editorFields.jsx';
 
-const INPUT_CLS =
-  'w-full text-xs bg-muted text-foreground px-2 py-1 rounded border border-border outline-none focus:border-ring';
 const LABEL_CLS = 'text-[10px] text-muted-foreground uppercase tracking-wider';
 
 function Field({ label, children, hint }) {
@@ -32,6 +34,24 @@ function Field({ label, children, hint }) {
       {children}
       {hint && <span className="text-[10px] text-muted-foreground/70">{hint}</span>}
     </label>
+  );
+}
+
+// A check written as { expr: "..." } is edited as the expression alone.
+const isExprCheck = (check) => isStructured(check) && Object.keys(check).length === 1 && typeof check.expr === 'string';
+/** The options of a select plus the value the file has, so an unknown one is shown as it is and not as "(none)". */
+const withCurrent = (options, value) => (value == null || options.includes(value) ? options : [...options, value]);
+
+// A v1 workflow spells these three `with`, `out` and `attempts`, which the form cannot write yet. It shows what
+// the file has and says where to change it: writing the old names would make a workflow no save accepts.
+const V1_FIELDS = { inputs: 'with', output_contract: 'out', retries: 'attempts' };
+const isSet = (value) => value != null && !(typeof value === 'object' && Object.keys(value).length === 0);
+
+function ShownValue({ label, value }) {
+  return (
+    <Field label={label} hint="Change this in the YAML text.">
+      <div className="text-xs text-foreground whitespace-pre-wrap break-words">{isSet(value) ? valueToText(value) : '(none)'}</div>
+    </Field>
   );
 }
 
@@ -87,10 +107,12 @@ export default function StepInspector() {
     setInputs({ ...inputs, [key]: '' });
   };
   const renameInputKey = (oldKey, newKey) => {
-    if (!newKey || newKey === oldKey) return;
+    // A name in use is refused: taking it would drop the other input.
+    if (Object.prototype.hasOwnProperty.call(inputs, newKey)) return false;
     const next = {};
     for (const [k, v] of Object.entries(inputs)) next[k === oldKey ? newKey : k] = v;
     setInputs(next);
+    return true;
   };
   const setInputValue = (key, value) => setInputs({ ...inputs, [key]: value });
   const removeInputRow = (key) => {
@@ -103,10 +125,12 @@ export default function StepInspector() {
   const ensure = Array.isArray(step.ensure) ? step.ensure : [];
   const setEnsure = (next) => updateStep(step.id, { ensure: next });
   const setEnsureAt = (i, value) => setEnsure(ensure.map((e, idx) => (idx === i ? value : e)));
-  const addEnsureRow = () => setEnsure([...ensure, '']);
+  const addEnsureRow = () => setEnsure([...ensure, model.version === 1 ? { expr: '' } : '']);
   const removeEnsureRow = (i) => setEnsure(ensure.filter((_, idx) => idx !== i));
 
   const disabled = readOnly;
+  // An old name the file already has stays editable, so it can be taken out.
+  const shownOnly = (field) => model.version === 1 && !isSet(step[field]);
 
   return (
     <div className="h-full overflow-y-auto p-4 space-y-4" data-testid="step-inspector">
@@ -142,8 +166,8 @@ export default function StepInspector() {
           type="text"
           value={step.agent ?? ''}
           disabled={disabled}
-          placeholder="claude:design:opus"
-          onChange={e => updateStep(step.id, { agent: e.target.value })}
+          placeholder={model.version === 1 ? 'claude' : 'claude:design:opus'}
+          onChange={e => updateStep(step.id, { agent: e.target.value || undefined })}
           className={cn(INPUT_CLS, disabled && 'opacity-60 cursor-not-allowed')}
         />
       </Field>
@@ -160,6 +184,7 @@ export default function StepInspector() {
       </Field>
 
       {/* inputs */}
+      {shownOnly('inputs') ? <ShownValue label="Inputs" value={step._extra?.[V1_FIELDS.inputs]} /> : (
       <div className="flex flex-col gap-1">
         <div className="flex items-center justify-between">
           <span className={LABEL_CLS}>Inputs</span>
@@ -175,15 +200,14 @@ export default function StepInspector() {
         )}
         {Object.entries(inputs).map(([key, value]) => (
           <div key={key} className="flex items-center gap-1">
-            <input
-              type="text" value={key} disabled={disabled} placeholder="key"
-              onChange={e => renameInputKey(key, e.target.value)}
-              className={cn(INPUT_CLS, 'w-1/3', disabled && 'opacity-60')}
+            <CommitInput
+              value={key} disabled={disabled} placeholder="key"
+              onCommit={next => renameInputKey(key, next)}
+              className={cn(INPUT_CLS, 'w-1/3')}
             />
-            <input
-              type="text" value={value ?? ''} disabled={disabled} placeholder="$.input.x"
-              onChange={e => setInputValue(key, e.target.value)}
-              className={cn(INPUT_CLS, 'flex-1', disabled && 'opacity-60')}
+            <ValueField
+              key={`${step.id}:${key}`} value={value} disabled={disabled} placeholder="$.input.x"
+              onChange={next => setInputValue(key, next)} className="flex-1"
             />
             {!disabled && (
               <button type="button" onClick={() => removeInputRow(key)}
@@ -194,8 +218,10 @@ export default function StepInspector() {
           </div>
         ))}
       </div>
+      )}
 
       {/* output_contract */}
+      {shownOnly('output_contract') ? <ShownValue label="Output Contract" value={step._extra?.[V1_FIELDS.output_contract]} /> : (
       <Field label="Output Contract">
         <select
           value={step.output_contract ?? '(none)'}
@@ -205,9 +231,10 @@ export default function StepInspector() {
           })}
           className={cn(INPUT_CLS, 'cursor-pointer', disabled && 'opacity-60 cursor-not-allowed')}
         >
-          {contractOptions.map(c => <option key={c} value={c}>{c}</option>)}
+          {withCurrent(contractOptions, step.output_contract).map(c => <option key={c} value={c}>{c}</option>)}
         </select>
       </Field>
+      )}
 
       {/* ensure */}
       <div className="flex flex-col gap-1">
@@ -225,10 +252,9 @@ export default function StepInspector() {
         )}
         {ensure.map((expr, i) => (
           <div key={i} className="flex items-center gap-1">
-            <input
-              type="text" value={expr ?? ''} disabled={disabled} placeholder="expression"
-              onChange={e => setEnsureAt(i, e.target.value)}
-              className={cn(INPUT_CLS, 'flex-1', disabled && 'opacity-60')}
+            <ValueField
+              key={`${step.id}:${i}`} value={isExprCheck(expr) ? expr.expr : expr} disabled={disabled} placeholder="expression"
+              onChange={next => setEnsureAt(i, isExprCheck(expr) ? { expr: next } : next)} className="flex-1"
             />
             {!disabled && (
               <button type="button" onClick={() => removeEnsureRow(i)}
@@ -241,6 +267,7 @@ export default function StepInspector() {
       </div>
 
       {/* retries */}
+      {shownOnly('retries') ? <ShownValue label="Attempts" value={step._extra?.[V1_FIELDS.retries]} /> : (
       <Field label="Retries">
         <input
           type="number" min={0}
@@ -252,6 +279,7 @@ export default function StepInspector() {
           className={cn(INPUT_CLS, disabled && 'opacity-60 cursor-not-allowed')}
         />
       </Field>
+      )}
 
       {/* on_fail */}
       <Field label="On Fail">
@@ -264,7 +292,7 @@ export default function StepInspector() {
           className={cn(INPUT_CLS, 'cursor-pointer', disabled && 'opacity-60 cursor-not-allowed')}
         >
           <option value="(none)">(none)</option>
-          {otherStepIds.map(id => <option key={id} value={id}>{id}</option>)}
+          {withCurrent(otherStepIds, step.on_fail).map(id => <option key={id} value={id}>{id}</option>)}
         </select>
       </Field>
     </div>

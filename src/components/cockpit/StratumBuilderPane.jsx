@@ -1,5 +1,6 @@
-import { Component, useCallback, useEffect, useRef, useState } from 'react';
-import { FlowBuilder, buildExport, emptySpec, parseImport } from '@smartmemory/stratum-ui/builder';
+import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { FlowBuilder } from '@smartmemory/stratum-ui/builder';
+import { builderMemory, docText, freshDoc, isEdited } from './builderMemory.js';
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 // Save reads the builder's document through FlowBuilder's ref handle (`getDocument()`, COMP-STRAT-BUILDER-HANDLE-1) at click time.
@@ -30,20 +31,49 @@ class BuilderBoundary extends Component {
  */
 // COMP-UI-LINKS-1: `openRun` ({runId, stepId, at}) opens that run's own spec (`client.getRunSpec`, a read) at that step: the
 // Stratum drawer's "builder" link and a run's flow name land here.
-export default function StratumBuilderPane({ client, openRun = null }) {
+// COMP-V2-ACCEPTANCE-FIXES-1 N7: `memory` (the room's, one per project) keeps the opened workflow, its version and an unsaved edit while the pane is
+// away (builderMemory.js). Opening another workflow over an unsaved edit sets the edit aside, and one button brings it back.
+export default function StratumBuilderPane({ client, openRun = null, memory: kept }) {
   const canSave = typeof client?.saveSpec === 'function';
   const canOpen = typeof client?.listSpecs === 'function' && typeof client?.readSpec === 'function';
-  const [opened, setOpened] = useState(undefined); // FlowBuilder's initialSpec: a new object only on Open
-  const [name, setName] = useState('');
-  const [source, setSource] = useState(null);
+  const [memory] = useState(() => kept ?? builderMemory());
+  const [opened, setOpened] = useState(memory.doc); // FlowBuilder's initialSpec: a new object only on Open
+  const [name, setName] = useState(memory.name ?? '');
+  const [source, setSource] = useState(memory.source ?? null);
+  const [aside, setAside] = useState(memory.aside ?? null); // { doc, name, source, clean }: an unsaved edit another workflow replaced
   const [busy, setBusy] = useState(false);
   const operation = useRef(0);
   const [saved, setSaved] = useState([]);
-  const [status, setStatus] = useState(null); // { tone: 'ok'|'error', text, errors? }
-  const specRef = useRef(null); // the last document FlowBuilder exported through onChange, or the one opened: the fallback when the builder has no handle
+  const [status, setStatus] = useState(memory.status ?? null); // { tone: 'ok'|'error', text, errors? }
+  const specRef = useRef(memory.doc ?? null); // the last document FlowBuilder exported through onChange, or the one opened: the fallback when the builder has no handle
   const builderRef = useRef(null); // FlowBuilder's handle: { getDocument, flush }
   const onBuilderChange = useCallback((doc) => { specRef.current = doc; }, []);
-  const setDocument = (doc) => { specRef.current = doc; };
+  const currentDoc = () => builderRef.current?.getDocument?.() ?? specRef.current;
+
+  // The pane is leaving the screen: keep what it holds. The builder is still mounted here (a parent's cleanup runs first).
+  const live = useRef(null);
+  live.current = { name, source, aside, status };
+  useLayoutEffect(() => () => {
+    Object.assign(memory, live.current, { doc: currentDoc() ?? undefined });
+  }, [memory]);
+
+  /** Puts another workflow in the builder. An unsaved edit it replaces is set aside, never dropped. */
+  const showDocument = (next, { key, stepId = null }) => {
+    const before = currentDoc();
+    if (isEdited(before, memory.clean)) setAside({ doc: before, name, source, clean: memory.clean });
+    else if (aside?.doc === next.doc) setAside(null);
+    memory.clean = next.clean ?? docText(next.doc);
+    specRef.current = next.doc;
+    setOpened(next.doc);
+    setName(next.name);
+    setSource(next.source);
+    setRunOpened({ key, stepId });
+  };
+  const bringBack = () => {
+    showDocument({ ...aside, clean: aside.clean ?? docText(freshDoc()) }, { key: `aside-${++operation.current}` });
+    setBusy(false);
+    setStatus({ tone: 'ok', text: `Your unsaved edit${aside.name ? ` of ${aside.name}` : ''} is back` });
+  };
 
   const refresh = useCallback(async () => {
     if (!canOpen) return;
@@ -58,7 +88,8 @@ export default function StratumBuilderPane({ client, openRun = null }) {
 
   const [runOpened, setRunOpened] = useState({ key: 0, stepId: null });
   useEffect(() => {
-    if (!openRun?.runId) { setBusy(false); return undefined; }
+    // A run already opened stays opened: coming back to the pane must not read it again over an edit.
+    if (!openRun?.runId || memory.handledRun === openRun.at) { setBusy(false); return undefined; }
     const token = ++operation.current;
     setBusy(true);
     let live = true;
@@ -66,12 +97,9 @@ export default function StratumBuilderPane({ client, openRun = null }) {
     read.then((doc) => {
       if (!live || token !== operation.current) return;
       setBusy(false);
+      memory.handledRun = openRun.at;
       if (!doc) { setStatus({ tone: 'error', text: `Run ${openRun.runId} has no spec on disk` }); return; }
-      setName('');
-      setSource(null);
-      setOpened(doc);
-      setDocument(doc);
-      setRunOpened({ key: openRun.at, stepId: openRun.stepId ?? null });
+      showDocument({ doc, name: '', source: null }, { key: openRun.at, stepId: openRun.stepId ?? null });
       setStatus({ tone: 'ok', text: `Opened run ${openRun.runId}'s spec${openRun.stepId ? ` at ${openRun.stepId}` : ''} (save to keep a copy)` });
     }, (error) => {
       if (live && token === operation.current) { setBusy(false); setStatus({ tone:'error', text:error.message }); }
@@ -90,13 +118,15 @@ export default function StratumBuilderPane({ client, openRun = null }) {
       } else {
         console.warn('StratumBuilderPane: this @smartmemory/stratum-ui build has no FlowBuilder getDocument(); Save sends the last onChange export, so an edit made in the last 400 ms before Save may be missing');
         // A pane the user never edited exports what a fresh FlowBuilder starts from.
-        doc = specRef.current ?? buildExport(parseImport(emptySpec()));
+        doc = specRef.current ?? freshDoc();
       }
       const result = client.versionedSpecs
         ? await client.saveSpec(name, doc, source?.name === name ? source.version : null)
         : await client.saveSpec(name, doc);
       if (token !== operation.current) return;
-      if (result.ok && result.version) setSource({name, version:result.version});
+      if (result.ok) memory.clean = docText(doc);
+      // In the memory too: a save may end after the pane has left the screen.
+      if (result.ok && result.version) { memory.source = { name, version: result.version }; setSource(memory.source); }
       await finishSave(result);
     } catch (error) {
       if (token === operation.current) setStatus({ tone: 'error', text: `save failed: ${error.message}` });
@@ -122,11 +152,7 @@ export default function StratumBuilderPane({ client, openRun = null }) {
       if (token !== operation.current) return;
       const doc = client.versionedSpecs ? response?.spec : response;
       if (!doc) return setStatus({ tone: 'error', text: `${which} is no longer saved` });
-      setOpened(doc);
-      setDocument(doc);
-      setSource(client.versionedSpecs ? { name: which, version: response.version } : null);
-      setRunOpened({ key: 'file-' + token, stepId: null });
-      setName(which);
+      showDocument({ doc, name: which, source: client.versionedSpecs ? { name: which, version: response.version } : null }, { key: 'file-' + token });
       setStatus({ tone: 'ok', text: `Opened ${which}` });
     } catch (error) {
       if (token === operation.current) setStatus({ tone: 'error', text: error.message });
@@ -178,6 +204,11 @@ export default function StratumBuilderPane({ client, openRun = null }) {
             </label>
           )}
           {source && <span className="text-muted-foreground" title={source.version}>{source.name} · {source.version.slice(0, 10)}</span>}
+          {aside && (
+            <button type="button" data-testid="builder-aside" disabled={busy} className="h-7 rounded border border-border px-3 hover:bg-accent disabled:opacity-50" onClick={bringBack}>
+              Bring back my unsaved edit{aside.name ? ` of ${aside.name}` : ''}
+            </button>
+          )}
           {status && (
             <div role={status.tone === 'error' ? 'alert' : 'status'} data-testid="builder-status" className={status.tone === 'error' ? 'text-red-400' : 'text-emerald-400'}>
               {status.text}

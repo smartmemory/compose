@@ -1,0 +1,25 @@
+/**
+ * builderMemory.js: what the "New pipeline" pane had open, kept while the pane is not on screen (COMP-V2-ACCEPTANCE-FIXES-1 N7).
+ *
+ * The pane unmounts whenever a run, another pane or another room is shown. Its workflow, the version it was read at and an edit
+ * not saved yet live here in the meantime, one entry per project (module scope, the same pattern as PaneSwitcher's paneMemory).
+ * It lasts as long as the page: a reload starts empty.
+ *
+ * Entry: { doc, name, source, clean, aside, status, handledRun }. `clean` is the text of the document as it was opened or last
+ * saved, so `isEdited` can tell an unsaved edit. `aside` is an edited workflow another one replaced.
+ */
+import { buildExport, emptySpec, parseImport } from '@smartmemory/stratum-ui/builder';
+
+const kept = new Map();
+
+/** The entry for `key` (the project's id); without one, a new entry that lasts as long as whoever asked for it. */
+export function builderMemory(key) {
+  if (key === undefined || key === null) return {};
+  if (!kept.has(key)) kept.set(key, {});
+  return kept.get(key);
+}
+
+export const docText = (doc) => JSON.stringify(doc ?? null);
+/** What a pane nobody touched exports. */
+export const freshDoc = () => buildExport(parseImport(emptySpec()));
+export const isEdited = (doc, clean) => Boolean(doc) && docText(doc) !== (clean ?? docText(freshDoc()));

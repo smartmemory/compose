@@ -5,12 +5,12 @@
  *   POST /api/design/start
  *   POST /api/design/message
  *   GET  /api/design/session
+ *   GET  /api/design/earlier
  *   POST /api/design/complete
  *   POST /api/design/revise
  *   GET  /api/design/stream
  */
 
-import fs from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { parseDecisionBlocks } from '../lib/decision-blocks.js';
@@ -18,6 +18,7 @@ import { KNOWN_VERSIONS } from '../lib/build-stream-schema.js';
 import { getTargetRoot, resolveProjectPath, trackProjectWork } from './project-root.js';
 import { relForDisplay } from '../lib/project-paths.js';
 import { getStratum as _getStratum, closeStratum } from './stratum-connection.js';
+import { writeDesignDoc } from './design-doc.js';
 
 // Test-only export: exercise the root-keyed connect/cache without a live server.
 export { _getStratum as _getDesignStratumForTest };
@@ -27,6 +28,9 @@ export const closeDesignStratum = closeStratum;
 
 /** @type {Map<string, Set<import('node:http').ServerResponse>>} — key is `${scope}:${featureCode || ''}` */
 export const designListeners = new Map();
+
+/** Saved designs that cannot be read or written are a fault on this side, everything else is a wrong request. */
+const statusOf = (err) => ({ DESIGNS_UNREADABLE: 503, DESIGNS_NOT_SAVED: 500 })[err.code] ?? 400;
 
 /** In-flight guard — prevents overlapping agent runs for the same session. */
 const _inFlight = new Set();
@@ -209,7 +213,12 @@ ${formattedMessages}`;
   } finally {
     _inFlight.delete(key);
     // Check for human messages that arrived during the run (after our prompt snapshot)
-    const updated = sessionManager.getSession(scope, featureCode);
+    let updated = null;
+    try {
+      updated = sessionManager.getSession(scope, featureCode);
+    } catch (err) {
+      broadcastDesignEvent(key, 'error', { message: err.message });
+    }
     if (updated) {
       const newMessages = updated.messages.slice(promptMessageCount);
       const hasNewHumanMessage = newMessages.some(m => m.role === 'human');
@@ -248,7 +257,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
       if (err.message.includes('already active')) {
         return res.status(409).json({ error: err.message });
       }
-      res.status(400).json({ error: err.message });
+      res.status(statusOf(err)).json({ error: err.message });
     }
   });
 
@@ -338,7 +347,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
       if (err.message.includes('No session found')) {
         return res.status(404).json({ error: err.message });
       }
-      res.status(400).json({ error: err.message });
+      res.status(statusOf(err)).json({ error: err.message });
     }
   });
 
@@ -350,7 +359,16 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
       const session = sessionManager.getSession(scope || 'product', featureCode);
       res.json({ session });
     } catch (err) {
-      res.status(400).json({ error: err.message });
+      res.status(statusOf(err)).json({ error: err.message });
+    }
+  });
+
+  // GET /api/design/earlier — the completed designs a newer one took the place of
+  app.get('/api/design/earlier', (req, res) => {
+    try {
+      res.json({ designs: getSessionManager().getEarlierDesigns() });
+    } catch (err) {
+      res.status(statusOf(err)).json({ error: err.message });
     }
   });
 
@@ -370,7 +388,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
       const dispatchDisabled =
         process.env.NODE_ENV === 'test' || process.env.COMPOSE_DESIGN_DISPATCH === '0';
       if (!projectRoot || dispatchDisabled) {
-        const completedSession = sessionManager.completeSession(scope, featureCode);
+        const completedSession = sessionManager.completeSession(scope, featureCode, draftDoc);
         res.json({ session: completedSession });
         return;
       }
@@ -451,11 +469,10 @@ Output ONLY the Markdown content, no code fences.`;
         res.status(500).json({ error: 'Doc generation produced empty content' });
         return;
       }
-      fs.mkdirSync(path.dirname(absPath), { recursive: true });
-      fs.writeFileSync(absPath, docContent, 'utf-8');
+      writeDesignDoc(absPath, docContent);
 
       // Mark session complete only after doc successfully written
-      const completedSession = sessionManager.completeSession(scope, featureCode);
+      const completedSession = sessionManager.completeSession(scope, featureCode, docContent);
 
       broadcastDesignEvent(key, 'complete', { designDocPath });
 
@@ -497,7 +514,7 @@ Output ONLY the Markdown content, no code fences.`;
       if (err.message.includes('No session found')) {
         return res.status(404).json({ error: err.message });
       }
-      res.status(400).json({ error: err.message });
+      res.status(statusOf(err)).json({ error: err.message });
     }
   }));
 
@@ -541,7 +558,7 @@ Output ONLY the Markdown content, no code fences.`;
       if (err.message.includes('No session found')) {
         return res.status(404).json({ error: err.message });
       }
-      res.status(400).json({ error: err.message });
+      res.status(statusOf(err)).json({ error: err.message });
     }
   });
 

@@ -3,7 +3,7 @@
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { resolve, dirname } from 'node:path';
@@ -277,5 +277,127 @@ describe('persistence', () => {
     mgr.destroy();
     const raw = JSON.parse(readFileSync(join(dir, 'design-sessions.json'), 'utf-8'));
     assert.equal(raw.product.messages[0].content, 'pending');
+  });
+});
+
+// ---------------------------------------------------------------------------
+// COMP-V2-ACCEPTANCE-FIXES-1 (N1): nothing a person designed is lost at a restart
+// ---------------------------------------------------------------------------
+
+describe('restart keeps every design', () => {
+  const file = (dir) => join(dir, 'design-sessions.json');
+  const human = (content) => ({ role: 'human', type: 'text', content });
+
+  test('feature designs keep id, messages, decisions and order', () => {
+    const dir = freshDir();
+    const first = new DesignSessionManager(dir);
+    for (const code of ['RD-4', 'RD-5']) {
+      first.startSession('feature', code);
+      first.appendMessage('feature', code, human(`one ${code}`));
+      first.appendMessage('feature', code, human(`two ${code}`));
+      first.recordDecision('feature', code, 'Which way?', { id: 'A', title: 'Left' }, 'shorter');
+      first.recordDecision('feature', code, 'How far?', { id: 'B', title: 'Ten' }, 'enough');
+    }
+    const before = structuredClone(first.getSession('feature', 'RD-4'));
+    first.destroy();
+
+    const second = new DesignSessionManager(dir);
+    assert.deepEqual(second.getSession('feature', 'RD-4'), before);
+    assert.equal(second.getSession('feature', 'RD-5').messages[1].content, 'two RD-5');
+    second.destroy();
+  });
+
+  test('a later message to the product design leaves the feature designs in the file', () => {
+    const dir = freshDir();
+    const first = new DesignSessionManager(dir);
+    first.startSession('product');
+    first.startSession('feature', 'RD-4');
+    first.appendMessage('feature', 'RD-4', human('keep me'));
+    first.destroy();
+
+    const second = new DesignSessionManager(dir);
+    second.appendMessage('product', null, human('hello'));
+    second.destroy();
+    const saved = JSON.parse(readFileSync(file(dir), 'utf-8'));
+    assert.equal(saved.features['RD-4'].messages[0].content, 'keep me');
+    assert.equal(saved.product.messages[0].content, 'hello');
+  });
+
+  test('a message is on the disk when the call returns, so no kind of stop can lose it', () => {
+    const dir = freshDir();
+    const mgr = new DesignSessionManager(dir);
+    mgr.startSession('product');
+    mgr.appendMessage('product', null, human('typed just now'));
+    const saved = JSON.parse(readFileSync(file(dir), 'utf-8'));
+    assert.equal(saved.product.messages.at(-1)?.content, 'typed just now');
+    mgr.destroy();
+  });
+
+  test('an older file without a features part is still read', () => {
+    const dir = freshDir();
+    writeFileSync(file(dir), JSON.stringify({ product: null }));
+    const mgr = new DesignSessionManager(dir);
+    mgr.startSession('feature', 'RD-4');
+    assert.equal(mgr.getSession('feature', 'RD-4').status, 'active');
+    mgr.destroy();
+  });
+});
+
+describe('a file that cannot be read is kept', () => {
+  const file = (dir) => join(dir, 'design-sessions.json');
+  const damaged = {
+    'cut off in the middle': '{"product": {"id": "abc", "messages": [{"role": "hum',
+    'not a design file': '[1, 2]',
+    'features is a list': '{"product": null, "features": ["x"]}',
+    'a design without its messages': '{"product": {"id": "abc", "status": "active"}, "features": {}}',
+  };
+  for (const [name, text] of Object.entries(damaged)) {
+    test(`${name}: said in plain words, never written over`, () => {
+      const dir = freshDir();
+      writeFileSync(file(dir), text);
+      const mgr = new DesignSessionManager(dir);
+      for (const call of [() => mgr.getSession('product'), () => mgr.startSession('product'), () => mgr.startSession('feature', 'RD-4')]) {
+        assert.throws(call, (err) => {
+          assert.equal(err.code, 'DESIGNS_UNREADABLE');
+          assert.match(err.message, /saved designs/);
+          assert.ok(!err.message.includes(dir), 'no path on screen');
+          return true;
+        });
+      }
+      mgr.destroy();
+      assert.equal(readFileSync(file(dir), 'utf-8'), text);
+    });
+  }
+
+  test('a file without read rights is kept and said', { skip: process.getuid?.() === 0 }, () => {
+    const dir = freshDir();
+    writeFileSync(file(dir), '{"product": null, "features": {}}');
+    chmodSync(file(dir), 0o000);
+    const mgr = new DesignSessionManager(dir);
+    assert.throws(() => mgr.startSession('product'), { code: 'DESIGNS_UNREADABLE' });
+    mgr.destroy();
+    chmodSync(file(dir), 0o600);
+    assert.equal(readFileSync(file(dir), 'utf-8'), '{"product": null, "features": {}}');
+  });
+
+  test('once the file is repaired the designs are back without a restart', () => {
+    const dir = freshDir();
+    writeFileSync(file(dir), '{"product": ');
+    const mgr = new DesignSessionManager(dir);
+    assert.throws(() => mgr.getSession('product'), { code: 'DESIGNS_UNREADABLE' });
+    writeFileSync(file(dir), JSON.stringify({ product: { id: 'abc', messages: [], decisions: [], status: 'active' }, features: {} }));
+    assert.equal(mgr.getSession('product').id, 'abc');
+    mgr.destroy();
+  });
+
+  test('a save that fails is said, and the message is not kept as if it were saved', () => {
+    const dir = freshDir();
+    const mgr = new DesignSessionManager(dir);
+    mgr.startSession('product');
+    rmSync(dir, { recursive: true });
+    writeFileSync(dir, 'a file where the folder was');
+    assert.throws(() => mgr.appendMessage('product', null, { role: 'human', type: 'text', content: 'x' }), { code: 'DESIGNS_NOT_SAVED' });
+    assert.equal(mgr.getSession('product').messages.length, 0);
+    rmSync(dir);
   });
 });

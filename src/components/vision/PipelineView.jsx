@@ -49,7 +49,10 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ draftId: pipelineDraft.draftId, revision: pipelineDraft.source?.revision }),
       });
-      if (!res.ok) notify(res.status === 409 ? 'Draft changed. Review the latest copy.' : `Approve failed (${res.status})`, 'error');
+      let answer = {};
+      try { answer = await res.json(); } catch { /* an answer without a body: the status says it */ }
+      if (!res.ok) notify(res.status === 409 ? 'Draft changed. Review the latest copy.' : `Approve failed: ${answer.error || res.status}`, 'error');
+      else if (answer.notice) notify(`${answer.notice} No run started.`, 'warn');
       else notify('Approved specification saved. No run started.', 'info');
     } catch (err) {
       console.error('[PipelineView] Approve failed:', err);

@@ -1022,7 +1022,7 @@ describe('POST /api/pipeline/save-as-template', () => {
     return specToModel(YAML.parse(specText));
   }
 
-  test('writes a new file with a real metadata key that appears via GET /templates', async () => {
+  test('writes a new file with the catalogue data as its leading comment, that appears via GET /templates', async () => {
     const model = modelFor(MULTIREF_SPEC);
     const { status, data } = await post('/api/pipeline/save-as-template', {
       filename: 'my-template.stratum.yaml',
@@ -1033,11 +1033,11 @@ describe('POST /api/pipeline/save-as-template', () => {
     assert.equal(data.ok, true);
     assert.equal(data.file, 'my-template.stratum.yaml');
 
-    // The written file has a REAL metadata: key (not a comment).
+    // Catalogue data is the leading comment, as in the shipped templates: the engine has no such key.
     const written = readFileSync(join(localPipelines, 'my-template.stratum.yaml'), 'utf-8');
     const parsed = YAML.parse(written);
-    assert.equal(parsed.metadata.id, 'my-template', 'real metadata key present');
-    assert.equal(parsed.metadata.label, 'My Template');
+    assert.equal(parsed.metadata, undefined, 'no metadata key');
+    assert.match(written, /^# metadata:\n#   id: "my-template"\n#   label: "My Template"\n/);
     // Contracts serialized in (excluding TaskGraph).
     assert.ok(parsed.contracts.Foo, 'contracts block written');
     assert.ok(parsed.flows.main, 'flows passthrough written');
@@ -1045,7 +1045,9 @@ describe('POST /api/pipeline/save-as-template', () => {
     // It shows up via the templates endpoint (which keys on metadata.id).
     const r = await fetch(`${url}/api/pipeline/templates`);
     const tdata = await r.json();
-    assert.ok(tdata.templates.find(t => t.id === 'my-template'), 'new template discoverable via /templates');
+    const listed = tdata.templates.find(t => t.id === 'my-template');
+    assert.equal(listed?.label, 'My Template', 'new template discoverable via /templates');
+    assert.equal(listed.category, 'custom');
   });
 
   test('refuses to overwrite an existing file (create-only)', async () => {

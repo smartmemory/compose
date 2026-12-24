@@ -8,6 +8,7 @@ import { otherProjects, withProjects } from '../../lib/clients/stratumProject.js
 import { useNavigation } from '@/lib/navigation.jsx';
 import PaneSwitcher, { usePaneMemory } from './PaneSwitcher.jsx';
 import StratumBuilderPane from './StratumBuilderPane.jsx';
+import { builderMemory } from './builderMemory.js';
 import { useHostScope } from './HostScopeChip.jsx';
 import { useRoomFocus } from './roomFocus.js';
 
@@ -38,6 +39,7 @@ function StratumRoom({ client, host }) {
   const [run, setRun] = useState({ id: null, stepId: null });
   const [filter, setFilter] = useState(DEFAULT_RUNS_FILTER);
   const [gateTarget, setGateTarget] = useState(null);
+  const [builderKept] = useState(() => builderMemory(chosen?.id)); // N7: what the builder had open, while it is off screen
   const [builderRun, setBuilderRun] = useState(null); // {runId, stepId, at}: a run spec the builder opens
 
   const openRun = useCallback((id, stepId) => { setTab('runs'); setRun({ id, stepId: stepId ?? null }); }, [setTab]);
@@ -116,7 +118,7 @@ function StratumRoom({ client, host }) {
             {!run.id && tab === 'gates' && (
               <GatesInbox runId={gateTarget?.runId} onOpenRun={openRun} onOpenFlow={(runId) => openFlow(runId)} onOpenRuns={() => openRuns()} onOpenGates={openGates} />
             )}
-            {!run.id && tab === 'builder' && <StratumBuilderPane client={dataClient} openRun={builderRun} />}
+            {!run.id && tab === 'builder' && <StratumBuilderPane client={dataClient} openRun={builderRun} memory={builderKept} />}
           </div>
         </div>
       </NavProvider>

@@ -14,45 +14,21 @@
  * Field widgets follow ItemFormDialog.jsx / StepInspector.jsx idioms (controlled
  * inputs, Tailwind HSL tokens, cn()). Editing is disabled for read-only specs.
  */
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { Plus, X, Lock } from 'lucide-react';
 import { useShallow } from 'zustand/shallow';
 import { cn } from '@/lib/utils.js';
 import { useVisionStore } from './useVisionStore.js';
+import { CommitInput, INPUT_CLS } from './editorFields.jsx';
 
 const RESERVED_CONTRACT = 'TaskGraph';
 const FIELD_TYPES = ['string', 'number', 'boolean', 'array', 'object'];
 
-const INPUT_CLS =
-  'w-full text-xs bg-muted text-foreground px-2 py-1 rounded border border-border outline-none focus:border-ring';
 const LABEL_CLS = 'text-[10px] text-muted-foreground uppercase tracking-wider';
 
-// Inline-commit text input: keeps a local buffer so a half-typed rename doesn't
-// fire on every keystroke; commits on blur / Enter (mirrors StepInspector's id).
-function CommitInput({ value, disabled, placeholder, className, onCommit }) {
-  const [draft, setDraft] = useState(value ?? '');
-  useEffect(() => { setDraft(value ?? ''); }, [value]);
-  const commit = () => {
-    const next = draft.trim();
-    if (next && next !== value) onCommit(next);
-    else setDraft(value ?? '');
-  };
-  return (
-    <input
-      type="text"
-      value={draft}
-      disabled={disabled}
-      placeholder={placeholder}
-      onChange={e => setDraft(e.target.value)}
-      onBlur={commit}
-      onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); commit(); } }}
-      className={cn(className, disabled && 'opacity-60 cursor-not-allowed')}
-    />
-  );
-}
-
 // One field row of a contract: name (commit-rename), type select, values CSV,
-// optional flag, remove.
+// optional flag, remove. A v1 workflow writes a field's type as one text
+// ("string", "a|b", "Page[]?"), so there it is edited as that text.
 function FieldRow({ contractName, fieldName, spec, disabled, store }) {
   const type = spec?.type ?? 'string';
   const valuesCsv = Array.isArray(spec?.values) ? spec.values.join(', ') : '';
@@ -69,6 +45,15 @@ function FieldRow({ contractName, fieldName, spec, disabled, store }) {
         className={cn(INPUT_CLS, 'w-1/4')}
         onCommit={next => store.renameContractField(contractName, fieldName, next)}
       />
+      {typeof spec === 'string' ? (
+        <CommitInput
+          value={spec}
+          disabled={disabled}
+          placeholder="string, number, a|b, Name[]"
+          className={cn(INPUT_CLS, 'flex-1')}
+          onCommit={next => store.setContractField(contractName, fieldName, next)}
+        />
+      ) : (<>
       <select
         value={type}
         disabled={disabled}
@@ -97,6 +82,7 @@ function FieldRow({ contractName, fieldName, spec, disabled, store }) {
         />
         opt
       </label>
+      </>)}
       {!disabled && (
         <button type="button" onClick={() => store.removeContractField(contractName, fieldName)}
           className="text-muted-foreground hover:text-destructive shrink-0" title="Remove field">
@@ -108,13 +94,13 @@ function FieldRow({ contractName, fieldName, spec, disabled, store }) {
 }
 
 // One contract block: name (commit-rename), delete, and its field rows + add.
-function ContractBlock({ name, fields, disabled, store }) {
+function ContractBlock({ name, fields, disabled, store, version }) {
   const entries = Object.entries(fields || {});
   const addField = () => {
     let key = 'field';
     let n = 1;
     while (Object.prototype.hasOwnProperty.call(fields || {}, key)) { key = `field_${++n}`; }
-    store.setContractField(name, key, { type: 'string' });
+    store.setContractField(name, key, version === 1 ? 'string' : { type: 'string' });
   };
   return (
     <div className="rounded border border-border/60 p-2 space-y-2" data-testid={`contract-${name}`}>
@@ -243,6 +229,7 @@ export default function ContractEditor() {
             key={name}
             name={name}
             fields={contracts[name]}
+            version={model.version}
             disabled={disabled}
             store={store}
           />

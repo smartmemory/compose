@@ -116,7 +116,9 @@ function subflowPorts(step, model) {
   const def = model?._doc?.flows?.[subName];
   if (!def || typeof def !== 'object') return { inputs: [], output: null, name: subName };
   const inputs = def.input && typeof def.input === 'object' ? Object.keys(def.input) : [];
-  const output = (def.output != null && def.output !== '') ? String(def.output) : null;
+  // v1 names the output as { from, contract }: the contract is the port.
+  const declared = def.output && typeof def.output === 'object' ? def.output.contract : def.output;
+  const output = declared ? String(declared) : null;
   return { inputs, output, name: subName };
 }
 

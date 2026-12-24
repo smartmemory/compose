@@ -17,6 +17,7 @@ import { join, basename, dirname } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import YAML from 'yaml';
 import { tsCompatibilityOf } from '../lib/pipeline-compat.js';
+import { checkWorkflow } from './pipeline-check.js';
 
 /** sha-256 hex of a string (COMP-PIPE-EDIT-6 conflict-detection baseline). */
 function sha256(text) {
@@ -79,6 +80,31 @@ function templateMetadata(parsed, raw) {
     block.push(line.replace(/^# ?/, ''));
   }
   return YAML.parse(block.join('\n'))?.metadata;
+}
+
+/**
+ * Catalogue data as the leading comment `templateMetadata` reads, one value per line. The engine has no field
+ * for it: a `metadata:` key made a workflow nothing could start (COMP-V2-ACCEPTANCE-FIXES-1 N6).
+ */
+function metadataComment(metadata) {
+  const lines = Object.entries(metadata)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `#   ${JSON.stringify(key).replace(/^"(\w+)"$/, '$1')}: ${JSON.stringify(value)}`);
+  return ['# metadata:', ...lines, '', ''].join('\n');
+}
+
+/** A workflow with a real `metadata` key, with that data moved to the leading comment. Any other text as it is. */
+function withMetadataAsComment(text) {
+  const doc = YAML.parseDocument(text);
+  const metadata = doc.toJS()?.metadata;
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return text;
+  const pairs = doc.contents.items;
+  const at = pairs.findIndex((pair) => pair.key?.value === 'metadata');
+  const comment = pairs[at].key.commentBefore;
+  const next = pairs[at + 1]?.key;
+  if (comment && next) next.commentBefore = [comment, next.commentBefore].filter(Boolean).join('\n');
+  doc.delete('metadata');
+  return metadataComment(metadata) + String(doc);
 }
 
 function loadTemplates(pipelinesDir) {
@@ -662,6 +688,11 @@ function createNewFlowNode(doc, model, name) {
   return true;
 }
 
+/** What an answer says about the engine's check: nothing hidden when it did not happen. */
+function checkedFields(check, done) {
+  return check.checked ? { checked: true } : { checked: false, notice: `${done}, but not checked: ${check.why}.` };
+}
+
 // ---------------------------------------------------------------------------
 // Workspace-local draft state (disk is authoritative)
 // ---------------------------------------------------------------------------
@@ -701,10 +732,15 @@ function clearDraft(dataDir) {
  *   scheduleBroadcast: function,
  *   getDataDir: function,
  *   getPipelinesDir: function,
- *   stratumClient?: { validate: function } | null,
+ *   stratumClient?: { validate(text: string): Promise<{ valid: boolean, errors?: object[] }> } | null,
  * }} deps
  */
 export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast, getDataDir, getPipelinesDir, stratumClient }) {
+  // Express 4 does not catch a rejected async handler: answer it instead of leaving the request hanging.
+  const safe = (fn) => (req, res) => fn(req, res).catch((error) => {
+    console.warn(`WARNING pipeline-routes: ${req.method} ${req.path}: ${error?.message ?? error}`);
+    if (!res.headersSent) res.status(500).json({ error: String(error?.message ?? error) });
+  });
 
   // GET /api/pipeline/templates
   app.get('/api/pipeline/templates', (_req, res) => {
@@ -788,7 +824,7 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
   });
 
   // POST /api/pipeline/draft/approve
-  app.post('/api/pipeline/draft/approve', async (req, res) => {
+  app.post('/api/pipeline/draft/approve', safe(async (req, res) => {
     const { draftId } = req.body || {};
     const dataDir = getDataDir();
     const draft = loadDraft(dataDir);
@@ -800,28 +836,13 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
     }
 
     // Validate spec before approval
-    if (stratumClient && typeof stratumClient.validate === 'function') {
-      try {
-        const result = await stratumClient.validate(draft.spec);
-        if (result?.valid === false) {
-          return res.status(422).json({ error: `Spec validation failed: ${result.error || 'unknown error'}` });
-        }
-      } catch (err) {
-        // Stratum unavailable at runtime — fall back to YAML parse check
-        try {
-          YAML.parse(draft.spec);
-        } catch (parseErr) {
-          return res.status(422).json({ error: `Invalid YAML: ${parseErr.message}` });
-        }
-      }
-    } else {
-      // No stratum client — basic YAML parse check
-      try {
-        YAML.parse(draft.spec);
-      } catch (parseErr) {
-        return res.status(422).json({ error: `Invalid YAML: ${parseErr.message}` });
-      }
+    try {
+      YAML.parse(draft.spec);
+    } catch (parseErr) {
+      return res.status(422).json({ error: `Invalid YAML: ${parseErr.message}` });
     }
+    const check = await checkWorkflow(draft.spec, stratumClient);
+    if (!check.ok) return res.status(422).json({ error: check.error, errors: check.errors });
 
     // Validation may have yielded to another reviewer. Keep the replacement draft.
     const current = loadDraft(dataDir);
@@ -832,7 +853,7 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
     const approvedDir = join(dataDir, 'approved-specs');
     mkdirSync(approvedDir, { recursive: true });
     const specPath = join(approvedDir, `${draftId}.yaml`);
-    writeFileSync(specPath, draft.spec);
+    writeFileSync(specPath, withMetadataAsComment(draft.spec));
 
     // Only delete draft AFTER spec file written
     clearDraft(dataDir);
@@ -844,8 +865,8 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
       specPath,
     });
 
-    res.json({ ok: true, specPath, draftId, started: false });
-  });
+    res.json({ ok: true, specPath, draftId, started: false, ...checkedFields(check, 'Approved') });
+  }));
 
   // POST /api/pipeline/draft/reject
   app.post('/api/pipeline/draft/reject', (req, res) => {
@@ -905,7 +926,7 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
   // Body: { file, model, flowName }. Mutates the on-disk YAML Document in place
   // so the `# metadata:` comment header, body comments, key ordering, and every
   // untouched flow/field survive (COMP-PIPE-EDIT-1).
-  app.post('/api/pipeline/save', (req, res) => {
+  app.post('/api/pipeline/save', safe(async (req, res) => {
     const { file, model, flowName, baseHash, force } = req.body || {};
 
     if (!file || typeof file !== 'string') {
@@ -1091,19 +1112,33 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
       return res.status(400).json({ error: `Refusing to write invalid YAML: ${e.message}` });
     }
 
+    // N5: the engine's own check. A refused workflow never replaces the file.
+    const check = await checkWorkflow(out, stratumClient);
+    if (!check.ok) return res.status(422).json({ error: check.error, errors: check.errors });
+
+    // The check yielded: another save, or a link put in the file's place, may have come in between. This
+    // text was merged into what was read above, so it is not written over anything else (force included).
+    let latest = null;
+    if (assertWithinPipelines(pipelinesDir, filePath, { mustExist: true }).ok) latest = readFileSync(filePath, 'utf-8');
+    if (latest !== diskText) {
+      return res.status(409).json({
+        error: 'Spec changed on disk since it was loaded', conflict: true, currentHash: latest === null ? null : sha256(latest),
+      });
+    }
+
     writeFileSync(filePath, out);
     // COMP-PIPE-EDIT-6: return the hash of the freshly-written text so the editor
     // updates its conflict baseline (editorSpecHash) without an extra GET.
-    res.json({ ok: true, file, hash: sha256(out) });
-  });
+    res.json({ ok: true, file, hash: sha256(out), ...checkedFields(check, 'Saved') });
+  }));
 
   // POST /api/pipeline/save-as-template — write the current model as a NEW
   // discoverable template file (COMP-PIPE-EDIT-7). Body:
   //   { filename, model, metadata: { id, label?, description?, category? } }
   // Create-only (refuses to overwrite); refuses an id colliding with any existing
-  // spec's metadata.id (the template system keys on metadata.id). Emits a REAL
-  // `metadata:` key so TemplateSelector / loadTemplates surface it.
-  app.post('/api/pipeline/save-as-template', (req, res) => {
+  // spec's metadata.id (the template system keys on metadata.id). The catalogue data goes
+  // into the leading comment, as in the shipped templates, so the engine accepts the file.
+  app.post('/api/pipeline/save-as-template', safe(async (req, res) => {
     const { filename, model, metadata } = req.body || {};
 
     if (!filename || typeof filename !== 'string'
@@ -1134,28 +1169,38 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
     }
 
     // Refuse a metadata.id that collides with any existing spec's metadata.id.
-    const existing = loadTemplates(pipelinesDir).find(t => t.summary.id === metadata.id);
-    if (existing) {
-      return res.status(409).json({ error: `metadata.id "${metadata.id}" already used by ${existing.file}` });
-    }
+    const idTaken = () => {
+      const existing = loadTemplates(pipelinesDir).find(t => t.summary.id === metadata.id);
+      if (existing) res.status(409).json({ error: `metadata.id "${metadata.id}" already used by ${existing.file}` });
+      return !!existing;
+    };
+    if (idTaken()) return;
 
-    // Build the spec object: version/flows passthrough from the model, then a
-    // REAL metadata key + the serialized contracts block.
-    const specObj = buildSpecObjectFromModel(model);
-    const ordered = { metadata, ...specObj };
-    ordered.contracts = serializeModelContracts(model);
+    // Build the spec object: version/flows passthrough from the model + the
+    // serialized contracts block, under the catalogue comment.
+    const spec = buildSpecObjectFromModel(model);
+    spec.contracts = serializeModelContracts(model);
 
     let text;
     try {
-      text = YAML.stringify(ordered);
+      text = metadataComment(metadata) + YAML.stringify(spec);
       YAML.parse(text); // parse gate — never write something that won't reload
     } catch (e) {
       return res.status(400).json({ error: `Refusing to write invalid YAML: ${e.message}` });
     }
 
-    writeFileSync(filePath, text);
-    res.json({ ok: true, file: filename });
-  });
+    const check = await checkWorkflow(text, stratumClient);
+    if (!check.ok) return res.status(422).json({ error: check.error, errors: check.errors });
+    if (idTaken()) return; // another template may have been saved while the check ran
+
+    try {
+      writeFileSync(filePath, text, { flag: 'wx' }); // create-only, a link put there meanwhile included
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      return res.status(400).json({ error: `File "${filename}" already exists (create-only; use /save to edit)` });
+    }
+    res.json({ ok: true, file: filename, ...checkedFields(check, 'Saved') });
+  }));
 }
 
 /**

@@ -453,6 +453,7 @@ export const useVisionStore = create((set, get) => {
     editorSaveScope: 'flow',   // 'flow' | 'spec' — latched to 'spec' by any spec-wide
                                // mutation (YAML-pane edit or collapse); reset on load/save/reload
     editorConflict: null,      // null | { currentHash } — set on 409 or specChanged-while-dirty
+    editorSaveRefusal: null,   // null | string: why the engine refused the last save, with the place (N5)
     editorYamlBuffer: null,    // null when the pane isn't holding pending text; else raw buffer
     editorYamlError: null,     // last YAML parse error message (pane), or null
 
@@ -597,6 +598,7 @@ export const useVisionStore = create((set, get) => {
         editorSpecHash: typeof data.hash === 'string' ? data.hash : null,
         editorSaveScope: 'flow',
         editorConflict: null,
+        editorSaveRefusal: null,
         editorYamlBuffer: null,
         editorYamlError: null,
         chatUndo: null,
@@ -724,6 +726,7 @@ export const useVisionStore = create((set, get) => {
       if ((editorErrors?.errors?.length || 0) > 0) {
         return { error: 'Resolve validation errors before saving' };
       }
+      set({ editorSaveRefusal: null });
       const body = { file: editorSpecFile, model: editorModel };
       if (editorSaveScope !== 'spec') body.flowName = editorSelectedFlow;
       if (editorSpecHash != null) body.baseHash = editorSpecHash;
@@ -741,7 +744,10 @@ export const useVisionStore = create((set, get) => {
         return { error: data?.error || 'Spec changed on disk', conflict: true, currentHash: data?.currentHash };
       }
       if (!res.ok) {
-        return { error: data?.error || `HTTP ${res.status}` };
+        const error = data?.error || `HTTP ${res.status}`;
+        // 422: the engine refused the workflow. The edits stay here, the file stays as it is.
+        if (res.status === 422) set({ editorSaveRefusal: error });
+        return { error };
       }
       if (data && data.ok) {
         // After persisting, the disk node ids now equal the model ids for the
