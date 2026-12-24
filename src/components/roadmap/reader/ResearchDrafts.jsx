@@ -97,7 +97,7 @@ function Placed({ draft, index, go }) {
       <Part title="Required for">{placed.target ? name(placed.target) : 'Left unlinked'}</Part>
       <Part title="Prerequisites">{placed.prerequisites.map(name).join('\n') || 'None chosen'}</Part>
     </dl>
-    {row ? <button type="button" className={`${button} rr-primary`} onClick={() => go({ tab: 'list', item: row.id })}>Open the work item</button>
+    {row ? <div><button type="button" className="rr-primary" onClick={() => go({ tab: 'list', item: row.id })}>Open the work item</button></div>
       : <p>The item is not in this reading of the roadmap.</p>}
   </>;
 }
