@@ -15,6 +15,8 @@ const button = 'rounded-md border border-border px-3 py-1.5 font-medium hover:bg
 const field = 'mt-1 block w-full rounded border border-border bg-background px-2 py-1.5 text-foreground';
 
 // ---- 1. Sending ----------------------------------------------------------------------------------------------------------
+const NOT_ALLOWED = 'Nothing was saved: this window may not change lessons. Open Compose in a browser on the computer it runs on.';
+
 /** `seen` is the version of the lesson this person is looking at: the server refuses it once somebody else has written. */
 function useChange(lesson, onChanged) {
   const [state, setState] = useState({ busy: false, error: null, stale: false });
@@ -25,7 +27,7 @@ function useChange(lesson, onChanged) {
         headers: withComposeToken({ 'Content-Type': 'application/json' }), body: JSON.stringify({ ...body, seen: lesson.version }) });
       if (!response.ok) {
         const { error } = await response.json().catch(() => ({}));
-        setState({ busy: false, stale: response.status === 409, error: error ?? 'This could not be saved.' });
+        setState({ busy: false, stale: response.status === 409, error: [401, 403].includes(response.status) ? NOT_ALLOWED : error ?? 'This could not be saved.' });
         return false;
       }
     } catch {

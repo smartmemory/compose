@@ -55,7 +55,7 @@ it.skipIf(tooOld)('shows evidence, texts, comparison group, missing follow-up an
 
   const missing = part('Still missing');
   expect(missing.getByText(/The review was due on .* and has not been done/)).toBeTruthy();
-  expect(missing.getByText('The text in use is not the one that was approved.')).toBeTruthy();
+  expect(missing.queryByText('The text in use is not the one that was approved.')).toBeNull(); // the same words
   expect(missing.getByText('Whether it was used is not known for 3 of 4 offers.')).toBeTruthy();
   expect(missing.getByText('There are too few known results to compare.')).toBeTruthy();
 
@@ -70,6 +70,8 @@ it.skipIf(tooOld)('shows evidence, texts, comparison group, missing follow-up an
   expect(texts.getAllByText(/^Text \d · /)).toHaveLength(2);
   const [, firstText] = texts.getAllByText(/^Text \d · /).map((node) => within(node.closest('details')));
   for (const id of [store.ids.used, store.ids.silent, store.ids.failed]) expect(firstText.getAllByText(id)).toHaveLength(1);
+  expect(texts.getByText('The same words as text 1, written again from later observations.')).toBeTruthy();
+  expect(screen.queryByText(/Check coverage before comparing/)).toBeNull();
   expect(firstText.queryByText(store.ids.late)).toBeNull();
   expect(firstText.getAllByText(/The step reported that it followed this text/)).toHaveLength(1);
   expect(firstText.getAllByText('Whether the text was used is not known.')).toHaveLength(2);
@@ -80,6 +82,16 @@ it.skipIf(tooOld)('shows evidence, texts, comparison group, missing follow-up an
   expect(group.getByText('Too few to compare.')).toBeTruthy();
   expect(group.getByText(/do not show that the lesson caused a result/)).toBeTruthy();
   expect(lesson.textContent).not.toContain(store.root);
+}, 60000);
+
+it.skipIf(tooOld)('says in plain words when this window may not change a lesson, and saves nothing', async () => {
+  await open();
+  setSensitiveToken('not-the-token');
+  reason('Still useful.');
+  fireEvent.click(screen.getByRole('button', { name: 'Keep' }));
+  expect((await screen.findByRole('alert', {}, wait)).textContent).toBe('Nothing was saved: this window may not change lessons. Open Compose in a browser on the computer it runs on.');
+  expect(screen.getByLabelText('Reason').value).toBe('Still useful.');
+  expect(screen.queryByText(/Review done/)).toBeNull();
 }, 60000);
 
 it.skipIf(tooOld)('reviews, proposes, approves and withdraws, and keeps every step as its own entry', async () => {

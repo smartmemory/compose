@@ -79,7 +79,7 @@ export function missingOf(lesson, { deliver }) {
   if (approved?.review.state === 'overdue') out.push(`The review was due on ${day(approved.reviewOn)} and has not been done.`);
   if (approved?.review.state === 'due') out.push('The review is due today.');
   if (approved && !active) out.push('The text is approved but not yet in the project guidance, so no run is offered it.');
-  if (active && approved && approved.revisionId !== active.revisionId) out.push('The text in use is not the one that was approved.');
+  if (active && approved && approved.text !== active.guidance) out.push('The text in use is not the one that was approved.');
   if (active && !approved) out.push('Who approved the text in use is not known.');
   if (active && !deliver) out.push('Guidance delivery is off, so new runs are not offered it.');
   if (active && !offers.length) out.push('No run has been offered it yet.');

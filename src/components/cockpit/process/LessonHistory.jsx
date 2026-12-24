@@ -52,7 +52,7 @@ function Outcomes({ rows }) {
 }
 
 /** One text: what it came from and the runs that were offered exactly this one, however many came after it. */
-function TextVersion({ text: r, offers, group, open }) {
+function TextVersion({ text: r, before, offers, group, open }) {
   return <details className="rounded-md border border-border p-2" open={open}>
     <summary className="cursor-pointer">
       <strong>Text {r.number} · {r.guidance || r.claim}</strong>
@@ -60,6 +60,7 @@ function TextVersion({ text: r, offers, group, open }) {
         {' · '}{countLabel(r.origins.length,'source observation')} · {countLabel(offers.length,'offer')}</span>
     </summary>
     <div className="mt-2 space-y-2">
+      {before?.guidance && before.guidance === r.guidance && <p>The same words as text {before.number}, written again from later observations.</p>}
       {r.activeReceipt && <p>Applied {stamp(r.activeReceipt.at)}</p>}
       <details><summary className="cursor-pointer">Source observations</summary>
         <p className="my-2 whitespace-pre-wrap border-l-2 border-primary pl-3">{r.claim}</p>
@@ -102,7 +103,7 @@ export function History({ reading, lane, onChanged }) {
       <p>{countLabel(revisions.length,'revision')} · {countLabel(offers.length,'offer')} · {countLabel(decisions.length,'decision')}.
         An offer does not establish use or explain a later result.</p>}
     {lessons.map(lesson => <LessonView key={lesson.clusterId} lesson={lesson} deliver={reading.deliver} lane={lane} onChanged={onChanged}>
-      {lesson.texts.map((text,i) => <TextVersion key={text.revisionId} text={text} open={i === 0} offers={byRevision.get(text.revisionId) ?? []}
+      {lesson.texts.map((text,i) => <TextVersion key={text.revisionId} text={text} before={lesson.texts[i + 1]} open={i === 0} offers={byRevision.get(text.revisionId) ?? []}
         group={lesson.groups.find(g => g.revisionId === text.revisionId)}/>)}
     </LessonView>)}
     {loose.length > 0 && <details>
