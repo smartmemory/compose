@@ -154,6 +154,16 @@ describe('an open decision assumed clear', () => {
     expect(screen.getByRole('region', { name: 'Selected step' }).textContent).toContain('TWO');
     expect(target('APP')).toBe(shown);
   });
+  it('takes one decision recorded for several items once, for all of them', async () => {
+    const shared = { kind: 'decision', role: 'owner decision needed', text: 'Which sign-in', blocks: true, evidence: 'note 4' };
+    answers['/api/initiative-paths'] = { state: 'ready', entries: ['ONE', 'TWO', 'SHIPPED'].map((code) => ({ code, people: [shared] })) };
+    await open();
+    expect(choices().filter((text) => text.includes('Which sign-in'))).toEqual(['ONE and 1 more item · Owner decision needed: Which sign-in']);
+    choose('Which sign-in');
+    fireEvent.click(button('Assume it is decided'));
+    expect(target('APP')).not.toContain('Which sign-in');
+    expect(target('APP')).toContain('Approve the export design');
+  });
   it('says which source could not be read instead of showing no decision', async () => {
     delete answers['/api/vision/items'];
     delete answers['/api/fleet/owner-gates'];

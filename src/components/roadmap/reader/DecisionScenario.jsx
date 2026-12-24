@@ -8,6 +8,7 @@ import { useOpenDecisions } from './useOpenDecisions.js';
 import { nameOf } from './PathPair.jsx';
 
 const SHOWN = 4;
+const place = ({ rows: [row, ...more] }) => nameOf(row) + (more.length ? ' and ' + amount(more.length, 'more item') : '');
 const change = (before, after) => (after == null ? before : before + ' → ' + after);
 
 function Holds({ title, holds, open }) {
@@ -88,8 +89,8 @@ function Comparison({ index, route, go, open, decision, decisions }) {
   const assumed = route.assumed === 'yes';
   const possible = useMemo(() => canSettle(index, decision, decisions), [index, decision, decisions]);
   const settled = assumed && possible && route.settled === 'yes';
-  const { row } = decision;
-  const affected = useMemo(() => affectedBy(index, row.id, route.target), [index, row, route.target]);
+  const [row] = decision.rows;
+  const affected = useMemo(() => affectedBy(index, decision.rows.map(({ id }) => id), route.target), [index, decision, route.target]);
   const shown = affected.targets.slice(0, all ? undefined : SHOWN);
   const count = shown.length;
   const { results, held } = useMemo(() => {
@@ -108,7 +109,7 @@ function Comparison({ index, route, go, open, decision, decisions }) {
     <>
       <div className="rr-highlight">
         <b>{decision.text}</b>
-        <small>{nameOf(row)} · {row.title}</small>
+        {decision.rows.map((item) => <small key={item.id}>{nameOf(item)} · {item.title}</small>)}
         <small>
           {assumed ? 'Assumed as decided on this page only. The decision itself stays open.' : 'Open. Below is the plan as it is recorded.'}
         </small>
@@ -154,7 +155,7 @@ export function DecisionScenario({ workspace, data, index, route, go, open }) {
         Open decision
         <select data-rm="ds-choose" value={decision?.key ?? ''} onChange={(e) => go({ decision: e.target.value, assumed: '', settled: '' })}>
           <option value="">Choose a decision</option>
-          {list.map((d) => <option key={d.key} value={d.key}>{nameOf(d.row)} · {d.text}</option>)}
+          {list.map((d) => <option key={d.key} value={d.key}>{place(d)} · {d.text}</option>)}
         </select>
       </label>
       {loading && <p role="status">Reading open decisions…</p>}

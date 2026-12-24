@@ -20,12 +20,14 @@ export function openDecisions(index, project, { vision, initiative, questions })
   // The approvals of this workspace are about its own project first, also when another project uses the same code.
   const find = (code) => (code && (rows.find((r) => r.code === code && r.project === project) ?? index.resolve(code))) || null;
   const list = rows.filter((row) => isOpen(row) && row.planningFactors?.release === 'hold')
-    .map((row) => ({ key: 'release:' + row.id, row, text: 'Release hold' }));
-  let unplaced = 0;
+    .map((row) => ({ key: 'release:' + row.id, rows: [row], text: 'Release hold' }));
+  const nowhere = new Set();
   const add = (code, key, text) => {
     const row = find(code);
-    if (row && isOpen(row)) list.push({ key, row, text });
-    else unplaced++;
+    const known = list.find((d) => d.key === key);
+    if (!row || !isOpen(row)) return void nowhere.add(key);
+    if (!known) list.push({ key, rows: [row], text });
+    else if (!known.rows.includes(row)) known.rows.push(row);
   };
   const items = new Map((vision?.items ?? []).map((item) => [item.id, item]));
   for (const gate of vision?.gates ?? []) {
@@ -37,33 +39,35 @@ export function openDecisions(index, project, { vision, initiative, questions })
     for (const p of entry.people ?? []) {
       if (!p.blocks || !['decision', 'hold'].includes(p.kind)) continue;
       const text = (p.kind === 'hold' ? 'Owner hold: ' : 'Owner decision needed: ') + (p.text || p.role || 'no reason recorded');
-      add(entry.code, 'record:' + entry.code + ':' + mark(text), text);
+      // One decision can be recorded for several items. Taken once, it is taken for all of them.
+      add(entry.code, 'record:' + mark(text + '\n' + (p.evidence ?? '')), text);
     }
   for (const question of questions?.gates ?? [])
     add(question.unit, question.id, 'Question to the owner: ' + (question.summary || 'no question recorded'));
-  list.sort((a, b) => (a.row.code ?? a.row.id).localeCompare(b.row.code ?? b.row.id) || a.text.localeCompare(b.text));
-  return { list, unplaced };
+  const name = (d) => d.rows[0].code ?? d.rows[0].id;
+  list.sort((a, b) => name(a).localeCompare(name(b)) || a.text.localeCompare(b.text));
+  return { list, unplaced: [...nowhere].filter((key) => !list.some((d) => d.key === key)).length };
 }
 
 /** Per item: every open decision and a recorded block. A block stays, whatever is assumed about a decision. */
 export function holdsOf(index, decisions, assumed = null) {
   const holds = new Map();
   const add = (row, text) => holds.set(row.id, [...(holds.get(row.id) ?? []), { row, text }]);
-  for (const d of decisions) if (d.key !== assumed) add(d.row, d.text);
+  for (const d of decisions) if (d.key !== assumed) for (const row of d.rows) add(row, d.text);
   for (const row of index.byId.values()) if (row.status === 'BLOCKED') add(row, 'Recorded as blocked');
   return holds;
 }
 
-/** Open work that waits for this item, and the ends of those chains. The target on screen counts when it is one of them. */
-export function affectedBy(index, id, target) {
-  const ids = new Set([id]);
+/** Open work that waits for these items, and the ends of those chains. The target on screen counts when it is one of them. */
+export function affectedBy(index, from, target) {
+  const ids = new Set(from);
   for (const step of ids)
     for (const next of index.next.get(step) ?? []) if (isOpen(index.byId.get(next))) ids.add(next);
   const ends = [...ids].filter((step) => !(index.next.get(step) ?? []).some((next) => next !== step && ids.has(next)));
   // A chain that runs in a circle has no end. Its items are still affected.
-  const targets = ends.length ? ends : [id];
-  if (target && target !== id && ids.has(target) && !targets.includes(target)) targets.unshift(target);
-  return { ids: [...ids].filter((step) => step !== id), targets };
+  const targets = ends.length ? ends : [...from];
+  if (target && !from.includes(target) && ids.has(target) && !targets.includes(target)) targets.unshift(target);
+  return { ids: [...ids].filter((step) => !from.includes(step)), targets };
 }
 
 /**
@@ -71,8 +75,8 @@ export function affectedBy(index, id, target) {
  * Only for an item with work behind it, no other hold on it and no unclear record: those would vanish with it.
  */
 export function canSettle(index, decision, decisions) {
-  const { row } = decision;
-  return affectedBy(index, row.id).ids.length > 0 && !disputed(row) && !holdsOf(index, decisions, decision.key).has(row.id);
+  const [row, ...more] = decision.rows;
+  return !more.length && affectedBy(index, [row.id]).ids.length > 0 && !disputed(row) && !holdsOf(index, decisions, decision.key).has(row.id);
 }
 export function settle(index, id) {
   const own = index.byId.get(id).depends_on;
