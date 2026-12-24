@@ -11,6 +11,7 @@
  */
 
 import { streamUrl } from './wsUrl.js';
+import { announceChannelClosed } from './compose-api.js';
 
 const DEFAULT_MAX_BACKOFF_MS = 30_000;
 const DEFAULT_MAX_RETRIES = 5;

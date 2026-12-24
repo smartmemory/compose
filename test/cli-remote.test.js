@@ -586,6 +586,36 @@ describe('remote rotate-secret', () => {
   });
 });
 
+describe('remote revoke-all', () => {
+  const run = async (args, body, status = 200) => {
+    const app = express();
+    let asked = 0;
+    app.post('/api/auth/revoke-all', (_req, res) => { asked++; res.status(status).json(body); });
+    const server = await listen(app);
+    const lines = [];
+    let failed = false;
+    try {
+      await runRemoteCommand(['revoke-all', ...args], { ...makeOpts(server, { token: 'stub' }), lines });
+    } catch { failed = true; } finally { server.close(); }
+    return { asked, failed, out: lines.join('\n') };
+  };
+
+  test('asks for --yes first, then ends every phone', async () => {
+    const without = await run([], {});
+    assert.deepEqual([without.asked, without.failed], [0, true]);
+    assert.match(without.out, /Each phone has to be paired again/);
+    const done = await run(['--yes'], { ok: true, ended: 2 });
+    assert.deepEqual([done.asked, done.failed], [1, false]);
+    assert.match(done.out, /Every phone is ended/);
+  });
+
+  test('says why when the server refuses, and fails', async () => {
+    const refused = await run(['--yes'], { error: 'The pairing file cannot be read.' }, 503);
+    assert.equal(refused.failed, true);
+    assert.match(refused.out, /were not ended\. The pairing file cannot be read\./);
+  });
+});
+
 // ---------------------------------------------------------------------------
 // TESTS: status verb
 // ---------------------------------------------------------------------------
