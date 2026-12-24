@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- Overview shows the last recorded roadmap change with its time and opens it in History.
+- History and Learning open each other for the same period. Learning lists the roadmap changes of that period beside its daily records and claims no cause.
+- A unit chosen in Overview is still chosen in Day, on the day of its attempt, also after a reload and on a phone.
+- Choosing a project from one of its modules brings page, header and server back to the project.
+- On a phone the project list stays on the screen.
+- Added: open jobs in Fleet show their start, unit, folder and branch, with links. What was not recorded reads "unknown".
+- Added: Capacity answers "Could another job start?" for a seat that is released, from the recorded allowance. It starts and reserves nothing.
+- Changed: Fleet draws its job list itself instead of using Cadence's list, which has no place for these facts.
+
 - Compare two lanes on quality, rework and gate time over the same dates, with sample size and missing values beside each figure.
 - Compare handoffs that were on time, late or recovered, and open each one down to its receipts.
 - Results of model comparisons have a page of their own in Process.
