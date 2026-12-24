@@ -105,6 +105,8 @@ import UnitRecordPanel from './components/shared/UnitRecordPanel.jsx';
 import { useWorkspace } from './contexts/WorkspaceContext.jsx';
 import { useProjectDisplay } from './lib/projectDisplay.js';
 import useKeptFilter from './lib/useKeptFilter.js';
+import SavedViews from './components/cockpit/SavedViews.jsx';
+import useSavedViews from './components/cockpit/useSavedViews.js';
 
 /** The track an item is listed and filtered under, by the Graph's own rule: an item with no group goes by its type. */
 const trackName = (item) => itemTrack(item) || item.type || 'other';
@@ -1181,6 +1183,25 @@ function AppInner() {
     onContextSelect(null);
   }, [onContextSelect]);
 
+  // COMP-ROOM-PROJECT R01: named views of this project, kept in this tab. Opening one moves the whole shell.
+  const savedViews = useSavedViews({
+    workspace: composeWorkspace?.id ?? null, root: projectRoot, view: activeView, items,
+    ready: !!composeWorkspace?.id && snapshotWorkspace === composeWorkspace.id,
+    item: selectedItem, focus: focusedFeature, phase: selectedPhase, track: selectedTrack, tracks: visibleTracks, groups: hiddenGroups,
+    panel: contextOpen,
+  }, {
+    phase: setSelectedPhase, track: setSelectedTrack, tracks: setVisibleTracks, groups: setHiddenGroups,
+    focus: (code) => dispatchFocus(code ? { type: 'focus', item: { featureCode: code } } : { type: 'clear' }),
+    select: (id, panel) => {
+      if (!id) { clearSelection(); return; }
+      keepPanelClosed.current = !panel;
+      if (!panel) setContextOpen(false);
+      setSelectedItemId(id);
+      onContextSelect({ type: 'item', id });
+    },
+    remount: () => setSwitchEpoch((n) => n + 1),
+  });
+
   const toggleContext = useCallback(() => {
     setContextOpen(v => {
       saveContextOpen(!v);
@@ -1490,6 +1511,9 @@ function AppInner() {
     // fix r2 (Astra Q4): agent and fleet detail behind one labelled Status control; the alert chip is drawn on every
     // Overview page but home, where Attention's one count opens the same tray (`alertsTray`, no chip)
     // while a switch is loading, status and alerts still describe the old project, so they are not drawn
+    views: switching ? null : (
+      <SavedViews workspace={projectRoot ? composeWorkspace?.id ?? null : null} suggest={savedViews.suggest} take={savedViews.take} onOpen={savedViews.open} mode={isDark ? 'dark' : 'light'} />
+    ),
     status: switching ? null : <StatusControl workspace={JSON.stringify([composeWorkspace?.id, composeWorkspace?.root])} />,
     alerts: switching || allRoomsOpen ? null : <NotifyChip onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={activeView === 'day'} />,
     alertsTray: <NotifyChip chipless onOpenFleet={handleOpenFleet} onNavigate={handleViewChange} dayActive={false} />,
@@ -1514,6 +1538,8 @@ function AppInner() {
     // fix r2: a refused or failed project switch is said on the Overview itself, not only in the hidden sidebar
     switchRefused: switchNotice,
     onDismissSwitch: () => setSwitchNotice(null),
+    viewNotice: savedViews.notice,
+    onDismissViewNotice: savedViews.dismiss,
   };
   const openOverviewPage = (page) => { requestOverviewPage(page); handleViewChange('first'); };
 
@@ -1593,12 +1619,17 @@ function AppInner() {
                 selected={selectedItem && !switching ? { label: itemFeatureCode(selectedItem) ?? selectedItem.title, onClear: clearSelection } : null}
                 colleague={{ installed: mayaStatus?.enabled === true, open: colleagueOpen, onToggle: () => setColleagueOpen(v => !v) }}
                 workspace={composeWorkspace?.id ?? null}
-                notice={switchNotice && (
+                notice={<>{switchNotice && (
                   <p className="room-notice" role="alert" data-testid="switch-refused">
                     Project not switched: {switchNotice.why}. Still showing {projectName}.
                     <button type="button" onClick={() => setSwitchNotice(null)}>Dismiss</button>
                   </p>
-                )}
+                )}{savedViews.notice && (
+                  <p className="room-notice" role="alert" data-testid="saved-view-notice">
+                    {savedViews.notice}
+                    <button type="button" onClick={savedViews.dismiss}>Dismiss</button>
+                  </p>
+                )}</>}
               >
               {/* Main content area */}
               <main className="flex-1 min-w-0 min-h-0 flex flex-col overflow-hidden">

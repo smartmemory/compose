@@ -39,3 +39,44 @@ export function dropDraft(slot, sent) {
   blocked.delete(slot);
   try { sessionStorage.removeItem(slot); } catch { /* storage is off, the copy above is gone */ }
 }
+
+// Filters live in the same store under `[project, 'filter', ...place]` with one string `value` (useKeptFilter.js). A saved view
+// copies those and nothing else, so the text of a form never enters one.
+const PREFIX = 'compose:draft:';
+const restored = new Set();
+let restores = 0;
+
+/** Called when filters are put back; `restoreCount` tells a filter on screen to read its value again. */
+export function onRestore(listener) { restored.add(listener); return () => restored.delete(listener); }
+export const restoreCount = () => restores;
+
+function filterSlots(project) {
+  let names = [];
+  try { names = Object.keys(sessionStorage); } catch { /* storage is off: only the copies above are left */ }
+  return [...new Set([...names, ...blocked.keys()])].filter((name) => {
+    if (!name.startsWith(PREFIX)) return false;
+    try {
+      const at = JSON.parse(name.slice(PREFIX.length));
+      return Array.isArray(at) && at[0] === project && at[1] === 'filter';
+    } catch { return false; }
+  });
+}
+
+/** The filters of one project: [{place, value}]. */
+export function keptFilters(project) {
+  if (!project) return [];
+  return filterSlots(project)
+    .map((slot) => ({ place: JSON.parse(slot.slice(PREFIX.length)).slice(2), value: readDraft(slot)?.value }))
+    .filter((f) => typeof f.value === 'string');
+}
+
+/** Put the filters of one project back to `list`; one that is not in it returns to its start. */
+export function restoreFilters(project, list) {
+  if (!project) return;
+  for (const slot of filterSlots(project)) dropDraft(slot);
+  for (const f of list) {
+    if (Array.isArray(f?.place) && typeof f.value === 'string') saveDraft(draftSlot(project, 'filter', ...f.place), { value: f.value }, 'kept');
+  }
+  restores += 1;
+  for (const listener of [...restored]) listener();
+}

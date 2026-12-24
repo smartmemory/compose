@@ -29,7 +29,7 @@ const TOKEN = 'test-launch-token';
 function makeApp(deps) {
   const app = express();
   app.use(express.json());
-  attachBuildRoutes(app, deps);
+  attachBuildRoutes(app, { getTargetRoot: deps.getDataDir, ...deps }); // a start is recorded in the project: never the real one
   return app;
 }
 
