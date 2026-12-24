@@ -220,6 +220,21 @@ describe('<BuildsTab>', () => {
     expect(screen.getByText('Aborted TEST-1')).toBeTruthy();
   });
 
+  it('takes back "still running" once the build is shown as ended, on the list and on the build page (C3-N1)', async () => {
+    const running = { featureCode: 'TEST-1', status: 'running', flowId: 'flow-1', pid: 41, startedAt: '2026-12-24T08:00:00Z' };
+    const said = 'The build was asked to stop, but its program is still running.';
+    const abortBuild = vi.fn(async () => { throw Object.assign(new Error(said), { status: 409, data: { reason: 'driver_still_running' } }); });
+    const view = render(<BuildsTab active={running} loading={false} abortBuild={abortBuild} />);
+    fireEvent.click(screen.getByTestId('mobile-build-card'));
+    fireEvent.click(screen.getByTestId('mobile-build-detail-abort'));
+    expect((await screen.findAllByText(new RegExp(said))).length).toBe(2);
+    view.rerender(<BuildsTab active={{ ...running, status: 'aborted' }} loading={false} abortBuild={abortBuild} />);
+    expect(screen.queryByText(new RegExp(said))).toBeNull();
+    expect(screen.getByText(/Last build: TEST-1 \(aborted\)/)).toBeTruthy();
+    view.rerender(<BuildsTab active={{ ...running, flowId: 'flow-2', pid: 42 }} loading={false} abortBuild={abortBuild} />);
+    expect(screen.queryByText(new RegExp(said))).toBeNull();
+  });
+
   it('409 already-active surfaces a toast', async () => {
     startResponse = {
       ok: false,

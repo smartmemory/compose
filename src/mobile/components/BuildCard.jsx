@@ -1,6 +1,6 @@
 import React, { useCallback, useState } from 'react';
 import { isTerminalBuildStatus } from '../../lib/pipeline-steps.js';
-import { stopWords } from './stopWords.js';
+import { stopFailure, stopFailureText, stopWords } from './stopWords.js';
 
 function formatRelative(ts) {
   if (!ts) return '';
@@ -39,7 +39,7 @@ export default function BuildCard({ active, onOpen, onAbort, aborting, offline =
     try {
       await onAbort?.({ featureCode: active.featureCode });
     } catch (ex) {
-      setErr(ex.message || 'Failed to abort');
+      setErr(stopFailure(ex, active));
     }
   }, [active, onAbort]);
 
@@ -82,7 +82,7 @@ export default function BuildCard({ active, onOpen, onAbort, aborting, offline =
           {words.button}
         </button>
       </div>
-      {err && <div className="m-agent-card-error">{err}</div>}
+      {stopFailureText(err, active) && <div className="m-agent-card-error">{stopFailureText(err, active)}</div>}
     </div>
   );
 }

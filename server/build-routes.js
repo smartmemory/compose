@@ -48,6 +48,22 @@ export function attachBuildRoutes(app, deps = {}) {
   // switch the cockpit and a launched build could target different workspaces.
   const getTargetRoot = deps.getTargetRoot || defaultGetTargetRoot;
 
+  // A stop that was asked for ends when the program does, also when that is after the answer. The record on disk is then closed
+  // the same way "Stop again" closes it, so that disk and screen say the same. Not while a stop is still being answered.
+  let stopsRunning = 0;
+  let lastClose = { key: null, at: 0 };
+  const closeStoppedBuild = (record) => {
+    const attempt = { flowId: record.flowId ?? null, pid: record.pid ?? null, startedAt: record.startedAt ?? null };
+    const key = JSON.stringify([getDataDir(), attempt]);
+    if (stopsRunning || (lastClose.key === key && Date.now() - lastClose.at < 30_000)) return;
+    lastClose = { key, at: Date.now() };
+    tracked(async () => abortBuild(getDataDir(), record.featureCode, getTargetRoot(), { visionWriter: deps.visionWriter, attempt }))()
+      .then((result) => {
+        if (result?.ok !== true) console.warn(`[build] WARNING: the record of the stopped build of ${record.featureCode} is still open: ${result?.reason ?? 'no answer'}`);
+      })
+      .catch((err) => console.warn(`[build] WARNING: the record of the stopped build of ${record.featureCode} is still open: ${err.message}`));
+  };
+
   app.get('/api/build/state', (_req, res) => {
     try {
       const raw = fs.readFileSync(path.join(getDataDir(), 'active-build.json'), 'utf8');
@@ -55,7 +71,9 @@ export function attachBuildRoutes(app, deps = {}) {
       if (!record || typeof record.featureCode !== 'string' || !record.featureCode.trim()) {
         return res.status(503).json({ error: 'Invalid current build record.' });
       }
-      return res.json({ state: buildStateView(liveBuildState(record), getDataDir()) });
+      const state = buildStateView(liveBuildState(record), getDataDir());
+      if (state?.status === 'aborted' && record.status !== 'aborted' && record.status !== 'killed') closeStoppedBuild(record);
+      return res.json({ state });
     } catch (error) {
       if (error.code === 'ENOENT') return res.json({ state: null });
       return res.status(503).json({ error: 'Cannot read the current build record.' });
@@ -206,7 +224,10 @@ export function attachBuildRoutes(app, deps = {}) {
       if (Object.hasOwn(body, 'attempt') || req.device || req.get('origin') || !req.get('x-compose-token')) {
         options.attempt = body.attempt;
       }
-      const result = await tracked(abortBuild)(getDataDir(), featureCode, getTargetRoot(), options);
+      stopsRunning += 1;
+      let result;
+      try { result = await tracked(abortBuild)(getDataDir(), featureCode, getTargetRoot(), options); }
+      finally { stopsRunning -= 1; }
       if (result?.ok !== true && !(result?.ok === undefined && result?.aborted === true)) {
         return res.status(409).json({ ...result, ok: false, error: result?.reason || 'Stop unconfirmed', message: stopSentence(result ?? {}) });
       }

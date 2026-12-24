@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAgentStream } from '../../hooks/useAgentStream.js';
 import { isTerminalBuildStatus } from '../../lib/pipeline-steps.js';
 import BuildStepsList from './BuildStepsList.jsx';
-import { stopWords } from './stopWords.js';
+import { stopFailure, stopFailureText, stopWords } from './stopWords.js';
 
 function eventLine(evt, idx) {
   if (typeof evt === 'string') return evt;
@@ -34,11 +34,11 @@ export default function BuildDetailView({ active, onClose, onAbort, offline = fa
     try {
       await onAbort?.({ featureCode });
     } catch (ex) {
-      setErr(ex.message || 'Failed to abort');
+      setErr(stopFailure(ex, active));
     } finally {
       setAborting(false);
     }
-  }, [featureCode, onAbort]);
+  }, [active, featureCode, onAbort]);
 
   if (!active) return null;
   const words = stopWords(active.status || 'unknown', aborting);
@@ -118,7 +118,7 @@ export default function BuildDetailView({ active, onClose, onAbort, offline = fa
         </div>
       )}
 
-      {err && <div className="m-agent-card-error">{err}</div>}
+      {stopFailureText(err, active) && <div className="m-agent-card-error">{stopFailureText(err, active)}</div>}
     </div>
   );
 }

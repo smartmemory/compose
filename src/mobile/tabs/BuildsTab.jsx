@@ -5,6 +5,7 @@ import BuildCard from '../components/BuildCard.jsx';
 import BuildDetailView from '../components/BuildDetailView.jsx';
 import BuildHistoryList from '../components/BuildHistoryList.jsx';
 import StartBuildSheet from '../components/StartBuildSheet.jsx';
+import { stopFailure, stopFailureText } from '../components/stopWords.js';
 import Toast from '../components/Toast.jsx';
 import ConnectionNotice from '../components/ConnectionNotice.jsx';
 import { useBuildHistory } from '../hooks/useBuildHistory.js';
@@ -44,12 +45,13 @@ export default function BuildsTab({ active, loading, error, offline = false, asO
       const attempt = { flowId: active.flowId ?? null, pid: active.pid ?? null, startedAt: active.startedAt ?? null };
       const result = await abortBuild({ featureCode, attempt });
       if (result?.ok !== true && !(result?.ok === undefined && result?.aborted === true)) {
-        throw new Error(result?.reason || 'Stop was not confirmed');
+        throw Object.assign(new Error(result?.message || result?.reason || 'Stop was not confirmed'), { data: result });
       }
       setToast({ kind: 'ok', message: `Aborted ${featureCode}` });
       setDetailOpen(false);
     } catch (err) {
-      setToast({ kind: 'error', message: `Could not confirm stop for ${featureCode}. ${err?.message || 'Refresh and check the build.'}` });
+      const message = `Could not confirm stop for ${featureCode}. ${err?.message || 'Refresh and check the build.'}`;
+      setToast({ kind: 'error', message, stop: stopFailure(err, active, message) });
       throw err;
     } finally {
       setAborting(false);
@@ -126,7 +128,7 @@ export default function BuildsTab({ active, loading, error, offline = false, asO
       )}
 
       <Toast
-        message={toast?.message}
+        message={toast?.stop ? stopFailureText(toast.stop, active) : toast?.message}
         kind={toast?.kind}
         onDismiss={() => setToast(null)}
       />

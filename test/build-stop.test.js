@@ -7,7 +7,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
-import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import http from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -73,6 +73,10 @@ test('a program that ignores the signal: still running, no false end, and a way 
   p.child.kill('SIGKILL');
   await once(p.child, 'exit');
   assert.equal((await p.shown()).status, 'aborted', 'the true end follows by itself');
+  assert.ok(await until(() => p.record().status === 'aborted'), 'the record on disk says the same as the screen (C3-N1)');
+  assert.ok(Number.isFinite(Date.parse(p.record().completedAt)));
+  assert.equal(p.record().pid, p.child.pid, 'the record still names the program that ran it');
+  assert.equal(existsSync(join(p.dataDir, 'build-stop.json')), false, 'the note that a stop was asked for is gone');
 });
 
 test('a program that dies without a last word: the stop writes the end for it', async (t) => {
