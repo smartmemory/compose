@@ -39,6 +39,15 @@ describe('Errors tab', () => {
     expect(screen.queryByText(NONE)).toBeNull();
     expect(screen.getByRole('tab', { name: /Errors/ }).textContent).toContain('1');
   });
+  it('counts the stored errors on the tab before it was ever opened, and reads again when it is', async () => {
+    serve(200, { sessions: [session([STORED])] });
+    render(<ContextItemDetail itemId="a" onSelect={() => {}} onClose={() => {}} />);
+    const tab = () => screen.getByRole('tab', { name: /Errors/ });
+    await waitFor(() => expect(tab().textContent).toContain('1'));
+    serve(200, { sessions: [session([STORED, { ...STORED, message: 'lint failed', timestamp: '2026-12-24T01:04:00.000Z' }])] });
+    fireEvent.click(tab());
+    await waitFor(() => expect(tab().textContent).toContain('2'));
+  });
   it('the same error, live and stored, is one entry', async () => {
     _state.agentErrors = [{ ...STORED, items: [{ id: 'a' }], timestamp: '2026-12-24T01:02:00.400Z' }];
     serve(200, { sessions: [session([STORED])] });
@@ -55,6 +64,7 @@ describe('Errors tab', () => {
     serve(500, { error: 'the saved sessions of this project cannot be read' });
     await open();
     expect((await screen.findByRole('alert')).textContent).toContain('the saved sessions of this project cannot be read');
+    expect(screen.getByRole('tab', { name: /Errors/ }).textContent).toContain('?');
     expect(screen.queryByText(NONE)).toBeNull();
   });
 });

@@ -2,17 +2,24 @@
  * useFeatureSessions: the stored sessions of one feature, from GET /api/session/history?featureCode=.
  * `sessions` is null until they are known. `error` is a sentence when they cannot be read, never an empty list.
  */
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { wsFetch } from '../../lib/wsFetch.js';
 
 export const SESSIONS_READ = 50;
 
-/** `active` false reads nothing yet; each time it turns true the sessions are read again, what was known stays meanwhile. */
-export default function useFeatureSessions(featureCode, active = true) {
+/** Read when the feature is shown, so a count beside a closed tab is right, and again each time `opened` turns true. What was known stays meanwhile. */
+export default function useFeatureSessions(featureCode, opened = false) {
   const [state, setState] = useState({ code: null, sessions: null, error: null });
 
+  const [turn, again] = useState(0);
+  const was = useRef(opened);
   useEffect(() => {
-    if (!featureCode || !active) return undefined;
+    if (opened && !was.current) again((n) => n + 1);
+    was.current = opened;
+  }, [opened]);
+
+  useEffect(() => {
+    if (!featureCode) return undefined;
     const controller = new AbortController();
     const settle = (next) => { if (!controller.signal.aborted) setState({ code: featureCode, ...next }); };
     (async () => {
@@ -28,7 +35,7 @@ export default function useFeatureSessions(featureCode, active = true) {
       }
     })();
     return () => controller.abort();
-  }, [featureCode, active]);
+  }, [featureCode, turn]);
 
   return state.code === featureCode ? state : { sessions: null, error: null };
 }
