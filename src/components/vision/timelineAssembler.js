@@ -5,6 +5,7 @@
  * COMP-UX-11: Feature Event Timeline
  */
 import { GATE_STEP_LABELS, LIFECYCLE_PHASE_LABELS } from './constants.js';
+import { versionWords } from '../../lib/workVersion.js';
 
 /**
  * @typedef {Object} TimelineEvent
@@ -49,7 +50,7 @@ export function assembleTimeline(sessions, gates, currentItem) {
       timestamp,
       category: 'phase',
       title: from ? `Phase: ${from} → ${to}` : `Phase: ${to}`,
-      detail: [entry.outcome, entry.origin === 'backfill' ? 'backfilled' : null].filter(Boolean).join(', ') || null,
+      detail: [entry.outcome, entry.origin === 'backfill' ? 'backfilled' : null, versionWords(entry.version)].filter(Boolean).join(', ') || null,
       severity,
       sessionId: null,
       meta: { from, to, outcome: entry.outcome ?? null, origin: entry.origin ?? 'live' },

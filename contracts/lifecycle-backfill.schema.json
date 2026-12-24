@@ -86,8 +86,21 @@
       "additionalProperties": false
     },
 
+    "WorkVersion": {
+      "type": "object",
+      "description": "The version of the work this step is about, read when the step was written (server/work-version.js). Absent on older and backfilled steps: that means unknown, and nothing fills it in.",
+      "required": ["commit", "uncommitted", "plan"],
+      "properties": {
+        "commit": { "type": ["string", "null"], "pattern": "^[0-9a-f]{40,64}$", "description": "Full commit the project was on, or the one a completion named. Null when it could not be read." },
+        "uncommitted": { "type": ["boolean", "null"], "description": "Whether project files outside .compose/ differed from that commit. Null when unknown." },
+        "plan": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the feature's plan.md. Null when there was no readable plan." },
+        "repo": { "type": "string", "description": "Folder name of the other repository, only when commit is a commit there." }
+      },
+      "additionalProperties": false
+    },
+
     "StoredHistoryEntry": {
-      "description": "R3-3: an entry that is ALREADY on disk in lifecycle.phaseHistory[]. appendPhaseHistory writes exactly eight fields and nothing else, and every live entry written before this feature — including the lifecycle genesis record — carries no origin, recordedAt, confidence, episode or evidence. The merge preserves those records byte-for-byte, so the stored-history schema MUST accept them. The backfill-only fields are optional here precisely so an entry this feature wrote validates under this branch too.",
+      "description": "R3-3: an entry that is ALREADY on disk in lifecycle.phaseHistory[]. appendPhaseHistory writes the eight required fields plus recordedAt, origin, confidence and, since COMP-V2-GAPS-WAVE-1, version; every live entry written before this feature — including the lifecycle genesis record — carries no origin, recordedAt, confidence, episode or evidence. The merge preserves those records byte-for-byte, so the stored-history schema MUST accept them. The backfill-only fields are optional here precisely so an entry this feature wrote validates under this branch too.",
       "type": "object",
       "required": ["phase", "step", "enteredAt", "exitedAt", "from", "to", "outcome", "timestamp"],
       "properties": {
@@ -102,6 +115,7 @@
         "recordedAt": { "type": "string", "format": "date-time" },
         "origin": { "type": "string", "enum": ["live", "backfill"] },
         "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "version": { "$ref": "#/definitions/WorkVersion" },
         "episode": { "type": "integer", "minimum": 1 },
         "operation_id": { "type": "string", "format": "uuid" },
         "evidence": { "$ref": "#/definitions/ResolvedEvidence" }

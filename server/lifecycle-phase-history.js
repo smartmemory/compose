@@ -34,9 +34,10 @@ export function normaliseOrigin(entry) {
  * out the prior entry's `exitedAt`.
  *
  * @param {object} item — vision store item (mutated in place)
- * @param {{ from: string|null, to: string, outcome: string|null, timestamp: string }} params
+ * @param {{ from: string|null, to: string, outcome: string|null, timestamp: string, version?: object }} params
+ *   `version` (server/work-version.js) is what the step is about, as it stood when the step was written
  */
-export function appendPhaseHistory(item, { from, to, outcome, timestamp }) {
+export function appendPhaseHistory(item, { from, to, outcome, timestamp, version }) {
   if (!Array.isArray(item.lifecycle.phaseHistory)) {
     item.lifecycle.phaseHistory = [];
   }
@@ -61,6 +62,8 @@ export function appendPhaseHistory(item, { from, to, outcome, timestamp }) {
     recordedAt: timestamp,
     origin: 'live',
     confidence: 1.0,
+    // B-LC1: absent when the caller could not tell. Readers say "unknown" then.
+    ...(version && { version }),
   });
 }
 

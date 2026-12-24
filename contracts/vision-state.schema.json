@@ -75,7 +75,19 @@
                   "exitedAt": { "type": ["string", "null"] },
                   "recordedAt": { "type": "string" },
                   "origin": { "type": "string", "enum": ["live", "backfill"] },
-                  "confidence": { "type": "number" }
+                  "confidence": { "type": "number" },
+                  "version": {
+                    "type": "object",
+                    "description": "The version of the work this step is about, read when the step was written (server/work-version.js). Absent on older and backfilled steps: that means unknown, and nothing fills it in.",
+                    "required": ["commit", "uncommitted", "plan"],
+                    "properties": {
+                      "commit": { "type": ["string", "null"], "pattern": "^[0-9a-f]{40,64}$", "description": "Full commit the project was on, or the one a completion named. Null when it could not be read." },
+                      "uncommitted": { "type": ["boolean", "null"], "description": "Whether project files outside .compose/ differed from that commit. Null when unknown." },
+                      "plan": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the feature's plan.md. Null when there was no readable plan." },
+                      "repo": { "type": "string", "description": "Folder name of the other repository, only when commit is a commit there." }
+                    },
+                    "additionalProperties": false
+                  }
                 }
               }
             },

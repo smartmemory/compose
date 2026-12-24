@@ -13,6 +13,7 @@ import CompletionBadge from './shared/CompletionBadge.jsx';
 import EvidenceChip from './shared/EvidenceChip.jsx';
 import BranchComparePanel from './BranchComparePanel.jsx';
 import DriftRibbon from './DriftRibbon.jsx';
+import LifecycleHistory from './LifecycleHistory.jsx';
 import StartBuildPopover from './StartBuildPopover.jsx';
 import EntityLink, { LinkedText, noTargetReason } from '../shared/EntityLink.jsx';
 import { useNavigation } from '../../lib/navigation.jsx';
@@ -717,29 +718,7 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
                       )}
                     </div>
                   )}
-                  {/* Phase history (compact) */}
-                  {lc?.phaseHistory?.length > 1 && (
-                    <div className="px-2 py-1 rounded bg-muted/30">
-                      <p className="text-[10px] text-muted-foreground mb-0.5">History</p>
-                      <div className="flex flex-wrap gap-x-1 gap-y-0.5">
-                        {lc.phaseHistory.map((entry, i) => (
-                          <span key={i} title="No target: a phase has no page of its own (the Event Timeline lists its events)" className={cn(
-                            'text-[10px]',
-                            entry.phase === lc.currentPhase ? 'text-foreground font-medium' : 'text-muted-foreground',
-                          )}>
-                            {LIFECYCLE_PHASE_LABELS[entry.phase] ?? entry.phase}
-                            {entry.outcome && entry.outcome !== 'approved' && (
-                              <span className="text-amber-400"> ({entry.outcome})</span>
-                            )}
-                            {(entry.origin ?? 'live') === 'backfill' && (
-                              <span className="ml-1 rounded bg-muted px-1 py-px text-[8px] text-muted-foreground">Backfilled</span>
-                            )}
-                            {i < lc.phaseHistory.length - 1 && ' → '}
-                          </span>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <LifecycleHistory item={item} readOnly={readOnly} />
                   {/* Pending gates */}
                   {pending.map(gate => {
                     const assessment = gate.artifactAssessment;

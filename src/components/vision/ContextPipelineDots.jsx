@@ -12,6 +12,7 @@ import ExpandVisual from '../ExpandVisual.jsx';
 import React, { useState } from 'react';
 import { PIPELINE_STATUS_COLORS } from './constants.js';
 import { PIPELINE_STEPS } from '../../lib/pipeline-steps.js';
+import { versionWords } from '../../lib/workVersion.js';
 import { itemFeatureCode } from '../cockpit/focusedFeature.js';
 
 const LIFECYCLE_STEPS = [
@@ -203,6 +204,9 @@ function StepDetail({ stepId, phaseHistory, activeBuild, featureCode }) {
       )}
       {entry?.origin !== undefined && (
         <p className="text-[10px] text-muted-foreground">Origin: {entry.origin}</p>
+      )}
+      {entry && (
+        <p className="text-[10px] text-muted-foreground">About {versionWords(entry.version)}</p>
       )}
       {entry?.confidence !== undefined && (
         <p className="text-[10px] text-muted-foreground">Confidence: {entry.confidence}</p>

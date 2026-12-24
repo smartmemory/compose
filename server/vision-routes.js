@@ -34,6 +34,7 @@ import { sendWriteError } from './vision-store.js';
 import { recordIteration, checkCumulativeBudget, readBudget } from '../lib/budget-ledger.js';
 import { SchemaValidator, loadSchema } from './schema-validator.js';
 import { appendPhaseHistory } from './lifecycle-phase-history.js';
+import { workVersion } from './work-version.js';
 import { emitDecisionEvent, buildPhaseTransitionEvent, buildIterationEvent, buildGateEvent } from './decision-event-emit.js';
 import { emitStatusSnapshot } from './status-emit.js';
 import { computeStatusSnapshot } from './status-snapshot.js';
@@ -328,7 +329,8 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       const item = store.items.get(req.params.id);
       if (!item) return res.status(404).json({ error: `Item not found: ${req.params.id}` });
       if (!item.lifecycle) return res.status(404).json({ error: 'No lifecycle on this item' });
-      res.json(item.lifecycle);
+      // Each step carries its own `version`. `currentVersion` is where the work stands now, read for this answer and never stored.
+      res.json({ ...item.lifecycle, currentVersion: workVersion(projectRoot, item.lifecycle.featureCode) });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -374,7 +376,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         killReason: null,
       };
       // COMP-OBS-TIMELINE: populate phaseHistory before storing
-      appendPhaseHistory({ lifecycle }, { from: null, to: genesis, outcome: null, timestamp: now });
+      appendPhaseHistory({ lifecycle }, { from: null, to: genesis, outcome: null, timestamp: now, version: workVersion(projectRoot, featureCode) });
       store.updateLifecycle(req.params.id, lifecycle);
       // COMP-MCP-ENFORCE: eager guard registration seeded at the genesis phase
       // (the clean bootstrap path; backfill for pre-rollout items happens lazily
@@ -462,7 +464,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       item.lifecycle.currentPhase = targetPhase;
       // COMP-OBS-TIMELINE: populate phaseHistory + emit phase_transition DecisionEvent
       const now = new Date().toISOString();
-      appendPhaseHistory(item, { from, to: targetPhase, outcome: outcome ?? null, timestamp: now });
+      appendPhaseHistory(item, { from, to: targetPhase, outcome: outcome ?? null, timestamp: now, version: workVersion(projectRoot, item.lifecycle.featureCode) });
       store.updateLifecycle(req.params.id, item.lifecycle);
       // COMP-MCP-ENFORCE Slice 2 (lifecycle-as-truth): project the new phase onto
       // feature.json STATUS (best-effort; idempotent — only writes on a real change).
@@ -503,7 +505,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       item.lifecycle.currentPhase = targetPhase;
       // COMP-OBS-TIMELINE: populate phaseHistory + emit phase_transition DecisionEvent
       const now = new Date().toISOString();
-      appendPhaseHistory(item, { from, to: targetPhase, outcome: 'skipped', timestamp: now });
+      appendPhaseHistory(item, { from, to: targetPhase, outcome: 'skipped', timestamp: now, version: workVersion(projectRoot, item.lifecycle.featureCode) });
       store.updateLifecycle(req.params.id, item.lifecycle);
       // COMP-MCP-ENFORCE Slice 2 (lifecycle-as-truth): project phase → STATUS.
       // COMP-ROADMAP-PLAN: skipped for tracksFeatureJson:false modes (no feature.json).
@@ -545,7 +547,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       item.lifecycle.killedAt = now;
       item.lifecycle.killReason = reason;
       // COMP-OBS-TIMELINE: populate phaseHistory + emit phase_transition DecisionEvent
-      appendPhaseHistory(item, { from, to: 'killed', outcome: 'killed', timestamp: now });
+      appendPhaseHistory(item, { from, to: 'killed', outcome: 'killed', timestamp: now, version: workVersion(projectRoot, item.lifecycle.featureCode) });
       store.batch(() => {
         store.updateLifecycle(req.params.id, item.lifecycle);
         store.updateItem(req.params.id, { status: 'killed' });
@@ -636,7 +638,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         now = new Date().toISOString();
         item.lifecycle.currentPhase = 'complete';
         item.lifecycle.completedAt = now;
-        appendPhaseHistory(item, { from: completable, to: 'complete', outcome: 'approved', timestamp: now });
+        appendPhaseHistory(item, { from: completable, to: 'complete', outcome: 'approved', timestamp: now, version: workVersion(projectRoot, featureCode, { named: commit_sha, namedRoot: evidenceRoot }) });
         const failures = [...(gated.failures || [])];
         try {
           store.updateLifecycle(req.params.id, item.lifecycle);
@@ -673,7 +675,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         now = new Date().toISOString();
         item.lifecycle.currentPhase = 'complete';
         item.lifecycle.completedAt = now;
-        appendPhaseHistory(item, { from: completable, to: 'complete', outcome: 'approved', timestamp: now });
+        appendPhaseHistory(item, { from: completable, to: 'complete', outcome: 'approved', timestamp: now, version: workVersion(projectRoot, featureCode, { named: commit_sha, namedRoot: evidenceRoot }) });
         store.batch(() => {
           store.updateLifecycle(req.params.id, item.lifecycle);
           store.updateItem(req.params.id, { status: 'complete' });

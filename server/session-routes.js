@@ -15,6 +15,7 @@ import { nameOf } from './activity-routes.js';
 import { getTargetRoot, getDataDir, resolveProjectPath } from './project-root.js';
 import { sendWriteError } from './vision-store.js';
 import { appendPhaseHistory } from './lifecycle-phase-history.js';
+import { workVersion } from './work-version.js';
 import { reconcile } from '../lib/checkpoint/reconciler.js';
 import { checkpointConfig } from '../lib/checkpoint/checkpoint-writer.js';
 import { createCheckpointStore } from '../lib/checkpoint/store/index.js';
@@ -156,7 +157,7 @@ export function attachSessionRoutes(app, { sessionManager, scheduleBroadcast, br
       let mutated = false;
       for (const m of result.lifecycleMutations ?? []) {
         if (m.type === 'phaseHistory.append' && m.entry) {
-          appendPhaseHistory(item, m.entry);
+          appendPhaseHistory(item, { ...m.entry, version: workVersion(targetRoot, featureCode) });
           mutated = true;
         }
       }
@@ -254,7 +255,7 @@ export function attachSessionRoutes(app, { sessionManager, scheduleBroadcast, br
       lifecycle: item?.lifecycle ? {
         currentPhase: item.lifecycle.currentPhase,
         phaseHistory: (item.lifecycle.phaseHistory || []).map(h => ({
-          phase: h.phase, enteredAt: h.enteredAt, exitedAt: h.exitedAt, origin: h.origin,
+          phase: h.phase, enteredAt: h.enteredAt, exitedAt: h.exitedAt, origin: h.origin, version: h.version,
         })),
         artifacts: item.lifecycle.artifacts || {},
         pendingGate: item.lifecycle.pendingGate || null,

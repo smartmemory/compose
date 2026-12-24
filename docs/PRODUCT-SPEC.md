@@ -244,7 +244,7 @@ The phase contract that governs how features move through the pipeline.
 | Feature | Intent | Status |
 |---------|--------|--------|
 | **Lifecycle contract** | `contracts/lifecycle.json` — single source of truth for phases, transitions, validation | COMPLETE |
-| **Phase tracking** | `currentPhase` + `phaseHistory` on every feature item | COMPLETE |
+| **Phase tracking** | `currentPhase` + `phaseHistory` on every feature item. Each step keeps the version it is about (`version`: commit, uncommitted changes, plan hash); absent or null means unknown | COMPLETE |
 | **Forward-only transitions** | Phases advance forward; revision loops back to blueprint only | COMPLETE |
 | **Lifecycle constants** | `lifecycle-constants.js` derives all exports from contract | COMPLETE |
 | **Contract parity tests** | 28 tests verifying code matches contract | COMPLETE |
