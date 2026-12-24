@@ -48,6 +48,8 @@ describe('with Cadence', () => {
     expect(said).toContain('The launch check was not found.');
     expect(said.filter((s) => RAW.test(s))).toEqual([]);
     expect(container.textContent).not.toContain('No open questions.');
+    expect(container.textContent).not.toContain('No open jobs');
+    expect(container.textContent).toContain('The jobs are unknown until the list can be read.');
     expect(warned.mock.calls.flat().join('\n')).toContain('owner_queue.py');
   });
 

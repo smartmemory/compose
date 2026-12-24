@@ -65,6 +65,9 @@ export default function FleetJobs({ selected, session, fleet, onClear }) {
   if (data === null) return <Card count={0}><p className="cb-empty">Jobs are not available in this host.</p></Card>;
   if (!data) return <Card errors={error ? [error] : []}>{!error && <p className="cb-empty cb-loading">loading jobs…</p>}</Card>;
 
+  // a list that could not be read is not an empty one: no zeros and no "no open jobs"
+  if (!data.jobs.length && data.errors?.length) return <Card errors={[error, ...data.errors].filter(Boolean)}><p className="cb-empty">The jobs are unknown until the list can be read.</p></Card>;
+
   const index = fleetJobIndex(fleet);
   const rows = data.jobs.filter((j) => (!session || j.session === session) && (!only || j.state === only));
   // Older links use labels. Resolve across the entire reading, before any local filter.
