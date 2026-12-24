@@ -13,7 +13,8 @@ import React, { useState, useRef, useEffect } from 'react';
 import { FilePlus, Check } from 'lucide-react';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog.jsx';
 import { Button } from '@/components/ui/button.jsx';
-import { pairLinkBackTo, wsFetch } from '@/lib/wsFetch.js';
+import { getWorkspaceId, pairLinkBackTo, wsFetch } from '@/lib/wsFetch.js';
+import { draftSlot, dropDraft, readDraft, saveDraft } from '@/lib/formDraft.js';
 
 const CODE_RE = /^[A-Z][A-Z0-9-]*[A-Z0-9]$/; // mirror lib/feature-code.js FEATURE_CODE_RE_STRICT
 
@@ -27,10 +28,17 @@ export default function NewFeatureDialog({ open, onClose, onCreated, needsPairin
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState(null); // { code, featurePath }
   const inputRef = useRef(null);
+  // What a person typed is kept for the project the form was opened in (formDraft.js).
+  const slotRef = useRef(null);
+  const [restored, setRestored] = useState(false);
+  const keep = (change) => saveDraft(slotRef.current, { code, description, phase, ...change });
 
   useEffect(() => {
     if (open) {
-      setCode(''); setDescription(''); setPhase('');
+      slotRef.current = draftSlot(getWorkspaceId(), 'create feature');
+      const draft = readDraft(slotRef.current);
+      setCode(draft?.code ?? ''); setDescription(draft?.description ?? ''); setPhase(draft?.phase ?? '');
+      setRestored(!!draft);
       setExpired(false); setError(''); setResult(null); setSubmitting(false);
       setTimeout(() => inputRef.current?.focus(), 50);
     }
@@ -42,6 +50,8 @@ export default function NewFeatureDialog({ open, onClose, onCreated, needsPairin
     if (!CODE_RE.test(c)) { setError('Use a code like COMP-FOO-1'); return; }
     if (!description.trim()) { setError('Description is required'); return; }
     setSubmitting(true); setError('');
+    const slot = slotRef.current;
+    const sent = readDraft(slot);
     try {
       const res = await wsFetch('/api/features/scaffold', {
         method: 'POST',
@@ -54,6 +64,7 @@ export default function NewFeatureDialog({ open, onClose, onCreated, needsPairin
       }
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+      dropDraft(slot, sent);
       setResult({ code: data.code, featurePath: data.featurePath });
       onCreated?.(data);
     } catch (err) {
@@ -98,7 +109,7 @@ export default function NewFeatureDialog({ open, onClose, onCreated, needsPairin
                   ref={inputRef}
                   type="text"
                   value={code}
-                  onChange={e => { setCode(e.target.value.toUpperCase()); setError(''); }}
+                  onChange={e => { setCode(e.target.value.toUpperCase()); keep({ code: e.target.value.toUpperCase() }); setError(''); }}
                   onKeyDown={e => { if (e.key === 'Enter') submit(); }}
                   placeholder="e.g. COMP-FOO-1"
                   className="w-full text-sm bg-muted text-foreground px-3 py-2 rounded-md border border-border outline-none focus:border-ring font-mono"
@@ -109,7 +120,7 @@ export default function NewFeatureDialog({ open, onClose, onCreated, needsPairin
                 <input
                   type="text"
                   value={description}
-                  onChange={e => { setDescription(e.target.value); setError(''); }}
+                  onChange={e => { setDescription(e.target.value); keep({ description: e.target.value }); setError(''); }}
                   onKeyDown={e => { if (e.key === 'Enter') submit(); }}
                   placeholder="One-line description for the ROADMAP cell"
                   className="w-full text-sm bg-muted text-foreground px-3 py-2 rounded-md border border-border outline-none focus:border-ring"
@@ -120,11 +131,21 @@ export default function NewFeatureDialog({ open, onClose, onCreated, needsPairin
                 <input
                   type="text"
                   value={phase}
-                  onChange={e => setPhase(e.target.value)}
+                  onChange={e => { setPhase(e.target.value); keep({ phase: e.target.value }); }}
                   placeholder="Phase heading (default: Backlog)"
                   className="w-full text-sm bg-muted text-foreground px-3 py-2 rounded-md border border-border outline-none focus:border-ring"
                 />
               </label>
+              {restored && (code || description || phase) && (
+                <p className="text-[11px] text-muted-foreground" data-testid="draft-restored">
+                  Your unsent text is back.{' '}
+                  <button type="button" className="underline hover:no-underline" onClick={() => {
+                    dropDraft(slotRef.current);
+                    setCode(''); setDescription(''); setPhase(''); setRestored(false); setError('');
+                    inputRef.current?.focus();
+                  }}>Clear it</button>
+                </p>
+              )}
               {error && <p className="text-[11px] text-destructive">{error}</p>}
             </div>
             <DialogFooter>
