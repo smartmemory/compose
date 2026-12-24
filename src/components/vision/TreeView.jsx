@@ -36,15 +36,16 @@ function FilterBtn({ active, onClick, children }) {
   return (
     <button
       onClick={onClick}
+      aria-pressed={active}
       style={{
         fontSize: 11,
         padding: '2px 7px',
         borderRadius: 4,
         cursor: 'pointer',
         transition: 'all 0.15s',
-        border: `1px solid ${active ? '#3b82f6' : '#334155'}`,
-        background: active ? '#3b82f6' : '#1e293b',
-        color: active ? '#fff' : '#94a3b8',
+        border: `1px solid ${active ? 'hsl(var(--primary))' : 'hsl(var(--border))'}`,
+        background: active ? 'hsl(var(--primary))' : 'hsl(var(--muted))',
+        color: active ? 'hsl(var(--primary-foreground))' : 'hsl(var(--foreground))',
       }}
     >
       {children}
@@ -80,6 +81,8 @@ function TreeItem({ item, children, depth, selectedItemId, onSelect, onOpenDoc, 
       >
         {/* Expand toggle */}
         <button
+          aria-label={hasChildren ? (isExpanded ? 'Hide' : 'Show') + ' what is inside ' + item.title : undefined}
+          aria-expanded={hasChildren ? isExpanded : undefined}
           onClick={(e) => {
             e.stopPropagation();
             if (hasChildren) onToggle(item.id);

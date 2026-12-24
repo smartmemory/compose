@@ -113,7 +113,7 @@ function WindowContent({path, workspace, project}) {
         if (!response.ok) throw new Error(`File unavailable (${response.status}).`);
         const data = await response.json();
         if (data.path !== path || typeof data.content !== 'string') throw new Error('Could not confirm the requested file.');
-        if (live && !updated) setFile({ path, visit, content: data.content });
+        if (live && !updated) setFile({ path, visit, content: data.content, followed: data.followed });
       })
       .catch(err => {
         if (live && !updated) setFile({ path, visit, error: err.message || 'File unavailable.' });
@@ -182,10 +182,18 @@ function WindowContent({path, workspace, project}) {
     );
   }
 
+  const unfollowed = current?.followed === false && (
+    <div role="status" className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5 text-sm">
+      <span>Changes to this file do not show here by themselves.</span>
+      <button type="button" className="rounded border border-border px-2 py-0.5" onClick={() => setVisit(n => n + 1)}>Read it again</button>
+    </div>
+  );
+
   if (rendererType === 'html') {
     return (
       <div className="h-screen w-screen flex flex-col bg-background">
         <PopoutBar path={path} />
+        {unfollowed}
         <div className="flex-1 min-h-0">
           <iframe
             srcDoc={content}
@@ -202,6 +210,7 @@ function WindowContent({path, workspace, project}) {
   return (
     <div className="h-screen w-screen flex flex-col bg-background">
       <PopoutBar path={path} />
+      {unfollowed}
       <div className="flex-1 overflow-y-auto px-8 py-6">
         <div className="canvas-markdown max-w-4xl mx-auto">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>

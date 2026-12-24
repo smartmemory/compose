@@ -127,6 +127,20 @@ function isReportedByDocsWatch({ docsDir, docsPrefix, featuresDir, featuresPrefi
   }
 }
 
+/** Is a change of this file sent to an open window (`fileChanged`)? Only what the docs and features watches report. */
+function isFollowed(projectRoot, filePath) {
+  if (!filePath.endsWith('.md')) return false; // the watches report Markdown only
+  const config = loadProjectConfig();
+  const full = path.resolve(projectRoot, filePath);
+  return [
+    [resolveDocsPathFromConfig(projectRoot, config), config.paths?.docs || 'docs'],
+    [resolveFeaturesPathFromConfig(projectRoot, config), config.paths?.features || 'docs/features'],
+  ].some(([dir, prefix]) => {
+    const below = path.relative(dir, full);
+    return !!below && !below.startsWith('..') && !path.isAbsolute(below) && path.join(prefix, below) === filePath;
+  });
+}
+
 function sendFileError(res, err) {
   if (err instanceof ProjectFileError) return res.status(err.status).json({ error: err.message, code: err.code });
   return res.status(500).json({ error: err.message });
@@ -165,7 +179,8 @@ export class FileWatcherServer {
       if (!filePath) return res.status(400).json({ error: 'path required' });
 
       try {
-        res.json({ path: filePath, content: readProjectFile(this.projectRoot, filePath, fromPhone(req)) });
+        const content = readProjectFile(this.projectRoot, filePath, fromPhone(req));
+        res.json({ path: filePath, content, followed: isFollowed(this.projectRoot, filePath) });
       } catch (err) { sendFileError(res, err); }
     });
 

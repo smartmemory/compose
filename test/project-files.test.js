@@ -199,3 +199,15 @@ describe('the text the watcher sends to open pages', () => {
     assert.deepEqual(states, [null]);
   });
 });
+
+describe('a file that is read again when it changes', () => {
+  test('the answer says whether an open window follows it', async () => {
+    put(inRoot('README.md'), 'read me');
+    put(inRoot('docs/features/A-1/plan.md'), 'plan');
+    put(inRoot('docs/page.html'), '<p>page</p>');
+    assert.equal((await read('docs/note.md')).body.followed, true);
+    assert.equal((await read('docs/features/A-1/plan.md')).body.followed, true);
+    assert.equal((await read('README.md')).body.followed, false);
+    assert.equal((await read('docs/page.html')).body.followed, false);
+  });
+});

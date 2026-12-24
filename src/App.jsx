@@ -34,6 +34,7 @@ import ContextStepDetail from './components/cockpit/ContextStepDetail.jsx';
 import DesignDocPanel from './components/cockpit/DesignDocPanel.jsx';
 import NotificationBar, { notify } from './components/cockpit/NotificationBar.jsx';
 import PairDeviceModal from './components/cockpit/PairDeviceModal.jsx';
+import UnknownLinkNotice from './components/cockpit/UnknownLinkNotice.jsx';
 import OpsStrip from './components/cockpit/OpsStrip.jsx';
 import { HeaderControls } from './components/cockpit/HeaderOverflowMenu.jsx';
 import { AgentStatusPill, StatusControl } from './components/cockpit/HeaderStatus.jsx';
@@ -893,7 +894,12 @@ function AppInner() {
   // ── Keyboard shortcuts ──────────────────────────────────────────────────
   useEffect(() => {
     const handler = (e) => {
-      if ((e.metaKey || e.ctrlKey) && e.key === 'k') { e.preventDefault(); setPaletteOpen(v => !v); }
+      if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
+        e.preventDefault();
+        // Find work never opens over another open window (a half-filled form): only over the page, or to close itself.
+        const covered = document.querySelector('[role="dialog"][data-state="open"]:not([data-side]), [aria-modal="true"]');
+        setPaletteOpen(open => !open && !covered);
+      }
       if ((e.metaKey || e.ctrlKey) && e.key === 'n') { e.preventDefault(); setCreateOpen(true); }
     };
     window.addEventListener('keydown', handler);
@@ -1530,6 +1536,7 @@ function AppInner() {
         {/* ================================================================ */}
         <PanelErrorBoundary zone="header">
         <SecurityBanner onOpenFleet={handleOpenFleet} />
+        <UnknownLinkNotice activeView={activeView} />
         </PanelErrorBoundary>
         {/* ================================================================ */}
         {/* WORKSPACE                                                         */}

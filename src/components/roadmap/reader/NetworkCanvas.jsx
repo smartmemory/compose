@@ -73,6 +73,14 @@ function useZoom(plot, groups, selected) {
   return { box, scale, resize, fit };
 }
 
+// The other drawing is a new canvas: the button that asked for it takes the focus back there.
+let layoutPressed = false;
+function takeFocusBack(button) {
+  if (!button || !layoutPressed) return;
+  layoutPressed = false;
+  button.focus();
+}
+
 export function NetworkCanvas({ plot, groups, selected, matches, choose, openPair, heading, toggleLayout, layered, zoomToSelection = true }) {
   const { box, scale, resize, fit } = useZoom(plot, groups, zoomToSelection ? selected : null);
   const [hover, setHover] = useState('');
@@ -113,7 +121,8 @@ export function NetworkCanvas({ plot, groups, selected, matches, choose, openPai
         </div>
         <div className="rr-line">
           {toggleLayout && (
-            <button aria-label="Layered layout" aria-pressed={layered} onClick={toggleLayout}>Layered</button>
+            <button ref={takeFocusBack} aria-label="Layered layout" aria-pressed={layered}
+              onClick={() => { layoutPressed = true; toggleLayout(); }}>Layered</button>
           )}
           <button aria-label="Zoom out" disabled={scale <= fit} onClick={() => resize(Math.max(fit, scale / 1.5))}>
             <Minus />
