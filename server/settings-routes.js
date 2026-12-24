@@ -22,7 +22,7 @@ export function attachSettingsRoutes(app, { settingsStore, broadcastMessage }) {
       broadcastMessage({ type: 'settingsUpdated', settings: updated });
       res.json(updated);
     } catch (err) {
-      res.status(400).json({ error: err.message });
+      res.status(err.code === 'SETTINGS_UNREADABLE' ? 409 : 400).json({ error: err.message });
     }
   });
 
@@ -36,7 +36,7 @@ export function attachSettingsRoutes(app, { settingsStore, broadcastMessage }) {
       // AUDIT-2: reset() can now throw if the write fails; surface it as JSON
       // {error} (mirrors PATCH) so the client sees a failure instead of an
       // unhandled 500 that apiCall's res.json() cannot parse.
-      res.status(500).json({ error: err.message });
+      res.status(err.code === 'SETTINGS_UNREADABLE' ? 409 : 500).json({ error: err.message });
     }
   });
 }

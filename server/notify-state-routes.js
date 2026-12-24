@@ -21,6 +21,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { nextEntry } from '../lib/notify-entry.js';
 import { requireSensitiveOrPaired } from './security.js';
+import { isRecord, readJsonFile, setAsideDamaged } from './damaged-file.js';
 
 export const NOTIFY_STATE_ROUTE = '/api/notify/state';
 export const PRUNE_MS = 30 * 86_400_000;
@@ -105,6 +106,8 @@ export function createNotifyStateStore({ file = resolveNotifyStatePath(), now = 
     }
     const tmp = `${file}.tmp-${process.pid}`;
     try {
+      const { damaged } = readJsonFile(file, (doc) => isRecord(doc) && isRecord(doc.entries));
+      if (damaged) setAsideDamaged(file, damaged, 'notify-state');
       fs.mkdirSync(path.dirname(file), { recursive: true });
       fs.writeFileSync(tmp, JSON.stringify({ v: 1, entries: kept }, null, 2), 'utf-8');
       fs.renameSync(tmp, file);

@@ -7,6 +7,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { readJsonFile, setAsideDamaged } from './damaged-file.js';
 
 /**
  * Convert session state (with Maps/Sets) to a plain serializable object.
@@ -47,18 +48,9 @@ export function persistSession(session, sessionsFile) {
   try {
     fs.mkdirSync(path.dirname(sessionsFile), { recursive: true });
 
-    let sessions = [];
-    try {
-      const raw = fs.readFileSync(sessionsFile, 'utf-8');
-      sessions = JSON.parse(raw);
-      if (!Array.isArray(sessions)) sessions = [];
-    } catch (parseErr) {
-      if (parseErr.code !== 'ENOENT') {
-        const backup = sessionsFile + '.bak';
-        try { fs.copyFileSync(sessionsFile, backup); } catch { /* best effort */ }
-        console.warn(`[session] Corrupted sessions.json backed up to ${backup}`);
-      }
-    }
+    const { value, damaged } = readJsonFile(sessionsFile, Array.isArray);
+    if (damaged) setAsideDamaged(sessionsFile, damaged, 'session');
+    const sessions = value ?? [];
 
     sessions.push(session);
     fs.writeFileSync(sessionsFile, JSON.stringify(sessions, null, 2), 'utf-8');

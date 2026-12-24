@@ -129,6 +129,11 @@ export default function SettingsPanel({ settings, onSettingsChange, onReset, vie
   return (
     <div className="flex-1 overflow-auto p-6 max-w-2xl">
       <h2 className="text-lg font-semibold mb-4">Settings</h2>
+      {settings.unreadable && (
+        <p role="alert" className="mb-4 rounded-md border border-destructive/50 p-3 text-sm text-destructive">{settings.unreadable}</p>
+      )}
+      {/* Nothing can be saved over a damaged file, so nothing can be changed here either. */}
+      <fieldset disabled={Boolean(settings.unreadable)} className={settings.unreadable ? 'min-w-0 opacity-60' : 'min-w-0'}>
 
       <Section title="Phase Policies">
         <p className="mb-3 text-xs text-muted-foreground">
@@ -241,6 +246,7 @@ export default function SettingsPanel({ settings, onSettingsChange, onReset, vie
       >
         Reset to Defaults
       </button>
+      </fieldset>
     </div>
   );
 }

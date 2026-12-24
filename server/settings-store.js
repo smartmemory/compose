@@ -10,6 +10,7 @@ import { VIEW_KEYS, DEFAULT_VIEW } from '../lib/view-keys.js';
 import fs from 'node:fs';
 import path from 'node:path';
 import { getDataDir as getDefaultDataDir } from './project-root.js';
+import { readJsonFile } from './damaged-file.js';
 
 const VALID_VIEWS = VIEW_KEYS;
 const VALID_THEMES = ['light', 'dark', 'system'];
@@ -18,25 +19,41 @@ export const VALID_UNIT_LINK_OPENS = ['panel', 'board'];
 const VALID_THINKING_MODES = ['adaptive', 'off'];
 const VALID_EFFORT_LEVELS = ['low', 'medium', 'high', 'xhigh', 'max'];
 
+/** What a person reads in Settings. It names no path: the console line does. */
+export const SETTINGS_UNREADABLE_TEXT = 'The saved settings of this project cannot be read. Compose left the file as it is, shows the defaults and saves no change. '
+  + 'The terminal where Compose runs shows which file it is. Repair it or move it away, then reload this page.';
+
+function settingsUnreadable() {
+  return Object.assign(new Error(SETTINGS_UNREADABLE_TEXT), { code: 'SETTINGS_UNREADABLE' });
+}
+
 export class SettingsStore {
   constructor(dataDir, contract) {
     const dir = dataDir || getDefaultDataDir();
     this._file = path.join(dir, 'settings.json');
     this._contract = contract;
     this._userSettings = {};
+    this._damaged = null;
     this._load();
   }
 
   _load() {
-    try {
-      const raw = fs.readFileSync(this._file, 'utf-8');
-      this._userSettings = JSON.parse(raw);
-    } catch (err) {
-      if (err.code !== 'ENOENT') {
-        console.error('[settings] Failed to load settings, using defaults:', err.message);
-      }
-      this._userSettings = {};
+    const { value, damaged } = readJsonFile(this._file);
+    if (damaged && damaged !== this._damaged) {
+      console.error(`[settings] WARNING ${this._file} cannot be read (${damaged}). It was left as it is, defaults are used and nothing is saved until it is repaired or moved away.`);
     }
+    this._damaged = damaged;
+    this._userSettings = value ?? {};
+  }
+
+  /** A file that is damaged now is never replaced; one that was repaired meanwhile is read first. */
+  _requireReadable() {
+    if (this._damaged) this._load();
+    else if (readJsonFile(this._file).damaged) {
+      console.error(`[settings] WARNING ${this._file} was damaged while Compose was running. Nothing was saved over it.`);
+      throw settingsUnreadable();
+    }
+    if (this._damaged) throw settingsUnreadable();
   }
 
   _save() {
@@ -93,9 +110,12 @@ export class SettingsStore {
 
   /** Returns merged defaults + user overrides. */
   get() {
+    if (this._damaged) this._load();
     const defaults = this._defaults();
     const user = this._userSettings;
     return {
+      // Only there when the saved file is damaged: everything below is then a default, not what was saved.
+      ...(this._damaged ? { unreadable: SETTINGS_UNREADABLE_TEXT } : {}),
       policies: { ...defaults.policies, ...user.policies },
       // The builder evaluates the saved settings by step key. The merged
       // phase defaults alone cannot establish the policy a build applied.
@@ -129,6 +149,7 @@ export class SettingsStore {
   /** Validate and apply a partial settings update. */
   update(patch) {
     this._validate(patch);
+    this._requireReadable();
     // AUDIT-2: transactional apply — if the persist below fails, roll memory
     // back so the store never reports a failed save while holding the change.
     const prev = JSON.parse(JSON.stringify(this._userSettings));
@@ -168,6 +189,7 @@ export class SettingsStore {
 
   /** Reset user overrides. If section given, reset only that section. */
   reset(section) {
+    this._requireReadable();
     const prev = JSON.parse(JSON.stringify(this._userSettings));
     if (section) {
       delete this._userSettings[section];

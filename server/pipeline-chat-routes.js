@@ -17,6 +17,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
+import { readJsonFile, setAsideDamaged } from './damaged-file.js';
 import { getStratum } from './stratum-connection.js';
 import {
   buildPrompt, checkInputSize, extractProposal, summarizeProposal, hashText,
@@ -30,15 +31,16 @@ const SPEC_FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.stratum\.yaml$/;
 const sessionsPath = (dataDir) => path.join(dataDir, 'pipeline-chat-sessions.json');
 
 function readSessions(dataDir) {
-  try {
-    const parsed = JSON.parse(fs.readFileSync(sessionsPath(dataDir), 'utf-8'));
-    return parsed && typeof parsed === 'object' ? parsed : {};
-  } catch { return {}; }
+  const { value, damaged } = readJsonFile(sessionsPath(dataDir));
+  if (damaged) console.warn(`[pipe-chat] WARNING ${sessionsPath(dataDir)} cannot be read (${damaged}); the earlier messages are not shown`);
+  return value ?? {};
 }
 
 function writeSessions(dataDir, sessions) {
   fs.mkdirSync(dataDir, { recursive: true });
   const target = sessionsPath(dataDir);
+  const { damaged } = readJsonFile(target);
+  if (damaged) setAsideDamaged(target, damaged, 'pipe-chat');
   const tmp = `${target}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(sessions, null, 2));
   fs.renameSync(tmp, target);
