@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- Added: a lesson shows its proposal, who it touches, how it is judged, its review date (due, overdue, done), reported use, every text with its own runs, and the runs that did not get it. People can propose, approve, decline, keep, withdraw and take up a lesson again from the desktop. Needs a Stratum that records proposals.
+- Fixed: a finished feature of an enrolled project is no longer refused as not complete.
+- Fixed: a parent roadmap names an item it calls complete when the item's own project does not.
+- Fixed: the roadmap map reads each feature's own record and says where the roadmap text differs.
+- Fixed: work on release hold, and work that waits for it, takes no place in a proposed wave. The reason is listed.
+- Fixed: Overview, Roadmap and the map use the same word, "Not started", for work that has not begun.
+
 - Review: the room opens with the work under review: version, commits, changed files, author, findings with severity, tests that ran, missing checks by name and landing attempts.
 - Review: two versions of a piece of work can be compared side by side. Commits Git does not confirm are marked "Not verified".
 - Review: an older review is marked as one of the older version, and a record that cannot be read says "unavailable" instead of showing no findings.
