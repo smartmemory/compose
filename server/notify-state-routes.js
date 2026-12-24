@@ -5,7 +5,7 @@
  * File: `~/.compose/notify-state.json` (env `COMPOSE_NOTIFY_STATE` overrides). Home-scoped, because the per-project data
  * dir moves on a project switch and an acknowledgement is about the fleet, not a project. Written with an atomic
  * temp+rename (the `settings-store.js` `_save` pattern), entries older than 30 days pruned on every write.
- * Shape: `{v: 1, entries: {<key>: {action, at, until?, title?, lane?, seat?, sinceAt?, textHash?, answer?, first?, was?, answered?}}}`.
+ * Shape: `{v: 1, entries: {<key>: {action, at, until?, title?, lane?, seat?, sinceAt?, textHash?, answer?, first?, unit?, was?, answered?}}}`.
  * `answered` is the answer a row had before it was put away; Restore and release put it back (lib/notify-entry.js).
  *
  *   GET  /api/notify/state  -> {v, entries, generated}
@@ -134,8 +134,8 @@ export function createNotifyStateStore({ file = resolveNotifyStatePath(), now = 
       else delete entries[key];
       return { ok: true, state: save(entries) };
     },
-    /** The answer route's write: `{action: 'answered', at, answer, first?, ts?}` (`ts` = the answered queue record's, so a re-ask is not hidden); keeps a prior `sinceAt` for the ribbon. */
-    answered(key, { answer, first, ts } = {}) {
+    /** The answer route's write: `{action: 'answered', at, answer, first?, unit?, ts?}` (`unit` = the work the question held; `ts` = the answered queue record's, so a re-ask is not hidden); keeps a prior `sinceAt` for the ribbon. */
+    answered(key, { answer, first, unit, ts } = {}) {
       const { entries } = read();
       const prev = entries[key] ?? null;
       entries[key] = {
@@ -143,6 +143,7 @@ export function createNotifyStateStore({ file = resolveNotifyStatePath(), now = 
         at: stamp(),
         answer: String(answer ?? '').slice(0, 1200),
         ...(first ? { first: String(first).slice(0, 140) } : {}),
+        ...(typeof unit === 'string' && unit ? { unit: unit.slice(0, 200) } : {}),
         ...(Number.isFinite(ts) ? { ts } : {}),
         ...(prev?.sinceAt ? { sinceAt: prev.sinceAt } : {}),
       };

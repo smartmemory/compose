@@ -125,7 +125,7 @@ function Row({ row, groupId, open, onToggle, notify, index, selected, asks }) {
 }
 
 /** The "Answered (n)" fold: asks answered from the cockpit in the last 24 h that the queue no longer holds. */
-function AnsweredFold({ rows }) {
+function AnsweredFold({ rows, asks }) {
   const [open, setOpen] = React.useState(false);
   if (!rows.length) return null;
   return (
@@ -137,6 +137,7 @@ function AnsweredFold({ rows }) {
         <div key={r.key} data-testid="inbox-answered-row" className="border-b border-border/60 py-1.5 text-muted-foreground">
           <div className="truncate">{r.first || r.id}</div>
           <div className="break-words">answered {hhmm(r.at)}: {r.answer}</div>
+          <AskFacts row={r} answered others={asks} />
         </div>
       ))}
     </section>
@@ -324,7 +325,7 @@ export default function InboxDrawer() {
             </section>
           );
         })}
-        <AnsweredFold rows={answeredRows} />
+        <AnsweredFold rows={answeredRows} asks={asks} />
         {clearedInfo.length > 0 && (
           <section data-testid="inbox-cleared" className="mb-3">
             <button type="button" data-testid="inbox-cleared-toggle" aria-expanded={showCleared} onClick={() => setShowCleared((v) => !v)} className="mb-1 flex w-full items-center gap-1 text-left font-semibold">

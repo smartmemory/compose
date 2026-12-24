@@ -58,6 +58,21 @@ describe('007: what a question holds up', () => {
     expect(nav.openUnit).toHaveBeenCalledWith('PR-HELD-1');
   });
 
+  it('a window opened later: the answered question says who holds the work now', async () => {
+    const answered = { v: 1, entries: { 'ask:ASK-PAPER': { action: 'answered', at: new Date().toISOString(), answer: 'OWNER (via cockpit): A4 pages', first: PAPER.text, unit: 'PR-HELD-1' } } };
+    const open = async (queue) => {
+      resetFleetPoller();
+      wsFetch.mockImplementation(async (url) => (String(url).startsWith('/api/fleet') ? ok({ ...fleet(queue), notify: answered }) : ok({})));
+      shown(<InboxDrawer />);
+      await act(async () => { window.dispatchEvent(new CustomEvent('compose:open-inbox', { cancelable: true })); });
+      fireEvent.click(await screen.findByTestId('inbox-answered-toggle'));
+      return screen.getByTestId('inbox-answered-row').textContent;
+    };
+    expect(await open([{ ...MARGIN, unit: 'PR-HELD-1' }])).toContain('Print layout (PR-HELD-1) still waits on: Which margin?');
+    cleanup();
+    expect(await open([MARGIN])).toContain('No other question holds up Print layout (PR-HELD-1)');
+  });
+
   it('the alerts list says it', async () => {
     shown(<NotifyChip />);
     fireEvent.click(await screen.findByTestId('notify-chip'));

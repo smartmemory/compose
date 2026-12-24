@@ -428,7 +428,7 @@ export async function answerOwner(body, { readers, env, ownerQueueFile = resolve
   if (!saved || versionOf(saved.rec, saved.line) !== version) return rejected(changed);
   if (saved.rec.status !== 'closed') return rejected('Question still open. Refresh before retrying.');
   if (failed || saved.rec.answer !== answer) return conflict(saved.rec);
-  onAccepted?.({ key: `${resolve ? 'security' : 'ask'}:${id}`, answer, first: resolve ? null : firstLineOf(record.text), ts: record.ts });
+  onAccepted?.({ key: `${resolve ? 'security' : 'ask'}:${id}`, answer, first: resolve ? null : firstLineOf(record.text), unit: record.unit ?? null, ts: record.ts });
   return { reply: 'accepted', id, version, answer: saved.rec.answer, closed_ts: saved.rec.closed_ts };
 
 }
@@ -489,8 +489,8 @@ export function attachFleetRoutes(app, {
       ownerQueueFile, readers,
       env,
       warn,
-      onAccepted: ({ key, answer, first, ts }) => {
-        try { notifyStore?.answered(key, { answer, first, ts }); } catch (error) { warn(`[fleet] owner-answer: the answered entry was not written (${String(error?.message ?? error).slice(0, 160)})`); }
+      onAccepted: ({ key, answer, first, unit, ts }) => {
+        try { notifyStore?.answered(key, { answer, first, unit, ts }); } catch (error) { warn(`[fleet] owner-answer: the answered entry was not written (${String(error?.message ?? error).slice(0, 160)})`); }
         caches.sm_status.invalidate();
       },
     });
