@@ -1,0 +1,21 @@
+/* Same row as a handoff. One column when the workspace is narrow. */
+.ov .latestChange { container-type: inline-size; margin-bottom: 26px; }
+.ov .latestChange button.latestRow {
+  display: grid;
+  grid-template-columns: minmax(150px, 0.5fr) minmax(0, 2fr) auto;
+  align-items: start;
+  gap: 12px;
+  width: 100%;
+  padding: 10px 2px;
+  border-top: 1px solid var(--rule);
+  border-radius: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.ov .latestRow time { font-size: 13px; color: var(--muted); }
+.ov .latestRow > span > :is(strong, span, small) { display: block; }
+.ov .latestRow > span > small { margin-top: 3px; }
+.ov .latestRow .latestOpen { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--accent); }
+@container (width < 560px) {
+  .ov .latestChange button.latestRow { grid-template-columns: minmax(0, 1fr); gap: 5px; padding: 12px 2px; }
+}

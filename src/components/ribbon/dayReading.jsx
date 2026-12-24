@@ -56,7 +56,8 @@ export function MeterReading({ reading, clear }) {
   </Reading>;
 }
 
-const measures = [['waiting_share','Waiting','%'],['first_pass_clean','First pass','%'],
+/** The measures of one daily record of a lane: key, name, unit. */
+export const measures = [['waiting_share','Waiting','%'],['first_pass_clean','First pass','%'],
   ['review_rounds','Review rounds',''],['gate_minutes','Gate',' min'],['standard','Standard process','%']];
 
 export function TrendReading({ reading, selected, history, trends = true, clear }) {
