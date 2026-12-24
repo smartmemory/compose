@@ -24,9 +24,11 @@ export async function openWindow() {
   setWorkspaceId(project.id);
   setSensitiveToken(TOKEN);
   page.get = async (path) => (await original(project.origin + path, { headers: { 'X-Compose-Workspace-Id': project.id } })).json();
-  page.post = async (path, body) => (await original(project.origin + path, { method: 'POST',
+  const send = (method) => async (path, body) => (await original(project.origin + path, { method,
     headers: { 'Content-Type': 'application/json', 'X-Compose-Workspace-Id': project.id, 'x-compose-token': TOKEN },
-    body: JSON.stringify({ mark: crypto.randomUUID(), ...body }) })).json();
+    body: JSON.stringify(body) })).json();
+  page.post = (path, body) => send('POST')(path, { mark: crypto.randomUUID(), ...body });
+  page.patch = send('PATCH');
   page.close = async () => {
     setRemoteMode(false); setWorkspaceId(null); setSensitiveToken(null);
     globalThis.fetch = original; globalThis.WebSocket = socket;

@@ -4,6 +4,7 @@ import { wsFetch } from '../../../lib/wsFetch.js';
 
 const keys = [
   'tab',
+  'draft',
   'branch',
   'topology',
   'peers',
