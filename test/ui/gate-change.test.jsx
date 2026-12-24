@@ -140,6 +140,7 @@ it('each part opens a page of its own that shows the same text', async () => {
     page(paths[i]);
     await waitFor(() => expect(screen.getByTestId('gate-page').textContent).toMatch(words));
     expect(document.title).toBe(`${popoutName(paths[i])} — report-desk — Compose`);
+    expect(screen.getByTestId('gate-page').textContent).not.toMatch(/as the file is now/); // read again later, that would be wrong
     cleanup();
   }
 });

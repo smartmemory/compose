@@ -120,7 +120,7 @@ export function ChangeView({ change, pages = true, whole = false }) {
       {(before || after) && (
         <div className="grid gap-1.5 sm:grid-cols-2">
           {before && <Version title="Before" words={beforeWords(before)} change={change} part="before" side={before} pages={pages} />}
-          {after && <Version title={before ? 'After' : 'This version'} words={afterWords(after)} change={change} part="after" side={after} pages={pages} />}
+          {after && <Version title={before ? 'After' : 'This version'} words={afterWords(after, whole)} change={change} part="after" side={after} pages={pages} />}
         </div>
       )}
       {sentence && <p data-testid="gate-change-sentence">{sentence}</p>}

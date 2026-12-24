@@ -54,10 +54,10 @@ export function beforeWords(before) {
   return before.at ? `${from}, ${time(before.at)}` : from;
 }
 
-/** Which version the difference leads to. */
-export function afterWords(after) {
+/** Which version the difference leads to. A `fixed` page is read again later, so it never says "now". */
+export function afterWords(after, fixed = false) {
   if (after.role === 'answered') return 'as it was answered';
-  if (after.now) return 'as the file is now';
+  if (after.now && !fixed) return 'as the file is now';
   return after.role === 'opened' ? 'as it was when the approval was asked for' : 'as it was for a time while the approval waited';
 }
 
