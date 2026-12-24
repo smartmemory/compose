@@ -65,6 +65,22 @@ function reactiveModel(m) {
   return { ...m, flows: m.flows.map(f => ({ ...f, steps: f.steps.map(s => ({ ...s })) })) };
 }
 
+// An unsaved edit of the open spec, put beside the others before another spec replaces it. All of it goes along: the model, text
+// of the YAML pane that cannot be read yet, and the version it was read at, so a file changed meanwhile still raises the conflict.
+const ASIDE_FIELDS = [
+  'editorWorkspace', 'editorSpecFile', 'editorModel', 'editorVersion', 'editorSelectedFlow', 'editorSelectedStep', 'editorDirty',
+  'editorErrors', 'editorReadOnly', 'editorSpecHash', 'editorSaveScope', 'editorConflict', 'editorSaveRefusal',
+  'editorYamlBuffer', 'editorYamlError', 'chatUndo',
+];
+const asideKey = (workspace, file) => JSON.stringify([workspace ?? null, file]);
+function asideWithOpenEdit(get) {
+  if (get().editorYamlBuffer != null) get().flushYaml(); // the YAML pane does the same when it closes
+  const open = get();
+  if (!open.editorSpecFile || !(open.editorDirty || open.editorYamlBuffer != null)) return { ...open.editorAside };
+  const edit = Object.fromEntries(ASIDE_FIELDS.map((field) => [field, open[field]]));
+  return { ...open.editorAside, [asideKey(open.editorWorkspace, open.editorSpecFile)]: edit };
+}
+
 // COMP-PIPE-EDIT-6: a YAML-pane edit is spec-wide, so it can break ANY flow, not
 // just the selected one. Validate every editable flow and aggregate into the
 // single editorErrors shape (flat errors[] + per-step warnings keyed by step id).
@@ -461,6 +477,8 @@ export const useVisionStore = create((set, get) => {
     editorSaveRefusal: null,   // null | string: why the engine refused the last save, with the place (N5)
     editorYamlBuffer: null,    // null when the pane isn't holding pending text; else raw buffer
     editorYamlError: null,     // last YAML parse error message (pane), or null
+    editorWorkspace: null,     // the project the open spec was read from
+    editorAside: {},           // unsaved edits of specs another one replaced, by asideKey()
 
     // ── COMP-PIPE-EDIT-CHAT-PANE-1: spec chat ───────────────────────────────
     // Keyed by spec file so a pane switch never loses a draft or an in-flight turn.
@@ -574,6 +592,23 @@ export const useVisionStore = create((set, get) => {
       return specs;
     },
 
+    // The picker's way in: a spec with a kept unsaved edit comes back with that edit, else it is read from disk.
+    // Choosing another spec never drops the edit of the open one (COMP-V2-ACCEPTANCE-FIXES-1).
+    openSpec: async (file) => {
+      const key = asideKey(getWorkspaceId(), file);
+      const kept = get().editorAside[key];
+      if (!kept) return get().loadSpecForEdit(file);
+      const editorAside = asideWithOpenEdit(get);
+      delete editorAside[key];
+      set({ ...kept, editorAside });
+      return kept.editorModel;
+    },
+    dropAside: (key) => set((s) => {
+      const editorAside = { ...s.editorAside };
+      delete editorAside[key];
+      return { editorAside };
+    }),
+
     // Load a spec's raw YAML, parse it, build the editable model, and select the
     // first editable flow. v0.1 specs load read-only with editorReadOnly=true.
     loadSpecForEdit: async (file) => {
@@ -587,7 +622,12 @@ export const useVisionStore = create((set, get) => {
       const flows = listEditableFlows(parsed);
       const selectedFlow = flows[0] || null;
       const readOnly = isReadOnlyVersion(model.version);
+      const workspace = getWorkspaceId();
+      // Another spec replaces the open one: its unsaved edit is kept. The same spec again is a reload, which means the disk text.
+      const replaces = get().editorSpecFile !== file || get().editorWorkspace !== workspace;
       set({
+        editorAside: replaces ? asideWithOpenEdit(get) : get().editorAside,
+        editorWorkspace: workspace,
         editorSpecFile: file,
         editorModel: model,
         editorVersion: model.version ?? null,
@@ -712,7 +752,7 @@ export const useVisionStore = create((set, get) => {
       const {
         editorModel, editorSpecFile, editorSelectedFlow, editorReadOnly,
         editorSaveScope, editorSpecHash, editorYamlBuffer, editorYamlError,
-        editorErrors,
+        editorErrors, editorWorkspace,
       } = get();
       if (!editorModel || !editorSpecFile || editorReadOnly) {
         return { error: 'No editable spec loaded' };
@@ -743,6 +783,11 @@ export const useVisionStore = create((set, get) => {
       });
       let data;
       try { data = await res.json(); } catch { data = {}; }
+      // Another spec was opened meanwhile: the answer is about the kept edit, never about what is open now.
+      if (get().editorSpecFile !== editorSpecFile || get().editorWorkspace !== editorWorkspace) {
+        if (res.ok && data?.ok) get().dropAside(asideKey(editorWorkspace, editorSpecFile));
+        return res.ok ? data : { error: data?.error || `HTTP ${res.status}` };
+      }
       // 409 → disk diverged from baseHash. Keep dirty, record the conflict.
       if (res.status === 409 || data?.conflict) {
         set({ editorConflict: { currentHash: data?.currentHash ?? null } });

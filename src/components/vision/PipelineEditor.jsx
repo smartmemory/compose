@@ -19,6 +19,7 @@ import { cn } from '@/lib/utils.js';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog.jsx';
 import { Button } from '@/components/ui/button.jsx';
 import { useVisionStore } from './useVisionStore.js';
+import { getWorkspaceId } from '../../lib/wsFetch.js';
 import { listEditableFlows } from '../../lib/pipeline-model.js';
 import PipelineEditorCanvas from './PipelineEditorCanvas.jsx';
 import StepInspector from './StepInspector.jsx';
@@ -42,6 +43,8 @@ function normalizeTemplateFilename(raw) {
 const SELECT_CLS =
   'text-xs bg-muted text-foreground px-2 py-1 rounded border border-border cursor-pointer outline-none focus:border-ring';
 
+const workflowName = (file) => String(file).replace(/\.stratum\.ya?ml$/, '');
+
 export default function PipelineEditor() {
   const canvasRef = useRef(null);
 
@@ -60,7 +63,9 @@ export default function PipelineEditor() {
   const yamlError = useVisionStore(s => s.editorYamlError);
 
   const loadSpecList = useVisionStore(s => s.loadSpecList);
-  const loadSpecForEdit = useVisionStore(s => s.loadSpecForEdit);
+  const openSpec = useVisionStore(s => s.openSpec);
+  const aside = useVisionStore(s => s.editorAside);
+  const dropAside = useVisionStore(s => s.dropAside);
   const selectFlow = useVisionStore(s => s.selectFlow);
   const addStep = useVisionStore(s => s.addStep);
   const saveSpec = useVisionStore(s => s.saveSpec);
@@ -107,6 +112,7 @@ export default function PipelineEditor() {
   useEffect(() => { setCollapseSel([]); }, [selectedFlow, specFile]);
 
   const flows = model?._doc ? listEditableFlows(model._doc) : [];
+  const kept = Object.entries(aside ?? {}).filter(([, edit]) => (edit.editorWorkspace ?? null) === (getWorkspaceId() ?? null));
   const errorCount = errors?.errors?.length || 0;
   // COMP-PIPE-EDIT-6: a pending/unparseable YAML pane buffer blocks the save (it
   // would persist the stale model, not the visible buffer). Mirrors the store gate.
@@ -204,7 +210,7 @@ export default function PipelineEditor() {
         <ExpandVisual name="Workflow" />
         <select
           value={specFile ?? ''}
-          onChange={e => e.target.value && loadSpecForEdit(e.target.value)}
+          onChange={e => e.target.value && openSpec(e.target.value)}
           className={SELECT_CLS}
           title="Spec file"
           data-testid="spec-picker"
@@ -431,6 +437,24 @@ export default function PipelineEditor() {
         </div>
       )}
 
+      {/* Unsaved edits of workflows another one replaced: kept until the page is loaded again, saved or dropped. */}
+      {kept.map(([key, edit]) => (
+        <div
+          key={key}
+          className="shrink-0 flex flex-wrap items-center gap-2 px-3 py-1.5 text-[11px] bg-amber-500/10 text-amber-600 dark:text-amber-400 border-b border-amber-500/30"
+          data-testid="kept-edits"
+          role="status"
+        >
+          <span>Your unsaved edit of {workflowName(edit.editorSpecFile)} is kept.</span>
+          <button type="button" onClick={() => openSpec(edit.editorSpecFile)} className="px-2 py-0.5 rounded border border-amber-500/50 hover:bg-amber-500/15">
+            Go back to it
+          </button>
+          <button type="button" onClick={() => dropAside(key)} className="px-2 py-0.5 rounded border border-amber-500/50 hover:bg-amber-500/15">
+            Drop it
+          </button>
+        </div>
+      ))}
+
       {/* N5: the engine refused the last save. Stays until the next save, a toast would be gone before it is read. */}
       {saveRefusal && (
         <div
@@ -478,7 +502,7 @@ export default function PipelineEditor() {
           <PaneTabStrip pane={pane} shown={shown} hasSelection={selectedStep != null} hasModel={!!model} onPane={setPane} />
           <div className="flex-1 min-h-0 overflow-hidden">
             {shown === 'yaml'
-              ? <YamlPane />
+              ? <YamlPane key={specFile} />
               : shown === 'contracts'
                 ? <ContractEditor />
                 : shown === 'inspector'
