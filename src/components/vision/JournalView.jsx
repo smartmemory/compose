@@ -74,7 +74,10 @@ export default function JournalView() {
       if (featureFilter.trim()) params.set('feature', featureFilter.trim());
       const qs = params.toString();
       const res = await wsFetch(`/api/${source}${qs ? `?${qs}` : ''}`);
-      if (!res.ok) throw new Error(`fetch failed (${res.status})`);
+      if (!res.ok) {
+        const said = (await res.json().catch(() => null))?.error;
+        throw new Error(typeof said === 'string' && said ? said : `The ${source} could not be read.`);
+      }
       const data = await res.json();
       if (seq !== fetchSeq.current) return; // superseded — drop stale response
       setEntries(data.entries || []);
@@ -187,7 +190,7 @@ export default function JournalView() {
           <RefreshCw className="h-3 w-3" />
         </button>
 
-        <span className="text-[10px] text-muted-foreground">{entries.length} {entries.length === 1 ? 'entry' : 'entries'}{toCheck > 0 ? ` · ${toCheck} to check` : ''}</span>
+        <span className="text-[10px] text-muted-foreground">{error ? '' : `${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}${toCheck > 0 ? ` · ${toCheck} to check` : ''}`}</span>
 
         {/* New entry — journal only: changelog writes stay agent/pipeline-owned
             (design §COCKPIT-9), and a write here would refresh the changelog

@@ -115,6 +115,18 @@ describe('JournalView (COCKPIT-9)', () => {
     expect(screen.queryByText('No journal entries')).toBeNull();
   });
 
+  it('says why the changelog is not shown, and claims no count', async () => {
+    const said = 'The changelog leads to a file that may hold keys, so it is not shown.';
+    const usual = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url, opts) => (String(url).startsWith('/api/changelog')
+      ? new Response(JSON.stringify({ error: said }), { status: 403 }) : usual(url, opts)));
+    render(<JournalView />);
+    await waitFor(() => expect(screen.getByText('1 entry')).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: 'changelog' }));
+    await waitFor(() => expect(screen.getByText(said)).toBeTruthy());
+    expect(screen.queryByText(/\d entr(y|ies)/)).toBeNull();
+  });
+
   it('feature filter is passed as ?feature=', async () => {
     render(<JournalView />);
     await waitFor(() => expect(screen.getByText('A big session')).toBeTruthy());
