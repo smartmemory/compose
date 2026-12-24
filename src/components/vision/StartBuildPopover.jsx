@@ -35,12 +35,11 @@ export default function StartBuildPopover({ item, onClose }) {
     review({ featureCode: featureCode.trim(), mode, description: description.trim() });
   }
 
-  const { review, dialog } = useBuildReview(async request => {
+  const { review, dialog, held, receipts } = useBuildReview(async request => {
     setSubmitting(true);
     setErr(null);
     try {
-      const response = await startBuild(request);
-      const result = await response.json().catch(() => null);
+      const result = await startBuild(request);
       const code = request.featureCode || result?.featureCode || 'new feature';
       const outcome = buildOutcome(result, code, 'Build started for ' + code);
       notify(outcome.message, outcome.failed ? 'error' : 'info');
@@ -109,6 +108,7 @@ export default function StartBuildPopover({ item, onClose }) {
           />
         </div>
 
+        {receipts}
         {err ? <div className="text-[10px] text-destructive" role="alert">{err}</div> : null}
 
         <div className="flex items-center justify-end gap-1.5">
@@ -122,7 +122,7 @@ export default function StartBuildPopover({ item, onClose }) {
           <button
             type="submit"
             className="text-[10px] px-2 py-1 rounded border border-accent bg-accent/10 text-foreground disabled:opacity-50"
-            disabled={submitting || !featureCode.trim()}
+            disabled={submitting || !featureCode.trim() || held({ featureCode: featureCode.trim(), mode })}
             data-testid="start-build-submit"
           >{submitting ? 'Starting…' : 'Review build'}</button>
         </div>

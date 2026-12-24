@@ -16,6 +16,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { wsFetch } from '../../lib/wsFetch.js';
+import { startBuild as sendStart } from '../../lib/startBuild.js';
 import { withComposeToken } from '../../lib/compose-api.js';
 import { createReconnectingWS } from '../../lib/wsReconnect.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
@@ -118,13 +119,7 @@ export function useActiveBuild() {
   const startBuild = useCallback(async ({ featureCode, mode = 'feature', description = '' } = {}) => {
     if (!featureCode) throw new Error('featureCode required');
     if (offlineRef.current) throw new Error(OFFLINE_REFUSAL);
-    const data = await apiJSON('/api/build/start', {
-      method: 'POST',
-      headers: withComposeToken({ 'Content-Type': 'application/json' }),
-      body: JSON.stringify({ featureCode, mode, description }),
-    });
-    refetch();
-    return data;
+    try { return await sendStart({ featureCode, mode, description }); } finally { refetch(); }
   }, [refetch, offlineRef]);
 
   const abortBuild = useCallback(async ({ featureCode, attempt } = {}) => {

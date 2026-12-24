@@ -7,7 +7,7 @@ import React from 'react';
 import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 
-vi.mock('../../src/lib/startBuild.js', () => ({ startBuild: vi.fn(async () => new Response('{}', { status: 200 })) }));
+vi.mock('../../src/lib/startBuild.js', () => ({ startBuild: vi.fn(async () => ({})) }));
 vi.mock('../../src/contexts/WorkspaceContext.jsx', () => ({ useWorkspace: () => ({ loading: true, workspace: null }) }));
 
 import { DialogProvider } from '../../src/components/ui/DialogProvider.jsx';

@@ -62,7 +62,7 @@ export default function StartBuildSheet({ open, onClose, onSubmit, offline = fal
     review({ featureCode: featureCode.trim(), mode, description: description.trim() });
   }
 
-  const { review, dialog } = useBuildReview(async request => {
+  const { review, dialog, held, receipts } = useBuildReview(async request => {
     setSubmitting(true);
     setErr(null);
     try {
@@ -152,6 +152,7 @@ export default function StartBuildSheet({ open, onClose, onSubmit, offline = fal
             />
           </div>
 
+          {receipts}
           {offline && <div className="m-form-error" role="status">Connection lost. What you typed stays here. You can start the build when the connection is back.</div>}
           {err ? <div className="m-form-error" role="alert">{err}</div> : null}
         </form>
@@ -168,7 +169,7 @@ export default function StartBuildSheet({ open, onClose, onSubmit, offline = fal
           <button
             type="button"
             className="m-sheet-btn m-sheet-btn-primary"
-            disabled={submitting || offline || !featureCode.trim()}
+            disabled={submitting || offline || !featureCode.trim() || held({ featureCode: featureCode.trim(), mode })}
             data-testid="mobile-build-submit"
             onClick={handleSubmit}
           >{submitting ? 'Starting…' : 'Review build'}</button>

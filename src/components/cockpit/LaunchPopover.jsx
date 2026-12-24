@@ -50,12 +50,11 @@ export default function LaunchPopover({ activeBuild, onClose, inline = false, un
     review(lifecycle === 'resume' ? { ...result.args, expectedFlowId: activeBuild.flowId } : result.args);
   }
 
-  const { review, dialog } = useBuildReview(async request => {
+  const { review, dialog, held, receipts } = useBuildReview(async request => {
     setSubmitting(true);
     setErr(null);
     try {
-      const response = await startBuild(request);
-      const result = await response.json().catch(() => null);
+      const result = await startBuild(request);
       const code = request.featureCode || result?.featureCode || 'new feature';
       const outcome = buildOutcome(result, code, 'Build started for ' + code);
       notify(outcome.message, outcome.failed ? 'error' : 'info');
@@ -68,6 +67,7 @@ export default function LaunchPopover({ activeBuild, onClose, inline = false, un
 
   const submitDisabled =
     submitting ||
+    held(buildLaunchPayload(lifecycle, { bugCode, intent, description, resumableCode }).args ?? {}) ||
     (lifecycle === 'fix' && !bugCode.trim()) ||
     (lifecycle === 'new' && !intent.trim()) ||
     (lifecycle === 'resume' && !resumableCode);
@@ -170,6 +170,7 @@ export default function LaunchPopover({ activeBuild, onClose, inline = false, un
           </>
         )}
 
+        {receipts}
         {err ? <div className="text-[10px] text-destructive" role="alert">{err}</div> : null}
 
         <div className="flex items-center justify-end gap-1.5">

@@ -2,10 +2,10 @@ import LaunchReview from './LaunchReview.jsx';
 import { outcomeWords } from '../../lib/roadmap-dispatch.js';
 import React, { useEffect, useRef, useState } from 'react';
 import { getWorkspaceId, wsFetch } from '../lib/wsFetch.js';
+import { REMINDER as prefix, forgetStart, look, settled as isSettled, startWords, whatStarted } from '../lib/startReceipts.js';
 
 // Save only identifiers before submitting. There is deliberately no replay
 // envelope here. A reminder can be used only for a read of the original ID.
-const prefix = 'compose.launch.check.v1.';
 const key = ({workspace, request}) => prefix + JSON.stringify([workspace, request]);
 
 function saved(workspace, feature) {
@@ -161,6 +161,28 @@ export function LaunchRecovery({ recovery, onDismiss, settled = [], outcomes = {
           ? <button type="button" className="underline min-h-8" onClick={() => { recovery.clear(row); onDismiss?.(); }}>Dismiss receipt</button>
           : <button type="button" className="border border-border rounded-md min-h-8 px-2 bg-background hover:bg-muted" disabled={['checking','sending'].includes(state)}
               onClick={async () => { await recovery.check(row); onDismiss?.(); }}>Check original request</button>}
+      </div>;
+    })}
+  </section>;
+}
+
+/** The starts of builds that have no clear answer yet, a lost one or the first attempt that a second one met. Reads only. */
+export function StartReceipts({ rows, className = '' }) {
+  if (!rows.length) return null;
+  return <section aria-label="Earlier starts" className={'space-y-2 text-xs [overflow-wrap:anywhere] ' + className}>
+    {rows.map(row => {
+      const done = isSettled(row);
+      return <div key={row.request} className="rounded-lg border border-border bg-muted/40 p-3 space-y-2">
+        <div className="flex items-center gap-2">
+          <span aria-hidden="true" className={'w-2 h-2 rounded-full shrink-0 ' + (!done ? 'bg-amber-500'
+            : row.receipt?.outcome === 'complete' ? 'bg-emerald-500' : row.receipt?.outcome === 'failed' ? 'bg-destructive' : 'bg-muted-foreground')} />
+          <strong className="min-w-0">{whatStarted(row)}</strong>
+        </div>
+        {row.at && <p className="text-muted-foreground">Started {new Date(row.at).toLocaleString()}</p>}
+        <p role="status">{startWords(row)}</p>
+        {done
+          ? <button type="button" className="underline min-h-8" onClick={() => forgetStart(row.request)}>Dismiss</button>
+          : row.state !== 'sending' && <button type="button" className="border border-border rounded-md min-h-8 px-2 bg-background hover:bg-muted" onClick={() => look(row)}>Check again</button>}
       </div>;
     })}
   </section>;

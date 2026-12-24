@@ -2,14 +2,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import * as Dialog from '@radix-ui/react-dialog';
 import { failureWords } from '../../lib/buildFailure.js';
 import { checkRetry } from '../../lib/startBuild.js';
+import { useStartReceipts } from '../../lib/startReceipts.js';
+import { StartReceipts } from '../LaunchRecovery.jsx';
 import { RetryPreview } from './RetryPreview.jsx';
 
 // Keep a snapshot, including attempt identity, even when the active build
 // changes underneath an open confirmation. Only the confirm button submits.
 // A retry first asks what it runs again; the confirmed answer goes with the request.
 // `onConfirm` may return `{ preview }`: the answer changed, nothing was started, ask again with that one.
+// `held(args)`: an earlier start of the same thing has no known outcome yet, so a second one is not offered. `receipts` says why.
 export function useBuildReview(onConfirm) {
   const [request, setRequest] = useState(null);
+  const { rows, held } = useStartReceipts();
   const trigger = useRef(null);
   const pending = useRef(false);
   const [preview, setPreview] = useState(null);
@@ -27,14 +31,14 @@ export function useBuildReview(onConfirm) {
     return () => { current = false; };
   }, [request, asked]); // eslint-disable-line react-hooks/exhaustive-deps -- `changed` is set together with `request`
   function review(args) {
-    if (pending.current) return;
+    if (pending.current || held(args)) return;
     trigger.current = document.activeElement;
     setChanged(false);
     setPreview(null);
     setRequest(args);
   }
   async function confirm() {
-    if (pending.current || !request || !ready) return;
+    if (pending.current || !request || !ready || held(request)) return;
     pending.current = true;
     setRequest(null);
     try {
@@ -82,13 +86,13 @@ export function useBuildReview(onConfirm) {
             {retry && preview?.state === 'unavailable' && (
               <button type="button" className="rounded border border-border px-3 py-2" onClick={() => { setChanged(false); setPreview(null); setAsked(n => n + 1); }}>Try again</button>
             )}
-            <button type="button" className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" disabled={!ready} onClick={confirm}>Confirm {action.toLowerCase()}</button>
+            <button type="button" className="rounded bg-primary px-3 py-2 text-primary-foreground disabled:opacity-50" disabled={!ready || held(request)} onClick={confirm}>Confirm {action.toLowerCase()}</button>
           </div>
         </Dialog.Content>
       </Dialog.Portal>
     </Dialog.Root>
   );
-  return { review, dialog };
+  return { review, dialog, held, receipts: rows.length > 0 && <StartReceipts rows={rows} /> };
 }
 
 export function buildOutcome(result, code, fallback) {

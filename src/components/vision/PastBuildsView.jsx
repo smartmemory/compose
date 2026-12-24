@@ -5,6 +5,8 @@ import RelativeTime from './shared/RelativeTime.jsx';
 import EmptyState from './shared/EmptyState.jsx';
 import { useBuildReview, buildOutcome } from '../build/BuildReview.jsx';
 import { startBuild } from '../../lib/startBuild.js';
+import { useStartReceipts } from '../../lib/startReceipts.js';
+import { StartReceipts } from '../LaunchRecovery.jsx';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import useKeptFilter from '../../lib/useKeptFilter.js';
 import { failureWords } from '../../lib/buildFailure.js';
@@ -51,6 +53,7 @@ export default function PastBuildsView({ builds = [], loading = false, error, it
   const [search, setSearch] = useKeptFilter(['past builds', 'search', featureFilter || ''], featureFilter || '');
   const [statusFilter, setStatusFilter] = useKeptFilter(['past builds', 'status'], 'all');
 
+  const { rows: starts } = useStartReceipts();
   const filtered = useMemo(() => {
     let result = builds;
     if (statusFilter !== 'all') {
@@ -107,6 +110,7 @@ export default function PastBuildsView({ builds = [], loading = false, error, it
 
       {/* Build list */}
       <div className="flex-1 overflow-auto">
+        <StartReceipts rows={starts} className="p-3 border-b border-border" />
         {loading && <p role="status" className="p-4 text-sm text-muted-foreground">Loading build history…</p>}
         {!loading && error && <p role="alert" className="p-4 text-sm text-destructive">Could not load build history. {error}</p>}
         {!loading && !error && filtered.length === 0 && (
@@ -145,12 +149,11 @@ function BuildRow({ build, items, onSelectItem, latest, onRefresh }) {
   const [retrying, setRetrying] = useState(false);
   const why = failureWords(build.failureReason);
 
-  const { review, dialog } = useBuildReview(async request => {
+  const { review, dialog, held } = useBuildReview(async request => {
     let askAgain = null;
     setRetrying(true);
     try {
-      const response = await startBuild(request);
-      const result = await response.json().catch(() => null);
+      const result = await startBuild(request);
       const outcome = buildOutcome(result, request.featureCode, 'Build restarted for ' + request.featureCode);
       notify(outcome.message, outcome.failed ? 'error' : 'info');
     } catch (e) {
@@ -231,7 +234,7 @@ function BuildRow({ build, items, onSelectItem, latest, onRefresh }) {
                 featureCode: build.featureCode, mode: build.mode,
                 retryOf: { completedAt: build.completedAt, flowId: build.flowId ?? null },
               })}
-              disabled={retrying}
+              disabled={retrying || held(build)}
               className="flex items-center gap-1 text-[10px] px-1.5 py-0.5 rounded border border-border text-muted-foreground hover:text-foreground hover:bg-muted/50 disabled:opacity-50 shrink-0 ml-auto cursor-pointer"
               title={`Restart build for ${build.featureCode}`}
               data-testid="past-build-retry"

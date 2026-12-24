@@ -15,7 +15,7 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 
 // Mock the shared dispatch helper before importing the component under test.
 vi.mock('../../src/lib/startBuild.js', () => ({
-  startBuild: vi.fn(async () => new Response('{}', { status: 200 })),
+  startBuild: vi.fn(async () => ({})),
   checkGsd: vi.fn(),
   checkBuildAll: vi.fn(),
 }));
@@ -45,7 +45,7 @@ const PLAN = {
 describe('<BuildAllGsdControl>', () => {
   beforeEach(() => {
     startBuild.mockReset();
-    startBuild.mockResolvedValue(new Response('{}', { status: 200 }));
+    startBuild.mockResolvedValue(({}));
     checkGsd.mockReset();
     checkGsd.mockImplementation(async (featureCode) => ({ featureCode, title: 'The desk' }));
     checkBuildAll.mockReset();
