@@ -113,6 +113,8 @@ import {
 import { computeHooksStatus, formatHookStatusLines, HOOK_MARKERS } from '../lib/hooks-status.js';
 // COMP-BUILD-CANCEL S06-3: the CLI must not exit out from under a live teardown (C46).
 import { pendingTeardown } from '../lib/build-cancel.js';
+import { trackedSignInWarning } from '../lib/tracked-sign-in.js'
+import { secureExistingState } from '../server/auth-store.js'
 
 let [,, cmd, ...args] = process.argv
 
@@ -694,6 +696,13 @@ async function runInit(flags, cwdOverride) {
   console.log(`  Stratum:   ${summaryLine(hasStratum, noStratum || stratumWanted, '--stratum')}`)
   console.log(`  Lifecycle: ${summaryLine(hasLifecycle, noLifecycle, '--lifecycle')}`)
   console.log(`  Agents:    ${agents.map(a => a.name).join(', ') || 'none detected'}`)
+  try {
+    secureExistingState(join(composeDir, 'data'))
+  } catch (error) {
+    console.warn(`Warning: the sign-in file could not be made private: ${error.message}`)
+  }
+  const trackedSignIn = trackedSignInWarning(cwd, join(composeDir, 'data'))
+  if (trackedSignIn) console.warn(`\n${trackedSignIn}`)
 }
 
 // ---------------------------------------------------------------------------

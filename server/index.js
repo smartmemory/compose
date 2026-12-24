@@ -8,6 +8,7 @@ import { WorkspaceRuntime } from './workspace-runtime.js';
 import { attachWorkControlRoutes } from './work-control-routes.js';
 import { attachWorkspaceRoutes } from './workspace-routes.js';
 import { createWorkspaceMiddleware } from './workspace-middleware.js';
+import { trackedSignInWarning } from '../lib/tracked-sign-in.js';
 import { getTargetRoot, getStartupRoot, getDataDir, ensureDataDir, loadProjectConfig, withProjectContext, COMPOSE_HOME } from './project-root.js';
 import { resolveStratumEngine } from './stratum-client.js';
 import { probeStratumBin, resolveStratumBin } from '../lib/stratum-engine.js';
@@ -144,6 +145,9 @@ if (!_authStore) {
     res.status(503).json({ error: 'Pairing unavailable' }));
 }
 configureAuthStore(_authStore);
+
+const trackedSignIn = trackedSignInWarning(getTargetRoot(), getDataDir());
+if (trackedSignIn) console.warn(trackedSignIn);
 
 // COMP-LOOPBACK-HOST-GUARD-1: local mode answers only a loopback Host/Origin (DNS rebinding makes a hostile page same-origin, so CORS
 // alone cannot stop it). First middleware, ahead of cors and both sub-app mounts. Remote mode is off here: it is reached by a
