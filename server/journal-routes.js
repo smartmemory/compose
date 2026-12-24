@@ -17,7 +17,7 @@
  * with -2, -3, … suffixes (≤ 20) so two same-day entries with the same
  * summary produce two distinct files. A page sends a `mark` per note: the same
  * mark with the same words is a second try after a lost answer and gets the
- * first note back.
+ * first note back, also when the server died before it could remember the mark.
  *
  * Error mapping: 400 on missing summary/sections and on writer errors with
  * code === 'INVALID_INPUT'; anything else (incl. JOURNAL_INDEX_FORMAT) → 500.
@@ -26,8 +26,9 @@
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
 import { checkOrInsert } from '../lib/idempotency.js';
-import { writeJournalEntry, getJournalEntries } from '../lib/journal-writer.js';
+import { writeJournalEntry, getJournalEntries, renderJournalEntry } from '../lib/journal-writer.js';
 import { getChangelogEntries } from '../lib/changelog-writer.js';
+import { readDocument } from '../lib/key-files.js';
 import { holdsKeys } from './project-files.js';
 
 const MAX_SLUG_RETRIES = 20;
@@ -54,6 +55,17 @@ function plainError(err, what) {
   if (err?.code === 'INVALID_INPUT' || err?.code === 'JOURNAL_INDEX_FORMAT') return err.message;
   console.error(`[journal] ${what}`, err);
   return `${what} The server log has the details.`;
+}
+
+/**
+ * Finish a note whose first try ended with the server: write it when it is not there yet, add its line to the list when only that
+ * is missing. Null when the file of that name holds other words, so it is somebody else's note.
+ */
+async function finishNote(root, entry) {
+  const found = await writeJournalEntry(root, entry);
+  if (!found.idempotent) return found;
+  if (readDocument(found.path) !== renderJournalEntry({ ...entry, session_number: found.session_number })) return null;
+  return found.index_line === -1 ? writeJournalEntry(root, { ...entry, force: true }) : { ...found, idempotent: false };
 }
 
 function parseLimit(raw) {
@@ -123,16 +135,16 @@ export function attachJournalRoutes(app, { projectRoot, requireSensitiveToken })
 
     // Write-retry loop: (date, slug) collisions come back idempotent:true;
     // suffix -2, -3, … until a fresh file lands.
-    const write = async () => {
+    const entry = { sections, summary_for_index: summary, ...(feature_code ? { feature_code } : {}) };
+    const write = async (begun) => {
+      if (begun?.last) {
+        const finished = await finishNote(root(), { ...entry, ...begun.last });
+        if (finished) return finished;
+      }
       for (let attempt = 1; attempt <= MAX_SLUG_RETRIES; attempt++) {
         const slug = attempt === 1 ? baseSlug : `${baseSlug}-${attempt}`;
-        const result = await writeJournalEntry(root(), {
-          date,
-          slug,
-          sections,
-          summary_for_index: summary,
-          ...(feature_code ? { feature_code } : {}),
-        });
+        begun?.note({ date, slug });
+        const result = await writeJournalEntry(root(), { date, slug, ...entry });
         if (result.idempotent !== true) {
           return result;
         }
