@@ -130,3 +130,22 @@ test('matched UTC landing dates share evidence filters, preserve exclusions and 
   assert.equal(empty.window.count,0);
   assert.equal(empty.window.timeSplit.known,0);
 });
+
+test('the units stamped on a lane are listed by name, whole and pinned to one reading (064)', async t => {
+  const {get, save} = await serve(t);
+  const units = Object.fromEntries(Array.from({length:14},(_,i)=>['U-'+String(i).padStart(2,'0'),{...ready, private:'never publish'}]));
+  save({...units, SAME:ready});
+  const lane = (await (await get()).json()).sources.stamps.value.lanes.one;
+  const q = {lane:'one', revision:lane.revision, list:'ids'};
+  const response = await get(q);
+  assert.equal(response.status,200);
+  const body = await response.json();
+  assert.deepEqual(body.unitIds,[...Object.keys(units),'SAME'],'every unit once, though SAME is in two sources');
+  assert.equal(body.unnamed,0);
+  assert.equal(body.lane,'one');
+  assert.equal(body.revision,lane.revision);
+  assert.ok(!('rows' in body) && !JSON.stringify(body).includes('never publish'));
+  assert.equal((await get({...q,revision:'1'.repeat(64)})).status,409);
+  for (const bad of [{list:'rows'},{page:'2'},{q:'U'},{filter:'known'},{lane:'other'}])
+    assert.equal((await get({...q,...bad})).status,400,JSON.stringify(bad));
+});
