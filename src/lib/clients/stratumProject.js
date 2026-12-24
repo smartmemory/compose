@@ -5,7 +5,7 @@
  * project as `project: {root, name}`: `root` is left out for a page that may not see paths, the whole field when the run
  * recorded none. The package's screens print `flowName` in the runs list, on the run page and on each gate beside its
  * buttons, and have no place of their own for a project: `withProjects` puts the words there. Only shown text changes; every
- * read and decision goes by run and step id.
+ * read and decision goes by run and step id. `projectShown` tells a newer package, which has its own place, to leave it out.
  */
 export const NOT_RECORDED = 'project not recorded';
 
@@ -43,7 +43,7 @@ export const otherProjects = (gates, chosen) =>
 /** The client with each run's and gate's project in its shown name; `onGates` gets every gate list as Stratum answered it. */
 export function withProjects(client, chosen, onGates) {
   // A row with no flow name (a run file Stratum could not read) says what it is itself.
-  const named = (row) => (str(row?.flowName) ? { ...row, flowName: `${row.flowName} · ${projectWords(row.project, chosen)}` } : row);
+  const named = (row) => (str(row?.flowName) ? { ...row, flowName: `${row.flowName} · ${projectWords(row.project, chosen)}`, projectShown: true } : row);
   const each = (rows) => (Array.isArray(rows) ? rows.map(named) : rows);
   return {
     ...client,

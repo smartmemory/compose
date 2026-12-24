@@ -1,0 +1,43 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://compose.smartmemory.dev/contracts/stratum-specs.schema.json",
+  "title": "stratum-specs",
+  "version": "1.0.0",
+  "description": "GET /api/stratum-ui/specs: the workflows the builder saved in the request's workspace, newest first (server/stratum-spec-routes.js, facts from server/stratum-spec-facts.js). Not served in remote mode. Reading or saving one workflow also answers its version in the header `x-compose-workflow-version` (absent when unknown); `x-compose-spec-version` is the separate mark of the saved file that a save sends back as `expectedVersion`.",
+  "_roadmap": "COMP-V2-GAPS-WAVE-2 (B-SV1)",
+  "type": "array",
+  "items": {
+    "type": "object",
+    "required": ["name", "updatedAt", "workflowVersion", "project", "access"],
+    "additionalProperties": false,
+    "properties": {
+      "name": { "type": "string", "pattern": "^[a-z0-9][a-z0-9-]{0,63}$" },
+      "updatedAt": { "type": "string", "description": "When the file was last saved, ISO-8601." },
+      "workflowVersion": {
+        "type": ["string", "null"],
+        "description": "The engine's version of the workflow, the same number a run of it stores as `revisionDigest`. Null = unknown: no engine, an engine that cannot tell it, or a workflow the engine refuses."
+      },
+      "project": {
+        "type": "object", "required": ["name"], "additionalProperties": false,
+        "properties": { "name": { "type": "string", "description": "The workspace folder's own name, never its path." } }
+      },
+      "access": {
+        "type": "object", "required": ["start", "change"], "additionalProperties": false,
+        "description": "What the existing checks allow in this workspace. No check asks who the person is.",
+        "properties": { "start": { "$ref": "#/definitions/who" }, "change": { "$ref": "#/definitions/who" } }
+      }
+    }
+  },
+  "definitions": {
+    "who": {
+      "type": "object", "required": ["who", "why"], "additionalProperties": false,
+      "properties": {
+        "who": { "enum": ["everyone", "nobody"] },
+        "why": {
+          "enum": [null, "no-engine", "refused", "unreadable", "read-only"],
+          "description": "Null for everyone. no-engine: no built engine to check or run it. refused: the engine does not accept it. unreadable: the file is no readable workflow. read-only: Compose cannot write in the folder."
+        }
+      }
+    }
+  }
+}

@@ -1,6 +1,7 @@
 import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { FlowBuilder } from '@smartmemory/stratum-ui/builder';
 import { builderMemory, docText, freshDoc, isEdited } from './builderMemory.js';
+import SavedWorkflows, { WorkflowVersion } from './SavedWorkflows.jsx';
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 // Save reads the builder's document through FlowBuilder's ref handle (`getDocument()`, COMP-STRAT-BUILDER-HANDLE-1) at click time.
@@ -44,6 +45,7 @@ export default function StratumBuilderPane({ client, openRun = null, memory: kep
   const [busy, setBusy] = useState(false);
   const operation = useRef(0);
   const [saved, setSaved] = useState([]);
+  const [listOpen, setListOpen] = useState(false);
   const [status, setStatus] = useState(memory.status ?? null); // { tone: 'ok'|'error', text, errors? }
   const specRef = useRef(memory.doc ?? null); // the last document FlowBuilder exported through onChange, or the one opened: the fallback when the builder has no handle
   const builderRef = useRef(null); // FlowBuilder's handle: { getDocument, flush }
@@ -126,7 +128,7 @@ export default function StratumBuilderPane({ client, openRun = null, memory: kep
       if (token !== operation.current) return;
       if (result.ok) memory.clean = docText(doc);
       // In the memory too: a save may end after the pane has left the screen.
-      if (result.ok && result.version) { memory.source = { name, version: result.version }; setSource(memory.source); }
+      if (result.ok && result.version) { memory.source = { name, version: result.version, workflowVersion: result.workflowVersion }; setSource(memory.source); }
       await finishSave(result);
     } catch (error) {
       if (token === operation.current) setStatus({ tone: 'error', text: `save failed: ${error.message}` });
@@ -152,7 +154,7 @@ export default function StratumBuilderPane({ client, openRun = null, memory: kep
       if (token !== operation.current) return;
       const doc = client.versionedSpecs ? response?.spec : response;
       if (!doc) return setStatus({ tone: 'error', text: `${which} is no longer saved` });
-      showDocument({ doc, name: which, source: client.versionedSpecs ? { name: which, version: response.version } : null }, { key: 'file-' + token });
+      showDocument({ doc, name: which, source: client.versionedSpecs ? { name: which, version: response.version, workflowVersion: response.workflowVersion } : null }, { key: 'file-' + token });
       setStatus({ tone: 'ok', text: `Opened ${which}` });
     } catch (error) {
       if (token === operation.current) setStatus({ tone: 'error', text: error.message });
@@ -203,7 +205,12 @@ export default function StratumBuilderPane({ client, openRun = null, memory: kep
               </select>
             </label>
           )}
-          {source && <span className="text-muted-foreground" title={source.version}>{source.name} · {source.version.slice(0, 10)}</span>}
+          {canOpen && (
+            <button type="button" aria-expanded={listOpen} data-testid="saved-workflows-toggle" className="h-7 rounded border border-border px-3 hover:bg-accent" onClick={() => { if (!listOpen) refresh(); setListOpen(!listOpen); }}>
+              Saved workflows ({saved.length})
+            </button>
+          )}
+          {source && <span className="text-muted-foreground" data-testid="builder-source">{source.name} · <WorkflowVersion version={source.workflowVersion} /></span>}
           {aside && (
             <button type="button" data-testid="builder-aside" disabled={busy} className="h-7 rounded border border-border px-3 hover:bg-accent disabled:opacity-50" onClick={bringBack}>
               Bring back my unsaved edit{aside.name ? ` of ${aside.name}` : ''}
@@ -221,6 +228,7 @@ export default function StratumBuilderPane({ client, openRun = null, memory: kep
           )}
         </div>
       )}
+      {canOpen && listOpen && <SavedWorkflows rows={saved} busy={busy} onOpen={(which) => { setListOpen(false); open(which); }} />}
       <div className="flex-1 min-h-0 flex">
         <BuilderBoundary doc={opened}>
           <FlowBuilder ref={builderRef} key={runOpened.key} initialSpec={opened} initialStepId={runOpened.stepId ?? undefined} onChange={onBuilderChange} />

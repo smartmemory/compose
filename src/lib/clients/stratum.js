@@ -82,14 +82,14 @@ export function createStratumDataClient() {
       if (!versioned) return body;
       const version = res.headers.get('x-compose-spec-version');
       if (!version) throw Error('Version unavailable. Reopen with a current Compose server.');
-      return { spec: body, version };
+      return { spec: body, version, workflowVersion: res.headers.get('x-compose-workflow-version') };
     },
     async saveSpec(name, spec, expectedVersion) {
       const res = await postJson(`/specs/${enc(name)}`, { spec, expectedVersion });
       const body = await res.json().catch(() => undefined);
       if (body?.ok && expectedVersion !== undefined) {
         const version = res.headers.get('x-compose-spec-version');
-        return version ? { ...body, version } : { ok:false, message:'Save version unconfirmed. Reopen to check the saved pipeline.' };
+        return version ? { ...body, version, workflowVersion: res.headers.get('x-compose-workflow-version') } : { ok:false, message:'Save version unconfirmed. Reopen to check the saved pipeline.' };
       }
       return body && 'ok' in body
         ? body

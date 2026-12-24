@@ -3,7 +3,8 @@
  * builder's Save / Open, backing the optional DataClient `listSpecs` / `readSpec` / `saveSpec`
  * (`stratum/ui/src/data-client.ts`).
  *
- *   GET  /api/stratum-ui/specs        → [{ name, updatedAt }]  builder-written files only
+ *   GET  /api/stratum-ui/specs        → [{ name, updatedAt, workflowVersion, project, access }]  builder-written files only
+ *                                       (contracts/stratum-specs.schema.json, facts from stratum-spec-facts.js)
  *   GET  /api/stratum-ui/specs/:name  → the spec | 404
  *   POST /api/stratum-ui/specs/:name  {spec} → { ok: true, name, created } | { ok: false, code, message, errors? }
  *
@@ -31,6 +32,7 @@ import YAML from 'yaml';
 import { getTargetRoot } from './project-root.js';
 import { resolveTemplatePath } from '../lib/build.js';
 import { INIT_PROVISIONED_SPECS } from '../lib/pipeline-compat.js';
+import { folderWritable, projectOfRoot, specFacts, specJudge } from './stratum-spec-facts.js';
 
 const versionOf = bytes => createHash('sha256').update(bytes).digest('hex');
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -88,6 +90,12 @@ async function ownership(file) {
 export function attachStratumSpecRoutes(app, { remote = false, engineDist = resolveStratumEngineDist(), rootFor } = {}) {
   if (remote) return false;
   const validator = engineDist ? loadValidator(engineDist) : null;
+  const judge = specJudge(engineDist, validator);
+  // The engine's version of a workflow, beside the mark of its file. Left out when nobody can tell it.
+  const sayVersion = async (res, spec) => {
+    const version = judge ? (await judge(spec)).version : null;
+    if (version) res.set('x-compose-workflow-version', version);
+  };
   const rootOf = (req) => (rootFor ? rootFor(req) : (req.workspace?.root ?? getTargetRoot()));
   const dirFor = (req) => join(rootOf(req), 'pipelines');
   const refuse = (res, status, code, message, extra = {}) => res.status(status).json({ ok: false, code, message, ...extra });
@@ -102,13 +110,14 @@ export function attachStratumSpecRoutes(app, { remote = false, engineDist = reso
     let names;
     try { names = await readdir(dir); } catch (error) { if (error.code === 'ENOENT') return res.json([]); throw error; }
     const rows = [];
+    const facts = { judge, writable: await folderWritable(dir), project: projectOfRoot(rootOf(req)) };
     for (const file of names) {
       if (!file.endsWith(SUFFIX)) continue;
       const name = file.slice(0, -SUFFIX.length);
       if (!SPEC_NAME.test(name)) continue;
       const path = join(dir, file);
       if ((await ownership(path)) !== 'ours') continue;
-      rows.push({ name, updatedAt: (await lstat(path)).mtime.toISOString() });
+      rows.push({ name, updatedAt: (await lstat(path)).mtime.toISOString(), ...(await specFacts(path, facts)) });
     }
     rows.sort((a, b) => b.updatedAt.localeCompare(a.updatedAt));
     res.json(rows);
@@ -123,7 +132,9 @@ export function attachStratumSpecRoutes(app, { remote = false, engineDist = reso
     if (owner !== 'ours') return refuse(res, 409, 'NOT_BUILDER_FILE', `${name}${SUFFIX} was not written by the pipeline builder`);
     const bytes = await readFile(path);
     res.set('x-compose-spec-version', versionOf(bytes)).set('Cache-Control', 'no-store');
-    res.json(YAML.parse(bytes.toString('utf8')));
+    const spec = YAML.parse(bytes.toString('utf8'));
+    await sayVersion(res, spec);
+    res.json(spec);
   }));
 
   app.post(`${SPECS_PATH}/:name`, safe(async (req, res) => {
@@ -186,6 +197,7 @@ export function attachStratumSpecRoutes(app, { remote = false, engineDist = reso
         await rm(tmp, { force: true });
       }
       res.set('x-compose-spec-version', versionOf(contents));
+      await sayVersion(res, spec);
       res.status(owner === 'absent' ? 201 : 200).json({ ok: true, name, created: owner === 'absent' });
     });
   }));

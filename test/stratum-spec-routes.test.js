@@ -7,15 +7,18 @@ import { after, before, describe, it } from 'node:test';
 import { createServer } from 'node:http';
 import assert from 'node:assert/strict';
 import express from 'express';
-import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import Ajv from 'ajv';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { basename, join } from 'node:path';
 import { attachStratumSpecRoutes, MARKER, resolveStratumEngineDist } from '../server/stratum-spec-routes.js';
 
 const started = Date.now();
 after(() => console.log(`# stratum-spec-routes wall ${Date.now() - started} ms`));
 
-const engineDist = resolveStratumEngineDist();
+// COMPOSE_TEST_ENGINE_DIST: another built engine than the installed one, e.g. of a branch beside this one.
+const engineDist = process.env.COMPOSE_TEST_ENGINE_DIST || resolveStratumEngineDist();
+const hasVersions = !!engineDist && existsSync(join(engineDist, 'engine', 'revision.js'));
 const scratch = process.env.COMPOSE_TEST_SCRATCH || tmpdir();
 
 /** A spec the engine accepts: one `set` step whose output feeds the flow output. */
@@ -82,6 +85,48 @@ describe('stratum spec routes', { skip: !engineDist && 'no built Stratum engine'
       assert.deepEqual(await (await fetch(`${base}/smoke-one`)).json(), again);
       assert.deepEqual(readdirSync(pipelines).filter((f) => f.endsWith('.tmp')), [], 'no temp file left');
     });
+  });
+
+  it('the list says version, project and who may start or change each workflow (contracts/stratum-specs.schema.json)', async () => {
+    const own = mkdtempSync(join(scratch, 'paper-lane-'));
+    const dir = join(own, 'pipelines');
+    const everyone = { who: 'everyone', why: null };
+    const nobody = (why) => ({ who: 'nobody', why });
+    try {
+      await withApp(own, async (base) => {
+        const saved = await post(`${base}/good`, { spec: validSpec() });
+        const version = saved.headers.get('x-compose-workflow-version');
+        writeFileSync(join(dir, 'refused.stratum.yaml'), `${MARKER}\nversion: 1\n`);
+        writeFileSync(join(dir, 'torn.stratum.yaml'), `${MARKER}\nversion: [1\n`);
+        const answer = await (await fetch(base)).json();
+        const validate = new Ajv({ strict: false }).compile(JSON.parse(readFileSync(new URL('../contracts/stratum-specs.schema.json', import.meta.url), 'utf8')));
+        assert.ok(validate(answer), JSON.stringify(validate.errors));
+        const row = (name) => answer.find((r) => r.name === name);
+        for (const r of answer) assert.deepEqual(r.project, { name: basename(own) });
+        assert.deepEqual(row('good').access, { start: everyone, change: everyone });
+        assert.deepEqual(row('refused').access, { start: nobody('refused'), change: everyone });
+        assert.deepEqual(row('torn').access, { start: nobody('unreadable'), change: everyone });
+        assert.equal(row('refused').workflowVersion, null);
+        assert.ok(!JSON.stringify(answer).includes(own), 'no path');
+        if (!hasVersions) { assert.equal(row('good').workflowVersion, null); assert.equal(version, null); return; }
+        // The number a run of it stores, not the mark of the file.
+        const { StratumEngine } = await import(`file://${join(engineDist, 'engine', 'engine.js')}`);
+        const { createEvaluator } = await import(`file://${join(engineDist, 'eval', 'expr.js')}`);
+        const run = await new StratumEngine({ stateRoot: join(own, 'state'), evaluator: createEvaluator() }).plan(validSpec(), {});
+        assert.equal(row('good').workflowVersion, run.revisionDigest);
+        assert.equal(version, run.revisionDigest);
+        const read = await fetch(`${base}/good`);
+        assert.equal(read.headers.get('x-compose-workflow-version'), run.revisionDigest);
+        assert.notEqual(read.headers.get('x-compose-spec-version'), run.revisionDigest);
+        chmodSync(dir, 0o555);
+        assert.deepEqual((await (await fetch(base)).json()).find((r) => r.name === 'good').access, { start: everyone, change: nobody('read-only') });
+        chmodSync(dir, 0o755);
+      });
+      await withApp(own, async (base) => {
+        const good = (await (await fetch(base)).json()).find((r) => r.name === 'good');
+        assert.deepEqual([good.workflowVersion, good.access], [null, { start: nobody('no-engine'), change: nobody('no-engine') }]);
+      }, { engineDist: null });
+    } finally { chmodSync(dir, 0o755); rmSync(own, { recursive: true, force: true }); }
   });
 
   it('refuses a bad name with 400', async () => {

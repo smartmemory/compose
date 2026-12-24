@@ -25,8 +25,8 @@ function clientWith() {
     getRun: vi.fn(async () => null), listGates: vi.fn(async () => []), resolveGate: vi.fn(),
     getRunSpec: vi.fn(async () => doc('from_run')),
     listSpecs: vi.fn(async () => [{ name: 'site' }, { name: 'other' }]),
-    readSpec: vi.fn(async (name) => ({ spec: doc(`${name}_step`), version: `${name}-version-1` })),
-    saveSpec: vi.fn(async (name) => ({ ok: true, name, created: false, version: `${name}-version-2` })),
+    readSpec: vi.fn(async (name) => ({ spec: doc(`${name}_step`), version: `${name}-version-1`, workflowVersion: `${name}-version-1` })),
+    saveSpec: vi.fn(async (name) => ({ ok: true, name, created: false, version: `${name}-version-2`, workflowVersion: `${name}-version-2` })),
   };
 }
 async function openSite(client) {
