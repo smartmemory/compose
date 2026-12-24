@@ -11,6 +11,8 @@
 - Day without Cadence or without the operations files says which sources were not found. It no longer shows the readers' own text, and it no longer promises to try again for a source that is not there.
 - A project without a roadmap says that there is none yet and how one starts, on Overview, Process, Day, the map and "Build all". Before, it read as a failed read.
 - Ideas: Questions can be opened while the review of the original file is shown, with a way back to it.
+- An item on release hold cannot be reviewed for a start by hand. The page and the last check before a start both say "On release hold".
+- What a paired phone writes in a design, or a question it closes, is kept under the phone's name and not under the account of the computer Compose runs on.
 - Process, the page of a lane, Usage, Sessions, past builds and the phone say what could not be read. Raw error texts and paths are only in the browser console.
 - Filters and searches in the roadmap reader, Work, Overview, Capacity, Process, Items, events and context files are kept after Back and reload.
 - Fleet, Decisions and the phone name an unreadable source in plain words instead of printing the raw error and its path.
