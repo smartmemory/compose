@@ -42,12 +42,12 @@ export function Attention({ data, filter, go, alerts = null, approvals }) {
       </button>
       <button onClick={() => filter('held')}>
         <CirclePause className="held" />
-        {held} held {held === 1 ? 'effort' : 'efforts'}
+        {data.effortsUnread && !held ? 'Held efforts unknown' : held + ' held ' + (held === 1 ? 'effort' : 'efforts')}
         <ChevronRight />
       </button>
       <AlertCount alerts={alerts} />
       <span className="number" data-testid="overview-held-steps">
-        {steps} held {steps === 1 ? 'step' : 'steps'}
+        {data.effortsUnread && !steps ? 'Held steps unknown' : steps + ' held ' + (steps === 1 ? 'step' : 'steps')}
       </span>
     </div>
   );
@@ -149,7 +149,7 @@ export function Efforts({ data, compact = false, open, filter, state, area = '',
         ))}
       {!results.length && (
         <p>
-          No matching efforts.{' '}
+          {data.effortsUnread && !data.efforts.length ? 'Current efforts are unknown, their records could not be read.' : 'No matching efforts.'}{' '}
           <button
             className="ghost"
             onClick={() => {

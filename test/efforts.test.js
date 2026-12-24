@@ -712,3 +712,16 @@ test('local Overview follows project records and never masks a configured operat
   assert.equal(configured.projectWork, undefined);
   assert.equal(configured.sources.ledger.ok, false);
 });
+
+test('A06 F7: with the records of the work unread the opening says unknown, never that nothing moves', async () => {
+  const s = sandbox();
+  try {
+    rmSync(join(s.paths.targetRoot, '.compose', 'data', 'ledger-records'), { recursive: true });
+    rmSync(join(s.paths.opsRoot, 'units'), { recursive: true });
+    const { doc } = await model(s.paths);
+    assert.equal(doc.sources.ledger.ok, false);
+    assert.equal(doc.sources.waves.ok, false);
+    assert.match(doc.opening.text, /What is moving is unknown \(could not read: ledger, waves, verdicts\)\./);
+    assert.doesNotMatch(doc.opening.text, /Nothing is moving/);
+  } finally { s.done(); }
+});

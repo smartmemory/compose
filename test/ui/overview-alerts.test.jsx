@@ -88,6 +88,15 @@ describe('COMP-OVERVIEW-1 Attention: the open-alert count', () => {
     expect(screen.getByTestId('overview-alerts').textContent).toMatch(/^1 open alert \(all of them owner asks/);
   });
 
+  it('A06 F7: with the records of the efforts unread, held work is unknown and not 0', async () => {
+    const { model } = await import('../../src/overview/model.js');
+    const down = { ok: false, why: 'file not found' };
+    const data = model('w', { asOf: new Date().toISOString(), sources: { ledger: down, waves: down }, waiting: [], efforts: [], edges: [], done: [], parked: [], seats: null }, null);
+    render(<Attention data={data} filter={() => {}} go={() => {}} />);
+    expect(screen.getByTestId('overview-alerts').parentElement.textContent).toMatch(/Held efforts unknown/);
+    expect(screen.getByTestId('overview-held-steps').textContent).toBe('Held steps unknown');
+  });
+
   it('zero: every source answered with nothing open', async () => {
     const button = await mount({});
     expect(button.getAttribute('data-state')).toBe('all-clear');

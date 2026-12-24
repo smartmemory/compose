@@ -92,6 +92,8 @@ export function model(workspace, a, f, meta = {}) {
     missing: Object.entries(a.sources ?? {})
       .filter(([, v]) => v?.ok === false)
       .map(([k]) => k),
+    // A06 F7: the records the efforts are built from were not all read, so an empty list is not "none".
+    effortsUnread: ['ledger', 'waves', 'verdicts'].some((k) => a.sources?.[k]?.ok === false),
     decisions: asksUnavailable ? null : a.waiting?.map((w) => w.title || w.line?.text),
     // The open owner asks as the feed gives them, for the existing answer flow (WaitingOnYou). Null when the feed is down.
     asks: asksUnavailable ? null : (a.waiting ?? []),
