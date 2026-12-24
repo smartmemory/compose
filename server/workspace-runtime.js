@@ -57,7 +57,7 @@ export class WorkspaceRuntime {
     if (context === this.active) return true;
     if (context.visionServer?.clients?.size) return true;
     if (context.fileWatcher?.clients?.size) return true;
-    if (context.sessionManager?.currentSession) return true;
+    if (context.sessionManager?.hasOpenSessions ?? context.sessionManager?.currentSession) return true;
     if (context.requests || context.binding.activeWork) return true;
     if (context.visionServer?._healthMonitor?.hasActiveProcesses) return true;
     if (hasDesignWork(context.binding.targetRoot)) return true;
@@ -336,7 +336,13 @@ export class WorkspaceRuntime {
     }
   }
 
+  /** Before the server ends: write down what only memory holds of the agents' sessions. */
+  keepSessions() {
+    for (const { sessionManager, readOnly } of this.contexts.values()) if (!readOnly) sessionManager?.keepOpenSessions?.();
+  }
+
   close() {
+    this.keepSessions();
     for (const context of this.contexts.values()) {
       context.fileWatcher.close(); context.visionServer.close();
       void closeDesignStratum(context.binding.targetRoot);

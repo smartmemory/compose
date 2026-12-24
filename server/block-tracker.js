@@ -41,6 +41,28 @@ export function updateBlock(session, itemIds, now, category) {
   };
 }
 
+/** Count an event that is told late in the block it falls into, else as a block of its own. The current block goes on. */
+export function insertPastBlock(session, itemIds, at, category) {
+  const hit = session.blocks.find((b) => b.startedAt <= at && at <= b.endedAt
+    && b.itemIds.length === itemIds.length && itemIds.every((id) => b.itemIds.includes(id)));
+  if (hit) {
+    hit.toolCount++;
+    hit.categories = [...new Set([...(hit.categories ?? []), ...(category ? [category] : [])])];
+    hit.intent = classifyBlockIntent({ categories: new Set(hit.categories) });
+    return;
+  }
+  const open = session.currentBlock;
+  if (open && open.startedAt <= at && itemIds.length === open.itemIds.size && itemIds.every((id) => open.itemIds.has(id))) {
+    updateBlock(session, itemIds, at, category);
+    return;
+  }
+  const categories = category ? [category] : [];
+  session.blocks.push({
+    itemIds: [...itemIds], startedAt: at, endedAt: at, toolCount: 1, categories, intent: classifyBlockIntent({ categories: new Set(categories) }),
+  });
+  session.blocks.sort((a, b) => a.startedAt.localeCompare(b.startedAt));
+}
+
 // ---------------------------------------------------------------------------
 // Block closing
 // ---------------------------------------------------------------------------
@@ -49,15 +71,16 @@ export function updateBlock(session, itemIds, now, category) {
  * Close the current block and push it to session.blocks.
  *
  * @param {object} session — the current session object (mutated in place)
+ * @param {string} [endedAt] — ISO timestamp
  */
-export function closeCurrentBlock(session) {
+export function closeCurrentBlock(session, endedAt = new Date().toISOString()) {
   if (!session?.currentBlock) return;
 
   const block = session.currentBlock;
   session.blocks.push({
     itemIds: Array.from(block.itemIds),
     startedAt: block.startedAt,
-    endedAt: new Date().toISOString(),
+    endedAt,
     toolCount: block.toolCount,
     categories: Array.from(block.categories || []),
     intent: classifyBlockIntent(block),

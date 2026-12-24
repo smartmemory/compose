@@ -42,6 +42,11 @@ async function post(path, body) {
   }
 }
 
+/** Whose report it is: the agent's session, and its number for this one tool call. */
+const senderOf = (input) => ({
+  sessionId: input.session_id, agentId: input.agent_id, eventId: input.tool_use_id, timestamp: new Date().toISOString(),
+});
+
 /**
  * PostToolUse — fires after each successful tool execution.
  * Sends tool name, input, and response to /api/agent/activity.
@@ -56,7 +61,7 @@ export async function postToolUseHook(input) {
     tool: input.tool_name,
     input: input.tool_input,
     response: responseStr,
-    timestamp: new Date().toISOString(),
+    ...senderOf(input),
   });
 
   return { continue: true };
@@ -71,6 +76,7 @@ export async function postToolUseFailureHook(input) {
     tool: input.tool_name,
     input: input.tool_input,
     error: input.error,
+    ...senderOf(input),
   });
 
   return { continue: true };
@@ -83,6 +89,7 @@ export async function postToolUseFailureHook(input) {
 export async function sessionStartHook(input) {
   await post('/api/session/start', {
     source: input.source || 'startup',
+    sessionId: input.session_id,
   });
 
   return { continue: true };
@@ -96,6 +103,7 @@ export async function sessionEndHook(input) {
   await post('/api/session/end', {
     reason: input.reason || 'completed',
     transcriptPath: input.transcript_path || null,
+    sessionId: input.session_id,
   });
 
   return { continue: true };

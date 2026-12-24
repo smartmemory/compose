@@ -6,7 +6,7 @@
 INPUT=$(cat)
 SOURCE=$(echo "$INPUT" | jq -r '.source // "startup"')
 
-BODY=$(jq -n --arg source "$SOURCE" '{source: $source}')
+BODY=$(echo "$INPUT" | jq -c --arg source "$SOURCE" '{source: $source, sessionId: .session_id}')
 
 RESPONSE=$(curl -s -m 2 -X POST http://localhost:3001/api/session/start \
   -H 'Content-Type: application/json' \

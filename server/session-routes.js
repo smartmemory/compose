@@ -11,6 +11,7 @@
 
 import path from 'node:path';
 import { readSessionsByFeature } from './session-store.js';
+import { nameOf } from './activity-routes.js';
 import { getTargetRoot, getDataDir, resolveProjectPath } from './project-root.js';
 import { sendWriteError } from './vision-store.js';
 import { appendPhaseHistory } from './lifecycle-phase-history.js';
@@ -34,9 +35,9 @@ import { createCheckpointStore } from '../lib/checkpoint/store/index.js';
 export function attachSessionRoutes(app, { sessionManager, scheduleBroadcast, broadcastMessage, spawnJournalAgent, store }) {
   // POST /api/session/start — hook calls this on SessionStart
   app.post('/api/session/start', (req, res) => {
-    const { source } = req.body || {};
+    const { source, sessionId } = req.body || {};
     if (!sessionManager) return res.status(503).json({ error: 'No session manager' });
-    const session = sessionManager.startSession(source || 'startup');
+    const session = sessionManager.startSession(source || 'startup', nameOf(sessionId));
     const context = sessionManager.getContext();
 
     broadcastMessage({
@@ -52,10 +53,10 @@ export function attachSessionRoutes(app, { sessionManager, scheduleBroadcast, br
 
   // POST /api/session/end — hook calls this on SessionEnd
   app.post('/api/session/end', async (req, res) => {
-    const { reason, transcriptPath } = req.body || {};
+    const { reason, transcriptPath, sessionId } = req.body || {};
     if (!sessionManager) return res.status(503).json({ error: 'No session manager' });
-    const meetsThreshold = sessionManager.meetsJournalThreshold();
-    const session = await sessionManager.endSession(reason, transcriptPath);
+    const meetsThreshold = sessionManager.meetsJournalThreshold(nameOf(sessionId));
+    const session = await sessionManager.endSession(reason, transcriptPath, nameOf(sessionId));
     if (!session) return res.json({ sessionId: null, persisted: false });
     let journalSpawned = false;
     if (meetsThreshold && transcriptPath) {

@@ -16,6 +16,12 @@ const TOOL_CATEGORIES = {
   TodoRead: 'reading', TodoWrite: 'writing',
 };
 
+/** Whose report it is, in the sender's words. Anything but a text that can be a name is left out. */
+export const nameOf = (value) => (typeof value === 'string' && value && value.length <= 200 ? value : null);
+const senderOf = ({ sessionId, agentId, attemptId, eventId, timestamp }) => ({
+  sessionId: nameOf(sessionId), agentId: nameOf(agentId), attemptId: nameOf(attemptId), eventId: nameOf(eventId), timestamp,
+});
+
 /**
  * @param {object} app
  * @param {{ store, sessionManager, scheduleBroadcast, broadcastMessage, resolveItems }} deps
@@ -35,6 +41,14 @@ export function attachActivityRoutes(app, { store, sessionManager, scheduleBroad
     }
 
     const items = filePath ? resolveItems(filePath) : [];
+    const category = TOOL_CATEGORIES[tool] || 'thinking';
+    const sender = senderOf(req.body);
+
+    // Counted first: a report that came before changes nothing and is not shown again.
+    const kept = sessionManager?.recordActivity(tool, category, filePath, input, items, sender);
+    if (kept?.duplicate) return res.json({ ok: true, ...kept });
+
+    if (kept?.isNew) scheduleBroadcast(); // a row more in the list of sessions
 
     // Auto-status: Write/Edit on planned items → in_progress
     if (['Write', 'Edit'].includes(tool) && filePath) {
@@ -48,12 +62,6 @@ export function attachActivityRoutes(app, { store, sessionManager, scheduleBroad
       }
     }
 
-    const category = TOOL_CATEGORIES[tool] || 'thinking';
-
-    if (sessionManager) {
-      sessionManager.recordActivity(tool, category, filePath, input, items);
-    }
-
     let error = null;
     if (response && typeof response === 'string') {
       error = detectError(tool, input, response);
@@ -61,7 +69,7 @@ export function attachActivityRoutes(app, { store, sessionManager, scheduleBroad
 
     if (error) {
       if (sessionManager) {
-        sessionManager.recordError(tool, filePath, error.type, error.severity, error.message, items);
+        sessionManager.recordError(tool, filePath, error.type, error.severity, error.message, items, sender);
       }
       broadcastMessage({
         type: 'agentError',
@@ -85,7 +93,7 @@ export function attachActivityRoutes(app, { store, sessionManager, scheduleBroad
       timestamp: timestamp || new Date().toISOString(),
     });
 
-    res.json({ ok: true });
+    res.json({ ok: true, ...kept });
   });
 
   // POST /api/agent/error — receive PostToolUseFailure events from hooks
@@ -102,9 +110,9 @@ export function attachActivityRoutes(app, { store, sessionManager, scheduleBroad
       message: errorMsg || 'Tool use failed',
     };
 
-    if (sessionManager) {
-      sessionManager.recordError(tool, filePath, detected.type, detected.severity, detected.message, items);
-    }
+    const kept = sessionManager?.recordError(tool, filePath, detected.type, detected.severity, detected.message, items, senderOf(req.body));
+    if (kept?.duplicate) return res.json({ ok: true, ...kept, detected });
+    if (kept?.isNew) scheduleBroadcast();
 
     broadcastMessage({
       type: 'agentError',
@@ -114,10 +122,10 @@ export function attachActivityRoutes(app, { store, sessionManager, scheduleBroad
       tool,
       detail: filePath || input?.command || null,
       items: items.map(i => ({ id: i.id, title: i.title })),
-      timestamp: new Date().toISOString(),
+      timestamp: req.body.timestamp || new Date().toISOString(),
     });
 
     console.log(`[vision] Error detected: ${detected.type} (${detected.severity}) from ${tool}: ${detected.message.slice(0, 80)}`);
-    res.json({ ok: true, detected });
+    res.json({ ok: true, ...kept, detected });
   });
 }

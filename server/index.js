@@ -125,6 +125,7 @@ process.on('unhandledRejection', (reason) => {
 });
 process.on('SIGTERM', () => {
   safeLog('[compose] SIGTERM received, shutting down gracefully');
+  try { workspaces.keepSessions(); } catch (err) { safeLog('[compose] The open agent sessions were not saved:', err.message); }
   process.exit(0);
 });
 

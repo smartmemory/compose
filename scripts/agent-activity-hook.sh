@@ -18,9 +18,12 @@ TOOL_INPUT=$(echo "$INPUT" | jq -c '.tool_input // {}')
 # Extract first 500 chars of tool_response (for error detection server-side)
 RESPONSE=$(echo "$INPUT" | jq -c '.tool_response // null' | head -c 500)
 
+# Whose report it is: the agent's session, and its number for this one tool call
+SENDER=$(echo "$INPUT" | jq -c '{sessionId: .session_id, agentId: .agent_id, eventId: .tool_use_id}')
+
 # Build POST body safely with jq to avoid JSON injection
-BODY=$(jq -n --arg tool "$TOOL" --argjson input "$TOOL_INPUT" --argjson response "$RESPONSE" \
-  '{tool: $tool, input: $input, response: $response}')
+BODY=$(jq -n --argjson sender "$SENDER" --arg tool "$TOOL" --argjson input "$TOOL_INPUT" --argjson response "$RESPONSE" \
+  '{tool: $tool, input: $input, response: $response} + $sender')
 
 # Fire and forget — don't block the agent
 curl -s -m 1 -X POST http://localhost:3001/api/agent/activity \

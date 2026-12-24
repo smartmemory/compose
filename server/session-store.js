@@ -9,6 +9,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { readJsonFile, setAsideDamaged } from './damaged-file.js';
 
+/** How many report ids are kept with a session: enough to know a report that is sent again after the end. */
+const MAX_REPORT_IDS = 500;
+
 /**
  * Convert session state (with Maps/Sets) to a plain serializable object.
  * @param {object} session
@@ -36,11 +39,36 @@ export function serializeSession(session) {
     phaseAtBind: session.phaseAtBind || null,
     phaseAtEnd: session.phaseAtEnd || null,
     boundAt: session.boundAt || null,
+    ...(session.agentSessionId && { agentSessionId: session.agentSessionId }),
+    ...(session.reportIds?.size && { reportIds: [...session.reportIds].slice(-MAX_REPORT_IDS) }),
   };
 }
 
+/** The live form of a stored session, or of a new one: the counters, and what only memory holds. */
+export function reviveSession(stored) {
+  return {
+    toolCount: 0, commits: [], featureCode: null, featureItemId: null, phaseAtBind: null, boundAt: null,
+    ...stored,
+    items: new Map(Object.entries(stored.items ?? {})), // itemId → { title, summaries[], reads, writes, firstTouched, lastTouched }
+    blocks: [...(stored.blocks ?? [])],                 // closed blocks: { itemIds[], startedAt, endedAt, toolCount }
+    errors: [...(stored.errors ?? [])],                 // { type, severity, tool, message, itemIds, timestamp }
+    reportIds: new Set(stored.reportIds ?? []),         // reports already counted
+    currentBlock: null,                                 // { itemIds: Set, startedAt, toolCount } | null
+    batch: [],                                          // significant events waiting for a summary
+    flushing: null,                                     // the summary being written, as a promise
+    lastReportAt: null,                                 // the time of the newest report
+    heardAt: Date.now(),                                // when a report last came in
+  };
+}
+
+/** The stored session added last that matches, or null. */
+export function findStoredSession(sessionsFile, matches) {
+  try { return readSessionHistory(sessionsFile).findLast(matches) ?? null; }
+  catch (err) { console.warn('[session]', err.message); return null; }
+}
+
 /**
- * Append a completed session to data/sessions.json.
+ * Write a completed session to data/sessions.json, in the place of an earlier copy of it.
  * @param {object} session — serialized session data
  * @param {string} sessionsFile — absolute path to sessions.json
  */
@@ -52,7 +80,9 @@ export function persistSession(session, sessionsFile) {
     if (damaged) setAsideDamaged(sessionsFile, damaged, 'session');
     const sessions = value ?? [];
 
-    sessions.push(session);
+    const earlier = sessions.findIndex((s) => s?.id === session.id);
+    if (earlier === -1) sessions.push(session);
+    else sessions[earlier] = session;
     fs.writeFileSync(sessionsFile, JSON.stringify(sessions, null, 2), 'utf-8');
     console.log(`[session] Persisted to ${sessionsFile} (${sessions.length} total sessions)`);
   } catch (err) {
@@ -69,9 +99,8 @@ export function readLastSession(sessionsFile) {
   try {
     const raw = fs.readFileSync(sessionsFile, 'utf-8');
     const sessions = JSON.parse(raw);
-    if (Array.isArray(sessions) && sessions.length > 0) {
-      return sessions[sessions.length - 1];
-    }
+    // Reports that belong to no session are no session to go on with.
+    if (Array.isArray(sessions)) return sessions.findLast((s) => s?.source !== 'unassigned') ?? null;
   } catch {
     // No sessions file yet — that's fine
   }

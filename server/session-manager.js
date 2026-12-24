@@ -11,8 +11,8 @@ import { randomBytes } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { buildSummaryPrompt, summarize } from './summarizer.js';
-import { updateBlock, closeCurrentBlock } from './block-tracker.js';
-import { serializeSession, persistSession, readLastSession, readSessionsByFeature } from './session-store.js';
+import { updateBlock, closeCurrentBlock, insertPastBlock } from './block-tracker.js';
+import { serializeSession, reviveSession, persistSession, readLastSession, readSessionsByFeature, findStoredSession } from './session-store.js';
 
 import { getTargetRoot, getDataDir } from './project-root.js';
 
@@ -23,11 +23,29 @@ const SIGNIFICANT_TOOLS = new Set(['Write', 'Edit', 'Bash', 'NotebookEdit']);
 /** Number of significant events before triggering a Haiku summary call */
 const BATCH_SIZE = 4;
 
+/** A session whose end was never reported is closed after this long without a report. A later report opens it again. */
+const QUIET_MS = 2 * 60 * 60_000;
+
+/** Ends this server wrote itself, without word from the agent: a later report shows that the session still runs. */
+const ENDED_UNHEARD = new Set(['quiet', 'compose_stopped']);
+
+/** Reports without a session of their own go into one row, until this long after its last report. */
+const UNASSIGNED_ROW_MS = 30 * 60_000;
+
+/** A sender's clock may be this much ahead of ours. */
+const CLOCK_SLACK_MS = 60_000;
+
+/** When it happened as the report says, else now: no time given, not a time, or one that has not come yet. */
+function reportTime(timestamp) {
+  const at = Date.parse(timestamp ?? '');
+  return new Date(Number.isFinite(at) && at <= Date.now() + CLOCK_SLACK_MS ? at : Date.now()).toISOString();
+}
+
 export class SessionManager {
   constructor({ getFeaturePhase, featureRoot, sessionsFile, projectRoot = getTargetRoot() } = {}) {
     this._projectRoot = projectRoot;
-    /** @type {object|null} Current active session */
-    this.currentSession = null;
+    /** @type {Map<string, object>} Sessions that have not ended, by our id, in the order they opened. Two agents can work at once. */
+    this._open = new Map();
 
     /** @type {function} Callback to get current phase for a featureCode */
     this._getFeaturePhase = getFeaturePhase || (() => null);
@@ -38,15 +56,6 @@ export class SessionManager {
     /** @type {string} Path to sessions.json — injectable for tests */
     this._sessionsFile = sessionsFile || path.join(getDataDir(), 'sessions.json');
 
-    /** @type {Array<{tool,filePath,input,itemIds,timestamp}>} Buffered significant events */
-    this._pendingBatch = [];
-
-    /** @type {boolean} Whether a Haiku flush is currently in-flight */
-    this._flushing = false;
-
-    /** @type {Promise|null} In-flight flush promise for awaiting */
-    this._flushPromise = null;
-
     /** @type {Array<function>} Callbacks for when summaries arrive */
     this._summaryListeners = [];
   }
@@ -55,63 +64,49 @@ export class SessionManager {
   // Public API
   // ---------------------------------------------------------------------------
 
+  /** The session started last that has not ended, or null. One known only from reports is never "the" session. */
+  get currentSession() {
+    return [...this._open.values()].filter((s) => s.source !== 'report').at(-1) ?? null;
+  }
+
+  /** True while memory holds the only copy of a session. */
+  get hasOpenSessions() { return this._open.size > 0; }
+
   /**
-   * Start a new session.
-   * @param {'startup'|'resume'|'clear'|'compact'} source — what triggered the session
+   * Start a session, or go on with it when the agent's id is that of an open one.
+   * @param {'startup'|'resume'|'clear'|'compact'} source: what triggered the session
+   * @param {string|null} [agentSessionId]: the agent's own id for it, which its reports carry
    */
-  startSession(source = 'startup') {
-    // Close any lingering session synchronously (skip Haiku flush to avoid async race)
-    if (this.currentSession) {
-      closeCurrentBlock(this.currentSession);
-      const old = this.currentSession;
-      old.endedAt = new Date().toISOString();
-      old.endReason = 'replaced';
-      this._persist(this._serialize(old));
-      console.log(`[session] Ended ${old.id} (reason: replaced, tools: ${old.toolCount})`);
-      this.currentSession = null;
+  startSession(source = 'startup', agentSessionId = null) {
+    this._closeQuiet();
+    const known = agentSessionId && this._findOpen(agentSessionId);
+    if (known) {
+      if (known.source === 'report') known.source = source; // its reports came before its start
+      return known;
     }
+    // Nobody can tell two sessions without an id apart, so the new one takes the place of the old one.
+    const unnamed = agentSessionId ? null : [...this._open.values()].find((s) => !s.agentSessionId);
+    if (unnamed) this._close(unnamed, 'replaced');
 
-    const now = new Date().toISOString();
-    this.currentSession = {
-      id: `session-${Date.now()}-${randomBytes(3).toString('hex')}`,
-      startedAt: now,
-      source,
-      toolCount: 0,
-      items: new Map(),          // itemId → { title, summaries[], reads, writes, firstTouched, lastTouched }
-      currentBlock: null,        // { itemIds: Set, startedAt, toolCount } | null
-      blocks: [],                // closed blocks: { itemIds[], startedAt, endedAt, toolCount }
-      commits: [],
-      errors: [],                // { type, severity, tool, message, itemIds, timestamp }
-      featureCode: null,
-      featureItemId: null,
-      phaseAtBind: null,
-      boundAt: null,
-    };
-
-    this._pendingBatch = [];
-    this._flushing = false;
-    this._flushPromise = null;
-
-    console.log(`[session] Started ${this.currentSession.id} (source: ${source})`);
-    return this.currentSession;
+    const session = this._openSession(source, agentSessionId, new Date().toISOString());
+    console.log(`[session] Started ${session.id} (source: ${source})`);
+    return session;
   }
 
   /**
-   * End the current session, persist it, return session data.
-   * @param {string} reason — why the session ended
-   * @param {string} [transcriptPath] — optional path to conversation transcript
-   * @returns {object|null} The completed session data, or null if no session active
+   * End a session, persist it, return session data.
+   * @param {string} reason: why the session ended
+   * @param {string} [transcriptPath]: optional path to conversation transcript
+   * @param {string|null} [agentSessionId]: which one; without it the current session
+   * @returns {object|null} The completed session data, or null if there is no such open session
    */
-  async endSession(reason = 'manual', transcriptPath = null) {
-    if (!this.currentSession) return null;
+  async endSession(reason = 'manual', transcriptPath = null, agentSessionId = null) {
+    const session = agentSessionId ? this._findOpen(agentSessionId) : this.currentSession;
+    if (!session) return null;
 
-    await this.flush();
+    await this._flushSession(session);
+    if (!this._open.has(session.id)) return null; // ended meanwhile
 
-    closeCurrentBlock(this.currentSession);
-
-    const session = this.currentSession;
-    session.endedAt = new Date().toISOString();
-    session.endReason = reason;
     if (transcriptPath) session.transcriptPath = transcriptPath;
 
     // Capture phaseAtEnd for bound sessions
@@ -119,7 +114,7 @@ export class SessionManager {
       session.phaseAtEnd = this._getFeaturePhase(session.featureCode);
     }
 
-    // Auto-file transcript to feature folder — awaited to ensure copy completes before process exit
+    // Auto-file transcript to feature folder, awaited to ensure copy completes before process exit
     if (session.featureCode && transcriptPath) {
       try {
         await this._fileTranscript(session.featureCode, session.id, transcriptPath);
@@ -127,25 +122,27 @@ export class SessionManager {
         console.error(`[session] Failed to file transcript to ${session.featureCode}:`, err.message);
       }
     }
-
-    const serializable = this._serialize(session);
-
-    this._persist(serializable);
-
-    console.log(`[session] Ended ${session.id} (reason: ${reason}, tools: ${session.toolCount})`);
-
-    this.currentSession = null;
-    this._pendingBatch = [];
-    return serializable;
+    return this._close(session, reason);
   }
 
-  /** Record a tool-use event. Accumulates per-item stats, detects block boundaries,
-   * and buffers significant events for Haiku summarization. */
-  recordActivity(tool, category, filePath, input, resolvedItems = []) {
-    if (!this.currentSession) return;
+  /** Put the open sessions on disk: this server stops, and memory holds the only copy. */
+  keepOpenSessions() {
+    for (const session of [...this._open.values()]) this._close(session, 'compose_stopped');
+  }
 
-    const now = new Date().toISOString();
-    const session = this.currentSession;
+  /**
+   * Record a tool-use event. Accumulates per-item stats, detects block boundaries,
+   * and buffers significant events for Haiku summarization.
+   * @param {{sessionId?: string, agentId?: string, attemptId?: string, eventId?: string, timestamp?: string}} [report] whose it is
+   * @returns {{sessionId: string, duplicate: boolean, isNew?: boolean}} where it was counted, and whether it was the first there
+   */
+  recordActivity(tool, category, filePath, input, resolvedItems = [], report = {}) {
+    return this._receive('activity', report, (session, at, late) => {
+      this._countActivity(session, { tool, category, filePath, input, resolvedItems, at, late });
+    });
+  }
+
+  _countActivity(session, { tool, category, filePath, input, resolvedItems, at, late }) {
     session.toolCount++;
 
     const isWrite = ['Write', 'Edit', 'NotebookEdit'].includes(tool);
@@ -154,68 +151,64 @@ export class SessionManager {
     for (const item of resolvedItems) {
       let acc = session.items.get(item.id);
       if (!acc) {
-        acc = {
-          title: item.title,
-          summaries: [],
-          reads: 0,
-          writes: 0,
-          firstTouched: now,
-          lastTouched: now,
-        };
+        acc = { title: item.title, summaries: [], reads: 0, writes: 0, firstTouched: at, lastTouched: at };
         session.items.set(item.id, acc);
       }
-      acc.lastTouched = now;
+      if (at < acc.firstTouched) acc.firstTouched = at;
+      if (at > acc.lastTouched) acc.lastTouched = at;
       if (isRead) acc.reads++;
       if (isWrite) acc.writes++;
     }
 
     const itemIds = resolvedItems.map(i => i.id);
     if (itemIds.length > 0) {
-      updateBlock(session, itemIds, now, category);
+      if (late) insertPastBlock(session, itemIds, at, category);
+      else updateBlock(session, itemIds, at, category);
     }
 
-    if (SIGNIFICANT_TOOLS.has(tool)) {
-      this._pendingBatch.push({
+    if (SIGNIFICANT_TOOLS.has(tool) && !session.endedAt) {
+      session.batch.push({
         tool,
         category,
         filePath,
         input: this._truncateInput(input),
         itemIds,
         itemTitles: resolvedItems.map(i => i.title),
-        timestamp: now,
+        timestamp: at,
       });
 
-      if (this._pendingBatch.length >= BATCH_SIZE && !this._flushing) {
-        this._flushPromise = this._flushSummary().catch(err => {
+      if (session.batch.length >= BATCH_SIZE && !session.flushing) {
+        session.flushing = this._flushSummary(session).catch(err => {
           console.error('[session] Background flush failed:', err.message);
         });
       }
     }
   }
 
-  /** Record a detected error. Stored for persistence + Haiku batch context. */
-  recordError(tool, filePath, errorType, severity, message, resolvedItems = []) {
-    if (!this.currentSession) return;
-
-    this.currentSession.errors.push({
-      type: errorType,
-      severity,
-      tool,
-      filePath: filePath || null,
-      message: message.length > 200 ? message.slice(0, 197) + '...' : message,
-      itemIds: resolvedItems.map(i => i.id),
-      timestamp: new Date().toISOString(),
+  /** Record a detected error, at the time it happened. Stored for persistence + Haiku batch context. Returns as recordActivity. */
+  recordError(tool, filePath, errorType, severity, message, resolvedItems = [], report = {}) {
+    return this._receive('error', report, (session, at) => {
+      session.errors.push({
+        type: errorType,
+        severity,
+        tool,
+        filePath: filePath || null,
+        message: message.length > 200 ? message.slice(0, 197) + '...' : message,
+        itemIds: resolvedItems.map(i => i.id),
+        timestamp: at,
+      });
+      session.errors.sort((a, b) => a.timestamp.localeCompare(b.timestamp));
     });
   }
 
   /** Force-flush any pending events to Haiku. Awaitable. */
   async flush() {
-    if (this._flushPromise) {
-      await this._flushPromise;
-    }
-    if (this._pendingBatch.length > 0) {
-      await this._flushSummary();
-    }
+    for (const session of [...this._open.values()]) await this._flushSession(session);
+  }
+
+  async _flushSession(session) {
+    if (session.flushing) await session.flushing;
+    if (session.batch.length > 0) await this._flushSummary(session);
   }
 
   /** Register a callback for when Haiku summaries arrive. */
@@ -248,18 +241,15 @@ export class SessionManager {
   /** COMP-UX-2b: Return recent sessions for visionState broadcast. */
   getRecentSessions(limit = 20) {
     const sessions = [];
-    // Current active session
-    if (this.currentSession) {
-      const s = this.currentSession;
+    // Open sessions, the newest first
+    for (const s of [...this._open.values()].reverse()) {
       let reads = 0, writes = 0, lastSummary = null;
-      if (s.items instanceof Map) {
-        for (const v of s.items.values()) {
-          reads += v.reads || 0;
-          writes += v.writes || 0;
-          if (v.summaries?.length) {
-            const s_ = v.summaries[v.summaries.length - 1];
-            lastSummary = typeof s_ === 'string' ? s_ : s_?.summary || null;
-          }
+      for (const v of s.items.values()) {
+        reads += v.reads || 0;
+        writes += v.writes || 0;
+        if (v.summaries?.length) {
+          const s_ = v.summaries[v.summaries.length - 1];
+          lastSummary = typeof s_ === 'string' ? s_ : s_?.summary || null;
         }
       }
       sessions.push({
@@ -305,7 +295,7 @@ export class SessionManager {
           startedAt: s.startedAt,
           reads, writes,
           errors: s.errors?.length || 0,
-          workType: s.phaseAtBind || 'general',
+          workType: s.source === 'unassigned' ? 'no session named' : s.phaseAtBind || 'general',
           toolCount: s.toolCount || 0,
         });
       }
@@ -316,27 +306,109 @@ export class SessionManager {
   /** Expose sessions file path for use by routes. */
   get sessionsFile() { return this._sessionsFile; }
 
-  /** True if the current session crosses the journal-worthiness threshold. */
-  meetsJournalThreshold() {
-    if (!this.currentSession) return false;
-    if (this.currentSession.toolCount > 20) return true;
-    const elapsed = Date.now() - new Date(this.currentSession.startedAt).getTime();
+  /** True if the session (without an id the current one) crosses the journal-worthiness threshold. */
+  meetsJournalThreshold(agentSessionId = null) {
+    const session = agentSessionId ? this._findOpen(agentSessionId) : this.currentSession;
+    if (!session) return false;
+    if (session.toolCount > 20) return true;
+    const elapsed = Date.now() - new Date(session.startedAt).getTime();
     return elapsed > 10 * 60 * 1000;
+  }
+
+  // ── Internal: which session a report belongs to ──────────────────────────
+
+  _openSession(source, agentSessionId, startedAt) {
+    const session = reviveSession({
+      id: `session-${Date.now()}-${randomBytes(3).toString('hex')}`,
+      ...(agentSessionId && { agentSessionId }),
+      startedAt,
+      source,
+    });
+    this._open.set(session.id, session);
+    return session;
+  }
+
+  /** Accepts the agent's id for a session and ours. */
+  _findOpen(id) {
+    return this._open.get(id) ?? [...this._open.values()].find((s) => s.agentSessionId === id) ?? null;
+  }
+
+  /** End an open session and write it down. */
+  _close(session, reason) {
+    // Nobody saw when a quiet one ended, only when it last reported.
+    session.endedAt = (reason === 'quiet' && session.lastReportAt) || new Date().toISOString();
+    closeCurrentBlock(session, session.endedAt);
+    session.endReason = reason;
+    const stored = this._serialize(session);
+    this._persist(stored);
+    this._open.delete(session.id);
+    console.log(`[session] Ended ${session.id} (reason: ${reason}, tools: ${session.toolCount})`);
+    return stored;
+  }
+
+  _closeQuiet() {
+    const limit = Date.now() - QUIET_MS;
+    for (const session of [...this._open.values()]) {
+      if (session.agentSessionId && session.heardAt < limit) this._close(session, 'quiet');
+    }
+  }
+
+  /**
+   * Whose report it is (COMP-V2-ACCEPTANCE-FIXES-1, A08-F1). One that names a session belongs to that session, open, ended or
+   * not heard of before. One that names none belongs to the session that was opened without a name, and to nobody when there is none.
+   */
+  _sessionFor(sessionId, at) {
+    if (!sessionId) {
+      const unnamed = [...this._open.values()].find((s) => !s.agentSessionId);
+      if (unnamed) return unnamed;
+      const row = findStoredSession(this._sessionsFile, (s) => s.source === 'unassigned');
+      if (row && Date.now() - Date.parse(row.endedAt) < UNASSIGNED_ROW_MS) return reviveSession(row);
+      const loose = this._openSession('unassigned', null, at);
+      this._open.delete(loose.id);
+      return Object.assign(loose, { endedAt: at, endReason: 'unassigned' });
+    }
+    const open = this._findOpen(sessionId);
+    if (open) return open;
+    const stored = findStoredSession(this._sessionsFile, (s) => s.id === sessionId || s.agentSessionId === sessionId);
+    if (!stored) return this._openSession('report', sessionId, at);
+    const session = reviveSession(stored);
+    if (ENDED_UNHEARD.has(session.endReason)) {
+      Object.assign(session, { endedAt: null, endReason: null });
+      this._open.set(session.id, session);
+    }
+    return session;
+  }
+
+  /** Count one report once, at its own time. A session that has ended is written down again at once. */
+  _receive(kind, { sessionId = null, agentId = null, attemptId = null, eventId = null, timestamp } = {}, count) {
+    const at = reportTime(timestamp);
+    const session = this._sessionFor(sessionId, at);
+    const isNew = !session.toolCount && !session.errors.length;
+    const key = eventId ? JSON.stringify([kind, agentId, attemptId, eventId]) : null;
+    if (key && session.reportIds.has(key)) return { sessionId: session.id, duplicate: true };
+    if (key) session.reportIds.add(key);
+    session.heardAt = Date.now();
+    count(session, at, Boolean(session.endedAt) || at < (session.lastReportAt ?? ''));
+    if (!(at < session.lastReportAt)) session.lastReportAt = at;
+    if (session.endedAt) {
+      if (session.source === 'unassigned') session.endedAt = new Date().toISOString();
+      this._persist(this._serialize(session));
+    }
+    return { sessionId: session.id, duplicate: false, isNew };
   }
 
   // ── Internal: Haiku pipeline ─────────────────────────────────────────────
 
-  async _flushSummary() {
-    if (this._pendingBatch.length === 0) return;
-    this._flushing = true;
+  async _flushSummary(session) {
+    if (session.batch.length === 0) return;
 
-    const batch = this._pendingBatch.splice(0);
+    const batch = session.batch.splice(0);
 
     try {
       const prompt = buildSummaryPrompt(batch, this._projectRoot);
       const result = await summarize(prompt, { projectRoot: this._projectRoot });
       if (result) {
-        this._distributeSummary(result, batch);
+        this._distributeSummary(session, result, batch);
         for (const fn of this._summaryListeners) {
           try { fn(result, batch); } catch { /* listener errors don't propagate */ }
         }
@@ -344,14 +416,11 @@ export class SessionManager {
     } catch (err) {
       console.error('[session] Haiku summary failed, raw data preserved:', err.message);
     } finally {
-      this._flushing = false;
-      this._flushPromise = null;
+      session.flushing = null;
     }
   }
 
-  _distributeSummary(result, batch) {
-    if (!this.currentSession) return;
-
+  _distributeSummary(session, result, batch) {
     const itemIds = new Set();
     for (const evt of batch) {
       for (const id of evt.itemIds) {
@@ -366,7 +435,7 @@ export class SessionManager {
     };
 
     for (const id of itemIds) {
-      const acc = this.currentSession.items.get(id);
+      const acc = session.items.get(id);
       if (acc) {
         acc.summaries.push(summary);
       }

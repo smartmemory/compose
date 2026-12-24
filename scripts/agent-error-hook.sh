@@ -15,9 +15,12 @@ TOOL=$(echo "$INPUT" | jq -r '.tool_name // empty')
 TOOL_INPUT=$(echo "$INPUT" | jq -c '.tool_input // {}')
 ERROR=$(echo "$INPUT" | jq -r '.error // empty' | head -c 500)
 
+# Whose report it is: the agent's session, and its number for this one tool call
+SENDER=$(echo "$INPUT" | jq -c '{sessionId: .session_id, agentId: .agent_id, eventId: .tool_use_id}')
+
 # Build POST body safely with jq
-BODY=$(jq -n --arg tool "$TOOL" --argjson input "$TOOL_INPUT" --arg error "$ERROR" \
-  '{tool: $tool, input: $input, error: $error}')
+BODY=$(jq -n --argjson sender "$SENDER" --arg tool "$TOOL" --argjson input "$TOOL_INPUT" --arg error "$ERROR" \
+  '{tool: $tool, input: $input, error: $error} + $sender')
 
 # Fire and forget
 curl -s -m 1 -X POST http://localhost:3001/api/agent/error \

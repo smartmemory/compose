@@ -485,7 +485,7 @@ test('POST /api/session/bind with path-traversal featureCode returns 400', async
 
 test('POST /api/session/bind with no active session returns 409', async () => {
   // Ensure no active session
-  routeManager.currentSession = null;
+  while (await routeManager.endSession());
   const { status, body } = await post('/api/session/bind', { featureCode: 'gate-ui' });
   assert.equal(status, 409);
   assert.ok(body.error);
