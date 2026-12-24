@@ -223,7 +223,7 @@ function WorkspaceHealth({ ready }) {
                   {!data.version ? (
                     <>
                       <Dot color={NEUTRAL} />
-                      <span className="text-muted-foreground">version check unavailable</span>
+                      <span className="text-muted-foreground">{data.installed ? `${data.installed} (version check unavailable)` : 'version check unavailable'}</span>
                     </>
                   ) : data.version.behind ? (
                     <>

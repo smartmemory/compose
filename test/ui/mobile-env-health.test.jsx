@@ -150,6 +150,14 @@ describe('MobileEnvHealth', () => {
     expect(screen.getByTestId('mobile-env-health-dot').getAttribute('title')).toMatch(/warn/);
   });
 
+  it('names the installed version when nobody can be asked for a newer one', async () => {
+    mockHealth(healthResponse({ version: null, installed: '0.8.0' }));
+    render(<MobileEnvHealth />);
+    await waitFor(() => expect(wsFetch).toHaveBeenCalled());
+    fireEvent.click(screen.getByTestId('mobile-env-health-dot'));
+    expect(screen.getByTestId('mobile-env-health-version').textContent).toContain('0.8.0 (version check unavailable)');
+  });
+
   it('toggles the detail closed on a second tap', async () => {
     mockHealth(healthResponse());
     render(<MobileEnvHealth />);

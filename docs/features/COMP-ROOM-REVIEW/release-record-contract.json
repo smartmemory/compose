@@ -1,0 +1,508 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "compose/release-record",
+  "title": "Release record (COMP-ROOM-REVIEW, B-RV; COMP-ROOM-ACCEPTANCE A11 G1 and G2)",
+  "description": "What happened to one exact version: a commit and the fingerprint of the package made from it. GET /api/release-record needs the header X-Compose-Workspace-Id, answers `record` (409 when the page shows another project, 503 {unavailable:true} when a record cannot be read) and is absent in remote mode. Read only: steps are written by `compose release` and by Compose itself into `.compose/data/records.json`, kind `release`. GET /api/health carries `running` as `health` on this computer only. A null value is not known. Reviews, checks and merges are read from the work journal, the recorded runs and Git at every request.",
+  "definitions": {
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "version",
+        "commit",
+        "uncommitted",
+        "fingerprint"
+      ],
+      "properties": {
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "uncommitted": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "true: the files differ from the commit"
+        },
+        "fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "SHA-256 over the names and contents of the packed files. null: no package, for example a source folder"
+        }
+      }
+    },
+    "health": {
+      "type": "object",
+      "required": [
+        "ok",
+        "remote"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "remote": {
+          "type": "boolean"
+        },
+        "running": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/identity"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "running": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "package",
+        "version",
+        "commit",
+        "uncommitted",
+        "fingerprint",
+        "source"
+      ],
+      "properties": {
+        "package": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "uncommitted": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "source": {
+          "enum": [
+            "package",
+            "checkout"
+          ]
+        }
+      }
+    },
+    "receipt": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "What a reader can open. No path of a package file is given.",
+      "properties": {
+        "kind": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "work": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "command": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "line": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "address": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "file": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "checksum": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "checkedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "entry": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "result",
+        "basis",
+        "at",
+        "by",
+        "environment",
+        "local",
+        "note",
+        "to",
+        "receipt",
+        "about"
+      ],
+      "properties": {
+        "result": {
+          "enum": [
+            "passed",
+            "failed"
+          ]
+        },
+        "basis": {
+          "enum": [
+            "evidence",
+            "claim"
+          ],
+          "description": "evidence: Compose saw it, or a receipt names this version. claim: somebody said so"
+        },
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "environment": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "local": {
+          "type": "boolean",
+          "description": "It ran on this computer, so it is no real deployment"
+        },
+        "note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "to": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "version",
+                "commit"
+              ],
+              "properties": {
+                "version": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "commit": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "receipt": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/receipt"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "about": {
+          "enum": [
+            "package",
+            "commit"
+          ]
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "step",
+        "state",
+        "entries"
+      ],
+      "properties": {
+        "step": {
+          "enum": [
+            "reviewed",
+            "checks",
+            "merged",
+            "packed",
+            "installed",
+            "served",
+            "deployed",
+            "read_back",
+            "rolled_back"
+          ]
+        },
+        "state": {
+          "enum": [
+            "recorded",
+            "failed",
+            "claimed",
+            "only_here",
+            "not_recorded"
+          ],
+          "description": "The newest evidence decides. A claim never outweighs evidence."
+        },
+        "entries": {
+          "type": "array",
+          "description": "Newest first. A failure stays beside a later success.",
+          "items": {
+            "$ref": "#/definitions/entry"
+          }
+        }
+      }
+    },
+    "version": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "version",
+        "commit",
+        "uncommitted",
+        "fingerprint",
+        "running",
+        "steps"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "uncommitted": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "fingerprint": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "running": {
+          "type": "boolean"
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 9,
+          "maxItems": 9,
+          "items": {
+            "$ref": "#/definitions/step"
+          }
+        }
+      }
+    },
+    "goBackTo": {
+      "anyOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "id",
+            "version",
+            "commit",
+            "environment",
+            "lastSeen",
+            "packageFile"
+          ],
+          "properties": {
+            "id": {
+              "type": "string"
+            },
+            "version": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "commit": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "environment": {
+              "type": "string"
+            },
+            "lastSeen": {
+              "type": [
+                "string",
+                "null"
+              ]
+            },
+            "packageFile": {
+              "enum": [
+                "there",
+                "changed",
+                "gone",
+                "unknown"
+              ]
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaceId",
+        "running",
+        "here",
+        "packages"
+      ],
+      "properties": {
+        "workspaceId": {
+          "type": "string"
+        },
+        "running": {
+          "anyOf": [
+            {
+              "$ref": "#/definitions/running"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "here": {
+          "type": "string"
+        },
+        "packages": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "name",
+              "versions",
+              "more",
+              "goBackTo"
+            ],
+            "properties": {
+              "name": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "versions": {
+                "type": "array",
+                "items": {
+                  "$ref": "#/definitions/version"
+                }
+              },
+              "more": {
+                "type": "integer",
+                "minimum": 0
+              },
+              "goBackTo": {
+                "$ref": "#/definitions/goBackTo"
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

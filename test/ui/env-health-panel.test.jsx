@@ -234,6 +234,14 @@ describe('EnvironmentHealthPanel', () => {
     await waitFor(() => expect(writeText).toHaveBeenCalledWith('compose update'));
   });
 
+  it('names the installed version when nobody can be asked for a newer one', async () => {
+    mockHealth(healthResponse({ version: null, installed: '0.8.0' }));
+    render(<EnvironmentHealthPanel />);
+    await waitFor(() => expect(wsFetch).toHaveBeenCalled());
+    fireEvent.click(screen.getByTestId('env-health-dot'));
+    expect(screen.getByTestId('env-health-version').textContent).toContain('0.8.0 (version check unavailable)');
+  });
+
   it('offline version (null) renders "unavailable" and ok summary shows green dot', async () => {
     mockHealth(healthResponse({ summary: 'ok', version: null, dependencies: { present: [], missing: [] }, binaries: { present: [], missing: [] }, hooks: { 'post-commit': { state: 'absent' }, 'pre-push': { state: 'installed-current', workspace: 'ws-1' } } }));
     render(<EnvironmentHealthPanel />);

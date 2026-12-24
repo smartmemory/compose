@@ -20,6 +20,7 @@
  *
  * Degrade-never-fail: each section is computed defensively; a failing sub-check
  * becomes `{ unavailable: true }` (deps/binaries/hooks) or `null` (version).
+ * `installed` is the version of this copy, also when nobody can be asked for a newer one.
  * The endpoint never 500s on a sub-check.
  *
  * Reuses (no logic fork):
@@ -175,9 +176,10 @@ export function attachHealthRoutes(app, {
     }
 
     // --- version drift (compose install + homedir cache) ---------------------
-    let version = null;
+    let version = null, installed = null;
     try {
       const current = JSON.parse(readFileSync(join(packageRoot, 'package.json'), 'utf-8')).version;
+      installed = current ?? null;
       version = await checkLatestVersion(current, { force: req.query.refresh === '1' });
     } catch {
       version = null;
@@ -201,7 +203,7 @@ export function attachHealthRoutes(app, {
     }
 
     const summary = rollupSummary({ dependencies, binaries, version, hooks });
-    res.json({ summary, dependencies, binaries, version, hooks });
+    res.json({ summary, dependencies, binaries, version, installed, hooks });
   });
 
   // --- POST /api/environment-health/repair-hooks (COMP-PARITY-3-1) ----------

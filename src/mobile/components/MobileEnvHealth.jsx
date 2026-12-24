@@ -137,7 +137,7 @@ export default function MobileEnvHealth() {
                 {!data.version ? (
                   <>
                     <Dot color={NEUTRAL} />
-                    <span className="m-env-dim">version check unavailable</span>
+                    <span className="m-env-dim">{data.installed ? `${data.installed} (version check unavailable)` : 'version check unavailable'}</span>
                   </>
                 ) : data.version.behind ? (
                   <>

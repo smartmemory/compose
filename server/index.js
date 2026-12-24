@@ -38,6 +38,7 @@ import { attachWikiRoutes } from './wiki-routes.js';
 import { attachRoadmapChanges } from './roadmap-changes.js';
 import { attachLessonEvidence } from './lesson-evidence.js';
 import { attachProductObservation } from './product-observation.js';
+import { attachReleaseRecord, healthIdentity, noteServed } from './release-record.js';
 import { attachLocalReader } from './roadmap-reader.js';
 import { attachRoadmapMapRoutes } from './roadmap-map-routes.js';
 import { loopbackGuard, guardUpgrade } from './loopback-guard.js';
@@ -246,7 +247,7 @@ if (stratumUiAvailable()) attachStratumSpecRoutes(app, { remote: remoteMode });
 
 // `remote` lets clients (desktop cockpit served through a tunnel) detect
 // remote mode at boot and switch their WS/SSE URLs to token-carrying form.
-app.get('/api/health', (_req, res) => res.json({ ok: true, remote: remoteMode }));
+app.get('/api/health', (_req, res) => res.json({ ok: true, remote: remoteMode, ...healthIdentity(remoteMode) }));
 app.get('/api/status', (_req, res) => res.json({ session: 2, phase: '0.4-brainstorm', upSince: new Date().toISOString() }));
 
 // Project info + switching
@@ -307,6 +308,7 @@ attachWorkControlRoutes(app, {
 });
 // COMP-ROOM-REVIEW: GET /api/review-evidence (+ /compare), what is under review and what landed (loopback only, absent in remote mode).
 attachReviewEvidenceRoutes(app, { remote: remoteMode });
+attachReleaseRecord(app, { remote: remoteMode });
 attachUnitIndexRoutes(app, { remote: remoteMode });
 // COMP-UNIT-RECORD-PANEL-1: GET /api/units/:id/record and /api/units/:id/file (one unit's record in place; loopback only, absent in remote mode).
 attachUnitRecordRoutes(app, { remote: remoteMode });
@@ -376,6 +378,7 @@ server.on('upgrade', (req, socket, head) => {
 
 server.listen(PORT, _host, () => {
   serverListening = true;
+  noteServed(getTargetRoot());
   // No stdin listener: background jobs must never take input from the shell.
   if (_authStore && process.argv.includes('--pair-browser') && !remoteMode && process.env.COMPOSE_PACKAGED_UI === '1' &&
       process.stdin.isTTY && process.stdout.isTTY) {
