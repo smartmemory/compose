@@ -4,6 +4,7 @@ import StepOutcome from './StepOutcome.jsx';
 import EntityLink from '../shared/EntityLink.jsx';
 import ToolResultBlock from './ToolResultBlock.jsx';
 import { formatCost as sharedFormatCost } from '../../lib/format-cost.js';
+import { errorText } from '../../lib/sessionErrors.js';
 
 /**
  * MessageCard — renders a single SDK message in the stream.
@@ -155,7 +156,7 @@ function ResultCard({ msg }) {
         <span style={{ color: 'hsl(var(--muted-foreground))' }}>{formatCost(msg.total_cost_usd)}</span>
       )}
       {isError && msg.errors && (
-        <span style={{ color: 'hsl(var(--destructive))' }}>{msg.errors.join('; ')}</span>
+        <span style={{ color: 'hsl(var(--destructive))' }}>{[msg.errors].flat().map(errorText).join('; ')}</span>
       )}
     </div>
   );

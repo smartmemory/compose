@@ -7,6 +7,7 @@
 import React, { useState, useEffect } from 'react';
 import { wsFetch } from '../../lib/wsFetch.js';
 import EntityLink from '../shared/EntityLink.jsx';
+import { errorText, sessionErrorCount, sessionErrorList } from '../../lib/sessionErrors.js';
 
 function relativeTime(ts) {
   if (!ts) return '';
@@ -17,8 +18,27 @@ function relativeTime(ts) {
   return `${Math.floor(diff / 86400000)}d ago`;
 }
 
+// A stored session keeps reads, writes and summaries per item it touched, not as totals. Null = nobody measured it.
+function touched(session, field) {
+  if (Number.isFinite(session[field])) return session[field];
+  const counts = Object.values(session.items ?? {}).map((i) => i?.[field]).filter(Number.isFinite);
+  return counts.length ? counts.reduce((a, b) => a + b, 0) : null;
+}
+
+function lastSummary(session) {
+  if (typeof session.summary === 'string') return session.summary;
+  const last = Object.values(session.items ?? {}).flatMap((i) => (Array.isArray(i?.summaries) ? i.summaries : [])).at(-1);
+  return typeof last === 'string' ? last : (typeof last?.summary === 'string' ? last.summary : null);
+}
+
+function durationOf(session) {
+  if (Number.isFinite(session.durationMs)) return session.durationMs;
+  const ms = session.startedAt && session.endedAt ? new Date(session.endedAt) - new Date(session.startedAt) : NaN;
+  return Number.isFinite(ms) && ms >= 0 ? ms : null;
+}
+
 function formatDuration(ms) {
-  if (!ms) return '—';
+  if (ms == null) return 'time unknown';
   if (ms < 1000) return `${ms}ms`;
   if (ms < 60000) return `${(ms / 1000).toFixed(0)}s`;
   return `${(ms / 60000).toFixed(1)}m`;
@@ -89,6 +109,10 @@ export default function ContextSessionsTable({ featureCode }) {
       </p>
       {filtered.map(s => {
         const isExpanded = expandedId === s.id;
+        const reads = touched(s, 'reads');
+        const writes = touched(s, 'writes');
+        const errorCount = sessionErrorCount(s);
+        const summary = lastSummary(s);
         return (
           <div key={s.id}>
             <button
@@ -105,13 +129,19 @@ export default function ContextSessionsTable({ featureCode }) {
               </span>
               {/* Stats */}
               <span className="text-[9px] text-muted-foreground tabular-nums flex gap-1.5 shrink-0">
-                <span title="reads">{s.reads || 0}r</span>
-                <span title="writes">{s.writes || 0}w</span>
-                <span title="errors" style={s.errors > 0 ? { color: 'hsl(var(--destructive))' } : {}}>{s.errors || 0}e</span>
+                {reads == null && writes == null ? <span title="No file work was recorded for this session">files unknown</span> : (
+                  <>
+                    <span title="reads">{reads ?? '?'}r</span>
+                    <span title="writes">{writes ?? '?'}w</span>
+                  </>
+                )}
+                <span title="errors" style={errorCount > 0 ? { color: 'hsl(var(--destructive))' } : {}}>
+                  {errorCount == null ? 'errors unknown' : `${errorCount}e`}
+                </span>
               </span>
               {/* Duration */}
               <span className="text-[9px] text-muted-foreground tabular-nums shrink-0">
-                {formatDuration(s.durationMs)}
+                {formatDuration(durationOf(s))}
               </span>
               {/* Time */}
               <span className="text-[9px] text-muted-foreground ml-auto shrink-0">
@@ -119,8 +149,15 @@ export default function ContextSessionsTable({ featureCode }) {
               </span>
             </button>
             {isExpanded && (
-              <div className="px-3 py-1.5 text-[10px] text-muted-foreground bg-muted/10 rounded mx-1 mb-1 flex items-center gap-2" data-testid="context-session-detail">
-                {s.summary && <span className="flex-1 min-w-0">{s.summary}</span>}
+              <div className="px-3 py-1.5 text-[10px] text-muted-foreground bg-muted/10 rounded mx-1 mb-1 flex items-center flex-wrap gap-2" data-testid="context-session-detail">
+                {summary && <span className="flex-1 min-w-0">{summary}</span>}
+                {sessionErrorList(s).length > 0 && (
+                  <ul className="w-full space-y-0.5" data-testid="context-session-errors" aria-label="Errors of this session">
+                    {sessionErrorList(s).map((e, i) => (
+                      <li key={i} className="text-destructive break-words">{e?.tool ? `${e.tool}: ` : ''}{errorText(e)}</li>
+                    ))}
+                  </ul>
+                )}
                 {/* COMP-UI-LINKS-2: the session list lives in the Sessions view */}
                 <EntityLink kind="view" id="sessions" label="Open in Sessions" className="text-[10px] shrink-0" />
               </div>
