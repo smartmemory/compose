@@ -17,6 +17,15 @@ import { designVersion } from '../../../lib/design-version.js';
 const _sse = {
   es: null,          // EventSource instance
   reconnectTimer: null,
+  last: null,        // number of the last event this page has, of the design it shows
+  turn: 0,           // counts changes of the open design, so a late answer about an earlier one is dropped
+};
+
+const CLOSED = 2; // EventSource.CLOSED
+const AGAIN_MS = 3000;
+const NOTICES = {
+  missed: 'This page was not connected for a while and not everything could be sent again. The design was loaded again and shows what is saved.',
+  'new-design': 'A new design was started here. It is shown now, the one before is under "Earlier designs".',
 };
 
 // A draft a person edited is kept per design in the browser, so a reload or a look at another design does not lose it.
@@ -62,6 +71,10 @@ function savedState(state, saved) {
   const decisions = saved.decisions || [];
   // An answer that came in meanwhile is not taken away by an older list.
   const messages = (saved.messages || []).length >= state.messages.length ? saved.messages : state.messages;
+  return storedState(state, messages, decisions);
+}
+
+function storedState(state, messages, decisions) {
   return {
     messages,
     decisions,
@@ -77,6 +90,7 @@ const useDesignStore = create((set, get) => ({
   decisions: [],
   status: 'idle',       // 'idle' | 'active' | 'streaming' | 'complete'
   error: null,
+  notice: null,         // what a person should know, nothing went wrong
   streamingMessage: null, // partial message being streamed
   scope: null,
   featureCode: null,
@@ -100,6 +114,7 @@ const useDesignStore = create((set, get) => ({
   },
 
   hydrate: async (scope, featureCode) => {
+    const opened = get().scope !== null; // a page that has just been opened shows nothing of what was there before
     // If scope not provided, try store state first (tab switch), then localStorage (page reload)
     if (!scope) {
       const storeScope = get().scope;
@@ -119,8 +134,13 @@ const useDesignStore = create((set, get) => ({
     const prevDraftDoc = get().draftDoc;
     const prevSessionId = get().session?.id;
     const prevResearchItems = get().researchItems || [];
-    // Reset immediately to prevent stale data during async hydration (preserve scope)
-    set({ session: null, messages: [], decisions: [], status: 'idle', error: null, streamingMessage: null, designDocPath: null, scope, featureCode, draftDoc: '', docManuallyEdited: false, researchItems: [], topicOutline: [] });
+    // What the channel brings from here on is in the answer already, or comes after it.
+    get().disconnectSSE();
+    const turn = _sse.turn;
+    // The design that is on the page stays there until the answer is in. Another one makes room at once.
+    const shown = get().session;
+    const again = opened && shown && shown.scope === scope && (shown.featureCode ?? null) === (featureCode ?? null);
+    if (!again) set({ session: null, messages: [], decisions: [], status: 'idle', error: null, streamingMessage: null, designDocPath: null, scope, featureCode, draftDoc: '', docManuallyEdited: false, researchItems: [], topicOutline: [] });
 
     const query = scope === 'feature' && featureCode
       ? `?scope=feature&featureCode=${featureCode}`
@@ -129,7 +149,9 @@ const useDesignStore = create((set, get) => ({
     try {
       const res = await wsFetch(`/api/design/session${query}`);
       if (res.ok === false) throw new Error(await errorText(res, 'The saved design could not be read.'));
-      const { session } = await res.json();
+      const { session, stream } = await res.json();
+      if (turn !== _sse.turn) return; // another design was opened meanwhile
+      _sse.last = stream?.cursor ?? null;
       if (session) {
         // The edited draft belongs to one design. It never moves to another one.
         const sameDesign = !prevSessionId || prevSessionId === session.id;
@@ -142,7 +164,10 @@ const useDesignStore = create((set, get) => ({
           session,
           messages: msgs,
           decisions: decs,
-          status: session.status === 'complete' ? 'complete' : 'active',
+          status: session.status === 'complete' ? 'complete' : (stream?.working ? 'streaming' : 'active'),
+          error: null,
+          // The answer that is being written, as far as it is
+          streamingMessage: stream?.reply ? { role: 'assistant', type: 'text', timestamp: new Date().toISOString(), ...stream.reply } : null,
           scope,
           featureCode,
           draftDoc: editedDraft ?? draftDoc,
@@ -151,15 +176,16 @@ const useDesignStore = create((set, get) => ({
           researchItems: sameDesign ? prevResearchItems : [],
         });
         // Connect SSE after state is set so scope/featureCode are correct
-        get().disconnectSSE();
         get().connectSSE();
       } else {
         // No session — reset everything so stale state doesn't linger
         set({ session: null, messages: [], decisions: [], status: 'idle', error: null, streamingMessage: null, scope, featureCode, draftDoc: '', docManuallyEdited: false, researchItems: [], topicOutline: [] });
-        get().disconnectSSE();
       }
     } catch (err) {
+      if (turn !== _sse.turn) return;
       set({ error: err.message });
+      // Without the answer the stream would go on with a gap, so the design is asked for again.
+      if (again) _sse.reconnectTimer = setTimeout(() => get().hydrate(scope, featureCode), AGAIN_MS);
     }
   },
 
@@ -170,6 +196,7 @@ const useDesignStore = create((set, get) => ({
       const res = await wsFetch(`/api/design/session${query}`);
       if (res.ok === false) throw new Error(await errorText(res, 'The saved design could not be read.'));
       const { session } = await res.json();
+      set({ notice: null });
       if (!session) return await get().startSession(scope, featureCode);
       try { localStorage.setItem('compose:designSession', JSON.stringify({ scope, featureCode })); } catch {}
       await get().hydrate(scope, featureCode);
@@ -179,6 +206,10 @@ const useDesignStore = create((set, get) => ({
   },
 
   startSession: async (scope = 'product', featureCode = null) => {
+    // The channel belongs to one design. When no new one starts, the open one goes on where it was.
+    get().disconnectSSE();
+    const turn = _sse.turn;
+    const goOn = () => { if (turn === _sse.turn && get().session) get().connectSSE(); };
     try {
       const res = await wsFetch(`/api/design/start`, {
         method: 'POST',
@@ -188,9 +219,12 @@ const useDesignStore = create((set, get) => ({
       if (!res.ok) {
         const { error } = await res.json();
         set({ error });
+        goOn();
         return;
       }
-      const { session } = await res.json();
+      const { session, stream } = await res.json();
+      if (turn !== _sse.turn) return; // another design was opened meanwhile
+      _sse.last = stream?.cursor ?? null;
       try { localStorage.setItem('compose:designSession', JSON.stringify({ scope, featureCode })); } catch {}
       set({
         session,
@@ -198,6 +232,7 @@ const useDesignStore = create((set, get) => ({
         decisions: session.decisions || [],
         status: 'active',
         error: null,
+        notice: null,
         scope,
         featureCode,
         // Nothing of the design that was open before belongs to this one.
@@ -208,11 +243,10 @@ const useDesignStore = create((set, get) => ({
         researchItems: [],
         topicOutline: [],
       });
-      // Auto-connect SSE after starting. The channel belongs to one design.
-      get().disconnectSSE();
       get().connectSSE();
     } catch (err) {
       set({ error: err.message });
+      goOn();
     }
   },
 
@@ -226,7 +260,7 @@ const useDesignStore = create((set, get) => ({
     // Optimistic update — set status to 'streaming' immediately to disable input
     const humanMsg = { role: 'human', type: 'text', content, timestamp: new Date().toISOString(), sending: true };
     const on = madeOn(get());
-    set(s => ({ messages: [...s.messages, humanMsg], status: 'streaming' }));
+    set(s => ({ messages: [...s.messages, humanMsg], status: 'streaming', error: null, notice: null }));
 
     try {
       const res = await wsFetch(`/api/design/message`, {
@@ -251,7 +285,7 @@ const useDesignStore = create((set, get) => ({
     // Optimistic update — set status to 'streaming' immediately to disable input
     const humanMsg = { role: 'human', type: 'card_select', content: { cardId, comment }, timestamp: new Date().toISOString(), sending: true };
     const on = madeOn(get());
-    set(s => ({ messages: [...s.messages, humanMsg], status: 'streaming' }));
+    set(s => ({ messages: [...s.messages, humanMsg], status: 'streaming', error: null, notice: null }));
 
     try {
       const res = await wsFetch(`/api/design/message`, {
@@ -339,18 +373,44 @@ const useDesignStore = create((set, get) => ({
     const { scope, featureCode } = get();
     const params = new URLSearchParams({ scope: scope || 'product' });
     if (featureCode) params.set('featureCode', featureCode);
+    if (_sse.last) params.set('after', _sse.last);
     const base = streamUrl('/api/design/stream');
     // streamUrl may already carry ?token= in remote modes — join accordingly.
     const sep = base.includes('?') ? '&' : '?';
     const es = new EventSource(`${base}${sep}${params}`);
     _sse.es = es;
 
-    // ack — fallback confirmation that server received the message
-    es.addEventListener('ack', () => {
-      set(s => (s.status !== 'streaming' ? { status: 'streaming' } : {}));
+    /** Listen for one kind of event. Its number is kept, so this page can ask for what comes after it. */
+    const on = (type, handle) => es.addEventListener(type, (e) => {
+      if (_sse.es !== es) return; // the design this channel was for is not open any more
+      if (e.lastEventId) _sse.last = e.lastEventId;
+      handle(e);
     });
 
-    es.addEventListener('text', (e) => {
+    // A message was saved, from this page or another one: the stored one takes the place of the one that was being sent.
+    on('ack', (e) => {
+      const { messageCount, message, decisions } = JSON.parse(e.data || '{}');
+      if (message && messageCount - 1 > get().messages.length) { get().hydrate(); return; }
+      set((s) => {
+        if (!message) return { status: 'streaming' };
+        const messages = [...s.messages];
+        messages[messageCount - 1] = message;
+        return { status: 'streaming', ...storedState(s, messages, decisions || s.decisions) };
+      });
+    });
+
+    // The design changed in a way that is read again: a decision taken back, or completed on another page.
+    on('revision', () => { get().hydrate(); });
+    on('complete', () => { if (get().status !== 'summarizing') get().hydrate(); });
+
+    // Not everything could be sent again, or another design took this place.
+    on('reload', (e) => {
+      const { reason } = JSON.parse(e.data);
+      set({ notice: NOTICES[reason] ?? NOTICES.missed });
+      get().hydrate();
+    });
+
+    on('text', (e) => {
       const data = JSON.parse(e.data);
       set(s => {
         // If we're not already streaming, create a new assistant message
@@ -362,12 +422,13 @@ const useDesignStore = create((set, get) => ({
         }
         // Append to existing streaming message
         return {
+          status: 'streaming',
           streamingMessage: { ...s.streamingMessage, content: s.streamingMessage.content + data.content },
         };
       });
     });
 
-    es.addEventListener('decision', (e) => {
+    on('decision', (e) => {
       const data = JSON.parse(e.data);
       set(s => ({
         status: 'streaming',
@@ -377,7 +438,7 @@ const useDesignStore = create((set, get) => ({
       }));
     });
 
-    es.addEventListener('done', () => {
+    on('done', () => {
       set(s => {
         const newMessages = s.streamingMessage
           ? [...s.messages, s.streamingMessage]
@@ -393,7 +454,7 @@ const useDesignStore = create((set, get) => ({
       get().hydrate();
     });
 
-    es.addEventListener('research', (e) => {
+    on('research', (e) => {
       const data = JSON.parse(e.data);
       set(s => ({
         researchItems: [
@@ -403,7 +464,7 @@ const useDesignStore = create((set, get) => ({
       }));
     });
 
-    es.addEventListener('research_result', (e) => {
+    on('research_result', (e) => {
       const data = JSON.parse(e.data);
       set(s => {
         // Match by unique tool-use ID for reliable correlation
@@ -417,29 +478,26 @@ const useDesignStore = create((set, get) => ({
     });
 
     // Server-sent error event (agent failure) — clear streaming state and surface error
-    es.addEventListener('error', (e) => {
-      try {
-        const data = JSON.parse(e.data);
-        set(s => ({
-          status: 'active',
-          streamingMessage: null,
-          error: data.message || 'Agent error',
-          // Discard any partial streaming message
-          messages: s.messages,
-        }));
-      } catch {
-        set({ status: 'active', streamingMessage: null });
-      }
+    on('error', (e) => {
+      if (e.data === undefined) return; // the connection itself, below
+      let message = 'Agent error';
+      try { message = JSON.parse(e.data).message || message; } catch { /* no words came with it */ }
+      set({ status: 'active', streamingMessage: null, error: message });
     });
 
-    // EventSource connection error — auto-reconnects, just track state
-    es.onerror = () => {
-      set({ status: 'active' });
+    // The connection broke. The browser connects again by itself and names the last number it has. When it gives up, this does.
+    es.onerror = (e) => {
+      if (e?.data !== undefined || _sse.es !== es) return;
       announceChannelClosed();
+      if (es.readyState !== CLOSED) return;
+      _sse.es = null;
+      clearTimeout(_sse.reconnectTimer);
+      _sse.reconnectTimer = setTimeout(() => get().connectSSE(), AGAIN_MS);
     };
   },
 
   disconnectSSE: () => {
+    _sse.turn += 1;
     if (_sse.es) {
       _sse.es.close();
       _sse.es = null;
@@ -450,9 +508,13 @@ const useDesignStore = create((set, get) => ({
     }
   },
 
+  dismissNotice: () => set({ notice: null }),
+
   reset: () => {
+    get().disconnectSSE();
+    _sse.last = null;
     try { localStorage.removeItem('compose:designSession'); } catch {}
-    set({ session: null, messages: [], decisions: [], status: 'idle', error: null, streamingMessage: null, scope: null, featureCode: null, designDocPath: null, draftDoc: '', docManuallyEdited: false, researchItems: [], topicOutline: [] });
+    set({ session: null, messages: [], decisions: [], status: 'idle', error: null, notice: null, streamingMessage: null, scope: null, featureCode: null, designDocPath: null, draftDoc: '', docManuallyEdited: false, researchItems: [], topicOutline: [] });
   },
 
   updateDraftDoc: (text) => {

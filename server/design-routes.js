@@ -20,6 +20,7 @@ import { relForDisplay } from '../lib/project-paths.js';
 import { isKnownFeature } from '../lib/known-feature.js';
 import { getStratum as _getStratum, closeStratum } from './stratum-connection.js';
 import { writeDesignDoc } from './design-doc.js';
+import { beginAgentRun, beginDesignLog, broadcastDesignEvent, designListeners, openDesignStream, sessionKey, streamState } from './design-stream.js';
 import { agentAuthor, messageMarks, personAuthor, staleDesign, startMarks } from './design-marks.js';
 
 // Test-only export: exercise the root-keyed connect/cache without a live server.
@@ -28,8 +29,7 @@ export { _getStratum as _getDesignStratumForTest };
 /** Tear down an evicted workspace's connection, or all connections at shutdown. */
 export const closeDesignStratum = closeStratum;
 
-/** @type {Map<string, Set<import('node:http').ServerResponse>>} — key is `${scope}:${featureCode || ''}` */
-export const designListeners = new Map();
+export { broadcastDesignEvent, designListeners, sessionKey };
 
 /** Saved designs that cannot be read or written are a fault on this side, everything else is a wrong request. */
 const statusOf = (err) => ({ DESIGNS_UNREADABLE: 503, DESIGNS_NOT_SAVED: 500 })[err.code] ?? 400;
@@ -48,36 +48,6 @@ export function hasDesignWork(projectRoot) {
   const prefix = `${projectRoot}:`;
   return [..._inFlight].some(key => key.startsWith(prefix))
     || [...designListeners].some(([key, clients]) => key.startsWith(prefix) && clients.size > 0);
-}
-
-/**
- * Build a session key for SSE listener scoping.
- * @param {string} scope
- * @param {string|null|undefined} featureCode
- * @returns {string}
- */
-export function sessionKey(scope, featureCode, projectRoot) {
-  const project = projectRoot || '';
-  return `${project}:${scope || 'product'}:${featureCode || ''}`;
-}
-
-/**
- * Broadcast an SSE event to listeners matching a session key.
- * @param {string} key — session key from sessionKey()
- * @param {string} type — event name
- * @param {object} data — JSON-serialisable payload
- */
-export function broadcastDesignEvent(key, type, data) {
-  const listeners = designListeners.get(key);
-  if (!listeners) return;
-  const payload = `event: ${type}\ndata: ${JSON.stringify(data)}\n\n`;
-  for (const res of listeners) {
-    try {
-      res.write(payload);
-    } catch {
-      listeners.delete(res);
-    }
-  }
 }
 
 /**
@@ -100,6 +70,8 @@ async function dispatchDesignAgent(sessionManager, projectRoot, scope, featureCo
   _inFlight.add(key);
   // Snapshot message count so we can detect new messages arriving during the run
   let promptMessageCount = 0;
+  let askedDesign = null;
+  let run = null;
   try {
     const session = sessionManager.getSession(scope, featureCode);
     if (!session) return;
@@ -107,6 +79,8 @@ async function dispatchDesignAgent(sessionManager, projectRoot, scope, featureCo
     promptMessageCount = session.messages.length;
     // The answer is about the design the agent is asked with, also when a decision is made meanwhile.
     const marks = messageMarks(projectRoot, session, agentAuthor());
+    askedDesign = session.id;
+    run = beginAgentRun(key, marks);
 
     // Build formatted conversation history
     const formattedMessages = session.messages
@@ -157,13 +131,13 @@ ${formattedMessages}`;
         case 'agent_relay':
           if (m.role === 'assistant' && typeof m.text === 'string' && m.text.length > 0) {
             fullContent += m.text;
-            broadcastDesignEvent(key, 'text', { content: m.text, ...marks });
+            run.send('text', { content: m.text, ...marks });
           }
           break;
         case 'tool_use_summary': {
           const toolUseId = `tu-${++toolUseCounter}`;
           if (m.tool) {
-            broadcastDesignEvent(key, 'research', {
+            run.send('research', {
               id: toolUseId,
               tool: m.tool,
               input: m.input ?? {},
@@ -171,7 +145,7 @@ ${formattedMessages}`;
             });
           }
           if (m.summary) {
-            broadcastDesignEvent(key, 'research_result', {
+            run.send('research_result', {
               id: toolUseId,
               tool: m.tool ?? null,
               summary: String(m.summary).slice(0, 200),
@@ -197,15 +171,18 @@ ${formattedMessages}`;
     // Fall back to result.text if no agent_relay events arrived (older producers).
     if (!fullContent && runResult?.text) {
       fullContent = runResult.text;
-      broadcastDesignEvent(key, 'text', { content: fullContent, ...marks });
+      run.send('text', { content: fullContent, ...marks });
     }
 
+    if (fullContent && !run.current()) {
+      console.warn('[design] An answer came in after a new design was started. It belongs to the design before it and was not kept.');
+    }
     // Parse for decision blocks and broadcast them
-    if (fullContent) {
+    if (fullContent && run.current()) {
       const { parts } = parseDecisionBlocks(fullContent);
       for (const part of parts) {
         if (part.type === 'decision') {
-          broadcastDesignEvent(key, 'decision', part.content);
+          run.send('decision', part.content);
         }
       }
 
@@ -219,10 +196,12 @@ ${formattedMessages}`;
       });
     }
 
-    broadcastDesignEvent(key, 'done', {});
+    run.send('done', {});
   } catch (err) {
-    broadcastDesignEvent(key, 'error', { message: err.message || String(err) });
+    if (run) run.send('error', { message: err.message || String(err) });
+    else broadcastDesignEvent(key, 'error', { message: err.message || String(err) });
   } finally {
+    run?.end();
     _inFlight.delete(key);
     // Check for human messages that arrived during the run (after our prompt snapshot)
     let updated = null;
@@ -232,7 +211,7 @@ ${formattedMessages}`;
       broadcastDesignEvent(key, 'error', { message: err.message });
     }
     if (updated) {
-      const newMessages = updated.messages.slice(promptMessageCount);
+      const newMessages = updated.messages.slice(updated.id === askedDesign ? promptMessageCount : 0);
       const hasNewHumanMessage = newMessages.some(m => m.role === 'human');
       if (hasNewHumanMessage) {
         // Re-dispatch to answer the queued message(s)
@@ -276,7 +255,9 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
       const projectRoot = getProjectRoot();
       sessionManager.getSession(scope, featureCode); // refuses a code in a wrong form before anything is read for it
       const session = sessionManager.startSession(scope, featureCode, startMarks(projectRoot, featureCode));
-      res.json({ session });
+      const key = sessionKey(scope, featureCode, projectRoot);
+      beginDesignLog(key);
+      res.json({ session, stream: streamState(key) });
     } catch (err) {
       if (err.message.includes('already active')) {
         return res.status(409).json({ error: err.message });
@@ -364,7 +345,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
           ...marks,
         });
       }
-      broadcastDesignEvent(key, 'ack', { messageCount: session.messages.length });
+      broadcastDesignEvent(key, 'ack', { messageCount: session.messages.length, message: session.messages.at(-1), decisions: session.decisions });
       res.json({ session });
 
       // Fire-and-forget LLM dispatch (don't block the HTTP response)
@@ -385,7 +366,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
     try {
       const sessionManager = getSessionManager();
       const session = sessionManager.getSession(scope || 'product', featureCode);
-      res.json({ session });
+      res.json({ session, stream: streamState(sessionKey(scope, featureCode, getProjectRoot())) });
     } catch (err) {
       res.status(statusOf(err)).json({ error: err.message });
     }
@@ -419,6 +400,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
         process.env.NODE_ENV === 'test' || process.env.COMPOSE_DESIGN_DISPATCH === '0';
       if (!projectRoot || dispatchDisabled) {
         const completedSession = sessionManager.completeSession(scope, featureCode, draftDoc);
+        broadcastDesignEvent(key, 'complete', { designDocPath: null });
         res.json({ session: completedSession });
         return;
       }
@@ -595,37 +577,11 @@ Output ONLY the Markdown content, no code fences.`;
     }
   });
 
-  // GET /api/design/stream — SSE endpoint (scoped by session key)
+  // GET /api/design/stream — numbered SSE events of one design. `Last-Event-ID` or `after` names the last one the reader has.
   app.get('/api/design/stream', (req, res) => {
     const { scope, featureCode } = req.query;
     const key = sessionKey(scope, featureCode, getProjectRoot());
 
-    res.setHeader('Content-Type', 'text/event-stream');
-    res.setHeader('Cache-Control', 'no-cache');
-    res.setHeader('Connection', 'keep-alive');
-    res.flushHeaders();
-
-    if (!designListeners.has(key)) {
-      designListeners.set(key, new Set());
-    }
-    designListeners.get(key).add(res);
-
-    const heartbeat = setInterval(() => {
-      try {
-        res.write(':keepalive\n\n');
-      } catch {
-        clearInterval(heartbeat);
-        designListeners.get(key)?.delete(res);
-      }
-    }, 30_000);
-
-    req.on('close', () => {
-      clearInterval(heartbeat);
-      const listeners = designListeners.get(key);
-      if (listeners) {
-        listeners.delete(res);
-        if (listeners.size === 0) designListeners.delete(key);
-      }
-    });
+    openDesignStream(req, res, key, req.get('Last-Event-ID') || req.query.after);
   });
 }

@@ -271,3 +271,15 @@ Shapes: `contracts/design-session.schema.json`.
 - `about.design` counts from the stored decisions (`lib/design-version.js`): 1 for a new design, one more for each decision and for each decision taken back. `about.work` is the project version (`server/work-version.js`). An answer of the agent carries the version it was asked with, a choice the version whose question it answers.
 - Messages and designs saved before this have none of it. They read "unknown" and are never filled in.
 - `POST /message`, `/revise` and `/complete` take `designId` and `designVersion` of the design the page shows. When the stored design is another one, the answer is 409 with `code: DESIGN_CHANGED`, nothing is saved, and the page shows the stored design and gives the typed text back. A request without the two fields is not checked.
+
+---
+
+## Numbered events (COMP-V2-GAPS-WAVE-2, B-DS4)
+
+Shapes: `contracts/design-stream.schema.json`. Code: `server/design-stream.js`, `src/components/vision/useDesignStore.js`.
+
+- Every event of `GET /api/design/stream` has the id `<log>.<number>`. A design has its own log, a new design and a start of the server begin a new one, and numbers run on while nobody is connected.
+- A reader names the last id it has (`Last-Event-ID`, or `after` in the query) and gets every later event once. The browser does this by itself, and the page does it when the browser gives up.
+- `GET /api/design/session` and `POST /api/design/start` answer with `stream` too: where the stream stands, whether the agent is answering, and the answer as far as it is written. The page connects from there.
+- When the log no longer has everything (2000 events, 1,000,000 characters, or a restart), the reader gets one `reload` event and no part of the past. The page reads the saved design again and says so.
+- Research items are only sent, not saved. After a `reload` the ones of the break are missing from the sidebar.

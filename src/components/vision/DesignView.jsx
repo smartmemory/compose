@@ -23,7 +23,7 @@ export default function DesignView() {
     session, messages, decisions, status, error, streamingMessage,
     designDocPath, earlierDesigns, loadEarlierDesigns,
     hydrate, startSession, openDesign, sendMessage, selectCard, completeDesign,
-    connectSSE, disconnectSSE, reset,
+    disconnectSSE, reset, notice, dismissNotice,
   } = useDesignStore();
 
   const [inputValue, setInputValue] = useState('');
@@ -151,6 +151,13 @@ export default function DesignView() {
       {error && (
         <div className="px-3 py-1.5 text-[11px] text-red-400 bg-red-500/10 border-b border-red-500/20 shrink-0">
           {error}
+        </div>
+      )}
+
+      {notice && (
+        <div role="status" className="px-3 py-1.5 text-[11px] text-foreground bg-muted border-b border-border shrink-0 flex items-start gap-2">
+          <span className="flex-1">{notice}</span>
+          <button onClick={dismissNotice} className={OTHER_DESIGN}>Close</button>
         </div>
       )}
 
