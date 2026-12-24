@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useWorkspace } from '../../../contexts/WorkspaceContext.jsx';
 import { useNavigation } from '../../../lib/navigation.jsx';
@@ -48,19 +48,25 @@ function shownPeriod(asked, readingDate, records) {
 }
 
 // ---- 2. The daily records -------------------------------------------------------------------------------------------------
+/** A table; on a phone each day is a short list of named values, since six columns do not fit there. */
 function DailyRecords({ records, period, label }) {
+  const caption = useId();
   const rows = records.filter((r) => within(period, r.date));
   if (!label) return <p className="text-muted-foreground">No lane is selected, so no daily record is shown.</p>;
   if (!rows.length) return <p className="text-muted-foreground">No daily record of {label} in this period. Its results then are unknown.</p>;
   return (
     <div className="max-h-56 overflow-auto" tabIndex={0} role="region" aria-label={'Daily records of ' + label}>
-      <table className="w-full text-left tabular-nums">
-        <caption className="pb-1 text-left text-muted-foreground">Daily records of {label} in this period. A day without a record is not listed.</caption>
-        <thead><tr><th className="pr-4 font-medium">Day</th>{measures.map(([key, name]) => <th key={key} className="pr-4 font-medium">{name}</th>)}</tr></thead>
-        <tbody>{rows.map((row) => (
-          <tr key={row.date} className="border-t border-border">
-            <th scope="row" className="whitespace-nowrap py-1 pr-4 font-normal">{periodLabel({ from: row.date, to: row.date })}</th>
-            {measures.map(([key, , unit]) => <td key={key} className="whitespace-nowrap pr-4">{Number.isFinite(row[key]) ? row[key] + unit : 'Unknown'}</td>)}
+      <p id={caption} className="pb-1 text-muted-foreground">Daily records of {label} in this period. A day without a record is not listed.</p>
+      <table role="table" aria-labelledby={caption} className="w-full text-left tabular-nums max-[639px]:block">
+        <thead className="max-[639px]:sr-only"><tr><th className="pr-4 font-medium">Day</th>{measures.map(([key, name]) => <th key={key} className="pr-4 font-medium">{name}</th>)}</tr></thead>
+        <tbody className="max-[639px]:block">{rows.map((row) => (
+          <tr key={row.date} className="border-t border-border max-[639px]:block max-[639px]:py-1">
+            <th scope="row" className="whitespace-nowrap py-1 pr-4 font-normal max-[639px]:block max-[639px]:font-medium">{periodLabel({ from: row.date, to: row.date })}</th>
+            {measures.map(([key, name, unit]) => (
+              <td key={key} className="whitespace-nowrap pr-4 max-[639px]:flex max-[639px]:justify-between max-[639px]:pr-0">
+                <span aria-hidden="true" className="text-muted-foreground min-[640px]:hidden">{name}</span>{Number.isFinite(row[key]) ? row[key] + unit : 'Unknown'}
+              </td>
+            ))}
           </tr>
         ))}</tbody>
       </table>
