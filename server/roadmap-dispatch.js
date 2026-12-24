@@ -36,15 +36,12 @@ function checkFeature(data, body, root, entries) {
   if (row.depends_on.some(id => rules.reason(id)))
     throw Error('Verify prerequisites in their owning workspaces before launching');
   const records = new Map([...data.features, ...data.references].map((f) => [f.id, f]));
-  if (
-    row.depends_on.some((id) => {
-      const dep = records.get(id);
-      return (
-        !dep || dep.ambiguous || dep.invalidRecord || !['COMPLETE', 'DONE', 'LANDED', 'SHIPPED'].includes(dep.status)
-      );
-    })
-  )
-    throw Error('Unfinished or uncertain dependency');
+  const waits = row.depends_on.flatMap((id) => {
+    const dep = records.get(id);
+    if (!dep || dep.ambiguous || dep.invalidRecord) return [id + ' (its record cannot be read, so nobody can tell whether it is finished)'];
+    return ['COMPLETE', 'DONE', 'LANDED', 'SHIPPED'].includes(dep.status) ? [] : [id + ' (not finished yet)'];
+  });
+  if (waits.length) throw Error('Waits for ' + waits.join(', '));
   // Check every disputed observation, including units beyond the ten displayed examples.
   let unresolved = false;
   const activity = readActivity(root, data, Date.now(), (unit, kind) => {
@@ -100,12 +97,15 @@ async function proposal(root, body, ctx, target) {
       throw Error(entry.hold?.line || 'Cadence clearance unavailable');
     binding = { workspace: 'standalone', revision: null, feature: entry.id };
   } else binding = await authorize(root, { ...body, unit: entry.id }, env, entries, entry);
+  // The unit's own prerequisites, beside those of its feature. All are finished here: an open one made the entry not launchable.
+  const own = entry.prerequisites.map(({ id }) => ({ id, status: 'finished' }));
+  if (binding.review) binding.review.prerequisites = [...binding.review.prerequisites, ...own];
   const content = await ctx.brief(entry.id);
   if (!content || hash(content) !== entry.approvalBrief) throw Error('Launch brief changed. Preview again.');
   const briefSha256 = createHash('sha256').update(content, 'utf8').digest('hex');
   const argv = buildArgv(entry, cfg, briefSha256);
   const words = planWords(entry, argv);
-  if (binding.review) Object.assign(words, { review: binding.review, revision: binding.revision });
+  Object.assign(words, binding.review ? { review: binding.review, revision: binding.revision } : { prerequisites: own });
   const summary = {
     ...(binding.review && { review: binding.review }),
     workspace: binding.workspace,
@@ -128,6 +128,7 @@ async function proposal(root, body, ctx, target) {
     entry.roadmapId,
     entry.features,
     entry.hold?.decision,
+    entry.prerequisites,
     binding.requirements,
     entry.approvalWave,
     ...(binding.member ? [binding.member] : []),

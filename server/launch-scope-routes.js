@@ -24,7 +24,7 @@ import { requireSensitiveToken } from './security.js';
 import { checkUnitId, waveStepOf } from '../lib/unit-record.js';
 import {
   briefHeader, isReadyRow, LAUNCHERS, parseTarget,
-  unitEntry, waveStepState,
+  unitEntry, unitPrerequisites, waveStepState,
 } from '../lib/launch-scope.js';
 
 export const LAUNCH_LIST_ROUTE = '/api/launch/list';
@@ -124,9 +124,9 @@ export async function loadLaunchables(cfg, { run, withHolds = true }) {
   const sources = {};
   const launcher = await launcherProblem(cfg);
   sources.launcher = launcher ?? 'ok';
-  let rows, disputes;
+  let r, rows, disputes;
   try {
-    const r = await readStampRows(cfg.sources);
+    r = await readStampRows(cfg.sources);
     // readStampRows already excludes every disputed ID. Other faults can hide a second owner.
     disputes = r.disputes.filter(d => checkUnitId(d.id).ok);
     sources.disputed = disputes.length;
@@ -142,7 +142,7 @@ export async function loadLaunchables(cfg, { run, withHolds = true }) {
     if (w) { try { wave = await readWaveStep(cfg, w, id); } catch (e) { wave = { step: null, state: { choosable: false, why: `wave file unreadable: ${why(e)}` } }; } }
     let priorJobs = [];
     try { priorJobs = (await readdir(join(cfg.unitsDir, id))).filter((n) => n.endsWith('.job.json')).map((n) => n.slice(0, -'.job.json'.length)); } catch (e) { if (e?.code !== 'ENOENT') priorJobs = [`unreadable folder: ${why(e)}`]; }
-    const entry = unitEntry({ id, row, lane, brief, wave, priorJobs });
+    const entry = unitEntry({ id, row, lane, brief, wave, priorJobs, prerequisites: unitPrerequisites(row, rows, r.disputes) });
     Object.defineProperties(entry, {
       approvalBrief: { value:hash(brief) }, approvalWave: { value:wave?.approval??null },
     });

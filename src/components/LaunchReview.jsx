@@ -1,7 +1,7 @@
 import React from 'react';
 
 export default function LaunchReview({ words, recorded = false }) {
-  const { review, revision, briefSha256 } = words ?? {};
+  const { review, revision, briefSha256, prerequisites } = words ?? {};
   if (!review && !briefSha256) return null;
   return <div className="space-y-1 text-xs break-words">
     {review && <>
@@ -18,6 +18,8 @@ export default function LaunchReview({ words, recorded = false }) {
         <p className="break-all">Roadmap revision · <code>{revision}</code></p>
       </details>
     </>}
+    {!review && prerequisites && <p>{prerequisites.length} prerequisites
+      {prerequisites.length > 0 && ' · ' + prerequisites.map(p => p.id + ' ' + p.status).join(', ')}</p>}
     {!recorded && briefSha256 && <details className="break-all">
       <summary>Brief version · {briefSha256.slice(0, 12)}</summary>
       <code>SHA-256 {briefSha256}</code>
