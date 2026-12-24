@@ -119,6 +119,18 @@ describe('a sha receipt naming the default branch is the same as naming none (CO
     assert.equal(r.ok, false);
     assert.match(r.reasons[0], /not on the default branch \(main\)/);
   });
+  test('a commit merged elsewhere and not fetched is not called unmerged: the reason says to fetch (A11 F5)', () => {
+    const r2 = makeRepo();
+    const g = (...x) => spawnSync('git', x, { cwd: r2.cwd, encoding: 'utf8' });
+    for (const [sha, branch] of [[r2.c, undefined], [r2.c, '2.0']]) {
+      const [reason] = ev.verifyEvidence(rec(r2.cwd, sha, branch)).reasons;
+      assert.match(reason, /as far as this computer knows\. Run git fetch and record it again/);
+      assert.doesNotMatch(reason, /an unmerged commit/);
+    }
+    assert.match(ev.verifyEvidence(rec(r2.cwd, 'abcdef1234567', undefined)).reasons[0], /run git fetch first/);
+    g('update-ref', 'refs/remotes/origin/main', r2.c); // the fetch
+    assert.equal(ev.verifyEvidence(rec(r2.cwd, r2.c)).ok, true);
+  });
   test('a non-default, non-land branch is still refused as undeclared', () => {
     const r = ev.verifyEvidence(rec(cwd, a, 'feature-x'));
     assert.equal(r.ok, false);

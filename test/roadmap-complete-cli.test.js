@@ -104,7 +104,7 @@ test('the gate still refuses: no quote, no approval, a commit not naming the fea
   writeFileSync(join(app, 'c.txt'), 'c');
   git(app, 'add', 'c.txt');
   git(app, 'commit', '-qm', 'side work FIX-1');
-  refused(['complete', 'FIX-1', '--commit', 'app=' + git(app, 'rev-parse', 'HEAD'), '--owner-said', 'yes'], /Cannot verify landing/);
+  refused(['complete', 'FIX-1', '--commit', 'app=' + git(app, 'rev-parse', 'HEAD'), '--owner-said', 'yes'], /Cannot verify landing: as last fetched, main in app does not hold commit [0-9a-f]{12}\. Run git fetch/);
   assert.equal(record('FIX-1').status, 'PLANNED');
 });
 
