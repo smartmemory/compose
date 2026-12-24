@@ -65,7 +65,7 @@ function flowGateBin() {
  */
 function spawnStratum(args, timeoutMs, bin) {
   return new Promise((resolve) => {
-    const proc = _execFile(bin, args, { timeout: timeoutMs }, (err, out, err2) => {
+    const proc = _execFile(bin, args, { timeout: timeoutMs, env: { ...process.env, STRATUM_CALLER: 'Compose' } }, (err, out, err2) => {
       resolve(_spawnResult(bin, err, out, err2));
     });
     // Node delivers spawn failures through BOTH the callback and the child

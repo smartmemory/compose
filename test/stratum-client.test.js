@@ -283,6 +283,18 @@ test('COMPOSE_STRATUM_ENGINE=ts routes queries and gates to the stratum bin', as
   });
 });
 
+test('a call to Stratum names Compose as the caller, over a name Compose was started with itself', async () => {
+  await withEnv({ STRATUM_CALLER: 'somebody else' }, async () => {
+    const seen = [];
+    const m = makeMock([{ exitCode: 0, stdout: '{"ok":true}' }]);
+    _testOnly_setExecFile((bin, args, opts, callback) => { seen.push(opts.env); return m.exec(bin, args, opts, callback); });
+    await gateApprove('f1', 's1');
+    assert.equal(seen.length, 1);
+    assert.equal(seen[0].STRATUM_CALLER, 'Compose');
+    assert.equal(seen[0].PATH, process.env.PATH);
+  });
+});
+
 test('queryRunners asks Stratum once with the settings of the steps, and an older Stratum is an error, not a crash', async () => {
   const request = { cwd: '/project', steps: [{ id: '0', agent: 'claude' }] };
   const m = makeMock([{ exitCode: 0, stdout: '{"lookedUpAt":"2026-12-24T12:00:00.000Z","steps":[]}' }]);

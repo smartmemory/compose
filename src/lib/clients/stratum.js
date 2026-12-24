@@ -70,6 +70,13 @@ export function createStratumDataClient() {
         ? body
         : { ok: false, kind: 'error', code: `HTTP_${res.status}`, message: 'unexpected response' };
     },
+    // The builds Compose started, newest first: by the run they left (`flowId`) or by feature. "Start again" on a run reads it.
+    async builds(filter) {
+      const res = await wsFetch(`/api/builds?${new URLSearchParams(filter)}`, { headers: { accept: 'application/json' } });
+      const body = await res.json().catch(() => undefined);
+      if (!res.ok || !Array.isArray(body?.builds)) throw new Error(body?.error ?? `build history: HTTP ${res.status}`);
+      return body.builds;
+    },
     validateSpec: (spec) => engineCall('/validate', { spec }),
     planFlow: (spec, input) => engineCall('/plan', { spec, input }),
     listSpecs: () => getJson('/specs'),

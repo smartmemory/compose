@@ -9,7 +9,7 @@ export function readRuns(project) {
   let kept = null;
   try { kept = JSON.parse(sessionStorage.getItem(keyOf(project))); } catch { /* nothing usable was kept */ }
   const id = text(kept?.run?.id);
-  return { filter: text(kept?.filter), query: text(kept?.query) ?? '', run: { id, stepId: id ? text(kept.run.stepId) : null } };
+  return { filter: text(kept?.filter), query: text(kept?.query) ?? '', run: { id, stepId: id ? text(kept.run.stepId) : null, against: id ? text(kept.run.against) : null } };
 }
 
 export function keepRuns(project, { filter, query, run }) {
