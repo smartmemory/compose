@@ -22,3 +22,11 @@
 @container (width < 540px) {
   .rr .pp button { min-height:44px; }
 }
+.ds select { text-overflow:ellipsis; }
+.ds-targets { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(270px,100%),1fr)); gap:10px; align-items:start; }
+.ds-target { display:grid; gap:7px; justify-items:start; min-width:0; }
+.ds-target .ds-name { padding:2px 0; font-size:15px; }
+.ds-lengths { display:flex; flex-wrap:wrap; gap:6px 24px; }
+.ds-lengths strong { font-size:17px; }
+.rr .ds-target div>button { display:block; padding:4px 0; font-weight:500; font-size:13px; text-align:left; }
+.ds-affected h3 span { color:var(--sub); font-weight:500; }
