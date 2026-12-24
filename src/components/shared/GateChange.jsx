@@ -2,6 +2,7 @@
  * GateChange.jsx: what an approval is about: the version before, the version after and the difference
  * (COMP-ROOM-REVIEW 093). Read only, it decides nothing. The same part is used in the alert drawer, the item panel, the
  * dashboard, the phone and the page of one fixed address (GatePage.jsx).
+ * `ov-plain`: the Overview gives bare links and paragraphs a room's spacing, this part keeps its own (overview.css).
  * It reads again whenever the version an answer has to name changes, so a person never sees the lines of an older text.
  */
 import React from 'react';
@@ -143,7 +144,7 @@ export default function GateChange({ gate, closed = false, pages = true }) {
   const { body, error, again } = useRead(wanted && open ? changeUrl(gate.id) : null, `${gate?.status} ${gate?.reviewVersion}`);
   if (!wanted) return null;
   return (
-    <div className="min-w-0 text-[11px]">
+    <div className="ov-plain min-w-0 text-[11px]">
       {closed && (
         <button type="button" className={LINK} aria-expanded={open} data-testid="gate-change-toggle" onClick={() => setOpen((v) => !v)}>
           {open ? 'Hide what changed' : 'What changed'}
