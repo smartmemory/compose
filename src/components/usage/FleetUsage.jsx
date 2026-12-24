@@ -14,7 +14,7 @@ import { useFleet } from '../../lib/fleetPoller.js';
 import { smPanel } from '../cockpit/fleetLogic.js';
 import SourceNote from '../cockpit/SourceNote.jsx';
 
-import { fmtPct, resetIn as resetText, RETIRED_NOTE, apiCreditText } from '../cockpit/cost/costLogic.js';
+import { fmtPct, resetIn as resetText, seatMark, RETIRED_NOTE, apiCreditText } from '../cockpit/cost/costLogic.js';
 import useApiCredit from '../cockpit/cost/useApiCredit.js';
 
 /** The seats re-read while this scope is open, as Home's glance does (HOME_SEATS_POLL_MS). */
@@ -137,7 +137,7 @@ export default function FleetUsage({ client, now }) {
               {rows.map((r) => (
                 <tr key={r.id} className="border-b border-border/50" data-testid={`usage-seat-${r.id}`}>
                   <td className="py-1.5">{r.label}</td>
-                  <td className={cn(r.status !== 'ok' && 'text-muted-foreground')}>{r.status ?? '—'}</td>
+                  <td className={cn((r.status !== 'ok' || seatMark(r, at)) && 'text-muted-foreground')}>{r.status === 'ok' ? seatMark(r, at) ?? 'ok' : r.status ?? '—'}</td>
                   <td className="text-right font-mono">{fmtPct(r.five_h?.used_pct)}</td>
                   <td className="text-right font-mono text-muted-foreground">{resetText(r.five_h?.resets_at, at)}</td>
                   <td className="text-right font-mono">{fmtPct(r.seven_d?.used_pct)}</td>

@@ -258,6 +258,23 @@ describe('FleetUsage seat polling (COST-METER M1 / PROCESS-DATA M1)', () => {
     expect(screen.queryByTestId('usage-seats-stale')).toBeNull();
   });
 
+  it('COMP-V2-ACCEPTANCE-FIXES-1 A08 F10: an old reading is not "ok", a fresh one is', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => FLEET_BODY })));
+    resetFleetPoller();
+    const w = (seen, resets = '2026-10-31T13:00:00.000Z') => ({ used_pct: 30, resets_at: resets, status: 'ok', observed_at: seen });
+    const fresh = w('2026-10-31T11:58:00Z');
+    const rows = [
+      SEAT({ id: 'a', status: 'ok', five_h: fresh, seven_d: fresh }),
+      SEAT({ id: 'b', status: 'ok', five_h: w('2026-10-31T09:00:00Z'), seven_d: fresh }),
+      SEAT({ id: 'c', status: 'ok', five_h: w('2026-10-31T11:55:00Z', '2026-10-31T11:57:00Z'), seven_d: fresh }),
+    ];
+    render(<FleetUsage client={{ getSeats: vi.fn(async () => seatsBody(rows)) }} now={NOW} />);
+    await waitFor(() => expect(mt('usage-seat-a')).toContain('ok'));
+    expect(mt('usage-seat-a')).not.toContain('old');
+    expect(mt('usage-seat-b')).toContain('old, read 3h ago');
+    expect(mt('usage-seat-c')).toContain('old, read 5m ago');
+  });
+
   it('an older answer never lands over a newer one, and unmount stops the poll', async () => {
     vi.useFakeTimers({ toFake: ['setInterval', 'clearInterval', 'Date'] });
     vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, status: 200, json: async () => FLEET_BODY })));
