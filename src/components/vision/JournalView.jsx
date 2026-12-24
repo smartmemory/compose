@@ -44,6 +44,7 @@ export default function JournalView() {
   const [source, setSource] = useState('journal');           // 'journal' | 'changelog'
   const [featureFilter, setFeatureFilter] = useState('');
   const [entries, setEntries] = useState([]);
+  const [unplaced, setUnplaced] = useState(0); // damaged entries nobody can tell the feature of, left out by the filter
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   // An entry not yet written is kept for the project this view was opened in; the view is made anew for each project.
@@ -76,10 +77,12 @@ export default function JournalView() {
       const data = await res.json();
       if (seq !== fetchSeq.current) return; // superseded — drop stale response
       setEntries(data.entries || []);
+      setUnplaced(data.unplaced || 0);
     } catch (err) {
       if (seq !== fetchSeq.current) return;
       setError(err.message || String(err));
       setEntries([]);
+      setUnplaced(0);
     } finally {
       if (seq === fetchSeq.current) setLoading(false);
     }
@@ -140,6 +143,8 @@ export default function JournalView() {
     }
   };
 
+  const toCheck = entries.filter(e => e.problems?.length).length;
+
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* Toolbar */}
@@ -181,7 +186,7 @@ export default function JournalView() {
           <RefreshCw className="h-3 w-3" />
         </button>
 
-        <span className="text-[10px] text-muted-foreground">{entries.length} {entries.length === 1 ? 'entry' : 'entries'}</span>
+        <span className="text-[10px] text-muted-foreground">{entries.length} {entries.length === 1 ? 'entry' : 'entries'}{toCheck > 0 ? ` · ${toCheck} to check` : ''}</span>
 
         {/* New entry — journal only: changelog writes stay agent/pipeline-owned
             (design §COCKPIT-9), and a write here would refresh the changelog
@@ -269,6 +274,11 @@ export default function JournalView() {
 
       {/* Entry list */}
       <div className="flex-1 overflow-auto">
+        {!loading && !error && unplaced > 0 && (
+          <p className="px-3 py-2 text-xs text-amber-600 dark:text-amber-400 border-b border-border/50">
+            {unplaced === 1 ? '1 more entry names' : `${unplaced} more entries name`} no readable feature and {unplaced === 1 ? 'is' : 'are'} left out by this filter.
+          </p>
+        )}
         {loading && (
           <div className="py-8 text-center text-[11px] text-muted-foreground">Loading…</div>
         )}
@@ -296,16 +306,28 @@ export default function JournalView() {
   );
 }
 
+/** What is wrong with an entry, in the reader's words. Nothing for a good one. */
+function Problems({ entry }) {
+  if (!entry.problems?.length) return null;
+  return (
+    <div role="note" className="mt-1 px-2 py-1 rounded text-[11px] bg-amber-500/10 text-amber-600 dark:text-amber-400">
+      {entry.problems.map(text => <p key={text}>{text}</p>)}
+      {entry.file && <p className="font-mono">{entry.file}</p>}
+    </div>
+  );
+}
+
 function JournalEntry({ entry }) {
   return (
     <div className="px-3 py-2.5 border-b border-border/50">
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-[10px] text-muted-foreground font-mono">{entry.date}</span>
-        <span className="text-[10px] text-muted-foreground">Session {entry.session_number}</span>
+        <span className="text-[10px] text-muted-foreground font-mono">{entry.date ?? 'Date unknown'}</span>
+        <span className="text-[10px] text-muted-foreground">Session {entry.session_number ?? 'unknown'}</span>
         {entry.feature_code && (
           <EntityLink kind="feature" id={entry.feature_code} />
         )}
       </div>
+      <Problems entry={entry} />
       {entry.summary && (
         <div className="text-xs text-foreground mt-0.5 font-medium"><LinkedText text={entry.summary} /></div>
       )}
@@ -330,9 +352,12 @@ function ChangelogEntry({ entry }) {
   return (
     <div className="px-3 py-2.5 border-b border-border/50">
       <div className="flex items-center gap-2 flex-wrap">
-        <span className="text-[10px] text-muted-foreground font-mono">{entry.date_or_version}</span>
+        <span className="text-[10px] text-muted-foreground font-mono">
+          {entry.date_unknown ? 'Date unknown' : entry.date_or_version}
+        </span>
         {entry.code && <EntityLink kind="feature" id={entry.code} />}
       </div>
+      <Problems entry={entry} />
       {entry.summary && (
         <div className="text-xs text-foreground mt-0.5 font-medium"><LinkedText text={entry.summary} /></div>
       )}

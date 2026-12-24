@@ -209,6 +209,27 @@ describe('JournalView (COCKPIT-9)', () => {
     expect(other).not.toBe(first);
   });
 
+  it('A12 F2: a damaged entry says what is wrong and shows no guessed date', async () => {
+    const note = { ...journalEntries[0], date: null, session_number: null, summary: null, file: '2026-12-24-session-7-x.md', problems: ['The head of this note is damaged. Its date and feature are unknown.'] };
+    const line = { ...changelogEntries[0], date_or_version: '2026-13-45', date: null, date_unknown: true, problems: ['The heading gives "2026-13-45", which is not a real date.'] };
+    globalThis.fetch = vi.fn(async (url) => new Response(JSON.stringify(String(url).startsWith('/api/changelog')
+      ? { entries: [line, { ...changelogEntries[0], date_or_version: 'v1.2.0', date: null, summary: 'Released', problems: [] }], count: 2 }
+      : { entries: [note], count: 1, unplaced: 2 }), { status: 200 }));
+    render(<JournalView />);
+    await waitFor(() => expect(screen.getByRole('note').textContent).toContain('The head of this note is damaged'));
+    expect(screen.getByText('Date unknown')).toBeTruthy();
+    expect(screen.getByText('Session unknown')).toBeTruthy();
+    expect(screen.getByText('2026-12-24-session-7-x.md')).toBeTruthy();
+    expect(screen.getByText(/1 entry · 1 to check/)).toBeTruthy();
+    expect(screen.getByText(/2 more entries name no readable feature and are left out by this filter/)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'changelog' }));
+    await waitFor(() => expect(screen.getByText('Released')).toBeTruthy());
+    expect(screen.getAllByRole('note')).toHaveLength(1);
+    expect(screen.getByText('Date unknown')).toBeTruthy();
+    expect(screen.queryByText('2026-13-45')).toBeNull();
+    expect(screen.getByText('v1.2.0')).toBeTruthy();
+  });
+
   it('hides the New entry control on the changelog source', async () => {
     render(<JournalView />);
     await waitFor(() => expect(screen.getByText('A big session')).toBeTruthy());
