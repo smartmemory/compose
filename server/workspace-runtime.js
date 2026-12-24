@@ -132,6 +132,7 @@ export class WorkspaceRuntime {
       } catch (err) { context.store.readOnly = true; throw err; }
       // Opened for a read some time ago: other writers may have registered agents since.
       context.visionServer._agentRegistry.reload();
+      context.sessionManager.takeUpOpenSessions();
     });
     context.readOnly = false;
   }
@@ -174,6 +175,7 @@ export class WorkspaceRuntime {
         featureRoot: resolveProjectPath('features'),
         getFeaturePhase: (code) => store.getItemByFeatureCode(code)?.lifecycle?.currentPhase || null,
       });
+      if (!readOnly) sessionManager.takeUpOpenSessions();
       const visionServer = new VisionServer(store, sessionManager, { config: binding.config });
       const context = { binding, router, fileWatcher, store, sessionManager, visionServer, readOnly };
       try {

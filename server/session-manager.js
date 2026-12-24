@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { buildSummaryPrompt, summarize } from './summarizer.js';
 import { updateBlock, closeCurrentBlock, insertPastBlock } from './block-tracker.js';
-import { serializeSession, reviveSession, persistSession, readLastSession, readSessionsByFeature, findStoredSession } from './session-store.js';
+import { serializeSession, reviveSession, persistSession, readLastSession, readSessionsByFeature, findStoredSession, writeOpenSessions, readOpenSessions } from './session-store.js';
 
 import { getTargetRoot, getDataDir } from './project-root.js';
 
@@ -125,9 +125,29 @@ export class SessionManager {
     return this._close(session, reason);
   }
 
-  /** Put the open sessions on disk: this server stops, and memory holds the only copy. */
+  /** Put the open sessions in the history: this server stops. */
   keepOpenSessions() {
     for (const session of [...this._open.values()]) this._close(session, 'compose_stopped');
+  }
+
+  /** Put the sessions of a server that stopped without a word (a crash, Ctrl-C) in the history. Their next report opens them again. */
+  takeUpOpenSessions() {
+    const left = readOpenSessions(this._sessionsFile).filter((s) => !this._open.has(s.id));
+    for (const session of left) {
+      const stored = findStoredSession(this._sessionsFile, (s) => s.id === session.id);
+      if (!stored || ENDED_UNHEARD.has(stored.endReason)) this._persist(session);
+    }
+    if (left.length) this._noteOpen();
+  }
+
+  /** The open sessions as they would stand in the history if this server stopped now. */
+  _noteOpen() {
+    writeOpenSessions([...this._open.values()].map((session) => {
+      const endedAt = session.lastReportAt || session.startedAt;
+      const copy = { ...session, blocks: [...session.blocks], endedAt, endReason: 'compose_stopped' };
+      closeCurrentBlock(copy, endedAt);
+      return this._serialize(copy);
+    }), this._sessionsFile);
   }
 
   /**
@@ -235,6 +255,7 @@ export class SessionManager {
     session.featureItemId = itemId;
     session.phaseAtBind = phase;
     session.boundAt = new Date().toISOString();
+    this._noteOpen();
     return { bound: true, featureCode, itemId, phase };
   }
 
@@ -325,6 +346,7 @@ export class SessionManager {
       source,
     });
     this._open.set(session.id, session);
+    if (source !== 'unassigned') this._noteOpen();
     return session;
   }
 
@@ -342,6 +364,7 @@ export class SessionManager {
     const stored = this._serialize(session);
     this._persist(stored);
     this._open.delete(session.id);
+    this._noteOpen();
     console.log(`[session] Ended ${session.id} (reason: ${reason}, tools: ${session.toolCount})`);
     return stored;
   }
@@ -393,7 +416,7 @@ export class SessionManager {
     if (session.endedAt) {
       if (session.source === 'unassigned') session.endedAt = new Date().toISOString();
       this._persist(this._serialize(session));
-    }
+    } else this._noteOpen();
     return { sessionId: session.id, duplicate: false, isNew };
   }
 
@@ -440,6 +463,7 @@ export class SessionManager {
         acc.summaries.push(summary);
       }
     }
+    if (this._open.has(session.id)) this._noteOpen();
 
     console.log(`[session] Haiku summary distributed to ${itemIds.size} items: "${result.summary}"`);
   }

@@ -90,6 +90,28 @@ export function persistSession(session, sessionsFile) {
   }
 }
 
+/** The file beside sessions.json with the sessions that have not ended. */
+const openFile = (sessionsFile) => sessionsFile.replace(/(\.json)?$/, '-open.json');
+
+/** Write down the sessions that have not ended, so that a crash of this server loses none of their reports. */
+export function writeOpenSessions(sessions, sessionsFile) {
+  const file = openFile(sessionsFile);
+  try {
+    if (!sessions.length) return fs.rmSync(file, { force: true });
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(`${file}.tmp`, JSON.stringify(sessions), 'utf-8');
+    fs.renameSync(`${file}.tmp`, file); // a crash in the middle leaves the earlier copy whole
+  } catch (err) {
+    console.warn('[session] The open agent sessions are not on disk, a crash would lose them:', err.message);
+  }
+}
+
+/** The sessions an earlier server left open. */
+export function readOpenSessions(sessionsFile) {
+  try { return readSessionHistory(openFile(sessionsFile)); }
+  catch (err) { console.warn('[session] The sessions left open by the last run are not read:', err.message); return []; }
+}
+
 /**
  * Read the most recent session from sessions.json.
  * @param {string} sessionsFile — absolute path to sessions.json

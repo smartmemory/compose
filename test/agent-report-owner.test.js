@@ -7,10 +7,12 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { once } from 'node:events';
+import { EventEmitter, once } from 'node:events';
 import { spawnSync } from 'node:child_process';
 import express from 'express';
 import { SessionManager } from '../server/session-manager.js';
+import { FileWatcherServer } from '../server/file-watcher.js';
+import { WorkspaceRuntime } from '../server/workspace-runtime.js';
 import { attachActivityRoutes } from '../server/activity-routes.js';
 import { attachSessionRoutes } from '../server/session-routes.js';
 
@@ -134,6 +136,51 @@ test('a session goes on over a restart of Compose with what it had', async (t) =
   await next.endSession('done', null, 'agent-a');
   assert.equal(s.stored().length, 1);
   assert.equal(s.stored()[0].endReason, 'done');
+});
+
+test('a crash of Compose loses no report: nothing told the server that it would end', async (t) => {
+  const s = await open(t);
+  const a = (await s.post('session/start', { sessionId: 'agent-a' })).sessionId;
+  const b = (await s.post('session/start', { sessionId: 'agent-b' })).sessionId;
+  await s.read({ sessionId: 'agent-a', eventId: 'e1', timestamp: '2026-12-24T04:05:00Z' });
+  await s.post('agent/error', { tool: 'Read', sessionId: 'agent-a', eventId: 'e2', timestamp: '2026-12-24T04:06:00Z', error: 'x' });
+  await s.read({ sessionId: 'agent-b', eventId: 'e1' });
+  await s.post('session/end', { sessionId: 'agent-b', reason: 'done' });
+
+  const next = new SessionManager({ projectRoot: s.dir, featureRoot: s.dir, sessionsFile: s.sessionsFile });
+  next.takeUpOpenSessions?.();
+  const row = next.getRecentSessions().find((r) => r.id === a);
+  assert.deepEqual([row.toolCount, row.errors, row.status], [1, 1, 'completed']);
+  assert.equal(s.stored().find((r) => r.id === a).endedAt, '2026-12-24T04:06:00.000Z', 'the end is its last report');
+  assert.equal(s.stored().find((r) => r.id === b).endReason, 'done', 'an end that was reported stays');
+  assert.equal(next.recordActivity('Read', 'reading', null, {}, [ITEM], { sessionId: 'agent-a', eventId: 'e1' }).duplicate, true);
+  assert.equal(next.recordActivity('Read', 'reading', null, {}, [ITEM], { sessionId: 'agent-a', eventId: 'e3' }).sessionId, a);
+  assert.equal(next.currentSession.toolCount, 2);
+  assert.equal(s.stored().length, 2);
+});
+
+test('the next run of Compose takes up what a crashed one left open, on a write and not on a read', async (t) => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'compose-report-crash-'));
+  const opened = [];
+  t.after(() => {
+    for (const { fileWatcher, visionServer } of opened) { fileWatcher.close(); visionServer.close(); }
+    fs.rmSync(root, { recursive: true, force: true });
+  });
+  fs.mkdirSync(path.join(root, '.compose'));
+  fs.writeFileSync(path.join(root, '.compose', 'compose.json'), JSON.stringify({ workspaceId: 'w', capabilities: { stratum: false } }));
+  t.mock.method(FileWatcherServer.prototype, 'startWatching', () => {});
+  const run = (options) => {
+    const runtime = new WorkspaceRuntime(new EventEmitter());
+    opened.push(runtime.prepare(root, undefined, options));
+    return { runtime, context: opened.at(-1) };
+  };
+  const first = run().context.sessionManager;
+  first.startSession('startup', 'agent-a');
+  const { sessionId } = first.recordActivity('Read', 'reading', null, {}, [ITEM], { sessionId: 'agent-a', eventId: 'e1' });
+  const { runtime, context } = run({ readOnly: true });
+  assert.equal(fs.existsSync(context.sessionManager.sessionsFile), false, 'a read writes nothing');
+  runtime.makeWritable(context);
+  assert.equal(context.sessionManager.getRecentSessions().find((r) => r.id === sessionId)?.toolCount, 1);
 });
 
 test('a session that went quiet without an end is closed at its last report when another starts', async (t) => {

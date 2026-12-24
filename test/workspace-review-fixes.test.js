@@ -71,7 +71,7 @@ test('workspace HTTP refuses unbound roots, opens bound ones without writing on 
   assert.equal(response.status,401,'refreshed guardAuth applies to existing routes');
   // C3: the cap only refuses when nothing is evictable, so pin the one idle
   // retained workspace as busy; the LRU path has its own test below.
-  const retainedB=runtime.get(b);retainedB.sessionManager.currentSession={id:'busy'};
+  const retainedB=runtime.get(b);retainedB.sessionManager.startSession();
   assert.throws(()=>runtime.switch(c),{code:'WorkspaceCapacityExceeded'});
   assert.equal(runtime.contexts.size,2);assert.equal(runtime.active,refreshed);
   await writeFile(join(a,'.compose','compose.json'),JSON.stringify({workspaceId:'a',capabilities:{stratum:false}}));
@@ -137,12 +137,12 @@ test('workspace retention evicts the least-recently-used idle workspace and refu
   assert.ok(runtime.get(b),'a retained non-LRU workspace survives');
   assert.ok(closed.includes(evictable.binding.targetRoot),'the evicted workspace was closed, not dropped');
   // Now every retained workspace is busy: c is active, b holds a live session.
-  runtime.get(b).sessionManager.currentSession={id:'busy'};
+  runtime.get(b).sessionManager.startSession();
   assert.throws(()=>runtime.switch(d),{code:'WorkspaceCapacityExceeded'});
   assert.equal(runtime.contexts.size,2);
   assert.equal(runtime.active,withC,'a refused switch never moves the active workspace');
   // A live vision socket is also work: freeing the session but holding a client keeps it.
-  runtime.get(b).sessionManager.currentSession=null;
+  runtime.get(b).sessionManager.keepOpenSessions();
   runtime.get(b).visionServer.clients.add({readyState:1,close(){},send(){}});
   assert.throws(()=>runtime.switch(d),{code:'WorkspaceCapacityExceeded'});
   runtime.get(b).visionServer.clients.clear();
