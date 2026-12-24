@@ -1,0 +1,158 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://smartmemory.ai/compose/contracts/launch-queue.schema.json",
+  "title": "Waiting starts (GET /api/launch-queue, launches.queue of GET /api/ribbon)",
+  "version": "1.0.0",
+  "description": "Starts that did not go through, folded from launch-events rows (lib/launch-events.js retryQueue). Not Cadence's list of ready units. `?project=<name>` on /api/launch-queue keeps the rows of that project (case is ignored), an empty `?project=` the rows with no recorded project, a repeated one answers 400; `total` and `projects` always describe the whole queue. launches.queue is null when the event store could not be read.",
+  "type": "object",
+  "required": [
+    "count",
+    "labels",
+    "entries",
+    "expired",
+    "refused",
+    "total",
+    "projects"
+  ],
+  "properties": {
+    "count": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "labels": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "entries": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/row"
+      },
+      "description": "Queued: tried again by itself after frees_at."
+    },
+    "expired": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/row"
+      },
+      "description": "Queued, but nothing followed for 6 h after frees_at."
+    },
+    "refused": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/row"
+      },
+      "description": "Refused in the last 6 h, never queued and nothing followed: not tried again by itself."
+    },
+    "total": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "projects": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    }
+  },
+  "definitions": {
+    "row": {
+      "type": "object",
+      "required": [
+        "label",
+        "mark",
+        "project",
+        "project_source",
+        "at",
+        "attempt",
+        "reason"
+      ],
+      "properties": {
+        "label": {
+          "type": "string"
+        },
+        "mark": {
+          "type": "string"
+        },
+        "session": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "unit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "project": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The project's name as the project model shows it; null = nobody recorded it."
+        },
+        "project_source": {
+          "enum": [
+            "start",
+            "lane",
+            null
+          ],
+          "description": "start: recorded by the start itself (launch-events scope.project). lane: the project of the lane its unit is filed in. null with project null."
+        },
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "attempt": {
+          "type": [
+            "integer",
+            "null"
+          ],
+          "description": "Retries so far, 0 for the first try; null = not recorded."
+        },
+        "gate_line": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reason": {
+          "type": "string"
+        },
+        "seat": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "meter": {
+          "type": "string"
+        },
+        "frees_at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "frees_at_source": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "retry": {
+          "type": "string"
+        },
+        "retry_max": {
+          "type": "integer"
+        }
+      }
+    }
+  }
+}

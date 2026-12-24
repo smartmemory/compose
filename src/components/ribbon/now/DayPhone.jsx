@@ -9,6 +9,7 @@ import React, { useMemo } from 'react';
 import WhatLine from '../../cockpit/what/WhatLine.jsx';
 import RibbonMeterLayer from '../meter/RibbonMeterLayer.jsx';
 import { phoneLines, landedSince, agoWords, sinceWords, stripSegs, STRIP_HOURS } from './nowLists.js';
+import WaitingStarts from '../WaitingStarts.jsx';
 import { DayMissingSources, DaySourceNotes } from '../DaySourceNotes.jsx';
 
 const sub = 'text-[12px] text-muted-foreground';
@@ -98,6 +99,7 @@ export default function DayPhone({ feed, index, meter, updating = false, lastVis
         {lines !== null && indexDown && <p className={`m-0 mt-1 ${sub}`} data-testid="now-waits-unknown">waits unknown (unit index unavailable)</p>}
         <DayMissingSources sources={sources} className="mt-1" />
       </section>
+      <WaitingStarts queue={feed?.launches?.queue} now={now} />
       <section data-testid="day-phone-landed" className="shrink-0 min-w-0">
         <h2 className="m-0 mb-1 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
           {landed === null ? 'Landed since you left' : `Landed since you left (${landed.rows.length})`}
