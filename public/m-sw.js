@@ -1,6 +1,8 @@
 // Compose mobile service worker — minimal app-shell.
-// Cache-first for static assets, network-first for /api/*.
-const CACHE = 'compose-mobile-v1';
+// Pages come from the computer and fall back to the last saved one when it cannot be reached.
+// Cache-first for static assets (their names change with their content), network only for /api/*.
+// The name changed with this rule, so a phone drops the pages an older Compose saved for good.
+const CACHE = 'compose-mobile-pages-fresh';
 const SHELL = ['/m', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
@@ -17,6 +19,16 @@ self.addEventListener('activate', (e) => {
   self.clients.claim();
 });
 
+function freshPage(req, url) {
+  return fetch(req).then((res) => {
+    if (res && res.status === 200 && res.type === 'basic' && (url.pathname === '/m' || url.pathname.startsWith('/m/'))) {
+      const copy = res.clone();
+      caches.open(CACHE).then((c) => c.put('/m', copy)).catch(() => {});
+    }
+    return res;
+  }).catch(() => caches.match('/m').then((saved) => saved || Response.error()));
+}
+
 self.addEventListener('fetch', (e) => {
   const req = e.request;
   if (req.method !== 'GET') return;
@@ -25,6 +37,11 @@ self.addEventListener('fetch', (e) => {
 
   if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/ws/')) {
     e.respondWith(fetch(req).catch(() => new Response('', { status: 503 })));
+    return;
+  }
+
+  if (req.mode === 'navigate') {
+    e.respondWith(freshPage(req, url));
     return;
   }
 
