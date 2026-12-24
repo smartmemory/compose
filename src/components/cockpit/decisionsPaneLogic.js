@@ -17,6 +17,14 @@ export async function readDecisionsLedgerLine({ path, line }) {
   return result.text;
 }
 
+/** One ask of the owner's queue with its answer, as written there. */
+export async function readQueueEntry(id) {
+  const response = await fetch(`${DECISIONS_URL}/queue-entry?${new URLSearchParams({ id })}`);
+  const result = await response.json().catch(() => null);
+  if (!response.ok || typeof result?.asked !== 'string') throw new Error(result?.message || 'This entry could not be read.');
+  return result.answered ? `Asked: ${result.asked}\n\nAnswered: ${result.answered}` : result.asked;
+}
+
 export const DECIDER_LABELS = { owner: 'Owner', absent: 'Owner-absent', lane: 'Lane', queue: 'Owner queue' };
 export const DECIDER_KEYS = Object.keys(DECIDER_LABELS);
 export const SCOPES = ['this', 'fleet', 'all'];

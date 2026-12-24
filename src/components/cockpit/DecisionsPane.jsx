@@ -18,9 +18,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useProjectModel } from '../../lib/fleetProjects.js';
 import EntityLink from '../shared/EntityLink.jsx';
+import DecisionSource from './DecisionSource.jsx';
+import { useNavigation } from '@/lib/navigation.jsx';
 import { isDocPath } from '../../lib/entityParts.js';
 import {
-  DECIDER_KEYS, DECIDER_LABELS, STANDING_LEGEND, decisionsUrl, projectOfRoot, rowSource, rowTags, rowWhen, statusLabel, toggleDecider,
+  DECIDER_KEYS, DECIDER_LABELS, STANDING_LEGEND, decisionsUrl, projectOfRoot, readDecisionsLedgerLine, readQueueEntry, rowSource, rowTags, rowWhen, statusLabel, toggleDecider,
 } from './decisionsPaneLogic.js';
 
 const PILL_GROUP = 'inline-flex flex-wrap items-center gap-0.5 rounded-full border border-border bg-muted/40 p-0.5';
@@ -54,7 +56,7 @@ const DOC_LINK = 'font-mono underline decoration-dotted underline-offset-2 hover
 function LineRef({ line, openLine, children, testid, className = 'font-mono', linkClass = DOC_LINK, title }) {
   if (!openLine || !Number.isInteger(line)) return <span className={className} data-testid={testid} title={title}>{children}</span>;
   return (
-    <button type="button" className={linkClass} data-testid={testid ?? 'decision-line-link'} data-line={line} title={title ?? `open the ledger at line ${line} in the wiki`}
+    <button type="button" className={linkClass} data-testid={testid ?? 'decision-line-link'} data-line={line} title={title ?? `open the ledger at line ${line}`}
       onClick={(e) => { e.stopPropagation(); openLine(line); }}>{children}</button>
   );
 }
@@ -94,7 +96,7 @@ function DecisionRow({ row, openLine, openQueue, onOpenFile, onFilter }) {
         {(row.projects ?? []).map((p) => <FilterChip key={p} text={p} onFilter={onFilter} className={`${CHIP} border-border`} testid="decision-project" />)}
         {src.kind === 'queue'
           ? (openQueue
-            ? <button type="button" className={DOC_LINK} title="open the owner queue in the wiki" data-testid="decision-source" onClick={openQueue}>{src.label}</button>
+            ? <button type="button" className={DOC_LINK} title="open the owner queue" data-testid="decision-source" onClick={() => openQueue(row)}>{src.label}</button>
             : <span className="font-mono" data-testid="decision-source">{src.label}</span>)
           : <LineRef line={row.line} openLine={openLine} testid="decision-source" title={src.title}>{src.kind === 'pending' ? `commit pending · ${src.label}` : src.label}</LineRef>}
       </div>
@@ -133,8 +135,16 @@ export default function DecisionsPane({ projectRoot, onOpenFile }) {
   const reqId = useRef(0);
   // COMP-WIKI-DOC-PATH-LINKS-1: ledger lines and the owner queue open in the wiki at the paths the route reports.
   const ledgerDoc = data?.ledgerDoc;
-  const openLine = onOpenFile && ledgerDoc ? (line) => onOpenFile(`${ledgerDoc}#L${line}`, { ledgerCitation: true }) : null;
-  const openQueue = onOpenFile && data?.queueDoc ? () => onOpenFile(data.queueDoc) : null;
+  // A14-F6: with the Wiki off they are read here, on this computer.
+  const nav = useNavigation();
+  const [source, setSource] = useState(null);
+  const wikiOff = (path) => nav?.canNavigate?.('file', path) === false;
+  const openLine = onOpenFile && ledgerDoc ? (line) => (wikiOff(ledgerDoc)
+    ? setSource({ title: `Ledger, line ${line}`, read: () => readDecisionsLedgerLine({ path: ledgerDoc, line }) })
+    : onOpenFile(`${ledgerDoc}#L${line}`, { ledgerCitation: true })) : null;
+  const openQueue = onOpenFile && data?.queueDoc ? (row) => (wikiOff(data.queueDoc)
+    ? setSource({ title: 'What the owner was asked', read: () => readQueueEntry(row.queueId) })
+    : onOpenFile(data.queueDoc)) : null;
 
   const load = useCallback(async (cursor = null) => {
     const my = ++reqId.current;
@@ -168,6 +178,7 @@ export default function DecisionsPane({ projectRoot, onOpenFile }) {
 
   return (
     <div data-testid="decisions-pane" className="flex-1 overflow-auto px-4 pb-4 text-foreground">
+      {source && <DecisionSource title={source.title} read={source.read} onClose={() => setSource(null)} />}
       <div className="flex flex-wrap items-center gap-2 py-2">
         <Segmented label="Project" testid="decisions-scope" options={scopeOptions} isOn={(k) => k === scope} onPick={setScope} />
         <Segmented

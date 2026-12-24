@@ -40,7 +40,7 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); window.history.pushState({}, 
 
 describe('one message for the class', () => {
   it('names the document, or just the Wiki when there is none', () => {
-    expect(wikiUnavailableMessage(DOC)).toBe(`The Wiki is not available here, so ${DOC} cannot be opened.`);
+    expect(wikiUnavailableMessage(DOC)).toBe(`The Wiki is not available here, so ${DOC} cannot be opened in it. Select its item, open Files and press "Read here".`);
     expect(wikiUnavailableMessage(null)).toBe('The Wiki is not available here.');
   });
 });

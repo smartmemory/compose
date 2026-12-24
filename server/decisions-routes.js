@@ -2,6 +2,7 @@
  * decisions-routes.js — `GET /api/decisions` (COMP-COCKPIT-DECISIONS-1): the Decisions pane in Projects › Review.
  *
  *   ?project=<name|fleet|all>&decider=owner,absent,lane,queue&status=standing|all&q=&cursor=&size=50
+ *   GET /api/decisions/queue-entry?id= returns one ask of the owner queue with its answer.
  *   GET /api/decisions/ledger-line?path=&line= returns one complete line from the ledger cited by the feed.
  *
  * Reads the ops ledger and the owner queue directly (no Python, no wiki), parsed by `lib/decisions-ledger.js` and paged by
@@ -147,6 +148,19 @@ export function attachDecisionsRoutes(app, { remote = false, env = process.env, 
     } catch {
       return res.status(503).json({ message: 'The cited ledger could not be read.' });
     }
+  });
+
+  // A14-F6: with the Wiki off, a queue row's source is read here.
+  app.get(`${DECISIONS_ROUTE}/queue-entry`, async (req, res) => {
+    res.set('cache-control', 'no-store');
+    if (!isLoopbackRequest(req)) return res.status(403).json({ message: 'Host not allowed.' });
+    const { value, error } = await queue.get();
+    const entry = Object.assign({}, ...(value ?? []).filter((e) => e && typeof e.id === 'string' && e.id === req.query.id));
+    if (!entry.id) {
+      return error ? res.status(503).json({ message: "The owner's queue could not be read." })
+        : res.status(404).json({ message: "The owner's queue does not hold this entry any more." });
+    }
+    return res.json({ asked: String(entry.text ?? ''), answered: String(entry.answer ?? '') });
   });
 
   // No boot warm: the first request starts the blame build in the background (a cold full build is ~90 s, and a git
