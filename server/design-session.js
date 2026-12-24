@@ -1,36 +1,24 @@
 /**
  * design-session.js — Manages design conversation sessions for product and feature scopes.
  */
-import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
-import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
-
-const FILENAME = 'design-sessions.json';
+import { readDesigns, writeDesigns } from './design-session-file.js';
 
 export class DesignSessionManager {
   constructor(dataDir) {
     this._dataDir = dataDir;
-    this._saveTimer = null;
-    this._sessions = { product: null, features: Object.create(null) };
-
+    this._saved = null;
     try {
-      const raw = readFileSync(join(dataDir, FILENAME), 'utf-8');
-      if (raw) {
-        const parsed = JSON.parse(raw);
-        if (parsed && typeof parsed === 'object') {
-          this._sessions = parsed;
-          // Ensure features map uses null prototype to prevent prototype pollution
-          if (parsed.features) {
-            this._sessions.features = Object.create(null);
-            for (const [k, v] of Object.entries(parsed.features)) {
-              this._sessions.features[k] = v;
-            }
-          }
-        }
-      }
+      this._saved = readDesigns(dataDir);
     } catch {
-      // No file or corrupt — start fresh
+      // Said in the terminal by readDesigns. Every call below reads again and tells the person, until the file is repaired.
     }
+  }
+
+  /** The designs in memory. Throws while the file on the disk cannot be read. */
+  get _sessions() {
+    this._saved ??= readDesigns(this._dataDir);
+    return this._saved;
   }
 
   _validateFeatureCode(code) {
@@ -67,55 +55,42 @@ export class DesignSessionManager {
       status: 'active',
       createdAt: new Date().toISOString(),
     };
-
-    if (scope === 'product') {
-      this._sessions.product = session;
-    } else {
-      this._sessions.features[featureCode] = session;
-    }
-
-    this._saveNow();
+    this._put(scope, featureCode, session);
     return session;
   }
 
   appendMessage(scope, featureCode, message) {
-    const session = this._getSessionOrThrow(scope, featureCode);
-    session.messages.push({
-      ...message,
-      timestamp: message.timestamp || new Date().toISOString(),
+    return this._change(scope, featureCode, (session) => {
+      session.messages.push({
+        ...message,
+        timestamp: message.timestamp || new Date().toISOString(),
+      });
     });
-    this._scheduleSave();
-    return session;
   }
 
   recordDecision(scope, featureCode, question, card, comment = null) {
-    const session = this._getSessionOrThrow(scope, featureCode);
-    session.decisions.push({
-      question,
-      selectedOption: card,
-      comment,
-      timestamp: new Date().toISOString(),
-      superseded: false,
+    return this._change(scope, featureCode, (session) => {
+      session.decisions.push({
+        question,
+        selectedOption: card,
+        comment,
+        timestamp: new Date().toISOString(),
+        superseded: false,
+      });
     });
-    this._scheduleSave();
-    return session;
   }
 
   reviseDecision(scope, featureCode, decisionIndex) {
-    const session = this._getSessionOrThrow(scope, featureCode);
-    if (decisionIndex >= session.decisions.length) {
-      throw new Error(`decisionIndex ${decisionIndex} out of range (${session.decisions.length} decisions)`);
-    }
-    session.decisions[decisionIndex].superseded = true;
-    this._scheduleSave();
-    return session;
+    return this._change(scope, featureCode, (session) => {
+      if (decisionIndex >= session.decisions.length) {
+        throw new Error(`decisionIndex ${decisionIndex} out of range (${session.decisions.length} decisions)`);
+      }
+      session.decisions[decisionIndex].superseded = true;
+    });
   }
 
   completeSession(scope, featureCode = null) {
-    const session = this._getSessionOrThrow(scope, featureCode);
-    session.status = 'complete';
-    this._saveNow();
-    return session;
+    return this._change(scope, featureCode, (session) => { session.status = 'complete'; });
   }
 
   _getSessionOrThrow(scope, featureCode) {
@@ -126,36 +101,29 @@ export class DesignSessionManager {
     return session;
   }
 
-  _scheduleSave() {
-    if (this._saveTimer) return;
-    this._saveTimer = setTimeout(() => {
-      this._saveTimer = null;
-      this._saveNow();
-    }, 500);
+  /** Change a copy and put it in place once it is on the disk, so memory never shows an entry that was not saved. */
+  _change(scope, featureCode, change) {
+    const session = structuredClone(this._getSessionOrThrow(scope, featureCode));
+    change(session);
+    this._put(scope, featureCode, session);
+    return session;
   }
 
+  _put(scope, featureCode, session) {
+    const { product, features } = this._sessions;
+    const next = scope === 'product'
+      ? { product: session, features }
+      : { product, features: Object.assign(Object.create(null), features, { [featureCode]: session }) };
+    writeDesigns(this._dataDir, next);
+    this._saved = next;
+  }
+
+  /** Write the designs again. Every change is already on the disk when its call returns. */
   _saveNow() {
-    try {
-      mkdirSync(this._dataDir, { recursive: true });
-      const data = {
-        product: this._sessions.product,
-        features: { ...this._sessions.features },
-      };
-      writeFileSync(
-        join(this._dataDir, FILENAME),
-        JSON.stringify(data, null, 2),
-        'utf-8',
-      );
-    } catch {
-      // Best-effort persistence
-    }
+    writeDesigns(this._dataDir, this._sessions);
   }
 
   destroy() {
-    if (this._saveTimer) {
-      clearTimeout(this._saveTimer);
-      this._saveTimer = null;
-      this._saveNow();
-    }
+    // Nothing waits: a stop of any kind, also a kill, finds every change saved.
   }
 }
