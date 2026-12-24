@@ -143,8 +143,8 @@ test('the local route answers one workspace, takes dates only and does not exist
   const get=await serve({})
   assert.equal((await get({...range,from:'x'})).status,400)
   assert.equal((await get({...range,root})).status,400)
-  assert.equal((await get(range)).status,404,'work control is off in this folder')
-  assert.equal((await (await serve({remote:true}))(range)).status,404)
+  assert.equal((await (await get(range)).json()).configured,false,'work control is off in this folder')
+  assert.equal((await (await (await serve({remote:true}))(range)).json()).configured,false)
 
   const id=root.split('/').at(-1)
   writeFileSync(join(root,'.compose/compose.json'),JSON.stringify({project:{name:'app',lanes:[],modules:[]}}))

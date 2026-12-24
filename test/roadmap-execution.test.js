@@ -106,6 +106,7 @@ test('ambiguous links, existing assignments, stale runs and controller holds nev
     /Last known/,
   );
   assert.match(deliveryHold({ ...data.features[0], commitment: 'backlog' }, links, []), /approval/);
+  assert.equal(deliveryHold({ ...data.features[0], planningFactors: { release: 'hold' } }, links, []), 'On release hold');
 });
 test('whole groups are revision bound and never silently expand after reload', () => {
   const data = {

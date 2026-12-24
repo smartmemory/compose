@@ -10,6 +10,7 @@
 import React, { useRef, useState } from 'react';
 import { FOCUS } from './lookUi.jsx';
 import { UNASSIGNED } from '../lookData.js';
+import { whyWords } from '../../../../lib/sourceWords.js';
 
 /** The rows in screen order: All, each project then its modules, Unassigned. */
 export function flatRows(list) {
@@ -103,7 +104,7 @@ export default function ProjectsList({ list, selected, onSelect, status = 'ok', 
       {(status === 'loading' || status === 'unknown') && <div className="mt-1 px-1 text-[11px] text-muted-foreground" data-testid="look-projects-loading">reading projects...</div>}
       {status === 'error' && (
         <div className="mt-1 px-1 text-[11px] text-amber-600" role="note" data-testid="look-projects-error">
-          Projects could not be read ({error}); no block is given a project.
+          {whyWords(error) || 'Projects could not be read.'} No block is given a project.
         </div>
       )}
     </aside>

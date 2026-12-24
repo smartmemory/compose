@@ -17,8 +17,8 @@ const workNow = (root, featureCode) => (root ? workVersion(root, featureCode) : 
 
 export const agentAuthor = () => ({ kind: 'agent', name: DESIGN_AGENT });
 
-export function personAuthor(named) {
-  const name = personName(named);
+export function personAuthor(named, req) {
+  const name = personName(named, req);
   return { kind: 'person', name: name === 'unknown' ? null : name };
 }
 

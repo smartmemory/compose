@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { useEnvironmentHealth } from '../../hooks/useEnvironmentHealth.js';
+import { whyWords } from '../../lib/sourceWords.js';
 
 /**
  * MobileEnvHealth — read-only environment-health indicator for the mobile PWA.
@@ -12,7 +13,7 @@ import { useEnvironmentHealth } from '../../hooks/useEnvironmentHealth.js';
  * version-behind, per-hook state).
  *
  * Fetch cadence: once on mount. No background polling. Read-only; degrades
- * gracefully (neutral dot, "Unavailable" detail) and never throws — the
+ * gracefully (neutral dot, "Could not load the check" detail) and never throws — the
  * endpoint itself never 500s.
  */
 
@@ -114,7 +115,7 @@ export default function MobileEnvHealth() {
             {error ? 'Last successful read' : 'Read'} · {new Date(fetchedAt).toLocaleString()}
           </div>}
           {error && (
-            <div className="m-env-row m-env-unavailable">Unavailable: {error}</div>
+            <div className="m-env-row m-env-unavailable">Could not load the check. {whyWords(error)}</div>
           )}
           {!data && !error && (
             <div className="m-env-row m-env-dim">{loading ? 'Checking…' : 'No data'}</div>

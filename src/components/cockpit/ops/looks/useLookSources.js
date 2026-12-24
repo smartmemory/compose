@@ -7,6 +7,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { wsFetch } from '../../../../lib/wsFetch.js';
+import { whyWords } from '../../../../lib/sourceWords.js';
 
 function useJson(url, pick) {
   const [state, setState] = useState({ status: 'loading', error: null });
@@ -16,8 +17,10 @@ function useJson(url, pick) {
     (async () => {
       try {
         const res = await wsFetch(url);
-        if (!res.ok) throw new Error(`${url} ${res.status}`);
-        const body = await res.json();
+        const body = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(body?.error ?? `${url} ${res.status}`);
+        if (!body) throw new Error(`${url} gave no JSON`);
+        if (body?.configured === false) throw new Error(body.reason);
         if (live) setState({ status: 'ok', error: null, ...pick(body) });
       } catch (e) {
         const error = String(e?.message ?? e);
@@ -44,7 +47,7 @@ export const useCadenceBelt = () => useJson('/api/cadence-ui/belt', pickBelt);
  */
 export function beltTarget(belt, lane, id) {
   if (!belt || belt.status === 'loading') return { open: false, why: 'checking the Cadence board...' };
-  if (belt.status !== 'ok') return { open: false, why: `the Cadence board could not be read (${belt.error ?? 'no reason given'})` };
+  if (belt.status !== 'ok') return { open: false, why: whyWords(belt.error) || 'the Cadence board could not be read' };
   const lanes = belt.rows.filter((r) => r.id === id).map((r) => r.lane);
   if (lanes.includes(lane)) return { open: true };
   if (lanes.length === 0) return { open: false, why: 'not on the Cadence board (landed before its window, or a state the board does not show)' };

@@ -120,7 +120,10 @@ export function laneFault(index, name) {
 
 /** Returns true when mounted, false when skipped (dir absent). `deps` are for tests: eta, loadUnitIndex, now. */
 export function attachOpsStatusRoutes(app, { dir = resolveOpsStatusDir(), remote = false, env = process.env, deps = {} } = {}) {
-  if (!dir || remote || !existsSync(dir)) return false;
+  if (!dir || remote || !existsSync(dir)) {
+    app.get('/api/ops-status/index', (_req, res) => res.json({ pages: [] })); // no builder pages here: an answer, not a failed request
+    return false;
+  }
   const now = deps.now ?? Date.now;
   const eta = deps.eta ?? createEtaReader({
     python: env.COMPOSE_FLEET_PYTHON || 'python3',

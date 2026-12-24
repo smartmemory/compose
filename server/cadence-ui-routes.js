@@ -5,10 +5,10 @@
  * same defaults its standalone `serve.mjs` uses: from the Cadence checkout, or in an installed Compose from its own build
  * (`resolveCadenceServer`). The handler owns the command list (read-only argv lists, `commands()` there); Compose adds none
  * and passes no request input to them. GET/HEAD only (the handler answers 405 otherwise), no static dir.
- * No screens in this build: nothing is mounted. Skipped in remote mode: the handler has no Compose auth gate.
+ * No screens in this build, or remote mode (the handler has no Compose auth gate): the handler is not mounted.
  *
  * Screens but no Cadence on this computer (neither the program nor anything it wrote): `/available` says so and the other
- * reads answer 404. That is looked up per request, so Cadence's first record opens the tab without a restart.
+ * reads answer `{configured: false, reason}`: not set up is an answer, not a failed request. That is looked up per request, so Cadence's first record opens the tab without a restart.
  */
 import { existsSync } from 'node:fs';
 import { homedir } from 'node:os';
@@ -20,6 +20,7 @@ import { loopbackAllowedHosts } from './loopback-guard.js';
 const PREFIX = '/api/cadence-ui';
 const COMPOSE_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 export const NO_CADENCE = 'Cadence was not found on the computer where Compose runs.';
+const NOT_HERE = 'Cadence is only shown on the computer where Compose runs.';
 const NO_ENGINE = 'the Cadence program was not found on the computer where Compose runs';
 
 /** A folder from Cadence's settings: `~` is the home folder, a relative path starts at the settings. Null when not set. */
@@ -42,7 +43,12 @@ export async function attachCadenceUiRoutes(app, {
   scriptsDir = join(home, '.claude', 'scripts'),
   run,
 } = {}) {
-  if (!source || remote) return false;
+  if (!source || remote) {
+    const reason = remote ? NOT_HERE : NO_CADENCE;
+    app.get(`${PREFIX}/available`, (_req, res) => res.json({ available: false, reason }));
+    app.use(PREFIX, (_req, res) => res.json({ configured: false, reason }));
+    return false;
+  }
   const { createHandler, runCommand, cadenceConfig } = await import(pathToFileURL(source.handler).href);
   const { cfg = {} } = cadenceConfig ? await cadenceConfig(source.root, env) : {};
   const ops = resolve(opsRoot || folderOf(cfg.ops_root, source.root, home) || join(home, 'reg', 'my', 'SmartMemory', 'smart-memory-ops'));
@@ -63,7 +69,7 @@ export async function attachCadenceUiRoutes(app, {
   app.get(`${PREFIX}/available`, (_req, res) => res.json(found() ? { available: true } : { available: false, reason: NO_CADENCE }));
   // The handler routes on `/api/...`; Express strips the mount path, so put `/api` back.
   app.use(PREFIX, (req, res) => {
-    if (!found()) return res.status(404).json({ error: NO_CADENCE });
+    if (!found()) return res.json({ configured: false, reason: NO_CADENCE });
     req.url = `/api${req.url === '/' ? '' : req.url}`;
     return handler(req, res);
   });

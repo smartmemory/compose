@@ -10,7 +10,8 @@ import { StartReceipts } from '../LaunchRecovery.jsx';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import useKeptFilter from '../../lib/useKeptFilter.js';
 import { failureWords } from '../../lib/buildFailure.js';
-import { buildCostText, formatCost as sharedFormatCost } from '../../lib/format-cost.js';
+import { buildCostText, sumText, formatCost as sharedFormatCost } from '../../lib/format-cost.js';
+import { whyWords } from '../../lib/sourceWords.js';
 
 /**
  * PastBuildsView — COMP-COCKPIT-3 run history / past builds.
@@ -117,7 +118,7 @@ export default function PastBuildsView({ builds = [], loading = false, error, it
       <div className="flex-1 overflow-auto">
         <StartReceipts rows={starts} className="p-3 border-b border-border" />
         {loading && <p role="status" className="p-4 text-sm text-muted-foreground">Loading build history…</p>}
-        {!loading && error && <p role="alert" className="p-4 text-sm text-destructive">Could not load build history. {error}</p>}
+        {!loading && error && <p role="alert" className="p-4 text-sm text-destructive">Could not load build history. {whyWords(error)}</p>}
         {!loading && !error && filtered.length === 0 && (
           <EmptyState
             icon={History}
@@ -146,7 +147,7 @@ function BuildRow({ build, items, onSelectItem, latest, onRefresh }) {
     ? items.find(i => i.featureCode === build.featureCode || i.feature_code === build.featureCode || i.lifecycle?.featureCode === build.featureCode)
     : null;
   const statusCls = STATUS_COLORS[build.status] || STATUS_COLORS.killed;
-  const cost = formatCost(build.cost_usd);
+  const cost = sumText(formatCost(build.cost_usd), build.usd_unknown_count);
   // COMP-COCKPIT-7: retry only failed/aborted (killed = deliberately stopped).
   const canRetry = latest && ['failed', 'aborted'].includes(build.status) &&
     ['feature', 'bug'].includes(build.mode) && Boolean(build.featureCode?.trim()) &&

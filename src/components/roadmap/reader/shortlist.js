@@ -1,4 +1,4 @@
-import { catalog, done } from './model.js';
+import { catalog, done, statusOf } from './model.js';
 import { parallelPlan, traceLanes } from './parallel.js';
 import { isOpen } from './schedule.js';
 import { packWaves } from './waves.js';
@@ -54,7 +54,7 @@ function explain(index, id) {
     if (row.uncertain) return key + ' needs a source check';
     if (done(row)) continue;
     if (row.release) return key + ' has a release hold';
-    if (!isOpen(row) || row.status === 'BLOCKED') return key + ' is ' + row.status.toLowerCase();
+    if (!isOpen(row) || statusOf(row) === 'BLOCKED') return key + ' is ' + statusOf(row).toLowerCase();
     for (const dep of row.depends_on) queue.add(dep);
   }
   return 'Dependency cycle in the unfinished work';
@@ -69,7 +69,7 @@ export function shortlistPlan(index, picks, width) {
     const row = index.byId.get(id);
     if (!row) holds.set(id, 'Owner or record unavailable');
     else if (row.uncertain) holds.set(id, 'Source needs review');
-    else if (!isOpen(row)) holds.set(id, 'Already ' + row.status.toLowerCase());
+    else if (!isOpen(row)) holds.set(id, 'Already ' + statusOf(row).toLowerCase());
     else if (plan.held.has(id) || !plan.level.has(id)) holds.set(id, explain(index, id));
   }
   const waves = packWaves(path, width, row => ({

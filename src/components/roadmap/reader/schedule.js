@@ -1,5 +1,5 @@
 // Structural depth only. A layer makes no claim about available seats, time or authorization.
-import { done, inactive, disputed } from './model.js';
+import { done, inactive, disputed, statusOf } from './model.js';
 
 export const isOpen = (row) => !done(row) && !inactive(row);
 export function ordering(index, project, defaultProject) {
@@ -18,7 +18,7 @@ export function ordering(index, project, defaultProject) {
       continue;
     }
     if (done(row)) continue;
-    if (row.status === 'BLOCKED') held.add(row.id);
+    if (statusOf(row) === 'BLOCKED') held.add(row.id);
     let waiting = 0;
     for (const dep of row.depends_on) {
       const other = index.byId.get(dep);

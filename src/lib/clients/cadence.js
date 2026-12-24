@@ -19,7 +19,9 @@ async function getJson(path, options) {
     sourceWords(`cadence ${path}: ${said ?? `HTTP ${res.status}`}`); // keeps the raw text in the console
     throw new Error('Cadence could not be read.');
   }
-  return plain(await res.json());
+  const body = await res.json();
+  if (body?.configured === false) throw new Error(body.reason); // no Cadence here: there is nothing to show, and that is never a 0
+  return plain(body);
 }
 
 /** Cadence's raw source errors as sentences. `ownerQueueLost` is what `errors` said about the owner's queue by its prefix. */

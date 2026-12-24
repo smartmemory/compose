@@ -14,6 +14,8 @@
  * A consumer that draws `data` while `stale` is true must say so (`SourceNote.jsx`), never show it as current.
  */
 
+import { indexFaultWords } from './sourceWords.js';
+
 export const INITIAL_SOURCE = Object.freeze({ data: null, error: null, stale: false, fetchedAt: null, errorSince: null, loading: true, partial: null });
 
 /** A successful read of a body with no producer envelope. */
@@ -62,7 +64,7 @@ const hhmm = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minu
 
 /**
  * The note's words, or null when the source is healthy. "<source> unreadable since HH:MM: <reason>", plus
- * "; showing the last good read from HH:MM" when retained data is on screen; "<source> incomplete: <reasons>" when the
+ * "; showing the last good read from HH:MM" when retained data is on screen; "<source> incomplete. <reasons in plain words>" when the
  * producer said its body is partial; "<source> stale" for stale with no error. The first that applies wins.
  * `short` drops the reason and the retained-read clause (for a header chip; the full text goes in its title).
  */
@@ -75,7 +77,7 @@ export function sourceNoteText(source, state, { short = false } = {}) {
     const kept = stale && Number.isFinite(fetchedAt) ? `; showing the last good read from ${hhmm(fetchedAt)}` : '';
     return `${source} unreadable${since}: ${error}${kept}`;
   }
-  if (partial?.length) return short ? `${source} incomplete` : `${source} incomplete: ${partial.join('; ')}`;
+  if (partial?.length) return short ? `${source} incomplete` : `${source} incomplete. ${[...new Set(partial.map(indexFaultWords))].join(' ')}`;
   if (stale) return `${source} stale`;
   return null;
 }

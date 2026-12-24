@@ -373,6 +373,14 @@ describe('COMP-COST-OWNER S1: history reads the owner, end to end', () => {
       `an unpriced step must be COUNTED, got usd_unknown_count=${row.usd_unknown_count}`);
   });
 
+  test('the record of the running build counts the unpriced calls beside its sum', async (t) => {
+    const { cwd } = await runOneStep(t, [{ tokens: 60, usd: 0.25, ms: 4, usd_source: 'reported' }, { tokens: 60, ms: 4 }]);
+    const { readFileSync } = await import('node:fs');
+    const active = JSON.parse(readFileSync(join(cwd, '.compose', 'data', 'active-build.json'), 'utf8'));
+    assert.equal(active.cumulative_cost_usd, 0.25);
+    assert.equal(active.usd_unknown_count, 1);
+  });
+
   test('all reported dispatches make the build provenance reported', async (t) => {
     const { rows } = await runOneStep(t, [
       { tokens: 20, usd: 0.1, ms: 4, usd_source: 'reported' },

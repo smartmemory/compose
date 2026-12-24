@@ -16,6 +16,7 @@ import { wsFetch } from '../../lib/wsFetch.js';
 import { createReconnectingWS } from '../../lib/wsReconnect.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
 import { RECONNECT_WITHIN_MS } from './useFreshness.js';
+import { whyWords } from '../../lib/sourceWords.js';
 
 export const UNTRIAGED = '—';
 
@@ -62,7 +63,7 @@ export function useIdeas() {
       setError(null);
     } catch (err) {
       setError(err.message);
-      pushToast('error', `Failed to load ideas: ${err.message}`);
+      pushToast('error', `Could not load ideas. ${whyWords(err.message)}`.trim());
     } finally {
       setLoading(false);
     }

@@ -2,7 +2,7 @@
  * opsStripLogic.js — Pure logic for OpsStrip, testable without React/JSX.
  */
 import { GATE_STEP_LABELS } from '../vision/constants.js';
-import { formatCost as sharedFormatCost } from '../../lib/format-cost.js';
+import { formatCost as sharedFormatCost, sumText } from '../../lib/format-cost.js';
 import { endedUnfinished, LIMIT_REACHED } from '../../lib/pipeline-steps.js';
 import { itemTitle } from '../../../lib/item-record.js';
 
@@ -59,7 +59,7 @@ export function deriveEntries({ activeBuild, gates, items, recentErrors, iterati
       ? ` \u00B7 step ${activeBuild.currentStepIndex ?? '?'}/${activeBuild.totalSteps}`
       : '';
     // COMP-OBS-COST: show cumulative build cost when > 0
-    const costStr = formatCost(activeBuild.cumulative_cost_usd);
+    const costStr = sumText(formatCost(activeBuild.cumulative_cost_usd), activeBuild.usd_unknown_count);
     const costPart = costStr ? ` \u00B7 ${costStr}` : '';
     // Include startedAt or flowId in key so subsequent builds for the same feature get unique keys
     const buildId = activeBuild.flowId || activeBuild.startedAt || activeBuild.featureCode;

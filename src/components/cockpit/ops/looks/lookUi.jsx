@@ -4,6 +4,7 @@
  */
 import React, { useEffect, useState } from 'react';
 import { LOOK_STATES } from '../lookData.js';
+import { whyWords } from '../../../../lib/sourceWords.js';
 
 export const FOCUS = 'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-400 focus-visible:ring-offset-1 focus-visible:ring-offset-background';
 
@@ -84,7 +85,7 @@ export function LookState({ kind, look, message, onRetry }) {
   if (kind === 'error') {
     return (
       <div role="alert" data-testid={`look-error-${look}`} className="p-4 text-sm space-y-2">
-        <div>Could not load live work: {message}</div>
+        <div>{`Could not load live work. ${whyWords(message)}`.trim()}</div>
         <button type="button" onClick={onRetry} className={`rounded-md border px-3 py-1 text-xs hover:bg-muted ${FOCUS}`}>Retry</button>
       </div>
     );

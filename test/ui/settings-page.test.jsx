@@ -164,3 +164,24 @@ it('the reset question names the look too', async () => {
   fireEvent.click(screen.getByText('Reset to Defaults'));
   await waitFor(() => expect(screen.getByRole('dialog').textContent).toMatch(/density compact, text size 16/));
 });
+
+it('a change of a rule stays when the page is left, for its project only, until it is discarded', async () => {
+  const { setWorkspaceId } = await import('../../src/lib/wsFetch.js');
+  const reopen = (project) => { cleanup(); setWorkspaceId(project); render(page(calls())); };
+  try {
+    reopen('one');
+    pick('Plan policy', 'skip');
+    pick('Design policy', 'gate');
+    pick('Design policy', 'null');
+    reopen('one');
+    expect(screen.getByLabelText('Plan policy').value).toBe('skip');
+    expect(screen.getByLabelText('Design policy').value).toBe('null');
+    expect(screen.getByRole('heading', { name: 'Changes that are not saved' })).toBeTruthy();
+    reopen('two');
+    expect(screen.getByLabelText('Plan policy').value).toBe('gate');
+    reopen('one');
+    await press('Discard changes');
+    reopen('one');
+    expect(screen.getByLabelText('Plan policy').value).toBe('gate');
+  } finally { setWorkspaceId(null); sessionStorage.clear(); }
+});

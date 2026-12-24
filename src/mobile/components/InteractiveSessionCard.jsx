@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { whyWords } from '../../lib/sourceWords.js';
 
 export default function InteractiveSessionCard({ session }) {
   const { active, sessionId, sending, sendMessage } = session;
@@ -30,7 +31,7 @@ export default function InteractiveSessionCard({ session }) {
         </span>
       </div>
       <div className="m-session-card-id">
-        {session.error ? <span role="status">{session.error} <button type="button" className="underline" onClick={session.refresh}>Retry</button></span>
+        {session.error ? <span role="status">Could not load the session. {whyWords(session.error)} <button type="button" className="underline" onClick={session.refresh}>Retry</button></span>
           : session.loading ? 'Checking session…' : sessionId ? `id: ${sessionId}` : 'No active session'}
       </div>
       <form className="m-session-card-form" onSubmit={handleSend}>

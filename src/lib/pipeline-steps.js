@@ -37,7 +37,7 @@ export const PIPELINE_STEPS = [
 
 // Terminal build statuses: covers both 'complete' (active-build.json writer)
 // and 'completed' (mobile BuildsTab legacy). Both must be treated as terminal.
-const TERMINAL_STATUSES = new Set(['complete', 'completed', 'aborted', 'failed', 'killed', 'done']);
+const TERMINAL_STATUSES = new Set(['complete', 'completed', 'aborted', 'failed', 'killed', 'done', 'interrupted']);
 
 /**
  * Returns true if `status` represents a terminal (non-running) build state.

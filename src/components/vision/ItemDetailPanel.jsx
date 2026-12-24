@@ -29,6 +29,7 @@ import useFeatureSessions from './useFeatureSessions.js';
 import { useShownGateScope, captureGateRef, refusalNow, decisionOpts } from './shared/gateDecision.js';
 import { codeBeside, itemCode, itemPriority, itemTitle } from '../../../lib/item-record.js';
 import { versionWords } from '../../../lib/work-version-words.js';
+import { whyWords } from '../../lib/sourceWords.js';
 
 // COMP-PROJECT-GRAPH-DOC-PANEL-1 r2: a description is markdown. Its links are relative to the item's own repo, so they
 // show as styled text with the target on hover instead of navigating the cockpit to a path it cannot serve.
@@ -212,7 +213,7 @@ function BranchComparePanelMount({ featureCode, lineage }) {
 
 function SessionHistory({ featureCode }) {
   const { sessions: read, error } = useFeatureSessions(featureCode);
-  if (error) return <div role="alert" className="text-xs text-destructive">Could not load sessions: {error}</div>;
+  if (error) return <div role="alert" className="text-xs text-destructive">Could not load sessions. {whyWords(error)}</div>;
   const sessions = (read ?? []).slice(0, 10);
   if (sessions.length === 0) return null;
   const minutes = (s) => {

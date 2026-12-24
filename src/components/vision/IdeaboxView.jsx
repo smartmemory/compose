@@ -710,6 +710,13 @@ export default function IdeaboxView() {
 
   // ── Render ────────────────────────────────────────────────────────────────
 
+  if (sourceReview && viewMode === 'questions') return (
+    <div className="flex-1 min-w-0 overflow-y-auto p-4">
+      <Button type="button" size="sm" variant="outline" className="mb-3" onClick={() => research.go({})}>‹ Back to the source review</Button>
+      <QuestionsView key={roadmap.workspace} workspace={roadmap.workspace} address={research} revision={ideas} onSelect={setSelectedIdea} CaptureForm={NewIdeaForm} />
+    </div>
+  );
+
   if (sourceReview) return (
     <div className="flex-1 min-w-0 overflow-y-auto p-4">
       {other && <p role="alert">Open workspace {other} to inspect this idea.</p>}
@@ -718,6 +725,7 @@ export default function IdeaboxView() {
       <IdeaSourceReview key={JSON.stringify([roadmap?.workspace, sourceReview.revision, selectedIdeaId])}
         workspace={roadmap?.workspace} review={sourceReview} refresh={hydrate} initialId={selectedIdeaId}>
         {!sourceReview.blocked && <button onClick={() => setNewIdeaOpen(true)}>New idea</button>}
+        {withQuestions && <button type="button" onClick={() => research.go({ question: '' })}>Questions</button>}
       </IdeaSourceReview>
     </div>
   );

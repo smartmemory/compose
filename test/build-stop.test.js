@@ -105,6 +105,15 @@ test('a record without a start moment: the program is not signalled, the build i
   assert.equal(p.record().status, 'aborted');
 });
 
+test('the program is gone and nobody asked for a stop: shown as interrupted, and the record stays for a new start', async (t) => {
+  const p = await project(t, 'silent', 700);
+  assert.equal((await p.shown()).status, 'running');
+  p.child.kill('SIGKILL');
+  await once(p.child, 'exit');
+  assert.equal((await p.shown()).status, 'interrupted');
+  assert.equal(p.record().status, 'running');
+});
+
 test('the number belongs to another program by now: it is left alone and the build is closed', async (t) => {
   const p = await project(t, 'silent', 700);
   p.put({ pidStartId: 'Mon Jan 1 00:00:00 2001' });

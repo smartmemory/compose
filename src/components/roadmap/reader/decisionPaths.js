@@ -1,6 +1,6 @@
 // "What if this decision were taken": pure reading, nothing here writes. The recorded rows are never changed, an assumed plan is
 // a second index over copies. Lengths come from readPath, so ties, missing estimates and unclear records keep their meaning.
-import { catalog, disputed } from './model.js';
+import { catalog, disputed, statusOf } from './model.js';
 import { isOpen } from './schedule.js';
 import { readPath } from './pathPair.js';
 
@@ -54,7 +54,7 @@ export function holdsOf(index, decisions, assumed = null) {
   const holds = new Map();
   const add = (row, text) => holds.set(row.id, [...(holds.get(row.id) ?? []), { row, text }]);
   for (const d of decisions) if (d.key !== assumed) for (const row of d.rows) add(row, d.text);
-  for (const row of index.byId.values()) if (row.status === 'BLOCKED') add(row, 'Recorded as blocked');
+  for (const row of index.byId.values()) if (statusOf(row) === 'BLOCKED') add(row, 'Recorded as blocked');
   return holds;
 }
 

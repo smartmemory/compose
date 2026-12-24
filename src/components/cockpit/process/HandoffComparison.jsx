@@ -118,9 +118,9 @@ function Reading({ workspaceId, from, through }) {
     set(null);
     wsFetch('/api/work-control/comparison?' + new URLSearchParams({from,through}),
       {signal, cache:'no-store', headers:{'X-Compose-Workspace-Id':workspaceId}}).then(async res => {
-      if (res.status === 404) return {off:true};
       if (!res.ok) throw Error('HTTP ' + res.status);
       const found = await res.json();
+      if (found.configured === false) return {off:true};
       if (found.workspace !== workspaceId || found.from !== from || found.through !== through) throw Error('another reading');
       return {found};
     }).then(next => { if (!signal.aborted) set(next); }, () => { if (!signal.aborted) set({failed:true}); });

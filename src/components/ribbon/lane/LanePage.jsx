@@ -7,6 +7,7 @@ import { createCadenceDataClient } from '../../../lib/clients/cadence.js';
 import { useNavigation } from '../../../lib/navigation.jsx';
 import { tipText, toMs, windowTitle } from '../ribbonLayout.js';
 import { SEGMENT_WORD, chainForLane, unitSegments } from './laneLogic.js';
+import { lostWords } from '../../../lib/sourceWords.js';
 
 const SEG_CLASS = {
   authoring: 'bg-blue-500', review: 'bg-violet-500', fix_rounds: 'bg-amber-500', gate: 'bg-teal-500',
@@ -71,7 +72,7 @@ function ChainBlock({ lane, client }) {
   const chain = chainForLane(lane, state.chains);
   let body;
   if (!available) body = <p className="m-0 text-[13px] text-muted-foreground" data-testid="lane-chain-unavailable">Cadence not available</p>;
-  else if (state.error) body = <p className="m-0 text-[13px] text-muted-foreground" data-testid="lane-chain-error">Chains could not be read: {state.error}</p>;
+  else if (state.error) body = <p className="m-0 text-[13px] text-muted-foreground" data-testid="lane-chain-error">{lostWords('The list of chains', state.error)}</p>;
   else if (!state.chains) body = <p className="m-0 text-[13px] text-muted-foreground">Reading chains…</p>;
   else {
     body = chain

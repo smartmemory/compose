@@ -30,7 +30,10 @@ export function useHandoffs(workspace) {
       if (signal.aborted) return;
       if ([401, 403, 404, 409].includes(res.status)) return set(EMPTY);
       if (!res.ok) throw new Error('HTTP ' + res.status);
-      const next = handoffReading(await res.json(), workspace);
+      const body = await res.json();
+      if (signal.aborted) return;
+      if (body.configured === false) return set(EMPTY); // work control is off here
+      const next = handoffReading(body, workspace);
       if (!signal.aborted) set(next);
     } catch {
       if (!signal.aborted) set((old) => ({ ...old, stale: true }));

@@ -40,7 +40,7 @@ describe('OpsStrip: deriveEntries', () => {
   // read "BUG-27 · building · $11.45" on 2026-10-31. A build that ended without finishing is not on the rail.
   it('a build that ended without finishing gets no rail entry; running and finished builds keep theirs', () => {
     const ROWS = [
-      ['aborted', 0, null], ['failed', 0, null], ['killed', 0, null],
+      ['aborted', 0, null], ['failed', 0, null], ['killed', 0, null], ['interrupted', 0, null],
       [undefined, 1, 'build'], ['running', 1, 'build'], ['complete', 1, 'done'],
     ];
     for (const [status, count, type] of ROWS) {
@@ -48,6 +48,12 @@ describe('OpsStrip: deriveEntries', () => {
       assert.equal(entries.length, count, `status ${status}`);
       if (type) assert.equal(entries[0].type, type, `status ${status}`);
     }
+  });
+
+  it('a sum with a call that had no price reads "at least"', () => {
+    const label = (usd_unknown_count) => deriveEntries({ activeBuild: { featureCode: 'F-1', status: 'running', cumulative_cost_usd: 4.3, usd_unknown_count }, gates: [], recentErrors: [] })[0].label;
+    assert.match(label(1), /at least \$4\.30/);
+    assert.doesNotMatch(label(0), /at least/);
   });
 
   it('creates gate entries for pending gates', () => {

@@ -3,6 +3,7 @@ import { Lightbulb, Zap, CircleDot } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import { Button } from '@/components/ui/button.jsx';
 import { useNavigation } from '@/lib/navigation.jsx';
+import { whyWords } from '../../lib/sourceWords.js';
 
 /**
  * HomeSections — the project-wide sections of Home (COMP-AUDIT-18, design §4.2).
@@ -113,7 +114,7 @@ export default function HomeSections({
       {(buildHistoryLoading || buildHistoryError || recentBuilds.length > 0) && (
         <Section id="recent-builds" title="Recent builds">
           {buildHistoryLoading && <p role="status" className="text-xs text-muted-foreground">Loading recent builds…</p>}
-          {buildHistoryError && <p role="alert" className="text-xs text-destructive">Could not load recent builds. {buildHistoryError}</p>}
+          {buildHistoryError && <p role="alert" className="text-xs text-destructive">Could not load recent builds. {whyWords(buildHistoryError)}</p>}
           <div className="space-y-0.5">
             {!buildHistoryLoading && !buildHistoryError && recentBuilds.map((b, i) => (
               <Row

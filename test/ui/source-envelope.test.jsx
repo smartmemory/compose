@@ -88,7 +88,7 @@ describe('one source shape carries "answered, incomplete" (lib/sourceState.js)',
     expect(sourceOk({ x: 1 }, 5).partial).toBe(null);
     const s = sourceFromBody({ units: [], error: 'queues dir unreadable (ENOTDIR)' }, 5);
     expect({ ...s, data: null }).toEqual({ data: null, error: null, stale: false, fetchedAt: 5, errorSince: null, loading: false, partial: ['queues dir unreadable (ENOTDIR)'] });
-    expect(sourceNoteText('Unit index', s)).toBe('Unit index incomplete: queues dir unreadable (ENOTDIR)');
+    expect(sourceNoteText('Unit index', s)).toBe('Unit index incomplete. The list of work could not be read.');
     expect(sourceNoteText('Unit index', s, { short: true })).toBe('Unit index incomplete');
     const f = sourceFail(s, 'down', 9);
     expect([f.partial, f.stale]).toEqual([['queues dir unreadable (ENOTDIR)'], true]);
@@ -107,7 +107,7 @@ describe('probe 1 (queue dir unlistable) through the real poller', () => {
     expect(review.getAttribute('aria-label')).toMatch(/Unit index incomplete/i);
     expect(screen.getByTestId('what-count-landed').getAttribute('data-known')).toBe('false');
     const notes = screen.getAllByTestId('source-note');
-    expect(notes.map((n) => n.textContent)).toEqual(['Unit index incomplete: queues dir unreadable (ENOTDIR)']);
+    expect(notes.map((n) => n.textContent)).toEqual(['Unit index incomplete. The list of work could not be read.']);
   });
   it('UnitName: a unit the index could not read is "name unavailable", not a title hole', async () => {
     stub({ '/api/units/index': wire(await probe1()) });
@@ -139,7 +139,7 @@ describe('probe 2 (corrupt lane file + missing queue dir) through the real polle
     render(<WhatLine />);
     await waitFor(() => expect(screen.getByTestId('what-line')).toBeTruthy());
     expect(screen.getByTestId('what-count-review').getAttribute('data-known')).toBe('false');
-    expect(screen.getAllByTestId('source-note').map((n) => n.textContent)).toEqual(['Unit index incomplete: queues dir not found; forge: not JSON']);
+    expect(screen.getAllByTestId('source-note').map((n) => n.textContent)).toEqual(['Unit index incomplete. The list of work was not found. The work of forge could not be read.']);
   });
   it('Coverage: the corrupt lane shows its lane error; another lane shows the index-wide warning', async () => {
     stub({ '/api/units/index': wire(await probe2()) });

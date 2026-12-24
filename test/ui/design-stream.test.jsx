@@ -50,6 +50,15 @@ test('the page connects from where the saved design stands, and shows an answer 
   expect(screen.getByText('Half an answer')).toBeTruthy();
 });
 
+test('after a restart a message without an answer says so, and no agent is said to think', async () => {
+  await open();
+  expect(screen.queryByText('Agent thinking...')).toBeNull();
+  expect(screen.getByTestId('design-unanswered').textContent).toContain('no agent is working on it');
+  Channel.now.send('ack', { messageCount: 2, message: text('two'), decisions: [] }, 'aa.2');
+  expect(screen.getByText('Agent thinking...')).toBeTruthy();
+  expect(screen.queryByTestId('design-unanswered')).toBeNull();
+});
+
 test('a message of another page comes in at its place, once', async () => {
   await open();
   const ack = { messageCount: 2, message: text('two'), decisions: [] };

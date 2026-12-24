@@ -126,12 +126,12 @@ describe('U3 shared source state: every branch says when its data is old (review
     stub({ index: ok({ asOf: new Date().toISOString(), units: [], warnings: ['ledger unreadable'] }) });
     render(<DayView onNavigate={() => {}} />);
     const now = await screen.findByTestId('day-phone-now');
-    await waitFor(() => expect(notes(now).map((n) => n.textContent)).toContain('The unit index incomplete: ledger unreadable'));
+    await waitFor(() => expect(notes(now).map((n) => n.textContent)).toContain('The unit index incomplete. The ledger could not be read.'));
     cleanup(); resetUnitIndex(); setWidth(1440);
     render(<DayView onNavigate={() => {}} />);
     fireEvent.click(await screen.findByTestId('what-count-review'));
     const drawer = await screen.findByTestId('now-drawer');
-    await waitFor(() => expect(notes(drawer).map((n) => n.textContent)).toContain('The unit index incomplete: ledger unreadable'));
+    await waitFor(() => expect(notes(drawer).map((n) => n.textContent)).toContain('The unit index incomplete. The ledger could not be read.'));
   }, 30000);
 });
 

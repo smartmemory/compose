@@ -270,7 +270,11 @@ export function attachRibbonRoutes(app, { remote = false, env = process.env, dep
         settle(async () => { const e = await gateLog.get(); if (!e.value) throw new Error(e.error ?? 'gate.log unavailable'); return e.value; }),
         settle(async () => { const e = await seats.get(); if (!e.value) throw new Error(e.error ?? 'seats unavailable'); return e.value; }),
         settle(async () => { const e = await ledger.get(); if (!e.value) throw new Error(e.error ?? 'ledger unavailable'); return ledger.rows(e.value); }),
-        settle(() => (deps.loadOutage ?? (() => loopbackJson(base, '/api/cadence-ui/outage')))()),
+        settle(async () => {
+          const got = await (deps.loadOutage ?? (() => loopbackJson(base, '/api/cadence-ui/outage')))();
+          if (got?.configured === false) throw new Error(got.reason);
+          return got;
+        }),
         settle(async () => { const e = await launchEvents.get(); if (!e.value) throw new Error(e.error ?? 'launch events unavailable'); return e.value; }),
       ]);
       const sourceErrors = {};

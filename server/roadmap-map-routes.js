@@ -29,6 +29,7 @@ import { collectRecordLinks } from '../lib/roadmap-unit-links.js';
 import { checkEntryId, planText, looksSealed, EntryReadError, guardedFile, roadmapLines, entryAt, planOf, wavesOf, absUnder } from '../lib/roadmap-entry-read.js';
 import { checkUnitId, waveOf, waveStepOf } from '../lib/unit-record.js';
 import { loadFeaturesDir } from '../lib/project-paths.js';
+import { noRoadmapYet, NO_ROADMAP_YET } from '../lib/roadmap-start.js';
 
 export const ROADMAP_MAP_ROUTE = '/api/roadmap/map';
 export const ROADMAP_IDEAS_ROUTE = '/api/roadmap/map/ideas';
@@ -71,7 +72,8 @@ export function resolveRecordsPath(root, { warn = console.warn, testFallback = u
     }
   }
   if (testFallback) return TEST_RECORDS_FILE;
-  throw new NoRoadmapError(`roadmap map: no roadmap configured for ${root}: set paths.roadmap (the text roadmap) or roadmap.records in .compose/compose.json`);
+  throw new NoRoadmapError(noRoadmapYet(root) ? NO_ROADMAP_YET
+    : 'The map does not know the roadmap of this project. Name its file as paths.roadmap in the Compose settings of the project.');
 }
 
 /** Entries the loader could not read: `{count, by_reason, items: [{id, line, reason, text}]}` from the records file. */

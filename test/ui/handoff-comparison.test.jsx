@@ -60,7 +60,7 @@ describe('handoffs on time, late and recovered', () => {
     for (const name of ['From','Through']) fireEvent.change(screen.getByLabelText(name),{target:{value:name === 'From' ? '2026-12-01' : '2026-12-02'}});
     expect(await screen.findByText('No handoff was offered in these dates.')).toBeTruthy();
     cleanup();
-    state.fetch = async () => answer({},404);
+    state.fetch = async () => answer({configured:false,reason:'Work control is off in this project.'});
     show();
     expect(await screen.findByText(/work control is off/)).toBeTruthy();
     cleanup();

@@ -183,7 +183,8 @@ describe('lookData join', () => {
     expect(beltTarget(BELT, 'hub', 'A-LANDED-1')).toEqual({ open: true });
     expect(beltTarget(BELT, 'main', 'F-STALE-1').why).toMatch(/^not on the Cadence board/);
     expect(beltTarget(BELT, 'ops', 'COMP-OPEN-1').why).toMatch(/only in lane forge/);
-    expect(beltTarget({ status: 'error', error: 'belt 404' }, 'forge', 'COMP-OPEN-1').why).toMatch(/could not be read \(belt 404\)/);
+    expect(beltTarget({ status: 'error', error: 'belt 404' }, 'forge', 'COMP-OPEN-1').why).toBe('the Cadence board could not be read');
+    expect(beltTarget({ status: 'error', error: 'Cadence was not found on the computer where Compose runs.' }, 'forge', 'COMP-OPEN-1').why).toBe('Cadence was not found on the computer where Compose runs.');
   });
 
   it('fix r1 (L11, L10): the step-state line reads the block field; the fragment sets the first look and day', () => {
@@ -281,8 +282,12 @@ describe('LiveWork view', () => {
     expect(screen.getByTestId('look-unknown-count').textContent).toContain('7 not checked');
     fireEvent.click(screen.getByLabelText(/B-OWNER-1, lane main, roadmap not checked$/));
     expect(screen.getByTestId('look-roadmap-unknown')).toBeTruthy();
+    expect(screen.getByTestId('look-notice-roadmap').textContent).toBe('The roadmap could not be read. Blocks say "not checked", not "unlinked".Retry');
     fireEvent.click(within(screen.getByTestId('look-notice-roadmap')).getByText('Retry'));
     expect(onRetryRoadmap).toHaveBeenCalledTimes(1);
+    cleanup();
+    mount({ roadmap: { status: 'error', error: 'This project has no roadmap yet. It starts with its first item.' } });
+    expect(screen.getByTestId('look-notice-roadmap').textContent).toMatch(/^This project has no roadmap yet\. It starts with its first item\. Blocks say/);
   });
 
   it('fix r2 (H2, H3): a shared id opens its own lane; an off-board unit gets no board link; a record read failure says so and keeps the index facts', async () => {
@@ -355,9 +360,9 @@ describe('LiveWork view', () => {
     mount({ source: { ...ok, error: 'unit index route 500', stale: true }, onRetry });
     expect(screen.getAllByTestId('look-block').length).toBeGreaterThan(0);
     const stale = screen.getByTestId('look-notice-stale');
-    expect(stale.textContent).toContain('Last read failed: unit index route 500. Showing the last good read from 17:20.');
+    expect(stale.textContent).toBe('The live work could not be read. Showing the last good read from 17:20.Retry');
     fireEvent.click(within(stale).getByText('Retry'));
-    expect(screen.getByTestId('look-notice-partial').textContent).toContain('counts are a lower bound');
+    expect(screen.getByTestId('look-notice-partial').textContent).toBe('Not every lane was read, counts are a lower bound. The work of main could only be read in part. The work of broken was not found.Retry');
     fireEvent.click(within(screen.getByTestId('look-notice-partial')).getByText('Retry'));
     expect(onRetry).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId('look-head').textContent).toMatch(/^at least 6 items/);
@@ -405,7 +410,7 @@ describe('LiveWork view', () => {
       expect(screen.getByTestId(`look-loading-${look}`).textContent).toBe('Loading live work...');
       unmount();
       const e = render(<LiveWork source={{ data: null, loading: false, error: 'unit index route 500' }} settings={settings} onRetry={onRetry} reducedMotion />);
-      expect(screen.getByTestId(`look-error-${look}`).textContent).toContain('Could not load live work: unit index route 500');
+      expect(screen.getByTestId(`look-error-${look}`).textContent).toBe('Could not load live work.Retry');
       fireEvent.click(screen.getByText('Retry'));
       expect(onRetry).toHaveBeenCalledTimes(1);
       e.unmount();

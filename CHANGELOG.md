@@ -2,12 +2,25 @@
 
 ## [Unreleased]
 
+- The status chosen on the graph is kept after Back. A closed question shows its date in words instead of a raw timestamp.
+- Without Cadence, status pages or work control, Compose answers "not configured" instead of a failed request. The browser log stays clean, and a screen says what is missing.
+- A usage event of Stratum that names the effort of a model is no longer refused.
+- Process no longer carries a "Read-only" badge beside its Publish button.
+- A build whose program ended with Compose is shown as interrupted instead of building. The design page no longer says an agent is thinking when none is.
+- The row of a past build and the strip at the bottom say "at least" when a call had no price.
+- Day without Cadence or without the operations files says which sources were not found. It no longer shows the readers' own text. In the list of sources, one that is not there reads "not found, so not shown" instead of "retrying".
+- A project without a roadmap says that there is none yet and how one starts, on Overview, Process, Day, the map and "Build all". Before, it read as a failed read.
+- Ideas: Questions can be opened while the review of the original file is shown, with a way back to it.
+- An item on release hold cannot be reviewed for a start by hand. The page and the last check before a start both say "On release hold".
+- What a paired phone writes in a design, or a question it closes, is kept under the phone's name and not under the account of the computer Compose runs on.
+- Settings: a change of a rule that was neither put into effect nor kept as a draft is still there after leaving the page.
+- An item whose copy in this project is out of date is counted by the status of the project it belongs to, in the paths, the start waves and the counts.
+- The Roadmap room of a project without a roadmap says there is none yet and how one starts, without a Retry. The unit index, the list of projects and the room of the seats say in plain words what could not be read.
+- Process, the page of a lane, Usage, Sessions, past builds and the phone say what could not be read. Raw error texts and paths are only in the browser console.
 - Added: Parallel paths compares two targets of one plan by remaining steps or estimated effort and shows what only one of them needs and what both share.
 - Added: Parallel paths can try an open decision. It shows which work would clear, which holds stay and how steps and effort change. Nothing is saved or approved.
-
 - Saved views: keep the current room, filters and selection under a name, open or remove it from the pin button in the header. Kept per project in the current tab. Text typed into forms is never part of a view.
 - A saved view whose selected feature no longer exists says so and opens nothing else in its place.
-
 - Filters and searches in the roadmap reader, Work, Overview, Capacity, Process, Items, events and context files are kept after Back and reload.
 - Fleet, Decisions and the phone name an unreadable source in plain words instead of printing the raw error and its path.
 - Fleet no longer says "No open questions" or "No open jobs" when the list could not be read.

@@ -18,7 +18,7 @@ vi.mock('../../src/lib/wsFetch.js', () => ({
 }));
 
 import FirstScreen, { requestOverviewPage } from '../../src/components/first/FirstScreen.jsx';
-import AllRooms from '../../src/components/first/AllRooms.jsx';
+import AllRooms, { SeatBars } from '../../src/components/first/AllRooms.jsx';
 import { resetSourceReads } from '../../src/components/first/shared/useSourceReads.js';
 import { ROOMS, GEAR_VIEW, FIRST_TAB_STORAGE, FIRST_TAB_EVENT, escapeTarget, roomEntryView } from '../../lib/view-keys.js';
 
@@ -107,6 +107,9 @@ describe('the All rooms sheet', () => {
   it('an unreadable seat source is named, never zero', () => {
     render(<AllRooms open onClose={() => {}} onViewChange={() => {}} seatsDoc={null} />);
     expect(screen.getByTestId('all-rooms-seats').textContent).toContain('Seat room unknown');
+    cleanup();
+    render(<SeatBars seats={null} why="reader missing: usage_watch.py" />);
+    expect(screen.getByTestId('all-rooms-seats').textContent).toBe('The usage of the seats was not found.');
   });
 
   it('carries the alerts slot and Esc closes it', () => {

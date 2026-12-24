@@ -32,6 +32,9 @@ export const UNKNOWN_COST = '—';
  */
 export const builtFor = (build) => (build?.cost_usd === 0 && !build.usd_source ? null : build?.cost_usd ?? null);
 
+/** A sum on one line: "at least" when a call in it had no price. */
+export const sumText = (text, unpricedCalls) => (text && unpricedCalls > 0 ? `at least ${text}` : text);
+
 /** The cost line of a past build. A sum with unpriced calls in it is a lower bound, and says so. */
 export function buildCostText(build) {
   const text = formatCost(builtFor(build), { unknown: 'Unknown' });

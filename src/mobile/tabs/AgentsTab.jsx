@@ -6,6 +6,7 @@ import AgentDetailView from '../components/AgentDetailView.jsx';
 import InteractiveSessionCard from '../components/InteractiveSessionCard.jsx';
 import GateCard from '../components/GateCard.jsx';
 import GatePromptSheet from '../components/GatePromptSheet.jsx';
+import { whyWords } from '../../lib/sourceWords.js';
 
 /**
  * AgentsTab — receives gate state and resolveGate from the shell (MobileApp).
@@ -36,7 +37,7 @@ export default function AgentsTab({ gates = [], items = [], gatesLoading = false
         {agentsLoading ? (
           <div className="m-empty">Loading agents…</div>
         ) : agentsError ? (
-          <div role="alert" className="m-agent-card-error">Could not load spawned agents. {agentsError}</div>
+          <div role="alert" className="m-agent-card-error">Could not load spawned agents. {whyWords(agentsError)}</div>
         ) : agents.length === 0 ? (
           <div className="m-empty">No spawned agents.</div>
         ) : (
@@ -63,7 +64,7 @@ export default function AgentsTab({ gates = [], items = [], gatesLoading = false
         {gatesLoading ? (
           <div className="m-empty">Loading gates…</div>
         ) : gatesError ? (
-          <div role="alert" className="m-agent-card-error">Could not load pending gates. {gatesError}</div>
+          <div role="alert" className="m-agent-card-error">Could not load pending gates. {whyWords(gatesError)}</div>
         ) : gates.length === 0 ? (
           <div className="m-empty">No pending gates.</div>
         ) : (

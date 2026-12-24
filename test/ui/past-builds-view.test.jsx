@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 import PastBuildsView from '../../src/components/vision/PastBuildsView.jsx';
 import { failureWords } from '../../src/lib/buildFailure.js';
 import { setSensitiveToken } from '../../src/lib/compose-api.js';
@@ -37,7 +37,8 @@ describe('PastBuildsView (COCKPIT-3)', () => {
     expect(screen.getByRole('status').textContent).toContain('Loading build history');
     expect(screen.queryByText('No past builds yet')).toBeNull();
     rerender(<PastBuildsView error="HTTP 503" />);
-    expect(screen.getByRole('alert').textContent).toContain('HTTP 503');
+    expect(screen.getByRole('alert').textContent).toContain('Could not load build history.');
+    expect(screen.getByRole('alert').textContent).not.toContain('HTTP 503');
     expect(screen.queryByText('No past builds yet')).toBeNull();
   });
 
@@ -80,6 +81,12 @@ describe('what a past build cost and where it failed', () => {
   it('keeps a stated zero, and calls a partly priced sum a lower bound', () => {
     expect(show({ cost_usd: 0, usd_source: 'reported' })).toContain('Run cost · $0.00');
     expect(show({ cost_usd: 1.5, usd_source: 'reported', usd_unknown_count: 2 })).toContain('$1.50 or more');
+  });
+
+  it('says "at least" in the row when a call had no price', () => {
+    expect(show({ cost_usd: 4.3, usd_source: 'reported', usd_unknown_count: 1 })).toContain('at least $4.30');
+    cleanup();
+    expect(show({ cost_usd: 4.3, usd_source: 'reported', usd_unknown_count: 0 })).not.toContain('at least');
   });
 
   it('shows the failing step with its output', () => {

@@ -252,7 +252,8 @@ it('keeps the recorded resolution with the original feature and out of the open 
   fireEvent.click(screen.getByRole('button', { name: 'Resolved loops (1)' }));
   expect(screen.getByText('Verified on the second run')).toBeTruthy();
   expect(screen.getByText('What did the check show?')).toBeTruthy();
-  expect(screen.getByText('2026-12-20T01:00:00Z').tagName).toBe('TIME');
+  expect(screen.queryByText('2026-12-20T01:00:00Z')).toBeNull();
+  expect(screen.getByText(new Date('2026-12-20T01:00:00Z').toLocaleString('en-US')).dateTime).toBe('2026-12-20T01:00:00Z');
   expect(screen.queryByRole('button', { name: 'Resolve' })).toBeNull();
   rerender(<OpenLoopsPanel featureCode="FC-OTHER" items={items} />);
   expect(screen.queryByText('Verified on the second run')).toBeNull();

@@ -1404,7 +1404,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       const item = store.items.get(req.params.id);
       if (!item) return res.status(404).json({ error: `Item not found: ${req.params.id}` });
       const { note, resolved_by } = req.body ?? {};
-      const closer = personName(resolved_by);
+      const closer = personName(resolved_by, req);
 
       const { loop, nextLoops } = resolveOpenLoop(item, req.params.loopId, {
         note,

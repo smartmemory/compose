@@ -619,7 +619,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
   const [savedLayout, setSavedLayout] = useState(null);
   const [usesSaved, setUsesSaved] = useState(false);
   const [tooltip, setTooltip] = useState(null);
-  const [statusFilter, setStatusFilter] = useKeptFilter(['graph', 'status'], 'active');
+  const [statusFilter, setStatusFilter] = useKeptFilter(['graph', readOnly ? 'project' : 'workspace', 'status'], 'active');
   const [grouped, setGrouped] = useState(true);
   const [compactChoice, setCompactChoice] = useState(null);
   const [showLegend, setShowLegend] = useState(false);

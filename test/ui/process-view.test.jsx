@@ -116,7 +116,7 @@ const ROWS = [
       await screen.findByTestId('process-rollup-table');
       const markers = screen.getAllByTestId('process-col-marker').map((e) => e.textContent);
       expect(markers).toEqual(['stale', 'build failed']);
-      expect(text('process-col-main')).toContain('fixture reason');
+      expect(text('process-col-main')).toContain('The last update failed at');
       fireEvent.click(screen.getByRole('button', { name: 'Fixture hub' }));
       expect(text('stale-hub-gate_minutes')).toBe(`stale: ${readJson('out', 'hub', 'summary.json').gate_minutes.stale}`);
       fireEvent.click(screen.getByRole('button', { name: 'Fixture main' }));
@@ -130,7 +130,7 @@ const ROWS = [
       env.sources.builder = { value: null, error: 'status dir not found', ts: 1, stale: false };
       mount(env);
       expect(await screen.findByTestId('process-unavailable-builder')).toBeTruthy();
-      expect(text('process-unavailable-builder')).toBe('unavailable: status dir not found');
+      expect(text('process-unavailable-builder')).toBe('The status report was not found.');
       expect(screen.queryByTestId('process-rollup-table')).toBeNull();
       expect(screen.getByTestId('process-p6-table')).toBeTruthy();
       await screen.findByTestId('fleet-owner');
@@ -143,7 +143,7 @@ const ROWS = [
       env.sources.builder.value.table = null;
       env.sources.builder.value.tableError = 'process.json not found';
       mount(env);
-      expect((await screen.findByTestId('process-rollup-missing-text')).textContent).toContain('OPS-STATUS-PROCESS-JSON-1');
+      expect((await screen.findByTestId('process-rollup-missing-text')).textContent).toBe('The table of all lanes was not found.');
       expect(screen.queryByTestId('process-rollup-table')).toBeNull();
       expect(screen.getByTestId('process-page-hub')).toBeTruthy();
       expect(text('val-hub-waiting_share-pct')).toBe(String(readJson('out', 'hub', 'summary.json').waiting_share.pct));
@@ -155,7 +155,7 @@ const ROWS = [
       const env = envelope();
       env.sources.stamps = { value: null, error: 'queues dir not found', ts: 1, stale: false };
       mount(env);
-      expect((await screen.findByTestId('process-unavailable-p6')).textContent).toBe('unavailable: queues dir not found');
+      expect((await screen.findByTestId('process-unavailable-p6')).textContent).toBe('The list of work was not found.');
       expect(screen.getByTestId('process-rollup-table')).toBeTruthy();
     },
   },
@@ -278,6 +278,13 @@ const ROWS = [
 ];
 
 describe('Process view', () => {
+  it('does not call itself read-only: a person can publish here', async () => {
+    mount(envelope());
+    expect(await screen.findByTestId('process-publish-button')).toBeTruthy();
+    expect(screen.queryByText('Read-only')).toBeNull();
+    cleanup();
+  });
+
   it('row table', async () => {
     for (const row of ROWS) {
       try { await row.run(); } catch (e) { e.message = `${row.name}: ${e.message}`; throw e; }

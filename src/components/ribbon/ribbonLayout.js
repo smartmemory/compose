@@ -7,6 +7,7 @@
  * Clock text is read from the ISO string's own wall-clock fields (`2026-10-31T16:40:00-07:00` is "16:40" wherever the
  * browser runs), so a window means the same thing on every machine and in every test.
  */
+import { faultVerb } from '../../lib/sourceWords.js';
 
 const MIN = 60_000;
 const HOUR = 60 * MIN;
@@ -596,7 +597,7 @@ export const gapWord = (source) => GAP_WORDS[source] || GAP_WORDS[String(source)
 /** U2 M4: what each `sourceErrors` key leaves off the page, in words (`server/ribbon-routes.js` names the keys). */
 const SOURCE_WORDS = {
   stamps: 'What each lane is doing', quota: 'Seat resets and quota waits', ownerQueue: 'Questions waiting on you', holds: 'Launch holds',
-  ledger: 'Landings and deploys', outage: 'Outage notices', seats: 'Seat usage', eta: 'Landing estimates',
+  ledger: 'Landings and deploys', outage: 'Outage notices', seats: 'Seat usage', eta: 'Landing estimates', launches: 'Waiting starts',
 };
 const localClock = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
@@ -612,11 +613,15 @@ export function sourceErrorLines(sourceErrors, good = {}, ref = null, { retrying
   const byKey = new Map();
   for (const [k, v] of Object.entries(sourceErrors || {})) {
     const key = String(k).startsWith('stamps.') ? String(k) : String(k).split('.')[0];
-    byKey.set(key, [byKey.get(key), String(v ?? '')].filter(Boolean).join('; '));
+    byKey.set(key, [...(byKey.get(key) ?? []), String(v ?? '')].filter(Boolean));
   }
-  return [...byKey].map(([key, why]) => {
+  return [...byKey].map(([key, whys]) => {
     const at = good?.[key];
+    const what = key.startsWith('stamps.') ? `What the ${key.slice(7)} lane is doing` : SOURCE_WORDS[key] || key;
+    const title = whys.join('; ');
+    // A source that is not on this computer and never was read is no failed read: no retry is promised for it.
+    if (!Number.isFinite(at) && whys.length && whys.every((w) => faultVerb(w) === 'was not found')) return { key, text: `${what}: not found, so not shown`, title };
     const when2 = Number.isFinite(at) ? `not read since ${typeof ref === 'string' ? clock(at, ref) : localClock(at)}` : 'not read yet';
-    return { key, text: `${key.startsWith('stamps.') ? `What the ${key.slice(7)} lane is doing` : SOURCE_WORDS[key] || key}: ${when2}, ${retrying ? 'retrying' : 'not read again for a past window'}`, title: why };
+    return { key, text: `${what}: ${when2}, ${retrying ? 'retrying' : 'not read again for a past window'}`, title };
   });
 }

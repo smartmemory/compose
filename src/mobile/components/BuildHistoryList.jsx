@@ -19,6 +19,7 @@
 import { failureWords } from '../../lib/buildFailure.js';
 import { buildCostText } from '../../lib/format-cost.js';
 import React, { useState } from 'react';
+import { whyWords } from '../../lib/sourceWords.js';
 
 function formatRelative(ts) {
   if (!ts) return '';
@@ -178,7 +179,7 @@ export default function BuildHistoryList({ builds, loading, error, offline = fal
   if (error && !offline) {
     return (
       <div className="m-build-history" data-testid="mobile-build-history">
-        <div className="m-empty">Error: {error}</div>
+        <div className="m-empty">Could not load build history. {whyWords(error)}</div>
       </div>
     );
   }

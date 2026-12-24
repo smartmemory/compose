@@ -146,7 +146,7 @@ const USAGE_ROWS = [
     fleet: FLEET_SPEND,
     getSeats: async () => seatsBody(null, 'reader missing: /x/usage_watch.py'),
     check() {
-      expect(t('usage-seats-error')).toContain('reader missing');
+      expect(t('usage-seats-error')).toBe('The usage of the seats was not found.');
       expect(q('usage-seats-table')).toBeNull();
       expect(t('usage-fleet-ceiling')).toContain('$1,866');
     },
@@ -165,7 +165,7 @@ const USAGE_ROWS = [
     name: 'seats route throws: the error line, no crash',
     fleet: FLEET_SPEND,
     getSeats: async () => { throw new Error('usage seats failed (502)'); },
-    check() { expect(t('usage-seats-error')).toContain('usage seats failed (502)'); },
+    check() { expect(t('usage-seats-error')).toBe('The usage of the seats could not be read.'); },
   },
 ];
 
