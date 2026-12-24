@@ -1,4 +1,5 @@
 import React from 'react';
+import DecisionFollows, { FOLLOW_TARGET, useDecisionPlaces } from './DecisionFollows.jsx';
 
 /**
  * EarlierDesigns — the completed designs a newer one took the place of, readable but not editable.
@@ -22,15 +23,16 @@ function titleOf(design) {
   return day ? `${name}, ${day}` : name;
 }
 
-function Decision({ decision }) {
+function Decision({ decisions, index, places }) {
+  const decision = decisions[index];
   const option = decision.selectedOption || {};
   return (
-    <li className="space-y-0.5">
+    <li ref={places.placeOf(index)} tabIndex={-1} className={`space-y-0.5 ${FOLLOW_TARGET}`}>
       <div className="text-muted-foreground">{decision.question}</div>
       <div className={decision.superseded ? 'line-through text-muted-foreground' : 'font-medium text-foreground'}>
         {option.title || option.id}
       </div>
-      {decision.superseded && <div className="text-muted-foreground">Changed later</div>}
+      <div className="flex flex-col items-start"><DecisionFollows decisions={decisions} index={index} goTo={places.goTo} /></div>
       {Array.isArray(option.bullets) && option.bullets.length > 0 && (
         <ul className="list-disc pl-4 text-muted-foreground">
           {option.bullets.map((bullet, i) => <li key={i}>{bullet}</li>)}
@@ -42,6 +44,7 @@ function Decision({ decision }) {
 }
 
 function EarlierDesign({ design, renderMessage }) {
+  const places = useDecisionPlaces();
   return (
     <details className="rounded border border-border px-3 py-2" data-testid="earlier-design">
       <summary className="cursor-pointer text-foreground">
@@ -49,7 +52,7 @@ function EarlierDesign({ design, renderMessage }) {
       </summary>
       <div className="pt-2 space-y-3">
         {design.decisions.length > 0
-          ? <ul className="space-y-2">{design.decisions.map((decision, i) => <Decision key={i} decision={decision} />)}</ul>
+          ? <ul className="space-y-2">{design.decisions.map((_, i) => <Decision key={i} decisions={design.decisions} index={i} places={places} />)}</ul>
           : <p className="text-muted-foreground">No decision was made in this design.</p>}
         {design.document && (
           <details>

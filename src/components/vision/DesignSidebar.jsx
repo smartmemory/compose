@@ -6,7 +6,7 @@
  *
  * Replaces AttentionQueueSidebar when the Design tab is active.
  * Shows the running log of design decisions made during the
- * design conversation, with superseded decisions dimmed.
+ * design conversation. A replaced decision leads to the one that took its place, and back.
  * Research tab shows codebase refs, web searches, and topic outline.
  *
  * Props:
@@ -19,9 +19,11 @@ import React, { useState } from 'react';
 import { ScrollArea } from '@/components/ui/scroll-area.jsx';
 import { useDesignStore } from './useDesignStore.js';
 import ResearchTab from './ResearchTab.jsx';
+import DecisionFollows, { FOLLOW_TARGET, decisionTitle, useDecisionPlaces } from './DecisionFollows.jsx';
 
 export default function DesignSidebar({ decisions = [], onReviseDecision, sessionComplete = false, widthPx, projects = null }) {
   const [activeTab, setActiveTab] = useState('decisions');
+  const { placeOf, goTo } = useDecisionPlaces();
   const activeCount = decisions.filter(d => !d.superseded).length;
   const researchItems = useDesignStore(s => s.researchItems) || [];
   const topicOutline = useDesignStore(s => s.topicOutline) || [];
@@ -102,40 +104,30 @@ export default function DesignSidebar({ decisions = [], onReviseDecision, sessio
           ) : (
             <div className="px-2 pb-2 pt-1">
               {decisions.map((decision, i) => (
-                <button
+                <div
                   key={i}
-                  disabled={decision.superseded || sessionComplete}
-                  onClick={() => !decision.superseded && !sessionComplete && onReviseDecision?.(i)}
-                  className={`flex flex-col w-full text-left rounded-md px-2 py-1.5 transition-colors ${decision.superseded || sessionComplete ? 'cursor-not-allowed opacity-40' : 'cursor-pointer hover:bg-sidebar-accent/50'}`}
+                  ref={placeOf(i)}
+                  tabIndex={-1}
+                  data-testid="design-decision"
+                  className={`flex flex-col items-start gap-0.5 w-full px-2 py-1.5 text-[11px] leading-snug ${FOLLOW_TARGET}`}
                 >
-                  <span
-                    className="text-[11px] font-medium leading-tight"
-                    style={{
-                      color: 'hsl(var(--foreground))',
-                      textDecoration: decision.superseded ? 'line-through' : undefined,
-                    }}
-                  >
-                    {decision.selectedOption?.title || decision.question}
+                  {decision.question && decision.question !== 'pending' && <span className="text-muted-foreground">{decision.question}</span>}
+                  <span className={`font-medium ${decision.superseded ? 'line-through text-muted-foreground' : 'text-foreground'}`}>
+                    {decisionTitle(decision)}
                   </span>
-
-                  {decision.comment && (
-                    <span
-                      className="text-[10px] leading-snug mt-0.5"
-                      style={{ color: 'hsl(var(--muted-foreground))' }}
+                  {decision.comment && <span className="text-muted-foreground">{decision.comment}</span>}
+                  <DecisionFollows decisions={decisions} index={i} goTo={goTo} open={!sessionComplete} />
+                  {!decision.superseded && !sessionComplete && (
+                    <button
+                      type="button"
+                      onClick={() => onReviseDecision?.(i)}
+                      aria-label={`Change this decision: ${decisionTitle(decision)}`}
+                      className="min-h-[24px] rounded border border-border px-2 text-foreground hover:bg-sidebar-accent/50 cursor-pointer"
                     >
-                      {decision.comment}
-                    </span>
+                      Change
+                    </button>
                   )}
-
-                  {decision.superseded && (
-                    <span
-                      className="text-[9px] mt-0.5 uppercase tracking-wider font-medium"
-                      style={{ color: 'hsl(var(--muted-foreground))' }}
-                    >
-                      superseded
-                    </span>
-                  )}
-                </button>
+                </div>
               ))}
             </div>
           )}

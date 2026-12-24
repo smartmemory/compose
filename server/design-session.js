@@ -3,6 +3,7 @@
  */
 import { randomUUID } from 'node:crypto';
 import { readDesigns, writeDesigns } from './design-session-file.js';
+import { replacedByAnswer } from './design-successor.js';
 
 export class DesignSessionManager {
   constructor(dataDir) {
@@ -76,8 +77,11 @@ export class DesignSessionManager {
     });
   }
 
-  recordDecision(scope, featureCode, question, card, comment = null) {
+  /** @param {number|null} answered — place of the message whose question is answered; ties a changed decision to this one */
+  recordDecision(scope, featureCode, question, card, comment = null, answered = null) {
     return this._change(scope, featureCode, (session) => {
+      const successor = session.decisions.length;
+      for (const decision of replacedByAnswer(session, question, answered)) decision.replacedBy = successor;
       session.decisions.push({
         question,
         selectedOption: card,
@@ -93,7 +97,10 @@ export class DesignSessionManager {
       if (decisionIndex >= session.decisions.length) {
         throw new Error(`decisionIndex ${decisionIndex} out of range (${session.decisions.length} decisions)`);
       }
-      session.decisions[decisionIndex].superseded = true;
+      const decision = session.decisions[decisionIndex];
+      // The question is asked again by the message that comes next. A decision that was changed before keeps what is stored.
+      if (!decision.superseded) decision.askedAgainAt = session.messages.length;
+      decision.superseded = true;
     });
   }
 
