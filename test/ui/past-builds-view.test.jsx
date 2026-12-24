@@ -56,6 +56,30 @@ describe('PastBuildsView (COCKPIT-3)', () => {
   });
 });
 
+describe('what a past build cost and where it failed', () => {
+  const row = { featureCode: 'RT-1', mode: 'feature', status: 'failed', completedAt: '2026-12-24T07:41:23.967Z', durationMs: 1000 };
+  const show = (extra) => render(<PastBuildsView builds={[{ ...row, ...extra }]} />).container.textContent;
+
+  it('calls a cost nobody measured unknown', () => {
+    const text = show({ cost_usd: 0, usd_source: null, usd_unknown_count: 0 });
+    expect(text).toContain('Run cost · Unknown');
+    expect(text).not.toContain('$0.00');
+  });
+
+  it('keeps a stated zero, and calls a partly priced sum a lower bound', () => {
+    expect(show({ cost_usd: 0, usd_source: 'reported' })).toContain('Run cost · $0.00');
+    expect(show({ cost_usd: 1.5, usd_source: 'reported', usd_unknown_count: 2 })).toContain('$1.50 or more');
+  });
+
+  it('shows the failing step with its output', () => {
+    const text = show({ stepCount: 1, steps: [{ id: 'work', status: 'failed', agent: 'claude', durationMs: 5, summary: 'spawn EPERM' }] });
+    expect(text).toContain('work');
+    expect(text).toContain('spawn EPERM');
+    expect(text).toContain('1 step');
+    expect(text).not.toContain('1 steps');
+  });
+});
+
 /**
  * COMP-COCKPIT-7: failed-build retry from Past Builds. A Retry button on
  * failed/aborted rows re-dispatches POST /api/build/start with the record's

@@ -27,6 +27,18 @@
 export const UNKNOWN_COST = '—';
 
 /**
+ * What a finished build cost, or null when nobody measured it. Its record keeps the sum of what was stated: with no call
+ * priced (`usd_source` null) that sum is a 0 that says nothing.
+ */
+export const builtFor = (build) => (build?.cost_usd === 0 && !build.usd_source ? null : build?.cost_usd ?? null);
+
+/** The cost line of a past build. A sum with unpriced calls in it is a lower bound, and says so. */
+export function buildCostText(build) {
+  const text = formatCost(builtFor(build), { unknown: 'Unknown' });
+  return build?.cost_usd > 0 && build.usd_unknown_count > 0 ? `${text} or more, some calls had no price` : text;
+}
+
+/**
  * @param {number|null|undefined} usd
  * @param {{ digits?: number, unknown?: string|null }} [options]
  *   `digits`  fixed decimal places; omit for the adaptive default.

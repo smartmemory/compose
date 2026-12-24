@@ -6,7 +6,7 @@ import EmptyState from './shared/EmptyState.jsx';
 import { useBuildReview, buildOutcome } from '../build/BuildReview.jsx';
 import { startBuild } from '../../lib/startBuild.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
-import { formatCost as sharedFormatCost } from '../../lib/format-cost.js';
+import { buildCostText, formatCost as sharedFormatCost } from '../../lib/format-cost.js';
 
 /**
  * PastBuildsView — COMP-COCKPIT-3 run history / past builds.
@@ -188,7 +188,7 @@ function BuildRow({ build, items, onSelectItem, latest, onRefresh }) {
       <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
         <span>⏱ {formatDuration(build.durationMs)}</span>
         {cost && <span>💵 {cost}</span>}
-        {typeof build.stepCount === 'number' && <span>◆ {build.stepCount} steps</span>}
+        {typeof build.stepCount === 'number' && <span>◆ {build.stepCount} {build.stepCount === 1 ? 'step' : 'steps'}</span>}
       </div>
 
       {build.roadmapNote && <p className="text-[11px] text-muted-foreground [overflow-wrap:anywhere]">{build.roadmapNote}</p>}
@@ -198,7 +198,7 @@ function BuildRow({ build, items, onSelectItem, latest, onRefresh }) {
         <div className="my-2 space-y-1 border-l-2 border-border pl-2">
           <p>{build.mode || 'Mode unknown'} · {build.startedAt || 'Start unknown'} → {build.completedAt || 'End unknown'}</p>
           {build.retryOf && <p>Retry of {build.retryOf.flowId || build.retryOf.completedAt}</p>}
-          <p>Run cost · {sharedFormatCost(build.cost_usd, { unknown: 'Unknown' })}</p>
+          <p>Run cost · {buildCostText(build)}</p>
           {build.steps?.length ? (
             <ol className="space-y-1">
               {build.steps.map((step, i) => (

@@ -16,7 +16,7 @@
  * COMP-MOBILE-1 S02
  */
 
-import { formatCost } from '../../lib/format-cost.js';
+import { buildCostText } from '../../lib/format-cost.js';
 import React, { useState } from 'react';
 
 function formatRelative(ts) {
@@ -93,7 +93,7 @@ function HistoryRow({ build, index }) {
         <div className="m-build-history-detail">
           {build.flowId && <div style={{ overflowWrap: 'anywhere' }}>Run · {build.flowId}</div>}
           {build.retryOf && <div style={{ overflowWrap: 'anywhere' }}>Retry of {build.retryOf.flowId || build.retryOf.completedAt}</div>}
-          <div>Run cost · {formatCost(build.cost_usd, { unknown: 'Unknown' })}</div>
+          <div>Run cost · {buildCostText(build)}</div>
           {build.roadmapNote && <div style={{ overflowWrap: 'anywhere' }}>{build.roadmapNote}</div>}
           {build.mode != null && (
             <div className="m-build-history-field">
