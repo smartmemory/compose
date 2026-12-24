@@ -557,6 +557,7 @@ describe('Guard-swap parity (build routes + requireSensitiveOrPaired)', () => {
       runBuild: async () => ({ ok: true }),
       abortBuild: async () => ({ ok: true }),
       getDataDir: () => tmpDir,
+      getTargetRoot: () => tmpDir,
     });
     server = await listen(app);
   });

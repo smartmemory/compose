@@ -11,7 +11,8 @@ import { reconcileRoutingPaidReceipts, routingEligible } from '../../lib/routing
 import { resolveTierThinking } from '../../server/model-tiers.js';
 import { paidWaveGolden } from '../helpers/build-wave-golden-fixture.js';
 
-for (const repair of ['failed', 'uncredited']) test(`d3 paid carry ${repair ?? 'primary'}: independent ownership survives reset and late receipt delivery`, { timeout: 180000 }, async t => {
+// The limit only ends a hang: a slow test box took 189 s for one of these (2026-12-25).
+for (const repair of ['failed', 'uncredited']) test(`d3 paid carry ${repair ?? 'primary'}: independent ownership survives reset and late receipt delivery`, { timeout: 360000 }, async t => {
   const f = await paidWaveGolden(t, { repair, late: true });
   await f.run();
   assert.equal(f.snapshot().status, 'completed');

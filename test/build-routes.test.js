@@ -28,7 +28,11 @@ const { attachBuildRoutes } = await import(`${REPO_ROOT}/server/build-routes.js`
 
 const TOKEN = 'test-build-token';
 
-function makeApp({ runBuild, abortBuild, getDataDir, getTargetRoot }) {
+// A start is recorded in the project, so every app here has a project of its own.
+const PROJECT = mkdtempSync(resolve(tmpdir(), 'test_build_project_'));
+after(() => rmSync(PROJECT, { recursive: true, force: true }));
+
+function makeApp({ runBuild, abortBuild, getDataDir, getTargetRoot = () => PROJECT }) {
   const app = express();
   app.use(express.json());
   attachBuildRoutes(app, { runBuild, abortBuild, getDataDir, getTargetRoot });
