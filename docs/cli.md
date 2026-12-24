@@ -482,6 +482,8 @@ Resolves the project root from the current working directory upward, or uses `CO
 
 If another program holds one of its ports, Compose leaves that program running, does not start, and says which program holds which port and how to choose another one. It ends only processes it started itself for the same project (left over after a crash, say). `compose start --help` lists the options. An option it does not know is refused and nothing starts.
 
+Ending `compose start` (Ctrl-C, `kill`, or closing its terminal) also ends the servers it started, and no other program. This can take a few seconds.
+
 For npm installs, the API server serves the prebuilt cockpit at `http://localhost:4001`; Vite is not installed or needed. Source checkouts run the Vite development server at `http://localhost:5195` for HMR and require their development dependencies to be installed with `npm install`.
 
 `render` rewrites `docs/product/ideabox.md` from the records without changing any of them. It is

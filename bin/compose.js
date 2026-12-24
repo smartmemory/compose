@@ -3907,6 +3907,9 @@ if (cmd === 'build') {
     process.exit(1)
   })
   child.on('exit', (code) => process.exit(code ?? 0))
+  // Ending this process ends what it started. The signal goes to our own child by its handle, never to a number that may belong
+  // to another program by now. The supervisor ends its servers, then this process ends with it.
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP']) process.on(signal, () => child.kill(signal))
 } else if (cmd === 'remote') {
   // ---------------------------------------------------------------------------
   // compose remote — remote access management (COMP-MOBILE-REMOTE S03)

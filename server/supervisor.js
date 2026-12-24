@@ -373,10 +373,11 @@ function stopAll(sig, exitCode) {
 }
 
 // Forward termination signals to all children, then exit cleanly
-for (const sig of ['SIGINT', 'SIGTERM']) {
+for (const sig of ['SIGINT', 'SIGTERM', 'SIGHUP']) {
   process.on(sig, () => {
+    if (stopping) return; // Ctrl-C reaches this process twice: from the terminal and from `compose start`
     console.log(`[supervisor] ${sig} received, stopping all processes...`);
-    stopAll(sig, 0);
+    stopAll('SIGTERM', 0); // the only signal on which the API server closes in order
   });
 }
 
