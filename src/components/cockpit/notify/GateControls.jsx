@@ -16,6 +16,7 @@ import React from 'react';
 import { useNavigation } from '../../../lib/navigation.jsx';
 import MarkdownViewer from '../../vision/shared/MarkdownViewer.jsx';
 import ArtifactDiff from '../../shared/ArtifactDiff.jsx';
+import GateChange from '../../shared/GateChange.jsx';
 import { gateFileNote, gateText } from '../../../lib/gateFile.js';
 import { draftSlot, dropDraft, readDraft, saveDraft } from '../../../lib/formDraft.js';
 
@@ -103,6 +104,7 @@ export default function GateControls({ gateId, scope }) {
           {prior.priorSnapshot && prior.currentSnapshot ? <ArtifactDiff oldText={prior.priorSnapshot} newText={gate?.artifactNow ?? prior.currentSnapshot} /> : null}
         </div>
       ) : null}
+      {gate && <GateChange gate={gate} />}
       <div className="flex flex-wrap items-center gap-1.5">
         <button type="button" className={`${BTN} text-success border-success/30`} data-action="approve" data-testid="gate-approve"
           disabled={off} onClick={() => send('approved')}>Approve</button>

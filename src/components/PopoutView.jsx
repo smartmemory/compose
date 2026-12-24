@@ -5,6 +5,8 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import VisionTracker from './vision/VisionTracker.jsx';
 import ProductGraph from './ProductGraph.jsx';
+import GatePage from './GatePage.jsx';
+import { readGatePage } from '../lib/gateChange.js';
 import { wsFetch } from '../lib/wsFetch.js';
 import { filesWsUrl } from '../lib/wsUrl.js';
 import { announceChannelClosed } from '../lib/compose-api.js';
@@ -52,7 +54,8 @@ function WindowContent({path, workspace, project}) {
   const [visit, setVisit] = useState(0);
 
   // Determine renderer type
-  const rendererType = path.startsWith('vision://') ? 'vision'
+  const rendererType = path.startsWith('gate://') ? 'gate'
+    : path.startsWith('vision://') ? 'vision'
     : path.startsWith('graph://') ? 'graph'
     : path.endsWith('.html') || path.endsWith('.htm') ? 'html'
     : 'markdown';
@@ -136,6 +139,18 @@ function WindowContent({path, workspace, project}) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-background">
         <span className="text-sm text-muted-foreground">Loading...</span>
+      </div>
+    );
+  }
+
+  if (rendererType === 'gate') {
+    const page = readGatePage(path);
+    return (
+      <div className="h-screen w-screen flex flex-col bg-background">
+        <PopoutBar path={path} />
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          {page ? <GatePage page={page} /> : <p role="alert" className="p-4 text-sm">This address names no version of an approval.</p>}
+        </div>
       </div>
     );
   }

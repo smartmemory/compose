@@ -203,16 +203,22 @@ function readBefore(store, root, gate, forPhone) {
   return { ...before, text, address: text === null ? null : versionAddress(gate, before.version) };
 }
 
+/** What a version was to this gate. `shown`: the file had this text while the gate waited. */
+const roleOf = (gate, hash) => {
+  if (gate.artifactVersions?.answered === hash) return 'answered';
+  return (gate.artifactVersions?.opened ?? lastVersion(gate)) === hash ? 'opened' : 'shown';
+};
+
 /** The version after: the one asked for, the file as it is while the gate waits, or the one the gate ended with. */
 function readAfter(store, root, gate, to, file) {
   if (!to && gate.status === 'pending' && file?.state === 'read') {
     if (!isGateDocument(root, gate.artifact) && !isText(file.text)) return null;
     const addressed = !!keptText(gate, file.hash) || store.keepGateText(root, gate, file);
-    return { version: file.hash, text: file.text, now: true, address: addressed ? versionAddress(gate, file.hash) : null };
+    return { version: file.hash, role: roleOf(gate, file.hash), text: file.text, now: true, address: addressed ? versionAddress(gate, file.hash) : null };
   }
   const hash = to ?? lastVersion(gate);
   const entry = hash && keptText(gate, hash);
-  return entry ? { version: hash, text: entry.text, now: file?.hash === hash, address: versionAddress(gate, hash) } : null;
+  return entry ? { version: hash, role: roleOf(gate, hash), text: entry.text, now: file?.hash === hash, address: versionAddress(gate, hash) } : null;
 }
 
 function difference(gate, before, after) {

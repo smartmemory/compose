@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.j
 import { CheckCircle2, Circle, ArrowRight, Bot, FileText, Terminal, List } from 'lucide-react';
 import { LIFECYCLE_PHASE_LABELS, LIFECYCLE_PHASE_ARTIFACTS, GATE_STEP_LABELS } from './constants.js';
 import ArtifactDiff from '../shared/ArtifactDiff.jsx';
+import GateChange from '../shared/GateChange.jsx';
 import AgentCard from '../shared/AgentCard.jsx';
 import EntityLink from '../shared/EntityLink.jsx';
 import { useNavigation } from '@/lib/navigation.jsx';
@@ -152,7 +153,8 @@ function PendingGates({ gates, allGates, items, onResolveGate }) {
                   {completeness != null && ` \u00b7 ${Math.round(completeness * 100)}% complete`}
                 </p>
                 {priorMap.has(gate.id) && (
-                  <div className="mt-1">
+                  <div className="mt-1 text-[10px] text-muted-foreground">
+                    Since the last round:{' '}
                     <ArtifactDiff
                       oldText={priorMap.get(gate.id).priorSnapshot}
                       newText={priorMap.get(gate.id).currentSnapshot}
@@ -193,6 +195,7 @@ function PendingGates({ gates, allGates, items, onResolveGate }) {
                 </Button>
               </div>
             </div>
+            <GateChange gate={gate} />
           </div>
         );
       })}

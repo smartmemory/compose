@@ -15,6 +15,7 @@ import { VisionServer } from '../server/vision-server.js';
 import { attachVisionRoutes } from '../server/vision-routes.js';
 import { deriveId } from '../lib/discover-workspaces.js';
 import { VisionWriter } from '../lib/vision-writer.js';
+import { isolatedGitEnv } from './helpers/git-sandbox.js';
 
 const FILE = 'docs/plan.md';
 const ONE = '# Plan\nfirst line\nsame line\n';
@@ -51,7 +52,7 @@ afterEach(async () => { await close(ctx); rmSync(ctx.root, { recursive: true, fo
 
 const write = (text, name = FILE) => writeFileSync(join(ctx.root, name), text);
 const git = (...args) => execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@example.invalid', '-c', 'commit.gpgsign=false', ...args],
-  { cwd: ctx.root, encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  { cwd: ctx.root, env: isolatedGitEnv(), encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
 const commit = (message) => { git('add', 'docs'); git('commit', '-qm', message); return git('rev-parse', 'HEAD'); };
 async function http(method, path, body) {
   const res = await fetch(`http://127.0.0.1:${ctx.port}${path}`, {
@@ -182,7 +183,8 @@ test('every address answers the same text after a change, an answer and a restar
     assert.equal((await get(seen.after.address)).text, seen.after.text);
     assert.equal((await get(seen.difference.address)).difference.patch, seen.difference.patch);
   }
-  assert.equal((await change(id)).after.text, THREE, 'an answered gate shows the version that was answered');
+  const { after } = await change(id);
+  assert.deepEqual([opened.after.role, later.after.role, after.role, after.text], ['opened', 'shown', 'answered', THREE], 'an answered gate shows the version that was answered');
   assert.equal((await http('GET', `/api/vision/gates/${id}/versions/${'0'.repeat(64)}`)).status, 404);
 });
 

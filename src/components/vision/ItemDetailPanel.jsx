@@ -16,6 +16,7 @@ import DriftRibbon from './DriftRibbon.jsx';
 import LifecycleHistory from './LifecycleHistory.jsx';
 import StartBuildPopover from './StartBuildPopover.jsx';
 import EntityLink, { LinkedText, noTargetReason } from '../shared/EntityLink.jsx';
+import GateChange from '../shared/GateChange.jsx';
 import { useNavigation } from '../../lib/navigation.jsx';
 import { useVisionStore } from './useVisionStore.js';
 import { wsFetch } from '../../lib/wsFetch.js';
@@ -753,6 +754,7 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
                             {artifactName ?? 'Artifact'} not found
                           </p>
                         )}
+                        <GateChange gate={gate} />
                         {onResolveGate && <GateBannerActions gate={gate} onResolveGate={onResolveGate} />}
                       </div>
                     );
@@ -761,13 +763,14 @@ export default function ItemDetailPanel({ item, items, connections, gates, onUpd
                   {resolved.map(gate => {
                     const outcomeColors = { approved: 'text-success', revised: 'text-amber-400', killed: 'text-destructive' };
                     return (
-                      <div key={gate.id} className="flex items-center gap-2 px-2 py-1 rounded bg-muted/30">
+                      <div key={gate.id} className="flex flex-wrap items-center gap-2 px-2 py-1 rounded bg-muted/30">
                         <span className="text-[10px] text-muted-foreground">
                           {gateLabel(gate)}
                         </span>
                         <Badge variant="outline" className={cn('text-[10px] px-1.5 py-0 h-4 ml-auto', outcomeColors[gate.outcome] || '')}>
                           {gate.outcome}
                         </Badge>
+                        {gate.artifact && <div className="w-full"><GateChange gate={gate} closed /></div>}
                       </div>
                     );
                   })}

@@ -1,6 +1,11 @@
+import { gatePageName, readGatePage } from '../lib/gateChange.js';
+
 /** Plain names for what a second window shows, and for the project it belongs to (A11 F4). */
 
 export function popoutName(path) {
+  const gate = readGatePage(path);
+  if (gate) return gatePageName(gate);
+  if (path.startsWith('gate://')) return 'Approval';
   if (path === 'vision://surface') return 'Project view';
   if (path.startsWith('graph://')) {
     const name = path.replace('graph://', '');

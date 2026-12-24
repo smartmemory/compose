@@ -123,7 +123,8 @@
                 "version",
                 "now",
                 "address",
-                "text"
+                "text",
+                "role"
               ],
               "properties": {
                 "version": {
@@ -147,6 +148,14 @@
                       "type": "null"
                     }
                   ]
+                },
+                "role": {
+                  "enum": [
+                    "opened",
+                    "answered",
+                    "shown"
+                  ],
+                  "description": "opened: the text when the gate was opened. answered: the text the answer was about. shown: a text the file had while the gate waited"
                 }
               }
             },
@@ -338,7 +347,8 @@
               "required": [
                 "version",
                 "now",
-                "address"
+                "address",
+                "role"
               ],
               "properties": {
                 "version": {
@@ -359,6 +369,14 @@
                       "type": "null"
                     }
                   ]
+                },
+                "role": {
+                  "enum": [
+                    "opened",
+                    "answered",
+                    "shown"
+                  ],
+                  "description": "opened: the text when the gate was opened. answered: the text the answer was about. shown: a text the file had while the gate waited"
                 }
               }
             },
