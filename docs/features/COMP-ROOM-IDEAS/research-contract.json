@@ -1,0 +1,964 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Research questions and planning drafts (COMP-ROOM-IDEAS, 2.0 rows R02 and R03)",
+  "description": "GET /api/research (list), GET /api/research/choices (choices), GET /api/research/source?id=<question>&evidence=<mark> (source), POST /api/research/questions (questionChange, answers saved). Every request names the open project in X-Compose-Workspace-Id, otherwise 409. A POST needs the desktop token. In remote mode the routes are absent. 400: the request is not usable. 409: what the page showed has changed, or the same mark came with other words. 503: it is not known, read again. An answer other than 2xx is an error. The records are of kind discussion in .compose/data/records.json, with entries that are only ever added. null means not recorded.",
+  "$defs": {
+    "words": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mark",
+        "text",
+        "at",
+        "by"
+      ],
+      "properties": {
+        "mark": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "by": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A name a person typed is kept with \"(name not verified)\""
+        }
+      }
+    },
+    "evidence": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "mark",
+        "source",
+        "title",
+        "shows",
+        "limits",
+        "at",
+        "by",
+        "changed",
+        "observation"
+      ],
+      "properties": {
+        "mark": {
+          "type": "string"
+        },
+        "source": {
+          "enum": [
+            "observation",
+            "document",
+            "note"
+          ]
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The file name or the day of the observation, never a path"
+        },
+        "shows": {
+          "type": "string"
+        },
+        "limits": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "What it does not show. null: nobody wrote it down"
+        },
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "changed": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "The document reads otherwise, or the observation was corrected or withdrawn, since it was attached. null: not known, or a note"
+        },
+        "observation": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "feature",
+                "seenBy",
+                "seenOn",
+                "expected",
+                "happened",
+                "withdrawn"
+              ],
+              "properties": {
+                "feature": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "seenBy": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "seenOn": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "expected": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "happened": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "withdrawn": {
+                  "type": "boolean"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "question": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "state",
+        "mark",
+        "text",
+        "at",
+        "by",
+        "askedAt",
+        "finding",
+        "earlier",
+        "unresolved",
+        "evidence",
+        "next",
+        "ideas",
+        "closed"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "closed"
+          ]
+        },
+        "mark": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "text": {
+          "type": "string"
+        },
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "by": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "askedAt": {
+          "type": "string"
+        },
+        "finding": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/words"
+            }
+          ]
+        },
+        "earlier": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/words"
+          },
+          "description": "Findings before the current one, the newest first"
+        },
+        "unresolved": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "mark",
+              "text",
+              "at",
+              "by",
+              "answer"
+            ],
+            "properties": {
+              "mark": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "text": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "at": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "by": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "A name a person typed is kept with \"(name not verified)\""
+              },
+              "answer": {
+                "oneOf": [
+                  {
+                    "type": "null"
+                  },
+                  {
+                    "$ref": "#/$defs/words"
+                  }
+                ]
+              }
+            }
+          }
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/evidence"
+          }
+        },
+        "next": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/$defs/words"
+            }
+          ]
+        },
+        "ideas": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "closed": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "reason",
+                "at",
+                "by"
+              ],
+              "properties": {
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "list": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaceId",
+        "questions"
+      ],
+      "properties": {
+        "workspaceId": {
+          "type": "string"
+        },
+        "questions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/question"
+          }
+        }
+      }
+    },
+    "choices": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaceId",
+        "files",
+        "observations"
+      ],
+      "properties": {
+        "workspaceId": {
+          "type": "string"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "feature",
+              "seenOn",
+              "happened"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "feature": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "seenOn": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "happened": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaceId",
+        "text",
+        "changed"
+      ],
+      "properties": {
+        "workspaceId": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "changed": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        }
+      }
+    },
+    "saved": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaceId",
+        "saved",
+        "id"
+      ],
+      "properties": {
+        "workspaceId": {
+          "type": "string"
+        },
+        "saved": {
+          "const": true
+        },
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string"
+        }
+      }
+    },
+    "questionChange": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "text"
+          ],
+          "properties": {
+            "action": {
+              "const": "ask"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "of",
+            "text"
+          ],
+          "properties": {
+            "action": {
+              "const": "reword"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "of": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "The mark of the words on the screen, null when there were none. Not the current one: 409"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "of",
+            "text"
+          ],
+          "properties": {
+            "action": {
+              "const": "finding"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "of": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "The mark of the words on the screen, null when there were none. Not the current one: 409"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "of",
+            "text"
+          ],
+          "properties": {
+            "action": {
+              "const": "next"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "of": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "The mark of the words on the screen, null when there were none. Not the current one: 409"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "text"
+          ],
+          "properties": {
+            "action": {
+              "const": "unresolved"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "of",
+            "text"
+          ],
+          "properties": {
+            "action": {
+              "const": "answer"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "of": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "source",
+            "shows"
+          ],
+          "properties": {
+            "action": {
+              "const": "evidence"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "of": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "format": "uuid",
+              "description": "The evidence this corrects"
+            },
+            "source": {
+              "enum": [
+                "observation",
+                "document",
+                "note"
+              ]
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 500,
+              "description": "The observation or the file, as choices lists it"
+            },
+            "shows": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 2000
+            },
+            "limits": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 1000
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "of"
+          ],
+          "properties": {
+            "action": {
+              "const": "drop"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "of": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "idea"
+          ],
+          "properties": {
+            "action": {
+              "const": "link"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "idea": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "idea"
+          ],
+          "properties": {
+            "action": {
+              "const": "unlink"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "idea": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "reason"
+          ],
+          "properties": {
+            "action": {
+              "const": "close"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "reason"
+          ],
+          "properties": {
+            "action": {
+              "const": "reopen"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        }
+      ]
+    }
+  }
+}

@@ -49,20 +49,30 @@ function sourceText(root, name) {
   try { return readProjectFile(root, name, true); } catch { return null; }
 }
 
-function checkedSource(root, name) {
+export function checkedSource(root, name) {
   const text = sourceText(root, name);
   if (text === null) throw new ObservationError(400, 'The source file was not found in this project, or it may hold keys. Name a file below the project folder.');
   return hash(text);
 }
 
-function readSource(root, id) {
-  const named = observationSource(root, id);
-  if (!named) throw new ObservationError(404, 'This observation names no source file.');
+/** Whether a named file reads otherwise than it did. Null when that is not known or the file is no longer there. */
+export function sourceChanged(root, name, before) {
+  const text = before ? sourceText(root, name) : null;
+  return text === null ? null : hash(text) !== before;
+}
+
+export function openSource(root, named) {
   const text = sourceText(root, named.source);
   if (text === null) throw new ObservationError(404, 'The source file is no longer there.');
   if (text.includes('\0') || text.includes('\uFFFD')) throw new ObservationError(415, 'This file is not text. Open it in the project folder.');
   if (text.length > MOST) throw new ObservationError(413, 'This file is too long to show here. Open it in the project folder.');
   return { text, changed: named.sourceHash === null ? null : hash(text) !== named.sourceHash };
+}
+
+function readSource(root, id) {
+  const named = observationSource(root, id);
+  if (!named) throw new ObservationError(404, 'This observation names no source file.');
+  return openSource(root, named);
 }
 
 // ---- 3. Features and files a person can choose ----------------------------------------------------------------------------
@@ -82,7 +92,7 @@ async function checkFeature(app, root, id, feature) {
 }
 
 const FILES = 3000;
-async function documentsOf(root) {
+export async function documentsOf(root) {
   const docs = resolveDocsPath(root);
   const below = relative(root, docs);
   if (below.startsWith('..') || isAbsolute(below)) return [];
