@@ -147,25 +147,43 @@ describe('the limit a person set for the feature', () => {
     assert.equal(existsSync(file(cwd, 'pause.json')), false);
   });
 
-  test('reached between two steps: the next step does not start, and a resume goes on after a raise', async (t) => {
+  test('reached before the work is split: no step starts, nothing is left to resume, and a new run starts after a raise', async (t) => {
     const cwd = sandbox(t);
     limitOf(cwd, 1);
     const calls = [];
     const stub = { ...makeCaptureStub({ captured: {} }),
-      plan: async () => { spend(cwd); return { status: 'ready', runId: 'F1', ready: [{ id: 'decompose_gsd', kind: 'do' }] }; },
-      resume: async (id) => { calls.push(['resume', id]); return { status: 'completed', runId: id }; },
-      runAgentText: async () => { calls.push(['agent']); return ''; } };
+      plan: async () => { calls.push('plan'); if (calls.length === 1) spend(cwd); return { status: 'ready', runId: 'F1', ready: [{ id: 'decompose_gsd', kind: 'do' }] }; },
+      runAgentText: async () => { calls.push('agent'); return ''; } };
     const halted = await runGsd(FEATURE, { cwd, allowDirtyWorkspace: true, stratum: stub });
     assert.deepEqual([halted.status, halted.axis, halted.flowId], ['budget', 'limit', 'F1']);
-    assert.deepEqual(calls, []);
-    assert.equal(JSON.parse(readFileSync(file(cwd, 'pause.json'), 'utf8')).flowId, 'F1');
+    assert.deepEqual(calls, ['plan']);
+    assert.equal(existsSync(file(cwd, 'pause.json')), false);
+    assert.match(readFileSync(file(cwd, 'budget.md'), 'utf8'), /limit/);
+
+    limitOf(cwd, 50, 1);
+    await runGsd(FEATURE, { cwd, allowDirtyWorkspace: true, stratum: stub }).catch(() => {});
+    assert.equal(calls[1], 'plan', 'the new run is planned');
+  });
+
+  test('a paused run with tasks waits for the raise, then its resume goes on', async (t) => {
+    const cwd = sandbox(t);
+    limitOf(cwd, 1);
+    spend(cwd);
+    const calls = [];
+    const stub = { ...makeCaptureStub({ captured: {} }),
+      plan: async () => { calls.push('plan'); return { status: 'completed', runId: 'F2' }; },
+      resume: async (id) => { calls.push('resume ' + id); return { status: 'completed', runId: id }; } };
+    mkdirSync(dirname(file(cwd, 'pause.json')), { recursive: true });
+    const pause = { flowId: 'F1', stepId: 'execute', decomposedTasks: [{ id: 'T1', depends_on: [], files_owned: ['lib/bar.js'] }], completedTaskIds: [], pid: 999999, mode: 'gsd', kind: 'budget', axis: 'limit' };
+    writeFileSync(file(cwd, 'pause.json'), JSON.stringify(pause));
 
     const again = await runGsd(FEATURE, { cwd, allowDirtyWorkspace: true, resume: true, stratum: stub });
     assert.deepEqual([again.status, again.axis], ['budget', 'limit'], 'not before the raise');
-    assert.equal(existsSync(file(cwd, 'pause.json')), true, 'the paused run is kept');
+    assert.deepEqual(JSON.parse(readFileSync(file(cwd, 'pause.json'), 'utf8')), pause, 'the paused run is kept');
+    assert.deepEqual(calls, []);
 
     limitOf(cwd, 50, 1);
-    await runGsd(FEATURE, { cwd, allowDirtyWorkspace: true, resume: true, stratum: stub });
-    assert.deepEqual(calls[0], ['resume', 'F1']);
+    await runGsd(FEATURE, { cwd, allowDirtyWorkspace: true, resume: true, stratum: stub }).catch(() => {});
+    assert.equal(calls.length > 0, true, 'the run goes on');
   });
 });

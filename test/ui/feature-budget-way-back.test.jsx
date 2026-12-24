@@ -24,6 +24,8 @@ const answers = (url) => {
 globalThis.fetch = vi.fn(async (url) => ({ ok: true, status: 200, json: async () => answers(String(url)), text: async () => '' }));
 
 const { default: App } = await import('../../src/App.jsx');
+const { WorkspaceProvider } = await import('../../src/contexts/WorkspaceContext.jsx');
+const { DialogProvider } = await import('../../src/components/ui/DialogProvider.jsx');
 const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
 const { attentionSink } = await import('../../src/components/cockpit/subappHost.js');
 const { openAlertsTray } = await import('../../src/components/cockpit/notify/NotifyChip.jsx');
@@ -42,7 +44,7 @@ async function openWarning() {
 
 describe('the warning leads to its feature and back', () => {
   it('to the budget, and back to the item that was open', async () => {
-    render(<App />);
+    render(<WorkspaceProvider><DialogProvider><App /></DialogProvider></WorkspaceProvider>);
     await waitFor(() => expect(attentionSink.read().some((row) => row.kind === 'feature-limit')).toBe(true));
     act(() => useVisionStore.setState({ snapshotWorkspace: 'ws-a', items: [item('i-1', 'Checkout', 'FEAT-1'), item('i-2', 'Search', 'FEAT-2')] }));
     act(() => { window.dispatchEvent(new CustomEvent('compose:select-feature', { detail: { featureCode: 'FEAT-2' } })); });
@@ -55,7 +57,7 @@ describe('the warning leads to its feature and back', () => {
   }, 30000);
 
   it('back to nothing when nothing was open; a warning of another project opens nothing', async () => {
-    render(<App />);
+    render(<WorkspaceProvider><DialogProvider><App /></DialogProvider></WorkspaceProvider>);
     act(() => useVisionStore.setState({ snapshotWorkspace: 'ws-other', items: [item('i-1', 'Checkout', 'FEAT-1')] }));
     await openWarning();
     expect(screen.queryByTestId('budget-panel')).toBeNull();
