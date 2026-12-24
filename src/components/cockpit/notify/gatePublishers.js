@@ -43,7 +43,8 @@ export function stratumGateRows(gates, now = Date.now()) {
       kind: 'stratum-gate',
       severity: 'warn',
       title: `Gate waiting: ${str(g.flowName) ?? runId} · ${stepId}`,
-      detail: Number.isFinite(g.round) && g.round > 0 ? `Stratum flow gate, round ${g.round}` : 'Stratum flow gate',
+      // A05-F3: Stratum's gates are every project's; the row names whose (Stratum's `project.name`, absent when not recorded).
+      detail: `Stratum flow gate${Number.isFinite(g.round) && g.round > 0 ? `, round ${g.round}` : ''} · ${str(g.project?.name) ?? 'project not recorded'}`,
       since: sinceAt ? ageSince(sinceAt, now) : null,
       sinceAt,
       sourceLabel: STRATUM_LABEL,

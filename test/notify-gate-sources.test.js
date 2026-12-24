@@ -54,6 +54,12 @@ describe('mappers', () => {
     assert.ok(rows.every((r) => !('gateToken' in r) && !JSON.stringify(r).includes('tok-')));
   });
 
+  test('A05-F3: a Stratum gate row names its project, or says none was recorded', () => {
+    const { rows } = stratumGateRows([pg('run-a', 'ship', { project: { root: '/w/side-desk', name: 'side-desk' } }), pg('run-b', 'ship')], NOW);
+    assert.deepEqual(rows.map((r) => r.detail), ['Stratum flow gate · side-desk', 'Stratum flow gate · project not recorded']);
+    assert.ok(rows.every((r) => validRow(r)), JSON.stringify(validRow.errors));
+  });
+
   test('a PendingGate with no run or step id is counted as dropped, never keyed "undefined"', () => {
     const { rows, dropped } = stratumGateRows([pg('run-a', 'review'), { ...pg('x', 'y'), runId: '' }, { flowName: 'f' }], NOW);
     assert.deepEqual(rows.map((r) => r.key), ['stratum-gate:run-a:review:0']);

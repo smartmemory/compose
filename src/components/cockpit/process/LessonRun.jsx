@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle, DialogTrigger } from '../../ui/dialog.jsx';
 import { useNavigation } from '../../../lib/navigation.jsx';
 import { createStratumDataClient } from '../../../lib/clients/stratum.js';
+import { NOT_RECORDED, projectName } from '../../../lib/clients/stratumProject.js';
 
 const client = createStratumDataClient();
 
@@ -39,7 +40,7 @@ function Reading({ runId, stepId }) {
   const state = stepId && Object.hasOwn(run.stepStates ?? {}, stepId) ? run.stepStates[stepId] : null;
   const attempts = state?.attempts ?? [];
   return <>
-    <p>{run.flowName} · Run {run.displayStatus}</p>
+    <p>{run.flowName} · Run {run.displayStatus} · {projectName(run.project) ?? NOT_RECORDED}</p>
     {stepId && <>
       <p className="font-semibold">Step status · {state?.status ?? 'Unknown'}</p>
       {attempts.length ? <ol aria-label="Recorded attempts" className="space-y-2">
