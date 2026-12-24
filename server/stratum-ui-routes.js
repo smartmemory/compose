@@ -33,6 +33,7 @@ export async function attachStratumUiRoutes(app, { remote = false, uiDir = resol
     allowedHosts: loopbackAllowedHosts, // defense in depth: the handler refuses a non-loopback Host even if mounted without the app guard
     flowsDir: env.STRATUM_STATE_ROOT || join(homedir(), '.stratum', 'ts', 'flows'),
     stratumBin: resolveStratumBin('cli', getTargetRoot()),
+    caller: 'Compose', // named in the run's log on a gate decided here; an older package ignores it
     ...(engineDist ? { engineDist } : {}),
   });
   app.get(`${PREFIX}/available`, (_req, res) => res.json({ available: true }));
