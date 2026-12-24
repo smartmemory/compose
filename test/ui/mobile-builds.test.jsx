@@ -128,7 +128,8 @@ describe('<BuildsTab>', () => {
 
   it('keeps a current-build read failure distinct from idle', async () => {
     render(<BuildsTab loading={false} error="HTTP 503" />);
-    expect(screen.getByRole('alert').textContent).toContain('HTTP 503');
+    expect(screen.getByRole('alert').textContent).toContain('Could not load the current build.');
+    expect(screen.getByRole('alert').textContent).not.toContain('HTTP 503');
     expect(screen.queryByText('No active build')).toBeNull();
     expect(screen.queryByTestId('mobile-build-start')).toBeNull();
     await waitFor(() => expect(fetchCalls.some(c => c.url.includes('/api/builds'))).toBe(true));
@@ -516,7 +517,8 @@ describe('<BuildHistoryList>', () => {
   it('renders error state', () => {
     render(<BuildHistoryList builds={[]} loading={false} error="Network error" />);
     const container = screen.getByTestId('mobile-build-history');
-    expect(container.textContent).toContain('Network error');
+    expect(container.textContent).toContain('Could not load build history.');
+    expect(container.textContent).not.toContain('Network error');
   });
 
   it('renders a row per build with data-testid', () => {

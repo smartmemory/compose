@@ -13,7 +13,7 @@ import { whyWords } from '../../lib/sourceWords.js';
  * version-behind, per-hook state).
  *
  * Fetch cadence: once on mount. No background polling. Read-only; degrades
- * gracefully (neutral dot, "Unavailable" detail) and never throws — the
+ * gracefully (neutral dot, "Could not load the check" detail) and never throws — the
  * endpoint itself never 500s.
  */
 

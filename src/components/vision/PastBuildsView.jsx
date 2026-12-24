@@ -10,7 +10,7 @@ import { StartReceipts } from '../LaunchRecovery.jsx';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import useKeptFilter from '../../lib/useKeptFilter.js';
 import { failureWords } from '../../lib/buildFailure.js';
-import { buildCostText, formatCost as sharedFormatCost } from '../../lib/format-cost.js';
+import { buildCostText, sumText, formatCost as sharedFormatCost } from '../../lib/format-cost.js';
 import { whyWords } from '../../lib/sourceWords.js';
 
 /**
@@ -147,7 +147,7 @@ function BuildRow({ build, items, onSelectItem, latest, onRefresh }) {
     ? items.find(i => i.featureCode === build.featureCode || i.feature_code === build.featureCode || i.lifecycle?.featureCode === build.featureCode)
     : null;
   const statusCls = STATUS_COLORS[build.status] || STATUS_COLORS.killed;
-  const cost = formatCost(build.cost_usd);
+  const cost = sumText(formatCost(build.cost_usd), build.usd_unknown_count);
   // COMP-COCKPIT-7: retry only failed/aborted (killed = deliberately stopped).
   const canRetry = latest && ['failed', 'aborted'].includes(build.status) &&
     ['feature', 'bug'].includes(build.mode) && Boolean(build.featureCode?.trim()) &&

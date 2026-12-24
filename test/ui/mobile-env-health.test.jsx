@@ -115,7 +115,7 @@ describe('MobileEnvHealth', () => {
     expect(screen.getByTestId('mobile-env-health-version').textContent).toMatch(/up to date/);
   });
 
-  it('renders a neutral dot and an Unavailable detail when the fetch rejects, without throwing', async () => {
+  it('renders a neutral dot and says the check could not be loaded when the fetch rejects, without throwing', async () => {
     wsFetch.mockRejectedValue(new Error('boom'));
     render(<MobileEnvHealth />);
     await waitFor(() => expect(wsFetch).toHaveBeenCalled());
@@ -126,7 +126,8 @@ describe('MobileEnvHealth', () => {
     expect(dot.querySelector('.m-env-dot').style.background).toBe('var(--m-text-dim)');
 
     fireEvent.click(dot);
-    expect(screen.getByTestId('mobile-env-health-detail').textContent).toMatch(/Unavailable/);
+    expect(screen.getByTestId('mobile-env-health-detail').textContent).toMatch(/Could not load the check/);
+    expect(screen.getByTestId('mobile-env-health-detail').textContent).not.toMatch(/boom/);
   });
 
   it('reports unavailable doctor sections as unavailable, NOT a false "all present"', async () => {

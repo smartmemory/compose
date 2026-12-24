@@ -50,6 +50,12 @@ describe('OpsStrip: deriveEntries', () => {
     }
   });
 
+  it('a sum with a call that had no price reads "at least"', () => {
+    const label = (usd_unknown_count) => deriveEntries({ activeBuild: { featureCode: 'F-1', status: 'running', cumulative_cost_usd: 4.3, usd_unknown_count }, gates: [], recentErrors: [] })[0].label;
+    assert.match(label(1), /at least \$4\.30/);
+    assert.doesNotMatch(label(0), /at least/);
+  });
+
   it('creates gate entries for pending gates', () => {
     const entries = deriveEntries({
       activeBuild: null,
