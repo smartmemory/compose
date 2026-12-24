@@ -4,15 +4,19 @@
  *
  * 1. Guards: the open project, plain errors
  * 2. Evidence as it is now
- * 3. The routes: attachResearch
+ * 3. The roadmap as a draft sees it
+ * 4. The routes: attachResearch
  */
 import { DiscussionError } from '../lib/discussion.js';
 import { ideaboxContext } from '../lib/fluid/ideabox-ops.js';
+import { draftIdea, parseDraft, readDrafts, saveDraft } from '../lib/planning-draft.js';
+import { itemOf, openWork, placeDraft } from '../lib/planning-placement.js';
 import { ObservationError, readObservations } from '../lib/product-observation.js';
 import { parseQuestion, questionEvidence, readQuestions, saveQuestion } from '../lib/research-question.js';
 import { loadConfig } from './ideabox-routes.js';
 import { personName } from './person-name.js';
 import { checkedSource, documentsOf, openSource, sourceChanged } from './product-observation.js';
+import { captureCut } from './roadmap-cuts.js';
 import { requireSensitiveToken } from './security.js';
 
 const ROUTE = '/api/research';
@@ -70,19 +74,47 @@ async function checked(root, sent) {
   return { ...sent, ...(sent.source === 'note' && { name: null }) };
 }
 
-// ---- 3. The routes --------------------------------------------------------------------------------------------------------
-export function attachResearch(app, { remote = false } = {}) {
+// ---- 3. The roadmap as a draft sees it --------------------------------------------------------------------------------------
+/** The items as the Roadmap shows them, from the same reading. A project without any item has an empty plan. */
+async function featuresOf(app, root, id) {
+  try {
+    return (await captureCut(app, root, id, { map: true }))?.snapshot.data.features ?? [];
+  } catch (error) {
+    if (error.message === 'No readable features') return [];
+    console.warn(`[research] roadmap not read: ${error.message}`);
+    throw new DiscussionError(503, 'The roadmap cannot be read right now, so nothing was added to it.');
+  }
+}
+
+async function changeDraft(app, req, root, sent, broadcast) {
+  const by = personName(sent.by);
+  const features = () => featuresOf(app, root, req.workspace.id);
+  if (sent.action === 'place') {
+    await placeDraft(root, sent, by, { context: await contextOf(root), features });
+    broadcast?.({ type: 'ideaboxUpdated', timestamp: new Date().toISOString() });
+    return sent.id;
+  }
+  const idea = await ideaOf(root, sent.action === 'start' ? sent.idea : draftIdea(root, sent.id));
+  const begun = sent.action !== 'start' && readDrafts(root, [idea]).find((row) => row.id === sent.id)?.placing;
+  return saveDraft(root, sent, idea, by, !!begun && !!itemOf(await features(), idea.handle));
+}
+
+// ---- 4. The routes --------------------------------------------------------------------------------------------------------
+export function attachResearch(app, { remote = false, broadcastMessage } = {}) {
   if (remote) return;
 
   app.get(ROUTE, forProject('The questions cannot be read right now.', async (root) => {
     const observations = await readObservations(root);
-    return { questions: readQuestions(root).map((row) => ({ ...row, evidence: row.evidence.map((entry) => evidenceNow(root, observations, entry)) })) };
+    const ideas = await (await contextOf(root)).provider.listRecords({ kind: 'idea' });
+    return { questions: readQuestions(root).map((row) => ({ ...row, evidence: row.evidence.map((entry) => evidenceNow(root, observations, entry)) })), drafts: readDrafts(root, ideas) };
   }));
 
   app.get(ROUTE + '/choices', forProject('Sources cannot be listed right now.', async (root) => {
     const [observations, files] = await Promise.all([readObservations(root), documentsOf(root)]);
     return { files, observations: observations.filter((row) => !row.withdrawn).map(({ id, feature, seenOn, happened }) => ({ id, feature, seenOn, happened })) };
   }));
+
+  app.get(ROUTE + '/plan', forProject('The roadmap cannot be read right now.', async (root, req) => ({ features: openWork(await featuresOf(app, root, req.workspace.id)) })));
 
   app.get(ROUTE + '/source', forProject('This source cannot be read right now.', async (root, req) => {
     const { id, evidence } = req.query;
@@ -96,4 +128,5 @@ export function attachResearch(app, { remote = false } = {}) {
     const sent = parseQuestion(req.body);
     return { saved: true, id: saveQuestion(root, await checked(root, sent), personName(sent.by)) };
   }));
+  app.post(ROUTE + '/drafts', requireSensitiveToken, forProject(NOT_KNOWN, async (root, req) => ({ saved: true, id: await changeDraft(app, req, root, parseDraft(req.body), broadcastMessage) })));
 }

@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
   "title": "Research questions and planning drafts (COMP-ROOM-IDEAS, 2.0 rows R02 and R03)",
-  "description": "GET /api/research (list), GET /api/research/choices (choices), GET /api/research/source?id=<question>&evidence=<mark> (source), POST /api/research/questions (questionChange, answers saved). Every request names the open project in X-Compose-Workspace-Id, otherwise 409. A POST needs the desktop token. In remote mode the routes are absent. 400: the request is not usable. 409: what the page showed has changed, or the same mark came with other words. 503: it is not known, read again. An answer other than 2xx is an error. The records are of kind discussion in .compose/data/records.json, with entries that are only ever added. null means not recorded.",
+  "description": "GET /api/research (list), GET /api/research/choices (choices), GET /api/research/source?id=<question>&evidence=<mark> (source), GET /api/research/plan (plan), POST /api/research/questions (questionChange, answers saved), POST /api/research/drafts (draftChange, answers saved). Only the action place changes the roadmap and the idea. Sent again with the same choice it finishes or repeats the first confirmation and makes no second item. Every request names the open project in X-Compose-Workspace-Id, otherwise 409. A POST needs the desktop token. In remote mode the routes are absent. 400: the request is not usable. 409: what the page showed has changed, or the same mark came with other words. 503: it is not known, read again. An answer other than 2xx is an error. The records are of kind discussion in .compose/data/records.json, with entries that are only ever added. null means not recorded.",
   "$defs": {
     "words": {
       "type": "object",
@@ -343,7 +343,8 @@
       "additionalProperties": false,
       "required": [
         "workspaceId",
-        "questions"
+        "questions",
+        "drafts"
       ],
       "properties": {
         "workspaceId": {
@@ -353,6 +354,12 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/question"
+          }
+        },
+        "drafts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/draft"
           }
         }
       }
@@ -948,6 +955,731 @@
               "type": "string",
               "minLength": 1,
               "maxLength": 1000
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        }
+      ]
+    },
+    "draft": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "idea",
+        "question",
+        "state",
+        "mark",
+        "version",
+        "current",
+        "startedAt",
+        "savedAt",
+        "savedBy",
+        "saves",
+        "title",
+        "outcome",
+        "rationale",
+        "alternatives",
+        "uncertainty",
+        "evidence",
+        "check",
+        "placing",
+        "placed",
+        "closed"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "idea": {
+          "type": "string"
+        },
+        "question": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "enum": [
+            "draft",
+            "placing",
+            "placed",
+            "set-aside"
+          ],
+          "description": "placing: confirmed, but not finished. Confirm the same choice again"
+        },
+        "mark": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "version": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The idea as it is now. Sent back by place"
+        },
+        "current": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "false: title or text of the idea changed since the last save. null: the idea is not there any more"
+        },
+        "startedAt": {
+          "type": "string"
+        },
+        "savedAt": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "savedBy": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "saves": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "title": {
+          "type": "string"
+        },
+        "outcome": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "rationale": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "alternatives": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "uncertainty": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "title",
+              "shows",
+              "limits",
+              "from"
+            ],
+            "properties": {
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "shows": {
+                "type": "string"
+              },
+              "limits": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "from": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "check": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "placing": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "target",
+                "prerequisites",
+                "at",
+                "by"
+              ],
+              "properties": {
+                "target": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The item that waits for this one. null: left unlinked"
+                },
+                "prerequisites": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "placed": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "code",
+                "project",
+                "target",
+                "prerequisites",
+                "at",
+                "by"
+              ],
+              "properties": {
+                "code": {
+                  "type": "string"
+                },
+                "project": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "target": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "The item that waits for this one. null: left unlinked"
+                },
+                "prerequisites": {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          ]
+        },
+        "closed": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "reason",
+                "at",
+                "by"
+              ],
+              "properties": {
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "plan": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaceId",
+        "features"
+      ],
+      "properties": {
+        "workspaceId": {
+          "type": "string"
+        },
+        "features": {
+          "type": "array",
+          "description": "Open work only",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "title",
+              "status",
+              "needs",
+              "canRequire"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "status": {
+                "type": "string"
+              },
+              "needs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "canRequire": {
+                "type": "boolean",
+                "description": "false: no record of its own, so it cannot be a target"
+              }
+            }
+          }
+        }
+      }
+    },
+    "draftChange": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "idea",
+            "question",
+            "title"
+          ],
+          "properties": {
+            "action": {
+              "const": "start"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "idea": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "question": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 200
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "outcome": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 2000
+            },
+            "rationale": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 4000
+            },
+            "alternatives": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "uncertainty": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 4000
+            },
+            "evidence": {
+              "type": "array",
+              "maxItems": 30,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "title",
+                  "shows",
+                  "limits",
+                  "from"
+                ],
+                "properties": {
+                  "title": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 300
+                  },
+                  "shows": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "limits": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 1000
+                  },
+                  "from": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "description": "The evidence of the question it came from"
+                  }
+                }
+              }
+            },
+            "check": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 2000
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "of",
+            "title"
+          ],
+          "properties": {
+            "action": {
+              "const": "save"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "of": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "title": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "outcome": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 2000
+            },
+            "rationale": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 4000
+            },
+            "alternatives": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "uncertainty": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 4000
+            },
+            "evidence": {
+              "type": "array",
+              "maxItems": 30,
+              "items": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "title",
+                  "shows",
+                  "limits",
+                  "from"
+                ],
+                "properties": {
+                  "title": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 300
+                  },
+                  "shows": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 2000
+                  },
+                  "limits": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "maxLength": 1000
+                  },
+                  "from": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "format": "uuid",
+                    "description": "The evidence of the question it came from"
+                  }
+                }
+              }
+            },
+            "check": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 2000
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "reason"
+          ],
+          "properties": {
+            "action": {
+              "const": "set-aside"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "reason"
+          ],
+          "properties": {
+            "action": {
+              "const": "reopen"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "of",
+            "version",
+            "target",
+            "prerequisites"
+          ],
+          "properties": {
+            "action": {
+              "const": "place"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "of": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "version": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "target": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 200
+            },
+            "prerequisites": {
+              "type": "array",
+              "maxItems": 50,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 200
+              }
             },
             "by": {
               "type": [

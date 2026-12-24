@@ -110,3 +110,11 @@ A person can look into a question before there is an idea or a feature. The ques
 A document keeps how it read when it was attached. A later change is said beside it. A file that may hold keys is never a source.
 
 Code: `lib/research-question.js`, `lib/research-record.js`, `server/research.js`. Shapes: [research contract](research-contract.json). The routes need the desktop token to write and are absent in remote mode.
+
+## A planning draft
+
+An idea can get a draft for the plan before anything is planned: title, expected outcome, rationale, alternatives, uncertainty, evidence with its limits and the check that shows whether it worked. It is a `discussion` record about a subject of kind `draft`, one open draft for each idea. Every save adds the whole draft as an entry. Saving, setting aside and reopening write nothing to the idea or the roadmap. A draft made for an earlier title or text of the idea has to be saved again before it is placed. A new score or comment does not outdate it.
+
+Placing is one confirmation. The person picks what the work is required for and which open items have to come first, or leaves both empty. Finished work cannot be picked, and neither can a prerequisite that waits for the target itself. The choice is recorded first, then the item is made through the existing promotion with `promotedFrom`, then the target gets its dependency, then the draft is marked as placed. The same choice sent again continues where it stopped and makes no second item. A different choice is refused once the item exists. The draft keeps its question, so the item leads back to it through the idea.
+
+Code: `lib/planning-draft.js`, `lib/planning-placement.js`, `server/research.js`.
