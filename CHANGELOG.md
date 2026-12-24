@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- Cadence's board, plans, diary and live work open in an installed Compose without a setting. Without Cadence, the page says so in one sentence.
+- Plans and lanes can be looked at as they stood at a chosen time.
+- A lane's drawer names the seat, what is left of its allowance, and the session.
+- One unreadable lane file no longer hides every lane on the phone.
+- Selected rows in the Cadence screens are readable.
+
 - Overview shows the last recorded roadmap change with its time and opens it in History.
 - History and Learning open each other for the same period. Learning lists the roadmap changes of that period beside its daily records and claims no cause.
 - A unit chosen in Overview is still chosen in Day, on the day of its attempt, also after a reload and on a phone.
