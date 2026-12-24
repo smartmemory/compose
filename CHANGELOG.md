@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- An idea or a work item can hold a discussion: a question, replies, a proposed change with alternatives, whether a message arrived, and how it ended with the reason. It belongs to one version of the record.
+- Accepting a proposal changes no idea, item, status or gate. The change is made the usual way and then noted in the discussion.
+
 - A replaced design decision links to the one that followed it, and back. Old designs without that record say so.
 - The document reader names the version you read, says when the file has changed or gone, and offers the newest text.
 - Ideas, features, run steps, approvals and journal entries open their linked document, also with the Wiki off, or say that none is linked.
