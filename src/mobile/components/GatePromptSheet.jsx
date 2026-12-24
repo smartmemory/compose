@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { gateLabel } from '../../components/vision/constants.js';
 import { gateFileNote, gateText } from '../../lib/gateFile.js';
 
 const OUTCOMES = [
@@ -7,7 +8,7 @@ const OUTCOMES = [
   { id: 'kill', label: 'Kill', kind: 'danger' },
 ];
 
-export default function GatePromptSheet({ gate, onResolve, onClose, unavailable }) {
+export default function GatePromptSheet({ gate, item, onResolve, onClose, unavailable }) {
   const [outcome, setOutcome] = useState(null);
   const [reason, setReason] = useState('');
   const [summary, setSummary] = useState('');
@@ -42,7 +43,7 @@ export default function GatePromptSheet({ gate, onResolve, onClose, unavailable 
       <div className="m-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div className="m-sheet-header">
           <div className="m-sheet-title">Resolve gate</div>
-          <div className="m-sheet-subtitle">{gate.flowId}:{gate.stepId}</div>
+          <div className="m-sheet-subtitle">{gateLabel(gate, item)}</div>
         </div>
 
         <form onSubmit={handleSubmit} className="m-sheet-body">

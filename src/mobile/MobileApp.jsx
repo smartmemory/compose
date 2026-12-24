@@ -151,6 +151,7 @@ function MobileShell() {
     content = (
       <AgentsTab
         gates={gates}
+        items={items}
         gatesLoading={gatesLoading}
         gatesError={gatesError}
         resolveGate={resolveGate}

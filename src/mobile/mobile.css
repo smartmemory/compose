@@ -1013,7 +1013,6 @@
 }
 
 .m-agent-card-id,
-.m-gate-card-title,
 .m-session-card-title {
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 13px;
@@ -1032,12 +1031,12 @@
 }
 
 .m-agent-card-time,
-.m-gate-card-step,
 .m-session-card-id {
   font-size: 11px;
   color: var(--m-text-dim);
 }
 
+.m-gate-card-title { font-size: 14px; color: var(--m-text); line-height: 1.35; flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
 .m-gate-card-summary { font-size: 13px; color: var(--m-text); line-height: 1.35; }
 
 .m-agent-card-error {

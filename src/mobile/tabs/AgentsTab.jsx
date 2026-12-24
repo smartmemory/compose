@@ -11,13 +11,14 @@ import GatePromptSheet from '../components/GatePromptSheet.jsx';
  * AgentsTab — receives gate state and resolveGate from the shell (MobileApp).
  * useLiveAgents and useInteractiveSession remain local.
  */
-export default function AgentsTab({ gates = [], gatesLoading = false, gatesError, resolveGate }) {
+export default function AgentsTab({ gates = [], items = [], gatesLoading = false, gatesError, resolveGate }) {
   const { agents, loading: agentsLoading, error: agentsError, refetch: refetchAgents } = useLiveAgents();
   const session = useInteractiveSession();
 
   const [activeAgent, setActiveAgent] = useState(null);
   const [activeGate, setActiveGate] = useState(null);
 
+  const itemOf = (gate) => items.find((row) => row.id === gate.itemId);
   const currentGate = activeGate && gates.find(g => g.id === activeGate.id);
   const unavailable = gatesLoading || gatesError ? 'Waiting for current gate evidence.'
     : !currentGate || currentGate.reviewVersion !== activeGate?.reviewVersion
@@ -68,7 +69,7 @@ export default function AgentsTab({ gates = [], gatesLoading = false, gatesError
         ) : (
           <div className="m-stack">
             {gates.map((g) => (
-              <GateCard key={g.id} gate={g} onOpen={setActiveGate} />
+              <GateCard key={g.id} gate={g} item={itemOf(g)} onOpen={setActiveGate} />
             ))}
           </div>
         )}
@@ -80,6 +81,7 @@ export default function AgentsTab({ gates = [], gatesLoading = false, gatesError
       {activeGate && (
         <GatePromptSheet
           gate={activeGate}
+          item={itemOf(activeGate)}
           unavailable={unavailable}
           onResolve={resolveGate}
           onClose={() => setActiveGate(null)}

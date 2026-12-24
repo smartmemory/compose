@@ -118,6 +118,22 @@ describe('<AgentsTab>', () => {
     expect(resolveGate).not.toHaveBeenCalled();
   });
 
+  it('names a waiting approval by its work, never by an id', async () => {
+    const gate = { id: 'b7a4d0c2-1111-4222-8333-944455558888', flowId: 'run-7f3e', stepId: 'design_gate', itemId: 'item-1', toPhase: 'blueprint', summary: 'Read the design', status: 'pending' };
+    render(<AgentsTab gates={[gate]} items={[{ id: 'item-1', title: 'Weekly report as a file' }]} resolveGate={vi.fn()} />);
+    const card = await screen.findByTestId(`mobile-gate-card-${gate.id}`);
+    expect(card.textContent).toContain('Review Design — Weekly report as a file');
+    fireEvent.click(card);
+    const sheet = screen.getByTestId('mobile-gate-sheet');
+    expect(sheet.textContent).toContain('Review Design — Weekly report as a file');
+    for (const shown of [card.textContent, sheet.textContent]) expect(shown).not.toMatch(/b7a4d0c2|run-7f3e|design_gate/);
+  });
+
+  it('a waiting approval without a known item still shows no id', async () => {
+    render(<AgentsTab gates={[{ id: 'b7a4d0c2', stepId: 'x1', status: 'pending' }]} resolveGate={vi.fn()} />);
+    expect((await screen.findByTestId('mobile-gate-card-b7a4d0c2')).textContent).toBe('Gate');
+  });
+
   it('renders a GateCard per pending gate, opens GatePromptSheet, approve calls resolveGate', async () => {
     const resolveGate = vi.fn(async () => ({ ok: true, gateId: 'F:s1:1' }));
     render(<AgentsTab gates={SAMPLE_GATES} gatesLoading={false} resolveGate={resolveGate} />);
