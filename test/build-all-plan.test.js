@@ -154,6 +154,34 @@ test('in a roadmap with a table and headings both still name what they wait for'
   assert.deepEqual(order.map((row) => [row.code, row.waitsFor]), [['BD-1', ['OUT-1']], ['BD-2', undefined], ['SC-1', ['OUT-2']]]);
 });
 
+/** A project as it is made by default: the roadmap beside the code, nothing about it in the settings. */
+function plain(t, { features = true } = {}) {
+  const root = folder(t);
+  writeFileSync(join(root, '.compose/compose.json'), JSON.stringify({ version: 2 }));
+  writeFileSync(join(root, 'ROADMAP.md'), MIXED);
+  if (!features) rmSync(join(root, 'docs/features'), { recursive: true });
+  return root;
+}
+
+test('a project whose settings do not name the roadmap has its headings read too', async (t) => {
+  const root = plain(t);
+  const { planBuildAll } = await import('../lib/build-all-plan.js');
+  assert.deepEqual(planBuildAll({ cwd: root }).order.map((row) => row.code), ['BD-1', 'BD-2', 'SC-1']);
+  record(root, 'BD-1');
+  record(root, 'SC-1', { depends_on: ['OUT-1'] });
+  assert.deepEqual(planBuildAll({ cwd: root }).order.map((row) => [row.code, row.waitsFor]), [['BD-1', undefined], ['BD-2', undefined], ['SC-1', ['OUT-1']]]);
+  record(root, 'SC-1', { status: 'COMPLETE' });
+  assert.deepEqual(planBuildAll({ cwd: root }).order.map((row) => row.code), ['BD-1', 'BD-2'], 'a heading that was built is not built again');
+  writeFileSync(join(root, 'ROADMAP.md'), '# Roadmap\n\n### SC-9 — Only a heading\n**Status:** PLANNED\n');
+  assert.deepEqual(planBuildAll({ cwd: root }).order.map((row) => row.code), ['SC-9']);
+});
+
+test('a project without a folder for features still has its roadmap read', async (t) => {
+  const root = plain(t, { features: false });
+  const { planBuildAll } = await import('../lib/build-all-plan.js');
+  assert.deepEqual(planBuildAll({ cwd: root }).order.map((row) => row.code), ['BD-1', 'BD-2', 'SC-1']);
+});
+
 test('a feature record that no heading and no row names is not built', async (t) => {
   const root = folder(t);
   writeFileSync(join(root, 'docs/ROADMAP.md'), TABLE);
