@@ -19,6 +19,7 @@ import { join, resolve, dirname } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { randomUUID } from 'node:crypto';
+import { withGateVersion } from './helpers/gate-answer.js';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const { VisionStore } = await import(`${REPO_ROOT}/server/vision-store.js`);
@@ -65,7 +66,8 @@ function teardown(ctx) {
   delete process.env.COMPOSE_GATE_LOG;
 }
 
-function post(port, pathUrl, body) {
+async function post(port, pathUrl, body) {
+  body = await withGateVersion(port, pathUrl, body);
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(body);
     const req = http.request(

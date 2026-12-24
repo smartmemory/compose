@@ -207,6 +207,7 @@ import { discoverWorkspaces, deriveId } from '../lib/discover-workspaces.js';
 import { addOrder, supersedeOrder, configureLiveState, buildLiveState, formatLiveStateSection } from '../lib/live-state.js';
 import { resolvePort } from '../lib/resolve-port.js';
 import { resolveGateTimeoutMs } from '../lib/gate-timeout.js';
+import { versionForAnswer } from './gate-review.js';
 import { OWNER_GATE_PREFIX, assertOwnerGateSession, closeOwnerGate, isComposeGateExpired, readOwnerGates } from '../lib/owner-gates.js';
 
 export function getVisionFile() { return path.join(getDataDir(), 'vision-state.json'); }
@@ -839,6 +840,17 @@ function _decisionWorkspace() {
   } catch { return null; }
 }
 
+/** The version of a policy gate this answer is about; a file that changed since the gate was opened must be named. */
+async function _gateVersion(gateId, named) {
+  let shown;
+  try {
+    shown = await _httpRequest('GET', `/api/vision/gates/${gateId}`);
+  } catch (err) {
+    throw new Error(`Compose server unreachable: ${err.message}`);
+  }
+  return versionForAnswer(shown.status === 200 ? shown.body : null, named);
+}
+
 async function _postGate(gateId, action, body) {
   let result;
   if (action === 'resolve' && body && !body.workspaceId) {
@@ -1001,14 +1013,17 @@ export async function toolApproveGate(args = {}) {
   if (typeof gateId === 'string' && gateId.startsWith(OWNER_GATE_PREFIX)) return _answerOwnerGate(args);
   // Only an approval claims the gated work is done; `revised` keeps the feature
   // in its phase and `killed` abandons it, so neither needs a receipt.
-  if (!EVIDENCE_GATE_OUTCOMES.has(outcome)) return _postGate(gateId, 'resolve', { outcome, comment });
+  const answer = async () => {
+    const reviewVersion = await _gateVersion(gateId, args.version);
+    return _postGate(gateId, 'resolve', { outcome, comment, ...(reviewVersion && { reviewVersion }) });
+  };
+  if (!EVIDENCE_GATE_OUTCOMES.has(outcome)) return answer();
   let feature;
   try {
     const gate = (loadVisionState().gates || []).find((g) => g.id === gateId);
     if (gate?.itemId) feature = _featureCodeOf(gate.itemId);
   } catch { feature = undefined; }
-  return withEvidence('approve_gate', args, { gate: gateId, outcome, ...(feature ? { feature } : {}) },
-    () => _postGate(gateId, 'resolve', { outcome, comment }));
+  return withEvidence('approve_gate', args, { gate: gateId, outcome, ...(feature ? { feature } : {}) }, answer);
 }
 
 const _ignoredPolicyWarned = new Set();

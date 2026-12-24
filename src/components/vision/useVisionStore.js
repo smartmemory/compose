@@ -1240,7 +1240,8 @@ export const useVisionStore = create((set, get) => {
     // the time a deferred confirmation comes back (that default killed B's gate with A's reason).
     gateDecisionRefusal: (ref) => gateDecisionRefusal(ref, get().snapshotWorkspace, getWorkspaceId()),
 
-    resolveGate: async (gateId, outcome, comment, { workspaceId, reviewVersion } = {}) => {
+    resolveGate: async (gateId, outcome, comment, { workspaceId, reviewVersion, unread } = {}) => {
+      if (unread) return { error: unread }; // the file changed and this surface did not show it (shared/gateDecision.js)
       const ref = composeGateRef(workspaceId, gateId);
       const refused = gateDecisionRefusal(ref, get().snapshotWorkspace, getWorkspaceId());
       if (refused) {

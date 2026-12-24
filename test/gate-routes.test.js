@@ -82,7 +82,17 @@ function startAndCreateGate(ctx) {
   return gateId;
 }
 
-function request(port, method, path, body, { bare = false } = {}) {
+// A decision also names the version of the gate it was made on. A case that is not about the version sends the current one.
+async function request(port, method, path, body, opts) {
+  const at = path.match(/^(.*)\/resolve$/)?.[1];
+  if (at && body && !Object.hasOwn(body, 'reviewVersion')) {
+    const { reviewVersion } = (await send(port, 'GET', at)).body;
+    if (reviewVersion) body = { ...body, reviewVersion };
+  }
+  return send(port, method, path, body, opts);
+}
+
+function send(port, method, path, body, { bare = false } = {}) {
   return new Promise((resolve, reject) => {
     const data = body ? JSON.stringify(body) : '';
     const named = !bare && OWN_WS && !body?.workspaceId ? { 'X-Compose-Workspace-Id': OWN_WS } : {};

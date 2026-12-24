@@ -4,7 +4,8 @@
  * Review > Gates (GateView) sent before it was removed: POST /api/vision/gates/:id/resolve {outcome, comment}. App hands it
  * over through the navigation context (`resolveGate`, `gateOf`), so the notify modules never import the store; with no
  * provider (tests, the mobile shell) there is nothing to resolve with and nothing renders.
- * The gate's artifact snapshot (captured at gate creation, never a live file) can be read inline, as GateView allowed.
+ * The gate's document can be read inline: the text captured at gate creation, or, when the file changed since, the text
+ * the service read with this review version, with a line that says so (lib/gateFile.js).
  * A Stratum flow gate merged into a Compose row (`stratumRunId`) resolves the same way: Compose holds that gate.
  * Fix r1: a row names its workspace (`scope`); `gateOf(gateId, scope)` (gatePublishers.js `gateStateFor`) says whether the
  * gate may be decided here and now, and the request carries that workspace (H1). One send per gate (M2), a reply that was
@@ -15,6 +16,7 @@ import React from 'react';
 import { useNavigation } from '../../../lib/navigation.jsx';
 import MarkdownViewer from '../../vision/shared/MarkdownViewer.jsx';
 import ArtifactDiff from '../../shared/ArtifactDiff.jsx';
+import { gateFileNote, gateText } from '../../../lib/gateFile.js';
 import { draftSlot, dropDraft, readDraft, saveDraft } from '../../../lib/formDraft.js';
 
 const BTN = 'shrink-0 rounded border px-1.5 py-0.5 text-[11px] hover:bg-muted disabled:opacity-50';
@@ -80,6 +82,8 @@ export default function GateControls({ gateId, scope }) {
   if (!resolveGate) return null;
   const off = busy || changed || !state?.actionable;
   const prior = state?.prior;
+  const text = gateText(gate);
+  const fileNote = gateFileNote(gate);
   return (
     <div className="flex flex-col gap-1" data-testid="gate-controls" data-gate-id={gateId} data-actionable={state?.actionable ? 'true' : 'false'}>
       {gate?.reviewVersion && <p className="break-all text-muted-foreground" title={gate.reviewVersion}>Review version · {gate.reviewVersion.slice(0, 12)}</p>}
@@ -92,10 +96,11 @@ export default function GateControls({ gateId, scope }) {
         }}>Review latest version</button>
       </div>}
       {state && !state.actionable && state.why ? <div className="text-muted-foreground" data-testid="gate-unavailable">{state.why}</div> : null}
+      {fileNote ? <div className="text-amber-400" data-testid="gate-file-note">{fileNote}</div> : null}
       {prior ? (
         <div className="flex flex-col gap-1" data-testid="gate-prior-revision">
           <div className="rounded border border-amber-400/20 bg-amber-400/10 px-1.5 py-0.5 text-amber-400">Last round asked: {prior.comment}</div>
-          {prior.priorSnapshot && prior.currentSnapshot ? <ArtifactDiff oldText={prior.priorSnapshot} newText={prior.currentSnapshot} /> : null}
+          {prior.priorSnapshot && prior.currentSnapshot ? <ArtifactDiff oldText={prior.priorSnapshot} newText={gate?.artifactNow ?? prior.currentSnapshot} /> : null}
         </div>
       ) : null}
       <div className="flex flex-wrap items-center gap-1.5">
@@ -105,7 +110,7 @@ export default function GateControls({ gateId, scope }) {
           aria-expanded={mode === 'revise'} disabled={off} onClick={() => toggle('revise')}>Revise</button>
         <button type="button" className={`${BTN} text-destructive border-destructive/30`} data-action="kill" data-testid="gate-kill"
           aria-expanded={mode === 'kill'} disabled={off} onClick={() => toggle('kill')}>Kill</button>
-        {gate?.artifactSnapshot ? (
+        {text ? (
           <button type="button" className="shrink-0 underline underline-offset-2 hover:no-underline" data-testid="gate-artifact-toggle"
             onClick={() => setShowArtifact((v) => !v)}>{showArtifact ? 'Hide artifact' : 'View artifact'}</button>
         ) : null}
@@ -126,9 +131,9 @@ export default function GateControls({ gateId, scope }) {
         </div>
       )}
       {error && <div role="alert" className="text-destructive" data-testid="gate-error">{error}</div>}
-      {showArtifact && gate?.artifactSnapshot && (
+      {showArtifact && text && (
         <div className="max-h-64 overflow-auto rounded border border-border bg-muted/40 p-1.5" data-testid="gate-artifact-body">
-          <MarkdownViewer content={gate.artifactSnapshot} />
+          <MarkdownViewer content={text} />
         </div>
       )}
     </div>

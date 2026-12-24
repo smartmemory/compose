@@ -4209,7 +4209,7 @@ if (cmd === 'build') {
 } else if (cmd === 'gates' || cmd === 'gate') {
   // ---------------------------------------------------------------------------
   // compose gate list [--item <id>] [--status pending|all|resolved] [--format text|json]
-  // compose gate resolve <gateId> (--approve|--revise|--kill) [--comment <text>] [--reason <text>]
+  // compose gate resolve <gateId> (--approve|--revise|--kill) [--version <from the list>] [--comment <text>] [--reason <text>]
   //   COMP-PARITY-1: CLI gate resolution — wraps GET/POST /api/vision/gates[/:id/resolve]
   // compose gate answer < AnswerEvent.json
   //   COMP-NOTIFY-GATES-1: notify answer handler (AnswerEvent on stdin, ProductReply on stdout)
@@ -4319,6 +4319,7 @@ if (cmd === 'build') {
 
   if (gatesSubcmd === 'list' || gatesSubcmd === 'resolve') {
     // --- COMP-PARITY-1: CLI gate list/resolve over the :4001 vision endpoints ---
+    const { shortVersion, versionForAnswer } = await import('../server/gate-review.js')
     const flagVal = (flag) => { const i = args.indexOf(flag); return i !== -1 && args[i + 1] ? args[i + 1] : null }
     const hasFlag = (flag) => args.includes(flag)
     const baseUrl = process.env.COMPOSE_URL || `http://127.0.0.1:${resolvePort()}`
@@ -4411,7 +4412,9 @@ if (cmd === 'build') {
       console.log(`${gates.length} ${status} gate${gates.length === 1 ? '' : 's'}:\n`)
       for (const g of gates) {
         console.log(`${g.id}  [${g.status || 'pending'}]`)
-        console.log(`    item ${g.itemId || '·'}   step ${g.stepId || '·'}   ${g.fromPhase || '·'}→${g.toPhase || '·'}   ${ageOf(g.createdAt)}\n`)
+        console.log(`    item ${g.itemId || '·'}   step ${g.stepId || '·'}   ${g.fromPhase || '·'}→${g.toPhase || '·'}   ${ageOf(g.createdAt)}`)
+        if (g.reviewVersion) console.log(`    version ${shortVersion(g)}${g.artifact ? `   file ${g.artifact}` : ''}`)
+        console.log('')
       }
       process.exit(0)
     }
@@ -4419,7 +4422,7 @@ if (cmd === 'build') {
     if (gatesSubcmd === 'resolve') {
       const gateId = args[1] && !args[1].startsWith('-') ? args[1] : null
       if (!gateId) {
-        console.error('usage: compose gate resolve <gateId> (--approve|--revise|--kill) [--comment <text>] [--reason <text>]')
+        console.error('usage: compose gate resolve <gateId> (--approve|--revise|--kill) [--version <from the list>] [--comment <text>] [--reason <text>]')
         process.exit(1)
       }
       const outcomes = ['approve', 'revise', 'kill'].filter(o => hasFlag(`--${o}`))
@@ -4429,9 +4432,17 @@ if (cmd === 'build') {
       }
       const outcome = outcomes[0]
       const comment = flagVal('--comment') ?? flagVal('--reason') ?? undefined
+      const gateUrl = `${baseUrl}/api/vision/gates/${encodeURIComponent(gateId)}`
+      let shown
+      try { shown = await reqJson('GET', gateUrl) } catch (e) { dieUnreachable(e) }
+      let reviewVersion
+      try { reviewVersion = versionForAnswer(shown.status === 200 ? shown.body : null, flagVal('--version')) } catch (e) {
+        console.error(`gate resolve: ${e.message} (compose gate resolve ${gateId} --${outcome} --version ${shortVersion(shown.body)})`)
+        process.exit(1)
+      }
       let resp
       try {
-        resp = await reqJson('POST', `${baseUrl}/api/vision/gates/${encodeURIComponent(gateId)}/resolve`, { outcome, comment, resolvedBy: 'cli', ...(_decisionWs ? { workspaceId: _decisionWs } : {}) })
+        resp = await reqJson('POST', `${gateUrl}/resolve`, { outcome, comment, resolvedBy: 'cli', ...(reviewVersion ? { reviewVersion } : {}), ...(_decisionWs ? { workspaceId: _decisionWs } : {}) })
       } catch (e) { dieUnreachable(e) }
       if (resp.status < 200 || resp.status >= 300) {
         console.error(`gate resolve failed (HTTP ${resp.status}): ${resp.body?.error || JSON.stringify(resp.body)}`)
@@ -4461,7 +4472,7 @@ if (cmd === 'build') {
   console.error(`Unknown gate subcommand: ${gatesSubcmd}`)
   console.error('Usage:')
   console.error('  compose gate list [--item <id>] [--status pending|all|resolved] [--format text|json]')
-  console.error('  compose gate resolve <gateId> (--approve|--revise|--kill) [--comment <text>] [--reason <text>]')
+  console.error('  compose gate resolve <gateId> (--approve|--revise|--kill) [--version <from the list>] [--comment <text>] [--reason <text>]')
   console.error('  compose gate answer < AnswerEvent.json   (notify answer handler: ProductReply on stdout)')
   console.error('  compose gates report [--since 24h] [--feature FC] [--format text|json] [--rubber-stamp-ms N]')
   process.exit(1)
