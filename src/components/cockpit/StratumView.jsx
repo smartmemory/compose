@@ -6,6 +6,7 @@ import './stratum-room.css';
 import { createStratumDataClient } from '../../lib/clients/stratum.js';
 import { otherProjects, withProjects } from '../../lib/clients/stratumProject.js';
 import { useNavigation } from '@/lib/navigation.jsx';
+import { canOpenEntity, openEntity } from '../shared/EntityLink.jsx';
 import PaneSwitcher, { usePaneMemory } from './PaneSwitcher.jsx';
 import StratumBuilderPane from './StratumBuilderPane.jsx';
 import { builderMemory } from './builderMemory.js';
@@ -74,7 +75,10 @@ function StratumRoom({ client, host }) {
     }
   }, [openRun, openFlow, openPane, openGates, openRuns, navigation]);
   const has = useCallback((target) => (target?.kind === 'feature' ? !!navigation?.canNavigate?.('feature', target.code) : true), [navigation]);
-  const nav = useMemo(() => ({ open, has }), [open, has]);
+  // A14-F2: a document a step names opens in the shell's reader, when the run is of the project that is open.
+  const document = useCallback((path, runId) => (dataClient.documentsHere(runId) && canOpenEntity(navigation, 'file', path)
+    ? () => openEntity(navigation, 'file', path) : null), [dataClient, navigation]);
+  const nav = useMemo(() => ({ open, has, document }), [open, has, document]);
   const foreign = otherProjects(gates.filter((g) => !gateTarget?.runId || g.runId === gateTarget.runId), chosen);
   useRoomFocus('stratum', open);
 
