@@ -137,3 +137,47 @@ it('keeps queue eligibility separate from seat availability and finds secondary 
   expect(screen.getByTestId('queue-entry').textContent).toContain('slot');
   expect(screen.getByTestId('queue-next').textContent).toContain('unavailable');
 });
+
+// COMP-V2-ACCEPTANCE-FIXES-1, A06 F1 and F2.
+const ago = (min) => new Date(Date.now() - min * 60_000).toISOString();
+const seatBar = (id, left, resetIn, over = {}) => ({ id, name: id, status: 'active',
+  fiveH: { left, observedAt: ago(1), resetsAt: ago(-resetIn), ...over }, sevenD: { left: 45, observedAt: ago(1), resetsAt: ago(-3000) } });
+function open({ stratum, cadence, tab = 'capacity' }) {
+  routes.efforts = { ...efforts, asOf: ago(1), seats: { line: '', bars: [seatBar('seat1', 60, 90), seatBar('seat2', 0, 30)] } };
+  routes.fleet = { generated: ago(0), sources: { stratum, cadence: cadence ?? zero.sources.cadence, sm_status: zero.sources.sm_status } };
+  render(<FirstScreen search={'?view=first&tab=' + tab} since={null} pollMs={600000} />);
+}
+const slots = (n) => ({ count: n, max: 4, jobs: Array.from({ length: n }, (_, i) => ({ session: 's' + i, label: 'l' + i })) });
+
+it('one more job: a value the server kept for 15 s is not out of date, and the answer names the free slots, the seat with room and the next reset', async () => {
+  open({ stratum: { ...ok(slots(3), Date.now() - 15_000), stale: true } });
+  const room = (await screen.findByTestId('overview-room')).textContent;
+  expect(screen.getByTestId('overview-fit').textContent).not.toMatch(/out of date/);
+  expect(room).toContain('1 of 4 slots free. seat1 has room.');
+  expect(room).toMatch(/Next reset .+ \(seat2\)/);
+  expect(room).toContain('Reserved seats and the day budget are checked when the job starts');
+  expect(time('slots')).toMatch(/^read /);
+});
+
+it('one more job: a value kept for longer than a minute is out of date, and says nothing about room', async () => {
+  open({ stratum: { ...ok(slots(3), Date.now() - 11 * 60_000), stale: true } });
+  expect((await screen.findByTestId('overview-fit')).textContent).toContain('Slot reading is out of date');
+  expect(screen.queryByTestId('overview-room')).toBeNull();
+});
+
+it('the queue shows when Cadence decided, marks a decision older than 10 minutes, and says so when the time is unknown', async () => {
+  const at = (decidedAt) => ok({ generatedAt: ago(0), decidedAt, readiness: { launchable: 1 }, ready: [{ id: 'T-1', lane: 'x', decision: 'launchable' }] }, Date.now());
+  open({ stratum: ok(slots(1), Date.now()), cadence: at(ago(13)) });
+  await screen.findByText(/1 launchable/);
+  expect(time('queue')).toMatch(/^last decided /);
+  cleanup(); resetSourceReads(); resetFleetPoller(); resetWorkspaceFleet();
+  open({ stratum: ok(slots(1), Date.now()), cadence: at(ago(13)), tab: 'queue' });
+  expect((await screen.findByTestId('queue-old')).textContent).toMatch(/Last known: Cadence decided at .+ may be out of date/);
+  cleanup(); resetSourceReads(); resetFleetPoller(); resetWorkspaceFleet();
+  open({ stratum: ok(slots(1), Date.now()), cadence: at(ago(2)), tab: 'queue' });
+  await screen.findByText(/Cadence decided at/);
+  expect(screen.queryByTestId('queue-old')).toBeNull();
+  cleanup(); resetSourceReads(); resetFleetPoller(); resetWorkspaceFleet();
+  open({ stratum: ok(slots(1), Date.now()), cadence: at(null), tab: 'queue' });
+  await screen.findByText(/Cadence does not say when it decided/);
+});

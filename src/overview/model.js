@@ -1,5 +1,5 @@
 // Keep attention, effort states, scheduler decisions and provider limits independent.
-import { figureTimes } from './figures.js';
+import { figureTimes, isKept } from './figures.js';
 
 export const statuses = {
   held: 'Held',
@@ -71,7 +71,7 @@ export function model(workspace, a, f, meta = {}) {
   const sources = f?.sources;
   const read = (source) => (source?.error ? null : source?.value);
   const stale = Object.entries(sources ?? {})
-    .filter(([, s]) => s.stale && s.value)
+    .filter(([, s]) => s.value && isKept(s))
     .map(([key, s]) => ({
       name: { cadence: 'Cadence', stratum: 'Stratum', sm_status: 'Status' }[key] || key,
       time: s.ts,

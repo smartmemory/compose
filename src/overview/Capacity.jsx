@@ -2,7 +2,7 @@ import ExpandVisual from '../components/ExpandVisual.jsx';
 import React, { useState } from 'react';
 import { ArrowRight, AlertCircle, Search } from 'lucide-react';
 import { matches, stamp } from './model.js';
-import { capacityFor, capacityLine, slotEvidence } from './initiativeAvailability.js';
+import { capacityFor, capacityLine, roomFacts, slotEvidence } from './initiativeAvailability.js';
 import { seatRows } from './seats.js';
 import { figureLine } from './figures.js';
 
@@ -44,6 +44,20 @@ function Window({ w, tag, seat }) {
       {!w.observedAt && <small className="caution" style={{gridColumn:'1 / -1'}}>Sample time unknown</small>}
       {hint && <small className={w.issue ? 'caution' : 'muted'} style={{gridColumn:'1 / -1'}}>{w.issue && 'Last known · '}{hint}</small>}
     </span>
+  );
+}
+
+/** Under an unconfirmed "One more job": what is known, and the one thing only a start confirms. */
+function Room({ facts }) {
+  if (!facts) return null;
+  const { free, max, open, nextReset } = facts;
+  const seats = open.length ? open.join(', ') + (open.length > 1 ? ' have' : ' has') + ' room' : 'No seat is known to have room';
+  return (
+    <p className="muted" data-testid="overview-room">
+      {free} of {max} slots free. {seats}.
+      {nextReset && ' Next reset ' + stamp(nextReset.at) + ' (' + nextReset.seat + ').'}
+      {' Reserved seats and the day budget are checked when the job starts.'}
+    </p>
   );
 }
 
@@ -92,6 +106,7 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
   const future = slotTime?.at > now;
   const slotError = future ? 'Slot reading is in the future' : gap;
   const fit = capacityFor(1, data, now);
+  const facts = fit.state === 'free' ? null : roomFacts(data, now);
   const blocked = data.queue?.filter((x) => x.decision === 'blocked').length;
   return (
     <section data-visual="panel" className="capacity">
@@ -108,6 +123,7 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
         <strong>One more job · </strong>{capacityLine(fit)}
         {!compact && ' Cadence evaluates eligibility separately. Starting work still requires approval.'}
       </p>
+      <Room facts={facts} />
       {compact && <small className="muted" data-testid="overview-fleet-time">
         Fleet · {data.fleetAt ? stamp(data.fleetAt) : 'time unavailable'}
         {data.fleetStale && ' · Last known'}
@@ -221,6 +237,18 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
   );
 }
 
+/** The time of Cadence's decision. A server that does not name it: the time of the reading, as before. */
+function Eligibility({ data }) {
+  const t = data.times?.queue;
+  if (t?.decided) {
+    if (!t.at) return 'Cadence does not say when it decided';
+    return t.stale
+      ? <span className="caution" data-testid="queue-old">Last known: Cadence decided at {stamp(t.at)}, not since. This list may be out of date</span>
+      : 'Cadence decided at ' + stamp(t.at);
+  }
+  return (data.stale.some((s) => s.name === 'Cadence') ? 'Last known eligibility at ' : 'Eligibility at ') + (data.schedulerAt ? stamp(data.schedulerAt) : 'last reading');
+}
+
 export function Queue({ data }) {
   const [filter, select] = useState('all');
   const [q, search] = useState('');
@@ -252,8 +280,7 @@ export function Queue({ data }) {
         </select>
       </div>
       <p className="muted">
-        {data.stale.some((s) => s.name === 'Cadence') ? 'Last known eligibility at ' : 'Eligibility at '}
-        {data.schedulerAt ? stamp(data.schedulerAt) : 'last reading'}. Launchable work may still need a free
+        <Eligibility data={data} />. Launchable work may still need a free
         slot.
       </p>
       <p className="muted" data-testid="queue-next">

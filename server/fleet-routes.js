@@ -79,6 +79,7 @@ export function resolveFleetReaders(env = process.env) {
     smStatus: env.COMPOSE_FLEET_SM_STATUS || join(homedir(), '.claude', 'scripts', 'sm_status.py'),
     stratumBin,
     shadowPath: env.COMPOSE_FLEET_CADENCE_SHADOW || join(homedir(), '.cadence', 'shadow.jsonl'),
+    cadenceSnapshot: env.COMPOSE_FLEET_CADENCE_SNAPSHOT || join(homedir(), '.cadence', 'snapshot.json'),
     ownerQueue: env.COMPOSE_FLEET_OWNER_QUEUE || join(homedir(), '.claude', 'scripts', 'owner_queue.py'),
   };
 }
@@ -236,7 +237,17 @@ export async function readLastWouldLaunch(path) {
   return null;
 }
 
-/** Cadence: ready units with Cadence's verdict, readiness summary, last proposed launches. */
+/** When Cadence last decided: the time inside its own snapshot (epoch seconds). null = no snapshot, or it carries no time. */
+export async function readDecidedAt(path) {
+  try {
+    const ts = JSON.parse(await readFile(path, 'utf8'))?.ts;
+    return Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000).toISOString() : null;
+  } catch {
+    return null; // shown as "time unknown", never as the time of this read
+  }
+}
+
+/** Cadence: ready units with Cadence's verdict and when it decided, readiness summary, last proposed launches. */
 export async function readCadence(handler, readers) {
   if (typeof handler !== 'function') throw new Error('cadence-ui handler not mounted');
   const belt = await callHandler(handler, '/api/belt');
@@ -253,6 +264,7 @@ export async function readCadence(handler, readers) {
   }
   return {
     generatedAt: belt.generatedAt ?? null,
+    decidedAt: await readDecidedAt(readers.cadenceSnapshot),
     ...(typeof belt.nextEvaluationAt === 'string' && Number.isFinite(Date.parse(belt.nextEvaluationAt))
       ? { nextEvaluationAt: belt.nextEvaluationAt } : {}),
     readiness: belt.readiness ?? null,

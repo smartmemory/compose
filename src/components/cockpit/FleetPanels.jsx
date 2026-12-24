@@ -233,7 +233,7 @@ export default function FleetPanels({ data, variant = 'desktop' }) {
     const ready = sortReady(c.ready);
     const shown = ready.slice(0, cap);
     out.push(
-      <Card key="cadence" id="cadence" title="Ready units (Cadence)" extra={String(ready.length)} fresh={data.sources.cadence.ts} cls={cls}>
+      <Card key="cadence" id="cadence" title="Ready units (Cadence)" extra={String(ready.length)} fresh={Object.hasOwn(c, 'decidedAt') ? Date.parse(c.decidedAt ?? '') || null : data.sources.cadence.ts} cls={cls}>
         <div className={cls.note} data-testid="fleet-proposed">{proposedLine(c)}</div>
         {c.wouldLaunch?.error && <div className={cls.note} style={TONE.yellow}>unavailable: {c.wouldLaunch.error}</div>}
         {c.errors?.length > 0 && <div className={cls.note} style={TONE.yellow}>unavailable: {c.errors[0]}</div>}

@@ -145,6 +145,21 @@ export function capacityFor(size, data, now = Date.now()) {
 /** The capacity answer in one line: unconfirmed is said first, then each known shortfall by itself. */
 export const capacityLine = ({ state, text, facts }) => [state === 'unconfirmed' ? 'Unconfirmed' : null, text, ...facts].filter(Boolean).join('. ') + '.';
 
+/**
+ * What the reading does say about one more job when no "yes" can be given: how many slots are free, which seats have room
+ * in both windows, when the next window resets, and what only a start confirms. null when the reading itself is not current.
+ */
+export function roomFacts(data, now = Date.now()) {
+  if (notCurrent('Seat reading', data?.times?.seats, now)) return null;
+  const seats = seatRows(data?.seats, now)?.active ?? [];
+  const { free } = slotEvidence(data, now);
+  if (!seats.length || free == null) return null;
+  const open = seats.filter((s) => !allowanceIssue(s) && !spent(s));
+  const resets = seats.flatMap((s) => [s.fiveH, s.sevenD].filter((w) => !w.issue && !w.idle && Date.parse(w.resetsAt) > now)
+    .map((w) => ({ seat: s.title, at: w.resetsAt }))).sort((a, b) => Date.parse(a.at) - Date.parse(b.at));
+  return { free, max: data.max, open: open.map((s) => s.title), nextReset: resets[0] ?? null };
+}
+
 // ---- 3. The answer ----------------------------------------------------------------------------------------------------
 /** A start reason in a few words, for a row or the home line. The full text stays in the drawer. */
 export function shortReason(reason, entry) {
