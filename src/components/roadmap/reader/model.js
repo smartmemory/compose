@@ -4,8 +4,10 @@ export { statusWord };
 
 // The graph, inspector and rows all read the same edges. Ordering is structural, never a time estimate.
 export const stamp = (ts) => new Date(ts).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
-export const done = (row) => ['COMPLETE', 'DONE', 'LANDED', 'SHIPPED'].includes(row.status);
-export const inactive = (row) => ['SUPERSEDED', 'KILLED', 'PARKED'].includes(row.status);
+/** The status that counts: of a copy that is out of date here, the one its own project gives. */
+export const statusOf = (row) => row.ownerSays?.status ?? row.status;
+export const done = (row) => ['COMPLETE', 'DONE', 'LANDED', 'SHIPPED'].includes(statusOf(row));
+export const inactive = (row) => ['SUPERSEDED', 'KILLED', 'PARKED'].includes(statusOf(row));
 export const disputed = (row) =>
   row.ambiguous || row.invalidRecord || row.review?.length || row.alternative || row.graphDifference;
 export const label = (token) =>

@@ -3,7 +3,7 @@ import React, { useId, useLayoutEffect, useState, useRef } from 'react';
 import { Minus, Plus, Maximize } from 'lucide-react';
 import { GroupPreview, clippedTitle } from './GroupPreview.jsx';
 import { moveFocus } from './networkKeys.js';
-import { done, graphStatus } from './model.js';
+import { done, graphStatus, statusOf } from './model.js';
 
 /** `start`: open with readable text, on this item. Without it a narrow or large map opens smaller, and Fit always shows it whole. */
 const READABLE = 0.6, READABLE_PHONE = 0.75;
@@ -293,11 +293,11 @@ function MapNode({ row, tabIndex, setCursor, singleProject, scale, small, groups
   const { id, title, x, y, width, height, cycle, outside, mark, markText } = row;
   const color = groups
     ? 'var(--accent)'
-    : row.uncertain || row.status === 'BLOCKED'
+    : row.uncertain || statusOf(row) === 'BLOCKED'
       ? 'var(--warn)'
       : done(row)
         ? 'var(--good)'
-        : ['IN_PROGRESS', 'PARTIAL'].includes(row.status)
+        : ['IN_PROGRESS', 'PARTIAL'].includes(statusOf(row))
           ? 'var(--accent)'
           : 'var(--fill)';
   const code = row.workspace && row.localId?.startsWith(row.workspace + ':')
@@ -387,8 +387,8 @@ function MapNode({ row, tabIndex, setCursor, singleProject, scale, small, groups
 function Group({ row }) {
   const { members, title, internal } = row;
   const complete = members.filter(done).length;
-  const active = members.filter((f) => ['IN_PROGRESS', 'PARTIAL'].includes(f.status)).length;
-  const blocked = members.filter((f) => f.status === 'BLOCKED').length;
+  const active = members.filter((f) => ['IN_PROGRESS', 'PARTIAL'].includes(statusOf(f))).length;
+  const blocked = members.filter((f) => statusOf(f) === 'BLOCKED').length;
   return (
     <>
       <strong>{title}</strong>

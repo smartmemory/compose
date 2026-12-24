@@ -268,7 +268,7 @@ export function projectsFrom(snap, root = null) {
   if (snap?.error) return { status: 'error', laneIndex: {}, order: [], error: String(snap.error) };
   const m = snap?.model;
   if (!m) return { status: 'loading', laneIndex: {}, order: [], error: null };
-  if (m.configured !== true || !Array.isArray(m.projects)) return { status: 'error', laneIndex: {}, order: [], error: 'no project model on this server (projects.roots is not set)' };
+  if (m.configured !== true || !Array.isArray(m.projects)) return { status: 'error', laneIndex: {}, order: [], error: 'No projects are set up in Compose.' };
   const home = projectOfRoot(m.projects, root);
   return { status: 'ok', home: home && { name: home.name, label: home.label ?? home.name }, laneIndex: m.laneIndex ?? {}, order: m.projects.map((p) => p.label ?? p.name), error: null };
 }

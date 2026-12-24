@@ -61,6 +61,7 @@ describe('project source (one declared source: the project model)', () => {
     }
     expect(projectsFrom({ model: null, error: 'boom' })).toMatchObject({ status: 'error', error: 'boom' });
     expect(projectsFrom({ model: null, error: null }).status).toBe('loading');
+    expect(projectsFrom({ model: { configured: false, projects: [] }, error: null }).error).toBe('No projects are set up in Compose.');
   });
 
   it('the join stamps every item with its project and keeps the model order', () => {
@@ -257,7 +258,7 @@ describe('the view', () => {
   it('an unread project model lists All only and says why; a pick from the URL waits, it never filters to nothing', () => {
     mount({ projects: projectsFrom({ model: null, error: 'GET /api/projects 500' }), initialView: { proj: 'Forge' } });
     expect(rows().map((r) => r.textContent)).toEqual(['All8']);
-    expect(screen.getByTestId('look-projects-error').textContent).toContain('GET /api/projects 500');
+    expect(screen.getByTestId('look-projects-error').textContent.trim()).toBe('Projects could not be read. No block is given a project.');
     expect(drawn()).toBe(8);
   });
 

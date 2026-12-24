@@ -14,6 +14,8 @@
 - An item on release hold cannot be reviewed for a start by hand. The page and the last check before a start both say "On release hold".
 - What a paired phone writes in a design, or a question it closes, is kept under the phone's name and not under the account of the computer Compose runs on.
 - Settings: a change of a rule that was neither put into effect nor kept as a draft is still there after leaving the page.
+- An item whose copy in this project is out of date is counted by the status of the project it belongs to, in the paths, the start waves and the counts.
+- The Roadmap room of a project without a roadmap says there is none yet and how one starts, without a Retry. The unit index, the list of projects and the room of the seats say in plain words what could not be read.
 - Process, the page of a lane, Usage, Sessions, past builds and the phone say what could not be read. Raw error texts and paths are only in the browser console.
 - Added: Parallel paths compares two targets of one plan by remaining steps or estimated effort and shows what only one of them needs and what both share.
 - Added: Parallel paths can try an open decision. It shows which work would clear, which holds stay and how steps and effort change. Nothing is saved or approved.

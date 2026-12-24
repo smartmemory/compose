@@ -6,6 +6,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { ROOMS, PROJECT_ROOMS, GEAR_VIEW, ROOM_BLURBS, roomViews, roomEntryView } from '../../../lib/view-keys.js';
 import { wsFetch } from '../../lib/wsFetch.js';
+import { sourceWords } from '../../lib/sourceWords.js';
 
 function pct(room) {
   const n = parseFloat(String(room ?? '').replace('%', ''));
@@ -13,7 +14,7 @@ function pct(room) {
 }
 
 export function SeatBars({ seats, why = null }) {
-  if (!seats) return <p className="text-[12px] text-muted-foreground" data-testid="all-rooms-seats">Seat room unknown{why ? ': ' + why : ''}.</p>;
+  if (!seats) return <p className="text-[12px] text-muted-foreground" data-testid="all-rooms-seats">{why ? sourceWords(why, 'seats') : 'Seat room unknown.'}</p>;
   return (
     <div data-testid="all-rooms-seats">
       <p className="text-[12px] text-muted-foreground">{seats.line}</p>

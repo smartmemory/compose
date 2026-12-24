@@ -16,7 +16,7 @@ import { ParallelPaths } from './ParallelPaths.jsx';
 // COMP-ROOM-ROADMAP · one scoped plan, its dependency paths, evidence and recorded changes.
 import React, { useMemo, useRef, useState } from 'react';
 import { Compass, History, Layers, List, Network, RefreshCw } from 'lucide-react';
-import { stamp, catalog, dependencyPlan, done } from './model.js';
+import { stamp, catalog, dependencyPlan, done, statusOf } from './model.js';
 import { useRead, useRoute } from './useReader.js';
 import { AtWork, Feature, Status } from './Feature.jsx';
 import { Paths, Target } from './Paths.jsx';
@@ -28,15 +28,15 @@ import './reader.css';
 
 export default function RoadmapReader({ workspace, classic, entry, onRoadmapSwitch }) {
   const [reload, setReload] = useState(0);
-  const { data, error } = useRead(workspace, '?load=' + reload);
+  const { data, error, none } = useRead(workspace, '?load=' + reload);
   const refresh = () => setReload((n) => n + 1);
   if (!data)
     return (
       <section className="rr">
         <div className="rr-panel rr-pad" role="status">
-          {error || (workspace ? 'Reading roadmap records…' : 'Waiting for a workspace…')}
+          {none || error || (workspace ? 'Reading roadmap records…' : 'Waiting for a workspace…')}
           {error && <button onClick={refresh}>Retry</button>} {classic}
-          {error && workspace && !isRemoteMode() && <DraftsWithoutPlan {...{ workspace, refresh }} />}
+          {(none || error) && workspace && !isRemoteMode() && <DraftsWithoutPlan {...{ workspace, refresh }} />}
         </div>
       </section>
     );
@@ -310,8 +310,8 @@ function Groups({ data, go }) {
       {data.blocks.map((b) => {
         const list = data.features.filter((row) => row.parent === b.id);
         const finished = list.filter(done).length;
-        const active = list.filter((r) => ['IN_PROGRESS', 'PARTIAL'].includes(r.status)).length;
-        const blocked = list.filter((r) => r.status === 'BLOCKED').length;
+        const active = list.filter((r) => ['IN_PROGRESS', 'PARTIAL'].includes(statusOf(r))).length;
+        const blocked = list.filter((r) => statusOf(r) === 'BLOCKED').length;
         return (
           <button
             className="rr-group"

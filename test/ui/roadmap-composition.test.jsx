@@ -71,6 +71,19 @@ it('names a copy that is out of date, on the portfolio, in the rows and on the m
   }
 });
 
+it("counts an out-of-date copy by its own project's status in the paths and the waves", async () => {
+  const { catalog, dependencyPlan } = await import('../../src/components/roadmap/reader/model.js');
+  const { shortlistPlan } = await import('../../src/components/roadmap/reader/shortlist.js');
+  const rows = (status, says) => catalog([
+    { id: 'PL-4', title: 'Copy', status, depends_on: [], ownerSays: { workspace: 'desk', status: says } },
+    { id: 'MU-1', title: 'Joint step', status: 'PLANNED', depends_on: ['PL-4'] },
+  ]);
+  const open = rows('COMPLETE', 'PLANNED'), finished = rows('PLANNED', 'COMPLETE');
+  expect([dependencyPlan(open, 'MU-1').steps, dependencyPlan(finished, 'MU-1').steps]).toEqual([2, 1]);
+  expect(shortlistPlan(open, ['PL-4', 'MU-1'], 2).waves.length).toBe(2);
+  expect(shortlistPlan(finished, ['PL-4', 'MU-1'], 2).holds.get('PL-4')).toBe('Already complete');
+});
+
 it('keeps unresolved ownership visible during search and drill-down', () => {
   const root = 'suite';
   const family = {

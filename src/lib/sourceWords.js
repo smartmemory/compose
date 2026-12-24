@@ -87,6 +87,12 @@ export function laneFaultWords(raw) {
   return lostWords(lane ? `The work of ${lane}` : 'The list of work', text);
 }
 
+/** One fault the unit index names in its own answer: of one lane, of the list of work, or a sentence written for a person. */
+export function indexFaultWords(raw) {
+  const text = String(raw ?? '').trim();
+  return whyWords(text) || (/^[\w.-]+: /.test(text) ? laneFaultWords(text) : sourceWords(text));
+}
+
 /** A list of raw failures as sentences, equal ones once. A list with an entry never comes back empty. */
 export function sourceWordsAll(errors) {
   return [...new Set(errors.map((e) => sourceWords(e)))];
