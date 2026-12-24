@@ -20,6 +20,7 @@ import { runBuild as defaultRunBuild, abortBuild as defaultAbortBuild } from '..
 import { runNew as defaultRunNew } from '../lib/new.js';
 import { runBuildAll as defaultRunBuildAll } from '../lib/build-all.js';
 import { runGsd as defaultRunGsd } from '../lib/gsd.js';
+import { checkGsdStart } from '../lib/gsd-start.js';
 import { requireSensitiveOrPaired as requireSensitiveToken } from './security.js';
 import { getDataDir as defaultGetDataDir, getTargetRoot as defaultGetTargetRoot, trackProjectWork } from './project-root.js';
 import { readBuildHistory, reviewedRetry } from '../lib/build-history.js';
@@ -85,6 +86,15 @@ export function attachBuildRoutes(app, deps = {}) {
     }
   });
 
+  // What "Run GSD" would start, asked by the page before its question. Read-only; the start makes the same check again.
+  app.get('/api/build/gsd-check', (req, res) => {
+    const { featureCode } = req.query;
+    if (typeof featureCode !== 'string' || !featureCode.trim()) return res.status(400).json({ error: 'featureCode required' });
+    const known = checkGsdStart(getTargetRoot(), featureCode);
+    if (!known.ok) return res.status(known.status).json({ error: known.error });
+    res.json({ featureCode: known.code, title: known.title });
+  });
+
   app.post('/api/build/start', requireSensitiveToken, async (req, res) => {
     const body = req.body || {};
     const { featureCode, mode = 'feature', description = '', resume = false } = body;
@@ -134,6 +144,8 @@ export function attachBuildRoutes(app, deps = {}) {
 
     // PARITY-8: GSD autonomous run for a single feature.
     if (mode === 'gsd') {
+      const known = checkGsdStart(getTargetRoot(), featureCode);
+      if (!known.ok) return res.status(known.status).json({ error: known.error });
       try {
         const result = await runGsd(featureCode, { cwd: getTargetRoot() });
         return res.json(result ?? { ok: true });

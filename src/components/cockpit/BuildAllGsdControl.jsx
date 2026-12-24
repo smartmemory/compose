@@ -9,19 +9,22 @@
  *
  *   - Build all PLANNED → confirm-gated (roadmap-wide + expensive) via
  *     useConfirm(), then startBuild({ mode: 'all' }) (no featureCode).
- *   - GSD <CODE>        → startBuild({ featureCode, mode: 'gsd' }).
+ *   - GSD <CODE>        → the service checks the code, then the same question, then
+ *     startBuild({ featureCode, mode: 'gsd' }).
  *
  * Mirrors EnvironmentHealthPanel's header-button + outside-click/escape popover
  * pattern and StartBuildPopover's styling + testid conventions. Pure dispatch
  * shaping lives in buildAllGsdControlState.js so it is testable without JSX.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { startBuild } from '../../lib/startBuild.js';
+import { checkGsd, startBuild } from '../../lib/startBuild.js';
+import { notify } from './NotificationBar.jsx';
 import { useConfirm } from '../ui/DialogProvider.jsx';
 import {
   BUILD_ALL_CONFIRM,
   buildAllPayload,
   canSubmitGsd,
+  gsdConfirm,
   gsdPayload,
 } from './buildAllGsdControlState.js';
 
@@ -32,6 +35,15 @@ export default function BuildAllGsdControl({ inline = false }) {
   const [submitting, setSubmitting] = useState(false);
   const [err, setErr] = useState(null);
   const rootRef = useRef(null);
+  const openRef = useRef(false);
+  openRef.current = open;
+
+  // A click in the question closes this popover (and the menu around it), so a refusal after it also goes where it is seen.
+  function refuse(message) {
+    setErr(message);
+    setSubmitting(false);
+    if (!openRef.current || !rootRef.current) notify(message, 'error');
+  }
 
   // Outside-click / Escape closes the popover (mirrors EnvironmentHealthPanel).
   useEffect(() => {
@@ -66,8 +78,7 @@ export default function BuildAllGsdControl({ inline = false }) {
     } catch (e) {
       // Error carries .status (e.g. 409 = a build is already active); surface
       // it and keep the popover open (mirrors StartBuildPopover).
-      setErr(e.message || 'Failed to start build');
-      setSubmitting(false);
+      refuse(e.message || 'Failed to start build');
     }
   }
 
@@ -85,6 +96,17 @@ export default function BuildAllGsdControl({ inline = false }) {
       setErr('Feature code is required');
       return;
     }
+    setSubmitting(true);
+    setErr(null);
+    let feature;
+    try {
+      feature = await checkGsd(payload.featureCode);
+    } catch (e) {
+      refuse(e.message || 'The code could not be checked, nothing was started');
+      return;
+    }
+    setSubmitting(false);
+    if (!await confirm(gsdConfirm(feature))) return;
     await dispatch(payload);
   }
 

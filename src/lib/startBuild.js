@@ -30,12 +30,21 @@ export async function startBuild({ featureCode, mode = 'feature', description = 
     headers: withComposeToken({ 'Content-Type': 'application/json' }),
     body: JSON.stringify(payload),
   });
-  if (!res.ok) {
-    let data = null;
-    try { data = await res.json(); } catch { /* non-JSON error body */ }
-    const err = new Error((data && data.error) || `Failed to start build (HTTP ${res.status})`);
-    err.status = res.status;
-    throw err;
-  }
+  if (!res.ok) throw await refusal(res, 'Failed to start build');
   return res;
+}
+
+/** What "Run GSD" would start: `{featureCode, title}`. Throws the service's own words for a code it does not know. */
+export async function checkGsd(featureCode) {
+  const res = await wsFetch('/api/build/gsd-check?featureCode=' + encodeURIComponent(featureCode));
+  if (!res.ok) throw await refusal(res, 'The code could not be checked, nothing was started');
+  return res.json();
+}
+
+async function refusal(res, fallback) {
+  let data = null;
+  try { data = await res.json(); } catch { /* non-JSON error body */ }
+  const err = new Error((data && data.error) || `${fallback} (HTTP ${res.status})`);
+  err.status = res.status;
+  return err;
 }

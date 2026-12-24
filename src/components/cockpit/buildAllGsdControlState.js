@@ -22,6 +22,14 @@ export const BUILD_ALL_CONFIRM = {
   body: 'This builds every still-buildable (PLANNED/PARTIAL) feature on the roadmap in dependency order. It is roadmap-wide and expensive.',
 };
 
+/** The same question before a GSD run: it names the one feature and says what starts. */
+export function gsdConfirm({ featureCode, title }) {
+  return {
+    title: `Run GSD on ${featureCode}?`,
+    body: `${title ? title + '. ' : ''}Agents work through all its tasks one after another and change files in this project. It can take long and is expensive.`,
+  };
+}
+
 /**
  * Payload for the roadmap-wide batch build. No featureCode — `mode:'all'` is
  * roadmap-wide and reads ROADMAP.md under the server cwd (runBuildAll).
