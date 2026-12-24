@@ -17,8 +17,8 @@ afterEach(() => { cleanup(); vi.restoreAllMocks(); notify.mockReset(); });
 const RAW = "ENOENT: no such file or directory, open '/Users/someone/ops/coordination/owner-queue.jsonl'";
 const page = { rows: [], counts: { projects: {}, decider: {} }, projects: [], blame: { state: 'off' }, total: 0, nextCursor: null };
 
-it('Decisions says in words that the owner queue is missing, never the raw file error', async () => {
-  globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ ...page, sourceErrors: { ownerQueue: RAW } }), { status: 200 }));
+it.each([RAW, 'was not found'])('Decisions says in words that the owner queue is missing, never the raw file error (%#)', async (reason) => {
+  globalThis.fetch = vi.fn(async () => new Response(JSON.stringify({ ...page, sourceErrors: { ownerQueue: reason } }), { status: 200 }));
   render(<DecisionsPane projectRoot="/p" />);
   const said = (await screen.findByTestId('decisions-source-error')).textContent;
   expect(said).toBe("The owner's queue was not found, so the answers given there are missing from this list.");

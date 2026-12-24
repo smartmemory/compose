@@ -76,11 +76,11 @@ describe('GET /api/decisions', () => {
       const r = body.rows.find((x) => x.id === 'D-0001');
       assert.deepEqual([r.commit, r.commitPending, body.blame.state], ['sha5', false, 'warm']);
     }],
-    ['an unreadable ledger is a sourceError, never a 500; the queue rows still come back', '', { ledger: { get: async () => ({ value: null, error: 'ENOENT ledger.md' }), rows: () => [] } }, ({ status, body }) => {
-      assert.deepEqual([status, body.sourceErrors.ledger, ids(body)], [200, 'ENOENT ledger.md', ['Q:Q-1']]);
+    ['an unreadable ledger is a sourceError, never a 500; the queue rows still come back', '', { ledger: { get: async () => ({ value: null, error: "ENOENT: no such file or directory, open '/ops/ledger.md'" }), rows: () => [] } }, ({ status, body }) => {
+      assert.deepEqual([status, body.sourceErrors.ledger, ids(body)], [200, 'was not found', ['Q:Q-1']]);
     }],
-    ['a failing project model is a sourceError and every row is Fleet-wide', '?project=fleet', { loadScope: async () => { throw new Error('compose.json broken'); } }, ({ status, body }) => {
-      assert.deepEqual([status, body.sourceErrors.projects, body.total], [200, 'compose.json broken', 8]);
+    ['a failing project model is a sourceError and every row is Fleet-wide', '?project=fleet', { loadScope: async () => { throw new Error('/repo/compose.json broken'); } }, ({ status, body }) => {
+      assert.deepEqual([status, body.sourceErrors.projects, body.total], [200, 'could not be read', 8]);
     }],
     // COMP-WIKI-DOC-PATH-LINKS-1: the ledger and owner queue as ops-repo paths, for the pane's wiki links; a file outside the ops repo has none.
     ['the ledger and the owner queue as paths inside the ops repo', '', {}, ({ body }) => {
