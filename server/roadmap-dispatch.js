@@ -8,10 +8,10 @@ import { capture } from '../lib/roadmap-reader/snapshot.js';
 import { projectRoadmap } from '../lib/roadmap-reader/relationships.js';
 import { hash } from '../lib/roadmap-journal.js';
 import { writableProjects } from '../lib/roadmap-service.js';
-import { readActivity } from '../lib/roadmap-activity.js';
+import { nothingStarted, readActivity } from '../lib/roadmap-activity.js';
 import { openLocalWork } from '../lib/work-control-host.js';
-import { launchReview, entryHold, executionLinks, deliveryHold, occupiedKeys, resourceHold } from '../lib/roadmap-dispatch.js';
-import { launchReceipts, claimStart, finishStart, startStatus } from '../lib/roadmap-launch-receipts.js';
+import { launchReview, entryHold, executionLinks, deliveryHold, occupiedKeys, provenRows, resourceHold } from '../lib/roadmap-dispatch.js';
+import { launchReceipts, claimStart, finishStart, startStatus, noteUnclearAnswer } from '../lib/roadmap-launch-receipts.js';
 import { buildArgv, planWords, parseLauncherResult, matchesTarget } from '../lib/launch-scope.js';
 import { resolveFleetReaders, readStratum } from './fleet-routes.js';
 
@@ -22,7 +22,7 @@ function workspace(req, cfg) {
   return realpathSync(root);
 }
 
-function checkFeature(data, body, root, entries) {
+function checkFeature(data, body, root, entries, settled) {
   const work = openLocalWork(root, { system: true });
   const handoffs = work && { roadmapProject: work.roadmapProject, records: work.monitoring().records };
   const links = executionLinks(data, handoffs ?? {}, entries);
@@ -36,33 +36,36 @@ function checkFeature(data, body, root, entries) {
   if (row.depends_on.some(id => rules.reason(id)))
     throw Error('Verify prerequisites in their owning workspaces before launching');
   const records = new Map([...data.features, ...data.references].map((f) => [f.id, f]));
-  if (
-    row.depends_on.some((id) => {
-      const dep = records.get(id);
-      return (
-        !dep || dep.ambiguous || dep.invalidRecord || !['COMPLETE', 'DONE', 'LANDED', 'SHIPPED'].includes(dep.status)
-      );
-    })
-  )
-    throw Error('Unfinished or uncertain dependency');
+  const waits = row.depends_on.flatMap((id) => {
+    const dep = records.get(id);
+    if (!dep || dep.ambiguous || dep.invalidRecord) return [id + ' (its record cannot be read, so nobody can tell whether it is finished)'];
+    return ['COMPLETE', 'DONE', 'LANDED', 'SHIPPED'].includes(dep.status) ? [] : [id + ' (not finished yet)'];
+  });
+  if (waits.length) throw Error('Waits for ' + waits.join(', '));
   // Check every disputed observation, including units beyond the ten displayed examples.
   let unresolved = false;
+  const receipts = launchReceipts(root);
+  const ended = new Set(receipts.filter((r) => settled.has(r.request)).map((r) => r.unit));
   const activity = readActivity(root, data, Date.now(), (unit, kind) => {
     if (
+      !ended.has(unit) &&
       (unit === body.unit || links.byFeature.get(row.id)?.has(unit)) &&
       ['running', 'requested', 'queued'].includes(kind)
     )
       unresolved = true;
   });
-  const occupancy = occupiedKeys(data, links, activity.rows);
-  const hold = deliveryHold(row, links, activity.rows) || resourceHold(row.id, occupancy);
+  const rows = provenRows(activity.rows, receipts, settled);
+  const occupancy = occupiedKeys(data, links, rows);
+  const hold = deliveryHold(row, links, rows) || resourceHold(row.id, occupancy);
   if (hold) throw Error(hold);
-  if (activity.coverage === 'unknown' || activity.replayError) throw Error('Refresh activity before starting work');
+  if (activity.replayError || (activity.coverage === 'unknown' && !(activity.status === 'unavailable' && nothingStarted(root, settled))))
+    throw Error('The history of started jobs cannot be read, so nobody can tell what already runs. ' +
+      'Check that Compose can open the project folder, then try again.');
   if (unresolved || activity.invalid) throw Error('An unverified attempt needs review');
   return { row, links, member: rules.member, review: launchReview(data, row, occupancy.active) };
 }
 
-async function authorize(root, body, env, entries, entry) {
+async function authorize(root, body, env, entries, entry, settled) {
   const fleet = await readStratum(resolveFleetReaders(env), env);
   if (!Number.isInteger(fleet.max) || fleet.count !== fleet.jobs.length || fleet.count >= fleet.max)
     throw Error('No confirmed free fleet slot');
@@ -70,15 +73,19 @@ async function authorize(root, body, env, entries, entry) {
   const data = projectRoadmap(capture(root).data);
   if (data.workspace !== body.workspace || (body.revision !== undefined && data.revision !== body.revision))
     throw Error('Roadmap changed. Reload before starting.');
-  const { row, links, member, review } = checkFeature(data, body, root, entries);
+  const { row, links, member, review } = checkFeature(data, body, root, entries, settled);
   const hold = entryHold(entry, row.id, links);
   if (hold) throw Error(hold);
   return { workspace: data.workspace, revision: data.revision, feature: row.id, member, review, requirements: row.build_requirements };
 }
 
+/** Another start on the same lane still has no answer: name it and say what is known. */
+const laneWait = (attempts, { unit }) => `Waits for the last start of ${unit}. ${attempts.of(unit).why}`;
+
 async function proposal(root, body, ctx, target) {
   const { cfg, load, env } = ctx;
-  const { entries, sources } = await load();
+  const attempts = ctx.attempts(root);
+  const { entries, sources } = await load(attempts);
   if (!sources.readable) throw Error('Unit queue is incomplete');
   const matches = entries.filter((e) => (target ? matchesTarget(e, target) : e.id === body.unit));
   if (!matches.length) throw Object.assign(Error('No filed unit available'), { status: 404 });
@@ -86,6 +93,9 @@ async function proposal(root, body, ctx, target) {
   const [entry] = matches;
   if (!entry.launchable) throw Error(entry.why || 'Unit unavailable');
   if (body.unit && body.unit !== entry.id) throw Error('Launch target changed');
+  const unanswered = attempts.waiting.find((r) => r.unit !== entry.id && r.lane === entry.lane);
+  if (unanswered) throw Error(laneWait(attempts, unanswered));
+  const { settled } = attempts;
   let binding;
   if (body.standalone) {
     if (
@@ -99,14 +109,21 @@ async function proposal(root, body, ctx, target) {
     if (entry.workKind === 'author' && entry.hold?.decision !== 'pass')
       throw Error(entry.hold?.line || 'Cadence clearance unavailable');
     binding = { workspace: 'standalone', revision: null, feature: entry.id };
-  } else binding = await authorize(root, { ...body, unit: entry.id }, env, entries, entry);
+  } else binding = await authorize(root, { ...body, unit: entry.id }, env, entries, entry, settled);
+  const sibling = attempts.waiting.find((r) => r.unit !== entry.id && r.feature === binding.feature);
+  if (sibling) throw Error(laneWait(attempts, sibling));
+  // The unit's own prerequisites, beside those of its feature. All are finished here: an open one made the entry not launchable.
+  const own = entry.prerequisites.map(({ id }) => ({ id, status: 'finished' }));
+  if (binding.review) binding.review.prerequisites = [...binding.review.prerequisites, ...own];
   const content = await ctx.brief(entry.id);
   if (!content || hash(content) !== entry.approvalBrief) throw Error('Launch brief changed. Preview again.');
   const briefSha256 = createHash('sha256').update(content, 'utf8').digest('hex');
   const argv = buildArgv(entry, cfg, briefSha256);
   const words = planWords(entry, argv);
-  if (binding.review) Object.assign(words, { review: binding.review, revision: binding.revision });
+  Object.assign(words, binding.review ? { review: binding.review, revision: binding.revision } : { prerequisites: own });
+  if (entry.retry) words.retry = entry.retry;
   const summary = {
+    ...(entry.retry && { retryOf: entry.retry.of }),
     ...(binding.review && { review: binding.review }),
     workspace: binding.workspace,
     revision: binding.revision,
@@ -128,12 +145,15 @@ async function proposal(root, body, ctx, target) {
     entry.roadmapId,
     entry.features,
     entry.hold?.decision,
+    entry.prerequisites,
     binding.requirements,
     entry.approvalWave,
     ...(binding.member ? [binding.member] : []),
   ]);
-  return { summary: { ...summary, digest }, argv, words, entry };
+  return { summary: { ...summary, digest }, argv, words, entry, settled };
 }
+
+const matchesSummary = (job, s) => job.briefSha256 === s.briefSha256 && job.label === s.label && job.session === s.lane;
 
 async function start(root, input, ctx) {
   const previous = launchReceipts(root).find((r) => r.request === input.request);
@@ -147,11 +167,11 @@ async function start(root, input, ctx) {
       throw Error('Start request changed');
     return previous;
   }
-  let summary, argv;
+  let summary, argv, settled;
   try {
     if (!Number.isSafeInteger(input.expires) || input.expires < Date.now() || input.expires > Date.now() + 120000)
       throw Error('Preview expired. Check readiness again.');
-    ({ summary, argv } = await proposal(root, input, ctx));
+    ({ summary, argv, settled } = await proposal(root, input, ctx));
     if (summary.digest !== input.digest || summary.expires < Date.now())
       throw Error('The launch plan changed. Choose again.');
   } catch (error) {
@@ -159,10 +179,13 @@ async function start(root, input, ctx) {
     // A lost answer or an error after claiming work remains unconfirmed.
     throw Object.assign(error, { notSubmitted: true });
   }
-  const same = claimStart(root, summary);
+  let launched;
+  const same = claimStart(root, summary, { settled, launch: () => { launched = ctx.execute(argv); } });
   if (same) return same;
-  const result = await ctx.execute(argv);
+  const result = await launched;
   const answer = parseLauncherResult(result);
+  const said = result.code === 0 || String(result.stdout ?? '').trim();
+  if (said && !answer.confirmed && !(answer.ok && matchesSummary(answer.job, summary))) noteUnclearAnswer(root, input.request);
   if (answer.ok) {
     if (answer.job.briefSha256 !== summary.briefSha256)
       throw Error('Brief version unconfirmed. Check the pending receipt before retrying.');
@@ -192,17 +215,15 @@ export function filedPlans(ctx) {
   }
   return {
     async list(req) {
-      const { root, body } = binding(req);
-      const list = await ctx.load();
-      const records = launchReceipts(root).filter(r => r.workspace === (body.workspace ?? 'standalone'));
-      const pending = records.filter(r => r.state === 'pending');
+      const { root } = binding(req);
+      const attempts = ctx.attempts(root);
+      const list = await ctx.load(attempts);
+      const { waiting } = attempts;
       for (const entry of list.entries) {
-        const existing = pending.find(r => r.unit === entry.id || r.lane === entry.lane)
-          ?? records.find(r => r.unit === entry.id && r.state === 'accepted');
-        if (existing && entry.launchable) Object.assign(entry, {
-          launchable: false, why: 'Check ' + existing.state + ' request ' + existing.request + ' for ' + existing.unit,
-        });
+        const other = waiting.find(r => r.unit !== entry.id && r.lane === entry.lane);
+        if (other && entry.launchable) Object.assign(entry, { launchable: false, why: laneWait(attempts, other) });
       }
+      list.settled = [...attempts.settled];
       return list;
     },
     async preview(req, target) {
@@ -272,10 +293,13 @@ export function attachRoadmapDispatch(app, ctx) {
     try {
       const root = workspace(req, ctx.cfg);
       // Share only overlapping reads. Approval and start always read the launcher again.
-      reading ??= ctx.load().finally(() => {
+      reading ??= (async () => {
+        const attempts = ctx.attempts(root);
+        return { ...await ctx.load(attempts), settled: [...attempts.settled] };
+      })().finally(() => {
         reading = null;
       });
-      const { entries, sources, disputes } = await reading;
+      const { entries, sources, disputes, settled } = await reading;
       res.json({
         workspace: req.workspace.id,
         waveLimit: await waveLimit(ctx),
@@ -285,6 +309,7 @@ export function attachRoadmapDispatch(app, ctx) {
         disputed: sources.disputed,
         disputes,
         receipts: launchReceipts(root),
+        settled,
       });
     } catch {
       res.status(409).json({ error: 'No current launch reading for this workspace' });

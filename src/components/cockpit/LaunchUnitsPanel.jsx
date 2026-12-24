@@ -16,6 +16,13 @@ const PRIMARY = 'text-[10px] px-2 py-1 rounded border border-accent bg-accent/10
 const holdClass = (h) => `text-[10px] font-mono break-words ${h?.decision === 'pass' ? 'text-muted-foreground' : 'text-amber-500'}`;
 const LABEL = 'text-[10px] font-medium uppercase tracking-wider text-muted-foreground';
 
+const ENDS = { 'never started': 'the launcher gave no answer and nothing runs', ended: 'it ran to its end', stopped: 'it was stopped', failed: 'it ended with an error' };
+/** How the last start ended, for a unit that can be tried again. */
+function lastTry({ attempt, end, at, handedIn }) {
+  return `Try ${attempt}. The last start (${new Date(at).toLocaleString('en-US', { dateStyle: 'medium', timeStyle: 'short' })}) does not run any more: ${ENDS[end] ?? 'it left no result'}.`
+    + (handedIn ? ' It handed in a result: look at that first.' : '');
+}
+
 function Row({ e, onChoose }) {
   return (
     <li className="rounded border border-border p-1.5 space-y-0.5" data-testid={`launch-entry-${e.id}`}>
@@ -28,9 +35,10 @@ function Row({ e, onChoose }) {
           </div>
         </div>
         {e.launchable ? (
-          <button type="button" className={BTN} onClick={() => onChoose(e)} data-testid={`launch-choose-${e.id}`}>Choose</button>
+          <button type="button" className={BTN} onClick={() => onChoose(e)} data-testid={`launch-choose-${e.id}`}>{e.retry ? 'Try again' : 'Choose'}</button>
         ) : null}
       </div>
+      {e.retry ? <div className="text-[10px] text-muted-foreground" data-testid={`launch-retry-${e.id}`}>{lastTry(e.retry)}</div> : null}
       {e.hold?.line ? (
         <div className={holdClass(e.hold)} data-testid={`launch-hold-${e.id}`}>{e.hold.line}</div>
       ) : null}
@@ -45,7 +53,7 @@ function PickView({ list, onChoose, recovery }) {
   if (list.error) {
     return <div className="text-[10px] text-destructive break-words" role="alert" data-testid="launch-units-error">Cannot list launchable work: {list.error}. Nothing to launch here.</div>;
   }
-  const { launchable, other } = groupEntries((list.entries ?? []).map(e => recovery.held(e.id)
+  const { launchable, other } = groupEntries((list.entries ?? []).map(e => e.launchable && recovery.held(e.id, e.retry)
     ? { ...e, launchable:false, why:'Check the original request first.' } : e));
   const faults = Object.entries(list.sources ?? {}).filter(([, v]) => typeof v === 'string' && v !== 'ok');
   return (
@@ -91,13 +99,14 @@ function ConfirmView({ entry, plan, busy, onLaunch, onBack }) {
           <React.Fragment key={k}><dt className="text-muted-foreground">{label}</dt><dd className="text-foreground font-mono break-all" data-testid={`launch-word-${k}`}>{plan.words[k]}</dd></React.Fragment>
         ))}
       </dl>
+      {plan.words?.retry ? <div className="text-[10px] text-foreground" data-testid="launch-confirm-retry">{lastTry(plan.words.retry)} The new try is a job of its own. The old one and its report stay.</div> : null}
       <LaunchReview words={plan.words} />
       {plan.request && <div className="text-xs break-all">Request {plan.request}</div>}
       {entry.hold?.line ? <div className={holdClass(entry.hold)}>{entry.hold.line}</div> : null}
       <div className="text-[10px] text-muted-foreground">The launcher applies every gate (Cadence list, wave cap and overlap, seat, day budget). If one refuses, you will see its own words.</div>
       <div className="flex justify-end gap-1.5">
         <button type="button" className={BTN} onClick={onBack} disabled={busy} data-testid="launch-back">Back</button>
-        <button type="button" className={PRIMARY} onClick={onLaunch} disabled={busy} data-testid="launch-confirm-go">{busy ? 'Launching…' : entry.kind === 'wave' ? 'Launch this wave step' : 'Launch this unit'}</button>
+        <button type="button" className={PRIMARY} onClick={onLaunch} disabled={busy} data-testid="launch-confirm-go">{busy ? 'Launching…' : entry.retry ? 'Try again' : entry.kind === 'wave' ? 'Launch this wave step' : 'Launch this unit'}</button>
       </div>
     </div>
   );
@@ -157,7 +166,7 @@ function FiledWork({workspace, api, onClose}) {
   const choose = async (e) => { setEntry(e); setPlan(null); setResult(null); setPlan(await api.fetchPlan(e)); };
   const back = () => { setEntry(null); setPlan(null); setResult(null); };
   const launch = async () => {
-    if (busy || !plan?.planHash || recovery.held(entry.id)) return;
+    if (busy || !plan?.planHash || recovery.held(entry.id, entry.retry)) return;
     if (plan.workspace && (plan.workspace !== getWorkspaceId() || plan.entry?.id !== entry.id)) {
       setPlan({error:'Workspace or unit changed. Choose the unit again.'});
       return;
@@ -171,13 +180,13 @@ function FiledWork({workspace, api, onClose}) {
       if (outcome.ok || outcome.refusal || outcome.notSubmitted) recovery.clear(item);
       else recovery.check(item);
     }
-    if (outcome.ok) reread();
+    if (!outcome.refusal && !outcome.notSubmitted) reread();
     setResult(outcome);
     setBusy(false);
   };
 
   return <>
-    <LaunchRecovery recovery={recovery} onDismiss={reread} />
+    <LaunchRecovery recovery={recovery} onDismiss={reread} settled={list?.settled} />
     {!entry && workspace && <ReceiptFinder recovery={recovery} />}
     {result ? <ResultView entry={entry} result={result} onBack={back} onClose={() => onClose?.()} />
       : entry ? <ConfirmView entry={entry} plan={plan} busy={busy} onLaunch={launch} onBack={back} />

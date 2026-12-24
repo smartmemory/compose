@@ -83,7 +83,8 @@ export function useLaunchRecovery(workspace, feature) {
   const visible = rows.filter(r => r.workspace === workspace && (!feature || feature === r.feature));
   return {
     rows: visible, temporary, check, remember, clear, find,
-    held: unit => visible.some(r => r.unit === unit && r.state !== 'refused'),
+    // `retry` = the server proved that the last start of this unit does not run any more and offers a new try.
+    held: (unit, retry) => visible.some(r => r.unit === unit && r.state !== 'refused' && !r.followed && !(retry && r.request === retry.of)),
   };
 }
 
@@ -123,12 +124,14 @@ export function ReceiptFinder({ recovery }) {
   </div>;
 }
 
-export function LaunchRecovery({ recovery, onDismiss }) {
+export function LaunchRecovery({ recovery, onDismiss, settled = [] }) {
   if (!recovery.rows.length) return null;
   return <section aria-label="Launch receipts" className="space-y-2 text-xs break-words mb-2">
     {recovery.temporary && <p role="alert">Tab storage unavailable. Keep this request ID before closing.</p>}
     {recovery.rows.map(row => {
       const { state, request, unit, job, reason } = row;
+      const over = row.followed ? 'A new try followed this start.'
+        : settled.includes(request) && ['pending', 'accepted'].includes(state) ? 'This start does not run any more. You can try the unit again.' : null;
       return <div key={request} className="rounded-lg border border-border bg-muted/40 p-3 space-y-2">
         <div className="flex items-center gap-2">
           <span aria-hidden="true" className={'w-2 h-2 rounded-full shrink-0 ' +
@@ -145,16 +148,16 @@ export function LaunchRecovery({ recovery, onDismiss }) {
         <p role="status">
           {state === 'sending' && 'Sending approved request…'}
           {state === 'checking' && 'Checking the original receipt…'}
-          {state === 'pending' && 'Request recorded. Launcher outcome unconfirmed. Do not start again.'}
+          {over ?? (state === 'pending' && 'Request recorded. Launcher outcome unconfirmed. Do not start again.')}
           {state === 'unknown' && 'No verified receipt yet. Check the original job before taking further action.'}
           {state === 'unavailable' && 'Receipt unavailable. Keep this request ID and check again.'}
-          {state === 'accepted' && <>Launcher accepted {job}. Execution attempt still unverified.</>}
+          {!over && state === 'accepted' && <>Launcher accepted {job}. Execution attempt still unverified.</>}
           {state === 'refused' && <>Launcher refused. {reason}</>}
         </p>
-        {['accepted','refused'].includes(state)
+        {over || ['accepted','refused'].includes(state)
           ? <button type="button" className="underline min-h-8" onClick={() => { recovery.clear(row); onDismiss?.(); }}>Dismiss receipt</button>
           : <button type="button" className="border border-border rounded-md min-h-8 px-2 bg-background hover:bg-muted" disabled={['checking','sending'].includes(state)}
-              onClick={() => recovery.check(row)}>Check original request</button>}
+              onClick={async () => { await recovery.check(row); onDismiss?.(); }}>Check original request</button>}
       </div>;
     })}
   </section>;

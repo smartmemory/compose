@@ -308,6 +308,32 @@ describe('the document of a gate', () => {
     assert.equal(resolved.body.gates[0].artifactSnapshot, SENTENCE);
   });
 
+  test('changed after the gate was opened: the phone learns that it changed, never the new text', async () => {
+    link('../.env', 'docs/plain.md');
+    const at = await serve(true);
+    await make(at, asComputer(), 'secret', 'docs/plain.md');
+    await make(at, asComputer(), 'open', 'docs/note.md');
+    const later = 'NEW_' + MADE_UP;
+    put('.env', later);
+    put('docs/note.md', 'open text, second');
+
+    const id = encodeURIComponent('f:secret:1');
+    for (const route of ['/api/vision/gates', '/api/vision/gates?status=all', '/api/vision/gates/' + id]) {
+      const secret = answer => (answer.body.gates ?? [answer.body]).find(g => g.stepId === 'secret');
+      const seen = await ask(at, asPhone(), 'GET', route);
+      assert.ok(!seen.text.includes(MADE_UP), route);
+      assert.deepEqual([secret(seen).artifactSnapshot, secret(seen).artifactChange], [SENTENCE, 'changed'], route);
+      const own = secret(await ask(at, asComputer(), 'GET', route));
+      assert.deepEqual([own.artifactNow, own.reviewVersion], [later, secret(seen).reviewVersion], route);
+      const open = seen.body.gates?.find(g => g.stepId === 'open');
+      if (open) assert.equal(open.artifactNow, 'open text, second', route);
+    }
+    assert.ok(!(await make(at, asPhone(), 'secret', 'docs/plain.md')).text.includes(MADE_UP), 'made again');
+    const page = await listen(at, '/ws/vision', phoneKey);
+    await until(() => page.some(m => m.type === 'hydrate'), 'the first state of a new page');
+    assert.ok(!JSON.stringify(page).includes(MADE_UP));
+  });
+
   test('is not read for a gate a phone makes', async () => {
     const at = await serve(true);
     const made = await make(at, asPhone(), 'mine', 'docs/.env.md');

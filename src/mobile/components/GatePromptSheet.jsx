@@ -1,4 +1,5 @@
 import React, { useCallback, useState } from 'react';
+import { gateFileNote, gateText } from '../../lib/gateFile.js';
 
 const OUTCOMES = [
   { id: 'approve', label: 'Approve', kind: 'primary' },
@@ -48,9 +49,10 @@ export default function GatePromptSheet({ gate, onResolve, onClose, unavailable 
           {unavailable && <p role="alert">{unavailable}</p>}
           {gate.reviewVersion && <p>Review version · {gate.reviewVersion.slice(0,12)}</p>}
           {gate.summary && <p>{gate.summary}</p>}
-          {gate.artifactSnapshot && <details>
+          {gateFileNote(gate) && <p data-testid="mobile-gate-file-note">{gateFileNote(gate)}</p>}
+          {gateText(gate) && <details>
             <summary>View artifact</summary>
-            <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{gate.artifactSnapshot}</pre>
+            <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{gateText(gate)}</pre>
           </details>}
           <div className="m-sheet-outcomes" role="radiogroup" aria-label="Outcome">
             {OUTCOMES.map((o) => (

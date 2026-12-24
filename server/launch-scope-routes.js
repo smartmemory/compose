@@ -18,13 +18,14 @@ import { lstat, readdir, readFile, realpath, stat } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
 import YAML from 'yaml';
+import { readAttempts, readPrograms } from './launch-attempts.js';
 import { resolveProcessSources } from './process-routes.js';
 import { readStampRows } from './unit-record-routes.js';
 import { requireSensitiveToken } from './security.js';
 import { checkUnitId, waveStepOf } from '../lib/unit-record.js';
 import {
-  briefHeader, isReadyRow, LAUNCHERS, parseTarget,
-  unitEntry, waveStepState,
+  briefHeader, isReadyRow, isStartedRow, LAUNCHERS, parseTarget,
+  unitEntry, unitPrerequisites, waveStepState,
 } from '../lib/launch-scope.js';
 
 export const LAUNCH_LIST_ROUTE = '/api/launch/list';
@@ -120,13 +121,13 @@ async function holdFor(cfg, entry, run) {
 }
 
 /** Every ready, undispatched unit as an entry, plus the read faults. `withHolds` runs the Cadence check per launchable author entry. */
-export async function loadLaunchables(cfg, { run, withHolds = true }) {
+export async function loadLaunchables(cfg, { run, withHolds = true, attempts = null }) {
   const sources = {};
   const launcher = await launcherProblem(cfg);
   sources.launcher = launcher ?? 'ok';
-  let rows, disputes;
+  let r, rows, disputes;
   try {
-    const r = await readStampRows(cfg.sources);
+    r = await readStampRows(cfg.sources);
     // readStampRows already excludes every disputed ID. Other faults can hide a second owner.
     disputes = r.disputes.filter(d => checkUnitId(d.id).ok);
     sources.disputed = disputes.length;
@@ -135,14 +136,17 @@ export async function loadLaunchables(cfg, { run, withHolds = true }) {
   } catch (e) { sources.stamps = `unreadable: ${why(e)}`; return { entries: [], sources, readOnly: true }; }
   const entries = [];
   for (const [id, { row, lane }] of rows) {
-    if (!isReadyRow(row) || !checkUnitId(id).ok) continue;
+    if (!checkUnitId(id).ok) continue;
+    // A unit started from here leaves the ready list; it comes back as one that can be tried again.
+    const attempt = isReadyRow(row) || isStartedRow(row) ? attempts?.of(id) : null;
+    if (!isReadyRow(row) && !attempt) continue;
     let brief = null; let wave = null;
     try { brief = await readBrief(cfg.unitsDir, id); } catch (e) { entries.push({ id, lane, kind: 'unit', launchable: false, why: `brief unreadable: ${why(e)}` }); continue; }
     const w = brief ? briefHeader(brief).wave : null;
     if (w) { try { wave = await readWaveStep(cfg, w, id); } catch (e) { wave = { step: null, state: { choosable: false, why: `wave file unreadable: ${why(e)}` } }; } }
     let priorJobs = [];
     try { priorJobs = (await readdir(join(cfg.unitsDir, id))).filter((n) => n.endsWith('.job.json')).map((n) => n.slice(0, -'.job.json'.length)); } catch (e) { if (e?.code !== 'ENOENT') priorJobs = [`unreadable folder: ${why(e)}`]; }
-    const entry = unitEntry({ id, row, lane, brief, wave, priorJobs });
+    const entry = unitEntry({ id, row, lane, brief, wave, priorJobs, attempt, prerequisites: unitPrerequisites(row, rows, r.disputes) });
     Object.defineProperties(entry, {
       approvalBrief: { value:hash(brief) }, approvalWave: { value:wave?.approval??null },
     });
@@ -163,14 +167,15 @@ export async function loadLaunchables(cfg, { run, withHolds = true }) {
 /** Returns true when mounted, false when skipped (remote mode). `run` is injectable so tests use a stub launcher. */
 export function attachLaunchScopeRoutes(app, {
   remote = false, env = process.env, cfg = launchConfig(env), run = (f, a, o) => runFile(f, a, { ...o, env: childEnv(env) }),
-  guard = requireSensitiveToken, log = console.log, standalone = false,
+  guard = requireSensitiveToken, log = console.log, standalone = false, programs = readPrograms,
 } = {}) {
   if (remote) return false;
   let inFlight = false;
   const ctx = {
     cfg, guard, standalone, env: childEnv(env),
     brief: id => readBrief(cfg.unitsDir, id),
-    load: () => loadLaunchables(cfg, { run }),
+    attempts: root => readAttempts(root, cfg.unitsDir, programs),
+    load: attempts => loadLaunchables(cfg, { run, attempts }),
     execute: argv => run(argv[0], argv.slice(1), { timeout: LAUNCH_TIMEOUT_MS }),
     async exclusive(fn) {
       if (inFlight) throw Error('A launch is already in progress');

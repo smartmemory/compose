@@ -252,7 +252,8 @@ function teardownTimeline(ctx) {
   try { fs.rmSync(ctx.tmp, { recursive: true, force: true }); } catch {}
 }
 
-function tlPost(port, urlPath, body) {
+async function tlPost(port, urlPath, body) {
+  body = await withGateVersion(port, urlPath, body);
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(body);
     const req = http.request(
@@ -563,7 +564,8 @@ function teardownGatelog(ctx) {
   try { fs.rmSync(ctx.tmp, { recursive: true, force: true }); } catch {}
 }
 
-function glPost(port, urlPath, body) {
+async function glPost(port, urlPath, body) {
+  body = await withGateVersion(port, urlPath, body);
   return new Promise((resolve, reject) => {
     const data = JSON.stringify(body);
     const req = http.request(
@@ -800,6 +802,7 @@ describe('Wave 6 integration — COMP-OBS-LOOPS', () => {
 // ── COMP-OBS-DRIFT integration ────────────────────────────────────────────────
 
 import { execSync as driftExecSync } from 'node:child_process';
+import { withGateVersion } from './helpers/gate-answer.js';
 
 const { attachVisionRoutes: attachRoutesForDrift } = await import(`${REPO_ROOT}/server/vision-routes.js`);
 const { VisionStore: VisionStoreForDrift } = await import(`${REPO_ROOT}/server/vision-store.js`);

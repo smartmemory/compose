@@ -14,7 +14,9 @@ import { test, describe, before, after, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import express from 'express';
-import { resolve, dirname } from 'node:path';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
@@ -22,7 +24,18 @@ const { attachBuildRoutes } = await import(`${REPO_ROOT}/server/build-routes.js`
 
 const TOKEN = 'test-gsd-token';
 
+/** A project whose COMP-X-1 is ready for GSD, whose COMP-X-2 has no blueprint and whose roadmap also names COMP-X-3. */
+const project = mkdtempSync(join(tmpdir(), 'gsd-routes-'));
+const features = join(project, 'docs/features');
+for (const code of ['COMP-X-1', 'COMP-X-2']) {
+  mkdirSync(join(features, code), { recursive: true });
+  writeFileSync(join(features, code, 'feature.json'), JSON.stringify({ code, status: 'PLANNED', title: 'Title of ' + code }));
+}
+writeFileSync(join(features, 'COMP-X-1/blueprint.md'), '# Blueprint\n');
+writeFileSync(join(project, 'ROADMAP.md'), '# Roadmap\n\n## Phase 1: Desk\n\n| # | Feature | Description | Status |\n|---|---|---|---|\n| 1 | COMP-X-3 | Only a row | PLANNED |\n');
+
 function makeApp(deps) {
+  deps = { getTargetRoot: () => project, ...deps };
   const app = express();
   app.use(express.json());
   attachBuildRoutes(app, deps);
@@ -75,6 +88,8 @@ describe('Build-all / GSD routes (PARITY-8)', () => {
     if (_origToken === undefined) delete process.env.COMPOSE_API_TOKEN;
     else process.env.COMPOSE_API_TOKEN = _origToken;
   });
+
+  after(() => rmSync(project, { recursive: true, force: true }));
 
   let server;
   afterEach(() => { server?.close(); server = null; });
@@ -141,7 +156,7 @@ describe('Build-all / GSD routes (PARITY-8)', () => {
       runBuildAll: async (o) => { allOpts = o; return { ok: true }; },
       runGsd: async (_c, o) => { gsdOpts = o; return { ok: true }; },
       getDataDir: () => '/tmp/x',
-      getTargetRoot: () => '/sentinel/project-root',
+      getTargetRoot: () => project,
     }));
     await request(server, '/api/build/start', {
       headers: { 'x-compose-token': TOKEN },
@@ -151,8 +166,8 @@ describe('Build-all / GSD routes (PARITY-8)', () => {
       headers: { 'x-compose-token': TOKEN },
       body: { mode: 'gsd', featureCode: 'COMP-X-1' },
     });
-    assert.equal(allOpts.cwd, '/sentinel/project-root');
-    assert.equal(gsdOpts.cwd, '/sentinel/project-root');
+    assert.equal(allOpts.cwd, project);
+    assert.equal(gsdOpts.cwd, project);
   });
 
   test('mode=gsd concurrent-run refusal surfaces as 409, not 500', async () => {
@@ -180,5 +195,41 @@ describe('Build-all / GSD routes (PARITY-8)', () => {
     });
     assert.equal(res.status, 500);
     assert.match(res.body.error, /boom/);
+  });
+
+  test('mode=gsd refuses a code it does not know, or cannot start, in plain words and starts nothing', async () => {
+    const started = [];
+    server = await listen(makeApp({ runGsd: async (code) => { started.push(code); return { ok: true }; }, getDataDir: () => '/tmp/x' }));
+    const start = (featureCode) => request(server, '/api/build/start', { headers: { 'x-compose-token': TOKEN }, body: { mode: 'gsd', featureCode } });
+    const check = (featureCode) => request(server, '/api/build/gsd-check?featureCode=' + encodeURIComponent(featureCode), { method: 'GET' });
+    for (const [code, status, words] of [
+      ['NOT-A-CODE', 404, /This project has no feature NOT-A-CODE\. Nothing was started/],
+      ['comp-x-1', 404, /no feature comp-x-1/], // another spelling is another code, also on a disk that does not tell them apart
+      ['../features/COMP-X-1', 404, /no feature/],
+      ['..', 404, /no feature/],
+      ['COMP-X-2', 409, /COMP-X-2 has no blueprint yet.*Build COMP-X-2 first/],
+      ['COMP-X-3', 409, /COMP-X-3 has no blueprint yet/],
+    ]) {
+      for (const answer of [await start(code), await check(code)]) {
+        assert.equal(answer.status, status, `${code}: ${JSON.stringify(answer.body)}`);
+        assert.match(answer.body.error, words);
+        assert.ok(!answer.body.error.includes(project), 'no path in the words');
+      }
+    }
+    assert.deepEqual(started, []);
+    assert.deepEqual((await check('COMP-X-1')).body, { featureCode: 'COMP-X-1', title: 'Title of COMP-X-1' });
+    assert.equal((await start('COMP-X-1')).status, 200);
+    assert.deepEqual(started, ['COMP-X-1']);
+  });
+
+  test('features that cannot be read are not "no such feature": nothing starts and the words say so', { skip: process.getuid?.() === 0 }, async (t) => {
+    const started = [];
+    server = await listen(makeApp({ runGsd: async (code) => { started.push(code); return { ok: true }; }, getDataDir: () => '/tmp/x' }));
+    chmodSync(features, 0o000);
+    t.after(() => chmodSync(features, 0o755));
+    const answer = await request(server, '/api/build/start', { headers: { 'x-compose-token': TOKEN }, body: { mode: 'gsd', featureCode: 'COMP-X-1' } });
+    assert.equal(answer.status, 503, JSON.stringify(answer.body));
+    assert.match(answer.body.error, /cannot be read.*Nothing was started/);
+    assert.deepEqual(started, []);
   });
 });

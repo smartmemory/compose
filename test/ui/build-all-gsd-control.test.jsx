@@ -16,11 +16,14 @@ import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 // Mock the shared dispatch helper before importing the component under test.
 vi.mock('../../src/lib/startBuild.js', () => ({
   startBuild: vi.fn(async () => new Response('{}', { status: 200 })),
+  checkGsd: vi.fn(),
 }));
+vi.mock('../../src/components/cockpit/NotificationBar.jsx', () => ({ notify: vi.fn() }));
 
 import { DialogProvider } from '../../src/components/ui/DialogProvider.jsx';
 import BuildAllGsdControl from '../../src/components/cockpit/BuildAllGsdControl.jsx';
-import { startBuild } from '../../src/lib/startBuild.js';
+import { checkGsd, startBuild } from '../../src/lib/startBuild.js';
+import { notify } from '../../src/components/cockpit/NotificationBar.jsx';
 
 function renderControl() {
   return render(
@@ -34,6 +37,9 @@ describe('<BuildAllGsdControl>', () => {
   beforeEach(() => {
     startBuild.mockReset();
     startBuild.mockResolvedValue(new Response('{}', { status: 200 }));
+    checkGsd.mockReset();
+    checkGsd.mockImplementation(async (featureCode) => ({ featureCode, title: 'The desk' }));
+    notify.mockReset();
   });
   afterEach(() => { vi.clearAllMocks(); });
 
@@ -71,14 +77,54 @@ describe('<BuildAllGsdControl>', () => {
     expect(startBuild).not.toHaveBeenCalled();
   });
 
-  it('GSD with a code → dispatches { featureCode, mode: "gsd" } (trimmed)', async () => {
+  it('GSD with a code → asks once, then dispatches { featureCode, mode: "gsd" } (trimmed)', async () => {
     renderControl();
     fireEvent.click(screen.getByTestId('build-all-gsd-trigger'));
     fireEvent.change(screen.getByTestId('build-gsd-feature-input'), { target: { value: '  FOO-1  ' } });
     fireEvent.click(screen.getByTestId('build-gsd-submit'));
 
+    await screen.findByText('Run GSD on FOO-1?');
+    expect(screen.getByText(/The desk\. Agents work through all its tasks/)).toBeTruthy();
+    expect(startBuild).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId('dialog-confirm'));
+
     await waitFor(() => expect(startBuild).toHaveBeenCalledTimes(1));
     expect(startBuild).toHaveBeenCalledWith({ featureCode: 'FOO-1', mode: 'gsd' });
+    expect(screen.queryByTestId('dialog-confirm')).toBeNull();
+  });
+
+  it('GSD cancel → nothing dispatched', async () => {
+    renderControl();
+    fireEvent.click(screen.getByTestId('build-all-gsd-trigger'));
+    fireEvent.change(screen.getByTestId('build-gsd-feature-input'), { target: { value: 'FOO-1' } });
+    fireEvent.click(screen.getByTestId('build-gsd-submit'));
+    await screen.findByText('Run GSD on FOO-1?');
+    fireEvent.click(screen.getByTestId('dialog-cancel'));
+    await waitFor(() => expect(screen.queryByText('Run GSD on FOO-1?')).toBeNull());
+    expect(startBuild).not.toHaveBeenCalled();
+  });
+
+  it('GSD with an unknown code → says so beside the field, no question, nothing dispatched', async () => {
+    checkGsd.mockRejectedValueOnce(new Error('This project has no feature NOT-A-CODE. Nothing was started. Check the code.'));
+    renderControl();
+    fireEvent.click(screen.getByTestId('build-all-gsd-trigger'));
+    fireEvent.change(screen.getByTestId('build-gsd-feature-input'), { target: { value: 'NOT-A-CODE' } });
+    fireEvent.click(screen.getByTestId('build-gsd-submit'));
+    await waitFor(() => expect(screen.getByTestId('build-all-gsd-error').textContent).toMatch(/no feature NOT-A-CODE/));
+    expect(screen.queryByTestId('dialog-confirm')).toBeNull();
+    expect(startBuild).not.toHaveBeenCalled();
+  });
+
+  it('a refusal after the question is still seen when the click closed the popover', async () => {
+    startBuild.mockRejectedValueOnce(new Error('A build is already active'));
+    renderControl();
+    fireEvent.click(screen.getByTestId('build-all-gsd-trigger'));
+    fireEvent.click(screen.getByTestId('build-all-submit'));
+    const yes = await screen.findByTestId('dialog-confirm');
+    fireEvent.mouseDown(yes);
+    fireEvent.click(yes);
+    await waitFor(() => expect(notify).toHaveBeenCalledWith('A build is already active', 'error'));
+    expect(screen.queryByTestId('build-all-gsd-popover')).toBeNull();
   });
 
   it('GSD submit is disabled (and dispatches nothing) while the code is empty', () => {
@@ -104,6 +150,7 @@ describe('<BuildAllGsdControl>', () => {
     fireEvent.click(screen.getByTestId('build-all-gsd-trigger'));
     fireEvent.change(screen.getByTestId('build-gsd-feature-input'), { target: { value: 'FOO-1' } });
     fireEvent.click(screen.getByTestId('build-gsd-submit'));
+    fireEvent.click(await screen.findByTestId('dialog-confirm'));
 
     await waitFor(() => expect(screen.getByTestId('build-all-gsd-error').textContent).toMatch(/already active/i));
     expect(screen.getByTestId('build-all-gsd-popover')).toBeTruthy();

@@ -1,4 +1,4 @@
-import { gateForPhone, gateReview } from './gate-review.js';
+import { gateForPhone, gateReview, isGateDocument } from './gate-review.js';
 /**
  * vision-routes.js — Vision CRUD + lifecycle routes.
  *
@@ -1072,7 +1072,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
     try {
       const statusFilter = req.query.status;
       if (statusFilter === 'all') {
-        res.json({ gates: gatesOut(req, store.getAllGates().map(g => gateReview(store, g))) });
+        res.json({ gates: gatesOut(req, store.getAllGates().map(g => gateReview(store, g, projectRoot))) });
       } else if (statusFilter === 'resolved') {
         res.json({ gates: gatesOut(req, store.getAllGates().filter(g => g.status === 'resolved')) });
       } else {
@@ -1084,7 +1084,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         const pending = store.getPendingGates(itemId);
         const expired = new Set(pending.filter((g) => isComposeGateExpired(g, now, gateTimeout)));
         store.expireGates([...expired]);
-        res.json({ gates: gatesOut(req, pending.filter((g) => !expired.has(g)).map(g => gateReview(store, g))) });
+        res.json({ gates: gatesOut(req, pending.filter((g) => !expired.has(g)).map(g => gateReview(store, g, projectRoot))) });
       }
     } catch (err) {
       res.status(500).json({ error: err.message });
@@ -1100,11 +1100,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       if (artifact) {
         try {
           // The file check decides, so a link out of the project gives no text here either.
-          const docsRoot = path.resolve(projectRoot, 'docs');
-          const fullPath = path.resolve(projectRoot, artifact);
-          if (fullPath.startsWith(docsRoot + path.sep) && fullPath.endsWith('.md')) {
-            artifactSnapshot = readProjectFile(projectRoot, path.relative(projectRoot, fullPath), fromPhone(req));
-          }
+          if (isGateDocument(projectRoot, artifact)) artifactSnapshot = readProjectFile(projectRoot, artifact, fromPhone(req));
         } catch (e) {
           console.warn(`[vision] WARNING the gate is shown without its document: ${e.message}`);
         }
@@ -1115,7 +1111,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       const id = `${flowId}:${stepId}:${round}`;
       const existing = store.getGateById(id);
       if (existing) {
-        return res.status(200).json(gatesOut(req, [existing])[0]); // idempotent
+        return res.status(200).json(gatesOut(req, [gateReview(store, existing, projectRoot)])[0]); // idempotent
       }
       // Dedup: if a pending gate already exists for the same item+step in THIS
       // flow, reuse it. Scoped to flowId so a fresh run never inherits a stale
@@ -1123,7 +1119,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       if (itemId) {
         const dupGate = store.findPendingGate(itemId, stepId, flowId);
         if (dupGate) {
-          return res.status(200).json(gatesOut(req, [dupGate])[0]);
+          return res.status(200).json(gatesOut(req, [gateReview(store, dupGate, projectRoot)])[0]);
         }
       }
       const gate = {
@@ -1156,7 +1152,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
           emitStatusSnapshot(broadcastMessage, store, gateItem.lifecycle.featureCode, gate.createdAt);
         }
       }
-      res.status(201).json(gatesOut(req, [gate])[0]);
+      res.status(201).json(gatesOut(req, [gateReview(store, gate, projectRoot)])[0]);
     } catch (err) {
       sendWriteError(res, err, 400);
     }
@@ -1171,7 +1167,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       if (gate.status === 'pending' && (Date.now() - new Date(gate.createdAt).getTime()) > gateTimeout) {
         store.expireGates([gate]);
       }
-      res.json(gatesOut(req, [gateReview(store, gate)])[0]);
+      res.json(gatesOut(req, [gateReview(store, gate, projectRoot)])[0]);
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -1222,9 +1218,14 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         });
       }
 
-      const version = gateReview(store, gate).reviewVersion;
-      if (Object.hasOwn(req.body, 'reviewVersion') && req.body.reviewVersion !== version) {
-        return res.status(409).json({ code: 'ReviewChanged', error: 'The artifact, phase or policy changed. Review the latest gate before deciding.' });
+      const version = gateReview(store, gate, projectRoot).reviewVersion;
+      if (typeof req.body.reviewVersion !== 'string' || !req.body.reviewVersion) {
+        return res.status(409).json({ code: 'ReviewRequired', error: 'This answer does not say which version of the gate was read. Open the gate again, then decide.' });
+      }
+      if (req.body.reviewVersion !== version) {
+        // Nothing tells the pages when a file on disk changes: send them the gate as it is now, so it can be reviewed.
+        scheduleBroadcast();
+        return res.status(409).json({ code: 'ReviewChanged', error: 'The file, phase or policy changed since this gate was shown. Review the latest version before deciding.' });
       }
 
       // AD-4: Server only updates gate state. CLI owns lifecycle transitions.

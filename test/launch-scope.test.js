@@ -195,6 +195,12 @@ describe('launch-scope routes (stub launcher)', () => {
   });
 
   const choose = async () => ({kind:'unit', id:'READY-1', planHash:(await get('/api/launch/plan?kind=unit&id=READY-1')).body.planHash});
+  // A start whose end is not known is refused at the preview already, with what to check and the way on.
+  const refusedPreview = async () => {
+    const plan = await get('/api/launch/plan?kind=unit&id=READY-1');
+    assert.equal(plan.status, 409);
+    assert.match(plan.body.error, /Look for it in Fleet[^]*start it again from the command line/);
+  };
   it('checks holds at preview and again before launch',async()=>{
     const chosen=await choose();
     held=true;
@@ -225,7 +231,7 @@ describe('launch-scope routes (stub launcher)', () => {
     const target=await choose();
     assert.match((await post(target)).body.error,/Brief version unconfirmed/);
     assert.equal((await post(target)).status,409);
-    assert.equal((await post(await choose())).status,409);
+    await refusedPreview();
     assert.equal(launches().length,1);
   });
   it('binds the whole wave and its issued step',async()=>{
@@ -248,8 +254,54 @@ describe('launch-scope routes (stub launcher)', () => {
     const a=await choose();
     assert.equal((await post(a)).status,409);
     assert.equal((await post(a)).status,409);
-    assert.equal((await post(await choose())).status,409);
+    await refusedPreview();
     assert.equal(launches().length,1);
+  });
+  describe('a unit whose own prerequisites are not finished', () => {
+    const queue = (units, lane = 'lead-x') => writeFileSync(join(ops.cfg.queuesDir, lane + '-units.json'), JSON.stringify({ units }));
+    const ready = { state: 'ready', dispatched_at: null, title: 'T' };
+    const listed = async () => (await get('/api/launch/list')).body.entries.find((e) => e.id === 'READY-1');
+    const refused = async (words) => {
+      const entry = await listed();
+      assert.equal(entry.launchable, false);
+      assert.match(entry.why, words);
+      const plan = await get('/api/launch/plan?kind=unit&id=READY-1');
+      assert.equal(plan.status, 409);
+      assert.match(plan.body.error, words);
+      assert.equal(launches().length, 0);
+    };
+    it('is not offered or previewed, and names each one it waits for', async () => {
+      queue({ 'READY-1': { ...ready, depends_on: ['BASE-1', 'BASE-2'] }, 'BASE-1': { state: 'dispatched', title: 'The base' }, 'BASE-2': { landed_at: '2026-12-01T00:00:00Z' } });
+      await refused(/Waits for BASE-1 "The base" \(not finished yet\)$/);
+    });
+    it('treats one that is not found, filed twice or unreadable as unknown, never as none', async () => {
+      queue({ 'READY-1': { ...ready, depends_on: 'NOWHERE-1' } });
+      await refused(/NOWHERE-1 \(not found in any queue/);
+      queue({ 'READY-1': { ...ready, depends_on: ['probe:BASE-1'] }, 'BASE-1': { state: 'landed' } });
+      await refused(/BASE-1 \(not found in any queue/);
+      queue({ 'READY-1': { ...ready, depends_on: ['a b!'] } });
+      await refused(/list of prerequisites cannot be read/);
+      queue({ 'READY-1': { ...ready, deps: ['BASE-1'] }, 'BASE-1': { state: 'landed' } });
+      queue({ 'BASE-1': { state: 'ready' } }, 'lead-y');
+      await refused(/BASE-1 \(filed more than once/);
+    });
+    it('starts once they are finished, and the preview shows them', async () => {
+      queue({ 'READY-1': { ...ready, depends_on: 'BASE-1, probe:BASE-2' }, 'BASE-1': { state: 'landed' } });
+      queue({ 'BASE-2': { stage: 'landed' } }, 'probe');
+      const plan = await get('/api/launch/plan?kind=unit&id=READY-1');
+      assert.deepEqual(plan.body.words.prerequisites, [{ id: 'BASE-1', status: 'finished' }, { id: 'BASE-2', status: 'finished' }]);
+      assert.equal((await post({ kind: 'unit', id: 'READY-1', planHash: plan.body.planHash })).status, 200);
+      assert.equal(launches().length, 1);
+    });
+    it('is checked again at the approval', async () => {
+      const approved = await choose();
+      queue({ 'READY-1': { ...ready, depends_on: ['BASE-1'] }, 'BASE-1': { state: 'ready' } });
+      const r = await post(approved);
+      assert.equal(r.status, 409);
+      assert.match(r.body.error, /Waits for BASE-1/);
+      assert.equal(r.body.notSubmitted, true);
+      assert.equal(launches().length, 0);
+    });
   });
   it('cannot treat a linked unit as standalone',async()=>{
     const a=await choose();
@@ -270,7 +322,7 @@ describe('launch-scope routes (stub launcher)', () => {
       const original = await choose();
       assert.equal((await post(original)).status, 409);
       assert.equal((await post(original)).status, 409);
-      assert.equal((await post(await choose())).status, 409);
+      await refusedPreview();
       assert.equal(launches().length, 1);
     });
   }
@@ -279,7 +331,7 @@ describe('launch-scope routes (stub launcher)', () => {
     answer.stdout = '{"refused":true,"reason":"busy"}\n' + answer.stdout;
     const original = await choose();
     assert.equal((await post(original)).status, 409);
-    assert.equal((await post(await choose())).status, 409);
+    await refusedPreview();
     assert.equal(launches().length, 1);
   });
 

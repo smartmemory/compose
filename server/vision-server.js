@@ -458,9 +458,10 @@ export class VisionServer {
    */
   _stampedState() {
     let workspaceId = null;
-    try { workspaceId = deriveId({ root: this._snapshotRoot ?? getTargetRoot() }).id; } catch { workspaceId = null; }
+    const root = this._snapshotRoot ?? getTargetRoot();
+    try { workspaceId = deriveId({ root }).id; } catch { workspaceId = null; }
     const state = this.store.getState();
-    return { ...state, workspaceId, gates: (state.gates ?? []).map(g => gateReview(this.store, g)) };
+    return { ...state, workspaceId, gates: (state.gates ?? []).map(g => gateReview(this.store, g, root)) };
   }
 
   /** A message as phones get it: the documents of its gates go through the file check. */

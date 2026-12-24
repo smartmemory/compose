@@ -20,6 +20,7 @@ import { _testOnly_setHistoryClient } from '../lib/completion-gate.js';
 import {
   _testOnly_setGuardClient, _testOnly_resetGuardCache, _testOnly_setStatusWriter, _testOnly_resetStatusWriter,
 } from '../server/lifecycle-guard.js';
+import { withGateVersion } from './helpers/gate-answer.js';
 
 after(() => { _testOnly_resetStatusWriter(); });
 
@@ -65,6 +66,7 @@ async function setup(t, { capabilities = {} } = {}) {
     fs.rmSync(root, { recursive: true, force: true });
   });
   const call = async (method, route, body) => {
+    body = await withGateVersion(server.address().port, route, body);
     const response = await fetch(`http://127.0.0.1:${server.address().port}${route}`, {
       method, headers: { 'Content-Type': 'application/json', Connection: 'close' }, body: body && JSON.stringify(body),
     });
@@ -204,7 +206,7 @@ test('a gate that expires while the disk is full is reported expired, and the ex
   const ctx = await setup(t);
   ctx.store.createGate({ id: 'old:step:1', flowId: 'old', stepId: 'step', round: 1, status: 'pending', createdAt: '2020-01-01T00:00:00.000Z' });
   const restore = failSaves(t, ctx.dataDir);
-  const answer = await ctx.call('POST', '/api/vision/gates/old:step:1/resolve', { outcome: 'approve', workspaceId: deriveId({ root: ctx.root }).id });
+  const answer = await ctx.call('POST', '/api/vision/gates/old:step:1/resolve', { outcome: 'approve', reviewVersion: 'shown before it expired', workspaceId: deriveId({ root: ctx.root }).id });
   assert.equal(answer.status, 409);
   assert.equal((await ctx.call('PATCH', `/api/vision/items/${ctx.b.id}`, { status: 'ready' })).status, 500);
   restore();

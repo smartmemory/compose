@@ -124,11 +124,10 @@ test('T5 _httpRequest: POST callsite (_postGate via toolApproveGate) sends JSON 
   process.env.COMPOSE_PORT = String(port);
 
   await toolApproveGate({ gateId: 'G-1', outcome: 'approved', comment: 'ok', evidence: receipt() });
-  assert.equal(captured.length, 1);
-  assert.equal(captured[0].method, 'POST');
-  assert.equal(captured[0].url, '/api/vision/gates/G-1/resolve');
+  // The gate is read first: the decision names the version it is about.
+  assert.deepEqual(captured.map((c) => `${c.method} ${c.url}`), ['GET /api/vision/gates/G-1', 'POST /api/vision/gates/G-1/resolve']);
   // r2: a gate decision names its project (the bound or resolved workspace); the rest of the body is unchanged.
-  const { workspaceId, ...rest } = JSON.parse(captured[0].body);
+  const { workspaceId, ...rest } = JSON.parse(captured[1].body);
   assert.equal(typeof workspaceId, 'string');
   assert.deepEqual(rest, { outcome: 'approved', comment: 'ok' });
 });
@@ -171,7 +170,7 @@ test('T5 _httpRequest: header injected when _binding.id is set, on all 4 callsit
   await toolApproveGate({ gateId: 'G-A', outcome: 'approved', evidence: receipt() });
   await toolBindSession({ featureCode: 'F-B' });
 
-  assert.equal(captured.length, 4);
+  assert.equal(captured.length, 5); // the gate is read before it is answered
   for (const c of captured) {
     assert.ok(c.headers['x-compose-workspace-id'],
       `header missing on ${c.method} ${c.url}`);

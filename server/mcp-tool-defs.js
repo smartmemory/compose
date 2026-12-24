@@ -367,7 +367,7 @@ export const TOOLS = [
         gateId: { type: 'string', description: 'Gate ID (a policy gate id, or owner:<qid> for an owner question)' },
         outcome: { type: 'string', enum: ['approved', 'revised', 'killed'], description: 'Resolution outcome of a policy gate (required for one; not read for an owner gate)' },
         option: { type: 'string', description: 'Owner gate only: the chosen options[].key' },
-        version: { type: 'string', description: 'Owner gate only, optional: the gate version get_pending_gates returned; a re-asked question is refused OWNER_GATE_STALE' },
+        version: { type: 'string', description: 'Optional. Owner gate: the gate version get_pending_gates returned; a re-asked question is refused OWNER_GATE_STALE. Policy gate: the version named in the refusal when the file of the gate changed; read the file first' },
         comment: { type: 'string', description: 'Optional human feedback (policy gate)' },
         evidence: { ...EVIDENCE_PROP, description: 'Required when a policy gate outcome is approved (an approval claims the gated work is done); not read for revised, killed or an owner gate (that receipt is minted by the tool after the close). ' + EVIDENCE_PROP.description },
       },
