@@ -58,6 +58,26 @@ Answers: 200 `{saved: true}`. 400 for a missing or impossible value. 401 without
 - The review state (due, overdue, done) is worked out on every read. An overdue review starts nothing.
 - Offers go by step, not by lane. A lane on a proposal says whom it is meant for. On a lane's page the comparison counts that lane's runs only.
 
+## What users saw
+
+A [user observation](../../../lib/product-observation.js) says who saw it (a role is enough), on which day, what was expected, what happened, in which release, for which feature, and optionally which file of the project it comes from. It is a record of kind `observation` in the project's records store, beside the decisions. It carries no evidence receipt, so no check, gate or count of tests reads it.
+
+It is found under **User observations** in Process, with a filter by release and by feature, and on the feature's own page. The routes do not exist in remote mode. The exact fields are in [observation-contract.json](observation-contract.json).
+
+| Route | What it does |
+| --- | --- |
+| `GET /api/process/observations` | Every observation, the latest seen first, each with its earlier texts. |
+| `GET /api/process/observations/choices` | Features and text files the form offers. |
+| `GET /api/process/observations/source?id=` | The words of the file an observation names, and whether it changed since. The observation is named, never a path. |
+| `POST /api/process/observations` | `add` or `correct`, by a person with the desktop token. A paired phone may not. |
+
+Answers: 400 for a missing or impossible value, a feature the Roadmap does not have, or a source file that is not there or may hold keys. 401 without the token. 409 for another project, or an observation that was corrected since it was opened. 503 when the record or the roadmap cannot be read. Every error is `{error}` in plain words.
+
+- A correction opens a new record and closes the earlier one with its reason. The earlier text stays readable. An observation is never edited in place, so its id is also its version.
+- `mark` is made once per form. Sending again after a lost answer saves once.
+- The release is what the person wrote. On every read it is compared with the project's commits, its version tags and the version in `package.json`. Without a match the screen says Compose cannot confirm it. There is no release record.
+- With the records mirror on (`smartmemory.records_mirror`), an observation is queued for SmartMemory as decisions are, stored there as an event (`episodic`) and never as a decision. Without it nothing leaves the project.
+
 ## From a trend to the lessons and runs of its lane
 
 Each of the five trend tiles leads to **Lessons and runs** of the lane it shows. The address carries the lane and the trend (`lessonsLane`, `lessonsTrend`), so Back, Forward and a copied link work, and Back returns to the same scroll position and the pressed tile.

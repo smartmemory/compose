@@ -37,6 +37,7 @@ import { attachCadenceUiRoutes } from './cadence-ui-routes.js';
 import { attachWikiRoutes } from './wiki-routes.js';
 import { attachRoadmapChanges } from './roadmap-changes.js';
 import { attachLessonEvidence } from './lesson-evidence.js';
+import { attachProductObservation } from './product-observation.js';
 import { attachLocalReader } from './roadmap-reader.js';
 import { attachRoadmapMapRoutes } from './roadmap-map-routes.js';
 import { loopbackGuard, guardUpgrade } from './loopback-guard.js';
@@ -325,6 +326,7 @@ attachRoadmapMapRoutes(app, { remote: remoteMode, getRoot: getTargetRoot });
 if (!remoteMode) {
   attachLocalReader(app, workspaces);
   attachLessonEvidence(app);
+  attachProductObservation(app);
   attachRoadmapChanges(app);
 }
 // COMP-RECORDS-SM-DRAIN-1: this process holds the SmartMemory key, so it sends the records mirror queue (startup root and

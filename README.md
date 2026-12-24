@@ -591,7 +591,7 @@ Dry runs report candidate counts. A sync exits nonzero if an ingest fails or the
 
 ### Records mirror (opt-in)
 
-`"records_mirror": true` in the same block (with `enabled: true`) mirrors decision and ask records to SmartMemory, one item per record, queued while the service is down and sent by the API server every `records_mirror_interval_s` seconds (default 60). A void decision is linked to its successor through SmartMemory's supersede link. A team workspace holds such replacements for review by default and refuses the link, so a second setting says what to do about that:
+`"records_mirror": true` in the same block (with `enabled: true`) mirrors decision, ask and user observation records to SmartMemory, one item per record, queued while the service is down and sent by the API server every `records_mirror_interval_s` seconds (default 60). A void decision is linked to its successor through SmartMemory's supersede link. A user observation is stored there as an event (`episodic`), never as a decision. A team workspace holds such replacements for review by default and refuses the link, so a second setting says what to do about that:
 
 ```json
 { "smartmemory": { "records_mirror": true, "records_mirror_replacements": "apply" } }
