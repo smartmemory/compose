@@ -2,6 +2,42 @@
 
 ## [Unreleased]
 
+- Fixed: an unsaved edit in the flow editor is kept when another workflow is chosen.
+- Fixed: a journal note sent again after a lost answer is stored once.
+- Fixed: damaged, contradictory or undated journal and changelog entries are named as such.
+- Fixed: the Learning page counts the project's workflow runs, or says they are unknown.
+- Fixed: the experiment report names no winner for a tie, an unknown value or an unfinished side.
+- Fixed: a design cannot be started for a feature that is not in the project.
+- Fixed: a waiting pipeline draft is no longer replaced by another one.
+- Changed: the design page shows the question with its choices, updates the document at once and leads to other designs.
+- Changed: the build pages say which runs they cover, and the design page is usable on a phone.
+- Security: a document, note or changelog that is a link to a file that may hold keys is not shown.
+- Fixed: the lesson commands printed after a build work as printed.
+- Fixed: the workflow runs page keeps search, filter and the open run on a reload.
+
+- Phone: Roadmap and Builds say when the connection is lost and how old their content is, lock changes until it is back, and recover by themselves.
+- A restart no longer drops waiting gates of the same step.
+- `compose remote status` reports sign-in and address of the running server, or "unknown".
+- A stopped build whose program ends later is closed on disk, and the phone no longer says "still running" next to "Aborted".
+- `compose remote` also reaches a server that listens on ::1 only.
+- The pairing window tells a paired browser where phones are managed instead of "Unauthorized".
+- README: what ends the access of a lost phone, and that a job it started goes on.
+- Fixed: `compose remote list`, `revoke` and `rotate-secret` end with an error when they did nothing. Before, a script took a revoke that never reached the server for done.
+
+- Fixed: a damaged settings file is kept and named in Settings, no change is saved over it, also when it breaks while Compose runs. Damaged session history, graph places, chat history and dismissed notices are kept beside the new file.
+- Fixed: Sessions and Errors show the stored errors of a feature and no longer crash.
+- Fixed: Validate and QA scope know the features of an enrolled roadmap.
+- Fixed: Compare marks reported branch data as not verified and refuses branches of another feature.
+- Changed: a push to another branch than main is recorded as pushed, with the branch, not as landed.
+- Changed: evidence for DEPLOYED needs the answer of the running service with commit and repository. A commit alone is refused.
+- Fixed: recording completed work says before the approval when the roadmap does not keep its changes in Git.
+- Fixed: a commit that is not fetched yet is no longer called unmerged.
+- Fixed: Decisions keeps search and filters after Back.
+- Changed: closing an open question needs a reason. A name from the request is marked as not verified.
+- Fixed: Recall says why there is no answer and shows score and source.
+- Fixed: a second window names its project and says when its item is missing.
+- Changed: a package build stops without the Cadence screens. `COMPOSE_CADENCE_UI_DIR=none` leaves them out on purpose.
+
 - Fixed: after an upgrade a browser gets the new page. The page, the phone's service worker, the manifest and the icons are marked by their content, no longer by size and date, so an unpacked package with the same dates cannot leave an old page that asks for missing scripts and stays empty. A phone that used 0.7.3 or older loads the page again once, where it showed the old page or nothing on the first visit. Phone icons and the manifest follow an update.
 - Added: when a page stays open during an upgrade and needs a part that is gone, a bar says so and offers "Reload". Before, a diagram showed "Mermaid error" and the wiki graph "panel crashed", without a way on.
 

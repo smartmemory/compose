@@ -28,6 +28,7 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
+    testTimeout: 20000, // above asyncUtilTimeout in test/ui/setup.js, so a wait that fails says what it waited for
     // The public Wiki package ships JSX. Apply Vite's transforms to it just like the sibling checkout.
     server: { deps: { inline: ['@smartmemory/wiki-components'] } },
     // Owner rule: at most 4 test workers (the default is every core; 11 workers drove the load to ~30 on 2026-11-03).
