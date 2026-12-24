@@ -1,6 +1,6 @@
 import ExpandVisual from '../ExpandVisual.jsx';
 import { Activity, useCallback, useEffect, useMemo, useState } from 'react';
-import { DataClientProvider, NavProvider, RunsList, RunDetail, GatesInbox } from '@smartmemory/stratum-ui';
+import * as StratumUi from '@smartmemory/stratum-ui';
 import '@smartmemory/stratum-ui/styles.css';
 import './stratum-room.css';
 import { createStratumDataClient } from '../../lib/clients/stratum.js';
@@ -9,11 +9,15 @@ import { useNavigation } from '@/lib/navigation.jsx';
 import { canOpenEntity, openEntity } from '../shared/EntityLink.jsx';
 import PaneSwitcher, { usePaneMemory } from './PaneSwitcher.jsx';
 import StratumBuilderPane from './StratumBuilderPane.jsx';
+import StratumRunAgain from './StratumRunAgain.jsx';
 import { builderMemory } from './builderMemory.js';
 import { keepRuns, readRuns } from './runsMemory.js';
 import { useHostScope } from './HostScopeChip.jsx';
 import { useRoomFocus } from './roomFocus.js';
 
+const { DataClientProvider, NavProvider, RunsList, RunDetail, GatesInbox } = StratumUi;
+// An older Stratum has no comparison: then none is offered.
+const RunCompare = 'RunCompare' in StratumUi ? StratumUi.RunCompare : null;
 // COMP-COCKPIT-TAB-DEPTH-1 (M2 fallback): Gates stays its own pane. COMP-SUBAPP-STRAT-AUTHOR-1: "New pipeline" is the flow builder.
 const PANES = [{ key: 'runs', label: 'Runs' }, { key: 'gates', label: 'Gates' }, { key: 'builder', label: 'New pipeline' }];
 // SUBAPP-UI-LINKS-REVIEW-1 L1: the runs filter is always explicit, so Back to the default tab shows the default, not the last one.
@@ -48,6 +52,10 @@ function StratumRoom({ client, host }) {
   const [builderRun, setBuilderRun] = useState(null); // {runId, stepId, at}: a run spec the builder opens
 
   const openRun = useCallback((id, stepId) => { setTab('runs'); setRun({ id, stepId: stepId ?? null }); }, [setTab]);
+  // Two runs beside each other: `against` is the other run. It goes when a run, a pane or a room is opened.
+  const compare = useCallback((id, against) => setRun({ id, stepId: null, against }), []);
+  const runAgain = useCallback((shown) => (typeof dataClient.builds === 'function'
+    ? <StratumRunAgain key={shown.id} run={shown} builds={dataClient.builds} chosen={chosen} /> : null), [dataClient, chosen]);
   const openPane = useCallback((name) => { setRun({ id: null, stepId: null }); setGateTarget(null); setTab(name); }, [setTab]);
   const openGates = useCallback((runId, stepId) => {
     if (runId && stepId && navigation?.openFlowGate?.(runId, stepId)) return;
@@ -104,7 +112,17 @@ function StratumRoom({ client, host }) {
                 />
               </Activity>
             )}
-            {run.id && (
+            {run.id && run.against && RunCompare && (
+              <RunCompare
+                key={`${run.id} ${run.against}`}
+                runId={run.id}
+                otherId={run.against}
+                stepId={run.stepId}
+                onSelectStep={(stepId) => setRun((r) => ({ ...r, stepId }))}
+                onOpenRun={openRun}
+              />
+            )}
+            {run.id && !(run.against && RunCompare) && (
               <RunDetail
                 runId={run.id}
                 stepId={run.stepId}
@@ -113,6 +131,8 @@ function StratumRoom({ client, host }) {
                 onOpenRuns={() => openPane('runs')}
                 onOpenGates={openGates}
                 onOpenFlow={openFlow}
+                onCompare={RunCompare ? compare : undefined}
+                actions={runAgain}
               />
             )}
             {!run.id && tab === 'gates' && gateTarget?.stepId && (

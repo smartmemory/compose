@@ -21,6 +21,23 @@ class BuilderBoundary extends Component {
 }
 
 /**
+ * The saved workflow a run was started with: `{saved: {name, doc, source}}`, or `{why}` when none can be named. Matched by the
+ * engine's version of the text, never by a similar name. An empty answer: the run or this host does not tell a version.
+ */
+async function savedOfRun(client, runId) {
+  if (!client.versionedSpecs || typeof client.getRun !== 'function' || typeof client.listSpecs !== 'function') return {};
+  const workflowVersion = (await client.getRun(runId))?.workflowVersion;
+  if (!workflowVersion) return {};
+  if (client.documentsHere && !client.documentsHere(runId)) return { why: 'the run is not recorded for the project you have open' };
+  const same = (await client.listSpecs()).filter((row) => row.workflowVersion === workflowVersion);
+  if (same.length > 1) return { why: `the same text is saved as ${same.map((row) => row.name).join(' and ')}` };
+  const read = same[0] && await client.readSpec(same[0].name, true);
+  if (!read || read.workflowVersion !== workflowVersion) return { why: 'no saved workflow has this version now, it was changed since or never saved' };
+  const { name } = same[0];
+  return { saved: { name, doc: read.spec, source: { name, version: read.version, workflowVersion } } };
+}
+
+/**
  * Stratum tab "New pipeline" pane (COMP-SUBAPP-STRAT-AUTHOR-1): `FlowBuilder` from
  * `@smartmemory/stratum-ui/builder` plus Save / Open, which this pane owns. Save asks the builder for its document
  * at click time (`getDocument()` flushes a field being typed in, then returns the current export), so there is no
@@ -32,6 +49,8 @@ class BuilderBoundary extends Component {
  */
 // COMP-UI-LINKS-1: `openRun` ({runId, stepId, at}) opens that run's own spec (`client.getRunSpec`, a read) at that step: the
 // Stratum drawer's "builder" link and a run's flow name land here.
+// COMP-ROOM-BUILD (070): when a workflow saved in this project still has the version the run was started with, that saved one opens,
+// under its name, so a save checks the version it was read at. Otherwise the run's own text opens and the page says why it has no name.
 // COMP-V2-ACCEPTANCE-FIXES-1 N7: `memory` (the room's, one per project) keeps the opened workflow, its version and an unsaved edit while the pane is
 // away (builderMemory.js). Opening another workflow over an unsaved edit sets the edit aside, and one button brings it back.
 export default function StratumBuilderPane({ client, openRun = null, memory: kept }) {
@@ -96,13 +115,18 @@ export default function StratumBuilderPane({ client, openRun = null, memory: kep
     setBusy(true);
     let live = true;
     const read = typeof client?.getRunSpec === 'function' ? client.getRunSpec(openRun.runId) : Promise.reject(new Error('this host cannot read a run spec'));
-    read.then((doc) => {
+    // The saved one is looked for beside it; when that fails, the run's own text still opens.
+    const looked = savedOfRun(client, openRun.runId).catch((error) => ({ why: `the saved workflows could not be read: ${error.message}` }));
+    Promise.all([read, looked]).then(([doc, { saved: found, why }]) => {
       if (!live || token !== operation.current) return;
       setBusy(false);
       memory.handledRun = openRun.at;
       if (!doc) { setStatus({ tone: 'error', text: `Run ${openRun.runId} has no spec on disk` }); return; }
-      showDocument({ doc, name: '', source: null }, { key: openRun.at, stepId: openRun.stepId ?? null });
-      setStatus({ tone: 'ok', text: `Opened run ${openRun.runId}'s spec${openRun.stepId ? ` at ${openRun.stepId}` : ''} (save to keep a copy)` });
+      const place = openRun.stepId ? ` at ${openRun.stepId}` : '';
+      showDocument(found ?? { doc, name: '', source: null }, { key: openRun.at, stepId: openRun.stepId ?? null });
+      setStatus({ tone: 'ok', text: found
+        ? `Opened ${found.name}${place}, the saved workflow run ${openRun.runId} was started with`
+        : `Opened run ${openRun.runId}'s spec${place} (save to keep a copy)${why ? `. Without a name: ${why}` : ''}` });
     }, (error) => {
       if (live && token === operation.current) { setBusy(false); setStatus({ tone:'error', text:error.message }); }
     });
