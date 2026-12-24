@@ -32,6 +32,7 @@ import { Badge } from '@/components/ui/badge.jsx';
 import { ScrollArea } from '@/components/ui/scroll-area.jsx';
 import { cn } from '@/lib/utils.js';
 import { statusWord } from '@/lib/statusWord.js';
+import { whyWords } from '@/lib/sourceWords.js';
 import { useRoadmapLevels, keyOf, ROOT } from '@/lib/useRoadmapLevels.js';
 import { SORT_LABELS, FLAG_SHORT, FLAG_KEYS, countWord, fetchBlockIdeas } from '@/lib/roadmapMapClient.js';
 import { ideaHref } from '@/components/vision/ideaLinks.js';
@@ -495,7 +496,7 @@ export default function RoadmapMapView() {
           </React.Fragment>
         ))}
         {lv.loading && <div className="text-[11px] text-muted-foreground py-1" style={{ paddingLeft: depth * 18 + 28 }}>loading…</div>}
-        {lv.error && <div className="text-[11px] text-rose-400 py-1" style={{ paddingLeft: depth * 18 + 28 }}>could not load: {lv.error}</div>}
+        {lv.error && <div className="text-[11px] text-rose-400 py-1" style={{ paddingLeft: depth * 18 + 28 }}>{whyWords(lv.error) || 'The roadmap could not be read.'}</div>}
         {!lv.loading && lv.next_offset != null && (
           <button type="button" onClick={() => more(parent)} data-load-more={key}
             className="text-[11px] text-muted-foreground hover:text-foreground py-1" style={{ paddingLeft: depth * 18 + 28 }}>

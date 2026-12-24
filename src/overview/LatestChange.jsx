@@ -3,6 +3,7 @@
 import React, { useMemo } from 'react';
 import { ArrowRight, RefreshCw } from 'lucide-react';
 import { isRemoteMode } from '../lib/wsUrl.js';
+import { noRoadmapYet, NO_CHANGES_YET } from '../lib/roadmapStart.js';
 import { RULE, changesIn, latestChange, when } from '../components/roadmap/reader/latestChange.js';
 import { openHistory } from '../components/roadmap/reader/historyLinks.js';
 import { useHistory } from '../components/roadmap/reader/useHistory.js';
@@ -33,7 +34,8 @@ export function LatestChange({ roadmap, workspaceId, onNavigate }) {
         )}
       </div>
       {roadmap.status === 'reading' && <p className="muted" role="status">Reading recorded roadmap changes…</p>}
-      {roadmap.error && (
+      {noRoadmapYet(roadmap.error) && <p className="muted">{NO_CHANGES_YET}</p>}
+      {roadmap.error && !noRoadmapYet(roadmap.error) && (
         <p className="caution" role="alert">
           Recorded roadmap changes could not be read{change ? ' again. The last reading is shown' : ''}.{' '}
           <button className="ghost" onClick={roadmap.refresh}><RefreshCw /> Retry</button>

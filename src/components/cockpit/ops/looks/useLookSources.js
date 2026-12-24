@@ -17,8 +17,9 @@ function useJson(url, pick) {
     (async () => {
       try {
         const res = await wsFetch(url);
-        if (!res.ok) throw new Error(`${url} ${res.status}`);
-        const body = await res.json();
+        const body = await res.json().catch(() => null);
+        if (!res.ok) throw new Error(body?.error ?? `${url} ${res.status}`);
+        if (!body) throw new Error(`${url} gave no JSON`);
         if (body?.configured === false) throw new Error(body.reason);
         if (live) setState({ status: 'ok', error: null, ...pick(body) });
       } catch (e) {

@@ -285,6 +285,9 @@ describe('LiveWork view', () => {
     expect(screen.getByTestId('look-notice-roadmap').textContent).toBe('The roadmap could not be read. Blocks say "not checked", not "unlinked".Retry');
     fireEvent.click(within(screen.getByTestId('look-notice-roadmap')).getByText('Retry'));
     expect(onRetryRoadmap).toHaveBeenCalledTimes(1);
+    cleanup();
+    mount({ roadmap: { status: 'error', error: 'This project has no roadmap yet. It starts with its first item.' } });
+    expect(screen.getByTestId('look-notice-roadmap').textContent).toMatch(/^This project has no roadmap yet\. It starts with its first item\. Blocks say/);
   });
 
   it('fix r2 (H2, H3): a shared id opens its own lane; an off-board unit gets no board link; a record read failure says so and keeps the index facts', async () => {

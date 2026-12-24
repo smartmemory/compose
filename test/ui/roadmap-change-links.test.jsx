@@ -82,7 +82,7 @@ beforeEach(() => {
       const page = served.pages[new URL(url, 'http://x').searchParams.get('before') ?? ''];
       return page ? ok(page) : no(400);
     }
-    if (url === '/api/roadmap/reader') return served.reader ? ok(served.reader) : no(404);
+    if (url === '/api/roadmap/reader') return served.reader ? ok(served.reader) : no(served.readerStatus ?? 500);
     if (url.startsWith('/api/efforts')) return ok({
       asOf: at(29), since: null, sources: { ledger: { ok: true } }, opening: { text: '', cites: [] }, waiting: [], edges: [], done: [],
       doneNote: '', parked: [], seats: { line: '', bars: [] }, efforts: [],
@@ -194,6 +194,15 @@ describe('Overview', () => {
     expect((await screen.findByTestId('latest-roadmap-change')).textContent).toContain('In progress');
   });
 
+  it('a project without a roadmap says so and how one starts, without Retry', async () => {
+    Object.assign(served, { reader: null, readerStatus: 404 });
+    open();
+    const box = await screen.findByTestId('overview-latest-change');
+    await waitFor(() => expect(box.textContent).toContain('This project has no roadmap yet, so no change is recorded. It starts with its first item'));
+    expect(box.textContent).not.toContain('could not be read');
+    expect(inside(box).queryByRole('button', { name: /Retry/ })).toBeNull();
+  });
+
   it('an unread roadmap is said to be unread, with Retry, never no change', async () => {
     served.reader = null;
     open();
@@ -288,6 +297,14 @@ describe('Learning', () => {
     return { openView, ...view };
   }
   const box = () => screen.findByTestId('process-plan-changes');
+
+  it('a project without a roadmap says so, and how one starts', async () => {
+    Object.assign(served, { reader: null, readerStatus: 404 });
+    open();
+    await waitFor(async () => expect((await box()).textContent).toContain('This project has no roadmap yet, so no change is recorded.'));
+    expect((await box()).textContent).not.toContain('could not be read');
+  });
+
 
   it('names the change in the period of the daily records and opens exactly it', async () => {
     const { openView } = open();

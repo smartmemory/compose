@@ -26,7 +26,7 @@ import { LookPanel, LookTip } from './looks/LookDetail.jsx';
 import FlowLook from './looks/FlowLook.jsx';
 import SkylineLook from './looks/SkylineLook.jsx';
 import BoardLook from './looks/BoardLook.jsx';
-import { laneFaultWords, lostWords } from '../../../lib/sourceWords.js';
+import { laneFaultWords, lostWords, whyWords } from '../../../lib/sourceWords.js';
 import { useRoadmapUnits, useCadenceBelt } from './looks/useLookSources.js';
 import { buildUrl } from '../../../../lib/url-state.js';
 
@@ -122,7 +122,7 @@ function Notices({ data, source, onRetry, onRetryRoadmap }) {
   const out = [];
   if (source?.error && data) out.push(['stale', `${lostWords('The live work', source.error)} Showing the last good read${data.asOf ? ` from ${hhmm(Date.parse(data.asOf), data.offsetMin)}` : ''}.`, onRetry]);
   if (data?.incomplete) out.push(['partial', `Not every lane was read, counts are a lower bound. ${[...new Set(data.warnings.map(laneFaultWords))].join(' ')}`, onRetry]);
-  if (data && data.roadmapStatus === 'error') out.push(['roadmap', `${lostWords('The roadmap', data.roadmapError)} Blocks say "not checked", not "unlinked".`, onRetryRoadmap]);
+  if (data && data.roadmapStatus === 'error') out.push(['roadmap', `${whyWords(data.roadmapError) || 'The roadmap could not be read.'} Blocks say "not checked", not "unlinked".`, onRetryRoadmap]);
   if (!out.length) return null;
   return (
     <div className="shrink-0 space-y-0.5" data-testid="look-notices">

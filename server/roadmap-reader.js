@@ -10,6 +10,7 @@ import { deriveId } from '../lib/discover-workspaces.js';
 import { realpathSync } from 'node:fs';
 import { bindRoadmaps, comparisonPeers } from '../lib/roadmap-reader/composition.js';
 import { portfolioSources } from './roadmap-sources.js';
+import { noRoadmapYet, NO_ROADMAP_YET } from '../lib/roadmap-start.js';
 
 export function attachLocalReader(app, workspaces, env = process.env) {
   let sources;
@@ -157,7 +158,13 @@ export function attachReader(app, {
           return res.json(comparing ? { ...result, comparison: true } : result);
         }
         if (req.path === route) {
-          const { snapshot } = await captureCut(app, root, id);
+          const taken = await captureCut(app, root, id).catch((err) => {
+            if (noRoadmapYet(root)) return null;
+            throw err;
+          });
+          // 404 = there is none, 500 = there is one and it could not be read. The screens tell the two apart.
+          if (!taken) return res.status(404).json({ code: 'NO_ROADMAP', error: NO_ROADMAP_YET });
+          const { snapshot } = taken;
           const owners = sourceConfigFailed ? new Map() : await ownerStatuses(root, resolveKnownWorkspace);
           const owned = withOwnership(root, snapshot.data);
           if (owners.size) owned.features = owned.features.map((row) =>
@@ -244,6 +251,7 @@ export function attachReader(app, {
         if (file) return res.json(file);
       } catch (err) {
         console.warn('[roadmap reader]', err.message);
+        return res.status(500).json({ error: 'Source unavailable for this workspace.' });
       }
       res.status(404).json({ error: 'Source unavailable for this workspace.' });
     },

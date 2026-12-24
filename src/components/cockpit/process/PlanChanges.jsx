@@ -2,6 +2,7 @@ import React, { useEffect, useId, useMemo, useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { useWorkspace } from '../../../contexts/WorkspaceContext.jsx';
 import { useNavigation } from '../../../lib/navigation.jsx';
+import { noRoadmapYet, NO_CHANGES_YET } from '../../../lib/roadmapStart.js';
 import { measures } from '../../ribbon/dayReading.jsx';
 import { RULE, changesIn, latestChange, when } from '../../roadmap/reader/latestChange.js';
 import {
@@ -126,7 +127,8 @@ export default function PlanChanges({ records, label, readingDate = null }) {
       {period && <p><strong>{periodLabel(period)}</strong> · {shown.basis}{roadmap.project ? ' · Roadmap of ' + roadmap.project : ''}</p>}
       {asked && <DailyRecords records={records} period={asked} label={label} />}
       {period && roadmap.status === 'reading' && <p role="status" className="text-muted-foreground">Reading recorded roadmap changes…</p>}
-      {roadmap.error && (
+      {period && noRoadmapYet(roadmap.error) && <p className="text-muted-foreground">{NO_CHANGES_YET}</p>}
+      {roadmap.error && !noRoadmapYet(roadmap.error) && (
         <p role="alert" style={{ color: 'hsl(var(--warning))' }}>
           Recorded roadmap changes could not be read{history ? ' again. The last reading is shown' : ''}.{' '}
           <button type="button" className="underline" onClick={roadmap.refresh}>Retry</button>

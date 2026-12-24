@@ -21,6 +21,7 @@ import { runBuild as defaultRunBuild, abortBuild as defaultAbortBuild, previewRe
 import { runNew as defaultRunNew } from '../lib/new.js';
 import { runBuildAll as defaultRunBuildAll } from '../lib/build-all.js';
 import { planBuildAll } from '../lib/build-all-plan.js';
+import { noRoadmapYet, NO_ROADMAP_YET } from '../lib/roadmap-start.js';
 import { runGsd as defaultRunGsd } from '../lib/gsd.js';
 import { checkGsdStart } from '../lib/gsd-start.js';
 import { requireSensitiveOrPaired as requireSensitiveToken } from './security.js';
@@ -186,6 +187,7 @@ export function attachBuildRoutes(app, deps = {}) {
   // What "Build all" would build, in order, and what it leaves out. Read-only. The start is sent exactly the list shown.
   app.get('/api/build/all-check', (_req, res) => {
     try {
+      if (noRoadmapYet(getTargetRoot())) return res.status(404).json({ error: NO_ROADMAP_YET });
       const { order, leftOut } = planBuildAll({ cwd: getTargetRoot() });
       res.json({ order, leftOut });
     } catch (err) {
