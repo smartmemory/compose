@@ -4,6 +4,8 @@ import { ShieldCheck } from 'lucide-react';
 import { wsFetch } from '../../lib/wsFetch.js';
 import useKeptFilter from '../../lib/useKeptFilter.js';
 import EmptyState from './shared/EmptyState.jsx';
+import ReviewEvidence from './ReviewEvidence.jsx';
+import { versionWords } from '../../../lib/work-version-words.js';
 import { Skeleton } from '@/components/ui/skeleton.jsx';
 
 const SEV_COLOR = {
@@ -115,10 +117,12 @@ export default function ValidateView({ featureCode }) {
 
       {/* Body */}
       <div className="flex-1 overflow-auto">
+        <ReviewEvidence featureCode={featureCode || null} />
+        <h3 className="px-3 pt-2 text-sm font-semibold">Project records</h3>
         {data && !data.unavailable && <div className="px-3 py-2 text-xs text-muted-foreground">
           {data.scope ? (data.feature_code || 'Project') : 'Scope unconfirmed'} · {Number.isFinite(Date.parse(data.validated_at))
             ? new Date(data.validated_at).toLocaleString('en-US') : 'Time unavailable'}
-          <span className="block">Local artifact checks only. Release checks and the reviewed commit require separate evidence.</span>
+          <span className="block">Checked on {versionWords(data.version)}. Only the records of the project were checked here.</span>
         </div>}
         {error && <div className="px-3 py-2 text-destructive text-xs">Unavailable: {error}</div>}
         {data?.unavailable && !error && (

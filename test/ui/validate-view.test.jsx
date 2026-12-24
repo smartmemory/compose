@@ -9,6 +9,8 @@ import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup } from '@testing-library/react';
 
 vi.mock('../../src/lib/wsFetch.js', () => ({ wsFetch: vi.fn(), getWorkspaceId: () => null }));
+// The panel above the findings asks its own route. It has its own tests: review-evidence.test.jsx.
+vi.mock('../../src/components/vision/ReviewEvidence.jsx', () => ({ default: () => null }));
 
 import { wsFetch } from '../../src/lib/wsFetch.js';
 import ValidateView from '../../src/components/vision/ValidateView.jsx';
@@ -34,6 +36,16 @@ describe('ValidateView', () => {
   afterEach(() => {
     cleanup();
     vi.restoreAllMocks();
+  });
+
+  it('names the version that was checked, or says it is unknown', async () => {
+    mockValidate(validateResponse({ version: { commit: 'a'.repeat(40), uncommitted: true } }));
+    const { unmount } = render(<ValidateView />);
+    expect(await screen.findByText(/Checked on version aaaaaaa with uncommitted changes/)).toBeTruthy();
+    unmount();
+    mockValidate(validateResponse());
+    render(<ValidateView />);
+    expect(await screen.findByText(/Checked on version unknown/)).toBeTruthy();
   });
 
   it('fetches on mount with project scope and renders grouped findings', async () => {
