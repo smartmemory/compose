@@ -7,6 +7,7 @@ import VisionTracker from './vision/VisionTracker.jsx';
 import ProductGraph from './ProductGraph.jsx';
 import { wsFetch } from '../lib/wsFetch.js';
 import { filesWsUrl } from '../lib/wsUrl.js';
+import { announceChannelClosed } from '../lib/compose-api.js';
 
 /*
  * PopoutView — renders a single tab's content in a standalone browser window.
@@ -106,6 +107,7 @@ function WindowContent({path, workspace}) {
         }
       } catch { /* ignore malformed events */ }
     };
+    ws.onclose = () => { if (live) announceChannelClosed(); };
     wsFetch(`/api/file?path=${encodeURIComponent(path)}`)
       .then(async response => {
         if (response.status === 404) throw new Error('File not found in this project.');

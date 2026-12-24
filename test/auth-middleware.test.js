@@ -16,7 +16,7 @@
 
 import { test, describe, before, after, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -101,8 +101,18 @@ after(() => {
   else process.env.COMPOSE_API_TOKEN = _origToken;
 });
 
+/** A token counts only for a phone in the list, so put the phone there first, as pairing does. */
+function listDevice(dir, device) {
+  createAuthStore(dir).signAccessToken(device); // makes the file when there is none yet
+  const path = join(dir, 'remote-auth.json');
+  const state = JSON.parse(readFileSync(path, 'utf8'));
+  if (!state.devices.some(d => d.id === device.id)) state.devices.push({ ...device, revoked: false });
+  writeFileSync(path, JSON.stringify(state), { mode: 0o600 });
+  return device;
+}
+
 function makeJwt(device) {
-  return _store.signAccessToken(device);
+  return _store.signAccessToken(listDevice(_dir, device));
 }
 
 // ---------------------------------------------------------------------------

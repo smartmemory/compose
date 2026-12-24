@@ -104,7 +104,7 @@ The index above lists top-level commands. These take a subcommand as their first
 | `compose process` | `publish` |
 | `compose smartmemory` | `sync` |
 | `compose tracker` | `status`, `sync` |
-| `compose remote` | `pair`, `list`, `revoke`, `rotate-secret`, `status` |
+| `compose remote` | `pair`, `list`, `revoke`, `revoke-all`, `rotate-secret`, `status` |
 | `compose pipeline` | `gsd`, `experiment`, `triage` runners, or no argument to view and edit the build pipeline |
 
 Environment: `PORT` (API server, default 4001), `AGENT_PORT` (agent server, 4002) and `VITE_PORT` (UI, 5195) move the ports `compose start` and `scripts/cockpit.sh` use.

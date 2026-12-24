@@ -26,6 +26,8 @@
  */
 
 import {
+  accessEnded,
+  CHANNEL_CLOSED,
   REFRESH_KEY,
   getValidAccessToken,
   getSensitiveToken,
@@ -133,26 +135,43 @@ export async function wsFetch(url, opts = {}) {
 
   // Keyed off the remote gate's distinctive body codes, NOT _mode.
   if (r.status === 401) {
-    const body = await r.clone().json().catch(() => ({}));
-    if (body.code === 'TokenExpired') {
+    const { code } = await r.clone().json().catch(() => ({}));
+    // Expired, or refused although it is still young: the signing secret changed, or access was ended. Only the
+    // stored pairing can tell which, so it is asked once.
+    if (code === 'TokenExpired' || (code === 'TokenInvalid' && hasStoredPairing())) {
       try {
         await refreshAccessToken(); // re-enters 'mobile-paired' on success
-      } catch {
-        // Gate demanded a JWT and we can't mint one — re-pair is the only path.
-        window.location.href = '/m/pair';
-        throw new Error('NeedsPairing');
+      } catch (error) {
+        if (error.message === 'RefreshUnavailable') return r;
+        goToPairing();
       }
       r = await fetch(url, { ...opts, headers: { ...headers, Authorization: `Bearer ${getSensitiveToken()}` } });
     }
     if (r.status === 401) {
       const again = await r.clone().json().catch(() => ({}));
-      if (again.code === 'TokenExpired' || again.code === 'TokenInvalid') {
-        window.location.href = '/m/pair';
-        throw new Error('NeedsPairing');
-      }
+      if (again.code === 'TokenExpired' || again.code === 'TokenInvalid') goToPairing();
       // 401 without a gate code: legacy sensitive-token failure — surface normally
     }
   }
 
   return r;
 }
+
+function hasStoredPairing() {
+  try { return !!localStorage.getItem(REFRESH_KEY); } catch { return false; }
+}
+
+/** Leave for the pairing page. It says so when the access of this browser was ended on the computer. */
+function goToPairing() {
+  window.location.href = accessEnded() ? '/m/pair?ended=1' : '/m/pair';
+  throw new Error('NeedsPairing');
+}
+
+// A phone whose access was ended loses its sockets and streams at once. One question to the server, whatever number
+// of channels closed together, tells that from a lost connection, and wsFetch takes it from there.
+let _asking = null;
+if (typeof window !== 'undefined') window.addEventListener?.(CHANNEL_CLOSED, () => {
+  if (_mode !== 'mobile-paired' || _asking) return;
+  _asking = wsFetch('/api/status').catch(() => { /* offline, or already on the way to pairing */ })
+    .finally(() => { _asking = null; });
+});

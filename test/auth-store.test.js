@@ -38,6 +38,16 @@ function makeStore(dir) {
   return createAuthStore(dir);
 }
 
+/** A token counts only for a phone in the list, so put the phone there first, as pairing does. */
+function listDevice(dir, device) {
+  createAuthStore(dir).signAccessToken(device); // makes the file when there is none yet
+  const path = join(dir, 'remote-auth.json');
+  const state = JSON.parse(readFileSync(path, 'utf8'));
+  if (!state.devices.some(d => d.id === device.id)) state.devices.push({ ...device, revoked: false });
+  writeFileSync(path, JSON.stringify(state), { mode: 0o600 });
+  return device;
+}
+
 // ---------------------------------------------------------------------------
 // JWT sign / verify
 // ---------------------------------------------------------------------------
@@ -54,7 +64,7 @@ describe('JWT sign/verify', () => {
   after(() => { rmSync(dir, { recursive: true, force: true }); });
 
   test('roundtrip: signAccessToken → verifyAccessToken returns ok+claims', () => {
-    const device = { id: 'dev_abc', name: 'Test Device' };
+    const device = listDevice(dir, { id: 'dev_abc', name: 'Test Device' });
     const jwt = store.signAccessToken(device);
     assert.ok(typeof jwt === 'string');
     assert.ok(jwt.split('.').length === 3, 'JWT has 3 parts');
@@ -72,7 +82,7 @@ describe('JWT sign/verify', () => {
       // Use a very small value and then manipulate exp directly by forcing a known past exp.
       // Easiest: sign a token with TTL=1, then forge the exp to be in the past.
       process.env.ACCESS_TOKEN_TTL = '1';
-      const device = { id: 'dev_exp', name: 'Expiry Test' };
+      const device = listDevice(dir, { id: 'dev_exp', name: 'Expiry Test' });
       const jwt = store.signAccessToken(device);
 
       // Parse payload, set exp to 60 seconds ago, re-sign with the same secret
@@ -362,7 +372,7 @@ describe('rotateSecret', () => {
   after(() => { rmSync(dir, { recursive: true, force: true }); });
 
   test('rotateSecret invalidates outstanding JWTs', () => {
-    const device = { id: 'dev_rot', name: 'Rotation Test' };
+    const device = listDevice(dir, { id: 'dev_rot', name: 'Rotation Test' });
     const jwt = store.signAccessToken(device);
     assert.equal(store.verifyAccessToken(jwt).ok, true);
 
@@ -537,7 +547,7 @@ describe('JWT skew boundary (±30s)', () => {
    *   - At now == exp + 31: expired
    */
   test('JWT exactly at exp+30s boundary is still valid', () => {
-    const device = { id: 'dev_skew1', name: 'Skew Test' };
+    const device = listDevice(dir, { id: 'dev_skew1', name: 'Skew Test' });
     const jwt = store.signAccessToken(device);
     // Parse the exp from the JWT payload
     const payloadB64 = jwt.split('.')[1];
@@ -555,7 +565,7 @@ describe('JWT skew boundary (±30s)', () => {
   });
 
   test('JWT at exp+31s boundary is expired', () => {
-    const device = { id: 'dev_skew2', name: 'Skew Expired' };
+    const device = listDevice(dir, { id: 'dev_skew2', name: 'Skew Expired' });
     const jwt = store.signAccessToken(device);
     const payloadB64 = jwt.split('.')[1];
     const claims = JSON.parse(Buffer.from(payloadB64, 'base64url').toString('utf8'));

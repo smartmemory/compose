@@ -66,6 +66,7 @@ export default function PairPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [pastedUrl, setPastedUrl] = useState('');
+  const [ended] = useState(() => new URLSearchParams(window.location.search || '').get('ended') === '1');
 
   const handlePastedUrl = useCallback((e) => {
     const val = e.target.value;
@@ -128,6 +129,11 @@ export default function PairPage() {
           <div className="m-header-title">Pair this device</div>
         </header>
         <main className="m-main m-pair-page">
+          {ended && (
+            <p role="alert" data-testid="mobile-pair-ended" className="m-pair-error">
+              The access of this device has ended. To use Compose here again, pair it with a new code from the computer.
+            </p>
+          )}
           <p data-testid="mobile-pair-codeless-instructions" className="m-pair-instructions">
             For a local pairing code, start Compose with <code>compose start --pair-browser</code>.
             Enter the one-time code below within five minutes. Only pair a browser you trust. Pairing also allows build operations.

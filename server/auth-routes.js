@@ -11,11 +11,25 @@
  *   POST /api/auth/refresh        — public, rate-limited 10/min
  *   GET  /api/auth/devices        — requires sensitive token
  *   DELETE /api/auth/devices/:id  — requires sensitive token
+ *   POST /api/auth/rotate-secret  — requires sensitive token
+ *   POST /api/auth/revoke-all     — requires sensitive token
  *
  * @module server/auth-routes
  */
 
 import { createRateLimiter } from './auth-middleware.js';
+import { PairingStateError } from './auth-state-file.js';
+
+/** A damaged pairing file is said in words. Every other error takes the ordinary way. */
+function readable(handler) {
+  return (req, res, next) => {
+    try { return handler(req, res, next); } catch (error) {
+      if (!(error instanceof PairingStateError)) throw error;
+      console.warn('[compose] WARNING ' + error.detail);
+      return res.status(503).json({ error: error.message, code: error.code });
+    }
+  };
+}
 
 /**
  * Attach auth routes to an Express app.
@@ -44,14 +58,14 @@ export function attachAuthRoutes(app, { store, broadcast = null, requireSensitiv
    * BP-gate finding #2: only CLI/cockpit poll status; both hold the sensitive token.
    * pair/init is NOT allowlisted.
    */
-  app.post('/api/auth/pair/init', requireSensitive, (req, res) => {
+  app.post('/api/auth/pair/init', requireSensitive, readable((req, res) => {
     const { code, expires_at } = store.createPairingCode();
     const publicHost = getPublicHost();
     const pair_url = publicHost
       ? `${publicHost.replace(/\/$/, '')}/m/pair?code=${encodeURIComponent(code)}`
       : null;
     res.json({ code, expires_at, pair_url, public_host: publicHost });
-  });
+  }));
 
   // -------------------------------------------------------------------------
   // GET /api/auth/pair/status?code=
@@ -60,14 +74,14 @@ export function attachAuthRoutes(app, { store, broadcast = null, requireSensitiv
    * Poll pairing code status (sensitive token required — not public).
    * Returns { status: 'pending'|'consumed'|'expired' }
    */
-  app.get('/api/auth/pair/status', requireSensitive, (req, res) => {
+  app.get('/api/auth/pair/status', requireSensitive, readable((req, res) => {
     const code = req.query?.code;
     if (!code) {
       return res.status(400).json({ error: 'Missing code parameter' });
     }
     const status = store.getPairingCodeStatus(code);
     res.json({ status });
-  });
+  }));
 
   // -------------------------------------------------------------------------
   // POST /api/auth/pair/complete
@@ -79,7 +93,7 @@ export function attachAuthRoutes(app, { store, broadcast = null, requireSensitiv
    * Returns: { access_token, refresh_token, device_id, expires_in }
    * Broadcasts: { type: 'devicePaired', device_id, name, timestamp } on success.
    */
-  app.post('/api/auth/pair/complete', publicLimiter, (req, res) => {
+  app.post('/api/auth/pair/complete', publicLimiter, readable((req, res) => {
     const { code, device_name } = req.body || {};
 
     if (!code) {
@@ -117,7 +131,7 @@ export function attachAuthRoutes(app, { store, broadcast = null, requireSensitiv
       device_id: result.device.id,
       expires_in: result.expires_in,
     });
-  });
+  }));
 
   // -------------------------------------------------------------------------
   // POST /api/auth/refresh
@@ -128,7 +142,7 @@ export function attachAuthRoutes(app, { store, broadcast = null, requireSensitiv
    * Body: { refresh_token }
    * Returns: { access_token, refresh_token, expires_in }
    */
-  app.post('/api/auth/refresh', publicLimiter, (req, res) => {
+  app.post('/api/auth/refresh', publicLimiter, readable((req, res) => {
     const { refresh_token } = req.body || {};
 
     if (!refresh_token) {
@@ -145,7 +159,7 @@ export function attachAuthRoutes(app, { store, broadcast = null, requireSensitiv
       refresh_token: result.refresh_token,
       expires_in: result.expires_in,
     });
-  });
+  }));
 
   // -------------------------------------------------------------------------
   // GET /api/auth/devices
@@ -154,9 +168,9 @@ export function attachAuthRoutes(app, { store, broadcast = null, requireSensitiv
    * List all paired devices (without hash fields).
    * Requires sensitive token.
    */
-  app.get('/api/auth/devices', requireSensitive, (req, res) => {
+  app.get('/api/auth/devices', requireSensitive, readable((req, res) => {
     res.json({ devices: store.listDevices() });
-  });
+  }));
 
   // -------------------------------------------------------------------------
   // DELETE /api/auth/devices/:id
@@ -166,13 +180,13 @@ export function attachAuthRoutes(app, { store, broadcast = null, requireSensitiv
    * Requires sensitive token.
    * Returns { ok: true } or 404.
    */
-  app.delete('/api/auth/devices/:id', requireSensitive, (req, res) => {
+  app.delete('/api/auth/devices/:id', requireSensitive, readable((req, res) => {
     const found = store.revokeDevice(req.params.id);
     if (!found) {
       return res.status(404).json({ error: 'Device not found' });
     }
     res.json({ ok: true });
-  });
+  }));
 
   // -------------------------------------------------------------------------
   // POST /api/auth/rotate-secret
@@ -188,8 +202,16 @@ export function attachAuthRoutes(app, { store, broadcast = null, requireSensitiv
    * Deviation note: S01 omitted this route; added in S03 for CLI support.
    * Requires sensitive token.
    */
-  app.post('/api/auth/rotate-secret', requireSensitive, (req, res) => {
+  app.post('/api/auth/rotate-secret', requireSensitive, readable((req, res) => {
     store.rotateSecret();
     res.json({ ok: true });
-  });
+  }));
+
+  // -------------------------------------------------------------------------
+  // POST /api/auth/revoke-all
+  // -------------------------------------------------------------------------
+  /** End the access of every phone and make a new secret. Every phone has to pair again. */
+  app.post('/api/auth/revoke-all', requireSensitive, readable((req, res) => {
+    res.json({ ok: true, ended: store.revokeAll() });
+  }));
 }

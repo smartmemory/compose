@@ -12,6 +12,8 @@
  */
 
 import { parse as parseUrl } from 'node:url';
+import { trackResponse } from './auth-channels.js';
+import { PAIRING_DAMAGED_TEXT } from './auth-state-file.js';
 
 // ---------------------------------------------------------------------------
 // Rate limiter
@@ -64,6 +66,25 @@ export function createRateLimiter({ windowMs = 60_000, max = 10 } = {}) {
 }
 
 // ---------------------------------------------------------------------------
+// Shared: accept or refuse one phone
+// ---------------------------------------------------------------------------
+
+/** Let a phone in and keep its open answer on the list, so ending its access also closes this one. */
+function admitDevice(store, result, req, res, next) {
+  req.device = { id: result.device_id, name: result.name };
+  trackResponse(store, result.device_id, res);
+  return next();
+}
+
+/** A damaged pairing file says nothing about the phone: it is 503, so the phone keeps its pairing. */
+function refuseDevice(result, res) {
+  if (result.code === 'PairingDamaged') {
+    return res.status(503).json({ error: PAIRING_DAMAGED_TEXT, code: result.code });
+  }
+  return res.status(401).json({ error: 'Unauthorized', code: result.code });
+}
+
+// ---------------------------------------------------------------------------
 // requirePairingToken
 // ---------------------------------------------------------------------------
 
@@ -87,11 +108,8 @@ export function requirePairingToken(store) {
       return res.status(401).json({ error: 'Unauthorized', code: 'TokenInvalid' });
     }
     const result = store.verifyAccessToken(jwt);
-    if (!result.ok) {
-      return res.status(401).json({ error: 'Unauthorized', code: result.code });
-    }
-    req.device = { id: result.device_id, name: result.name };
-    next();
+    if (!result.ok) return refuseDevice(result, res);
+    admitDevice(store, result, req, res, next);
   };
 }
 
@@ -117,10 +135,7 @@ export function requireSensitiveOrPaired(store) {
     const jwt = _extractBearer(req);
     if (jwt) {
       const result = store.verifyAccessToken(jwt);
-      if (result.ok) {
-        req.device = { id: result.device_id, name: result.name };
-        return next();
-      }
+      if (result.ok) return admitDevice(store, result, req, res, next);
       // JWT presented but invalid/expired — fall through to sensitive token check
       // but only if no env token (503 parity): when no env token, the sensitive
       // check would have returned 503, so we preserve that.
@@ -204,12 +219,9 @@ export function createAuthGate({ store, allowlist = [], streamPaths = [] }) {
     const jwt = _extractBearer(req);
     if (jwt) {
       const result = store.verifyAccessToken(jwt);
-      if (result.ok) {
-        req.device = { id: result.device_id, name: result.name };
-        return next();
-      }
+      if (result.ok) return admitDevice(store, result, req, res, next);
       // JWT present but invalid — return its specific error code
-      return res.status(401).json({ error: 'Unauthorized', code: result.code });
+      return refuseDevice(result, res);
     }
 
     // 4. Query-param token — ONLY on the explicit stream-path allowlist.
@@ -224,11 +236,8 @@ export function createAuthGate({ store, allowlist = [], streamPaths = [] }) {
         // Accept sensitive token or JWT
         if (expected && queryToken === expected) return next();
         const result = store.verifyAccessToken(queryToken);
-        if (result.ok) {
-          req.device = { id: result.device_id, name: result.name };
-          return next();
-        }
-        return res.status(401).json({ error: 'Unauthorized', code: result.code });
+        if (result.ok) return admitDevice(store, result, req, res, next);
+        return refuseDevice(result, res);
       }
     }
 
@@ -242,25 +251,27 @@ export function createAuthGate({ store, allowlist = [], streamPaths = [] }) {
 // ---------------------------------------------------------------------------
 
 /**
- * Check if a WS upgrade request carries a valid token in its query string.
- *
- * Accepts `?token=<sensitive token>` or `?token=<valid JWT>`.
- * Called from the server's manual upgrade handler (server/index.js:143-156).
+ * Who opens this socket? Reads `?token=` of a WS upgrade request: the sensitive token or a phone's JWT.
  * Token value is never logged.
  *
  * @param {object} store  Auth store
  * @param {object} req    Node http.IncomingMessage
- * @returns {boolean}
+ * @returns {{ ok: boolean, deviceId: string|null }} deviceId is set when a phone opens it
  */
-export function wsUpgradeTokenOk(store, req) {
+export function wsUpgradeAccess(store, req) {
   const queryToken = _extractQueryTokenFromUrl(req.url || '');
-  if (!queryToken) return false;
+  if (!queryToken) return { ok: false, deviceId: null };
 
   const expected = process.env.COMPOSE_API_TOKEN;
-  if (expected && queryToken === expected) return true;
+  if (expected && queryToken === expected) return { ok: true, deviceId: null };
 
   const result = store.verifyAccessToken(queryToken);
-  return result.ok === true;
+  return { ok: result.ok === true, deviceId: result.ok ? result.device_id : null };
+}
+
+/** The yes or no of wsUpgradeAccess. */
+export function wsUpgradeTokenOk(store, req) {
+  return wsUpgradeAccess(store, req).ok;
 }
 
 // ---------------------------------------------------------------------------

@@ -547,7 +547,7 @@ How it works: binding beyond `127.0.0.1` refuses to start unless `COMPOSE_REMOTE
 
 Tunnel layer is yours: Tailscale (serve/funnel), Cloudflare Tunnel, or a reverse proxy on your own VPS+domain all work, the last is the most reliable from restrictive networks (e.g. mainland China, where `trycloudflare.com`/ngrok domains are commonly blocked, plain TLS on 443 to an unremarkable domain travels best). Pair the device *before* traveling: pairing needs a live round-trip, while an already-paired phone only needs refresh.
 
-`compose remote rotate-secret --yes` invalidates every paired device (post-leak hammer).
+`compose remote revoke <device-id>` ends one phone and closes what it has open. `compose remote revoke-all --yes` ends every phone and makes a new secret: use it after a leak, or when you do not trust what ran from a phone. `compose remote rotate-secret --yes` only changes the signing secret, paired phones reconnect by themselves.
 
 ## SmartMemory coupling (opt-in)
 

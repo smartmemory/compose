@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import { buildDraftDoc, buildTopicOutline } from './designSessionState.js';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { streamUrl } from '../../lib/wsUrl.js';
+import { announceChannelClosed } from '../../lib/compose-api.js';
 
 /**
  * useDesignStore — Zustand singleton store for design sessions.
@@ -334,6 +335,7 @@ const useDesignStore = create((set, get) => ({
     // EventSource connection error — auto-reconnects, just track state
     es.onerror = () => {
       set({ status: 'active' });
+      announceChannelClosed();
     };
   },
 

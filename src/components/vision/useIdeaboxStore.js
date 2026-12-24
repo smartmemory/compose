@@ -15,6 +15,7 @@ import { ideaPromotionRequests } from '../shared/ideaPromotionRequests.js';
 import { changeLifecycle, editIdea, postComment } from '../shared/ideaReviewRequests.js';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { visionWsUrl } from '../../lib/wsUrl.js';
+import { announceChannelClosed } from '../../lib/compose-api.js';
 
 // ---------------------------------------------------------------------------
 // API helpers
@@ -57,6 +58,7 @@ function attachWSListener(onMessage) {
 
   ws.onclose = () => {
     _wsListener = null;
+    announceChannelClosed();
     // Reconnect after a delay if not disposed
     setTimeout(() => {
       if (!_wsDisposed) attachWSListener(onMessage);

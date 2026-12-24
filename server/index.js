@@ -13,7 +13,9 @@ import { getTargetRoot, getStartupRoot, getDataDir, ensureDataDir, loadProjectCo
 import { resolveStratumEngine } from './stratum-client.js';
 import { probeStratumBin, resolveStratumBin } from '../lib/stratum-engine.js';
 import { createAuthStore } from './auth-store.js';
-import { createAuthGate, wsUpgradeTokenOk } from './auth-middleware.js';
+import { PAIRING_DAMAGED_TEXT, PairingStateError } from './auth-state-file.js';
+import { createAuthGate, wsUpgradeAccess } from './auth-middleware.js';
+import { trackSocket } from './auth-channels.js';
 import { attachAuthRoutes } from './auth-routes.js';
 import { configureAuthStore, requireSensitiveToken } from './security.js';
 import { resolveComposeHost, attachAgentProxy } from './remote-utils.js';
@@ -129,30 +131,37 @@ const PORT = process.env.PORT || 4001;
 const app = express();
 
 // ---------------------------------------------------------------------------
+// Host guard (local mode ONLY): the first middleware, before anything can answer.
+// COMP-LOOPBACK-HOST-GUARD-1: local mode answers only a loopback Host/Origin (DNS rebinding makes a hostile page same-origin, so CORS
+// alone cannot stop it). Remote mode is reached by a non-loopback Host on purpose and the auth gate below covers it.
+// ---------------------------------------------------------------------------
+if (!remoteMode) app.use(loopbackGuard());
+
+// ---------------------------------------------------------------------------
 // Auth store — created early so the gate can be mounted before route handlers.
 // Created in BOTH modes (pairing setup on localhost is a supported flow).
 // ensureDataDir() called here so getDataDir() is stable for the store.
+// Without a store remote mode answers nothing but the reason. Local mode goes on without pairing.
 // ---------------------------------------------------------------------------
 ensureDataDir();
 let _authStore = null;
 try {
   _authStore = createAuthStore(getDataDir());
-} catch {
-  console.warn('[compose] WARNING pairing unavailable. Check pairing state and data directory permissions.');
-}
-if (!_authStore) {
-  app.use(remoteMode ? '/' : '/api/auth', (_req, res) =>
-    res.status(503).json({ error: 'Pairing unavailable' }));
+} catch (error) {
+  const damaged = error instanceof PairingStateError;
+  const text = damaged ? PAIRING_DAMAGED_TEXT
+    : 'Phone access is off because Compose cannot keep its private files safe on the computer. Check the rights of the project data folder there, then restart Compose.';
+  console.warn('[compose] WARNING ' + (damaged ? error.detail + ' ' : '') + text);
+  app.use(remoteMode ? '/' : '/api/auth', (req, res) => {
+    if (remoteMode && !req.path.startsWith('/api/')) return res.status(503).type('text').send(text);
+    return res.status(503).json({ error: text, code: damaged ? error.code : 'PairingUnavailable' });
+  });
 }
 configureAuthStore(_authStore);
 
 const trackedSignIn = trackedSignInWarning(getTargetRoot(), getDataDir());
 if (trackedSignIn) console.warn(trackedSignIn);
 
-// COMP-LOOPBACK-HOST-GUARD-1: local mode answers only a loopback Host/Origin (DNS rebinding makes a hostile page same-origin, so CORS
-// alone cannot stop it). First middleware, ahead of cors and both sub-app mounts. Remote mode is off here: it is reached by a
-// non-loopback Host on purpose and the auth gate below covers it.
-if (!remoteMode) app.use(loopbackGuard());
 app.use(cors({ origin: /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/ }));
 // COMPOSE-STRAT-TAB-1: /api/stratum-ui/* reads its own request bodies, so it mounts BEFORE express.json().
 await attachStratumUiRoutes(app, { remote: remoteMode });
@@ -344,7 +353,8 @@ server.on('upgrade', (req, socket, head) => {
   if (!remoteMode && !guardUpgrade(req, socket)) return;
   // S02: remote-mode WS auth — check ?token= (sensitive or JWT) before upgrade
   // Token value is never logged.
-  if (remoteMode && (!_authStore || !wsUpgradeTokenOk(_authStore, req))) {
+  const access = remoteMode && _authStore ? wsUpgradeAccess(_authStore, req) : { ok: !remoteMode, deviceId: null };
+  if (!access.ok) {
     socket.write('HTTP/1.1 401 Unauthorized\r\n\r\n');
     socket.destroy();
     return;
@@ -368,6 +378,7 @@ server.on('upgrade', (req, socket, head) => {
   const wss = url.pathname === '/ws/files' ? fileWatcher.wss
     : url.pathname === '/ws/vision' ? visionServer.wss : null;
   if (!wss) { socket.destroy(); return; }
+  trackSocket(_authStore, access.deviceId, socket); // a revoke closes it, not only the next one
   withProjectContext(context.binding, () => {
     wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
   });

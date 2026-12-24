@@ -12,55 +12,17 @@
  * @module server/auth-store
  */
 
-import {
-  closeSync, constants, fchmodSync, fstatSync, openSync, unlinkSync,
-  readFileSync,
-  writeFileSync,
-  mkdirSync,
-  appendFileSync,
-  existsSync,
-  renameSync,
-} from 'node:fs';
+import { appendFileSync, closeSync, constants, fchmodSync, fstatSync, mkdirSync, openSync } from 'node:fs';
 import { join } from 'node:path';
 import { randomBytes, createHmac, timingSafeEqual, createHash } from 'node:crypto';
+import { AUDIT_FILE, PairingStateError, readAuthState, secureExistingState, writeAuthState } from './auth-state-file.js';
+import { createAuthChannels } from './auth-channels.js';
+
+export { PairingStateError, secureExistingState };
 
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
-
-const STATE_FILE = 'remote-auth.json';
-const AUDIT_FILE = 'remote-auth-audit.log';
-
-// Keep state and in-flight replacements out of the project's Git history.
-// Append only missing rules. Never follow a project-supplied symlink.
-function ignoreAuthFiles(dir) {
-  const path = join(dir, '.gitignore');
-  const fd = openSync(path, constants.O_RDWR | constants.O_APPEND | constants.O_CREAT | constants.O_NOFOLLOW, 0o644);
-  try {
-    const stat = fstatSync(fd);
-    if (!stat.isFile() || stat.nlink !== 1) throw Error('Expected a regular data ignore file');
-    const existing = readFileSync(fd, 'utf8');
-    const rules = new Set(existing.split(/\r?\n/));
-    const missing = ['/remote-auth.json', '/remote-auth.json.*', '/remote-auth-audit.log'].filter(rule => !rules.has(rule));
-    if (missing.length) {
-      const prefix = existing && !existing.endsWith('\n') ? '\n' : '';
-      appendFileSync(fd, prefix + missing.join('\n') + '\n');
-    }
-  } finally { closeSync(fd); }
-}
-
-/** Make an existing sign-in file private and ignored by Git. */
-export function secureExistingState(dir) {
-  const path = join(dir, STATE_FILE);
-  if (!existsSync(path)) return;
-  const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
-  try {
-    const stat = fstatSync(fd);
-    if (!stat.isFile() || stat.nlink !== 1) throw Error('Expected a regular pairing state file');
-    if ((stat.mode & 0o777) !== 0o600) fchmodSync(fd, 0o600);
-  } finally { closeSync(fd); }
-  ignoreAuthFiles(dir);
-}
 
 /**
  * Fixed accepted JWT header base64url: base64url({"alg":"HS256","typ":"JWT"})
@@ -120,10 +82,11 @@ function bytesToCode(bytes) {
  * @param {string} dataDir  Directory for persistent files (e.g. .compose/data)
  * @returns {{ signAccessToken, verifyAccessToken, createPairingCode,
  *             getPairingCodeStatus, consumePairingCode, refresh,
- *             listDevices, revokeDevice, rotateSecret, touchDevice }}
+ *             listDevices, revokeDevice, revokeAll, rotateSecret, touchDevice, trackChannel }}
  */
 export function createAuthStore(dataDir) {
   secureExistingState(dataDir);
+  readAuthState(dataDir); // a damaged file is refused here, before anything could be written over it
   /**
    * In-memory pairing codes.
    * code → { expires_ts: number, consumed: boolean }
@@ -133,49 +96,24 @@ export function createAuthStore(dataDir) {
   /** Per-device last-touch timestamps for write-storm throttle. */
   const _lastTouch = new Map();
 
+  /** What each phone has open. */
+  const _channels = createAuthChannels();
+
   // -------------------------------------------------------------------------
   // Persistence helpers
   // -------------------------------------------------------------------------
-
-  function _statePath() {
-    return join(dataDir, STATE_FILE);
-  }
 
   function _auditPath() {
     return join(dataDir, AUDIT_FILE);
   }
 
-  /**
-   * Read state from disk.  Returns a default skeleton if the file is missing
-   * or corrupted.
-   */
+  /** The saved state, or a fresh one when there is no file yet. Throws when the file is damaged. */
   function _readState() {
-    const p = _statePath();
-    if (existsSync(p)) {
-      try {
-        return JSON.parse(readFileSync(p, 'utf8'));
-      } catch {
-        // corrupted — fall through to default
-      }
-    }
-    return { secret: null, devices: [] };
+    return readAuthState(dataDir) ?? { secret: null, devices: [] };
   }
 
-  // Create privately before the first byte is written, including on rotation.
   function _persist(state) {
-    mkdirSync(dataDir, { recursive: true });
-    ignoreAuthFiles(dataDir);
-    const target = _statePath();
-    const tmp = target + '.' + randomBytes(12).toString('hex') + '.tmp';
-    const fd = openSync(tmp, 'wx', 0o600);
-    try {
-      try { writeFileSync(fd, JSON.stringify(state, null, 2)); }
-      finally { closeSync(fd); }
-      renameSync(tmp, target);
-    } catch (error) {
-      unlinkSync(tmp);
-      throw error;
-    }
+    writeAuthState(dataDir, state);
   }
 
   // -------------------------------------------------------------------------
@@ -190,6 +128,7 @@ export function createAuthStore(dataDir) {
     if (!state.secret) {
       state.secret = randomBytes(32).toString('hex');
       _persist(state);
+      _channels.closeAll(); // the file was taken away while phones were connected
     }
     return state.secret;
   }
@@ -207,7 +146,7 @@ export function createAuthStore(dataDir) {
   /**
    * Append a JSONL audit line.  Never throws.
    *
-   * @param {string} event     - pair | refresh | revoke | reuse-revoke | rotate-secret
+   * @param {string} event     - pair | refresh | revoke | reuse-revoke | revoke-all | rotate-secret
    * @param {string} [device_id]
    */
   function _audit(event, device_id) {
@@ -268,7 +207,7 @@ export function createAuthStore(dataDir) {
    *
    * @param {string} jwt
    * @returns {{ ok: true, device_id: string, name: string }
-   *          |{ ok: false, code: 'TokenExpired'|'TokenInvalid' }}
+   *          |{ ok: false, code: 'TokenExpired'|'TokenInvalid'|'PairingDamaged' }}
    */
   function verifyAccessToken(jwt) {
     if (typeof jwt !== 'string') return { ok: false, code: 'TokenInvalid' };
@@ -283,10 +222,13 @@ export function createAuthStore(dataDir) {
 
     // 2. Verify signature
     let secret;
+    let devices;
     try {
-      secret = _getSecret();
-    } catch {
-      return { ok: false, code: 'TokenInvalid' };
+      const state = _readState();
+      secret = _ensureSecret(state);
+      devices = state.devices;
+    } catch (error) {
+      return { ok: false, code: error instanceof PairingStateError ? error.code : 'TokenInvalid' };
     }
 
     const data = `${headerB64}.${payloadB64}`;
@@ -316,10 +258,10 @@ export function createAuthStore(dataDir) {
       return { ok: false, code: 'TokenExpired' };
     }
 
-    const { devices } = _readState();
-    if (!Array.isArray(devices) || devices.some(d => d.id === claims.sub && d.revoked)) {
-      return { ok: false, code: 'TokenInvalid' };
-    }
+    // 5. The phone must be on the list, and not revoked. A good signature alone is not enough: it also comes
+    // from a copied secret, or from a phone whose entry is gone.
+    const listed = devices.filter((d) => d.id === claims.sub);
+    if (!listed.length || listed.some((d) => d.revoked)) return { ok: false, code: 'TokenInvalid' };
     return { ok: true, device_id: claims.sub, name: claims.name };
   }
 
@@ -341,6 +283,7 @@ export function createAuthStore(dataDir) {
    * @returns {{ code: string, expires_at: string }}
    */
   function createPairingCode() {
+    _readState(); // no code for a pairing that a damaged file would refuse
     _sweepCodes();
     const bytes = randomBytes(9);
     const code = bytesToCode(bytes);
@@ -390,10 +333,8 @@ export function createAuthStore(dataDir) {
     }
     if (entry.consumed) return { error: 'CodeInvalid' };
 
-    // Mark consumed before any async/persist so a race can't double-consume
+    const state = _readState(); // before the code is used up: a damaged file must not cost the code
     entry.consumed = true;
-
-    const state = _readState();
     _ensureSecret(state);
 
     // Build device record
@@ -475,6 +416,7 @@ export function createAuthStore(dataDir) {
       device.revoked = true;
       _persist(state);
       _audit('reuse-revoke', device.id);
+      _channels.closeDevice(device.id);
       return { error: 'TokenInvalid' };
     }
 
@@ -540,12 +482,30 @@ export function createAuthStore(dataDir) {
     device.revoked = true;
     _persist(state);
     _audit('revoke', id);
+    _channels.closeDevice(id);
     return true;
   }
 
   /**
+   * End the access of every phone and make a new signing secret, in one write. Codes that wait for a phone end too.
+   *
+   * @returns {number} how many phones lost their access
+   */
+  function revokeAll() {
+    const state = _readState();
+    const ended = state.devices.filter((d) => !d.revoked);
+    for (const device of ended) device.revoked = true;
+    state.secret = randomBytes(32).toString('hex');
+    _persist(state);
+    _pairingCodes.clear();
+    _audit('revoke-all');
+    _channels.closeAll();
+    return ended.length;
+  }
+
+  /**
    * Rotate the JWT signing secret.
-   * All outstanding JWTs become invalid immediately.
+   * All outstanding JWTs become invalid immediately, and what the phones have open is closed.
    * Device records and refresh tokens are unchanged.
    */
   function rotateSecret() {
@@ -553,6 +513,7 @@ export function createAuthStore(dataDir) {
     state.secret = randomBytes(32).toString('hex');
     _persist(state);
     _audit('rotate-secret');
+    _channels.closeAll();
   }
 
   /**
@@ -582,7 +543,9 @@ export function createAuthStore(dataDir) {
     refresh,
     listDevices,
     revokeDevice,
+    revokeAll,
     rotateSecret,
     touchDevice,
+    trackChannel: _channels.track,
   };
 }

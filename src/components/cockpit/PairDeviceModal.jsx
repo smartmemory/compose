@@ -102,6 +102,47 @@ function DeviceRow({ device, idx, onRevoke }) {
   );
 }
 
+// ─── RevokeAll ────────────────────────────────────────────────────────────────
+
+/** The stronger choice, for a phone that may have copied the pairing file. Same two presses as a single revoke. */
+function RevokeAll({ onRevokeAll }) {
+  const [armed, setArmed] = useState(false);
+  const [message, setMessage] = useState('');
+  const disarmRef = useRef(null);
+  useEffect(() => () => clearTimeout(disarmRef.current), []);
+
+  async function press() {
+    clearTimeout(disarmRef.current);
+    if (!armed) {
+      setMessage('');
+      setArmed(true);
+      disarmRef.current = setTimeout(() => setArmed(false), 3000);
+      return;
+    }
+    setArmed(false);
+    setMessage(await onRevokeAll());
+  }
+
+  return (
+    <div className="mt-3 space-y-1.5">
+      <p className="text-[10px] text-muted-foreground">
+        Lost a phone, or do you not trust what ran from it? This ends every phone at once, and nothing one of them copied will let it back in.
+      </p>
+      <button
+        type="button"
+        data-testid="pair-device-revoke-all"
+        onClick={press}
+        className={`text-[10px] px-2 py-1 rounded border border-border transition-colors ${
+          armed ? 'bg-destructive text-destructive-foreground' : 'text-destructive hover:bg-destructive/10'
+        }`}
+      >
+        {armed ? 'Press again to end every phone' : 'Revoke all and make a new secret'}
+      </button>
+      {message && <p role="status" className="text-[10px] text-foreground">{message}</p>}
+    </div>
+  );
+}
+
 // ─── PairDeviceModal ──────────────────────────────────────────────────────────
 
 export default function PairDeviceModal({ open, onClose, publicHost }) {
@@ -171,8 +212,9 @@ export default function PairDeviceModal({ open, onClose, publicHost }) {
       });
 
       if (res.status === 503) {
+        const body = await res.json?.().catch(() => ({})) ?? {};
         setInitState('error');
-        setErrorMsg(
+        setErrorMsg(['PairingDamaged', 'PairingUnavailable'].includes(body.code) ? body.error :
           'COMPOSE_API_TOKEN is not set — the server cannot authenticate this request. ' +
           'Start compose via `compose start` so the supervisor generates the token, ' +
           'or set COMPOSE_API_TOKEN manually.',
@@ -206,6 +248,22 @@ export default function PairDeviceModal({ open, onClose, publicHost }) {
       setErrorMsg(err.message || 'Network error');
     }
   }, [publicHost]);
+
+  // ── revoke all ─────────────────────────────────────────────────────────────
+
+  // Resolves to the sentence shown under the button.
+  const handleRevokeAll = useCallback(async () => {
+    try {
+      const res = await wsFetch('/api/auth/revoke-all', { method: 'POST', headers: withComposeToken() });
+      const body = await res.json().catch(() => ({}));
+      if (!res.ok) return body.error || 'The phones were not ended. Try again.';
+      await fetchDevices();
+      initPairing(); // the code on screen went with the old secret
+      return 'Every phone is ended. Pair again the ones you want to keep.';
+    } catch {
+      return 'The phones were not ended: Compose did not answer. Try again.';
+    }
+  }, [fetchDevices, initPairing]);
 
   // ── open effect ────────────────────────────────────────────────────────────
 
@@ -439,6 +497,7 @@ export default function PairDeviceModal({ open, onClose, publicHost }) {
                 />
               ))}
             </div>
+            {devices.length > 0 && <RevokeAll onRevokeAll={handleRevokeAll} />}
           </div>
         </div>
         </Dialog.Content>

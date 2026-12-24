@@ -14,6 +14,8 @@
  * successful onopen so a long-stable session starts fresh after a future drop.
  */
 
+import { announceChannelClosed } from './compose-api.js';
+
 export function createReconnectingWS({
   url,
   onMessage,
@@ -48,6 +50,7 @@ export function createReconnectingWS({
     ws.onmessage = (ev) => onMessage?.(ev);
     ws.onclose = () => {
       onClose?.();
+      announceChannelClosed();
       scheduleReconnect();
     };
     ws.onerror = (err) => {

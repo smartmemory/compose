@@ -29,6 +29,16 @@ let _refreshPromise = null;
 // (wsFetch imports compose-api; compose-api must NOT import wsFetch).
 let _authModeCallback = null;
 
+// True once the server refused this browser's pairing: its access was ended on the computer.
+let _accessEnded = false;
+export function accessEnded() { return _accessEnded; }
+
+/** A socket or stream closed by itself. wsFetch listens and asks the server whether this browser still has access. */
+export const CHANNEL_CLOSED = 'compose:channel-closed';
+export function announceChannelClosed() {
+  if (typeof window !== 'undefined' && typeof Event === 'function') window.dispatchEvent?.(new Event(CHANNEL_CLOSED));
+}
+
 export function injectAuthModeCallback(fn) {
   _authModeCallback = fn;
 }
@@ -47,33 +57,49 @@ export async function getValidAccessToken() {
 
 export async function refreshAccessToken() {
   if (_refreshPromise) return _refreshPromise;
-  const refresh = localStorage.getItem(REFRESH_KEY);
-  if (!refresh) throw new Error('NoRefreshToken');
-  _refreshPromise = fetch('/api/auth/refresh', {
+  if (!localStorage.getItem(REFRESH_KEY)) throw new Error('NoRefreshToken');
+  // Two tabs share one pairing, and a refresh token used twice ends it: one tab at a time where the browser can.
+  const before = localStorage.getItem(ACCESS_KEY);
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : null;
+  _refreshPromise = Promise.resolve(locks ? locks.request('compose:pairing-refresh', () => exchangeRefreshToken(before)) : exchangeRefreshToken(before))
+    .finally(() => { _refreshPromise = null; });
+  return _refreshPromise;
+}
+
+/** Trade the stored refresh token for new tokens. `before` is the access token this tab found too old. */
+async function exchangeRefreshToken(before) {
+  const stored = localStorage.getItem(ACCESS_KEY);
+  if (stored && stored !== before) { setSensitiveToken(stored); return stored; } // another tab was first
+  const r = await fetch('/api/auth/refresh', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ refresh_token: refresh }),
-  }).then(async (r) => {
-    if (!r.ok) {
-      // Clear stored JWT state and drop to legacy mode (dual-mode contract).
-      // Restore the in-memory token to what legacy mode would have: the
-      // legacy ?token= pairing value if this device ever had one, else null
-      // (NOT the stale access JWT). Whether the next request then succeeds
-      // (localhost / legacy server) or gate-401s (remote server → wsFetch's
-      // catch path redirects to /m/pair) is the server's call.
-      localStorage.removeItem(ACCESS_KEY);
-      localStorage.removeItem(REFRESH_KEY);
-      localStorage.removeItem(EXPIRY_KEY);
-      setSensitiveToken(localStorage.getItem('compose:mobile:sensitiveToken') || null);
-      _authModeCallback?.('cockpit'); // legacy
-      throw new Error('RefreshFailed');
-    }
-    const j = await r.json();
-    localStorage.setItem(ACCESS_KEY, j.access_token);
-    localStorage.setItem(REFRESH_KEY, j.refresh_token);
-    localStorage.setItem(EXPIRY_KEY, String(Date.now() + j.expires_in * 1000));
-    setSensitiveToken(j.access_token);
-    return j.access_token;
-  }).finally(() => { _refreshPromise = null; });
-  return _refreshPromise;
+    body: JSON.stringify({ refresh_token: localStorage.getItem(REFRESH_KEY) }),
+  });
+  if (!r.ok) {
+    // Busy or out of order says nothing about this pairing: keep it and let the next request try again.
+    if (r.status === 429 || r.status >= 500) throw new Error('RefreshUnavailable');
+    _accessEnded = r.status === 401;
+    dropPairing();
+    throw new Error('RefreshFailed');
+  }
+  const j = await r.json();
+  localStorage.setItem(ACCESS_KEY, j.access_token);
+  localStorage.setItem(REFRESH_KEY, j.refresh_token);
+  localStorage.setItem(EXPIRY_KEY, String(Date.now() + j.expires_in * 1000));
+  setSensitiveToken(j.access_token);
+  return j.access_token;
+}
+
+/**
+ * Clear stored JWT state and drop to legacy mode (dual-mode contract).
+ * Restore the in-memory token to what legacy mode would have: the legacy ?token= pairing value if this device ever
+ * had one, else null (NOT the stale access JWT). Whether the next request then succeeds (localhost / legacy server)
+ * or gate-401s (remote server, where wsFetch goes to /m/pair) is the server's call.
+ */
+function dropPairing() {
+  localStorage.removeItem(ACCESS_KEY);
+  localStorage.removeItem(REFRESH_KEY);
+  localStorage.removeItem(EXPIRY_KEY);
+  setSensitiveToken(localStorage.getItem('compose:mobile:sensitiveToken') || null);
+  _authModeCallback?.('cockpit'); // legacy
 }

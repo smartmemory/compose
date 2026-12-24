@@ -145,6 +145,7 @@ export function createAgentStream({
       try { es?.close(); } catch { /* */ }
       es = null;
       onClose?.();
+      announceChannelClosed();
       scheduleReconnect();
     };
   }
