@@ -44,6 +44,25 @@ test('a used allow covers neither a second push nor a second repository; the nex
   assert.deepEqual([w.tip('client'), w.tip('corelib'), w.state().attempts[0].state], [w.B.client, w.B.corelib, 'landed'])
 })
 
+test('the landing names its branch, and a push to another branch than main is not called landed', async t => {
+  const w = dispatchWorkspace(t)
+  w.config.app.execution.repositories.client.destinations.push('refs/heads/preview')
+  git(w.client.path, 'push', '-q', w.client.remote, w.client.base + ':refs/heads/preview')
+  const result = () => w.actions('report_outcome').at(-1).command.change.action.result
+  const targets = { client: w.B.client }
+  const preview = w.propose(targets, { merge: w.mergeOf(targets, { client: { destination: 'refs/heads/preview' } }) })
+  await w.dispatch(w.claimOf(preview, await w.allow(preview), 'client'))
+  assert.deepEqual([w.tip('client'), git(w.client.remote, 'rev-parse', 'refs/heads/preview')], [w.client.base, w.B.client])
+  assert.equal(result().code, 'pushed')
+  assert.match(result().reason, /branch preview.*not merged into main/)
+  assert.deepEqual([w.state().claims[0].branch, w.state().attempts[0].state, w.state().attempts[0].branches], ['preview', 'pushed', { client: 'preview' }])
+  const main = w.propose(targets)
+  await w.dispatch(w.claimOf(main, await w.allow(main), 'client'))
+  assert.equal(w.tip('client'), w.B.client)
+  assert.deepEqual([result().code, w.state().attempts[1].state, w.state().claims[1].branch], ['landed', 'landed', 'main'])
+  assert.match(result().reason, /on the branch main$/)
+})
+
 test('replaying the key returns the stored receipt and starts nothing, also after the remote moved on', async t => {
   const w = dispatchWorkspace(t), origin = w.propose(w.B), command = w.claimOf(origin, await w.allow(origin), 'client')
   const record = await w.dispatch(command), before = w.journal()
