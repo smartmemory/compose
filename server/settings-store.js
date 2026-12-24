@@ -37,6 +37,12 @@ const NOT_WRITTEN_TEXT = 'This was not saved: the settings of this project canno
 const refusal = (text, code) => Object.assign(new Error(text), { code });
 const clone = (value) => JSON.parse(JSON.stringify(value));
 
+/** The models an agent accepts today, for the field on the page. A name that is not here can still be saved. */
+function modelChoices() {
+  const { models, retired } = getModelCatalog().catalog;
+  return (models?.claude ?? []).filter((name) => !retired?.claude?.includes(name));
+}
+
 export class SettingsStore {
   /** `stepIds()`: the step names a policy may be about, beside the phases of the contract and what is saved already. */
   constructor(dataDir, contract, { stepIds = () => [] } = {}) {
@@ -145,6 +151,7 @@ export class SettingsStore {
       ...merged,
       revision: settingsRevision(this._userSettings),
       fields: describeFields(defaults, this._userSettings),
+      modelChoices: modelChoices(),
       ...(draft ? { draft } : {}),
     };
   }

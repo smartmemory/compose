@@ -32,9 +32,9 @@
 
 /* 2. Motion: nothing moves, a state that was shown by moving stays visible. */
 .motion-reduced,
-.motion-reduced *,
-.motion-reduced *::before,
-.motion-reduced *::after {
+.motion-reduced *:not(.motion-system, .motion-system *),
+.motion-reduced *:not(.motion-system, .motion-system *)::before,
+.motion-reduced *:not(.motion-system, .motion-system *)::after {
   animation-duration: 0.01ms !important;
   animation-delay: 0s !important;
   animation-iteration-count: 1 !important;

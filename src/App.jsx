@@ -216,7 +216,7 @@ function CockpitView({
   // callbacks
   onSelect, onUpdate, onCreate, onCreateFeature, isEmptyProject, onDelete, onOpenGate,
   onCreateConnection, onDeleteConnection, onRefreshBuild, onSelectStep,
-  onResolveGate, onUpdateSettings, onResetSettings,
+  onResolveGate, onUpdateSettings, onResetSettings, settingsActions,
   projectRoot,
   // COMP-UX-2a: Feature focus
   featureCode, filterCode,
@@ -403,9 +403,11 @@ function CockpitView({
       return (
         <SettingsPanel
           settings={settings}
+          items={items}
           onSettingsChange={onUpdateSettings}
           onReset={onResetSettings}
           views={reachableViewKeys}
+          {...settingsActions}
         />
       );
     default:
@@ -495,7 +497,7 @@ function AppInner() {
     createItem, updateItem, deleteItem, createConnection, deleteConnection,
     agentActivity, agentErrors, spawnedAgents, agentRelays, sessionState, registerSnapshotProvider,
     gates, resolveGate, snapshotWorkspace,
-    settings, updateSettings, resetSettings,
+    settings, updateSettings, resetSettings, saveSettingsDraft, applySettingsDraft, discardSettingsDraft,
     activeBuild, setActiveBuild, pipelineDraft,
     sessions, iterationStates,
     buildHistory, buildHistoryLoading, buildHistoryError, fetchBuildHistory,
@@ -510,6 +512,7 @@ function AppInner() {
     sessionState: s.sessionState, registerSnapshotProvider: s.registerSnapshotProvider,
     gates: s.gates, resolveGate: s.resolveGate, snapshotWorkspace: s.snapshotWorkspace,
     settings: s.settings, updateSettings: s.updateSettings, resetSettings: s.resetSettings,
+    saveSettingsDraft: s.saveSettingsDraft, applySettingsDraft: s.applySettingsDraft, discardSettingsDraft: s.discardSettingsDraft,
     activeBuild: s.activeBuild, setActiveBuild: s.setActiveBuild, pipelineDraft: s.pipelineDraft,
     sessions: s.sessions, iterationStates: s.iterationStates,
     buildHistory: s.buildHistory, buildHistoryLoading: s.buildHistoryLoading,
@@ -629,6 +632,10 @@ function AppInner() {
   // COMP-COCKPIT-5: preselected type for the create dialog (empty-state CTA → 'feature').
   const [createInitialType, setCreateInitialType] = useState('task');
   const [pairDeviceOpen, setPairDeviceOpen] = useState(false);
+  const settingsActions = useMemo(() => ({
+    onSaveDraft: saveSettingsDraft, onApplyDraft: applySettingsDraft, onDiscardDraft: discardSettingsDraft,
+    onPairDevice: () => setPairDeviceOpen(true),
+  }), [saveSettingsDraft, applySettingsDraft, discardSettingsDraft]);
   const [launchOpen, setLaunchOpen] = useState(false);       // PARITY-2: launch popover
   const [newFeatureOpen, setNewFeatureOpen] = useState(false); // PARITY-9: New Feature dialog
 
@@ -1606,6 +1613,7 @@ function AppInner() {
                       onResolveGate={resolveGate}
                       onUpdateSettings={updateSettings}
                       onResetSettings={resetSettings}
+                      settingsActions={settingsActions}
                       visibleTracks={visibleTracks}
                       hiddenGroups={hiddenGroups}
                       onToggleGroup={handleToggleGroup}

@@ -44,6 +44,13 @@
       },
       "description": "By dotted path, for example policies.plan or ui.theme."
     },
+    "modelChoices": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The models an agent accepts today. Another name can be saved."
+    },
     "draft": {
       "$ref": "#/definitions/draft"
     },
