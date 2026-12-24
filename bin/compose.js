@@ -1029,7 +1029,7 @@ if (cmd === 'update' || cmd === 'upgrade') {
 if (cmd === 'release') {
   // COMP-ROOM-REVIEW, B-RV: records what happened to one exact version. Publishes, deploys and rolls back nothing.
   const { runRelease, RELEASE_USAGE } = await import('../lib/release-cli.js')
-  if (!args.length || args.includes('--help')) { console.log(RELEASE_USAGE); process.exit(args.length ? 0 : 2) }
+  if (!args.length || args.includes('--help') || args.includes('-h')) { console.log(RELEASE_USAGE); process.exit(args.length ? 0 : 2) }
   const { root } = resolveCwdWithWorkspace(args)
   process.exit(await runRelease(root, args))
 }

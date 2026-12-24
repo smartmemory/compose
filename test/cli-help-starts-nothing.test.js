@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -16,6 +16,10 @@ function sandbox(t) {
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   for (const part of ['bin', 'lib', 'server', 'contracts', 'pipelines', 'presets', 'templates']) cpSync(join(REPO, part), join(dir, 'app', part), { recursive: true });
   copyFileSync(join(REPO, 'package.json'), join(dir, 'app/package.json'));
+  // The documents the package ships: some commands read a contract from there.
+  for (const path of JSON.parse(readFileSync(join(REPO, 'package.json'), 'utf8')).files.filter((f) => f.startsWith('docs/'))) {
+    cpSync(join(REPO, path), join(dir, 'app', path), { recursive: true });
+  }
   symlinkSync(realpathSync(join(REPO, 'node_modules')), join(dir, 'app/node_modules'));
   writeFileSync(join(dir, 'app/server/supervisor.js'), "console.log('SERVER STARTED ' + process.argv.slice(2).join(' '));");
   const project = join(dir, 'project'), home = join(dir, 'home');
@@ -56,7 +60,7 @@ test('--help and -h on every command print something and change nothing', (t) =>
     for (const flag of ['--help', '-h']) {
       const r = run(name, flag);
       assert.ok(r.all.trim(), `${name} ${flag} says something`);
-      assert.doesNotMatch(r.all, /SERVER STARTED|\n    at /, `${name} ${flag}`);
+      assert.doesNotMatch(r.all, /SERVER STARTED|\n    at |[Uu]nknown command/, `${name} ${flag}`);
     }
   }
   assert.deepEqual(readdirSync(project), ['.compose']);
