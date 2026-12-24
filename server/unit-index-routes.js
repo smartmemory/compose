@@ -98,7 +98,9 @@ export function attachUnitIndexRoutes(app, {
       res.json({
         units: (lane === undefined ? units : units.filter((u) => u.lane === lane)).map(withFolder),
         coverage, glossary, asOf, error, warnings,
-        projectLanes: lanesOfProject([...new Set(units.map((u) => u.lane))], getRoot(), sources),
+        projectLanes: lanesOfProject([...new Set([...units.map((u) => u.lane), ...Object.keys(coverage ?? {})])], getRoot(), sources),
+        // Whether the queues folder itself is this project's: only then do faults of the whole folder concern it.
+        projectQueues: lanesOfProject([''], getRoot(), { queuesDir: sources.queuesDir }).length > 0,
         ageS: freshness({ mtimeMs: Date.parse(asOf), now: now() }).ageS,
       });
     } catch (error) {

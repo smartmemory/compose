@@ -73,7 +73,12 @@ export function unreadSources(find, unitIndex) {
   }
   if (unitIndex?.error) {
     out.push(unitIndex.data ? 'Units could not be read again. The ones listed are from an earlier reading.' : 'Units could not be read. None are listed here.');
-  } else if (unitIndex?.partial?.length) out.push('Some units could not be read. Those listed may not be all.');
+  } else if (unitIndex?.data) {
+    const { projectLanes: lanes, projectQueues, coverage, error, warnings } = unitIndex.data;
+    const failed = Object.keys(coverage ?? {}).filter((lane) => coverage[lane]?.error && (!Array.isArray(lanes) || lanes.includes(lane)));
+    if (failed.length) out.push(`Units of ${failed.join(', ')} could not be read. Those listed may not be all.`);
+    else if (projectQueues !== false && (error || warnings?.length)) out.push('Some units could not be read. Those listed may not be all.');
+  }
   return out;
 }
 
@@ -220,7 +225,7 @@ export default function CommandPalette({ workspaceId, recordsReady = true, open,
 
     return [
       ...matchedOverview,
-      ...(matchedWork.length ? [{ type: 'section', label: 'Work' }] : []),
+      ...(matchedWork.length ? [{ type: 'section', label: 'Work', scope: 'Shown on Overview' }] : []),
       ...matchedWork,
       ...(matchedItems.length ? [{ type: 'section', label: 'Items' }] : []),
       ...matchedItems,

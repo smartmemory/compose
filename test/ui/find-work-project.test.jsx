@@ -63,6 +63,23 @@ it('names a roadmap that could not be searched, beside the hits there are', asyn
   expect(document.body.textContent).not.toMatch(/private/);
 });
 
+it('names the failed source of this project, and says nothing of another project\'s', async () => {
+  const coverage = { ops: { error: 'ops: stamp file not found' }, forge: { error: 'forge: stamp file not found' } };
+  units = () => json({ units: UNITS, projectLanes: ['ops'], coverage, glossary: {} });
+  render(palette('atlas'));
+  type('zzz');
+  await waitFor(() => expect(screen.getByTestId('palette-unread').textContent).toMatch(/Units of ops could not be read/));
+  expect(screen.getByTestId('palette-unread').textContent).not.toMatch(/forge/);
+});
+
+it.each([[false, 0], [true, 1]])('a missing queues folder is said only in the project it belongs to (%s)', async (projectQueues, lines) => {
+  units = () => json({ units: [], projectLanes: [], projectQueues, coverage: {}, warnings: ['queues dir not found'], glossary: {} });
+  render(palette('atlas'));
+  type('zzz');
+  await tick(700);
+  expect(screen.queryAllByTestId('palette-unread')).toHaveLength(lines);
+});
+
 it('names units that could not be read, and tells a project with no roadmap apart from a broken one', async () => {
   units = () => json({ error: 'x' }, 500);
   find = () => json({ error: 'roadmap map: no roadmap configured' }, 404);
