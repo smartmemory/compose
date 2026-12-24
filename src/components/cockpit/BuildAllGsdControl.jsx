@@ -18,6 +18,8 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { checkBuildAll, checkGsd, startBuild } from '../../lib/startBuild.js';
+import { useStartReceipts } from '../../lib/startReceipts.js';
+import { StartReceipts } from '../LaunchRecovery.jsx';
 import { notify } from './NotificationBar.jsx';
 import { useConfirm } from '../ui/DialogProvider.jsx';
 import {
@@ -58,6 +60,7 @@ function BuildAllList({ order, leftOut, intro, approvals }) {
 
 export default function BuildAllGsdControl({ inline = false }) {
   const confirm = useConfirm();
+  const { rows, held } = useStartReceipts();
   const [open, setOpen] = useState(false);
   const [featureCode, setFeatureCode] = useState('');
   const [submitting, setSubmitting] = useState(false);
@@ -185,7 +188,7 @@ export default function BuildAllGsdControl({ inline = false }) {
                 type="button"
                 data-testid="build-all-submit"
                 className="w-full text-[10px] px-2 py-1.5 rounded border border-accent bg-accent/10 text-foreground disabled:opacity-50"
-                disabled={submitting}
+                disabled={submitting || held({ mode: 'all' })}
                 onClick={handleBuildAll}
               >
                 {submitting ? 'One moment…' : 'Build all open features'}
@@ -212,12 +215,13 @@ export default function BuildAllGsdControl({ inline = false }) {
                 type="submit"
                 data-testid="build-gsd-submit"
                 className="w-full text-[10px] px-2 py-1.5 rounded border border-accent bg-accent/10 text-foreground disabled:opacity-50"
-                disabled={submitting || !canSubmitGsd(featureCode)}
+                disabled={submitting || !canSubmitGsd(featureCode) || held({ featureCode: featureCode.trim(), mode: 'gsd' })}
               >
                 {submitting ? 'Starting…' : 'Run GSD'}
               </button>
             </form>
 
+            <StartReceipts rows={rows} />
             {err ? (
               <div className="text-[10px] text-destructive" role="alert" data-testid="build-all-gsd-error">
                 {err}

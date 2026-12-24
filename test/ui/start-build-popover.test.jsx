@@ -41,7 +41,9 @@ describe('<StartBuildPopover>', () => {
     const call = fetchCalls.find(c => c.url.includes('/api/build/start'));
     expect(call.opts.method).toBe('POST');
     expect(call.opts.headers['x-compose-token']).toBe('test-token');
-    expect(JSON.parse(call.opts.body)).toEqual({ featureCode: 'FOO-1', mode: 'feature', description: '' });
+    const { request, ...asked } = JSON.parse(call.opts.body);
+    expect(request).toMatch(/^[0-9a-f-]{36}$/);
+    expect(asked).toEqual({ featureCode: 'FOO-1', mode: 'feature', description: '' });
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 
@@ -58,7 +60,9 @@ describe('<StartBuildPopover>', () => {
 
     await waitFor(() => expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(true));
     const call = fetchCalls.find(c => c.url.includes('/api/build/start'));
-    expect(JSON.parse(call.opts.body)).toEqual({ featureCode: 'ui-uuid-2', mode: 'bug', description: 'crashes on save' });
+    const { request, ...asked } = JSON.parse(call.opts.body);
+    expect(request).toMatch(/^[0-9a-f-]{36}$/);
+    expect(asked).toEqual({ featureCode: 'ui-uuid-2', mode: 'bug', description: 'crashes on save' });
   });
 
   it('defaults mode to bug for a type:bug item', async () => {

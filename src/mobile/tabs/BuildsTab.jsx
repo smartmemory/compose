@@ -1,5 +1,7 @@
 import { buildOutcome } from '../../components/build/BuildReview.jsx';
 import React, { useCallback, useState } from 'react';
+import { StartReceipts } from '../../components/LaunchRecovery.jsx';
+import { useStartReceipts } from '../../lib/startReceipts.js';
 import { isTerminalBuildStatus } from '../../lib/pipeline-steps.js';
 import BuildCard from '../components/BuildCard.jsx';
 import BuildDetailView from '../components/BuildDetailView.jsx';
@@ -19,6 +21,7 @@ export default function BuildsTab({ active, loading, error, offline = false, asO
   const [detailOpen, setDetailOpen] = useState(false);
   const [aborting, setAborting] = useState(false);
   const [toast, setToast] = useState(null);
+  const { rows: starts } = useStartReceipts();
 
   const { builds, loading: histLoading, error: histError } = useBuildHistory({ active, offline });
 
@@ -30,11 +33,8 @@ export default function BuildsTab({ active, loading, error, offline = false, asO
       const outcome = buildOutcome(result, featureCode, 'Build started for ' + featureCode);
       setToast({ kind: outcome.failed ? 'error' : 'ok', message: outcome.message });
     } catch (err) {
-      // 409 already-active surfaces here.
-      const msg = err?.status === 409
-        ? `A build for ${featureCode} is already active`
-        : (err?.message || 'Failed to start build');
-      setToast({ kind: 'error', message: msg });
+      // A lost answer is said in the sheet, beside the receipt of that start.
+      if (!err?.lost) setToast({ kind: 'error', message: err?.message || 'Failed to start build' });
       throw err;
     }
   }, [startBuild]);
@@ -105,6 +105,8 @@ export default function BuildsTab({ active, loading, error, offline = false, asO
           >Start another build</button>
         </div>
       )}
+
+      {!sheetOpen && <StartReceipts rows={starts} className="m-section" />}
 
       <div className="m-section" data-testid="mobile-build-history-section">
         <h2 className="m-section-title">History</h2>

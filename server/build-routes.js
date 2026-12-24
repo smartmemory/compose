@@ -16,6 +16,7 @@
 import { liveBuildState } from './workspace-activity.js';
 import fs from 'node:fs';
 import path from 'node:path';
+import { randomUUID } from 'node:crypto';
 import { runBuild as defaultRunBuild, abortBuild as defaultAbortBuild, previewRetry as defaultPreviewRetry } from '../lib/build.js';
 import { runNew as defaultRunNew } from '../lib/new.js';
 import { runBuildAll as defaultRunBuildAll } from '../lib/build-all.js';
@@ -26,6 +27,9 @@ import { requireSensitiveOrPaired as requireSensitiveToken } from './security.js
 import { getDataDir as defaultGetDataDir, getTargetRoot as defaultGetTargetRoot, trackProjectWork } from './project-root.js';
 import { RULES_UNREADABLE } from '../lib/project-rules.js';
 import { readBuildHistory, reviewedRetry } from '../lib/build-history.js';
+import { deriveId } from '../lib/discover-workspaces.js';
+import { StartConflict, firstAttempt, recordBuildStart, requestStatus } from '../lib/build-start-receipts.js';
+import { REQUEST_ID } from '../lib/roadmap-launch-receipts.js';
 import { buildStateView, stopSentence } from '../lib/build-stop.js';
 
 // A launcher conflict (another build/GSD run already owns the feature) is a
@@ -39,6 +43,65 @@ function launcherErrorStatus(err) {
 
 /** How a feature or a bug is started from here. The preview of a retry asks with the same values. */
 const startOptions = (mode, cwd) => ({ mode, cwd, ...(mode === 'bug' ? { template: 'bug-fix' } : {}) });
+
+const MODES = ['feature', 'bug', 'new', 'all', 'gsd'];
+const isCodeList = (list) => Array.isArray(list) && list.length > 0 && list.every((code) => typeof code === 'string' && code.trim());
+
+/** What is wrong with the start that was sent, in words, or null. Such a start is not one: it is not recorded. */
+function malformed({ request, featureCode, mode, description, resume, features }) {
+  if (request !== undefined && !(typeof request === 'string' && REQUEST_ID.test(request))) return 'The request of the start is not valid.';
+  // 'new' takes a text (there is no code yet) and 'all' the open features of the roadmap.
+  if (!featureCode && mode !== 'all' && mode !== 'new') return 'featureCode required';
+  if (!MODES.includes(mode)) return "mode must be 'feature', 'bug', 'new', 'all', or 'gsd'";
+  if (mode === 'new' && !(typeof description === 'string' && description.trim())) return 'intent (description) required for mode=new';
+  if (mode === 'all' && features !== undefined && !isCodeList(features)) return 'features must be a list of feature codes';
+  if (resume === true && mode !== 'bug') return 'resume is only supported for mode=bug';
+  return null;
+}
+
+const workspaceOf = (req, root) => req.workspace?.id ?? deriveId({ root }).id;
+const brief = (text) => String(text).slice(0, 500);
+
+/** Nothing was started. The reason stays on the receipt. */
+const refused = (status, reason, more = {}) => ({ status, body: { error: reason, ...more }, end: { state: 'refused', reason: brief(reason) } });
+
+/** The interrupted bug fix that a resume goes on with, or why there is none. */
+function resumableFix(dataDir, featureCode, expectedFlowId) {
+  let active = null;
+  try { active = JSON.parse(fs.readFileSync(path.join(dataDir, 'active-build.json'), 'utf8')); } catch { /* none to resume */ }
+  if (!active || active.featureCode !== featureCode || !active.flowId) return { error: 'no resumable build for featureCode' };
+  if (active.mode && active.mode !== 'bug') return { error: `active build is mode=${active.mode}, not resumable as bug` };
+  if (expectedFlowId !== undefined && expectedFlowId !== active.flowId) return { error: 'Active run changed. Review the current fix before resuming.' };
+  return { flowId: active.flowId };
+}
+
+/** The first attempt, for a start that was refused because of it. A start from the command line has a claim but no receipt. */
+function inTheWay(root, err, featureCode) {
+  if (err?.code !== 'BUILD_ALREADY_CLAIMED' || !err.holder) return {};
+  const { request, kind, startedAt } = err.holder;
+  let first = null;
+  try { first = firstAttempt(root, request); } catch (error) {
+    console.warn(`[build] WARNING: the receipt of the running start could not be read: ${error.message}`);
+  }
+  return { first: first ?? { kind: 'build', request: request ?? null, code: featureCode ?? null, mode: kind, state: 'running', at: startedAt } };
+}
+
+/** How a run ended, as its own result says it. A result that does not say is `outcome: null`, unknown. */
+function endOf(mode, result) {
+  const end = { state: 'ended', outcome: null };
+  if (mode === 'all' && Array.isArray(result?.built)) {
+    const { built, failed = [], skipped = [], busy = [] } = result;
+    return { ...end, outcome: failed.length ? 'failed' : skipped.length ? 'partial' : 'complete', built, failed, skipped, busy };
+  }
+  const status = typeof result?.status === 'string' ? result.status : null;
+  if (result?.ok === true || status === 'completed') end.outcome = 'complete';
+  else end.outcome = status ?? (result?.ok === false ? 'failed' : null);
+  const flowId = result?.flowId ?? result?.runId ?? result?.flow_id;
+  if (typeof flowId === 'string') end.flowId = flowId;
+  const reason = result?.failureReason ?? result?.reason;
+  if (typeof reason === 'string' && reason) end.reason = brief(reason);
+  return end;
+}
 
 export function attachBuildRoutes(app, deps = {}) {
   const tracked = run => (...args) => trackProjectWork(() => run(...args));
@@ -150,105 +213,87 @@ export function attachBuildRoutes(app, deps = {}) {
     }
   });
 
-  app.post('/api/build/start', requireSensitiveToken, async (req, res) => {
-    const body = req.body || {};
-    const { featureCode, mode = 'feature', description = '', resume = false } = body;
-
-    let retryOf;
-    if (Object.hasOwn(body, 'retryOf')) {
-      try {
-        retryOf = reviewedRetry(getDataDir(), { featureCode, mode, description, resume, retryOf: body.retryOf });
-      } catch {
-        return res.status(503).json({ error: 'Build history unavailable. Refresh before retrying.' });
-      }
-      if (!retryOf) return res.status(409).json({ error: 'Retry no longer matches the latest failed or aborted build. Refresh history.' });
-      // What the person was shown. Whatever is sent has to match, so an odd value is refused and never read as "not shown".
-      if (body.retryOf.preview !== undefined) retryOf.preview = body.retryOf.preview;
-    }
-
-    // featureCode is required for feature/bug/gsd; 'new' takes a free-text
-    // intent (no code yet) and 'all' sweeps every PLANNED feature.
-    if (!featureCode && mode !== 'all' && mode !== 'new') {
-      return res.status(400).json({ error: 'featureCode required' });
-    }
-    if (!['feature', 'bug', 'new', 'all', 'gsd'].includes(mode)) {
-      return res.status(400).json({ error: "mode must be 'feature', 'bug', 'new', 'all', or 'gsd'" });
-    }
-
-    // PARITY-2: launch the `new` lifecycle from a description (intent).
-    if (mode === 'new') {
-      const intent = (description || '').trim();
-      if (!intent) {
-        return res.status(400).json({ error: 'intent (description) required for mode=new' });
-      }
-      try {
-        const result = await runNew(intent, { cwd: getTargetRoot() });
-        return res.json(result ?? { ok: true });
-      } catch (err) {
-        return res.status(500).json({ error: err.message || String(err) });
-      }
-    }
-
-    // PARITY-8: build-all sweep.
-    if (mode === 'all') {
-      const { features } = body;
-      if (features !== undefined && !(Array.isArray(features) && features.length > 0 && features.every((code) => typeof code === 'string' && code.trim()))) {
-        return res.status(400).json({ error: 'features must be a list of feature codes' });
-      }
-      try {
-        const result = await runBuildAll({ cwd: getTargetRoot(), ...(features ? { features } : {}) });
-        return res.json(result ?? { ok: true });
-      } catch (err) {
-        return res.status(launcherErrorStatus(err)).json({ error: err.message || String(err) });
-      }
-    }
-
-    // PARITY-8: GSD autonomous run for a single feature.
-    if (mode === 'gsd') {
-      const known = checkGsdStart(getTargetRoot(), featureCode);
-      if (!known.ok) return res.status(known.status).json({ error: known.error });
-      try {
-        const result = await runGsd(featureCode, { cwd: getTargetRoot() });
-        return res.json(result ?? { ok: true });
-      } catch (err) {
-        return res.status(launcherErrorStatus(err)).json({ error: err.message || String(err) });
-      }
-    }
-
-    // PARITY-2: resume an interrupted bug-fix flow from active-build.json.
-    let resumeFlowId = null;
-    if (resume === true) {
-      if (mode !== 'bug') {
-        return res.status(400).json({ error: 'resume is only supported for mode=bug' });
-      }
-      let active = null;
-      try {
-        const activePath = path.join(getDataDir(), 'active-build.json');
-        active = JSON.parse(fs.readFileSync(activePath, 'utf8'));
-      } catch {
-        active = null;
-      }
-      if (!active || active.featureCode !== featureCode || !active.flowId) {
-        return res.status(409).json({ error: 'no resumable build for featureCode' });
-      }
-      if (active.mode && active.mode !== 'bug') {
-        return res.status(409).json({ error: `active build is mode=${active.mode}, not resumable as bug` });
-      }
-      if (body.expectedFlowId !== undefined && body.expectedFlowId !== active.flowId) {
-        return res.status(409).json({ error: 'Active run changed. Review the current fix before resuming.' });
-      }
-      resumeFlowId = active.flowId;
-    }
-
+  // What became of a start, asked by its request. Read-only. Contract: contracts/build-start-receipt.schema.json
+  app.get('/api/build/start-status', (req, res) => {
+    res.set('Cache-Control', 'no-store');
     try {
-      const opts = { ...startOptions(mode, getTargetRoot()), description, ...(resumeFlowId ? { resumeFlowId } : {}) };
-      if (retryOf) opts.retryOf = retryOf;
-      const result = await runBuild(featureCode, opts);
-      res.json(result ?? { ok: true });
+      const root = fs.realpathSync(getTargetRoot());
+      res.json(requestStatus(root, workspaceOf(req, root), req.query.request));
     } catch (err) {
-      res.status(launcherErrorStatus(err)).json({ error: err.message || String(err), ...(err.preview ? { preview: err.preview } : {}) });
+      if (err.message === 'Invalid launch request ID') return res.status(400).json({ error: 'The request of the start is missing or not valid.' });
+      console.warn(`[build] WARNING: the receipt of a start could not be read: ${err.message}`);
+      res.status(503).json({ error: 'The receipt of this start could not be read. What became of it is not known.' });
     }
   });
+
+  app.post('/api/build/start', requireSensitiveToken, async (req, res) => {
+    const asked = { mode: 'feature', description: '', resume: false, ...req.body };
+    const wrong = malformed(asked);
+    if (wrong) return res.status(400).json({ error: wrong });
+
+    // One start has one request, a sent one included. It is on disk before anything runs, so that asking for it after a lost
+    // answer finds it, and sending it again starts nothing.
+    const request = asked.request ?? randomUUID();
+    const root = getTargetRoot();
+    let receipt;
+    try {
+      receipt = recordBuildStart(root, workspaceOf(req, root), request, asked);
+    } catch (err) {
+      if (err instanceof StartConflict) return res.status(409).json({ error: err.message, request, ...(err.first && { first: err.first }) });
+      console.warn(`[build] WARNING: a start could not be recorded: ${err.message}`);
+      return res.status(503).json({ error: 'The start could not be recorded, so nothing was started.', request });
+    }
+    if (receipt.known) return res.json({ ...receipt.known, repeated: true });
+
+    const { status, body, end } = receipt.first
+      ? refused(409, 'This project is already being made from the same words. Nothing new was started.', { first: receipt.first })
+      : await start({ ...asked, request }, root);
+    receipt.end(end);
+    res.status(status).json({ ...body, request });
+  });
+
+  /** Make one recorded start. Answers when the run has ended: what the caller gets, and how the receipt ends. */
+  async function start({ request, featureCode, mode, description, resume, features, ...asked }, root) {
+    let retryOf;
+    if (Object.hasOwn(asked, 'retryOf')) {
+      try {
+        retryOf = reviewedRetry(getDataDir(), { featureCode, mode, description, resume, retryOf: asked.retryOf });
+      } catch {
+        return refused(503, 'Build history unavailable. Refresh before retrying.');
+      }
+      if (!retryOf) return refused(409, 'Retry no longer matches the latest failed or aborted build. Refresh history.');
+      // What the person was shown. Whatever is sent has to match, so an odd value is refused and never read as "not shown".
+      if (asked.retryOf.preview !== undefined) retryOf.preview = asked.retryOf.preview;
+    }
+    if (mode === 'gsd') {
+      const known = checkGsdStart(root, featureCode);
+      if (!known.ok) return refused(known.status, known.error);
+    }
+    let resumeFlowId = null;
+    if (resume === true) {
+      const found = resumableFix(getDataDir(), featureCode, asked.expectedFlowId);
+      if (found.error) return refused(409, found.error);
+      resumeFlowId = found.flowId;
+    }
+
+    const opts = { cwd: root, startRequest: request };
+    const run = {
+      new: () => runNew(description.trim(), { cwd: root }),
+      all: () => runBuildAll({ ...opts, ...(features ? { features } : {}) }),
+      gsd: () => runGsd(featureCode, opts),
+    }[mode] ?? (() => runBuild(featureCode, { ...startOptions(mode, root), startRequest: request, description,
+      ...(resumeFlowId ? { resumeFlowId } : {}), ...(retryOf ? { retryOf } : {}) }));
+    try {
+      const result = await run();
+      return { status: 200, body: result ?? { ok: true }, end: endOf(mode, result) };
+    } catch (err) {
+      const reason = err.message || String(err);
+      const status = mode === 'new' ? 500 : launcherErrorStatus(err);
+      if (status === 409) return refused(409, reason, { ...(err.preview && { preview: err.preview }), ...inTheWay(root, err, featureCode) });
+      return { status, body: { error: reason, ...(err.preview && { preview: err.preview }) },
+        end: { state: 'ended', outcome: 'failed', reason: brief(reason) } };
+    }
+  }
 
   app.post('/api/build/abort', requireSensitiveToken, async (req, res) => {
     const body = req.body || {};

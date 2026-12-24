@@ -75,6 +75,16 @@ Fleet pills (COMP-COCKPIT-12), from the same `GET /api/fleet` poll as the Fleet 
 - The start works the same answer out again. When it is no longer the one the person saw, nothing starts (409) and the question shows the new answer.
 - When it cannot be worked out, for example with a Stratum that is too old, the question says so and the retry cannot be confirmed.
 
+## When the answer to a start is lost
+
+Every start of a build, a retry and **Build all** has a receipt. It is written before anything runs, in `.compose/data/roadmap-starts/` beside the receipts of unit starts, and gets its end when the run ends. `GET /api/build/start-status?request=` reads it (shape: `contracts/build-start-receipt.schema.json`).
+
+- When the answer does not arrive, the page says so, looks the receipt up until the outcome is known, and offers no second start of the same feature (or of "Build all") meanwhile. This also holds after a reload of the tab. Nothing is sent again by itself.
+- Compose has no record of the start: nothing was started, a new start is free. Compose was closed before the end: the same, and nothing starts again by itself.
+- A second start of something that is already running is refused (409), and the page shows the first one.
+- The same request sent again starts nothing and gets the first receipt. A start that cannot be recorded is not made (503).
+- The receipts stay on this computer and are not part of the project's git history or its private backup.
+
 ## Sidebar
 
 Build status, attention queue (blocked + pending gates), search, and group filters (feature code prefix groups sorted by active count, click to toggle).
