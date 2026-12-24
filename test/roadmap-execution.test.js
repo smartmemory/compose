@@ -107,6 +107,7 @@ test('ambiguous links, existing assignments, stale runs and controller holds nev
   );
   assert.match(deliveryHold({ ...data.features[0], commitment: 'backlog' }, links, []), /approval/);
   assert.equal(deliveryHold({ ...data.features[0], planningFactors: { release: 'hold' } }, links, []), 'On release hold');
+  assert.equal(deliveryHold({ ...data.features[0], ownerSays: { workspace: 'q', status: 'COMPLETE' } }, links, []), 'Status · COMPLETE');
 });
 test('whole groups are revision bound and never silently expand after reload', () => {
   const data = {
