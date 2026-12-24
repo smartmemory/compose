@@ -338,7 +338,9 @@ export function ToolGate({ view, state, wikiDisabled, onRetry, onBack }) {
       <h2>{name} is unavailable</h2>
       {view === 'wiki' && wikiDisabled
         ? <p>Wiki is disabled for this workspace. After enabling it in the workspace settings file, retry to open this link.</p>
-        : <p>{name} is an optional tool. It is not installed with this Compose, or it is not answering right now.</p>}
+        : view === 'cadence'
+          ? <p>Cadence was not found on the computer where Compose runs, so there are no plans, live work or diary to show. Everything else in Compose works without it. Once Cadence has written its first record there, Retry opens this page.</p>
+          : <p>{name} is an optional tool. It is not installed with this Compose, or it is not answering right now.</p>}
       <MessageActions onRetry={onRetry} onBack={onBack} />
     </div>
   );
