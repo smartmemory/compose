@@ -35,6 +35,7 @@ import { recordIteration, checkCumulativeBudget, readBudget } from '../lib/budge
 import { SchemaValidator, loadSchema } from './schema-validator.js';
 import { appendPhaseHistory } from './lifecycle-phase-history.js';
 import { workVersion } from './work-version.js';
+import { personName } from './person-name.js';
 import { DISCUSSION_REFUSED, discussionLink } from '../lib/discussion-link.js';
 import { emitDecisionEvent, buildPhaseTransitionEvent, buildIterationEvent, buildGateEvent } from './decision-event-emit.js';
 import { emitStatusSnapshot } from './status-emit.js';
@@ -1382,10 +1383,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       const item = store.items.get(req.params.id);
       if (!item) return res.status(404).json({ error: `Item not found: ${req.params.id}` });
       const { note, resolved_by } = req.body ?? {};
-      // The server knows only the account it runs under. Another name is kept, marked as what it is: a claim of the request.
-      const account = process.env.USER || '';
-      const named = typeof resolved_by === 'string' ? resolved_by.trim().slice(0, 120) : '';
-      const closer = named && named !== account && named !== 'unknown' ? `${named} (name not verified)` : account || 'unknown';
+      const closer = personName(resolved_by);
 
       const { loop, nextLoops } = resolveOpenLoop(item, req.params.loopId, {
         note,

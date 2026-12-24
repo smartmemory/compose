@@ -40,7 +40,8 @@ export class DesignSessionManager {
     return this._sessions.features[featureCode] || null;
   }
 
-  startSession(scope, featureCode = null) {
+  /** @param {object|null} startedFrom — what the design starts from (design-marks.js startMarks), kept as it was then */
+  startSession(scope, featureCode = null, startedFrom = null) {
     const existing = this.getSession(scope, featureCode);
     if (existing && existing.status === 'active') {
       throw new Error(`Session already active for ${scope}${featureCode ? `:${featureCode}` : ''}`);
@@ -54,6 +55,7 @@ export class DesignSessionManager {
       decisions: [],
       status: 'active',
       createdAt: new Date().toISOString(),
+      ...(startedFrom && { startedFrom }),
     };
     // The completed design makes room, with its messages, decisions and document. It is not deleted.
     this._put(scope, featureCode, session, existing);

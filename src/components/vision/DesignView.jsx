@@ -3,6 +3,7 @@ import { useDesignStore } from './useDesignStore.js';
 import DesignCard from './DesignCard.jsx';
 import EarlierDesigns from './EarlierDesigns.jsx';
 import { parseDecisionBlocks } from './designSessionState.js';
+import { aboutInFull, aboutWords, authorWords, startedWords } from '../../../lib/design-version.js';
 import { cn } from '@/lib/utils.js';
 import { MessageSquare, Send, Sparkles } from 'lucide-react';
 import { usePrompt } from '@/components/ui/DialogProvider.jsx';
@@ -49,10 +50,12 @@ export default function DesignView() {
   }, [messages, streamingMessage]);
 
   // Handle text submit
-  const handleSend = useCallback(() => {
-    if (!inputValue.trim()) return;
-    sendMessage(inputValue.trim());
+  const giveBack = (text) => setInputValue((now) => now || text); // a text that was not saved is not lost
+  const handleSend = useCallback(async () => {
+    const text = inputValue.trim();
+    if (!text) return;
     setInputValue('');
+    if (await sendMessage(text) === false) giveBack(text);
   }, [inputValue, sendMessage]);
 
   // Handle card selection (click on a card) — track message index to avoid ID collisions
@@ -61,11 +64,11 @@ export default function DesignView() {
   }, []);
 
   // Handle card submit (with optional comment)
-  const handleCardSend = useCallback(() => {
+  const handleCardSend = useCallback(async () => {
     if (!selectedCard) return;
-    selectCard(selectedCard.cardId, cardComment || null, selectedCard.messageIndex);
     setSelectedCard(null);
     setCardComment('');
+    if (await selectCard(selectedCard.cardId, cardComment || null, selectedCard.messageIndex) === false) giveBack(cardComment);
   }, [selectedCard, cardComment, selectCard]);
 
   const isStreaming = status === 'streaming' || status === 'summarizing';
@@ -132,10 +135,11 @@ export default function DesignView() {
   return (
     <div className="flex-1 flex flex-col min-h-0">
       {/* Which design this is, and the way to another one */}
-      <div className="px-3 py-1.5 text-[11px] border-b border-border shrink-0 flex items-center gap-2">
+      <div className="px-3 py-1.5 text-[11px] border-b border-border shrink-0 flex flex-wrap items-center gap-x-2 gap-y-1">
         <span className="font-medium text-foreground">
           {session.scope === 'feature' ? `Design of ${session.featureCode}` : 'Design of the product'}
         </span>
+        <span className="text-[10px] text-muted-foreground" data-testid="design-started">{startedWords(session)}</span>
         <div className="flex-1" />
         {session.scope === 'feature' && (
           <button onClick={() => goToDesign('product')} disabled={isStreaming} className={OTHER_DESIGN}>Product design</button>
@@ -369,6 +373,9 @@ function MessageBubble({ message, messageIndex, onCardSelect, selectedCard, isSt
           /* Plain assistant message */
           <div className="whitespace-pre-wrap">{message.content}</div>
         )}
+        <div className="mt-1 text-[10px] text-muted-foreground" data-testid="message-about" title={message.sending ? undefined : aboutInFull(message)}>
+          {message.sending ? 'sending' : `${authorWords(message.author)} · ${aboutWords(message.about)}`}
+        </div>
       </div>
     </div>
   );

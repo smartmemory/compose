@@ -1,0 +1,193 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://compose.smartmemory.dev/contracts/design-session.schema.json",
+  "title": "design-session",
+  "version": "1.0.0",
+  "description": "One design conversation, of the product or of one feature: the `session` that POST /api/design/start, /message, /revise, /complete and GET /api/design/session answer with, and the entries of GET /api/design/earlier (server/design-session.js). `author`, `item`, `about` and `startedFrom` came with COMP-V2-GAPS-WAVE-2 (B-DS2): a design or message without them is of an unknown author or version and is never filled in. POST /message, /revise and /complete take the optional `designId` and `designVersion` of the design the page shows; when the stored design is another one the answer is 409 with `code: DESIGN_CHANGED` and nothing is saved.",
+  "_roadmap": "COMP-V2-GAPS-WAVE-2 (B-DS2)",
+  "type": "object",
+  "required": [
+    "id",
+    "scope",
+    "featureCode",
+    "messages",
+    "decisions",
+    "status",
+    "createdAt"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "scope": {
+      "enum": [
+        "product",
+        "feature"
+      ]
+    },
+    "featureCode": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "enum": [
+        "active",
+        "complete"
+      ]
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "startedFrom": {
+      "type": "object",
+      "required": [
+        "record",
+        "work"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "record": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Hash of the feature's feature.json when the design was started; null for a product design or without a readable record."
+        },
+        "work": {
+          "$ref": "#/definitions/work"
+        }
+      }
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/message"
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "question",
+          "selectedOption",
+          "superseded"
+        ],
+        "properties": {
+          "superseded": {
+            "type": "boolean"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "work": {
+      "type": "object",
+      "required": [
+        "commit",
+        "uncommitted",
+        "plan"
+      ],
+      "additionalProperties": false,
+      "description": "The project's version then (server/work-version.js): commit, whether other changes lay beside it, and the hash of the feature's plan. Null = unknown.",
+      "properties": {
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "uncommitted": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "plan": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "message": {
+      "type": "object",
+      "required": [
+        "role",
+        "type",
+        "content",
+        "timestamp"
+      ],
+      "properties": {
+        "role": {
+          "enum": [
+            "human",
+            "assistant"
+          ]
+        },
+        "type": {
+          "enum": [
+            "text",
+            "card_select"
+          ]
+        },
+        "timestamp": {
+          "type": "string"
+        },
+        "author": {
+          "type": "object",
+          "required": [
+            "kind",
+            "name"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "person",
+                "agent"
+              ]
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The agent's name, or the account Compose runs under. Another name a request gave is kept with \"(name not verified)\". Null = unknown."
+            }
+          }
+        },
+        "item": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The feature the design is of; null = the product."
+        },
+        "about": {
+          "type": "object",
+          "required": [
+            "design",
+            "work"
+          ],
+          "additionalProperties": false,
+          "description": "The version the writer had in front of them. For an answer of the agent: the one it was asked with, also when the design moved on meanwhile.",
+          "properties": {
+            "design": {
+              "type": "integer",
+              "minimum": 1,
+              "description": "1 for a new design, plus one for each decision and one for each decision taken back (lib/design-version.js)."
+            },
+            "work": {
+              "$ref": "#/definitions/work"
+            }
+          }
+        }
+      }
+    }
+  }
+}

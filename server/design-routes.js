@@ -20,6 +20,7 @@ import { relForDisplay } from '../lib/project-paths.js';
 import { isKnownFeature } from '../lib/known-feature.js';
 import { getStratum as _getStratum, closeStratum } from './stratum-connection.js';
 import { writeDesignDoc } from './design-doc.js';
+import { agentAuthor, messageMarks, personAuthor, staleDesign, startMarks } from './design-marks.js';
 
 // Test-only export: exercise the root-keyed connect/cache without a live server.
 export { _getStratum as _getDesignStratumForTest };
@@ -32,6 +33,13 @@ export const designListeners = new Map();
 
 /** Saved designs that cannot be read or written are a fault on this side, everything else is a wrong request. */
 const statusOf = (err) => ({ DESIGNS_UNREADABLE: 503, DESIGNS_NOT_SAVED: 500 })[err.code] ?? 400;
+
+/** Refuses a request made on another version of the design than the stored one, before anything is written. */
+function refuseStale(res, session, body) {
+  const error = staleDesign(session, body);
+  if (error) res.status(409).json({ error, code: 'DESIGN_CHANGED' });
+  return Boolean(error);
+}
 
 /** In-flight guard — prevents overlapping agent runs for the same session. */
 const _inFlight = new Set();
@@ -97,6 +105,8 @@ async function dispatchDesignAgent(sessionManager, projectRoot, scope, featureCo
     if (!session) return;
 
     promptMessageCount = session.messages.length;
+    // The answer is about the design the agent is asked with, also when a decision is made meanwhile.
+    const marks = messageMarks(projectRoot, session, agentAuthor());
 
     // Build formatted conversation history
     const formattedMessages = session.messages
@@ -147,7 +157,7 @@ ${formattedMessages}`;
         case 'agent_relay':
           if (m.role === 'assistant' && typeof m.text === 'string' && m.text.length > 0) {
             fullContent += m.text;
-            broadcastDesignEvent(key, 'text', { content: m.text });
+            broadcastDesignEvent(key, 'text', { content: m.text, ...marks });
           }
           break;
         case 'tool_use_summary': {
@@ -187,7 +197,7 @@ ${formattedMessages}`;
     // Fall back to result.text if no agent_relay events arrived (older producers).
     if (!fullContent && runResult?.text) {
       fullContent = runResult.text;
-      broadcastDesignEvent(key, 'text', { content: fullContent });
+      broadcastDesignEvent(key, 'text', { content: fullContent, ...marks });
     }
 
     // Parse for decision blocks and broadcast them
@@ -205,6 +215,7 @@ ${formattedMessages}`;
         type: 'text',
         content: fullContent,
         timestamp: new Date().toISOString(),
+        ...marks,
       });
     }
 
@@ -262,7 +273,9 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
     }
     try {
       const sessionManager = getSessionManager();
-      const session = sessionManager.startSession(scope, featureCode);
+      const projectRoot = getProjectRoot();
+      sessionManager.getSession(scope, featureCode); // refuses a code in a wrong form before anything is read for it
+      const session = sessionManager.startSession(scope, featureCode, startMarks(projectRoot, featureCode));
       res.json({ session });
     } catch (err) {
       if (err.message.includes('already active')) {
@@ -291,6 +304,8 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
       if (existingSession.status === 'complete') {
         return res.status(409).json({ error: 'Session is complete. Start a new session to continue.' });
       }
+      if (refuseStale(res, existingSession, req.body)) return;
+      const marks = messageMarks(projectRoot, existingSession, personAuthor(req.body.author));
       const key = sessionKey(scope, featureCode, projectRoot);
       const timestamp = new Date().toISOString();
       let session;
@@ -300,6 +315,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
           type: 'text',
           content,
           timestamp,
+          ...marks,
         });
       } else {
         // card_select — extract question and full card from the originating decision block
@@ -345,6 +361,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
           type: 'card_select',
           content: { cardId, comment },
           timestamp,
+          ...marks,
         });
       }
       broadcastDesignEvent(key, 'ack', { messageCount: session.messages.length });
@@ -394,6 +411,8 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
       if (!session) {
         return res.status(404).json({ error: `No session found for ${scope}${featureCode ? `:${featureCode}` : ''}` });
       }
+
+      if (refuseStale(res, session, req.body)) return;
 
       // No projectRoot, or test/dispatch-disabled mode → mark complete and skip doc generation.
       const dispatchDisabled =
@@ -547,8 +566,10 @@ Output ONLY the Markdown content, no code fences.`;
       if (existingSession.status === 'complete') {
         return res.status(409).json({ error: 'Cannot revise a completed session' });
       }
+      if (refuseStale(res, existingSession, req.body)) return;
       const projectRoot = getProjectRoot();
       const key = sessionKey(scope, featureCode, projectRoot);
+      const marks = messageMarks(projectRoot, existingSession, personAuthor(req.body.author));
       const decision = existingSession.decisions[decisionIndex];
       const session = sessionManager.reviseDecision(scope, featureCode, decisionIndex);
       // Atomically append the re-ask message so revision + message are one operation
@@ -558,6 +579,7 @@ Output ONLY the Markdown content, no code fences.`;
         type: 'text',
         content: reaskContent,
         timestamp: new Date().toISOString(),
+        ...marks,
       });
       broadcastDesignEvent(key, 'revision', { decisionIndex });
       // Dispatch agent to re-ask the question

@@ -56,7 +56,8 @@ Human input → useDesignStore.sendMessage() → POST /api/design/message
   id: string,
   scope: 'product' | 'feature',
   featureCode: string | null,
-  messages: [{ role, type, content, timestamp }],
+  startedFrom: { record, work },   // the feature's record and the project version at the start
+  messages: [{ role, type, content, timestamp, author, item, about }],
   decisions: [{ question, selectedOption, comment, timestamp, superseded }],
   status: 'active' | 'complete',
   createdAt: string
@@ -259,3 +260,14 @@ let lastToolName = null;
 - **Low risk:** Both features are additive UI. No existing behavior changes. No server data model changes (research is ephemeral, draftDoc is client-side).
 - **Medium risk:** The `buildDraftDoc` heuristic quality — if the auto-generated draft is poor, the feature feels broken. Mitigation: keep it simple (list decisions with rationale), let the final LLM polish pass do the heavy lifting.
 - **Low risk:** SSE event volume increase from research events. Mitigation: only broadcast during active design sessions, truncate summaries.
+
+---
+
+## Author and version of each message (COMP-V2-GAPS-WAVE-2, B-DS2)
+
+Shapes: `contracts/design-session.schema.json`.
+
+- `author` is the person (the account Compose runs under, another name a request gives is marked "name not verified") or the agent with its name.
+- `about.design` counts from the stored decisions (`lib/design-version.js`): 1 for a new design, one more for each decision and for each decision taken back. `about.work` is the project version (`server/work-version.js`). An answer of the agent carries the version it was asked with, a choice the version whose question it answers.
+- Messages and designs saved before this have none of it. They read "unknown" and are never filled in.
+- `POST /message`, `/revise` and `/complete` take `designId` and `designVersion` of the design the page shows. When the stored design is another one, the answer is 409 with `code: DESIGN_CHANGED`, nothing is saved, and the page shows the stored design and gives the typed text back. A request without the two fields is not checked.

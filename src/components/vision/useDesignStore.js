@@ -3,6 +3,7 @@ import { buildDraftDoc, buildTopicOutline } from './designSessionState.js';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { streamUrl } from '../../lib/wsUrl.js';
 import { announceChannelClosed } from '../../lib/compose-api.js';
+import { designVersion } from '../../../lib/design-version.js';
 
 /**
  * useDesignStore — Zustand singleton store for design sessions.
@@ -38,6 +39,35 @@ function keepEditedDraft(session, text) {
 async function errorText(res, fallback) {
   const body = await res.json().catch(() => null);
   return body?.error || fallback;
+}
+
+/** The design a request is made on, so the server can refuse one that was made on an older version. */
+const madeOn = (state) => ({ designId: state.session.id, designVersion: designVersion(state.decisions) });
+
+/**
+ * A refused request. When the design is not the one this page showed, the stored one is shown, with the server's words above it.
+ * Else only the message that was not saved goes away. Answers false: nothing was saved.
+ */
+async function refused(set, get, res, fallback, message) {
+  const body = await res.json().catch(() => null);
+  const error = body?.error || fallback;
+  if (body?.code === 'DESIGN_CHANGED') await get().hydrate();
+  set((s) => ({ messages: s.messages.filter((m) => m !== message), status: s.status === 'complete' ? 'complete' : 'active', error }));
+  return false;
+}
+
+/** The stored messages and decisions after a change, with the author and version the server gave them. */
+function savedState(state, saved) {
+  if (!saved || state.session?.id !== saved.id) return {};
+  const decisions = saved.decisions || [];
+  // An answer that came in meanwhile is not taken away by an older list.
+  const messages = (saved.messages || []).length >= state.messages.length ? saved.messages : state.messages;
+  return {
+    messages,
+    decisions,
+    topicOutline: buildTopicOutline(messages, decisions),
+    ...(!state.docManuallyEdited && { draftDoc: buildDraftDoc(messages, decisions) }),
+  };
 }
 
 const useDesignStore = create((set, get) => ({
@@ -186,61 +216,57 @@ const useDesignStore = create((set, get) => ({
     }
   },
 
+  /** Answers false when the message was not saved, so the page can give the text back. */
   sendMessage: async (content) => {
-    const { session, messages: prevMessages } = get();
-    if (!session) return;
+    const { session } = get();
+    if (!session) return false;
     const scope = session.scope;
     const featureCode = session.featureCode;
 
     // Optimistic update — set status to 'streaming' immediately to disable input
-    const humanMsg = { role: 'human', type: 'text', content, timestamp: new Date().toISOString() };
+    const humanMsg = { role: 'human', type: 'text', content, timestamp: new Date().toISOString(), sending: true };
+    const on = madeOn(get());
     set(s => ({ messages: [...s.messages, humanMsg], status: 'streaming' }));
 
     try {
       const res = await wsFetch(`/api/design/message`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scope, featureCode, type: 'text', content }),
+        body: JSON.stringify({ scope, featureCode, type: 'text', content, ...on }),
       });
-      if (!res.ok) {
-        set({ messages: prevMessages, status: 'active', error: await errorText(res, 'The message could not be sent.') });
-      }
+      if (!res.ok) return await refused(set, get, res, 'The message could not be sent.', humanMsg);
+      const { session: saved } = await res.json();
+      set((s) => savedState(s, saved));
+      return true;
     } catch (err) {
-      set({ messages: prevMessages, status: 'active', error: err.message });
+      set((s) => ({ messages: s.messages.filter((m) => m !== humanMsg), status: 'active', error: err.message }));
+      return false;
     }
   },
 
   selectCard: async (cardId, comment = null, messageIndex = null) => {
-    const { session, messages: prevMessages } = get();
-    if (!session) return;
+    const { session } = get();
+    if (!session) return false;
 
     // Optimistic update — set status to 'streaming' immediately to disable input
-    const humanMsg = { role: 'human', type: 'card_select', content: { cardId, comment }, timestamp: new Date().toISOString() };
+    const humanMsg = { role: 'human', type: 'card_select', content: { cardId, comment }, timestamp: new Date().toISOString(), sending: true };
+    const on = madeOn(get());
     set(s => ({ messages: [...s.messages, humanMsg], status: 'streaming' }));
 
     try {
       const res = await wsFetch(`/api/design/message`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ scope: session.scope, featureCode: session.featureCode, type: 'card_select', cardId, comment, messageIndex }),
+        body: JSON.stringify({ scope: session.scope, featureCode: session.featureCode, type: 'card_select', cardId, comment, messageIndex, ...on }),
       });
-      if (!res.ok) {
-        set({ messages: prevMessages, status: 'active', error: await errorText(res, 'The choice could not be sent.') });
-        return;
-      }
+      if (!res.ok) return await refused(set, get, res, 'The choice could not be sent.', humanMsg);
       // The choice is saved, so the document shows it now and not only after the agent has answered.
       const { session: saved } = await res.json();
-      set((s) => {
-        if (!saved || s.session?.id !== saved.id) return {};
-        const decisions = saved.decisions || [];
-        return {
-          decisions,
-          topicOutline: buildTopicOutline(s.messages, decisions),
-          ...(!s.docManuallyEdited && { draftDoc: buildDraftDoc(s.messages, decisions) }),
-        };
-      });
+      set((s) => savedState(s, saved));
+      return true;
     } catch (err) {
-      set({ messages: prevMessages, status: 'active', error: err.message });
+      set((s) => ({ messages: s.messages.filter((m) => m !== humanMsg), status: 'active', error: err.message }));
+      return false;
     }
   },
 
@@ -261,11 +287,11 @@ const useDesignStore = create((set, get) => ({
           scope: session.scope,
           featureCode: session.featureCode,
           decisionIndex,
+          ...madeOn(get()),
         }),
       });
       if (!reviseRes.ok) {
-        const { error } = await reviseRes.json().catch(() => ({ error: 'Revision failed' }));
-        set({ error });
+        await refused(set, get, reviseRes, 'The decision could not be changed.');
         return;
       }
       // Server atomically supersedes the decision, appends a re-ask message,
@@ -284,7 +310,7 @@ const useDesignStore = create((set, get) => ({
 
     set({ status: 'summarizing' });
     try {
-      const body = { scope: session.scope, featureCode: session.featureCode };
+      const body = { scope: session.scope, featureCode: session.featureCode, ...madeOn(get()) };
       if (draftDoc) body.draftDoc = draftDoc;
       const res = await wsFetch(`/api/design/complete`, {
         method: 'POST',
@@ -292,8 +318,7 @@ const useDesignStore = create((set, get) => ({
         body: JSON.stringify(body),
       });
       if (!res.ok) {
-        const { error } = await res.json().catch(() => ({ error: 'Unknown error' }));
-        set({ error, status: 'active' });
+        await refused(set, get, res, 'The design could not be completed.');
         return;
       }
       const data = await res.json();
@@ -332,7 +357,7 @@ const useDesignStore = create((set, get) => ({
         if (!s.streamingMessage) {
           return {
             status: 'streaming',
-            streamingMessage: { role: 'assistant', type: 'text', content: data.content, timestamp: new Date().toISOString() },
+            streamingMessage: { role: 'assistant', type: 'text', content: data.content, timestamp: new Date().toISOString(), author: data.author, item: data.item, about: data.about },
           };
         }
         // Append to existing streaming message
