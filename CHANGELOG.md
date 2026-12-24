@@ -6,6 +6,7 @@
 - Without Cadence, status pages or work control, Compose answers "not configured" instead of a failed request. The browser log stays clean, and a screen says what is missing.
 - A usage event of Stratum that names the effort of a model is no longer refused.
 - Process no longer carries a "Read-only" badge beside its Publish button.
+- A build whose program ended with Compose is shown as interrupted instead of building. The design page no longer says an agent is thinking when none is.
 - Process, the page of a lane, Usage, Sessions, past builds and the phone say what could not be read. Raw error texts and paths are only in the browser console.
 - Filters and searches in the roadmap reader, Work, Overview, Capacity, Process, Items, events and context files are kept after Back and reload.
 - Fleet, Decisions and the phone name an unreadable source in plain words instead of printing the raw error and its path.

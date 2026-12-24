@@ -40,7 +40,7 @@ describe('OpsStrip: deriveEntries', () => {
   // read "BUG-27 · building · $11.45" on 2026-10-31. A build that ended without finishing is not on the rail.
   it('a build that ended without finishing gets no rail entry; running and finished builds keep theirs', () => {
     const ROWS = [
-      ['aborted', 0, null], ['failed', 0, null], ['killed', 0, null],
+      ['aborted', 0, null], ['failed', 0, null], ['killed', 0, null], ['interrupted', 0, null],
       [undefined, 1, 'build'], ['running', 1, 'build'], ['complete', 1, 'done'],
     ];
     for (const [status, count, type] of ROWS) {
