@@ -47,3 +47,17 @@ test.each([[390, 'false'], [1280, 'true']])('at %i wide the design page opens wi
   if (open === 'false') fireEvent.click(toggle);
   await waitFor(() => expect(screen.getByText('Design Document')).toBeTruthy());
 }, 30000);
+
+test('the page names a waiting draft it cannot show, and forgets it once it is gone', async () => {
+  const { useVisionStore } = await import('../../src/components/vision/useVisionStore.js');
+  const { act } = await import('@testing-library/react');
+  const read = async (answer) => {
+    global.fetch = vi.fn(async () => new Response(JSON.stringify(answer), { status: 200 }));
+    await act(() => useVisionStore.getState().refreshPipelineDraft());
+  };
+  render(<PipelineView />);
+  await read({ draft: null, unreadable: 'damaged' });
+  expect(screen.getByRole('alert').textContent).toMatch(/file is damaged and cannot be shown.*The damaged file is kept/);
+  await read({ draft: null });
+  expect(screen.queryByRole('alert')).toBeNull();
+});

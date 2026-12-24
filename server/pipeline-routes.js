@@ -12,7 +12,7 @@
  *   POST /api/pipeline/save               — save an edited model back to its source file [COMP-PIPE-EDIT-1]
  */
 
-import { readdirSync, readFileSync, writeFileSync, unlinkSync, existsSync, mkdirSync, lstatSync, realpathSync } from 'node:fs';
+import { readdirSync, readFileSync, renameSync, writeFileSync, unlinkSync, existsSync, mkdirSync, lstatSync, realpathSync } from 'node:fs';
 import { join, basename, dirname } from 'node:path';
 import { randomUUID, createHash } from 'node:crypto';
 import YAML from 'yaml';
@@ -704,14 +704,32 @@ function saveDraft(dataDir, draft) {
   writeFileSync(join(dataDir, DRAFT_FILE), JSON.stringify(draft, null, 2));
 }
 
-function loadDraft(dataDir) {
+/** The waiting draft, or why there is none to show: 'damaged' (no draft in the file) or 'closed' (the file does not open). */
+function readDraft(dataDir) {
   const p = join(dataDir, DRAFT_FILE);
-  if (!existsSync(p)) return null;
+  if (!existsSync(p)) return { draft: null, unreadable: null };
+  let text;
   try {
-    return JSON.parse(readFileSync(p, 'utf-8'));
-  } catch {
-    return null;
+    text = readFileSync(p, 'utf-8');
+  } catch (err) {
+    console.warn(`WARNING pipeline-routes: the waiting draft ${p} does not open: ${err.message}`);
+    return { draft: null, unreadable: 'closed' };
   }
+  try {
+    const draft = JSON.parse(text);
+    if (typeof draft?.draftId === 'string' && typeof draft.spec === 'string') return { draft, unreadable: null };
+  } catch { /* said below */ }
+  console.warn(`WARNING pipeline-routes: the waiting draft ${p} is damaged`);
+  return { draft: null, unreadable: 'damaged' };
+}
+
+const loadDraft = (dataDir) => readDraft(dataDir).draft;
+
+/** Nobody can answer a damaged draft. It makes room for the next one and stays beside it under another name. */
+function setAsideDraft(dataDir) {
+  const kept = join(dataDir, `pipeline-draft.damaged-${Date.now()}.json`);
+  renameSync(join(dataDir, DRAFT_FILE), kept);
+  console.warn(`WARNING pipeline-routes: the damaged draft is kept as ${kept}`);
 }
 
 function clearDraft(dataDir) {
@@ -796,8 +814,11 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
     }
 
     // A draft waits for a person's answer. No other one takes its place, however it is sent.
-    if (existsSync(join(dataDir, DRAFT_FILE)))
-      return res.status(409).json({ error: 'A draft already exists. Refresh to review it first.' });
+    const waiting = readDraft(dataDir);
+    if (waiting.draft) return res.status(409).json({ error: 'A draft already exists. Refresh to review it first.' });
+    if (waiting.unreadable === 'closed')
+      return res.status(409).json({ error: 'A draft is waiting, but Compose may not read it. Make the project folder readable, then try again.' });
+    if (waiting.unreadable) setAsideDraft(dataDir);
 
     const steps = template?.steps ?? extractSteps(parsed);
     const draftId = randomUUID();
@@ -821,8 +842,8 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
 
   // GET /api/pipeline/draft
   app.get('/api/pipeline/draft', (_req, res) => {
-    const draft = loadDraft(getDataDir());
-    res.json({ draft: draft ?? null });
+    const { draft, unreadable } = readDraft(getDataDir());
+    res.json({ draft, ...(unreadable && { unreadable }) });
   });
 
   // POST /api/pipeline/draft/approve

@@ -7,6 +7,7 @@ import EmptyState from './shared/EmptyState.jsx';
 import TemplateSelector from './TemplateSelector.jsx';
 import { wsFetch } from '../../lib/wsFetch.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
+import { useVisionStore } from './useVisionStore.js';
 
 /**
  * PipelineView — Visual step diagram for the Stratum build pipeline.
@@ -28,6 +29,7 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
   const [selectedStepId, setSelectedStepId] = useState(null);
   const [approving, setApproving] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const unreadable = useVisionStore((s) => s.pipelineDraftUnreadable);
   const [lastDraft, setLastDraft] = useState(null); // { name, outcome } of the draft answered on this page
   const draftName = pipelineDraft?.metadata?.label || pipelineDraft?.metadata?.id || 'Pipeline';
 
@@ -109,6 +111,13 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
           </div>
         </div>
         {draftLine}
+        {unreadable && (
+          <p role="alert" className="px-3 py-2 text-xs text-destructive">
+            {unreadable === 'damaged'
+              ? 'A draft was waiting here, but its file is damaged and cannot be shown. You can choose a template again. The damaged file is kept.'
+              : 'A draft is waiting here, but Compose may not read it. Make the project folder readable, then refresh.'}
+          </p>
+        )}
         <p className="px-3 py-2 text-xs text-muted-foreground">
           Only builds started with Compose are shown here. A workflow run started another way does not appear.
         </p>

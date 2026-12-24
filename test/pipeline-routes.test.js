@@ -7,7 +7,7 @@
 import { test, describe, before, beforeEach, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { rmSync, mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
+import { readdirSync, rmSync, mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { resolve, dirname } from 'node:path';
@@ -243,6 +243,33 @@ describe('POST /api/pipeline/draft', () => {
     });
     assert.equal(status, 200);
     assert.ok(data.draftId);
+  });
+
+  test('a damaged draft is named, makes room for the next one and is kept', async () => {
+    const file = join(dataDir, 'pipeline-draft.json');
+    for (const text of ['{"draftId": "d', 'null']) {
+      writeFileSync(file, text);
+      assert.deepEqual((await json('/api/pipeline/draft')).data, { draft: null, unreadable: 'damaged' });
+      const { status, data } = await json('/api/pipeline/draft', { method: 'POST', body: { templateId: 'build' } });
+      assert.equal(status, 200);
+      assert.deepEqual((await json('/api/pipeline/draft')).data, { draft: data });
+      const kept = readdirSync(dataDir).filter((name) => name.startsWith('pipeline-draft.damaged-'));
+      assert.deepEqual(kept.map((name) => readFileSync(join(dataDir, name), 'utf-8')), [text]);
+      rmSync(join(dataDir, kept[0]));
+      rmSync(file);
+    }
+  });
+
+  test('a draft file that does not open blocks the next one and says why, without a path', async () => {
+    mkdirSync(join(dataDir, 'pipeline-draft.json')); // a folder in its place: it is there and cannot be read
+    try {
+      assert.deepEqual((await json('/api/pipeline/draft')).data, { draft: null, unreadable: 'closed' });
+      const { status, data } = await json('/api/pipeline/draft', { method: 'POST', body: { templateId: 'build' } });
+      assert.equal(status, 409);
+      assert.equal(data.error, 'A draft is waiting, but Compose may not read it. Make the project folder readable, then try again.');
+    } finally {
+      rmSync(join(dataDir, 'pipeline-draft.json'), { recursive: true });
+    }
   });
 
   test('a draft that waits is not replaced, however the next one is sent', async () => {

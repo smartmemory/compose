@@ -548,9 +548,9 @@ export const useVisionStore = create((set, get) => {
       try {
         const res = await wsFetch('/api/pipeline/draft');
         if (!res.ok) throw new Error(String(res.status));
-        const { draft } = await res.json();
+        const { draft, unreadable } = await res.json();
         if (workspace === getWorkspaceId() && get().pipelineDraft === previous)
-          set({ pipelineDraft: draft ?? null });
+          set({ pipelineDraft: draft ?? null, pipelineDraftUnreadable: unreadable ?? null });
       } catch {
         // Keep any pending review visible until the next confirmed read.
       }
