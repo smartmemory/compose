@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+- Fixed: a settings or project file that cannot be read no longer loosens the rules of a build. Nothing starts, and the message names the file.
+- Fixed: a damaged project file is never written over by `compose remote pair`.
+- Fixed: two Compose processes that approve work at the same moment are checked for a shared file.
+- Fixed: a failed build gives its reason in a plain sentence, with the technical text behind it.
+- Fixed: "Build all" finds features written as `### CODE` sections and says why when there is nothing to build.
+- Fixed: a cost with unknown prices is shown as unknown, not as 0.
+- Fixed: search and filters are still there after Back.
+- Fixed: a refused open loop and a missing owner queue are explained in plain words.
+- Fixed: the Errors badge counts stored errors without opening the tab.
+- Fixed: a damaged pipeline draft is named and kept, and no longer blocks a new one.
+- Fixed: the changelog page shows its Added, Changed and Fixed lines. A filter without a match says so.
+- Fixed: the phone shows no internal ids on roadmap cards and approvals, and reconnects within about 5 seconds.
+
+- Added: Each step in a feature's history keeps the commit and plan revision it was about, and an older step says when the work has moved on.
+- Added: A question keeps the version and an optional discussion link from when it was opened and when it was closed.
+- Added: Each trend on the Process page leads to the lessons and runs of its lane, and Back returns to the same place.
+
 - Fixed: a feature is built once at a time. A second start, from the page, the command line or "Build all", is refused with the reason.
 - Fixed: Retry works after an agent that could not start.
 - Fixed: a build that failed or was stopped is no longer shown as running.

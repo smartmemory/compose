@@ -93,7 +93,7 @@ test('batch dry run previews an uninitialized workspace without seeding it', t =
   write(cwd, 'ROADMAP.md', '# Roadmap\n\n## Phase A\n\n| # | Feature | Item | Status |\n|---|---|---|---|\n| 1 | N4-TEST-1 | Example | PLANNED |\n')
   const { status, stdout, stderr } = run(cwd, ['build', '--all', '--dry-run', '--no-stratum'])
   assert.equal(status, 0, stderr)
-  assert.match(stdout, /Build order \(1 features\)[\s\S]*N4-TEST-1/, stdout)
+  assert.match(stdout, /Build order \(1 feature\)[\s\S]*N4-TEST-1/, stdout)
   assert.equal(existsSync(join(cwd, '.compose')), false, stdout)
   assert.equal(existsSync(join(cwd, 'pipelines')), false)
 })

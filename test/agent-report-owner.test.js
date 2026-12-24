@@ -13,6 +13,7 @@ import express from 'express';
 import { SessionManager } from '../server/session-manager.js';
 import { FileWatcherServer } from '../server/file-watcher.js';
 import { WorkspaceRuntime } from '../server/workspace-runtime.js';
+import { pollUntil } from './helpers/poll-until.js';
 import { attachActivityRoutes } from '../server/activity-routes.js';
 import { attachSessionRoutes } from '../server/session-routes.js';
 
@@ -213,7 +214,7 @@ test('the hooks say whose report it is', { skip: spawnSync('jq', ['--version']).
   for (const [hook, eventId] of [['agent-activity', 'e1'], ['agent-error', 'e1'], ['session-start'], ['session-end']]) {
     const out = path.join(dir, hook);
     spawnSync('bash', [path.resolve(import.meta.dirname, `../scripts/${hook}-hook.sh`)], { input: JSON.stringify(said), env: { ...process.env, OUT: out, PATH: `${dir}:${process.env.PATH}` } });
-    for (let i = 0; i < 50 && !fs.existsSync(out); i++) await new Promise((r) => setTimeout(r, 100));
+    await pollUntil(() => fs.existsSync(out), `${hook} sent its report`);
     const body = JSON.parse(fs.readFileSync(out, 'utf8'));
     assert.equal(body.sessionId, 'agent-a', hook);
     assert.equal(body.eventId, eventId, hook);
