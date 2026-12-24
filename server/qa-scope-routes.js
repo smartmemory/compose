@@ -15,9 +15,11 @@
  *
  * Reuses (no logic fork):
  *   - lib/feature-json.js  — readFeature(cwd, code)
+ *   - lib/roadmap-reader/enrolled-feature.js — is the code in the enrolled roadmap
  *   - lib/qa-scoping.js    — mapFilesToRoutes(filesChanged,{cwd}), classifyRoutes(routes,[])
  */
 import { readFeature as defaultReadFeature } from '../lib/feature-json.js';
+import { enrolledFeatures as defaultEnrolledFeatures } from '../lib/roadmap-reader/enrolled-feature.js';
 import {
   mapFilesToRoutes as defaultMapFilesToRoutes,
   classifyRoutes as defaultClassifyRoutes,
@@ -34,6 +36,7 @@ export function attachQaScopeRoutes(app, {
   readFeature = defaultReadFeature,
   mapFilesToRoutes = defaultMapFilesToRoutes,
   classifyRoutes = defaultClassifyRoutes,
+  enrolledFeatures = defaultEnrolledFeatures,
 } = {}) {
   app.get('/api/qa-scope', (req, res) => {
     const featureCode = (req.query.featureCode || '').toString().trim();
@@ -51,6 +54,21 @@ export function attachQaScopeRoutes(app, {
       feature = readFeature(root, featureCode);
     } catch {
       feature = null;
+    }
+    // The feature folders know nothing of a feature that lives in the enrolled roadmap. Its record names no changed
+    // files unless a build wrote them, so the scope is then unknown, not empty and not "no such feature".
+    let known = false;
+    if (!feature?.filesChanged?.length) {
+      const roadmap = enrolledFeatures(root);
+      const record = roadmap.byCode.get(featureCode);
+      if (record?.filesChanged?.length) feature = record;
+      else if (record && roadmap.enrolled) known = true;
+      else if (!feature && roadmap.fault) {
+        return res.json({ found: false, unavailable: true, featureCode, error: roadmap.fault });
+      }
+    }
+    if (known) {
+      return res.json({ found: true, unavailable: true, featureCode, error: 'The roadmap knows this feature, but not which files it changed.' });
     }
     if (!feature) {
       return res.json({ found: false, featureCode });

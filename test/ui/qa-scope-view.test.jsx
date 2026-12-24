@@ -70,6 +70,14 @@ describe('QaScopeView', () => {
     await waitFor(() => expect(screen.getByTestId('qa-scope-not-found')).toBeTruthy());
   });
 
+  it('says unavailable for a feature the roadmap knows without its files, not "no feature found"', async () => {
+    mockScope({ found: true, unavailable: true, featureCode: 'RD-4', error: 'The roadmap knows this feature, but not which files it changed.' });
+    render(<QaScopeView featureCode="RD-4" />);
+    expect((await screen.findByTestId('qa-scope-unavailable')).textContent).toMatch(/^Scope unavailable\. The roadmap knows this feature/);
+    expect(screen.queryByTestId('qa-scope-not-found')).toBeNull();
+    expect(screen.queryByTestId('qa-scope-degraded')).toBeNull();
+  });
+
   it('renders the empty-diff guidance for an emptyDiff:true response', async () => {
     mockScope(scopeResponse({ emptyDiff: true, affected: [], adjacent: [], unmappedFiles: [], filesChanged: [] }));
     render(<QaScopeView featureCode="COMP-X" />);

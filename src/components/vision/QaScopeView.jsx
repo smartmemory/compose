@@ -132,13 +132,19 @@ export default function QaScopeView({ featureCode }) {
         <div className="text-muted-foreground text-[12px]">{loading ? 'Analyzing…' : 'No data'}</div>
       )}
 
-      {data && data.found === false && (
+      {data?.unavailable && (
+        <div data-testid="qa-scope-unavailable" role="status" className="text-muted-foreground text-[12px]">
+          Scope unavailable. {data.error}
+        </div>
+      )}
+
+      {data && !data.unavailable && data.found === false && (
         <div data-testid="qa-scope-not-found" className="text-muted-foreground text-[12px]">
           No feature found for <span className="font-mono">{scopeFeatureCode}</span>.
         </div>
       )}
 
-      {data && data.found && data.error && (
+      {data && !data.unavailable && data.found && data.error && (
         <div data-testid="qa-scope-degraded" className="text-destructive text-[12px]">
           QA scope failed: {data.error}
         </div>
