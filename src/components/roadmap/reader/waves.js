@@ -1,4 +1,5 @@
 import { factorKeys } from './planningFactors.js';
+import { isOpen } from './schedule.js';
 // A what-if schedule. Each row keeps the original hard dependency order and can
 // move later for conflicts. A proposed place in a wave never authorizes a start.
 import {
@@ -49,6 +50,20 @@ export function waveCapacity(route, reading, free, capacity) {
   return {planned,current:Math.min(planned,free,places)};
 }
 
+// A release hold is a decision not to start the item yet. It takes no place in a wave, and neither does work that waits
+// for it. Columns run from prerequisites to dependents, so one pass reaches the whole chain.
+export function releaseHolds(path) {
+  const holds = new Map();
+  for (const row of path.columns.flat()) {
+    if (isOpen(row) && row.planningFactors?.release === 'hold') holds.set(row.id, { row, by: row, reason: 'On release hold' });
+    else {
+      const by = row.depends_on.map((id) => holds.get(id)?.by).find(Boolean);
+      if (by) holds.set(row.id, { row, by, reason: 'Waits for ' + (by.code ?? by.id) + ', which is on release hold' });
+    }
+  }
+  return holds;
+}
+
 export function wavePlan({ data, index, route, observations, handoffs }, reading, limits) {
   const scope = route.selection === 'shortlist' ? route.ownerIds ?? new Set() : route.selection === 'picked' ? pickedIds(route.picks, data) : route.selection || 'active';
   const plan = parallelPlan(index, '', route.project, data.project, scope);
@@ -85,8 +100,10 @@ export function wavePlan({ data, index, route, observations, handoffs }, reading
       reasons: reasons.filter(Boolean),
     };
   };
-  const waves = packWaves(path, width, details);
-  return { plan, path, links, waves, width, history, scope };
+  const holds = releaseHolds(path);
+  const open = { ...path, columns: path.columns.map((column) => column.filter((row) => !holds.has(row.id))) };
+  const waves = packWaves(open, width, details);
+  return { plan, path, links, waves, width, history, scope, holds: [...holds.values()] };
 }
 
 // Both a single roadmap and a combined shortlist schedule the same dependency

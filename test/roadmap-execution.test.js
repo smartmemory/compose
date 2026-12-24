@@ -55,6 +55,30 @@ test('waves place prerequisites first, respect limits and separate shared reposi
   assert.equal(waves[1].items[0].deferred, true);
   assert.ok(waves[2].items[0].reasons.includes('Waiting for prerequisites'));
 });
+test('an item on release hold takes no place in a wave, with the reason, and neither does work that waits for it', () => {
+  const hold = { planningFactors: { version: 1, release: 'hold', remainingMinutes: 5 } };
+  const items = [
+    row('A', hold),
+    row('B', { depends_on: ['p:A'] }),
+    row('C', { depends_on: ['p:B'] }),
+    row('D'),
+    row('E', { planningFactors: { version: 1, release: 'clear' } }),
+    row('F', { status: 'COMPLETE', ...hold }),
+    row('G', { depends_on: ['p:F'] }),
+  ];
+  const { waves, holds, path } = plan(items, 1);
+  // The free place goes to the next item, a finished item holds nobody.
+  assert.deepEqual(waves.map((w) => w.items.map((i) => i.row.code)), [['D'], ['E'], ['G']]);
+  assert.deepEqual(holds.map((h) => [h.row.code, h.reason]), [
+    ['A', 'On release hold'],
+    ['B', 'Waits for A, which is on release hold'],
+    ['C', 'Waits for A, which is on release hold'],
+  ]);
+  assert.equal(path.columns.length, 3, 'the dependency picture keeps the held chain');
+  const only = plan([row('A', hold)]);
+  assert.equal(only.waves.length, 0);
+  assert.equal(only.holds.length, 1);
+});
 test('ambiguous links, existing assignments, stale runs and controller holds never become cleared work', () => {
   const data = {
     features: [row('A'), row('B')],

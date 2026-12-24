@@ -34,7 +34,11 @@ export function Execution(ctx) {
     observations.refresh();
     handoffs.refresh();
   };
-  const held = [...plan.blocked, ...plan.check];
+  const held = [
+    ...result.holds,
+    ...plan.blocked.map((row) => ({ row, reason: 'Blocked' })),
+    ...plan.check.map((row) => ({ row, reason: 'Needs review' })),
+  ];
   return (
     <section className="ra ex" aria-label="Execution readiness">
       <div className="rr-panel rr-pad">
@@ -105,7 +109,7 @@ export function Execution(ctx) {
         <QuotaDetail bars={live.seats} />
         <QueueConflicts reading={live.reading} />
         <p>
-          Preview only. Waves prioritize critical paths and separate shared lanes, repositories, work units, people and files. Release and calendar notes are advisory.
+          Preview only. Waves prioritize critical paths and separate shared lanes, repositories, work units, people and files. Items on release hold are left out, with the work that waits for them. Calendar notes are advisory.
           Undeclared conflicts and seat availability still need confirmation.
         </p>
         {(!live.reading?.complete ||
@@ -154,14 +158,15 @@ export function Execution(ctx) {
       {held.length > 0 && (
         <details className="rr-panel rr-pad">
           <summary>
-            {held.length} excluded · {plan.blocked.length} blocked and {plan.check.length} need review
+            {held.length} left out of the waves · {result.holds.length} on or behind a release hold, {plan.blocked.length} blocked and{' '}
+            {plan.check.length} need review
           </summary>
-          {held.map((r) => (
+          {held.map(({ row: r, reason }) => (
             <button
               key={r.id}
               onClick={() => go(parallelAddress(r.id, '', route.project, selection === 'all' ? '' : selection))}
             >
-              {r.id} · {r.title}
+              {r.id} · {r.title} <small className="rr-warn">{reason}</small>
             </button>
           ))}
         </details>
@@ -216,7 +221,6 @@ function Wave({ wave, go, live }) {
             {row.planningFactors && (
               <small>
                 {row.planningFactors.remainingMinutes == null ? 'Remaining effort unknown' : row.planningFactors.remainingMinutes + ' min left'}
-                {row.planningFactors.release === 'hold' && ' · Release on hold'}
                 {row.planningFactors.risk && ' · ' + label(row.planningFactors.risk) + ' risk'}
               </small>
             )}
