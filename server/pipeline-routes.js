@@ -82,6 +82,31 @@ function templateMetadata(parsed, raw) {
   return YAML.parse(block.join('\n'))?.metadata;
 }
 
+/**
+ * Catalogue data as the leading comment `templateMetadata` reads, one value per line. The engine has no field
+ * for it: a `metadata:` key made a workflow nothing could start (COMP-V2-ACCEPTANCE-FIXES-1 N6).
+ */
+function metadataComment(metadata) {
+  const lines = Object.entries(metadata)
+    .filter(([, value]) => value !== undefined)
+    .map(([key, value]) => `#   ${JSON.stringify(key).replace(/^"(\w+)"$/, '$1')}: ${JSON.stringify(value)}`);
+  return ['# metadata:', ...lines, '', ''].join('\n');
+}
+
+/** A workflow with a real `metadata` key, with that data moved to the leading comment. Any other text as it is. */
+function withMetadataAsComment(text) {
+  const doc = YAML.parseDocument(text);
+  const metadata = doc.toJS()?.metadata;
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return text;
+  const pairs = doc.contents.items;
+  const at = pairs.findIndex((pair) => pair.key?.value === 'metadata');
+  const comment = pairs[at].key.commentBefore;
+  const next = pairs[at + 1]?.key;
+  if (comment && next) next.commentBefore = [comment, next.commentBefore].filter(Boolean).join('\n');
+  doc.delete('metadata');
+  return metadataComment(metadata) + String(doc);
+}
+
 function loadTemplates(pipelinesDir) {
   const templates = [];
   let files;
@@ -828,7 +853,7 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
     const approvedDir = join(dataDir, 'approved-specs');
     mkdirSync(approvedDir, { recursive: true });
     const specPath = join(approvedDir, `${draftId}.yaml`);
-    writeFileSync(specPath, draft.spec);
+    writeFileSync(specPath, withMetadataAsComment(draft.spec));
 
     // Only delete draft AFTER spec file written
     clearDraft(dataDir);
@@ -1111,9 +1136,9 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
   // discoverable template file (COMP-PIPE-EDIT-7). Body:
   //   { filename, model, metadata: { id, label?, description?, category? } }
   // Create-only (refuses to overwrite); refuses an id colliding with any existing
-  // spec's metadata.id (the template system keys on metadata.id). Emits a REAL
-  // `metadata:` key so TemplateSelector / loadTemplates surface it.
-  app.post('/api/pipeline/save-as-template', (req, res) => {
+  // spec's metadata.id (the template system keys on metadata.id). The catalogue data goes
+  // into the leading comment, as in the shipped templates, so the engine accepts the file.
+  app.post('/api/pipeline/save-as-template', safe(async (req, res) => {
     const { filename, model, metadata } = req.body || {};
 
     if (!filename || typeof filename !== 'string'
@@ -1144,28 +1169,38 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
     }
 
     // Refuse a metadata.id that collides with any existing spec's metadata.id.
-    const existing = loadTemplates(pipelinesDir).find(t => t.summary.id === metadata.id);
-    if (existing) {
-      return res.status(409).json({ error: `metadata.id "${metadata.id}" already used by ${existing.file}` });
-    }
+    const idTaken = () => {
+      const existing = loadTemplates(pipelinesDir).find(t => t.summary.id === metadata.id);
+      if (existing) res.status(409).json({ error: `metadata.id "${metadata.id}" already used by ${existing.file}` });
+      return !!existing;
+    };
+    if (idTaken()) return;
 
-    // Build the spec object: version/flows passthrough from the model, then a
-    // REAL metadata key + the serialized contracts block.
-    const specObj = buildSpecObjectFromModel(model);
-    const ordered = { metadata, ...specObj };
-    ordered.contracts = serializeModelContracts(model);
+    // Build the spec object: version/flows passthrough from the model + the
+    // serialized contracts block, under the catalogue comment.
+    const spec = buildSpecObjectFromModel(model);
+    spec.contracts = serializeModelContracts(model);
 
     let text;
     try {
-      text = YAML.stringify(ordered);
+      text = metadataComment(metadata) + YAML.stringify(spec);
       YAML.parse(text); // parse gate — never write something that won't reload
     } catch (e) {
       return res.status(400).json({ error: `Refusing to write invalid YAML: ${e.message}` });
     }
 
-    writeFileSync(filePath, text);
-    res.json({ ok: true, file: filename });
-  });
+    const check = await checkWorkflow(text, stratumClient);
+    if (!check.ok) return res.status(422).json({ error: check.error, errors: check.errors });
+    if (idTaken()) return; // another template may have been saved while the check ran
+
+    try {
+      writeFileSync(filePath, text, { flag: 'wx' }); // create-only, a link put there meanwhile included
+    } catch (e) {
+      if (e.code !== 'EEXIST') throw e;
+      return res.status(400).json({ error: `File "${filename}" already exists (create-only; use /save to edit)` });
+    }
+    res.json({ ok: true, file: filename, ...checkedFields(check, 'Saved') });
+  }));
 }
 
 /**
