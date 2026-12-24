@@ -1,6 +1,8 @@
 import React, { useMemo, useState } from 'react';
 import { ITERATION_LIMIT, flattenSettings, mergePatches, patchFor, settingAffects, settingAt } from '../../../lib/settings-fields.js';
 import { LIFECYCLE_PHASE_LABELS } from '../vision/constants.js';
+import { draftSlot, dropDraft, readDraft, saveDraft } from '../../lib/formDraft.js';
+import { getWorkspaceId } from '../../lib/wsFetch.js';
 import RulesChanges from './RulesChanges.jsx';
 import { CONTROL, Field, Section } from './settingsParts.jsx';
 
@@ -39,9 +41,12 @@ const cleaned = (path, value) => (LIMITS.includes(path) ? Number(value) : MODELS
 
 // 2. The changes on the page
 
-/** The kept draft with the edits of this page on top, compared with what is in effect. */
+/** The kept draft with the edits of this page on top, compared with what is in effect. The edits stay when the page is left. */
 function useChanges(settings) {
-  const [edits, setEdits] = useState({});
+  const slot = draftSlot(getWorkspaceId(), 'rules');
+  const [state, setState] = useState(() => ({ slot, edits: readDraft(slot) ?? {} }));
+  const edits = state.slot === slot ? state.edits : readDraft(slot) ?? {};
+  const keep = (next) => { saveDraft(slot, next, Object.keys(next)); setState({ slot, edits: next }); };
   const kept = useMemo(() => flattenSettings(settings.draft?.changes), [settings.draft]);
   const typed = { ...kept, ...edits };
   const problems = {};
@@ -59,8 +64,8 @@ function useChanges(settings) {
     changes, problems, edited,
     patch: changes.reduce((all, { path, next }) => mergePatches(all, patchFor(path, next)), {}),
     valueOf: (path) => (Object.hasOwn(typed, path) ? typed[path] : effectiveOf(settings, path)),
-    edit: (path, value) => setEdits((now) => ({ ...now, [path]: value })),
-    clear: () => setEdits({}),
+    edit: (path, value) => keep({ ...edits, [path]: value }),
+    clear: () => { dropDraft(slot); setState({ slot, edits: {} }); },
   };
 }
 

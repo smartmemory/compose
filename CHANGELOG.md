@@ -13,6 +13,7 @@
 - Ideas: Questions can be opened while the review of the original file is shown, with a way back to it.
 - An item on release hold cannot be reviewed for a start by hand. The page and the last check before a start both say "On release hold".
 - What a paired phone writes in a design, or a question it closes, is kept under the phone's name and not under the account of the computer Compose runs on.
+- Settings: a change of a rule that was neither put into effect nor kept as a draft is still there after leaving the page.
 - Process, the page of a lane, Usage, Sessions, past builds and the phone say what could not be read. Raw error texts and paths are only in the browser console.
 - Saved views: keep the current room, filters and selection under a name, open or remove it from the pin button in the header. Kept per project in the current tab. Text typed into forms is never part of a view.
 - A saved view whose selected feature no longer exists says so and opens nothing else in its place.
