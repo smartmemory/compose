@@ -91,7 +91,8 @@ for (const [name, options] of [
     const read = editInStore(workspace.context);
     await saveNote(workspace);
     await pollUntil(() => read().status === 'planned', 'the re-scan reads the status from the files');
-    assert.deepEqual(read(), { status: 'planned', blocks: 0 });
+    // The status comes from the files again; a link a person drew stays (A16-F2).
+    assert.deepEqual(read(), { status: 'planned', blocks: 1 });
   });
 }
 

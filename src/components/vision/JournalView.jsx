@@ -4,7 +4,8 @@ import { cn } from '@/lib/utils.js';
 import EmptyState from './shared/EmptyState.jsx';
 import LinkedMarkdown from './shared/LinkedMarkdown.jsx';
 import EntityLink, { LinkedText } from '../shared/EntityLink.jsx';
-import { wsFetch } from '../../lib/wsFetch.js';
+import { getWorkspaceId, wsFetch } from '../../lib/wsFetch.js';
+import { draftSlot, dropDraft, readDraft, saveDraft } from '../../lib/formDraft.js';
 import { withComposeToken } from '../../lib/compose-api.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
 
@@ -41,8 +42,16 @@ export default function JournalView() {
   const [entries, setEntries] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [showForm, setShowForm] = useState(false);
-  const [form, setForm] = useState(EMPTY_FORM);
+  // An entry not yet written is kept for the project this view was opened in; the view is made anew for each project.
+  const [slot] = useState(() => draftSlot(getWorkspaceId(), 'journal entry'));
+  const [form, setForm] = useState(() => ({ ...EMPTY_FORM, ...readDraft(slot) }));
+  const [showForm, setShowForm] = useState(() => !!readDraft(slot));
+  const edit = (change) => {
+    const next = { ...form, ...change };
+    setForm(next);
+    saveDraft(slot, next);
+  };
+  const hasText = Object.values(form).some(text => text.trim());
   const [submitting, setSubmitting] = useState(false);
   // Monotonic request id: a response only lands if it is still the latest
   // request, so a slow fetch can't overwrite state after the user switches
@@ -81,6 +90,7 @@ export default function JournalView() {
 
   const handleSubmit = async () => {
     setSubmitting(true);
+    const sent = readDraft(slot);
     try {
       const res = await wsFetch('/api/journal', {
         method: 'POST',
@@ -107,8 +117,10 @@ export default function JournalView() {
         throw new Error(msg);
       }
       notify('Journal entry written', 'info');
-      setForm(EMPTY_FORM);
-      setShowForm(false);
+      dropDraft(slot, sent);
+      const typedSince = readDraft(slot);
+      setForm(typedSince ?? EMPTY_FORM);
+      setShowForm(!!typedSince);
       fetchRef.current();
     } catch (err) {
       notify(err.message || String(err), 'error');
@@ -193,7 +205,7 @@ export default function JournalView() {
             placeholder="Summary (one line)"
             aria-label="Summary"
             value={form.summary}
-            onChange={e => setForm(f => ({ ...f, summary: e.target.value }))}
+            onChange={e => edit({ summary: e.target.value })}
             className="text-xs px-2 py-1 rounded bg-muted text-foreground border border-border w-full"
           />
           <input
@@ -201,7 +213,7 @@ export default function JournalView() {
             placeholder="Feature code (optional)"
             aria-label="Feature code"
             value={form.feature_code}
-            onChange={e => setForm(f => ({ ...f, feature_code: e.target.value }))}
+            onChange={e => edit({ feature_code: e.target.value })}
             className="text-xs px-2 py-1 rounded bg-muted text-foreground border border-border w-full font-mono"
           />
           {SECTION_META.map(([key, label]) => (
@@ -211,7 +223,7 @@ export default function JournalView() {
               aria-label={label}
               rows={2}
               value={form[key]}
-              onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
+              onChange={e => edit({ [key]: e.target.value })}
               className="text-xs px-2 py-1 rounded bg-muted text-foreground border border-border w-full resize-y"
             />
           ))}
@@ -231,6 +243,15 @@ export default function JournalView() {
             >
               Cancel
             </button>
+            {hasText && !submitting && (
+              <button
+                type="button"
+                onClick={() => { dropDraft(slot); setForm(EMPTY_FORM); }}
+                className="text-xs px-2 py-0.5 rounded text-muted-foreground underline hover:no-underline cursor-pointer"
+              >
+                Clear text
+              </button>
+            )}
           </div>
         </div>
       )}

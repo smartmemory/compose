@@ -64,9 +64,11 @@ This:
 6. Copies default pipeline specs to `pipelines/`
 7. Installs the Stratum skill to detected agents
 
+A second `compose init` keeps every setting you saved. What it changes, it names with the old and the new value.
+
 Flags:
-- `--no-stratum` — disable Stratum integration
-- `--no-lifecycle` — disable lifecycle tracking
+- `--no-stratum`: turn Stratum off. It stays off until you run `compose init --stratum`
+- `--no-lifecycle`: turn lifecycle tracking off. It stays off until you run `compose init --lifecycle`
 
 ## Global setup (`compose setup`, alias `compose sync`)
 
@@ -133,6 +135,8 @@ tar czf "my-project-$stamp.tgz" my-project && tar tzf "my-project-$stamp.tgz" > 
 ```bash
 tar czf "my-project-catalog-$stamp.tgz" -C /path/to/parent catalog && tar tzf "my-project-catalog-$stamp.tgz" > /dev/null && echo "Backup is readable: my-project-catalog-$stamp.tgz"
 ```
+
+The backup holds private sign-in files: `.compose/data/remote-auth.json` lets the holder act as a paired phone or browser, and the project folder may hold other secrets, such as an `.env` file. Keep it where only you can read it, do not send or upload it, and delete it when you no longer need it. If it was ever shared, revoke the paired devices, run `compose remote rotate-secret --yes` and pair again.
 
 Go on only when each command has printed `Backup is readable`. If one did not, there is no backup yet: read its error, for example a full disk, and repeat it.
 

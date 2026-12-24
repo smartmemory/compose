@@ -10,6 +10,25 @@ const POLICY_PHASES = [
 const POLICY_MODES = ['gate', 'flag', 'skip'];
 const THEMES = ['light', 'dark', 'system'];
 
+/** What a reset takes away, in the words of this page, with the values that go. */
+export function resetLosses(settings) {
+  const policies = POLICY_PHASES.filter(phase => settings.policySources?.[phase]?.inherited === false)
+    .map(phase => `${LIFECYCLE_PHASE_LABELS[phase] || phase} (${settings.policies?.[phase] ?? 'no policy'})`);
+  const steps = Object.entries(settings.governance?.phases ?? {}).filter(([, mode]) => mode)
+    .map(([phase, mode]) => `${LIFECYCLE_PHASE_LABELS[phase] || phase} (${mode})`);
+  const { iterations = {}, models = {}, ui = {}, capabilities = {}, health = {}, thinking = {} } = settings;
+  return [
+    policies.length ? `Phase policies of this project: ${policies.join(', ')}` : 'Phase policies: none is changed in this project',
+    ...(steps.length ? [`Rules for build steps: ${steps.join(', ')}`] : []),
+    `Iteration limits: review ${iterations.review?.maxIterations ?? 10}, coverage ${iterations.coverage?.maxIterations ?? 15}`,
+    `Agent models: ${Object.entries(models).map(([key, model]) => `${key} ${model}`).join(', ')}`,
+    `Appearance: theme ${ui.theme || 'system'}, first view ${VIEW_LABELS[ui.defaultView] || ui.defaultView || DEFAULT_VIEW}, and saved layout choices`,
+    `Capability enforcement: ${capabilities.enforcement || 'log'}`,
+    `Quality score: ${health.gate_threshold == null ? 'no lowest score' : `lowest score ${health.gate_threshold}`}, and its weights`,
+    `Thinking: ${thinking.mode || 'tier'}, effort ${thinking.effort ?? 'by model'}`,
+  ];
+}
+
 function Section({ title, children }) {
   return (
     <div className="mb-6">
@@ -86,10 +105,16 @@ export default function SettingsPanel({ settings, onSettingsChange, onReset, vie
   }, [onSettingsChange]);
 
   const handleReset = useCallback(async () => {
-    if (await confirm({ title: 'Reset all settings to defaults?', destructive: true })) {
+    const body = (
+      <>
+        <span className="block">These go back to the defaults for this project. This cannot be undone.</span>
+        {resetLosses(settings ?? {}).map(line => <span key={line} className="mt-1 block break-words">{line}</span>)}
+      </>
+    );
+    if (await confirm({ title: 'Reset all settings to defaults?', body, destructive: true })) {
       onReset();
     }
-  }, [onReset, confirm]);
+  }, [onReset, confirm, settings]);
 
   // COMP-UI-AUDIT-FIXES-1 (F12): the early return sits after every hook. It used to sit above
   // the useCallbacks, so a first render with settings=null and a later one with settings

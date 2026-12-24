@@ -49,7 +49,8 @@ function ignoreAuthFiles(dir) {
   } finally { closeSync(fd); }
 }
 
-function secureExistingState(dir) {
+/** Make an existing sign-in file private and ignored by Git. */
+export function secureExistingState(dir) {
   const path = join(dir, STATE_FILE);
   if (!existsSync(path)) return;
   const fd = openSync(path, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);

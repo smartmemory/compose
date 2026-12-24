@@ -399,6 +399,20 @@ describe('the ideabox REST API — error harness', () => {
     assert.equal(rec.killed.reason, 'obsolete');
   });
 
+  it('refuses a second promotion under another code and names the first (A03-F1)', async () => {
+    await post('/api/ideabox/ideas', { title: 'one feature only' });
+    assert.equal((await post('/api/ideabox/ideas/IDEA-1/promote', { featureCode: 'COMP-ONE-1' })).status, 200);
+
+    const second = await post('/api/ideabox/ideas/IDEA-1/promote', { featureCode: 'COMP-TWO-1' });
+    assert.equal(second.status, 409);
+    assert.match(second.body.error, /already promoted to COMP-ONE-1/);
+    const links = (await (await provider()).getRecord('IDEA-1')).links.filter((l) => l.type === 'promoted_to');
+    assert.deepEqual(links, [{ type: 'promoted_to', target: 'COMP-ONE-1' }]);
+
+    const again = await post('/api/ideabox/ideas/IDEA-1/promote', { featureCode: 'COMP-ONE-1' });
+    assert.equal(again.status, 200, 'the same promotion again is a harmless repeat');
+  });
+
   it('treats a patch of nothing as a no-op rather than an error', async () => {
     await post('/api/ideabox/ideas', { title: 'untouched' });
     const res = await patch('/api/ideabox/ideas/IDEA-1', { notAField: 'ignored' });

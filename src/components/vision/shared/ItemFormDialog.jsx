@@ -15,6 +15,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { getWorkspaceId } from '@/lib/wsFetch.js';
+import { draftSlot, dropDraft, readDraft, saveDraft } from '@/lib/formDraft.js';
 import { cn } from '@/lib/utils.js';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog.jsx';
 import { Button } from '@/components/ui/button.jsx';
@@ -60,6 +61,10 @@ export default function ItemFormDialog({ open, onClose, onCreated, workspaceId, 
     else if (workspaceId) setDestination(previous => previous ?? workspaceId);
   }, [open, workspaceId]);
   const scoped = workspaceId !== undefined;
+  // What a person typed is kept for this project until it is sent or cleared (formDraft.js).
+  const slot = open ? draftSlot(scoped ? destination : getWorkspaceId(), 'create item') : null;
+  const typed = useRef(false);
+  const [restored, setRestored] = useState(false);
   const unavailable = scoped && (!workspaceId || destination !== workspaceId);
 
   // Reset form when dialog opens. COMP-COCKPIT-5: honor initialType so an
@@ -78,9 +83,41 @@ export default function ItemFormDialog({ open, onClose, onCreated, workspaceId, 
       setSelectedType(preset.id);
       setAdvancedOpen(false);
       setError('');
+      typed.current = false;
+      setRestored(false);
       setTimeout(() => titleRef.current?.focus(), 50);
     }
   }, [open, parentItem, initialType]);
+
+  // After the reset above: bring back what was typed before the form was closed.
+  useEffect(() => {
+    const draft = typed.current ? null : readDraft(slot);
+    if (!draft) return;
+    // An opener that asks for a type keeps it and gets the text back.
+    const { title, description, featureCode } = draft.form;
+    const asked = initialType !== 'task' && initialType !== draft.selectedType;
+    setForm(previous => ({ ...previous, ...(asked ? { title, description, featureCode } : draft.form) }));
+    if (!asked) setSelectedType(draft.selectedType);
+    setAdvancedOpen(!!draft.form.featureCode);
+    setRestored(true);
+    typed.current = true;
+  }, [slot]); // eslint-disable-line react-hooks/exhaustive-deps -- once per opening
+
+  useEffect(() => {
+    if (!typed.current) return;
+    const { title, description, featureCode } = form;
+    saveDraft(slot, { form, selectedType }, { title, description, featureCode });
+  }, [slot, form, selectedType]);
+
+  const edit = (change) => { typed.current = true; setForm(change); };
+  const startOver = () => {
+    dropDraft(slot);
+    typed.current = false;
+    setRestored(false);
+    setError('');
+    setForm(previous => ({ ...previous, title: '', description: '', featureCode: '' }));
+    titleRef.current?.focus();
+  };
 
   const applyPreset = (typeId) => {
     const preset = QUICK_TYPES.find(t => t.id === typeId);
@@ -104,6 +141,7 @@ export default function ItemFormDialog({ open, onClose, onCreated, workspaceId, 
     if (!form.title.trim()) { setError('Title is required'); return; }
     setSubmitting(true);
     setError('');
+    const sent = readDraft(slot);
     try {
       const payload = {
         type: form.type,
@@ -122,6 +160,8 @@ export default function ItemFormDialog({ open, onClose, onCreated, workspaceId, 
         setError(`Failed to create item: ${result.error}`);
         return;
       }
+      dropDraft(slot, sent);
+      typed.current = false;
       onClose();
       if (result?.id && (!scoped || destination === getWorkspaceId())) onCreated?.(result.id);
     } catch (err) {
@@ -179,7 +219,7 @@ export default function ItemFormDialog({ open, onClose, onCreated, workspaceId, 
             aria-label="Item title"
             placeholder="Item title…"
             value={form.title}
-            onChange={e => setForm(p => ({ ...p, title: e.target.value }))}
+            onChange={e => edit(p => ({ ...p, title: e.target.value }))}
             className="w-full text-sm bg-muted text-foreground px-3 py-2 rounded-md border border-border outline-none focus:border-ring"
           />
 
@@ -188,7 +228,7 @@ export default function ItemFormDialog({ open, onClose, onCreated, workspaceId, 
             aria-label="Description (optional)"
             placeholder="Description (optional)…"
             value={form.description}
-            onChange={e => setForm(p => ({ ...p, description: e.target.value }))}
+            onChange={e => edit(p => ({ ...p, description: e.target.value }))}
             rows={2}
             className="w-full text-sm bg-muted text-foreground px-3 py-2 rounded-md border border-border outline-none focus:border-ring resize-none"
           />
@@ -212,7 +252,7 @@ export default function ItemFormDialog({ open, onClose, onCreated, workspaceId, 
                   type="text"
                   placeholder="e.g. COMP-UI-5"
                   value={form.featureCode}
-                  onChange={e => setForm(p => ({ ...p, featureCode: e.target.value }))}
+                  onChange={e => edit(p => ({ ...p, featureCode: e.target.value }))}
                   className="text-xs bg-muted text-foreground px-2 py-1 rounded border border-border outline-none"
                 />
               </label>
@@ -222,7 +262,7 @@ export default function ItemFormDialog({ open, onClose, onCreated, workspaceId, 
                 <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Phase</span>
                 <select
                   value={form.phase}
-                  onChange={e => setForm(p => ({ ...p, phase: e.target.value }))}
+                  onChange={e => edit(p => ({ ...p, phase: e.target.value }))}
                   className="text-xs bg-muted text-foreground px-2 py-1 rounded border border-border cursor-pointer"
                 >
                   {PHASES.map(ph => (
@@ -236,7 +276,7 @@ export default function ItemFormDialog({ open, onClose, onCreated, workspaceId, 
                 <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Priority</span>
                 <select
                   value={form.priority}
-                  onChange={e => setForm(p => ({ ...p, priority: Number(e.target.value) }))}
+                  onChange={e => edit(p => ({ ...p, priority: Number(e.target.value) }))}
                   className="text-xs bg-muted text-foreground px-2 py-1 rounded border border-border cursor-pointer"
                 >
                   <option value={0}>Low (0)</option>
@@ -251,7 +291,7 @@ export default function ItemFormDialog({ open, onClose, onCreated, workspaceId, 
                 <span className="text-[10px] text-muted-foreground uppercase tracking-wider">Assign to</span>
                 <select
                   value={form.assignedTo}
-                  onChange={e => setForm(p => ({ ...p, assignedTo: e.target.value }))}
+                  onChange={e => edit(p => ({ ...p, assignedTo: e.target.value }))}
                   className="text-xs bg-muted text-foreground px-2 py-1 rounded border border-border cursor-pointer"
                 >
                   {AGENTS.map(a => (
@@ -268,7 +308,7 @@ export default function ItemFormDialog({ open, onClose, onCreated, workspaceId, 
                     <button
                       key={g}
                       type="button"
-                      onClick={() => setForm(p => ({ ...p, governance: g }))}
+                      onClick={() => edit(p => ({ ...p, governance: g }))}
                       className={cn(
                         'flex-1 text-[11px] px-2 py-1 rounded border transition-colors',
                         form.governance === g
@@ -288,6 +328,12 @@ export default function ItemFormDialog({ open, onClose, onCreated, workspaceId, 
             </div>
           )}
 
+          {restored && (form.title || form.description || form.featureCode) && (
+            <p className="text-[11px] text-muted-foreground" data-testid="draft-restored">
+              Your unsent text is back.{' '}
+              <button type="button" className="underline hover:no-underline" onClick={startOver}>Clear it</button>
+            </p>
+          )}
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
         </div>
 

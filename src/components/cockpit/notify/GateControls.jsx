@@ -15,6 +15,7 @@ import React from 'react';
 import { useNavigation } from '../../../lib/navigation.jsx';
 import MarkdownViewer from '../../vision/shared/MarkdownViewer.jsx';
 import ArtifactDiff from '../../shared/ArtifactDiff.jsx';
+import { draftSlot, dropDraft, readDraft, saveDraft } from '../../../lib/formDraft.js';
 
 const BTN = 'shrink-0 rounded border px-1.5 py-0.5 text-[11px] hover:bg-muted disabled:opacity-50';
 
@@ -35,6 +36,8 @@ export default function GateControls({ gateId, scope }) {
   const gate = state?.gate ?? null;
   const [mode, setMode] = React.useState(null); // null | 'revise' | 'kill'
   const [comment, setComment] = React.useState('');
+  // A typed comment is kept for this gate of this project, one for Revise and one for Kill, until it is sent or emptied.
+  const slotOf = (m) => draftSlot(scope, 'gate comment', gateId, m);
   const [busy, setBusy] = React.useState(false);
   const [reviewed, setReviewed] = React.useState(gate?.reviewVersion);
   const changed = reviewed && reviewed !== gate?.reviewVersion;
@@ -57,6 +60,8 @@ export default function GateControls({ gateId, scope }) {
     setBusy(false);
     const line = notAppliedLine(res, outcome === 'approved' ? 'approval' : outcome === 'revised' ? 'revise' : 'kill');
     if (line) { setError(line); return; }
+    dropDraft(slotOf('revise'));
+    dropDraft(slotOf('kill'));
     setMode(null);
     setComment('');
   };
@@ -66,7 +71,7 @@ export default function GateControls({ gateId, scope }) {
     if (mode === 'kill') { if (comment.trim()) send('killed', comment); }
     else if (mode === 'revise') send('revised', comment || undefined);
   };
-  const toggle = (m) => { setMode((cur) => (cur === m ? null : m)); setComment(''); setError(null); };
+  const toggle = (m) => { setMode(mode === m ? null : m); setComment(mode === m ? '' : readDraft(slotOf(m)) ?? ''); setError(null); };
   const onKey = (e) => {
     if (e.key === 'Enter') { e.preventDefault(); submit(); }
     else if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); setMode(null); setComment(''); }
@@ -113,7 +118,7 @@ export default function GateControls({ gateId, scope }) {
             className="min-w-0 flex-1 rounded border border-border bg-background px-1.5 py-0.5 text-[11px]"
             placeholder={mode === 'kill' ? 'Reason (required)' : 'What should change? (optional)'}
             value={comment}
-            onChange={(e) => setComment(e.target.value)}
+            onChange={(e) => { setComment(e.target.value); saveDraft(slotOf(mode), e.target.value); }}
             onKeyDown={onKey}
           />
           <button type="button" className={BTN} data-testid="gate-submit" disabled={off || (mode === 'kill' && !comment.trim())}

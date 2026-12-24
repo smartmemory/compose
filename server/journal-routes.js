@@ -43,6 +43,13 @@ function slugify(summary) {
     .replace(/-+$/, '');
 }
 
+/** What a person may read. A file error names folders of this computer, so it goes to the server log only. */
+function plainError(err, what) {
+  if (err?.code === 'INVALID_INPUT' || err?.code === 'JOURNAL_INDEX_FORMAT') return err.message;
+  console.error(`[journal] ${what}`, err);
+  return `${what} The server log has the details.`;
+}
+
 function parseLimit(raw) {
   const n = parseInt(raw, 10);
   return Number.isFinite(n) ? Math.min(Math.max(n, 1), 200) : undefined;
@@ -63,7 +70,7 @@ export function attachJournalRoutes(app, { projectRoot, requireSensitiveToken })
       if (req.query.feature) opts.feature_code = String(req.query.feature);
       res.json(getJournalEntries(root(), opts));
     } catch (err) {
-      res.status(500).json({ error: err.message || String(err) });
+      res.status(500).json({ error: plainError(err, 'The journal could not be read.') });
     }
   });
 
@@ -76,7 +83,7 @@ export function attachJournalRoutes(app, { projectRoot, requireSensitiveToken })
       if (req.query.feature) opts.code = String(req.query.feature);
       res.json(getChangelogEntries(root(), opts));
     } catch (err) {
-      res.status(500).json({ error: err.message || String(err) });
+      res.status(500).json({ error: plainError(err, 'The changelog could not be read.') });
     }
   });
 
@@ -124,7 +131,7 @@ export function attachJournalRoutes(app, { projectRoot, requireSensitiveToken })
       });
     } catch (err) {
       const status = err && err.code === 'INVALID_INPUT' ? 400 : 500;
-      return res.status(status).json({ error: err.message || String(err) });
+      return res.status(status).json({ error: plainError(err, 'The entry was not saved.') });
     }
   });
 }

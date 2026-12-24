@@ -122,6 +122,62 @@ describe('seedFeatures absorbs deps.yaml edges (S3a)', () => {
   });
 });
 
+describe('links a person drew survive the seed (A16-F2)', () => {
+  const between = (store, from, to) => {
+    const id = (code) => [...store.items.values()].find((i) => i.lifecycle?.featureCode === code || i.title === code).id;
+    return { fromId: id(from), toId: id(to) };
+  };
+  const structural = (store) => [...store.connections.values()].filter((c) => c.type !== 'informs');
+
+  test('a drawn link stays across reseeds and across a reload of the store', () => {
+    const dir = mkFeatures({ 'COMP-A': {}, 'COMP-B': {} });
+    const data = mkdtempSync(join(tmpdir(), 'rg2-store-'));
+    let store = new VisionStore(data);
+    seedFeatures(scanFeatures(dir), store);
+    store.createConnection({ ...between(store, 'COMP-A', 'COMP-B'), type: 'blocks' });
+    store.createConnection({ ...between(store, 'COMP-B', 'COMP-A'), type: 'supports' });
+    store = new VisionStore(data);
+    seedFeatures(scanFeatures(dir), store);
+    assert.deepEqual(structural(store).map((c) => c.type).sort(), ['blocks', 'supports']);
+  });
+
+  test('a link drawn before links were marked stays too', () => {
+    const dir = mkFeatures({ 'COMP-A': {}, 'COMP-B': {} });
+    const store = freshStore();
+    seedFeatures(scanFeatures(dir), store);
+    const link = store.createConnection({ ...between(store, 'COMP-A', 'COMP-B'), type: 'blocks' });
+    delete link.source;
+    seedFeatures(scanFeatures(dir), store);
+    assert.equal(structural(store).length, 1);
+  });
+
+  test('a drawn link that deps.yaml lists as well stays one link, and outlives the deps.yaml line', () => {
+    const dir = mkFeatures({ 'COMP-A': { deps: 'depends_on:\n  - COMP-B\n' }, 'COMP-B': {} });
+    const store = freshStore();
+    seedFeatures(scanFeatures(dir), store);
+    store.createConnection({ ...between(store, 'COMP-B', 'COMP-A'), type: 'blocks' });
+    assert.equal(structural(store).length, 1);
+    seedFeatures(scanFeatures(dir), store);
+    assert.equal(structural(store).length, 1);
+    rmSync(join(dir, 'COMP-A', 'deps.yaml'));
+    seedFeatures(scanFeatures(dir), store);
+    assert.equal(structural(store).length, 1);
+  });
+
+  test('what the seed removes it names', (t) => {
+    const dir = mkFeatures({ 'COMP-A': { deps: 'depends_on:\n  - COMP-B\n' }, 'COMP-B': {} });
+    const store = freshStore();
+    seedFeatures(scanFeatures(dir), store);
+    rmSync(join(dir, 'COMP-A', 'deps.yaml'));
+    const log = t.mock.method(console, 'log', () => {});
+    seedFeatures(scanFeatures(dir), store);
+    const lines = log.mock.calls.map((c) => c.arguments.join(' ')).filter((l) => l.includes('Removed 1 link'));
+    assert.equal(lines.length, 1);
+    assert.match(lines[0], /COMP-B.* blocks .*COMP-A/);
+    assert.equal(structural(store).length, 0);
+  });
+});
+
 describe('feature.json status is authoritative (kills the de-sync)', () => {
   test('feature.json COMPLETE wins over design.md prose status', () => {
     const dir = mkFeatures({

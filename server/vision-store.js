@@ -443,23 +443,40 @@ export class VisionStore {
     return { ok: true };
   }
 
-  /** Create a connection between two items */
-  createConnection({ fromId, toId, type }) {
+  /** Create a connection between two items. `source` says who made it: 'drawn' (a person), 'deps.yaml' or 'scan'.
+   *  The same link twice stays one link, and one a person drew counts as drawn from then on. */
+  createConnection({ fromId, toId, type, source = 'drawn' }) {
     if (!this.items.has(fromId)) throw new Error(`Item not found: ${fromId}`);
     if (!this.items.has(toId)) throw new Error(`Item not found: ${toId}`);
     if (!VALID_CONNECTION_TYPES.includes(type)) throw new Error(`Invalid connection type: ${type}`);
+
+    const same = Array.from(this.connections.values())
+      .find(c => c.fromId === fromId && c.toId === toId && c.type === type);
+    if (same) {
+      if (source === 'drawn' && same.source !== 'drawn') {
+        same.source = 'drawn';
+        this._commit(`the connection ${same.id}`);
+      }
+      return same;
+    }
 
     const conn = {
       id: uuidv4(),
       fromId,
       toId,
       type,
+      source,
       createdAt: new Date().toISOString(),
     };
 
     this.connections.set(conn.id, conn);
     this._commit(`the new connection ${conn.id}`);
     return conn;
+  }
+
+  /** Save connections whose `source` was filled in. */
+  saveConnectionSources() {
+    this._commit('where the connections came from');
   }
 
   /** Delete a connection */
