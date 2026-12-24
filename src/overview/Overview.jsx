@@ -207,6 +207,12 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
               )}
             </p>
           )}
+          {shell?.viewNotice && (
+            <p className="caution" role="alert" data-testid="saved-view-notice">
+              {shell.viewNotice}{' '}
+              <button className="ghost" onClick={shell.onDismissViewNotice}>Dismiss</button>
+            </p>
+          )}
           {!(data.projectWork && ['home', 'work'].includes(page)) && !!data.missing.length && <p className="caution">Incomplete sources · {data.missing.join(', ')}</p>}
           {(page === 'home' || page === 'work') && <Handoffs {...props} />}
           {page === 'work' && handoffs?.editor && <Relationships key={handoffs.workspace} handoffs={handoffs} />}
@@ -247,6 +253,7 @@ export function Header({ page, alerts, data = null, workspace = data?.workspace,
         </button>
       )}
       {/* fix r2 (Astra Q4): one labelled Status control; alerts once (home: Attention's count opens this tray) */}
+      {shell?.views}
       {shell?.status}
       {data?.projectWork && (page === 'home' || page === 'work') && alerts?.state === 'unknown'
         ? <>{shell?.alertsTray}<button onClick={openAlertsTray} title="View alert sources">Alerts</button></>

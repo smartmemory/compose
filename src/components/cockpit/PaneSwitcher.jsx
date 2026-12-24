@@ -27,6 +27,12 @@ export function stepPane(panes, active, step) {
 /** Room key -> last pane. Module scope so it outlives the view that unmounts when a room is left (the `lastByRoom` pattern). */
 const paneMemory = new Map();
 export const resetPaneMemory = () => paneMemory.clear();
+/** The last panes as [room, pane] pairs, and the way back to them (a saved view, useSavedViews.js). */
+export const panesNow = () => [...paneMemory];
+export function restorePanes(list) {
+  paneMemory.clear();
+  for (const [room, pane] of list) paneMemory.set(room, pane);
+}
 
 /**
  * `[pane, setPane]` remembered per room: leaving the room and coming back reopens the last pane. A stored pane no longer

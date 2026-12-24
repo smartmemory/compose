@@ -161,7 +161,7 @@ function PlaceChip({ testid, title, clearLabel, onClear, children }) {
 }
 
 /** A native modal drawer: the browser holds focus inside it, Escape closes it, and focus goes back to its opener. */
-function useModal(onClose) {
+export function useModal(onClose) {
   const ref = useRef(null);
   useEffect(() => {
     const dialog = ref.current;
