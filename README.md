@@ -378,6 +378,8 @@ For development, `npm run build` tries the sibling `../wiki/ui/packages/wiki-com
 
 For a release, run `npm install` and `npm run build:package`. The package build requires the exact public npm version pinned in `devDependencies` and checks both the main and graph exports. A sibling checkout cannot satisfy the release check. The Test, Beta and Stable workflows use npm and need no access to the private Wiki repository. When updating the screens, publish and verify the Wiki package first, then update the Compose pin.
 
+The package build also requires the Cadence screens, from a Cadence checkout beside Compose or from the folder named in `COMPOSE_CADENCE_UI_DIR`, and stops when they are missing. Set `COMPOSE_CADENCE_UI_DIR=none` to pack without the Cadence tab on purpose. The Test workflow does so. Beta and Stable stop until their runner has the checkout or says `none`.
+
 Enable a project with a `wiki` block in its `.compose/compose.json`. Set `tokenEnv` to the name of the environment variable supplied to the Compose server. Keep the value out of the file.
 
 ```json

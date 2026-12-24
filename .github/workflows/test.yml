@@ -41,6 +41,8 @@ jobs:
 
       - name: Build publishable cockpit
         run: npm run build:package
+        env:
+          COMPOSE_CADENCE_UI_DIR: none # a check, not a release: this runner has no Cadence checkout
 
       - name: Test
         run: npm test
