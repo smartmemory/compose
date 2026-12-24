@@ -18,6 +18,7 @@ import { randomUUID, createHash } from 'node:crypto';
 import YAML from 'yaml';
 import { tsCompatibilityOf } from '../lib/pipeline-compat.js';
 import { checkWorkflow } from './pipeline-check.js';
+import { readDocument } from '../lib/key-files.js';
 
 /** sha-256 hex of a string (COMP-PIPE-EDIT-6 conflict-detection baseline). */
 function sha256(text) {
@@ -205,7 +206,7 @@ function listSpecFiles(pipelinesDir) {
   const out = [];
   for (const file of files) {
     try {
-      const raw = readFileSync(join(pipelinesDir, file), 'utf-8');
+      const raw = readDocument(join(pipelinesDir, file));
       const parsed = YAML.parse(raw);
       const compat = tsCompatibilityOf(raw);
       out.push({

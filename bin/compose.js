@@ -31,6 +31,14 @@ import {
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const PACKAGE_ROOT = resolve(__dirname, '..')
+const LEFT_OUT = '(left out: it leads to a file that may hold keys)'
+
+// A document that leads to a key file ends a command with the sentence. Every other error is printed as before.
+process.on('uncaughtExceptionMonitor', (err) => {
+  if (err?.code !== KEYS_CODE) return
+  console.error(err.message)
+  process.exit(1)
+})
 
 /** Write a roadmap whole or not at all. On failure say what stands, and stop. */
 function saveRoadmap(path, text, made = 'Nothing else was changed.') {
@@ -115,6 +123,7 @@ import { computeHooksStatus, formatHookStatusLines, HOOK_MARKERS } from '../lib/
 import { pendingTeardown } from '../lib/build-cancel.js';
 import { trackedSignInWarning } from '../lib/tracked-sign-in.js'
 import { secureExistingState } from '../server/auth-store.js'
+import { KEYS_CODE, readDocument, readDocumentOr } from '../lib/key-files.js'
 
 let [,, cmd, ...args] = process.argv
 
@@ -1141,14 +1150,14 @@ if (cmd === 'new') {
   // Project analysis from compose import (richest source)
   const analysisPath = join(cwd, 'docs', 'discovery', 'project-analysis.md')
   if (existsSync(analysisPath)) {
-    existingContext += `\n\n--- project-analysis.md (from compose import) ---\n${readFileSync(analysisPath, 'utf-8')}`
+    existingContext += `\n\n--- project-analysis.md (from compose import) ---\n${readDocumentOr(analysisPath, LEFT_OUT)}`
   }
 
   // Key project files
   for (const contextFile of ['README.md', 'package.json', 'pyproject.toml', 'Cargo.toml']) {
     const p = join(cwd, contextFile)
     if (existsSync(p)) {
-      existingContext += `\n\n--- ${contextFile} ---\n${readFileSync(p, 'utf-8')}`
+      existingContext += `\n\n--- ${contextFile} ---\n${readDocumentOr(p, LEFT_OUT)}`
     }
   }
 
@@ -1348,7 +1357,7 @@ _This is a seed design doc created by \`compose feature\`. The \`compose build\`
   // 2. Add entry to ROADMAP.md
   const roadmapPath = resolveRoadmapPath(cwd)
   if (existsSync(roadmapPath)) {
-    let roadmap = readFileSync(roadmapPath, 'utf-8')
+    let roadmap = readDocument(roadmapPath)
 
     // The row is written in the shape of the table it lands in (a 3-column
     // `# | Item | Status` table gains a Feature column first), so `compose roadmap`
@@ -1364,7 +1373,7 @@ _This is a seed design doc created by \`compose feature\`. The \`compose build\`
 
   // 3. Update project description in ROADMAP if still placeholder
   if (existsSync(roadmapPath)) {
-    let roadmap = readFileSync(roadmapPath, 'utf-8')
+    let roadmap = readDocument(roadmapPath)
     if (roadmap.includes('describe your project here')) {
       // Use the first feature description as a hint
       roadmap = roadmap.replace('describe your project here', description)
@@ -1464,7 +1473,7 @@ if (cmd === 'roadmap') {
     const { holdStatusLockUntilExit } = await import('../lib/status-lock.js')
     holdStatusLockUntilExit(cwd)
     const path = resolveRoadmapPath(cwd)
-    const base = existsSync(path) ? readFileSync(path, 'utf-8') : ''
+    const base = existsSync(path) ? readDocument(path) : ''
     const acceptLoss = args.includes('--accept-loss')
     const protect = args.includes('--protect')
     const externalPrefixes = loadExternalPrefixes(cwd)
@@ -1737,7 +1746,7 @@ if (cmd === 'roadmap') {
     const lead = args[1] && !args[1].startsWith('--') ? args[1] : null
     if (subcmd === 'read') {
       const { readNarrativeRoadmap, orphanPlan, readSummaryLines } = await import('../lib/roadmap-narrative-read.js')
-      const read = readNarrativeRoadmap(readFileSync(roadmapPath, 'utf-8'))
+      const read = readNarrativeRoadmap(readDocument(roadmapPath))
       const plan = orphanPlan(read, featuresDir)
       for (const l of readSummaryLines(read, plan)) console.log(l)
       if (args.includes('--plan')) {
@@ -1981,7 +1990,7 @@ if (cmd === 'roadmap') {
       process.exit(0)
     }
     const externalPrefixes = loadExternalPrefixes(cwd)
-    const rt = checkRoundtrip(readFileSync(roadmapPath, 'utf-8'), listFeatures(cwd), { now: '0000-00-00', externalPrefixes })
+    const rt = checkRoundtrip(readDocument(roadmapPath), listFeatures(cwd), { now: '0000-00-00', externalPrefixes })
     if (rt.fixedPoint && rt.lossless) {
       console.log('feature.json and ROADMAP.md are in sync (fixed point, lossless).')
       process.exit(0)
@@ -2121,7 +2130,7 @@ if (cmd === 'roadmap') {
   const unrenderedRoadmaps = []
 
   function showRoadmap(roadmapPath, fallbackLabel) {
-    const text = readFileSync(roadmapPath, 'utf-8')
+    const text = readDocument(roadmapPath)
     // Extract project name from "# Title Roadmap" or "# Title" heading
     const titleMatch = text.match(/^#\s+(.+?)(?:\s+Roadmap)?\s*$/m)
     const label = titleMatch ? titleMatch[1].trim() : fallbackLabel
@@ -3508,7 +3517,7 @@ if (cmd === 'build') {
       process.exit(1)
     }
     try {
-      bugDescription = readFileSync(descPath, 'utf-8').trim()
+      bugDescription = readDocument(descPath).trim()
     } catch (err) {
       console.error(`Failed to read ${descPath}: ${err.message}`)
       process.exit(1)
@@ -4079,7 +4088,7 @@ if (cmd === 'build') {
       console.error(`No decision log at ${decisionsPath} — run \`compose init\` to scaffold docs/context/, then decisions accrue during builds.`)
       process.exit(1)
     }
-    const raw = readFileSync(decisionsPath, 'utf-8')
+    const raw = readDocument(decisionsPath)
 
     // Each entry is a "## [YYYY-MM-DD] FEATURE — step" heading + body
     // (see appendDecisionEntry in lib/build.js). Slice raw on the headings.

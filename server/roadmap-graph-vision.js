@@ -10,7 +10,7 @@
  * which are server-side; it reuses the pure render/write/check helpers from
  * lib/roadmap-graph/index.js. This is the seam that lets us retire collect.js.
  */
-import { mkdtempSync, existsSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, existsSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -21,6 +21,7 @@ import { parseRoadmap } from '../lib/roadmap-parser.js';
 import { visionToGraphInputs } from '../lib/roadmap-graph/vision-adapter.js';
 import { depsToEdges, DanglingEdgeError } from '../lib/roadmap-graph/model.js';
 import { buildArtifactFromInputs, writeArtifact, checkArtifact } from '../lib/roadmap-graph/index.js';
+import { readDocument } from '../lib/key-files.js';
 
 // ROADMAP/feature UPPERCASE status -> vision status. The vision vocab has no
 // `partial`; PARTIAL collapses to in_progress (documented delta — the adapter
@@ -55,7 +56,7 @@ function seedRoadmapFallback(store, cwd, externalPrefixes) {
       .map((i) => i.lifecycle?.featureCode || i.title),
   );
   let entries = [];
-  try { entries = parseRoadmap(readFileSync(roadmapPath, 'utf-8')); } catch { return; }
+  try { entries = parseRoadmap(readDocument(roadmapPath)); } catch { return; }
   for (const e of entries) {
     if (!e.code || e.code.startsWith('_anon_')) continue;
     if (have.has(e.code) || isExternal(e.code)) continue;

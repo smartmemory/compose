@@ -70,7 +70,7 @@ export function attachJournalRoutes(app, { projectRoot, requireSensitiveToken })
 
   app.get('/api/journal', (req, res) => {
     try {
-      const opts = { hides: holdsKeys };
+      const opts = {};
       const limit = parseLimit(req.query.limit);
       if (limit !== undefined) opts.limit = limit;
       if (req.query.feature) opts.feature_code = String(req.query.feature);

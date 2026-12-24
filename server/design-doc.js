@@ -3,6 +3,7 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { readDocument } from '../lib/key-files.js';
 
 /** A name beside `file` that is not taken: design-earlier-1.md, design-earlier-2.md, … */
 function freeName(file) {
@@ -21,7 +22,7 @@ function freeName(file) {
 export function writeDesignDoc(file, text) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   let kept = null;
-  const before = fs.existsSync(file) ? fs.readFileSync(file, 'utf-8') : '';
+  const before = fs.existsSync(file) ? readDocument(file) : '';
   if (before.trim() && before !== text) {
     kept = freeName(file);
     fs.copyFileSync(file, kept, fs.constants.COPYFILE_EXCL);

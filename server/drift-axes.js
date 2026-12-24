@@ -20,6 +20,7 @@ import path from 'node:path';
 import { execSync } from 'node:child_process';
 import { diffContracts } from './contract-diff.js';
 import { resolveFeaturesPath } from '../lib/project-paths.js';
+import { readDocument } from '../lib/key-files.js';
 
 // ── Threshold constants (Decision 2) ─────────────────────────────────────────
 
@@ -87,7 +88,7 @@ function touchedFilesSince(projectRoot, anchorCommit) {
 function extractDeclaredPaths(filePath) {
   const paths = new Set();
   try {
-    const content = fs.readFileSync(filePath, 'utf8');
+    const content = readDocument(filePath);
     // Match backtick-quoted strings that look like file paths (contain / or .)
     const regex = /`([^`]+)`/g;
     let m;
