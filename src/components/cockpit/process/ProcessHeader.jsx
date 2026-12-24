@@ -55,7 +55,6 @@ export default function ProcessHeader({ data, error, builder, stamps }) {
   return (
     <header className="flex flex-wrap items-center gap-2 border-b border-border pb-2">
       <h2 className="text-base font-semibold">Process</h2>
-      <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">Read-only</span>
       <span className="text-[11px] text-muted-foreground">How unit work has been flowing, per lane.</span>
       {data?.generated ? <span className="font-mono text-[11px] text-muted-foreground">as of {new Date(data.generated).toLocaleTimeString()}</span> : null}
       {error ? <span className="text-[11px]" style={warn} data-testid="process-poll-error">The last reading failed. Compose tries again by itself.</span> : null}

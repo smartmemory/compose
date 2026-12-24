@@ -104,6 +104,15 @@ describe('validateBuildStreamEvent — valid envelopes', () => {
     assert.equal(result.valid, true, `codex step_usage must not be dropped, got: ${result.error}`);
   });
 
+  it('accepts the effort Stratum names beside the model, and only as a word', () => {
+    const usage = (effort) => validateBuildStreamEvent(makeEnvelope({
+      kind: 'step_usage',
+      metadata: { stepId: 'execute', input_tokens: 10, output_tokens: 5, model: claudeDefault, effort },
+    }));
+    assert.equal(usage('high').valid, true, usage('high').error);
+    assert.equal(usage(3).valid, false);
+  });
+
   // The three token fields stay REQUIRED: an event with no counts carries no
   // information and must still be rejected, so the relaxation above is narrow.
   it('still rejects step_usage missing a required token field', () => {

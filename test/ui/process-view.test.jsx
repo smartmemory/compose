@@ -278,6 +278,13 @@ const ROWS = [
 ];
 
 describe('Process view', () => {
+  it('does not call itself read-only: a person can publish here', async () => {
+    mount(envelope());
+    expect(await screen.findByTestId('process-publish-button')).toBeTruthy();
+    expect(screen.queryByText('Read-only')).toBeNull();
+    cleanup();
+  });
+
   it('row table', async () => {
     for (const row of ROWS) {
       try { await row.run(); } catch (e) { e.message = `${row.name}: ${e.message}`; throw e; }
