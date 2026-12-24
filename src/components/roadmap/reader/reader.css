@@ -90,7 +90,7 @@
 .rr-viewport { overflow:auto; max-height:560px; background:var(--inset); border-block:1px solid var(--line); }
 .rr-viewport polyline { fill:none; stroke:var(--sub); stroke-width:1.5; stroke-dasharray:5 4; }
 .rr-viewport polyline.rr-long { stroke:var(--accent); stroke-width:2.5; stroke-dasharray:none; }
-.rr .rr-node { position:absolute; width:200px; height:108px; color:var(--ink); background:var(--panel); border:1px solid var(--fill); display:grid; grid-template-rows:18px 1fr 18px; grid-template-columns:1fr; align-items:start; justify-items:start; gap:4px; }
+.rr .rr-node { position:absolute; width:200px; height:108px; color:var(--ink); background:var(--panel); border:1px solid var(--fill); display:grid; grid-template-rows:18px 1fr auto; grid-template-columns:1fr; align-items:start; justify-items:start; gap:4px; }
 .rr-node.rr-long { background:var(--focus); border-color:var(--accent); }
 .rr-node[aria-pressed=true] { box-shadow:0 0 0 3px var(--accent); }
 .rr-node :is(small,strong) { width:100%; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; overflow:hidden; }

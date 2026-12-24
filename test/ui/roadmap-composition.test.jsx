@@ -56,6 +56,19 @@ it('names a copy that is out of date, on the portfolio, in the rows and on the m
   const { graphStatus } = await import('../../src/components/roadmap/reader/model.js');
   expect(graphStatus({ status: 'COMPLETE', ownerSays: { workspace: 'desk', status: 'IN_PROGRESS' } })).toBe('Complete · desk says In progress');
   expect(graphStatus({ status: 'COMPLETE' })).toBe('Complete');
+  cleanup();
+  // the dependency graph of one item
+  const { Paths } = await import('../../src/components/roadmap/reader/Paths.jsx');
+  const { catalog, dependencyPlan } = await import('../../src/components/roadmap/reader/model.js');
+  const index = catalog([
+    { id: 'PL-4', title: 'Copy', status: 'COMPLETE', depends_on: [], ownerSays: { workspace: 'desk', status: 'PLANNED' } },
+    { id: 'MU-1', title: 'Joint step', status: 'PLANNED', depends_on: ['PL-4'] },
+  ]);
+  for (const route of [{}, { rows: '1' }]) {
+    render(<Paths index={index} route={route} graph={dependencyPlan(index, 'MU-1')} go={() => {}} />);
+    expect([...document.querySelectorAll('.rr-status')].map((x) => x.textContent)).toEqual(['Complete · desk says Not started', 'Not started']);
+    cleanup();
+  }
 });
 
 it('keeps unresolved ownership visible during search and drill-down', () => {

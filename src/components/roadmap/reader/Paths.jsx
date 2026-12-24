@@ -3,6 +3,7 @@ import React, { useMemo, useState } from 'react';
 import dagre from '@dagrejs/dagre';
 import { Compass, GitFork, List, Network, Target as Bullseye, Layers, Merge } from 'lucide-react';
 import { Status } from './Feature.jsx';
+import { ownerSays } from './model.js';
 import { inspect } from './navigation.js';
 
 export function Target({ target, graph, go, index, route }) {
@@ -208,7 +209,7 @@ function Rows({ graph, index, go, selected }) {
             <small>{f.planningFactors.remainingMinutes} min recorded</small>
           )}
         </span>
-        <Status value={f.status} id={f.id} />
+        <Status value={f.status} id={f.id} says={ownerSays(f)} />
         {graph.longest.has(id) && <b>Longest</b>}
       </button>
     );
@@ -310,7 +311,7 @@ function Plot({ graph, index, go, selected }) {
               >
                 <small>{n.id}</small>
                 <strong>{index.byId.get(n.id).title}</strong>
-                <Status value={index.byId.get(n.id).status} id={n.id} />
+                <Status value={index.byId.get(n.id).status} id={n.id} says={ownerSays(index.byId.get(n.id))} />
               </button>
             ))}
           </div>

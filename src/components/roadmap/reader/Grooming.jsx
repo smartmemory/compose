@@ -18,6 +18,7 @@ import { projectsFor } from './observations.js';
 import { useRead } from './useReader.js';
 import { inspect } from './navigation.js';
 import { Feature, Status } from './Feature.jsx';
+import { ownerSays } from './model.js';
 import './grooming.css';
 import { BulkSelection, UndoBatch, GroupSelection } from './BulkEdit.jsx';
 
@@ -300,7 +301,7 @@ function Items({ entries, route, show, change, data, refresh, go }) {
               >
                 <span className="rr-line">
                   <b>{row.id}</b>
-                  <Status value={row.status} id={row.id} />
+                  <Status value={row.status} id={row.id} says={ownerSays(row)} />
                   {row.priority && <small>{row.priority}</small>}
                 </span>
                 <strong>{row.title}</strong>

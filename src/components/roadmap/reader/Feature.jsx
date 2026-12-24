@@ -12,11 +12,13 @@ import { useRead } from './useReader.js';
 /** The features whose job runs now: work that is running must not read "Not started" (observations.js atWork). */
 export const AtWork = createContext(new Set());
 
-export function Status({ value, id }) {
+/** `says`: what the item's own project says when this copy is out of date (ownerSays). */
+export function Status({ value, id, says = '' }) {
   const running = useContext(AtWork).has(id) && value === 'PLANNED';
   return (
     <span className="rr-status" data-status={running ? 'IN_PROGRESS' : value}>
       {running ? 'Running' : statusWord(value)}
+      {says && <span className="rr-warn"> · {says}</span>}
     </span>
   );
 }

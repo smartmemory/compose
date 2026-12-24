@@ -1,7 +1,7 @@
 // Browse by stage or search within the current group. The selection is independent of the target.
 import React, { useState } from 'react';
 import { Search } from 'lucide-react';
-import { match } from './model.js';
+import { match, ownerSays } from './model.js';
 import { Status } from './Feature.jsx';
 import { parallelAddress } from './navigation.js';
 
@@ -199,7 +199,7 @@ export function PathSelection({ selected: row, go, aim, open, index, target }) {
           <strong>
             {row.id} · {row.title}
           </strong>
-          <Status value={row.status} id={row.id} />
+          <Status value={row.status} id={row.id} says={ownerSays(row)} />
         </div>
         <div className="rr-line">
           {target !== row && (

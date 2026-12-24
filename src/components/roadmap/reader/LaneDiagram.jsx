@@ -2,6 +2,7 @@ import { LaneEdges } from './LaneEdges.jsx';
 import React, { useState } from 'react';
 import { GitMerge } from 'lucide-react';
 import { Status } from './Feature.jsx';
+import { ownerSays } from './model.js';
 
 // Fixed card gutters keep crossing links out of labels. An edge joins the
 // earlier card's right side to the later one's left, with its arrow at start.
@@ -101,7 +102,7 @@ function StageRows({ items, i, selected, inspect, path, plan }) {
       {items.slice(0, end).map((r) => (
         <button key={r.id} aria-pressed={r.id === selected} data-rm={'lane-' + r.id} onClick={() => inspect(r.id)}>
           <b>{r.code ?? r.id}</b> {path.critical.has(r.id) && <span>Critical</span>}
-          <Status value={r.status} id={r.id} />
+          <Status value={r.status} id={r.id} says={ownerSays(r)} />
           {!plan.inside(r) && <small>Outside scope</small>}
           <small>{r.title}</small>
           <small>{r.depends_on.length ? 'Depends on ' + r.depends_on.join(', ') : 'No recorded prerequisites'}</small>
