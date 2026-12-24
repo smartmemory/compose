@@ -11,7 +11,7 @@ import { homedir, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { attachProcessRoutes, resolveProcessSources } from '../server/process-routes.js';
-import { attachUnitIndexRoutes } from '../server/unit-index-routes.js';
+import { attachUnitIndexRoutes, lanesOfProject } from '../server/unit-index-routes.js';
 
 const FIX = fileURLToPath(new URL('./fixtures/process/', import.meta.url));
 const NOW = 1_800_000_000_000;
@@ -283,6 +283,16 @@ const INDEX_ROWS = [
 
 describe('GET /api/units/index', () => {
   for (const [name, mk, query, check] of INDEX_ROWS) it(name, () => withIndex(mk(), query, check));
+});
+
+it('A13-F10: a lane belongs to the project that holds its records, or that sits beside them', () => {
+  const sources = { queuesDir: '/w/Mem/ops/queues', extra: [['forge', '/w/forge/status/units.json']] };
+  const of = (root) => lanesOfProject(['a', 'b', 'forge'], root, sources);
+  assert.deepEqual(of('/w/Mem'), ['a', 'b']);
+  assert.deepEqual(of('/w/Mem/ops'), ['a', 'b']);
+  assert.deepEqual(of('/w/forge/compose'), ['forge']);
+  assert.deepEqual(of('/w/Mem-twin'), []);
+  assert.deepEqual(of('/old/Mem'), []);
 });
 
 it('the first index after returning includes new landings even inside the warm cache window', async () => {

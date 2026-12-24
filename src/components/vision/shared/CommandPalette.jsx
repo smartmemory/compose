@@ -55,15 +55,36 @@ export function matchUnits(units, q, cap = UNITS_CAP) {
   return all.map((u, i) => [u, i]).sort(([a, i], [b, j]) => rank(a) - rank(b) || i - j).slice(0, cap).map(([u]) => u);
 }
 
+/**
+ * COMP-V2-ACCEPTANCE-FIXES-1 (A13-F10): the units of the chosen project. The index holds every lane's units, whatever the
+ * project; `projectLanes` names the lanes of the project it was read for. A reading made for another project gives none.
+ */
+export function unitsOfProject(index, workspaceId) {
+  if (!index?.data || (workspaceId && index.project !== workspaceId)) return [];
+  const lanes = index.data.projectLanes;
+  return Array.isArray(lanes) ? (index.data.units ?? []).filter((u) => lanes.includes(u?.lane)) : index.data.units;
+}
+
+/** One plain line per source that could not be searched: said beside the other hits too, never only when there are none. */
+export function unreadSources(find, unitIndex) {
+  const out = [];
+  if (find.status === 'error') {
+    out.push(find.noRoadmap ? 'This project has no roadmap to search.' : 'The roadmap could not be searched. Nothing from it is listed here.');
+  }
+  if (unitIndex?.error) {
+    out.push(unitIndex.data ? 'Units could not be read again. The ones listed are from an earlier reading.' : 'Units could not be read. None are listed here.');
+  } else if (unitIndex?.partial?.length) out.push('Some units could not be read. Those listed may not be all.');
+  return out;
+}
+
 export default function CommandPalette({ workspaceId, recordsReady = true, open, onClose, onSelectItem, onSelectGate, onSelectSession, onSelectRoadmapNode, onSelectUnit, backTo = null, onBackTo, onOverview, onSelectWork }) {
   const { items, gates, sessions } = useVisionStore(useShallow(s => ({ items: s.items, gates: s.gates, sessions: s.sessions })));
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
   const inputRef = useRef(null);
-  const find = useRoadmapFind(query, { limit: ROADMAP_CAP, enabled: open });
+  const find = useRoadmapFind(query, { limit: ROADMAP_CAP, enabled: open, project: workspaceId });
   const [unitIndex, setUnitIndex] = useState(null);
-  useEffect(() => (open ? subscribeUnitIndex(setUnitIndex) : undefined), [open]);
-  // COMP-OVERVIEW-1 (plan section 3): the Overview's efforts and steps, published by its host while it is mounted.
+  useEffect(() => (open ? subscribeUnitIndex(setUnitIndex, workspaceId) : undefined), [open, workspaceId]);  // COMP-OVERVIEW-1 (plan section 3): the Overview's efforts and steps, published by its host while it is mounted.
   const [work, setWork] = useState(null);
   useEffect(() => (open ? subscribeOverviewWork(setWork) : undefined), [open]);
   // COMP-OVERVIEW-1: closing (Escape, a click outside, a pick) returns focus to whatever opened the palette.
@@ -188,7 +209,7 @@ export default function CommandPalette({ workspaceId, recordsReady = true, open,
       match: m,
     }));
     const roadmapMore = findBody?.more ? [{ type: 'section', scope: '', label: `${findBody.more} more on the roadmap: type more, or use the Map's find box` }] : [];
-    const matchedUnits = matchUnits(unitIndex?.data?.units, q).map(u => ({
+    const matchedUnits = matchUnits(unitsOfProject(unitIndex, workspaceId), q).map(u => ({
       type: 'unit',
       id: `unit:${u.id}`,
       label: u.id,
@@ -210,10 +231,12 @@ export default function CommandPalette({ workspaceId, recordsReady = true, open,
       ...(matchedRoadmap.length ? [{ type: 'section', label: 'Roadmap', scope: 'Configured source' }] : []),
       ...matchedRoadmap,
       ...roadmapMore,
-      ...(matchedUnits.length ? [{ type: 'section', label: 'Units', scope: 'All lanes' }] : []),
+      ...(matchedUnits.length ? [{ type: 'section', label: 'Units', scope: unitIndex?.data?.projectLanes ? 'This project' : 'All lanes' }] : []),
       ...matchedUnits,
     ];
   }, [open, workspaceId, recordsReady, query, items, gates, sessions, backTo, find, unitIndex, onOverview, work, onSelectWork]);
+
+  const unread = query.trim() ? unreadSources(find, unitIndex) : [];
 
   // Selectable results (filter out section headers)
   const selectables = results.filter(r => r.type !== 'section');
@@ -279,13 +302,19 @@ export default function CommandPalette({ workspaceId, recordsReady = true, open,
           </p>
         )}
 
+        {unread.length > 0 && (
+          <div role="status" data-testid="palette-unread" className="px-4 py-2 text-xs text-muted-foreground">
+            {unread.map((line) => <p key={line}>{line}</p>)}
+          </div>
+        )}
+
         {/* Results */}
         <div className="max-h-[min(20rem,55dvh)] overflow-y-auto py-1">
           {results.length === 0 && (
             <div className="py-8 text-center text-xs text-muted-foreground">
               {!query ? 'No pending gates. Type to search items, gates, sessions, the roadmap and units'
                 : find.status === 'loading' ? 'Searching the roadmap…'
-                  : find.status === 'error' ? `No item, gate, session or unit matches, and the roadmap could not be searched (${find.error})`
+                  : unread.length ? `Nothing matches “${query.trim()}” in what could be read`
                   : `Nothing on the roadmap or in units matches “${query.trim()}”, and no item, gate or session either`}
             </div>
           )}
