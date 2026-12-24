@@ -24,9 +24,11 @@
  */
 
 import { createHash } from 'node:crypto';
+import { join } from 'node:path';
 import { checkOrInsert } from '../lib/idempotency.js';
 import { writeJournalEntry, getJournalEntries } from '../lib/journal-writer.js';
 import { getChangelogEntries } from '../lib/changelog-writer.js';
+import { holdsKeys } from './project-files.js';
 
 const MAX_SLUG_RETRIES = 20;
 
@@ -68,7 +70,7 @@ export function attachJournalRoutes(app, { projectRoot, requireSensitiveToken })
 
   app.get('/api/journal', (req, res) => {
     try {
-      const opts = {};
+      const opts = { hides: holdsKeys };
       const limit = parseLimit(req.query.limit);
       if (limit !== undefined) opts.limit = limit;
       if (req.query.feature) opts.feature_code = String(req.query.feature);
@@ -83,6 +85,8 @@ export function attachJournalRoutes(app, { projectRoot, requireSensitiveToken })
       const opts = {};
       const limit = parseLimit(req.query.limit);
       if (limit !== undefined) opts.limit = limit;
+      if (holdsKeys(join(root(), 'CHANGELOG.md')))
+        return res.status(403).json({ error: 'The changelog leads to a file that may hold keys, so it is not shown.' });
       // Lib filter key is `code` (vs journal's `feature_code`) — normalized here.
       if (req.query.feature) opts.code = String(req.query.feature);
       res.json(getChangelogEntries(root(), opts));

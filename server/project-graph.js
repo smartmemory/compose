@@ -17,6 +17,7 @@
  */
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, join, resolve, sep } from 'node:path';
+import { holdsKeys } from './project-files.js';
 import { readComposeConfig, storeState } from './project-model.js';
 
 const featuresDirOf = (root) => {
@@ -148,6 +149,7 @@ export function readProjectDoc(project, id) {
     try { real = realpathSync(abs); } catch { continue; }
     if (real !== root && !real.startsWith(root + sep)) continue;
     try { if (!statSync(real).isFile()) continue; } catch { continue; }
+    if (holdsKeys(abs)) { console.warn(`[project-graph] ${abs} may hold keys, so it is not shown`); continue; }
     return { status: 200, body: { id, module: item.module, path: real, text: readFileSync(real, 'utf8') } };
   }
   return { status: 404, body: { error: `${item.module}: no doc on disk for ${codeOf(item) ?? id}` } };

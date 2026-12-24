@@ -19,6 +19,7 @@ import { parse as parseYaml } from 'yaml';
 import { getTargetRoot, loadProjectConfig, resolveProjectPath } from './project-root.js';
 import { moduleOwnedCodes } from './project-model.js';
 import { sendWriteError } from './vision-store.js';
+import { holdsKeys } from './project-files.js';
 import { replaceFile } from '../lib/replace-file.js';
 import { relForDisplay } from '../lib/project-paths.js';
 import { featureStatusToVisionStatus } from '../lib/status-projection.js';
@@ -26,6 +27,17 @@ import { narrativeStatusMap } from '../lib/status-source.js';
 import { VERIFIED_BY } from './completion-projection.js';
 import { assertValidLinkShape } from '../lib/feature-write-guard.js';
 import { depsToEdges } from '../lib/roadmap-graph/model.js';
+
+const saidHidden = new Set();
+/** The text of a project file for a page. A file that holds keys, also behind a link, is never read here. */
+function readShown(file) {
+  if (!holdsKeys(file)) return fs.readFileSync(file, 'utf-8');
+  if (!saidHidden.has(file)) {
+    saidHidden.add(file);
+    console.warn(`[feature-scan] ${file} may hold keys, so its content is not shown`);
+  }
+  throw new Error('this file may hold keys');
+}
 
 // ---------------------------------------------------------------------------
 // Metadata extraction
@@ -184,7 +196,7 @@ export function scanFeatures(featuresDir) {
       if (fs.existsSync(specPath)) {
         feature.hasFeatureJson = true;
         feature.featureJsonUnreadable = true; // cleared once the parse succeeds
-        const spec = JSON.parse(fs.readFileSync(specPath, 'utf-8'));
+        const spec = JSON.parse(readShown(specPath));
         feature.featureJsonUnreadable = false;
         if (typeof spec.group === 'string' && spec.group.trim()) {
           feature.group = spec.group.trim();
@@ -207,7 +219,7 @@ export function scanFeatures(featuresDir) {
     try {
       const depsPath = path.join(featureDir, 'deps.yaml');
       if (fs.existsSync(depsPath)) {
-        const deps = parseYaml(fs.readFileSync(depsPath, 'utf-8')) || {};
+        const deps = parseYaml(readShown(depsPath)) || {};
         if (deps && typeof deps === 'object' && !Array.isArray(deps)) feature.deps = deps;
       }
     } catch { /* unparseable deps.yaml — skip edges for this feature */ }
@@ -217,7 +229,7 @@ export function scanFeatures(featuresDir) {
     try {
       const designPath = path.join(featureDir, 'design.md');
       if (fs.existsSync(designPath)) {
-        const m = fs.readFileSync(designPath, 'utf-8').match(/^---\n([\s\S]*?)\n---/);
+        const m = readShown(designPath).match(/^---\n([\s\S]*?)\n---/);
         if (m) {
           const fm = parseYaml(m[1]) || {};
           if (fm && typeof fm === 'object' && !Array.isArray(fm)) {
@@ -245,7 +257,7 @@ export function scanFeatures(featuresDir) {
       if (!fs.existsSync(filePath)) continue;
 
       try {
-        const raw = fs.readFileSync(filePath, 'utf-8');
+        const raw = readShown(filePath);
         const meta = parseMetadata(raw);
 
         // First status found wins
@@ -346,7 +358,7 @@ export function scanSubPackages() {
     const readmePath = path.join(dirPath, 'README.md');
     if (fs.existsSync(readmePath)) {
       try {
-        const raw = fs.readFileSync(readmePath, 'utf-8');
+        const raw = readShown(readmePath);
         const lines = raw.split('\n');
         let pastHeading = false;
         for (const line of lines) {
@@ -427,7 +439,7 @@ export function writeFeatureGroupToDisk(item, newGroup, featuresDir) {
 
   let spec;
   try {
-    spec = JSON.parse(fs.readFileSync(specPath, 'utf-8'));
+    spec = JSON.parse(readShown(specPath));
   } catch (err) {
     console.warn(`[feature-scan] writeFeatureGroupToDisk: malformed feature.json at ${specPath}: ${err.message}`);
     return false;
