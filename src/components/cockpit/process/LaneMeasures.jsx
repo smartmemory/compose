@@ -7,7 +7,7 @@ import React from 'react';
  */
 
 const format = new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
-const count = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
+export const count = (n, one) => n + ' ' + one + (n === 1 ? '' : 's');
 const missing = ({none, unreadable}) => [none && none + ' not recorded', unreadable && unreadable + ' unreadable'];
 const joined = parts => parts.filter(Boolean).join(' · ');
 
@@ -18,7 +18,7 @@ function firstReview(m, floor) {
     : [Math.round(m.share * 100) + ' % (' + some + ')', joined(missing(m))];
 }
 
-const amount = (unit, total) => (m, floor) => m.typical === null
+export const amount = (unit, total) => (m, floor) => m.typical === null
   ? [total(m.total) + ' over ' + count(m.known, 'item'), joined(['too few for a typical value, ' + floor + ' needed', ...missing(m)])]
   : ['typical ' + format.format(m.typical) + unit + ', from ' + format.format(m.least) + ' to ' + format.format(m.most),
     joined([count(m.known, 'item'), ...missing(m)])];
@@ -29,7 +29,7 @@ const MEASURES = [
   ['gate', 'Gate time per item', amount(' min', n => format.format(n) + ' min')],
 ];
 
-function reading(measure, m, floor) {
+export function reading(measure, m, floor) {
   if (m.known) return measure(m, floor);
   return m.none + m.unreadable ? ['unknown', joined(missing(m))] : ['no observation', ''];
 }

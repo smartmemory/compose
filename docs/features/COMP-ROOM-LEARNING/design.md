@@ -107,3 +107,17 @@ Each figure carries `known`, `none` and `unreadable`. A share or a typical value
 The lane records do not carry the kind of work. The two samples share their dates, not their work, and the screen says so. No lane is ranked.
 
 Use `node scripts/check-process-evidence.mjs 4001 '*' 2026-10-01 2026-12-19` to check all available lane pages. Retry an expired lane by replacing the asterisk with its name. The check prints counts, revision and warning information without the unit IDs.
+
+## Compare handoffs
+
+[Compare handoffs](../../../src/components/cockpit/process/HandoffComparison.jsx) stands below the lanes in Process. It reads the work journal through [one reader](../../../lib/work-handoff-comparison.js) and `GET /api/work-control/comparison` ([contract](handoff-comparison-contract.json)). Nothing is stored for it.
+
+One item is one attempt, so a repeated delivery counts once. The period is the UTC day of the offer, the same for all three groups.
+
+| Group | Rule |
+| --- | --- |
+| On time | No check missed so far |
+| Late | A check time passed while somebody was expected to act, and no step of the work followed |
+| Recovered | Late, then accepted, reported on, returned or verified, or a new attempt of the same assignment that took over from a late one |
+
+Three times are read per attempt: delivered to accepted, accepted to first evidence, returned to verified. A missing step is `none`, a reversed time `unreadable`. The typical value needs `minKnown` known items, five. A handoff bound to a run has its own checks and is counted apart, as is one whose offer time cannot be read. Each attempt opens to its receipts: step, time, who, and whether evidence is on file. The section changes no workflow.

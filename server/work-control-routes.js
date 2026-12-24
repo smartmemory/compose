@@ -3,6 +3,7 @@ import { requireSensitiveToken } from './security.js'
 import { workService } from '../lib/work-service.js'
 import { openLocalWork } from '../lib/work-control-host.js'
 import { wakeWork } from '../lib/work-handoff.js'
+import { utcDay } from '../lib/work-handoff-comparison.js'
 import { executionStatus } from '../lib/work-execution-service.js'
 import { getTargetRoot, getStartupRoot } from './project-root.js'
 
@@ -62,6 +63,21 @@ export function attachWorkControlRoutes(app,{remote=false,root,intervalMs=30000}
         canFile:startup===(root??getTargetRoot()) && work.canFile(),
         checkFailed:monitored && Boolean(lastError),items})
     } catch (error) {
+      res.status(503).json({error:'Work control unavailable'})
+    }
+  })
+  app.get('/api/work-control/comparison',(req,res)=>{
+    res.set('Cache-Control','no-store')
+    const {from,through,...other}=req.query
+    if (Object.keys(other).length || !(utcDay(from)<=utcDay(through)))
+      return res.status(400).json({error:'Choose a valid date range'})
+    try {
+      const work=openLocalWork(root??getTargetRoot(),{system:true})
+      if (!work) return res.status(404).json({error:'Work control disabled'})
+      if (req.workspace && req.workspace.id!==work.workspace) return res.status(409).json({error:'Workspace changed'})
+      res.json({asOf:new Date().toISOString(),workspace:work.workspace,...work.handoffComparison({from,through})})
+    } catch (error) {
+      console.warn('[work-control] comparison failed:',error.message)
       res.status(503).json({error:'Work control unavailable'})
     }
   })

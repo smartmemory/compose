@@ -19,6 +19,7 @@ import ProductFeedback from './process/ProductFeedback.jsx';
 import LaneLessons, { useLessonsPlace } from './process/LaneLessons.jsx';
 import { isRemoteMode } from '../../lib/wsUrl.js';
 import LaneComparison from './process/LaneComparison.jsx';
+import HandoffComparison from './process/HandoffComparison.jsx';
 
 /**
  * ProcessView — the read-only Process tab (COMP-COCKPIT-13 U2, layout COMP-COCKPIT-13-POLISH): how unit work has
@@ -146,6 +147,7 @@ export default function ProcessView() {
         )}
       </>)}
       <LaneComparison stamps={stamps} order={order} selected={selected} stale={!!error}/>
+      <HandoffComparison />
       <LessonHistory />
       <ProductFeedback />
       <div className="process-bottom grid items-start gap-3">

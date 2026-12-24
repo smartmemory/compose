@@ -27,7 +27,7 @@ See [design and recovery](design.md) and the [real data check](../COMP-ROOM-ACCE
 
 - [ ] [Flow 118](../COMP-ROOM-ROADMAP/plan.md#roadmap-history) · Return from outcome trends to the relevant dated roadmap change. Preserve the source and distinguish later observations from proven effect.
 
-- [ ] Separate time to acceptance, first evidence and verification. Compare late handoffs and recovered attempts over matched periods. Drill down from the flow to receipts. Count a retried delivery once and show missing observations separately. Require review before changing the workflow.
+- [x] Separate time to acceptance, first evidence and verification. Compare late handoffs and recovered attempts over matched periods. Drill down from the flow to receipts. Count a retried delivery once and show missing observations separately. Require review before changing the workflow. (`lib/work-handoff-comparison.js` (new), `src/components/cockpit/process/HandoffComparison.jsx` (new), `handoff-comparison-contract.json` (new), `test/work-handoff-comparison.test.js` (new), `test/ui/handoff-comparison.test.jsx` (new))
 - [x] Stack trend cards at 320 and 390 px. Keep the weighted flow readable in a pannable viewport with keyboard source details and matching rows. Preserve counts, denominators, freshness and derived values. [Candidate review](../COMP-ROOM-ACCEPTANCE/verification.md)
 
 - [ ] Keep the visual trend cards and sparklines for waiting share, first-pass quality, review rounds, gate time and reporting coverage. Inspect sample size, denominator, freshness, time range and source behind each value.

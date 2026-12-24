@@ -51,6 +51,7 @@ Use [the project model](../../../server/project-model.js) (existing). Feature fo
 | Submit one operation | work_submit | POST /api/work-control/submit | Revalidate actor, scope, evidence, version and action. A new offer must match its prepared digest. Return a receipt or explicit refusal. |
 | Search work or read back an operation | work_status | POST /api/work-control/status | Search the bound project or return one record and its receipt by key. Never repeat delivery. |
 | Monitor work | work_status for one work item | GET /api/work-control | List scoped summaries with next action, responsible participant, verification history and last observation time. |
+| Compare handoffs of a period | None | GET /api/work-control/comparison | On time, late and recovered attempts between two dates. [Contract](../COMP-ROOM-LEARNING/handoff-comparison-contract.json). Read only. |
 
 [Service](../../../lib/work-service.js) (new) owns draft and submission semantics. [HTTP](../../../server/work-control-routes.js) (new), [MCP](../../../server/compose-mcp.js) (existing) and [CLI](../../../lib/work-control-cli.js) (new) are adapters. Keep one command schema and test the same cases through each adapter. Existing feature filing through add_roadmap_entry and feature relationships through link_features retain their current contracts. A work request cannot implicitly add a roadmap feature, grant an approval or mark a release complete.
 
