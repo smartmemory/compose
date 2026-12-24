@@ -144,16 +144,10 @@ export class VisionStore {
       }
       if (Array.isArray(data.gates)) {
         const seenGateIds = new Set();
-        const seenPendingKeys = new Set();
         for (const gate of data.gates) {
           if (seenGateIds.has(gate.id)) { migrated = true; continue; }
           seenGateIds.add(gate.id);
-          // Dedup pending gates by itemId+stepId
-          if (gate.status === 'pending' && gate.itemId && gate.stepId) {
-            const key = `${gate.itemId}:${gate.stepId}`;
-            if (seenPendingKeys.has(key)) { migrated = true; continue; }
-            seenPendingKeys.add(key);
-          }
+          // Every waiting gate stays: two runs of one step each wait for their own answer (findPendingGate).
           // Migration: normalize legacy gate outcomes (shared impl)
           if (gate.outcome) {
             const normalized = normalizeGateOutcome(gate.outcome);

@@ -199,3 +199,17 @@ describe('VisionStore.createItem — type: bug (#31)', () => {
     assert.equal(store.items.get(item.id).type, 'bug');
   });
 });
+
+describe('a server start keeps every waiting gate (COMP-ROOM-ACCEPTANCE C3-N2)', () => {
+  it('two runs of one step each keep their gate, in the store and on disk', () => {
+    for (const flowId of ['run-1', 'run-2', 'run-3']) {
+      store.createGate({ id: flowId + ':design_gate:1', flowId, stepId: 'design_gate', itemId: id, status: 'pending', createdAt: new Date().toISOString() });
+    }
+    const before = store.getPendingGates(id).map((g) => g.id);
+    const restarted = new VisionStore(dataDir);
+    assert.deepEqual(restarted.getPendingGates(id).map((g) => g.id), before);
+    assert.equal(restarted.findPendingGate(id, 'design_gate', 'run-3').id, 'run-3:design_gate:1');
+    const onDisk = JSON.parse(fs.readFileSync(path.join(dataDir, 'vision-state.json'), 'utf8')).gates;
+    assert.deepEqual(onDisk.map((g) => g.id), before);
+  });
+});
