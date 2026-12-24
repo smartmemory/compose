@@ -83,6 +83,28 @@ describe('the question before a retry', () => {
     expect(posts[1].retryOf.preview).toBe(startsOver.digest);
   });
 
+  it('keeps the question open after a refusal, although a reload of the list takes the row away', async () => {
+    answers.start = [{ status: 409, body: { error: 'changed', preview: startsOver } }];
+    const onRefresh = vi.fn(() => rerender(<PastBuildsView builds={[build]} loading onRefresh={onRefresh} />));
+    const { rerender } = render(<PastBuildsView builds={[build]} onRefresh={onRefresh} />);
+    fireEvent.click(screen.getByTestId('past-build-retry'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm continue' }));
+    await screen.findByRole('button', { name: 'Confirm restart' });
+    expect(onRefresh).not.toHaveBeenCalled();
+  });
+
+  it('reloads the list when the attempt can no longer be retried at all', async () => {
+    answers.start = [{ status: 409, body: { error: 'Refusing to start the retry. A newer one exists.', preview: { state: 'blocked', why: 'A newer one exists.' } } }];
+    const onRefresh = vi.fn(); const said = vi.fn();
+    window.addEventListener('compose:notify', said, { once: true });
+    render(<PastBuildsView builds={[build]} onRefresh={onRefresh} />);
+    fireEvent.click(screen.getByTestId('past-build-retry'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm continue' }));
+    await waitFor(() => expect(onRefresh).toHaveBeenCalledTimes(1));
+    expect(said.mock.calls[0][0].detail.message).toContain('A newer one exists.');
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
   it('says that it cannot be worked out, starts nothing and asks again on request', async () => {
     answers.preview = [{ state: 'unavailable', why: 'The installed Stratum is too old for it.' }, ready];
     open();

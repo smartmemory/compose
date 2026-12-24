@@ -146,6 +146,7 @@ function BuildRow({ build, items, onSelectItem, latest, onRefresh }) {
   const why = failureWords(build.failureReason);
 
   const { review, dialog } = useBuildReview(async request => {
+    let askAgain = null;
     setRetrying(true);
     try {
       const response = await startBuild(request);
@@ -153,11 +154,11 @@ function BuildRow({ build, items, onSelectItem, latest, onRefresh }) {
       const outcome = buildOutcome(result, request.featureCode, 'Build restarted for ' + request.featureCode);
       notify(outcome.message, outcome.failed ? 'error' : 'info');
     } catch (e) {
-      if (e.preview) return { preview: e.preview };
+      if (e.preview?.state === 'ready') { askAgain = { preview: e.preview }; return askAgain; }
       notify(e.message || 'Failed to restart build', e.status === 409 ? 'warn' : 'error');
     } finally {
       setRetrying(false);
-      onRefresh?.();
+      if (!askAgain) onRefresh?.(); // a reload takes this row away, and its question with it
     }
   });
 
