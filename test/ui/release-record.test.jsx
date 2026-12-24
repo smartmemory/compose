@@ -8,7 +8,7 @@ import Ajv from 'ajv';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, cleanup, within } from '@testing-library/react';
 
-vi.mock('../../src/lib/wsFetch.js', () => ({ wsFetch: vi.fn() }));
+vi.mock('../../src/lib/wsFetch.js', () => ({ wsFetch: vi.fn(), getWorkspaceId: () => 'ws' }));
 
 import { wsFetch } from '../../src/lib/wsFetch.js';
 import ReleaseRecord from '../../src/components/build/ReleaseRecord.jsx';
