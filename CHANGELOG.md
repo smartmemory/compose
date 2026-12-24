@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- Every build start has a receipt. When the answer to a start, a retry or "Build all" is lost, the page shows what became of the first attempt and offers no second start until that is known, also after a reload and on the phone.
+- The same start sent twice starts once. A second start of a running feature is refused and names the first.
+- "Build all" also takes the features a roadmap lists as headings beside a table.
+
 - Ideas: ask a question before there is an idea. Attach user observations and documents with what they do not show, keep a finding and its earlier versions, keep open points, and compare only the ideas linked to the question.
 - Roadmap: planning drafts made from an idea can be edited, set aside and reopened. The roadmap changes only with "Add to plan", which makes one item even when it is pressed again after a lost answer.
 - Roadmap: an item made from a draft shows why it is planned and leads back to the question.
