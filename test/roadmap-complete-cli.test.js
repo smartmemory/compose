@@ -9,6 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { capture } from '../lib/roadmap-reader/snapshot.js';
 import { prepareEnrollment, enroll } from '../lib/roadmap-enrollment.js';
 import { gitRules } from '../lib/roadmap-git.js';
+import { durability } from '../lib/roadmap-durability.js';
+import { completionReview } from '../lib/roadmap-service.js';
+import { recordCompletion } from '../lib/completion-writer.js';
 
 const BIN = join(dirname(fileURLToPath(import.meta.url)), '..', 'bin', 'compose.js');
 
@@ -103,6 +106,39 @@ test('the gate still refuses: no quote, no approval, a commit not naming the fea
   git(app, 'commit', '-qm', 'side work FIX-1');
   refused(['complete', 'FIX-1', '--commit', 'app=' + git(app, 'rev-parse', 'HEAD'), '--owner-said', 'yes'], /Cannot verify landing/);
   assert.equal(record('FIX-1').status, 'PLANNED');
+});
+
+test('a roadmap that is not kept in Git says so at the preview, with the way to turn it on (A11 F3)', async (t) => {
+  const { root, land, cli, policy } = fixture(t);
+  const sha = land('a.txt', 'fix(app): names FIX-1');
+  const rules = join(root, '.compose/roadmap-changes/.gitignore');
+  writeFileSync(rules, '*\n');
+  git(root, 'commit', '-qam', 'local only');
+  // The marker must never have been in this branch's current state: that would be a damaged baseline.
+  const said = /does not keep its changes in Git.*compose roadmap durability status/;
+  const dry = cli(['complete', 'FIX-1', '--commit', 'app=' + sha, '--owner-said', 'yes', '--dry-run']);
+  assert.equal(dry.status, 1, dry.stdout);
+  assert.match(dry.stderr, said);
+  process.env.COMPOSE_ROADMAP_POLICY = policy();
+  t.after(() => delete process.env.COMPOSE_ROADMAP_POLICY);
+  assert.match(completionReview(root, capture(root).data).missing, said);
+  const off = durability(root);
+  assert.equal(off.managed, false);
+  assert.deepEqual([off.turnOn.file, off.turnOn.contents], ['.compose/roadmap-changes/.gitignore', gitRules]);
+  // Doing what it says turns it on.
+  writeFileSync(join(root, off.turnOn.file), off.turnOn.contents);
+  git(root, 'commit', '-qam', 'keep in git');
+  assert.equal(completionReview(root, capture(root).data).missing, undefined);
+  assert.deepEqual([durability(root).managed, durability(root).turnOn], [true, undefined]);
+  assert.equal(cli(['complete', 'FIX-1', '--commit', 'app=' + sha, '--owner-said', 'yes', '--dry-run']).status, 0);
+});
+
+test('record_completion for an enrolled feature says where to record it, not that it is unknown (A11 F3)', async (t) => {
+  const { root, land } = fixture(t);
+  await assert.rejects(recordCompletion(root, { feature_code: 'FIX-1', commit_sha: land('a.txt', 'FIX-1'), tests_pass: true, files_changed: ['a.txt'] }),
+    /kept in the enrolled roadmap.*Record completed work/);
+  await assert.rejects(recordCompletion(root, { feature_code: 'NOPE-1', commit_sha: 'a'.repeat(40), tests_pass: true, files_changed: ['a.txt'] }),
+    /"NOPE-1" not found/);
 });
 
 test('set-status COMPLETE points at the complete command', (t) => {

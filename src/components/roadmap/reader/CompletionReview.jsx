@@ -33,6 +33,7 @@ export default function CompletionReview({ row, data, refresh }) {
   return <details className="rr-panel rr-pad ra">
     <summary>Record completed work</summary>
     {!policy?.repositories?.length ? <p>Completion review requires a host-approved evidence repository.</p> :
+      policy.missing ? <p role="status">{policy.missing}</p> :
       state.receipt ? <div role="status">
         <p>{row.code} completed · Receipt {state.receipt.sequence} · {state.receipt.request}</p>
         <button onClick={refresh}>Refresh record</button>
