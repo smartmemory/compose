@@ -7,7 +7,7 @@
 import { test, describe, before, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { createServer } from 'node:http';
-import { mkdtempSync } from 'node:fs';
+import { mkdirSync, mkdtempSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { resolve, dirname } from 'node:path';
@@ -37,13 +37,15 @@ function freshDir() {
 
 before(() => new Promise(res => {
   sessionManager = new DesignSessionManager(freshDir());
+  const root = freshDir();
+  for (const code of ['REVISE-TEST', 'GUARD-TEST']) mkdirSync(join(root, 'docs/features', code), { recursive: true });
 
   const app = express();
   app.use(express.json());
 
   attachDesignRoutes(app, {
     getSessionManager: () => sessionManager,
-    getProjectRoot: () => freshDir(),
+    getProjectRoot: () => root,
   });
 
   httpServer = createServer(app);

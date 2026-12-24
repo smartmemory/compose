@@ -17,6 +17,7 @@ import { parseDecisionBlocks } from '../lib/decision-blocks.js';
 import { KNOWN_VERSIONS } from '../lib/build-stream-schema.js';
 import { getTargetRoot, resolveProjectPath, trackProjectWork } from './project-root.js';
 import { relForDisplay } from '../lib/project-paths.js';
+import { isKnownFeature } from '../lib/known-feature.js';
 import { getStratum as _getStratum, closeStratum } from './stratum-connection.js';
 import { writeDesignDoc } from './design-doc.js';
 
@@ -240,6 +241,16 @@ ${formattedMessages}`;
  * @param {{ getSessionManager: () => import('./design-session.js').DesignSessionManager, getProjectRoot: () => string }} deps
  */
 export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
+  // A design is only started for a feature that exists. A code in a wrong form is refused by the start itself.
+  app.post('/api/design/start', (req, res, next) => {
+    const { scope, featureCode } = req.body || {};
+    if (scope !== 'feature' || !/^[A-Za-z0-9][\w-]*$/.test(featureCode ?? '')) return next();
+    if (isKnownFeature(getProjectRoot(), featureCode)) return next();
+    return res.status(404).json({
+      error: `${featureCode} is not a feature of this project. Check the code, or add it to the roadmap first.`,
+    });
+  });
+
   // POST /api/design/start
   app.post('/api/design/start', (req, res) => {
     const { scope, featureCode } = req.body || {};
