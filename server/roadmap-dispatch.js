@@ -8,7 +8,7 @@ import { capture } from '../lib/roadmap-reader/snapshot.js';
 import { projectRoadmap } from '../lib/roadmap-reader/relationships.js';
 import { hash } from '../lib/roadmap-journal.js';
 import { writableProjects } from '../lib/roadmap-service.js';
-import { readActivity } from '../lib/roadmap-activity.js';
+import { nothingStarted, readActivity } from '../lib/roadmap-activity.js';
 import { openLocalWork } from '../lib/work-control-host.js';
 import { launchReview, entryHold, executionLinks, deliveryHold, occupiedKeys, resourceHold } from '../lib/roadmap-dispatch.js';
 import { launchReceipts, claimStart, finishStart, startStatus } from '../lib/roadmap-launch-receipts.js';
@@ -54,7 +54,9 @@ function checkFeature(data, body, root, entries) {
   const occupancy = occupiedKeys(data, links, activity.rows);
   const hold = deliveryHold(row, links, activity.rows) || resourceHold(row.id, occupancy);
   if (hold) throw Error(hold);
-  if (activity.coverage === 'unknown' || activity.replayError) throw Error('Refresh activity before starting work');
+  if (activity.replayError || (activity.coverage === 'unknown' && !(activity.status === 'unavailable' && nothingStarted(root))))
+    throw Error('The history of started jobs cannot be read, so nobody can tell what already runs. ' +
+      'Check that Compose can open the project folder, then try again.');
   if (unresolved || activity.invalid) throw Error('An unverified attempt needs review');
   return { row, links, member: rules.member, review: launchReview(data, row, occupancy.active) };
 }
