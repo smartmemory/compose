@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- Queue shows when Cadence looks next, also when the last decision is old, and says when that time has passed.
+
 - Added: Compare plans draws two saved roadmap plans beside each other at the same places and marks added, removed and changed work and links. It works for text, generated and combined roadmaps, and can be limited to a group, one feature and dates.
 - Added: Two to six dependency maps can stand beside each other in a combined roadmap. Following an item changes only its own map, and the address keeps them all.
 - Changed: Roadmap history says statuses in plain words.
