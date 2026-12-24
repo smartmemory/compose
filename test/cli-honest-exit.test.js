@@ -168,7 +168,7 @@ function makeHttpLoader(dir) {
   writeFileSync(mockPath, `
 import { EventEmitter } from 'node:events';
 class MockRequest extends EventEmitter {
-  constructor(callback) { super(); this.callback = callback; }
+  constructor(path, callback) { super(); this.path = path; this.callback = callback; }
   write() {}
   setTimeout() {}
   destroy() {}
@@ -179,13 +179,14 @@ class MockRequest extends EventEmitter {
       response.resume = () => {};
       this.callback(response);
       queueMicrotask(() => {
-        response.emit('data', Buffer.from(JSON.stringify({ devices: [{ id: 'dev-1', revoked: false }] })));
+        response.emit('data', Buffer.from(JSON.stringify(
+          this.path === '/api/health' ? { ok: true, remote: false } : { devices: [{ id: 'dev-1', revoked: false }] })));
         response.emit('end');
       });
     });
   }
 }
-export default { request(_options, callback) { return new MockRequest(callback); } };
+export default { request(options, callback) { return new MockRequest(options.path, callback); } };
 `);
   writeFileSync(loaderPath, `
 import { pathToFileURL } from 'node:url';
@@ -218,7 +219,7 @@ describe('SD03 — compose remote status', () => {
     const cwd = makeProject();
     try {
       const result = runCli(cwd, ['remote', 'status'], {
-        env: { COMPOSE_API_TOKEN: 'status-token' },
+        env: { COMPOSE_API_TOKEN: 'status-token', COMPOSE_PORT: '19417' },
         nodeArgs: makeHttpLoader(cwd),
       });
       assert.equal(result.status, 0, result.stderr || result.stdout);
@@ -226,12 +227,12 @@ describe('SD03 — compose remote status', () => {
       assert.deepEqual(
         significantLines(result.stdout).filter((line) => !line.startsWith('dist/ bundle:')),
         [
-          'Bind host: 127.0.0.1',
-          'Remote auth: disabled',
+          'Server: running, answers at http://127.0.0.1:19417',
+          'Remote auth: disabled, the server takes only this computer',
           'Public host: not configured',
           'Paired devices: 1 active (1 total)',
           'To configure remote access:',
-          '1. Start a tunnel to port 4001 (Tailscale Funnel, Cloudflare Tunnel, ngrok, etc.)',
+          '1. Start a tunnel to port 19417 (Tailscale Funnel, Cloudflare Tunnel, ngrok, etc.)',
           '2. Run: compose remote pair --public-host=<your-tunnel-URL>',
         ],
       );

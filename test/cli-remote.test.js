@@ -58,6 +58,7 @@ function makeStubServer({
   statusSequence = ['pending', 'consumed'],
   devices = [],
   token = 'stub-token',
+  health = { ok: true },
 } = {}) {
   const app = express();
   app.use(express.json());
@@ -104,7 +105,7 @@ function makeStubServer({
   });
 
   app.get('/api/health', (req, res) => {
-    res.json({ ok: true });
+    res.json(health);
   });
 
   return listen(app);
@@ -797,5 +798,59 @@ describe('remote pair — --public-host trailing-slash normalization', () => {
       urlLine.includes('https://host.example.com/m/pair?code=SLASHTEST'),
       `Expected normalized URL, got: ${urlLine}`,
     );
+  });
+});
+
+describe('remote status — what the running server says, not this terminal (A15-R4)', () => {
+  async function status(health, env = {}) {
+    const server = await makeStubServer({ health });
+    const dir = makeComposeDir();
+    const lines = [];
+    const before = Object.fromEntries(Object.keys(env).map((k) => [k, process.env[k]]));
+    Object.assign(process.env, env);
+    try {
+      await runRemoteCommand(['status'], { ...makeOpts(server), cwd: dir, lines });
+      return { out: lines.join('\n'), port: server.address().port };
+    } finally {
+      for (const [k, v] of Object.entries(before)) { if (v === undefined) delete process.env[k]; else process.env[k] = v; }
+      server.close();
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  test('sign-in is on in the server and unset in this terminal: status says enabled, with the real port', async () => {
+    const { out, port } = await status({ ok: true, remote: true });
+    assert.match(out, /Remote auth: +enabled/);
+    assert.match(out, new RegExp(`Server: +running, answers at http://127\\.0\\.0\\.1:${port}`));
+    assert.match(out, new RegExp(`Start a tunnel to port ${port} `));
+    assert.doesNotMatch(out, /4001/);
+  });
+
+  test('sign-in is off in the server and set in this terminal: status says disabled', async () => {
+    const { out } = await status({ ok: true, remote: false }, { COMPOSE_REMOTE_AUTH: 'enabled', COMPOSE_HOST: '0.0.0.0' });
+    assert.match(out, /Remote auth: +disabled/);
+    assert.doesNotMatch(out, /0\.0\.0\.0/);
+  });
+
+  test('a server that does not say, or something else on the port: unknown, never a guess', async () => {
+    assert.match((await status({ ok: true })).out, /Remote auth: +unknown, the server does not say/);
+    assert.match((await status({ hello: 'other app' })).out, /answers, but not as Compose[^]*Remote auth: +unknown/);
+  });
+
+  test('no server on the port: unknown, and an unreachable public host names the real port', async () => {
+    const gone = await makeStubServer();
+    const port = gone.address().port;
+    await new Promise((r) => gone.close(r));
+    const dir = makeComposeDir({ config: { version: 2, remote: { public_host: 'https://phone.example' } } });
+    const lines = [];
+    try {
+      await runRemoteCommand(['status'], { port, token: 'x', cwd: dir, lines, headFn: async () => ({ ok: false, status: 0 }) });
+      const out = lines.join('\n');
+      assert.match(out, new RegExp(`Server: +no server answers on port ${port}`));
+      assert.match(out, /Remote auth: +unknown, no server answers/);
+      assert.match(out, new RegExp(`forwarding to port ${port}\\.`));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });
