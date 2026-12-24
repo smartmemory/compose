@@ -58,11 +58,11 @@ describe('the rule "stop"', () => {
 
   test('what runs ends, the next step does not start, the reason is in the build', async (t) => {
     const f = priced(t, { tasks: [task(1), task(2), task(3), task(4)] });
-    rule(f.cwd, 'stop'); limit(f, 5);
+    rule(f.cwd, 'stop'); limit(f, 3);
     const result = await f.run();
     assert.equal(result.status, 'limit_reached');
     assert.equal(result.ok, false);
-    assert.match(result.reason, /limit of \$5\.00.*Raise or remove the limit/);
+    assert.match(result.reason, /limit of \$3\.00.*Raise or remove the limit/);
     assert.equal(count(f, 'agentRun'), 3, 'the three that ran together ended, the fourth never started');
     assert.equal(count(f, 'stepDone'), 3);
     assert.deepEqual([record(f).status, record(f).reason], ['limit_reached', result.reason]);
@@ -72,7 +72,7 @@ describe('the rule "stop"', () => {
 
   test('after a raise the same build goes on where it was, without the old reason', async (t) => {
     const f = priced(t, { tasks: [task(1), task(2), task(3), task(4)] });
-    rule(f.cwd, 'stop'); limit(f, 5);
+    rule(f.cwd, 'stop'); limit(f, 3);
     await f.run();
     await assert.rejects(f.run(), /Refusing to start: /, 'not before the raise');
     assert.equal(record(f).status, 'limit_reached');
@@ -86,7 +86,7 @@ describe('the rule "stop"', () => {
 
   test('removing the limit lets it go on too', async (t) => {
     const f = priced(t, { tasks: [task(1), task(2), task(3), task(4)] });
-    rule(f.cwd, 'stop'); limit(f, 5);
+    rule(f.cwd, 'stop'); limit(f, 3);
     await f.run();
     removeCeiling(join(f.cwd, '.compose'), f.code, { by: 'Ruze', revision: 1 });
     await f.run();
@@ -129,6 +129,7 @@ describe('Build all', () => {
     const cwd = mkdtempSync(join(tmpdir(), 'budget-all-'));
     t.after(() => rmSync(cwd, { recursive: true, force: true }));
     mkdirSync(join(cwd, '.compose/data'), { recursive: true });
+    writeFileSync(join(cwd, '.compose/compose.json'), JSON.stringify({ version: 2 }));
     writeFileSync(settingsFile(cwd), JSON.stringify({ budget: { at_ceiling: 'stop' } }));
     writeFileSync(join(cwd, 'ROADMAP.md'), '# Roadmap\n\n## Phase 1: Desk\n\n| # | Feature | Description | Status |\n|---|---|---|---|\n| 1 | DESK-1 | First | PLANNED |\n');
     setCeiling(join(cwd, '.compose'), 'DESK-1', { usd: 1, by: 'Ruze', revision: 0 });
