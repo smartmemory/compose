@@ -11,6 +11,8 @@ function phone() {
   const stores = new Map();
   const handlers = {};
   const keyOf = (req) => new URL(typeof req === 'string' ? req : req.url, ORIGIN).href;
+  const reloaded = [];
+  const windows = ['/m/agents', '/#day'].map((path) => ({ url: ORIGIN + path, navigate: async (url) => { reloaded.push(url); } }));
   const net = { answer: () => { throw new Error('offline'); } };
   const open = async (name) => {
     if (!stores.has(name)) stores.set(name, new Map());
@@ -30,7 +32,8 @@ function phone() {
     },
   };
   const self = {
-    location: { origin: ORIGIN }, skipWaiting() {}, clients: { claim() {} },
+    location: { origin: ORIGIN }, skipWaiting() {},
+    clients: { claim: async () => {}, matchAll: async () => windows },
     addEventListener: (name, handler) => { handlers[name] = handler; },
   };
   const fetch = async (req) => net.answer(new URL(req.url).pathname);
@@ -43,7 +46,7 @@ function phone() {
     await new Promise((resolve) => setImmediate(resolve));
     return body;
   };
-  return { net, stores, lifecycle, ask };
+  return { net, stores, lifecycle, ask, reloaded };
 }
 
 const page = (text) => {
@@ -83,4 +86,33 @@ test('pages an older Compose saved are dropped, files with a fixed content stay 
   await ask('/assets/a-1.js', 'no-cors');
   net.answer = () => { throw new Error('offline'); };
   assert.equal(await ask('/assets/a-1.js', 'no-cors'), 'from the computer /assets/a-1.js');
+});
+
+test('icons and the manifest follow an update, and stay available out of reach', async () => {
+  const { net, lifecycle, ask } = phone();
+  net.answer = (path) => page('old ' + path);
+  await lifecycle('install');
+  for (const path of ['/icon-192.png', '/manifest.webmanifest', '/favicon.svg']) {
+    net.answer = () => page('old ' + path);
+    assert.equal(await ask(path, 'no-cors'), 'old ' + path);
+    net.answer = () => page('new ' + path);
+    assert.equal(await ask(path, 'no-cors'), 'new ' + path);
+    net.answer = () => { throw new Error('offline'); };
+    assert.equal(await ask(path, 'no-cors'), 'new ' + path);
+  }
+});
+
+test('a window that shows the page an older Compose saved is loaded again, once', async () => {
+  const first = phone();
+  first.net.answer = () => page('page');
+  first.stores.set('compose-mobile-v1', new Map([[ORIGIN + '/m', page('old page')]]));
+  await first.lifecycle('install');
+  await first.lifecycle('activate');
+  assert.deepEqual(first.reloaded, [ORIGIN + '/m/agents', ORIGIN + '/']);
+
+  const next = phone();
+  next.net.answer = () => page('page');
+  await next.lifecycle('install');
+  await next.lifecycle('activate');
+  assert.deepEqual(next.reloaded, [], 'an open page is left alone when nothing old was saved');
 });

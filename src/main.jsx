@@ -2,10 +2,12 @@ import React, { Suspense } from 'react';
 import ReactDOM from 'react-dom/client';
 import { WorkspaceProvider } from './contexts/WorkspaceContext';
 import { adoptStoredPairing, startDesktop } from './lib/wsFetch.js';
+import { watchForMissingScripts } from './lib/missingScriptNotice.js';
 import { DialogProvider } from './components/ui/DialogProvider.jsx';
 import '@fontsource-variable/inter';
 import './index.css';
 
+watchForMissingScripts();
 const isMobile = window.location.pathname.startsWith('/m');
 if (isMobile) adoptStoredPairing();
 const Root = isMobile

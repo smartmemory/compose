@@ -3,7 +3,7 @@ import express from 'express';
 import cors from 'cors';
 import http from 'node:http';
 import path from 'node:path';
-import { existsSync, statSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { WorkspaceRuntime } from './workspace-runtime.js';
 import { attachWorkControlRoutes } from './work-control-routes.js';
 import { attachWorkspaceRoutes } from './workspace-routes.js';
@@ -42,6 +42,7 @@ import { loopbackGuard, guardUpgrade } from './loopback-guard.js';
 import { attachRecordsMirrorDrain } from './records-mirror-drain.js';
 import { VISION_STATE_UNREADABLE_EXIT } from '../lib/vision-state-guard.js';
 import { hasOpsSetup } from '../lib/ops-setup.js';
+import { attachPageFiles } from './page-files.js';
 
 // Re-export for Boundary Map (S02) and tests
 export { resolveComposeHost, attachAgentProxy };
@@ -326,29 +327,9 @@ if (!remoteMode) {
 // COMPOSE_RECORDS_ROOT; each only while its own block has the mirror on). GET /api/records/mirror/status (loopback only).
 attachRecordsMirrorDrain(app, { remote: remoteMode, startupRoot: getStartupRoot() });
 
-const _distDir = path.join(COMPOSE_HOME, 'dist');
-const _distExists = () => {
-  try { return existsSync(_distDir) && statSync(_distDir).isDirectory(); }
-  catch { return false; }
-};
-
 // Source checkouts keep Vite/HMR on :5195. Published installs have no Vite or
 // src/ by design, so compose start serves the prebuilt desktop shell on :4001.
-app.use(express.static(_distDir, {
-  index: process.env.COMPOSE_PACKAGED_UI === '1' ? 'index.html' : false,
-}));
-
-if (process.env.COMPOSE_PACKAGED_UI === '1') {
-  app.get('/overview', (_req, res) => res.sendFile(path.join(_distDir, 'index.html')));
-}
-
-// /m/* SPA fallback — paths matching /m or /m/...
-app.get(/^\/m(\/|$)/, (_req, res) => {
-  if (!_distExists()) {
-    return res.status(503).json({ error: 'PWA bundle not built — run npm run build' });
-  }
-  res.sendFile(path.join(_distDir, 'index.html'));
-});
+attachPageFiles(app, { distDir: path.join(COMPOSE_HOME, 'dist'), packaged: process.env.COMPOSE_PACKAGED_UI === '1' });
 
 // Manual WebSocket upgrade routing — avoids the ws library bug where multiple
 // WebSocketServers on the same HTTP server write 400 on each other's connections

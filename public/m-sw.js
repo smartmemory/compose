@@ -1,8 +1,10 @@
 // Compose mobile service worker — minimal app-shell.
 // Pages come from the computer and fall back to the last saved one when it cannot be reached.
-// Cache-first for static assets (their names change with their content), network only for /api/*.
+// Cache-first for /assets/* (their names change with their content), network only for /api/*.
+// Icons and the manifest keep their name, so they come from the computer like the pages.
 // The name changed with this rule, so a phone drops the pages an older Compose saved for good.
 const CACHE = 'compose-mobile-pages-fresh';
+const SAVED_PAGES = 'compose-mobile-v1';
 const SHELL = ['/m', '/manifest.webmanifest'];
 
 self.addEventListener('install', (e) => {
@@ -12,12 +14,24 @@ self.addEventListener('install', (e) => {
 
 self.addEventListener('activate', (e) => {
   e.waitUntil(
-    caches.keys().then((keys) =>
-      Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)))
-    )
+    caches.keys().then(async (keys) => {
+      await Promise.all(keys.filter((k) => k !== CACHE).map((k) => caches.delete(k)));
+      await self.clients.claim();
+      // Compose up to 0.7.3 answered with the page it had saved, so a window opened after the update shows the old page,
+      // or nothing when its scripts are gone. Load it again, once. Not awaited: the new page waits for this step to end.
+      if (!keys.includes(SAVED_PAGES)) return;
+      for (const win of await self.clients.matchAll({ type: 'window' })) win.navigate(win.url.split('#')[0]).catch(() => {}); // with a # it would only jump, not load
+    })
   );
-  self.clients.claim();
 });
+
+function keep(req, res) {
+  if (res && res.status === 200 && res.type === 'basic') {
+    const copy = res.clone();
+    caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
+  }
+  return res;
+}
 
 function freshPage(req, url) {
   return fetch(req).then((res) => {
@@ -45,16 +59,15 @@ self.addEventListener('fetch', (e) => {
     return;
   }
 
+  if (!url.pathname.startsWith('/assets/')) {
+    e.respondWith(fetch(req).then((res) => keep(req, res)).catch(() => caches.match(req).then((saved) => saved || Response.error())));
+    return;
+  }
+
   e.respondWith(
     caches.match(req).then((cached) => {
       if (cached) return cached;
-      return fetch(req).then((res) => {
-        if (res && res.status === 200 && res.type === 'basic') {
-          const copy = res.clone();
-          caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => {});
-        }
-        return res;
-      }).catch(() => caches.match('/m'));
+      return fetch(req).then((res) => keep(req, res));
     })
   );
 });
