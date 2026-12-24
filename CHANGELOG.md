@@ -5,6 +5,24 @@
 - Fixed: after an upgrade a browser gets the new page. The page, the phone's service worker, the manifest and the icons are marked by their content, no longer by size and date, so an unpacked package with the same dates cannot leave an old page that asks for missing scripts and stays empty. A phone that used 0.7.3 or older loads the page again once, where it showed the old page or nothing on the first visit. Phone icons and the manifest follow an update.
 - Added: when a page stays open during an upgrade and needs a part that is gone, a bar says so and offers "Reload". Before, a diagram showed "Mermaid error" and the wiki graph "panel crashed", without a way on.
 
+- Fixed: feature designs, their messages and decisions survive a restart. A damaged design file is kept and named instead of being written over.
+- Fixed: starting a new product design keeps the finished one, readable under "Earlier designs". A replaced design document is kept beside the new one.
+- Fixed: opening a run and coming back to the pipeline builder keeps the opened workflow, its version and an unsaved edit.
+- Fixed: checks and values with parts are shown and saved as they are in the Flow editor, no longer as "[object Object]".
+- Fixed: a workflow with an unknown dependency, an unknown reference or a circle is refused on save and approval, with the place. A save that could not be checked says so.
+- Fixed: a workflow saved as a template can be started. Templates saved by earlier versions start too, their files unchanged.
+- Fixed: a filed unit whose prerequisite is not finished is no longer offered or started. The list and the preview name what it waits for, and a prerequisite that cannot be found holds the start.
+- Fixed: a project in which nothing was ever started can start its first job. A history that is there but cannot be read still refuses.
+- Fixed: a start without an answer and a unit that ended can be tried again once Compose has proven that nothing of it runs. Two approvals still start it once.
+- Changed: a gate notices when its file changes and shows the new text. An answer must name the version it was given to: `compose gate resolve --version`, shown by `compose gate list`.
+- Changed: "Run GSD" asks once before it starts and refuses a code the project does not have or that has no blueprint.
+- Fixed: Day, Decisions and Overview count open approvals and reviews as waiting, and say when a source cannot be read.
+- Fixed: after a restart an agent whose process is gone is shown as ended, and one that cannot be checked as not known, instead of running.
+- Fixed: review and gate alerts can be acknowledged, snoozed and dismissed, and come back when their source changes. Dismissing and restoring an answered question keeps its answer.
+- Fixed: the lane drawer, the lane page and the phone's Day show times on this computer's clock.
+- Fixed: when work is sent back with a remark, the worker that redoes the step gets that remark word for word beside its task. The reason given with an approval, a rejection or a revision is kept in Stratum. A Stratum version that cannot take it still gets the decision, with a warning that the remark was not passed on.
+- Fixed: approving, rejecting or revising through `/api/stratum/gates` works again. The answer must carry the gate's code as `gateToken` (`gate_token` in the list of open gates).
+
 - A paired phone no longer gets files that hold keys by their name: `.env`, `.env.*`, `*.env`, `*.pem`, `*.key`, `*.p12`, `*.pfx`, `*.jks`, SSH private keys, `.netrc`, `.npmrc`, `.pypirc`, `.git-credentials` and everything in `.ssh`, `.aws`, `.gnupg` and `.git`. It reads "This file may hold keys, so it opens only on the computer." This holds for opening, saving, file lists, live updates, the canvas and gate documents, also through a link. `.env.example`, `.env.sample` and `.env.template` stay readable, and the page on the computer is unchanged. An agent started from a phone can still read such a file. A phone also no longer gets a snapshot of the computer's screen text.
 
 - Pair phones before loading project data. Bind mobile stop requests to the displayed attempt, report refusals and record confirmed stops in the active workspace. Remote desktop users can open remote status when the local overview is unavailable.
