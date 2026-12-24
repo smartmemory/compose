@@ -124,7 +124,7 @@ function PendingGates({ gates, allGates, items, onResolveGate }) {
       const prior = resolved.find(rg =>
         rg.stepId === pg.stepId && rg.itemId === pg.itemId
       );
-      if (prior?.artifactSnapshot && pg.artifactSnapshot) {
+      if (prior?.artifactSnapshot && pg.artifactSnapshot && prior.artifact === pg.artifact) {
         map.set(pg.id, { priorSnapshot: prior.artifactSnapshot, currentSnapshot: pg.artifactSnapshot });
       }
     }

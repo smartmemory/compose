@@ -18,6 +18,7 @@ const { default: GateChange } = await import('../../src/components/shared/GateCh
 const { default: GatePromptSheet } = await import('../../src/mobile/components/GatePromptSheet.jsx');
 const { default: PopoutView } = await import('../../src/components/PopoutView.jsx');
 const { popoutName } = await import('../../src/components/popoutName.js');
+const { priorRevisionOf } = await import('../../src/components/cockpit/notify/gatePublishers.js');
 const { NavigationContext } = await import('../../src/lib/navigation.jsx');
 const { setWorkspaceId } = await import('../../src/lib/wsFetch.js');
 
@@ -108,6 +109,12 @@ it('a gate about no file asks for nothing, and a failed read says so and can be 
   answers[`${API}/change`] = kept;
   fireEvent.click(screen.getByText('Try again'));
   await screen.findByTestId('gate-change-lines');
+});
+
+it('the changes since the last round are only shown for the same file, not between two files of one step', () => {
+  const last = { ...GATE, id: 'e', status: 'resolved', resolvedAt: '2026-12-24T09:00:00Z', outcome: 'revise', comment: 'More.', artifactSnapshot: 'old\n' };
+  expect(priorRevisionOf([last, GATE], GATE).priorSnapshot).toBe('old\n');
+  expect(priorRevisionOf([{ ...last, artifact: 'docs/letter.md' }, GATE], GATE)).toMatchObject({ comment: 'More.', priorSnapshot: null });
 });
 
 it('an answered gate reads its change only when asked, and names the version that was answered', async () => {

@@ -229,7 +229,8 @@ export function priorRevisionOf(gates, pending) {
     .filter((g) => g && g.id !== pending.id && g.stepId === pending.stepId && g.itemId === pending.itemId && g.resolvedAt
       && (g.outcome === 'revise' || g.outcome === 'revised') && g.comment)
     .sort((a, b) => Date.parse(b.resolvedAt) - Date.parse(a.resolvedAt))[0];
-  return prior ? { comment: prior.comment, priorSnapshot: prior.artifactSnapshot || null, currentSnapshot: pending.artifactSnapshot || null } : null;
+  const before = prior?.artifact === pending.artifact ? prior?.artifactSnapshot : null; // two files of one step are no two versions
+  return prior ? { comment: prior.comment, priorSnapshot: before || null, currentSnapshot: pending.artifactSnapshot || null } : null;
 }
 
 // A run can return to the same gate after a revision. An inbox jump needs
