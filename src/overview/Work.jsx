@@ -57,6 +57,7 @@ const states = ['done', 'moving', 'next', 'held', 'you', 'wait', 'unknown'];
 export function Efforts({ data, compact = false, open, filter, state, area = '', pick }) {
   const [query, search] = useState('');
   const listed = withoutAnswerable(data.efforts, data.asks);
+  const unread = data.effortsUnread && !listed.length; // nothing to list because it could not be read, which is not "none"
   const scoped = inArea(listed, area);
   const results = compact ? scoped : scoped.filter((e) => (state === 'all' || e.state === state) && matches(query, e.name, e.id));
   const where = area ? areaName(data.areas, area) ?? area : null;
@@ -68,8 +69,7 @@ export function Efforts({ data, compact = false, open, filter, state, area = '',
           {compact ? 'Work in focus' : 'All work'}
           {where ? ' · ' + where : ''}{' '}
           <span className="number">
-            {compact && Math.min(5, results.length) + ' of '}
-            {results.length}
+            {unread ? 'unknown' : (compact ? Math.min(5, results.length) + ' of ' : '') + results.length}
           </span>
         </h2>
         <ExpandVisual name="Work" />
@@ -137,10 +137,10 @@ export function Efforts({ data, compact = false, open, filter, state, area = '',
         groups.map((g) => (
           <div key={g.id ?? 'none'} className="areaGroup" data-testid={'overview-group-' + (g.id ?? 'none')}>
             <h3>
-              {g.name} <span className="number">{g.efforts.length}</span>
+              {g.name} <span className="number">{data.effortsUnread && !g.efforts.length ? 'unknown' : g.efforts.length}</span>
             </h3>
             {g.unavailable && <p className="caution">Work map unavailable: work is not grouped by area.</p>}
-            {!g.efforts.length && <p className="muted">No active work in this area.</p>}
+            {!g.efforts.length && !unread && <p className="muted">{data.effortsUnread ? 'No work could be read for this area.' : 'No active work in this area.'}</p>}
             {(() => {
               const tw = twins(g.efforts);
               return g.efforts.map((e) => <EffortRow key={e.id} e={e} open={open} twin={tw.has(e.id)} />);
@@ -149,7 +149,7 @@ export function Efforts({ data, compact = false, open, filter, state, area = '',
         ))}
       {!results.length && (
         <p>
-          {data.effortsUnread && !data.efforts.length ? 'Current efforts are unknown, their records could not be read.' : 'No matching efforts.'}{' '}
+          {unread ? 'Current efforts are unknown, their records could not be read.' : 'No matching efforts.'}{' '}
           <button
             className="ghost"
             onClick={() => {

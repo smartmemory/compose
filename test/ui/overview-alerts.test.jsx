@@ -17,7 +17,7 @@ vi.mock('../../src/components/vision/useVisionStore.js', () => {
 const { default: NotifyChip } = await import('../../src/components/cockpit/notify/NotifyChip.jsx');
 const { resetNotifyPoller, useNotifySources } = await import('../../src/components/cockpit/notify/useNotifySources.js');
 const { resetNotifyState } = await import('../../src/components/cockpit/notify/useNotifyState.js');
-const { Attention } = await import('../../src/overview/Work.jsx');
+const { Attention, Efforts } = await import('../../src/overview/Work.jsx');
 const { alertLine } = await import('../../src/overview/Alerts.jsx');
 
 const up = (value) => ({ value, error: null });
@@ -95,6 +95,18 @@ describe('COMP-OVERVIEW-1 Attention: the open-alert count', () => {
     render(<Attention data={data} filter={() => {}} go={() => {}} />);
     expect(screen.getByTestId('overview-alerts').parentElement.textContent).toMatch(/Held efforts unknown/);
     expect(screen.getByTestId('overview-held-steps').textContent).toBe('Held steps unknown');
+  });
+
+  it('A06 F7: an open question does not hide that the records of the work were not read', async () => {
+    const { model } = await import('../../src/overview/model.js');
+    const down = { ok: false, why: 'file not found' };
+    const ask = { id: 'ask:1', kind: 'ask', name: 'Which paper size?', state: 'you', pieces: [] };
+    const data = { ...model('w', { asOf: new Date().toISOString(), sources: { ledger: down, waves: down }, waiting: [], efforts: [], edges: [], done: [], parked: [], seats: null }, null),
+      efforts: [ask], asks: [{ effort: 'ask:1' }], areas: null };
+    const { container } = render(<Efforts data={data} open={() => {}} filter={() => {}} state="all" />);
+    expect(container.querySelector('h2').textContent).toMatch(/^All work\s+unknown$/);
+    expect(container.textContent).toMatch(/Current efforts are unknown, their records could not be read/);
+    expect(container.textContent).not.toMatch(/No active work|No matching efforts|All work\s*0/);
   });
 
   it('zero: every source answered with nothing open', async () => {
