@@ -1,0 +1,220 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://compose.smartmemory.dev/contracts/pipeline-runners.schema.json",
+  "title": "pipeline-runners",
+  "version": "1.0.0",
+  "description": "Answer of GET /api/pipeline/runners?file=<name>.stratum.yaml (COMP-ROOM-FLEET, acceptance row B-RC): what each step of the SAVED workflow file would run on. Stratum looks it up (`stratum query runners`), reads settings only and starts no agent. The account is a name, never a key, a token or a full address. 400 for a name that is not a bare *.stratum.yaml or leaves the pipelines folder, 404 for a file that is not there, both { error }.",
+  "_roadmap": "COMP-ROOM-FLEET",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "file",
+    "hash",
+    "lookedUpAt",
+    "flows"
+  ],
+  "properties": {
+    "file": {
+      "type": "string"
+    },
+    "hash": {
+      "description": "sha-256 of the file that was looked up, the same value as in GET /api/pipeline/spec.",
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "lookedUpAt": {
+      "description": "When Stratum looked. Null: nobody looked, `why` says the reason when it should have.",
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "why": {
+      "description": "Why nothing could be looked up, in plain words. `flows` is empty then.",
+      "type": "string"
+    },
+    "flows": {
+      "description": "By flow name, then step id: one row per stage. An ordinary step has one stage, 0.",
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/definitions/stage"
+          }
+        }
+      }
+    }
+  },
+  "definitions": {
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "stage",
+        "agent",
+        "facts"
+      ],
+      "properties": {
+        "stage": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "agent": {
+          "description": "The agent as written in the file. Null: none is written.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "facts": {
+          "description": "Null: no agent runs here or it is not decided yet, `note` says which.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "$ref": "#/definitions/facts"
+            }
+          ]
+        },
+        "note": {
+          "type": "string"
+        }
+      }
+    },
+    "facts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "runner",
+        "account",
+        "protocol",
+        "model",
+        "effort",
+        "tools",
+        "access",
+        "network",
+        "approval",
+        "lookedUpAt"
+      ],
+      "properties": {
+        "runner": {
+          "$ref": "#/definitions/fact"
+        },
+        "account": {
+          "$ref": "#/definitions/fact"
+        },
+        "protocol": {
+          "$ref": "#/definitions/fact"
+        },
+        "model": {
+          "$ref": "#/definitions/fact"
+        },
+        "effort": {
+          "$ref": "#/definitions/fact"
+        },
+        "tools": {
+          "$ref": "#/definitions/fact"
+        },
+        "access": {
+          "$ref": "#/definitions/fact"
+        },
+        "network": {
+          "$ref": "#/definitions/fact"
+        },
+        "approval": {
+          "$ref": "#/definitions/fact"
+        },
+        "lookedUpAt": {
+          "type": "string"
+        }
+      }
+    },
+    "fact": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "reason"
+          ],
+          "properties": {
+            "value": {
+              "const": "unknown"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "value",
+            "from"
+          ],
+          "properties": {
+            "value": {
+              "oneOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  }
+                }
+              ]
+            },
+            "without": {
+              "description": "Tools taken away from `value`.",
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "default": {
+              "description": "What it would be if nothing set it. Absent when it is the default itself or there is none.",
+              "type": "string"
+            },
+            "from": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "layer",
+                "source"
+              ],
+              "properties": {
+                "layer": {
+                  "enum": [
+                    "default",
+                    "user",
+                    "project",
+                    "env",
+                    "dispatch",
+                    "enforced",
+                    "flow",
+                    "profile",
+                    "run",
+                    "started",
+                    "reported"
+                  ]
+                },
+                "source": {
+                  "description": "The same in plain words, for the screen.",
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      ]
+    }
+  }
+}

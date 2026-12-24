@@ -9,6 +9,7 @@
  *   POST /api/pipeline/draft/approve      — approve and persist current draft
  *   POST /api/pipeline/draft/reject       — reject and discard current draft
  *   GET  /api/pipeline/specs              — list raw spec files (filename-keyed) [COMP-PIPE-EDIT-1]
+ *   GET  /api/pipeline/runners            — runner, account, model and tools per step of a saved file [COMP-ROOM-FLEET]
  *   POST /api/pipeline/save               — save an edited model back to its source file [COMP-PIPE-EDIT-1]
  */
 
@@ -19,6 +20,9 @@ import YAML from 'yaml';
 import { tsCompatibilityOf } from '../lib/pipeline-compat.js';
 import { checkWorkflow } from './pipeline-check.js';
 import { readDocument } from '../lib/key-files.js';
+import { loadPipelineProfiles } from '../lib/build.js';
+import { runnerFactsOf } from './pipeline-runner-facts.js';
+import { queryRunners as askStratum } from './stratum-client.js';
 
 /** sha-256 hex of a string (COMP-PIPE-EDIT-6 conflict-detection baseline). */
 function sha256(text) {
@@ -754,7 +758,7 @@ function clearDraft(dataDir) {
  *   stratumClient?: { validate(text: string): Promise<{ valid: boolean, errors?: object[] }> } | null,
  * }} deps
  */
-export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast, getDataDir, getPipelinesDir, stratumClient }) {
+export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast, getDataDir, getPipelinesDir, stratumClient, queryRunners = askStratum }) {
   // Express 4 does not catch a rejected async handler: answer it instead of leaving the request hanging.
   const safe = (fn) => (req, res) => fn(req, res).catch((error) => {
     console.warn(`WARNING pipeline-routes: ${req.method} ${req.path}: ${error?.message ?? error}`);
@@ -945,6 +949,26 @@ export function attachPipelineRoutes(app, { broadcastMessage, scheduleBroadcast,
     // stays a true disk-divergence signal.
     res.json({ file, text, hash: sha256(text) });
   });
+
+  // GET /api/pipeline/runners?file=<name>: what each step of the SAVED file would run on. Reads settings,
+  // starts no agent. `hash` says which version of the file was looked up.
+  // Contract: contracts/pipeline-runners.schema.json
+  app.get('/api/pipeline/runners', safe(async (req, res) => {
+    const file = req.query?.file;
+    if (!file || typeof file !== 'string' || basename(file) !== file || !file.endsWith('.stratum.yaml')) {
+      return res.status(400).json({ error: 'file must be a bare *.stratum.yaml filename' });
+    }
+    const pipelinesDir = getPipelinesDir();
+    const filePath = join(pipelinesDir, file);
+    if (!existsSync(filePath)) return res.status(404).json({ error: `Spec "${file}" not found` });
+    const guard = assertWithinPipelines(pipelinesDir, filePath, { mustExist: true });
+    if (!guard.ok) return res.status(400).json({ error: guard.error });
+    const text = readFileSync(filePath, 'utf-8');
+    const answer = await runnerFactsOf({
+      text, cwd: dirname(pipelinesDir), queryRunners, readProfiles: () => loadPipelineProfiles(filePath),
+    });
+    return res.json({ file, hash: sha256(text), ...answer });
+  }));
 
   // POST /api/pipeline/save — save an edited model back to its source file.
   // Body: { file, model, flowName }. Mutates the on-disk YAML Document in place

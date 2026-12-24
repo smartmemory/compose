@@ -45,7 +45,7 @@ test('server modules never spawn stratum-mcp', () => {
 
 const {
   _testOnly_setExecFile,
-  queryFlows, queryFlow, queryGates,
+  queryFlows, queryFlow, queryGates, queryRunners,
   gateApprove, gateReject, gateRevise,
 } = await import(`${SERVER_DIR}/stratum-client.js`);
 const { resolveStratumBin, probeStratumBin } = await import(`${REPO_ROOT}/lib/stratum-engine.js`);
@@ -281,6 +281,17 @@ test('COMPOSE_STRATUM_ENGINE=ts routes queries and gates to the stratum bin', as
     await gateApprove('f1', 's1');
     assert.equal(m.lastBin, RESOLVED_CLI_BIN);
   });
+});
+
+test('queryRunners asks Stratum once with the settings of the steps, and an older Stratum is an error, not a crash', async () => {
+  const request = { cwd: '/project', steps: [{ id: '0', agent: 'claude' }] };
+  const m = makeMock([{ exitCode: 0, stdout: '{"lookedUpAt":"2026-12-24T12:00:00.000Z","steps":[]}' }]);
+  _testOnly_setExecFile(m.exec);
+  assert.deepEqual(await queryRunners(request), { lookedUpAt: '2026-12-24T12:00:00.000Z', steps: [] });
+  assert.deepEqual(m.lastArgs, ['query', 'runners', JSON.stringify(request)]);
+  assert.equal(m.callCount, 1);
+  _testOnly_setExecFile(makeMock([{ exitCode: 2, stderr: 'Usage: stratum query <flows>' }]).exec);
+  assert.equal((await queryRunners(request)).error.code, 'UNKNOWN');
 });
 
 test('legacy COMPOSE_STRATUM_TS_BIN still overrides the ts binary path', async () => {
