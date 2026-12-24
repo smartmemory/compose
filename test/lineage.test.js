@@ -467,12 +467,14 @@ describe('compose lineage CLI', () => {
 });
 
 describe('no RDF runtime dependency', () => {
-  test('lib/lineage.js imports only node builtins + lifecycle-modes', () => {
+  test('lib/lineage.js imports only node builtins, lifecycle-modes and the key-file check', () => {
     const src = readFileSync(new URL('../lib/lineage.js', import.meta.url), 'utf-8');
     const imports = [...src.matchAll(/from\s+'([^']+)'/g)].map((m) => m[1]);
     for (const imp of imports) {
-      const ok = imp.startsWith('node:') || imp === './lifecycle-modes.js';
+      const ok = imp.startsWith('node:') || ['./lifecycle-modes.js', './key-files.js'].includes(imp);
       assert.ok(ok, `unexpected import: ${imp}`);
     }
+    const check = readFileSync(new URL('../lib/key-files.js', import.meta.url), 'utf-8');
+    for (const [, imp] of check.matchAll(/from\s+'([^']+)'/g)) assert.match(imp, /^node:/);
   });
 });
