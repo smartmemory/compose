@@ -191,6 +191,8 @@ function BuildRow({ build, items, onSelectItem, latest, onRefresh }) {
         {typeof build.stepCount === 'number' && <span>◆ {build.stepCount} steps</span>}
       </div>
 
+      {build.roadmapNote && <p className="text-[11px] text-muted-foreground [overflow-wrap:anywhere]">{build.roadmapNote}</p>}
+
       <details className="min-w-0 text-xs [overflow-wrap:anywhere]">
         <summary className="cursor-pointer text-muted-foreground">Attempt details{build.flowId && ' · ' + build.flowId}</summary>
         <div className="my-2 space-y-1 border-l-2 border-border pl-2">

@@ -94,6 +94,7 @@ function HistoryRow({ build, index }) {
           {build.flowId && <div style={{ overflowWrap: 'anywhere' }}>Run · {build.flowId}</div>}
           {build.retryOf && <div style={{ overflowWrap: 'anywhere' }}>Retry of {build.retryOf.flowId || build.retryOf.completedAt}</div>}
           <div>Run cost · {formatCost(build.cost_usd, { unknown: 'Unknown' })}</div>
+          {build.roadmapNote && <div style={{ overflowWrap: 'anywhere' }}>{build.roadmapNote}</div>}
           {build.mode != null && (
             <div className="m-build-history-field">
               <span className="m-build-history-field-label">Mode</span>
