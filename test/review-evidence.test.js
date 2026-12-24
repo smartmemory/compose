@@ -61,6 +61,17 @@ test('L1: the version under review shows its commits, files, author, tests and w
   assert.equal(item.landed, false)
 })
 
+test('a commit that was handed in as another version is never called newer work', async t => {
+  const w = setup(t)
+  w.propose(w.A)
+  assert.deepEqual(only(w).version.repositories.find(r => r.name === 'corelib').newer, { commit: w.B.corelib, branch: 'main', commits: 1 })
+  w.propose(w.B)
+  const get = await serve(t, w), { body } = await get('/api/review-evidence/compare?work=ship-1&from=1&to=2')
+  assert.deepEqual([body.from, body.to].map(side => side.repositories.find(r => r.name === 'corelib').newer), [null, null])
+  w.propose(w.A)
+  assert.equal(only(w).version.repositories.find(r => r.name === 'corelib').newer, null)
+})
+
 test('a test counts only for the exact commits it ran on, and a required one without a pass is named', t => {
   const w = setup(t)
   const flow = { id: 'filtered-export', command: ['true'], expect: ['ok'], covers: ['**'] }

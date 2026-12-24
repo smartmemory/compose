@@ -66,7 +66,7 @@ describe('ValidateView', () => {
     mockValidate(validateResponse({ bySeverity: { error: 2, warning: 3, info: 4 } }));
     render(<ValidateView />);
     await waitFor(() => expect(wsFetch).toHaveBeenCalled());
-    const toolbar = screen.getByTestId('validate-view').firstChild;
+    const toolbar = screen.getByTestId('validate-toolbar');
     expect(toolbar.textContent).toMatch(/2 error/);
     expect(toolbar.textContent).toMatch(/3 warning/);
     expect(toolbar.textContent).toMatch(/4 info/);

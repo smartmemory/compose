@@ -80,9 +80,11 @@ export default function ValidateView({ featureCode }) {
   useEffect(() => { expand({}); }, [target]);
 
   return (
-    <div className="flex-1 flex flex-col min-h-0" data-testid="validate-view">
+    <div className="flex-1 min-h-0 overflow-auto" data-testid="validate-view">
+      <ReviewEvidence featureCode={featureCode || null} />
+      <h3 className="px-3 pt-2 text-sm font-semibold">Project records</h3>
       {/* Toolbar: scope toggle + counts + refresh */}
-      <div className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-border shrink-0">
+      <div data-testid="validate-toolbar" className="flex flex-wrap items-center gap-1.5 px-3 py-2 border-b border-border shrink-0">
         <select
           data-testid="validate-scope"
           value={effectiveScope}
@@ -116,9 +118,7 @@ export default function ValidateView({ featureCode }) {
       </div>
 
       {/* Body */}
-      <div className="flex-1 overflow-auto">
-        <ReviewEvidence featureCode={featureCode || null} />
-        <h3 className="px-3 pt-2 text-sm font-semibold">Project records</h3>
+      <div>
         {data && !data.unavailable && <div className="px-3 py-2 text-xs text-muted-foreground">
           {data.scope ? (data.feature_code || 'Project') : 'Scope unconfirmed'} · {Number.isFinite(Date.parse(data.validated_at))
             ? new Date(data.validated_at).toLocaleString('en-US') : 'Time unavailable'}
