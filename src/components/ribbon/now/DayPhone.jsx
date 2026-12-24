@@ -54,7 +54,7 @@ function LaneStrip({ lane, now }) {
  * so this list and the ribbon's NOW words agree (U2 F1). `sources` is DayView's one source state (`daySources.js`): the
  * failed and stale lines and the missing-source lines, the same the desktop page and the Now drawer show (U3, review U2 F2).
  */
-export default function DayPhone({ feed, index, meter, updating = false, lastVisitAt, onOpenFleet, onNavigate, onCountOpen, now = Date.now(), sources = null, paused }) {
+export default function DayPhone({ feed, index, meter, updating = false, lastVisitAt, onOpenFleet, onNavigate, onCountOpen, onLaneOpen, now = Date.now(), sources = null, paused }) {
   const lines = useMemo(() => phoneLines(feed, index, now), [feed, index, now]);
   const landed = useMemo(() => updating ? null : landedSince(index, lastVisitAt, null), [updating, index, lastVisitAt]);
   const laneOf = useMemo(() => new Map((Array.isArray(feed?.lanes) ? feed.lanes : []).map((l) => [l.lane, l])), [feed]);
@@ -85,7 +85,9 @@ export default function DayPhone({ feed, index, meter, updating = false, lastVis
                     <div className="flex items-baseline gap-2 min-w-0">
                       <span aria-hidden="true" data-testid="day-phone-dot" className="inline-block h-2 w-2 shrink-0 self-center rounded-full" style={DOT[l.tone] || NO_DOT} />
                       <span className="min-w-0 flex-1 truncate">{onNavigate ? <button type="button" className="font-semibold underline" aria-label={'View lane trends for '+l.lane}
-                        onClick={() => openTrend(onNavigate, l.lane, stripNow)}>{l.lane}</button> : <b>{l.lane}</b>} <span className="text-muted-foreground">{l.state}</span></span>
+                        onClick={() => openTrend(onNavigate, l.lane, stripNow)}>{l.lane}</button> : <b>{l.lane}</b>} {onLaneOpen
+                          ? <button type="button" className="py-1 text-muted-foreground underline decoration-dotted underline-offset-2" data-lane={l.lane} data-testid="day-phone-lane-open" aria-label={`Open ${l.lane} lane: ${l.state}`} onClick={() => onLaneOpen(l.lane)}>{l.state || 'details'}</button>
+                          : <span className="text-muted-foreground">{l.state}</span>}</span>
                       {l.eta !== null && <span className="shrink-0 tabular-nums text-muted-foreground" data-testid="day-phone-eta">{l.eta === 'on answer' ? '◆ on answer' : `ETA ${l.eta}`}</span>}
                     </div>
                     <div className="flex items-center gap-2 pl-4 min-w-0">

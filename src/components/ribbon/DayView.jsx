@@ -254,7 +254,8 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
           </div>
           {charts && <div className="flex-1 min-h-0 p-2"><LiveWorkView /></div>}
           <div hidden={charts} className="flex-1 min-h-0">
-        <DayPhone feed={nowData} sources={sources} index={unitIndex} updating={updating} meter={meter} lastVisitAt={lastVisitAt} onOpenFleet={onOpenFleet} onNavigate={onNavigate} onCountOpen={setNowKind} paused={paused} />
+        <DayPhone feed={nowData} sources={sources} index={unitIndex} updating={updating} meter={meter} lastVisitAt={lastVisitAt} onOpenFleet={onOpenFleet} onNavigate={onNavigate} onCountOpen={setNowKind} onLaneOpen={openLane} paused={paused} />
+            <RibbonLaneLayer onNavigate={onNavigate} data={nowData} from={(live ? win.window : dayWin).from} to={(live ? win.window : dayWin).to} now={win.now} meter={meter} />
           </div>
         </div>
         {drawer}
@@ -333,7 +334,7 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
             />
           </div>
         )}
-        <RibbonLaneLayer onNavigate={onNavigate} data={ribbonData} from={win.window.from} to={win.window.to} now={win.now} />
+        <RibbonLaneLayer onNavigate={onNavigate} data={ribbonData} from={win.window.from} to={win.window.to} now={win.now} meter={meter} />
         <DayMissingSources sources={sources} />
       </div>
       <SplitHandle {...split} />
