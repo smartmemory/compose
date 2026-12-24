@@ -17,7 +17,7 @@ vi.mock('../../src/components/cockpit/ops/LiveWorkView.jsx', () => ({ default: (
 beforeEach(() => { try { localStorage.setItem('compose:dayUpper', 'lanes'); } catch { /* a test's own throwing storage */ } });
 import { render, renderHook, screen, fireEvent, waitFor, cleanup, act, within } from '@testing-library/react';
 
-vi.mock('../../src/lib/wsFetch.js', async (orig) => ({ ...(await orig()), wsFetch: vi.fn() }));
+vi.mock('../../src/lib/wsFetch.js', async (orig) => ({ ...(await orig()), wsFetch: vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}), text: async () => '' })) })); // the header reads the vision store, which asks for the open session as it loads
 import { wsFetch } from '../../src/lib/wsFetch.js';
 import DayView from '../../src/components/ribbon/DayView.jsx';
 import DayRibbon, { ASOF_LAG_MS, hitBounds } from '../../src/components/ribbon/DayRibbon.jsx';
