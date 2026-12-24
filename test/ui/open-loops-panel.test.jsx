@@ -295,6 +295,20 @@ describe('the version and the discussion of a question (B-OL1 to 3)', () => {
     await vi.waitFor(() => expect(onAddLoop).toHaveBeenCalledWith('FC-TEST', expect.objectContaining({ summary: 'Which?', discussion: '/?view=sessions' })));
   });
 
+  it('starts folded on a phone until somebody opens it, and then stays open', () => {
+    const wide = window.innerWidth;
+    window.innerWidth = 390;
+    try {
+      const panel = () => render(<OpenLoopsPanel featureCode="FC-PHONE" items={[makeItem('FC-PHONE', [makeLoop()])]} />);
+      const first = panel();
+      expect(screen.getByTestId('open-loops-panel-collapsed').textContent).toContain('1');
+      fireEvent.click(screen.getByTestId('open-loops-expand-btn'));
+      first.unmount();
+      panel();
+      expect(screen.getByTestId('open-loops-panel')).toBeTruthy();
+    } finally { window.innerWidth = wide; }
+  });
+
   it('takes the discussion in the same window as the reason when closing', async () => {
     const onResolveLoop = vi.fn(async () => {});
     render(<DialogProvider><OpenLoopsPanel featureCode="FC-TEST" items={[makeItem('FC-TEST', [makeLoop({ id: 'l1' })])]} onResolveLoop={onResolveLoop} /></DialogProvider>);

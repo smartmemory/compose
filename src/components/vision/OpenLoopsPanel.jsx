@@ -38,7 +38,9 @@ function getCollapseKey(featureCode) {
 function loadCollapsed(featureCode) {
   const key = getCollapseKey(featureCode);
   if (!key) return false;
-  try { return localStorage.getItem(key) === 'true'; } catch { return false; }
+  // On a phone the open panel leaves no room for the page, so it starts folded there until somebody opens it.
+  const byDefault = window.innerWidth < 640;
+  try { return (localStorage.getItem(key) ?? String(byDefault)) === 'true'; } catch { return byDefault; }
 }
 
 function saveCollapsed(featureCode, value) {
