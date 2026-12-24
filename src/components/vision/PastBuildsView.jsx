@@ -112,7 +112,7 @@ export default function PastBuildsView({ builds = [], loading = false, error, it
           <EmptyState
             icon={History}
             title="No past builds yet"
-            description="Builds are recorded here after each run completes"
+            description="Only builds started with Compose are shown here, once they have ended. A workflow run started another way does not appear."
             className="py-8"
           />
         )}

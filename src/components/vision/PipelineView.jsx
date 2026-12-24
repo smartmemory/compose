@@ -28,6 +28,8 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
   const [selectedStepId, setSelectedStepId] = useState(null);
   const [approving, setApproving] = useState(false);
   const [rejecting, setRejecting] = useState(false);
+  const [lastDraft, setLastDraft] = useState(null); // { name, outcome } of the draft answered on this page
+  const draftName = pipelineDraft?.metadata?.label || pipelineDraft?.metadata?.id || 'Pipeline';
 
   const handleSelect = (stepId) => {
     const next = selectedStepId === stepId ? null : stepId;
@@ -51,6 +53,7 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
       });
       let answer = {};
       try { answer = await res.json(); } catch { /* an answer without a body: the status says it */ }
+      if (res.ok) setLastDraft({ name: draftName, outcome: 'approved and saved' });
       if (!res.ok) notify(res.status === 409 ? 'Draft changed. Review the latest copy.' : `Approve failed: ${answer.error || res.status}`, 'error');
       else if (answer.notice) notify(`${answer.notice} No run started.`, 'warn');
       else notify('Approved specification saved. No run started.', 'info');
@@ -71,6 +74,7 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ draftId: pipelineDraft.draftId, revision: pipelineDraft.source?.revision }),
       });
+      if (res.ok) setLastDraft({ name: draftName, outcome: 'discarded' });
       if (!res.ok) notify(res.status === 409 ? 'Draft changed. Review the latest copy.' : `Reject failed (${res.status})`, 'error');
       else notify('Draft discarded. No run started.', 'info');
     } catch (err) {
@@ -80,6 +84,12 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
     onRefreshDraft?.();
     setRejecting(false);
   };
+
+  const draftLine = lastDraft && (
+    <p role="status" className="px-3 py-2 border-b border-border text-xs text-foreground">
+      Draft “{lastDraft.name}” {lastDraft.outcome}. No run was started.
+    </p>
+  );
 
   // ── Mode: Empty — show template selector ──────────────────────────────
   if (!activeBuild && !pipelineDraft) {
@@ -98,6 +108,10 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
             </button>
           </div>
         </div>
+        {draftLine}
+        <p className="px-3 py-2 text-xs text-muted-foreground">
+          Only builds started with Compose are shown here. A workflow run started another way does not appear.
+        </p>
         <div className="flex-1 overflow-auto">
           <TemplateSelector onRefreshDraft={onRefreshDraft} />
         </div>
@@ -242,6 +256,8 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
           </button>
         </div>
       </div>
+
+      {draftLine}
 
       {/* Live banner */}
       {activeBuild && (

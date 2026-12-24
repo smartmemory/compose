@@ -1152,7 +1152,8 @@ function AppInner() {
 
   // ── Auto-open context panel on selection ────────────────────────────────
   useEffect(() => {
-    if (contextSelection && !contextOpen) {
+    // On a phone the panel covers the page, so the design document waits there until it is asked for.
+    if (contextSelection && !contextOpen && !(contextSelection.type === 'design-doc' && window.innerWidth < 640)) {
       setContextOpen(true);
       saveContextOpen(true);
     }
@@ -1162,6 +1163,7 @@ function AppInner() {
   useEffect(() => {
     if (activeView === 'design') {
       setContextSelection({ type: 'design-doc' });
+      if (window.innerWidth < 640) setContextOpen(false);
     } else if (contextSelection?.type === 'design-doc') {
       setContextSelection(null);
     }
