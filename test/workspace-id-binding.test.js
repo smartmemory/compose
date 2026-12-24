@@ -186,6 +186,28 @@ test('two bound roots with one id are refused as ambiguous', { timeout: 30000 },
   assert.deepEqual(snapshot(dir), before);
 });
 
+test('A02-F2 production server: a second folder with the same name is refused naming both, and the open project keeps working', { timeout: 120000 }, async t => {
+  const dir = tempDir(t, 'id-twin-switch');
+  const [mine, other] = ['work', 'old'].map(name => {
+    const root = path.join(dir, name, 'app');
+    write(path.join(root, '.compose/compose.json'), { version: 1, capabilities: { stratum: false } });
+    return root;
+  });
+  const url = await startServer(t, dir, mine);
+  const refused = await call(url, '/api/project/switch', { method: 'POST', body: { path: other } });
+  assert.equal(refused.status, 409);
+  assert.match(refused.body.error, /two projects are both called "app" \(work\/app and old\/app\)/);
+  assert.ok(refused.body.error.length <= 200, 'the page shows the first 200 characters');
+  assert.ok(!refused.body.error.includes(dir), 'no whole path on screen');
+  assert.equal((await call(url, '/api/workspace')).body.root, mine);
+  assert.equal((await call(url, '/api/settings', { id: 'app' })).status, 200, 'the open project still answers');
+  assert.equal((await call(url, '/api/project/switch', { method: 'POST', body: { path: mine } })).status, 200, 'the way back');
+  // With an id of its own the second one opens, without a restart.
+  write(path.join(other, '.compose/compose.json'), { version: 1, workspaceId: 'app-old', capabilities: { stratum: false } });
+  assert.equal((await call(url, '/api/project/switch', { method: 'POST', body: { path: other } })).status, 200);
+  assert.equal((await call(url, '/api/settings', { id: 'app-old' })).status, 200);
+});
+
 test('reading a bound workspace that was evicted writes nothing; the first write opens it fully', { timeout: 30000 }, async t => {
   const dir = tempDir(t, 'id-evicted');
   const [a, b, c] = ['a', 'b', 'c'].map(name => makeWorkspace(path.join(dir, name), `evict-${name}`));

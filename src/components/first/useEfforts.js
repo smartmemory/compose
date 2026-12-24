@@ -42,7 +42,10 @@ export function useEfforts({ since = null, pollMs = EFFORTS_POLL_MS, enabled = t
     const url = EFFORTS_URL + (since ? '?since=' + encodeURIComponent(since) : '');
     try {
       const res = await wsFetch(url);
-      if (!res.ok) throw new Error('HTTP ' + res.status);
+      if (!res.ok) {
+        const said = res.status === 409 ? await res.json().catch(() => null) : null;
+        throw new Error(said?.code === 'WorkspaceIdCollision' && said.error ? said.error : 'HTTP ' + res.status);
+      }
       const data = await res.json();
       if (!live.current) return;
       const changed = changedKeys(prev.current, data);

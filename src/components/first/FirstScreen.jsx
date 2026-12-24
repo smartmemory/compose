@@ -299,7 +299,7 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
   );
 }
 
-/** Keyed on the workspace id: a switch starts a fresh host, so one workspace's reading never shows under another's name. */
+/** Keyed on the workspace id and its folder (two folders can share an id): a switch starts a fresh host, so one workspace's reading never shows under another's name. */
 export default function FirstScreen({
   onOpenRoom = null,
   onNavigate = null,
@@ -313,7 +313,7 @@ export default function FirstScreen({
   const { workspace } = useWorkspace();
   return (
     <OverviewHost
-      key={workspace?.id ?? 'none'}
+      key={workspace?.id ? workspace.id + ' ' + (workspace.root ?? '') : 'none'}
       workspaceKey={workspace?.id ?? 'none'}
       workspaceName={basename(workspace?.root)}
       onOpenRoom={onOpenRoom}
