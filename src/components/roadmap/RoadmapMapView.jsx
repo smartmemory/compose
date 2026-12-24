@@ -47,7 +47,7 @@ const STATUS_TONE = {
   BLOCKED: 'text-rose-400', IN_PROGRESS: 'text-blue-400', PARTIAL: 'text-sky-400', PLANNED: 'text-slate-300',
   PARKED: 'text-slate-500', COMPLETE: 'text-emerald-400', SUPERSEDED: 'text-violet-400', KILLED: 'text-slate-600',
 };
-const SHORT = { PLANNED: 'PL', IN_PROGRESS: 'IP', PARTIAL: 'PA', BLOCKED: 'BL', COMPLETE: 'CO', SUPERSEDED: 'SU', PARKED: 'PK', KILLED: 'KI' };
+const SHORT = { PLANNED: 'NS', IN_PROGRESS: 'IP', PARTIAL: 'PA', BLOCKED: 'BL', COMPLETE: 'CO', SUPERSEDED: 'SU', PARKED: 'PK', KILLED: 'KI' };
 const CHILD_WORD = { block: 'features', feature: 'tasks' };
 const GRID = 'grid grid-cols-[minmax(0,1fr)_5.5rem_9rem_3.5rem_10rem_3rem] items-start gap-2';
 // With the record panel open beside it the Map is ~420 px narrower: the side columns shrink so the title column stays readable.
