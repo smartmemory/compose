@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { wsFetch } from '../../../lib/wsFetch.js';
 import { StateBadge } from './ProcessBadge.jsx';
 import { ageSeconds } from '@/components/shared/Freshness.jsx';
+import { whyWords } from '@/lib/sourceWords.js';
 
 /**
  * ProcessHeader — title, freshness and poll state as badges with the reason on hover, and the U3 Publish control.
@@ -18,15 +19,16 @@ function PublishControl() {
     try {
       const res = await wsFetch('/api/process/publish');
       const body = await res.json();
+      if (res.status === 409 && body?.error) throw Object.assign(new Error('refused'), { refusal: `${body.error}.` }); // the reason a person can act on
       if (!res.ok) throw new Error(body?.error ?? `publish route ${res.status}`);
       setState({ busy: false, url: body.url, at: body.generatedAt, error: null, copied: false });
     } catch (e) {
-      setState({ busy: false, url: null, at: null, error: String(e?.message ?? e), copied: false });
+      setState({ busy: false, url: null, at: null, error: `The link could not be made. ${e?.refusal ?? whyWords(e?.message ?? e)}`.trim(), copied: false });
     }
   };
   const copy = async () => {
     try { await navigator.clipboard.writeText(state.url); setState((s) => ({ ...s, copied: true })); }
-    catch { setState((s) => ({ ...s, error: 'copy failed: select the address and copy it by hand' })); }
+    catch { setState((s) => ({ ...s, error: 'Copying failed. Select the address and copy it by hand.' })); }
   };
   const btn = 'rounded border border-border px-2 py-0.5 text-[11px] hover:bg-muted focus:outline-none focus-visible:ring-1 focus-visible:ring-ring';
   return (
@@ -37,7 +39,7 @@ function PublishControl() {
         <span className="text-muted-foreground" data-testid="process-publish-cli">CLI: <code className="select-all">{PUBLISH_CLI}</code></span>
         <span className="text-muted-foreground">Only this link leaves the Mac, never the figures.</span>
       </>) : null}
-      {state.error ? <span style={warn} data-testid="process-publish-error">publish unavailable: {state.error}</span> : null}
+      {state.error ? <span style={warn} data-testid="process-publish-error">{state.error}</span> : null}
       <button type="button" className={btn} disabled={state.busy} onClick={publish} data-testid="process-publish-button">Publish</button>
     </div>
   );
@@ -56,7 +58,7 @@ export default function ProcessHeader({ data, error, builder, stamps }) {
       <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] text-muted-foreground">Read-only</span>
       <span className="text-[11px] text-muted-foreground">How unit work has been flowing, per lane.</span>
       {data?.generated ? <span className="font-mono text-[11px] text-muted-foreground">as of {new Date(data.generated).toLocaleTimeString()}</span> : null}
-      {error ? <span className="text-[11px]" style={warn} data-testid="process-poll-error">last poll failed: {error}</span> : null}
+      {error ? <span className="text-[11px]" style={warn} data-testid="process-poll-error">The last reading failed. Compose tries again by itself.</span> : null}
       {builder?.stale ? <StateBadge state="stale" label={cachedLabel("builder", builder)} tip="builder source: serving cached copy" /> : null}
       {stamps?.stale ? <StateBadge state="stale" label={cachedLabel("stamps", stamps)} tip="stamps source: serving cached copy" /> : null}
       <PublishControl />

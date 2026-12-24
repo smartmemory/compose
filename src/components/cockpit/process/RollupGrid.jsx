@@ -3,6 +3,7 @@ import React, { useState } from 'react';
 import { StateBadge, Tip } from './ProcessBadge.jsx';
 import { TONES, rowCells } from './processTones.js';
 import { pageMarker } from '../processLogic.js';
+import { lostWords, whyWords } from '../../../lib/sourceWords.js';
 
 /**
  * RollupGrid — P8, the builder's master process table as a heat grid (POLISH). Each cell shows a headline taken
@@ -30,7 +31,7 @@ const MARKER_TIP = {
 function ColHeader({ n, label, page, proj, selected, onSelect, align }) {
   const m = pageMarker(page);
   const asOf = page?.asOf ?? proj?.as_of ?? 'unknown';
-  const failedTip = page?.failed ? `failed ${page.failed.time}: ${page.failed.reason}` : null;
+  const failedTip = page?.failed ? `The last update failed at ${page.failed.time}. ${whyWords(page.failed.reason)}`.trim() : null;
   return (
     <th scope="col" className="min-w-0 p-0 text-left align-top font-normal" data-testid={`process-col-${n}`}>
       <div className={`flex h-full flex-col gap-0.5 rounded-md px-2 py-1.5 ${selected ? 'ring-1 ring-inset ring-primary' : ''}`}
@@ -41,7 +42,7 @@ function ColHeader({ n, label, page, proj, selected, onSelect, align }) {
         {m ? (
           <span className="mt-0.5">
             <StateBadge state={MARKER_STATE[m] ?? 'missing'} label={m} labelTestId="process-col-marker"
-              tip={failedTip ?? page?.error ?? MARKER_TIP[m]} tipStyle={failedTip ? bad : undefined} align={align} />
+              tip={failedTip ?? (page?.error ? lostWords('This page', page.error) : MARKER_TIP[m])} tipStyle={failedTip ? bad : undefined} align={align} />
           </span>
         ) : null}
       </div>

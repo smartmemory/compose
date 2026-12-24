@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Process, the page of a lane, Usage, Sessions, past builds and the phone say what could not be read. Raw error texts and paths are only in the browser console.
 - Filters and searches in the roadmap reader, Work, Overview, Capacity, Process, Items, events and context files are kept after Back and reload.
 - Fleet, Decisions and the phone name an unreadable source in plain words instead of printing the raw error and its path.
 - Fleet no longer says "No open questions" or "No open jobs" when the list could not be read.

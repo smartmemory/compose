@@ -23,6 +23,7 @@ import {
   RANGES, resolveRange, costDisplay, provenanceCounts, withGaps, formatCount, formatRate, delta,
 } from './usageViewState.js';
 import { formatCost } from '../../lib/format-cost.js';
+import { whyWords } from '../../lib/sourceWords.js';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const SCOPES = [['compose', 'Compose-dispatched'], ['fleet', 'Seats and fleet']];
@@ -238,7 +239,7 @@ function ComposeUsage({ client, now, scopeToggle, snapshot }) {
       </div>
 
       {previous && !prev && <p role="status">Previous ledger incomplete. Comparison unavailable.</p>}
-      {state.error && <div className="text-[12px] text-destructive">Could not load usage: {state.error}</div>}
+      {state.error && <div className="text-[12px] text-destructive">Could not load usage. {whyWords(state.error)}</div>}
 
       {/* the banner shows whatever the range holds: an empty range must not hide an unreadable source */}
       {cur && cur.incomplete?.marked && (

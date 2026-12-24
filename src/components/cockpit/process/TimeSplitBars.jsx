@@ -5,6 +5,7 @@ import './time-split.css';
 import { Tip } from './ProcessBadge.jsx';
 import Coverage from '@/components/shared/Coverage.jsx';
 import { BUCKETS, NOT_RECORDED, bucketText, splitSummary } from '../processLogic.js';
+import { lostWords } from '../../../lib/sourceWords.js';
 
 /**
  * TimeSplitBars — P6, the stamps-derived time split as one stacked bar per lane (POLISH). Segment widths are the
@@ -76,7 +77,7 @@ export default function TimeSplitBars({ stamps, order = null, stale = false }) {
           <div key={lane} role="row" className="split-lane grid items-center gap-x-2 gap-y-1 py-1" data-testid={`p6-lane-${lane}`}>
             <span role="rowheader" className="font-mono text-xs">{lane}</span>
             {l.error || !l.timeSplit ? (
-              <span role="cell" className="split-error text-xs" style={warnStyle} data-testid={`p6-error-${lane}`}>unavailable: {l.error ?? 'no time split'}</span>
+              <span role="cell" className="split-error text-xs" style={warnStyle} data-testid={`p6-error-${lane}`}>{l.error ? lostWords('The list of work', l.error) : 'No times recorded.'}</span>
             ) : (<>
               <Tip as="div" role="cell" tip={<RowTip lane={lane} ts={l.timeSplit} warnings={l.warnings} />} align="left"
                 className={`block rounded focus:outline-none focus-visible:ring-1 focus-visible:ring-ring ${l.timeSplit.known > 0 ? '' : 'cursor-help'}`}>

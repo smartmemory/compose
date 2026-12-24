@@ -9,6 +9,7 @@ import { wsFetch } from '../../lib/wsFetch.js';
 import EntityLink from '../shared/EntityLink.jsx';
 import { errorText, sessionErrorCount, sessionErrorList } from '../../lib/sessionErrors.js';
 import { touched, lastSummary } from '../../lib/storedSession.js';
+import { whyWords } from '../../lib/sourceWords.js';
 
 function relativeTime(ts) {
   if (!ts) return '';
@@ -77,7 +78,7 @@ export default function ContextSessionsTable({ featureCode }) {
   if (error) {
     return (
       <div role="alert" className="p-3 text-[11px] text-destructive">
-        Could not load sessions: {error}
+        Could not load sessions. {whyWords(error)}
       </div>
     );
   }

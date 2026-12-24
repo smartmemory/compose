@@ -11,6 +11,7 @@ import { stopFailure, stopFailureText } from '../components/stopWords.js';
 import Toast from '../components/Toast.jsx';
 import ConnectionNotice from '../components/ConnectionNotice.jsx';
 import { useBuildHistory } from '../hooks/useBuildHistory.js';
+import { whyWords } from '../../lib/sourceWords.js';
 
 /**
  * BuildsTab — receives active/loading/error/offline/asOf/startBuild/abortBuild from the shell (MobileApp).
@@ -66,7 +67,7 @@ export default function BuildsTab({ active, loading, error, offline = false, asO
         {loading ? (
           <div className="m-empty" data-testid="mobile-build-loading">Loading…</div>
         ) : offline && !asOf ? null : error && !offline ? (
-          <div role="alert" className="m-empty" data-testid="mobile-build-error">Current build unavailable. {error}</div>
+          <div role="alert" className="m-empty" data-testid="mobile-build-error">Could not load the current build. {whyWords(error)}</div>
         ) : hasActive ? (
           <BuildCard
             active={active}

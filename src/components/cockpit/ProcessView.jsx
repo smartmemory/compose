@@ -22,6 +22,7 @@ import { isRemoteMode } from '../../lib/wsUrl.js';
 import LaneComparison from './process/LaneComparison.jsx';
 import HandoffComparison from './process/HandoffComparison.jsx';
 import ModelComparisons, { ComparisonsEntry, useComparisonsPlace } from './process/ModelComparisons.jsx';
+import { lostWords, sourceWords, whyWords } from '../../lib/sourceWords.js';
 
 /**
  * ProcessView — the read-only Process tab (COMP-COCKPIT-13 U2, layout COMP-COCKPIT-13-POLISH): how unit work has
@@ -56,7 +57,7 @@ function Card({ id, title, children }) {
 function Unavailable({ id, title, reason }) {
   return (
     <Card id={id} title={title}>
-      <div className={NOTE} style={warn} data-testid={`process-unavailable-${id}`}>unavailable: {reason}</div>
+      <div className={NOTE} style={warn} data-testid={`process-unavailable-${id}`}>{reason}</div>
     </Card>
   );
 }
@@ -100,9 +101,9 @@ export default function ProcessView() {
   const history = (selected && data?.sources?.history?.value?.lanes?.[selected]) || NO_RECORDS;
   const hist = data?.sources?.history;
   const historyNotes = [
-    hist?.error ? `trend history unavailable: ${hist.error}` : null,
-    hist?.stale ? 'trend history: cached copy' : null,
-    ...(hist?.value?.warnings ?? []).map((w) => `trend history: ${w}`),
+    hist?.error ? lostWords('The history of the figures', hist.error) : null,
+    hist?.stale ? 'The history of the figures is an older copy.' : null,
+    ...new Set((hist?.value?.warnings ?? []).map((w) => sourceWords(w, 'history'))),
   ].filter(Boolean);
   const chip = selected ? laneTarget(data?.fleet?.laneIndex, selected) : null;
 
@@ -119,7 +120,7 @@ export default function ProcessView() {
       <TrendReading reading={reading} selected={readingLane} history={(readingLane && hist?.value?.lanes?.[readingLane]) || []} trends={!!selected} clear={() => setReading(null)} />
       {!isRemoteMode() && <PlanChanges records={reading ? (readingLane && hist?.value?.lanes?.[readingLane]) || NO_RECORDS : history} label={reading ? readingLane && labelOf(readingLane) : selected && label} readingDate={reading?.date ?? null} />}
       {!bv ? (
-        <Unavailable id="builder" title="Rollup and per-page figures" reason={builder?.error ?? (error ? 'process route not reachable' : 'no builder source')} />
+        <Unavailable id="builder" title="Rollup and per-page figures" reason={builder?.error || error ? lostWords('The status report', builder?.error ?? error) : 'There is no status report for this project.'} />
       ) : (<>
         {selected && (
           page?.value ? (
@@ -135,20 +136,20 @@ export default function ProcessView() {
                 {pageMarker(page) ? <span className="text-[11px]" style={page.failed ? bad : warn}>({pageMarker(page)})</span> : null}
                 <span className={NOTE}>· pick another lane in the comparison below</span>
               </div>
-              {page.failed ? <div className={NOTE} style={bad} data-testid="process-page-failed">build failed {page.failed.time}: {page.failed.reason} (figures are the last good build)</div> : null}
+              {page.failed ? <div className={NOTE} style={bad} data-testid="process-page-failed">The last update of these figures failed at {page.failed.time}.{whyWords(page.failed.reason).replace(/^./, ' $&')} They are from the last one that worked.</div> : null}
               {historyNotes.length ? <div className={NOTE} style={warn} data-testid="process-history-note">{historyNotes.join(' · ')}</div> : null}
               <KpiTiles name={selected} summary={page.value} tones={tones} onDetails={openDrawer} history={history}
                 onLessons={isRemoteMode() ? undefined : (trend) => lessons.go(selected, trend)} />
               <FlowDag name={selected} label={label} summary={page.value} pace={paceCell(table, column)} />
             </section>
-          ) : <Unavailable id={`page-${selected}`} title={selected} reason={page?.error ?? 'no summary.json for this page'} />
+          ) : <Unavailable id={`page-${selected}`} title={selected} reason={page?.error ? lostWords('The figures of this lane', page.error) : 'There are no figures for this lane.'} />
         )}
         {table ? (
           <RollupGrid table={table} names={names} order={order ? shown : null} pages={pages} selected={selected} onSelect={lane => { setReading(null); setPickedLane(lane); }} onBasis={(ri) => openDrawer(`rollup-${ri}`)} />
         ) : (
           <Card id="rollup-missing" title="Rollup">
             <div className={NOTE} style={warn} data-testid="process-rollup-missing-text">
-              Rollup unavailable: the builder has not written process.json (OPS-STATUS-PROCESS-JSON-1){bv.tableError ? `: ${bv.tableError}` : ''}
+              {lostWords('The table of all lanes', bv.tableError)}
             </div>
           </Card>
         )}
@@ -160,7 +161,7 @@ export default function ProcessView() {
       <ProductFeedback />
       <div className="process-bottom grid items-start gap-3">
         {!stamps || stamps.value == null
-          ? <Unavailable id="p6" title="Time split" reason={stamps?.error ?? 'no stamps source'} />
+          ? <Unavailable id="p6" title="Time split" reason={stamps?.error ? lostWords('The list of work', stamps.error) : 'There is no list of work for this project.'} />
           : <TimeSplitBars stamps={stamps} order={order} stale={!!error} />}
         <div className="flex min-w-0 flex-col gap-2" data-testid="process-owner">
           {fleet.loading && !fleet.data ? <FleetSkeleton variant="desktop" count={1} /> : <OwnerQueueCard data={fleet.data} variant="desktop" />}

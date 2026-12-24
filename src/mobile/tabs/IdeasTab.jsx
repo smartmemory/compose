@@ -6,6 +6,7 @@ import IdeaPromotion from '../../components/shared/IdeaPromotion.jsx';
 import IdeaCard from '../components/IdeaCard.jsx';
 import CaptureSheet from '../components/CaptureSheet.jsx';
 import IdeaDetailSheet from '../components/IdeaDetailSheet.jsx';
+import { whyWords } from '../../lib/sourceWords.js';
 
 const FILTERS = [
   { id: 'all', label: 'All' },
@@ -72,7 +73,7 @@ export default function IdeasTab() {
 
   return (
     <section className="m-ideas-tab" data-testid="mobile-tab-ideas">
-      {error && <p role="alert">{error} <button onClick={refetch}>Retry</button></p>}
+      {error && <p role="alert">Could not load ideas. {whyWords(error)} <button onClick={refetch}>Retry</button></p>}
       {sourceReview && <IdeaSourceReview key={JSON.stringify([sourceReview.workspace, sourceReview.revision])} workspace={sourceReview.workspace} review={sourceReview} refresh={refetch} />}
       {!sourceReview?.blocked && <div className="m-ideas-toolbar">
         <div className="m-idea-search">

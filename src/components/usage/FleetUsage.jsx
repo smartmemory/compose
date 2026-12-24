@@ -18,6 +18,7 @@ import { fmtPct, resetIn as resetText, seatMark, RETIRED_NOTE, apiCreditText } f
 import useHourlySpend from '../ribbon/meter/useHourlySpend.js';
 import HourTable from './HourTable.jsx';
 import useApiCredit from '../cockpit/cost/useApiCredit.js';
+import { lostWords, whyWords } from '../../lib/sourceWords.js';
 
 /** The seats re-read while this scope is open, as Home's glance does (HOME_SEATS_POLL_MS). */
 export const FLEET_SEATS_POLL_MS = 60_000;
@@ -44,10 +45,10 @@ export function useSeatsTick(reload, fleet) {
 export function fleetSpend(data) {
   const ceiling = smPanel(data, 'ceiling');
   const spend = smPanel(data, 'spend');
-  const down = (p, what) => (p === null ? 'fleet status unavailable' : p.error ? `${what} unavailable: ${p.error}` : null);
+  const down = (p, what) => (p === null ? 'fleet status unavailable' : p.error ? lostWords(what, p.error) : null);
   return {
-    ceiling: down(ceiling, 'ceiling') ? { down: down(ceiling, 'ceiling') } : { text: ceiling.value?.line ?? '—', pct: ceiling.value?.pct ?? null, warn: Boolean(ceiling.value?.warn) },
-    spend: down(spend, 'spend') ? { down: down(spend, 'spend') } : { text: spend.value?.head ?? '—', rows: Array.isArray(spend.value?.rows) ? spend.value.rows : [] },
+    ceiling: down(ceiling, 'The spending limit') ? { down: down(ceiling, 'The spending limit') } : { text: ceiling.value?.line ?? '—', pct: ceiling.value?.pct ?? null, warn: Boolean(ceiling.value?.warn) },
+    spend: down(spend, 'The spending') ? { down: down(spend, 'The spending') } : { text: spend.value?.head ?? '—', rows: Array.isArray(spend.value?.rows) ? spend.value.rows : [] },
   };
 }
 
@@ -117,7 +118,7 @@ export default function FleetUsage({ client, now }) {
         <Panel title="Spend by hour today" testId="usage-fleet-hours">
           {hourly?.value?.buckets
             ? <HourTable value={hourly.value} loadCalls={client.getHourCalls} />
-            : <span className="text-[12px] text-muted-foreground" title={hourly?.error ?? undefined}>{hourly ? 'Spend by hour could not be read' : 'loading…'}</span>}
+            : <span className="text-[12px] text-muted-foreground" title={whyWords(hourly?.error) || undefined}>{hourly ? 'Spend by hour could not be read' : 'loading…'}</span>}
         </Panel>
       )}
 
@@ -129,7 +130,7 @@ export default function FleetUsage({ client, now }) {
             <RefreshCw className={cn('w-3.5 h-3.5', seats.loading && 'animate-spin')} />
           </button>
         </div>
-        {seatError && <div className="text-[12px] text-destructive" data-testid="usage-seats-error">Could not read seat quotas: {seatError}</div>}
+        {seatError && <div className="text-[12px] text-destructive" data-testid="usage-seats-error">{lostWords('The usage of the seats', seatError)}</div>}
         {rows.length > 0 && (
           <table className="w-full text-[12px]" data-testid="usage-seats-table">
             <thead className="text-[11px] text-muted-foreground">

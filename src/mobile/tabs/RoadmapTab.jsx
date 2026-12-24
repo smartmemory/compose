@@ -6,6 +6,7 @@ import CreateItemSheet from '../components/CreateItemSheet.jsx';
 import Toast from '../components/Toast.jsx';
 import { itemTitle } from '../../../lib/item-record.js';
 import ConnectionNotice from '../components/ConnectionNotice.jsx';
+import { whyWords } from '../../lib/sourceWords.js';
 
 function uniqueGroups(items) {
   const set = new Set();
@@ -108,7 +109,7 @@ export default function RoadmapTab({
       />
 
       {offline ? <ConnectionNotice asOf={asOf} /> : error ? (
-        <div className="m-roadmap-error" data-testid="mobile-roadmap-error">{error}</div>
+        <div className="m-roadmap-error" data-testid="mobile-roadmap-error">Could not load the items. {whyWords(error)}</div>
       ) : null}
 
       {loading ? (

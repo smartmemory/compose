@@ -11,6 +11,7 @@ import { notify } from '../cockpit/NotificationBar.jsx';
 import useKeptFilter from '../../lib/useKeptFilter.js';
 import { failureWords } from '../../lib/buildFailure.js';
 import { buildCostText, formatCost as sharedFormatCost } from '../../lib/format-cost.js';
+import { whyWords } from '../../lib/sourceWords.js';
 
 /**
  * PastBuildsView — COMP-COCKPIT-3 run history / past builds.
@@ -117,7 +118,7 @@ export default function PastBuildsView({ builds = [], loading = false, error, it
       <div className="flex-1 overflow-auto">
         <StartReceipts rows={starts} className="p-3 border-b border-border" />
         {loading && <p role="status" className="p-4 text-sm text-muted-foreground">Loading build history…</p>}
-        {!loading && error && <p role="alert" className="p-4 text-sm text-destructive">Could not load build history. {error}</p>}
+        {!loading && error && <p role="alert" className="p-4 text-sm text-destructive">Could not load build history. {whyWords(error)}</p>}
         {!loading && !error && filtered.length === 0 && (
           <EmptyState
             icon={History}

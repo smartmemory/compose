@@ -60,6 +60,26 @@ export function sourceWords(raw, source) {
   return `${name} ${faultVerb(bare)}.`;
 }
 
+/** A reader's own text: a path, an error code or class, a status number, JSON, or anything that is no whole sentence. */
+const RAW = /\/[\w.-]+\/|\bE[A-Z]{4,}\b|\b\w*Error\b|\bHTTP\b|\b(?:route|status) \d{3}\b|[{}]|\.(?:json|jsonl|js|mjs|py|md|ya?ml)\b/;
+
+/**
+ * The words after "Could not load ...": a sentence written for a person stays, a reader's own text is only in the browser console.
+ */
+export function whyWords(raw) {
+  const text = String(raw ?? '').trim();
+  if (!text) return '';
+  if (/^[A-Z][^]*[.!?]$/.test(text) && !RAW.test(text)) return text;
+  keepRaw(text);
+  return '';
+}
+
+/** "The list of chains was not found." from a raw text; `what` is one thing, so the verb fits. A sentence for a person follows it. */
+export function lostWords(what, raw) {
+  const why = whyWords(raw);
+  return why ? `${what} could not be read. ${why}` : `${what} ${faultVerb(raw)}.`;
+}
+
 /** A list of raw failures as sentences, equal ones once. A list with an entry never comes back empty. */
 export function sourceWordsAll(errors) {
   return [...new Set(errors.map((e) => sourceWords(e)))];
