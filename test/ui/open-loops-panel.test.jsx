@@ -257,3 +257,54 @@ it('keeps the recorded resolution with the original feature and out of the open 
   rerender(<OpenLoopsPanel featureCode="FC-OTHER" items={items} />);
   expect(screen.queryByText('Verified on the second run')).toBeNull();
 });
+
+describe('the version and the discussion of a question (B-OL1 to 3)', () => {
+  const version = { commit: 'a'.repeat(40), uncommitted: false, plan: '1'.repeat(64) };
+  const later = { commit: 'b'.repeat(40), uncommitted: true, plan: null };
+
+  it('shows both, when opened and when closed, and unknown for an old question', () => {
+    const items = [makeItem('FC-TEST', [
+      { ...makeLoop({ id: 'l-new', summary: 'New one' }), version, discussion: '/?view=sessions' },
+      makeLoop({ id: 'l-old', summary: 'Old one' }),
+      { ...makeLoop({ id: 'l-done', summary: 'Done one' }), version, resolution: {
+        resolved_at: '2026-12-24T01:00:00Z', resolved_by: 'kim', note: 'Settled', version: later, discussion: 'https://example.org/talk/7' } },
+      makeLoop({ id: 'l-bad', summary: 'Bad link', resolution: { resolved_at: '2026-12-01T01:00:00Z', resolved_by: 'kim', note: 'x', discussion: 'javascript:alert(1)' } }),
+    ])];
+    render(<OpenLoopsPanel featureCode="FC-TEST" items={items} />);
+    expect(screen.getByTestId('loop-row-l-new').textContent).toContain('Opened about version aaaaaaa, plan 111111');
+    expect(screen.getByRole('link', { name: 'Discussion in Compose' }).getAttribute('href')).toBe('/?view=sessions');
+    expect(screen.getByTestId('loop-row-l-old').textContent).toContain('Opened about version unknown');
+    fireEvent.click(screen.getByRole('button', { name: 'Resolved loops (2)' }));
+    expect(screen.getByText('Done one').closest('article').textContent).toContain('Closed about version bbbbbbb with uncommitted changes');
+    expect(screen.getByRole('link', { name: 'Discussion on example.org' }).getAttribute('href')).toBe('https://example.org/talk/7');
+    expect(screen.getAllByRole('link')).toHaveLength(2);
+  });
+
+  it('asks for the discussion as an extra when adding, and stores an address of this Compose without its host', async () => {
+    const onAddLoop = vi.fn(async () => {});
+    render(<OpenLoopsPanel featureCode="FC-TEST" items={[makeItem('FC-TEST')]} onAddLoop={onAddLoop} />);
+    fireEvent.click(screen.getByTestId('add-loop-btn'));
+    fireEvent.change(screen.getByTestId('add-loop-summary'), { target: { value: 'Which?' } });
+    const link = screen.getByLabelText('Link to the discussion (optional)');
+    fireEvent.change(link, { target: { value: 'see chat' } });
+    fireEvent.click(screen.getByTestId('add-loop-submit'));
+    expect(screen.getByRole('alert').textContent).toContain('web address');
+    expect(onAddLoop).not.toHaveBeenCalled();
+    fireEvent.change(link, { target: { value: `${window.location.origin}/?view=sessions` } });
+    fireEvent.click(screen.getByTestId('add-loop-submit'));
+    await vi.waitFor(() => expect(onAddLoop).toHaveBeenCalledWith('FC-TEST', expect.objectContaining({ summary: 'Which?', discussion: '/?view=sessions' })));
+  });
+
+  it('takes the discussion in the same window as the reason when closing', async () => {
+    const onResolveLoop = vi.fn(async () => {});
+    render(<DialogProvider><OpenLoopsPanel featureCode="FC-TEST" items={[makeItem('FC-TEST', [makeLoop({ id: 'l1' })])]} onResolveLoop={onResolveLoop} /></DialogProvider>);
+    fireEvent.click(screen.getByTestId('resolve-btn-l1'));
+    fireEvent.change(await screen.findByPlaceholderText('Reason or evidence'), { target: { value: 'green' } });
+    fireEvent.change(screen.getByPlaceholderText('Link to the discussion (optional)'), { target: { value: 'nope' } });
+    fireEvent.click(screen.getByTestId('dialog-confirm'));
+    expect(screen.getByTestId('dialog-error').textContent).toContain('web address');
+    fireEvent.change(screen.getByPlaceholderText('Link to the discussion (optional)'), { target: { value: 'https://example.org/t' } });
+    fireEvent.click(screen.getByTestId('dialog-confirm'));
+    await vi.waitFor(() => expect(onResolveLoop).toHaveBeenCalledWith('FC-TEST', 'l1', { note: 'green', discussion: 'https://example.org/t' }));
+  });
+});
