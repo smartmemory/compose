@@ -81,3 +81,14 @@ Older files say DEFERRED, PARKED or HOLD as free text. Those ideas are set aside
 POST `/api/ideabox/ideas/:id/duplicate` takes workspace, revision and `of`, the original idea. POST `/api/ideabox/ideas/:id/not-duplicate` takes workspace and revision. `review_idea` has the same two actions and the [CLI](../../cli.md) has `duplicate` and `not-duplicate`. The refusals are those of setting aside. The link is one `duplicate_of` entry on the duplicate. The original is not written: its answer lists `duplicates`, read from the links. An idea has one original, an original cannot itself be a duplicate, and status and priority of both stay as they are. The file shows `**Duplicate of:** IDEA-n`.
 
 "Belongs to" is the existing `mapsTo` text, set with an ordinary edit. A word that names a module of a known project [opens that module](../../../src/components/vision/ideaLinks.js) on the project map (`lane=module:<name>`). A name used by several projects gives one link for each. Any other word is looked up as a feature code, and stays plain text when nothing has it.
+
+## The ideas behind a number on the map
+
+GET `/api/roadmap/map/ideas?block=<id>` reads `idea-clusters.json` beside the map's records: which group of ideas belongs to which block. A row's `ideas` is a count, or the list of its idea ids. The ideas themselves are always read from the [idea records](../../../lib/roadmap-idea-refs.js), never from that file. The answer keeps `block`, `count` and `clusters` and adds `workspace`. Each group has:
+
+- `ideas`: the count, or `null` when the file holds none. One unknown group makes the block's `count` `null` too.
+- `refs`: `{id, title, status}` for each idea found, killed and set-aside ones included.
+- `unmatched`: `{id, reason}` for each listed id with no record.
+- `reason`: why the group itself matched nothing, or that its count no longer fits. Absent when there is nothing to say.
+
+A group without a list is found by its number or its whole name. A name of 90 characters or more may be the start of one group's name, because the file's builder reads a table that cuts names there. A missing `block` is a 400, a block with no row a 404. Reading converts and writes nothing.
