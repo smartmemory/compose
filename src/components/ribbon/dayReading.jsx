@@ -59,13 +59,13 @@ export function MeterReading({ reading, clear }) {
 const measures = [['waiting_share','Waiting','%'],['first_pass_clean','First pass','%'],
   ['review_rounds','Review rounds',''],['gate_minutes','Gate',' min'],['standard','Standard process','%']];
 
-export function TrendReading({ reading, selected, history, clear }) {
+export function TrendReading({ reading, selected, history, trends = true, clear }) {
   if (!reading) return null;
   const { lane, date } = reading;
   const matches = date && selected === lane ? history.filter(r => r.date === date) : [];
   const record = matches.length === 1 && matches[0];
   return <Reading title={lane} clear={clear}>
-    <p>{date ? 'Daily record for '+date : 'Day unknown'} · Trends below use the full available history.</p>
+    <p>{date ? 'Daily record for '+date : 'Day unknown'}{trends && ' · Trends below use the full available history.'}</p>
     {selected !== lane ? <p>Lane unavailable in this selection. Check the work area filter.</p>
       : !record ? <p>{matches.length ? 'More than one daily record. Comparison unavailable.' : 'No matching daily record.'}</p>
       : <dl className="flex flex-wrap gap-x-5 gap-y-1 tabular-nums">

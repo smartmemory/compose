@@ -81,6 +81,8 @@ export default function ProcessView() {
   const order = effectiveOrder(data?.fleet, lanes);
   const shown = orderLanes(names, order);
   const selected = reading ? (shown.includes(reading.lane) ? reading.lane : null) : pickLane(shown, picked);
+  // A08 F11: only the work area filter hides a lane. One the rollup does not list (or no rollup at all) keeps its daily record.
+  const readingLane = reading && (!order || order.includes(reading.lane)) ? reading.lane : null;
   const page = selected ? pages[selected] : null;
   const column = names.indexOf(selected);
   const label = page?.value?.label ?? (table?.projects ?? []).find((p) => p.name === selected)?.label ?? selected;
@@ -97,7 +99,7 @@ export default function ProcessView() {
   return (
     <div className="process-surface flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden p-3" data-testid="process-view">
       <ProcessHeader data={data} error={error} builder={builder} stamps={stamps} />
-      <TrendReading reading={reading} selected={selected} history={history} clear={() => setReading(null)} />
+      <TrendReading reading={reading} selected={readingLane} history={(readingLane && hist?.value?.lanes?.[readingLane]) || []} trends={!!selected} clear={() => setReading(null)} />
       {!bv ? (
         <Unavailable id="builder" title="Rollup and per-page figures" reason={builder?.error ?? (error ? 'process route not reachable' : 'no builder source')} />
       ) : (<>
