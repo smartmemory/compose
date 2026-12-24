@@ -114,7 +114,7 @@ export function attachEffortsRoutes(app, { remote = false, env = process.env, de
     }
     try {
       const scope = paths();
-      const src = await readEffortsSources({ ...scope, now: now(), since: since ?? null, settings: effortsSettings(warn), cache, loadSeats, warn, state });
+      const src = await readEffortsSources({ ...scope, ownerQueueExpected: hasOpsSetup(env, env.HOME || homedir()), now: now(), since: since ?? null, settings: effortsSettings(warn), cache, loadSeats, warn, state });
       lastSeats = src.seats;
       const summ = summarizerFor(scope.targetRoot);
       const { doc, plan } = summ.merge(buildEfforts(src), src);

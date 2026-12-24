@@ -12,6 +12,7 @@ import {
   X,
 } from 'lucide-react';
 import ProjectWork from './ProjectWork.jsx';
+import { DecisionsUnread } from './DecisionsUnread.jsx';
 import { openAlertsTray } from '../components/cockpit/notify/NotifyChip.jsx';
 import { Relationships } from './Relationships.jsx';
 import { useHandoffs } from './useHandoffs.js';
@@ -272,11 +273,12 @@ function Content(props) {
   if (page === 'review')
     return (
       <section className="narrow" data-testid="overview-decisions">
-        {data.asks == null ? (
-          <p className="caution">Decision feed unavailable. Refresh to retry.</p>
+        {data.asksUnread && <DecisionsUnread data={data} refresh={props.refresh} busy={props.busy} />}
+        {data.asks != null && (data.asksAbsent && !data.asks.length ? (
+          <p className="muted">No decisions are recorded for this project yet.</p>
         ) : (
           <div className="ov-plain">{renderPage?.('review')}</div>
-        )}
+        ))}
         <p className="muted">Held work can still require a fix or a review by someone else.</p>
       </section>
     );

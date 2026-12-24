@@ -222,6 +222,9 @@ test('N10: an unreadable Stratum flow names itself; its effort says so in words;
     const e = effort(doc, DESK);
     assert.match(e.line.text, /Stratum run a8509449-1f84-43dd-bcff-4fef5cd0ed82 could not be read/);
     assert.ok(e.pieces.every((p) => /state unknown/.test(p.line.text)));
+    // A02-F3: unknown, never coded as waiting
+    assert.deepEqual([e.state, ...new Set(e.pieces.map((p) => p.state))], ['unknown', 'unknown']);
+    assert.ok(validate(doc), JSON.stringify(validate.errors));
     assert.ok(warnings.some((w) => /WARNING DESK-CARD-TYPES-WAVE-1: Stratum run unreadable/.test(w)));
     const others = (d) => JSON.stringify(d.efforts.filter((x) => x.id !== DESK));
     assert.equal(others(doc), others(base));
@@ -237,6 +240,44 @@ test('N10: a missing owner queue names itself in sources and the opening, never 
     assert.match(doc.sources.asks.why, /owner queue unreadable/);
     assert.match(doc.opening.text, /could not be read/);
     assert.ok(warnings.some((w) => /WARNING/.test(w)));
+  } finally { s.done(); }
+});
+
+for (const [how, damage, why] of [
+  ['damaged', (f) => writeFileSync(f, '{"records": ['), /decision records unreadable/],
+  ['of another shape', (f) => writeFileSync(f, '{}'), /decision records unreadable/],
+]) {
+  test('A02-F1: a decision record file that is ' + how + ' is said, and the asks read elsewhere stay', async () => {
+    const s = sandbox();
+    try {
+      const base = (await model(s.paths)).doc;
+      assert.equal(base.sources.asks.ok, true);
+      damage(join(s.paths.targetRoot, '.compose', 'data', 'records.json'));
+      const { doc, warnings } = await model(s.paths);
+      assert.equal(doc.sources.asks.ok, false);
+      assert.match(doc.sources.asks.why, why);
+      assert.match(doc.opening.text, /could not be read/);
+      assert.ok(doc.waiting.length > 0 && doc.waiting.length < base.waiting.length);
+      assert.ok(warnings.some((w) => /WARNING records store unreadable/.test(w)));
+    } finally { s.done(); }
+  });
+}
+
+test('A02-F1: a project that never had a decision file is told apart from one whose file went away', async () => {
+  const s = sandbox();
+  const rec = join(s.paths.targetRoot, '.compose', 'data', 'records.json');
+  const plain = { ...s.paths, ownerQueueFile: join(s.root, 'none.jsonl'), ownerQueueExpected: false };
+  try {
+    const state = {};
+    assert.equal((await model(plain, { state })).doc.sources.asks.ok, true);
+    unlinkSync(rec);
+    const gone = (await model(plain, { state })).doc;
+    assert.equal(gone.sources.asks.ok, false);
+    assert.match(gone.sources.asks.why, /missing/);
+    const never = (await model(plain, { state: {} })).doc;
+    assert.deepEqual(never.sources.asks, { ok: true, absent: true });
+    assert.doesNotMatch(never.opening.text, /Nothing waits on you/);
+    assert.ok(validate(never), JSON.stringify(validate.errors));
   } finally { s.done(); }
 });
 

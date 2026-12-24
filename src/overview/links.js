@@ -10,7 +10,7 @@ export const rank = (state) => {
   return i < 0 ? STATE_ORDER.length : i;
 };
 export const FOCUS_ORDER_NOTE =
-  'Ordered by state: needs you, held, in progress, ready, waiting, done. Within a state, the newest update comes first, then the ID.';
+  'Ordered by state: needs you, held, in progress, ready, waiting, done, unknown. Within a state, the newest update comes first, then the ID.';
 /** needs you > held > moving > ready > waiting > done, then newest update, then stable ID. */
 export const byFocus = (a, b) =>
   rank(a.state) - rank(b.state) ||

@@ -554,6 +554,11 @@ body:has(.ov dialog[open]) {
   background: currentColor;
   min-width: 1px;
 }
+/* A state that could not be read: striped, so it never reads as Waiting or as an empty bar. */
+.ov .bar i.unknown:not(.ov-plain *),
+.ov .legend .unknown:not(.ov-plain *) {
+  background: repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 5px);
+}
 .ov .bar i.wait:not(.ov-plain *),
 
 .ov .legend .wait:not(.ov-plain *) {

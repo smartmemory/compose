@@ -60,10 +60,15 @@ test('missing feeds are distinct from empty decisions and zero free seats', () =
 });
 
 test('asks carry the raw owner asks for the answer flow, and are null (not empty) when the asks feed is down', () => {
+  // A02-F1: with a part unread, the asks that could be read stay, marked as not all of them.
   const ask = { id: 'q1', title: 'Cut 2.0.28?', options: [{ value: 'go', label: 'Go' }] };
   assert.deepEqual(model('ws', { waiting: [ask] }, null).asks, [ask]);
   assert.deepEqual(model('ws', {}, null).asks, []);
-  assert.equal(model('ws', { waiting: [ask], sources: { asks: { ok: false } } }, null).asks, null);
+  assert.equal(model('ws', { waiting: [], sources: { asks: { ok: false } } }, null).asks, null);
+  const part = model('ws', { waiting: [ask], sources: { asks: { ok: false, why: 'decision records unreadable (damaged)' } } }, null);
+  assert.deepEqual([part.asks, part.asksUnread, part.asksWhy], [[ask], true, 'decision records unreadable (damaged)']);
+  const never = model('ws', { waiting: [], sources: { asks: { ok: true, absent: true } } }, null);
+  assert.deepEqual([never.asks, never.asksUnread, never.asksAbsent], [[], false, true]);
 });
 
 test('fleet meta: a kept reading is marked stale with its fetch time and the error, never shown as current', () => {

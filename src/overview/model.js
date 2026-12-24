@@ -11,7 +11,7 @@ export const statuses = {
   unknown: 'Unknown',
 };
 // The served effort order (lib/efforts.js STATE_ORDER, pinned equal by test/overview-model.test.js).
-export const STATE_ORDER = ['you', 'held', 'moving', 'next', 'wait', 'done'];
+export const STATE_ORDER = ['you', 'held', 'moving', 'next', 'wait', 'done', 'unknown'];
 export const stateOf = (value) => (Object.hasOwn(statuses, value) ? value : 'unknown');
 export const count = (items, key) => items.filter((i) => i.state === key).length;
 export const lower = (text) => String(text ?? '').toLowerCase();
@@ -38,7 +38,10 @@ export const stamp = (iso) =>
 // COMP-OVERVIEW-1: `a` is the GET /api/efforts payload (useEfforts), `f` the GET /api/fleet body (useFleet's `data`, the last
 // good one), `meta` the fleet source state ({error, stale, fetchedAt}) so a kept reading is shown as kept, never as current.
 export function model(workspace, a, f, meta = {}) {
-  const asksUnavailable = a.sources?.asks?.ok === false && !(a.projectWork && a.waiting?.length);
+  // Unread and nothing known = null, never zero. What could be read is kept, with `asksUnread` saying the rest is missing.
+  const asksSource = a.sources?.asks;
+  const asksUnread = asksSource?.ok === false;
+  const asksUnavailable = asksUnread && !a.waiting?.length;
   const efforts = (a.efforts ?? []).map((e) => ({
     id: e.id,
     kind: e.kind,
@@ -92,6 +95,10 @@ export function model(workspace, a, f, meta = {}) {
     decisions: asksUnavailable ? null : a.waiting?.map((w) => w.title || w.line?.text),
     // The open owner asks as the feed gives them, for the existing answer flow (WaitingOnYou). Null when the feed is down.
     asks: asksUnavailable ? null : (a.waiting ?? []),
+    asksUnread,
+    asksWhy: asksUnread ? (asksSource.why ?? null) : null,
+    // The project never had a decision record (nothing broke).
+    asksAbsent: !asksUnread && asksSource?.absent === true,
     fleetError: meta.error ?? null,
     fleetStale: Boolean(meta.stale),
     fleetFetchedAt: meta.fetchedAt ?? null,

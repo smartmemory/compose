@@ -65,8 +65,10 @@
         "moving",
         "next",
         "wait",
-        "done"
-      ]
+        "done",
+        "unknown"
+      ],
+      "description": "unknown = the source this state is read from could not be read; never shown as waiting or as not done."
     },
     "source": {
       "type": "object",
@@ -80,6 +82,10 @@
         },
         "why": {
           "type": "string"
+        },
+        "absent": {
+          "type": "boolean",
+          "description": "The source was never there in this project (nothing broke): said as such, never as an empty reading."
         }
       }
     },

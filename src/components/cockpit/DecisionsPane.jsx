@@ -196,7 +196,7 @@ export default function DecisionsPane({ projectRoot, onOpenFile }) {
       {sourceErrors.map(([k, v]) => <div key={k} className="text-[11px] text-destructive mb-1" data-testid="decisions-source-error">{k} unavailable: {v}</div>)}
       {error ? <div className="text-[12px] text-destructive" data-testid="decisions-error">Unavailable: {error}</div> : null}
 
-      {data && !rows.length && !error ? <div className="text-[12px] text-muted-foreground italic" data-testid="decisions-empty">No decisions match these filters.</div> : null}
+      {data && !rows.length && !error ? <div className="text-[12px] text-muted-foreground italic" data-testid="decisions-empty">{sourceErrors.some(([k]) => k === 'ledger' || k === 'ownerQueue') ? 'No decision found in what could be read. The list is not complete.' : 'No decisions match these filters.'}</div> : null}
       {!data && !error ? <div className="text-[12px] text-muted-foreground">Loading…</div> : null}
 
       <ul data-testid="decisions-list">{rows.map((r) => <DecisionRow key={r.id} row={r} openLine={openLine} openQueue={openQueue} onOpenFile={onOpenFile} onFilter={setQ} />)}</ul>
