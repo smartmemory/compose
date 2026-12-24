@@ -2,7 +2,7 @@ import React, { useState } from 'react';
 import { ArrowRight, Bot, Cpu, User, ShieldCheck, RefreshCw, Check, X } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import { PIPELINE_STEPS, PIPELINE_PHASE_CONFIG } from './constants.js';
-import { mergePipelineSteps, isTerminalBuildStatus, endedUnfinished } from '../../lib/pipeline-steps.js';
+import { mergePipelineSteps, isTerminalBuildStatus, endedUnfinished, LIMIT_REACHED } from '../../lib/pipeline-steps.js';
 import EmptyState from './shared/EmptyState.jsx';
 import TemplateSelector from './TemplateSelector.jsx';
 import { wsFetch } from '../../lib/wsFetch.js';
@@ -275,7 +275,7 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
         <div className="mx-3 mt-3 px-3 py-2 rounded-lg border ring-1 ring-blue-500/30 border-blue-500/20 bg-blue-500/5 text-[11px]">
           <span className="text-blue-400 font-medium">{ended ? 'Last build' : 'Active Build'}: {activeBuild.featureCode}</span>
           <span className="text-muted-foreground ml-2">
-            status: {activeBuild.status} · step {activeBuild.stepNum ?? '?'}/{activeBuild.totalSteps ?? PIPELINE_STEPS.length}
+            status: {activeBuild.status === LIMIT_REACHED ? 'stopped at its limit' : activeBuild.status} · step {activeBuild.stepNum ?? '?'}/{activeBuild.totalSteps ?? PIPELINE_STEPS.length}
           </span>
           {currentStepId && (
             <span className="text-foreground ml-2">
@@ -286,6 +286,9 @@ export default function PipelineView({ activeBuild, pipelineDraft, onRefreshDraf
             <span className="text-foreground ml-2">
               · Stopped at: <span className="font-medium">{activeBuild.currentStepId}</span>
             </span>
+          )}
+          {activeBuild.status === LIMIT_REACHED && activeBuild.reason && (
+            <div className="mt-1 text-amber-300" data-testid="pipeline-limit-reason">{activeBuild.reason}</div>
           )}
         </div>
       )}

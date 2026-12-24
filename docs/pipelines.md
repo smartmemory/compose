@@ -224,6 +224,12 @@ cost, unreadable state or unacknowledged receipts requires a human even under
 the flow ID, gate token and reason in `.compose/data/active-build.json`; its stream
 ends with `build_paused` instead of a terminal `build_end`.
 
+This ceiling belongs to one build. The limit a person sets for a whole feature is
+another value (see [Budget of a feature](configuration.md)): with "stop" a build,
+a GSD run and "Build all" start no new step once the measured spend has reached it,
+and the build waits with the status `limit_reached` and the reason until somebody
+raises or removes the limit and starts it again.
+
 For an initialized project with a custom `waves` pipeline and matching sidecar:
 
 ```bash

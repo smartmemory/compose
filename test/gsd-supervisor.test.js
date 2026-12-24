@@ -119,6 +119,18 @@ describe('gsd-supervisor', () => {
     assert.equal(calls[1].resume, true);
   });
 
+  test('a halt at the limit of the feature is never retried, also when budget retries are on', async () => {
+    const { setCeiling } = await import(`${REPO_ROOT}/lib/feature-budget.js`);
+    const { appendEvent } = await import(`${REPO_ROOT}/lib/dispatch-ledger.js`);
+    mkdirSync(join(cwd, '.compose', 'data'), { recursive: true });
+    writeFileSync(join(cwd, '.compose', 'data', 'settings.json'), JSON.stringify({ budget: { at_ceiling: 'stop' } }));
+    setCeiling(join(cwd, '.compose'), FEATURE, { usd: 1, by: 'Ruze', revision: 0 });
+    appendEvent(cwd, { kind: 'dispatch', dispatch_id: 'c1', site: 'build-step', agent: 'claude', outcome: 'ok', feature_code: FEATURE, usd: 3, usd_source: 'reported' });
+    const config = cfgMod.resolveHeadlessConfig({ autoResume: { budget: { enabled: true, maxAttempts: 2 } } });
+    const { result, calls } = await run([base({ status: 'budget' })], { config });
+    assert.deepEqual([result.status, result.ok, calls.length], ['budget', false, 1]);
+  });
+
   test('stuck retries up to maxAttempts then stops', async () => {
     const config = cfgMod.resolveHeadlessConfig({ autoResume: { stuck: { enabled: true, maxAttempts: 2 } } });
     // Always stuck → 1 initial + 2 retries = 3 attempts, then capped.

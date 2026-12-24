@@ -11,7 +11,7 @@ import ExpandVisual from '../ExpandVisual.jsx';
  */
 import React, { useState } from 'react';
 import { PIPELINE_STATUS_COLORS } from './constants.js';
-import { PIPELINE_STEPS } from '../../lib/pipeline-steps.js';
+import { isOpenBuild, PIPELINE_STEPS } from '../../lib/pipeline-steps.js';
 import { versionWords } from '../../../lib/work-version-words.js';
 import { itemFeatureCode } from '../cockpit/focusedFeature.js';
 
@@ -66,8 +66,7 @@ const entryPhase = (e) => e?.to ?? e?.phase ?? e?.step ?? null;
  */
 export function getStepStatus(stepId, phaseHistory, activeBuild, featureCode) {
   const idx = DOT_INDEX[stepId];
-  const buildRunsHere = Boolean(activeBuild && featureCode && activeBuild.featureCode === featureCode
-      && (activeBuild.status === 'running' || activeBuild.status === 'waiting_gate'));
+  const buildRunsHere = Boolean(activeBuild && featureCode && activeBuild.featureCode === featureCode && isOpenBuild(activeBuild.status));
   if (buildRunsHere && dotIndexOf(activeBuild.currentStepId) === idx) return 'active';
   const history = Array.isArray(phaseHistory) ? phaseHistory : [];
   const last = history[history.length - 1];

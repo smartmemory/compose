@@ -24,6 +24,10 @@ describe('deriveStatus — build events', () => {
     assert.deepEqual(result, { status: 'working', tool: null, category: 'thinking', _source: 'build' });
   });
 
+  it('returns idle for a build that paused', () => {
+    assert.equal(deriveStatus({ type: 'system', subtype: 'build_paused', status: 'limit_reached', _source: 'build' }).status, 'idle');
+  });
+
   it('returns idle for build_end', () => {
     const result = deriveStatus({ type: 'system', subtype: 'build_end', _source: 'build' });
     assert.deepEqual(result, { status: 'idle', tool: null, category: null, _source: 'build' });

@@ -5,12 +5,14 @@
  */
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appendEvent } from '../lib/dispatch-ledger.js';
 import { removeCeiling, setCeiling } from '../lib/feature-budget.js';
 import { limitNow } from '../lib/build-limit.js';
 import { runBuild } from '../lib/build.js';
+import { runBuildAll } from '../lib/build-all.js';
 import { buildWaveFixture, task } from './helpers/build-wave-fixture.js';
 import { agentResult, readyWork } from './helpers/build-stratum-fixture.js';
 
@@ -119,6 +121,20 @@ describe('the rule "stop"', () => {
     assert.equal(result.status, 'limit_reached');
     assert.equal(count(f, 'agentRun'), 0);
     assert.equal(stream(f).some((e) => e.type === 'build_step_start'), false);
+  });
+});
+
+describe('Build all', () => {
+  test('a feature at its limit is held, not failed', async (t) => {
+    const cwd = mkdtempSync(join(tmpdir(), 'budget-all-'));
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    mkdirSync(join(cwd, '.compose/data'), { recursive: true });
+    writeFileSync(settingsFile(cwd), JSON.stringify({ budget: { at_ceiling: 'stop' } }));
+    writeFileSync(join(cwd, 'ROADMAP.md'), '# Roadmap\n\n## Phase 1: Desk\n\n| # | Feature | Description | Status |\n|---|---|---|---|\n| 1 | DESK-1 | First | PLANNED |\n');
+    setCeiling(join(cwd, '.compose'), 'DESK-1', { usd: 1, by: 'Ruze', revision: 0 });
+    call(cwd, 'DESK-1');
+    const result = await runBuildAll({ cwd });
+    assert.deepEqual([result.built, result.failed, result.skipped, result.atLimit], [[], [], ['DESK-1'], ['DESK-1']]);
   });
 });
 

@@ -278,6 +278,25 @@ describe('BuildStreamBridge', () => {
     assert.equal(broadcasts.length, 2);
   });
 
+  it('a paused build ends the activity, says why, and is not replayed on startup', () => {
+    const broadcasts = [];
+    const bridge = new BuildStreamBridge(composeDir, (msg) => broadcasts.push(msg));
+    const reason = 'FEAT-1 reached its limit of $5.00.';
+    try {
+      writeLine(filePath, { type: 'build_start', featureCode: 'T-1', flowId: 'f1' }, 0);
+      writeLine(filePath, { type: 'budget_warning', featureCode: 'T-1', text: 'Soon at the limit.' }, 1);
+      writeLine(filePath, { type: 'build_paused', featureCode: 'T-1', flowId: 'f1', status: 'limit_reached', reason }, 2);
+      bridge._readNewLines();
+      assert.deepEqual([broadcasts[1].subtype, broadcasts[1].text], ['budget_warning', 'Soon at the limit.']);
+      const paused = broadcasts[2];
+      assert.deepEqual([paused.type, paused.subtype, paused.status, paused.reason, paused.featureCode, paused.flowId],
+        ['system', 'build_paused', 'limit_reached', reason, 'T-1', 'f1']);
+      assert.equal(bridge._isStaleOnStartup(), true);
+    } finally {
+      bridge.stop();
+    }
+  });
+
   it('skips stale file with build_end last line on startup', async () => {
     writeLine(filePath, { type: 'build_start', featureCode: 'T-1', flowId: 'f1' }, 0);
     writeLine(filePath, { type: 'build_end', status: 'complete', featureCode: 'T-1' }, 1);

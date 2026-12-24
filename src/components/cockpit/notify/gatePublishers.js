@@ -11,6 +11,7 @@
 // Imports only the pure lib rule: notifyLogic.js imports this file (its sink adapter merges these rows), never the other way round.
 import { itemTitle } from '../../../../lib/item-record.js';
 import { fnv1a } from '../../../../lib/notify-entry.js';
+import { isOpenBuild } from '../../../lib/pipeline-steps.js';
 
 /** Age in seconds of an ISO time, null when unparseable (moved here from notifyLogic.js, which imports it back). */
 export const ageSince = (iso, now) => {
@@ -66,7 +67,6 @@ export function stratumGateRows(gates, now = Date.now()) {
  * Only a gate with no status at all falls back to "never resolved".
  */
 export const isPendingGate = (g) => !!g && (g.status === 'pending' || (g.status == null && !g.resolvedAt));
-const LIVE_BUILD = new Set(['running', 'waiting_gate']);
 const gateRound = (g) => (Number.isInteger(g?.round) && g.round >= 0 ? g.round : 0);
 
 /**
@@ -123,7 +123,7 @@ export function lastBuildStart(activeBuild, buildHistory) {
     const t = Date.parse(b?.startedAt ?? '');
     if (Number.isFinite(t) && (!best || t > best.t)) best = { t, at: b.startedAt, flowId: str(b.flowId), live };
   };
-  consider(activeBuild, LIVE_BUILD.has(activeBuild?.status));
+  consider(activeBuild, isOpenBuild(activeBuild?.status));
   for (const b of Array.isArray(buildHistory) ? buildHistory : []) consider(b, false);
   return best ? { at: best.at, flowId: best.flowId, live: best.live } : null;
 }
