@@ -104,7 +104,7 @@ export function whatCounts(raw) {
   const i = whatInputs(raw);
   const { running } = i;
   return {
-    working: running.fleetKnown ? running.busy + running.jobs + (running.composeWorking ? 1 : 0) : null,
+    working: running.working, // each worker once, the rows of the Day page's list (A06 F3)
     waitingReview: i.units ? i.units.filter((u) => u?.waiting === 'review').length : null,
     // Everything known to wait on the owner; null when nothing is known to wait and a source was not read (never a false zero).
     waitingYou: (i.ownerCount ?? 0) + i.approvalRows || (i.ownerCount === null || i.approvalsUnread ? null : 0),

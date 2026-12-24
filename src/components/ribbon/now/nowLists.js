@@ -5,13 +5,15 @@
  * /api/ribbon body). A source that is unknown comes back as `null` (the drawer prints "source unavailable"), never as an
  * empty list, so "nothing is running" and "we could not tell" never look the same.
  */
-import { smPanel } from '../../cockpit/fleetLogic.js';
+import { liveWorkers, smPanel } from '../../cockpit/fleetLogic.js';
 import { etaWord } from '../lane/laneLogic.js';
 import { stripTag } from '../../cockpit/notify/notifyLogic.js';
 import { laneState } from '../ribbonLayout.js';
 
 const ms = (v) => { const t = Date.parse(v ?? ''); return Number.isFinite(t) ? t : null; };
 const laneOfSession = (name) => String(name ?? '').replace(/-main$/, '');
+/** The unit a job works on, from the folder of its report; null when the job names none. */
+const unitOfJob = (j) => /\/units\/([^/]+)\//.exec(String(j.report ?? ''))?.[1] ?? null;
 const oldestFirst = (a, b) => (a.since ?? Infinity) - (b.since ?? Infinity);
 
 /** "2 h 10 m" style span from `from` to `now`; "time not recorded" when `from` is unknown. */
@@ -37,8 +39,8 @@ export function sinceWords(t, now) {
 const clip = (text, n = 80) => (text.length > n ? `${text.slice(0, n - 1)}…` : text);
 
 /**
- * Who is running something right now: one row per busy session and per live job (the same things `runningNow` counts), plus
- * Compose's own agent. A session's unit and start come from the feed lane named like it. When sm_status is down the lanes
+ * Who is running something right now: one row per worker (`liveWorkers`, the count of the line above), plus
+ * Compose's own agent. A job without a report or a name takes the current unit of its lane when it is the only job there. A session's unit and start come from the feed lane named like it. When sm_status is down the lanes
  * that have a `current` unit stand in; with neither source the answer is `null`.
  * Rows: `{kind, lane, unit, title, since}` oldest first.
  */
@@ -52,15 +54,19 @@ export function workingNow(fleet, feed, agent = null, now = Date.now()) {
   const rows = [];
   if (okS || okJ) {
     if (agent?.status === 'working') rows.push({ kind: 'compose', lane: 'Compose', unit: null, title: 'Compose\'s own agent', since: null });
-    for (const s of okS ? sessions.value : []) {
-      if (s?.busy !== true) continue;
+    const workers = liveWorkers(sessions?.value, jobs?.value);
+    for (const s of workers.sessions) {
       const lane = laneOfSession(s.name);
       const cur = currentOf(lane);
       rows.push({ kind: 'session', lane, unit: cur?.id ?? null, title: cur?.title ?? null, since: ms(cur?.since) });
     }
-    for (const j of okJ ? jobs.value : []) {
-      if (j?.alive !== true) continue;
-      rows.push({ kind: 'job', lane: laneOfSession(j.session), unit: j.id ?? null, title: j.kind ?? null, since: Number.isFinite(j.age) ? now - j.age * 1000 : null });
+    for (const j of workers.jobs) {
+      const lane = laneOfSession(j.session);
+      const cur = currentOf(lane);
+      const alone = workers.jobs.filter((o) => o.session === j.session).length === 1;
+      const unit = unitOfJob(j) ?? j.id ?? (alone ? cur?.id : null) ?? null;
+      const same = cur && unit === cur.id;
+      rows.push({ kind: 'job', lane, unit, title: (same ? cur.title : null) ?? j.kind ?? null, since: Number.isFinite(j.age) ? now - j.age * 1000 : same ? ms(cur.since) : null });
     }
   } else if (lanes && !feed?.sourceErrors?.stamps) {
     // S2: only a lane whose current unit is live work stands in; a stale or waiting one is not "working". U2 NOW M1: with the

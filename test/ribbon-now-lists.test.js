@@ -4,6 +4,7 @@
  */
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { whatCounts } from '../src/components/cockpit/what/whatRules.js';
 import { workingNow, waitingNow, landedSince, phoneLines, sinceWords, agoWords } from '../src/components/ribbon/now/nowLists.js';
 
 const NOW = Date.parse('2026-10-31T12:00:00Z');
@@ -24,6 +25,13 @@ describe('workingNow', () => {
     ['a live job is its own row, oldest first; a dead job is left out',
       () => workingNow(fleet({ jobs: [{ session: 'a-main', id: 'j1', kind: 'review', age: 600, alive: true }, { session: 'b-main', id: 'j2', kind: 'author', age: 7200, alive: true }, { session: 'c-main', id: 'j3', kind: 'bash', age: 5, alive: false }] }), null, null, NOW),
       ['b|j2|author|120', 'a|j1|review|10']],
+    ['A06 F3: a session and the job it launched are one worker, with the unit, title and start of its lane',
+      () => workingNow(fleet({ sessions: [{ name: 'print', busy: true }, { name: 'side', busy: true }], jobs: [{ session: 'print', label: 'pr-stub', kind: 'detached', alive: true }, { session: 'checks', label: 'ck-stub', kind: 'detached', alive: true }] }),
+        feed([lane('print', { current: { id: 'PR-1', title: 'Print', since: iso(2) } }), lane('side', { current: { id: 'SD-1', title: 'Side', since: iso(1) } })]), null, NOW),
+      ['print|PR-1|Print|120', 'side|SD-1|Side|60', 'checks|null|detached|null']],
+    ['A06 F3: a job is named by the unit of its report, two jobs of one session stay two workers',
+      () => workingNow(fleet({ sessions: [{ name: 'a-main', busy: true }], jobs: [{ session: 'a-main', id: 'j1', kind: 'review', age: 600, alive: true, report: '/x/units/U7/report.md' }, { session: 'a-main', id: 'j2', kind: 'author', age: 60, alive: true, report: '/x/units/U8/report.md' }] }), null, null, NOW),
+      ['a|U7|review|10', 'a|U8|author|1']],
     ['Compose\'s own agent counts as one row', () => workingNow(fleet(), null, { status: 'working' }, NOW), ['Compose|null|Compose\'s own agent|null']],
     ['nothing busy is an empty list, not null', () => workingNow(fleet({ sessions: [{ name: 'a-main', busy: false }] }), feed([]), null, NOW), []],
     ['sm_status down: lanes with a current unit stand in', () => workingNow(FLEET_DOWN, feed([lane('a', { current: { id: 'U1', title: 'One', since: iso(1) } }), lane('b')]), null, NOW), ['a|U1|One|60']],
@@ -35,6 +43,11 @@ describe('workingNow', () => {
       const got = run();
       assert.deepEqual(got === null ? null : key(got), want, name);
     }
+  });
+  it('A06 F3: the count of the line above is the number of rows', () => {
+    const body = fleet({ sessions: [{ name: 'print', busy: true }, { name: 'side', busy: true }], jobs: [{ session: 'print', kind: 'detached', alive: true }, { session: 'side', kind: 'detached', alive: true }, { session: 'checks', kind: 'detached', alive: true }] });
+    assert.equal(whatCounts({ fleet: body, now: NOW }).working, 3);
+    assert.equal(workingNow(body, null, null, NOW).length, 3);
   });
 });
 

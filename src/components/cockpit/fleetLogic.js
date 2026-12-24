@@ -110,6 +110,16 @@ export const CATEGORY_LABELS = {
 };
 
 /**
+ * Who works right now, each once (A06 F3): `{sessions, jobs}`, rows of the two lists. A session that handed its work to a job
+ * it launched is that job, so a busy session with a live job of its own is not a second worker. A list that was not read is [].
+ */
+export function liveWorkers(sessions, jobs) {
+  const alive = (Array.isArray(jobs) ? jobs : []).filter((j) => j?.alive === true);
+  const launched = new Set(alive.map((j) => j.session).filter(Boolean));
+  return { sessions: (Array.isArray(sessions) ? sessions : []).filter((s) => s?.busy === true && !launched.has(s.name)), jobs: alive };
+}
+
+/**
  * COMP-COCKPIT-WHAT-LINE-1: the one source for "is anything running". Compose's own agent (`agentState`, the
  * `compose:agent-status` event detail) plus the fleet's busy sessions (sm_status `sessions[].busy === true`) and live
  * jobs (`jobs[].alive === true`). `busy` and `jobs` are each null when their own panel is not a list, and `fleetKnown`
@@ -125,7 +135,9 @@ export function runningNow(fleetData, agentState) {
   const fleetKnown = okS && okJ;
   const composeWorking = agentState?.status === 'working';
   const composeLabel = composeWorking ? (CATEGORY_LABELS[agentState.category] || 'Working') : 'Idle';
-  if (!okS && !okJ) return { composeWorking, composeLabel, busy: null, jobs: null, fleetKnown, text: '' };
+  if (!okS && !okJ) return { composeWorking, composeLabel, busy: null, jobs: null, working: null, fleetKnown, text: '' };
+  const workers = liveWorkers(sessions?.value, jobs?.value);
+  const working = fleetKnown ? workers.sessions.length + workers.jobs.length + (composeWorking ? 1 : 0) : null;
   const busy = okS ? sessions.value.filter((s) => s?.busy === true).length : null;
   const alive = okJ ? jobs.value.filter((j) => j?.alive === true).length : null;
   const parts = [];
@@ -133,7 +145,7 @@ export function runningNow(fleetData, agentState) {
   if (alive > 0) parts.push(`${alive} job${alive === 1 ? '' : 's'}`);
   if (busy === null) parts.push('sessions unknown');
   if (alive === null) parts.push('jobs unknown');
-  return { composeWorking, composeLabel, busy, jobs: alive, fleetKnown, text: parts.join(' · ') };
+  return { composeWorking, composeLabel, busy, jobs: alive, working, fleetKnown, text: parts.join(' · ') };
 }
 
 /**
