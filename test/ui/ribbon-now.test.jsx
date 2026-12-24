@@ -49,7 +49,8 @@ function stub({ index = ok(INDEX), fleet = ok(FLEET), ribbon = null } = {}) {
     if (u.startsWith('/api/ribbon')) return ribbon ? ribbon() : ok(RIBBON);
     if (u.startsWith('/api/fleet')) return fleet;
     if (u.startsWith('/api/units/index')) return index;
-    return ok({});
+    // Cadence's review screen answers "none": the waiting list counts reviews too, and an unread one is never 0.
+    return ok(u.endsWith('/review') ? { reviewMaxH: 24, inReview: [], errors: [] } : {});
   });
   global.fetch = vi.fn(async () => ok({}));
 }

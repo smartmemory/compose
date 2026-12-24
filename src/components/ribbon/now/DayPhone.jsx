@@ -52,7 +52,7 @@ function LaneStrip({ lane, now }) {
  * so this list and the ribbon's NOW words agree (U2 F1). `sources` is DayView's one source state (`daySources.js`): the
  * failed and stale lines and the missing-source lines, the same the desktop page and the Now drawer show (U3, review U2 F2).
  */
-export default function DayPhone({ feed, index, meter, updating = false, lastVisitAt, onOpenFleet, onNavigate, onCountOpen, now = Date.now(), sources = null }) {
+export default function DayPhone({ feed, index, meter, updating = false, lastVisitAt, onOpenFleet, onNavigate, onCountOpen, now = Date.now(), sources = null, paused }) {
   const lines = useMemo(() => phoneLines(feed, index, now), [feed, index, now]);
   const landed = useMemo(() => updating ? null : landedSince(index, lastVisitAt, null), [updating, index, lastVisitAt]);
   const laneOf = useMemo(() => new Map((Array.isArray(feed?.lanes) ? feed.lanes : []).map((l) => [l.lane, l])), [feed]);
@@ -62,7 +62,7 @@ export default function DayPhone({ feed, index, meter, updating = false, lastVis
   return (
     <div className="h-full min-w-0 overflow-y-auto overflow-x-hidden flex flex-col gap-3 p-4" data-testid="day-phone"
       style={{ paddingLeft: 'max(16px, env(safe-area-inset-left))', paddingRight: 'max(16px, env(safe-area-inset-right))', paddingBottom: 'max(16px, env(safe-area-inset-bottom))' }}>
-      <div className="shrink-0"><WhatLine onOpenFleet={onOpenFleet} onNavigate={onNavigate} onCountOpen={onCountOpen} /></div>
+      <div className="shrink-0"><WhatLine onOpenFleet={onOpenFleet} onNavigate={onNavigate} onCountOpen={onCountOpen} paused={paused} /></div>
       {/* shrink-0: an overflow-x-hidden flex child may shrink to nothing in this column, which hid the meter in the live shot.
           C5 (U1): no height cap and no inner scroll. The box grows to whole rows, so the hottest seat and Codex are never cut
           in half or hidden behind a nested scroll; the page itself scrolls. */}

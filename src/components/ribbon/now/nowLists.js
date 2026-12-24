@@ -96,6 +96,16 @@ export function waitingNow(index, ownerRows, now = Date.now()) {
 }
 
 /**
+ * The approvals and reviews that wait on you, oldest first, in the shape of the rows above. approvals is waitingApprovals of
+ * the alert chip's rows, so this list and "needs you" are one count (COMP-V2-ACCEPTANCE-FIXES-1); null = not read yet.
+ */
+export function waitingApprovalRows(approvals, now = Date.now()) {
+  return (approvals?.rows ?? [])
+    .map((r) => ({ key: r.key, unit: null, lane: r.lane ?? null, title: r.title, since: Number.isFinite(r.since) ? now - r.since * 1000 : null }))
+    .sort(oldestFirst);
+}
+
+/**
  * What landed after `sinceMs`, newest first, each with its live state in words, plus `also`: the feed's deploys and decisions
  * after the same mark. `also` is null when the feed is down; `alsoPartial` is true when the ribbon window starts after
  * `sinceMs` (older marks are not in the feed). The whole answer is null when the index is down or there is no mark.

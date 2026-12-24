@@ -19,6 +19,7 @@ const { attentionSink } = await import('../../src/components/cockpit/subappHost.
 const { STRATUM_LABEL } = await import('../../src/components/cockpit/notify/gatePublishers.js');
 const { default: WhatLine } = await import('../../src/components/cockpit/what/WhatLine.jsx');
 const { OPEN_ALERTS_EVENT } = await import('../../src/components/cockpit/notify/NotifyChip.jsx');
+const { default: NowDrawer } = await import('../../src/components/ribbon/now/NowDrawer.jsx');
 const { default: FirstScreen } = await import('../../src/components/first/FirstScreen.jsx');
 
 const up = (value) => ({ value, error: null });
@@ -105,4 +106,34 @@ it('the Decisions page lists them and never says nothing waits', async () => {
   expect(list.textContent).toContain('Post-land review over 24 h: desk');
   expect(screen.queryByText('Nothing waits on you.')).toBeNull();
   expect(screen.getByText('No questions wait on you.')).toBeTruthy();
+});
+
+// Fault 3 (the phone's "Waiting on you", the desktop's too): the list a count opens holds what the count holds.
+const FLEET = { sources: { sm_status: up({ queue: up([]), sessions: up([]), jobs: up([]) }) } };
+const waitingList = (onClose = () => {}) => render(<NowDrawer kind="waiting" onClose={onClose} fleet={FLEET} index={{ units: [] }} feed={null} agent={null} />);
+
+it('the waiting list counts an open approval and an overdue review under you, and opens the alerts that hold them', async () => {
+  server({ inReview: [REVIEW] });
+  publish([GATE]);
+  const opened = vi.fn((e) => e.preventDefault());
+  window.addEventListener(OPEN_ALERTS_EVENT, opened);
+  const closed = vi.fn();
+  waitingList(closed);
+  await waitFor(() => expect(screen.getByTestId('now-group-you').textContent).toContain('Waiting on you (2)'));
+  expect(screen.getByTestId('now-group-you').textContent).toContain('Approve the export plan');
+  expect(screen.getByTestId('now-group-you').textContent).toContain('Post-land review over 24 h: desk');
+  expect(screen.getByTestId('now-title').textContent).toBe('2 waiting');
+  expect(screen.getByTestId('now-subline').textContent).toBe('review 0, you 2');
+  fireEvent.click(screen.getByTestId('now-approvals-open'));
+  expect(closed).toHaveBeenCalledTimes(1);
+  expect(opened).toHaveBeenCalledTimes(1);
+  window.removeEventListener(OPEN_ALERTS_EVENT, opened);
+});
+
+it('the waiting list names a source it could not read and never says "None" then', async () => {
+  server({ reviewDown: true });
+  waitingList();
+  await waitFor(() => expect(screen.getByTestId('now-approvals-unread').textContent).toBe('reviews of landed work could not be read'));
+  expect(screen.getByTestId('now-group-you').textContent).toContain('Waiting on you (?)');
+  expect(screen.getByTestId('now-group-you').textContent).not.toContain('None');
 });

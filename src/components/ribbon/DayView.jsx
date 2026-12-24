@@ -239,7 +239,7 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
   // U3 (AD#18): the two questions down read as links: the accent ink at the body size, underlined on hover and focus.
   const footLink = 'text-[length:var(--type-body)] text-[color:var(--rb-accent)] hover:underline focus-visible:underline underline-offset-2 outline-none';
 
-  const drawer = nowKind && <NowDrawer kind={nowKind} onClose={closeNow} fleet={dayIn.fleet} index={nowKind === 'landed' && updating ? null : dayIn.index} updating={updating} feed={nowData} feedLoading={nowSrc.loading} agent={agent} lastVisitAt={lastVisitAt} sources={sources} />;
+  const drawer = nowKind && <NowDrawer kind={nowKind} onClose={closeNow} fleet={dayIn.fleet} index={nowKind === 'landed' && updating ? null : dayIn.index} updating={updating} feed={nowData} feedLoading={nowSrc.loading} agent={agent} lastVisitAt={lastVisitAt} sources={sources} pausedLanes={paused?.lanes} />;
   if (phone) {
     return (
       <div className="h-full min-h-0 overflow-hidden" data-testid="day-view">
@@ -252,7 +252,7 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
           </div>
           {charts && <div className="flex-1 min-h-0 p-2"><LiveWorkView /></div>}
           <div hidden={charts} className="flex-1 min-h-0">
-        <DayPhone feed={nowData} sources={sources} index={unitIndex} updating={updating} meter={meter} lastVisitAt={lastVisitAt} onOpenFleet={onOpenFleet} onNavigate={onNavigate} onCountOpen={setNowKind} />
+        <DayPhone feed={nowData} sources={sources} index={unitIndex} updating={updating} meter={meter} lastVisitAt={lastVisitAt} onOpenFleet={onOpenFleet} onNavigate={onNavigate} onCountOpen={setNowKind} paused={paused} />
           </div>
         </div>
         {drawer}

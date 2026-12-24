@@ -5,10 +5,11 @@
  * still loading says "Loading…" (RULE-FRESH: loading never looks like missing or zero).
  */
 import React, { useEffect, useMemo, useRef } from 'react';
-import { workingNow, waitingNow, landedSince, agoWords, sinceWords } from './nowLists.js';
+import { workingNow, waitingNow, waitingApprovalRows, landedSince, agoWords, sinceWords } from './nowLists.js';
 import { smPanel } from '../../cockpit/fleetLogic.js';
-import { ownerAsks } from '../../cockpit/notify/notifyLogic.js';
-import { useNotifyState } from '../../cockpit/notify/useNotifyState.js';
+import { ownerAsks, waitingApprovals, unreadWords } from '../../cockpit/notify/notifyLogic.js';
+import { useNotifySources } from '../../cockpit/notify/useNotifySources.js';
+import { openAlertsTray } from '../../cockpit/notify/NotifyChip.jsx';
 import EntityLink from '../../shared/EntityLink.jsx';
 import { DayMissingSources, DaySourceNotes } from '../DaySourceNotes.jsx';
 
@@ -50,26 +51,36 @@ function Working({ rows, now, loading }) {
   );
 }
 
-function Waiting({ lists, now }) {
-  if (lists === null) return <Unavailable />;
-  const groups = [['review', 'Waiting on review', lists.review], ['you', 'Waiting on you', lists.you]];
+/** One group. It says "None" only when every source of it was read; what could not be read is named beside what is known. */
+function WaitingGroup({ id, label, rows, more = [], unread = '', now, onApprovals }) {
+  const all = [...(rows ?? []), ...more];
+  const unknown = rows === null || (unread && !all.length);
+  return (
+    <section data-testid={'now-group-' + id}>
+      <h3 className={sec}>{label} ({unknown ? '?' : all.length})</h3>
+      {rows === null && <Unavailable />}
+      {unread && <p className={'m-0 ' + sub} role="status" data-testid="now-approvals-unread">{unread}</p>}
+      {rows !== null && !unread && all.length === 0 && <p className={'m-0 ' + sub}>None.</p>}
+      {all.length > 0 && (
+        <ul className="m-0 p-0 list-none">
+          {all.map((r) => (
+            <li key={r.key ?? r.unit} className={rowCls} data-testid="now-row">
+              <span>{r.key ? <>{r.lane && <><b>{r.lane}</b>: </>}{r.title}</> : <><b>{r.lane ?? '?'}</b>: <UnitText r={r} /></>}</span>
+              <span className={sub}>{r.since === null ? 'time not recorded' : 'waiting ' + agoWords(r.since, now)}</span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {more.length > 0 && <button type="button" className="mt-1 text-[13px] underline" data-testid="now-approvals-open" onClick={onApprovals}>Open approvals and reviews in alerts</button>}
+    </section>
+  );
+}
+
+function Waiting({ lists, now, onApprovals }) {
   return (
     <div className="flex flex-col gap-3">
-      {groups.map(([id, label, rows]) => (
-        <section key={id} data-testid={`now-group-${id}`}>
-          <h3 className={sec}>{label} ({rows === null ? '?' : rows.length})</h3>
-          {rows === null ? <Unavailable /> : rows.length === 0 ? <p className={`m-0 ${sub}`}>None.</p> : (
-            <ul className="m-0 p-0 list-none">
-              {rows.map((r) => (
-                <li key={r.unit} className={rowCls} data-testid="now-row">
-                  <span><b>{r.lane ?? '?'}</b>: <UnitText r={r} /></span>
-                  <span className={sub}>{r.since === null ? 'time not recorded' : `waiting ${agoWords(r.since, now)}`}</span>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
-      ))}
+      <WaitingGroup id="review" label="Waiting on review" rows={lists.review} now={now} />
+      <WaitingGroup id="you" label="Waiting on you" rows={lists.you} more={lists.approvals} unread={lists.unread} now={now} onApprovals={onApprovals} />
     </div>
   );
 }
@@ -114,7 +125,7 @@ function Landed({ data, now, sinceMs, loading }) {
  * DayView's one source state (`daySources.js`), drawn here whole, as on the desktop and the phone (U3): a kept body or a
  * partial unit index is named above the list it qualifies.
  */
-export default function NowDrawer({ kind, onClose, fleet, index, feed, feedLoading = false, agent, updating = false, lastVisitAt = null, now = Date.now(), sources = null }) {
+export default function NowDrawer({ kind, onClose, fleet, index, feed, feedLoading = false, agent, updating = false, lastVisitAt = null, now = Date.now(), sources = null, pausedLanes }) {
   const closeRef = useRef(null);
   useEffect(() => {
     closeRef.current?.focus();
@@ -123,13 +134,21 @@ export default function NowDrawer({ kind, onClose, fleet, index, feed, feedLoadi
     return () => window.removeEventListener('keydown', onKey, true);
   }, [onClose]);
 
-  const { state: notifyState } = useNotifyState();
+  const { loading: notifyLoading, collected, notify } = useNotifySources();
+  const notifyState = notify.state;
   const working = useMemo(() => (kind === 'working' ? workingNow(fleet, feed, agent, now) : null), [kind, fleet, feed, agent, now]);
   const waiting = useMemo(() => {
     if (kind !== 'waiting') return null;
     const owner = ownerAsks(smPanel(fleet, 'queue')?.value, notifyState, now); // COUNT-ONE-1 + NOTIFY-ACTIONS-1: the chip's count and state
-    return waitingNow(index, owner ? owner.rows : null, now);
-  }, [kind, index, fleet, now, notifyState]);
+    const lists = waitingNow(index ?? { units: [] }, owner ? owner.rows : null, now);
+    const approvals = notifyLoading ? null : waitingApprovals(collected, pausedLanes);
+    return {
+      you: lists?.you ?? null,
+      review: Array.isArray(index?.units) ? lists.review : null, // the unit index says nothing about who waits on you
+      approvals: waitingApprovalRows(approvals, now),
+      unread: approvals ? unreadWords(approvals.unread) : 'still reading approvals',
+    };
+  }, [kind, index, fleet, now, notifyState, notifyLoading, collected, pausedLanes]);
   const landed = useMemo(() => (kind === 'landed' ? landedSince(index, lastVisitAt, feed) : null), [kind, index, lastVisitAt, feed]);
 
   let title; let line; let body;
@@ -139,11 +158,13 @@ export default function NowDrawer({ kind, onClose, fleet, index, feed, feedLoadi
     body = <Working rows={working} now={now} loading={feedLoading} />;
   } else if (kind === 'waiting') {
     // U2 (COUNT-ONE M2): with the owner queue unreadable the total is unknown, so the title never sums it as zero.
-    title = waiting === null ? 'Waiting'
-      : waiting.you === null ? `${waiting.review?.length ?? 0} waiting on review, owner questions unknown`
-        : `${(waiting.review?.length ?? 0) + waiting.you.length} waiting`;
-    line = waiting === null ? 'Units waiting on a review or on you' : `review ${waiting.review?.length ?? '?'}, you ${waiting.you?.length ?? '?'}`;
-    body = <Waiting lists={waiting} now={now} />;
+    const { review, you, approvals, unread } = waiting;
+    const mine = you === null || (unread && !(you.length + approvals.length)) ? null : you.length + approvals.length;
+    const unknown = [review === null && 'reviews', you === null ? 'owner questions' : mine === null && 'approvals'].filter(Boolean).join(' and ');
+    title = unknown ? unknown[0].toUpperCase() + unknown.slice(1) + ' unknown' : (review.length + mine) + ' waiting';
+    if (review !== null && mine === null) title = review.length + ' waiting on review, ' + unknown + ' unknown';
+    line = 'review ' + (review?.length ?? '?') + ', you ' + (mine ?? '?');
+    body = <Waiting lists={waiting} now={now} onApprovals={() => { onClose(); openAlertsTray(); }} />;
   } else {
     title = landed === null ? 'Landed since you left' : `${landed.rows.length} landed since you left`;
     line = lastVisitAt === null ? 'No earlier visit recorded' : `Since ${sinceWords(lastVisitAt, now)}, newest first`;
