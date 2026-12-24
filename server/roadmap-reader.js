@@ -24,6 +24,21 @@ export function attachLocalReader(app, workspaces, env = process.env) {
   attachReader(app, sources);
 }
 
+/** What the projects themselves say about the copies this roadmap keeps of their items, where that differs. */
+async function ownerStatuses(root, resolve) {
+  try {
+    const nodes = bindRoadmaps(root, resolve);
+    if (!nodes[0]?.member.workspaces.some((w) => w.links?.length)) return new Map();
+    const { workspaces } = await run({ composition: nodes });
+    return new Map(workspaces[0].links.filter((l) => l.drift)
+      .map((l) => [l.copy ?? l.code, { workspace: l.workspace, status: l.status }]));
+  } catch (error) {
+    // The Portfolio tab says why. This roadmap alone stays readable.
+    console.warn('[roadmap reader] copies of other projects not compared:', error.message);
+    return new Map();
+  }
+}
+
 export function attachReader(app, {
   resolveKnownWorkspace = () => null, comparisonBindings = () => [], sourceConfigFailed = false,
 } = {}) {
@@ -100,7 +115,11 @@ export function attachReader(app, {
         }
         if (req.path === route) {
           const { snapshot } = await captureCut(app, root, id);
-          return res.json({ ...withOwnership(root, snapshot.data), writableProjects: writableProjects(root, snapshot.data),
+          const owners = sourceConfigFailed ? new Map() : await ownerStatuses(root, resolveKnownWorkspace);
+          const owned = withOwnership(root, snapshot.data);
+          if (owners.size) owned.features = owned.features.map((row) =>
+            owners.has(row.id) ? { ...row, ownerSays: owners.get(row.id) } : row);
+          return res.json({ ...owned, writableProjects: writableProjects(root, snapshot.data),
             completionReview: completionReview(root, snapshot.data) });
         }
         const entry = cuts.get(req.query.cut);

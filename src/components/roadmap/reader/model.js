@@ -10,11 +10,15 @@ export const label = (token) =>
     .replaceAll('_', ' ')
     .replace(/^./, (c) => c.toUpperCase());
 
+/** A copy of another project's item, out of date here: what that project says itself. Empty when they agree. */
+export const ownerSays = (row) => row.ownerSays ? row.ownerSays.workspace + ' says ' + label(row.ownerSays.status) : '';
+
 export function graphStatus(row) {
   if (row.uncertain) return 'Check source';
   if (row.release === true) return 'Release hold';
   if (row.archived) return 'Archived · ' + label(row.status);
-  return row.status === 'PLANNED' ? 'Not started' : label(row.status);
+  const word = row.status === 'PLANNED' ? 'Not started' : label(row.status);
+  return [word, ownerSays(row)].filter(Boolean).join(' · ');
 }
 
 export function catalog(features) {

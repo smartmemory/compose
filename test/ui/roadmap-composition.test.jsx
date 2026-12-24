@@ -45,6 +45,19 @@ it('opens a child by workspace and record ID and keeps launch actions out of the
   expect(screen.queryByRole('button', { name: /Launch|Approve|Edit/ })).toBeNull();
 });
 
+it('names a copy that is out of date, on the portfolio, in the rows and on the map', async () => {
+  const rollup = { total: 1, done: 0, blocked: 0, uncertain: 0, unavailable: 0 };
+  const family = { root: 'multi',
+    issues: [{ workspace: 'multi', code: 'PL-4', reason: 'Child status changed', recorded: 'COMPLETE', owner: 'desk', status: 'IN_PROGRESS' }],
+    workspaces: [{ id: 'multi', rollup, rows: [], children: [], links: [] }] };
+  render(<Combination family={family} route={{}} go={() => {}} />);
+  expect(screen.getByRole('status').textContent)
+    .toBe("One item is out of date here: PL-4 (multi says Complete, its own project desk says In progress). The project's own status counts.");
+  const { graphStatus } = await import('../../src/components/roadmap/reader/model.js');
+  expect(graphStatus({ status: 'COMPLETE', ownerSays: { workspace: 'desk', status: 'IN_PROGRESS' } })).toBe('Complete · desk says In progress');
+  expect(graphStatus({ status: 'COMPLETE' })).toBe('Complete');
+});
+
 it('keeps unresolved ownership visible during search and drill-down', () => {
   const root = 'suite';
   const family = {

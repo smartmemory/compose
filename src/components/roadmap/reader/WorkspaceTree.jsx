@@ -1,5 +1,6 @@
 import React from 'react';
 import { label } from './model.js';
+import { childLink } from './shortlist.js';
 
 // Walk only declared membership. Keep a repeated workspace at its shallowest
 // level, with all other parents named. A cycle cannot recurse indefinitely.
@@ -112,10 +113,10 @@ export function WorkspaceTree({ root, index, current, open, independent }) {
 }
 
 export function Requirement({ id, current, visible, open }) {
-  const link = current.links.find((l) => l.code === id);
+  const link = childLink(current, id);
   if (link)
     return (
-      <button data-rm={'requirement-' + link.workspace + '-' + id} onClick={() => open(link.workspace, id)}>
+      <button data-rm={'requirement-' + link.workspace + '-' + id} onClick={() => open(link.workspace, link.id ?? link.code)}>
         {link.workspace} / {id} · {link.status ? label(link.status) : 'Unresolved'}
       </button>
     );

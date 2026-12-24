@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { EvidenceMatches } from './EvidenceMatches.jsx';
 import { Status } from './Feature.jsx';
 import { inspect, ancestors } from './navigation.js';
-import { label } from './model.js';
+import { label, ownerSays } from './model.js';
 import { recordType, recordTree, recordPage, pageSize } from './records.js';
 
 export function Filters({ data, route, go, rows }) {
@@ -73,10 +73,10 @@ function RecordRow({ node, selected, go, toggle }) {
         <span>
           <small>{row.id} · {label(recordType(row))}{row.bug && recordType(row) !== 'bug' && ' · Bug'}</small>
           <strong>{row.title}</strong>
+          {row.ownerSays && <small className="rr-warn">Out of date here · {ownerSays(row)}</small>}
           {row.itemParent && <small>Parent · {row.itemParent}</small>}
         </span>
-        <Status value={row.status} id={row.id} />
-        <small>{row.depends_on.length} required</small>
+        <Status value={row.status} id={row.id} />        <small>{row.depends_on.length} required</small>
       </button>
     </div>
   );

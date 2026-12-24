@@ -491,6 +491,51 @@ test('distinguish a registered design-only checkout from an unbound child', t =>
   assert.match(read().workspaces.find(w=>w.id==='common').unavailableReason,/Design documents/);
 });
 
+test('a parent copy of an enrolled child item is compared with the child, whichever way the id is written', async (t) => {
+  const { suite, left, put, define, resolve, read } = fixture(t);
+  const { prepareEnrollment, enroll } = await import('../lib/roadmap-enrollment.js');
+  const { combinedIndex, workKey } = await import('../src/components/roadmap/reader/shortlist.js');
+  rmSync(join(left, '.compose/roadmap.json'));
+  const review = { decisions: { sourceRevision: capture(left).data.revision }, work: [] };
+  enroll(left, review, prepareEnrollment(left, review).receipt.digest);
+  assert.equal(capture(left).data.features[0].id, 'left:LEFT-1');
+  const parentSays = (status) => {
+    put(join(suite, 'ROADMAP.md'), '## Phase 1: Test\n\n| ID | Item | Status |\n|---|---|---|\n' +
+      '| PARENT-1 | Joint step | PLANNED |\n| LEFT-1 | Copy | ' + status + ' |\n');
+    mkdirSync(join(suite, 'docs/features/LEFT-1'), { recursive: true });
+    put(join(suite, 'docs/features/LEFT-1/feature.json'), { code: 'LEFT-1', status, description: 'Copy' });
+  };
+  put(join(suite, 'docs/features/PARENT-1/feature.json'),
+    { code: 'PARENT-1', status: 'PLANNED', description: 'Joint step', depends_on: ['LEFT-1'] });
+  parentSays('COMPLETE');
+  for (const code of ['LEFT-1', 'left:LEFT-1']) {
+    define(suite, [{ id: 'left', links: [code] }], ['PARENT-1']);
+    const family = read(), [link] = family.workspaces[0].links;
+    assert.deepEqual([link.drift, link.status, link.recorded], [true, 'PLANNED', 'COMPLETE'], code);
+    assert.deepEqual(family.issues.map(({ reason, recorded, owner, status }) => ({ reason, recorded, owner, status })),
+      [{ reason: 'Child status changed', recorded: 'COMPLETE', owner: 'left', status: 'PLANNED' }], code);
+    assert.deepEqual(family.workspaces[0].unclassified, [], 'the copy is not a second item');
+    assert.equal(family.workspaces[0].rollup.total, 2);
+    const index = combinedIndex(family);
+    assert.deepEqual(index.byId.get(workKey('suite', 'PARENT-1')).depends_on, ['left / left:LEFT-1'], 'the child itself is waited for');
+  }
+
+  // The parent's own page names it as well.
+  const app = express();
+  app.use((req, res, next) => { req.workspace = { root: suite, id: 'suite' }; next(); });
+  attachReader(app, { resolveKnownWorkspace: resolve });
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise((r) => server.once('listening', r));
+  t.after(() => server.close());
+  const row = async () => (await (await fetch('http://127.0.0.1:' + server.address().port + '/api/roadmap/reader',
+    { headers: { 'X-Compose-Workspace-Id': 'suite' } })).json()).features.find((f) => f.id === 'LEFT-1');
+  assert.deepEqual((await row()).ownerSays, { workspace: 'left', status: 'PLANNED' });
+
+  parentSays('PLANNED');
+  assert.deepEqual(read().issues, []);
+  assert.equal((await row()).ownerSays, undefined);
+});
+
 test('the combined planning revision covers every owner, validated factors and membership without observation times', t => {
   const { read, put, file, suite, left, define } = fixture(t);
   const inputs = { version: 1, people: ['A'], remainingMinutes: 20 };

@@ -6,7 +6,7 @@ import { Assignments, Conditions } from './Portfolio.jsx';
 import { LinkReview } from './LinkReview.jsx';
 import { FileText, History, Network, X } from 'lucide-react';
 import { returnToRow } from './navigation.js';
-import { label } from './model.js';
+import { label, ownerSays } from './model.js';
 import { useRead } from './useReader.js';
 
 /** The features whose job runs now: work that is running must not read "Not started" (observations.js atWork). */
@@ -90,6 +90,9 @@ export function Feature({ workspace, data, go, tab, index, selected: row, childr
         <small>Prerequisites from {row.dependencySource === 'graph' ? data.graph.source : row.dependencySource}</small>
       )}
       {row.planningFactors && <details><summary>Planning factors</summary><FactorSummary value={row.planningFactors}/></details>}
+      {row.ownerSays && <p className="rr-warn">
+        Out of date here. This item belongs to another project: {ownerSays(row)}. The project's own status counts.
+      </p>}
       {row.statusNote && <p className="rr-warn">{row.statusNote}</p>}
 
       {block && (

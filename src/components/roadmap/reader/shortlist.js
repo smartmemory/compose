@@ -13,14 +13,20 @@ export function summaryTitle(title) {
 // Workspace IDs cannot contain a slash. Keep any project qualifier in the local ID.
 export const workKey = (workspace, id) => workspace + ' / ' + id;
 
+/** The child link that stands for `name`: written that way, or its id in the child's or in the parent's own roadmap. */
+export const childLink = (owner, name) =>
+  owner.links.find((l) => l.code === name) ?? owner.links.find((l) => l.id === name || l.copy === name);
+
 export function combinedIndex(family) {
   const rows = [];
   for (const owner of family.workspaces) {
     if (owner.unavailable) continue;
-    const links = new Map(owner.links.map(l => [l.code, l]));
     for (const row of [...owner.rows, ...(owner.references ?? [])]) {
       const release = isOpen(row) && row.planningFactors?.release === 'hold';
-      const dependencies = row.depends_on.map(code => workKey(links.get(code)?.workspace ?? owner.id, code));
+      const dependencies = row.depends_on.map(code => {
+        const link = childLink(owner, code);
+        return link ? workKey(link.workspace, link.id ?? link.code) : workKey(owner.id, code);
+      });
       rows.push({
         ...row,
         id: workKey(owner.id, row.id),

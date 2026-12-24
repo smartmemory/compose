@@ -34,6 +34,7 @@ export function CombinedRoadmap(ctx) {
 
 export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
   const { root, workspaces, issues } = family;
+  const stale = issues.filter((i) => i.recorded);
   const selection = useShortlist(family, route.reviewShortlist === '1', route.fromInitiative);
   const index = new Map(workspaces.map((w) => [w.id, w]));
   const current = index.get(route.branch || root);
@@ -249,7 +250,7 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
                         <div className="rr-line" key={l.code}>
                           <button
                             data-rm={'reference-' + l.workspace + '/' + l.code}
-                            onClick={() => open(l.workspace, l.code)}
+                            onClick={() => open(l.workspace, l.id ?? l.code)}
                           >
                             {l.workspace} / {l.code}
                           </button>
@@ -266,6 +267,14 @@ export function Combination({ family, route, go, refresh, onRoadmapSwitch }) {
           )}
         </div>
       </div>
+      {stale.length > 0 && (
+        <p className="rr-warn" role="status">
+          {stale.length === 1 ? 'One item is' : stale.length + ' items are'} out of date here:{' '}
+          {stale.slice(0, 3).map((i) => i.code + ' (' + i.workspace + ' says ' + label(i.recorded) + ', its own project ' +
+            i.owner + ' says ' + label(i.status) + ')').join(', ')}
+          {stale.length > 3 && ' and ' + (stale.length - 3) + ' more'}. The project's own status counts.
+        </p>
+      )}
       {issues.length > 0 && (
         <details>
           <summary>{issues.length} membership checks need attention</summary>
