@@ -621,6 +621,45 @@ describe('remote revoke-all', () => {
 // TESTS: status verb
 // ---------------------------------------------------------------------------
 
+// "Not reached" and "refused" printed an error and still ended with 0, so a script took a revoke that never happened for done.
+describe('remote list, revoke, rotate-secret: a command that did nothing fails', () => {
+  const VERBS = [['list'], ['revoke', 'dev-1'], ['rotate-secret', '--yes']];
+  const run = async (args, port) => {
+    const lines = [];
+    const dir = makeComposeDir();
+    try {
+      await runRemoteCommand(args, { port, token: 'stub-token', cwd: dir, lines: { push: (l) => lines.push(l) } });
+      return { failed: false, text: lines.join('\n') };
+    } catch { return { failed: true, text: lines.join('\n') }; } finally { rmSync(dir, { recursive: true, force: true }); }
+  };
+  const answering = async (status, args) => {
+    const app = express();
+    app.use((_req, res) => res.status(status).json({ error: 'no' }));
+    const server = await listen(app);
+    try { return await run(args, server.address().port); } finally { server.closeAllConnections(); await new Promise((r) => server.close(r)); }
+  };
+  for (const args of VERBS) {
+    test(`${args[0]}: no server`, async () => {
+      const server = await listen(express());
+      const { port } = server.address();
+      await new Promise((r) => server.close(r));
+      const got = await run(args, port);
+      assert.match(got.text, /Could not reach compose server/);
+      assert.equal(got.failed, true);
+    });
+    test(`${args[0]}: the server refuses`, async () => {
+      const got = await answering(500, args);
+      assert.match(got.text, /Error from server \(500\)/);
+      assert.equal(got.failed, true);
+    });
+  }
+  test('revoke: an id the server does not know', async () => {
+    const got = await answering(404, ['revoke', 'dev-1']);
+    assert.match(got.text, /Device not found: dev-1/);
+    assert.equal(got.failed, true);
+  });
+});
+
 describe('remote status', () => {
   let server;
 
@@ -853,7 +892,7 @@ describe('remote — a server that listens on ::1 only', () => {
     const { server, port } = await onlyIpv6(app);
     const lines = [];
     try {
-      await runRemoteCommand(['list'], { port, token: 'tok', lines });
+      await assert.rejects(runRemoteCommand(['list'], { port, token: 'tok', lines }), /server not reachable/);
       assert.deepEqual(keys.filter(Boolean), []);
       assert.match(lines.join('\n'), /Could not reach compose server[^]*127\.0\.0\.1 and at ::1[^]*COMPOSE_HOST/);
     } finally {
