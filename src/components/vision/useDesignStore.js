@@ -18,6 +18,28 @@ const _sse = {
   reconnectTimer: null,
 };
 
+// A draft a person edited is kept per design in the browser, so a reload or a look at another design does not lose it.
+const draftKey = (session) => (session?.id ? `compose:designDraft:${session.id}` : null);
+function readEditedDraft(session) {
+  try { return localStorage.getItem(draftKey(session)) ?? null; } catch { return null; }
+}
+function keepEditedDraft(session, text) {
+  const key = draftKey(session);
+  if (!key) return;
+  try {
+    if (text == null) localStorage.removeItem(key);
+    else localStorage.setItem(key, text);
+  } catch (err) {
+    console.warn('[design] the edited draft is only kept until this page is closed:', err.message);
+  }
+}
+
+/** The server's own words about a refused request, else the fallback. */
+async function errorText(res, fallback) {
+  const body = await res.json().catch(() => null);
+  return body?.error || fallback;
+}
+
 const useDesignStore = create((set, get) => ({
   // State
   session: null,
@@ -33,8 +55,20 @@ const useDesignStore = create((set, get) => ({
   docManuallyEdited: false,
   researchItems: [],
   topicOutline: [],
+  earlierDesigns: [],   // completed designs a newer one took the place of, newest first
 
   // Actions
+  loadEarlierDesigns: async () => {
+    try {
+      const res = await wsFetch('/api/design/earlier');
+      if (res.ok === false) throw new Error(await errorText(res, 'Earlier designs could not be read.'));
+      const { designs } = await res.json();
+      set({ earlierDesigns: designs || [] });
+    } catch (err) {
+      set(s => ({ earlierDesigns: [], error: s.error || err.message }));
+    }
+  },
+
   hydrate: async (scope, featureCode) => {
     // If scope not provided, try store state first (tab switch), then localStorage (page reload)
     if (!scope) {
@@ -53,6 +87,7 @@ const useDesignStore = create((set, get) => ({
     // Capture manual edit state before resetting — we need it after the async fetch
     const prevDocManuallyEdited = get().docManuallyEdited;
     const prevDraftDoc = get().draftDoc;
+    const prevSessionId = get().session?.id;
     const prevResearchItems = get().researchItems || [];
     // Reset immediately to prevent stale data during async hydration (preserve scope)
     set({ session: null, messages: [], decisions: [], status: 'idle', error: null, streamingMessage: null, designDocPath: null, scope, featureCode, draftDoc: '', docManuallyEdited: false, researchItems: [], topicOutline: [] });
@@ -63,8 +98,12 @@ const useDesignStore = create((set, get) => ({
 
     try {
       const res = await wsFetch(`/api/design/session${query}`);
+      if (res.ok === false) throw new Error(await errorText(res, 'The saved design could not be read.'));
       const { session } = await res.json();
       if (session) {
+        // The edited draft belongs to one design. It never moves to another one.
+        const sameDesign = !prevSessionId || prevSessionId === session.id;
+        const editedDraft = prevDocManuallyEdited && sameDesign ? prevDraftDoc : readEditedDraft(session);
         const msgs = session.messages || [];
         const decs = session.decisions || [];
         const draftDoc = buildDraftDoc(msgs, decs);
@@ -76,8 +115,8 @@ const useDesignStore = create((set, get) => ({
           status: session.status === 'complete' ? 'complete' : 'active',
           scope,
           featureCode,
-          draftDoc: prevDocManuallyEdited ? prevDraftDoc : draftDoc,
-          docManuallyEdited: prevDocManuallyEdited,
+          draftDoc: editedDraft ?? draftDoc,
+          docManuallyEdited: editedDraft != null,
           topicOutline,
           researchItems: prevResearchItems,
         });
@@ -141,7 +180,7 @@ const useDesignStore = create((set, get) => ({
         body: JSON.stringify({ scope, featureCode, type: 'text', content }),
       });
       if (!res.ok) {
-        set({ messages: prevMessages, status: 'active', error: `Failed to send message: ${res.status}` });
+        set({ messages: prevMessages, status: 'active', error: await errorText(res, 'The message could not be sent.') });
       }
     } catch (err) {
       set({ messages: prevMessages, status: 'active', error: err.message });
@@ -163,7 +202,7 @@ const useDesignStore = create((set, get) => ({
         body: JSON.stringify({ scope: session.scope, featureCode: session.featureCode, type: 'card_select', cardId, comment, messageIndex }),
       });
       if (!res.ok) {
-        set({ messages: prevMessages, status: 'active', error: `Failed to select card: ${res.status}` });
+        set({ messages: prevMessages, status: 'active', error: await errorText(res, 'The choice could not be sent.') });
       }
     } catch (err) {
       set({ messages: prevMessages, status: 'active', error: err.message });
@@ -223,6 +262,7 @@ const useDesignStore = create((set, get) => ({
         return;
       }
       const data = await res.json();
+      keepEditedDraft(session, null); // it is saved with the design now
       const nextState = { session: data.session, status: 'complete', designDocPath: data.designDocPath || null };
       if (data.error) {
         nextState.error = data.error;
@@ -357,12 +397,14 @@ const useDesignStore = create((set, get) => ({
 
   updateDraftDoc: (text) => {
     set({ draftDoc: text, docManuallyEdited: true });
+    keepEditedDraft(get().session, text);
   },
 
   resetDocEdited: () => {
     const { messages, decisions } = get();
     const draftDoc = buildDraftDoc(messages, decisions);
     set({ draftDoc, docManuallyEdited: false });
+    keepEditedDraft(get().session, null);
   },
 }));
 

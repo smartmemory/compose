@@ -55,8 +55,14 @@ export class DesignSessionManager {
       status: 'active',
       createdAt: new Date().toISOString(),
     };
-    this._put(scope, featureCode, session);
+    // The completed design makes room, with its messages, decisions and document. It is not deleted.
+    this._put(scope, featureCode, session, existing);
     return session;
+  }
+
+  /** The completed designs that a newer one took the place of, newest first. */
+  getEarlierDesigns() {
+    return [...this._sessions.earlier].reverse();
   }
 
   appendMessage(scope, featureCode, message) {
@@ -89,8 +95,13 @@ export class DesignSessionManager {
     });
   }
 
-  completeSession(scope, featureCode = null) {
-    return this._change(scope, featureCode, (session) => { session.status = 'complete'; });
+  /** @param {string} document — the text of the design, kept with it because the next one is written to the same file */
+  completeSession(scope, featureCode = null, document = '') {
+    return this._change(scope, featureCode, (session) => {
+      session.status = 'complete';
+      session.completedAt = new Date().toISOString();
+      if (document) session.document = document;
+    });
   }
 
   _getSessionOrThrow(scope, featureCode) {
@@ -109,11 +120,11 @@ export class DesignSessionManager {
     return session;
   }
 
-  _put(scope, featureCode, session) {
-    const { product, features } = this._sessions;
-    const next = scope === 'product'
-      ? { product: session, features }
-      : { product, features: Object.assign(Object.create(null), features, { [featureCode]: session }) };
+  _put(scope, featureCode, session, replaced = null) {
+    const next = { ...this._sessions };
+    if (replaced) next.earlier = [...next.earlier, replaced];
+    if (scope === 'product') next.product = session;
+    else next.features = Object.assign(Object.create(null), next.features, { [featureCode]: session });
     writeDesigns(this._dataDir, next);
     this._saved = next;
   }

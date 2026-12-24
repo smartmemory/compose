@@ -30,11 +30,16 @@ function parseDesigns(raw) {
   const product = parsed.product ?? null;
   const wrong = [['product design', product], ...Object.entries(features)].find(([, session]) => session !== null && !isSession(session));
   if (wrong) throw new Error(`the ${wrong[0]} has no messages or no decisions`);
+  const earlier = parsed.earlier ?? [];
+  if (!Array.isArray(earlier) || !earlier.every(isSession)) throw new Error('its earlier designs are not a list of designs');
   // A null prototype keeps a feature name such as "constructor" from finding something that is not a design.
-  return { product, features: Object.assign(Object.create(null), features) };
+  return { product, features: Object.assign(Object.create(null), features), earlier };
 }
 
-/** @returns {{ product: object|null, features: Record<string, object> }} */
+/**
+ * `earlier` holds the completed designs that a new one took the place of, oldest first.
+ * @returns {{ product: object|null, features: Record<string, object>, earlier: object[] }}
+ */
 export function readDesigns(dataDir) {
   const file = join(dataDir, FILENAME);
   try {
@@ -47,7 +52,7 @@ export function readDesigns(dataDir) {
       throw designError('DESIGNS_UNREADABLE', UNREADABLE_TEXT, error);
     }
   }
-  return { product: null, features: Object.create(null) };
+  return { product: null, features: Object.create(null), earlier: [] };
 }
 
 export function writeDesigns(dataDir, designs) {
