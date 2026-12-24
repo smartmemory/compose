@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Compare two lanes on quality, rework and gate time over the same dates, with sample size and missing values beside each figure.
+- Compare handoffs that were on time, late or recovered, and open each one down to its receipts.
+- Results of model comparisons have a page of their own in Process.
+- Experiment reports no longer let a run with no recorded tokens, time or calls win.
+
 - Added: Release record under Validate in the Review room: for each exact version (commit and package fingerprint) what was reviewed, checked, merged, packed, installed, served, deployed, read back and rolled back, with receipts. A failure stays beside a later success, and the page names the version one can go back to.
 - Added: `compose release packed | add | check | list` records a package file, a step another tool hands in with its receipt, or what a running Compose answers. It publishes, deploys and rolls back nothing.
 - Added: `GET /api/release-record`, and `GET /api/health` names version, commit and package fingerprint of the running server on this computer. A remote client is not told.
