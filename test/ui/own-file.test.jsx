@@ -39,7 +39,7 @@ it('shows the chosen file, and "Forget file" brings the document back', async ()
   fireEvent.click(screen.getByRole('button', { name: 'Forget file' }));
   expect(screen.getByText('the plan of the project')).toBeTruthy();
   expect(screen.queryByText('My own notes')).toBeNull();
-  expect(document.title).toBe('plan.md — report-desk — Compose');
+  expect(document.title).toBe('docs/plan.md — report-desk — Compose');
 });
 
 it('neither its text nor its name leaves the window or is stored', async () => {
