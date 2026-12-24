@@ -25,7 +25,7 @@ test('yes, with what is left, up to the exact point; one point more is no', () =
   assert.equal(ask(data, { fiveH: 60, sevenD: 45 }).answer, 'yes');
   const no = ask(data, { fiveH: 61, sevenD: 50 });
   assert.equal(no.answer, 'no');
-  assert.match(no.reasons.join(' '), /5 hour allowance is short by 1 points \(60% left\).*7 day allowance is short by 5 points/);
+  assert.match(no.reasons.join(' '), /5 hour allowance is short by 1 point \(60% left\).*7 day allowance is short by 5 points/);
 });
 
 test('unknown when a window was not read, is old, disagrees or has expired; a known shortfall stays no', () => {
@@ -34,6 +34,7 @@ test('unknown when a window was not read, is old, disagrees or has expired; a kn
     assert.equal(r.answer, 'unknown', JSON.stringify(bad));
     assert.ok(r.reasons[0].startsWith('5 hour allowance: '));
     assert.equal(r.left, null);
+    if (!bad || bad.left == null) assert.equal(r.reasons[0], '5 hour allowance: no reading');
     assert.equal(ask(reading([bar('seat1', bad, win(5))])).answer, 'no');
   }
   assert.equal(ask(reading([bar('seat1', win(60), win(45))], { times: { seats: { at: iso(-20) }, slots: { at: iso(-1) } } })).answer, 'unknown');

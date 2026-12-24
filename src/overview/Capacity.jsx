@@ -139,9 +139,11 @@ function AnotherJob({ data, now }) {
         {key && !r && <p>This seat is no longer in the reading. Pick another.</p>}
         {r && <>
           <p className={r.answer === 'yes' ? '' : 'caution'}>
+            <span>
             <strong>{WORD[r.answer]}.</strong>{' '}
             {r.left && 'After the job ' + name + ' would have ' + r.left.fiveH + '% of its 5 hours and ' + r.left.sevenD + '% of its 7 days left.'}
             {r.reasons.length > 0 && r.reasons.join('. ') + '.'}
+            </span>
           </p>
           <p className="muted">
             {r.resets.length ? 'Next reset of ' + name + ': ' + r.resets.map((x) => x.name + ' ' + stamp(x.at)).join(', ') + '. ' : 'Next reset of ' + name + ' unknown. '}

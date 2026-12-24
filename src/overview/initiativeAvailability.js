@@ -164,7 +164,7 @@ export function roomFacts(data, now = Date.now()) {
 }
 
 const WINDOWS = [['fiveH', '5 hour'], ['sevenD', '7 day']];
-const issueOf = (w) => w.issue || (w.left == null ? 'no reading' : !w.observedAt ? 'the time of the reading is unknown' : !w.idle && !w.resetsAt ? 'reset unknown' : null);
+const issueOf = (w) => (w.left == null && w.issue !== 'rate limited' ? 'no reading' : w.issue || (!w.observedAt ? 'the time of the reading is unknown' : !w.idle && !w.resetsAt ? 'reset unknown' : null));
 
 /**
  * COMP-ROOM-FLEET (A06): would the recorded allowance of one seat, once it is released, carry a job that needs these shares of
@@ -184,7 +184,10 @@ export function afterRelease(seatKey, needs, data, now = Date.now()) {
   if (old) return answer('unknown', [old]);
   if (seat.status !== 'active') return answer('unknown', ['Seat status uncertain: ' + seat.why]);
   const short = WINDOWS.filter(([k]) => !issueOf(seat[k]) && seat[k].left < needs[k])
-    .map(([k, name]) => name + ' allowance is short by ' + Math.ceil(needs[k] - seat[k].left) + ' points (' + Math.floor(seat[k].left) + '% left)');
+    .map(([k, name]) => {
+      const n = Math.ceil(needs[k] - seat[k].left);
+      return name + ' allowance is short by ' + n + (n === 1 ? ' point (' : ' points (') + Math.floor(seat[k].left) + '% left)';
+    });
   // Active may exceed the limit (5 of 4): then one release still leaves none.
   if (slot.free == null && Number.isInteger(data?.active) && !slotGapIsAge(data, now) && data.active > data.max)
     short.push(data.active + ' of ' + data.max + ' slots are in use, so one release still leaves none free');
