@@ -20,7 +20,7 @@ import DispatchBreakdown from './DispatchBreakdown.jsx';
 import FleetUsage from './FleetUsage.jsx';
 import { defaultUsageClient } from './usageClient.js';
 import {
-  RANGES, resolveRange, costDisplay, provenanceCounts, formatCount, formatRate, delta,
+  RANGES, resolveRange, costDisplay, provenanceCounts, withGaps, formatCount, formatRate, delta,
 } from './usageViewState.js';
 import { formatCost } from '../../lib/format-cost.js';
 
@@ -79,8 +79,14 @@ function tilesFor(cur, prev) {
   const unpriced = cur.allocations?.length && cur.allocations.every(r => r.usd == null);
   const cost = costDisplay(t.total_cost.usd, provenanceCounts(t.total_cost.provenance));
   const c = t.cache_hit_rate;
-  const retry = costDisplay(t.retry_cost.usd, provenanceCounts(t.retry_cost.provenance));
-  const wasted = costDisplay(t.wasted_spend.usd, provenanceCounts(t.wasted_spend.provenance));
+  const retryGaps = [t.retry_cost.unpriced_count && `${plural(t.retry_cost.unpriced_count, 'call')} without a price`].filter(Boolean);
+  const retry = withGaps(costDisplay(t.retry_cost.usd, provenanceCounts(t.retry_cost.provenance)), t.retry_cost.usd, retryGaps);
+  const wastedGaps = [
+    cur.incomplete?.history_unreadable && 'the build history could not be read',
+    t.wasted_spend.unpriced_count && `${plural(t.wasted_spend.unpriced_count, 'call')} without a price`,
+    t.wasted_spend.failed_unplaced_count && `${plural(t.wasted_spend.failed_unplaced_count, 'failed call')} without a build record`,
+  ].filter(Boolean);
+  const wasted = withGaps(costDisplay(t.wasted_spend.usd, provenanceCounts(t.wasted_spend.provenance)), t.wasted_spend.usd, wastedGaps);
   return [
     { label: 'Total cost', info: 'Sum of usd over dispatches in range. Provenance per dispatch: reported, estimated, or no record.',
       value: unpriced ? 'Unknown' : cost.text, marker: cost.unknownProvenance ? <UnknownMarker tip={cost.tip} /> : null,
@@ -97,10 +103,10 @@ function tilesFor(cur, prev) {
       info: `cache_read / (cache_read + input) over ${c.builds_counted} builds; ${c.builds_excluded} builds without cache fields excluded. Build history has no model id, so this is not split by model.`,
       value: formatRate(c.rate), d: p && delta(c.rate, p.cache_hit_rate.rate) },
     { label: 'Retry cost', info: `Sum of usd on dispatches with attempt > 1 (${t.retry_cost.dispatch_count} dispatches).`,
-      value: retry.text, marker: retry.unknownProvenance ? <UnknownMarker tip={retry.tip} /> : null, d: p && delta(t.retry_cost.usd, p.retry_cost.usd), money: true },
+      value: retry.text, marker: retry.unknownProvenance ? <UnknownMarker tip={retry.tip} /> : null, d: p && !retryGaps.length && delta(t.retry_cost.usd, p.retry_cost.usd), money: true },
     { label: 'Wasted spend',
       info: `Sum of usd on dispatches whose build ended ${t.wasted_spend.statuses.join('/')}. ${t.wasted_spend.unjoined_count} dispatches have no build record yet, ${t.wasted_spend.no_build_count} have no build.`,
-      value: wasted.text, marker: wasted.unknownProvenance ? <UnknownMarker tip={wasted.tip} /> : null, d: p && delta(t.wasted_spend.usd, p.wasted_spend.usd), money: true },
+      value: wasted.text, marker: wasted.unknownProvenance ? <UnknownMarker tip={wasted.tip} /> : null, d: p && !wastedGaps.length && delta(t.wasted_spend.usd, p.wasted_spend.usd), money: true },
   ];
 }
 

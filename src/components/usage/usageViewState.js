@@ -53,6 +53,16 @@ export function costDisplay(usd, counts = {}) {
   return { text: amount, unknownProvenance: false, tip: total ? `all ${total} dispatches reported by the provider` : '' };
 }
 
+/**
+ * A sum some calls are missing from (A06 F8): a price or a build record nobody wrote is not 0 dollars. With nothing priced
+ * the amount is "Unknown", else it stands with the mark. `gaps` are the plain sentences of what is missing; none = unchanged.
+ */
+export function withGaps(display, usd, gaps) {
+  if (!gaps.length) return display;
+  const tip = [...gaps, display.tip].filter(Boolean).join('; ');
+  return { text: usd ? display.text : 'Unknown', unknownProvenance: true, tip };
+}
+
 export function provenanceCounts(provenance = {}) {
   return {
     reported: provenance.reported?.dispatch_count ?? 0,

@@ -98,6 +98,20 @@ describe('UsageView (COMP-OBS-STATS-1-FU-1)', () => {
     expect(text('Wasted spend')).toContain('~$2.00 est.');
   });
 
+  it('A06 F8: spend nobody priced is Unknown with its reason, a partly priced sum keeps its amount and the mark', async () => {
+    const cur = usage();
+    cur.tiles.retry_cost = { usd: 2, dispatch_count: 2, unpriced_count: 1, attempt_unknown_count: 0, provenance: prov(2, 0, 0) };
+    cur.tiles.wasted_spend = { ...cur.tiles.wasted_spend, usd: 0, unpriced_count: 0, failed_unplaced_count: 1, provenance: prov(0, 0, 0) };
+    render(<UsageView client={fakeClient(cur)} now="2026-10-03T12:00:00" initialScope="compose" />);
+    await waitFor(() => screen.getByTestId('usage-model-table'));
+    const tile = (label) => screen.getAllByTestId('usage-tile').find((t) => t.textContent.startsWith(label));
+    expect(tile('Wasted spend').textContent).toContain('Unknown?');
+    expect(tile('Wasted spend').textContent).not.toContain('0.00');
+    expect(tile('Wasted spend').querySelector('[data-testid="unknown-provenance"]').title).toBe('1 failed call without a build record');
+    expect(tile('Retry cost').textContent).toContain('$2.00?');
+    expect(tile('Retry cost').querySelector('[data-testid="unknown-provenance"]').title).toContain('1 call without a price');
+  });
+
   it('unreadable build history is said on the page', async () => {
     const cur = usage();
     cur.incomplete = { marked: true, usd_unknown_count: 0, dispatches_missing_usd: 0, history_unreadable: 'build history unreadable (EACCES)' };

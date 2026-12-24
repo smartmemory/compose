@@ -303,6 +303,25 @@ test('a 500 from the stats route names the fs code and no absolute path', unread
   }
 });
 
+test('A06 F8: a failed call without a price or a build record is counted beside the wasted sum', async () => {
+  const ws = mkdtempSync(join(tmpdir(), 'usage-stats-'));
+  try {
+    const dataDir = seed(ws, {
+      ledger: [
+        dispatch('2026-10-01T15:00:00.000Z', { build_id: B_FAIL, attempt: 2, usd: null }),
+        dispatch('2026-10-01T15:10:00.000Z', { build_id: 'b-not-in-history', outcome: 'error', usd: null }),
+        dispatch('2026-10-01T15:20:00.000Z', { usd: 4 }),
+      ],
+      history: [build(B_FAIL, 'failed')],
+    });
+    const { body } = await get(ws, dataDir, 'from=2026-10-01T04:00:00.000Z&to=2026-10-02T04:00:00.000Z');
+    const t = body.current.tiles;
+    assert.deepEqual([t.wasted_spend.unpriced_count, t.wasted_spend.failed_unplaced_count, t.retry_cost.unpriced_count], [1, 1, 1]);
+  } finally {
+    rmSync(ws, { recursive: true, force: true });
+  }
+});
+
 test('retry cost and wasted spend carry their own provenance breakdown', async () => {
   const ws = mkdtempSync(join(tmpdir(), 'usage-stats-'));
   try {
