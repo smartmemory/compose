@@ -119,21 +119,21 @@ test('GET /api/stratum/gates → 200 with gate array', async () => {
 
 test('POST .../approve → 200 on success', async () => {
   const app = makeApp({ gateApprove: async () => MUTATION_OK });
-  const res = await request(app, 'POST', '/api/stratum/gates/f1/s2/approve', { note: 'LGTM' });
+  const res = await request(app, 'POST', '/api/stratum/gates/f1/s2/approve', { note: 'LGTM', gateToken: 't1' });
   assert.equal(res.status, 200);
   assert.equal(res.body.ok, true);
 });
 
 test('POST .../approve → 409 on conflict', async () => {
   const app = makeApp({ gateApprove: async () => ({ conflict: true, flow_id: 'f1', step_id: 's2', detail: 'already resolved' }) });
-  const res = await request(app, 'POST', '/api/stratum/gates/f1/s2/approve', {});
+  const res = await request(app, 'POST', '/api/stratum/gates/f1/s2/approve', { gateToken: 't1' });
   assert.equal(res.status, 409);
   assert.equal(res.body.conflict, true);
 });
 
 test('POST .../approve → 504 on TIMEOUT', async () => {
   const app = makeApp({ gateApprove: async () => ({ error: { code: 'TIMEOUT', message: 'timed out', detail: '' } }) });
-  const res = await request(app, 'POST', '/api/stratum/gates/f1/s2/approve', {});
+  const res = await request(app, 'POST', '/api/stratum/gates/f1/s2/approve', { gateToken: 't1' });
   assert.equal(res.status, 504);
 });
 
@@ -143,14 +143,14 @@ test('POST .../approve → 504 on TIMEOUT', async () => {
 
 test('POST .../reject → 200 on success', async () => {
   const app = makeApp({ gateReject: async () => ({ ...MUTATION_OK, outcome: 'kill', result: 'killed' }) });
-  const res = await request(app, 'POST', '/api/stratum/gates/f1/s2/reject', { note: 'not ready' });
+  const res = await request(app, 'POST', '/api/stratum/gates/f1/s2/reject', { note: 'not ready', gateToken: 't1' });
   assert.equal(res.status, 200);
   assert.equal(res.body.result, 'killed');
 });
 
 test('POST .../reject → 409 on conflict', async () => {
   const app = makeApp({ gateReject: async () => ({ conflict: true, detail: '' }) });
-  const res = await request(app, 'POST', '/api/stratum/gates/f1/s2/reject', {});
+  const res = await request(app, 'POST', '/api/stratum/gates/f1/s2/reject', { gateToken: 't1' });
   assert.equal(res.status, 409);
 });
 
@@ -167,7 +167,7 @@ test('GET /api/stratum/flows → 503 when stratum-client throws', async () => {
 
 test('POST .../approve → 503 when stratum-client throws', async () => {
   const app = makeApp({ gateApprove: async () => { throw new Error('Stratum TS CLI not found'); } });
-  const res = await request(app, 'POST', '/api/stratum/gates/f1/s2/approve', {});
+  const res = await request(app, 'POST', '/api/stratum/gates/f1/s2/approve', { gateToken: 't1' });
   assert.equal(res.status, 503);
   assert.equal(res.body.error.code, 'UNAVAILABLE');
 });
