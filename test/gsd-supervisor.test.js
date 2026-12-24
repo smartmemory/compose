@@ -205,6 +205,17 @@ describe('gsd-supervisor', () => {
       assert.equal(calls[1].resume, true, 'hung w/ resumeReady → --resume');
     });
 
+    test('a hung run that could not be ended closes its record in words and does not wait for ever', async () => {
+      const said = [];
+      const spawnRun = () => { state.writeGsdState(cwd, FEATURE, base({ status: 'running', pid: process.pid })); return new Promise(() => {}); };
+      const result = await sup.runGsdHeadless(FEATURE, {
+        cwd, spawnRun, watch: async () => hungSnap(), killChild: async () => false, sleep: async () => {}, log: (m) => said.push(m),
+      });
+      assert.deepEqual([result.status, result.ok, result.attempts], ['hung', false, 1]);
+      assert.equal(state.readGsdState(cwd, FEATURE).status, 'failed');
+      assert.match(said.join('\n'), /was not ended.*could not be proven/);
+    });
+
     test('hung clears pause.json so the crash-bridge recovers from state.json', async () => {
       const gdir = join(cwd, '.compose', 'gsd', FEATURE);
       let attempt = 0, unblock = null;

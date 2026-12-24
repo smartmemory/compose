@@ -26,6 +26,10 @@
           "type": "integer",
           "description": "OS pid of the running process. The authoritative crash signal: status:running + a dead pid (process.kill(pid,0) ESRCH) ⇒ crashed."
         },
+        "pidStartId": {
+          "type": "string",
+          "description": "The moment the system says that process began. A process is signalled only while pid AND pidStartId match. Absent when the system would not tell, then the process is never signalled."
+        },
         "mode": {
           "type": "string",
           "const": "gsd",
@@ -124,6 +128,7 @@
           "description": "Whether a crash here would --resume (true) or restart fresh (false)."
         },
         "pid": { "type": ["integer", "null"] },
+        "pidStartId": { "type": ["string", "null"], "description": "Start moment of that process, see state.pidStartId." },
         "flowId": { "type": ["string", "null"] },
         "pause": {
           "type": ["object", "null"],

@@ -9,6 +9,9 @@ import { mkdtempSync, rmSync, mkdirSync, writeFileSync, existsSync } from 'node:
 import { tmpdir } from 'node:os';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { identifyProcess } from '../server/port-owner.js';
 
 const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const FEATURE = 'COMP-GSD-6-WATCHDOG';
@@ -81,40 +84,53 @@ describe('gsd-watchdog', () => {
   });
 
   describe('defaultKillChild', () => {
+    // One answer per look at the process, the last one repeats.
+    const proofs = (...answers) => () => (answers.length > 1 ? answers.shift() : answers[0]);
+    const quick = () => ({ ...cfg, watchdogKillGraceMs: 150 });
+
     test('SIGTERM, then SIGKILL after grace when still alive', async () => {
       const sent = [];
-      await sup.defaultKillChild(4242, cfg, {
-        kill: (pid, sig) => sent.push([pid, sig]),
-        sleep: async () => {},
-        isAlive: () => true, // survives SIGTERM
-      });
+      const kill = (pid, sig) => sent.push([pid, sig]);
+      const prove = () => (sent.length === 2 ? 'gone' : 'own'); // survives SIGTERM
+      assert.equal(await sup.defaultKillChild(4242, quick(), { kill, prove }), true);
       assert.deepEqual(sent, [[4242, 'SIGTERM'], [4242, 'SIGKILL']]);
     });
 
     test('SIGTERM only when the child dies within the grace window', async () => {
       const sent = [];
-      await sup.defaultKillChild(4242, cfg, {
-        kill: (pid, sig) => sent.push([pid, sig]),
-        sleep: async () => {},
-        isAlive: () => false, // gone after SIGTERM
-      });
+      const kill = (pid, sig) => sent.push([pid, sig]);
+      assert.equal(await sup.defaultKillChild(4242, quick(), { kill, prove: proofs('own', 'gone') }), true);
       assert.deepEqual(sent, [[4242, 'SIGTERM']]);
     });
 
     test('no pid → no-op (no signals)', async () => {
       const sent = [];
-      await sup.defaultKillChild(null, cfg, { kill: (p, s) => sent.push([p, s]), sleep: async () => {}, isAlive: () => true });
+      await sup.defaultKillChild(null, cfg, { kill: (p, s) => sent.push([p, s]), prove: () => 'own' });
       assert.equal(sent.length, 0);
     });
 
     test('SIGTERM on an already-dead pid (ESRCH) does not throw', async () => {
-      await sup.defaultKillChild(4242, cfg, {
-        kill: () => { const e = new Error('no such process'); e.code = 'ESRCH'; throw e; },
-        sleep: async () => {},
-        isAlive: () => false,
-      });
-      // reaching here without throwing is the assertion
-      assert.ok(true);
+      const kill = () => { throw Object.assign(new Error('no such process'), { code: 'ESRCH' }); };
+      assert.equal(await sup.defaultKillChild(4242, quick(), { kill, prove: proofs('own', 'gone') }), true);
+    });
+
+    // Review r4, L5: a real living program, named by a number whose start moment is missing or another one.
+    for (const pidStartId of [undefined, 'Mon Jan 1 00:00:00 2001']) test(`a living program is left alone, start moment on record: ${pidStartId}`, async () => {
+      const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+      const exit = once(child, 'exit');
+      try {
+        await sup.defaultKillChild(child.pid, quick(), { pidStartId });
+        assert.equal(child.exitCode ?? child.signalCode, null);
+        assert.doesNotThrow(() => process.kill(child.pid, 0));
+      } finally { child.kill('SIGKILL'); await exit; }
+    });
+
+    test('the run itself, number and start moment as recorded, is ended', async () => {
+      const child = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1000)'], { stdio: 'ignore' });
+      const exit = once(child, 'exit');
+      const { startId } = identifyProcess(child.pid);
+      assert.equal(await sup.defaultKillChild(child.pid, { ...cfg, watchdogKillGraceMs: 3000 }, { pidStartId: startId }), true);
+      await exit;
     });
   });
 
