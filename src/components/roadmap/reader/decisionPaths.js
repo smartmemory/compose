@@ -35,12 +35,12 @@ export function openDecisions(index, project, { vision, initiative, questions })
     const item = items.get(gate.itemId);
     add(item?.lifecycle?.featureCode || item?.featureCode, 'approval:' + gate.id, 'Approval: ' + (gate.summary || 'no question recorded'));
   }
-  for (const entry of initiative?.entries ?? [])
+  for (const [code, entry] of Object.entries(initiative?.entries ?? {}))
     for (const p of entry.people ?? []) {
       if (!p.blocks || !['decision', 'hold'].includes(p.kind)) continue;
       const text = (p.kind === 'hold' ? 'Owner hold: ' : 'Owner decision needed: ') + (p.text || p.role || 'no reason recorded');
       // One decision can be recorded for several items. Taken once, it is taken for all of them.
-      add(entry.code, 'record:' + mark(text + '\n' + (p.evidence ?? '')), text);
+      add(code, 'record:' + mark(text + '\n' + (p.evidence ?? '')), text);
     }
   for (const question of questions?.gates ?? [])
     add(question.unit, question.id, 'Question to the owner: ' + (question.summary || 'no question recorded'));

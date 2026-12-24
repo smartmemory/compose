@@ -27,9 +27,9 @@ const STATE = {
   items: [{ id: 'i-1', featureCode: 'EXPORT' }, { id: 'i-2', lifecycle: { featureCode: 'SHIPPED' } }],
   gates: [GATE, { ...GATE, id: 'old', status: 'resolved', summary: 'Answered already' }, { ...GATE, id: 'ship', itemId: 'i-2', summary: 'For finished work' }],
 };
-const PATHS = { state: 'ready', entries: [{ code: 'BASE', people: [
+const PATHS = { state: 'ready', entries: { BASE: { people: [
   { kind: 'decision', role: 'owner decision needed', text: 'Which file format', blocks: true },
-  { kind: 'decision', role: 'owner decision needed', text: 'Settled question', blocks: false }] }] };
+  { kind: 'decision', role: 'owner decision needed', text: 'Settled question', blocks: false }] } } };
 const OWNER = { gates: [{ id: 'owner:q1', status: 'pending', unit: 'WEB', summary: 'Which address does the site get?' },
   { id: 'owner:q2', status: 'pending', unit: null, summary: 'Lunch' }] };
 let route, sent, answers;
@@ -98,7 +98,7 @@ describe('an open decision assumed clear', () => {
     expect(panel().textContent).toContain('The decision itself stays open');
   });
   it('clears what only this decision held and leaves every other hold', async () => {
-    answers['/api/initiative-paths'] = { state: 'ready', entries: [] };
+    answers['/api/initiative-paths'] = { state: 'ready', entries: {} };
     await open();
     choose('Approve the export design');
     expect(target('APP')).toContain('4 of 5 items wait');
@@ -156,7 +156,7 @@ describe('an open decision assumed clear', () => {
   });
   it('takes one decision recorded for several items once, for all of them', async () => {
     const shared = { kind: 'decision', role: 'owner decision needed', text: 'Which sign-in', blocks: true, evidence: 'note 4' };
-    answers['/api/initiative-paths'] = { state: 'ready', entries: ['ONE', 'TWO', 'SHIPPED'].map((code) => ({ code, people: [shared] })) };
+    answers['/api/initiative-paths'] = { state: 'ready', entries: Object.fromEntries(['ONE', 'TWO', 'SHIPPED'].map((code) => [code, { people: [shared] }])) };
     await open();
     expect(choices().filter((text) => text.includes('Which sign-in'))).toEqual(['ONE and 1 more item · Owner decision needed: Which sign-in']);
     choose('Which sign-in');
