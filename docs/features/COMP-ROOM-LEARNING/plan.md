@@ -45,6 +45,12 @@ See [design and recovery](design.md) and the [real data check](../COMP-ROOM-ACCE
 - [x] Link reported use to the attempt that reported it and to the text that was offered. Show runs of the same step and period without the text, and what is still missing (test/lesson-actions.test.js, test/ui/lesson-review.test.jsx, new).
 - [x] Record a proposal, its decision, its review and a withdrawal separately through the [change route](design.md#proposal-use-comparison-and-review) (new). Show a review that is due or overdue without starting anything.
 
+## User observations
+
+- [x] A dated observation is stored with who saw it, the release and the feature, apart from technical checks (`lib/product-observation.js` (new), `test/product-observation.test.js` (new)). Contract: `observation-contract.json`.
+- [x] A correction keeps the earlier text. A release Compose cannot confirm is said to be so.
+- [x] It is written, read, filtered by release and corrected in Process and on the feature's page (`src/components/cockpit/process/ProductFeedback.jsx` (new), `test/ui/product-feedback.test.jsx` (new)).
+
 ## Compare lanes
 
 - [x] Match two lane samples by UTC landing date and preserve source warnings, unknown counts and observation identity in [Process evidence](../../../server/process-evidence.js) (existing).

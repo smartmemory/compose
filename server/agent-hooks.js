@@ -84,12 +84,14 @@ export async function postToolUseFailureHook(input) {
 
 /**
  * SessionStart — fires at session startup or resume.
- * Triggers SessionManager.startSession() via api-server.
+ * Triggers SessionManager.startSession() via api-server. `origin` is what the starter said the session is for: `{featureCode, attemptId}`.
  */
-export async function sessionStartHook(input) {
+export async function sessionStartHook(input, origin = {}) {
   await post('/api/session/start', {
     source: input.source || 'startup',
     sessionId: input.session_id,
+    ...(origin.featureCode && { featureCode: origin.featureCode }),
+    ...(origin.attemptId && { attemptId: origin.attemptId }),
   });
 
   return { continue: true };
@@ -113,13 +115,14 @@ export async function sessionEndHook(input) {
 export const HOOK_OPTIONS = {
   PostToolUse: [{ matcher: '.*', hooks: [postToolUseHook] }],
   PostToolUseFailure: [{ matcher: '.*', hooks: [postToolUseFailureHook] }],
-  SessionStart: [{ hooks: [sessionStartHook] }],
+  SessionStart: [{ hooks: [(input) => sessionStartHook(input)] }],
   SessionEnd: [{ hooks: [sessionEndHook] }],
 };
 
 /** SDK callbacks can be invoked outside the HTTP async context. Pin explicitly. */
-export function hooksForProject(binding) {
-  return Object.fromEntries(Object.entries(HOOK_OPTIONS).map(([event, groups]) => [event,
+export function hooksForProject(binding, origin = {}) {
+  const options = { ...HOOK_OPTIONS, SessionStart: [{ hooks: [(input) => sessionStartHook(input, origin)] }] };
+  return Object.fromEntries(Object.entries(options).map(([event, groups]) => [event,
     groups.map(group => ({ ...group, hooks: group.hooks.map(hook => (...args) => withProjectContext(binding, () => hook(...args))) })),
   ]));
 }

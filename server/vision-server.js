@@ -1,4 +1,5 @@
 import { gateForPhone, gateReview } from './gate-review.js';
+import { withoutTexts } from './gate-change.js';
 import express from 'express';
 /**
  * Vision Server — REST endpoints + WebSocket broadcast for the vision surface.
@@ -72,6 +73,10 @@ export const SETTINGS_DEFAULTS = {
 
 import { getTargetRoot, getDataDir, resolveProjectPath } from './project-root.js';
 import { relForDisplay } from '../lib/project-paths.js';
+import { pipelineStepIds } from './settings-meta.js';
+
+/** The pipelines Compose ships: a policy may be about one of their steps. */
+const PACKAGED_PIPELINES = fileURLToPath(new URL('../pipelines', import.meta.url));
 
 export class VisionServer {
   constructor(store, sessionManager = null, { config } = {}) {
@@ -109,7 +114,9 @@ export class VisionServer {
    */
   attach(httpServer, app, { startServices = true } = {}) {
     // ── Settings store ────────────────────────────────────────────────────
-    this.settingsStore = new SettingsStore(this.store?._dataDir, SETTINGS_DEFAULTS);
+    this.settingsStore = new SettingsStore(this.store?._dataDir, SETTINGS_DEFAULTS, {
+      stepIds: () => pipelineStepIds([PACKAGED_PIPELINES, path.join(getTargetRoot(), 'pipelines')]),
+    });
 
     // ── Settings routes ───────────────────────────────────────────────────
     attachSettingsRoutes(app, {
@@ -462,7 +469,7 @@ export class VisionServer {
     const root = this._snapshotRoot ?? getTargetRoot();
     try { workspaceId = deriveId({ root }).id; } catch { workspaceId = null; }
     const state = this.store.getState();
-    return { ...state, workspaceId, gates: (state.gates ?? []).map(g => gateReview(this.store, g, root)) };
+    return { ...state, workspaceId, gates: (state.gates ?? []).map(g => withoutTexts(gateReview(this.store, g, root))) };
   }
 
   /** A message as phones get it: the documents of its gates go through the file check. */

@@ -44,6 +44,7 @@ export function filterSessions(sessions, {
   search       = '',
   agentFilter  = 'all',
   statusFilter = 'all',
+  workTitle    = () => null, // the title of a session's work, for the search
 } = {}) {
   let out = sessions;
   if (search) {
@@ -51,6 +52,9 @@ export function filterSessions(sessions, {
     out = out.filter(s =>
       s.featureCode?.toLowerCase().includes(q) ||
       s.feature_code?.toLowerCase().includes(q) ||
+      s.startedFor?.toLowerCase().includes(q) ||
+      s.project?.toLowerCase().includes(q) ||
+      workTitle(s)?.toLowerCase().includes(q) ||
       s.summary?.toLowerCase().includes(q) ||
       s.agent?.toLowerCase().includes(q)
     );

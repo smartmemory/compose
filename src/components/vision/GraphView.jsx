@@ -1,4 +1,5 @@
 import ExpandVisual from '../ExpandVisual.jsx';
+import { motionReduced } from '../../lib/motion.js';
 import { itemTrack } from '../../lib/itemTrack.js';
 import { itemFeatureCode } from '../cockpit/focusedFeature.js';
 import React, { useRef, useEffect, useState, useCallback, useMemo } from 'react';
@@ -16,9 +17,12 @@ import { graphInitialViewport, largestGroupCentre } from './graphInitialViewport
 import { compactPositions, COMPACT_THRESHOLD } from './graphCompact.js';
 import { separateLayout } from './graphSeparate.js';
 import { settleAfterLayout } from './graphAfterLayout.js';
+import { graphVersion } from '../../../lib/graph-version.js';
+import SavedLayoutNote from './SavedLayoutNote.jsx';
 import { sortElements, withSeededRandom } from './graphStableLayout.js';
 import GroupFilter from './GroupFilter.jsx';
 import { markdownToPlain } from '../../lib/markdownPlain.js';
+import { itemTitle } from '../../../lib/item-record.js';
 
 try { cytoscape.use(cytoscapeDagre); } catch (e) { /* already registered */ }
 try { cytoscape.use(cytoscapeFcose); } catch (e) { /* already registered */ }
@@ -352,7 +356,7 @@ function Tooltip({ data }) {
       boxShadow: '0 8px 24px rgba(0,0,0,0.5)',
     }}>
       <div style={{ fontWeight: 700, fontSize: 13, color: '#f8fafc', marginBottom: 3 }}>{item.slug}</div>
-      <div style={{ color: '#94a3b8', marginBottom: 6, lineHeight: 1.4 }}>{item.title}</div>
+      <div style={{ color: '#94a3b8', marginBottom: 6, lineHeight: 1.4 }}>{itemTitle(item)}</div>
       <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
         <Badge color={statusColor}>{(item.status || 'planned').replace('_', ' ')}</Badge>
         <Badge color={typeColor}>{item.itemType}</Badge>
@@ -605,6 +609,14 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
   // Pending changes batched into a single POST (debounced).
   const pendingPositionsRef = useRef({});
   const saveTimerRef = useRef(null);
+  // The map on screen, and the one the saved positions were made for (B-GL1). `arranged`: a card was moved by hand.
+  const mapVersion = useMemo(() => (readOnly ? null : graphVersion({ items, connections })), [readOnly, items, connections]);
+  const mapVersionRef = useRef(mapVersion);
+  mapVersionRef.current = mapVersion;
+  const pendingMapRef = useRef({});
+  const projectRef = useRef(undefined);
+  const [savedLayout, setSavedLayout] = useState(null);
+  const [usesSaved, setUsesSaved] = useState(false);
   const [tooltip, setTooltip] = useState(null);
   const [statusFilter, setStatusFilter] = useState('active');
   const [grouped, setGrouped] = useState(true);
@@ -633,6 +645,10 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
         if (cancelled) return;
         savedPositionsRef.current = { ...body.positions, ...savedPositionsRef.current };
         savedPositionsLoadedRef.current = true;
+        if (body.project) {
+          projectRef.current = body.project;
+          setSavedLayout({ project: body.project, madeFor: body.madeFor ?? null });
+        }
         // If the graph already mounted before hydration completed, retro-apply.
         const cy = cyRef.current;
         if (cy && applySavedAndCapture(cy)) separateLayout(cy);
@@ -644,18 +660,25 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
   // Schedule a debounced POST for any pending position changes.
   const flushSave = useCallback(() => {
     const positions = pendingPositionsRef.current;
+    const map = pendingMapRef.current;
     pendingPositionsRef.current = {};
+    pendingMapRef.current = {};
     saveTimerRef.current = null;
     if (!Object.keys(positions).length) return;
     wsFetch('/api/graph/layout', {
       method: 'POST',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ positions }),
+      body: JSON.stringify({ positions, project: projectRef.current, ...map }),
+    }).then(async (r) => {
+      const body = await r.json();
+      if (!r.ok) throw new Error(body.error);
+      if (projectRef.current) setSavedLayout({ project: projectRef.current, madeFor: body.madeFor ?? null });
     }).catch(err => console.warn('[graph-layout] save failed:', err));
   }, []);
 
-  const queueSave = useCallback((updates) => {
+  const queueSave = useCallback((updates, { arranged = false } = {}) => {
     if (readOnly) return;
+    pendingMapRef.current = { version: mapVersionRef.current, arranged: arranged || Boolean(pendingMapRef.current.arranged) };
     Object.assign(pendingPositionsRef.current, updates);
     Object.assign(savedPositionsRef.current, updates);
     if (saveTimerRef.current) clearTimeout(saveTimerRef.current);
@@ -687,6 +710,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
       }
     }));
     if (Object.keys(newlyCaptured).length) queueSave(newlyCaptured);
+    setUsesSaved(moved);
     return moved;
   }, [queueSave]);
 
@@ -849,7 +873,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
       if (data.isAgentNode || data.isIdeaNode) return;
       const p = node.position();
       if (!Number.isFinite(p.x) || !Number.isFinite(p.y)) return;
-      queueSave({ [positionPrefix + node.id()]: { x: p.x, y: p.y } });
+      queueSave({ [positionPrefix + node.id()]: { x: p.x, y: p.y } }, { arranged: true });
     });
 
     // Highlight initially selected item (no pan)
@@ -935,7 +959,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
       highlightChain(cy, node);
       // Only pan when navigated from outside (View in Graph, ops strip click, etc.)
       if (!clickedInGraphRef.current) {
-        cy.animate({ center: { eles: node }, duration: 200 });
+        cy.animate({ center: { eles: node }, duration: motionReduced() ? 0 : 200 });
       }
       clickedInGraphRef.current = false;
     }
@@ -1158,6 +1182,7 @@ export default function GraphView({ items, connections, selectedItemId, onSelect
           <FilterBtn active={showLegend} onClick={() => setShowLegend(!showLegend)}>Legend</FilterBtn>
           </div>
         </div>
+        <SavedLayoutNote layout={savedLayout} version={mapVersion} used={usesSaved} />
       </div>
 
       {/* COMP-UX-2b / COMP-COCKPIT-5: empty state — distinguish empty project

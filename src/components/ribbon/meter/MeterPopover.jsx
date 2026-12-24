@@ -1,4 +1,6 @@
 import ExpandVisual from '../../ExpandVisual.jsx';
+import HourTable from '../../usage/HourTable.jsx';
+import { usd } from './meterCards.js';
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 const W = 300;
@@ -18,16 +20,16 @@ export function HourBars({ bars }) {
   const peak = bars.hours.reduce((best, b, i) => (Number.isFinite(b.usd) && (best < 0 || b.usd > bars.hours[best].usd) ? i : best), -1);
   const first = bars.hours[0]?.label;
   return (
-    <div className="mt-2" role="img" aria-label={`Spend by closed hour today${peak >= 0 ? `, peak $${Math.round(bars.hours[peak].usd)} at ${bars.hours[peak].label}:00` : ''}`} data-testid="meter-popover-bars">
+    <div className="mt-2" role="img" aria-label={`Spend by closed hour today${peak >= 0 ? `, peak ${usd(bars.hours[peak].usd)} at ${bars.hours[peak].label}:00` : ''}`} data-testid="meter-popover-bars">
       <div className="mt-4 flex h-10 items-end gap-0.5">
         {bars.hours.map((b, i) => (
           <div key={i} className="relative flex h-full flex-1 items-end">
             {i === peak && (
               <span className="absolute -top-4 left-1/2 -translate-x-1/2 whitespace-nowrap text-[11px] font-semibold tabular-nums text-foreground" data-testid="meter-bar-peak">
-                ${Math.round(b.usd)}
+                {usd(b.usd)}
               </span>
             )}
-            {!Number.isFinite(b.usd) ? <span title="No recorded spend">?</span> : <div title={`${b.label}:00 $${Math.round(b.usd)}`} data-testid="meter-bar" className="w-full rounded-sm bg-primary" style={{ height: `${bars.max > 0 ? Math.max(4, (b.usd / bars.max) * 100) : 4}%` }} />}
+            {!Number.isFinite(b.usd) ? <span title="No recorded spend">?</span> : <div title={`${b.label}:00 ${usd(b.usd)}`} data-testid="meter-bar" className="w-full rounded-sm bg-primary" style={{ height: `${bars.max > 0 ? Math.max(4, (b.usd / bars.max) * 100) : 4}%` }} />}
           </div>
         ))}
         <div className="h-full flex-1 rounded-sm border border-dashed" style={{ borderColor: 'var(--rb-accent)' }} title="this hour, still open" data-testid="meter-bar-now" />
@@ -39,7 +41,7 @@ export function HourBars({ bars }) {
   );
 }
 
-export default function MeterPopover({ card, rect, onClose, onLink }) {
+export default function MeterPopover({ card, rect, onClose, onLink, loadCalls }) {
   const ref = useRef(null);
   const [showHours, setShowHours] = useState(false);
   const [pos, setPos] = useState({ left: 0, top: 0 });
@@ -92,17 +94,8 @@ export default function MeterPopover({ card, rect, onClose, onLink }) {
       {card.bars && <>
         <HourBars bars={card.bars} />
         <details onToggle={e => setShowHours(e.currentTarget.open)} className="mt-1">
-          <summary className="cursor-pointer">Closed hours · {Intl.DateTimeFormat().resolvedOptions().timeZone}</summary>
-          <table className="w-full tabular-nums" aria-label="Closed hourly spend">
-            <thead><tr><th className="text-left">Hour starting</th><th className="text-right">USD</th></tr></thead>
-            <tbody>{card.bars.hours.map(b => <tr key={b.start}>
-              <th scope="row" className="text-left font-normal"><time dateTime={b.start}>
-                {new Date(b.start).toLocaleString('en-US',{month:'short',day:'numeric',hour:'2-digit',hourCycle:'h23',minute:'2-digit',timeZoneName:'shortOffset'})}
-              </time></th>
-              <td className="text-right">{Number.isFinite(b.usd) ? b.usd.toFixed(2) : 'Unknown'}</td>
-            </tr>)}</tbody>
-          </table>
-          <p>The current hour is still open.</p>
+          <summary className="cursor-pointer">Every hour of today</summary>
+          <HourTable value={card.bars.all} loadCalls={loadCalls} />
         </details>
       </>}
       <div className="mt-2">

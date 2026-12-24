@@ -96,6 +96,10 @@ export function queueAdapter(fleet, state = null, now = Date.now()) {
       text: String(q.text ?? ''),
       ...(Array.isArray(q.options) ? { options: q.options } : {}),
       ...(security ? { textHash: fnv1a(q.text) } : {}),
+      question: true, // 007: the row says what it holds up
+      ...(q.unit ? { unit: q.unit } : {}),
+      ...(q.asked_at ? { asked_at: q.asked_at } : {}),
+      ...(q.default ? { default: q.default } : {}),
     });
   }
   return { rows: out, unavailable };

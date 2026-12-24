@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import StatusPill from './StatusPill.jsx';
+import { itemTitle } from '../../../lib/item-record.js';
 
 // Server-validated statuses (vision-store.js:11). 'partial' is NOT valid.
 const STATUS_OPTIONS = [
@@ -211,7 +212,7 @@ export default function ItemDetailSheet({
             ×
           </button>
           <div className="m-sheet-title-row">
-            <div className="m-sheet-title">{item.title || 'Untitled'}</div>
+            <div className="m-sheet-title">{itemTitle(item) || 'Untitled'}</div>
             <StatusPill status={status} />
           </div>
         </header>

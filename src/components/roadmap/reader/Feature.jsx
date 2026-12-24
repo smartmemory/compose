@@ -1,4 +1,5 @@
 import { ideaHref } from '../../vision/ideaLinks.js';
+import { FeatureFeedback } from '../../cockpit/process/ProductFeedback.jsx';
 import { FactorSummary } from './PlanningFactors.jsx';
 // The open feature is independent of the path target, so a prerequisite can be inspected in place.
 import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
@@ -187,6 +188,7 @@ export function Feature({ workspace, data, go, tab, index, selected: row, childr
             ))}
         </details>
       )}
+      <FeatureFeedback workspace={workspace} feature={row.id} />
       {file && <Document {...{ workspace, file, row, data }} close={() => setFile(null)} />}
     </aside>
   );

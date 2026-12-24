@@ -5,6 +5,8 @@ import ReactMarkdown from 'react-markdown';
 import remarkGfm from 'remark-gfm';
 import VisionTracker from './vision/VisionTracker.jsx';
 import ProductGraph from './ProductGraph.jsx';
+import GatePage from './GatePage.jsx';
+import { readGatePage } from '../lib/gateChange.js';
 import { wsFetch } from '../lib/wsFetch.js';
 import { filesWsUrl } from '../lib/wsUrl.js';
 import { announceChannelClosed } from '../lib/compose-api.js';
@@ -52,7 +54,8 @@ function WindowContent({path, workspace, project}) {
   const [visit, setVisit] = useState(0);
 
   // Determine renderer type
-  const rendererType = path.startsWith('vision://') ? 'vision'
+  const rendererType = path.startsWith('gate://') ? 'gate'
+    : path.startsWith('vision://') ? 'vision'
     : path.startsWith('graph://') ? 'graph'
     : path.endsWith('.html') || path.endsWith('.htm') ? 'html'
     : 'markdown';
@@ -110,7 +113,7 @@ function WindowContent({path, workspace, project}) {
         if (!response.ok) throw new Error(`File unavailable (${response.status}).`);
         const data = await response.json();
         if (data.path !== path || typeof data.content !== 'string') throw new Error('Could not confirm the requested file.');
-        if (live && !updated) setFile({ path, visit, content: data.content });
+        if (live && !updated) setFile({ path, visit, content: data.content, followed: data.followed });
       })
       .catch(err => {
         if (live && !updated) setFile({ path, visit, error: err.message || 'File unavailable.' });
@@ -136,6 +139,18 @@ function WindowContent({path, workspace, project}) {
     return (
       <div className="h-screen w-screen flex items-center justify-center bg-background">
         <span className="text-sm text-muted-foreground">Loading...</span>
+      </div>
+    );
+  }
+
+  if (rendererType === 'gate') {
+    const page = readGatePage(path);
+    return (
+      <div className="h-screen w-screen flex flex-col bg-background">
+        <PopoutBar path={path} />
+        <div className="flex-1 min-h-0 overflow-y-auto">
+          {page ? <GatePage page={page} /> : <p role="alert" className="p-4 text-sm">This address names no version of an approval.</p>}
+        </div>
       </div>
     );
   }
@@ -167,10 +182,18 @@ function WindowContent({path, workspace, project}) {
     );
   }
 
+  const unfollowed = current?.followed === false && (
+    <div role="status" className="flex flex-wrap items-center gap-2 border-b border-border px-3 py-1.5 text-sm">
+      <span>Changes to this file do not show here by themselves.</span>
+      <button type="button" className="rounded border border-border px-2 py-0.5" onClick={() => setVisit(n => n + 1)}>Read it again</button>
+    </div>
+  );
+
   if (rendererType === 'html') {
     return (
       <div className="h-screen w-screen flex flex-col bg-background">
         <PopoutBar path={path} />
+        {unfollowed}
         <div className="flex-1 min-h-0">
           <iframe
             srcDoc={content}
@@ -187,6 +210,7 @@ function WindowContent({path, workspace, project}) {
   return (
     <div className="h-screen w-screen flex flex-col bg-background">
       <PopoutBar path={path} />
+      {unfollowed}
       <div className="flex-1 overflow-y-auto px-8 py-6">
         <div className="canvas-markdown max-w-4xl mx-auto">
           <ReactMarkdown remarkPlugins={[remarkGfm]}>

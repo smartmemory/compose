@@ -126,6 +126,8 @@ describe('PastBuildsView retry (COCKPIT-7)', () => {
     { featureCode: 'FEAT-KILL', mode: 'feature', status: 'killed', completedAt: '2026-06-08T04:00:00.000Z', durationMs: 1000 },
   ];
 
+  const startsOver = { state: 'ready', digest: 'd'.repeat(64), goesOn: false, why: 'The earlier run has ended.',
+    runAgain: [{ label: 'Work' }], conditional: [], notRun: [], kept: [], invalidated: [], joins: [], reopens: [], notes: [] };
   let fetchCalls = [];
   let startResponse;
   let notifications = [];
@@ -138,6 +140,8 @@ describe('PastBuildsView retry (COCKPIT-7)', () => {
     notifications = [];
     window.addEventListener('compose:notify', onNotify);
     globalThis.fetch = vi.fn(async (url, opts = {}) => {
+      // what the retry runs again is asked first, read-only; test/ui/retry-preview.test.jsx covers it
+      if (String(url).includes('/api/build/retry-preview')) return new Response(JSON.stringify(startsOver));
       fetchCalls.push({ url: String(url), opts });
       return new Response(JSON.stringify(startResponse.body), { status: startResponse.status });
     });
@@ -185,7 +189,7 @@ describe('PastBuildsView retry (COCKPIT-7)', () => {
     startResponse = { status: 200, body: { ok: false, status: 'failed', flowId: 'run-2', failureReason: 'checks incomplete' } };
     render(<PastBuildsView builds={[retryBuilds[0]]} />);
     fireEvent.click(screen.getByTestId('past-build-retry'));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm restart' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm restart' }));
     await waitFor(() => expect(notifications[0]?.level).toBe('error'));
     expect(notifications[0].message).not.toContain('run-2');
     expect(notifications[0].message).toContain('checks incomplete');
@@ -195,7 +199,7 @@ describe('PastBuildsView retry (COCKPIT-7)', () => {
     render(<PastBuildsView builds={[retryBuilds[1]]} items={[]} />);
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm restart' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm restart' }));
 
     await waitFor(() => expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(true));
     const call = fetchCalls.find(c => c.url.includes('/api/build/start'));
@@ -208,7 +212,7 @@ describe('PastBuildsView retry (COCKPIT-7)', () => {
     render(<PastBuildsView builds={[retryBuilds[0]]} items={[]} />);
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm restart' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm restart' }));
 
     await waitFor(() => expect(notifications.length).toBeGreaterThan(0));
     const n = notifications[0];
@@ -221,7 +225,7 @@ describe('PastBuildsView retry (COCKPIT-7)', () => {
     render(<PastBuildsView builds={[retryBuilds[0]]} items={[]} />);
     fireEvent.click(screen.getByRole('button', { name: /retry/i }));
     expect(fetchCalls.some(c => c.url.includes('/api/build/start'))).toBe(false);
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm restart' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Confirm restart' }));
 
     await waitFor(() => expect(notifications.length).toBeGreaterThan(0));
     const n = notifications[0];

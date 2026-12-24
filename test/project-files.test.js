@@ -43,7 +43,7 @@ beforeEach(async () => {
   watcher = new FileWatcherServer({ projectRoot: root });
   watcher.broadcast = message => sent.push(message);
   watcher.attach(server, app, { watch: false });
-  const store = { getGateById: id => gates.get(id) ?? null, findPendingGate: () => null, addGate: g => gates.set(g.id, g), createGate: g => gates.set(g.id, g), items: new Map() };
+  const store = { getGateById: id => gates.get(id) ?? null, findPendingGate: () => null, getAllGates: () => [...gates.values()], addGate: g => gates.set(g.id, g), createGate: g => gates.set(g.id, g), items: new Map() };
   attachVisionRoutes(app, { store, scheduleBroadcast() {}, broadcastMessage() {}, projectRoot: root });
   await new Promise(done => server.listen(0, '127.0.0.1', done));
   base = 'http://127.0.0.1:' + server.address().port;
@@ -197,5 +197,17 @@ describe('the text the watcher sends to open pages', () => {
     fs.symlinkSync('remote-auth.json', inRoot('.compose/data/active-build.json'));
     changed(inRoot('.compose/data/active-build.json'));
     assert.deepEqual(states, [null]);
+  });
+});
+
+describe('a file that is read again when it changes', () => {
+  test('the answer says whether an open window follows it', async () => {
+    put(inRoot('README.md'), 'read me');
+    put(inRoot('docs/features/A-1/plan.md'), 'plan');
+    put(inRoot('docs/page.html'), '<p>page</p>');
+    assert.equal((await read('docs/note.md')).body.followed, true);
+    assert.equal((await read('docs/features/A-1/plan.md')).body.followed, true);
+    assert.equal((await read('README.md')).body.followed, false);
+    assert.equal((await read('docs/page.html')).body.followed, false);
   });
 });

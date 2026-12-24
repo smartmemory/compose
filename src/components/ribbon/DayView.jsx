@@ -26,6 +26,7 @@ import { withQuiet } from './now/nowLists.js';
 import { usePhoneLayout } from './now/usePhoneLayout.js';
 import RibbonMeterLayer from './meter/RibbonMeterLayer.jsx';
 import { SplitHandle, useUpperHeight } from './DaySplit.jsx';
+import WaitingStarts from './WaitingStarts.jsx';
 import LiveWorkView from '../cockpit/ops/LiveWorkView.jsx';
 import { useRoomFocus } from '../cockpit/roomFocus.js';
 
@@ -353,6 +354,7 @@ export default function DayView({ onOpenFleet, onNavigate, active = true }) {
           <RibbonMeterLayer meter={meter} flashSeat={flashSeat} onNavigate={onNavigate} />
         </div>
       </div>
+      <WaitingStarts queue={nowData?.launches?.queue} now={win.now} />
       <RibbonMarksLayer lanes={feed.data?.lanes} seats={seats} now={win.now} onNavigate={onNavigate} />
       <div className="flex items-center gap-4 shrink-0" data-testid="day-footer">
         <button type="button" className={footLink} data-testid="day-link-process" onClick={() => onNavigate?.('process')}>Is the process improving? ▸</button>

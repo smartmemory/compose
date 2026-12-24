@@ -24,7 +24,8 @@ import { groupOf, stripTag } from '../lib/owner-queue-class.js';
 import { foldQueueRecords, ownerGatesOf } from '../lib/owner-gates.js';
 import { reconcileOwnerSpans } from '../lib/owner-spans.js';
 import { ledgerDecisions, ledgerPath } from './decisions-routes.js';
-import { applyLaunchFeed, blockedUnits, ingestGovernorLog, readLaunchEvents, retryQueue } from '../lib/launch-events.js';
+import { readProjects } from './project-model.js';
+import { applyLaunchFeed, blockedUnits, ingestGovernorLog, launchProjects, queueOfProject, readLaunchEvents, retryQueue } from '../lib/launch-events.js';
 
 export const RIBBON_ROUTE = '/api/ribbon';
 export const LAUNCH_QUEUE_ROUTE = '/api/launch-queue';
@@ -128,6 +129,20 @@ export function attachRibbonRoutes(app, { remote = false, env = process.env, dep
     pausedWarned = r.error;
     return new Set(r.paused);
   };
+  // COMP-ROOM-PROJECT B-LQ: which project a lane belongs to, read fresh from the project model (`GET /api/projects`). Unreadable: every
+  // waiting start without its own recorded project says unknown, and the reason is logged once.
+  let modelWarned = null;
+  const projectModel = (lanes) => {
+    let problem = null;
+    let model = null;
+    try {
+      model = (deps.projects ?? ((known) => readProjects(projectRoot(), known, { enrolledView: true })))(lanes);
+      if (model?.errors?.length) problem = model.errors.join('; ');
+    } catch (e) { problem = String(e?.message ?? e); }
+    if (problem && problem !== modelWarned) warn(`[ribbon] WARNING project model: ${problem}; a waiting start may show no project`);
+    modelWarned = problem;
+    return model;
+  };
   const withPaused = (body, paused) => ({ ...body, lanes: (body.lanes ?? []).map((l) => ({ ...l, paused: paused.has(l.lane) })) });
   const files = {
     snapshots: env.COMPOSE_RIBBON_SNAPSHOTS || join(homedir(), '.claude', 'usage', 'snapshots.jsonl'),
@@ -212,10 +227,21 @@ export function attachRibbonRoutes(app, { remote = false, env = process.env, dep
 
   // The retry queue alone (COMP-DOGFOOD-LAUNCH-GATE-1 box 4): what `launches.queue` of the ribbon holds, read fresh. Mounted before the ribbon
   // route, so a test that keeps the last `get` handler still gets the ribbon.
-  app.get(LAUNCH_QUEUE_ROUTE, async (_req, res) => {
+  // `?project=<name>` keeps one project's rows, `?project=` (empty) the rows whose project nobody recorded (B-LQ).
+  // Contract: contracts/launch-queue.schema.json.
+  app.get(LAUNCH_QUEUE_ROUTE, async (req, res) => {
     res.set('cache-control', 'no-store');
+    const wanted = req.query?.project;
+    if (wanted !== undefined && typeof wanted !== 'string') return res.status(400).json({ error: 'project must be one name' });
     try {
-      res.json(retryQueue(deps.loadLaunchEvents ? await deps.loadLaunchEvents() : readLaunchEvents(files.launchRoot), now()));
+      const events = deps.loadLaunchEvents ? await deps.loadLaunchEvents() : readLaunchEvents(files.launchRoot);
+      const u = await units.get();
+      if (!u.value) warn(`[launch-queue] WARNING unit index unavailable (${u.error ?? 'no reason given'}): a start that recorded no project shows none`);
+      const list = u.value?.units ?? [];
+      const laneOfUnit = new Map(list.map((x) => [x.id, x.lane]));
+      const model = projectModel([...new Set(list.map((x) => x.lane).filter(Boolean))]);
+      const queue = retryQueue(events, now(), { projectOf: launchProjects({ model, laneOfUnit }) });
+      res.json(wanted === undefined ? queue : queueOfProject(queue, wanted.trim() || null));
     } catch (error) {
       warn(`[launch-queue] failed: ${String(error?.message ?? error)}`);
       res.status(500).json({ error: safeReason(String(error?.message ?? error)) });
@@ -306,7 +332,7 @@ export function attachRibbonRoutes(app, { remote = false, env = process.env, dep
         body.owner = { open: ow.open };
       }
       // An unread event store is unknown (`launches.queue: null`), never an empty queue; the reason is in `sourceErrors.launches`.
-      if (le.value) applyLaunchFeed(body, le.value, { units: unitList, from: a.ms, to: b.ms, now: t0 });
+      if (le.value) applyLaunchFeed(body, le.value, { units: unitList, from: a.ms, to: b.ms, now: t0, model: projectModel(body.lanes.map((l) => l.lane)) });
       else body.launches = { queue: null };
       responses.set(key, { at: t0, body });
       while (responses.size > RESPONSE_MAX) responses.delete(responses.keys().next().value);

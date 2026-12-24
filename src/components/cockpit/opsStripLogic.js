@@ -4,6 +4,7 @@
 import { GATE_STEP_LABELS } from '../vision/constants.js';
 import { formatCost as sharedFormatCost } from '../../lib/format-cost.js';
 import { endedUnfinished } from '../../lib/pipeline-steps.js';
+import { itemTitle } from '../../../lib/item-record.js';
 
 /**
  * Format a USD cost for display in the ops strip.
@@ -78,7 +79,7 @@ export function deriveEntries({ activeBuild, gates, items, recentErrors, iterati
         const stepLabel = GATE_STEP_LABELS[gate.stepId]
           ?? (gate.fromPhase || gate.toPhase || 'Gate');
         const item = Array.isArray(items) ? items.find(i => i.id === gate.itemId) : null;
-        const name = item?.title || gate.featureCode || '';
+        const name = itemTitle(item) || gate.featureCode || '';
         entries.push({
           key: `gate-${gate.id}`,
           type: 'gate',

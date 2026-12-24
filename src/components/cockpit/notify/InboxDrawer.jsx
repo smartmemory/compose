@@ -15,10 +15,11 @@ import { groupInbox, entityLinkParts, reverseText } from './inboxLogic.js';
 import EntityLink from '../../shared/EntityLink.jsx';
 import { useNavigation } from '@/lib/navigation.jsx';
 import { canOpenEntity } from '../../shared/EntityLink.jsx';
+import AskFacts from '../../shared/AskFacts.jsx';
 import NotifyActions, { useRowKeys } from './NotifyActions.jsx';
 import { useNotifyState } from './useNotifyState.js';
 import { useNotifySources } from './useNotifySources.js';
-import { waitingApprovals, unreadWords } from './notifyLogic.js';
+import { ownerAsks, waitingApprovals, unreadWords } from './notifyLogic.js';
 import { openAlertsTray } from './NotifyChip.jsx';
 import SourceNote from '../SourceNote.jsx';
 import { isCleared, securityAck, answeredOf, answerHolds, answeredFold, fnv1a, keyOf, hhmm } from './notifyState.js';
@@ -53,7 +54,7 @@ function FullText({ text, tone }) {
   );
 }
 
-function Row({ row, groupId, open, onToggle, notify, index, selected }) {
+function Row({ row, groupId, open, onToggle, notify, index, selected, asks }) {
   const [copied, setCopied] = React.useState(false);
   const copy = (e) => {
     e.stopPropagation();
@@ -64,6 +65,7 @@ function Row({ row, groupId, open, onToggle, notify, index, selected }) {
   const key = keyOf(actRow);
   const acked = groupId === 'security' && securityAck(state, key, actRow);
   const answered = groupId === 'asks' && (answeredOf(state, key, { version: row.version, age: row.since }) || (notify?.answers?.get(row.id)?.phase === 'accepted' && answerHolds(notify.answers.get(row.id), { version: row.version, age: row.since })));
+  const question = groupId === 'asks' || groupId === 'security';
   return (
     <div
       data-testid="inbox-row"
@@ -100,7 +102,8 @@ function Row({ row, groupId, open, onToggle, notify, index, selected }) {
         )}
       </button>
       {open && <FullText text={row.text} tone={row.red} />}
-      {open && row.unit && <div className="mt-1">Linked unit · <EntityLink kind="unit" id={row.unit} label={row.unit} /></div>}
+      {question && <AskFacts row={row} age={row.age} answered={answered} others={asks} />}
+      {open && !question && row.unit && <div className="mt-1">Linked unit · <EntityLink kind="unit" id={row.unit} label={row.unit} /></div>}
       {open && <p className="mt-1 text-[11px] text-muted-foreground" data-testid="inbox-disposition">
         {groupId === 'asks'
           ? answered ? 'Answer recorded · still listed in the queue' : 'Awaiting an answer · opening this row leaves it pending'
@@ -122,7 +125,7 @@ function Row({ row, groupId, open, onToggle, notify, index, selected }) {
 }
 
 /** The "Answered (n)" fold: asks answered from the cockpit in the last 24 h that the queue no longer holds. */
-function AnsweredFold({ rows }) {
+function AnsweredFold({ rows, asks }) {
   const [open, setOpen] = React.useState(false);
   if (!rows.length) return null;
   return (
@@ -134,6 +137,7 @@ function AnsweredFold({ rows }) {
         <div key={r.key} data-testid="inbox-answered-row" className="border-b border-border/60 py-1.5 text-muted-foreground">
           <div className="truncate">{r.first || r.id}</div>
           <div className="break-words">answered {hhmm(r.at)}: {r.answer}</div>
+          <AskFacts row={r} answered others={asks} />
         </div>
       ))}
     </section>
@@ -199,6 +203,7 @@ export default function InboxDrawer() {
   const panel = smPanel(fleet, 'queue');
   const allGroups = React.useMemo(() => groupInbox(panel?.value), [panel?.value]);
   const now = Date.now();
+  const asks = ownerAsks(panel?.value, notify.state, now)?.rows ?? []; // the questions still open, for "still waits on"
   // Info rows (decided, FYI) that Compose's list clears leave their group for the "Cleared (n)" fold.
   const { groups, clearedInfo } = React.useMemo(() => {
     const st = notify.state;
@@ -308,6 +313,7 @@ export default function InboxDrawer() {
                 <Row
                   key={JSON.stringify([r.id, r.version])}
                   row={r}
+                  asks={asks}
                   groupId={g.id}
                   open={Boolean(expanded[r.id])}
                   onToggle={() => toggle(setExpanded, r.id)}
@@ -319,7 +325,7 @@ export default function InboxDrawer() {
             </section>
           );
         })}
-        <AnsweredFold rows={answeredRows} />
+        <AnsweredFold rows={answeredRows} asks={asks} />
         {clearedInfo.length > 0 && (
           <section data-testid="inbox-cleared" className="mb-3">
             <button type="button" data-testid="inbox-cleared-toggle" aria-expanded={showCleared} onClick={() => setShowCleared((v) => !v)} className="mb-1 flex w-full items-center gap-1 text-left font-semibold">

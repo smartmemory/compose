@@ -244,6 +244,6 @@ export function answeredFold(state, queueRows, now = Date.now()) {
     .map(([key, e]) => [key, answerOf(e)])
     .filter(([key, e]) => e && /^(ask|security):/.test(key) && !ids.has(key.slice(key.indexOf(':') + 1)))
     .filter(([, e]) => { const t = ms(e.at); return t !== null && now - t <= 86_400_000; })
-    .map(([key, e]) => ({ key, id: key.slice(key.indexOf(':') + 1), at: e.at, answer: e.answer ?? '', first: e.first ?? '' }))
+    .map(([key, e]) => ({ key, id: key.slice(key.indexOf(':') + 1), at: e.at, answer: e.answer ?? '', first: e.first ?? '', ...(e.unit ? { unit: e.unit } : {}) }))
     .sort((a, b) => (ms(b.at) ?? 0) - (ms(a.at) ?? 0));
 }

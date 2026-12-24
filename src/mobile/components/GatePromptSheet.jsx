@@ -1,6 +1,7 @@
 import React, { useCallback, useState } from 'react';
 import { gateLabel } from '../../components/vision/constants.js';
 import { gateFileNote, gateText } from '../../lib/gateFile.js';
+import GateChange from '../../components/shared/GateChange.jsx';
 
 const OUTCOMES = [
   { id: 'approve', label: 'Approve', kind: 'primary' },
@@ -51,6 +52,7 @@ export default function GatePromptSheet({ gate, item, onResolve, onClose, unavai
           {gate.reviewVersion && <p>Review version · {gate.reviewVersion.slice(0,12)}</p>}
           {gate.summary && <p>{gate.summary}</p>}
           {gateFileNote(gate) && <p data-testid="mobile-gate-file-note">{gateFileNote(gate)}</p>}
+          <GateChange gate={gate} pages={false} />
           {gateText(gate) && <details>
             <summary>View artifact</summary>
             <pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere'}}>{gateText(gate)}</pre>

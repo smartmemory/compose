@@ -1,5 +1,7 @@
 import React from 'react';
 import UnitName from '@/components/shared/UnitName.jsx';
+import AskFacts from '@/components/shared/AskFacts.jsx';
+import { groupOf } from './notify/notifyLogic.js';
 import Freshness from '@/components/shared/Freshness.jsx';
 import { Skeleton } from '@/components/ui/skeleton.jsx';
 import {
@@ -112,10 +114,13 @@ export function OwnerQueueCard({ data, variant = 'desktop' }) {
     <Card key="owner" id="owner" title="Waiting on the owner" extra={rows.length ? String(rows.length) : null} cls={cls}>
       {rows.length === 0 && <div className={cls.note}>No open questions</div>}
       {rows.map((q) => (
-        <div key={q.id} className={cls.row}>
-          <span className={cls.mono} style={TONE.yellow}>{fmtAge(q.age)}</span>
-          <span className={cls.mono} style={TONE.dim}>{q.by}</span>
-          <span className={cls.text} title={q.text}>{q.text}</span>
+        <div key={q.id} className="min-w-0">
+          <div className={cls.row}>
+            <span className={cls.mono} style={TONE.yellow}>{fmtAge(q.age)}</span>
+            <span className={cls.mono} style={TONE.dim}>{q.by}</span>
+            <span className={cls.text} title={q.text}>{q.text}</span>
+          </div>
+          {['asks', 'security'].includes(groupOf(q.text)) && <AskFacts row={q} age={q.age} />}
         </div>
       ))}
     </Card>

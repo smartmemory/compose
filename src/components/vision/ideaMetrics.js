@@ -2,11 +2,14 @@
 // wording can name a promotion without proving its destination still exists.
 const states = new Map([
   ['NEW', 'New'], ['DISCUSSING', 'Discussing'], ['PROMOTED', 'Promoted'],
-  ['DEFERRED', 'Deferred'], ['PARKED', 'Parked'], ['HOLD', 'On hold'],
+  ['DEFERRED', 'Deferred'],
 ]);
 
 export function ideaStatusKey(idea) {
   const token = String(idea.status ?? '').trim().split(/[\s(:]/, 1)[0];
+  if (idea.setAside || ['PARKED', 'HOLD'].includes(token)) return 'DEFERRED';
+  // An idea somebody already commented on is being discussed, whatever its age.
+  if (token === 'NEW' && idea.discussion?.length) return 'DISCUSSING';
   return states.has(token) ? token : 'OTHER';
 }
 
@@ -15,6 +18,9 @@ export const statusOptions = [...states, ['OTHER', 'Other']];
 export function ideaState(idea) {
   return states.get(ideaStatusKey(idea)) ?? 'Other';
 }
+
+export const needsTriage = idea => (!idea.priority || idea.priority === '—') &&
+  !idea.status?.startsWith('PROMOTED') && !idea.promotedTo && ideaStatusKey(idea) !== 'DEFERRED';
 
 export function scored(idea) {
   return ['S', 'M', 'L'].includes(idea.effort) && ['low', 'medium', 'high'].includes(idea.impact);

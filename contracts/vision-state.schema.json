@@ -28,6 +28,13 @@
         "parentId": { "type": ["string", "null"] },
         "files": { "type": "array", "items": { "type": "string" } },
         "priority": { "type": ["string", "number", "null"] },
+        "record": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title", "priority"],
+          "description": "What the feature's own feature.json said at the last scan (lib/item-record.js). Written by the scan only, absent without a feature.json. `title` of the item stays the code or a name given by hand. GET /api/vision/items/:id reads the record anew and answers `title`, `priority` and `version` { commit, uncommitted, plan, record } from it; `record` there is the hash of feature.json, null when it cannot be read. null means nobody recorded it.",
+          "properties": { "title": { "type": ["string", "null"] }, "priority": { "type": ["string", "null"] } }
+        },
         "assignedTo": { "type": ["string", "null"] },
         "governance": { "type": ["object", "null"] },
         "featureCode": {

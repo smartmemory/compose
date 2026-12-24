@@ -13,6 +13,36 @@ import { useFleet } from '../../lib/fleetPoller.js';
 import { sessionLink, featureBindings } from './sessionFeature.js';
 import PaneSwitcher from '../cockpit/PaneSwitcher.jsx';
 import useKeptFilter from '../../lib/useKeptFilter.js';
+import { wsFetch } from '../../lib/wsFetch.js';
+import { sessionErrorCount } from '../../lib/sessionErrors.js';
+import { storedSession } from '../../lib/storedSession.js';
+import { itemTitle } from '../../../lib/item-record.js';
+
+const EARLIER_LIMIT = 200;
+
+/** The stored sessions of this project, read when asked for: the live list holds only the latest. */
+function useEarlierSessions(live) {
+  const [state, setState] = useState({ rows: null, loading: false, error: null });
+  const load = async () => {
+    setState((s) => ({ ...s, loading: true, error: null }));
+    try {
+      const r = await wsFetch(`/api/session/history?limit=${EARLIER_LIMIT}`);
+      const data = await r.json().catch(() => ({}));
+      if (!r.ok || !Array.isArray(data.sessions)) throw new Error(data?.error || `HTTP ${r.status}`);
+      setState({ rows: data.sessions.map(storedSession), loading: false, error: null });
+    } catch (e) {
+      console.warn('[SessionsView] earlier sessions unreadable:', e?.message);
+      setState((s) => ({ ...s, loading: false, error: e?.message || 'unreadable' }));
+    }
+  };
+  const sessions = useMemo(() => {
+    const shown = new Set(live.map((s) => s.id));
+    return [...live, ...(state.rows ?? []).filter((s) => !shown.has(s.id))];
+  }, [live, state.rows]);
+  return { ...state, load, sessions };
+}
+
+const NONE = [];
 
 /**
  * SessionsView — Browse and filter agent sessions.
@@ -23,10 +53,9 @@ import useKeptFilter from '../../lib/useKeptFilter.js';
  *   onSelectItem — (itemId) => void
  *   pane         — 'sessions' | 'fleet' (COMP-COCKPIT-12), controlled with onPaneChange; the Ops strip pills open 'fleet'
  *
- * Note: visionState WS payload does not yet include sessions. This component
- * renders an empty state gracefully until server-side broadcast is extended.
+ * `sessions` are the open and latest ones of the live message; "Show earlier sessions" adds the stored ones.
  */
-export default function SessionsView({ confirmed = false, sessions = [], items = [], onSelectItem, featureCode, focusActive, pane, onPaneChange, focusedSessionId, onClearSessionFocus }) {
+export default function SessionsView({ confirmed = false, sessions: live = NONE, items = [], onSelectItem, featureCode, focusActive, pane, onPaneChange, focusedSessionId, onClearSessionFocus }) {
   // COMP-COCKPIT-12: Fleet pane. Hidden when every Fleet reader is down (the route logs the outage once).
   const fleet = useFleet();
   const fleetShown = fleet.loading && !fleet.data ? true : anyReaderUp(fleet.data);
@@ -34,11 +63,16 @@ export default function SessionsView({ confirmed = false, sessions = [], items =
   const activePane = onPaneChange ? (pane ?? 'sessions') : ownPane;
   const setPane = onPaneChange ?? setOwnPane;
   const showFleet = activePane === 'fleet' && fleetShown;
+  const earlier = useEarlierSessions(live);
+  const { sessions } = earlier;
   const [search, setSearch] = useKeptFilter(['sessions', 'search']);
   const [agentFilter, setAgentFilter] = useKeptFilter(['sessions', 'agent'], 'all');
   const [statusFilter, setStatusFilter] = useKeptFilter(['sessions', 'status'], 'all');
+  const [workFilter, setWorkFilter] = useKeptFilter(['sessions', 'work'], 'all');
 
   const bindings = useMemo(() => featureBindings(items), [items]);
+  const titles = useMemo(() => new Map(items.map((i) => [i.id, itemTitle(i)])), [items]);
+  const links = useMemo(() => new Map(sessions.map((s) => [s.id, sessionLink(s, bindings, confirmed)])), [sessions, bindings, confirmed]);
   const activeCount = useMemo(
     () => sessions.filter(s => s.status === 'active').length,
     [sessions]
@@ -46,7 +80,8 @@ export default function SessionsView({ confirmed = false, sessions = [], items =
 
   const filtered = useMemo(() => {
     if (focusedSessionId) return sessions.filter(s => s.id === focusedSessionId);
-    let result = filterSessions(sessions, { search, agentFilter, statusFilter });
+    let result = filterSessions(sessions, { search, agentFilter, statusFilter, workTitle: (s) => titles.get(links.get(s.id)?.id) });
+    if (workFilter === 'none') result = result.filter((s) => !s.featureCode && !s.feature_code);
     // COMP-UX-2a: Feature focus filter
     if (focusActive && featureCode) {
       result = result.filter(s =>
@@ -54,7 +89,7 @@ export default function SessionsView({ confirmed = false, sessions = [], items =
       );
     }
     return result;
-  }, [sessions, search, agentFilter, statusFilter, focusActive, featureCode, focusedSessionId]);
+  }, [sessions, search, agentFilter, statusFilter, workFilter, titles, links, focusActive, featureCode, focusedSessionId]);
 
   return (
     <div className="flex-1 flex flex-col min-h-0">
@@ -122,6 +157,15 @@ export default function SessionsView({ confirmed = false, sessions = [], items =
               ))}
             </select>
 
+            <select
+              aria-label="Work"
+              value={workFilter}
+              onChange={e => setWorkFilter(e.target.value)}
+              className="text-xs px-1.5 py-0.5 h-6 rounded bg-muted text-foreground border border-border cursor-pointer"
+            >
+              <option value="all">All work</option>
+              <option value="none">Tied to no work</option>
+            </select>
           </>
         )}
 
@@ -144,20 +188,33 @@ export default function SessionsView({ confirmed = false, sessions = [], items =
           <SessionRow
             key={session.id}
             session={session}
-            link={sessionLink(session, bindings, confirmed)}
+            link={links.get(session.id)}
+            title={titles.get(links.get(session.id)?.id)}
             onSelectItem={onSelectItem}
           />
         ))}
+        {!focusedSessionId && (
+          <div className="px-3 py-2 text-xs text-muted-foreground">
+            {earlier.error && <p role="alert" className="text-destructive">Could not load earlier sessions: {earlier.error}</p>}
+            {earlier.rows
+              ? <p>{earlier.rows.length < EARLIER_LIMIT ? 'All stored sessions are shown.' : `The latest ${EARLIER_LIMIT} stored sessions are shown.`}</p>
+              : <button type="button" onClick={earlier.load} disabled={earlier.loading} className="text-accent hover:underline">{earlier.loading ? 'Loading…' : 'Show earlier sessions'}</button>}
+          </div>
+        )}
       </div>
       </>)}
     </div>
   );
 }
 
-function SessionRow({ session, link, onSelectItem }) {
+/** A counter of the row. The live list always counts; a stored session may not have. */
+const count = (session, value) => value ?? (session.stored ? 'unknown' : 0);
+
+function SessionRow({ session, link, title, onSelectItem }) {
   const workType = session.workType || session.work_type;
   const { code, id, reason } = link;
   const startedAt = session.startedAt || session.created_date;
+  const errors = session.stored ? sessionErrorCount(session) : session.errors;
   const workTypeCls = WORK_TYPE_COLORS[workType] || WORK_TYPE_COLORS.exploring;
 
   return (
@@ -171,6 +228,7 @@ function SessionRow({ session, link, onSelectItem }) {
             {workType}
           </span>
         )}
+        <span className="text-xs text-muted-foreground">{session.project || 'Project unknown'}</span>
         {/* COMP-UI-LINKS-2: a feature code with no roadmap item is text that says why, never a dead button */}
         {id && onSelectItem ? (
           <button
@@ -178,11 +236,11 @@ function SessionRow({ session, link, onSelectItem }) {
             onClick={() => onSelectItem(id)}
             className="text-[10px] font-mono text-blue-400 hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-blue-400 cursor-pointer"
           >
-            {code}
+            {title && title !== code ? <><span className="font-sans text-xs">{title}</span> · {code}</> : code}
           </button>
         ) : (
           <span className="text-xs text-muted-foreground">
-            {code && <span className="font-mono">{code} · </span>}{reason || 'Feature detail unavailable'}
+            {title && title !== code && `${title} · `}{code && <span className="font-mono">{code} · </span>}{reason || 'Feature detail unavailable'}
           </span>
         )}
         <RelativeTime date={startedAt} className="ml-auto text-[10px] shrink-0" />
@@ -191,6 +249,7 @@ function SessionRow({ session, link, onSelectItem }) {
       <details className="text-xs text-muted-foreground [overflow-wrap:anywhere]">
         <summary className="cursor-pointer">Session details</summary>
         <p>Session ID · {session.id || 'Not recorded'}</p>
+        <p>Attempt · {session.attemptId || 'Not recorded'}</p>
         <p>Started · {Number.isFinite(Date.parse(startedAt)) ? new Date(startedAt).toLocaleString() : 'Time unknown'}</p>
       </details>
       {/* Row 2: summary */}
@@ -200,10 +259,10 @@ function SessionRow({ session, link, onSelectItem }) {
 
       {/* Row 3: counters */}
       <div className="flex items-center gap-2 text-[10px] text-muted-foreground">
-        <span>📄 {session.reads ?? 0}</span>
-        <span>📤 {session.writes ?? 0}</span>
-        <span className={(session.errors ?? 0) > 0 ? 'text-red-400' : undefined}>
-          ⚠ {session.errors ?? 0}
+        <span title="reads">📄 {count(session, session.reads)}</span>
+        <span title="writes">📤 {count(session, session.writes)}</span>
+        <span title="errors" className={errors > 0 ? 'text-red-400' : undefined}>
+          ⚠ {count(session, errors)}
         </span>
       </div>
     </div>

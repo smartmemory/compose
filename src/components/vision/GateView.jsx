@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { scrollBehavior } from '../../lib/motion.js';
 import { runVisionMutation } from './shared/visionMutation.js';
 import { ChevronRight, ChevronDown } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
@@ -9,6 +10,7 @@ import ArtifactDiff from '../shared/ArtifactDiff.jsx';
 import MarkdownViewer from './shared/MarkdownViewer.jsx';
 import { GateArtifact } from './ItemDetailPanel.jsx';
 import { useShownGateScope, captureGateRef, refusalNow, decisionOpts } from './shared/gateDecision.js';
+import { itemTitle } from '../../../lib/item-record.js';
 
 function relativeTime(isoString) {
   if (!isoString) return '';
@@ -158,7 +160,7 @@ function PendingGateRow({ gate, item, priorRevision, isExpanded, expandedAction,
             onClick={() => onSelect(gate.itemId)}
             className="text-sm text-foreground hover:text-accent transition-colors truncate block"
           >
-            {item?.title ?? 'Unknown'}
+            {itemTitle(item) ?? 'Unknown'}
           </button>
           <p className="text-[10px] text-muted-foreground">
             {gateLabel(gate)}
@@ -311,7 +313,7 @@ function ResolvedGateRow({ gate, item }) {
     <div className="px-3 py-2 border-l-2 border-l-transparent">
       <div className="flex items-center gap-2">
         <span className="flex-1 text-sm text-muted-foreground truncate">
-          {item?.title ?? 'Unknown'}
+          {itemTitle(item) ?? 'Unknown'}
         </span>
         <Badge variant="outline" className={cn('text-[10px] px-1.5 py-0 h-4', style.color, style.border)}>
           {gate.outcome}
@@ -404,7 +406,7 @@ export default function GateView({ gates, items, onResolve, onSelect, featureCod
     if (!focusedGateId) return undefined;
     const el = gateRefs.current.get(focusedGateId);
     if (!el) return undefined; // gate not rendered (yet) — wait for next update
-    el.scrollIntoView?.({ behavior: 'smooth', block: 'center' });
+    el.scrollIntoView?.({ behavior: scrollBehavior(), block: 'center' });
     setHighlightedGateId(focusedGateId);
     onFocusHandled?.();
     const timer = setTimeout(() => setHighlightedGateId(null), 1600);

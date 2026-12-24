@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { gateLabel } from './constants.js';
+import { itemTitle } from '../../../lib/item-record.js';
 
 export default function GateToast({ event, items, onNavigate }) {
   const [visible, setVisible] = useState(false);
@@ -16,7 +17,7 @@ export default function GateToast({ event, items, onNavigate }) {
   if (!visible || !current) return null;
 
   const item = items.find(i => i.id === current.itemId);
-  const title = item?.title ?? 'Unknown';
+  const title = itemTitle(item) ?? 'Unknown';
   const message = current.type === 'pending'
     ? `Gate pending: ${gateLabel(current, item)}`
     : `Gate ${current.outcome}: ${title}`;

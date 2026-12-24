@@ -32,14 +32,17 @@ export function newRequestKey() {
   return Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
 }
 
-export async function changeLifecycle(request, refresh, workspace, idea, action, reason = '') {
-  if (!workspace || !idea?.revision || !['kill', 'resurrect'].includes(action))
+// Each change and the one field it carries besides the workspace and the revision.
+const changes = { kill: 'reason', resurrect: null, 'set-aside': 'reason', reopen: null, duplicate: 'of', 'not-duplicate': null };
+
+export async function changeLifecycle(request, refresh, workspace, idea, action, value = '') {
+  if (!workspace || !idea?.revision || !Object.hasOwn(changes, action))
     throw Error('Reload this idea to verify the workspace and revision.');
   try {
     const result = await request('/api/ideabox/ideas/' + encodeURIComponent(idea.id) + '/' + action, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ workspace, revision: idea.revision, ...(action === 'kill' && { reason }) }),
+      body: JSON.stringify({ workspace, revision: idea.revision, ...(changes[action] && { [changes[action]]: value }) }),
     });
     if (result?.id !== idea.id) throw Error('No matching receipt received.');
     return result;

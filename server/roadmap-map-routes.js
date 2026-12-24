@@ -335,12 +335,15 @@ export function attachRoadmapMapRoutes(app, { remote = false, getRoot = () => pr
     }
   });
 
-  app.get(ROADMAP_IDEAS_ROUTE, (req, res) => {
+  app.get(ROADMAP_IDEAS_ROUTE, async (req, res) => {
     const { block } = req.query;
     if (!mapKey(req.roadmapSnapshot, 'block', block)) return bad(res, 'block is required');
     try {
       const c = req.roadmapSnapshot ?? sources();
-      const out = readBlockIdeas(c.src, block);
+      const found = readBlockIdeas(c.src, block);
+      // Loaded here, so that the map's other reads do not pull in the idea stores.
+      const { withIdeaRefs } = await import('../lib/roadmap-idea-refs.js');
+      const out = found && await withIdeaRefs(found, { root: getRoot(), warn });
       if (!out) return res.status(404).json({ error: `no idea clusters for block ${block}` });
       res.set('cache-control', 'no-store');
       res.json(c.scope ? {...out,scope: c.scope} : out);

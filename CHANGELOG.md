@@ -2,6 +2,35 @@
 
 ## [Unreleased]
 
+- Settings: try theme, density, text size, contrast and motion on a sample chart and document, then use the look or cancel.
+- Settings: the look is saved for each project. A project without its own look follows the defaults.
+- Settings: every value says whether it is personal, a project default or a project rule, where it comes from and what it affects.
+- Settings: a save from an old page is refused and the newer values are shown.
+- Settings: changes to rules and defaults are shown first and can be kept as a draft.
+- Settings: a wrong limit or an unknown phase name is refused with a reason.
+- A link to a page that does not exist says so. A file window that does not follow changes says so and can read the file again.
+- List: arrows and filters have names for screen readers, and the filter buttons follow the theme.
+- Find work no longer opens over an open form.
+
+- Added: an approval shows the version before, the version after and the difference, in the alert drawer, the feature panel, Project home and on the phone. A first version and an unrecorded one are named as such.
+- Added: `GET /api/vision/gates/:id/change`, `GET /api/vision/gates/:id/versions/:version`, and `changes` in `GET /api/vision/items/:id/artifacts`. Every version and difference has a fixed address.
+- Fixed: the changes since the last round are only shown between versions of the same file.
+- Added: user observations. In Process and on a feature's page people can write down what a user saw, when, in which release, what was expected and what happened, with an optional file of the project as source. Kept apart from technical checks, can be filtered by release and feature, and a correction keeps the earlier text.
+- Added: with the SmartMemory records mirror on, user observations are sent as events, in the same way as decisions.
+- Changed: Retry goes on in the open run when it can, so finished steps are kept, and says before the click what runs again, what is kept, which results no longer count and what a joining step still needs. If that changed in the meantime, nothing starts and the new answer is shown. Needs the Stratum with `stratum_retry_preview`.
+- Added: work items answer with their real title, priority and version.
+- Added: waiting and refused starts name their project; Day can filter by it.
+- Added: sessions name project, work and attempt; the history lists sessions tied to no work and says why.
+- Added: every hour of spend has start, end, time zone and state, and opens its sessions and models.
+- Added: owner questions show what they hold up, since when, and the recommended choice; answered ones say whether another question still holds the work.
+- Ideas can be set aside with a reason and reopened, on the page, with `compose ideabox set-aside` and `reopen`, and through the `review_idea` tool. Earlier pauses stay in the idea's history.
+- The idea status filters are now New, Discussing, Promoted, Deferred and Other. Parked and On hold are gone, and older ideas with those words appear under Deferred.
+- An idea can be recorded as a duplicate of another, is seen from both, and can be undone (`compose ideabox duplicate`, `not-duplicate`).
+- An idea's module is a link that opens the project map on that module.
+- The roadmap map lists the single ideas behind each group and opens them.
+- The project map shows a version, and saved card positions name the project and map version they were made for. The page says when the map has changed since.
+- Added: the Cadence view can look back at a chosen time and shows a unit's history.
+
 - Added: the list of saved workflows shows version, project and who may start or change each one.
 - Added: every design message keeps its author and the version of the design it was about, and a design says which record and project version it was started from.
 - Added: after a broken connection a design page gets exactly the messages it missed. If that is no longer possible it loads again and says so.

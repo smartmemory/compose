@@ -179,7 +179,7 @@ export class WorkspaceRuntime {
       const visionServer = new VisionServer(store, sessionManager, { config: binding.config });
       const context = { binding, router, fileWatcher, store, sessionManager, visionServer, readOnly };
       try {
-        attachGraphLayoutRoutes(router);
+        attachGraphLayoutRoutes(router, { getGraph: () => store.getState() });
         attachAgentProxy(router, { agentPort: this.agentPort });
         fileWatcher.attach(this.server, router, { watch: !readOnly });
         visionServer.attach(this.server, router, { startServices: !readOnly });

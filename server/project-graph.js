@@ -18,6 +18,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs';
 import { isAbsolute, join, resolve, sep } from 'node:path';
 import { holdsKeys } from './project-files.js';
+import { hash } from '../lib/roadmap-journal.js';
 import { readComposeConfig, storeState } from './project-model.js';
 
 const featuresDirOf = (root) => {
@@ -54,7 +55,18 @@ function readMember(member) {
   };
 }
 
-/** `{project, items, connections, members, modules, focus, dropped}` for one project from `readProjects`. */
+/** One version over everything the merged map is made of: each member's records as read, the modules and the lanes, in any order. */
+function graphRevision(project, loaded) {
+  const sorted = (rows) => rows.map((row) => hash(row)).sort();
+  return hash({
+    project: project.name,
+    members: loaded.map((m) => ({ name: m.name, skipped: m.skipped, items: sorted(m.items), connections: sorted(m.connections) })),
+    modules: (project.modules ?? []).map((m) => m.name),
+    lanes: (project.lanes ?? []).map(({ id, label, module }) => ({ id, label, module })),
+  });
+}
+
+/** `{project, revision, items, connections, members, modules, focus, dropped}` for one project from `readProjects`. */
 export function buildProjectGraph(project, { lane = null } = {}) {
   const members = projectMembers(project);
   const moduleNames = new Set((project.modules ?? []).map((m) => m.name));
@@ -121,6 +133,7 @@ export function buildProjectGraph(project, { lane = null } = {}) {
   const laneEntry = lane ? (project.lanes ?? []).find((l) => l.id === lane) : null;
   return {
     project: project.name,
+    revision: graphRevision(project, loaded),
     items,
     connections,
     members: loaded.map((m) => ({

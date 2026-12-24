@@ -8,6 +8,7 @@ import React, { useState, useEffect } from 'react';
 import { wsFetch } from '../../lib/wsFetch.js';
 import EntityLink from '../shared/EntityLink.jsx';
 import { errorText, sessionErrorCount, sessionErrorList } from '../../lib/sessionErrors.js';
+import { touched, lastSummary } from '../../lib/storedSession.js';
 
 function relativeTime(ts) {
   if (!ts) return '';
@@ -16,19 +17,6 @@ function relativeTime(ts) {
   if (diff < 3600000) return `${Math.floor(diff / 60000)}m ago`;
   if (diff < 86400000) return `${Math.floor(diff / 3600000)}h ago`;
   return `${Math.floor(diff / 86400000)}d ago`;
-}
-
-// A stored session keeps reads, writes and summaries per item it touched, not as totals. Null = nobody measured it.
-function touched(session, field) {
-  if (Number.isFinite(session[field])) return session[field];
-  const counts = Object.values(session.items ?? {}).map((i) => i?.[field]).filter(Number.isFinite);
-  return counts.length ? counts.reduce((a, b) => a + b, 0) : null;
-}
-
-function lastSummary(session) {
-  if (typeof session.summary === 'string') return session.summary;
-  const last = Object.values(session.items ?? {}).flatMap((i) => (Array.isArray(i?.summaries) ? i.summaries : [])).at(-1);
-  return typeof last === 'string' ? last : (typeof last?.summary === 'string' ? last.summary : null);
 }
 
 function durationOf(session) {
@@ -151,6 +139,7 @@ export default function ContextSessionsTable({ featureCode }) {
             {isExpanded && (
               <div className="px-3 py-1.5 text-[10px] text-muted-foreground bg-muted/10 rounded mx-1 mb-1 flex items-center flex-wrap gap-2" data-testid="context-session-detail">
                 {summary && <span className="flex-1 min-w-0">{summary}</span>}
+                <span className="w-full [overflow-wrap:anywhere]">Project {s.project || 'unknown'} · Attempt {s.attemptId || 'not recorded'}</span>
                 {sessionErrorList(s).length > 0 && (
                   <ul className="w-full space-y-0.5" data-testid="context-session-errors" aria-label="Errors of this session">
                     {sessionErrorList(s).map((e, i) => (

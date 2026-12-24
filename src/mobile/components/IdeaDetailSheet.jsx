@@ -62,6 +62,9 @@ export default function IdeaDetailSheet({
 
         <div className="m-sheet-body">
           <IdeaHistory idea={idea} />
+          {idea.duplicateOf && <p className="m-sheet-desc">Duplicate of {idea.duplicateOf}</p>}
+          {idea.duplicates && <p className="m-sheet-desc">Same idea, recorded again · {idea.duplicates.join(', ')}</p>}
+          {idea.mapsTo && <p className="m-sheet-desc">Belongs to · {idea.mapsTo}</p>}
           {idea.description ? (
             <div className="m-sheet-section">
               <div className="m-sheet-label">Description</div>
@@ -120,7 +123,7 @@ export default function IdeaDetailSheet({
             type="button"
             className="m-sheet-btn m-sheet-btn-primary"
             data-testid="detail-promote"
-            disabled={busy}
+            disabled={busy || !!idea.setAside}
             onClick={() => withBusy(() => onPromote?.(idea.id))}
           >Promote</button>
         </footer>

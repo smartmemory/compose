@@ -1,4 +1,5 @@
-import { gateForPhone, gateReview, isGateDocument } from './gate-review.js';
+import { gateChange, gateVersion, itemChanges, openedDocument, openedVersions, withoutTexts } from './gate-change.js';
+import { gateFile, gateForPhone, gateReview, isGateDocument } from './gate-review.js';
 /**
  * vision-routes.js — Vision CRUD + lifecycle routes.
  *
@@ -19,6 +20,8 @@ import { gateForPhone, gateReview, isGateDocument } from './gate-review.js';
  *   POST   /api/vision/items/:id/lifecycle/complete
  *   GET    /api/vision/gates
  *   GET    /api/vision/gates/:id
+ *   GET    /api/vision/gates/:id/change
+ *   GET    /api/vision/gates/:id/versions/:version
  *   POST   /api/vision/gates/:id/resolve
  *   GET    /api/vision/items/:id/artifacts
  *   POST   /api/vision/items/:id/artifacts/scaffold
@@ -29,13 +32,13 @@ import path from 'node:path';
 import { writeFeatureGroupToDisk } from './feature-scan.js';
 import { ArtifactManager } from './artifact-manager.js';
 import { fromPhone } from './auth-middleware.js';
-import { holdsKeys, readProjectFile } from './project-files.js';
 import { sendWriteError } from './vision-store.js';
 import { recordIteration, checkCumulativeBudget, readBudget } from '../lib/budget-ledger.js';
 import { SchemaValidator, loadSchema } from './schema-validator.js';
 import { appendPhaseHistory } from './lifecycle-phase-history.js';
 import { workVersion } from './work-version.js';
 import { personName } from './person-name.js';
+import { itemCode, itemPriority, itemTitle, recordOf } from '../lib/item-record.js';
 import { DISCUSSION_REFUSED, discussionLink } from '../lib/discussion-link.js';
 import { emitDecisionEvent, buildPhaseTransitionEvent, buildIterationEvent, buildGateEvent } from './decision-event-emit.js';
 import { emitStatusSnapshot } from './status-emit.js';
@@ -173,7 +176,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
   });
 
   /** Gates as this request may see them: every route that answers with a gate goes through here. */
-  const gatesOut = (req, gates) => (fromPhone(req) ? gates.map(g => gateForPhone(projectRoot, g)) : gates);
+  const gatesOut = (req, gates) => gates.map(g => withoutTexts(fromPhone(req) ? gateForPhone(projectRoot, g) : g));
 
   // GET /api/vision/items — full state (optional ?group= filter)
   app.get('/api/vision/items', (req, res) => {
@@ -301,7 +304,25 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
     }
   });
 
-  // GET /api/vision/items/:id — get single item by ID
+  /**
+   * What the feature's record says now, read for this answer and never stored: the real title, the priority and the version
+   * the work stands at (server/work-version.js) with `record`, the hash of the record itself. An item without a feature has none.
+   */
+  const recordNow = (item) => {
+    const code = itemCode(item);
+    if (!code) return { version: null };
+    const file = gateFile(projectRoot, path.relative(projectRoot, path.join(featuresPath(), path.basename(code), 'feature.json')));
+    let { record } = item;
+    if (file?.state === 'missing') record = null;
+    else if (file?.state === 'read') {
+      try { record = recordOf(JSON.parse(file.text)); }
+      catch (err) { console.warn(`[vision] The record of ${code} could not be read, its last known title is shown: ${err.message}`); }
+    }
+    const now = { ...item, record };
+    return { record, title: itemTitle(now), priority: itemPriority(now), version: { ...workVersion(projectRoot, code), record: file?.hash ?? null } };
+  };
+
+  // GET /api/vision/items/:id — one item of this project, with its real title, priority and version
   app.get('/api/vision/items/:id', (req, res) => {
     const items = store.getState().items;
     const item = items.find(i => i.id === req.params.id);
@@ -311,7 +332,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
     const connections = store.getState().connections.filter(
       c => c.fromId === req.params.id || c.toId === req.params.id
     );
-    res.json({ ...item, connections });
+    res.json({ ...item, ...recordNow(item), connections });
   });
 
   // ── Lifecycle endpoints (simplified — no state machine) ──────────────
@@ -1059,7 +1080,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         return res.status(400).json({ error: 'Item has no lifecycle featureCode' });
       }
       const assessment = new ArtifactManager(featuresPath(), item.lifecycle?.mode).assess(item.lifecycle.featureCode);
-      res.json(assessment);
+      res.json({ ...assessment, changes: itemChanges(store, item.id, projectRoot, fromPhone(req)) });
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -1109,15 +1130,6 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
     try {
       const { flowId, stepId, itemId, artifact, options, fromPhase, toPhase, summary, comment, policyMode } = req.body;
       const round = req.body.round ?? 1;
-      let artifactSnapshot = null;
-      if (artifact) {
-        try {
-          // The file check decides, so a link out of the project gives no text here either.
-          if (isGateDocument(projectRoot, artifact)) artifactSnapshot = readProjectFile(projectRoot, artifact, fromPhone(req));
-        } catch (e) {
-          console.warn(`[vision] WARNING the gate is shown without its document: ${e.message}`);
-        }
-      }
       if (!flowId || !stepId) {
         return res.status(400).json({ error: 'flowId and stepId are required' });
       }
@@ -1148,11 +1160,11 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         toPhase: toPhase || null,
         summary: summary || null,
         comment: comment || null,
-        artifactSnapshot: artifactSnapshot || null,
-        ...(typeof artifact === 'string' && artifact && holdsKeys(path.resolve(projectRoot, artifact)) && { artifactHoldsKeys: true }),
+        ...openedDocument(projectRoot, artifact, fromPhone(req)),
         status: 'pending',
         createdAt: new Date().toISOString(),
       };
+      Object.assign(gate, openedVersions(projectRoot, gate, store.getAllGates(), fromPhone(req)));
       store.createGate(gate);
       scheduleBroadcast();
       broadcastMessage({ type: 'gateCreated', gateId: id, itemId: itemId || null, timestamp: gate.createdAt });
@@ -1181,6 +1193,31 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         store.expireGates([gate]);
       }
       res.json(gatesOut(req, [gateReview(store, gate, projectRoot)])[0]);
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  // COMP-ROOM-REVIEW 093: the version before, the version after and the difference. `to` fixes the version after.
+  app.get('/api/vision/gates/:id/change', (req, res) => {
+    try {
+      const gate = store.gates.get(req.params.id);
+      if (!gate) return res.status(404).json({ error: 'This gate does not exist.' });
+      const to = typeof req.query.to === 'string' && req.query.to ? req.query.to : undefined;
+      const change = gateChange(store, gate, projectRoot, { to, forPhone: fromPhone(req) });
+      if (!change) return res.status(404).json({ error: 'This version is not kept with the gate.' });
+      res.json({ ...change, reviewVersion: gateReview(store, gate, projectRoot).reviewVersion ?? gate.reviewedVersion ?? null });
+    } catch (err) {
+      res.status(500).json({ error: err.message });
+    }
+  });
+
+  app.get('/api/vision/gates/:id/versions/:version', (req, res) => {
+    try {
+      const gate = store.gates.get(req.params.id);
+      const version = gate && gateVersion(store, gate, projectRoot, req.params.version, fromPhone(req));
+      if (!version) return res.status(404).json({ error: 'This version is not kept with the gate.' });
+      res.json(version);
     } catch (err) {
       res.status(500).json({ error: err.message });
     }
@@ -1231,7 +1268,8 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         });
       }
 
-      const version = gateReview(store, gate, projectRoot).reviewVersion;
+      const file = gateFile(projectRoot, gate.artifact);
+      const version = gateReview(store, gate, projectRoot, file).reviewVersion;
       if (typeof req.body.reviewVersion !== 'string' || !req.body.reviewVersion) {
         return res.status(409).json({ code: 'ReviewRequired', error: 'This answer does not say which version of the gate was read. Open the gate again, then decide.' });
       }
@@ -1242,7 +1280,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
       }
 
       // AD-4: Server only updates gate state. CLI owns lifecycle transitions.
-      store.resolveGate(req.params.id, { outcome, comment, resolvedBy, reviewedVersion: req.body.reviewVersion });
+      store.resolveGate(req.params.id, { outcome, comment, resolvedBy, reviewedVersion: req.body.reviewVersion, root: projectRoot, file });
 
       scheduleBroadcast();
       const resolvedAt = gate.resolvedAt;

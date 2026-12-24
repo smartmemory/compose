@@ -11,6 +11,7 @@
  */
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import GraphView from './GraphView.jsx';
+import { MODULE_PREFIX } from './ideaLinks.js';
 import { OPS_PREFIX, closeProjectGraph, fetchProjectDoc, fetchProjectGraph, openProjectGraph } from '../../lib/fleetProjects.js';
 
 const MUTED = { color: 'hsl(var(--muted-foreground))' };
@@ -43,8 +44,10 @@ export default function ProjectGraphView({ project, lane = null, model = null, o
   const info = model?.projects?.find((p) => p.name === project) ?? null;
   const laneEntry = info?.lanes?.find((l) => l.id === lane) ?? null;
   // `?lane=ops:<opsLane>` (the Day/Process chip) is the shared ops row: every module of that ops lane. A plain lane id
-  // focuses its own module only, as the server answers (`focus.modules`).
+  // focuses its own module only, as the server answers (`focus.modules`). `module:<name>` (an idea's module link) is
+  // that one module, whether or not a lane names it.
   const focusModules = useMemo(() => {
+    if (lane?.startsWith(MODULE_PREFIX)) return [lane.slice(MODULE_PREFIX.length)];
     if (lane?.startsWith(OPS_PREFIX)) {
       const ops = lane.slice(OPS_PREFIX.length);
       return [...new Set((info?.lanes ?? []).filter((l) => l.opsLane === ops && l.module).map((l) => l.module))];
@@ -87,6 +90,10 @@ export default function ProjectGraphView({ project, lane = null, model = null, o
         <span className="ml-auto text-[10px]" style={MUTED} data-testid="project-graph-counts">
           {graph ? `${shown.items.length} items · ${shown.connections.length} edges${focusModules.length ? ` · focus ${focusModules.join(' + ')}` : ''}` : ''}
         </span>
+        {graph?.revision ? (
+          <span className="text-[10px]" style={MUTED} data-testid="project-graph-version"
+            title="Worked out from the records of the project and its modules. It changes when one of them changes.">Map version {graph.revision.slice(0, 8)}</span>
+        ) : null}
         <button type="button" onClick={closeProjectGraph} className="text-[11px] underline" style={MUTED} data-testid="project-graph-close"
           title="Back to the bound workspace's graph">Workspace graph</button>
       </div>

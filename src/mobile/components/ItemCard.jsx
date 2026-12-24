@@ -1,5 +1,6 @@
 import React from 'react';
 import StatusPill from './StatusPill.jsx';
+import { codeBeside, itemPriority, itemTitle } from '../../../lib/item-record.js';
 
 function trim(str, n = 140) {
   if (typeof str !== 'string') return '';
@@ -10,9 +11,11 @@ function trim(str, n = 140) {
 
 export default function ItemCard({ item, onSelect }) {
   if (!item) return null;
-  const title = item.title || 'Untitled';
+  const title = itemTitle(item) || 'Untitled';
   const status = item.status || 'unknown';
   const group = item.group || '';
+  const code = codeBeside(item);
+  const priority = itemPriority(item);
   const desc = trim(item.description || '');
 
   return (
@@ -26,9 +29,11 @@ export default function ItemCard({ item, onSelect }) {
         <div className="m-item-card-title">{title}</div>
         <StatusPill status={status} />
       </div>
-      {group ? (
+      {group || code || priority ? (
         <div className="m-item-card-meta">
-          <span className="m-item-card-group" data-testid="mobile-item-group">{group}</span>
+          {code && <span data-testid="mobile-item-code">{code}</span>}
+          {priority && <span data-testid="mobile-item-priority">Priority {priority}</span>}
+          {group && <span className="m-item-card-group" data-testid="mobile-item-group">{group}</span>}
         </div>
       ) : null}
       {desc ? <div className="m-item-card-desc">{desc}</div> : null}

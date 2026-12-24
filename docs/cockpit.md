@@ -37,6 +37,7 @@ Web UI shell for Compose: layout, zones, navigation, and persistence.
 | **Process (tab)** | `ProcessView` / `OwnerQueueCard` | COMP-COCKPIT-13. A read-only tab, first in Fleet (flat view key `process`, deep link `?view=process`) on how unit work has been flowing. The builder's master process table (every cell verbatim from `OPS/status/out/master/process.json`, the seven pages as columns each with its `as of` and a stale or build-failed marker), a click on a column opens that page's figures from its `summary.json` (waiting share, first-pass CLEAN, review rounds, gate minutes, standard-process feeds, the builder's `basis` and `no_data` text verbatim, a missing key reads `not reported`), the time split per stamp lane (authoring, review, fix rounds, gate, waiting on owner, waiting, from unit stamps, with `M known, N unknown (rule), K not in split`, an unknown unit is never counted as 0) and the owner queue card (the Fleet card, moved into `OwnerQueueCard`). Compose computes no builder figure. Data: `GET /api/process` (`server/process-routes.js`) and, for the owner card only, the shared `GET /api/fleet` poll. One shared 60 s poll (`src/lib/processPoller.js`), paused while the browser tab is hidden. A source that is down shows its own `unavailable: <reason>` card and the others still render. |
 | **Agent Bar** | `AgentBar` | Always-present bottom panel for the agent stream. Collapsed/expanded/maximized. |
 | **Gate Notification** | `GateNotificationBar` | Carousel of pending gates with Approve/Revise/Kill. |
+| **What an approval is about** | `GateChange` / `GatePage` | COMP-ROOM-REVIEW 093. The version before, the version after and the changed lines of a gate's file, in the alert drawer, the item panel (answered gates too, on request), the dashboard and the phone. Each version and each difference opens as a page of its own (`?popout=gate://...`) that keeps showing the same text. With no difference to show it says why: first version, not recorded, text gone, nothing changed, or only on the computer. Read only. Data: `GET /api/vision/gates/:id/change` and `/versions/:version`, contract `docs/features/COMP-ROOM-REVIEW/gate-change-contract.json`. |
 
 ## Graph View
 
@@ -59,6 +60,14 @@ Persistent 36px bar with three entry types (blue build pills, amber gate pills w
 
 Fleet pills (COMP-COCKPIT-12), from the same `GET /api/fleet` poll as the Fleet view: a red pill when any session is at or over 250K context (`N sessions >250K`), an amber pill when owner questions are open (`N owner questions`), and a red pill when disk is under 100 GB free (`disk N GB free`). They use the `--destructive` and `--warning` tokens (`fleet-red`, `fleet-amber` in `OpsStripEntry`). Clicking one opens the Sessions view on its Fleet pane. They have no approve or dismiss control. When the `sm_status` reader is down they are hidden, and the strip itself still hides when it has no entries.
 
+## Retry in Past builds
+
+**Retry** first asks, and the question shows what the retry does before anything starts: the steps that run again, the passed steps that are kept, the results that no longer count, and what a step that joins several branches still needs. Stratum works this out read-only (`stratum_retry_preview`), Compose words it at `GET /api/build/retry-preview` (shape: `contracts/build-retry-preview.schema.json`).
+
+- A run that is still open goes on where it stopped (**Confirm continue**). A run that has ended or was stopped cannot go on, so the retry starts from the beginning and keeps nothing (**Confirm restart**).
+- The start works the same answer out again. When it is no longer the one the person saw, nothing starts (409) and the question shows the new answer.
+- When it cannot be worked out, for example with a Stratum that is too old, the question says so and the retry cannot be confirmed.
+
 ## Sidebar
 
 Build status, attention queue (blocked + pending gates), search, and group filters (feature code prefix groups sorted by active count, click to toggle).
@@ -80,8 +89,11 @@ Selection persists across view switches. Graph pans to selected node, Tree scrol
 | `compose:agentBarState` | `'collapsed'` |
 | `compose:contextPanel` | `'open'` |
 | `compose:contextWidthPx` | `420` |
-| `compose:fontSize` | `13` |
-| `compose:theme` | system |
+| `compose:look` | none (the last look of a project, only so the first moment of a start is not in other colours) |
+| `compose:fontSize` | read only: the text size of a browser from before 2.0, used while the project has none saved |
+| `compose:theme` | phone pages only |
+
+The theme, density, text size, contrast and motion belong to the project (`ui` in its settings). `src/lib/projectDisplay.js` puts them on the page as classes (`dark`, `theme-light`, `contrast-high`, `density-compact`, `motion-reduced`) and variables (`--text-scale`, `--density`), and `lib/postcss-display-scale.js` multiplies the px and rem sizes of every style sheet with those variables at build time. Text drawn on a canvas (graphs, the terminal), sizes written in a component's own `style` and the lanes of the Day view keep their size.
 
 ## Error Boundaries
 

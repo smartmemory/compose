@@ -67,3 +67,28 @@ The [review checkpoint](../../../src/components/vision/triageSession.js) holds t
 The [dialog](../../../src/components/vision/IdeaboxTriagePanel.jsx) records intent before a write and the decision on success. A saved intent alone proves nothing. Show the latest state and keep a separate review outcome after a missing reply. Skip does not change a record. Ending a review only clears the local checkpoint.
 
 [HTTP](../../../server/ideabox-routes.js) accepts POST `/api/ideabox/ideas/:id/kill` with workspace, revision and reason, or POST `/api/ideabox/ideas/:id/resurrect` with workspace and revision. Use [review_idea](../../../lib/fluid/idea-review-schema.js) with the corresponding action and ID or the [CLI](../../../lib/ideabox-cli.js) with `--revision`. Old unversioned calls remain compatible and cannot detect an intervening edit. Both writers check the revision before a transition. Restoration returns the idea to NEW and moves the prior reason and dates into the [record](../../../contracts/fluid-record.schema.json). Missing imported dates stay unknown. [Test results](../COMP-ROOM-ACCEPTANCE/idea-triage.md)
+
+## Setting an idea aside
+
+POST `/api/ideabox/ideas/:id/set-aside` takes workspace, revision and a one-line reason. POST `/api/ideabox/ideas/:id/reopen` takes workspace and revision. Both answer with the idea. A missing workspace, revision or reason is a 400, a changed idea or another workspace a 409. `review_idea` has the same two actions and the [CLI](../../cli.md) has `set-aside` and `reopen`. There is no unversioned form over HTTP.
+
+The [record](../../../contracts/fluid-record.schema.json) gets status `deferred` and `set_aside` with the date, the reason and the state to return to. Setting it aside again keeps the first reason. Reopening restores that state and moves the date and reason to `set_aside_history`. Killing a set-aside idea does the same. A set-aside idea is out of triage and has to be reopened before it can go to the backlog.
+
+Older files say DEFERRED, PARKED or HOLD as free text. Those ideas are set aside too, with the original word, an unknown date and an unknown reason. The status filter therefore has one entry, Deferred. An idea in NEW with at least one comment counts as Discussing. Nothing is written for that.
+
+## Duplicates and what an idea belongs to
+
+POST `/api/ideabox/ideas/:id/duplicate` takes workspace, revision and `of`, the original idea. POST `/api/ideabox/ideas/:id/not-duplicate` takes workspace and revision. `review_idea` has the same two actions and the [CLI](../../cli.md) has `duplicate` and `not-duplicate`. The refusals are those of setting aside. The link is one `duplicate_of` entry on the duplicate. The original is not written: its answer lists `duplicates`, read from the links. An idea has one original, an original cannot itself be a duplicate, and status and priority of both stay as they are. The file shows `**Duplicate of:** IDEA-n`.
+
+"Belongs to" is the existing `mapsTo` text, set with an ordinary edit. A word that names a module of a known project [opens that module](../../../src/components/vision/ideaLinks.js) on the project map (`lane=module:<name>`). A name used by several projects gives one link for each. Any other word is looked up as a feature code, and stays plain text when nothing has it.
+
+## The ideas behind a number on the map
+
+GET `/api/roadmap/map/ideas?block=<id>` reads `idea-clusters.json` beside the map's records: which group of ideas belongs to which block. A row's `ideas` is a count, or the list of its idea ids. The ideas themselves are always read from the [idea records](../../../lib/roadmap-idea-refs.js), never from that file. The answer keeps `block`, `count` and `clusters` and adds `workspace`. Each group has:
+
+- `ideas`: the count, or `null` when the file holds none. One unknown group makes the block's `count` `null` too.
+- `refs`: `{id, title, status}` for each idea found, killed and set-aside ones included.
+- `unmatched`: `{id, reason}` for each listed id with no record.
+- `reason`: why the group itself matched nothing, or that its count no longer fits. Absent when there is nothing to say.
+
+A group without a list is found by its number or its whole name. A name of 90 characters or more may be the start of one group's name, because the file's builder reads a table that cuts names there. A missing `block` is a 400, a block with no row a 404. Reading converts and writes nothing.

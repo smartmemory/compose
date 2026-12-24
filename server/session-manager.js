@@ -12,7 +12,9 @@ import { fileURLToPath } from 'node:url';
 import { copyFile, mkdir } from 'node:fs/promises';
 import { buildSummaryPrompt, summarize } from './summarizer.js';
 import { updateBlock, closeCurrentBlock, insertPastBlock } from './block-tracker.js';
-import { serializeSession, reviveSession, persistSession, readLastSession, readSessionsByFeature, findStoredSession, writeOpenSessions, readOpenSessions, fileCounts } from './session-store.js';
+import { serializeSession, reviveSession, persistSession, readLastSession, readSessionsByFeature, findStoredSession, writeOpenSessions, readOpenSessions, fileCounts, originOf } from './session-store.js';
+import { readProject } from './project-model.js';
+import { deriveId } from '../lib/discover-workspaces.js';
 
 import { getTargetRoot, getDataDir } from './project-root.js';
 
@@ -39,6 +41,12 @@ const CLOCK_SLACK_MS = 60_000;
 function reportTime(timestamp) {
   const at = Date.parse(timestamp ?? '');
   return new Date(Number.isFinite(at) && at <= Date.now() + CLOCK_SLACK_MS ? at : Date.now()).toISOString();
+}
+
+/** The project a session of this folder belongs to, as the project model names it. Unreadable: null, and the log says so. */
+function projectOf(root) {
+  try { return { projectId: deriveId({ root }).id, project: readProject(root).label }; }
+  catch (err) { console.warn('[session] WARNING the project of a new session is not recorded:', err.message); return { projectId: null, project: null }; }
 }
 
 export class SessionManager {
@@ -76,8 +84,22 @@ export class SessionManager {
    * Start a session, or go on with it when the agent's id is that of an open one.
    * @param {'startup'|'resume'|'clear'|'compact'} source: what triggered the session
    * @param {string|null} [agentSessionId]: the agent's own id for it, which its reports carry
+   * @param {{attemptId?: string|null, work?: {featureCode: string, itemId?: string, phase?: string}|null}} [origin] what the start says it is
+   *   for. `work.itemId` missing = no such work in this project. A later start fills what is open and replaces nothing.
    */
-  startSession(source = 'startup', agentSessionId = null) {
+  startSession(source = 'startup', agentSessionId = null, origin = {}) {
+    const session = this._start(source, agentSessionId);
+    const { attemptId = null, work = null } = origin;
+    if (attemptId && !session.attemptId) session.attemptId = attemptId;
+    if (work && !session.featureCode) {
+      if (work.itemId) this._bind(session, work.featureCode, work.itemId, work.phase ?? null);
+      else session.startedFor ??= work.featureCode;
+    }
+    if (attemptId || work) this._noteOpen();
+    return session;
+  }
+
+  _start(source, agentSessionId) {
     this._closeQuiet();
     const known = agentSessionId && this._findOpen(agentSessionId);
     if (known) {
@@ -253,12 +275,22 @@ export class SessionManager {
     if (session.featureCode) {
       return { already_bound: true, featureCode: session.featureCode };
     }
-    session.featureCode = featureCode;
-    session.featureItemId = itemId;
-    session.phaseAtBind = phase;
-    session.boundAt = new Date().toISOString();
+    this._bind(session, featureCode, itemId, phase);
     this._noteOpen();
     return { bound: true, featureCode, itemId, phase };
+  }
+
+  _bind(session, featureCode, itemId, phase) {
+    Object.assign(session, { featureCode, featureItemId: itemId, phaseAtBind: phase, boundAt: new Date().toISOString() });
+    delete session.startedFor;
+  }
+
+  /** Every session of this project, open and ended, the newest start first. Throws when the saved ones cannot be read. */
+  allSessions(limit) {
+    const open = [...this._open.values()].map((s) => this._serialize(s));
+    const ids = new Set(open.map((s) => s.id));
+    const stored = readSessionsByFeature(null, Infinity, this._sessionsFile, { strict: true }).filter((s) => !ids.has(s.id));
+    return [...open, ...stored].sort((a, b) => String(b.startedAt ?? '').localeCompare(String(a.startedAt ?? ''))).slice(0, limit);
   }
 
   /** COMP-UX-2b: Return recent sessions for visionState broadcast. */
@@ -277,8 +309,7 @@ export class SessionManager {
         id: s.id,
         status: 'active',
         agent: 'claude',
-        featureCode: s.featureCode || null,
-        featureItemId: s.featureItemId || null,
+        ...originOf(s),
         summary: lastSummary,
         startedAt: s.startedAt,
         reads: s.reads, writes: s.writes,
@@ -307,8 +338,7 @@ export class SessionManager {
           id: s.id,
           status: 'completed',
           agent: 'claude',
-          featureCode: s.featureCode || null,
-          featureItemId: s.featureItemId || null,
+          ...originOf(s),
           summary: lastSummary,
           startedAt: s.startedAt,
           reads, writes,
@@ -341,6 +371,7 @@ export class SessionManager {
       ...(agentSessionId && { agentSessionId }),
       startedAt,
       source,
+      ...projectOf(this._projectRoot),
     });
     this._open.set(session.id, session);
     if (source !== 'unassigned') this._noteOpen();

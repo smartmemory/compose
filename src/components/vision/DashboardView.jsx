@@ -7,6 +7,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card.j
 import { CheckCircle2, Circle, ArrowRight, Bot, FileText, Terminal, List } from 'lucide-react';
 import { LIFECYCLE_PHASE_LABELS, LIFECYCLE_PHASE_ARTIFACTS, GATE_STEP_LABELS } from './constants.js';
 import ArtifactDiff from '../shared/ArtifactDiff.jsx';
+import GateChange from '../shared/GateChange.jsx';
 import AgentCard from '../shared/AgentCard.jsx';
 import EntityLink from '../shared/EntityLink.jsx';
 import { useNavigation } from '@/lib/navigation.jsx';
@@ -18,6 +19,7 @@ import { deriveHomeSections } from './homeSectionsState.js';
 import { useConfirmWithReason } from '@/components/ui/DialogProvider.jsx';
 import { useShownGateScope, captureGateRef, refusalNow, decisionOpts } from './shared/gateDecision.js';
 import WhatLine from '../cockpit/what/WhatLine.jsx';
+import { itemTitle } from '../../../lib/item-record.js';
 
 function relativeTime(isoString) {
   if (!isoString) return '';
@@ -123,7 +125,7 @@ function PendingGates({ gates, allGates, items, onResolveGate }) {
       const prior = resolved.find(rg =>
         rg.stepId === pg.stepId && rg.itemId === pg.itemId
       );
-      if (prior?.artifactSnapshot && pg.artifactSnapshot) {
+      if (prior?.artifactSnapshot && pg.artifactSnapshot && prior.artifact === pg.artifact) {
         map.set(pg.id, { priorSnapshot: prior.artifactSnapshot, currentSnapshot: pg.artifactSnapshot });
       }
     }
@@ -145,14 +147,15 @@ function PendingGates({ gates, allGates, items, onResolveGate }) {
             <div className="flex items-start gap-2">
               <div className="flex-1 min-w-0">
                 <p className="text-[11px] text-foreground truncate">
-                  {item?.title ?? 'Unknown'}
+                  {itemTitle(item) ?? 'Unknown'}
                 </p>
                 <p className="text-[10px] text-muted-foreground">
                   {GATE_STEP_LABELS[gate.stepId] ?? LIFECYCLE_PHASE_LABELS[gate.fromPhase] ?? gate.fromPhase ?? 'Gate'}
                   {completeness != null && ` \u00b7 ${Math.round(completeness * 100)}% complete`}
                 </p>
                 {priorMap.has(gate.id) && (
-                  <div className="mt-1">
+                  <div className="mt-1 text-[10px] text-muted-foreground">
+                    Since the last round:{' '}
                     <ArtifactDiff
                       oldText={priorMap.get(gate.id).priorSnapshot}
                       newText={priorMap.get(gate.id).currentSnapshot}
@@ -193,6 +196,7 @@ function PendingGates({ gates, allGates, items, onResolveGate }) {
                 </Button>
               </div>
             </div>
+            <GateChange gate={gate} />
           </div>
         );
       })}
@@ -296,7 +300,7 @@ export default function DashboardView({
       <div>
         <div className="flex items-center gap-2">
           <h2 className="text-sm font-semibold text-foreground truncate">
-            {featureItem?.title ?? featureCode}
+            {itemTitle(featureItem) ?? featureCode}
           </h2>
           <Badge variant="outline" className="text-[9px] px-1.5 py-0 h-4 font-mono shrink-0">
             {featureCode}

@@ -1,6 +1,6 @@
 /**
  * LifecycleHistory.jsx: the recorded steps of a feature, each with the version it was about (COMP-V2-GAPS-WAVE-1, B-LC1).
- * The steps come with the item. Where the work stands now is asked from GET /api/vision/items/:id/lifecycle, so an old
+ * The steps come with the item. Where the work stands now is asked from GET /api/vision/items/:id, so an old
  * "reviewed" is marked once the work has moved on. Without an answer nothing is claimed about it.
  */
 import React, { useEffect, useState } from 'react';
@@ -10,7 +10,7 @@ import { wsFetch } from '../../lib/wsFetch.js';
 import { changedSince, versionWords } from '../../../lib/work-version-words.js';
 
 /** null while asking, { version } or { failed: true } after. Asked again when a step is added and when the window gets the focus back. */
-function useCurrentVersion(itemId, steps, skip) {
+export function useCurrentVersion(itemId, steps, skip) {
   const [answer, setAnswer] = useState(null);
   useEffect(() => {
     setAnswer(null);
@@ -18,10 +18,10 @@ function useCurrentVersion(itemId, steps, skip) {
     let live = true;
     const ask = async () => {
       try {
-        const res = await wsFetch(`/api/vision/items/${encodeURIComponent(itemId)}/lifecycle`);
+        const res = await wsFetch(`/api/vision/items/${encodeURIComponent(itemId)}`);
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
-        const { currentVersion } = await res.json();
-        if (live) setAnswer({ version: currentVersion ?? null });
+        const { version } = await res.json();
+        if (live) setAnswer({ version: version ?? null });
       } catch (err) {
         console.warn('[LifecycleHistory] the current version could not be read:', err.message);
         if (live) setAnswer({ failed: true });

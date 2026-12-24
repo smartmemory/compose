@@ -9,6 +9,7 @@
  * back), and every publish carries its scope, so an answer from another round or another project is never this gate's answer.
  */
 // Imports only the pure lib rule: notifyLogic.js imports this file (its sink adapter merges these rows), never the other way round.
+import { itemTitle } from '../../../../lib/item-record.js';
 import { fnv1a } from '../../../../lib/notify-entry.js';
 
 /** Age in seconds of an ISO time, null when unparseable (moved here from notifyLogic.js, which imports it back). */
@@ -160,7 +161,7 @@ export function isStaleGate(g, lastBuild) {
  * names each gate's item. `lastBuild` (`lastBuildStart`) leaves out gates older than the last build (#13).
  */
 export function composeGateRows(gates, { items = [], now = Date.now(), scope, lastBuild = null } = {}) {
-  const titleOf = new Map((Array.isArray(items) ? items : []).map((i) => [i?.id, i?.title]));
+  const titleOf = new Map((Array.isArray(items) ? items : []).map((i) => [i?.id, itemTitle(i)]));
   return (Array.isArray(gates) ? gates : []).filter((g) => isPendingGate(g) && str(g.id) && !isStaleGate(g, lastBuild)).map((g) => {
     // A gate's own time is `createdAt` (server/vision-routes.js:1001, lib/vision-writer.js:350); no time, no age.
     const sinceAt = at(g.createdAt);
@@ -229,7 +230,8 @@ export function priorRevisionOf(gates, pending) {
     .filter((g) => g && g.id !== pending.id && g.stepId === pending.stepId && g.itemId === pending.itemId && g.resolvedAt
       && (g.outcome === 'revise' || g.outcome === 'revised') && g.comment)
     .sort((a, b) => Date.parse(b.resolvedAt) - Date.parse(a.resolvedAt))[0];
-  return prior ? { comment: prior.comment, priorSnapshot: prior.artifactSnapshot || null, currentSnapshot: pending.artifactSnapshot || null } : null;
+  const before = prior?.artifact === pending.artifact ? prior?.artifactSnapshot : null; // two files of one step are no two versions
+  return prior ? { comment: prior.comment, priorSnapshot: before || null, currentSnapshot: pending.artifactSnapshot || null } : null;
 }
 
 // A run can return to the same gate after a revision. An inbox jump needs

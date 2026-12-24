@@ -34,6 +34,7 @@ import { cn } from '@/lib/utils.js';
 import { statusWord } from '@/lib/statusWord.js';
 import { useRoadmapLevels, keyOf, ROOT } from '@/lib/useRoadmapLevels.js';
 import { SORT_LABELS, FLAG_SHORT, FLAG_KEYS, countWord, fetchBlockIdeas } from '@/lib/roadmapMapClient.js';
+import { ideaHref } from '@/components/vision/ideaLinks.js';
 import { useNavigation } from '@/lib/navigation.jsx';
 import UnitRecordPanel from '@/components/shared/UnitRecordPanel.jsx';
 import FeaturePanel from './FeaturePanel.jsx';
@@ -53,6 +54,26 @@ const GRID = 'grid grid-cols-[minmax(0,1fr)_5.5rem_9rem_3.5rem_10rem_3rem] items
 // With the record panel open beside it the Map is ~420 px narrower: the side columns shrink so the title column stays readable.
 const GRID_NARROW = 'grid grid-cols-[minmax(0,1fr)_4.5rem_7rem_3rem_6rem_2.5rem] items-start gap-1.5';
 
+/** The ideas of one group, each a link to its page in Ideas, and in words what matched nothing. */
+function GroupIdeas({ group, workspace }) {
+  return (
+    <>
+      {group.refs?.map((idea) => (
+        <a key={idea.id} href={ideaHref(workspace, idea.id)} data-map-idea={idea.id}
+          className="flex min-h-6 items-baseline gap-2 pl-10 text-sky-400 hover:underline">
+          <span className="shrink-0 font-mono text-[10px] text-muted-foreground">{idea.id}</span>
+          <span className="min-w-0 break-words">{idea.title}</span>
+          {idea.status !== 'NEW' && <span className="shrink-0 text-[10px] text-muted-foreground">{idea.status.toLowerCase()}</span>}
+        </a>
+      ))}
+      {group.unmatched?.map(({ id, reason }) => (
+        <div key={id} className="flex gap-2 pl-10 text-muted-foreground"><span className="shrink-0 font-mono text-[10px]">{id}</span>{reason}</div>
+      ))}
+      {group.reason && <div className="pl-10 text-muted-foreground">{group.reason}</div>}
+    </>
+  );
+}
+
 function IdeaList({ block, cut }) {
   const [state, setState] = useState({ loading: true });
   React.useEffect(() => {
@@ -63,12 +84,15 @@ function IdeaList({ block, cut }) {
   if (state.loading) return <div className="pl-8 py-1 text-[11px] text-muted-foreground">loading ideas…</div>;
   if (state.error) return <div className="pl-8 py-1 text-[11px] text-rose-400">{state.error}</div>;
   return (
-    <div className="ml-8 my-1 max-h-48 overflow-auto rounded border border-border/60 text-[11px]" data-idea-list={block}>
+    <div className="ml-8 my-1 max-h-72 overflow-auto rounded border border-border/60 text-[11px]" data-idea-list={block}>
       {state.body.clusters.map((c) => (
-        <div key={`${c.line}:${c.cluster}`} className="flex gap-2 px-2 py-0.5 border-b border-border/30 last:border-0">
-          <span className="w-8 text-right tabular-nums text-amber-300">{c.ideas}</span>
-          <span className="w-14 text-muted-foreground tabular-nums">{c.new} new</span>
-          <span className="truncate" title={c.cluster}>{c.cluster}</span>
+        <div key={`${c.line}:${c.cluster}`} className="px-2 py-0.5 border-b border-border/30 last:border-0">
+          <div className="flex gap-2">
+            <span className="w-8 shrink-0 text-right tabular-nums text-amber-300" title={c.ideas === null ? 'number of ideas unknown' : undefined}>{c.ideas ?? '?'}</span>
+            <span className="w-14 shrink-0 text-muted-foreground tabular-nums">{c.new ?? '?'} new</span>
+            <span className="truncate" title={c.cluster}>{c.cluster}</span>
+          </div>
+          <GroupIdeas group={c} workspace={state.body.workspace} />
         </div>
       ))}
     </div>
@@ -161,9 +185,9 @@ export function MapRow({ node, depth, expanded, onToggle, ideasOpen, onIdeas, on
       <span className="text-right">
         {node.ideas && (
           <button type="button" onClick={() => onIdeas(node)} data-ideas-for={node.id}
-            title={`${node.ideas.count} ideas in ${node.ideas.clusters} clusters`}
+            title={`${node.ideas.count ?? 'Unknown number of'} ideas in ${node.ideas.clusters} clusters`}
             className={cn('inline-flex items-center gap-0.5 rounded px-1 text-[10px] text-amber-300 hover:bg-amber-500/10', ideasOpen && 'bg-amber-500/10')}>
-            <Lightbulb className="h-3 w-3" />{node.ideas.count}
+            <Lightbulb className="h-3 w-3" />{node.ideas.count ?? '?'}
           </button>
         )}
       </span>

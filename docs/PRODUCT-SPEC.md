@@ -232,8 +232,8 @@ Configurable settings that govern all other layers.
 
 | Feature | Intent | Status |
 |---------|--------|--------|
-| **Settings store** | `data/settings.json` with REST API (`GET/PATCH /api/settings`, `POST /api/settings/reset`) | COMPLETE |
-| **Settings panel** | Sidebar UI for editing preferences | COMPLETE |
+| **Settings store** | `data/settings.json` with REST API (`GET/PATCH /api/settings`, `POST /api/settings/reset`). Each value has a scope, an origin and the whole a version, a save on an older version is refused, a rule change can wait as a draft (`contracts/settings.schema.json`) | COMPLETE |
+| **Settings panel** | The Settings page: personal display with a preview, project defaults and rules with a draft | COMPLETE |
 | **Policy defaults** | Settings provide middle-tier defaults for gate/flag/skip modes | COMPLETE |
 | **WebSocket broadcast** | Setting changes broadcast to all clients | COMPLETE |
 

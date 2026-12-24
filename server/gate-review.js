@@ -49,13 +49,13 @@ function sinceOpened(root, gate, file) {
 
 /**
  * Version the pending evidence, including the item's current policy and phase and the file on disk. The added fields
- * travel with the reply only; they are kept out of the persisted input.
+ * travel with the reply only; they are kept out of the persisted input. The texts kept for the difference (gate-change.js)
+ * are left out of both: looking at a difference changes no version.
  */
-export function gateReview(store, gate, root) {
+export function gateReview(store, gate, root, file = gate.status === 'pending' ? gateFile(root, gate.artifact) : null) {
   if (gate.status !== 'pending') return gate;
   const item = store.items.get(gate.itemId);
-  const { reviewVersion: _version, artifactChange: _change, artifactNow: _now, ...evidence } = gate;
-  const file = gateFile(root, gate.artifact);
+  const { reviewVersion: _version, artifactChange: _change, artifactNow: _now, artifactTexts: _texts, ...evidence } = gate;
   const input = [evidence, !!item, item?.governance, item?.lifecycle, item?.featureCode, gateFileMark(file)];
   return { ...evidence, ...sinceOpened(root, gate, file), reviewVersion: sha256(JSON.stringify(input)) };
 }

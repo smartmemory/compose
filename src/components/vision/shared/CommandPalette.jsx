@@ -34,6 +34,7 @@ import StatusBadge from './StatusBadge.jsx';
 import { useRoadmapFind, LEVEL_WORD, pathLine } from '@/lib/roadmapFind.js';
 import { subscribeUnitIndex } from '@/lib/useUnitIndex.js';
 import { subscribeOverviewWork, matchWork } from '../../../overview/searchBridge.js';
+import { codeBeside, itemTitle } from '../../../../lib/item-record.js';
 
 // COMP-USABILITY-S3 (defaults by usab-s3-opus, not owner-set): rows per new section.
 const ROADMAP_CAP = 6;
@@ -164,8 +165,8 @@ export default function CommandPalette({ workspaceId, recordsReady = true, open,
       .map(i => ({
         type: 'item',
         id: i.id,
-        label: i.title,
-        sub: `${i.type} · ${i.phase ?? ''}`,
+        label: itemTitle(i),
+        sub: [codeBeside(i), i.type, i.phase ?? ''].filter((part) => part !== null).join(' · '),
         status: i.status,
         item: i,
       }));

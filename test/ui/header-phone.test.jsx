@@ -14,7 +14,7 @@ import { DialogProvider } from '../../src/components/ui/DialogProvider.jsx';
 import { HeaderControls } from '../../src/components/cockpit/HeaderOverflowMenu.jsx';
 
 const setWidth = (w) => Object.defineProperty(window, 'innerWidth', { configurable: true, writable: true, value: w });
-const display = { isDark: true, onToggleTheme: vi.fn(), fontSize: 13, minFontSize: 10, maxFontSize: 20, defaultFontSize: 13, onChangeFont: vi.fn(), onResetFont: vi.fn(), onPairDevice: vi.fn() };
+const display = { isDark: true, display: { textSize: 13 }, onChange: vi.fn(), onPairDevice: vi.fn() };
 
 function Harness({ connected = true, onNewFeature = vi.fn(), onNewItem = vi.fn() }) {
   const [launchOpen, setLaunchOpen] = React.useState(false);

@@ -4,6 +4,7 @@ import AgentRelayFeed from './shared/AgentRelayFeed.jsx';
 import { cn } from '@/lib/utils.js';
 import { agentElapsed, agentStatusWord, isUnseenEnd } from '@/lib/agentStatus.js';
 import { AGENT_CATEGORY_COLORS } from './constants.js';
+import { itemTitle } from '../../../lib/item-record.js';
 
 const CATEGORY_LABELS = {
   reading: 'Reading', writing: 'Writing', executing: 'Running',
@@ -269,7 +270,7 @@ function AgentPanel({ agentActivity, agentErrors, sessionState, onSelectItem, sp
                       className="flex items-center gap-1 text-[10px] py-0.5"
                       style={{ color: 'hsl(var(--muted-foreground))' }}>
                       <span>{item.status === 'in_progress' ? '◆' : '◇'}</span>
-                      <span className="truncate">{item.title}</span>
+                      <span className="truncate">{itemTitle(item)}</span>
                     </div>
                   ))}
                 </div>

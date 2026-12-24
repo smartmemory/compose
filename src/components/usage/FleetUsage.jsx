@@ -15,6 +15,8 @@ import { smPanel } from '../cockpit/fleetLogic.js';
 import SourceNote from '../cockpit/SourceNote.jsx';
 
 import { fmtPct, resetIn as resetText, seatMark, RETIRED_NOTE, apiCreditText } from '../cockpit/cost/costLogic.js';
+import useHourlySpend from '../ribbon/meter/useHourlySpend.js';
+import HourTable from './HourTable.jsx';
 import useApiCredit from '../cockpit/cost/useApiCredit.js';
 
 /** The seats re-read while this scope is open, as Home's glance does (HOME_SEATS_POLL_MS). */
@@ -62,6 +64,7 @@ export default function FleetUsage({ client, now }) {
   const fleet = useFleet();
   const { ceiling, spend } = fleetSpend(fleet.data);
   const credit = useApiCredit(client);
+  const hourly = useHourlySpend(client);
   const [seats, setSeats] = useState({ loading: true, body: null, error: null });
   // One request sequence: the mount read, a poll tick and the Refresh button each cancel the one before, so an older answer
   // never lands over a newer one. A stale-while-revalidate answer (`seats.stale`) is followed by the fresh value on the next tick.
@@ -110,6 +113,13 @@ export default function FleetUsage({ client, now }) {
             )}
         </Panel>
       </div>
+      {typeof client.getHourly === 'function' && (
+        <Panel title="Spend by hour today" testId="usage-fleet-hours">
+          {hourly?.value?.buckets
+            ? <HourTable value={hourly.value} loadCalls={client.getHourCalls} />
+            : <span className="text-[12px] text-muted-foreground" title={hourly?.error ?? undefined}>{hourly ? 'Spend by hour could not be read' : 'loading…'}</span>}
+        </Panel>
+      )}
 
       <section className="rounded-lg border border-border bg-card p-3 flex flex-col gap-2">
         <div className="flex items-center gap-2">

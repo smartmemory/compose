@@ -15,6 +15,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
+import { recordOf } from '../lib/item-record.js';
 import { parse as parseYaml } from 'yaml';
 import { getTargetRoot, loadProjectConfig, resolveProjectPath } from './project-root.js';
 import { moduleOwnedCodes } from './project-model.js';
@@ -187,6 +188,7 @@ export function scanFeatures(featuresDir) {
         feature.featureJsonUnreadable = true; // cleared once the parse succeeds
         const spec = JSON.parse(readDocument(specPath));
         feature.featureJsonUnreadable = false;
+        feature.record = recordOf(spec);
         if (typeof spec.group === 'string' && spec.group.trim()) {
           feature.group = spec.group.trim();
         }
@@ -622,6 +624,8 @@ export function seedFeatures(features, store) {
         seeded.updated++;
       }
     }
+    // An unreadable feature.json says nothing, so what was read before stays. A folder without one has no record.
+    if (!feature.featureJsonUnreadable) store.setItemRecord(featureItem.id, feature.record ?? null);
 
     featureItemMap.set(feature.name, featureItem.id);
   }

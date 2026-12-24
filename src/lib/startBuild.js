@@ -37,6 +37,15 @@ export async function startBuild({ featureCode, mode = 'feature', description = 
   return res;
 }
 
+/** What a retry of a past build would do (`contracts/build-retry-preview.schema.json`). Starts nothing. */
+export async function checkRetry({ featureCode, mode = 'feature', retryOf }) {
+  const query = new URLSearchParams({ featureCode, mode, completedAt: retryOf.completedAt });
+  if (retryOf.flowId) query.set('flowId', retryOf.flowId);
+  const res = await wsFetch('/api/build/retry-preview?' + query);
+  if (!res.ok) throw await refusal(res, 'What the retry runs again could not be worked out, nothing was started');
+  return res.json();
+}
+
 /** What "Run GSD" would start: `{featureCode, title}`. Throws the service's own words for a code it does not know. */
 export async function checkGsd(featureCode) {
   const res = await wsFetch('/api/build/gsd-check?featureCode=' + encodeURIComponent(featureCode));
@@ -56,5 +65,6 @@ async function refusal(res, fallback) {
   try { data = await res.json(); } catch { /* non-JSON error body */ }
   const err = new Error((data && data.error) || `${fallback} (HTTP ${res.status})`);
   err.status = res.status;
+  if (data?.preview) err.preview = data.preview; // a retry that would now do something else
   return err;
 }

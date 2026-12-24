@@ -29,10 +29,17 @@ import EntityLink, { LinkedText } from '../shared/EntityLink.jsx';
 // COMP-UI-LINKS-2: the feature a promoted idea became, from its status (`PROMOTED (→ FEAT-X)`); null for any other status.
 export const promotedFeature = (status) => /^PROMOTED\s*\(\s*(?:→|->)?\s*([A-Z][A-Z0-9]*(?:-[A-Z0-9]+)+)\s*\)/.exec(status || '')?.[1] ?? null;
 
+// A record keeps its own word; what follows from its notes or its pause is shown beside it.
+function plainStatus(idea) {
+  const state = ideaState(idea);
+  if (['NEW', 'DEFERRED'].includes(idea.status) || state === 'Other') return state === 'Other' ? idea.status : state;
+  return state.toUpperCase() === idea.status ? state : `${state} · ${idea.status}`;
+}
+
 function Destination({ idea, detail = false }) {
   const roadmap = useIdeaboxStore(state => state.roadmap);
   const code = idea.promotedTo || promotedFeature(idea.status);
-  if (!code) return detail ? idea.status : null;
+  if (!code) return detail ? plainStatus(idea) : null;
   const href = featureHref(roadmap, code, idea.promotedProject);
   return <>
     {detail && (idea.status.startsWith('PROMOTED') ? 'PROMOTED → ' : idea.status + ' · ')}
@@ -76,15 +83,15 @@ function useIdeaAddress(roadmap, select) {
   return [selectIdea, other];
 }
 
-const needsTriage = idea => (!idea.priority || idea.priority === '—') &&
-  !idea.status?.startsWith('PROMOTED') && !idea.promotedTo;
 const filterTag = (tag) => useIdeaboxStore.getState().updateFilters({ tag });
 const TAG_BTN = 'cursor-pointer hover:underline focus-visible:underline focus-visible:outline focus-visible:outline-1 focus-visible:outline-accent';
+import IdeaPause from './IdeaPause.jsx';
+import IdeaConnections from './IdeaConnections.jsx';
 import IdeaboxTriagePanel from './IdeaboxTriagePanel.jsx';
 import IdeaboxPromoteDialog from './IdeaboxPromoteDialog.jsx';
 import IdeaboxMatrixView from './IdeaboxMatrixView.jsx';
 import { searchIdeas, matchedField } from '../shared/ideaSearch.js';
-import { ideaStatusKey, statusOptions, ideaState, matrixRows } from './ideaMetrics.js';
+import { ideaStatusKey, statusOptions, ideaState, matrixRows, needsTriage } from './ideaMetrics.js';
 import IdeaboxAnalytics from './IdeaboxAnalytics.jsx';
 
 // ---------------------------------------------------------------------------
@@ -177,6 +184,7 @@ function IdeaCard({ idea, match, selected, onClick, onDragStart, onDragEnd }) {
       <button type="button" className="text-left text-[13px] text-foreground font-medium leading-snug mb-1 line-clamp-2">
         {idea.title}
       </button>
+      {idea.duplicateOf && <p className="text-xs text-muted-foreground">Duplicate of {idea.duplicateOf}</p>}
       {match && match !== 'title' && <p className="text-xs text-muted-foreground">Matched in {match}</p>}
       {idea.priorityLabel && <div className="mb-1 text-xs break-words">Source priority · {idea.priorityLabel}</div>}
       {(idea.promotedTo || promotedFeature(idea.status)) &&
@@ -212,7 +220,7 @@ function IdeaCard({ idea, match, selected, onClick, onDragStart, onDragEnd }) {
 // IdeaDetailPanel (side panel shown on card click)
 // ---------------------------------------------------------------------------
 
-function IdeaDetailPanel({ workspace, idea, onClose, onPromote, onKill, onSetPriority, onAddDiscussion }) {
+function IdeaDetailPanel({ workspace, idea, onSelect, onClose, onPromote, onKill, onSetPriority, onAddDiscussion }) {
   const [killReason, setKillReason] = useState('');
   const [killSelection, setKillSelection] = useState(null);
   const [removing, setRemoving] = useState(false);
@@ -310,12 +318,7 @@ function IdeaDetailPanel({ workspace, idea, onClose, onPromote, onKill, onSetPri
           </div>
         )}
 
-        {idea.mapsTo && (
-          <div>
-            <p className="text-[10px] uppercase tracking-wider text-muted-foreground mb-1">Maps To</p>
-            <p className="text-[11px] text-muted-foreground font-mono">{idea.mapsTo}</p>
-          </div>
-        )}
+        <IdeaConnections idea={idea} workspace={workspace} onSelect={onSelect} />
 
         {/* Discussion thread */}
         <div>
@@ -378,13 +381,14 @@ function IdeaDetailPanel({ workspace, idea, onClose, onPromote, onKill, onSetPri
       {/* Actions */}
       {!idea.status?.startsWith('PROMOTED') && idea.status !== 'KILLED' && (
         <div className="p-3 border-t border-border space-y-2">
-          <Button
+          {!idea.setAside && <Button
             size="sm"
             className="w-full h-7 text-[11px]"
             onClick={() => onPromote(idea)}
           >
             Add to backlog
-          </Button>
+          </Button>}
+          <IdeaPause idea={idea} />
 
           {!killSelection ? (
             <Button
@@ -957,6 +961,7 @@ export default function IdeaboxView() {
       {selectedIdea && (
         <IdeaDetailPanel key={JSON.stringify([roadmap?.workspace, selectedIdea.id])} workspace={roadmap?.workspace}
           idea={selectedIdea}
+          onSelect={setSelectedIdea}
           onClose={() => setSelectedIdea(null)}
           onPromote={(idea) => setPromoteIdea(idea)}
           onKill={killIdea}

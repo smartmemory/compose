@@ -20,8 +20,8 @@ let current;
 const rows = () => within(screen.getByTestId('lifecycle-history')).getAllByRole('listitem').map((li) => li.textContent);
 
 beforeEach(() => {
-  vi.stubGlobal('fetch', vi.fn(async (url) => String(url).endsWith('/api/vision/items/i1/lifecycle') && current
-    ? new Response(JSON.stringify({ currentVersion: current }), { status: 200 })
+  vi.stubGlobal('fetch', vi.fn(async (url) => String(url).endsWith('/api/vision/items/i1') && current
+    ? new Response(JSON.stringify({ version: current }), { status: 200 })
     : new Response('{}', { status: 404 })));
 });
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); });

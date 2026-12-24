@@ -1,3 +1,4 @@
+import { itemTitle } from '../../../lib/item-record.js';
 /**
  * Shared constants for Vision Tracker components.
  * Single source of truth for types, statuses, phases, and their colors.
@@ -113,7 +114,7 @@ export function gateLabel(gate, item) {
     ?? (gate.fromPhase && gate.toPhase
       ? `${LIFECYCLE_PHASE_LABELS[gate.fromPhase] ?? gate.fromPhase} → ${LIFECYCLE_PHASE_LABELS[gate.toPhase] ?? gate.toPhase}`
       : 'Gate');
-  const name = item?.title || gate.featureCode || null;
+  const name = itemTitle(item) || gate.featureCode || null;
   return name ? `${action} — ${name}` : action;
 }
 
