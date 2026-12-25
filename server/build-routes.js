@@ -142,7 +142,9 @@ export function attachBuildRoutes(app, deps = {}) {
       if (!record || typeof record.featureCode !== 'string' || !record.featureCode.trim()) {
         return res.status(503).json({ error: 'Invalid current build record.' });
       }
-      const state = buildStateView(liveBuildState(record), getDataDir());
+      // An ended build becomes history after a while. One that only says so ("stopping") never does.
+      const view = buildStateView(record, getDataDir());
+      const state = view === record ? liveBuildState(record) : view;
       if (state?.status === 'aborted' && record.status !== 'aborted' && record.status !== 'killed') closeStoppedBuild(record);
       return res.json({ state });
     } catch (error) {
