@@ -202,6 +202,13 @@ describe('Build all starts nothing whose prerequisites are not finished', () => 
     assert.deepEqual(r.calls.map((c) => c.featureCode), ['FREE-1'], r.stdout + r.stderr);
   });
 
+  test('one feature picked by hand is built, and the open prerequisite is named', t => {
+    const cwd = sections(t, [['PRE-1', 'BLOCKED'], ['DEP-1', 'PLANNED', ['PRE-1']]]);
+    const r = runCli(t, { cwd, argv: ['build', 'DEP-1', '--skip-triage'], results: { '*': COMPLETE } });
+    assert.deepEqual(r.calls.map((c) => c.featureCode), ['DEP-1'], r.stdout + r.stderr);
+    assert.match(r.stdout, /DEP-1 waits for PRE-1 \(blocked\)\. You picked it by hand/);
+  });
+
   test('a prerequisite that was opened again during the sweep holds the next start', (t) => {
     const cwd = sections(t, [['PRE-1', 'COMPLETE'], ['FREE-1', 'PLANNED'], ['DEP-1', 'PLANNED', ['PRE-1']], ['DEP-2', 'PLANNED', ['FREE-1']]]);
     const writes = { path: recordPath(cwd, 'PRE-1'), text: JSON.stringify({ code: 'PRE-1', status: 'IN_PROGRESS' }) };
