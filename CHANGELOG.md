@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Fixed: Build all holds a feature whose prerequisite is not finished, with the reason, and everything that waits for it. It checks again before each start.
+- Added: the command line names the open prerequisites of a feature you pick by hand, then builds it.
+- Fixed: a retry or a new build no longer starts while an agent of the earlier run may still be working.
+- Fixed: a stop is reported as done only when the end of the program and its agents was seen. Otherwise the build shows as stopping and can be stopped again.
+- Fixed: GSD spend that is missing from the call record now counts against the feature limit.
 - Fixed: a source that does not exist is called "not found" on Day, without a promise to try again.
 - Fixed: no Retry on "This project has no roadmap yet".
 - Fixed: failed reads across the rooms and on the phone are said in plain words. The raw text is in the browser console.
