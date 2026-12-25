@@ -9,7 +9,7 @@ import { spawnSync } from 'node:child_process';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import express from 'express';
-import { listRecords, readRecordsStore } from '../lib/records.js';
+import { checkEvidenceRef, listRecords, readRecordsStore } from '../lib/records.js';
 import { folderIdentity } from '../lib/release-identity.js';
 import { checkServer, handIn, recordHere, recordPackage } from '../lib/release-record.js';
 import { readReleaseRecord } from '../lib/release-view.js';
@@ -181,6 +181,27 @@ test('the command records, refuses and lists, and a hand-made release record is 
   assert.notEqual(hand.status, 0); assert.match(hand.stderr + hand.stdout, /compose release/);
   const valid = ajv.compile(JSON.parse(readFileSync('contracts/records.schema.json', 'utf8')));
   assert.ok(valid(readRecordsStore(join(p.root, '.compose/data'))), JSON.stringify(valid.errors));
+});
+
+test('a key in a command, its answer or a note is in no store and no output, and the receipt still holds', (t) => {
+  const KEY = 'made1up2value3for4this5test', p = releaseProject(t), one = p.version('one', '1.0.0');
+  p.land(one.commit);
+  const cli = (...args) => spawnSync(process.execPath, ['bin/compose.js', 'release', ...args], { encoding: 'utf8', env: { ...p.env, COMPOSE_TARGET: p.root, COMPOSE_EVIDENCE_STORE: p.store, HOME: p.dir } });
+  const line = JSON.stringify({ token: KEY, commit: one.commit }), log = join(p.dir, 'deploy.log'); writeFileSync(log, line + '\n');
+  const receipt = { kind: 'command', command: `curl -H "Authorization: Bearer ${KEY}" https://app.example.test/version`, output_line: line, log, at: new Date().toISOString(), by: 'deployer', sha: one.commit, repo: p.root };
+  const add = (more) => cli('add', 'deployed', '--commit', one.commit, '--by', 'deployer', '--environment', `https://name:${KEY}@app.example.test`, '--note', `with --token ${KEY}`, '--receipt', JSON.stringify({ ...receipt, ...more }));
+  const added = add(), wrong = add({ output_line: line + ' not there' });
+  assert.equal(added.status, 0, added.stderr);
+  assert.equal(wrong.status, 1);
+  const stores = [readFileSync(p.store, 'utf8'), JSON.stringify(readRecordsStore(join(p.root, '.compose/data')))];
+  const answers = [added, wrong, cli('list'), cli('list', '--json')].map((r) => r.stdout + r.stderr);
+  for (const [i, text] of [...stores, ...answers].entries()) assert.ok(!text.includes(KEY), `the key is in text ${i}`);
+  const [entry] = step(read(p.root).packages[0].versions[0], 'deployed').entries;
+  assert.equal(entry.basis, 'evidence');
+  assert.match(stores[1], new RegExp(one.commit), 'the commit stays readable');
+  const { id, evidence } = JSON.parse(stores[0].trim().split('\n')[0]);
+  assert.match(evidence.output_line, /\*\*\*/);
+  assert.match(checkEvidenceRef(id, { store: p.store }).check, /^rechecked command/, 'the masked line is still found in its log');
 });
 
 test('an observation about a packaged version is confirmed by its release record', async (t) => {
