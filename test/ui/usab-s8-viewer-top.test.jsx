@@ -142,14 +142,14 @@ describe('missing files and refusals', () => {
 
   it('sealed, binary and over-cap files are refused or capped with the same words, at the top', async () => {
     vi.stubGlobal('fetch', fileFetch({
-      'brief.md': () => json({ error: 'unit not served here (private or sealed)' }, 403),
+      'brief.md': () => json({ error: 'This unit is private or sealed, so its papers are not shown here.' }, 403),
       'report.md': () => json({ error: 'report.md is binary, not shown' }, 415),
       'review-r1.md': () => json({ name: 'review-r1.md', size: 300 * 1024, text: 'x'.repeat(256 * 1024), truncated: true }),
     }));
     const files = [...RECORD.files, { name: 'review-r1.md', kind: 'review', size: 300 * 1024 }];
     renderInArea(<UnitRecordView record={{ ...RECORD, files }} />);
     fireEvent.click(screen.getByRole('button', { name: 'brief.md' }));
-    expect((await screen.findByTestId('unit-file-error')).textContent).toBe('brief.md not shown: unit not served here (private or sealed)');
+    expect((await screen.findByTestId('unit-file-error')).textContent).toBe('brief.md not shown. This unit is private or sealed, so its papers are not shown here.');
     expect(firstInRecord().contains(screen.getByTestId('unit-file-error'))).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'report.md' }));
     expect((await screen.findByText(/report\.md not shown/)).textContent).toBe('report.md not shown: report.md is binary, not shown');

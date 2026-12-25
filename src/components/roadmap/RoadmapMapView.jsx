@@ -32,7 +32,7 @@ import { Badge } from '@/components/ui/badge.jsx';
 import { ScrollArea } from '@/components/ui/scroll-area.jsx';
 import { cn } from '@/lib/utils.js';
 import { statusWord } from '@/lib/statusWord.js';
-import { whyWords } from '@/lib/sourceWords.js';
+import { lostWords, whyWords } from '@/lib/sourceWords.js';
 import { useRoadmapLevels, keyOf, ROOT } from '@/lib/useRoadmapLevels.js';
 import { SORT_LABELS, FLAG_SHORT, FLAG_KEYS, countWord, fetchBlockIdeas } from '@/lib/roadmapMapClient.js';
 import { ideaHref } from '@/components/vision/ideaLinks.js';
@@ -83,7 +83,7 @@ function IdeaList({ block, cut }) {
     return () => { live = false; };
   }, [block,cut]);
   if (state.loading) return <div className="pl-8 py-1 text-[11px] text-muted-foreground">loading ideas…</div>;
-  if (state.error) return <div className="pl-8 py-1 text-[11px] text-rose-400">{state.error}</div>;
+  if (state.error) return <div className="pl-8 py-1 text-[11px] text-rose-400">{lostWords('The list of ideas', state.error)}</div>;
   return (
     <div className="ml-8 my-1 max-h-72 overflow-auto rounded border border-border/60 text-[11px]" data-idea-list={block}>
       {state.body.clusters.map((c) => (
@@ -450,7 +450,7 @@ export default function RoadmapMapView() {
     }, (e) => {
       if (!live) return;
       console.warn(`[roadmap-map] WARNING the place of ${nodeKey} could not be looked up: ${e.message ?? e}`);
-      setGone({ id: node.id, why: `could not be placed: the roadmap lookup could not be read (${e.message ?? e})` });
+      setGone({ id: node.id, why: 'could not be placed: the roadmap lookup could not be read' });
     });
     return () => { live = false; arrived.current = null; };
   }, [nodeKey,loaded,cut]); // eslint-disable-line react-hooks/exhaustive-deps -- runs once per arriving node

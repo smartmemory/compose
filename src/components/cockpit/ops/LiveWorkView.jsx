@@ -158,7 +158,7 @@ function Footnote({ data, current }) {
   const read = Date.parse(data.asOf ?? '');
   const at = Number.isFinite(read) ? hhmm(read, data.offsetMin) : 'unknown';
   const notes = dayNotes(data, current);
-  const all = [...notes, ...(data.warnings.length ? [`Not read: ${data.warnings.join(' · ')}`] : [])];
+  const all = [...notes, ...(data.warnings.length ? [[...new Set(data.warnings.map(laneFaultWords))].join(' ')] : [])];
   return (
     <details className="text-[11px] text-muted-foreground shrink-0 max-h-[35vh] overflow-y-auto" data-testid="look-foot">
       <summary className="cursor-pointer">

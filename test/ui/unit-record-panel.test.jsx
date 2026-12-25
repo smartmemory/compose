@@ -59,7 +59,7 @@ describe('UnitRecordView', () => {
     expect(screen.getByTestId('unit-record-why').textContent).toContain('step: no stamp row · since not recorded');
     expect(screen.getByTestId('unit-record-verdicts').textContent).toBe('review: no review yetreport: no VERDICT line in report.md');
     expect(screen.getByTestId('unit-record-job').textContent).toBe('job: none recorded in the unit folder');
-    expect(screen.getByTestId('unit-record-faults').textContent).toBe('not read cleanly: ledger unreadable (EACCES)');
+    expect(screen.getByTestId('unit-record-faults').textContent).toBe('ledger could not be read');
   });
 
   it('opens a record file in place, says when it is truncated, and says why a file is refused', async () => {
@@ -97,10 +97,10 @@ describe('UnitRecord (the read)', () => {
   });
 
   it('a refused read says why, keeps the fallback, and Retry reads again', async () => {
-    const fetch = vi.fn(() => json({ error: 'unit not served here (private or sealed)' }, 403));
+    const fetch = vi.fn(() => json({ error: 'This unit is private or sealed, so its papers are not shown here.' }, 403));
     vi.stubGlobal('fetch', fetch);
     render(<UnitRecord id="GTM-X-1" fallback={<div data-testid="fb">index facts</div>} />);
-    expect((await screen.findByTestId('unit-record-error')).textContent).toContain('record of GTM-X-1 not read: unit not served here (private or sealed)');
+    expect((await screen.findByTestId('unit-record-error')).textContent).toContain('The record of GTM-X-1 could not be read. This unit is private or sealed, so its papers are not shown here.');
     expect(screen.getByTestId('fb')).toBeTruthy();
     fireEvent.click(screen.getByText('Retry'));
     await screen.findByTestId('unit-record-error');

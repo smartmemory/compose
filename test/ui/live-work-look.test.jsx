@@ -314,7 +314,7 @@ describe('LiveWork view', () => {
     fireEvent.click(screen.getByTestId('look-quiet-toggle'));
     fireEvent.click(screen.getByLabelText(/^Old review backlog, running \(review\), F-STALE-1/));
     expect(screen.queryByTestId('look-open-board')).toBeNull();
-    expect((await screen.findByTestId('unit-record-error')).textContent).toContain('record of F-STALE-1 not read: unknown unit');
+    expect((await screen.findByTestId('unit-record-error')).textContent).toContain('The record of F-STALE-1 was not found.');
     const rec = screen.getByTestId('look-unit-record');
     expect(rec.textContent).toContain('lane main · lane state review');
     expect(rec.textContent).toContain('author done 2026-10-01 10:00');
@@ -450,7 +450,7 @@ describe('LiveWork view', () => {
     const foot = screen.getByTestId('look-foot').textContent;
     expect(foot).toContain('From the lane stamp files, as of 17:20.');
     expect(foot).toContain('Today: 2 still open with no stamp today but moved this week');
-    expect(foot).toContain('Not read: main: 2 rows skipped (not an object) · broken: stamp file not found');
+    expect(foot).toContain('The work of main could only be read in part. The work of broken was not found.');
     fireEvent.click(screen.getByTestId('look-day-2026-11-30'));
     expect(screen.getByTestId('look-foot').textContent).toContain('Mon 11-30: running, queued and waits are only known for today');
     fireEvent.click(screen.getByTestId('look-day-week'));
