@@ -80,7 +80,7 @@ describe('what a past build cost and where it failed', () => {
 
   it('keeps a stated zero, and calls a partly priced sum a lower bound', () => {
     expect(show({ cost_usd: 0, usd_source: 'reported' })).toContain('Run cost · $0.00');
-    expect(show({ cost_usd: 1.5, usd_source: 'reported', usd_unknown_count: 2 })).toContain('$1.50 or more');
+    expect(show({ cost_usd: 1.5, usd_source: 'reported', usd_unknown_count: 2 })).toContain('at least $1.50, some calls had no price');
   });
 
   it('says "at least" in the row when a call had no price', () => {

@@ -38,7 +38,7 @@ export const sumText = (text, unpricedCalls) => (text && unpricedCalls > 0 ? `at
 /** The cost line of a past build. A sum with unpriced calls in it is a lower bound, and says so. */
 export function buildCostText(build) {
   const text = formatCost(builtFor(build), { unknown: 'Unknown' });
-  return build?.cost_usd > 0 && build.usd_unknown_count > 0 ? `${text} or more, some calls had no price` : text;
+  return build?.cost_usd > 0 && build.usd_unknown_count > 0 ? `${sumText(text, build.usd_unknown_count)}, some calls had no price` : text;
 }
 
 /**
