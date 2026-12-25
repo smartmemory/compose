@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Fixed: two programs that find a lock left by a dead one can no longer both take it.
+- Fixed: a running server no longer writes over a decision that a command saved in the meantime. It takes the decision in; if both changed the same thing, your change is refused with a plain message and you see what was saved.
+- Fixed: a phone no longer gets the text of an earlier version that contains keys.
+- Fixed: private keys and quoted secrets of several words are masked whole in evidence, release records and messages.
+- Fixed: evidence is never taken from another project that has an item of the same name.
 - Fixed: a file that may hold keys is no longer copied into a gate. The gate says that the text is not kept.
 - Fixed: keys in a command, its answer or a note are masked before a receipt or release record is stored, and init no longer prints the values of changed settings.
 - Fixed: commands that run at the same time without a server no longer lose each other's items and gates.
