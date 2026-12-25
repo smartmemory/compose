@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Fixed: finishing a design can no longer close the next one, and it is refused when something was said after it was asked for.
+- Fixed: a decision and its message are saved together, and two open servers no longer overwrite each other's designs, settings, sessions, notices, map places or workflow chats.
+- Fixed: designs, workflows and lists of one project no longer appear in another after a switch.
+- Fixed: words typed while something is being saved or sent are kept, in Settings, Design, the flow editor and on the phone. A refused form keeps what you typed.
+- Fixed: edits in two flows of one workflow are both saved.
 - Fixed: Build all holds a feature whose prerequisite is not finished, with the reason, and everything that waits for it. It checks again before each start.
 - Added: the command line names the open prerequisites of a feature you pick by hand, then builds it.
 - Fixed: a retry or a new build no longer starts while an agent of the earlier run may still be working.
