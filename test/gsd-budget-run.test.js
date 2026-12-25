@@ -187,6 +187,19 @@ describe('the limit a person set for the feature', () => {
     assert.equal(calls[1], 'plan', 'the new run is planned');
   });
 
+  test('a step the engine refuses beside its earlier agent ends the run with the sentence, and the next one asks for its end (G6)', async (t) => {
+    const cwd = sandbox(t);
+    const calls = [];
+    const stub = { ...makeCaptureStub({ captured: {} }),
+      plan: async () => { calls.push('plan'); return { status: 'ready', runId: 'F1', ready: [{ id: 'decompose_gsd', kind: 'do' }] }; },
+      flowCancel: async (id) => { calls.push('end ' + id); return { status: 'cancelled', flowSettled: true, acknowledged: false }; },
+      agentRun: async () => { throw Object.assign(new Error('group 4711 lives'), { code: 'STEP_AT_WORK' }); } };
+    const run = () => assert.rejects(runGsd(FEATURE, { cwd, allowDirtyWorkspace: true, stratum: stub }), /^EarlierAgentsLeft: Refusing to start: an earlier agent or command.*restart the computer/);
+    await run();
+    await run();
+    assert.deepEqual(calls, ['plan', 'end F1', 'plan']);
+  });
+
   test('a paused run with tasks waits for the raise, then its resume goes on', async (t) => {
     const cwd = sandbox(t);
     limitOf(cwd, 1);

@@ -50,6 +50,11 @@ describe('OpsStrip: deriveEntries', () => {
     }
   });
 
+  it('a build whose end is not seen yet reads "stopping", not "building" (G8)', () => {
+    const label = (currentStep) => deriveEntries({ activeBuild: { featureCode: 'F-1', status: 'stopping', currentStep }, gates: [], recentErrors: [] })[0].label;
+    assert.deepEqual([label(undefined), label('ship')], ['F-1 \u00B7 stopping', 'F-1 \u00B7 stopping']);
+  });
+
   it('a sum with a call that had no price reads "at least"', () => {
     const label = (usd_unknown_count) => deriveEntries({ activeBuild: { featureCode: 'F-1', status: 'running', cumulative_cost_usd: 4.3, usd_unknown_count }, gates: [], recentErrors: [] })[0].label;
     assert.match(label(1), /at least \$4\.30/);

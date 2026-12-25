@@ -102,6 +102,22 @@ test('a run that another build displaced is closed before its own feature starts
   assert.deepEqual(p.kept(), []);
 });
 
+const AT_WORK = /^Refusing to start: an earlier agent or command of this build is still at work.*stop the build.*restart the computer/s;
+
+test('a step that is refused in the middle of a build ends it with the sentence, and the next start goes on with the run (G6)', async (t) => {
+  const p = project(t);
+  const agentRun = p.stratum.agentRun;
+  p.stratum.agentRun = async () => { throw Object.assign(new Error('MCP error -32600: agent group 4711 lives'), { code: 'STEP_AT_WORK' }); };
+  await assert.rejects(p.build('ONE-1'), (error) => AT_WORK.test(error.message));
+  const record = JSON.parse(readFileSync(join(p.dataDir, 'active-build.json'), 'utf8'));
+  assert.equal(record.flowId, 'flow-1');
+  assert.deepEqual(readBuildHistory(p.dataDir).map((row) => AT_WORK.test(row.failureReason)), [true]);
+  p.stratum.agentRun = agentRun;
+  p.stratum.resume = async (runId) => ({ status: 'ready', runId, ready: [{ id: 'work', agent: 'claude', do: 'stub', attempt: 1, dispatchToken: runId }] });
+  await p.build('ONE-1');
+  assert.deepEqual([...p.flows], [['flow-1', 'completed']]);
+});
+
 for (const extra of [{}, { resumeFlowId: 'old-1' }]) {
   test(`the engine refuses to go on while an agent of that run works: a sentence, and the run is not lost (${extra.resumeFlowId ? 'resume' : 'plain start'}) (G6)`, async (t) => {
     const p = project(t);
@@ -110,12 +126,12 @@ for (const extra of [{}, { resumeFlowId: 'old-1' }]) {
     const record = readFileSync(file, 'utf8');
     let working = true;
     p.stratum.resume = async (runId) => {
-      if (working) throw Object.assign(new Error(`run ${runId} step work: agent group 4711 lives`), { code: 'STEP_AGENT_AT_WORK' });
+      if (working) throw Object.assign(new Error(`run ${runId} step work: agent group 4711 lives`), { code: 'STEP_AT_WORK' });
       return { status: 'ready', runId, ready: [{ id: 'work', agent: 'claude', do: 'stub', attempt: 1, dispatchToken: runId }] };
     };
     for (let i = 0; i < 2; i++) {
       await assert.rejects(p.build('ONE-1', extra), (error) => {
-        assert.match(error.message, /^Refusing to start: an agent of this build is still at work.*press Stop.*restart the computer/s);
+        assert.match(error.message, AT_WORK);
         assert.doesNotMatch(error.message, /old-1|4711/);
         return error.code === 'EARLIER_AGENTS_LEFT';
       });
