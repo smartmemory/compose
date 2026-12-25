@@ -1253,7 +1253,7 @@ describe('Codex r1 regressions', () => {
       guard: false, currentPhase: 'ship',
       testCommand: [process.execPath, '-e', 'setTimeout(()=>process.exit(0), 1500)'],
     });
-    const { acquireDirLock } = await import('../lib/dir-lock.js');
+    const { acquireDirLock, readLockOwner } = await import('../lib/dir-lock.js');
     const lockDir = path.join(ws.root, '.compose', 'data', 'locks', `completion-${CODE}`);
     // The projector is the one point inside the write sequence a caller can
     // observe from. It runs at step 6.4, long after the early-release point.
@@ -1263,8 +1263,7 @@ describe('Codex r1 regressions', () => {
         testsPass: undefined,
         visionProjector: async (payload) => {
           observed.lockDirExists = existsSync(lockDir);
-          try { observed.owner = readFileSync(path.join(lockDir, 'owner'), 'utf8'); }
-          catch { observed.owner = null; }
+          observed.owner = readLockOwner(lockDir);
           const { applyVerifiedProjection } = await import('../server/completion-projection.js');
           return applyVerifiedProjection(ws.store, {
             itemId: payload.visionItemId, featureCode: CODE, cwd: ws.root,
@@ -1279,8 +1278,7 @@ describe('Codex r1 regressions', () => {
       while (!existsSync(lockDir) && Date.now() < deadline) await sleep(5);
       assert.ok(existsSync(lockDir), 'the gate must take the lock');
 
-      const ownerFile = path.join(lockDir, 'owner');
-      const ownerAtStart = readFileSync(ownerFile, 'utf8');
+      const ownerAtStart = readLockOwner(lockDir);
 
       let intentAtLockTime = null;
       let phaseAtLockTime = null;

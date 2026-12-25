@@ -107,6 +107,8 @@ describe('dir-lock', () => {
     const path = join(tmp, 'x.lock');
     const release = await acquireDirLock(path);
     // Someone else declared us stale and took the lock.
+    rmSync(path, { recursive: true });
+    mkdirSync(path);
     writeFileSync(join(path, 'owner'), 'someone-elses-token');
     release();
     assert.equal(existsSync(path), true, 'release stole a lock it did not own');

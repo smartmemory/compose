@@ -98,6 +98,7 @@ describe('ledger-records-cli', () => {
   it('a held store lock exits 1 with no result line, so the caller keeps every row', () => {
     const root = ws();
     mkdirSync(join(recordsDir(root), '.lock'), { recursive: true });
+    writeFileSync(join(recordsDir(root), '.lock', 'owner'), 'held by another program');
     const a = io(`${JSON.stringify(rec())}\n`);
     assert.equal(cli(['append', '--root', root, '-'], a.io), 1);
     assert.equal(a.o.out, '');

@@ -3,7 +3,7 @@
 // separate OS processes. Never reads a user's data or a live service.
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, utimesSync, realpathSync, existsSync, appendFileSync } from 'node:fs'
+import { mkdtempSync, rmSync, mkdirSync, writeFileSync, readFileSync, readdirSync, utimesSync, realpathSync, existsSync, appendFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { tmpdir, userInfo } from 'node:os'
 import { spawn } from 'node:child_process'
@@ -207,7 +207,7 @@ test('F1: an append re-checks lock ownership and the journal tail right before i
   const before = w.journal()
   assert.throws(() => store.append(store.read(), {}), /Lost the work journal lock/)
   store.locked(all => {
-    const owner = join(w.dir, 'writer.lock', 'owner'), mine = readFileSync(owner, 'utf8')
+    const lock = join(w.dir, 'writer.lock'), owner = join(lock, readdirSync(lock)[0]), mine = readFileSync(owner, 'utf8')
     writeFileSync(owner, 'someone-else')
     assert.throws(() => store.append(all, {}), /Lost the work journal lock/)
     writeFileSync(owner, mine)

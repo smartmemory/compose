@@ -68,9 +68,8 @@ function gate(dir, argv, opts = {}) {
 async function startHolder(dir, seconds) {
   const child = spawn(process.execPath, [COMPOSE_BIN, 'preflight', '--gate', '--', process.execPath, '-e', `setTimeout(()=>{}, ${seconds * 1000})`],
     { cwd: dir, env: NO_SKIP, stdio: 'ignore' });
-  const owner = join(dir, RUN_LOCK_REL, 'owner');
   await pollUntil(() => {
-    if (existsSync(owner)) return true;
+    if (existsSync(join(dir, RUN_LOCK_REL))) return true;
     if (child.exitCode !== null || child.signalCode) throw new Error(`holder exited (${child.exitCode ?? child.signalCode}) before taking the lock`);
     return false;
   }, 'holder took the lock', { rethrow: () => true });
