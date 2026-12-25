@@ -125,6 +125,10 @@ test('corrupt or torn plan file is refused by name, never read as empty', (t) =>
   const listed = listPlans(root);
   assert.equal(listed.length, 1);
   assert.match(listed[0].error, /torn/);
+  // D8: the row still says which plan it is, so a reader can keep that plan as "not read" instead of taking it for gone
+  for (const full of [false, true]) assert.equal(listPlans(root, { full })[0].plan_id, P);
+  writeFileSync(planFile(root, P), '');
+  assert.deepEqual(listPlans(root, { full: true }).map((r) => [r.plan_id, typeof r.error]), [[P, 'string']]);
 });
 
 test('fold rejects a record out of sequence', () => {

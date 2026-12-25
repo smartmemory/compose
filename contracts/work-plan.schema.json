@@ -267,7 +267,7 @@
       }
     },
     "listFullItem": {
-      "description": "One row of `work-plan-cli.js list --full --json`: the plan view without its change log (log_length = the log's count), or {file, error} for a plan that does not read.",
+      "description": "One row of `work-plan-cli.js list --full --json`: the plan view without its change log (log_length = the log's count), or {file, plan_id, error} for a plan that does not read.",
       "oneOf": [
         {
           "type": "object",
@@ -285,7 +285,7 @@
             "log_length": { "type": "integer", "minimum": 1 }
           }
         },
-        { "type": "object", "required": ["file", "error"], "properties": { "file": { "type": "string" }, "error": { "type": "string" } } }
+        { "type": "object", "required": ["file", "plan_id", "error"], "properties": { "file": { "type": "string" }, "plan_id": { "type": "string" }, "error": { "type": "string" } } }
       ]
     },
     "result": {
