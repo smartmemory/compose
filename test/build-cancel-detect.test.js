@@ -310,6 +310,7 @@ test('--fresh explicitly permits a new plan after a cancelled build', async t =>
   const f = fixture(t);
   writeFileSync(join(f.dataDir, 'active-build.json'), JSON.stringify({ featureCode: 'S05', flowId: 'old-flow', status: 'aborted', pid: process.pid, startedAt: 'old' }));
   const client = fakeClient();
+  client.flowCancel = async () => ({ status: 'cancelled', flowSettled: true });
   await f.run(client, { fresh: true });
   assert.equal(client.calls.filter(c => c.name === 'plan').length, 1);
   assert.equal(client.calls.some(c => c.name === 'resume'), false);

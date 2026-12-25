@@ -10,6 +10,7 @@ import { randomUUID } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { abortBuild, runBuild } from '../lib/build.js';
 import { createBuildCancel, registerBuildCancel, unregisterBuildCancel, lookupBuildCancel, withDeadline } from '../lib/build-cancel.js';
+import { buildStateView } from '../lib/build-stop.js';
 import { VisionWriter } from '../lib/vision-writer.js';
 import { readEvents } from '../lib/dispatch-ledger.js';
 
@@ -19,6 +20,7 @@ const refusal = (extra = {}) => Object.assign(new Error('cancel refused'), {
   code: 'CANCELLATION_UNCONFIRMED', status: 'running', flowSettled: false,
   reason: 'engine_dispatch_active', holderPid: 1234, agents: { ...zero }, ...extra,
 });
+const stays = () => refusal({ status: 'cancelled', flowSettled: true, reason: null, holderPid: null, agents: { ...zero, unreachable: 1 } });
 const timeout = () => refusal({ code: 'CANCELLATION_TEARDOWN_TIMEOUT', status: 'cancelled', flowSettled: true,
   reason: 'local_teardown_timeout', holderPid: null, agents: { ...zero, unreaped: 1 } });
 
@@ -96,11 +98,11 @@ const rows = [
   { name: 'lock held exhausts retries', outcomes: [refusal({ reason: 'run_lock_held' })], ok: false, reason: 'run_lock_held', attempts: 3 },
   { name: 'lock retry settles', outcomes: [refusal({ reason: 'run_lock_held' }), ack()], ok: true, attempts: 2 },
   { name: 'engine dispatch active', outcomes: [refusal()], ok: false, reason: 'engine_dispatch_active' },
-  { name: 'unreachable after settle', outcomes: [refusal({ status: 'cancelled', flowSettled: true, reason: null, holderPid: null, agents: { ...zero, unreachable: 1 } })], ok: true },
+  { name: 'unreachable after settle', outcomes: [stays()], ok: false, left: true },
   { name: 'timeout re-sweep succeeds', outcomes: [timeout(), ack({ acknowledged: false, reason: 'already_cancelled' })], ok: true, attempts: 2 },
-  { name: 'timeout re-sweep fails', outcomes: [timeout()], ok: true, attempts: 2 },
-  { name: 'timeout then transport retains settled evidence', outcomes: [timeout(), new Error('write EPIPE')], ok: true, attempts: 2 },
-  { name: 'lock retry then timeout still re-sweeps only once', outcomes: [refusal({ reason: 'run_lock_held' }), timeout(), timeout()], ok: true, attempts: 3 },
+  { name: 'timeout re-sweep fails', outcomes: [timeout()], ok: false, left: true, attempts: 2 },
+  { name: 'timeout then transport retains settled evidence', outcomes: [timeout(), new Error('write EPIPE')], ok: false, left: true, attempts: 2 },
+  { name: 'lock retry then timeout still re-sweeps only once', outcomes: [refusal({ reason: 'run_lock_held' }), timeout(), timeout()], ok: false, left: true, attempts: 3 },
   { name: 'flowSettled overrides timeout code', outcomes: [refusal({ code: 'CANCELLATION_TEARDOWN_TIMEOUT' })], ok: false, reason: 'engine_dispatch_active' },
 ];
 
@@ -127,7 +129,7 @@ for (const row of rows) test(`abort outcome: ${row.name}`, async t => {
     assert.equal(result.flowSettled, expected.flowSettled === true);
     assert.equal(result.acknowledged, expected.acknowledged === true);
     assert.equal(result.code, expected.code ?? null);
-    assert.equal(result.reason, expected.reason ?? null);
+    assert.equal(result.reason, row.left ? 'agents_left' : expected.reason ?? null);
     assert.equal(result.holderPid, expected.holderPid ?? null);
     assert.deepEqual(result.agents, expected.agents ?? null);
   } else {
@@ -145,10 +147,12 @@ for (const row of rows) test(`abort outcome: ${row.name}`, async t => {
     assert.equal(readEvents(f.root, { kind: 'build-actuals' }).length, 1);
     assert.equal(f.logs.at(-1), 'Build aborted.');
   } else {
-    assert.equal(result.reason, row.reason);
-    assert.equal(result.flowSettled, false);
+    assert.equal(result.reason, row.left ? 'agents_left' : row.reason);
+    assert.equal(result.flowSettled, row.left === true);
     f.assertUntouched();
     assert.match(f.logs.at(-1), /Build NOT aborted/);
+    const shown = buildStateView(f.active, f.dataDir);
+    assert.deepEqual([shown.status, shown.agentsLeft], row.left ? ['stopping', true] : ['interrupted', undefined]);
   }
 });
 
@@ -276,6 +280,27 @@ for (const outcome of [ack(), refusal(), ack({ status: 'completed', flowSettled:
     }
   });
 }
+
+// D11 / B-2: the program wrote its end and is gone, the end of its agent was not seen.
+for (const endsWithProgram of [true, false]) test(`an agent left after the program ended: seen on the second look=${endsWithProgram}`, async t => {
+  const f = fixture(t, { pidStartId: START });
+  const ended = { ...f.active, status: 'aborted', completedAt: 'driver-time' };
+  const { identify } = foreignDriver(t, f, () => f.writeActive(ended));
+  const stop = (outcomes) => abortBuild(f.dataDir, null, f.root, { stratum: f.client(outcomes), identify });
+  const shown = () => { const { status, agentsLeft } = buildStateView(f.readActive(), f.dataDir, identify); return [status, agentsLeft]; };
+  const first = await stop([stays(), endsWithProgram ? ack() : stays()]);
+  assert.deepEqual([first.ok, first.driverExited, first.reason], endsWithProgram ? [true, true, null] : [false, true, 'agents_left']);
+  if (!endsWithProgram) {
+    assert.deepEqual(shown(), ['stopping', true], 'not shown as aborted while an agent may still work');
+    f.calls.length = 0;
+    assert.equal((await stop([stays()])).reason, 'agents_left');
+    f.calls.length = 0;
+    const last = await stop([ack({ acknowledged: false, reason: 'already_cancelled' })]);
+    assert.deepEqual([last.ok, last.terminalWriter], [true, 'driver']);
+  }
+  assert.deepEqual(shown(), ['aborted', undefined]);
+  assert.deepEqual(f.readActive(), ended);
+});
 
 test('current pid without a registry handle is never probed or signalled', async t => {
   const f = fixture(t, { pid: process.pid });

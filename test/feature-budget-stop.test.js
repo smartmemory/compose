@@ -9,7 +9,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appendEvent } from '../lib/dispatch-ledger.js';
-import { removeCeiling, setCeiling } from '../lib/feature-budget.js';
+import { recordGsdUsage } from '../lib/budget-ledger.js';
+import { measuredSpend, removeCeiling, setCeiling } from '../lib/feature-budget.js';
 import { limitNow } from '../lib/build-limit.js';
 import { runBuild } from '../lib/build.js';
 import { runBuildAll } from '../lib/build-all.js';
@@ -166,6 +167,31 @@ describe('what is not known', () => {
     rule(f.cwd, 'warn');
     assert.equal(limitNow(f.cwd, f.code).stop, null);
     assert.match(limitNow(f.cwd, f.code).warning, /cannot be read/);
+  });
+
+  test('GSD work that is only in the budget record counts, and is never "nothing measured" (B-3)', (t) => {
+    const f = priced(t, {});
+    const composeDir = join(f.cwd, '.compose');
+    recordGsdUsage(composeDir, f.code, { costUsd: 12, tokens: 1000, dispatches: 1 });
+    rule(f.cwd, 'stop'); limit(f, 1);
+    assert.match(limitNow(f.cwd, f.code).stop, /limit of \$1\.00: at least \$12\.00 measured/);
+    // The same call in both records is one call.
+    call(f.cwd, f.code, { site: 'gsd', usd: 12 });
+    const both = measuredSpend(f.cwd, f.code);
+    assert.deepEqual([both.state, both.usd], ['complete', 12]);
+    // One without a price: more may have been spent than anybody knows.
+    recordGsdUsage(composeDir, f.code, { dispatches: 1, unknownCostCalls: 1 });
+    const partly = measuredSpend(f.cwd, f.code);
+    assert.deepEqual([partly.state, partly.usd], ['at_least', 12]);
+  });
+
+  test('GSD work without any price warns that the limit may be reached (B-3)', (t) => {
+    const f = priced(t, {});
+    recordGsdUsage(join(f.cwd, '.compose'), f.code, { tokens: 1000, dispatches: 1, unknownCostCalls: 1 });
+    rule(f.cwd, 'stop'); limit(f, 1);
+    const { stop, warning } = limitNow(f.cwd, f.code);
+    assert.equal(stop, null);
+    assert.match(warning, /Spend: unknown\. The limit may be reached already/);
   });
 
   test('no limit set: nothing to say, whatever was spent', (t) => {

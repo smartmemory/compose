@@ -14,6 +14,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { abortBuild } from '../lib/build.js';
+import { stopSentence } from '../lib/build-stop.js';
 import { attachBuildRoutes } from '../server/build-routes.js';
 
 const DRIVER = fileURLToPath(new URL('./fixtures/stop-driver.mjs', import.meta.url));
@@ -96,12 +97,27 @@ test('a program that wrote its end and never leaves can be asked again', async (
   assert.equal((await p.shown()).status, 'aborted');
 });
 
-test('a record without a start moment: the program is not signalled, the build is closed and says so', async (t) => {
+test('a record without a start moment: not signalled, not called stopped while the program lives, closed once it is gone (B-2)', async (t) => {
   const p = await project(t, 'silent', 700);
   p.put({ pidStartId: undefined });
   const result = await p.stop();
   assert.equal(lives(p.child.pid), true);
-  assert.deepEqual([result.ok, result.driverSignalled, result.driverExited, result.note], [true, false, false, 'driver_unproven']);
+  assert.deepEqual([result.ok, result.driverSignalled, result.driverExited, result.reason], [false, false, false, 'driver_unproven']);
+  assert.equal(p.record().status, 'running');
+  assert.equal((await p.shown()).status, 'stopping');
+  assert.match(stopSentence(result), /close the terminal window .* or quit Compose/i);
+  p.child.kill('SIGKILL');
+  await once(p.child, 'exit');
+  assert.equal((await p.shown()).status, 'aborted');
+  assert.ok(await until(() => p.record().status === 'aborted'), 'closed by itself');
+});
+
+test('no start moment, but the program with that number began after the record was written: another program, the build is closed', async (t) => {
+  const p = await project(t, 'silent', 700);
+  p.put({ pidStartId: undefined, pidSeenAt: '2001-01-01T00:00:00.000Z' });
+  const result = await p.stop();
+  assert.equal(lives(p.child.pid), true);
+  assert.deepEqual([result.ok, result.driverSignalled], [true, false]);
   assert.equal(p.record().status, 'aborted');
 });
 

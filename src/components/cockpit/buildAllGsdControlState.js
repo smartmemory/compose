@@ -17,10 +17,8 @@
 const STATE_WORDS = { IN_PROGRESS: 'already started', PARTIAL: 'partly done', PROPOSED: 'only proposed' };
 
 /** What stands behind a feature in the list, or an empty string for an ordinary planned one. */
-export function buildAllRemark({ status, waitsFor }) {
-  const state = status === 'PLANNED' ? '' : STATE_WORDS[status] ?? String(status ?? '').toLowerCase().replaceAll('_', ' ');
-  const waits = waitsFor?.length ? `waits for ${waitsFor.join(', ')}, which is not done and not built before it` : '';
-  return [state, waits].filter(Boolean).join(', ');
+export function buildAllRemark({ status }) {
+  return status === 'PLANNED' ? '' : STATE_WORDS[status] ?? String(status ?? '').toLowerCase().replaceAll('_', ' ');
 }
 
 /**
@@ -38,6 +36,11 @@ export function buildAllConfirm({ order }) {
 
 /** Said instead of a question when the roadmap has nothing to build. */
 export function nothingToBuild({ leftOut }) {
+  const waiting = leftOut.filter((row) => row.waitsFor);
+  if (waiting.length > 0) {
+    const more = waiting.length > 3 ? ` ${waiting.length - 3} more wait too.` : '';
+    return `Nothing to build now. ${waiting.slice(0, 3).map((row) => `${row.code} ${row.why}.`).join(' ')}${more}`;
+  }
   return leftOut.length > 0
     ? `Nothing to build. All ${leftOut.length} features on the roadmap are done, blocked or set aside.`
     // The same words as NO_FEATURES in lib/build-all-plan.js, which a page cannot load.

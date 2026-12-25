@@ -319,8 +319,7 @@ export function attachBuildRoutes(app, deps = {}) {
       if (result?.ok !== true && !(result?.ok === undefined && result?.aborted === true)) {
         return res.status(409).json({ ...result, ok: false, error: result?.reason || 'Stop unconfirmed', message: stopSentence(result ?? {}) });
       }
-      const message = stopSentence(result);
-      res.json(message ? { ...result, message } : result);
+      res.json(result);
     } catch (err) {
       res.status(500).json({ error: err.message || String(err) });
     }

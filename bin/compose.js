@@ -3431,7 +3431,7 @@ if (cmd === 'build') {
       resumeFlowId = active.flowId
     }
 
-    import('../lib/build.js').then(({ runBuild }) => {
+    import('../lib/build.js').then(async ({ runBuild }) => {
       const singleOpts = { abort, cwd: buildCwd }
       if (agentWorkDir) singleOpts.workingDirectory = agentWorkDir
       if (skipTriage) singleOpts.skipTriage = true
@@ -3446,6 +3446,14 @@ if (cmd === 'build') {
       if (nonInteractiveBuild) singleOpts.gateOpts = { nonInteractive: true }
       if (resumeFlowId) singleOpts.resumeFlowId = resumeFlowId
       if (routeModeArg !== null) singleOpts.route_mode = routeModeArg
+      if (featureCode && !abort && !resumeFlowId) {
+        // Picked by hand: it is said what is still open, and it is built. "Build all" holds it (the same rule).
+        const { openPrerequisites } = await import('../lib/build-all-plan.js')
+        try {
+          const open = openPrerequisites({ cwd: buildCwd, code: featureCode })
+          if (open) console.log(`${featureCode} ${open}. You picked it by hand, so it is built anyway.`)
+        } catch (err) { console.warn(`[build] WARNING: whether ${featureCode} waits for another feature could not be read: ${err.message}`) }
+      }
       runBuild(featureCode, singleOpts).then(async (result) => {
         await pendingTeardown()
         process.exit(result?.ok === false ? 1 : 0)

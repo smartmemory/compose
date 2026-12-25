@@ -35,11 +35,13 @@ const BUILD_ALL_URL = new URL('../lib/build-all.js', import.meta.url);
 function writeLoader(dir, resultJson, capturePath) {
   const loader = join(dir, 'capture-loader.mjs');
   const stub = `
-    import { appendFileSync } from 'node:fs';
+    import { appendFileSync, writeFileSync } from 'node:fs';
     const RESULTS = ${JSON.stringify(resultJson)};
     export async function runBuild(featureCode, options) {
       appendFileSync(${JSON.stringify(capturePath)}, JSON.stringify({ featureCode }) + '\\n');
       const hit = RESULTS[featureCode] ?? RESULTS['*'];
+      // Something else changes a feature while this one is being built.
+      if (hit?.writes) writeFileSync(hit.writes.path, hit.writes.text);
       return hit === 'undefined' ? undefined : hit;
     }
     export function deleteActiveBuild() {}
@@ -171,5 +173,47 @@ describe('COMP-COST-OWNER 0d-2 — batch builds do not count a failure as built'
     const out = runAll(t, { '*': COMPLETE }, ROADMAP);
     assert.deepEqual(out.built, ['A-1', 'A-2']);
     assert.deepEqual(out.failed, []);
+  });
+});
+
+describe('Build all starts nothing whose prerequisites are not finished', () => {
+  const recordPath = (cwd, code) => join(cwd, 'docs/features', code, 'feature.json');
+  function sections(t, items) {
+    const cwd = project(t, 'sweep-needs-');
+    writeFileSync(join(cwd, 'ROADMAP.md'), '# Roadmap\n\n' + items.map(([code, status]) => `### ${code} — Item\n**Status:** ${status}\n`).join('\n'));
+    for (const [code, status, depends_on = []] of items) {
+      mkdirSync(join(cwd, 'docs/features', code), { recursive: true });
+      writeFileSync(recordPath(cwd, code), JSON.stringify({ code, status, depends_on }));
+    }
+    return cwd;
+  }
+
+  test('a blocked or unknown prerequisite holds the feature and what waits for it, and the rest is built', (t) => {
+    const cwd = sections(t, [['PRE-1', 'BLOCKED'], ['DEP-1', 'PLANNED', ['PRE-1']], ['DEP-2', 'PLANNED', ['DEP-1']], ['DEP-3', 'PLANNED', ['OUT-1']], ['FREE-1', 'PLANNED']]);
+    const r = runCli(t, { cwd, argv: ['build', '--all'], results: { '*': COMPLETE } });
+    assert.deepEqual(r.calls.map((c) => c.featureCode), ['FREE-1'], r.stdout + r.stderr);
+    assert.match(r.stdout, /DEP-1: waits for PRE-1 \(blocked\)/);
+    assert.match(r.stdout, /DEP-1 \(a prerequisite is not finished\)/);
+  });
+
+  test('two features named by hand are a batch too', (t) => {
+    const cwd = sections(t, [['PRE-1', 'PLANNED'], ['DEP-1', 'PLANNED', ['PRE-1']], ['FREE-1', 'PLANNED']]);
+    const r = runCli(t, { cwd, argv: ['build', 'DEP-1', 'FREE-1'], results: { '*': COMPLETE } });
+    assert.deepEqual(r.calls.map((c) => c.featureCode), ['FREE-1'], r.stdout + r.stderr);
+  });
+
+  test('one feature picked by hand is built, and the open prerequisite is named', t => {
+    const cwd = sections(t, [['PRE-1', 'BLOCKED'], ['DEP-1', 'PLANNED', ['PRE-1']]]);
+    const r = runCli(t, { cwd, argv: ['build', 'DEP-1', '--skip-triage'], results: { '*': COMPLETE } });
+    assert.deepEqual(r.calls.map((c) => c.featureCode), ['DEP-1'], r.stdout + r.stderr);
+    assert.match(r.stdout, /DEP-1 waits for PRE-1 \(blocked\)\. You picked it by hand/);
+  });
+
+  test('a prerequisite that was opened again during the sweep holds the next start', (t) => {
+    const cwd = sections(t, [['PRE-1', 'COMPLETE'], ['FREE-1', 'PLANNED'], ['DEP-1', 'PLANNED', ['PRE-1']], ['DEP-2', 'PLANNED', ['FREE-1']]]);
+    const writes = { path: recordPath(cwd, 'PRE-1'), text: JSON.stringify({ code: 'PRE-1', status: 'IN_PROGRESS' }) };
+    const r = runCli(t, { cwd, argv: ['build', '--all'], results: { '*': COMPLETE, 'FREE-1': { ...COMPLETE, writes } } });
+    assert.deepEqual(r.calls.map((c) => c.featureCode), ['FREE-1', 'DEP-2'], r.stdout + r.stderr);
+    assert.match(r.stdout, /Held DEP-1: waits for PRE-1 \(not done yet\)/);
   });
 });

@@ -1,7 +1,7 @@
 import { isTerminalBuildStatus } from '../../lib/pipeline-steps.js';
 
 const attemptOf = (build) => JSON.stringify([build?.flowId ?? null, build?.pid ?? null, build?.startedAt ?? null]);
-const ABOUT_THE_PROGRAM = new Set(['driver_still_running', 'driver_finishing', 'driver_unconfirmed']);
+const ABOUT_THE_PROGRAM = new Set(['driver_still_running', 'driver_finishing', 'driver_unconfirmed', 'driver_unproven', 'agents_left']);
 
 /** What a stop that failed said, with the run it was said about. */
 export function stopFailure(error, build, message = error?.message) {
@@ -18,9 +18,12 @@ export function stopFailureText(failure, build) {
   return failure.message;
 }
 
-/** One wording for "being stopped" on the build card and the build page. */
-export function stopWords(status, asking) {
+/** One wording for "being stopped" on the build card and the build page. `agentsLeft`: the end of its agents was not seen. */
+export function stopWords(status, asking, agentsLeft = false) {
   if (asking) return { status: 'stopping', button: 'Stopping…', note: 'Asked to stop. Waiting for its program to end.' };
-  if (status === 'stopping') return { status, button: 'Stop again', note: 'Asked to stop. Its program is still running.' };
+  if (status === 'stopping') {
+    return { status, button: 'Stop again', note: agentsLeft
+      ? 'Asked to stop. One of its agents may still be working.' : 'Asked to stop. Its program is still running.' };
+  }
   return { status, button: 'Abort', note: null };
 }
