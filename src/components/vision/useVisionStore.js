@@ -82,6 +82,42 @@ function asideWithOpenEdit(get) {
   return { ...open.editorAside, [asideKey(open.editorWorkspace, open.editorSpecFile)]: edit };
 }
 
+let specRequest = 0; // the newest question for a spec; an answer to an older one is dropped
+/** Whether the page went to another project since `asked`. Null is not another project: the page had not learned yet which one it shows. */
+const leftProject = (asked) => asked != null && getWorkspaceId() !== asked;
+/** Chats are kept by file name, so those of one project are dropped when a spec of another one opens. The server has them. */
+const otherChat = (get, workspace) => ((get().editorWorkspace ?? null) === (workspace ?? null) ? {} : { chatByFile: {} });
+const isClean = (s) => !s.editorDirty && s.editorYamlBuffer == null && !s.editorYamlError;
+/** After a project switch the spec of the project left must not stay open: Save would write it into this one. Its edit is kept. */
+function closeOtherProjectsSpec(get, set, workspace) {
+  if (!get().editorSpecFile || !leftProject(get().editorWorkspace)) return;
+  specRequest++;
+  set({
+    editorAside: asideWithOpenEdit(get), ...otherChat(get, workspace), editorWorkspace: workspace,
+    editorSpecFile: null, editorModel: null, editorVersion: null, editorSelectedFlow: null, editorSelectedStep: null, editorDirty: false,
+    editorErrors: { errors: [], warningsByStepId: {} }, editorReadOnly: false, editorSpecHash: null, editorSaveScope: 'flow',
+    editorConflict: null, editorSaveRefusal: null, editorYamlBuffer: null, editorYamlError: null, chatUndo: null,
+  });
+}
+
+const originId = (step) => step._renamedFrom ?? step.id;
+/**
+ * `sent` is what the file holds now: a renamed step of `model` points at the id it was saved under. `model` may be newer than what
+ * was sent. `flowName`: only this flow was saved.
+ */
+function anchorRenames(model, sent, flowName) {
+  for (const flow of model.flows) {
+    if (flowName && flow.name !== flowName) continue;
+    const saved = new Map((sent.flows.find((f) => f.name === flow.name)?.steps ?? []).map((s) => [originId(s), s.id]));
+    for (const step of flow.steps) {
+      if (step._renamedFrom === undefined) continue;
+      const id = saved.get(step._renamedFrom) ?? step._renamedFrom;
+      if (id === step.id) delete step._renamedFrom;
+      else step._renamedFrom = id;
+    }
+  }
+}
+
 // COMP-PIPE-EDIT-6: a YAML-pane edit is spec-wide, so it can break ANY flow, not
 // just the selected one. Validate every editable flow and aggregate into the
 // single editorErrors shape (flat errors[] + per-step warnings keyed by step id).
@@ -269,6 +305,7 @@ export const useVisionStore = create((set, get) => {
     wsFetch('/api/agents/tree')
       .then(r => r.json())
       .then(data => {
+        if (leftProject(ws)) { console.warn('[vision] agent list of the previous project dropped'); return; }
         const current = get().spawnedAgents;
         if (current.length === 0) {
           set({ spawnedAgents: (data.agents || []).map(a => ({
@@ -379,9 +416,11 @@ export const useVisionStore = create((set, get) => {
   // ── Start connection + intervals on store creation ───────────────────────
 
   // Hydrate session
+  const startedIn = getWorkspaceId();
   wsFetch('/api/session/current')
     .then(r => r.json())
     .then(data => {
+      if (leftProject(startedIn)) { console.warn('[vision] session of the previous project dropped'); return; }
       if (data.session) {
         set(s => s.sessionState ? {} : {
           sessionState: {
@@ -596,7 +635,10 @@ export const useVisionStore = create((set, get) => {
     // List the raw spec files on disk (filename-keyed; metadata-comment specs are
     // sometimes omitted, so editor discovery is by filename).
     loadSpecList: async () => {
+      const workspace = getWorkspaceId();
+      closeOtherProjectsSpec(get, set, workspace);
       const data = await apiCall('/api/pipeline/specs');
+      if (leftProject(workspace)) { console.warn('[vision] workflow list of the previous project dropped'); return get().editorSpecs; }
       const specs = Array.isArray(data?.specs) ? data.specs : [];
       set({ editorSpecs: specs });
       return specs;
@@ -610,7 +652,8 @@ export const useVisionStore = create((set, get) => {
       if (!kept) return get().loadSpecForEdit(file);
       const editorAside = asideWithOpenEdit(get);
       delete editorAside[key];
-      set({ ...kept, editorAside });
+      specRequest++; // a file still being read was asked for before this
+      set({ ...kept, editorAside, ...otherChat(get, kept.editorWorkspace) });
       return kept.editorModel;
     },
     dropAside: (key) => set((s) => {
@@ -621,8 +664,13 @@ export const useVisionStore = create((set, get) => {
 
     // Load a spec's raw YAML, parse it, build the editable model, and select the
     // first editable flow. v0.1 specs load read-only with editorReadOnly=true.
-    loadSpecForEdit: async (file) => {
+    // `newHash`: read because the file changed on disk, so it gives way to what was typed while it was read.
+    loadSpecForEdit: async (file, { newHash } = {}) => {
+      const request = ++specRequest;
+      const workspace = getWorkspaceId();
       const data = await apiCall(`/api/pipeline/spec?file=${encodeURIComponent(file)}`, undefined, { silent: true });
+      if (request !== specRequest || leftProject(workspace)) { console.warn('[vision] an older workflow answer dropped'); return null; }
+      if (newHash !== undefined && !isClean(get())) { set({ editorConflict: { currentHash: newHash } }); return null; }
       if (data?.error || typeof data?.text !== 'string') {
         set({ editorErrors: { errors: [data?.error || 'Failed to load spec'], warningsByStepId: {} } });
         return null;
@@ -632,10 +680,10 @@ export const useVisionStore = create((set, get) => {
       const flows = listEditableFlows(parsed);
       const selectedFlow = flows[0] || null;
       const readOnly = isReadOnlyVersion(model.version);
-      const workspace = getWorkspaceId();
       // Another spec replaces the open one: its unsaved edit is kept. The same spec again is a reload, which means the disk text.
       const replaces = get().editorSpecFile !== file || get().editorWorkspace !== workspace;
       set({
+        ...otherChat(get, workspace),
         editorAside: replaces ? asideWithOpenEdit(get) : get().editorAside,
         editorWorkspace: workspace,
         editorSpecFile: file,
@@ -665,8 +713,10 @@ export const useVisionStore = create((set, get) => {
     // the scope-aware helper. Under scope 'spec' this keeps non-selected flows'
     // errors instead of clobbering editorErrors with single-flow validateFlow
     // for only the newly-selected flow (which would re-enable Save/Save-as-template).
+    // A save of one flow would leave out the edit of the flow that is left here, so from now on the whole spec is saved.
     selectFlow: (name) => {
-      set({ editorSelectedFlow: name, editorSelectedStep: null });
+      const leavesEdit = get().editorDirty && name !== get().editorSelectedFlow;
+      set({ editorSelectedFlow: name, editorSelectedStep: null, ...(leavesEdit && { editorSaveScope: 'spec' }) });
       get()._revalidateEditor();
     },
 
@@ -782,6 +832,9 @@ export const useVisionStore = create((set, get) => {
         return { error: 'Resolve validation errors before saving' };
       }
       set({ editorSaveRefusal: null });
+      const sentText = JSON.stringify(editorModel); // the model is edited in place, also while the answer is awaited
+      const sentUndo = get().chatUndo;
+      const savedFlow = editorSaveScope === 'spec' ? null : editorSelectedFlow;
       const body = { file: editorSpecFile, model: editorModel };
       if (editorSaveScope !== 'spec') body.flowName = editorSelectedFlow;
       if (editorSpecHash != null) body.baseHash = editorSpecHash;
@@ -795,7 +848,15 @@ export const useVisionStore = create((set, get) => {
       try { data = await res.json(); } catch { data = {}; }
       // Another spec was opened meanwhile: the answer is about the kept edit, never about what is open now.
       if (get().editorSpecFile !== editorSpecFile || get().editorWorkspace !== editorWorkspace) {
-        if (res.ok && data?.ok) get().dropAside(asideKey(editorWorkspace, editorSpecFile));
+        const key = asideKey(editorWorkspace, editorSpecFile);
+        const kept = get().editorAside[key];
+        if (res.ok && data?.ok && kept) {
+          if (kept.editorYamlBuffer == null && JSON.stringify(kept.editorModel) === sentText) get().dropAside(key);
+          else { // edited after the save was sent: it stays, as an edit of the version just written
+            anchorRenames(kept.editorModel, JSON.parse(sentText), savedFlow);
+            set({ editorAside: { ...get().editorAside, [key]: { ...kept, editorSpecHash: data.hash ?? kept.editorSpecHash, editorConflict: null } } });
+          }
+        }
         return res.ok ? data : { error: data?.error || `HTTP ${res.status}` };
       }
       // 409 → disk diverged from baseHash. Keep dirty, record the conflict.
@@ -813,20 +874,17 @@ export const useVisionStore = create((set, get) => {
         // After persisting, the disk node ids now equal the model ids for the
         // saved flow, so drop its rename hints — a later rename must re-anchor to
         // the now-current id (else save→rename→save would miss the disk node).
-        if (editorSaveScope === 'spec') {
-          for (const f of editorModel.flows) for (const s of f.steps) delete s._renamedFrom;
-        } else {
-          const flow = editorModel.flows.find(f => f.name === editorSelectedFlow);
-          if (flow) for (const s of flow.steps) delete s._renamedFrom;
-        }
+        const now = get().editorModel;
+        const editedSince = JSON.stringify(now) !== sentText;
+        anchorRenames(now, JSON.parse(sentText), savedFlow);
         set({
-          editorModel: reactiveModel(editorModel),
-          editorDirty: false,
-          // A successful write is a new conflict base; un-latch the save scope.
+          editorModel: reactiveModel(now),
+          // A successful write is a new conflict base.
           editorSpecHash: typeof data.hash === 'string' ? data.hash : get().editorSpecHash,
-          editorSaveScope: 'flow',
           editorConflict: null,
-          chatUndo: null,
+          // What was edited after the save was sent is still unsaved, with the save scope it needs.
+          ...(!editedSince && { editorDirty: false, editorSaveScope: 'flow' }),
+          ...((!editedSince || get().chatUndo === sentUndo) && { chatUndo: null }),
         });
       }
       return data;
@@ -886,7 +944,9 @@ export const useVisionStore = create((set, get) => {
     // Revert button). After the first load the store is the source of truth.
     loadChat: async (file) => {
       if (!file || get().chatByFile[file]?.loaded) return;
+      const workspace = get().editorWorkspace;
       const data = await apiCall(`/api/pipeline/chat?file=${encodeURIComponent(file)}`);
+      if (get().editorWorkspace !== workspace) return;
       if (get().chatByFile[file]?.loaded || !Array.isArray(data?.messages)) return;
       // A turn that started while the GET was in flight owns the live messages (its proposal
       // card is not in the stored summary), so keep them and mark the history as loaded.
@@ -909,13 +969,17 @@ export const useVisionStore = create((set, get) => {
         busy: true, error: null,
         messages: [...prior, { role: 'user', text: message }, { role: 'assistant', text: '', streaming: true }],
       });
+      const { editorWorkspace } = get();
+      const elsewhere = () => get().editorWorkspace !== editorWorkspace; // the server keeps the answer for its own project
       const finish = (patch) => {
+        if (elsewhere()) return;
         const msgs = (get().chatByFile[file]?.messages || []).slice();
         const last = msgs[msgs.length - 1];
         if (last?.streaming) msgs.pop();
         get()._chatPatch(file, { busy: false, messages: msgs, ...patch });
       };
       const onLine = (line) => {
+        if (elsewhere()) return;
         let ev; try { ev = JSON.parse(line); } catch { return; }
         if (ev.type === 'delta') {
           const msgs = (get().chatByFile[file]?.messages || []).slice();
@@ -957,7 +1021,7 @@ export const useVisionStore = create((set, get) => {
           while ((nl = buf.indexOf('\n')) >= 0) { onLine(buf.slice(0, nl)); buf = buf.slice(nl + 1); }
         }
         if (buf.trim()) onLine(buf);
-        if (get().chatByFile[file]?.busy) finish({ error: 'The reply ended early' });
+        if (!elsewhere() && get().chatByFile[file]?.busy) finish({ error: 'The reply ended early' });
       } catch (err) {
         finish({ error: err?.message || String(err) });
       }
@@ -1077,12 +1141,10 @@ export const useVisionStore = create((set, get) => {
     // signal would discard a pending/unparseable buffer mid-debounce. Any pending
     // work (dirty OR a buffer OR a parse error) raises a conflict banner instead.
     handleSpecChanged: ({ currentHash } = {}) => {
-      const { editorSpecFile, editorDirty, editorYamlBuffer, editorYamlError } = get();
+      const { editorSpecFile, editorSpecHash } = get();
       if (!editorSpecFile) return undefined;
-      const clean = !editorDirty && editorYamlBuffer == null && !editorYamlError;
-      if (clean) {
-        return get().loadSpecForEdit(editorSpecFile);
-      }
+      if (isClean(get())) return get().loadSpecForEdit(editorSpecFile, { newHash: currentHash ?? null });
+      if (currentHash && currentHash === editorSpecHash) return undefined; // our own save, with an edit made since
       set({ editorConflict: { currentHash: currentHash ?? null } });
       return undefined;
     },
