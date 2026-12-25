@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- Fixed: Build all looks at the recorded state of a prerequisite before each start, also of one it built itself: a feature opened again meanwhile holds what waits for it.
+- Fixed: a run whose agents may still work is remembered on its own until their end is proven. Every start in the project asks for it, also after a refusal and after a build of another feature. Restarting the computer ends the wait.
+- Fixed: a stop that is not finished stays visible as "stopping" however old it is, on the page and on the phone.
+- Fixed: going on with a build is refused in plain words while an earlier agent or command of the same step still works, and the build is kept.
+- Fixed: a new build over one that ended by itself also waits for a command that build left running.
 - Fixed: two programs that find a lock left by a dead one can no longer both take it.
 - Fixed: a running server no longer writes over a decision that a command saved in the meantime. It takes the decision in; if both changed the same thing, your change is refused with a plain message and you see what was saved.
 - Fixed: a phone no longer gets the text of an earlier version that contains keys.

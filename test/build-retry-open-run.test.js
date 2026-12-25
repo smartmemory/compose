@@ -11,7 +11,7 @@ import { agentResult, fakeBuildStratum, makeBuildWorkspace } from './helpers/bui
 const CODE = 'OPEN-1';
 
 /** The first agent cannot start. The engine keeps its run open ("running") until somebody closes it. */
-function fixture(t, { cancel } = {}) {
+function fixture(t, { cancel, commands } = {}) {
   const cwd = makeBuildWorkspace(CODE);
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const flows = new Map();
@@ -27,7 +27,7 @@ function fixture(t, { cancel } = {}) {
       return agentResult({ phase: 'work', outcome: 'complete', summary: 'done' }, 'd-1');
     },
     stepDone: (runId) => { flows.set(runId, 'completed'); return { status: 'completed', runId }; },
-    audit: (runId) => ({ status: flows.get(runId), steps: {}, events: [] }),
+    audit: (runId) => ({ status: flows.get(runId), steps: {}, events: [], ...(commands?.().length && { commands: commands() }) }),
   });
   stratum.flowCancel = async (runId) => {
     if (cancel) return cancel(runId);
@@ -110,3 +110,25 @@ for (const fresh of [true, false]) {
     assert.equal(f.flows.get('flow-2'), 'completed');
   });
 }
+
+test('a run that ended by itself but left a command at work holds a new build until that command is gone', async (t) => {
+  let left = [{ stepId: 'work', pid: 4711 }];
+  const f = fixture(t, {
+    commands: () => left,
+    cancel: () => {
+      if (left.length) throw Object.assign(new Error('unconfirmed'), settled({ status: 'completed', code: 'CANCELLATION_UNCONFIRMED', reason: null }));
+      return settled({ status: 'completed' });
+    },
+  });
+  await f.run().catch(() => {});
+  f.flows.set('flow-1', 'completed');
+  const file = join(f.cwd, '.compose/data/active-build.json'); // Compose itself broke off: its record still says "running"
+  writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), status: 'running', pid: 2 ** 30, completedAt: undefined }));
+  rmSync(join(f.cwd, '.compose/data/unfinished-runs'), { recursive: true, force: true }); // and it noted nothing
+  f.repair();
+  await assert.rejects(f.run(), /its end was not seen/);
+  assert.equal(f.flows.size, 1, 'nothing starts beside it');
+  left = [];
+  await f.run();
+  assert.equal(f.flows.get('flow-2'), 'completed');
+});

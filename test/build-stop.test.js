@@ -112,7 +112,8 @@ test('a record without a start moment: not signalled, not called stopped while t
   assert.ok(await until(() => p.record().status === 'aborted'), 'closed by itself');
 });
 
-test('no start moment, but the program with that number began after the record was written: another program, the build is closed', async (t) => {
+// Linux tells no date for the start of a program: there such a record stays unproven until the program is gone (the test above).
+test('no start moment, but the program with that number began after the record was written: another program, the build is closed', { skip: process.platform === 'linux' }, async (t) => {
   const p = await project(t, 'silent', 700);
   p.put({ pidStartId: undefined, pidSeenAt: '2001-01-01T00:00:00.000Z' });
   const result = await p.stop();
