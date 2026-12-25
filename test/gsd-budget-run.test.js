@@ -86,6 +86,28 @@ function makeCaptureStub({ captured }) {
   };
 }
 
+test('a GSD run waits for the agents of an earlier run in this project and leaves no trace of itself', async () => {
+  const cwd = scaffoldRepo();
+  const captured = {};
+  const folder = join(cwd, '.compose/data/unfinished-runs');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, '.gitignore'), '*\n');
+  writeFileSync(join(folder, 'old-1.json'), JSON.stringify({ featureCode: 'OTHER-1', flowId: 'old-1', stopped: true }));
+  let gone = false;
+  const stratum = { ...makeCaptureStub({ captured }), flowCancel: async () => {
+    if (gone) return { status: 'cancelled', flowSettled: true };
+    throw Object.assign(new Error('unconfirmed'), { code: 'CANCELLATION_UNCONFIRMED', status: 'cancelled', flowSettled: true, agents: { unreachable: 1 } });
+  } };
+  try {
+    await assert.rejects(runGsd(FEATURE, { cwd, stratum }), /Refusing to start.*OTHER-1.*its end was not seen/);
+    assert.equal(captured.specYaml, undefined, 'nothing was planned');
+    assert.equal(existsSync(join(cwd, '.compose/gsd', FEATURE, 'state.json')), false);
+    gone = true;
+    await runGsd(FEATURE, { cwd, stratum });
+    assert.equal(captured.specYaml, RAW_SPEC);
+  } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
 describe('runGsd budget wiring (COMP-GSD-4) — compose-side', () => {
   test('no gsd.budget config → the spec handed to plan is byte-identical', async () => {
     const cwd = scaffoldRepo();
