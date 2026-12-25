@@ -2,6 +2,7 @@
 
 ## [Unreleased]
 
+- Changed: Learning compares lanes for one kind of work at a time. Work whose record does not say its kind is shown apart as "Unknown" and is not mixed in.
 - The status chosen on the graph is kept after Back. A closed question shows its date in words instead of a raw timestamp.
 - Without Cadence, status pages or work control, Compose answers "not configured" instead of a failed request. The browser log stays clean, and a screen says what is missing.
 - A usage event of Stratum that names the effort of a model is no longer refused.
