@@ -37,9 +37,12 @@ function renderControl() {
 const PLAN = {
   order: [
     { code: 'BD-1', title: 'The desk', status: 'PLANNED' },
-    { code: 'BD-4', title: 'The lamp', status: 'IN_PROGRESS', waitsFor: ['BD-6'] },
+    { code: 'BD-4', title: 'The lamp', status: 'IN_PROGRESS' },
   ],
-  leftOut: [{ code: 'BD-3', title: 'Old', status: 'COMPLETE', why: 'already done' }],
+  leftOut: [
+    { code: 'BD-3', title: 'Old', status: 'COMPLETE', why: 'already done' },
+    { code: 'BD-5', title: 'The rug', status: 'PLANNED', why: 'waits for BD-6 (blocked)', waitsFor: ['BD-6'] },
+  ],
 };
 
 describe('<BuildAllGsdControl>', () => {
@@ -70,8 +73,8 @@ describe('<BuildAllGsdControl>', () => {
     await screen.findByText('Build these 2 features?');
     expect(startBuild).not.toHaveBeenCalled();
     const said = screen.getByTestId('build-all-list').textContent;
-    expect(said).toMatch(/1\. BD-1 The desk.*2\. BD-4 The lamp \(already started, waits for BD-6/);
-    expect(said).toMatch(/Left out:BD-3: already done/);
+    expect(said).toMatch(/1\. BD-1 The desk.*2\. BD-4 The lamp \(already started\)/);
+    expect(said).toMatch(/Left out:BD-3: already done.*BD-5: waits for BD-6 \(blocked\)/);
     expect(screen.getByText(/Approvals inside these builds are given automatically/)).toBeTruthy();
 
     fireEvent.click(screen.getByTestId('dialog-confirm'));
@@ -81,11 +84,14 @@ describe('<BuildAllGsdControl>', () => {
   });
 
   it('Build all with nothing to build, or a list that cannot be read → says so, no question', async () => {
-    checkBuildAll.mockResolvedValueOnce({ order: [], leftOut: PLAN.leftOut });
+    checkBuildAll.mockResolvedValueOnce({ order: [], leftOut: PLAN.leftOut.slice(0, 1) });
     renderControl();
     fireEvent.click(screen.getByTestId('build-all-gsd-trigger'));
     fireEvent.click(screen.getByTestId('build-all-submit'));
     await waitFor(() => expect(screen.getByTestId('build-all-gsd-error').textContent).toMatch(/Nothing to build/));
+    checkBuildAll.mockResolvedValueOnce({ order: [], leftOut: PLAN.leftOut });
+    fireEvent.click(screen.getByTestId('build-all-submit'));
+    await waitFor(() => expect(screen.getByTestId('build-all-gsd-error').textContent).toMatch(/BD-5 waits for BD-6 \(blocked\)\./));
     checkBuildAll.mockRejectedValueOnce(new Error('The roadmap could not be read, so nothing was started.'));
     fireEvent.click(screen.getByTestId('build-all-submit'));
     await waitFor(() => expect(screen.getByTestId('build-all-gsd-error').textContent).toMatch(/could not be read/));

@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
 import { runBuildAll } from '../lib/build-all.js';
+import { planBuildAll } from '../lib/build-all-plan.js';
 import { enroll, prepareEnrollment } from '../lib/roadmap-enrollment.js';
 import { capture } from '../lib/roadmap-reader/snapshot.js';
 
@@ -48,22 +49,24 @@ const TABLE = `# Roadmap
 | 6 | BD-6 | Sixth | BLOCKED |
 `;
 
-test('the list names order, state and open prerequisites, and every feature left out with its reason', async (t) => {
+test('the list names order and state, and every feature left out with its reason, an open prerequisite included', async (t) => {
   const root = folder(t);
   writeFileSync(join(root, 'docs/ROADMAP.md'), TABLE);
   const states = { 'BD-1': 'PLANNED', 'BD-2': 'IN_PROGRESS', 'BD-3': 'COMPLETE', 'BD-4': 'PLANNED', 'BD-5': 'PARKED', 'BD-6': 'BLOCKED' };
   for (const [code, status] of Object.entries(states)) record(root, code, { status, ...(code === 'BD-4' ? { depends_on: ['BD-1', 'BD-6'] } : {}) });
   const said = await dryRun(root);
-  assert.match(said, /1\. BD-1.*PLANNED[\s\S]*2\. BD-2.*IN_PROGRESS[\s\S]*3\. BD-4.*waits for BD-6/);
+  assert.match(said, /1\. BD-1.*PLANNED[\s\S]*2\. BD-2.*IN_PROGRESS[\s\S]*Left out/);
+  assert.match(said, /BD-4: waits for BD-6 \(blocked\)/);
+  assert.doesNotMatch(said, /\d\. BD-4/);
   assert.match(said, /BD-3: already done/);
   assert.match(said, /BD-5: parked/);
   assert.match(said, /BD-6: blocked/);
-  const { planBuildAll } = await import('../lib/build-all-plan.js');
   const { order, leftOut } = planBuildAll({ cwd: root });
-  assert.deepEqual(order.map((row) => row.code), ['BD-1', 'BD-2', 'BD-4']);
-  assert.deepEqual(order[2].waitsFor, ['BD-6'], 'BD-1 is built before it');
-  assert.deepEqual(leftOut.map((row) => row.code), ['BD-3', 'BD-5', 'BD-6']);
-  assert.deepEqual(planBuildAll({ cwd: root, features: ['bd-4'] }).order.map((row) => row.code), ['BD-4']);
+  assert.deepEqual(order.map((row) => row.code), ['BD-1', 'BD-2']);
+  assert.deepEqual(leftOut.map((row) => row.code), ['BD-3', 'BD-4', 'BD-5', 'BD-6']);
+  assert.deepEqual(leftOut[1].waitsFor, ['BD-6'], 'BD-1 is built before it');
+  assert.deepEqual(planBuildAll({ cwd: root, features: ['bd-2'] }).order.map((row) => row.code), ['BD-2']);
+  assert.deepEqual(planBuildAll({ cwd: root, features: ['bd-4'] }).leftOut[0].waitsFor, ['BD-1', 'BD-6'], 'BD-1 is not in this list');
 });
 
 test('an enrolled roadmap is read through its own reader, in the order of its dependencies', async (t) => {
@@ -133,7 +136,6 @@ Not a feature.
 test('a roadmap with a table and headings is read from both, no code twice', async (t) => {
   const root = folder(t);
   writeFileSync(join(root, 'docs/ROADMAP.md'), MIXED);
-  const { planBuildAll } = await import('../lib/build-all-plan.js');
   const { order, leftOut } = planBuildAll({ cwd: root });
   assert.deepEqual(order.map((row) => [row.code, row.title, row.status]),
     [['BD-1', 'First', 'PLANNED'], ['BD-2', 'Second', 'PLANNED'], ['SC-1', 'First section', 'PLANNED']], 'the table keeps its order and its own state');
@@ -149,9 +151,10 @@ test('in a roadmap with a table and headings both still name what they wait for'
   record(root, 'BD-3', { status: 'COMPLETE' });
   record(root, 'SC-1', { links: ['BD-2', 'OUT-2'].map((to_code) => ({ kind: 'depends_on', to_code })) });
   record(root, 'SC-2', { status: 'COMPLETE' });
-  const { planBuildAll } = await import('../lib/build-all-plan.js');
-  const { order } = planBuildAll({ cwd: root });
-  assert.deepEqual(order.map((row) => [row.code, row.waitsFor]), [['BD-1', ['OUT-1']], ['BD-2', undefined], ['SC-1', ['OUT-2']]]);
+  const { order, leftOut } = planBuildAll({ cwd: root });
+  assert.deepEqual(order.map((row) => row.code), ['BD-2']);
+  assert.deepEqual(leftOut.filter((row) => row.waitsFor).map((row) => [row.code, row.why]),
+    [['BD-1', 'waits for OUT-1 (not on the roadmap)'], ['SC-1', 'waits for OUT-2 (not on the roadmap)']]);
 });
 
 /** A project as it is made by default: the roadmap beside the code, nothing about it in the settings. */
@@ -165,11 +168,11 @@ function plain(t, { features = true } = {}) {
 
 test('a project whose settings do not name the roadmap has its headings read too', async (t) => {
   const root = plain(t);
-  const { planBuildAll } = await import('../lib/build-all-plan.js');
   assert.deepEqual(planBuildAll({ cwd: root }).order.map((row) => row.code), ['BD-1', 'BD-2', 'SC-1']);
   record(root, 'BD-1');
   record(root, 'SC-1', { depends_on: ['OUT-1'] });
-  assert.deepEqual(planBuildAll({ cwd: root }).order.map((row) => [row.code, row.waitsFor]), [['BD-1', undefined], ['BD-2', undefined], ['SC-1', ['OUT-1']]]);
+  assert.deepEqual(planBuildAll({ cwd: root }).order.map((row) => row.code), ['BD-1', 'BD-2']);
+  assert.deepEqual(planBuildAll({ cwd: root }).leftOut.find((row) => row.code === 'SC-1').waitsFor, ['OUT-1']);
   record(root, 'SC-1', { status: 'COMPLETE' });
   assert.deepEqual(planBuildAll({ cwd: root }).order.map((row) => row.code), ['BD-1', 'BD-2'], 'a heading that was built is not built again');
   writeFileSync(join(root, 'ROADMAP.md'), '# Roadmap\n\n### SC-9 — Only a heading\n**Status:** PLANNED\n');
@@ -178,7 +181,6 @@ test('a project whose settings do not name the roadmap has its headings read too
 
 test('a project without a folder for features still has its roadmap read', async (t) => {
   const root = plain(t, { features: false });
-  const { planBuildAll } = await import('../lib/build-all-plan.js');
   assert.deepEqual(planBuildAll({ cwd: root }).order.map((row) => row.code), ['BD-1', 'BD-2', 'SC-1']);
 });
 
@@ -186,7 +188,6 @@ test('a feature record that no heading and no row names is not built', async (t)
   const root = folder(t);
   writeFileSync(join(root, 'docs/ROADMAP.md'), TABLE);
   record(root, 'LOOSE-1');
-  const { planBuildAll } = await import('../lib/build-all-plan.js');
   assert.ok(!planBuildAll({ cwd: root }).order.some((row) => row.code === 'LOOSE-1'));
 });
 
@@ -200,4 +201,19 @@ test('one sentence for an empty roadmap, on the page and on the command line', a
   const { NO_FEATURES } = await import('../lib/build-all-plan.js');
   const { nothingToBuild } = await import('../src/components/cockpit/buildAllGsdControlState.js');
   assert.ok(nothingToBuild({ leftOut: [] }).endsWith(NO_FEATURES));
+});
+
+test('what waits for a held feature is held too, and a finished prerequisite that left the roadmap holds nothing', (t) => {
+  const root = folder(t);
+  writeFileSync(join(root, '.compose/compose.json'), JSON.stringify({ version: 2 }));
+  writeFileSync(join(root, 'ROADMAP.md'), ['BLOCKED', 'PLANNED', 'PLANNED', 'PLANNED'].map((status, i) => `### CH-${i + 1} — Item\n**Status:** ${status}\n`).join('\n'));
+  record(root, 'CH-1', { status: 'BLOCKED' });
+  record(root, 'CH-2', { depends_on: ['CH-1'] });
+  record(root, 'CH-3', { depends_on: ['CH-2'] });
+  record(root, 'CH-4', { depends_on: ['GONE-1'] });
+  record(root, 'GONE-1', { status: 'COMPLETE' });
+  const { order, leftOut } = planBuildAll({ cwd: root });
+  assert.deepEqual(order.map((row) => row.code), ['CH-4']);
+  assert.deepEqual(leftOut.map((row) => [row.code, row.why]),
+    [['CH-1', 'blocked'], ['CH-2', 'waits for CH-1 (blocked)'], ['CH-3', 'waits for CH-2 (waits itself)']]);
 });
