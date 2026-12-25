@@ -1,7 +1,7 @@
 import React from 'react';
 import { matchesType } from './records.js';
 import { inspect } from './navigation.js';
-import { match, statusWord } from './model.js';
+import { match, statusOf, statusWord } from './model.js';
 
 function Section({ name, items, children, kind }) {
   const [size, show] = React.useState(() => {
@@ -30,7 +30,7 @@ export function EvidenceMatches({ data, index, route, go, hasFeatures = false })
   const query = route.q?.trim().toLowerCase();
   if (!query) return null;
   const fits = (row) =>
-    matchesType(row, route.recordType) && (!route.group || route.group === row?.parent) && (!route.status || route.status === row?.status);
+    matchesType(row, route.recordType) && (!route.group || route.group === row?.parent) && (!route.status || (!!row && route.status === statusOf(row)));
   const has = (...fields) => fields.join(' ').toLowerCase().includes(query);
   const tasks = (data.tasks ?? []).filter(
     (t) => fits(index.byId.get(t.parent)) && has(t.id, t.title, ...(t.units ?? [])),

@@ -1,5 +1,6 @@
 // Aggregate real directed edges by program group. Group cycles do not imply feature cycles.
 import { compactNetwork } from './compactNetwork.js';
+import { statusOf } from './model.js';
 import dagre from '@dagrejs/dagre';
 
 export function network(blocks, index, groupOf = (row) => row.parent) {
@@ -35,7 +36,7 @@ export function subgraph(map, group, status = '') {
   const { index } = map;
   const inside = (id) => {
     const row = index.byId.get(id);
-    return (!group || map.groupOf(row) === group) && (!status || row.status === status);
+    return (!group || map.groupOf(row) === group) && (!status || statusOf(row) === status);
   };
   const links = map.links.filter((e) => inside(e.from) || inside(e.to));
   const linked = new Set(links.flatMap((e) => [e.from, e.to]));

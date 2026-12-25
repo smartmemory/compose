@@ -3,7 +3,7 @@ import React, { useMemo, useState } from 'react';
 import dagre from '@dagrejs/dagre';
 import { Compass, GitFork, List, Network, Target as Bullseye, Layers, Merge } from 'lucide-react';
 import { Status } from './Feature.jsx';
-import { ownerSays } from './model.js';
+import { ownerSays, statusOf } from './model.js';
 import { inspect } from './navigation.js';
 
 export function Target({ target, graph, go, index, route }) {
@@ -169,7 +169,7 @@ export function Paths(ctx) {
                   {row.invalidRecord
                     ? 'Check record'
                     : row.planningFactors?.remainingMinutes != null
-                      ? row.status
+                      ? statusOf(row)
                       : 'Remaining work unknown'}
                 </small>
               </button>

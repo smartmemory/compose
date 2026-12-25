@@ -7,7 +7,7 @@ import { Activity, GitBranch, SlidersHorizontal, Layers, ChartColumn } from 'luc
 import { Coverage, Scope, Attempts, Unverified } from './Activity.jsx';
 import { projectSummary } from './observations.js';
 import { useHandoffs } from '../../../overview/useHandoffs.js';
-import { label, stamp, statusWord, match } from './model.js';
+import { label, stamp, statusOf, statusWord, match } from './model.js';
 import { matchesScope } from './parallel.js';
 import { parallelAddress, pickedIds } from './navigation.js';
 import { ordering } from './schedule.js';
@@ -81,7 +81,7 @@ function Picker({ row, summary, focus, go }) {
                 {row.id} · {row.title}
               </strong>
               <small>
-                {row.status === 'PLANNED' && working ? 'Running' : statusWord(row.status)} · {row.priority ?? 'No priority'}
+                {statusOf(row) === 'PLANNED' && working ? 'Running' : statusWord(statusOf(row))} · {row.priority ?? 'No priority'}
               </small>
             </>
           ) : (
@@ -376,7 +376,7 @@ function Column({ title, items, focus, row }) {
       {items.slice(0, limit).map((f) => (
         <button key={f.id} aria-pressed={row?.id === f.id} onClick={() => focus(f.id)}>
           <b>
-            {f.id} · {f.priority ?? statusWord(f.status)}
+            {f.id} · {f.priority ?? statusWord(statusOf(f))}
             {f.commitment === 'active' ? ' · Active plan' : ''}
           </b>
           {f.title}

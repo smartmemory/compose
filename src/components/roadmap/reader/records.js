@@ -1,5 +1,5 @@
 // Only roadmap records participate in filters and pagination, never supporting work evidence.
-import { match } from './model.js';
+import { match, statusOf } from './model.js';
 
 export const recordType = (row) => row.itemLevel || row.level || 'feature';
 export const matchesType = (row, type) =>
@@ -7,7 +7,7 @@ export const matchesType = (row, type) =>
 
 export function filterRecords(features, { group, status, recordType: type, q }) {
   return features.filter((row) =>
-    (!group || group === row.parent) && (!status || status === row.status) &&
+    (!group || group === row.parent) && (!status || status === statusOf(row)) &&
     matchesType(row, type) && match(row, q || ''),
   );
 }

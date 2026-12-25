@@ -5,7 +5,7 @@ import React, { useMemo } from 'react';
 import { Search, ChevronRight, ArrowLeft } from 'lucide-react';
 import { network, subgraph, layout, focusGraph } from './network.js';
 import { focusAddress } from './navigation.js';
-import { match, statusWord } from './model.js';
+import { match, statusOf, statusWord } from './model.js';
 import { NetworkCanvas } from './NetworkCanvas.jsx';
 import { Portfolio } from './Portfolio.jsx';
 import { Feature } from './Feature.jsx';
@@ -27,7 +27,7 @@ export function ProjectMap(ctx) {
   const group = map.groups.get(cluster);
   const groups = !center && !cluster && route.scale !== 'features';
   const status = !center && !groups ? route.status || '' : '';
-  const statuses = useMemo(() => [...new Set([...index.byId.values()].map((r) => r.status))].sort(), [index]);
+  const statuses = useMemo(() => [...new Set([...index.byId.values()].map(statusOf))].sort(), [index]);
   const scope = useMemo(
     () => focusGraph(map, center?.id, lens) ?? subgraph(map, cluster, status),
     [map, cluster, center, lens, status],
@@ -78,7 +78,7 @@ export function ProjectMap(ctx) {
   function inspectMatch(f) {
     go({ ...reset, scale: 'features', cluster: f.parent,
       group: f.parent === '@archive' ? '' : f.parent,
-      status: f.status === status ? status : '', item: f.id, target: f.id });
+      status: statusOf(f) === status ? status : '', item: f.id, target: f.id });
     requestAnimationFrame(() => document.querySelector('.net .rr-inspect')?.focus());
   }
   const openPair = (edge) => {
@@ -97,7 +97,7 @@ export function ProjectMap(ctx) {
       : 'All dependencies');
   const cycles = plot.nodes.filter((n) => n.cycle);
   const conflicts = [...index.byId.values()].filter(
-    (f) => (center ? scope.ids.has(f.id) : (!cluster || f.parent === cluster) && (!status || f.status === status))
+    (f) => (center ? scope.ids.has(f.id) : (!cluster || f.parent === cluster) && (!status || statusOf(f) === status))
       && (f.review?.length || f.ambiguous),
   );
   return (
@@ -244,7 +244,7 @@ export function ProjectMap(ctx) {
       {center && lens === 'family' && <Family key={center.id} {...{ index, center, choose, go, selected }} />}
       {selected && !(center?.id === selected.id && lens === 'family') && !scope.linked.has(selected.id) && (
         <p className="rr-key">
-          {status && selected.status !== status ? 'Selected item ' + selected.id + ' is outside the status filter.'
+          {status && statusOf(selected) !== status ? 'Selected item ' + selected.id + ' is outside the status filter.'
             : 'No mapped link to ' + selected.id + ' in this view.'}{' '}
           <button onClick={showAll}>
             Show whole network
@@ -376,7 +376,7 @@ function GroupLinks({ map, drill, route, openPair, go }) {
 }
 
 function GroupCounts({ rows }) {
-  const open = rows.filter((f) => ['PLANNED', 'IN_PROGRESS', 'PARTIAL', 'BLOCKED'].includes(f.status));
+  const open = rows.filter((f) => ['PLANNED', 'IN_PROGRESS', 'PARTIAL', 'BLOCKED'].includes(statusOf(f)));
   const typed = open.filter((f) => f.bug);
   const selected = open.filter((f) => f.commitment === 'active');
   const landed = open.filter((f) => f.landedWork);

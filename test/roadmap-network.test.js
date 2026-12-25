@@ -4,6 +4,13 @@ import test from 'node:test';
 import { catalog } from '../src/components/roadmap/reader/model.js';
 import { network, subgraph, layout, focusGraph } from '../src/components/roadmap/reader/network.js';
 
+test('the status filter goes by what the own project of an out-of-date copy says', () => {
+  const row = (id, status, says) => ({ id, parent: 'p', depends_on: [], title: id, status, ...(says && { ownerSays: { workspace: 'desk', status: says } }) });
+  const map = network([{ id: 'p', title: 'p' }], catalog([row('A', 'PLANNED', 'COMPLETE'), row('B', 'PLANNED'), row('C', 'COMPLETE', 'PLANNED')]));
+  const shown = (status) => subgraph(map, 'p', status).isolated.map((r) => r.id);
+  assert.deepEqual([shown('PLANNED'), shown('COMPLETE')], [['B', 'C'], ['A']]);
+});
+
 test('a group drill-down keeps inbound, outbound, internal and unresolved edges distinct', () => {
   const blocks = ['alpha', 'beta', 'other', 'empty'].map((id) => ({ id, title: id }));
   const features = [
