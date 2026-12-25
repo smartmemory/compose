@@ -18,6 +18,7 @@ import {
   meterRows, fmtPct, asOfText, RETIRED_NOTE, CODEX_DAILY_NOT_REPORTED, apiCreditText, DOLLARS_PER_SEAT_NOTE,
 } from './costLogic.js';
 import CostBars, { pressable, PRESS } from './CostBars.jsx';
+import { lostWords } from '../../../lib/sourceWords.js';
 
 const MUTED = 'text-muted-foreground';
 
@@ -56,7 +57,7 @@ export default function CostMeter({ seats, seatsError = null, loading = false, s
       <ExpandVisual name="Seat and spend meters" />
       <Line title="Seats" testId="cost-meter-seats">
         {pending && <div className="h-4 w-2/3 rounded bg-muted animate-pulse" data-testid="cost-meter-skeleton" aria-label="Loading seats" />}
-        {seatsError && <span className="text-[12px] text-destructive" data-testid="cost-meter-seats-down">usage_watch unavailable: {seatsError}</span>}
+        {seatsError && <span className="text-[12px] text-destructive" data-testid="cost-meter-seats-down">{lostWords('The usage of the seats', seatsError)}</span>}
         {rows.seats.map((s) => (
           <div
             key={s.id}

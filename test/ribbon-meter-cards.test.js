@@ -67,7 +67,8 @@ const ROWS = [
     assert.equal(apiCreditText({ value: { balance_usd: 412.6, hold: false }, error: null }), 'API credit: $413 left');
     assert.equal(apiCreditText({ value: { balance_usd: null, hold: false }, error: null }), 'API credit: balance not set');
     assert.equal(apiCreditText({ value: { balance_usd: null, hold: true }, error: null }), 'API credit: balance not set · API billing on hold');
-    assert.equal(apiCreditText({ value: null, error: 'reader missing: /x' }), 'API credit: unavailable: reader missing: /x');
+    assert.equal(apiCreditText({ value: null, error: 'reader missing: /x' }), 'API credit: not found');
+    assert.equal(apiCreditText({ value: null, error: 'timed out' }), 'API credit: not read');
     assert.equal(apiCreditText(null), 'API credit: reading…');
   }],
   ['tray rows: a seat wall names its seat, a lane lead names its lane, the others name neither', () => {

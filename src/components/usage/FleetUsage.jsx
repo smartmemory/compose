@@ -45,7 +45,7 @@ export function useSeatsTick(reload, fleet) {
 export function fleetSpend(data) {
   const ceiling = smPanel(data, 'ceiling');
   const spend = smPanel(data, 'spend');
-  const down = (p, what) => (p === null ? 'fleet status unavailable' : p.error ? lostWords(what, p.error) : null);
+  const down = (p, what) => (p === null ? lostWords('The status of the fleet', data?.sources?.sm_status?.error) : p.error ? lostWords(what, p.error) : null);
   return {
     ceiling: down(ceiling, 'The spending limit') ? { down: down(ceiling, 'The spending limit') } : { text: ceiling.value?.line ?? '—', pct: ceiling.value?.pct ?? null, warn: Boolean(ceiling.value?.warn) },
     spend: down(spend, 'The spending') ? { down: down(spend, 'The spending') } : { text: spend.value?.head ?? '—', rows: Array.isArray(spend.value?.rows) ? spend.value.rows : [] },

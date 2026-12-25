@@ -14,7 +14,7 @@
  * A consumer that draws `data` while `stale` is true must say so (`SourceNote.jsx`), never show it as current.
  */
 
-import { indexFaultWords } from './sourceWords.js';
+import { indexFaultWords, isMissing, whyWords } from './sourceWords.js';
 
 export const INITIAL_SOURCE = Object.freeze({ data: null, error: null, stale: false, fetchedAt: null, errorSince: null, loading: true, partial: null });
 
@@ -63,8 +63,9 @@ export function sourceFail(prev, error, at = Date.now()) {
 const hhmm = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
 /**
- * The note's words, or null when the source is healthy. "<source> unreadable since HH:MM: <reason>", plus
- * "; showing the last good read from HH:MM" when retained data is on screen; "<source> incomplete. <reasons in plain words>" when the
+ * The note's words, or null when the source is healthy. "<source> unreadable since HH:MM", plus
+ * "; showing the last good read from HH:MM" when retained data is on screen and the reason when it is a sentence for a person
+ * ("<source> not found" for one that is not there); "<source> incomplete. <reasons in plain words>" when the
  * producer said its body is partial; "<source> stale" for stale with no error. The first that applies wins.
  * `short` drops the reason and the retained-read clause (for a header chip; the full text goes in its title).
  */
@@ -72,10 +73,12 @@ export function sourceNoteText(source, state, { short = false } = {}) {
   if (!state) return null;
   const { error, stale, errorSince, fetchedAt, partial } = state;
   if (error) {
+    const why = whyWords(error); // a reader's own text is in the browser console
+    if (!stale && isMissing(error)) return `${source} not found`;
     const since = Number.isFinite(errorSince) ? ` since ${hhmm(errorSince)}` : '';
     if (short) return `${source} unreadable${since}`;
     const kept = stale && Number.isFinite(fetchedAt) ? `; showing the last good read from ${hhmm(fetchedAt)}` : '';
-    return `${source} unreadable${since}: ${error}${kept}`;
+    return `${source} unreadable${since}${kept}${why && `. ${why}`}`;
   }
   if (partial?.length) return short ? `${source} incomplete` : `${source} incomplete. ${[...new Set(partial.map(indexFaultWords))].join(' ')}`;
   if (stale) return `${source} stale`;

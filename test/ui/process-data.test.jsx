@@ -152,12 +152,12 @@ const USAGE_ROWS = [
     },
   },
   {
-    name: 'sm_status down: both spend panels say unavailable, seats still render',
+    name: 'sm_status down: both spend panels say so, seats still render',
     fleet: SM_DOWN,
     getSeats: async () => seatsBody({ generated_at: null, seats: [SEAT('seat2', 'Claude Team seat 2', 'ok', 59, null, null)] }),
     check() {
-      expect(t('usage-fleet-ceiling')).toContain('fleet status unavailable');
-      expect(t('usage-fleet-spend')).toContain('fleet status unavailable');
+      expect(t('usage-fleet-ceiling')).toContain('The status of the fleet took too long to answer.');
+      expect(t('usage-fleet-spend')).toContain('The status of the fleet took too long to answer.');
       expect(q('usage-seat-seat2')).not.toBeNull();
     },
   },

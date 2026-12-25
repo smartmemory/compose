@@ -196,7 +196,7 @@ const COST_ROWS = [
   }],
   ['a source down says what is unavailable and why', async () => {
     render(<CostMeter seats={null} seatsError="reader missing: /x" spend={{ ceiling: { down: 'ceiling unavailable: timed out' }, spend: { down: 'spend unavailable: timed out' } }} now={NOW} />);
-    expect(mt('cost-meter-seats-down')).toBe('usage_watch unavailable: reader missing: /x');
+    expect(mt('cost-meter-seats-down')).toBe('The usage of the seats was not found.');
     expect(mt('cost-meter-dollars-down')).toBe('ceiling unavailable: timed out');
     expect(mt('cost-meter-hour-down')).toBe('spend unavailable: timed out');
   }],
@@ -390,7 +390,7 @@ describe('COMP-FLEET-USAGE-FU-1', () => {
       expect(screen.queryByTestId('source-note')).toBeNull(); // healthy: no note
       await act(async () => { await vi.advanceTimersByTimeAsync(FLEET_POLL_MS); });
       const note = await screen.findByTestId('source-note');
-      expect(note.textContent).toMatch(/^Fleet unreadable since \d\d:\d\d: fleet route 503; showing the last good read from \d\d:\d\d$/);
+      expect(note.textContent).toMatch(/^Fleet unreadable since \d\d:\d\d; showing the last good read from \d\d:\d\d$/);
       expect(note.getAttribute('data-stale')).toBe('true');
     });
   }
