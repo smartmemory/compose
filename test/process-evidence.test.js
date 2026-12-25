@@ -1,9 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
-import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
+import Ajv from 'ajv';
 import express from 'express';
 import { attachProcessRoutes } from '../server/process-routes.js';
 
@@ -181,4 +182,41 @@ test('a period carries quality, rework and gate time with sample size and missin
   const none = await (await get({...q,from:'2026-12-25',through:'2026-12-25'})).json();
   assert.equal(none.window.measures.gate.total,null,'no observation is not 0');
   assert.equal(none.window.measures.firstReview.share,null);
+});
+
+test('a period can be narrowed to one kind of work, and the figures count only that kind (LEARNING-21)', async t => {
+  const {get, save} = await serve(t);
+  const gate = [{started_at:start, done_at:end}];
+  save({
+    NEW1:{...ready, work_kind:'author', gates:gate}, NEW2:{...ready, work_kind:'author'},
+    DOC:{...ready, work_kind:'doc', gates:gate}, ODD:{...ready, work_kind:'never publish'}, OLD:ready,
+    LATER:{...ready, work_kind:'author', landed_at:'2026-12-21T11:30:00Z'},
+  });
+  const reading = (await (await get()).json()).sources.stamps.value.lanes.one;
+  const q = {lane:'one', revision:reading.revision, from:'2026-12-19', through:'2026-12-19'};
+  const read = async more => { const res = await get({...q,...more}); assert.equal(res.status,200); return res.json(); };
+  const contract = JSON.parse(readFileSync(new URL('../docs/features/COMP-ROOM-LEARNING/lane-comparison-contract.json',import.meta.url),'utf8'));
+  const valid = new Ajv({strict:false}).compile(contract);
+  const whole = await read({});
+  assert.equal(whole.window.kind,null);
+  assert.deepEqual(whole.window.kinds,{author:2,doc:1});
+  assert.equal(whole.window.kindMissing,3,'no kind, an unreadable one and the unit of the second source');
+  const fresh = await read({kind:'author'});
+  assert.deepEqual(fresh.rows.map(r=>r.id),['NEW1','NEW2']);
+  assert.equal(fresh.window.count,2);
+  assert.equal(fresh.window.timeSplit.known,2);
+  assert.equal(fresh.window.measures.gate.known,1);
+  assert.equal(fresh.window.kind,'author');
+  assert.deepEqual([fresh.window.kinds,fresh.window.kindMissing],[whole.window.kinds,3],'the counts of the period stay whole');
+  const open = await read({kind:'unknown'});
+  assert.deepEqual(open.rows.map(r=>r.id),['ODD','OLD','SAME']);
+  assert.ok(open.rows.every(r=>r.measures.kind===null));
+  assert.equal((await read({kind:'spike'})).window.count,0);
+  for (const body of [whole,fresh,open]) {
+    assert.ok(valid(body.window),JSON.stringify(valid.errors));
+    assert.ok(!JSON.stringify(body).includes('never publish'));
+  }
+  for (const kind of ['','chore',['author','doc']])
+    assert.equal((await get([...Object.entries(q),...[kind].flat().map(k=>['kind',k])])).status,400);
+  assert.equal((await get({lane:'one',revision:reading.revision,kind:'author'})).status,400,'a kind needs a period');
 });

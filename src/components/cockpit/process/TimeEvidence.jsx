@@ -46,7 +46,7 @@ function Observation({ row }) {
   );
 }
 
-export default function TimeEvidence({ lane, reading, stale, from, through }) {
+export default function TimeEvidence({ lane, reading, stale, from, through, kind }) {
   const { revision, timeSplit: split, warnings } = reading;
   const start = split.unknown ? 'unknown' : 'all';
   const [chosen, select] = useKeptFilter(['time evidence', 'rows', lane], start);
@@ -57,7 +57,7 @@ export default function TimeEvidence({ lane, reading, stale, from, through }) {
   const [retry, refresh] = useState(0);
   const status = useRef(null);
   const [result, show] = useState(null);
-  const params = new URLSearchParams({lane, revision, filter, page, q:query, ...(from && {from, through})}).toString();
+  const params = new URLSearchParams({lane, revision, filter, page, q:query, ...(from && {from, through, ...(kind && {kind})})}).toString();
   useEffect(() => {
     const controller = new AbortController();
     const timer = setTimeout(() => {
@@ -70,7 +70,8 @@ export default function TimeEvidence({ lane, reading, stale, from, through }) {
       if (!res.ok) throw Error('Evidence unavailable. Check the stamp source.');
       const data = await res.json();
       if (data.lane !== lane || data.revision !== revision || data.page !== page || !Array.isArray(data.rows)
-          || data.window?.from !== from || data.window?.through !== through)
+          || data.window?.from !== from || data.window?.through !== through
+          || (data.window?.kind ?? undefined) !== (kind ?? undefined))
         throw Error('Evidence does not match this lane reading.');
       if (!controller.signal.aborted) show({params, data});
     }
@@ -78,7 +79,7 @@ export default function TimeEvidence({ lane, reading, stale, from, through }) {
       if (!controller.signal.aborted) show({params, error:e.message});
     }).finally(() => clearTimeout(timer));
     return () => { clearTimeout(timer); controller.abort(); };
-  }, [params, lane, revision, page, retry, from, through]);
+  }, [params, lane, revision, page, retry, from, through, kind]);
   const { data, error } = result?.params === params ? result : {};
   function move(next) {
     status.current?.focus();

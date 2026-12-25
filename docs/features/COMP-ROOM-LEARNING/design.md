@@ -88,7 +88,7 @@ The [join](../../../src/lib/laneLessons.js) uses the one recorded tie: a run bel
 
 Use [Compare lanes](../../../src/components/cockpit/process/LaneComparison.jsx) in Fleet → Process. Pick two available stamp lanes and inclusive UTC landing dates. The initial range covers today and the previous 29 days. Lane choices stay fixed while inspecting. A missing or changed reading prevents mixed results. Expand the chart for more room.
 
-The [evidence endpoint](../../../server/process-evidence.js) accepts paired `from` and `through` dates in YYYY-MM-DD form. The window precedes search, exclusion filters and pagination. Each revision covers all observations, sources and warnings for one lane. Refresh either revision to invalidate the comparison. A cached reading stays labeled. A row without a usable landing date cannot enter any range.
+The [evidence endpoint](../../../server/process-evidence.js) accepts paired `from` and `through` dates in YYYY-MM-DD form. An optional `kind` narrows that range to one kind of work ([contract](lane-comparison-contract.json)). The window precedes search, exclusion filters and pagination. Each revision covers all observations, sources and warnings for one lane. Refresh either revision to invalidate the comparison. A cached reading stays labeled. A row without a usable landing date cannot enter any range.
 
 Each stage is the sum of minutes divided by included observations. Within a stage the two bars share a scale. Durations can overlap. Do not add stages or treat unknown as zero. Repeated observations count separately. Same dates alone cannot control for differences in work or establish improvement.
 
@@ -104,7 +104,9 @@ Below the minutes the same two samples are read for [three more figures](../../.
 
 Each figure carries `known`, `none` and `unreadable`. A share or a typical value (the median) is given from `minKnown` known items on, five, as for lessons. Below that the screen shows the counts and says it is too few. An empty range answers `null`, never 0. `models` counts the recorded models of the authors and `modelMissing` the items without one, so a change of model between two periods can be seen.
 
-The lane records do not carry the kind of work. The two samples share their dates, not their work, and the screen says so. No lane is ranked.
+### Only the same kind of work
+
+The launcher writes the kind of work it was given on the lane record, as `work_kind` with the first dispatch of a unit. Nothing else sets it, so a record without it, or with a word outside the list, is unknown. Compare lanes takes the kind both lanes have the most of and compares only those items. The choice lists the other kinds in common. Items without a kind are a group of their own. They are never mixed with a known kind, and the screen says that they may not be like work. "Other work" does not say what was done, so it is not a kind in common. Without any kind in common the lanes show their counts and nothing is compared. Each lane always shows how many items of each kind, and how many unknown ones, landed in the range. No lane is ranked.
 
 Use `node scripts/check-process-evidence.mjs 4001 '*' 2026-10-01 2026-12-19` to check all available lane pages. Retry an expired lane by replacing the asterisk with its name. The check prints counts, revision and warning information without the unit IDs.
 

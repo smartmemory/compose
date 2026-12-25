@@ -62,11 +62,14 @@ export default function LaneMeasures({ rows }) {
         </div>)}
       </div>
     </div>
-    <p className="text-muted-foreground">Counted over every item landed in these dates, also those without a readable time split.
-      The lane records do not record the kind of work, so the two lanes may not have done like work. A difference here is not an effect of the lane.</p>
+    <p className="text-muted-foreground">Counted over every item of this kind landed in these dates, also those without a readable time split.
+      Items of one kind can still differ in size. A difference here is not an effect of the lane.</p>
   </div>;
 }
 
+/** The kinds of work the launcher knows, in plain words. `unknown` is an item nobody recorded a kind for. */
+export const KIND = { author:'New work', 'fix-round':'Fixing', review:'Review', diagnose:'Finding a cause', land:'Landing',
+  doc:'Documents', spike:'Trial', other:'Other work', unknown:'Unknown' };
 const REVIEW = { clean:'clean', not_clean:'sent back' };
 const MISSING = { none:'not recorded', unreadable:'unreadable' };
 
@@ -75,6 +78,7 @@ export function ItemMeasures({ measures }) {
   if (!measures) return null;
   const said = (m, text) => m.missing ? MISSING[m.missing] : text(m.value);
   return <div className="flex flex-wrap gap-x-3 text-muted-foreground">
+    <span>{'Kind of work: ' + (KIND[measures.kind] ?? 'unknown')}</span>
     <span>{'First review: ' + said(measures.firstReview, v => REVIEW[v])}</span>
     <span>{'Fix rounds: ' + said(measures.fixRounds, String)}</span>
     <span>{'Gate: ' + said(measures.gate, n => format.format(n) + ' min')}</span>

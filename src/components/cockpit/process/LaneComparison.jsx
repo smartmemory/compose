@@ -3,7 +3,7 @@ import { wsFetch } from '../../../lib/wsFetch.js';
 import ExpandVisual from '../../ExpandVisual.jsx';
 import { BUCKETS } from '../processLogic.js';
 import TimeEvidence from './TimeEvidence.jsx';
-import LaneMeasures from './LaneMeasures.jsx';
+import LaneMeasures, { KIND } from './LaneMeasures.jsx';
 
 const day = ms => new Date(ms).toISOString().slice(0,10);
 const format = new Intl.NumberFormat('en-US',{maximumFractionDigits:1});
@@ -11,37 +11,60 @@ const colors = ['#5398f7','#de9c39'];
 const input = 'block max-w-full rounded border border-border bg-background px-2 py-1.5 text-foreground';
 const button = input + ' hover:bg-accent disabled:opacity-50';
 
-function Results({ pair, readings, from, through, stale }) {
+/** The kinds both lanes have in the period, the one with the most items on both sides first. Items nobody recorded a kind for are a
+ *  group of their own at the end. "Other work" does not say what the work was, so it is never a kind in common. */
+function sharedKinds(rows) {
+  const [a, b] = rows.map(row => row.window.kinds);
+  const least = id => Math.min(a[id], b[id]);
+  return [...Object.keys(a).filter(id => id !== 'other' && b[id]).sort((x,y) => least(y)-least(x)),
+    ...(rows.every(row => row.window.kindMissing) ? ['unknown'] : [])];
+}
+const kindsText = ({kinds, kindMissing}) => [...Object.entries(kinds).sort((a,b) => b[1]-a[1]).map(([id,n]) => KIND[id] + ' ' + n),
+  ...(kindMissing ? [KIND.unknown + ' ' + kindMissing] : [])].join(' · ');
+
+function Results({ pair, readings, from, through, stale, wanted, want }) {
   const [result, setResult] = useState(null);
+  const [shared, setShared] = useState([]);
   const [inspect, select] = useState(null);
   const [retry, retryRead] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
     const timeout = setTimeout(() => {controller.abort(); setResult({error:'Read timed out.'});}, 15000);
-    Promise.all(pair.map(async (lane,i) => {
+    const read = asked => Promise.all(pair.map(async (lane,i) => {
       const {revision} = readings[i];
-      const params = new URLSearchParams({lane,revision,from,through});
+      const params = new URLSearchParams({lane,revision,from,through,...(asked && {kind:asked})});
       const res = await wsFetch('/api/process/evidence?' + params, {signal:controller.signal});
       if (res.status === 409) throw Error('Readings changed. Wait for the lanes to refresh.');
       if (!res.ok) throw Error('Comparison unavailable. Check both lane sources.');
       const row = await res.json();
       if (row.lane !== lane || row.revision !== revision || row.window?.from !== from ||
-        row.window.through !== through || !row.window.timeSplit) throw Error('The date or lane did not match.');
+        row.window.through !== through || row.window.kind !== asked || !row.window.timeSplit) throw Error('The date or lane did not match.');
       return row;
-    })).then(rows => {
-      if (!controller.signal.aborted) setResult({rows});
-    }).catch(e => {
+    }));
+    (async () => {
+      const whole = await read(null);
+      const common = sharedKinds(whole);
+      const kind = common.includes(wanted) ? wanted : common[0] ?? null;
+      const rows = kind ? await read(kind) : whole;
+      if (!controller.signal.aborted) { setShared(common); setResult({rows,kind}); }
+    })().catch(e => {
       if (!controller.signal.aborted) setResult({error:e.message});
     }).finally(() => clearTimeout(timeout));
     return () => { clearTimeout(timeout); controller.abort(); };
     // The caller keys this component by both lanes, revisions and dates.
-  }, [retry]);
-  if (!result) return <p role="status">Reading both lanes…</p>;
+  }, [retry, wanted]);
+  const choice = shared.length > 0 && <label className="block w-fit">Kind of work
+    <select className={input} value={result?.kind ?? wanted ?? shared[0]} onChange={e => {setResult(null); select(null); want(e.target.value);}}>
+      {shared.map(id => <option key={id} value={id}>{KIND[id]}</option>)}
+    </select></label>;
+  if (!result) return <>{choice}<p role="status">Reading both lanes…</p></>;
   if (result.error) return <p role="alert">{result.error} <button className={button}
     onClick={() => {setResult(null); retryRead(n => n+1);}}>Retry</button></p>;
-  const {rows} = result;
+  const {rows, kind} = result;
   const cached = stale || rows.some(row => row.stale);
   return <>
+    {choice}
+    {kind === 'unknown' && <p className="font-medium">Nobody recorded the kind of these items, so the lanes may not have done like work.</p>}
     <p className="text-muted-foreground">{cached ? 'Cached readings' : 'Readings'} · {from} through {through} UTC by landing date.
       {' '}Each row uses the same scale for both lanes. A dash means no included observations.</p>
     <div className="grid gap-3" style={{gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,240px),1fr))'}}>
@@ -53,11 +76,13 @@ function Results({ pair, readings, from, through, stale }) {
         </h4>
         <p className="my-1">{w.timeSplit.known} of {w.count} included in range · {w.count ? Math.round(100*w.timeSplit.known/w.count)+'% coverage' : 'No landings'}</p>
         {w.count > w.timeSplit.known && <p className="mb-1 font-medium">{w.count-w.timeSplit.known} excluded in range. Inspect before comparing.</p>}
+        {w.kindMissing + Object.keys(w.kinds).length > 0 && <p>All work in range: {kindsText(w)}</p>}
         <p className="text-muted-foreground">Across all dates · {w.undated} without a usable landing date</p>
         <p className="text-muted-foreground">Source read {new Date(ts).toLocaleString()}</p>
         {readings[i].warnings?.map((msg,k) => <p key={k}>{msg}</p>)}
       </div>)}
     </div>
+    {!kind ? <p className="font-medium">These lanes have no work of the same kind in these dates, so nothing is compared.</p> : <>
     <h4 className="font-medium">Mean minutes per included observation</h4>
     <div className="grid gap-x-5 gap-y-3" style={{gridTemplateColumns:'repeat(auto-fit,minmax(min(100%,290px),1fr))'}}>
       {BUCKETS.map(([id,label]) => {
@@ -78,9 +103,10 @@ function Results({ pair, readings, from, through, stale }) {
         </div>;
       })}
     </div>
-    <p className="text-muted-foreground">Stages can overlap. Differences may reflect the work mix. Repeated observations count separately.</p>
+    <p className="text-muted-foreground">Stages can overlap. Items of one kind can still differ in size. Repeated observations count separately.</p>
     <LaneMeasures rows={rows}/>
-    {inspect !== null && <TimeEvidence key={pair[inspect]} lane={pair[inspect]} stale={cached} from={from} through={through}
+    </>}
+    {inspect !== null && <TimeEvidence key={pair[inspect]} lane={pair[inspect]} stale={cached} from={from} through={through} kind={kind}
       reading={{...readings[inspect], timeSplit:rows[inspect].window.timeSplit, value:{rows:rows[inspect].window.count}}}/>}
   </>;
 }
@@ -92,6 +118,7 @@ export default function LaneComparison({ stamps, order, stale, selected }) {
   const [open, toggle] = useState(false);
   const [from, start] = useState(() => day(Date.now()-29*86400000));
   const [through, end] = useState(() => day(Date.now()));
+  const [kind, want] = useState(null);
   if (names.length < 2) return null;
   const first = names.includes(selected) ? selected : names[0];
   const pair = choices ?? [first,names.find(n => n !== first)];
@@ -118,7 +145,7 @@ export default function LaneComparison({ stamps, order, stale, selected }) {
       {!valid ? <p role="alert">Choose two different, available lanes.</p> :
         !from || !through || from > through ? <p role="alert">Choose a valid date range.</p> :
         <Results key={JSON.stringify([pair,readings.map(r=>r.revision),from,through])}
-          pair={pair} readings={readings} from={from} through={through} stale={stale || stamps.stale}/>}
+          pair={pair} readings={readings} from={from} through={through} stale={stale || stamps.stale} wanted={kind} want={want}/>}
     </>}
   </section>;
 }

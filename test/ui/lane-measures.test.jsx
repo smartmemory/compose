@@ -28,7 +28,8 @@ describe('quality, rework and gate time of two lanes', () => {
     expect(screen.getByText(/opus 1 · not recorded 1/)).toBeTruthy();
     expect(document.body.textContent).not.toMatch(/100 ?%/);
     expect(document.body.textContent).not.toMatch(/better|worse|faster|winner|because/i);
-    expect(screen.getByText(/do not record the kind of work/)).toBeTruthy();
+    expect(screen.getByText(/not an effect of the lane/)).toBeTruthy();
+    expect(document.body.textContent).not.toMatch(/do not record the kind of work/);
   });
 
   it('gives the share and the typical value with their sample from five items on', () => {
@@ -51,6 +52,11 @@ describe('quality, rework and gate time of two lanes', () => {
     expect(screen.getByText('First review: sent back')).toBeTruthy();
     expect(screen.getByText('Fix rounds: not recorded')).toBeTruthy();
     expect(screen.getByText('Gate: unreadable')).toBeTruthy();
+    expect(screen.getByText('Kind of work: unknown')).toBeTruthy();
+    cleanup();
+    const nothing = { value:null, missing:'none' };
+    render(<ItemMeasures measures={{ firstReview:nothing, fixRounds:nothing, gate:nothing, model:null, kind:'doc' }}/>);
+    expect(screen.getByText('Kind of work: Documents')).toBeTruthy();
   });
 
   it('draws nothing for a reading made before these figures', () => {
