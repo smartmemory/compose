@@ -92,7 +92,7 @@ describe('one source shape carries "answered, incomplete" (lib/sourceState.js)',
     expect(sourceNoteText('Unit index', s, { short: true })).toBe('Unit index incomplete');
     const f = sourceFail(s, 'down', 9);
     expect([f.partial, f.stale]).toEqual([['queues dir unreadable (ENOTDIR)'], true]);
-    expect(sourceNoteText('Unit index', f)).toMatch(/^Unit index unreadable since \d\d:\d\d: down; showing the last good read/);
+    expect(sourceNoteText('Unit index', f)).toMatch(/^Unit index unreadable since \d\d:\d\d; showing the last good read/);
   });
 });
 
@@ -129,7 +129,7 @@ describe('probe 1 (queue dir unlistable) through the real poller', () => {
     stub({ '/api/units/index': wire(await probe1()) });
     render(<Coverage lane="forge" events={['review']} />);
     await waitFor(() => expect(screen.getByTestId('coverage-forge').textContent).toMatch(/^coverage unknown/));
-    expect(screen.getAllByTestId('source-note').map((n) => n.textContent)).toEqual(['Unit index unreadable: queues dir unreadable (ENOTDIR)']);
+    expect(screen.getAllByTestId('source-note').map((n) => n.textContent)).toEqual(['Unit index incomplete. The list of work could not be read.']);
   });
 });
 
@@ -145,7 +145,7 @@ describe('probe 2 (corrupt lane file + missing queue dir) through the real polle
     stub({ '/api/units/index': wire(await probe2()) });
     render(<><Coverage lane="forge" events={['review']} /><Coverage lane="other" events={['review']} /></>);
     await waitFor(() => expect(screen.getAllByTestId('source-note').length).toBe(2));
-    expect(screen.getAllByTestId('source-note').map((n) => n.textContent)).toEqual(['forge stamps unreadable: forge: not JSON', 'Unit index unreadable: queues dir not found']);
+    expect(screen.getAllByTestId('source-note').map((n) => n.textContent)).toEqual(['forge stamps incomplete. The work of forge could not be read.', 'Unit index incomplete. The list of work was not found.']);
     expect(screen.getByTestId('coverage-forge').textContent).toMatch(/^coverage unknown/);
   });
   it('unitLabel: a partial index without the unit is unavailable; a whole index without it is still a hole', () => {

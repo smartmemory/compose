@@ -25,9 +25,9 @@ export default function Coverage({ lane, events = [], className = '' }) {
   // COMP-SOURCE-ENVELOPE-1: a lane with its own row is its own whole count; a lane with none may be missing because of an
   // index-wide fault, so it names every one (`error` and `warnings`); the lane's own stamp error or warnings go on its note.
   const wide = [data?.error, ...(Array.isArray(data?.warnings) ? data.warnings : [])].filter(Boolean);
-  const partial = !c && wide.length ? { error: wide.join('; ') } : null;
+  const partial = !c && wide.length ? { partial: wide } : null;
   const laneFaults = [c?.error, ...(c?.warnings ?? [])].filter(Boolean);
-  const laneWarn = laneFaults.length ? { error: laneFaults.join('; ') } : null;
+  const laneWarn = laneFaults.length ? { partial: laneFaults } : null;
   return (
     <div className={cls} title={TIP} data-testid={`coverage-${lane}`}>
       {body}

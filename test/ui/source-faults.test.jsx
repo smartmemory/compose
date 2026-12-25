@@ -72,7 +72,7 @@ describe('one source-state shape (lib/sourceState.js)', () => {
     expect(b).toEqual({ data: { x: 1 }, error: 'down', stale: true, fetchedAt: 1000, errorSince: 2000, loading: false });
     expect(sourceFail(b, 'still down', 3000).errorSince).toBe(2000);
     expect(sourceFail(null, 'never read', 5).stale).toBe(false);
-    expect(sourceNoteText('Fleet', b)).toMatch(/^Fleet unreadable since \d\d:\d\d: down; showing the last good read from \d\d:\d\d$/);
+    expect(sourceNoteText('Fleet', b)).toMatch(/^Fleet unreadable since \d\d:\d\d; showing the last good read from \d\d:\d\d$/);
     expect(sourceNoteText('Fleet', a)).toBeNull();
   });
 });
@@ -93,7 +93,7 @@ describe('WHAT-LINE M1: WhatLine and HeaderStatus after a failed fleet refresh',
     const notes = screen.getAllByTestId('source-note').filter((n) => n.dataset.source === 'Fleet');
     expect(notes.length).toBe(2); // the header chip and the line's note
     expect(notes.some((n) => /^Fleet unreadable since \d\d:\d\d$/.test(n.textContent))).toBe(true);
-    expect(notes.some((n) => /Fleet unreadable since \d\d:\d\d: probe offline; showing the last good read/.test(n.textContent))).toBe(true);
+    expect(notes.some((n) => /Fleet unreadable since \d\d:\d\d; showing the last good read/.test(n.textContent))).toBe(true);
     expect(screen.queryByTestId('header-agent-fleet')).toBeNull();
   });
 
@@ -170,7 +170,7 @@ describe('NOTIFY-INBOX M1-M3: the inbox drawer', () => {
     const d = await openInbox();
     expect(d.textContent).not.toMatch(/Nothing open/);
     const n = screen.getAllByTestId('source-note').find((x) => x.dataset.source === 'Owner queue');
-    expect(n.textContent).toBe('Owner queue unreadable: UncertainSource: fixture row unreadable');
+    expect(n.textContent).toBe('Owner queue unreadable');
   });
   it('M1: a failed refresh after a good read keeps the rows with the fleet note', async () => {
     let upNow = true;
@@ -216,7 +216,7 @@ describe('INIT-VIEW M1-M2: useOpsData, ProgressCard and OpsView', () => {
     await waitFor(() => expect(result.current.error).toBe('probe offline'));
     expect(result.current).toMatchObject({ status: 'ok', stale: true });
     render(<ProgressCard data={result.current.data} fetchedAt={result.current.fetchedAt} source={result.current} />);
-    expect(screen.getByTestId('source-note').textContent).toMatch(/^Ops data unreadable since \d\d:\d\d: probe offline/);
+    expect(screen.getByTestId('source-note').textContent).toMatch(/^Ops data unreadable since \d\d:\d\d; showing the last good read/);
   });
   it('M2: an older reply that completes after a newer one is dropped', async () => {
     let first;
@@ -260,7 +260,7 @@ describe('RULE-FRESH M1: Coverage after a failed index refresh', () => {
     stub({ '/api/units/index': ok({ ...INDEX, coverage: { other: { n: 1, pct: {}, warnings: ['glossary not JSON'] } }, error: 'queues dir unreadable (EACCES)' }) });
     render(<><Coverage lane="forge" events={['review']} /><Coverage lane="other" events={[]} /></>);
     await waitFor(() => expect(screen.getAllByTestId('source-note').length).toBe(2));
-    expect(screen.getAllByTestId('source-note').map((n) => n.textContent)).toEqual(['Unit index unreadable: queues dir unreadable (EACCES)', 'other stamps unreadable: glossary not JSON']);
+    expect(screen.getAllByTestId('source-note').map((n) => n.textContent)).toEqual(['Unit index incomplete. The list of work could not be read.', 'other stamps incomplete. One source could not be read.']);
   });
 });
 
