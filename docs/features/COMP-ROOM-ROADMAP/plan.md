@@ -89,10 +89,10 @@ The [PF contract](../COMP-ROOM-ACCEPTANCE/wave-audit.md#backend-inventory) uses 
 - [x] Follow configured targets beyond their root to recorded links and external conditions. Keep context-only work out of start candidates. Check [the path calculation](../../../lib/initiative-paths.js) (existing) against inherited cases.
 - [x] Compare two initiatives with distinct and shared counts. Inspect both paths in a narrow layout and return from the evidence drawer.
 - [x] Match the exact feature record and its embedded planning inputs before carrying a [held selection into Portfolio](../COMP-ROOM-ACCEPTANCE/work-views.md#initiative-review-in-portfolio).
-- [ ] Verify external plans, people and file scope again at the approval boundary.
+- [x] Verify external plans, people and file scope again at the approval boundary ([both start routes](../../../test/launch-changed-after-preview.test.js) (new), with a stand-in launcher).
 
 ## Shared capacity
 
 - [x] Compare the first proposed wave with one fleet reading in [Readiness](../../../src/components/roadmap/reader/WaveSeats.jsx) (new). Verify holds, missing evidence, reservations and empty selection in [seat checks](../../../test/ui/roadmap-wave-seats.test.jsx) (new).
 - [x] Prove a [combined roadmap](../COMP-ROADMAP-COMPOSE/design.md) shortlist with a shared descendant, two equal codes and one common fleet. See [reader checks](../COMP-ROOM-ACCEPTANCE/work-views.md#combined-shortlists).
-- [ ] Verify owning-workspace dependencies and actual slot assignments at the point of launch. The private preview carries no permission.
+- [x] Verify owning-workspace dependencies and actual slot assignments at the point of launch ([both start routes](../../../test/launch-changed-after-preview.test.js) (new), with a stand-in launcher). The private preview carries no permission.

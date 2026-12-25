@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { rowMeasures, sumMeasures, MIN_KNOWN } from '../lib/lane-measures.js';
+import { countKinds, rowMeasures, sumMeasures, MIN_KNOWN } from '../lib/lane-measures.js';
 
 const at = (time) => '2026-12-21T' + time + ':00+08:00';
 const review = (verdict, round = 1) => ({ round, verdict, dispatched_at: at('10:00'), at: at('10:30') });
@@ -56,6 +56,15 @@ test('a lane sum keeps the counts beside each figure and gives none below the sm
   const nothing = sumMeasures([]);
   assert.deepEqual(nothing.gate, { known: 0, none: 0, unreadable: 0, total: null, typical: null, least: null, most: null }, 'no observation is not 0');
   assert.deepEqual(nothing.firstReview, { known: 0, none: 0, unreadable: 0, clean: null, share: null });
+});
+
+test('the kind of work is the recorded one, and anything else is unknown, never a guess (LEARNING-21)', () => {
+  for (const kind of ['author', 'doc', 'spike', 'diagnose']) assert.equal(rowMeasures({ work_kind: kind }).kind, kind);
+  for (const row of [{}, { work_kind: null }, { work_kind: 'chore' }, { work_kind: 7 }, { work_kind: ['author'] },
+    { kind: 'author', title: 'fix the docs', fix_runs: [{ round: 1 }] }]) assert.equal(rowMeasures(row).kind, null, JSON.stringify(row));
+  const rows = ['author', 'author', 'doc', 'chore', undefined].map((work_kind) => ({ measures: rowMeasures({ work_kind }) }));
+  assert.deepEqual(countKinds(rows), { kinds: { author: 2, doc: 1 }, kindMissing: 2 });
+  assert.deepEqual(countKinds([]), { kinds: {}, kindMissing: 0 });
 });
 
 test('the model of the author is passed on only as a short plain name', () => {

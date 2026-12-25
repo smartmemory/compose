@@ -16,7 +16,7 @@ Follow handoffs, dependencies, queues and activity across teams. Support indepen
 
 ## Acceptance criteria
 
-- [ ] Without a Compose project, follow a handoff across a terminal, CI and a review queue. Filter by source and status, inspect a unit and return to the same board. Also walk a non-build example such as editorial review across writing, approval and publication.
+- [x] Without a Compose project, follow a handoff across a terminal, CI and a review queue. Filter by source and status, inspect a unit and return to the same board. Also walk a non-build example such as editorial review across writing, approval and publication. Proof: Cadence `ui/tests/other-boards.test.tsx`, on sample boards.
 - [ ] Select a plan and inspect its chain by dependency level. From the final blocked unit, trace each prerequisite to the original decision. Show the reason for the wait and what it holds up.
 - [ ] Replay how the wait spread at successive recorded times. Mark earlier unknown states explicitly. Compute durations from recorded timestamps and label the full snapshot separately from playback.
 - [ ] Open the diary, filter events and return to a unit. Inspect active lanes and quiet periods at the selected time. Distinguish missing seat information from idle capacity.
