@@ -458,8 +458,9 @@ function readJsonOrSetAside(path) {
   return { value: null, corrupt: true }
 }
 
-/** Name every saved setting that init changed, old and new. */
+/** Name every saved setting that init changed. Only a number or a yes or no is printed: any other value may hold a key. */
 function reportSettingChanges(file, before, after) {
+  const plain = (value) => value === undefined || typeof value === 'number' || typeof value === 'boolean'
   const show = (value) => value === undefined ? 'not set' : JSON.stringify(value)
   const walk = (left, right, path) => {
     if (isPlainObject(right) && (isPlainObject(left) || left === undefined)) {
@@ -468,9 +469,11 @@ function reportSettingChanges(file, before, after) {
       }
       return
     }
-    if (show(left) !== show(right)) {
-      console.log(`Changed in ${file}: ${path.join('.')}: ${show(left)} → ${show(right)}`)
-    }
+    if (show(left) === show(right)) return
+    const name = path.join('.')
+    if (plain(left) && plain(right)) console.log(`Changed in ${file}: ${name}: ${show(left)} → ${show(right)}`)
+    else if (right === undefined) console.log(`Removed from ${file}: ${name}`)
+    else console.log(`${left === undefined ? 'Added to' : 'Changed in'} ${file}: ${name}`)
   }
   walk(before, after, [])
 }
