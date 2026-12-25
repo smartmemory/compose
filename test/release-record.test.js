@@ -136,6 +136,26 @@ test('a version that was only packed before is no going back, and a server that 
   await assert.rejects(checkServer(p.root, { url: 'file:///etc/hosts', fingerprint: two.fingerprint }), /http/);
 });
 
+test('a version found in place again after another one was only installed is noted once, at the first start (C13)', (t) => {
+  const p = releaseProject(t), one = p.version('one', '1.0.0'), two = p.version('two', '1.1.0');
+  recordHere(p.root, 'served', one, minute(1));
+  recordHere(p.root, 'installed', two, minute(2));
+  for (const n of [3, 4, 5]) recordHere(p.root, 'served', one, minute(n));
+  const versions = read(p.root, one).packages[0].versions, of = (commit, name) => step(versions.find((v) => v.commit === commit), name).entries.length;
+  assert.equal(of(two.commit, 'rolled_back'), 1, 'one going back, not one for each start');
+  assert.equal(of(one.commit, 'served'), 2, 'and the return is on the version that is back');
+});
+
+test('a package of which nobody knows whether it holds other changes takes nothing of its commit either (C12)', (t) => {
+  const p = releaseProject(t), one = p.version('one', '1.0.0');
+  p.land(one.commit);
+  handIn(p.root, { step: 'deployed', by: 'deployer', environment: 'app.example.test', commit: one.commit }, { evidenceStore: p.store });
+  recordPackage(p.root, { ...one, uncommitted: null });
+  const { versions } = read(p.root).packages[0], packed = versions.find((v) => v.fingerprint);
+  assert.deepEqual([packed.uncommitted, states(packed).merged, states(packed).deployed], [null, 'not_recorded', 'not_recorded']);
+  assert.equal(states(versions.find((v) => !v.fingerprint)).deployed, 'claimed', 'what was noted for the commit stays readable');
+});
+
 test('a package made with uncommitted changes takes no review, check or merge of its commit', (t) => {
   const p = releaseProject(t), commit = p.commit('one'); p.land(commit);
   writeFileSync(join(p.root, 'index.js'), 'later');
