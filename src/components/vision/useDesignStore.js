@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { buildDraftDoc, buildTopicOutline } from './designSessionState.js';
-import { wsFetch } from '../../lib/wsFetch.js';
+import { getWorkspaceId, wsFetch } from '../../lib/wsFetch.js';
 import { streamUrl } from '../../lib/wsUrl.js';
 import { announceChannelClosed } from '../../lib/compose-api.js';
 import { designVersion } from '../../../lib/design-version.js';
@@ -20,11 +20,20 @@ const _sse = {
   last: null,        // number of the last event this page has, of the design it shows
   turn: 0,           // counts changes of the open design, so a late answer about an earlier one is dropped
 };
+const _asked = { earlier: 0, open: 0 }; // counts these questions, so only the newest one is answered
+
+/** Asked now, true later while `name` was not asked again and the same project is open. */
+function newest(name) {
+  const mine = ++_asked[name];
+  const project = getWorkspaceId();
+  return () => mine === _asked[name] && project === getWorkspaceId();
+}
 
 const CLOSED = 2; // EventSource.CLOSED
 const AGAIN_MS = 3000;
 const NOTICES = {
   missed: 'This page was not connected for a while and not everything could be sent again. The design was loaded again and shows what is saved.',
+  typedSince: 'The design is complete. What you typed while it was being completed is not in the written document. It is kept in this browser and shown in the design document here.',
   'new-design': 'A new design was started here. It is shown now, the one before is under "Earlier designs".',
 };
 
@@ -50,6 +59,9 @@ async function errorText(res, fallback) {
   return body?.error || fallback;
 }
 
+/** Whether the design a request was made on is still the one on the page. The answer about another one changes nothing here. */
+const isOpen = (get, asked) => get().session?.id === asked.id;
+
 /** The design a request is made on, so the server can refuse one that was made on an older version. */
 const madeOn = (state) => ({ designId: state.session.id, designVersion: designVersion(state.decisions) });
 
@@ -57,8 +69,9 @@ const madeOn = (state) => ({ designId: state.session.id, designVersion: designVe
  * A refused request. When the design is not the one this page showed, the stored one is shown, with the server's words above it.
  * Else only the message that was not saved goes away. Answers false: nothing was saved.
  */
-async function refused(set, get, res, fallback, message) {
+async function refused(set, get, asked, res, fallback, message) {
   const body = await res.json().catch(() => null);
+  if (!isOpen(get, asked)) return false;
   const error = body?.error || fallback;
   if (body?.code === 'DESIGN_CHANGED') await get().hydrate();
   set((s) => ({ messages: s.messages.filter((m) => m !== message), status: s.status === 'complete' ? 'complete' : 'active', error }));
@@ -103,12 +116,14 @@ const useDesignStore = create((set, get) => ({
 
   // Actions
   loadEarlierDesigns: async () => {
+    const current = newest('earlier');
     try {
       const res = await wsFetch('/api/design/earlier');
       if (res.ok === false) throw new Error(await errorText(res, 'Earlier designs could not be read.'));
       const { designs } = await res.json();
-      set({ earlierDesigns: designs || [] });
+      if (current()) set({ earlierDesigns: designs || [] });
     } catch (err) {
+      if (!current()) return;
       set(s => ({ earlierDesigns: [], error: s.error || err.message }));
     }
   },
@@ -191,17 +206,19 @@ const useDesignStore = create((set, get) => ({
 
   /** Go to the design of the product or of a feature: the one that is there, else a new one. */
   openDesign: async (scope, featureCode = null) => {
+    const current = newest('open');
     try {
       const query = scope === 'feature' ? `?scope=feature&featureCode=${encodeURIComponent(featureCode)}` : `?scope=${scope}`;
       const res = await wsFetch(`/api/design/session${query}`);
       if (res.ok === false) throw new Error(await errorText(res, 'The saved design could not be read.'));
       const { session } = await res.json();
+      if (!current()) return;
       set({ notice: null });
       if (!session) return await get().startSession(scope, featureCode);
       try { localStorage.setItem('compose:designSession', JSON.stringify({ scope, featureCode })); } catch {}
       await get().hydrate(scope, featureCode);
     } catch (err) {
-      set({ error: err.message });
+      if (current()) set({ error: err.message });
     }
   },
 
@@ -218,6 +235,7 @@ const useDesignStore = create((set, get) => ({
       });
       if (!res.ok) {
         const { error } = await res.json();
+        if (turn !== _sse.turn) return;
         set({ error });
         goOn();
         return;
@@ -245,6 +263,7 @@ const useDesignStore = create((set, get) => ({
       });
       get().connectSSE();
     } catch (err) {
+      if (turn !== _sse.turn) return;
       set({ error: err.message });
       goOn();
     }
@@ -268,12 +287,12 @@ const useDesignStore = create((set, get) => ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ scope, featureCode, type: 'text', content, ...on }),
       });
-      if (!res.ok) return await refused(set, get, res, 'The message could not be sent.', humanMsg);
+      if (!res.ok) return await refused(set, get, session, res, 'The message could not be sent.', humanMsg);
       const { session: saved } = await res.json();
       set((s) => savedState(s, saved));
       return true;
     } catch (err) {
-      set((s) => ({ messages: s.messages.filter((m) => m !== humanMsg), status: 'active', error: err.message }));
+      if (isOpen(get, session)) set((s) => ({ messages: s.messages.filter((m) => m !== humanMsg), status: 'active', error: err.message }));
       return false;
     }
   },
@@ -293,13 +312,13 @@ const useDesignStore = create((set, get) => ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ scope: session.scope, featureCode: session.featureCode, type: 'card_select', cardId, comment, messageIndex, ...on }),
       });
-      if (!res.ok) return await refused(set, get, res, 'The choice could not be sent.', humanMsg);
+      if (!res.ok) return await refused(set, get, session, res, 'The choice could not be sent.', humanMsg);
       // The choice is saved, so the document shows it now and not only after the agent has answered.
       const { session: saved } = await res.json();
       set((s) => savedState(s, saved));
       return true;
     } catch (err) {
-      set((s) => ({ messages: s.messages.filter((m) => m !== humanMsg), status: 'active', error: err.message }));
+      if (isOpen(get, session)) set((s) => ({ messages: s.messages.filter((m) => m !== humanMsg), status: 'active', error: err.message }));
       return false;
     }
   },
@@ -325,16 +344,16 @@ const useDesignStore = create((set, get) => ({
         }),
       });
       if (!reviseRes.ok) {
-        await refused(set, get, reviseRes, 'The decision could not be changed.');
+        await refused(set, get, session, reviseRes, 'The decision could not be changed.');
         return;
       }
       // Server atomically supersedes the decision, appends a re-ask message,
       // and dispatches the agent — no second client request needed.
 
       // Re-hydrate to pick up the server-side state changes (preserve current scope)
-      get().hydrate(session.scope, session.featureCode);
+      if (isOpen(get, session)) get().hydrate(session.scope, session.featureCode);
     } catch (err) {
-      set({ error: err.message });
+      if (isOpen(get, session)) set({ error: err.message });
     }
   },
 
@@ -352,18 +371,21 @@ const useDesignStore = create((set, get) => ({
         body: JSON.stringify(body),
       });
       if (!res.ok) {
-        await refused(set, get, res, 'The design could not be completed.');
+        await refused(set, get, session, res, 'The design could not be completed.');
         return;
       }
       const data = await res.json();
-      keepEditedDraft(session, null); // it is saved with the design now
+      // It is saved with the design now. What was typed since then is not, so it stays in the browser.
+      if (readEditedDraft(session) === draftDoc) keepEditedDraft(session, null);
+      if (!isOpen(get, session)) return;
       const nextState = { session: data.session, status: 'complete', designDocPath: data.designDocPath || null };
       if (data.error) {
         nextState.error = data.error;
       }
+      if (get().docManuallyEdited && get().draftDoc !== draftDoc) nextState.notice = NOTICES.typedSince;
       set(nextState);
     } catch (err) {
-      set({ error: err.message, status: 'active' });
+      if (isOpen(get, session)) set({ error: err.message, status: 'active' });
     }
   },
 

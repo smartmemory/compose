@@ -40,6 +40,14 @@ export function dropDraft(slot, sent) {
   try { sessionStorage.removeItem(slot); } catch { /* storage is off, the copy above is gone */ }
 }
 
+/**
+ * After a send: the fields without those that are still what was sent. One typed again meanwhile stays, so an answer never
+ * clears more than it answers.
+ */
+export function withoutSent(now, sent) {
+  return Object.fromEntries(Object.entries(now ?? {}).filter(([name, value]) => !Object.hasOwn(sent, name) || value !== sent[name]));
+}
+
 // Filters live in the same store under `[project, 'filter', ...place]` with one string `value` (useKeptFilter.js). A saved view
 // copies those and nothing else, so the text of a form never enters one.
 const PREFIX = 'compose:draft:';
