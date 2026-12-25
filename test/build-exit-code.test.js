@@ -40,11 +40,15 @@ function writeLoader(dir, resultJson, capturePath) {
     export async function runBuild(featureCode, options) {
       appendFileSync(${JSON.stringify(capturePath)}, JSON.stringify({ featureCode }) + '\\n');
       const hit = RESULTS[featureCode] ?? RESULTS['*'];
+      if (hit?.earlierAgentsLeft) {
+        const { EarlierAgentsLeft } = await import(${JSON.stringify(new URL('../lib/unfinished-runs.js', import.meta.url).href)});
+        throw new EarlierAgentsLeft(hit.earlierAgentsLeft);
+      }
       // Something else changes a feature while this one is being built.
       for (const { path, text } of hit?.writes ?? []) writeFileSync(path, text);
       return hit === 'undefined' ? undefined : hit;
     }
-    export function deleteActiveBuild() {}
+    export function deleteActiveBuild() { console.log('RECORD DELETED'); }
   `;
   writeFileSync(loader, `
     const STUB = 'data:text/javascript,' + encodeURIComponent(${JSON.stringify(stub)});
@@ -195,6 +199,17 @@ describe('Build all starts nothing whose prerequisites are not finished', () => 
     assert.deepEqual(r.calls.map((c) => c.featureCode), ['FREE-1'], r.stdout + r.stderr);
     assert.match(r.stdout, /DEP-1: waits for PRE-1 \(blocked\)/);
     assert.match(r.stdout, /DEP-1 \(a prerequisite is not finished\)/);
+  });
+
+  test('a feature held by the agents of an earlier run is not a failure, and its build record stays', (t) => {
+    const cwd = sections(t, [['ONE-1', 'PLANNED'], ['DEP-1', 'PLANNED', ['ONE-1']]]);
+    mkdirSync(join(cwd, '.compose/data'), { recursive: true });
+    writeFileSync(join(cwd, '.compose/data/active-build.json'), JSON.stringify({ featureCode: 'ONE-1', flowId: 'old', status: 'running' }));
+    const r = runCli(t, { cwd, argv: ['build', '--all'], results: { '*': { earlierAgentsLeft: 'Refusing to start: work may still be going' } } });
+    assert.deepEqual(r.calls.map((c) => c.featureCode), ['ONE-1'], r.stdout + r.stderr);
+    assert.doesNotMatch(r.stdout, /RECORD DELETED|failed/);
+    assert.match(r.stdout, /Held ONE-1: Refusing to start: work may still be going/);
+    assert.match(r.stdout, /ONE-1 \(an earlier run may still be working\)/);
   });
 
   test('two features named by hand are a batch too', (t) => {
