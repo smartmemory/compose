@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- Fixed: a file that may hold keys is no longer copied into a gate. The gate says that the text is not kept.
+- Fixed: keys in a command, its answer or a note are masked before a receipt or release record is stored, and init no longer prints the values of changed settings.
+- Fixed: commands that run at the same time without a server no longer lose each other's items and gates.
+- Fixed: a lock is taken over only when the process that held it is gone, no longer because it is a few seconds old.
+- Fixed: a crash while saving remembered requests, ideas, sessions, health scores or retry notes leaves the old file whole.
+- Fixed: a full discussion, research question or planning draft can still be ended.
+- Fixed: a package of which it is unknown whether it holds other changes no longer takes over the review, checks and merge of its commit.
+- Fixed: going back to an earlier version is recorded once, not at every start.
 - Fixed: finishing a design can no longer close the next one, and it is refused when something was said after it was asked for.
 - Fixed: a decision and its message are saved together, and two open servers no longer overwrite each other's designs, settings, sessions, notices, map places or workflow chats.
 - Fixed: designs, workflows and lists of one project no longer appear in another after a switch.
