@@ -16,7 +16,7 @@ import { useFleet } from '../../../../lib/fleetPoller.js';
 import { smPanel } from '../../fleetLogic.js';
 import { dayKey, hhmm } from '../lookData.js';
 import { FOCUS } from './lookUi.jsx';
-import { faultVerb, lostWords, whyWords } from '../../../../lib/sourceWords.js';
+import { faultVerb, lostWords, notLoadedWords, whyWords } from '../../../../lib/sourceWords.js';
 
 // 1. Small parts -------------------------------------------------------------------------------------------------------
 
@@ -117,7 +117,7 @@ export function UnitFileViewer({ id, name, file, onClose, reload }) {
         ) : <div>Unit file · no verified attempt link</div>}
       </div>}
       {f.status === 'loading' && <div className="p-1.5 text-muted-foreground">reading {name}…</div>}
-      {f.status === 'error' && <div className="p-1.5 text-red-500" role="alert" data-status={f.code} data-testid="unit-file-error">{name} not shown: {f.error}
+      {f.status === 'error' && <div className="p-1.5 text-red-500" role="alert" data-status={f.code} data-testid="unit-file-error">{notLoadedWords(`${name} not shown.`, f.error, f.code === 404 ? 'It was not found.' : '')}
         {reload && [409,404].includes(f.code) && <button type="button" className={LINK} onClick={reload}>Refresh unit record</button>}
       </div>}
       {f.file?.truncated && <div className="px-1.5 pt-1 text-amber-500" data-testid="unit-file-truncated">truncated: first {kb(f.file.text.length)} of {kb(f.file.size)}</div>}

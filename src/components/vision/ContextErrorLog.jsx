@@ -14,6 +14,7 @@ import { isDocPath } from '../../lib/entityParts.js';
 import { CheckCircle } from 'lucide-react';
 import { errorText, featureErrors } from '../../lib/sessionErrors.js';
 import { SESSIONS_READ } from './useFeatureSessions.js';
+import { notLoadedWords } from '../../lib/sourceWords.js';
 
 function relativeTime(ts) {
   if (!ts) return '';
@@ -36,7 +37,7 @@ export default function ContextErrorLog({ featureCode, errors = [], items = [], 
   );
   const unread = stored.error ? (
     <div role="alert" className="p-3 text-[11px] text-destructive">
-      Could not read the errors of earlier sessions: {stored.error}
+      {notLoadedWords('Could not read the errors of earlier sessions.', stored.error, 'Close this item and open it again to try again.')}
     </div>
   ) : null;
 

@@ -23,7 +23,7 @@ import {
   RANGES, resolveRange, costDisplay, provenanceCounts, withGaps, formatCount, formatRate, delta,
 } from './usageViewState.js';
 import { formatCost } from '../../lib/format-cost.js';
-import { whyWords } from '../../lib/sourceWords.js';
+import { faultVerb, notLoadedWords } from '../../lib/sourceWords.js';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 const SCOPES = [['compose', 'Compose-dispatched'], ['fleet', 'Seats and fleet']];
@@ -239,14 +239,14 @@ function ComposeUsage({ client, now, scopeToggle, snapshot }) {
       </div>
 
       {previous && !prev && <p role="status">Previous ledger incomplete. Comparison unavailable.</p>}
-      {state.error && <div className="text-[12px] text-destructive">Could not load usage. {whyWords(state.error)}</div>}
+      {state.error && <div className="text-[12px] text-destructive">{notLoadedWords('Could not load usage.', state.error, 'Press Refresh to try again.')}</div>}
 
       {/* the banner shows whatever the range holds: an empty range must not hide an unreadable source */}
       {cur && cur.incomplete?.marked && (
         <div className="flex items-center gap-2 text-[11px] text-[hsl(var(--warning))]" data-testid="usage-incomplete">
           <TriangleAlert className="w-3.5 h-3.5" />
           {cur.ledger?.skipped > 0 && <span>{cur.ledger.skipped} unreadable ledger rows across all dates. Totals may be incomplete.</span>}
-          {cur.incomplete.history_unreadable && <>Build history unreadable ({cur.incomplete.history_unreadable}): cache rate, build outcomes and wasted spend are missing. </>}
+          {cur.incomplete.history_unreadable && <>Build history {faultVerb(cur.incomplete.history_unreadable)}: cache rate, build outcomes and wasted spend are missing. </>}
           {(cur.incomplete.usd_unknown_count > 0 || cur.incomplete.dispatches_missing_usd > 0) && <>
             Cost incomplete: {plural(cur.incomplete.usd_unknown_count, 'call')} with unknown cost in this range's build records
             {cur.incomplete.dispatches_missing_usd ? `, ${plural(cur.incomplete.dispatches_missing_usd, 'dispatch', 'dispatches')} without a cost` : ''}.

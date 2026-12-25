@@ -77,7 +77,7 @@ describe('COMP-OVERVIEW-1 Overview host', () => {
     routes.fleet = null; // the fleet route now answers 503
     fireEvent.click(await screen.findByTestId('overview-fleet-retry'));
     const caution = await screen.findByTestId('overview-fleet-failed');
-    expect(caution.textContent).toMatch(/Fleet refresh failed/);
+    expect(caution.textContent).toMatch(/^Fleet refresh failed\. Showing/);
     expect(caution.textContent).toMatch(/Showing the last reading, from/);
     expect(screen.getByText('2 / 4')).toBeTruthy();
     expect(screen.getByTestId('overview-fleet-retry').textContent).toBe('Retry');

@@ -75,8 +75,8 @@ describe('COMP-OVERVIEW-1 Capacity recovery', () => {
     };
     render(<FirstScreen search="?view=first&tab=capacity" since={null} pollMs={600000} />);
     expect(await screen.findByText(/3 launchable/)).toBeTruthy();
-    expect(time('slots')).toBe('unavailable: stratum refused (exit 4)');
-    expect(time('jobs')).toBe('unavailable: see diagnostics');
+    expect(time('slots')).toBe('not read') // the reader's own text is in the console;
+    expect(time('jobs')).toBe('not read: see diagnostics');
     // fix r2 (correction 5): one plain line, the raw reason only on demand.
     expect(screen.getByTestId('overview-jobs-unavailable').textContent).toBe('Jobs unavailable');
     const diag = screen.getByTestId('overview-jobs-diagnostics');
@@ -106,7 +106,7 @@ describe('COMP-OVERVIEW-1 Capacity recovery', () => {
     expect(await screen.findByText('beta')).toBeTruthy();
     expect((await screen.findByTestId('overview-fleet-failed')).textContent).toMatch(/No fleet reading yet/);
     expect(screen.queryByText('2 / 4')).toBeNull();
-    expect(time('slots')).toBe('unavailable: no fleet reading');
+    expect(time('slots')).toBe('not read');
 
     // Back in A, its own last reading shows again, still marked as kept.
     ws.current = { workspace: { id: 'a', root: '/work/alpha' } };

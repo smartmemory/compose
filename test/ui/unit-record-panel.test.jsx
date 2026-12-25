@@ -65,7 +65,7 @@ describe('UnitRecordView', () => {
   it('opens a record file in place, says when it is truncated, and says why a file is refused', async () => {
     const fetch = vi.fn((url) => {
       if (url.includes('name=report.md')) return json({ name: 'report.md', size: 300 * 1024, text: 'x'.repeat(256 * 1024), truncated: true });
-      if (url.includes('name=brief.md')) return json({ error: 'brief.md is binary, not shown' }, 415);
+      if (url.includes('name=brief.md')) return json({ error: 'This is not a text file.' }, 415);
       return json({ name: 'review-r1.md', size: 4000, text: 'body\nVERDICT: FINDINGS HIGH=2', truncated: false });
     });
     vi.stubGlobal('fetch', fetch);
@@ -78,7 +78,7 @@ describe('UnitRecordView', () => {
     fireEvent.click(screen.getByText('report.md'));
     expect((await screen.findByTestId('unit-file-truncated')).textContent).toBe('truncated: first 256 KB of 300 KB');
     fireEvent.click(screen.getByText('brief.md'));
-    expect((await screen.findByTestId('unit-file-error')).textContent).toBe('brief.md not shown: brief.md is binary, not shown');
+    expect((await screen.findByTestId('unit-file-error')).textContent).toBe('brief.md not shown. This is not a text file.');
     fireEvent.click(screen.getByLabelText('Close brief.md'));
     expect(screen.queryByTestId('unit-file-viewer')).toBeNull();
     expect(screen.getByTestId('unit-record').firstElementChild).toBe(screen.getByTestId('unit-record-why'));

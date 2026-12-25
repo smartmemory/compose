@@ -8,6 +8,7 @@
  * 3. The answer: {confirmed, group, reason, capacity}
  */
 import { seatRows, QUOTA_AGE_MS } from './seats.js';
+import { notReadWords } from '../lib/sourceWords.js';
 
 /** Default by comp-paths-build-opus, not owner-set: a capacity or graph reading older than this makes no "now" claim. */
 export const CURRENT_MS = QUOTA_AGE_MS;
@@ -47,7 +48,8 @@ export function readyGroup(reading, codes = null) {
 // ---- 2. Capacity ------------------------------------------------------------------------------------------------------
 /** Why a figure cannot back a "now" claim, or null. */
 function notCurrent(what, t, now) {
-  if (!t || t.error) return what + ' unavailable' + (t?.error ? ': ' + t.error : '');
+  if (!t) return what + ' unavailable';
+  if (t.error) return what + (notReadWords(t.error) === 'not found' ? ' not found' : ' unavailable'); // the raw text is in the console
   const at = typeof t.at === 'number' ? t.at : Date.parse(t.at ?? '');
   if (!Number.isFinite(at)) return what + ' has no time';
   return t.stale || at > now || now - at > CURRENT_MS ? what + ' is out of date' : null;
