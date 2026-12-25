@@ -8,6 +8,7 @@
 import React, { useState } from 'react';
 import { cn } from '@/lib/utils.js';
 import { fillPct, seatPairs, sessionChip, RETIRED_NOTE, CODEX_DAILY_NOT_REPORTED } from './costLogic.js';
+import { notReadWords } from '../../../lib/sourceWords.js';
 
 const MUTED = 'text-muted-foreground';
 const WARN = 'text-[hsl(var(--warning))]';
@@ -121,8 +122,8 @@ export default function CostBars({ rows, seats, seatsError, pending, spend, spen
         testId="cost-meter-seats"
       >
         {pending && <div className="h-4 w-2/3 rounded bg-muted animate-pulse" data-testid="cost-meter-skeleton" aria-label="Loading seats" />}
-        {/* U2 M4: plain words on screen, the tool's own reason one hover away. */}
-        {seatsError && <span className="text-[12px] text-destructive" data-testid="cost-meter-seats-down" title={String(seatsError)}>Seat usage: not read, retrying</span>}
+        {/* U2 M4: plain words on screen, the tool's own reason in the browser console. */}
+        {seatsError && <span className="text-[12px] text-destructive" data-testid="cost-meter-seats-down">Seat usage: {notReadWords(seatsError)}</span>}
         {retired.count > 0 && <span className="sr-only" data-testid="cost-meter-retired">{RETIRED_NOTE(retired.count)}</span>}
         {/* COMP-DAYVIEW-SPLIT-2: pairs line up by their tops. Every pair is the same height (reserved label row), and the
             Codex block's "not reported" line hangs below its pair instead of lifting it, which items-end did. */}
@@ -173,7 +174,7 @@ export default function CostBars({ rows, seats, seatsError, pending, spend, spen
       <div className={cn('flex flex-wrap items-center gap-x-3 gap-y-1', onMoneyOpen && PRESS)} data-testid="cost-meter-money" {...pressable(onMoneyOpen, 'Where the money stands')}>
         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 min-w-0 flex-1 text-[11px] leading-4" data-testid="cost-meter-dollars">
           {spendLoading && !spend && <div className="h-4 w-2/3 rounded bg-muted animate-pulse" data-testid="cost-meter-dollars-skeleton" />}
-          {ceiling?.down && <span className={MUTED} data-testid="cost-meter-dollars-down" title={ceiling.down}>Spend ceiling: not read, retrying</span>}
+          {ceiling?.down && <span className={MUTED} data-testid="cost-meter-dollars-down" title={ceiling.down}>Spend ceiling: {notReadWords(ceiling.down)}</span>}
           {ceiling && !ceiling.down && (
             <>
               <span className={cn(ceiling.warn && WARN)} data-testid="cost-meter-ceiling">{ceiling.text}</span>
@@ -187,7 +188,7 @@ export default function CostBars({ rows, seats, seatsError, pending, spend, spen
 
       {(spend?.spend?.down || rows.hour) && (
         <div className="flex flex-wrap items-baseline gap-x-2 text-[11px] leading-4" data-testid="cost-meter-hour">
-          {spend?.spend?.down && <span className={MUTED} data-testid="cost-meter-hour-down" title={spend.spend.down}>Spend in the last hour: not read, retrying</span>}
+          {spend?.spend?.down && <span className={MUTED} data-testid="cost-meter-hour-down" title={spend.spend.down}>Spend in the last hour: {notReadWords(spend.spend.down)}</span>}
           {rows.hour && <span>{spend.spend.text}</span>}
           {rows.hour && (
             <span className={cn('font-mono', MUTED)} data-testid="cost-meter-sessions">{shown.map(sessionChip).join(' · ')}</span>

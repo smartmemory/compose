@@ -3,7 +3,7 @@
  * meter over fixed seat/spend rows and a fixed `now`, then reads what a person would see (text, bar state, hover).
  */
 import React from 'react';
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, cleanup } from '@testing-library/react';
 import CostMeter from '../../src/components/cockpit/cost/CostMeter.jsx';
 
@@ -88,10 +88,20 @@ describe('Day money block as bars (COMP-COCKPIT-MONEY-COMPACT-1)', () => {
       expect(screen.getByTestId('cost-meter-seat-seat2-over').textContent).toMatch(/^(over pace|at cap)$/);
       expect(screen.queryByTestId('cost-meter-seat-seat4-over')).toBeNull();
       cleanup();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       meter({ seats: null, seatsError: "Traceback: KeyError 'five_h'" });
       const err = screen.getByTestId('cost-meter-seats-down');
       expect(err.textContent).toBe('Seat usage: not read, retrying');
-      expect(err.getAttribute('title')).toBe("Traceback: KeyError 'five_h'");
+      expect(err.getAttribute('title')).toBeNull(); // the raw text is in the browser console
+      expect(warn).toHaveBeenCalledWith('[source]', "Traceback: KeyError 'five_h'");
+      warn.mockRestore();
+    }],
+    ['a source that is not there is "not found", with no promise to try again; a failed one is tried again', () => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      meter({ seats: null, seatsError: 'reader missing: usage_watch.py', spend: { ceiling: { down: 'The spending limit was not found.' }, spend: { down: 'The spending took too long to answer.' } } });
+      expect([t('cost-meter-seats-down'), t('cost-meter-dollars-down'), t('cost-meter-hour-down')])
+        .toEqual(['Seat usage: not found', 'Spend ceiling: not found', 'Spend in the last hour: not read, retrying']);
+      warn.mockRestore();
     }],
     ['Codex with both readings draws them, and a non-ok state turns the 7d bar amber', () => {
       const codex = { id: 'codex', label: 'Codex prolite', five_h: { used_pct: 40, resets_at: at(120) }, seven_d: { used_pct: 80, resets_at: at(3 * 1440) }, today_pts: 7, codex_daily: { cap_pct: 13, state: 'warn', off: false } };

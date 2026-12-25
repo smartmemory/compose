@@ -36,6 +36,15 @@ export function faultVerb(raw) {
   return 'could not be read';
 }
 
+/** A source that is not there: a read that is tried again cannot find it either, so no screen promises that. */
+export const isMissing = (raw) => faultVerb(raw) === 'was not found';
+
+/** The short words beside a label that is read again by itself. The raw text goes to the browser console. */
+export function notReadWords(raw) {
+  whyWords(raw);
+  return isMissing(raw) ? 'not found' : 'not read, retrying';
+}
+
 const told = new Set();
 function keepRaw(raw) {
   if (told.has(raw)) return;
