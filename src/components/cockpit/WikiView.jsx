@@ -9,6 +9,7 @@ import PaneSwitcher, { usePaneMemory } from './PaneSwitcher.jsx';
 import { useHostScope } from './HostScopeChip.jsx';
 import { useNavigation } from '../../lib/navigation.jsx';
 import { readDecisionsLedgerLine } from './decisionsPaneLogic.js';
+import { whyWords } from '../../lib/sourceWords.js';
 
 // COMP-COCKPIT-TAB-DEPTH-1: the eight panes sit in a pane switcher, not a tab row. WIKI-UI-LINKS-1: the `full` pane is "Document": the last clicked doc, framed alone.
 const PANES = [
@@ -180,7 +181,7 @@ function WikiSourceLine({ client, workspace, docId, line, ledgerPath }) {
     <div className="shrink-0 border-b border-border px-3 py-2 text-xs">
       <div className="font-medium">Source line {line}</div>
       {!result && <p role="status">Loading source line…</p>}
-      {result?.error && <p role="alert" className="text-destructive">{result.error}</p>}
+      {result?.error && <p role="alert" className="text-destructive">{whyWords(result.error) || 'The source line could not be read.'}</p>}
       {result && !result.error && <pre className="whitespace-pre-wrap break-words">{result.text}</pre>}
     </div>
   );

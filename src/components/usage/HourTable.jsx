@@ -5,6 +5,7 @@
  */
 import React, { useState } from 'react';
 import { formatCost } from '../../lib/format-cost.js';
+import { notLoadedWords } from '../../lib/sourceWords.js';
 
 const STATE = { complete: 'Complete', running: 'Still counting', not_recorded: 'Not recorded' };
 const callWords = (n) => `${n} call${n === 1 ? '' : 's'}`;
@@ -28,7 +29,7 @@ function Split({ title, rows }) {
 }
 
 function Calls({ state }) {
-  if (state.error) return <p role="alert" className="m-0 text-destructive">Could not read the calls: {state.error}</p>;
+  if (state.error) return <p role="alert" className="m-0 text-destructive">{notLoadedWords('Could not read the calls.', state.error)}</p>;
   if (!state.hour) return <p role="status" className="m-0 text-muted-foreground">Reading the calls…</p>;
   const { sessions, models } = state.hour;
   if (!sessions) return <p className="m-0 text-muted-foreground">Which calls these were was not recorded.</p>;

@@ -24,6 +24,7 @@ import {
   useFleetRoots, useProjectFocus, useProjectModel,
 } from '../../lib/fleetProjects.js';
 import { ProjectTree } from './ProjectsHome.jsx';
+import { notLoadedWords } from '../../lib/sourceWords.js';
 
 const HEAD = 'text-[10px] font-medium uppercase tracking-wider px-2';
 const MUTED = { color: 'hsl(var(--muted-foreground))' };
@@ -88,7 +89,7 @@ export default function FleetProjectsSection({ onViewChange, mode = 'lane', proj
   if (!fleet) {
     body = (
       <p className="px-2 text-[11px]" style={MUTED} data-testid="fleet-projects-status">
-        {loading && !data ? 'Loading lanes…' : `Lanes unavailable${error ? `: ${error}` : ''}`}
+        {loading && !data ? 'Loading lanes…' : notLoadedWords('Lanes unavailable.', error)}
       </p>
     );
   } else {
@@ -138,7 +139,7 @@ export default function FleetProjectsSection({ onViewChange, mode = 'lane', proj
             ))}
           </div>
         ) : null}
-        {projectMode && rootsError ? <p className="px-2 text-[11px]" style={{ color: 'hsl(var(--warning))' }} data-testid="fleet-roots-error">Project switching unavailable: {rootsError}</p> : null}
+        {projectMode && rootsError ? <p className="px-2 text-[11px]" style={{ color: 'hsl(var(--warning))' }} data-testid="fleet-roots-error">{notLoadedWords('Project switching unavailable.', rootsError)}</p> : null}
         {fleet.error ? <p className="px-2 text-[11px]" style={{ color: 'hsl(var(--warning))' }} data-testid="fleet-projects-config-error">{fleet.error}</p> : null}
       </>
     );

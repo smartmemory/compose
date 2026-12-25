@@ -40,7 +40,7 @@ it('an hour opens the calls behind its number', async () => {
 it('says when the calls could not be read', async () => {
   render(<HourTable value={value} loadCalls={async () => { throw new Error('down'); }} />);
   fireEvent.click(screen.getByRole('button', { name: '2 calls, 09:00 to 10:00' }));
-  expect((await screen.findByRole('alert')).textContent).toContain('Could not read the calls');
+  expect((await screen.findByRole('alert')).textContent).toBe('Could not read the calls.');
 });
 
 it('Usage shows the hours', async () => {

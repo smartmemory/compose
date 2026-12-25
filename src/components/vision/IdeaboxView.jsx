@@ -100,6 +100,7 @@ import IdeaboxMatrixView from './IdeaboxMatrixView.jsx';
 import { searchIdeas, matchedField } from '../shared/ideaSearch.js';
 import { ideaStatusKey, statusOptions, ideaState, matrixRows, needsTriage } from './ideaMetrics.js';
 import IdeaboxAnalytics from './IdeaboxAnalytics.jsx';
+import { notLoadedWords } from '../../lib/sourceWords.js';
 
 // ---------------------------------------------------------------------------
 // Priority lane config
@@ -720,7 +721,7 @@ export default function IdeaboxView() {
   if (sourceReview) return (
     <div className="flex-1 min-w-0 overflow-y-auto p-4">
       {other && <p role="alert">Open workspace {other} to inspect this idea.</p>}
-      {error && <p role="alert">Refresh failed. Showing the last reading. {error}</p>}
+      {error && <p role="alert">{notLoadedWords('Refresh failed. Showing the last reading.', error)}</p>}
       {newIdeaOpen && !sourceReview.blocked && <NewIdeaForm key={roadmap?.workspace} workspace={roadmap?.workspace} onAdd={addIdea} onClose={() => setNewIdeaOpen(false)} />}
       <IdeaSourceReview key={JSON.stringify([roadmap?.workspace, sourceReview.revision, selectedIdeaId])}
         workspace={roadmap?.workspace} review={sourceReview} refresh={hydrate} initialId={selectedIdeaId}>

@@ -8,6 +8,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { getWorkspaceId } from '../../../lib/wsFetch.js';
 import { readCite } from './useSourceReads.js';
+import { notLoadedWords } from '../../../lib/sourceWords.js';
 
 const EDGE_PX = 8;
 
@@ -36,7 +37,7 @@ export function visibleSpan(el, viewportWidth) {
 }
 
 function Read({ c, r }) {
-  if (!r.ok) return <>Source {c} could not be read: {r.why}</>;
+  if (!r.ok) return <>{notLoadedWords(`Source ${c} could not be read.`, r.why)}</>;
   const d = r.data;
   return (
     <>

@@ -138,7 +138,7 @@ describe('lane drawer and lane page (COMP-COCKPIT-RIBBON-LANE-1)', () => {
       const loading = sessionsSource({ data: null, error: null, loading: true }, '2.0');
       const empty = sessionsSource({ data: { sources: { sm_status: { value: { sessions: { value: [], error: null } } } } }, error: null, loading: false }, '2.0');
       expect([failed.status, loading.status, empty.status]).toEqual(['unavailable', 'loading', 'ok']);
-      expect(text(failed)).toContain('sessions unavailable: reader failed');
+      expect(text(failed)).toContain('The list of sessions could not be read.');
       expect(text(failed)).not.toContain('no session found');
       expect(text(loading)).toContain('reading…');
       expect(text(empty)).toContain('no session found for this lane');

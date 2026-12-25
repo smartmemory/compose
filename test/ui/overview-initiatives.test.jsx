@@ -402,7 +402,7 @@ describe('Initiatives: readings that are missing, old or partial', () => {
     net.by.a = new Error('down');
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     openAt(PLAN + '&initiative=all');
-    expect((await screen.findByTestId('initiatives-unavailable')).textContent).toContain('down');
+    expect((await screen.findByTestId('initiatives-unavailable')).textContent).toMatch(/^The initiatives could not be read\. (?!.*down)/);
     warn.mockRestore();
     net.by.a = { ...structuredClone(incomplete), observedAt: new Date().toISOString() };
     fireEvent.click(within(screen.getByTestId('initiatives-unavailable')).getByRole('button', { name: 'Retry' }));

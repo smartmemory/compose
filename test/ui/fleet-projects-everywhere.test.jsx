@@ -115,7 +115,7 @@ const ROWS = [
     name: 'Roadmap: when the roots route fails (a server not yet restarted) a click switches nothing and claims no "no project"',
     async run() {
       const calls = await mountApp('graph', { rootsStatus: 404 });
-      expect((await screen.findByTestId('fleet-roots-error')).textContent).toContain('Not Found');
+      expect((await screen.findByTestId('fleet-roots-error')).textContent).toBe('Project switching unavailable.');
       fireEvent.click(screen.getByTestId('fleet-project-select-main'));
       fireEvent.click(screen.getByTestId('fleet-project-select-hub'));
       expect([switches(calls), screen.queryByTestId('no-compose-project')]).toEqual([[], null]);

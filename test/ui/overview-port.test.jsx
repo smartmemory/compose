@@ -87,7 +87,7 @@ describe('evidence', () => {
     cleanup();
     routes.handler = () => null;
     render(<FirstScreen search="" since={null} pollMs={100000} />);
-    expect(await screen.findByText(/could not be read: HTTP 404/)).toBeTruthy();
+    expect(await screen.findByText(/^What is being worked on could not be read\./)).toBeTruthy();
   });
 
   it("a polled reading rewrites the open effort's line in place, without a reload (effort refresh)", async () => {

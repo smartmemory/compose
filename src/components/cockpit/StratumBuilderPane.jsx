@@ -2,6 +2,7 @@ import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState } 
 import { FlowBuilder } from '@smartmemory/stratum-ui/builder';
 import { builderMemory, docText, freshDoc, isEdited } from './builderMemory.js';
 import SavedWorkflows, { WorkflowVersion } from './SavedWorkflows.jsx';
+import { lostWords } from '../../lib/sourceWords.js';
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 // Save reads the builder's document through FlowBuilder's ref handle (`getDocument()`, COMP-STRAT-BUILDER-HANDLE-1) at click time.
@@ -101,7 +102,7 @@ export default function StratumBuilderPane({ client, openRun = null, memory: kep
     try {
       setSaved(await client.listSpecs());
     } catch (error) {
-      setStatus({ tone: 'error', text: `Could not list saved pipelines: ${error.message}` });
+      setStatus({ tone: 'error', text: lostWords('The list of saved pipelines', error.message) });
     }
   }, [client, canOpen]);
 

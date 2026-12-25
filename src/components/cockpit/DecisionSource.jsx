@@ -5,6 +5,7 @@
  * itself, from Compose's own server. `read` answers the text or throws the sentence to show.
  */
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { whyWords } from '../../lib/sourceWords.js';
 
 export default function DecisionSource({ title, read, onClose }) {
   const dialog = useRef(null);
@@ -29,7 +30,7 @@ export default function DecisionSource({ title, read, onClose }) {
       </div>
       <div className="p-4 text-sm">
         {!got ? <p role="status">Reading…</p>
-          : got.error ? <p role="alert">{got.error}</p>
+          : got.error ? <p role="alert">{whyWords(got.error) || 'This could not be read.'}</p>
             : <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{got.text}</p>}
       </div>
     </dialog>

@@ -8,6 +8,7 @@ import React from 'react';
 import { cn } from '@/lib/utils.js';
 import { statusWord } from '@/lib/statusWord.js';
 import { LEVEL_WORD, pathLine } from '@/lib/roadmapFind.js';
+import { notLoadedWords } from '@/lib/sourceWords.js';
 
 /**
  * Matches grouped by their path line (a block's own match sits under "Top level"), groups in order of their best match.
@@ -46,7 +47,7 @@ export default function RoadmapFindResults({ find, active = 0, onChoose, onHover
   return (
     <div className="border-b border-border max-h-[45vh] overflow-auto text-[11px]" data-roadmap-find="">
       {find.status === 'error'
-        ? <div className="px-3 py-1 text-rose-400" data-find-error="">could not search the roadmap: {find.error}</div>
+        ? <div className="px-3 py-1 text-rose-400" data-find-error="">{notLoadedWords('The roadmap could not be searched.', find.error)}</div>
         : <div className="px-3 py-1 text-muted-foreground" data-find-count={find.status === 'ok' ? body.total : ''}>{head}</div>}
       {support.map(([label, hits]) => (
         <section key={label} className="px-3 py-2 border-b border-border [overflow-wrap:anywhere]">

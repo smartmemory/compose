@@ -102,7 +102,7 @@ describe('rewrite fade and cites', () => {
     cleanup();
     routes.handler = () => null;
     render(<FirstScreen search="" since={null} pollMs={100000} />);
-    expect(await screen.findByText(/could not be read: HTTP 404/)).toBeTruthy();
+    expect(await screen.findByText(/^What is being worked on could not be read\./)).toBeTruthy();
   });
 });
 

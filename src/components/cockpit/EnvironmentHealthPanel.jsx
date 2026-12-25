@@ -21,6 +21,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useEnvironmentHealth } from '../../hooks/useEnvironmentHealth.js';
 import { useWorkspace } from '../../contexts/WorkspaceContext.jsx';
 import { wsFetch } from '../../lib/wsFetch.js';
+import { lostWords } from '../../lib/sourceWords.js';
 
 const SUMMARY_COLOR = {
   ok: 'hsl(var(--success))',
@@ -206,7 +207,7 @@ function WorkspaceHealth({ ready }) {
           {fetchedAt && <div role="status" className="mt-1 text-muted-foreground">
             {error ? 'Last successful read' : 'Read'} · {new Date(fetchedAt).toLocaleString()}
           </div>}
-          {error && <div role="alert" className="mt-1 text-destructive">Unavailable: {error}</div>}
+          {error && <div role="alert" className="mt-1 text-destructive">{lostWords('The check of the environment', error)}</div>}
           {!data && !error && (
             <div className="mt-1 text-muted-foreground">{loading ? 'Checking…' : 'No data'}</div>
           )}
