@@ -171,11 +171,13 @@ function Change({ action, work, options, record, reset, cancel }) {
       <p>{reason}</p>
       <small>Ask the operator for a grant matching this preview. Applying records a new event.</small>
       <code>{preview.detail.previewDigest}</code>
-      <label>Grant ID<input required autoComplete="off" value={grant} onChange={e => authorize(e.target.value)} /></label>
+      <label>Grant ID<input required disabled={busy} autoComplete="off" value={grant} onChange={e => authorize(e.target.value)} /></label>
     </> : <>
       <Diagram work={work} edges={before} />
+      <fieldset disabled={busy} style={{ display: 'contents' }}>
       {needsTarget && <Target {...{ options, work, choose }} />}
       <label>Reason for change<textarea required value={reason} onChange={e => explain(e.target.value)} /></label>
+      </fieldset>
     </>}
     {error && <p role="alert">{error}</p>}
     <div className="linkButtons">

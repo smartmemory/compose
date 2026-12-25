@@ -204,6 +204,7 @@ export default function BuildAllGsdControl({ inline = false }) {
               </label>
               <input
                 id="build-gsd-feature"
+              disabled={submitting}
                 type="text"
                 className="w-full text-xs bg-muted text-foreground px-2 py-1.5 rounded border border-border outline-none"
                 placeholder="FEATURE-CODE"

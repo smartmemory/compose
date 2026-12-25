@@ -41,7 +41,7 @@ export default function IdeaPause({ idea }) {
         onClick={() => setShown(idea)}>Set aside</Button>
     ) : (
       <form className="space-y-1.5" onSubmit={save}>
-        <input autoFocus type="text" maxLength={2000} aria-label="Why set it aside"
+        <input autoFocus type="text" maxLength={2000} disabled={busy} aria-label="Why set it aside"
           placeholder="Why set it aside…" value={reason} onChange={event => setReason(event.target.value)}
           className="w-full text-[11px] bg-muted text-foreground px-2 py-1.5 rounded border border-border outline-none focus:border-ring" />
         <div className="flex gap-1.5">

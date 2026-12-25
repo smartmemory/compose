@@ -63,6 +63,7 @@ export default function StartBuildPopover({ item, onClose }) {
           </label>
           <input
             id="start-build-feature"
+              disabled={submitting}
             type="text"
             className="w-full text-xs bg-muted text-foreground px-2 py-1.5 rounded border border-border outline-none"
             value={featureCode}
@@ -100,6 +101,7 @@ export default function StartBuildPopover({ item, onClose }) {
           </label>
           <textarea
             id="start-build-desc"
+              disabled={submitting}
             className="w-full text-xs bg-muted text-foreground px-2 py-1.5 rounded border border-border outline-none resize-none"
             rows={3}
             value={description}

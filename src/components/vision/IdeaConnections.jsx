@@ -41,7 +41,7 @@ function ChoiceForm({ label, options, start = '', valid, save, busy, onSubmit, o
     if (valid(value) && !busy) onSubmit(value.trim());
   };
   return <form className="space-y-1.5" onSubmit={submit}>
-    <input autoFocus type="text" list={list} aria-label={label} placeholder={label} value={value}
+    <input autoFocus type="text" disabled={busy} list={list} aria-label={label} placeholder={label} value={value}
       onChange={event => setValue(event.target.value)}
       className="w-full text-[11px] bg-muted text-foreground px-2 py-1.5 rounded border border-border outline-none focus:border-ring" />
     <datalist id={list}>{options.map(option => <option key={option} value={option} />)}</datalist>
@@ -58,28 +58,30 @@ function useChange() {
   const [form, setForm] = useState(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const run = async change => {
+  const [typed, setTyped] = useState(); // refused: the form that opens next, on the newer idea, begins with it
+  const run = async (change, value) => {
     setBusy(true);
     setError('');
-    try { await change(); }
-    catch (err) { setError(err.message); }
+    try { await change(); setTyped(undefined); }
+    catch (err) { setError(err.message); setTyped(value); }
     finally { setForm(null); setBusy(false); }
   };
-  return { form, setForm, busy, error, run };
+  const cancel = () => { setForm(null); setTyped(undefined); };
+  return { form, setForm, cancel, typed, busy, error, run };
 }
 
 function BelongsTo({ idea }) {
   const { model } = useProjectModel();
   const updateIdea = useIdeaboxStore(state => state.updateIdea);
-  const { form, setForm, busy, error, run } = useChange();
+  const { form, setForm, cancel, typed, busy, error, run } = useChange();
   const targets = mapTargets(idea.mapsTo, model);
   const names = [...new Set((model?.projects ?? []).flatMap(project => (project.modules ?? []).map(m => m.name)))];
   return <div data-testid="idea-belongs">
     <p className={LABEL}>Belongs to</p>
     {error && <p role="alert" className="text-xs">{error}</p>}
-    {form ? <ChoiceForm label="Module or feature" options={names} start={form.mapsTo ?? ''} save="Save" busy={busy}
-      valid={value => value.trim() !== (form.mapsTo ?? '')} onCancel={() => setForm(null)}
-      onSubmit={value => run(() => updateIdea(form, { mapsTo: value || null }))} />
+    {form ? <ChoiceForm label="Module or feature" options={names} start={typed ?? form.mapsTo ?? ''} save="Save" busy={busy}
+      valid={value => value.trim() !== (form.mapsTo ?? '')} onCancel={cancel}
+      onSubmit={value => run(() => updateIdea(form, { mapsTo: value || null }), value)} />
       : <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
         {targets.map(target => <Target key={target.text} target={target} />)}
         <button type="button" className="text-[11px] text-muted-foreground hover:underline" onClick={() => setForm(idea)}>
@@ -90,7 +92,7 @@ function BelongsTo({ idea }) {
 
 function Duplicates({ idea, workspace, onSelect }) {
   const { ideas, markDuplicate, unmarkDuplicate } = useIdeaboxStore();
-  const { form, setForm, busy, error, run } = useChange();
+  const { form, setForm, cancel, typed, busy, error, run } = useChange();
   const originals = ideas.filter(row => row.id !== idea.id && !row.duplicateOf);
   const pick = value => originals.find(row => row.id === /^IDEA-\d+/.exec(value.trim().toUpperCase())?.[0]);
   return <div data-testid="idea-duplicates">
@@ -106,8 +108,8 @@ function Duplicates({ idea, workspace, onSelect }) {
       {idea.duplicates.map(id => <IdeaLink key={id} id={id} workspace={workspace} onSelect={onSelect} />)}
     </>}
     {form ? <ChoiceForm label="Which idea says the same" options={originals.map(row => `${row.id} · ${row.title}`)}
-      save="Save as duplicate" busy={busy} valid={value => !!pick(value)} onCancel={() => setForm(null)}
-      onSubmit={value => run(() => markDuplicate(form, pick(value).id))} />
+      start={typed} save="Save as duplicate" busy={busy} valid={value => !!pick(value)} onCancel={cancel}
+      onSubmit={value => run(() => markDuplicate(form, pick(value).id), value)} />
       : !idea.duplicateOf && !idea.duplicates && originals.length > 0 && (
         <button type="button" className="text-[11px] text-muted-foreground hover:underline"
           onClick={() => setForm(idea)}>This is a duplicate</button>
