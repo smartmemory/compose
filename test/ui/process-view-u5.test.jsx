@@ -129,9 +129,9 @@ const ROWS = [
     },
   },
   ...[
-    ['an error from the history source', { value: null, error: 'history: could not read the KPI history file (EACCES)', ts: 1, stale: false }, 'trend history unavailable: history: could not read the KPI history file (EACCES)'],
-    ['a stale history source', { value: { lanes: {}, warnings: [] }, error: null, ts: 1, stale: true }, 'trend history: cached copy'],
-    ['skipped history lines', { value: { lanes: {}, warnings: ['2 history lines skipped (not JSON, or no date or lane)'] }, error: null, ts: 1, stale: false }, 'trend history: 2 history lines skipped (not JSON, or no date or lane)'],
+    ['an error from the history source', { value: null, error: 'history: could not read the KPI history file (EACCES)', ts: 1, stale: false }, 'The history of the figures could not be read.'],
+    ['a stale history source', { value: { lanes: {}, warnings: [] }, error: null, ts: 1, stale: true }, 'The history of the figures is an older copy.'],
+    ['skipped history lines', { value: { lanes: {}, warnings: ['2 history lines skipped (not JSON, or no date or lane)'] }, error: null, ts: 1, stale: false }, 'The history could only be read in part.'],
     ['a missing history file (the first-day state)', { value: { lanes: {}, warnings: [] }, error: null, ts: 1, stale: false }, null],
   ].map(([what, history, note]) => ({
     name: `history note: ${what} ${note ? 'shows the note by the trends' : 'stays quiet'}`,

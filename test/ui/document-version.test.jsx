@@ -31,6 +31,7 @@ async function open() {
   name.focus();
   fireEvent.click(name);
   await screen.findByText(disk.content);
+  await act(async () => {}); // the reader listens for the window coming back only after its text is on the screen
   return name;
 }
 const lookAgain = () => act(async () => { window.dispatchEvent(new Event('focus')); });

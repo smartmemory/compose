@@ -142,7 +142,7 @@ describe('row 22: the Sessions tab asks the server for the feature relation', ()
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ error: 'boom' }), { status: 500 })));
     render(<ContextSessionsTable featureCode="F-1" />);
-    expect((await screen.findByRole('alert')).textContent).toContain('boom');
+    expect((await screen.findByRole('alert')).textContent.trim()).toBe('Could not load sessions.'); // the raw text is in the browser console
     expect(screen.queryByText('No sessions for this feature.')).toBeNull();
   });
 });

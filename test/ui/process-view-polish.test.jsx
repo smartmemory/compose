@@ -78,7 +78,7 @@ const ROWS = [
     },
   },
   {
-    name: 'badge tooltips: stale names the builder reason, failed names time and reason, missing names the no_data text or "not reported"',
+    name: 'badge tooltips: stale names the builder reason, failed names the time in a sentence, missing names the no_data text or "not reported"',
     async run() {
       const env = envelope();
       const pages = env.sources.builder.value.pages;
@@ -92,7 +92,7 @@ const ROWS = [
       const missing = screen.getByTestId('empty-hub-review_rounds');
       expect([missing.getAttribute('role'), missing.textContent]).toEqual(['tooltip', 'not reported']);
       const failed = within(screen.getByTestId('process-col-main')).getByRole('tooltip', { hidden: true });
-      expect(failed.textContent).toBe(`failed ${pages.main.failed.time}: ${pages.main.failed.reason}`);
+      expect(failed.textContent).toBe(`The last update failed at ${pages.main.failed.time}.`); // the raw reason is in the browser console
       fireEvent.click(screen.getByRole('button', { name: 'Fixture main' }));
       expect(screen.getByTestId('empty-main-gate_minutes').textContent).toBe(pages.main.value.no_data.gate_minutes);
       expect(within(screen.getByTestId('process-main-gate_minutes')).getByText('no data')).toBeTruthy();
