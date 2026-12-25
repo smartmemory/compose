@@ -72,5 +72,7 @@ test('concurrent processes publish only complete, unmixed active-build records',
   assert.deepEqual(outcomes.filter(r => r.code !== 0 || r.signal || r.error), [], 'every real writer must finish without shared-tmp rename failures');
   assert.deepEqual(failures, [], 'no torn JSON or mixed identities');
   assert.ok(reads > 10, `parent observed ${reads} records during the race`);
-  assert.deepEqual(readdirSync(dir), ['active-build.json']);
+  // Each run that lost its place has a file of its own, and no temporary file stays behind.
+  assert.deepEqual(readdirSync(dir), ['active-build.json', 'unfinished-runs']);
+  assert.deepEqual(readdirSync(join(dir, 'unfinished-runs')).filter(name => name.endsWith('.tmp')), []);
 });
