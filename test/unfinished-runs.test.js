@@ -3,6 +3,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 import { abortBuild, deleteActiveBuild, runBuild, writeActiveBuild } from '../lib/build.js';
 import { runNew } from '../lib/new.js';
@@ -98,6 +100,17 @@ test('a run that another build displaced is closed before its own feature starts
   await p.build('ONE-1');
   assert.deepEqual(p.kept(), []);
 });
+
+for (const end of ['unseen', 'seen']) {
+  test(`Ctrl-C while the record names another build: the run is remembered unless the end of its agents was seen (${end})`, (t) => {
+    const p = project(t);
+    const child = spawnSync(process.execPath, [fileURLToPath(new URL('./fixtures/interrupted-build.mjs', import.meta.url)), p.cwd, end],
+      { encoding: 'utf8', timeout: 30000, env: { ...process.env, COMPOSE_CANCEL_TIMEOUT_MS: '200', COMPOSE_TEARDOWN_DRAIN_MS: '200' } });
+    assert.equal(child.status, 130, child.stderr);
+    assert.deepEqual(p.kept(), end === 'seen' ? [] : ['flow-1.json']);
+    if (end === 'unseen') assert.equal(JSON.parse(readFileSync(join(p.dataDir, 'unfinished-runs/flow-1.json'), 'utf8')).stopped, true);
+  });
+}
 
 test('a kickoff asks too', async (t) => {
   const p = await stoppedAndOverwritten(t);
