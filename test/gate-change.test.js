@@ -5,12 +5,14 @@
 import { test, beforeEach, afterEach } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import express from 'express';
 import Ajv from 'ajv';
 import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { VisionStore } from '../server/vision-store.js';
+import { gateChange, gateVersion } from '../server/gate-change.js';
 import { VisionServer } from '../server/vision-server.js';
 import { attachVisionRoutes } from '../server/vision-routes.js';
 import { deriveId } from '../lib/discover-workspaces.js';
@@ -263,6 +265,25 @@ test('a file that may hold keys and is no document gives no text, and none is st
   const seen = await change(id);
   assert.deepEqual([seen.state, seen.file, seen.after], ['withheld', null, null]);
   assert.doesNotMatch(readFileSync(join(ctx.root, '.compose', 'data', 'vision-state.json'), 'utf8'), /made-up key/);
+});
+
+// COMP-V2-ACCEPTANCE-FIXES-1 F-1: an earlier version kept such texts and marked them. The file is ordinary again by now.
+test('a text an earlier version kept and marked goes to no phone: under its address, as a difference, as the version before of a later gate', async () => {
+  const text = 'kept by an earlier version\n', hash = createHash('sha256').update(text).digest('hex');
+  write(ONE);
+  const { id } = await open();
+  const gate = ctx.store.gates.get(id);
+  gate.artifactTexts = { [hash]: { text, at: gate.createdAt, keys: true } };
+  gate.artifactVersions = { ...gate.artifactVersions, answered: hash };
+  gate.status = 'resolved';
+  const later = { ...gate, id: 'later', status: 'pending', artifactTexts: undefined, artifactVersions: { opened: gate.artifactVersions.opened, before: { source: 'gate', gate: id, version: hash, at: gate.createdAt } } };
+  ctx.store.gates.set('later', later);
+  const seen = (forPhone) => [gateVersion(ctx.store, gate, ctx.root, hash, forPhone), gateVersion(ctx.store, later, ctx.root, hash, forPhone),
+    gateChange(ctx.store, gate, ctx.root, { to: hash, forPhone }), gateChange(ctx.store, later, ctx.root, { forPhone })].map((said) => JSON.stringify(said).includes('kept by an earlier'));
+  assert.deepEqual(seen(true), [false, false, false, false], 'the phone');
+  assert.deepEqual(seen(false), [true, true, true, true], 'the computer it was kept for');
+  const shown = gateChange(ctx.store, gate, ctx.root, { forPhone: true });
+  assert.deepEqual([shown.state, shown.reason], ['withheld', 'This file may hold keys, so it opens only on the computer.']);
 });
 
 test('a document that may hold keys is never copied into the gate: not opened, looked at, changed, answered or without a service', async () => {

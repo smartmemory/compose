@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, rmSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 
@@ -154,6 +154,7 @@ test('DirLockTimeout is a refusal envelope, never a throw', async () => {
   const root = mkdtempSync(path.join(tmpdir(), 'backfill-upgrade-'));
   const lock = path.join(root, '.compose', 'data', 'locks', 'guard-descriptors');
   mkdirSync(lock, { recursive: true });
+  writeFileSync(path.join(lock, 'owner'), 'held by another program');
   const actualNow = Date.now;
   let nowCalls = 0;
   Date.now = () => (++nowCalls <= 2 ? 0 : DESCRIPTOR_LOCK_TIMEOUT_MS + 1);

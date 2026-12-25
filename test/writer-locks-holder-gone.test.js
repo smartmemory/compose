@@ -1,10 +1,10 @@
 /** Every writer waits for a live holder of its lock, however old the lock looks, and never writes beside it (C10). */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, rmSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { acquireDirLockSync } from '../lib/dir-lock.js';
+import { acquireDirLockSync, readLockOwner } from '../lib/dir-lock.js';
 import { writeJournalEntry } from '../lib/journal-writer.js';
 import { checkOrInsert } from '../lib/idempotency.js';
 import { writeAll } from '../lib/gsd-blackboard.js';
@@ -40,12 +40,12 @@ for (const [name, lock, write] of [
     const root = project(t);
     const path = join(root, ...lock);
     const release = held(path);
-    const owner = readFileSync(join(path, 'owner'), 'utf8');
+    const owner = readLockOwner(path);
     let done = false;
     const writing = write(root).then(() => { done = true; });
     await new Promise((resolve) => setTimeout(resolve, 300));
     assert.equal(done, false, 'it wrote while another writer held the lock');
-    assert.equal(readFileSync(join(path, 'owner'), 'utf8'), owner);
+    assert.equal(readLockOwner(path), owner);
     release();
     await writing;
     assert.equal(existsSync(path), false);

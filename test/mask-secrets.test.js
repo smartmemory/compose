@@ -24,6 +24,37 @@ test('every way a key is written in a command or an answer is masked', () => {
   }
 });
 
+// COMP-V2-ACCEPTANCE-FIXES-1 F-2: a value goes whole, also when it is a key without a known beginning or has several words.
+const WORDS = 'made1up blue2horse four3this5test', LEFT = /made1up|blue2horse|four3this5test/;
+const PEM = `-----BEGIN PRIVATE KEY-----\nmade1up\nblue2horse\n-----END PRIVATE KEY-----`;
+const WHOLE = [
+  `PRIVATE_KEY=${KEY} npm test`, `private-key: ${KEY}`, `deploy --private-key=${KEY}`, `deploy --private-key ${KEY}`, `ACCESS_KEY=${KEY}`, `PRIVATE_KEY_PEM=${KEY}`,
+  `PRIVATE_KEY='${WORDS}' npm test`, `APP_PRIVATE_KEY="${WORDS}"`, `PRIVATE_KEY=$'${WORDS}'`, `PRIVATE_KEY="${PEM}"`, `PRIVATE_KEY=${PEM}`, PEM,
+  `deploy --password '${WORDS}'`, `deploy --password "${WORDS}"`, `deploy --password="${WORDS}"`, `password: '${WORDS}'`, `deploy --password ${WORDS.replaceAll(' ', '\\ ')}`,
+  `deploy --password "it's ${WORDS}"`, `deploy --password "a \\" ${WORDS}"`, `deploy --password '${WORDS}`, `env "PRIVATE_KEY=${WORDS}" deploy`,
+  `curl -d "name=a&password=${WORDS}" x`, `curl -u 'name:${WORDS}' x`, `curl -u name:'${WORDS}' x`, `curl -H "X-Api-Key: ${WORDS}" x`, `curl -H 'Authorization: Own ${WORDS}' x`,
+  JSON.stringify({ password: WORDS }), JSON.stringify({ password: `it's "${WORDS}"` }), JSON.stringify({ a: JSON.stringify({ password: `it's "${WORDS}"` }) }),
+  JSON.stringify({ command: `deploy --password "${WORDS}"` }), `sh -c "PRIVATE_KEY='${WORDS}' npm test"`,
+];
+test('a named value is masked whole: a private key by its name alone, and every word inside the quotes', () => {
+  const open = WHOLE.flatMap((text, number) => (maskSecrets(text).includes(KEY) || LEFT.test(maskSecrets(text)) ? [number] : []));
+  assert.deepEqual(open, [], 'numbers of the shapes that are not masked');
+  for (const text of WHOLE) assert.equal(maskSecrets(maskSecrets(text)), maskSecrets(text), 'masking twice changes nothing');
+});
+
+test('what stands beside a masked value stays', () => {
+  assert.equal(maskSecrets(WHOLE[0]), 'PRIVATE_KEY=*** npm test');
+  assert.equal(maskSecrets(WHOLE[6]), 'PRIVATE_KEY=*** npm test');
+  assert.equal(maskSecrets(`sh -c "APP_TOKEN=${KEY} npm test"`), 'sh -c "APP_TOKEN=*** npm test"');
+  assert.deepEqual(JSON.parse(maskSecrets(JSON.stringify({ password: `it's "${WORDS}"`, pass: 12 }))), { password: '***', pass: 12 });
+});
+
+test('a long text with open quotes is masked in a moment', () => {
+  const began = Date.now();
+  maskSecrets('password="' + '\\\\\\"'.repeat(20_000)); maskSecrets(`token='x `.repeat(5_000));
+  assert.ok(Date.now() - began < 2_000);
+});
+
 test('commits, fingerprints, addresses and ordinary words stay', () => {
   for (const text of KEEP) assert.equal(maskSecrets(text), text);
   assert.deepEqual(maskAll({ a: [HOLD[7], 1, null], b: { c: true } }), { a: ['deploy --token ***', 1, null], b: { c: true } });

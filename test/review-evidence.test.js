@@ -218,6 +218,26 @@ test('L17: a confirmed push to main is a landing with its commit', async t => {
   assert.deepEqual(only(w).missing.map(m => [m.code, m.name]), [['test_missing', 'Project tests']])
 })
 
+// COMP-V2-ACCEPTANCE-FIXES-1 F-3: the project of this work may have left the roadmap, or not have the item there.
+for (const [when, projects, own] of [['is not in the roadmap', ['engine']], ['does not have the item', ['app', 'engine'], 'RD-5'], ['is in a roadmap that cannot be read', ['app', 'engine']]]) {
+  test(`the project of the work ${when}: its tests are not known, never those of the other project`, t => {
+    const w = setup(t)
+    w.propose(w.A)
+    const put = (file, value) => { mkdirSync(join(w.root, file, '..'), { recursive: true }); writeFileSync(join(w.root, file), JSON.stringify(value)) }
+    const record = { code: 'RD-4', description: 'engine', status: 'PLANNED', level: 'feature', links: [], completions: [{ completion_id: 'RD-4:' + w.A.client,
+      feature_code: 'RD-4', commit_sha: w.A.client, tests_pass: true, recorded_at: '2026-12-24T01:00:00Z', files_changed: [], notes: '' }] }
+    put('.compose/roadmap-portfolio.json', { version: 1, products: [{ id: 'all', root: 'all',
+      projects: projects.map(id => ({ id, resources: [{ kind: 'folder', path: id }] })) }] })
+    for (const id of projects) mkdirSync(join(w.root, 'all', id), { recursive: true })
+    put('all/docs/features/engine/RD-4/feature.json', record)
+    if (own) put(`all/docs/features/app/${own}/feature.json`, { ...record, code: own, completions: [] })
+    put('docs/features/RD-4/feature.json', record) // the folder of that name says nothing about which project it is
+    w.system()
+    assert.deepEqual(readReviews(w.root).items[0].version.tests, [])
+    assert.deepEqual(readReviews(w.root, { featureCode: 'RD-4' }).items.map(i => i.work), ['ship-1'], 'the work itself stays in the list')
+  })
+}
+
 // COMP-V2-ACCEPTANCE-FIXES-1 C8: the journal is about one project. Another project's item of the same short name is not its work.
 test('a short name in two projects: no evidence of the other project, and the name alone is refused', async t => {
   const w = setup(t)
