@@ -14,10 +14,10 @@
  * module never reads the spec from disk and never writes it. A proposed edit comes back
  * as `proposal` and only the editor can apply it. `/api/agent/*` is not touched.
  */
-import fs from 'node:fs';
 import path from 'node:path';
 import YAML from 'yaml';
 import { readJsonFile, setAsideDamaged } from './damaged-file.js';
+import { replaceFileSync } from '../lib/fenced-file.js';
 import { getStratum } from './stratum-connection.js';
 import {
   buildPrompt, checkInputSize, extractProposal, summarizeProposal, hashText,
@@ -28,6 +28,7 @@ export const CHAT_MODEL = 'claude-sonnet-5-5';
 export const CHAT_SITE = 'pipe-chat';
 const SPEC_FILE_RE = /^[A-Za-z0-9][A-Za-z0-9._-]*\.stratum\.yaml$/;
 
+const LOCK_TIMEOUT_MS = 2_000;
 const sessionsPath = (dataDir) => path.join(dataDir, 'pipeline-chat-sessions.json');
 
 function readSessions(dataDir) {
@@ -36,14 +37,16 @@ function readSessions(dataDir) {
   return value ?? {};
 }
 
-function writeSessions(dataDir, sessions) {
-  fs.mkdirSync(dataDir, { recursive: true });
+/** `change(sessions)` alters the talks as they are on disk, read under the lock, so another server's stay. */
+function changeSessions(dataDir, change) {
   const target = sessionsPath(dataDir);
-  const { damaged } = readJsonFile(target);
-  if (damaged) setAsideDamaged(target, damaged, 'pipe-chat');
-  const tmp = `${target}.${process.pid}.tmp`;
-  fs.writeFileSync(tmp, JSON.stringify(sessions, null, 2));
-  fs.renameSync(tmp, target);
+  replaceFileSync(target, () => {
+    const { value, damaged } = readJsonFile(target);
+    if (damaged) setAsideDamaged(target, damaged, 'pipe-chat');
+    const sessions = value ?? {};
+    change(sessions);
+    return JSON.stringify(sessions, null, 2);
+  }, { timeoutMs: LOCK_TIMEOUT_MS });
 }
 
 /** The same chain as pipeline-routes.js draft/approve: Stratum validate, else a parse check. */
@@ -85,10 +88,7 @@ export function attachPipelineChatRoutes(app, { getDataDir, getProjectRoot, getS
   app.delete('/api/pipeline/chat', (req, res) => {
     const file = specFileOf(req.query.file);
     if (!file) return res.status(400).json({ error: 'file must be a *.stratum.yaml basename' });
-    const dataDir = getDataDir();
-    const sessions = readSessions(dataDir);
-    delete sessions[file];
-    writeSessions(dataDir, sessions);
+    changeSessions(getDataDir(), (sessions) => { delete sessions[file]; });
     res.json({ ok: true });
   });
 
@@ -127,10 +127,8 @@ export function attachPipelineChatRoutes(app, { getDataDir, getProjectRoot, getS
     const send = (obj) => { if (!res.writableEnded) res.write(`${JSON.stringify(obj)}\n`); };
 
     const store = (entry) => {
-      const all = readSessions(dataDir);
-      const msgs = all[file]?.messages ?? [];
-      all[file] = { messages: [...msgs, { ...entry, ts: new Date().toISOString() }] };
-      writeSessions(dataDir, all);
+      const ts = new Date().toISOString();
+      changeSessions(dataDir, (all) => { all[file] = { messages: [...(all[file]?.messages ?? []), { ...entry, ts }] }; });
     };
     store({ role: 'user', text: message.trim() });
 

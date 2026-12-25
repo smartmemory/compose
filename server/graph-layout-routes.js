@@ -17,12 +17,14 @@
  * the body are preserved. Entries present in the body overwrite. Pass
  * `{ positions: { id: null } }` to drop an entry.
  */
-import fs from 'node:fs';
 import path from 'node:path';
-import { getDataDir, getTargetRoot, ensureDataDir } from './project-root.js';
+import { getDataDir, getTargetRoot } from './project-root.js';
 import { isRecord, readJsonFile, setAsideDamaged } from './damaged-file.js';
+import { replaceFileSync } from '../lib/fenced-file.js';
 import { deriveId } from '../lib/discover-workspaces.js';
 import { graphVersion, isGraphVersion } from '../lib/graph-version.js';
+
+const LOCK_TIMEOUT_MS = 2_000;
 
 function layoutFile() {
   return path.join(getDataDir(), 'graph-layout.json');
@@ -36,15 +38,17 @@ function readLayout() {
   return { positions: value?.positions ?? {}, madeFor, damaged };
 }
 
-function writeLayout({ positions, madeFor }, damaged) {
-  ensureDataDir();
+/** Save what `change` makes of the layout on disk, read under the lock, so places another server saved stay. Returns it. */
+function changeLayout(change) {
   const file = layoutFile();
-  if (damaged) setAsideDamaged(file, damaged, 'graph-layout');
-  const dir = path.dirname(file);
-  const data = JSON.stringify({ positions, ...(madeFor && { madeFor }) }, null, 2) + '\n';
-  const tmp = path.join(dir, `graph-layout.json.tmp.${Date.now()}`);
-  fs.writeFileSync(tmp, data, 'utf-8');
-  fs.renameSync(tmp, file);
+  let next;
+  replaceFileSync(file, () => {
+    const { damaged, ...layout } = readLayout();
+    if (damaged) setAsideDamaged(file, damaged, 'graph-layout');
+    next = change(layout);
+    return JSON.stringify({ positions: next.positions, ...(next.madeFor && { madeFor: next.madeFor }) }, null, 2) + '\n';
+  }, { timeoutMs: LOCK_TIMEOUT_MS });
+  return next;
 }
 
 function isFiniteNumber(n) {
@@ -89,16 +93,19 @@ export function attachGraphLayoutRoutes(app, { getGraph = null } = {}) {
     if (version !== undefined && !isGraphVersion(version)) {
       return res.status(400).json({ error: 'version must be the version of a map' });
     }
-    const { positions: existing, madeFor: before, damaged } = readLayout();
-    const merged = mergePositions(existing, incoming);
-    const first = Object.keys(existing).length === 0;
-    const madeFor = version && (first || arranged === true) ? { project, version } : before;
+    let saved;
     try {
-      writeLayout({ positions: merged, madeFor }, damaged);
+      saved = changeLayout(({ positions, madeFor }) => {
+        const first = Object.keys(positions).length === 0;
+        return {
+          positions: mergePositions(positions, incoming),
+          madeFor: version && (first || arranged === true) ? { project, version } : madeFor,
+        };
+      });
     } catch (err) {
       console.error('[graph-layout] write failed:', err.message);
       return res.status(500).json({ error: 'failed to persist layout' });
     }
-    res.json({ ok: true, positions: merged, madeFor });
+    res.json({ ok: true, ...saved });
   });
 }
