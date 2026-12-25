@@ -18,7 +18,8 @@ export function stateWords({ step, state, entries }) {
 
 /** The commit and the package of one version. Two builds can carry the same number, so the number alone is never the name. */
 export function versionWords({ version, commit, fingerprint, uncommitted }) {
-  return { number: version ? `Version ${version}` : 'Version unknown', commit: commit ? `commit ${shortCommit(commit)}${uncommitted ? ' with changes it does not have' : ''}` : 'commit unknown',
+  const changes = uncommitted ? ' with changes it does not have' : uncommitted === null ? ', unknown if with other changes' : '';
+  return { number: version ? `Version ${version}` : 'Version unknown', commit: commit ? `commit ${shortCommit(commit)}${changes}` : 'commit unknown',
     package: fingerprint ? `package ${fingerprint.slice(0, 12)}` : 'no package recorded' };
 }
 export const versionLine = it => Object.values(versionWords(it)).join(', ');
