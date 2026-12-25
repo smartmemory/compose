@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- Fixed: a source that does not exist is called "not found" on Day, without a promise to try again.
+- Fixed: no Retry on "This project has no roadmap yet".
+- Fixed: failed reads across the rooms and on the phone are said in plain words. The raw text is in the browser console.
+- Fixed: "Could not load sessions" says what you can do.
+- Fixed: a past build with calls that had no price says "at least" in its row and in its detail.
+- Fixed: a short feature name that several projects share is refused with the names of the projects, never answered with one of them (build scope, checks, review evidence).
+- Fixed: the roadmap history shows only projects that belong to the combined roadmap today, in old plans, prerequisites and recorded changes.
+- Fixed: changes made before a project's folder moved stay with the commit that made them.
+- Fixed: the dependency map, the row filters, the search, the waves and the start of a unit go by the status an item's own project gives, not by an out-of-date copy.
+- Fixed: a work plan that cannot be read is still listed by its name (`plan_id` in the error row, contract updated).
 - Changed: Learning compares lanes for one kind of work at a time. Work whose record does not say its kind is shown apart as "Unknown" and is not mixed in.
 - The status chosen on the graph is kept after Back. A closed question shows its date in words instead of a raw timestamp.
 - Without Cadence, status pages or work control, Compose answers "not configured" instead of a failed request. The browser log stays clean, and a screen says what is missing.
