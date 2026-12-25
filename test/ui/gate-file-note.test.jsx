@@ -45,7 +45,7 @@ it('the drawer stops the old answer, then shows the file as it is now', () => {
 });
 
 it('a file that may hold keys: its change is told, no text is promised', () => {
-  render(drawer({ ...GATE, artifactSnapshot: null, artifactHoldsKeys: true, artifactChange: 'changed' }));
+  render(drawer({ ...GATE, artifactSnapshot: null, artifactHoldsKeys: true, artifactChange: 'changed' }, vi.fn()));
   expect(screen.getByTestId('gate-file-note').textContent).toBe('The file changed after this gate was opened. It may hold keys, so its text is not kept with the gate.');
 });
 
