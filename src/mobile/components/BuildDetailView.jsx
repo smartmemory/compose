@@ -41,7 +41,7 @@ export default function BuildDetailView({ active, onClose, onAbort, offline = fa
   }, [active, featureCode, onAbort]);
 
   if (!active) return null;
-  const words = stopWords(active.status || 'unknown', aborting);
+  const words = stopWords(active.status || 'unknown', aborting, active.agentsLeft);
   const status = words.status;
   const mode = active.mode || 'feature';
 

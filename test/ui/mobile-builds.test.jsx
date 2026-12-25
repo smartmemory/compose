@@ -210,6 +210,15 @@ describe('<BuildsTab>', () => {
     expect(screen.queryByTestId('mobile-build-empty')).toBeNull();
   });
 
+  it('says that an agent may still be working when its end was not seen, on the card and on the build page (D11)', () => {
+    const active = { featureCode: 'TEST-1', status: 'stopping', agentsLeft: true, flowId: 'flow-1' };
+    render(<BuildsTab active={active} loading={false} abortBuild={vi.fn()} />);
+    expect(screen.queryByText(/program is still running/)).toBeNull();
+    fireEvent.click(screen.getByTestId('mobile-build-card'));
+    expect(screen.getAllByText(/One of its agents may still be working/).length).toBe(2);
+    expect(screen.getByTestId('mobile-build-detail-abort').textContent).toBe('Stop again');
+  });
+
   it('says "stopping" from the press on, until the answer is there', async () => {
     let answer;
     const abortBuild = vi.fn(() => new Promise((done) => { answer = done; }));
