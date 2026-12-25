@@ -457,7 +457,7 @@ describe('<BuildDetailView> Steps/Log toggle', () => {
     expect(screen.getByText(/^\[buildStreamEvent\]/)).toBeTruthy();
     expect(screen.queryByText(/Other build event|Other build output|Agent event/)).toBeNull();
     act(() => stream.onerror(new Error('Disconnected')));
-    expect(screen.getByRole('alert').textContent).toContain('Disconnected');
+    expect(screen.getByRole('alert').textContent).toBe('Build log connection failed. Close this build and open it again to try again.');
     expect(screen.getByText('[system] Matching build event')).toBeTruthy();
   });
 

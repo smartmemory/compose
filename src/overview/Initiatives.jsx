@@ -115,7 +115,7 @@ function Notices({ initiatives, shown, setInitiative }) {
       )}
       {error && (
         <p className="caution block" role="alert" data-testid="initiatives-stale">
-          The last refresh failed ({error}). Showing the reading from {stamp(data.observedAt)}, with no start claim. <Retry initiatives={initiatives} />
+          {notLoadedWords('The last refresh failed.', error)} Showing the reading from {stamp(data.observedAt)}, with no start claim. <Retry initiatives={initiatives} />
         </p>
       )}
       {!initiatives.held && !error && !initiatives.current && (

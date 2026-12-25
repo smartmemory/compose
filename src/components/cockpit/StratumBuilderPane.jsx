@@ -117,7 +117,7 @@ export default function StratumBuilderPane({ client, openRun = null, memory: kep
     let live = true;
     const read = typeof client?.getRunSpec === 'function' ? client.getRunSpec(openRun.runId) : Promise.reject(new Error('this host cannot read a run spec'));
     // The saved one is looked for beside it; when that fails, the run's own text still opens.
-    const looked = savedOfRun(client, openRun.runId).catch((error) => ({ why: `the saved workflows could not be read: ${error.message}` }));
+    const looked = savedOfRun(client, openRun.runId).catch((error) => ({ why: lostWords('the list of saved workflows', error.message).replace(/\.$/, '') }));
     Promise.all([read, looked]).then(([doc, { saved: found, why }]) => {
       if (!live || token !== operation.current) return;
       setBusy(false);

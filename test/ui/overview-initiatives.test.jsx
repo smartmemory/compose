@@ -388,7 +388,7 @@ describe('Initiatives: readings that are missing, old or partial', () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     fireEvent.click(screen.getByRole('button', { name: /Refresh/ }));
     const notice = await screen.findByTestId('initiatives-stale');
-    expect(notice.textContent).toContain('boom');
+    expect(notice.textContent).toMatch(/^The last refresh failed\. Showing the reading from /);
     expect(warn.mock.calls.flat().join()).toContain('WARNING the initiative reading failed');
     warn.mockRestore();
     expect(screen.getByTestId('initiative-lead').textContent).toContain('Reading out of date');
