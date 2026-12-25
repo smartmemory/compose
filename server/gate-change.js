@@ -67,10 +67,10 @@ function commitBefore(place, text) {
 const hasKeys = (root, gate) => !!gate.artifactHoldsKeys || holdsKeys(path.resolve(root, gate.artifact));
 const isText = (text) => text.length <= TEXT_MAX && !text.includes('\0');
 
-/** A text of this gate by its hash: `{ text, at }`, or null. */
+/** A text of this gate by its hash: `{ text, at, keys }`, or null. `keys`: kept by an earlier version although it may hold keys, so no phone gets it. */
 function keptText(gate, hash) {
   if (gate?.artifactSnapshot && sha256(gate.artifactSnapshot) === hash) {
-    return { text: gate.artifactSnapshot, at: gate.createdAt };
+    return { text: gate.artifactSnapshot, at: gate.createdAt, keys: !!gate.artifactHoldsKeys };
   }
   return gate?.artifactTexts?.[hash] ?? null;
 }
@@ -182,19 +182,20 @@ const versionAddress = (gate, hash) => `${base(gate)}/versions/${hash}`;
 /** Why this reader gets no text at all, or null. */
 function withheld(root, gate, forPhone) {
   const keys = hasKeys(root, gate);
-  if (keys) return forPhone ? COMPUTER_ONLY : KEYS_NOT_KEPT;
+  if (forPhone && (keys || Object.values(gate.artifactTexts ?? {}).some((entry) => entry.keys))) return COMPUTER_ONLY;
+  if (keys) return KEYS_NOT_KEPT;
   if (isGateDocument(root, gate.artifact)) return null;
   return forPhone ? 'This file opens only on the computer.' : null;
 }
 
 /** The recorded version before with its text, which is null when it is no longer there. Null when none is recorded. */
-function readBefore(store, root, gate) {
+function readBefore(store, root, gate, forPhone) {
   const before = gate.artifactVersions?.before;
   if (!before || before.source === 'none') return null;
   let text = null;
   if (before.source === 'gate') {
     const entry = keptText(store.gates.get(before.gate), before.version);
-    if (entry) text = entry.text;
+    if (entry && !(forPhone && entry.keys)) text = entry.text;
   } else {
     let name = gate.artifact;
     try { name = fs.realpathSync(path.resolve(root, name)); } catch { /* gone since: ask at the place it had */ }
@@ -254,7 +255,7 @@ export function gateChange(store, gate, root, { to, forPhone }) {
   const file = gateFile(root, gate.artifact);
   const after = readAfter(store, root, gate, to, file);
   if (to && !after) return null;
-  const before = readBefore(store, root, gate);
+  const before = readBefore(store, root, gate, forPhone);
   const state = stateOf(gate, before, after);
   return {
     ...none, file: gate.artifact, state, before, after,
