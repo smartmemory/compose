@@ -6,9 +6,11 @@
  */
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { writeAtomic } from '../lib/checkpoint/atomic.js';
+import { replaceFileSync } from '../lib/fenced-file.js';
 
 const FILENAME = 'design-sessions.json';
+/** A save blocks the event loop while it waits for another writer, so it gives up early and the person is told. */
+const LOCK_TIMEOUT_MS = 2_000;
 
 export const UNREADABLE_TEXT = 'The file with your saved designs cannot be read. Compose left it as it is and saves no designs until it is repaired. '
   + 'The terminal where Compose runs shows which file it is.';
@@ -55,10 +57,26 @@ export function readDesigns(dataDir) {
   return { product: null, features: Object.create(null), earlier: [] };
 }
 
-export function writeDesigns(dataDir, designs) {
+/**
+ * Save what `change` makes of the designs that are in the file now. No other writer comes between the two, so nothing that
+ * was saved elsewhere is lost. When `change` refuses, nothing is written.
+ * @returns the designs as they are saved
+ */
+export function updateDesigns(dataDir, change) {
+  let designs; let refused = null;
   try {
-    writeAtomic(join(dataDir, FILENAME), JSON.stringify(designs, null, 2));
+    replaceFileSync(join(dataDir, FILENAME), () => {
+      try {
+        designs = change(readDesigns(dataDir));
+      } catch (error) {
+        refused = error;
+        throw error;
+      }
+      return JSON.stringify(designs, null, 2);
+    }, { timeoutMs: LOCK_TIMEOUT_MS });
+    return designs;
   } catch (error) {
+    if (error === refused) throw error;
     console.error(`[design] WARNING the designs could not be saved: ${error.message}`);
     throw designError('DESIGNS_NOT_SAVED', NOT_SAVED_TEXT, error);
   }

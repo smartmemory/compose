@@ -21,7 +21,7 @@ import { isKnownFeature } from '../lib/known-feature.js';
 import { getStratum as _getStratum, closeStratum } from './stratum-connection.js';
 import { writeDesignDoc } from './design-doc.js';
 import { beginAgentRun, beginDesignLog, broadcastDesignEvent, designListeners, openDesignStream, sessionKey, streamState } from './design-stream.js';
-import { agentAuthor, messageMarks, personAuthor, staleDesign, startMarks } from './design-marks.js';
+import { agentAuthor, messageMarks, personAuthor, seenOf, staleCompletion, staleDesign, startMarks } from './design-marks.js';
 
 // Test-only export: exercise the root-keyed connect/cache without a live server.
 export { _getStratum as _getDesignStratumForTest };
@@ -32,7 +32,8 @@ export const closeDesignStratum = closeStratum;
 export { broadcastDesignEvent, designListeners, sessionKey };
 
 /** Saved designs that cannot be read or written are a fault on this side, everything else is a wrong request. */
-const statusOf = (err) => ({ DESIGNS_UNREADABLE: 503, DESIGNS_NOT_SAVED: 500 })[err.code] ?? 400;
+const statusOf = (err) => ({ DESIGNS_UNREADABLE: 503, DESIGNS_NOT_SAVED: 500, DESIGN_CHANGED: 409 })[err.code] ?? 400;
+const errorBody = (err) => ({ error: err.message, ...(err.code === 'DESIGN_CHANGED' && { code: err.code }) });
 
 /** Refuses a request made on another version of the design than the stored one, before anything is written. */
 function refuseStale(res, session, body) {
@@ -193,7 +194,7 @@ ${formattedMessages}`;
         content: fullContent,
         timestamp: new Date().toISOString(),
         ...marks,
-      });
+      }, { designId: askedDesign });
     }
 
     run.send('done', {});
@@ -262,7 +263,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
       if (err.message.includes('already active')) {
         return res.status(409).json({ error: err.message });
       }
-      res.status(statusOf(err)).json({ error: err.message });
+      res.status(statusOf(err)).json(errorBody(err));
     }
   });
 
@@ -289,6 +290,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
       const marks = messageMarks(projectRoot, existingSession, personAuthor(req.body.author, req));
       const key = sessionKey(scope, featureCode, projectRoot);
       const timestamp = new Date().toISOString();
+      const seen = seenOf(existingSession);
       let session;
       if (type === 'text') {
         session = sessionManager.appendMessage(scope, featureCode, {
@@ -297,14 +299,14 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
           content,
           timestamp,
           ...marks,
-        });
+        }, seen);
       } else {
         // card_select — extract question and full card from the originating decision block
         let question = 'pending';
         let card = { id: cardId };
         let answered = null;
 
-        const currentSession = sessionManager.getSession(scope, featureCode);
+        const currentSession = existingSession;
         if (currentSession) {
           // If messageIndex is provided, look up that exact message (avoids ID collisions)
           // Otherwise fall back to scanning backward for the last decision block
@@ -338,13 +340,9 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
           }
         }
 
-        sessionManager.recordDecision(scope, featureCode, question, card, comment, answered);
-        session = sessionManager.appendMessage(scope, featureCode, {
-          role: 'human',
-          type: 'card_select',
-          content: { cardId, comment },
-          timestamp,
-          ...marks,
+        session = sessionManager.recordDecision(scope, featureCode, question, card, comment, answered, {
+          message: { role: 'human', type: 'card_select', content: { cardId, comment }, timestamp, ...marks },
+          seen,
         });
       }
       broadcastDesignEvent(key, 'ack', { messageCount: session.messages.length, message: session.messages.at(-1), decisions: session.decisions });
@@ -358,7 +356,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
       if (err.message.includes('No session found')) {
         return res.status(404).json({ error: err.message });
       }
-      res.status(statusOf(err)).json({ error: err.message });
+      res.status(statusOf(err)).json(errorBody(err));
     }
   });
 
@@ -370,7 +368,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
       const session = sessionManager.getSession(scope || 'product', featureCode);
       res.json({ session, stream: streamState(sessionKey(scope, featureCode, getProjectRoot())) });
     } catch (err) {
-      res.status(statusOf(err)).json({ error: err.message });
+      res.status(statusOf(err)).json(errorBody(err));
     }
   });
 
@@ -379,7 +377,7 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
     try {
       res.json({ designs: getSessionManager().getEarlierDesigns() });
     } catch (err) {
-      res.status(statusOf(err)).json({ error: err.message });
+      res.status(statusOf(err)).json(errorBody(err));
     }
   });
 
@@ -396,12 +394,14 @@ export function attachDesignRoutes(app, { getSessionManager, getProjectRoot }) {
       }
 
       if (refuseStale(res, session, req.body)) return;
+      const twice = staleCompletion(session, session);
+      if (twice) return res.status(409).json({ error: twice, code: 'DESIGN_CHANGED' });
 
       // No projectRoot, or test/dispatch-disabled mode → mark complete and skip doc generation.
       const dispatchDisabled =
         process.env.NODE_ENV === 'test' || process.env.COMPOSE_DESIGN_DISPATCH === '0';
       if (!projectRoot || dispatchDisabled) {
-        const completedSession = sessionManager.completeSession(scope, featureCode, draftDoc);
+        const completedSession = sessionManager.completeSession(scope, featureCode, draftDoc, null, { asked: session });
         broadcastDesignEvent(key, 'complete', { designDocPath: null });
         res.json({ session: completedSession });
         return;
@@ -483,10 +483,11 @@ Output ONLY the Markdown content, no code fences.`;
         res.status(500).json({ error: 'Doc generation produced empty content' });
         return;
       }
-      writeDesignDoc(absPath, docContent);
 
-      // Mark session complete only after doc successfully written
-      const completedSession = sessionManager.completeSession(scope, featureCode, docContent, designDocPath);
+      // Complete only the design this was asked for, as it was then, and only after its document is written
+      const completedSession = sessionManager.completeSession(scope, featureCode, docContent, designDocPath, {
+        asked: session, write: () => writeDesignDoc(absPath, docContent),
+      });
 
       broadcastDesignEvent(key, 'complete', { designDocPath });
 
@@ -528,7 +529,7 @@ Output ONLY the Markdown content, no code fences.`;
       if (err.message.includes('No session found')) {
         return res.status(404).json({ error: err.message });
       }
-      res.status(statusOf(err)).json({ error: err.message });
+      res.status(statusOf(err)).json(errorBody(err));
     }
   }));
 
@@ -555,15 +556,11 @@ Output ONLY the Markdown content, no code fences.`;
       const key = sessionKey(scope, featureCode, projectRoot);
       const marks = messageMarks(projectRoot, existingSession, personAuthor(req.body.author, req));
       const decision = existingSession.decisions[decisionIndex];
-      const session = sessionManager.reviseDecision(scope, featureCode, decisionIndex);
-      // Atomically append the re-ask message so revision + message are one operation
+      // The change and the message that asks again are one save
       const reaskContent = `I want to revise my decision on "${decision?.question || 'this question'}". I previously chose "${decision?.selectedOption?.title || decision?.selectedOption?.id || 'an option'}". Let me reconsider.`;
-      sessionManager.appendMessage(scope, featureCode, {
-        role: 'human',
-        type: 'text',
-        content: reaskContent,
-        timestamp: new Date().toISOString(),
-        ...marks,
+      sessionManager.reviseDecision(scope, featureCode, decisionIndex, {
+        message: { role: 'human', type: 'text', content: reaskContent, timestamp: new Date().toISOString(), ...marks },
+        seen: seenOf(existingSession),
       });
       broadcastDesignEvent(key, 'revision', { decisionIndex });
       // Dispatch agent to re-ask the question
@@ -575,7 +572,7 @@ Output ONLY the Markdown content, no code fences.`;
       if (err.message.includes('No session found')) {
         return res.status(404).json({ error: err.message });
       }
-      res.status(statusOf(err)).json({ error: err.message });
+      res.status(statusOf(err)).json(errorBody(err));
     }
   });
 
