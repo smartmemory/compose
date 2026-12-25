@@ -121,6 +121,7 @@ export default function GateControls({ gateId, scope }) {
         <div className="flex items-center gap-1.5">
           <input
             data-testid="gate-comment"
+            disabled={busy}
             autoFocus
             className="min-w-0 flex-1 rounded border border-border bg-background px-1.5 py-0.5 text-[11px]"
             placeholder={mode === 'kill' ? 'Reason (required)' : 'What should change? (optional)'}

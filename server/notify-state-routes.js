@@ -3,8 +3,8 @@
  * inbox actions (acknowledge, snooze, dismiss, restore, release, and `answered` from the answer route).
  *
  * File: `~/.compose/notify-state.json` (env `COMPOSE_NOTIFY_STATE` overrides). Home-scoped, because the per-project data
- * dir moves on a project switch and an acknowledgement is about the fleet, not a project. Written with an atomic
- * temp+rename (the `settings-store.js` `_save` pattern), entries older than 30 days pruned on every write.
+ * dir moves on a project switch and an acknowledgement is about the fleet, not a project. Every change is made to the
+ * file read under its lock and replaces it whole (lib/fenced-file.js), so the servers of two projects share it. Entries older than 30 days pruned on every write.
  * Shape: `{v: 1, entries: {<key>: {action, at, until?, title?, lane?, seat?, sinceAt?, textHash?, answer?, first?, unit?, was?, answered?}}}`.
  * `answered` is the answer a row had before it was put away; Restore and release put it back (lib/notify-entry.js).
  *
@@ -21,6 +21,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 import { nextEntry } from '../lib/notify-entry.js';
 import { requireSensitiveOrPaired } from './security.js';
+import { replaceFileSync } from '../lib/fenced-file.js';
 import { isRecord, readJsonFile, setAsideDamaged } from './damaged-file.js';
 
 export const NOTIFY_STATE_ROUTE = '/api/notify/state';
@@ -29,6 +30,7 @@ export const MAX_SNOOZE_MS = 8 * 86_400_000;
 const PREFIXES = ['security:', 'ask:', 'queue:', 'ctx:', 'attention:', 'review:'];
 /** Gate keys (gatePublishers.js) hold a project and a gate name, URI-encoded, so they may be longer. `compose-gate:` is an older build's. */
 const GATE_PREFIXES = ['stratum-gate:', 'compose-gate@', 'compose-gate:'];
+const LOCK_TIMEOUT_MS = 2_000;
 const KEY_MAX = 200;
 const GATE_KEY_MAX = 600;
 const EXACT = ['disk', 'outage'];
@@ -97,22 +99,20 @@ export function createNotifyStateStore({ file = resolveNotifyStatePath(), now = 
     }
   }
 
-  function save(entries) {
+  /** `change(entries)` alters the entries as they are on disk. */
+  function save(change) {
     const cutoff = now() - PRUNE_MS;
-    const kept = {};
-    for (const [k, e] of Object.entries(entries)) {
-      const at = Date.parse(e?.at ?? '');
-      if (Number.isFinite(at) && at >= cutoff) kept[k] = e;
-    }
-    const tmp = `${file}.tmp-${process.pid}`;
+    let kept;
     try {
-      const { damaged } = readJsonFile(file, (doc) => isRecord(doc) && isRecord(doc.entries));
-      if (damaged) setAsideDamaged(file, damaged, 'notify-state');
-      fs.mkdirSync(path.dirname(file), { recursive: true });
-      fs.writeFileSync(tmp, JSON.stringify({ v: 1, entries: kept }, null, 2), 'utf-8');
-      fs.renameSync(tmp, file);
+      replaceFileSync(file, () => {
+        const { entries } = read();
+        const { damaged } = readJsonFile(file, (doc) => isRecord(doc) && isRecord(doc.entries));
+        if (damaged) setAsideDamaged(file, damaged, 'notify-state');
+        change(entries);
+        kept = Object.fromEntries(Object.entries(entries).filter(([, e]) => Date.parse(e?.at ?? '') >= cutoff));
+        return JSON.stringify({ v: 1, entries: kept }, null, 2);
+      }, { timeoutMs: LOCK_TIMEOUT_MS });
     } catch (err) {
-      try { fs.rmSync(tmp, { force: true }); } catch { /* ignore cleanup failure */ }
       throw new Error(`Failed to persist notify state: ${err.message}`);
     }
     return { v: 1, entries: kept };
@@ -128,26 +128,27 @@ export function createNotifyStateStore({ file = resolveNotifyStatePath(), now = 
       const reason = validateWrite(body, now());
       if (reason) return { ok: false, status: 400, reason };
       const { key, action, until, meta } = body;
-      const { entries } = read();
-      const next = nextEntry(entries[key], { action, until: action === 'snooze' ? new Date(Date.parse(until)).toISOString() : null, meta }, stamp());
-      if (next) entries[key] = next;
-      else delete entries[key];
-      return { ok: true, state: save(entries) };
+      const state = save((entries) => {
+        const next = nextEntry(entries[key], { action, until: action === 'snooze' ? new Date(Date.parse(until)).toISOString() : null, meta }, stamp());
+        if (next) entries[key] = next;
+        else delete entries[key];
+      });
+      return { ok: true, state };
     },
     /** The answer route's write: `{action: 'answered', at, answer, first?, unit?, ts?}` (`unit` = the work the question held; `ts` = the answered queue record's, so a re-ask is not hidden); keeps a prior `sinceAt` for the ribbon. */
     answered(key, { answer, first, unit, ts } = {}) {
-      const { entries } = read();
-      const prev = entries[key] ?? null;
-      entries[key] = {
-        action: 'answered',
-        at: stamp(),
-        answer: String(answer ?? '').slice(0, 1200),
-        ...(first ? { first: String(first).slice(0, 140) } : {}),
-        ...(typeof unit === 'string' && unit ? { unit: unit.slice(0, 200) } : {}),
-        ...(Number.isFinite(ts) ? { ts } : {}),
-        ...(prev?.sinceAt ? { sinceAt: prev.sinceAt } : {}),
-      };
-      return save(entries);
+      return save((entries) => {
+        const prev = entries[key] ?? null;
+        entries[key] = {
+          action: 'answered',
+          at: stamp(),
+          answer: String(answer ?? '').slice(0, 1200),
+          ...(first ? { first: String(first).slice(0, 140) } : {}),
+          ...(typeof unit === 'string' && unit ? { unit: unit.slice(0, 200) } : {}),
+          ...(Number.isFinite(ts) ? { ts } : {}),
+          ...(prev?.sinceAt ? { sinceAt: prev.sinceAt } : {}),
+        };
+      });
     },
   };
 }

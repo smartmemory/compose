@@ -14,7 +14,7 @@
  * Each question shows the version it was about when opened and when closed, and the link to its discussion when it has one.
  */
 
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { sortByAge, formatAge, isStaleLoop, loopFailureWords } from './openLoopsPanelLogic.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
 import { usePrompt } from '@/components/ui/DialogProvider.jsx';
@@ -75,14 +75,17 @@ function AddLoopModal({ onConfirm, onCancel }) {
   const [ttlDays, setTtlDays] = useState('');
   const [discussion, setDiscussion] = useState('');
   const [refusal, setRefusal] = useState(null);
+  const [busy, setBusy] = useState(false);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!summary.trim()) return;
+    if (busy || !summary.trim()) return;
     const refused = linkRefusal(discussion);
     setRefusal(refused);
     if (refused) return;
-    onConfirm({ kind, summary: summary.trim(), ttl_days: ttlDays ? parseInt(ttlDays, 10) : undefined, discussion: ownLink(discussion) ?? undefined });
+    setBusy(true);
+    await onConfirm({ kind, summary: summary.trim(), ttl_days: ttlDays ? parseInt(ttlDays, 10) : undefined, discussion: ownLink(discussion) ?? undefined });
+    setBusy(false);
   };
 
   return (
@@ -92,12 +95,13 @@ function AddLoopModal({ onConfirm, onCancel }) {
         position: 'fixed', inset: 0, background: 'rgba(0,0,0,0.4)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', zIndex: 1000,
       }}
-      onClick={(e) => { if (e.target === e.currentTarget) onCancel(); }}
+      onClick={(e) => { if (e.target === e.currentTarget && !busy) onCancel(); }}
     >
       <form
         onSubmit={handleSubmit}
         style={{ background: '#1e1e2e', borderRadius: 8, padding: 24, width: 360, display: 'flex', flexDirection: 'column', gap: 12 }}
       >
+        <fieldset disabled={busy} style={{ display: 'contents' }}>
         <h3 style={{ margin: 0, color: '#cdd6f4', fontSize: 14 }}>Add Open Loop</h3>
         <label style={{ color: '#a6adc8', fontSize: 12 }}>
           Kind
@@ -152,6 +156,7 @@ function AddLoopModal({ onConfirm, onCancel }) {
             Add
           </button>
         </div>
+        </fieldset>
       </form>
     </div>
   );
@@ -253,15 +258,18 @@ export default function OpenLoopsPanel({ featureCode, items = [], onAddLoop, onR
   const history = useMemo(() => allLoops.filter(loop => loop.resolution)
     .sort((a, b) => String(b.resolution.resolved_at).localeCompare(String(a.resolution.resolved_at))), [allLoops]);
 
+  const openFeature = useRef(featureCode);
+  openFeature.current = featureCode;
   const handleAdd = useCallback(async (fields) => {
-    setShowAddModal(false);
     if (onAddLoop) {
       try { await onAddLoop(featureCode, fields); }
       catch (err) {
         console.error('[OpenLoopsPanel] addLoop failed:', err.message);
         notify(`The open loop was not added. ${loopFailureWords(err)}`, 'error');
+        return; // what was typed stays
       }
     }
+    if (openFeature.current === featureCode) setShowAddModal(false);
   }, [featureCode, onAddLoop]);
 
   const handleResolve = useCallback(async (loopId) => {

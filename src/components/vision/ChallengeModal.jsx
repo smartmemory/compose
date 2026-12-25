@@ -16,6 +16,7 @@ export function ChallengeRow({ item, onUpdate }) {
 
   const [resolving, setResolving] = useState(false);
   const [resolveText, setResolveText] = useState('');
+  const [saving, setSaving] = useState(false);
 
   const isResolved = item.status === 'complete' || item.status === 'killed';
 
@@ -56,14 +57,18 @@ export function ChallengeRow({ item, onUpdate }) {
     }
   }, [item]);
 
-  const handleResolve = useCallback(() => {
+  const handleResolve = useCallback(async () => {
+    if (saving) return;
     const desc = resolveText.trim()
       ? `${item.description || ''}\n\n---\nResolution: ${resolveText.trim()}`
       : item.description;
-    onUpdate(item.id, { status: 'complete', description: desc });
+    setSaving(true);
+    const answer = await onUpdate(item.id, { status: 'complete', description: desc });
+    setSaving(false);
+    if (answer?.error) return; // the store said why, and the note stays
     setResolving(false);
     setResolveText('');
-  }, [item.id, item.description, resolveText, onUpdate]);
+  }, [item.id, item.description, resolveText, onUpdate, saving]);
 
   const handleDismiss = useCallback(() => {
     onUpdate(item.id, { status: 'killed' });
@@ -113,6 +118,7 @@ export function ChallengeRow({ item, onUpdate }) {
             className="flex-1 text-xs bg-muted text-foreground px-2 py-1.5 rounded border border-border outline-none focus:border-ring"
             placeholder="Resolution note (optional)..."
             value={resolveText}
+            disabled={saving}
             onChange={(e) => setResolveText(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === 'Enter') handleResolve();
@@ -120,10 +126,10 @@ export function ChallengeRow({ item, onUpdate }) {
             }}
             autoFocus
           />
-          <Button variant="ghost" size="icon" className="h-7 w-7 text-success" onClick={handleResolve}>
+          <Button variant="ghost" size="icon" className="h-7 w-7 text-success" disabled={saving} onClick={handleResolve}>
             <Send className="h-3 w-3" />
           </Button>
-          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" onClick={() => setResolving(false)}>
+          <Button variant="ghost" size="icon" className="h-7 w-7 text-muted-foreground" disabled={saving} onClick={() => setResolving(false)}>
             <X className="h-3 w-3" />
           </Button>
         </div>

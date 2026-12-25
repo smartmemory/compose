@@ -11,6 +11,9 @@ import { usePrompt } from '@/components/ui/DialogProvider.jsx';
 
 const OTHER_DESIGN = 'px-2 py-0.5 text-[10px] rounded border border-border text-muted-foreground hover:text-foreground disabled:opacity-50 transition-colors';
 
+const NOTHING = { text: '', card: null, comment: '' };
+const placeOf = (scope, featureCode) => (scope === 'feature' ? `feature ${featureCode}` : scope);
+
 /**
  * DesignView — Interactive design conversation with decision cards.
  *
@@ -27,9 +30,14 @@ export default function DesignView() {
     disconnectSSE, reset, notice, dismissNotice,
   } = useDesignStore();
 
-  const [inputValue, setInputValue] = useState('');
-  const [selectedCard, setSelectedCard] = useState(null); // { messageIndex: number, cardId: string } | null
-  const [cardComment, setCardComment] = useState('');
+  // What is not sent yet belongs to the design it was typed for: the product's, or the one of a feature.
+  const [unsent, setUnsent] = useState({}); // place -> { text, card: { messageIndex, cardId } | null, comment }
+  const place = session && placeOf(session.scope, session.featureCode);
+  const { text: inputValue, card: selectedCard, comment: cardComment } = unsent[place] ?? NOTHING;
+  const write = useCallback((change) => setUnsent((all) => {
+    const now = all[place] ?? NOTHING;
+    return { ...all, [place]: { ...now, ...(typeof change === 'function' ? change(now) : change) } };
+  }), [place]);
   const messagesEndRef = useRef(null);
   const prompt = usePrompt(); // COMP-COCKPIT-1: in-app prompt (was window.prompt)
 
@@ -37,7 +45,7 @@ export default function DesignView() {
   // Clear in-memory scope first so hydrate falls through to localStorage/default
   // (important after project switch which remounts via key={projectRoot})
   useEffect(() => {
-    useDesignStore.setState({ scope: null, featureCode: null });
+    useDesignStore.setState({ scope: null, featureCode: null, earlierDesigns: [] });
     hydrate();
     return () => disconnectSSE();
   }, []);
@@ -51,37 +59,31 @@ export default function DesignView() {
   }, [messages, streamingMessage]);
 
   // Handle text submit
-  const giveBack = (text) => setInputValue((now) => now || text); // a text that was not saved is not lost
+  const giveBack = useCallback((text) => write((now) => ({ text: [now.text, text].filter(Boolean).join(' ') })), [write]); // a text that was not saved is not lost
   const handleSend = useCallback(async () => {
     const text = inputValue.trim();
     if (!text) return;
-    setInputValue('');
+    write({ text: '' });
     if (await sendMessage(text) === false) giveBack(text);
-  }, [inputValue, sendMessage]);
+  }, [inputValue, sendMessage, write, giveBack]);
 
   // Handle card selection (click on a card) — track message index to avoid ID collisions
   const handleCardSelect = useCallback((cardId, messageIndex) => {
-    setSelectedCard({ messageIndex, cardId });
-  }, []);
+    write({ card: { messageIndex, cardId } });
+  }, [write]);
 
   // Handle card submit (with optional comment)
   const handleCardSend = useCallback(async () => {
     if (!selectedCard) return;
-    setSelectedCard(null);
-    setCardComment('');
+    write({ card: null, comment: '' });
     if (await selectCard(selectedCard.cardId, cardComment || null, selectedCard.messageIndex) === false) giveBack(cardComment);
-  }, [selectedCard, cardComment, selectCard]);
+  }, [selectedCard, cardComment, selectCard, write, giveBack]);
 
   const isStreaming = status === 'streaming' || status === 'summarizing';
 
-  const goToDesign = (scope, code) => {
-    setSelectedCard(null);
-    setCardComment('');
-    return openDesign(scope, code);
-  };
   const askForFeature = async () => {
     const code = await prompt({ title: 'Feature code', required: true });
-    if (code) goToDesign('feature', code.trim());
+    if (code) openDesign('feature', code.trim());
   };
 
   // Find the last message index that contains decision blocks — only that message's cards are clickable
@@ -143,7 +145,7 @@ export default function DesignView() {
         <span className="text-[10px] text-muted-foreground" data-testid="design-started">{startedWords(session)}</span>
         <div className="flex-1" />
         {session.scope === 'feature' && (
-          <button onClick={() => goToDesign('product')} disabled={isStreaming} className={OTHER_DESIGN}>Product design</button>
+          <button onClick={() => openDesign('product')} disabled={isStreaming} className={OTHER_DESIGN}>Product design</button>
         )}
         <button onClick={askForFeature} disabled={isStreaming} className={OTHER_DESIGN}>Feature design</button>
       </div>
@@ -262,7 +264,7 @@ export default function DesignView() {
               <input
                 type="text"
                 value={cardComment}
-                onChange={(e) => setCardComment(e.target.value)}
+                onChange={(e) => write({ comment: e.target.value })}
                 onKeyDown={(e) => e.key === 'Enter' && handleCardSend()}
                 placeholder="Add a comment (optional)..."
                 className="flex-1 bg-muted border border-border rounded px-3 py-1.5 text-[12px] text-foreground placeholder:text-muted-foreground outline-none focus:border-accent"
@@ -275,7 +277,7 @@ export default function DesignView() {
                 Send
               </button>
               <button
-                onClick={() => { setSelectedCard(null); setCardComment(''); }}
+                onClick={() => write({ card: null, comment: '' })}
                 className="px-3 py-1.5 text-[11px] rounded border border-border text-muted-foreground hover:text-foreground transition-colors"
               >
                 Cancel
@@ -288,7 +290,7 @@ export default function DesignView() {
             <input
               type="text"
               value={inputValue}
-              onChange={(e) => setInputValue(e.target.value)}
+              onChange={(e) => write({ text: e.target.value })}
               onKeyDown={(e) => e.key === 'Enter' && !e.shiftKey && handleSend()}
               placeholder={isStreaming ? 'Waiting for response...' : 'Type a response...'}
               disabled={isStreaming}

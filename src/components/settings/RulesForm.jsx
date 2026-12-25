@@ -1,7 +1,7 @@
 import React, { useMemo, useState } from 'react';
 import { ITERATION_LIMIT, flattenSettings, mergePatches, patchFor, settingAffects, settingAt } from '../../../lib/settings-fields.js';
 import { LIFECYCLE_PHASE_LABELS } from '../vision/constants.js';
-import { draftSlot, dropDraft, readDraft, saveDraft } from '../../lib/formDraft.js';
+import { draftSlot, dropDraft, readDraft, saveDraft, withoutSent } from '../../lib/formDraft.js';
 import { getWorkspaceId } from '../../lib/wsFetch.js';
 import RulesChanges from './RulesChanges.jsx';
 import { CONTROL, Field, Section } from './settingsParts.jsx';
@@ -66,6 +66,12 @@ function useChanges(settings) {
     valueOf: (path) => (Object.hasOwn(typed, path) ? typed[path] : effectiveOf(settings, path)),
     edit: (path, value) => keep({ ...edits, [path]: value }),
     clear: () => { dropDraft(slot); setState({ slot, edits: {} }); },
+    /** To be called when `edits` are sent; what it answers clears them, and leaves what was edited since then. */
+    sending: () => () => {
+      const left = withoutSent(readDraft(slot), edits);
+      saveDraft(slot, left, Object.keys(left));
+      setState((now) => (now.slot === slot ? { slot, edits: withoutSent(now.edits, edits) } : now));
+    },
   };
 }
 

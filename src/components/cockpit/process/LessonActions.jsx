@@ -64,6 +64,7 @@ function ProposeForm({ lesson, lane, change, onDone }) {
     if (await change.send({ action: 'propose', ...rest, ...(forLane && { lane: forLane }) })) onDone();
   }
   return <form aria-label="Propose this text" className="space-y-3 rounded border border-border p-3" onSubmit={submit}>
+    <fieldset disabled={change.busy} className="space-y-3">
     {texts.length > 1 && <label className="block" htmlFor={`${id}t`}>Which text
       <select id={`${id}t`} className={field} value={form.revisionId} onChange={set('revisionId')}>
         {texts.map((t) => <option key={t.revisionId} value={t.revisionId}>Text {t.number}</option>)}
@@ -83,6 +84,7 @@ function ProposeForm({ lesson, lane, change, onDone }) {
       <textarea id={`${id}m`} required maxLength={2000} rows={2} className={field} value={form.measure} onChange={set('measure')} /></label>
     <label className="block" htmlFor={`${id}d`}>Review date
       <input id={`${id}d`} required type="date" className={field} value={form.reviewOn} onChange={set('reviewOn')} /></label>
+    </fieldset>
     <div className="flex flex-wrap gap-2"><button type="submit" className={button} disabled={change.busy}>{change.busy ? 'Saving…' : 'Propose'}</button>
       <button type="button" className={button} onClick={onDone}>Cancel</button></div>
   </form>;
@@ -137,7 +139,7 @@ export default function LessonActions({ lesson, lane, onChanged }) {
   const press = async (body) => { if (await change.send({ ...body, reason })) setReason(''); };
   return <div className="space-y-2">
     {choices.length > 0 && <div className="space-y-2">
-      <label className="block" htmlFor={id}>Reason<textarea id={id} rows={2} maxLength={2000} className={field} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
+      <label className="block" htmlFor={id}>Reason<textarea id={id} disabled={change.busy} rows={2} maxLength={2000} className={field} value={reason} onChange={(event) => setReason(event.target.value)} /></label>
       <div className="flex flex-wrap gap-2">
         {choices.map(([label, body]) => <button key={label} type="button" className={button} disabled={change.busy || !reason.trim()} onClick={() => press(body)}>{label}</button>)}
       </div>

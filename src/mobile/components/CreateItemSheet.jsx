@@ -73,7 +73,7 @@ export default function CreateItemSheet({ open, onClose, onCreate, groupOptions 
       role="dialog"
       aria-modal="true"
       aria-label="Create roadmap item"
-      onClick={(ev) => { if (ev.target === ev.currentTarget) close(); }}
+      onClick={(ev) => { if (!submitting && ev.target === ev.currentTarget) close(); }}
     >
       <div className="m-sheet">
         <header className="m-sheet-header">
@@ -97,6 +97,7 @@ export default function CreateItemSheet({ open, onClose, onCreate, groupOptions 
               type="text"
               className="m-sheet-input"
               value={title}
+              disabled={submitting}
               onChange={(e) => setTitle(e.target.value)}
               placeholder="Feature title"
               data-testid="mobile-create-title"
@@ -111,6 +112,7 @@ export default function CreateItemSheet({ open, onClose, onCreate, groupOptions 
               id="m-create-desc"
               className="m-sheet-input m-textarea"
               value={description}
+              disabled={submitting}
               onChange={(e) => setDescription(e.target.value)}
               rows={3}
               data-testid="mobile-create-desc"
@@ -124,6 +126,7 @@ export default function CreateItemSheet({ open, onClose, onCreate, groupOptions 
               type="text"
               className="m-sheet-input"
               value={group}
+              disabled={submitting}
               onChange={(e) => setGroup(e.target.value)}
               list={groupListId}
               placeholder="e.g. core, infra"
@@ -140,6 +143,7 @@ export default function CreateItemSheet({ open, onClose, onCreate, groupOptions 
               id="m-create-status"
               className="m-sheet-input"
               value={status}
+              disabled={submitting}
               onChange={(e) => setStatus(e.target.value)}
               data-testid="mobile-create-status"
             >
@@ -159,6 +163,7 @@ export default function CreateItemSheet({ open, onClose, onCreate, groupOptions 
               step="1"
               className="m-sheet-input"
               value={confidence}
+              disabled={submitting}
               onChange={(e) => setConfidence(e.target.value)}
               data-testid="mobile-create-confidence"
             />

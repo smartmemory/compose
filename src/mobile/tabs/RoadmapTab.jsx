@@ -73,7 +73,7 @@ export default function RoadmapTab({
   const handleSave = async (id, patch) => {
     const result = await applyOptimisticEdit(id, patch);
     if (result?.ok) {
-      setSelectedId(null);
+      setSelectedId((open) => (open === id ? null : open));
     } else {
       setToast(result?.error || 'Save failed');
     }
@@ -90,7 +90,7 @@ export default function RoadmapTab({
   const handleDelete = async (id) => {
     const result = await deleteItem?.(id);
     if (result?.ok) {
-      setSelectedId(null);
+      setSelectedId((open) => (open === id ? null : open));
     } else {
       setToast(result?.error || 'Delete failed');
     }

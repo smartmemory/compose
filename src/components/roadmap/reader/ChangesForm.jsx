@@ -318,6 +318,8 @@ export function Intake({ data, row, handoffs }) {
         </div>
       ) : (
         <div className="ra">
+          {/* what is confirmed next is what was sent */}
+          <fieldset disabled={state.busy} style={{ display: 'contents' }}>
           <label>
             Work ID <input value={work} onChange={(e) => id(e.target.value)} />
           </label>
@@ -336,6 +338,7 @@ export function Intake({ data, row, handoffs }) {
           >
             Preview filing
           </button>
+          </fieldset>
         </div>
       )}
       {state.error && <p role="alert">{state.error}</p>}

@@ -524,7 +524,7 @@ export default function PipelineEditor() {
               <input
                 type="text"
                 placeholder="my-pipeline"
-                value={tplForm.filename}
+                value={tplForm.filename} disabled={tplSaving}
                 onChange={e => setTplForm(p => ({ ...p, filename: e.target.value }))}
                 className="text-xs bg-muted text-foreground px-2 py-1 rounded border border-border outline-none focus:border-ring"
                 data-testid="tpl-filename"
@@ -538,7 +538,7 @@ export default function PipelineEditor() {
               <input
                 type="text"
                 placeholder="my-pipeline"
-                value={tplForm.id}
+                value={tplForm.id} disabled={tplSaving}
                 onChange={e => setTplForm(p => ({ ...p, id: e.target.value }))}
                 className="text-xs bg-muted text-foreground px-2 py-1 rounded border border-border outline-none focus:border-ring"
                 data-testid="tpl-id"
@@ -549,7 +549,7 @@ export default function PipelineEditor() {
               <input
                 type="text"
                 placeholder="My Pipeline"
-                value={tplForm.label}
+                value={tplForm.label} disabled={tplSaving}
                 onChange={e => setTplForm(p => ({ ...p, label: e.target.value }))}
                 className="text-xs bg-muted text-foreground px-2 py-1 rounded border border-border outline-none focus:border-ring"
                 data-testid="tpl-label"

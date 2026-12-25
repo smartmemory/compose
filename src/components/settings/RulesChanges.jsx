@@ -48,11 +48,12 @@ export default function RulesChanges({ settings, form, onSettingsChange, onSaveD
 
   const run = async (steps, done) => {
     setState('saving');
+    const clearSent = form.sending();
     for (const step of steps) {
       const answer = await step();
       if (answer?.error) { setState({ error: answer.error }); return; }
     }
-    form.clear();
+    clearSent();
     setState({ done });
   };
   const putIntoEffect = () => {

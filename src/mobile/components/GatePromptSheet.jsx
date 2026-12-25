@@ -40,7 +40,7 @@ export default function GatePromptSheet({ gate, item, onResolve, onClose, unavai
   }, [gate, outcome, reason, summary, onResolve, onClose, unavailable, submitting]);
 
   return (
-    <div className="m-sheet-backdrop" data-testid="mobile-gate-sheet" onClick={onClose}>
+    <div className="m-sheet-backdrop" data-testid="mobile-gate-sheet" onClick={submitting ? undefined : onClose}>
       <div className="m-sheet" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <div className="m-sheet-header">
           <div className="m-sheet-title">Resolve gate</div>
@@ -64,6 +64,7 @@ export default function GatePromptSheet({ gate, item, onResolve, onClose, unavai
                 type="button"
                 role="radio"
                 aria-checked={outcome === o.id}
+                disabled={submitting}
                 className={`m-btn m-btn-${o.kind} ${outcome === o.id ? 'm-btn-active' : ''}`}
                 data-testid={`mobile-gate-outcome-${o.id}`}
                 onClick={() => setOutcome(o.id)}
@@ -81,6 +82,7 @@ export default function GatePromptSheet({ gate, item, onResolve, onClose, unavai
               className="m-textarea"
               data-testid="mobile-gate-reason"
               value={reason}
+              disabled={submitting}
               onChange={(e) => setReason(e.target.value)}
               rows={2}
             />
@@ -92,6 +94,7 @@ export default function GatePromptSheet({ gate, item, onResolve, onClose, unavai
               className="m-textarea"
               data-testid="mobile-gate-summary"
               value={summary}
+              disabled={submitting}
               onChange={(e) => setSummary(e.target.value)}
               rows={2}
             />

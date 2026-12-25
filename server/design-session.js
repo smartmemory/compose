@@ -2,8 +2,16 @@
  * design-session.js — Manages design conversation sessions for product and feature scopes.
  */
 import { randomUUID } from 'node:crypto';
-import { readDesigns, writeDesigns } from './design-session-file.js';
+import { staleCompletion, staleDesign } from './design-marks.js';
+import { readDesigns, updateDesigns } from './design-session-file.js';
 import { replacedByAnswer } from './design-successor.js';
+
+/** A change made for another design than the saved one: nothing is written, `text` says why. */
+function refuse(text) {
+  if (text) throw Object.assign(new Error(text), { code: 'DESIGN_CHANGED' });
+}
+
+const addMessage = (session, message) => session.messages.push({ ...message, timestamp: message.timestamp || new Date().toISOString() });
 
 export class DesignSessionManager {
   constructor(dataDir) {
@@ -16,9 +24,16 @@ export class DesignSessionManager {
     }
   }
 
-  /** The designs in memory. Throws while the file on the disk cannot be read. */
+  /**
+   * The designs as they are saved now: another process may have changed them. A file that was good and cannot be read any more
+   * leaves the ones read before on the page (readDesigns says it in the terminal); a save is then refused.
+   */
   get _sessions() {
-    this._saved ??= readDesigns(this._dataDir);
+    try {
+      this._saved = readDesigns(this._dataDir);
+    } catch (error) {
+      if (!this._saved) throw error;
+    }
     return this._saved;
   }
 
@@ -34,20 +49,18 @@ export class DesignSessionManager {
   }
 
   getSession(scope, featureCode = null) {
-    if (scope === 'product') {
-      return this._sessions.product || null;
-    }
+    return this._in(this._sessions, scope, featureCode);
+  }
+
+  /** The design in this place of `designs`, or null. */
+  _in(designs, scope, featureCode) {
+    if (scope === 'product') return designs.product || null;
     this._validateFeatureCode(featureCode);
-    return this._sessions.features[featureCode] || null;
+    return designs.features[featureCode] || null;
   }
 
   /** @param {object|null} startedFrom — what the design starts from (design-marks.js startMarks), kept as it was then */
   startSession(scope, featureCode = null, startedFrom = null) {
-    const existing = this.getSession(scope, featureCode);
-    if (existing && existing.status === 'active') {
-      throw new Error(`Session already active for ${scope}${featureCode ? `:${featureCode}` : ''}`);
-    }
-
     const session = {
       id: randomUUID(),
       scope,
@@ -58,8 +71,14 @@ export class DesignSessionManager {
       createdAt: new Date().toISOString(),
       ...(startedFrom && { startedFrom }),
     };
-    // The completed design makes room, with its messages, decisions and document. It is not deleted.
-    this._put(scope, featureCode, session, existing);
+    this._saved = updateDesigns(this._dataDir, (designs) => {
+      const existing = this._in(designs, scope, featureCode);
+      if (existing && existing.status === 'active') {
+        throw new Error(`Session already active for ${scope}${featureCode ? `:${featureCode}` : ''}`);
+      }
+      // The completed design makes room, with its messages, decisions and document. It is not deleted.
+      return this._with(existing ? { ...designs, earlier: [...designs.earlier, existing] } : designs, session);
+    });
     return session;
   }
 
@@ -68,17 +87,14 @@ export class DesignSessionManager {
     return [...this._sessions.earlier].reverse();
   }
 
-  appendMessage(scope, featureCode, message) {
-    return this._change(scope, featureCode, (session) => {
-      session.messages.push({
-        ...message,
-        timestamp: message.timestamp || new Date().toISOString(),
-      });
-    });
+  /** @param {object} [seen] — the design the writer has in front of them ({ designId, designVersion }); another one refuses the change */
+  appendMessage(scope, featureCode, message, seen) {
+    return this._change(scope, featureCode, (session) => addMessage(session, message), seen);
   }
 
-  /** @param {number|null} answered — place of the message whose question is answered; ties a changed decision to this one */
-  recordDecision(scope, featureCode, question, card, comment = null, answered = null) {
+  /** @param {number|null} answered — place of the message whose question is answered; ties a changed decision to this one
+   *  @param {{ message?: object, seen?: object }} [also] — the message that makes the decision, saved with it; `seen` as above */
+  recordDecision(scope, featureCode, question, card, comment = null, answered = null, { message, seen } = {}) {
     return this._change(scope, featureCode, (session) => {
       const successor = session.decisions.length;
       for (const decision of replacedByAnswer(session, question, answered)) decision.replacedBy = successor;
@@ -89,10 +105,12 @@ export class DesignSessionManager {
         timestamp: new Date().toISOString(),
         superseded: false,
       });
-    });
+      if (message) addMessage(session, message);
+    }, seen);
   }
 
-  reviseDecision(scope, featureCode, decisionIndex) {
+  /** @param {{ message?: object, seen?: object }} [also] — the message that asks the question again, saved with the change */
+  reviseDecision(scope, featureCode, decisionIndex, { message, seen } = {}) {
     return this._change(scope, featureCode, (session) => {
       if (decisionIndex >= session.decisions.length) {
         throw new Error(`decisionIndex ${decisionIndex} out of range (${session.decisions.length} decisions)`);
@@ -101,13 +119,18 @@ export class DesignSessionManager {
       // The question is asked again by the message that comes next. A decision that was changed before keeps what is stored.
       if (!decision.superseded) decision.askedAgainAt = session.messages.length;
       decision.superseded = true;
-    });
+      if (message) addMessage(session, message);
+    }, seen);
   }
 
   /** @param {string} document — the text of the design, kept with it because the next one is written to the same file
-   *  @param {string|null} documentFile — where it was written, null when no file was made */
-  completeSession(scope, featureCode = null, document = '', documentFile = null) {
+   *  @param {string|null} documentFile — where it was written, null when no file was made
+   *  @param {{ asked?: object, write?: () => void }} [how] — the design the completion was asked for, as it was then: when it is not
+   *  that one any more, or has gone on, the completion is refused. `write` puts the document in its file once that is certain. */
+  completeSession(scope, featureCode = null, document = '', documentFile = null, { asked, write } = {}) {
     return this._change(scope, featureCode, (session) => {
+      if (asked) refuse(staleCompletion(session, asked));
+      write?.();
       session.status = 'complete';
       session.completedAt = new Date().toISOString();
       if (document) session.document = document;
@@ -115,34 +138,29 @@ export class DesignSessionManager {
     });
   }
 
-  _getSessionOrThrow(scope, featureCode) {
-    const session = this.getSession(scope, featureCode);
-    if (!session) {
-      throw new Error(`No session found for ${scope}${featureCode ? `:${featureCode}` : ''}`);
-    }
+  /** Change one design as it is saved now. Memory never shows an entry that was not saved. */
+  _change(scope, featureCode, change, seen) {
+    let session;
+    this._saved = updateDesigns(this._dataDir, (designs) => {
+      session = structuredClone(this._in(designs, scope, featureCode));
+      if (!session) throw new Error(`No session found for ${scope}${featureCode ? `:${featureCode}` : ''}`);
+      refuse(staleDesign(session, seen));
+      change(session);
+      return this._with(designs, session);
+    });
     return session;
   }
 
-  /** Change a copy and put it in place once it is on the disk, so memory never shows an entry that was not saved. */
-  _change(scope, featureCode, change) {
-    const session = structuredClone(this._getSessionOrThrow(scope, featureCode));
-    change(session);
-    this._put(scope, featureCode, session);
-    return session;
-  }
-
-  _put(scope, featureCode, session, replaced = null) {
-    const next = { ...this._sessions };
-    if (replaced) next.earlier = [...next.earlier, replaced];
-    if (scope === 'product') next.product = session;
-    else next.features = Object.assign(Object.create(null), next.features, { [featureCode]: session });
-    writeDesigns(this._dataDir, next);
-    this._saved = next;
+  /** `designs` with `session` in its place. */
+  _with(designs, session) {
+    return session.scope === 'product'
+      ? { ...designs, product: session }
+      : { ...designs, features: Object.assign(Object.create(null), designs.features, { [session.featureCode]: session }) };
   }
 
   /** Write the designs again. Every change is already on the disk when its call returns. */
   _saveNow() {
-    writeDesigns(this._dataDir, this._sessions);
+    this._saved = updateDesigns(this._dataDir, (designs) => designs);
   }
 
   destroy() {

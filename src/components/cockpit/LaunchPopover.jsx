@@ -124,6 +124,7 @@ export default function LaunchPopover({ activeBuild, onClose, inline = false, un
             </label>
             <textarea
               id="launch-intent"
+              disabled={submitting}
               className="w-full text-xs bg-muted text-foreground px-2 py-1.5 rounded border border-border outline-none resize-none"
               rows={3}
               value={intent}
@@ -146,6 +147,7 @@ export default function LaunchPopover({ activeBuild, onClose, inline = false, un
               </label>
               <input
                 id="launch-bugcode"
+              disabled={submitting}
                 type="text"
                 className="w-full text-xs bg-muted text-foreground px-2 py-1.5 rounded border border-border outline-none"
                 value={bugCode}
@@ -160,6 +162,7 @@ export default function LaunchPopover({ activeBuild, onClose, inline = false, un
               </label>
               <textarea
                 id="launch-desc"
+              disabled={submitting}
                 className="w-full text-xs bg-muted text-foreground px-2 py-1.5 rounded border border-border outline-none resize-none"
                 rows={3}
                 value={description}

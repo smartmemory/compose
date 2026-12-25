@@ -8,9 +8,11 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readJsonFile, setAsideDamaged } from './damaged-file.js';
+import { replaceFileSync } from '../lib/fenced-file.js';
 
 /** How many report ids are kept with a session: enough to know a report that is sent again after the end. */
 const MAX_REPORT_IDS = 500;
+const LOCK_TIMEOUT_MS = 2_000;
 
 /**
  * Convert session state (with Maps/Sets) to a plain serializable object.
@@ -93,23 +95,25 @@ export function findStoredSession(sessionsFile, matches) {
 }
 
 /**
- * Write a completed session to data/sessions.json, in the place of an earlier copy of it.
+ * Write a completed session to data/sessions.json, in the place of an earlier copy of it. The file is read under its lock and
+ * replaced whole, so another server's sessions stay in it.
  * @param {object} session — serialized session data
  * @param {string} sessionsFile — absolute path to sessions.json
  */
 export function persistSession(session, sessionsFile) {
   try {
-    fs.mkdirSync(path.dirname(sessionsFile), { recursive: true });
-
-    const { value, damaged } = readJsonFile(sessionsFile, Array.isArray);
-    if (damaged) setAsideDamaged(sessionsFile, damaged, 'session');
-    const sessions = value ?? [];
-
-    const earlier = sessions.findIndex((s) => s?.id === session.id);
-    if (earlier === -1) sessions.push(session);
-    else sessions[earlier] = session;
-    fs.writeFileSync(sessionsFile, JSON.stringify(sessions, null, 2), 'utf-8');
-    console.log(`[session] Persisted to ${sessionsFile} (${sessions.length} total sessions)`);
+    let total;
+    replaceFileSync(sessionsFile, () => {
+      const { value, damaged } = readJsonFile(sessionsFile, Array.isArray);
+      if (damaged) setAsideDamaged(sessionsFile, damaged, 'session');
+      const sessions = value ?? [];
+      const earlier = sessions.findIndex((s) => s?.id === session.id);
+      if (earlier === -1) sessions.push(session);
+      else sessions[earlier] = session;
+      total = sessions.length;
+      return JSON.stringify(sessions, null, 2);
+    }, { timeoutMs: LOCK_TIMEOUT_MS });
+    console.log(`[session] Persisted to ${sessionsFile} (${total} total sessions)`);
   } catch (err) {
     console.error('[session] Failed to persist session:', err.message);
   }

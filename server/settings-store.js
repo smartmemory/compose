@@ -7,10 +7,10 @@ import { VIEW_KEYS, DEFAULT_VIEW } from '../lib/view-keys.js';
  * Returns merged view: contract defaults + user overrides.
  */
 
-import fs from 'node:fs';
 import path from 'node:path';
 import { getDataDir as getDefaultDataDir } from './project-root.js';
 import { readJsonFile } from './damaged-file.js';
+import { replaceFileSync } from '../lib/fenced-file.js';
 import { CONTRASTS, DENSITIES, DISPLAY_DEFAULTS, DRAFT_SECTIONS, MOTIONS, SETTING_SECTIONS, TEXT_SIZE, THEMES, flattenSettings } from '../lib/settings-fields.js';
 import { AT_CEILING } from '../lib/feature-budget.js';
 import { describeDraft, describeFields, makeDraft, settingsRevision } from './settings-meta.js';
@@ -34,6 +34,9 @@ export const SETTINGS_CHANGED_TEXT = 'This was not saved: the settings changed a
 export const DRAFT_CHANGED_TEXT = 'This was not saved: the draft changed after you read it. The newer draft is shown now.';
 const NOT_WRITTEN_TEXT = 'This was not saved: the settings of this project cannot be written. What was saved before still applies. '
   + 'The terminal where Compose runs shows the reason.';
+
+/** A save blocks the event loop while it waits for another writer, so it gives up early and the person is told. */
+const LOCK_TIMEOUT_MS = 2_000;
 
 const refusal = (text, code) => Object.assign(new Error(text), { code });
 const clone = (value) => JSON.parse(JSON.stringify(value));
@@ -88,27 +91,6 @@ export class SettingsStore {
   _requireReadable() {
     const problem = this._problem();
     if (problem) throw refusal(problem, 'SETTINGS_UNREADABLE');
-  }
-
-  _save() {
-    // AUDIT-2: atomic write (temp + rename) so a partial/failed write can never
-    // truncate the live settings.json — the real file is only ever replaced by an
-    // atomic rename of a fully-written temp file. On failure the live file is left
-    // untouched (last-good), which keeps disk consistent with the in-memory
-    // rollback performed by update()/reset().
-    const tmp = `${this._file}.tmp-${process.pid}`;
-    try {
-      fs.mkdirSync(path.dirname(this._file), { recursive: true });
-      fs.writeFileSync(tmp, JSON.stringify(this._userSettings, null, 2), 'utf-8');
-      fs.renameSync(tmp, this._file);
-    } catch (err) {
-      try { fs.rmSync(tmp, { force: true }); } catch { /* ignore cleanup failure */ }
-      console.error('[settings] Failed to save settings:', err.message);
-      // Never report a save as successful when it did not reach disk. update()/
-      // reset() roll back in-memory state and rethrow; the routes surface it as an
-      // error response so the modal shows "Save failed" instead of "Saved".
-      throw refusal(NOT_WRITTEN_TEXT, 'SETTINGS_NOT_WRITTEN');
-    }
   }
 
   _defaults() {
@@ -206,32 +188,47 @@ export class SettingsStore {
     if ((draftRevision ?? null) !== saved) throw refusal(DRAFT_CHANGED_TEXT, 'DRAFT_CHANGED');
   }
 
-  /** AUDIT-2: transactional: when the write fails, memory goes back to what is on disk. */
-  _commit(change) {
-    const prev = clone(this._userSettings);
+  /**
+   * One save: `check` and `change` run on what is in the file now, and no other writer comes between that and the new file
+   * (lib/fenced-file.js), so of two saves made on one version the second is refused. AUDIT-2: the file is replaced whole or
+   * not at all, and when it is not, memory goes back to what was read.
+   */
+  _commit(check, change) {
+    let prev = this._userSettings; let refused = null;
     try {
-      change(this._userSettings);
-      this._save();
+      replaceFileSync(this._file, () => {
+        try {
+          this._requireReadable();
+          prev = clone(this._userSettings);
+          check();
+          change(this._userSettings);
+        } catch (err) {
+          refused = err;
+          throw err;
+        }
+        return JSON.stringify(this._userSettings, null, 2);
+      }, { timeoutMs: LOCK_TIMEOUT_MS });
     } catch (err) {
       this._userSettings = prev;
-      throw err;
+      if (err === refused) throw err;
+      console.error('[settings] Failed to save settings:', err.message);
+      // Never report a save as successful when it did not reach disk: the routes answer with an error.
+      throw refusal(NOT_WRITTEN_TEXT, 'SETTINGS_NOT_WRITTEN');
     }
     return this.get();
   }
 
   /** Validate and apply a partial settings update. */
   update(patch, { revision } = {}) {
-    this._requireReadable();
-    this._validate(patch);
-    this._requireVersion(revision);
-    return this._commit((user) => mergeInto(user, patch));
+    return this._commit(() => {
+      this._validate(patch);
+      this._requireVersion(revision);
+    }, (user) => mergeInto(user, patch));
   }
 
   /** Reset user overrides. If section given, reset only that section. A draft is not in effect, so it stays. */
   reset(section, { revision } = {}) {
-    this._requireReadable();
-    this._requireVersion(revision);
-    return this._commit((user) => {
+    return this._commit(() => this._requireVersion(revision), (user) => {
       for (const key of section ? [section] : Object.keys(user)) if (key !== 'draft') delete user[key];
     });
   }
@@ -240,32 +237,32 @@ export class SettingsStore {
 
   /** Keep `changes` as the draft of this project. */
   saveDraft(changes, { revision, draftRevision } = {}) {
-    this._requireReadable();
-    const sections = Object.keys(changes ?? {});
-    if (sections.some((section) => !DRAFT_SECTIONS.includes(section))) throw new Error('A draft holds only rules and project defaults.');
-    if (!Object.keys(flattenSettings(changes)).length) throw new Error('There is no change to keep.');
-    this._validate(changes);
-    this._requireVersion(revision ?? null);
-    this._requireDraft(draftRevision);
-    const current = this.get();
-    return this._commit((user) => { user.draft = makeDraft(changes, current); });
+    let current;
+    return this._commit(() => {
+      const sections = Object.keys(changes ?? {});
+      if (sections.some((section) => !DRAFT_SECTIONS.includes(section))) throw new Error('A draft holds only rules and project defaults.');
+      if (!Object.keys(flattenSettings(changes)).length) throw new Error('There is no change to keep.');
+      this._validate(changes);
+      this._requireVersion(revision ?? null);
+      this._requireDraft(draftRevision);
+      current = this.get();
+    }, (user) => { user.draft = makeDraft(changes, current); });
   }
 
   /** Put the draft into effect. Both versions are the ones the person saw. */
   applyDraft({ revision, draftRevision } = {}) {
-    this._requireReadable();
-    this._requireVersion(revision ?? null);
-    this._requireDraft(draftRevision);
-    const { changes } = this._userSettings.draft ?? {};
-    if (!changes) throw new Error('There is no draft.');
-    this._validate(changes);
-    return this._commit((user) => { mergeInto(user, changes); delete user.draft; });
+    let changes;
+    return this._commit(() => {
+      this._requireVersion(revision ?? null);
+      this._requireDraft(draftRevision);
+      changes = this._userSettings.draft?.changes;
+      if (!changes) throw new Error('There is no draft.');
+      this._validate(changes);
+    }, (user) => { mergeInto(user, changes); delete user.draft; });
   }
 
   discardDraft({ draftRevision } = {}) {
-    this._requireReadable();
-    this._requireDraft(draftRevision);
-    return this._commit((user) => { delete user.draft; });
+    return this._commit(() => this._requireDraft(draftRevision), (user) => { delete user.draft; });
   }
 
   /** The names a policy may have: the phases, the steps of the pipelines, and what is saved already. */

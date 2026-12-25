@@ -42,3 +42,19 @@ export function staleDesign(session, { designId, designVersion: seen } = {}) {
   if (seen !== undefined && seen !== designVersion(session.decisions)) return 'This design has changed since your page showed it. Nothing was saved. The design as it is now is shown, please look at it and send again.';
   return null;
 }
+
+/** What a request was made on, in the words of `staleDesign`. */
+export const seenOf = (session) => ({ designId: session.id, designVersion: designVersion(session.decisions) });
+
+/**
+ * Why a completion is refused, or null. Its document was written from the design as it was `asked` for: the design that is
+ * saved now has to be that one, still open and without a message that the document knows nothing of.
+ */
+export function staleCompletion(session, asked) {
+  if (session.id !== asked.id) return 'A newer design has taken the place of the one that was to be completed. The newer one was left open and is shown now.';
+  if (session.status === 'complete') return 'This design is complete already. It was not completed a second time.';
+  if (session.messages.length !== asked.messages.length || staleDesign(session, seenOf(asked))) {
+    return 'The design went on while its document was written, so it was not completed and nothing is left out. Please look at it and complete it again.';
+  }
+  return null;
+}

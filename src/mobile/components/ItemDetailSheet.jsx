@@ -35,9 +35,10 @@ export default function ItemDetailSheet({
     confidence: item?.confidence ?? '',
   }), [item]);
 
-  const [status, setStatus] = useState(initial.status);
-  const [group, setGroup] = useState(initial.group);
-  const [confidence, setConfidence] = useState(initial.confidence);
+  // Only what the person changed. A field nobody touched follows the item, one that was touched stays until it is saved.
+  const [edits, setEdits] = useState({});
+  const { status, group, confidence } = { ...initial, ...edits };
+  const edit = (name, value) => setEdits((now) => ({ ...now, [name]: value }));
   const [saving, setSaving] = useState(false);
 
   // Delete two-tap state
@@ -58,9 +59,7 @@ export default function ItemDetailSheet({
 
   // Reset form when item identity changes.
   useEffect(() => {
-    setStatus(initial.status);
-    setGroup(initial.group);
-    setConfidence(initial.confidence);
+    setEdits({});
     setDeleteArmed(false);
     setConnections([]);
     setShowConnPicker(false);
@@ -69,7 +68,7 @@ export default function ItemDetailSheet({
     setArmedConnIdx(null);
     if (deleteTimerRef.current) clearTimeout(deleteTimerRef.current);
     if (connArmTimerRef.current) clearTimeout(connArmTimerRef.current);
-  }, [item?.id, initial.status, initial.group, initial.confidence]);
+  }, [item?.id]);
 
   // Lazy load connections when sheet opens
   useEffect(() => {
@@ -232,7 +231,8 @@ export default function ItemDetailSheet({
               className="m-sheet-input"
               data-testid="mobile-item-sheet-status"
               value={status}
-              onChange={(e) => { handleAnyFieldInteraction(); setStatus(e.target.value); }}
+              disabled={saving}
+              onChange={(e) => { handleAnyFieldInteraction(); edit('status', e.target.value); }}
             >
               {STATUS_OPTIONS.map((s) => (
                 <option key={s} value={s}>{s}</option>
@@ -248,7 +248,8 @@ export default function ItemDetailSheet({
               className="m-sheet-input"
               data-testid="mobile-item-sheet-group"
               value={group}
-              onChange={(e) => { handleAnyFieldInteraction(); setGroup(e.target.value); }}
+              disabled={saving}
+              onChange={(e) => { handleAnyFieldInteraction(); edit('group', e.target.value); }}
             />
           </section>
 
@@ -263,7 +264,8 @@ export default function ItemDetailSheet({
               className="m-sheet-input"
               data-testid="mobile-item-sheet-confidence"
               value={confidence}
-              onChange={(e) => { handleAnyFieldInteraction(); setConfidence(e.target.value); }}
+              disabled={saving}
+              onChange={(e) => { handleAnyFieldInteraction(); edit('confidence', e.target.value); }}
             />
           </section>
 

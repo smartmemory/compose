@@ -415,6 +415,7 @@ function IdeaDetailPanel({ workspace, idea, onSelect, onClose, onPromote, onKill
               <input
                 autoFocus
                 type="text"
+                disabled={removing}
                 placeholder="Reason for killing…"
                 value={killReason}
                 onChange={e => setKillReason(e.target.value)}

@@ -106,6 +106,7 @@ export default function StartBuildSheet({ open, onClose, onSubmit, offline = fal
               type="text"
               className="m-sheet-input"
               value={featureCode}
+              disabled={submitting}
               onChange={(e) => setFeatureCode(e.target.value)}
               placeholder="e.g. COMP-MOBILE"
               data-testid="mobile-build-feature-input"
@@ -125,6 +126,7 @@ export default function StartBuildSheet({ open, onClose, onSubmit, offline = fal
                 type="button"
                 role="radio"
                 aria-checked={mode === 'feature'}
+                disabled={submitting}
                 className={`m-priority-chip${mode === 'feature' ? ' is-selected' : ''}`}
                 data-testid="mobile-build-mode-feature"
                 onClick={() => setMode('feature')}
@@ -133,6 +135,7 @@ export default function StartBuildSheet({ open, onClose, onSubmit, offline = fal
                 type="button"
                 role="radio"
                 aria-checked={mode === 'bug'}
+                disabled={submitting}
                 className={`m-priority-chip${mode === 'bug' ? ' is-selected' : ''}`}
                 data-testid="mobile-build-mode-bug"
                 onClick={() => setMode('bug')}
@@ -146,6 +149,7 @@ export default function StartBuildSheet({ open, onClose, onSubmit, offline = fal
               id="m-build-desc"
               className="m-sheet-input m-textarea"
               value={description}
+              disabled={submitting}
               onChange={(e) => setDescription(e.target.value)}
               rows={4}
               data-testid="mobile-build-description"

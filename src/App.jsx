@@ -1211,9 +1211,7 @@ function AppInner() {
 
 
 
-  const handleUpdate = useCallback((id, data) => {
-    updateItem(id, data);
-  }, [updateItem]);
+  const handleUpdate = useCallback((id, data) => updateItem(id, data), [updateItem]);
 
   const handleCreate = useCallback(async () => {
     const phase = selectedPhase || 'vision';

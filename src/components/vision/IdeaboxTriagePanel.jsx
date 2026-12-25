@@ -257,6 +257,7 @@ function Review({ state, warning, checkpoint, onClose, finish }) {
                   <input
                     autoFocus
                     type="text"
+                    disabled={busy}
                     placeholder="Reason for killing (optional)…"
                     value={killReason}
                     onChange={e => setKillReason(e.target.value)}
