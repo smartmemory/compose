@@ -10,7 +10,7 @@ import { join } from 'node:path';
 import Ajv from 'ajv';
 import addFormats from 'ajv-formats';
 import { INTERVIEW, mark, researchProject, serve, TOKEN } from './helpers/research-project.js';
-import { listRecords } from '../lib/records.js';
+import { applyRecordOps, listRecords } from '../lib/records.js';
 
 let project, host;
 const old = process.env.COMPOSE_API_TOKEN;
@@ -70,6 +70,15 @@ test('an unresolved question stays with the question when it is closed, until so
   await refused({ action: 'answer', id, of, text: 'Nobody' }, /already answered/);
   row = await question(id);
   assert.deepEqual([row.state, row.closed, row.unresolved[0].answer.text], ['open', null, 'Sales']);
+});
+
+test('a full question can still be closed (C5)', async () => {
+  const id = await ask(), entry = (n) => ({ type: 'unresolved', mark: `fill-${n}`, text: 'x', at: new Date().toISOString(), by: 'Mira' });
+  applyRecordOps(project.dataDir, Array.from({ length: 999 }, (_, n) => ({ op: 'append', id, entry: entry(n) })));
+  await refused({ action: 'unresolved', id, text: 'One more' }, /is full/);
+  await ok({ action: 'close', id, reason: 'Enough for now' });
+  assert.equal((await question(id)).state, 'closed');
+  await refused({ action: 'reopen', id, reason: 'Again' }, /is full/);
 });
 
 test('ideas are linked and taken out again without a change to the idea', async () => {
