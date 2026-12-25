@@ -8,6 +8,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { readJsonFile, setAsideDamaged } from './damaged-file.js';
+import { replaceFile } from '../lib/replace-file.js';
 
 /** How many report ids are kept with a session: enough to know a report that is sent again after the end. */
 const MAX_REPORT_IDS = 500;
@@ -108,7 +109,7 @@ export function persistSession(session, sessionsFile) {
     const earlier = sessions.findIndex((s) => s?.id === session.id);
     if (earlier === -1) sessions.push(session);
     else sessions[earlier] = session;
-    fs.writeFileSync(sessionsFile, JSON.stringify(sessions, null, 2), 'utf-8');
+    replaceFile(sessionsFile, JSON.stringify(sessions, null, 2));
     console.log(`[session] Persisted to ${sessionsFile} (${sessions.length} total sessions)`);
   } catch (err) {
     console.error('[session] Failed to persist session:', err.message);
