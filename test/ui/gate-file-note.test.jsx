@@ -44,6 +44,11 @@ it('the drawer stops the old answer, then shows the file as it is now', () => {
   expect(resolveGate).toHaveBeenCalledWith(GATE.id, 'approved', undefined, { workspaceId: 'ws-1', reviewVersion: 'two' });
 });
 
+it('a file that may hold keys: its change is told, no text is promised', () => {
+  render(drawer({ ...GATE, artifactSnapshot: null, artifactHoldsKeys: true, artifactChange: 'changed' }, vi.fn()));
+  expect(screen.getByTestId('gate-file-note').textContent).toBe('The file changed after this gate was opened. It may hold keys, so its text is not kept with the gate.');
+});
+
 it('the phone shows the file as it is now', () => {
   render(<GatePromptSheet gate={CHANGED} onResolve={vi.fn()} onClose={vi.fn()} />);
   expect(screen.getByTestId('mobile-gate-file-note').textContent).toMatch(/changed after this gate was opened/);

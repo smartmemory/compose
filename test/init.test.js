@@ -239,7 +239,24 @@ describe('compose init', () => {
     assert.deepEqual(mcpServers(cwd).compose.env, { COMPOSE_TOOL_SURFACE: 'full' });
     assert.deepEqual(mcpServers(cwd).other, { command: 'other' });
     assert.match(out, /Changed in \.compose\/compose\.json: version: 1 → 2/);
-    assert.match(out, /Changed in \.mcp\.json: mcpServers\.compose\.args: \["\/old\/compose-mcp\.js"\] → /);
+    assert.match(out, /^Changed in \.mcp\.json: mcpServers\.compose\.args$/m);
+  });
+
+  test('re-init names a removed or changed entry and never prints its keys', () => {
+    const KEY = 'made1up2value3for4this5test';
+    const cwd = tmpDir();
+    const home = tmpDir();
+    init(cwd, home);
+    const path = join(cwd, '.mcp.json');
+    const mcp = JSON.parse(readFileSync(path, 'utf-8'));
+    mcp.mcpServers.agents = { command: 'node', args: ['old.js'], env: { SOME_NAME: KEY } };
+    mcp.mcpServers.compose = { command: 'node', args: ['/old/compose-mcp.js', KEY] };
+    writeFileSync(path, JSON.stringify(mcp));
+
+    const out = init(cwd, home);
+    assert.ok(!out.includes(KEY), 'the made-up key is not printed');
+    assert.match(out, /^Removed from \.mcp\.json: mcpServers\.agents$/m);
+    assert.match(out, /^Changed in \.mcp\.json: mcpServers\.compose\.args$/m);
   });
 
   test('re-init keeps a copy of a settings file it cannot read (A16-F1)', () => {

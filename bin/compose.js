@@ -458,8 +458,9 @@ function readJsonOrSetAside(path) {
   return { value: null, corrupt: true }
 }
 
-/** Name every saved setting that init changed, old and new. */
+/** Name every saved setting that init changed. Only a number or a yes or no is printed: any other value may hold a key. */
 function reportSettingChanges(file, before, after) {
+  const plain = (value) => value === undefined || typeof value === 'number' || typeof value === 'boolean'
   const show = (value) => value === undefined ? 'not set' : JSON.stringify(value)
   const walk = (left, right, path) => {
     if (isPlainObject(right) && (isPlainObject(left) || left === undefined)) {
@@ -468,9 +469,11 @@ function reportSettingChanges(file, before, after) {
       }
       return
     }
-    if (show(left) !== show(right)) {
-      console.log(`Changed in ${file}: ${path.join('.')}: ${show(left)} → ${show(right)}`)
-    }
+    if (show(left) === show(right)) return
+    const name = path.join('.')
+    if (plain(left) && plain(right)) console.log(`Changed in ${file}: ${name}: ${show(left)} → ${show(right)}`)
+    else if (right === undefined) console.log(`Removed from ${file}: ${name}`)
+    else console.log(`${left === undefined ? 'Added to' : 'Changed in'} ${file}: ${name}`)
   }
   walk(before, after, [])
 }
@@ -5070,6 +5073,7 @@ if (cmd === 'build') {
     const code = vflags.show
     const { getCompletions } = await import('../lib/completion-writer.js')
     const { readEvidence } = await import('../lib/evidence.js')
+    const { maskSecrets } = await import('../lib/mask-secrets.js')
     const all = getCompletions(cwd, { feature_code: code, limit: 500 }).completions
       .slice().sort((a, b) => String(a.recorded_at).localeCompare(String(b.recorded_at)))
     const latest = all[all.length - 1] || null
@@ -5089,8 +5093,9 @@ if (cmd === 'build') {
         else if (rec) {
           // Re-check the receipt's claim (the line is in the log it names). The store's
           // 15-minute freshness window applies when a receipt is minted, not to a later read.
+          // Keys in the stored line are masked, in the log they are not.
           let held = false
-          try { held = readFileSync(rec.evidence.log, 'utf8').split(/\r?\n/).some((l) => l.includes(rec.evidence.output_line)) } catch { held = false }
+          try { held = readFileSync(rec.evidence.log, 'utf8').split(/\r?\n/).some((l) => l.includes(rec.evidence.output_line) || maskSecrets(l).includes(rec.evidence.output_line)) } catch { held = false }
           console.log(held
             ? `    receipt: ${rec.id} re-checked: ${JSON.stringify(rec.evidence.output_line)} is in ${rec.evidence.log}`
             : `    receipt: ${rec.id} does NOT re-check: ${JSON.stringify(rec.evidence.output_line)} is not in ${rec.evidence.log}`)

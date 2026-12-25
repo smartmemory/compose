@@ -106,6 +106,12 @@ describe('ReleaseRecord', () => {
     expect(screen.getByTestId('release-step-read_back').textContent).toContain('Answered as expected, a failure is claimed');
   });
 
+  it('says so when nobody knows whether a package holds changes its commit does not have (C12)', async () => {
+    reply([group([version(TWO, { uncommitted: null })])]);
+    render(<ReleaseRecord />);
+    expect((await screen.findByTestId('release-version')).textContent).toContain('commit 2222222, unknown if with other changes');
+  });
+
   it('says unknown and unavailable, never an empty success', async () => {
     reply([group([version(null ?? TWO, { version: null, commit: null, fingerprint: null })])]);
     render(<ReleaseRecord />);

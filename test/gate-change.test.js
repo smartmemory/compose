@@ -7,7 +7,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import express from 'express';
 import Ajv from 'ajv';
-import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { VisionStore } from '../server/vision-store.js';
@@ -263,4 +263,35 @@ test('a file that may hold keys and is no document gives no text, and none is st
   const seen = await change(id);
   assert.deepEqual([seen.state, seen.file, seen.after], ['withheld', null, null]);
   assert.doesNotMatch(readFileSync(join(ctx.root, '.compose', 'data', 'vision-state.json'), 'utf8'), /made-up key/);
+});
+
+test('a document that may hold keys is never copied into the gate: not opened, looked at, changed, answered or without a service', async () => {
+  const [first, later] = ['MADE_UP_KEY=one-for-this-test\n', 'MADE_UP_KEY=two-for-this-test\n'];
+  const clean = (text, when) => assert.doesNotMatch(text, /for-this-test/, when);
+  const stored = () => readFileSync(join(ctx.root, '.compose', 'data', 'vision-state.json'), 'utf8');
+  writeFileSync(join(ctx.root, '.env.local'), first);
+  symlinkSync('../.env.local', join(ctx.root, 'docs', 'plain.md'));
+
+  const { id, ...made } = await open({ artifact: 'docs/plain.md' });
+  assert.deepEqual([made.artifact, made.artifactSnapshot, made.artifactHoldsKeys], ['docs/plain.md', null, true]);
+  clean(JSON.stringify(made), 'the answer'); clean(stored(), 'opened');
+  const seen = await change(id);
+  assert.deepEqual([seen.state, seen.after], ['withheld', null]);
+  assert.ok(seen.reason, 'the reader is told why');
+
+  writeFileSync(join(ctx.root, '.env.local'), later);
+  const waiting = await get('/api/vision/gates/' + id);
+  assert.equal(waiting.artifactChange, 'changed');
+  clean(JSON.stringify([waiting, await change(id)]), 'changed'); clean(stored(), 'looked at');
+  assert.equal((await answer(id)).status, 200);
+  clean(JSON.stringify([await get('/api/vision/gates?status=all'), await change(id)]), 'answered'); clean(stored(), 'answered');
+
+  await close(ctx);
+  const writer = new VisionWriter(join(ctx.root, '.compose', 'data'), { port: ctx.port, workspaceId: ctx.ws });
+  const direct = await writer.createGate('g', 'plan_gate', null, { artifact: 'docs/plain.md' });
+  clean(stored(), 'opened with no service');
+  writeFileSync(join(ctx.root, '.env.local'), first);
+  await writer.resolveGate(direct, 'approve');
+  clean(stored(), 'answered with no service');
+  ctx = { ...ctx, ...await listen(ctx.root) };
 });

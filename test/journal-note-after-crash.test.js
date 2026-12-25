@@ -42,9 +42,7 @@ function project(t) {
       { cwd: REPO, encoding: 'utf8', timeout: 60000 });
     if (dieAfter) {
       assert.equal(run.signal, 'SIGKILL', run.stderr);
-      // The locks of the dead process run out by themselves after some seconds. The test does not wait for that.
-      for (const lock of ['idempotency-keys.lock', 'journal-counter.lock'])
-        rmSync(join(root, '.compose/data', lock), { recursive: true, force: true });
+      // It left its locks. The next try takes them over at once, because their holder is gone.
       return null;
     }
     assert.ok(run.stdout, run.stderr);

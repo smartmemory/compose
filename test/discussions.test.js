@@ -115,6 +115,23 @@ test('a discussion stays with its version: no proposal or acceptance after the r
   assert.equal((await first()).ended.outcome, 'set-aside');
 });
 
+test('a full discussion can still be accepted, applied or closed (C5)', async () => {
+  const fill = (id) => { const { entries } = listRecords(project.dataDir, { kind: 'discussion' }).find((record) => record.id === id).data;
+    applyRecordOps(project.dataDir, Array.from({ length: 1000 - entries.length }, (_, n) => ({ op: 'append', id, entry: { type: 'message', mark: `fill-${n}`, at: new Date().toISOString(), by: 'Mira', text: 'x', to: null } }))); };
+  const id = await start();
+  const of = await propose(id);
+  fill(id);
+  await refused({ action: 'message', mark: mark(), id, text: 'One more' }, /is full/);
+  await ok({ action: 'accept', mark: mark(), id, version: (await read()).mark, of, alternative: 0, reason: 'Easier to send' });
+  await setPriority(await project.context(), project.idea.id, 'P1');
+  await ok({ action: 'applied', mark: mark(), id });
+  assert.equal((await first()).ended.outcome, 'accepted');
+  assert((await first()).applied);
+  const other = await start(project.item);
+  fill(other);
+  await ok({ action: 'close', mark: mark(), id: other, outcome: 'set-aside', reason: 'Too long' });
+});
+
 test('an item changed by hand is another version too', async () => {
   const id = await start(project.item);
   host.store.updateItem(project.item.id, { description: 'Export, one file' });
