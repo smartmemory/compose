@@ -86,6 +86,28 @@ function makeCaptureStub({ captured }) {
   };
 }
 
+test('a GSD run waits for the agents of an earlier run in this project and leaves no trace of itself', async () => {
+  const cwd = scaffoldRepo();
+  const captured = {};
+  const folder = join(cwd, '.compose/data/unfinished-runs');
+  mkdirSync(folder, { recursive: true });
+  writeFileSync(join(folder, '.gitignore'), '*\n');
+  writeFileSync(join(folder, 'old-1.json'), JSON.stringify({ featureCode: 'OTHER-1', flowId: 'old-1', stopped: true }));
+  let gone = false;
+  const stratum = { ...makeCaptureStub({ captured }), flowCancel: async () => {
+    if (gone) return { status: 'cancelled', flowSettled: true };
+    throw Object.assign(new Error('unconfirmed'), { code: 'CANCELLATION_UNCONFIRMED', status: 'cancelled', flowSettled: true, agents: { unreachable: 1 } });
+  } };
+  try {
+    await assert.rejects(runGsd(FEATURE, { cwd, stratum }), /Refusing to start.*OTHER-1.*its end was not seen/);
+    assert.equal(captured.specYaml, undefined, 'nothing was planned');
+    assert.equal(existsSync(join(cwd, '.compose/gsd', FEATURE, 'state.json')), false);
+    gone = true;
+    await runGsd(FEATURE, { cwd, stratum });
+    assert.equal(captured.specYaml, RAW_SPEC);
+  } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
 describe('runGsd budget wiring (COMP-GSD-4) — compose-side', () => {
   test('no gsd.budget config → the spec handed to plan is byte-identical', async () => {
     const cwd = scaffoldRepo();
@@ -163,6 +185,19 @@ describe('the limit a person set for the feature', () => {
     limitOf(cwd, 50, 1);
     await runGsd(FEATURE, { cwd, allowDirtyWorkspace: true, stratum: stub }).catch(() => {});
     assert.equal(calls[1], 'plan', 'the new run is planned');
+  });
+
+  test('a step the engine refuses beside its earlier agent ends the run with the sentence, and the next one asks for its end (G6)', async (t) => {
+    const cwd = sandbox(t);
+    const calls = [];
+    const stub = { ...makeCaptureStub({ captured: {} }),
+      plan: async () => { calls.push('plan'); return { status: 'ready', runId: 'F1', ready: [{ id: 'decompose_gsd', kind: 'do' }] }; },
+      flowCancel: async (id) => { calls.push('end ' + id); return { status: 'cancelled', flowSettled: true, acknowledged: false }; },
+      agentRun: async () => { throw Object.assign(new Error('group 4711 lives'), { code: 'STEP_AT_WORK' }); } };
+    const run = () => assert.rejects(runGsd(FEATURE, { cwd, allowDirtyWorkspace: true, stratum: stub }), /^EarlierAgentsLeft: Refusing to start: an earlier agent or command.*restart the computer/);
+    await run();
+    await run();
+    assert.deepEqual(calls, ['plan', 'end F1', 'plan']);
   });
 
   test('a paused run with tasks waits for the raise, then its resume goes on', async (t) => {

@@ -14,7 +14,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
 import { abortBuild } from '../lib/build.js';
-import { stopSentence } from '../lib/build-stop.js';
+import { noteStopRequest, stopSentence } from '../lib/build-stop.js';
 import { attachBuildRoutes } from '../server/build-routes.js';
 
 const DRIVER = fileURLToPath(new URL('./fixtures/stop-driver.mjs', import.meta.url));
@@ -128,6 +128,43 @@ test('the program is gone and nobody asked for a stop: shown as interrupted, and
   await once(p.child, 'exit');
   assert.equal((await p.shown()).status, 'interrupted');
   assert.equal(p.record().status, 'running');
+});
+
+const HOUR_AGO = new Date(Date.now() - 3600_000).toISOString();
+
+test('a stop that is not finished is shown as "stopping" however old it is, and Stop answers (G8)', async (t) => {
+  const p = await project(t, 'ignore', 300);
+  p.put({ status: 'aborted', completedAt: HOUR_AGO, startedAt: HOUR_AGO });
+  assert.equal((await p.shown())?.status, 'stopping');
+  assert.equal((await p.stop()).reason, 'driver_still_running');
+  p.child.kill('SIGKILL');
+  await once(p.child, 'exit');
+  assert.equal(await p.shown(), null, 'proven ended and older than the time it is shown: history');
+});
+
+test('agents that may still work keep the stop open after 15 minutes too (G8)', async (t) => {
+  const p = await project(t, 'silent', 300);
+  p.child.kill('SIGKILL');
+  await once(p.child, 'exit');
+  p.put({ status: 'aborted', completedAt: HOUR_AGO });
+  noteStopRequest(p.dataDir, p.record(), { agentsLeft: true });
+  const shown = await p.shown();
+  assert.deepEqual([shown?.status, shown?.agentsLeft], ['stopping', true]);
+});
+
+test('an aborted record whose living program cannot be proven: "stopping", Stop says what is left, and it ends with the program (G8)', async (t) => {
+  const p = await project(t, 'silent', 300);
+  for (const completedAt of [new Date().toISOString(), HOUR_AGO]) {
+    p.put({ status: 'aborted', completedAt, pidStartId: undefined });
+    assert.equal((await p.shown())?.status, 'stopping');
+    const result = await p.stop();
+    assert.deepEqual([result.ok, result.reason, result.driverSignalled], [false, 'driver_unproven', false]);
+  }
+  p.put({ completedAt: new Date().toISOString() });
+  p.child.kill('SIGKILL');
+  await once(p.child, 'exit');
+  assert.equal((await p.shown()).status, 'aborted');
+  assert.equal((await p.stop()).reason, 'already_aborted');
 });
 
 test('the number belongs to another program by now: it is left alone and the build is closed', async (t) => {

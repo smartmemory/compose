@@ -142,7 +142,9 @@ export function attachBuildRoutes(app, deps = {}) {
       if (!record || typeof record.featureCode !== 'string' || !record.featureCode.trim()) {
         return res.status(503).json({ error: 'Invalid current build record.' });
       }
-      const state = buildStateView(liveBuildState(record), getDataDir());
+      // An ended build becomes history after a while. One that only says so ("stopping") never does.
+      const view = buildStateView(record, getDataDir());
+      const state = view === record ? liveBuildState(record) : view;
       if (state?.status === 'aborted' && record.status !== 'aborted' && record.status !== 'killed') closeStoppedBuild(record);
       return res.json({ state });
     } catch (error) {
@@ -290,7 +292,7 @@ export function attachBuildRoutes(app, deps = {}) {
       return { status: 200, body: result ?? { ok: true }, end: endOf(mode, result) };
     } catch (err) {
       const reason = err.message || String(err);
-      const status = mode === 'new' ? 500 : launcherErrorStatus(err);
+      const status = mode === 'new' && err.code !== 'EARLIER_AGENTS_LEFT' ? 500 : launcherErrorStatus(err);
       if (status === 409) return refused(409, reason, { ...(err.preview && { preview: err.preview }), ...inTheWay(root, err, featureCode) });
       return { status, body: { error: reason, ...(err.preview && { preview: err.preview }) },
         end: { state: 'ended', outcome: 'failed', reason: brief(reason) } };

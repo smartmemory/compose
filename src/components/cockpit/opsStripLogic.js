@@ -52,7 +52,7 @@ export function deriveEntries({ activeBuild, gates, items, recentErrors, iterati
 
   // Active build entry
   if (activeBuild && activeBuild.featureCode && !endedUnfinished(activeBuild.status)) {
-    const stepLabel = activeBuild.status === LIMIT_REACHED ? 'stopped at its limit' : activeBuild.currentStep
+    const stepLabel = activeBuild.status === LIMIT_REACHED ? 'stopped at its limit' : activeBuild.status === 'stopping' ? 'stopping' : activeBuild.currentStep
       ? `${activeBuild.currentStep}`
       : 'building';
     const progress = activeBuild.totalSteps

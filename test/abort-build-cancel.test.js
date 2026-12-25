@@ -172,7 +172,7 @@ for (const status of ['complete', 'aborted', 'killed', 'failed']) test(`already 
   assert.equal(result?.reason, `already_${status}`);
   assert.equal(result.ok, false);
   assert.deepEqual(f.calls, []);
-  assert.deepEqual(f.kills, []);
+  assert.deepEqual(f.kills.filter(([, signal]) => signal !== 0), [], 'its program may be looked at, never signalled');
   f.assertUntouched();
 });
 

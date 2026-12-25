@@ -40,11 +40,15 @@ function writeLoader(dir, resultJson, capturePath) {
     export async function runBuild(featureCode, options) {
       appendFileSync(${JSON.stringify(capturePath)}, JSON.stringify({ featureCode }) + '\\n');
       const hit = RESULTS[featureCode] ?? RESULTS['*'];
+      if (hit?.earlierAgentsLeft) {
+        const { EarlierAgentsLeft } = await import(${JSON.stringify(new URL('../lib/unfinished-runs.js', import.meta.url).href)});
+        throw new EarlierAgentsLeft(hit.earlierAgentsLeft);
+      }
       // Something else changes a feature while this one is being built.
-      if (hit?.writes) writeFileSync(hit.writes.path, hit.writes.text);
+      for (const { path, text } of hit?.writes ?? []) writeFileSync(path, text);
       return hit === 'undefined' ? undefined : hit;
     }
-    export function deleteActiveBuild() {}
+    export function deleteActiveBuild() { console.log('RECORD DELETED'); }
   `;
   writeFileSync(loader, `
     const STUB = 'data:text/javascript,' + encodeURIComponent(${JSON.stringify(stub)});
@@ -178,6 +182,7 @@ describe('COMP-COST-OWNER 0d-2 — batch builds do not count a failure as built'
 
 describe('Build all starts nothing whose prerequisites are not finished', () => {
   const recordPath = (cwd, code) => join(cwd, 'docs/features', code, 'feature.json');
+  const state = (cwd, code, status) => ({ path: recordPath(cwd, code), text: JSON.stringify({ code, status }) });
   function sections(t, items) {
     const cwd = project(t, 'sweep-needs-');
     writeFileSync(join(cwd, 'ROADMAP.md'), '# Roadmap\n\n' + items.map(([code, status]) => `### ${code} — Item\n**Status:** ${status}\n`).join('\n'));
@@ -196,6 +201,17 @@ describe('Build all starts nothing whose prerequisites are not finished', () => 
     assert.match(r.stdout, /DEP-1 \(a prerequisite is not finished\)/);
   });
 
+  test('a feature held by the agents of an earlier run is not a failure, and its build record stays', (t) => {
+    const cwd = sections(t, [['ONE-1', 'PLANNED'], ['DEP-1', 'PLANNED', ['ONE-1']]]);
+    mkdirSync(join(cwd, '.compose/data'), { recursive: true });
+    writeFileSync(join(cwd, '.compose/data/active-build.json'), JSON.stringify({ featureCode: 'ONE-1', flowId: 'old', status: 'running' }));
+    const r = runCli(t, { cwd, argv: ['build', '--all'], results: { '*': { earlierAgentsLeft: 'Refusing to start: work may still be going' } } });
+    assert.deepEqual(r.calls.map((c) => c.featureCode), ['ONE-1'], r.stdout + r.stderr);
+    assert.doesNotMatch(r.stdout, /RECORD DELETED|failed/);
+    assert.match(r.stdout, /Held ONE-1: Refusing to start: work may still be going/);
+    assert.match(r.stdout, /ONE-1 \(an earlier run may still be working\)/);
+  });
+
   test('two features named by hand are a batch too', (t) => {
     const cwd = sections(t, [['PRE-1', 'PLANNED'], ['DEP-1', 'PLANNED', ['PRE-1']], ['FREE-1', 'PLANNED']]);
     const r = runCli(t, { cwd, argv: ['build', 'DEP-1', 'FREE-1'], results: { '*': COMPLETE } });
@@ -211,9 +227,51 @@ describe('Build all starts nothing whose prerequisites are not finished', () => 
 
   test('a prerequisite that was opened again during the sweep holds the next start', (t) => {
     const cwd = sections(t, [['PRE-1', 'COMPLETE'], ['FREE-1', 'PLANNED'], ['DEP-1', 'PLANNED', ['PRE-1']], ['DEP-2', 'PLANNED', ['FREE-1']]]);
-    const writes = { path: recordPath(cwd, 'PRE-1'), text: JSON.stringify({ code: 'PRE-1', status: 'IN_PROGRESS' }) };
+    const writes = [state(cwd, 'PRE-1', 'IN_PROGRESS'), state(cwd, 'FREE-1', 'COMPLETE')];
     const r = runCli(t, { cwd, argv: ['build', '--all'], results: { '*': COMPLETE, 'FREE-1': { ...COMPLETE, writes } } });
     assert.deepEqual(r.calls.map((c) => c.featureCode), ['FREE-1', 'DEP-2'], r.stdout + r.stderr);
     assert.match(r.stdout, /Held DEP-1: waits for PRE-1 \(not done yet\)/);
+  });
+
+  test('a prerequisite the sweep built itself and somebody opened again holds the next start', (t) => {
+    const cwd = sections(t, [['PRE-1', 'PLANNED'], ['FREE-1', 'PLANNED'], ['DEP-1', 'PLANNED', ['PRE-1']]]);
+    const results = {
+      '*': COMPLETE,
+      'PRE-1': { ...COMPLETE, writes: [state(cwd, 'PRE-1', 'COMPLETE')] },
+      'FREE-1': { ...COMPLETE, writes: [state(cwd, 'PRE-1', 'IN_PROGRESS')] },
+    };
+    const r = runCli(t, { cwd, argv: ['build', '--all'], results });
+    assert.deepEqual(r.calls.map((c) => c.featureCode), ['PRE-1', 'FREE-1'], r.stdout + r.stderr);
+    assert.match(r.stdout, /Held DEP-1: waits for PRE-1 \(not done yet\)/);
+  });
+
+  /** A table kept by hand: a build writes the record of the feature, never the row. */
+  function handKept(t, records) {
+    const cwd = sections(t, records);
+    writeFileSync(join(cwd, 'ROADMAP.md'), ['# Roadmap', '', '## Phase 1', '', '| ID | Item | Status |', '|---|---|---|',
+      ...['PRE-1', 'FREE-1', 'DEP-1'].map((code) => `| ${code} | item | PLANNED |`), ''].join('\n'));
+    return cwd;
+  }
+
+  test('a table that no build writes: the record of the prerequisite decides, and moving its row holds too', (t) => {
+    const items = [['PRE-1', 'PLANNED'], ['FREE-1', 'PLANNED'], ['DEP-1', 'PLANNED', ['PRE-1']]];
+    const run = (free) => {
+      const cwd = handKept(t, items);
+      const results = { '*': COMPLETE, 'PRE-1': { ...COMPLETE, writes: [state(cwd, 'PRE-1', 'COMPLETE')] }, 'FREE-1': { ...COMPLETE, writes: free(cwd) } };
+      return runCli(t, { cwd, argv: ['build', '--all'], results });
+    };
+    const built = (r) => r.calls.map((c) => c.featureCode);
+    const kept = run(() => []);
+    assert.deepEqual(built(kept), ['PRE-1', 'FREE-1', 'DEP-1'], kept.stdout + kept.stderr);
+    const reopened = run((cwd) => [state(cwd, 'PRE-1', 'IN_PROGRESS')]);
+    assert.deepEqual(built(reopened), ['PRE-1', 'FREE-1'], reopened.stdout + reopened.stderr);
+    const moved = run((cwd) => [{ path: join(cwd, 'ROADMAP.md'), text: readFileSync(join(cwd, 'ROADMAP.md'), 'utf8').replace('| PRE-1 | item | PLANNED |', '| PRE-1 | item | BLOCKED |') }]);
+    assert.deepEqual(built(moved), ['PRE-1', 'FREE-1'], moved.stdout + moved.stderr);
+  });
+
+  test('a prerequisite without any record of its own counts as finished once the sweep built it', (t) => {
+    const cwd = handKept(t, [['DEP-1', 'PLANNED', ['PRE-1']]]);
+    const r = runCli(t, { cwd, argv: ['build', '--all'], results: { '*': COMPLETE } });
+    assert.deepEqual(r.calls.map((c) => c.featureCode), ['PRE-1', 'FREE-1', 'DEP-1'], r.stdout + r.stderr);
   });
 });
