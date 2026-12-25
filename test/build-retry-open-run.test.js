@@ -1,7 +1,7 @@
 import './helpers/own-port.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, rmSync } from 'node:fs';
+import { readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 import { runBuild } from '../lib/build.js';
@@ -63,3 +63,50 @@ test('a failed run that cannot be closed refuses the retry and changes nothing',
   assert.equal(f.history().length, 1);
   assert.equal(readFileSync(join(f.cwd, '.compose/data/active-build.json'), 'utf8'), record);
 });
+
+const settled = (extra = {}) => ({ status: 'cancelled', flowSettled: true, acknowledged: false, ...extra });
+const agentStays = () => Object.assign(new Error('unconfirmed'), settled({
+  code: 'CANCELLATION_UNCONFIRMED', reason: null, agents: { signalled: 0, unreachable: 1 },
+}));
+
+/** The engine closes the run, but the end of one agent was not seen. `end()` = that agent is gone. */
+function agentThatStays(t) {
+  let gone = false;
+  const f = fixture(t, { cancel: (runId) => {
+    f.flows.set(runId, 'cancelled');
+    if (!gone) throw agentStays();
+    return settled({ reason: 'already_cancelled' });
+  } });
+  return Object.assign(f, { end: () => { gone = true; } });
+}
+
+test('a run closed without seeing the end of its agent holds the retry, each time, until the end is seen (D11)', async (t) => {
+  const f = agentThatStays(t);
+  await f.run().catch(() => {});
+  f.repair();
+  await assert.rejects(f.retry(), /Refusing to start a retry: .*its end was not seen/);
+  await assert.rejects(f.retry(), /its end was not seen/, 'the run now counts as cancelled, its agent is still not gone');
+  assert.equal(f.flows.size, 1, 'no replacement beside the old agent');
+  assert.equal(f.history().length, 1);
+  f.end();
+  await f.retry();
+  assert.equal(f.flows.get('flow-2'), 'completed');
+});
+
+for (const fresh of [true, false]) {
+  test(`a ${fresh ? 'new build from the beginning' : 'plain start after a stop'} waits for the end of the old agent too (D11)`, async (t) => {
+    const f = agentThatStays(t);
+    await f.run().catch(() => {});
+    f.repair();
+    const file = join(f.cwd, '.compose/data/active-build.json');
+    if (!fresh) {
+      f.flows.set('flow-1', 'cancelled');
+      writeFileSync(file, JSON.stringify({ ...JSON.parse(readFileSync(file, 'utf8')), status: 'aborted' }));
+    }
+    await assert.rejects(f.run({ fresh }), /its end was not seen/);
+    assert.equal(f.flows.size, 1);
+    f.end();
+    await f.run({ fresh });
+    assert.equal(f.flows.get('flow-2'), 'completed');
+  });
+}
