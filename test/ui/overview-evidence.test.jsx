@@ -62,10 +62,10 @@ describe('citation panel', () => {
     expect(screen.queryByTestId('source-cite-pop')).toBeNull();
   });
 
-  it('an unavailable cite shows the server words, never a line', async () => {
+  it('an unavailable cite says so in words, never a line', async () => {
     render(<SourceCite text="gone" cites={['feature:A-1#depends_on:GONE-1@roadmap']} />);
     fireEvent.click(screen.getByTestId('source-cite'));
-    expect(await screen.findByText(/could not be read: unavailable: no source states that A-1 depends on GONE-1/)).toBeTruthy();
+    expect(await screen.findByText(/^Source .+ could not be read\.$/)).toBeTruthy();
   });
   it('real-use regression: the settle re-measure keeps the shift (the panel stays inside), and a clipping container narrows the bound', async () => {
     vi.useFakeTimers();

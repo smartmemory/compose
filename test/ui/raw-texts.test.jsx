@@ -13,6 +13,7 @@ import ProcessView from '../../src/components/cockpit/ProcessView.jsx';
 import LanePage from '../../src/components/ribbon/lane/LanePage.jsx';
 import FleetUsage from '../../src/components/usage/FleetUsage.jsx';
 import AgentsTab from '../../src/mobile/tabs/AgentsTab.jsx';
+import TemplateSelector from '../../src/components/vision/TemplateSelector.jsx';
 import { resetProcessPoller } from '../../src/lib/processPoller.js';
 import { resetFleetPoller } from '../../src/lib/fleetPoller.js';
 import { lostWords, whyWords } from '../../src/lib/sourceWords.js';
@@ -74,6 +75,12 @@ it('Usage, for the seats and both spending cards', async () => {
   await waitFor(() => expect(screen.getByTestId('usage-fleet-ceiling').textContent).toContain('The spending limit was not found.'));
   expect(screen.getByTestId('usage-fleet-spend').textContent).toContain('The spending was not found.');
   expect(document.body.textContent).not.toMatch(SEEN);
+});
+
+it('the list of templates of a pipeline', async () => {
+  serve({ '/api/pipeline/templates': [500, {}] });
+  render(<TemplateSelector />);
+  expect((await screen.findByRole('alert')).textContent).toBe('The list of templates could not be read.Refresh');
 });
 
 it('the phone, for the agents, the gates and the session', async () => {

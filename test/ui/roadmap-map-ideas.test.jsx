@@ -22,6 +22,20 @@ beforeEach(() => vi.stubGlobal('fetch', vi.fn(async (url) => {
 })));
 afterEach(() => { cleanup(); vi.unstubAllGlobals(); window.history.replaceState(null, '', '/'); });
 
+it('ideas that could not be read are named in words, the raw text is in the console', async () => {
+  const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+  const served = fetch;
+  vi.stubGlobal('fetch', vi.fn((url) => (String(url).includes('/map/ideas')
+    ? Promise.resolve(new Response(JSON.stringify({ error: "ENOENT: no such file or directory, open '/x/ideas.json'" }), { status: 500 })) : served(url))));
+  const { container } = render(<RoadmapMapView />);
+  const button = await waitFor(() => { const el = container.querySelector('[data-ideas-for="B"]'); expect(el).toBeTruthy(); return el; });
+  fireEvent.click(button);
+  await waitFor(() => expect(container.textContent).toContain('The list of ideas was not found.'));
+  expect(container.textContent).not.toContain('ENOENT');
+  expect(warned.mock.calls.flat().join(' ')).toContain('ENOENT');
+  warned.mockRestore();
+});
+
 it('lists each idea as a link to its page, and in words what matched nothing', async () => {
   const { container } = render(<RoadmapMapView />);
   const button = await waitFor(() => { const el = container.querySelector('[data-ideas-for="B"]'); expect(el).toBeTruthy(); return el; });

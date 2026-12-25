@@ -159,6 +159,20 @@ const ROWS = [
     expect(screen.getByTestId('what-line').textContent).not.toContain('?');
     expect(screen.getByTestId('what-count-working').getAttribute('data-known')).toBe('false');
   }],
+  ['a source that is not there is "not found", with no promise to try again', async () => {
+    resetPollers();
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    routeFetch({
+      '/api/fleet': { ...FLEET_DOWN, sources: { sm_status: { ...FLEET_DOWN.sources.sm_status, error: 'reader missing: sm_status.py' } } },
+      '/api/units/index': { units: [], warnings: ['queues dir not found'] },
+    });
+    render(<WhatLine onOpenFleet={vi.fn()} onNavigate={vi.fn()} />);
+    await screen.findByTestId('what-line');
+    expect(['working', 'review', 'you', 'landed'].map((id) => screen.getByTestId(`what-count-${id}`).textContent)).toEqual([
+      'working: fleet not found', 'waiting on review: unit index not found',
+      'waiting on you: owner queue not found', 'landed since your last visit: unit index not found',
+    ]);
+  }],
   ['an incomplete unit index through the real poller: the status word is Unknown, never Idle, and says why', async () => {
     resetPollers();
     routeFetch({ '/api/fleet': fleetBody(), '/api/units/index': { units: [], error: 'queues dir unreadable (ENOTDIR)' } });

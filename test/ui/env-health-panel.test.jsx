@@ -88,7 +88,7 @@ describe('EnvironmentHealthPanel', () => {
     render(<EnvironmentHealthPanel />);
     await waitFor(() => expect(wsFetch).toHaveBeenCalled());
     fireEvent.click(screen.getByTestId('env-health-dot'));
-    expect(screen.getByTestId('env-health-panel').textContent).toMatch(/Unavailable/);
+    expect(screen.getByTestId('env-health-panel').textContent).toMatch(/The check of the environment(?!.*boom)/);
   });
 
   it('refetches when the resolved workspace root changes (in-app project switch)', async () => {

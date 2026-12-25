@@ -92,7 +92,7 @@ describe('QaScopeView', () => {
     mockScope({ found: true, featureCode: 'COMP-X', error: 'qa-scope failed' });
     render(<QaScopeView featureCode="COMP-X" />);
     await waitFor(() => expect(screen.getByTestId('qa-scope-degraded')).toBeTruthy());
-    expect(screen.getByTestId('qa-scope-degraded').textContent).toMatch(/qa-scope failed/);
+    expect(screen.getByTestId('qa-scope-degraded').textContent).toBe('The scope could not be worked out.');
     // Must NOT fall through to the success UI.
     expect(screen.queryByTestId('qa-scope-affected')).toBeNull();
   });
@@ -125,7 +125,7 @@ describe('QaScopeView', () => {
     wsFetch.mockRejectedValue(new Error('boom'));
     render(<QaScopeView featureCode="COMP-X" />);
     await waitFor(() => expect(screen.getByTestId('qa-scope-error')).toBeTruthy());
-    expect(screen.getByTestId('qa-scope-error').textContent).toMatch(/boom/);
+    expect(screen.getByTestId('qa-scope-error').textContent).toBe('The scope could not be read.');
   });
 });
 
@@ -137,7 +137,7 @@ it('describes route impact without claiming test results and distinguishes a fai
   expect(evidence.textContent).toContain('outcomes are unverified');
   wsFetch.mockResolvedValue({ ok: false, status: 503, json: async () => ({ error: 'Scope offline' }) });
   rerender(<QaScopeView featureCode="COMP-B" />);
-  expect((await screen.findByTestId('qa-scope-error')).textContent).toContain('Scope offline');
+  expect((await screen.findByTestId('qa-scope-error')).textContent).toBe('The scope could not be read.');
   expect(screen.queryByTestId('qa-scope-evidence')).toBeNull();
   cleanup();
 });

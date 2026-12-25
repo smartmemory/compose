@@ -17,7 +17,7 @@ import { wsFetch } from '../../lib/wsFetch.js';
 import { sessionErrorCount } from '../../lib/sessionErrors.js';
 import { storedSession } from '../../lib/storedSession.js';
 import { itemTitle } from '../../../lib/item-record.js';
-import { whyWords } from '../../lib/sourceWords.js';
+import { notLoadedWords } from '../../lib/sourceWords.js';
 
 const EARLIER_LIMIT = 200;
 
@@ -196,7 +196,7 @@ export default function SessionsView({ confirmed = false, sessions: live = NONE,
         ))}
         {!focusedSessionId && (
           <div className="px-3 py-2 text-xs text-muted-foreground">
-            {earlier.error && <p role="alert" className="text-destructive">Could not load earlier sessions. {whyWords(earlier.error)}</p>}
+            {earlier.error && <p role="alert" className="text-destructive">{notLoadedWords('Could not load earlier sessions.', earlier.error)}</p>}
             {earlier.rows
               ? <p>{earlier.rows.length < EARLIER_LIMIT ? 'All stored sessions are shown.' : `The latest ${EARLIER_LIMIT} stored sessions are shown.`}</p>
               : <button type="button" onClick={earlier.load} disabled={earlier.loading} className="text-accent hover:underline">{earlier.loading ? 'Loading…' : 'Show earlier sessions'}</button>}

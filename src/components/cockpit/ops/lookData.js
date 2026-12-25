@@ -218,7 +218,7 @@ export function buildLookData(index, { roadmap = null, roadmapCodes = [], projec
     asOf: index.asOf ?? null, now, offsetMin: off, days,
     unlinked: all.filter((i) => i.linkState === 'unlinked').length,
     ambiguous: all.filter((i) => i.linkState === 'ambiguous').length,
-    roadmapStatus: roadmap?.status ?? 'unknown', roadmapError: roadmap?.error ?? null,
+    roadmapStatus: roadmap?.status ?? 'unknown', roadmapError: roadmap?.error ?? null, roadmapAbsent: roadmap?.absent === true,
     projectsStatus: projects?.status ?? 'unknown', projectsError: projects?.error ?? null,
     projectOrder: projects?.status === 'ok' ? (projects.order ?? []) : [],
     warnings: laneWarnings(index),

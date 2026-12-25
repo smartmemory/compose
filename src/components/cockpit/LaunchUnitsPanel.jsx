@@ -4,6 +4,7 @@ import { entryName, fetchLaunchables, fetchPlan, groupEntries, launchPlanned } f
 import { getWorkspaceId } from '../../lib/wsFetch.js';
 import { LaunchRecovery, ReceiptFinder, useLaunchRecovery } from '../LaunchRecovery.jsx';
 import UnitRecord from './ops/looks/UnitRecord.jsx';
+import { notLoadedWords } from '../../lib/sourceWords.js';
 
 /**
  * LaunchUnitsPanel — filed units and wave steps, launched through the ops launcher (COMP-LAUNCH-SCOPE-1).
@@ -51,7 +52,7 @@ function PickView({ list, onChoose, recovery }) {
   const [showOther, setShowOther] = useState(false);
   if (!list) return <div className="text-[10px] text-muted-foreground" data-testid="launch-units-loading">Reading the launch list…</div>;
   if (list.error) {
-    return <div className="text-[10px] text-destructive break-words" role="alert" data-testid="launch-units-error">Cannot list launchable work: {list.error}. Nothing to launch here.</div>;
+    return <div className="text-[10px] text-destructive break-words" role="alert" data-testid="launch-units-error">{notLoadedWords('Cannot list launchable work.', list.error)} Nothing to launch here.</div>;
   }
   const { launchable, other } = groupEntries((list.entries ?? []).map(e => e.launchable && recovery.held(e.id, e.retry)
     ? { ...e, launchable:false, why:'Check the original request first.' } : e));

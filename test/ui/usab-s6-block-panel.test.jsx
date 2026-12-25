@@ -190,7 +190,7 @@ describe('BlockPanelView', () => {
   });
   it('an unread roadmap lookup says so instead of empty lists', () => {
     render(<BlockPanelView id="2" node={null} look={{ status: 'unknown', moving: [], stuck: [], waiting: [], total: 0, error: 'boom' }} now={0} offsetMin={0} />);
-    expect(screen.getByTestId('block-look-unknown').textContent).toContain('the roadmap links could not be read (boom)');
+    expect(screen.getByTestId('block-look-unknown').textContent).toBe("today's units cannot be placed in blocks: The roadmap could not be read."); // the raw text is in the console
     expect(screen.queryByTestId('block-moving-empty')).toBeNull();
   });
   it('since text: a recorded start with its age, else "since: not recorded" (never today)', () => {

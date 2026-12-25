@@ -3,7 +3,8 @@
  * - the roadmap records lookup (GET /api/roadmap/map/units), the same records the roadmap screen reads;
  * - the Cadence board's belt (GET /api/cadence-ui/belt), so "Open unit" is offered only where the board shows that unit.
  * Each is `{status: 'loading'|'ok'|'error', ..., error}` plus a `reload`. A failed read is reported as such, never as an
- * empty lookup (an unreadable roadmap is "lookup unavailable", not "unlinked").
+ * empty lookup (an unreadable roadmap is "lookup unavailable", not "unlinked"). `absent` marks a failure because there is nothing
+ * to read (404), which another try does not mend.
  */
 import { useCallback, useEffect, useState } from 'react';
 import { wsFetch } from '../../../../lib/wsFetch.js';
@@ -18,14 +19,14 @@ function useJson(url, pick) {
       try {
         const res = await wsFetch(url);
         const body = await res.json().catch(() => null);
-        if (!res.ok) throw new Error(body?.error ?? `${url} ${res.status}`);
+        if (!res.ok) throw Object.assign(new Error(body?.error ?? `${url} ${res.status}`), { absent: res.status === 404 });
         if (!body) throw new Error(`${url} gave no JSON`);
         if (body?.configured === false) throw new Error(body.reason);
         if (live) setState({ status: 'ok', error: null, ...pick(body) });
       } catch (e) {
         const error = String(e?.message ?? e);
         console.warn(`[live-work] WARNING ${url} unreadable: ${error}`);
-        if (live) setState((prev) => ({ ...prev, status: 'error', error }));
+        if (live) setState((prev) => ({ ...prev, status: 'error', error, absent: e?.absent === true }));
       }
     })();
     return () => { live = false; };

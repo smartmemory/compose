@@ -117,7 +117,7 @@ describe('UsageView (COMP-OBS-STATS-1-FU-1)', () => {
     cur.incomplete = { marked: true, usd_unknown_count: 0, dispatches_missing_usd: 0, history_unreadable: 'build history unreadable (EACCES)' };
     render(<UsageView client={fakeClient(cur)} now="2026-10-03T12:00:00" initialScope="compose" />);
     await waitFor(() => screen.getByTestId('usage-incomplete'));
-    expect(screen.getByTestId('usage-incomplete').textContent).toContain('Build history unreadable (build history unreadable (EACCES))');
+    expect(screen.getByTestId('usage-incomplete').textContent).toContain('Build history could not be read: cache rate');
     expect(screen.getByTestId('usage-incomplete').textContent).not.toContain('Cost incomplete');
   });
 
@@ -196,7 +196,7 @@ const COST_ROWS = [
   }],
   ['a source down says what is unavailable and why', async () => {
     render(<CostMeter seats={null} seatsError="reader missing: /x" spend={{ ceiling: { down: 'ceiling unavailable: timed out' }, spend: { down: 'spend unavailable: timed out' } }} now={NOW} />);
-    expect(mt('cost-meter-seats-down')).toBe('usage_watch unavailable: reader missing: /x');
+    expect(mt('cost-meter-seats-down')).toBe('The usage of the seats was not found.');
     expect(mt('cost-meter-dollars-down')).toBe('ceiling unavailable: timed out');
     expect(mt('cost-meter-hour-down')).toBe('spend unavailable: timed out');
   }],
@@ -304,7 +304,7 @@ describe('COMP-FLEET-USAGE-FU-1', () => {
     cur.incomplete = { marked: true, history_unreadable: 'EACCES: build history unreadable', usd_unknown_count: 0, dispatches_missing_usd: 0 };
     render(<UsageView client={fakeClient(cur)} now="2026-10-03T12:00:00" initialScope="compose" />);
     await waitFor(() => screen.getByText('No dispatches in this range'));
-    expect(screen.getByTestId('usage-incomplete').textContent).toContain('Build history unreadable (EACCES: build history unreadable)');
+    expect(screen.getByTestId('usage-incomplete').textContent).toContain('Build history could not be read: cache rate');
   });
 
   it('L1: hidden for 60 s makes no seats call, and coming back visible refreshes once', async () => {
@@ -390,7 +390,7 @@ describe('COMP-FLEET-USAGE-FU-1', () => {
       expect(screen.queryByTestId('source-note')).toBeNull(); // healthy: no note
       await act(async () => { await vi.advanceTimersByTimeAsync(FLEET_POLL_MS); });
       const note = await screen.findByTestId('source-note');
-      expect(note.textContent).toMatch(/^Fleet unreadable since \d\d:\d\d: fleet route 503; showing the last good read from \d\d:\d\d$/);
+      expect(note.textContent).toMatch(/^Fleet unreadable since \d\d:\d\d; showing the last good read from \d\d:\d\d$/);
       expect(note.getAttribute('data-stale')).toBe('true');
     });
   }

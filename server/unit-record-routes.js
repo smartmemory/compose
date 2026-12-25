@@ -171,7 +171,7 @@ async function readVersion(unitsDir, id, name, revision) {
   }
   const { head:buf, revision:actual, size } = await fileSnapshot(path, TEXT_CAP_BYTES);
   if (revision !== undefined && actual !== revision) throw fail(409, 'File changed. Refresh the unit record to see the new revision.');
-  if (buf.subarray(0, 8192).includes(0)) throw fail(415, `${name} is binary, not shown`);
+  if (buf.subarray(0, 8192).includes(0)) throw fail(415, 'This is not a text file.');
   return { name, kind: fileKind(name), size, revision: actual, text: buf.toString('utf8'), truncated: size > TEXT_CAP_BYTES };
 }
 

@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { CAUSE_WORD, expectedLanding, lastLanded, minutesWord, nextLines, nowLine, seatLines, timeLost } from './laneLogic.js';
 import { when } from '../ribbonLayout.js';
+import { lostWords } from '../../../lib/sourceWords.js';
 
 const H = 'm-0 mb-1 text-[11px] font-semibold tracking-wide text-muted-foreground';
 const P = 'm-0 text-[13px] text-foreground';
@@ -73,7 +74,7 @@ export default function LaneDrawer({ lane, live, now, sessions = { status: 'ok',
                 {noSession && (worker?.session ?? 'unknown')}
               </Fact>
             </dl>
-            {sessions.status === 'unavailable' && <p className="m-0 text-[12px] text-muted-foreground" data-testid="drawer-sessions-unavailable">sessions unavailable: {sessions.reason}</p>}
+            {sessions.status === 'unavailable' && <p className="m-0 text-[12px] text-muted-foreground" data-testid="drawer-sessions-unavailable">{lostWords('The list of sessions', sessions.reason)}</p>}
           </Section>
         </div>
         <footer className="flex flex-wrap gap-4 px-4 py-3 border-t border-border">

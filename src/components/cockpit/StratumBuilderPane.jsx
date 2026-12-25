@@ -2,6 +2,7 @@ import { Component, useCallback, useEffect, useLayoutEffect, useRef, useState } 
 import { FlowBuilder } from '@smartmemory/stratum-ui/builder';
 import { builderMemory, docText, freshDoc, isEdited } from './builderMemory.js';
 import SavedWorkflows, { WorkflowVersion } from './SavedWorkflows.jsx';
+import { lostWords } from '../../lib/sourceWords.js';
 
 const NAME = /^[a-z0-9][a-z0-9-]{0,63}$/;
 // Save reads the builder's document through FlowBuilder's ref handle (`getDocument()`, COMP-STRAT-BUILDER-HANDLE-1) at click time.
@@ -101,7 +102,7 @@ export default function StratumBuilderPane({ client, openRun = null, memory: kep
     try {
       setSaved(await client.listSpecs());
     } catch (error) {
-      setStatus({ tone: 'error', text: `Could not list saved pipelines: ${error.message}` });
+      setStatus({ tone: 'error', text: lostWords('The list of saved pipelines', error.message) });
     }
   }, [client, canOpen]);
 
@@ -116,7 +117,7 @@ export default function StratumBuilderPane({ client, openRun = null, memory: kep
     let live = true;
     const read = typeof client?.getRunSpec === 'function' ? client.getRunSpec(openRun.runId) : Promise.reject(new Error('this host cannot read a run spec'));
     // The saved one is looked for beside it; when that fails, the run's own text still opens.
-    const looked = savedOfRun(client, openRun.runId).catch((error) => ({ why: `the saved workflows could not be read: ${error.message}` }));
+    const looked = savedOfRun(client, openRun.runId).catch((error) => ({ why: lostWords('the list of saved workflows', error.message).replace(/\.$/, '') }));
     Promise.all([read, looked]).then(([doc, { saved: found, why }]) => {
       if (!live || token !== operation.current) return;
       setBusy(false);

@@ -30,10 +30,19 @@ const NAMES = [
 /** What went wrong, without the reader's own text. */
 export function faultVerb(raw) {
   const s = String(raw ?? '');
-  if (/ENOENT|no such file|can't open file|not found|\bmissing\b/i.test(s)) return 'was not found';
+  if (/ENOENT|no such file|can't open file|not found|\bmissing\b|^unknown unit\b/i.test(s)) return 'was not found';
   if (/timed? ?out|ETIMEDOUT|SIGTERM/i.test(s)) return 'took too long to answer';
   if (/partial|\bline \d+ unreadable|skipped/i.test(s)) return 'could only be read in part';
   return 'could not be read';
+}
+
+/** A source that is not there: a read that is tried again cannot find it either, so no screen promises that. */
+export const isMissing = (raw) => faultVerb(raw) === 'was not found';
+
+/** The short words beside a label; `retrying` when the screen reads it again by itself. The raw text goes to the browser console. */
+export function notReadWords(raw, retrying = false) {
+  whyWords(raw);
+  return isMissing(raw) ? 'not found' : retrying ? 'not read, retrying' : 'not read';
 }
 
 const told = new Set();
@@ -73,6 +82,9 @@ export function whyWords(raw) {
   keepRaw(text);
   return '';
 }
+
+/** "Could not load sessions." and the sentence that follows it: the reason when it is written for a person, else what the person can do. */
+export const notLoadedWords = (head, raw, todo = '') => `${head} ${whyWords(raw) || todo}`.trim();
 
 /** "The list of chains was not found." from a raw text; `what` is one thing, so the verb fits. A sentence for a person follows it. */
 export function lostWords(what, raw) {

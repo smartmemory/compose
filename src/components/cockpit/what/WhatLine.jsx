@@ -23,6 +23,7 @@ import { ownerAsks, stripTag, waitingApprovals, unreadWords } from '../notify/no
 import { smPanel, runningNow } from '../fleetLogic.js';
 import SourceNote from '../SourceNote.jsx';
 import { sourceNoteText } from '../../../lib/sourceState.js';
+import { isMissing } from '../../../lib/sourceWords.js';
 
 const hhmm = (ms) => new Date(ms).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', hour12: false });
 
@@ -141,8 +142,11 @@ export default function WhatLine({ visit, updating, onOpenFleet, onNavigate, onC
   const indexRead = indexUnknown ? null : indexSrc.data;
   // COMP-DAYVIEW-SPLIT-2: the Day view passes its paused lanes; every count and the state word below read these inputs.
   const { fleet, index } = React.useMemo(() => withoutPaused(fleetRead, indexRead, paused), [fleetRead, indexRead, paused]);
+  // A source that is not there is "not found": only a failed read is worth another try.
+  const smError = fleetRead?.sources?.sm_status?.error;
   const fleetWhy = fleetSrc.error ? sourceNoteText('fleet', fleetSrc, { short: true }) : null;
-  const indexWhy = indexUnknown ? sourceNoteText('unit index', indexSrc, { short: true }) : null;
+  const indexGone = !indexSrc.error && !indexSrc.data?.units?.length && indexSrc.partial?.length > 0 && indexSrc.partial.every(isMissing);
+  const indexWhy = indexGone ? 'unit index not found' : indexUnknown ? sourceNoteText('unit index', indexSrc, { short: true }) : null;
   const agent = useAgentState();
   const [saved] = React.useState(readLastVisit);
   const lastVisitAt = visit === undefined ? saved : visit;
@@ -180,7 +184,7 @@ export default function WhatLine({ visit, updating, onOpenFleet, onNavigate, onC
     const ev = new CustomEvent('compose:open-inbox', { cancelable: true });
     if (window.dispatchEvent(ev)) onOpenFleet?.(); // nobody handled it yet (before NOTIFY-INBOX-1): the fleet pane lists owner questions
   };
-  const queueWhy = fleetWhy ?? 'owner queue not reachable, retrying';
+  const queueWhy = fleetWhy ?? `owner queue ${isMissing(smError ?? smPanel(fleet, 'queue')?.error) ? 'not found' : 'not reachable, retrying'}`;
   const approvalsWhy = approvals ? unreadWords(approvals.unread) : 'still reading approvals';
   const youUnread = [ownerRows ? '' : queueWhy, approvalsWhy].filter(Boolean).join('; ');
   const asOf = freshness(fleet, index);
@@ -216,7 +220,7 @@ export default function WhatLine({ visit, updating, onOpenFleet, onNavigate, onC
         </span>
         <span>:</span>
       </span>
-      <Count id="working" n={counts.working} label="working" why={fleetWhy ?? partialWhy(fleet) ?? 'fleet not reachable, retrying'} onClick={() => (onCountOpen ? onCountOpen('working') : onOpenFleet?.())} />
+      <Count id="working" n={counts.working} label="working" why={fleetWhy ?? partialWhy(fleet) ?? (isMissing(smError) ? 'fleet not found' : 'fleet not reachable, retrying')} onClick={() => (onCountOpen ? onCountOpen('working') : onOpenFleet?.())} />
       <span aria-hidden="true">·</span>
       <Count id="review" n={counts.waitingReview} label="waiting on review" why={indexWhy ?? 'unit index not loaded, retrying'} onClick={() => (onCountOpen ? onCountOpen('waiting') : onNavigate?.('process'))} />
       <span aria-hidden="true">·</span>

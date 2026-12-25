@@ -7,6 +7,7 @@
  */
 
 import { QUOTA_AGE_MS } from '../../../overview/seats.js';
+import { notReadWords } from '../../../lib/sourceWords.js';
 
 /** The one rounding: an integer percent, `—` for null/NaN. */
 export function fmtPct(v) {
@@ -49,7 +50,7 @@ export const FIVE_H_ONLY = 'Team seats are 5h-only';
  */
 export function creditValue(credit) {
   if (!credit) return 'reading…';
-  if (credit.error || !credit.value) return `unavailable: ${credit.error || 'no answer'}`;
+  if (credit.error || !credit.value) return notReadWords(credit.error);
   const { balance_usd: bal, hold } = credit.value;
   const money = typeof bal === 'number' && Number.isFinite(bal) ? `$${Math.round(bal).toLocaleString('en-US')} left` : 'balance not set';
   return hold === true ? `${money} · API billing on hold` : money;

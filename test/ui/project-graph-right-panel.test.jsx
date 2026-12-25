@@ -103,10 +103,10 @@ describe('project graph item in the right panel (COMP-PROJECT-GRAPH-DOC-PANEL-1 
 
   it('no doc and a failed read say so in words in the Doc tab (truth 3, 4)', () => {
     panel({ itemId: SM.id, external: { item: SM, ...EXT }, doc: { error: 'smartmemory: no doc on disk for X', requestedAt: 1 } });
-    expect(screen.getByTestId('context-doc-error').textContent).toBe('No design doc for this item: smartmemory: no doc on disk for X');
+    expect(screen.getByTestId('context-doc-error').textContent).toBe('No design doc for this item.');
     cleanup();
     panel({ itemId: SM.id, external: { item: SM, ...EXT }, doc: { error: 'network down', requestedAt: 2 } });
-    expect(screen.getByTestId('context-doc-error').textContent).toBe('Could not load the doc: network down');
+    expect(screen.getByTestId('context-doc-error').textContent).toBe('The doc could not be read.');
   });
 
   it('hover card text: markup stripped, never raw ## or link syntax (truth 9)', () => {

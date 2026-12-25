@@ -5,6 +5,7 @@ import { matches, stamp } from './model.js';
 import { afterRelease, capacityFor, capacityLine, roomFacts, slotEvidence } from './initiativeAvailability.js';
 import { seatRows } from './seats.js';
 import { figureLine } from './figures.js';
+import { notLoadedWords } from '../lib/sourceWords.js';
 import useKeptFilter from '../lib/useKeptFilter.js';
 
 /** fix r1 (Capacity recovery): one figure's source time, or why it is stale or missing. */
@@ -19,7 +20,7 @@ function When({ t, k }) {
 }
 
 // fix r2 (correction 5): the raw jobs error lives under "Show diagnostics", so the time label stays one short phrase.
-const jobsTime = (t) => (t?.error ? { ...t, error: 'see diagnostics' } : t);
+const jobsTime = (t) => (t?.error ? { ...t, note: 'see diagnostics' } : t);
 
 /** One window's remaining share, or "unavailable" when the reader printed none for it. */
 function Window({ w, tag, seat }) {
@@ -247,7 +248,7 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
       ))}
       {data.fleetError && (
         <p className="caution" role="alert" data-testid="overview-fleet-failed">
-          Fleet refresh failed ({data.fleetError}).{' '}
+          {notLoadedWords('Fleet refresh failed.', data.fleetError)}{' '}
           {data.fleetStale && data.fleetFetchedAt
             ? 'Showing the last reading, from ' + stamp(data.fleetFetchedAt) + '.'
             : 'No fleet reading yet.'}

@@ -106,14 +106,14 @@ describe('ValidateView', () => {
     render(<ValidateView />);
     await waitFor(() => expect(wsFetch).toHaveBeenCalled());
     await waitFor(() => expect(screen.getByText(/Validation unavailable/)).toBeTruthy());
-    expect(screen.getByText(/validate failed/)).toBeTruthy();
+    expect(screen.getByText('Validation unavailable.')).toBeTruthy();
   });
 
   it('renders an error state when the fetch rejects, without throwing', async () => {
     wsFetch.mockRejectedValue(new Error('boom'));
     render(<ValidateView />);
     await waitFor(() => expect(wsFetch).toHaveBeenCalled());
-    await waitFor(() => expect(screen.getByText(/Unavailable: boom/)).toBeTruthy());
+    await waitFor(() => expect(screen.getByText('The check could not be read.')).toBeTruthy());
   });
 
   it('RULE-FRESH rows: loading shows a skeleton and never "found no issues"; a finished empty run does', async () => {
@@ -153,7 +153,7 @@ describe('validation on large workspaces', () => {
   it('does not turn a failed read into a clean result', async () => {
     wsFetch.mockResolvedValueOnce({ ok:false, json: async () => ({error:'Invalid scope'}) });
     render(<ValidateView/>);
-    expect(await screen.findByText(/Unavailable: Invalid scope/)).toBeTruthy();
+    expect(await screen.findByText('The check could not be read.')).toBeTruthy();
     expect(screen.queryByText('No findings')).toBeNull();
   });
 });

@@ -2,14 +2,14 @@
 // keyboard, states, saved look).
 import React from 'react';
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { render, screen, fireEvent, waitFor, within, cleanup } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within, cleanup, act } from '@testing-library/react';
 import {
   buildLookData, itemsFor, quietFor, stateBreakdown, LOOK_STATES, zoneCounts, currentStep, stateOfKind, savedLook, lookPatch, stuckAge, dayKey, resolveLink,
 } from '../../src/components/cockpit/ops/lookData.js';
 import { landBands, skyBins, stuckSorted } from '../../src/components/cockpit/ops/looks/lookParts.js';
 import { buildUrl } from '../../lib/url-state.js';
 import { LiveWork, fragmentView, initialViewFrom } from '../../src/components/cockpit/ops/LiveWorkView.jsx';
-import { beltTarget } from '../../src/components/cockpit/ops/looks/useLookSources.js';
+import { beltTarget, useRoadmapUnits } from '../../src/components/cockpit/ops/looks/useLookSources.js';
 import { stepStateText } from '../../src/components/cockpit/ops/looks/LookDetail.jsx';
 
 const OFF = 480; // SGT
@@ -286,8 +286,21 @@ describe('LiveWork view', () => {
     fireEvent.click(within(screen.getByTestId('look-notice-roadmap')).getByText('Retry'));
     expect(onRetryRoadmap).toHaveBeenCalledTimes(1);
     cleanup();
-    mount({ roadmap: { status: 'error', error: 'This project has no roadmap yet. It starts with its first item.' } });
-    expect(screen.getByTestId('look-notice-roadmap').textContent).toMatch(/^This project has no roadmap yet\. It starts with its first item\. Blocks say/);
+    mount({ roadmap: { status: 'error', error: 'This project has no roadmap yet. It starts with its first item.', absent: true }, onRetryRoadmap });
+    expect(screen.getByTestId('look-notice-roadmap').textContent).toBe('This project has no roadmap yet. It starts with its first item. Blocks say "not checked", not "unlinked".'); // no Retry: it cannot help
+  });
+
+  it('the roadmap lookup says which failure is a roadmap that is not there', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let status = 404;
+    vi.stubGlobal('fetch', vi.fn(() => Promise.resolve(new Response(JSON.stringify({ error: 'This project has no roadmap yet.' }), { status }))));
+    const seen = {};
+    function Probe() { Object.assign(seen, useRoadmapUnits()); return null; }
+    render(<Probe />);
+    await waitFor(() => expect([seen.status, seen.absent]).toEqual(['error', true]));
+    status = 500;
+    await act(async () => { seen.reload(); });
+    await waitFor(() => expect([seen.status, seen.absent]).toEqual(['error', false]));
   });
 
   it('fix r2 (H2, H3): a shared id opens its own lane; an off-board unit gets no board link; a record read failure says so and keeps the index facts', async () => {
@@ -301,7 +314,7 @@ describe('LiveWork view', () => {
     fireEvent.click(screen.getByTestId('look-quiet-toggle'));
     fireEvent.click(screen.getByLabelText(/^Old review backlog, running \(review\), F-STALE-1/));
     expect(screen.queryByTestId('look-open-board')).toBeNull();
-    expect((await screen.findByTestId('unit-record-error')).textContent).toContain('record of F-STALE-1 not read: unknown unit');
+    expect((await screen.findByTestId('unit-record-error')).textContent).toContain('The record of F-STALE-1 was not found.');
     const rec = screen.getByTestId('look-unit-record');
     expect(rec.textContent).toContain('lane main · lane state review');
     expect(rec.textContent).toContain('author done 2026-10-01 10:00');
@@ -437,7 +450,7 @@ describe('LiveWork view', () => {
     const foot = screen.getByTestId('look-foot').textContent;
     expect(foot).toContain('From the lane stamp files, as of 17:20.');
     expect(foot).toContain('Today: 2 still open with no stamp today but moved this week');
-    expect(foot).toContain('Not read: main: 2 rows skipped (not an object) · broken: stamp file not found');
+    expect(foot).toContain('The work of main could only be read in part. The work of broken was not found.');
     fireEvent.click(screen.getByTestId('look-day-2026-11-30'));
     expect(screen.getByTestId('look-foot').textContent).toContain('Mon 11-30: running, queued and waits are only known for today');
     fireEvent.click(screen.getByTestId('look-day-week'));

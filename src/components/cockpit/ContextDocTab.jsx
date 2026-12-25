@@ -7,6 +7,7 @@
  */
 import React from 'react';
 import MarkdownViewer from '../vision/shared/MarkdownViewer.jsx';
+import { lostWords, whyWords } from '../../lib/sourceWords.js';
 
 const NO_DOC = /no (design )?doc|^no item/i;
 
@@ -18,7 +19,7 @@ export default function ContextDocTab({ doc }) {
       {doc.loading ? <p className="text-xs text-muted-foreground" data-testid="context-doc-loading">Loading the doc…</p> : null}
       {doc.error ? (
         <p className="text-xs" style={{ color: 'hsl(var(--warning))' }} data-testid="context-doc-error">
-          {NO_DOC.test(doc.error) ? `No design doc for this item: ${doc.error}` : `Could not load the doc: ${doc.error}`}
+          {NO_DOC.test(doc.error) ? `No design doc for this item. ${whyWords(doc.error)}`.trim() : lostWords('The doc', doc.error)}
         </p>
       ) : null}
       {!doc.loading && !doc.error ? (

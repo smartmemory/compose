@@ -3,6 +3,7 @@ import { FileText, Clock, Layers, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
 import { TEMPLATE_CATEGORY_COLORS } from './constants.js';
 import { wsFetch } from '../../lib/wsFetch.js';
+import { lostWords } from '../../lib/sourceWords.js';
 
 /**
  * TemplateSelector — Grid of pipeline template cards.
@@ -32,7 +33,7 @@ export default function TemplateSelector({ onRefreshDraft }) {
       .then(data => {
         if (current) setTemplates(data.templates || []);
       })
-      .catch(err => { if (current) setError(err.message); })
+      .catch(err => { if (current) setError(lostWords('The list of templates', err.message)); })
       .finally(() => { if (current) setLoading(false); });
     return () => { current = false; };
   }, [visit]);

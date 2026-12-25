@@ -12,6 +12,7 @@ import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react';
 import { loadScreenSources, readScreenLevel, findInTree } from '../../lib/roadmap-screen-read.js';
 import { TEST_RECORDS_FILE } from '../../lib/roadmap-map.js';
+import FeaturePanel from '../../src/components/roadmap/FeaturePanel.jsx';
 import RoadmapMapView from '../../src/components/roadmap/RoadmapMapView.jsx';
 import { notParsedOf, roadmapUnitLinks } from '../../server/roadmap-map-routes.js';
 import { statusWord } from '../../src/lib/statusWord.js';
@@ -73,6 +74,26 @@ async function openBlockAndFeatureRow(container) {
 const panel = () => screen.getByTestId('feature-panel');
 
 describe('feature panel (COMP-USABILITY-S5)', () => {
+  it('an entry, units or a plan that could not be read are named in words, the raw text is in the console', async () => {
+    const warned = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    let entry = [500, { error: "EACCES: permission denied, open '/x/ROADMAP.md'" }];
+    vi.stubGlobal('fetch', vi.fn(async (url) => {
+      const u = String(url);
+      if (u.includes('part=plan')) return json({ error: "ENOENT: no such file or directory, open '/x/plan.md'" }, 500);
+      if (u.includes('/map/entry')) return json(entry[1], entry[0]);
+      return json({}, 502);
+    }));
+    render(<FeaturePanel id="F-1" />);
+    expect((await screen.findByTestId('feature-entry-error')).textContent).toBe('The roadmap entry could not be read.');
+    expect((await screen.findByTestId('feature-units-error')).textContent).toBe('The list of units could not be read.');
+    expect(warned.mock.calls.flat().join(' ')).toContain('EACCES');
+    cleanup();
+    entry = [200, { id: 'F-1', title: 'One', status: 'PLANNED', plan: { name: 'plan.md', exists: true }, waves: [], flags: [] }];
+    render(<FeaturePanel id="F-1" />);
+    fireEvent.click(await screen.findByTestId('feature-plan-open'));
+    expect((await screen.findByTestId('feature-plan-error')).textContent).toBe('The plan was not found.');
+    warned.mockRestore();
+  });
   it('a feature title opens the panel beside the Map: title, status, block, entry text, source, units, wave', async () => {
     const { container } = render(<RoadmapMapView />);
     const row = await openBlockAndFeatureRow(container);

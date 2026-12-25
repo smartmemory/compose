@@ -17,6 +17,7 @@ import { FLAG_SHORT } from '@/lib/roadmapMapClient.js';
 import { InitiativeLinks } from './InitiativeLinks.jsx';
 import { FOCUS } from '@/components/cockpit/ops/looks/lookUi.jsx';
 import { statusWord } from '@/lib/statusWord.js';
+import { lostWords } from '@/lib/sourceWords.js';
 
 export const ENTRY_ROUTE = '/api/roadmap/map/entry';
 const UNITS_LIMIT = 200;
@@ -85,7 +86,7 @@ function EntryText({ body }) {
 }
 
 function UnitsList({ units, onUnit }) {
-  if (units.error) return <div className="text-rose-400" data-testid="feature-units-error">could not load units: {units.error}</div>;
+  if (units.error) return <div className="text-rose-400" data-testid="feature-units-error">{lostWords('The list of units', units.error)}</div>;
   if (!units.body) return <div className="text-muted-foreground">loading units…</div>;
   if (units.body.unavailable) return <div role="status">Task evidence is unavailable in this checkout.</div>;
   const rows = units.body.children;
@@ -119,7 +120,7 @@ function PlanLine({ id, plan, cut }) {
         {plan.name}
       </button>
       {state?.loading && <div className="text-muted-foreground">loading plan…</div>}
-      {state?.error && <div className="text-rose-400" data-testid="feature-plan-error">{state.error}</div>}
+      {state?.error && <div className="text-rose-400" data-testid="feature-plan-error">{lostWords('The plan', state.error)}</div>}
       {state?.plan && (
         <>
           <pre className="whitespace-pre-wrap break-words font-mono text-[11px] leading-snug max-h-[40vh] overflow-auto rounded border border-border/60 p-2 select-text"
@@ -196,7 +197,7 @@ export default function FeaturePanel({ id, cut, node = null, onUnit = null, onCl
             {note && <div className="text-amber-400" data-testid="feature-status-note">{note}</div>}
             <InitiativeLinks id={id} />
             {entry.loading && <div className="text-muted-foreground">loading the roadmap entry…</div>}
-            {entry.error && <div className="text-rose-400" data-testid="feature-entry-error">could not read the entry: {entry.error}</div>}
+            {entry.error && <div className="text-rose-400" data-testid="feature-entry-error">{lostWords('The roadmap entry', entry.error)}</div>}
             {body && (
               <Section label="Roadmap entry" testId="feature-entry">
                 {body.source && <div className="font-mono text-[10px] text-muted-foreground select-text" data-testid="feature-source">{body.source}</div>}

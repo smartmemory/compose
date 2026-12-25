@@ -4,6 +4,8 @@
 // 1. figureTimes: one {at, stale, error} per figure from the efforts payload and the fleet body
 // 2. figureLine: the words a figure's time shows
 
+import { notReadWords } from '../lib/sourceWords.js';
+
 // ---- 1. Figure times --------------------------------------------------------------------------------------------------
 const NO_FLEET = 'no fleet reading';
 /**
@@ -59,10 +61,10 @@ export function figureTimes(a, f, now = Date.now()) {
 }
 
 // ---- 2. Words ---------------------------------------------------------------------------------------------------------
-/** "decided 15 Dec, 16:20" for a decision of Cadence, "read 15 Dec, 16:20", "last known 15 Dec, 16:19 (refreshing)", "unavailable: <why>" or "time unknown". */
+/** "decided 15 Dec, 16:20" for a decision of Cadence, "read 15 Dec, 16:20", "last known 15 Dec, 16:19 (refreshing)", "not found", "not read" or "time unknown". */
 export function figureLine(t, stamp) {
   if (!t) return 'time unknown';
-  if (t.error) return 'unavailable: ' + t.error;
+  if (t.error) return notReadWords(t.error) + (t.note ? ': ' + t.note : ''); // the reader's own text is in the console
   if (!t.at) return t.decided ? 'time of the decision unknown' : 'time unknown';
   if (t.decided) return (t.stale ? 'last decided ' : 'decided ') + stamp(t.at);
   return (t.stale ? 'last known ' : 'read ') + stamp(t.at);

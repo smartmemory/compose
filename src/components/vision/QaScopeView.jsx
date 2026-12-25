@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { wsFetch } from '../../lib/wsFetch.js';
 import EntityLink from '../shared/EntityLink.jsx';
 import { isDocPath } from '../../lib/entityParts.js';
+import { lostWords, notLoadedWords } from '../../lib/sourceWords.js';
 
 // COMP-UI-LINKS-2: a `files` row that is a markdown doc opens in the wiki (it opens documents, not source files); route rows are
 // app URLs with no page in the cockpit.
@@ -127,14 +128,14 @@ export default function QaScopeView({ featureCode }) {
         >↻</button>
       </div>
 
-      {error && <div data-testid="qa-scope-error" className="text-destructive text-[12px]">Unavailable: {error}</div>}
+      {error && <div data-testid="qa-scope-error" className="text-destructive text-[12px]">{lostWords('The scope', error)}</div>}
       {!data && !error && (
         <div className="text-muted-foreground text-[12px]">{loading ? 'Analyzing…' : 'No data'}</div>
       )}
 
       {data?.unavailable && (
         <div data-testid="qa-scope-unavailable" role="status" className="text-muted-foreground text-[12px]">
-          Scope unavailable. {data.error}
+          {notLoadedWords('Scope unavailable.', data.error)}
         </div>
       )}
 
@@ -146,7 +147,7 @@ export default function QaScopeView({ featureCode }) {
 
       {data && !data.unavailable && data.found && data.error && (
         <div data-testid="qa-scope-degraded" className="text-destructive text-[12px]">
-          QA scope failed: {data.error}
+          {notLoadedWords('The scope could not be worked out.', data.error)}
         </div>
       )}
 

@@ -16,6 +16,7 @@ import { buildLookData, blockLook, dayKey, hhmm, fmtAge } from '@/components/coc
 import { useUnitIndex } from '@/lib/useUnitIndex.js';
 import { useRoadmapUnits } from '@/components/cockpit/ops/looks/useLookSources.js';
 import { statusWord } from '@/lib/statusWord.js';
+import { lostWords, whyWords } from '@/lib/sourceWords.js';
 import { buildUrl } from '../../../lib/url-state.js';
 
 const BTN = `rounded-md border px-2 py-0.5 text-xs hover:bg-muted ${FOCUS}`;
@@ -130,7 +131,7 @@ export function BlockPanelView({ id, node = null, look, now, offsetMin, onUnit =
         {look?.status === 'loading' && <div className="text-muted-foreground" data-testid="block-look-loading">reading today's units…</div>}
         {look && look.status !== 'ok' && look.status !== 'loading' && (
           <div className="text-amber-400" data-testid="block-look-unknown">
-            today's units cannot be placed in blocks: {look.status === 'unknown' ? `the roadmap links could not be read${look.error ? ` (${look.error})` : ''}` : (look.error ?? 'nothing to join yet')}
+            today's units cannot be placed in blocks: {look.status === 'unknown' ? (whyWords(look.error) || 'The roadmap could not be read.') : (look.error ?? 'nothing to join yet')}
           </div>
         )}
         {lists && (
@@ -170,7 +171,7 @@ export default function BlockPanel({ id, ...rest }) {
     [roadmap.status, roadmap.units, roadmap.records, roadmap.error]);
   const data = useMemo(() => (source?.data ? buildLookData(source.data, { roadmap: roadmapIn, now }) : null), [source?.data, roadmapIn, now]);
   const look = useMemo(() => {
-    if (!data && source?.error) return { status: 'error-index', moving: [], stuck: [], waiting: [], total: 0, error: `the unit index could not be read: ${source.error}` };
+    if (!data && source?.error) return { status: 'error-index', moving: [], stuck: [], waiting: [], total: 0, error: lostWords('The unit index', source.error) };
     return blockLook(data, id);
   }, [data, id, source?.error]);
   return <BlockPanelView id={id} look={look} now={now} offsetMin={data?.offsetMin ?? -new Date(now).getTimezoneOffset()} {...rest} />;

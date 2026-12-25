@@ -21,6 +21,7 @@ import { lanesOf, plural, resolvePick, START_WORDS, targetLine } from './initiat
 import { InitiativeGraph, PossibleGroups, StartState, StepGroups } from './InitiativeViews.jsx';
 import { Between, TargetIndex, TargetPanel } from './InitiativeChains.jsx';
 import { INITIATIVE_STEP } from './InitiativeStep.jsx';
+import { notLoadedWords } from '../lib/sourceWords.js';
 
 // ---- 1. Scope choice and controls -------------------------------------------------------------------------------------
 function Choice({ label, options, value, choose, testId }) {
@@ -78,7 +79,7 @@ function NoGraph({ initiatives }) {
   const { data, error, loading } = initiatives;
   if (!data) {
     if (loading && !error) return <p role="status" data-testid="initiatives-loading">Reading the initiatives…</p>;
-    return <p className="caution block" role="alert" data-testid="initiatives-unavailable">The initiatives could not be read: {error}. <Retry initiatives={initiatives} /></p>;
+    return <p className="caution block" role="alert" data-testid="initiatives-unavailable">{notLoadedWords('The initiatives could not be read.', error)} <Retry initiatives={initiatives} /></p>;
   }
   if (data.state === 'unconfigured') {
     return <p data-testid="initiatives-unconfigured">No initiatives are set up for this workspace. {data.config.setup}</p>;
@@ -114,7 +115,7 @@ function Notices({ initiatives, shown, setInitiative }) {
       )}
       {error && (
         <p className="caution block" role="alert" data-testid="initiatives-stale">
-          The last refresh failed ({error}). Showing the reading from {stamp(data.observedAt)}, with no start claim. <Retry initiatives={initiatives} />
+          {notLoadedWords('The last refresh failed.', error)} Showing the reading from {stamp(data.observedAt)}, with no start claim. <Retry initiatives={initiatives} />
         </p>
       )}
       {!initiatives.held && !error && !initiatives.current && (

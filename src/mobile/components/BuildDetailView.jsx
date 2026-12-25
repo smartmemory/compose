@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useAgentStream } from '../../hooks/useAgentStream.js';
+import { notLoadedWords } from '../../lib/sourceWords.js';
 import { isTerminalBuildStatus } from '../../lib/pipeline-steps.js';
 import BuildStepsList from './BuildStepsList.jsx';
 import { stopFailure, stopFailureText, stopWords } from './stopWords.js';
@@ -106,7 +107,7 @@ export default function BuildDetailView({ active, onClose, onAbort, offline = fa
       ) : (
         <div className="m-overlay-body m-agent-log">
           {!active.flowId && <div role="alert" className="m-agent-card-error">This build has no flow ID for its live log.</div>}
-          {streamError && <div role="alert" className="m-agent-card-error">Build log connection failed. {streamError.message}</div>}
+          {streamError && <div role="alert" className="m-agent-card-error">{notLoadedWords('Build log connection failed.', streamError.message, 'Close this build and open it again to try again.')}</div>}
           {active.flowId && !connected && !streamError && (
             <div role="status" className="m-empty">Connecting to build log…</div>
           )}

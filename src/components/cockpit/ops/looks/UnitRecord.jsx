@@ -16,6 +16,7 @@ import { useFleet } from '../../../../lib/fleetPoller.js';
 import { smPanel } from '../../fleetLogic.js';
 import { dayKey, hhmm } from '../lookData.js';
 import { FOCUS } from './lookUi.jsx';
+import { faultVerb, lostWords, notLoadedWords, whyWords } from '../../../../lib/sourceWords.js';
 
 // 1. Small parts -------------------------------------------------------------------------------------------------------
 
@@ -116,7 +117,7 @@ export function UnitFileViewer({ id, name, file, onClose, reload }) {
         ) : <div>Unit file · no verified attempt link</div>}
       </div>}
       {f.status === 'loading' && <div className="p-1.5 text-muted-foreground">reading {name}…</div>}
-      {f.status === 'error' && <div className="p-1.5 text-red-500" role="alert" data-status={f.code} data-testid="unit-file-error">{name} not shown: {f.error}
+      {f.status === 'error' && <div className="p-1.5 text-red-500" role="alert" data-status={f.code} data-testid="unit-file-error">{notLoadedWords(`${name} not shown.`, f.error, f.code === 404 ? 'It was not found.' : '')}
         {reload && [409,404].includes(f.code) && <button type="button" className={LINK} onClick={reload}>Refresh unit record</button>}
       </div>}
       {f.file?.truncated && <div className="px-1.5 pt-1 text-amber-500" data-testid="unit-file-truncated">truncated: first {kb(f.file.text.length)} of {kb(f.file.size)}</div>}
@@ -131,7 +132,8 @@ export function UnitFileViewer({ id, name, file, onClose, reload }) {
 function SourceFaults({ sources }) {
   const bad = Object.entries(sources ?? {}).filter(([k, v]) => v !== 'ok' && !(k === 'unit folder' && v === 'not found'));
   if (!bad.length) return null;
-  return <div data-testid="unit-record-faults" className="text-amber-500">not read cleanly: {bad.map(([k, v]) => `${k} ${v}`).join(' · ')}</div>;
+  bad.forEach(([k, v]) => whyWords(`${k}: ${v}`)); // the reader's own text is in the browser console
+  return <div data-testid="unit-record-faults" className="text-amber-500">{bad.map(([k, v]) => `${k} ${faultVerb(v)}`).join(' · ')}</div>;
 }
 
 /** Opens the newest report file the record names (its VERDICT report, else the newest report file). */
@@ -217,7 +219,7 @@ export function UnitRecordBody({ id, rec, offsetMin = 0, fallback = null, initia
   if (rec.status === 'error') {
     return (
       <div className="space-y-1" data-testid="unit-record-error">
-        <div className="text-red-500">record of {id} not read: {rec.error} <button type="button" className={LINK} onClick={rec.reload}>Retry</button></div>
+        <div className="text-red-500">{lostWords(`The record of ${id}`, rec.error)} <button type="button" className={LINK} onClick={rec.reload}>Retry</button></div>
         {fallback}
       </div>
     );

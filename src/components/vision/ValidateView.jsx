@@ -8,6 +8,7 @@ import ReviewEvidence from './ReviewEvidence.jsx';
 import ReleaseRecord from '../build/ReleaseRecord.jsx';
 import { versionWords } from '../../../lib/work-version-words.js';
 import { Skeleton } from '@/components/ui/skeleton.jsx';
+import { lostWords, notLoadedWords } from '../../lib/sourceWords.js';
 
 const SEV_COLOR = {
   error:   'hsl(var(--destructive))',
@@ -126,9 +127,9 @@ export default function ValidateView({ featureCode }) {
             ? new Date(data.validated_at).toLocaleString('en-US') : 'Time unavailable'}
           <span className="block">Checked on {versionWords(data.version)}. Only the records of the project were checked here.</span>
         </div>}
-        {error && <div className="px-3 py-2 text-destructive text-xs">Unavailable: {error}</div>}
+        {error && <div className="px-3 py-2 text-destructive text-xs">{lostWords('The check', error)}</div>}
         {data?.unavailable && !error && (
-          <div className="px-3 py-2 text-muted-foreground text-xs">Validation unavailable{data.error ? `: ${data.error}` : ''}</div>
+          <div className="px-3 py-2 text-muted-foreground text-xs">{notLoadedWords('Validation unavailable.', data.error)}</div>
         )}
         {/* SOURCE-FAULTS-1 (RULE-FRESH M2): a rerun over earlier findings still says it is validating, and marks them stale. */}
         {!error && !data?.unavailable && findings.length > 0 && loading && (

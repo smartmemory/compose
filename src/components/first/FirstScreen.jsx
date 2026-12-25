@@ -41,6 +41,7 @@ import { EffortsContext } from './shared/EffortsContext.js';
 import { FIRST_CSS } from './shared/firstCss.js';
 import WaitingOnYou from './shared/WaitingOnYou.jsx';
 import { useEfforts } from './useEfforts.js';
+import { notLoadedWords } from '../../lib/sourceWords.js';
 
 // ---------------------------------------------------------------------------
 // 1. Page requests and the URL
@@ -264,7 +265,7 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
     </p>
   ) : (
     <p className="caution" role="alert">
-      What is being worked on could not be read: {error}.{' '}
+      {notLoadedWords('What is being worked on could not be read.', error)}{' '}
       <button className="ghost" disabled={busy} onClick={refresh}>
         Retry
       </button>
@@ -284,7 +285,7 @@ function OverviewHost({ workspaceKey, workspaceName, onOpenRoom, onNavigate, onO
         mode={mode}
         refresh={refresh}
         busy={busy}
-        error={error ? 'The last refresh failed (' + error + ').' : ''}
+        error={error ? notLoadedWords('The last refresh failed.', error) : ''}
         renderPage={renderPage}
         onNavigate={onNavigate}
         onOpenRooms={onOpenRooms}

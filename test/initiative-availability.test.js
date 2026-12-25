@@ -51,7 +51,7 @@ test('every capacity gap keeps the group unconfirmed and says which gap it is', 
     ['no seat reader', { seats: null }, 'unconfirmed', /No active seat/],
     ['seats read too long ago', { times: { seats: { at: at(60) }, slots: { at: at(1) } } }, 'unconfirmed', /Seat reading is out of date/],
     ['slots marked stale', { fleetStale: true }, 'unconfirmed', /Slot reading is out of date/],
-    ['slots unavailable', { times: { seats: { at: at(1) }, slots: { error: 'HTTP 503' } } }, 'unconfirmed', /Slot reading unavailable: HTTP 503/],
+    ['slots unavailable', { times: { seats: { at: at(1) }, slots: { error: 'HTTP 503' } } }, 'unconfirmed', /^Slot reading unavailable$/],
     ['the slot count and the job list disagree', { agents: [] }, 'unconfirmed', /disagree/],
     ['slots not tied to a seat', { slots: undefined }, 'unconfirmed', /which seat/],
   ];

@@ -93,7 +93,7 @@ describe('LaunchUnitsPanel', () => {
 
   it('note 12: an unreachable or read-only list offers nothing to click', async () => {
     render(<LaunchUnitsPanel api={stubApi({ list: { error: 'list route answered 500' } })} />);
-    expect((await screen.findByTestId('launch-units-error')).textContent).toMatch(/list route answered 500/);
+    expect((await screen.findByTestId('launch-units-error')).textContent).toBe('Cannot list launchable work. Nothing to launch here.');
     cleanup();
     const ro = { readOnly: true, sources: { launcher: 'launcher not found at /s/detach_job.py (not found)', stamps: 'ok' }, entries: [{ ...LIST.entries[2] }] };
     render(<LaunchUnitsPanel api={stubApi({ list: ro })} />);

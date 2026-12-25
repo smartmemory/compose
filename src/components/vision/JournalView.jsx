@@ -10,6 +10,7 @@ import { draftSlot, dropDraft, readDraft, saveDraft } from '../../lib/formDraft.
 import useKeptFilter from '../../lib/useKeptFilter.js';
 import { withComposeToken } from '../../lib/compose-api.js';
 import { notify } from '../cockpit/NotificationBar.jsx';
+import { whyWords } from '../../lib/sourceWords.js';
 
 /**
  * JournalView — Journal & changelog cockpit surface (COMP-COCKPIT-9).
@@ -288,7 +289,7 @@ export default function JournalView() {
           <div className="py-8 text-center text-[11px] text-muted-foreground">Loading…</div>
         )}
         {!loading && error && (
-          <div className="py-8 text-center text-[11px] text-red-400">{error}</div>
+          <div className="py-8 text-center text-[11px] text-red-400">{whyWords(error) || 'The journal could not be read.'}</div>
         )}
         {!loading && !error && entries.length === 0 && (
           <EmptyState
