@@ -84,6 +84,45 @@ it("counts an out-of-date copy by its own project's status in the paths and the 
   expect(shortlistPlan(finished, ['PL-4', 'MU-1'], 2).holds.get('PL-4')).toBe('Already complete');
 });
 
+it("counts and filters an out-of-date copy by its own project's status in the group, the rows and the start of a unit", async () => {
+  const { renderToStaticMarkup } = await import('react-dom/server');
+  const { catalog } = await import('../../src/components/roadmap/reader/model.js');
+  const { ProjectMap } = await import('../../src/components/roadmap/reader/ProjectMap.jsx');
+  const { Filters } = await import('../../src/components/roadmap/reader/Records.jsx');
+  const { filterRecords } = await import('../../src/components/roadmap/reader/records.js');
+  const { EvidenceMatches } = await import('../../src/components/roadmap/reader/EvidenceMatches.jsx');
+  const { LaunchControl } = await import('../../src/components/roadmap/reader/LaunchControl.jsx');
+  const features = [
+    { id: 'PL-4', title: 'Copy', parent: 'g', status: 'PLANNED', depends_on: [], ownerSays: { workspace: 'desk', status: 'COMPLETE' } },
+    { id: 'PL-5', title: 'Copy too', parent: 'g', status: 'COMPLETE', depends_on: [], ownerSays: { workspace: 'desk', status: 'BLOCKED' } },
+    { id: 'MU-1', title: 'Joint step', parent: 'g', status: 'IN_PROGRESS', depends_on: ['PL-4', 'PL-5'] },
+  ];
+  const index = catalog(features), data = { blocks: [{ id: 'g', title: 'Group' }], features };
+  const page = (view) => { const at = document.createElement('div'); at.innerHTML = renderToStaticMarkup(view); return at; };
+  const options = (at, name) => [...at.querySelector('[aria-label="' + name + '"]').options].map((o) => o.value);
+
+  // the map of one group: its counts, its statuses, and the word on a picked item outside the filter
+  const map = page(<ProjectMap index={index} data={data} route={{ scale: 'features', group: 'g' }} go={() => {}} />);
+  const finished = features.slice(0, 1);
+  const closed = page(<ProjectMap index={catalog(finished)} data={{ ...data, features: finished }} route={{ scale: 'features', group: 'g' }} go={() => {}} />);
+  expect(closed.textContent).toContain('0 open · 0 in active plan');
+  expect(options(map, 'Dependency status')).toEqual(['', 'BLOCKED', 'COMPLETE', 'IN_PROGRESS']);
+  // the rows
+  const filters = page(<Filters data={data} route={{}} rows={features} go={() => {}} />);
+  expect(options(filters, 'Item status')).toEqual(['', 'BLOCKED', 'COMPLETE', 'IN_PROGRESS']);
+  expect(filterRecords(features, { status: 'COMPLETE' }).map((r) => r.id)).toEqual(['PL-4']);
+  expect(filterRecords(features, { status: 'PLANNED' })).toEqual([]);
+  // tasks found by a search follow the status of their item
+  const tasks = [{ id: 'T-1', title: 'Print', parent: 'PL-4' }, { id: 'T-2', title: 'Print', parent: 'PL-5' }];
+  const found = page(<EvidenceMatches data={{ ...data, tasks }} index={index} route={{ q: 'print', status: 'COMPLETE' }} go={() => {}} />);
+  expect([found.textContent.includes('T-1'), found.textContent.includes('T-2')]).toEqual([true, false]);
+  // a start waits for what is really open
+  const start = page(<LaunchControl row={{ ...index.byId.get('MU-1'), status: 'PLANNED', commitment: 'active' }} data={{ ...data, workspace: 'multi' }} index={index}
+    observations={{ rows: [] }} handoffs={{ rows: [] }} go={() => {}} />);
+  expect(start.textContent).toMatch(/Waiting for PL-5(?!\d)/);
+  expect(start.textContent).not.toContain('PL-4');
+});
+
 it('keeps unresolved ownership visible during search and drill-down', () => {
   const root = 'suite';
   const family = {

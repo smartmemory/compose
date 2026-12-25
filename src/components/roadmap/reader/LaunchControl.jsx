@@ -18,7 +18,7 @@ import {
 import { LaunchRecovery, useLaunchRecovery } from '../../LaunchRecovery.jsx';
 import { useExecution } from './useExecution.js';
 import { post, useCommand } from './useRoadmapCommand.js';
-import { stamp, label } from './model.js';
+import { done, stamp, label } from './model.js';
 
 /** `over` = this start is proven not to run any more, or a new try followed it. `running` = its job was seen at work. */
 export function Receipt({ receipt, over, running }) {
@@ -60,9 +60,7 @@ export function LaunchControl({ row, data, index, observations, handoffs, go }) 
     : !counting.includes(r) ? 'A new try followed this start.'
     : settled.has(r.request) ? (outcomeWords(reading?.outcomes?.[r.request]) ?? 'This start does not run any more.') + ' It can be tried again.' : null;
   const running = (r) => reading?.outcomes?.[r.request]?.state === 'running' && counting.includes(r) ? outcomeWords(reading.outcomes[r.request]) : null;
-  const open = row.depends_on.filter(
-    (id) => !['COMPLETE', 'DONE', 'SHIPPED', 'LANDED'].includes(index.byId.get(id)?.status),
-  );
+  const open = row.depends_on.filter((id) => !index.byId.has(id) || !done(index.byId.get(id)));
   const hold =
     row.ownershipHold ||
     (row.depends_on.some(id => index.byId.get(id)?.ownershipHold) && 'Verify prerequisites in their owning workspaces before launching') ||

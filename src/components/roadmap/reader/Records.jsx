@@ -4,7 +4,7 @@ import { ChevronDown, ChevronRight, Search } from 'lucide-react';
 import { EvidenceMatches } from './EvidenceMatches.jsx';
 import { Status } from './Feature.jsx';
 import { inspect, ancestors } from './navigation.js';
-import { label, ownerSays, statusWord } from './model.js';
+import { label, ownerSays, statusOf, statusWord } from './model.js';
 import { recordType, recordTree, recordPage, pageSize } from './records.js';
 
 export function Filters({ data, route, go, rows }) {
@@ -34,7 +34,7 @@ export function Filters({ data, route, go, rows }) {
       </select>
       <select aria-label="Item status" value={route.status || ''} onChange={(e) => filter({ status: e.target.value })}>
         <option value="">All statuses</option>
-        {[...new Set(data.features.map((f) => f.status))].sort().map((s) => (
+        {[...new Set(data.features.map(statusOf))].sort().map((s) => (
           <option key={s} value={s}>
             {statusWord(s)}
           </option>

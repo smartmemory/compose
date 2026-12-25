@@ -54,6 +54,14 @@ describe('ReviewEvidence', () => {
     expect(wsFetch).toHaveBeenCalledWith('/api/review-evidence?featureCode=RD-4');
   });
 
+  it('a name that several projects have says so instead of an unread record', async () => {
+    reply({ error: 'RD-4 is in more than one project: api, engine. Name it with its project.', projects: ['api', 'engine'] }, 409);
+    show();
+    const panel = await screen.findByText(/Several projects have an item with this name: api, engine/);
+    expect(textOf(panel)).toContain('not clear whose reviews');
+    expect(screen.queryByText(/unavailable/)).toBeNull();
+  });
+
   it('L2: a finding names its severity and the version it was made for', async () => {
     reply(answers(item()));
     show();

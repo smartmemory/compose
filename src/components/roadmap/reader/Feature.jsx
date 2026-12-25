@@ -9,7 +9,7 @@ import { Assignments, Conditions } from './Portfolio.jsx';
 import { LinkReview } from './LinkReview.jsx';
 import { FileText, History, Network, X } from 'lucide-react';
 import { returnToRow } from './navigation.js';
-import { label, ownerSays, statusWord } from './model.js';
+import { label, ownerSays, statusOf, statusWord } from './model.js';
 import { useRead } from './useReader.js';
 import BudgetPanel from '../../vision/BudgetPanel.jsx';
 import { useVisionStore } from '../../vision/useVisionStore.js';
@@ -87,7 +87,7 @@ export function Feature({ workspace, data, go, tab, index, selected: row, childr
       {row.promotedFrom && <small>From Ideabox · {row.ownershipHold
         ? row.promotedFrom
         : <a className="underline" href={ideaHref(workspace, row.promotedFrom)}>{row.promotedFrom}</a>}</small>}
-      {['PLANNED', 'IN_PROGRESS', 'BLOCKED', 'PARTIAL'].includes(row.status) && (
+      {['PLANNED', 'IN_PROGRESS', 'BLOCKED', 'PARTIAL'].includes(statusOf(row)) && (
         <small>Delivery · {row.commitment === 'active' ? 'Active plan' : 'Backlog'}</small>
       )}
       {row.itemLevel && (

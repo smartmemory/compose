@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { isolatedGitEnv } from './helpers/git-sandbox.js';
 import { attachReader } from '../server/roadmap-reader.js';
+import { hash } from '../lib/roadmap-journal.js';
 
 const item = (code, fields = {}) => ({ code, description: 'Title ' + code, status: 'PLANNED', level: 'feature', links: [], ...fields });
 const needs = (to_code, to_project, strength) => ({ kind: 'depends_on', to_code, ...(to_project && { to_project }), ...(strength && { strength }) });
@@ -67,6 +68,71 @@ test('a combined roadmap gives two whole plans from its committed records, acros
   assert.deepEqual(byId(plans.later).get('ui:SHIP-1').depends_on, ['ui:NEW-1']);
   assert.equal(byId(plans.later).get('ui:NEW-1').status, 'PLANNED');
   assert.deepEqual(plans.changes.map((c) => c.id).sort(), ['api:GONE-1', 'ui:NEW-1', 'ui:SHIP-1']);
+});
+
+const manifest = (projects) => ({ version: 1, products: [{ id: 'suite', root: '.', projects: projects.map(([id, records]) =>
+  ({ id, ...(records && { records }), resources: [{ kind: 'folder', path: 'src/' + id }] })) }] });
+
+test('a project that left the combined roadmap is in none of its old plans', async (t) => {
+  const w = await world(t);
+  const record = (project, code, fields) => w.put('docs/features/' + project + '/' + code + '/feature.json', item(code, fields));
+  for (const id of ['api', 'ui']) w.put('src/' + id + '/index.js', '');
+  w.put('.compose/roadmap-portfolio.json', manifest([['api'], ['ui']]));
+  record('api', 'BASE-1', { links: [needs('SECRET-1', 'ui')] });
+  record('ui', 'SECRET-1');
+  const first = w.commit('Both projects');
+  record('ui', 'SECRET-1', { status: 'IN_PROGRESS' });
+  const middle = w.commit('Only the project that leaves');
+  w.put('.compose/roadmap-portfolio.json', manifest([['api']]));
+  record('api', 'BASE-1', { status: 'IN_PROGRESS' });
+  const last = w.commit('One project');
+
+  const { cut } = await w.read('');
+  const history = await w.read('/history?cut=' + cut);
+  assert.doesNotMatch(JSON.stringify(history.revisions), /ui:/);
+  assert.equal(history.revisions.some((r) => r.sha === middle), false);
+  const plans = await w.read('/history/plans?cut=' + cut + '&old=' + first + '&recent=' + last);
+  assert.equal(plans.readable, true);
+  assert.doesNotMatch(JSON.stringify(plans), /ui:/);
+  assert.deepEqual(plans.changes.map((c) => [c.id, c.before.status, c.after.status]), [['api:BASE-1', 'PLANNED', 'IN_PROGRESS']]);
+});
+
+test('the recorded changes of a project that left are not shown either', async (t) => {
+  const w = await world(t);
+  for (const id of ['api', 'ui']) w.put('src/' + id + '/index.js', '');
+  w.put('.compose/roadmap-portfolio.json', manifest([['api']]));
+  w.put('docs/features/api/BASE-1/feature.json', item('BASE-1'));
+  let previous = null;
+  [['ui', 'SECRET-1', []], ['api', 'BASE-1', [needs('SECRET-1', 'ui'), needs('BASE-2')]]].forEach(([project, code, links], i) => {
+    const body = { sequence: i + 1, previous, workspace: 'sample', ts: '2026-12-01T00:00:0' + i + '.000Z', actor: 'Ann', reason: 'Why ' + code,
+      operation: 'edit', project, code, before: JSON.stringify(item(code, { links })), after: JSON.stringify(item(code, { links, status: 'IN_PROGRESS' })) };
+    previous = hash(body);
+    w.put('.compose/roadmap-changes/' + String(i + 1).padStart(10, '0') + '.json', { ...body, checksum: previous });
+  });
+  w.commit('One project');
+  const { cut } = await w.read('');
+  const { events } = await w.read('/history?cut=' + cut);
+  assert.deepEqual(events.map((e) => [e.id, e.before.depends_on, e.after.depends_on]), [['api:BASE-1', ['api:BASE-2'], ['api:BASE-2']]]);
+});
+
+test('changes made before a project folder moved stay with the commit that made them', async (t) => {
+  const w = await world(t);
+  const record = (folder, code, fields) => w.put(folder + '/' + code + '/feature.json', item(code, fields));
+  w.put('src/api/index.js', '');
+  w.put('.compose/roadmap-portfolio.json', manifest([['api', 'old/place']]));
+  record('old/place', 'SHIP-1');
+  const first = w.commit('Planned');
+  record('old/place', 'SHIP-1', { status: 'COMPLETE' });
+  const done = w.commit('Shipped');
+  w.put('.compose/roadmap-portfolio.json', manifest([['api', 'new/place']]));
+  w.drop('old/place');
+  record('new/place', 'SHIP-1', { status: 'COMPLETE' });
+  const moved = w.commit('Move the folder');
+
+  const { cut } = await w.read('');
+  const { revisions } = await w.read('/history?cut=' + cut);
+  assert.deepEqual(revisions.map((r) => [r.sha, r.changes?.map((c) => [c.id, c.before.status, c.after.status])]),
+    [[moved, []], [done, [['api:SHIP-1', 'PLANNED', 'COMPLETE']]], [first, undefined]]);
 });
 
 test('a single project kept as records compares too, an unreadable record is named and never called removed', async (t) => {

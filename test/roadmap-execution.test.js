@@ -394,6 +394,16 @@ test('the assignment audit keeps partial queue references and duplicates separat
   assert.throws(()=>checkAssignments(data,{}),/queue/);
 });
 
+test('a copy that is out of date holds people and files, and is named before a start, by the status its own project gives', () => {
+  const row = (id, status, says) => ({ id, status, depends_on: [], planningFactors: { people: ['Ann'] }, ownerSays: { workspace: 'desk', status: says } });
+  const data = { features: [row('A', 'IN_PROGRESS', 'COMPLETE'), row('B', 'PLANNED', 'IN_PROGRESS')], references: [] };
+  const occupancy = occupiedKeys(data, executionLinks(data), []);
+  assert.deepEqual([...occupancy.active], ['B']);
+  const review = launchReview(data, { id: 'C', depends_on: ['A'], planningFactors: { people: ['Ann'] } }, occupancy.active);
+  assert.deepEqual(review.prerequisites, [{ id: 'A', status: 'COMPLETE' }]);
+  assert.deepEqual(review.overlaps.map((o) => o.id), ['B']);
+});
+
 test('launch review uses wave planning keys and distinguishes an advisory overlap from a resource hold', () => {
   const target = row('A', { depends_on:['p:Done'], planningFactors:{people:['Kim'],files:['src/page.js']} });
   const source = row('B', {planningFactors:{people:['KIM'],files:['src/page.js']}});

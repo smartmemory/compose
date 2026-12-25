@@ -19,7 +19,7 @@
  *   - lib/qa-scoping.js    — mapFilesToRoutes(filesChanged,{cwd}), classifyRoutes(routes,[])
  */
 import { readFeature as defaultReadFeature } from '../lib/feature-json.js';
-import { enrolledFeatures as defaultEnrolledFeatures } from '../lib/roadmap-reader/enrolled-feature.js';
+import { enrolledFeatures as defaultEnrolledFeatures, sharedName } from '../lib/roadmap-reader/enrolled-feature.js';
 import {
   mapFilesToRoutes as defaultMapFilesToRoutes,
   classifyRoutes as defaultClassifyRoutes,
@@ -49,6 +49,12 @@ export function attachQaScopeRoutes(app, {
       return res.json({ found: false, error: 'no workspace root', featureCode });
     }
 
+    // Also with a feature folder of that name: it says nothing about which of the projects it belongs to.
+    const roadmap = enrolledFeatures(root), projects = roadmap.shared?.get(featureCode);
+    if (projects) {
+      return res.json({ found: true, unavailable: true, featureCode, error: sharedName(featureCode, projects) });
+    }
+
     let feature;
     try {
       feature = readFeature(root, featureCode);
@@ -59,7 +65,6 @@ export function attachQaScopeRoutes(app, {
     // files unless a build wrote them, so the scope is then unknown, not empty and not "no such feature".
     let known = false;
     if (!feature?.filesChanged?.length) {
-      const roadmap = enrolledFeatures(root);
       const record = roadmap.byCode.get(featureCode);
       if (record?.filesChanged?.length) feature = record;
       else if (record && roadmap.enrolled) known = true;
