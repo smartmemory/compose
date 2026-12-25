@@ -10,7 +10,18 @@ const NOTES = {
 
 export const gateText = (gate) => gate?.artifactNow ?? gate?.artifactSnapshot ?? null;
 
-export const gateFileNote = (gate) => NOTES[gate?.artifactChange] ?? null;
+const KEYS_NOTES = {
+  changed: 'The file changed after this gate was opened.',
+  missing: 'The file of this gate is no longer there.',
+  unreadable: 'The file of this gate can no longer be read.',
+};
+const KEYS_NOT_KEPT = ' It may hold keys, so its text is not kept with the gate.';
+
+export const gateFileNote = (gate) => {
+  const change = gate?.artifactChange;
+  if (gate?.artifactHoldsKeys && KEYS_NOTES[change]) return KEYS_NOTES[change] + KEYS_NOT_KEPT;
+  return NOTES[change] ?? null;
+};
 
 /** For the places that offer a decision without showing the file. Null when nothing changed. */
 export const unreadChange = (gate) => (gate?.artifactChange

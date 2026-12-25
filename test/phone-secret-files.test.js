@@ -273,9 +273,9 @@ describe('the document of a gate', () => {
     const at = await serve(true);
     const phone = await listen(at, '/ws/vision', phoneKey);
     const computer = await listen(at, '/ws/vision', OWN_KEY);
-    assert.equal((await make(at, asComputer(), 'secret', 'docs/plain.md')).body.artifactSnapshot, MADE_UP);
+    assert.equal((await make(at, asComputer(), 'secret', 'docs/plain.md')).body.artifactSnapshot, null, 'no copy is kept');
     assert.equal((await make(at, asComputer(), 'open', 'docs/note.md')).body.artifactSnapshot, 'open text');
-    fs.unlinkSync(path.join(root, 'docs/plain.md')); // the text stays in the gate, so the rule stays too
+    fs.unlinkSync(path.join(root, 'docs/plain.md')); // the rule stays with the gate
 
     const id = encodeURIComponent('f:secret:1');
     const routes = ['/api/vision/gates', '/api/vision/gates?status=all', '/api/vision/items', '/api/vision/items?group=x', '/api/vision/gates/' + id];
@@ -285,7 +285,7 @@ describe('the document of a gate', () => {
       assert.ok(!seen.text.includes(MADE_UP) && !seen.text.includes('plain.md'), route);
       assert.equal(pick(seen.body).find(g => g.stepId === 'secret').artifactSnapshot, SENTENCE, route);
       if (pick(seen.body).length > 1) assert.equal(pick(seen.body).find(g => g.stepId === 'open').artifactSnapshot, 'open text', route);
-      assert.equal(pick((await ask(at, asComputer(), 'GET', route)).body).find(g => g.stepId === 'secret').artifactSnapshot, MADE_UP, route);
+      assert.equal(pick((await ask(at, asComputer(), 'GET', route)).body).find(g => g.stepId === 'secret').artifactSnapshot, null, route);
     }
     const again = await make(at, asPhone(), 'secret', 'docs/note.md');
     assert.deepEqual([again.status, again.body.artifactSnapshot], [200, SENTENCE]);
@@ -296,7 +296,7 @@ describe('the document of a gate', () => {
     await until(() => later.some(m => m.type === 'hydrate'), 'the first state of a new page');
     assert.ok(!JSON.stringify([phone, later]).includes(MADE_UP));
     assert.ok(JSON.stringify(later).includes(SENTENCE));
-    assert.ok(JSON.stringify(computer).includes(MADE_UP));
+    assert.ok(!JSON.stringify(computer).includes(MADE_UP), 'the computer opens the file itself, the gate carries no copy');
 
     const { reviewVersion } = (await ask(at, asPhone(), 'GET', '/api/vision/gates/' + id)).body;
     const decided = await ask(at, asPhone(), 'POST', '/api/vision/gates/' + id + '/resolve',
@@ -322,7 +322,7 @@ describe('the document of a gate', () => {
       assert.ok(!seen.text.includes(MADE_UP), route);
       assert.deepEqual([secret(seen).artifactSnapshot, secret(seen).artifactChange], [SENTENCE, 'changed'], route);
       const own = secret(await ask(at, asComputer(), 'GET', route));
-      assert.deepEqual([own.artifactNow, own.reviewVersion], [later, secret(seen).reviewVersion], route);
+      assert.deepEqual([own.artifactNow, own.artifactChange, own.reviewVersion], [undefined, 'changed', secret(seen).reviewVersion], route);
       const open = seen.body.gates?.find(g => g.stepId === 'open');
       if (open) assert.equal(open.artifactNow, 'open text, second', route);
     }
@@ -340,10 +340,12 @@ describe('the document of a gate', () => {
     put('docs/note.md', 'open text, second');
     const route = step => '/api/vision/gates/' + encodeURIComponent('f:' + step + ':1') + '/change';
     const own = await ask(at, asComputer(), 'GET', route('secret'));
-    assert.equal(own.body.after.text, MADE_UP);
+    assert.deepEqual([own.body.state, own.body.after], ['withheld', null]);
+    const { opened } = (await ask(at, asComputer(), 'GET', '/api/vision/gates/' + encodeURIComponent('f:secret:1'))).body.artifactVersions;
+    const versions = [route('secret').replace(/change$/, 'versions/' + opened), route('secret') + '?to=' + opened];
     fs.unlinkSync(path.join(root, 'docs/plain.md'));
     put('docs/plain.md', 'ordinary by now');
-    for (const address of [route('secret'), own.body.after.address, route('secret') + '?to=' + own.body.after.version]) {
+    for (const address of [route('secret'), ...versions]) {
       const seen = await ask(at, asPhone(), 'GET', address);
       assert.ok(!seen.text.includes(MADE_UP) && !seen.text.includes('plain.md'), address);
     }

@@ -6,7 +6,7 @@
  *   artifactVersions  { opened, before, answered }: the hash of the file when the gate was opened, where the version before
  *                     is, and the hash of the version that was answered. Written once each. A gate without it is an old one:
  *                     its version before is unknown and nothing fills it in afterwards.
- *   artifactTexts     { hash: { text, at, keys } }: the texts of this file that were shown and are nowhere else. Never sent
+ *   artifactTexts     { hash: { text, at } }: the texts of this file that were shown and are nowhere else. Never sent
  *                     with a gate (withoutTexts), only under their own address.
  * An address names a text by its hash, so it answers that text or nothing.
  */
@@ -67,21 +67,20 @@ function commitBefore(place, text) {
 const hasKeys = (root, gate) => !!gate.artifactHoldsKeys || holdsKeys(path.resolve(root, gate.artifact));
 const isText = (text) => text.length <= TEXT_MAX && !text.includes('\0');
 
-/** A text of this gate by its hash: `{ text, at, keys }`, or null. */
+/** A text of this gate by its hash: `{ text, at }`, or null. */
 function keptText(gate, hash) {
   if (gate?.artifactSnapshot && sha256(gate.artifactSnapshot) === hash) {
-    return { text: gate.artifactSnapshot, at: gate.createdAt, keys: gate.artifactHoldsKeys };
+    return { text: gate.artifactSnapshot, at: gate.createdAt };
   }
   return gate?.artifactTexts?.[hash] ?? null;
 }
 
-/** The entry to keep for a file just read, or null when it is kept already or may not be. */
+/** The entry to keep for a file just read, or null when it is kept already or may not be: a text that may hold keys never is. */
 function textToKeep(root, gate, file) {
   if (file?.state !== 'read' || keptText(gate, file.hash)) return null;
   const keys = hasKeys(root, gate);
-  const document = isGateDocument(root, gate.artifact);
-  if (!document && (keys || !isText(file.text))) return null;
-  return { text: file.text, at: now(), ...(keys && { keys: true }) };
+  if (keys || (!isGateDocument(root, gate.artifact) && !isText(file.text))) return null;
+  return { text: file.text, at: now() };
 }
 
 /** The version a gate ended with: the one that was answered, else the one it was opened with. */
@@ -112,7 +111,10 @@ function versionBefore(root, gate, gates, text) {
   return { source: 'commit', commit: found.commit, version: sha256(found.text), at };
 }
 
-/** The document a gate is opened with, for both places that open one: its text, and whether it holds keys. */
+/**
+ * The document a gate is opened with, for both places that open one: its text, or, when it may hold keys, only that it does.
+ * It can still be opened on the computer, the record keeps no copy.
+ */
 export function openedDocument(root, artifact, forPhone) {
   if (!root || typeof artifact !== 'string' || !artifact) return { artifactSnapshot: null };
   let text = null;
@@ -122,7 +124,8 @@ export function openedDocument(root, artifact, forPhone) {
   } catch (error) {
     console.warn(`[vision] WARNING the gate is shown without its document: ${error.message}`);
   }
-  return { artifactSnapshot: text || null, ...(holdsKeys(path.resolve(root, artifact)) && { artifactHoldsKeys: true }) };
+  if (holdsKeys(path.resolve(root, artifact))) return { artifactSnapshot: null, artifactHoldsKeys: true };
+  return { artifactSnapshot: text || null };
 }
 
 /**
@@ -130,15 +133,14 @@ export function openedDocument(root, artifact, forPhone) {
  * @param {object} gate the new record, with `artifact`, `itemId`, `flowId` and `artifactSnapshot` set
  * @param {object[]} gates the gates that exist already
  */
-export function openedVersions(root, gate, gates, forPhone = false) {
+export function openedVersions(root, gate, gates) {
   if (!root || !gate.artifact) return {};
   const file = gateFile(root, gate.artifact);
   if (file?.state !== 'read') {
     console.warn(`[gate] WARNING ${gate.id} is opened without the versions of its file, which is ${file?.state ?? 'not named'}`);
     return {};
   }
-  // A gate a phone makes keeps no text of a file with keys, as it gets no document of one.
-  const keep = forPhone && hasKeys(root, gate) ? null : textToKeep(root, gate, file);
+  const keep = textToKeep(root, gate, file);
   let before;
   try { before = versionBefore(root, gate, gates, file.text); } catch (error) {
     console.warn(`[gate] WARNING the version before of ${gate.id} is unknown: ${error.message}`);
@@ -180,20 +182,19 @@ const versionAddress = (gate, hash) => `${base(gate)}/versions/${hash}`;
 /** Why this reader gets no text at all, or null. */
 function withheld(root, gate, forPhone) {
   const keys = hasKeys(root, gate);
-  if (forPhone && (keys || Object.values(gate.artifactTexts ?? {}).some((entry) => entry.keys))) return COMPUTER_ONLY;
+  if (keys) return forPhone ? COMPUTER_ONLY : KEYS_NOT_KEPT;
   if (isGateDocument(root, gate.artifact)) return null;
-  if (keys) return KEYS_NOT_KEPT;
   return forPhone ? 'This file opens only on the computer.' : null;
 }
 
 /** The recorded version before with its text, which is null when it is no longer there. Null when none is recorded. */
-function readBefore(store, root, gate, forPhone) {
+function readBefore(store, root, gate) {
   const before = gate.artifactVersions?.before;
   if (!before || before.source === 'none') return null;
   let text = null;
   if (before.source === 'gate') {
     const entry = keptText(store.gates.get(before.gate), before.version);
-    if (entry && !(forPhone && entry.keys)) text = entry.text;
+    if (entry) text = entry.text;
   } else {
     let name = gate.artifact;
     try { name = fs.realpathSync(path.resolve(root, name)); } catch { /* gone since: ask at the place it had */ }
@@ -253,7 +254,7 @@ export function gateChange(store, gate, root, { to, forPhone }) {
   const file = gateFile(root, gate.artifact);
   const after = readAfter(store, root, gate, to, file);
   if (to && !after) return null;
-  const before = readBefore(store, root, gate, forPhone);
+  const before = readBefore(store, root, gate);
   const state = stateOf(gate, before, after);
   return {
     ...none, file: gate.artifact, state, before, after,

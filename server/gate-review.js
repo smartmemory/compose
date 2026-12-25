@@ -38,8 +38,11 @@ export function isGateDocument(root, artifact) {
 
 /** What the page says and shows when the document is no longer the one the gate was opened with. */
 function sinceOpened(root, gate, file) {
-  if (!gate.artifactSnapshot || !file || !isGateDocument(root, gate.artifact)) return {};
+  const keys = gate.artifactHoldsKeys || holdsKeys(path.resolve(root, gate.artifact ?? ''));
+  if (!(gate.artifactSnapshot || keys) || !file || !isGateDocument(root, gate.artifact)) return {};
   if (file.state !== 'read') return { artifactChange: file.state };
+  // Of a file that may hold keys only the change is told, never the text.
+  if (keys) return !gate.artifactVersions || file.hash === gate.artifactVersions.opened ? {} : { artifactChange: 'changed', artifactHoldsKeys: true };
   return file.text === gate.artifactSnapshot ? {} : { artifactChange: 'changed', artifactNow: file.text };
 }
 

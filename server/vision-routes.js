@@ -1147,7 +1147,7 @@ export function attachVisionRoutes(app, { store, scheduleBroadcast, broadcastMes
         status: 'pending',
         createdAt: new Date().toISOString(),
       };
-      Object.assign(gate, openedVersions(projectRoot, gate, store.getAllGates(), fromPhone(req)));
+      Object.assign(gate, openedVersions(projectRoot, gate, store.getAllGates()));
       store.createGate(gate);
       scheduleBroadcast();
       broadcastMessage({ type: 'gateCreated', gateId: id, itemId: itemId || null, timestamp: gate.createdAt });
