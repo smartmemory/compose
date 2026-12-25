@@ -122,7 +122,7 @@ function Notices({ data, source, onRetry, onRetryRoadmap }) {
   const out = [];
   if (source?.error && data) out.push(['stale', `${lostWords('The live work', source.error)} Showing the last good read${data.asOf ? ` from ${hhmm(Date.parse(data.asOf), data.offsetMin)}` : ''}.`, onRetry]);
   if (data?.incomplete) out.push(['partial', `Not every lane was read, counts are a lower bound. ${[...new Set(data.warnings.map(laneFaultWords))].join(' ')}`, onRetry]);
-  if (data && data.roadmapStatus === 'error') out.push(['roadmap', `${whyWords(data.roadmapError) || 'The roadmap could not be read.'} Blocks say "not checked", not "unlinked".`, onRetryRoadmap]);
+  if (data && data.roadmapStatus === 'error') out.push(['roadmap', `${whyWords(data.roadmapError) || 'The roadmap could not be read.'} Blocks say "not checked", not "unlinked".`, data.roadmapAbsent ? null : onRetryRoadmap]);
   if (!out.length) return null;
   return (
     <div className="shrink-0 space-y-0.5" data-testid="look-notices">
@@ -429,8 +429,8 @@ export function openRoadmapRow(featureCode, openView) {
  */
 export function LiveWork({ source, roadmap = null, belt = null, roadmapCodes = NO_CODES, projects = null, settings, onSaveLook, onRetry, onRetryRoadmap, onOpenUnit, onOpenRoadmap, now, reducedMotion, initialView, narrow: narrowForced, unitAddress = null, onUnitAddress = null, onHoldUnit = null, asked = null, onAsked = null }) {
   // fix r1 (review MEDIUM 2): `records` goes through to the join, else a declared roadmap_id that exists reads "missing".
-  const roadmapIn = useMemo(() => (roadmap ? { status: roadmap.status, units: roadmap.units, records: roadmap.records, error: roadmap.error } : null),
-    [roadmap?.status, roadmap?.units, roadmap?.records, roadmap?.error]); // eslint-disable-line react-hooks/exhaustive-deps -- fields, not the reload fn
+  const roadmapIn = useMemo(() => (roadmap ? { status: roadmap.status, units: roadmap.units, records: roadmap.records, error: roadmap.error, absent: roadmap.absent } : null),
+    [roadmap?.status, roadmap?.units, roadmap?.records, roadmap?.error, roadmap?.absent]); // eslint-disable-line react-hooks/exhaustive-deps -- fields, not the reload fn
   const all = useMemo(
     () => (source?.data ? buildLookData(source.data, { roadmap: roadmapIn, roadmapCodes, projects, now }) : null),
     [source?.data, roadmapIn, roadmapCodes, projects, now],
