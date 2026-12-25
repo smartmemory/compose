@@ -11,6 +11,7 @@ import { dirname, join } from 'node:path';
 import express from 'express';
 import { attachValidateRoutes } from '../server/validate-routes.js';
 import { attachQaScopeRoutes } from '../server/qa-scope-routes.js';
+import { noFeatureFolder } from '../lib/roadmap-reader/enrolled-feature.js';
 
 const SHA = 'a'.repeat(64);
 const RECORDS = '.compose/roadmaps/cut/records';
@@ -92,4 +93,36 @@ test('an enrolled roadmap that cannot be read is unavailable, not "no such featu
     assert.equal(files.unavailable, true);
     assert.ok(!JSON.stringify([checked, files]).includes(root), 'no path on screen');
   } finally { manifest(); }
+});
+
+// COMP-V2-ACCEPTANCE-FIXES-1 C8. Two projects of one roadmap may use one short name. Nobody may pick one of the two unasked.
+const twoProjects = () => {
+  write('.compose/roadmap-portfolio.json', { version: 1, products: [{ id: 'app', root: 'app', projects: [
+    { id: 'api', resources: [{ kind: 'folder', path: 'api' }] }, { id: 'engine', resources: [{ kind: 'folder', path: 'engine' }] }] }] });
+  const put = (project, code, extra) => write(`app/docs/features/${project}/${code}/feature.json`,
+    { code, description: project + ' ' + code, status: 'PLANNED', level: 'feature', links: [], ...extra });
+  for (const project of ['api', 'engine']) write(`app/${project}/code.js`, '');
+  put('api', 'BASE-1', { status: 'COMPLETE', filesChanged: ['pages/api/index.tsx'] });
+  put('engine', 'BASE-1', { status: 'IN_PROGRESS', filesChanged: ['pages/engine/index.tsx'] });
+  put('engine', 'ONLY-1', { filesChanged: ['pages/only/index.tsx'] });
+};
+
+test('a short name in two projects is refused with both names, the full name is answered', async () => {
+  twoProjects();
+  write('docs/features/BASE-1/notes.md', 'notes');
+  try {
+    const both = await scope('BASE-1');
+    assert.deepEqual([both.found, both.unavailable, both.filesChanged], [true, true, undefined]);
+    assert.match(both.error, /more than one project: api, engine/);
+    assert.deepEqual((await scope('api:BASE-1')).filesChanged, ['pages/api/index.tsx']);
+    assert.deepEqual((await scope('engine:BASE-1')).filesChanged, ['pages/engine/index.tsx']);
+    assert.deepEqual((await scope('ONLY-1')).filesChanged, ['pages/only/index.tsx']);
+    const { findings } = await validate('BASE-1');
+    assert.match(findings.find((f) => f.kind === 'SHARED_FEATURE_NAME')?.detail ?? '', /api, engine/);
+    assert.ok(!findings.some((f) => ['FEATURE_NOT_FOUND', 'FOLDER_WITHOUT_ROADMAP_ROW'].includes(f.kind)));
+    assert.ok(!findings.some((f) => /IN_PROGRESS|COMPLETE/.test(f.detail)), 'no status of one of the two');
+    const project = await get('/api/validate?scope=project');
+    assert.ok(!project.findings.some((f) => f.kind === 'ORPHAN_FOLDER' && f.feature_code === 'BASE-1'));
+    assert.match(noFeatureFolder(root, 'BASE-1'), /more than one project: api, engine/);
+  } finally { manifest(); rmSync(join(root, 'docs/features/BASE-1'), { recursive: true }); }
 });

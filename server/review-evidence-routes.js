@@ -17,6 +17,7 @@ async function isUnknown(root, featureCode) {
 
 function failed(res, error) {
   if (error.code === 'INVALID_INPUT') return res.status(400).json({ error: error.message });
+  if (error.code === 'SHARED_FEATURE_NAME') return res.status(409).json({ error: error.message, projects: error.projects });
   if (error.code === 'WORKSPACE_CHANGED') return res.status(409).json({ error: 'Workspace changed. Refresh.' });
   console.warn('[review] review record unavailable:', error.message);
   return res.status(503).json({ unavailable: true, error: 'The review record cannot be read right now.' });

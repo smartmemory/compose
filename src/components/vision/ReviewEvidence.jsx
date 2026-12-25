@@ -12,7 +12,7 @@ import { Landing, Missing, Part, Repositories, Reviews, Severity, Tests } from '
 import VersionCompare from './review/VersionCompare.jsx';
 
 // ---------------------------------------------------------------- 1. reading
-/** null while asking, { answer } or { failed: true } after. Asked again when the window gets the focus back. */
+/** null while asking, { answer }, { projects } that share the name, or { failed: true } after. Asked again when the window gets the focus back. */
 function useReviewEvidence(featureCode) {
   const [state, setState] = useState(null);
   const asked = useRef(0);
@@ -22,8 +22,9 @@ function useReviewEvidence(featureCode) {
     try {
       const res = await wsFetch('/api/review-evidence' + (featureCode ? `?featureCode=${encodeURIComponent(featureCode)}` : ''));
       const answer = await res.json();
-      if (!res.ok || !Array.isArray(answer?.items)) throw new Error(answer?.error || `HTTP ${res.status}`);
-      next = { featureCode, answer };
+      const projects = Array.isArray(answer?.projects) ? answer.projects : null;
+      if (!projects && (!res.ok || !Array.isArray(answer?.items))) throw new Error(answer?.error || `HTTP ${res.status}`);
+      next = projects ? { featureCode, projects } : { featureCode, answer };
     } catch (error) {
       console.warn('[ReviewEvidence] the review record could not be read:', error.message);
       next = { featureCode, failed: true };
@@ -106,6 +107,7 @@ function emptyWords({ recorded }, featureCode) {
 function Body({ state, featureCode }) {
   if (!state) return <p role="status" className="text-muted-foreground">Reading what is under review…</p>;
   if (state.failed) return <p className="text-destructive">Reviews and landings are unavailable. Nothing is known about findings right now.</p>;
+  if (state.projects) return <p className="text-muted-foreground">Several projects have an item with this name: {state.projects.join(', ')}. It is not clear whose reviews to show.</p>;
   const { answer } = state;
   if (!answer.items.length) return <p className="text-muted-foreground">{emptyWords(answer, featureCode)}</p>;
   return (
