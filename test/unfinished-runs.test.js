@@ -7,6 +7,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 
 import { abortBuild, deleteActiveBuild, runBuild, writeActiveBuild } from '../lib/build.js';
+import { readBuildHistory } from '../lib/build-history.js';
 import { runNew } from '../lib/new.js';
 import { agentResult, fakeBuildStratum, makeBuildWorkspace } from './helpers/build-stratum-fixture.js';
 
@@ -100,6 +101,34 @@ test('a run that another build displaced is closed before its own feature starts
   await p.build('ONE-1');
   assert.deepEqual(p.kept(), []);
 });
+
+for (const extra of [{}, { resumeFlowId: 'old-1' }]) {
+  test(`the engine refuses to go on while an agent of that run works: a sentence, and the run is not lost (${extra.resumeFlowId ? 'resume' : 'plain start'}) (G6)`, async (t) => {
+    const p = project(t);
+    p.open('ONE-1', 'old-1');
+    const file = join(p.dataDir, 'active-build.json');
+    const record = readFileSync(file, 'utf8');
+    let working = true;
+    p.stratum.resume = async (runId) => {
+      if (working) throw Object.assign(new Error(`run ${runId} step work: agent group 4711 lives`), { code: 'STEP_AGENT_AT_WORK' });
+      return { status: 'ready', runId, ready: [{ id: 'work', agent: 'claude', do: 'stub', attempt: 1, dispatchToken: runId }] };
+    };
+    for (let i = 0; i < 2; i++) {
+      await assert.rejects(p.build('ONE-1', extra), (error) => {
+        assert.match(error.message, /^Refusing to start: an agent of this build is still at work.*press Stop.*restart the computer/s);
+        assert.doesNotMatch(error.message, /old-1|4711/);
+        return error.code === 'EARLIER_AGENTS_LEFT';
+      });
+    }
+    assert.equal(readFileSync(file, 'utf8'), record);
+    assert.deepEqual(readBuildHistory(p.dataDir), []);
+    assert.deepEqual([...p.flows], [['old-1', 'running']], 'nothing was planned beside it');
+    assert.deepEqual(p.asked, [], 'and it was not cancelled');
+    working = false;
+    await p.build('ONE-1', extra);
+    assert.equal(p.flows.get('old-1'), 'completed', 'it goes on where it was');
+  });
+}
 
 for (const end of ['unseen', 'seen']) {
   test(`Ctrl-C while the record names another build: the run is remembered unless the end of its agents was seen (${end})`, (t) => {
