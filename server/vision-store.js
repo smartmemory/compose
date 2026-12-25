@@ -3,11 +3,13 @@
  * Loads from disk on startup, saves after every mutation. A mutation that cannot be saved is undone and throws
  * `VisionStateNotSaved`, so memory never holds a change that a restart would lose (COMP-VISION-PERSIST-1). The exception is
  * what `derived` covers: it can be worked out again, so it stays in memory, marked by `saveError` until a save works.
+ * A command may change the file too: every save first takes in what the file holds that the store has not read (`_takeIn`).
  */
 
 import { v4 as uuidv4 } from 'uuid';
 import fs from 'node:fs';
 import path from 'node:path';
+import { isDeepStrictEqual } from 'node:util';
 
 export const VALID_TYPES = ['feature', 'bug', 'track', 'idea', 'decision', 'question', 'thread', 'artifact', 'task', 'spec', 'evaluation'];
 export const VALID_STATUSES = ['planned', 'ready', 'in_progress', 'review', 'complete', 'blocked', 'parked', 'killed', 'superseded'];
@@ -18,13 +20,18 @@ import { replaceFile } from '../lib/replace-file.js';
 import { getDataDir as getDefaultDataDir } from './project-root.js';
 import { keepText, noteAnswered } from './gate-change.js';
 import { migrateVisionItemFeatureCode, normalizeGateOutcome } from '../lib/state-migrations.js';
-import { assertUniqueIds, visionStateNotSaved, visionStateUnreadable } from '../lib/vision-state-guard.js';
+import { assertUniqueIds, visionStateChanged, visionStateNotSaved, visionStateUnreadable } from '../lib/vision-state-guard.js';
+import { withVisionStateLock } from '../lib/vision-state-lock.js';
 
 const DATA_FILE = path.join(getDefaultDataDir(), 'vision-state.json');
 const KINDS = ['items', 'connections', 'gates'];
+/** A command holds the file for a moment only. The server answers nobody while it waits, so it gives up early and says so. */
+const LOCK_WAIT_MS = 5000;
 
-/** Answer a failed request. A change that did not reach the disk is a 500 with its code, whatever `status` the route uses for bad input. */
+/** Answer a failed request. A change that did not reach the disk is a 500 with its code, whatever
+ *  `status` the route uses for bad input; one that met a change made elsewhere is a 409. */
 export function sendWriteError(res, err, status) {
+  if (err.changedElsewhere) return res.status(409).json({ error: err.message, code: 'VisionStateChanged' });
   const unsaved = err.code === 'VisionStateNotSaved' || err.code === 'VisionStateUnreadable';
   return res.status(unsaved ? 500 : status).json({ error: err.message, ...(unsaved ? { code: err.code } : {}) });
 }
@@ -76,6 +83,12 @@ function assertLoadable(item) {
   catch (err) { throw new Error(`Invalid item ${item?.id}: title and featureCode must be strings (${err.message})`); }
 }
 
+/** Make `live` the same as `record` and return it: callers hold on to a record. */
+function overwrite(live, record) {
+  for (const key of Object.keys(live)) delete live[key];
+  return Object.assign(live, record);
+}
+
 export class VisionStore {
   /** `readOnly`: loading never writes a migrated file back; the owner clears it and reloads before the first write. */
   constructor(dataDir, { readOnly = false } = {}) {
@@ -90,6 +103,13 @@ export class VisionStore {
     /** Why derived changes in memory are not on disk yet, or null. The next save that works writes them. */
     this.saveError = null;
     this._saveFailure = null;
+    /** The text of the state file as last read or written, or null when there was none. */
+    this._fileText = null;
+    /** Set while a refused save waits to be undone: the state a command saved. */
+    this._elsewhere = null;
+    /** Called after the store took in what a command saved, so the screens can be told. */
+    this.onTakenIn = null;
+    this._news = false;
     this._depth = 0;
     this._changed = false;
     this._base = JSON.stringify(this.getState());
@@ -111,9 +131,10 @@ export class VisionStore {
 
   /** Load state from disk, replacing the maps only once the whole file has been read. */
   _load(dataDir, dataFile) {
-    const { items, connections, gates, migrated, missing } = this._read(dataFile);
+    const { items, connections, gates, migrated, missing, text } = this._read(dataFile);
     this._dataDir = dataDir;
     this._dataFile = dataFile;
+    this._fileText = text;
     this.loadError = null;
     this.saveError = null;
     for (const [current, loaded] of [[this.items, items], [this.connections, connections], [this.gates, gates]]) {
@@ -129,10 +150,21 @@ export class VisionStore {
 
   /** Read a state file into new maps. Touches neither the store nor the file. Throws `VisionStateUnreadable`. */
   _read(dataFile) {
+    let text;
+    try { text = fs.readFileSync(dataFile, 'utf-8'); }
+    catch (err) {
+      if (err.code === 'ENOENT') return { ...this._parse('{}', dataFile), missing: true, text: null };
+      throw visionStateUnreadable(dataFile, err);
+    }
+    return { ...this._parse(text, dataFile), missing: false, text };
+  }
+
+  /** The records in the text of a state file, brought up to date. */
+  _parse(text, dataFile) {
     const items = new Map(), connections = new Map(), gates = new Map();
     let migrated = false;
     try {
-      const data = JSON.parse(fs.readFileSync(dataFile, 'utf-8'));
+      const data = JSON.parse(text);
       assertUniqueIds(data);
       if (Array.isArray(data.items)) {
         for (const item of data.items) {
@@ -158,17 +190,45 @@ export class VisionStore {
         }
       }
     } catch (err) {
-      if (err.code === 'ENOENT') return { items, connections, gates, migrated: false, missing: true };
       throw visionStateUnreadable(dataFile, err);
     }
-    return { items, connections, gates, migrated, missing: false };
+    return { items, connections, gates, migrated };
+  }
+
+  /**
+   * Take in what `file` holds and the store has not read. Per record: who changed it since `_fileText` counts. False, with
+   * memory as it was, when both did and `yielding` is not set; with it the record in the file counts.
+   */
+  _takeIn(file, yielding) {
+    const read = this._parse(this._fileText ?? '{}', this._dataFile);
+    const news = [];
+    for (const kind of KINDS) {
+      for (const id of new Set([...read[kind].keys(), ...file[kind].keys()])) {
+        const before = read[kind].get(id), theirs = file[kind].get(id), live = this[kind].get(id);
+        if (isDeepStrictEqual(theirs, before)) continue;
+        const ours = live && JSON.parse(JSON.stringify(live));
+        if (isDeepStrictEqual(theirs, ours)) continue;
+        if (!isDeepStrictEqual(ours, before)) {
+          if (!yielding) return false;
+          console.warn(`[vision] WARNING a command changed ${id} too; what it saved counts, the server's own change is dropped`);
+        }
+        news.push([kind, id, theirs, live]);
+      }
+    }
+    for (const [kind, id, theirs, live] of news) {
+      if (theirs) this[kind].set(id, overwrite(live ?? {}, theirs));
+      else this[kind].delete(id);
+    }
+    this._news ||= news.length > 0;
+    return true;
   }
 
   /** Save state to disk atomically (temp file + rename).
    *  Returns true when the state reached disk, false when it did not. Only
    *  `_write` calls it: a mutation goes through `_commit` or `_commitDerived`,
-   *  which decide what a failed save means. */
-  _save() {
+   *  which decide what a failed save means. The lock keeps a command from
+   *  saving between the look at the file and the write. */
+  _save(yielding) {
     const refusal = this.loadError ? 'the state file could not be read' : this.readOnly ? 'the store is read-only' : null;
     if (refusal) {
       this._saveFailure = refusal;
@@ -177,10 +237,19 @@ export class VisionStore {
     }
     try {
       fs.mkdirSync(this._dataDir, { recursive: true });
-      const data = JSON.stringify(this.getState(), null, 2) + '\n';
-      replaceFile(this._dataFile, data);
-      this._base = data;
-      return true;
+      return withVisionStateLock(this._dataFile, () => {
+        const file = this._read(this._dataFile);
+        // A file that is gone holds no news: the state is written again.
+        if (!file.missing && file.text !== this._fileText && !this._takeIn(file, yielding)) {
+          this._elsewhere = file;
+          return false;
+        }
+        const data = JSON.stringify(this.getState(), null, 2) + '\n';
+        replaceFile(this._dataFile, data);
+        this._fileText = data;
+        this._base = data;
+        return true;
+      }, { timeoutMs: LOCK_WAIT_MS });
     } catch (err) {
       this._saveFailure = err.message;
       console.error('[vision] Failed to save state:', err.message);
@@ -189,10 +258,10 @@ export class VisionStore {
   }
 
   /** Save, and on success remember the state as the one a failed change goes back to. */
-  _write() {
+  _write(yielding = false) {
     const base = this._base;
     this._base = null;
-    if (!this._save()) { this._base = base; return false; }
+    if (!this._save(yielding)) { this._base = base; return false; }
     this._base ??= JSON.stringify(this.getState());
     this.saveError = null;
     return true;
@@ -201,19 +270,36 @@ export class VisionStore {
   /** Put the change just made in memory on disk, or undo it and throw. Inside a group only the group's end saves. */
   _commit(what = 'the change') {
     if (this._depth > 0) { this._changed = true; return; }
-    if (this._write()) return;
+    if (this._write()) return this._tellNews();
     this._rollback();
+    if (this._elsewhere) {
+      // The person gets the refusal and the state that counts, so the change can be made again on top of it.
+      const file = this._elsewhere;
+      this._elsewhere = null;
+      this._takeIn(file, true);
+      this._fileText = file.text;
+      this._base = JSON.stringify(this.getState());
+      this._tellNews();
+      throw visionStateChanged();
+    }
+    this._news = false;
     throw this.loadError ?? visionStateNotSaved(this._dataFile, what, this._saveFailure);
   }
 
   /** As `_commit` for changes that can be derived again: a failed save keeps them in memory and marks them unsaved. */
   _commitDerived() {
     if (this._depth > 0) { this._changed = true; return; }
-    if (this._write()) return;
+    if (this._write(true)) return this._tellNews();
     if (this.loadError) { this._rollback(); throw this.loadError; }
     this._base = JSON.stringify(this.getState());
     this.saveError = this._saveFailure;
     console.error(`[vision] Derived changes are only in memory until the next save of ${this._dataFile} works`);
+  }
+
+  _tellNews() {
+    if (!this._news) return;
+    this._news = false;
+    this.onTakenIn?.();
   }
 
   /** Take memory back to `_base`. Records keep their identity: callers hold on to an item across a failed change. */
@@ -223,9 +309,7 @@ export class VisionStore {
       const previous = new Map(this[kind]);
       this[kind].clear();
       for (const record of saved[kind]) {
-        const live = previous.get(record.id) ?? {};
-        for (const key of Object.keys(live)) delete live[key];
-        this[kind].set(record.id, Object.assign(live, record));
+        this[kind].set(record.id, overwrite(previous.get(record.id) ?? {}, record));
       }
     }
   }

@@ -50,6 +50,7 @@ export async function loopRefusal(r) {
   const { error: said = '', code } = (await r.json().catch(() => null)) ?? {};
   console.warn(`[compose] open loop not saved: ${r.status} ${said}`);
   if (code === 'VisionStateNotSaved' || code === 'VisionStateUnreadable') return new Error('Compose could not save it on this computer. Check that the disk has room and the project folder can be written, then try again.');
+  if (code === 'VisionStateChanged') return new Error('A command changed the same thing first, so this was not saved. Look at it as it is now, then try again.');
   if (r.status === 401 || r.status === 403) return new Error('This window is not allowed to change the project.');
   if (/already resolved/.test(said)) return new Error('It was closed already. Reload the page to see by whom.');
   if (r.status === 404) return new Error('It is not in this project any more. Reload the page to see what is open now.');

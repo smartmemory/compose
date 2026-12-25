@@ -95,6 +95,7 @@ export class VisionServer {
     }, { intervalMs: 16 });
     this._coalescingBuffer.register('visionState', 'latest-wins');
     this._pendingSnapshots = new Map();
+    if (store) store.onTakenIn = () => this.scheduleBroadcast();
     this._stratumSync = null;
   }
 
