@@ -199,7 +199,9 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
       <div className="fleet">
         <div className="pair">
           <span>
-            Stratum slots used{!compact && <When t={future ? {...slotTime,error:slotError} : slotTime} k="slots" />}
+            Stratum slots used{!compact && (future
+              ? <small className="when caution" data-testid="capacity-time-slots"> {slotError}</small>
+              : <When t={slotTime} k="slots" />)}
           </span>
           <strong>{active == null || future ? 'Unknown' : active + ' / ' + max}</strong>
           {slotError && active != null && <small className="caution">{future ? 'Check the source clock' : 'Last known · ' + slotError}</small>}

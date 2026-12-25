@@ -63,7 +63,9 @@ describe('Errors tab', () => {
   it('a failed read is said, never shown as no errors', async () => {
     serve(500, { error: 'the saved sessions of this project cannot be read' });
     await open();
-    expect((await screen.findByRole('alert')).textContent).toContain('the saved sessions of this project cannot be read');
+    const said = (await screen.findByRole('alert')).textContent;
+    expect(said).toContain('Could not read the errors of earlier');
+    expect(said).not.toContain('cannot be read'); // the server's own text goes to the console
     expect(screen.getByRole('tab', { name: /Errors/ }).textContent).toContain('?');
     expect(screen.queryByText(NONE)).toBeNull();
   });
