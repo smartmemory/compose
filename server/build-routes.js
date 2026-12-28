@@ -243,8 +243,10 @@ export function attachBuildRoutes(app, deps = {}) {
   app.get('/api/build/all-check', (_req, res) => {
     try {
       if (noRoadmapYet(getTargetRoot())) return res.status(404).json({ error: NO_ROADMAP_YET });
-      const { order, leftOut } = planBuildAll({ cwd: getTargetRoot(), resolveWorkspace: app.locals?.resolveWorkspace });
-      res.json({ order, leftOut, approvals: buildApprovals(getTargetRoot()) });
+      const { order, leftOut, policy, dag } = planBuildAll({ cwd: getTargetRoot(), resolveWorkspace: app.locals?.resolveWorkspace });
+      const byCode = new Map(dag.map(node => [node.code, node.deps]));
+      const steps = order.map(row => ({ ...row, prerequisites: byCode.get(row.code) ?? [] }));
+      res.json({ order: steps, leftOut, policy, approvals: buildApprovals(getTargetRoot()) });
     } catch (err) {
       console.warn('[build] the list for "Build all" could not be read:', err.message);
       res.status(503).json({ error: 'The roadmap could not be read, so nothing was started.' });

@@ -1967,6 +1967,25 @@ Source: ops `units/COMP-UI-WIRING-AUDIT-1/report-wiring.md` (row numbers `W<n>`)
 
 ---
 
+## COMP-V21: Locked suite implementation — IN_PROGRESS
+
+| # | Feature | Description | Status |
+|---|---------|-------------|--------|
+| 1 | COMP-V21-1 | [Shared visual components and navigation](docs/features/COMP-V21-1/plan.md) | IN_PROGRESS |
+| 2 | COMP-V21-GRAPH | [One dependency graph for planning and Build all](docs/features/COMP-V21-GRAPH/plan.md) | IN_PROGRESS |
+| 3 | COMP-V21-2 | [Monitoring, planning and execution](docs/features/COMP-V21-2/plan.md) | PLANNED |
+| 4 | COMP-V21-REPLAY | [Activity Replay in Monitor and Flow](docs/features/COMP-V21-REPLAY/plan.md) | PLANNED |
+| 5 | COMP-V21-DECISIONS | [Decisions with inline actions and history](docs/features/COMP-V21-DECISIONS/plan.md) | PLANNED |
+| 6 | COMP-V21-PROPOSAL | [Review a multi-feature proposal and its deliverables](docs/features/COMP-V21-PROPOSAL/plan.md) | PLANNED |
+| 7 | COMP-V21-WAVES | [Explain target scope, parallel work and capacity](docs/features/COMP-V21-WAVES/plan.md) | PLANNED |
+| 8 | COMP-V21-REPLAN | [Approve the target and safely revise the active plan](docs/features/COMP-V21-REPLAN/plan.md) | PLANNED |
+| 9 | COMP-V21-3 | [Delivery assurance and measurable learning](docs/features/COMP-V21-3/plan.md) | PLANNED |
+| 10 | COMP-V21-4 | [SmartMemory across the lifecycle](docs/features/COMP-V21-4/plan.md) | PLANNED |
+| 11 | COMP-V21-5 | [Stratum, Cadence and Wiki integration](docs/features/COMP-V21-5/plan.md) | PLANNED |
+| 12 | COMP-V21-6 | [End-to-end usability and performance](docs/features/COMP-V21-6/plan.md) | PLANNED |
+
+---
+
 ## COMP-WORK: Work ownership and recovery — PLANNED
 
 | # | Feature | Description | Status |

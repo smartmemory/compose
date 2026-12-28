@@ -10,6 +10,8 @@ export function clippedTitle(node) {
 export function GroupPreview({ preview, setPreview, choose }) {
   const { node, row, touch, feature } = preview;
   const ref = useRef(null);
+  // A host without the Popover API cannot reveal a closed manual popover.
+  const popover = typeof node.showPopover === 'function' ? 'manual' : undefined;
   useLayoutEffect(() => {
     const tip = ref.current;
     tip.showPopover?.();
@@ -50,9 +52,11 @@ export function GroupPreview({ preview, setPreview, choose }) {
   }, [node, setPreview]);
 
   return (
-    <div className="net-preview" ref={ref} popover="manual" role={touch ? 'group' : 'tooltip'}>
+    <div className="net-preview" ref={ref} popover={popover} role={touch ? 'group' : 'tooltip'}>
       <strong>{row.title}</strong>
-      {feature && <small>{row.id} · {graphStatus(row)}</small>}
+      {feature && <small>
+        {[row.id, row.markText, row.mark !== 'absent' && graphStatus(row)].filter(Boolean).join(' · ')}
+      </small>}
       {touch && (
         <button
           onClick={() => {
@@ -60,7 +64,7 @@ export function GroupPreview({ preview, setPreview, choose }) {
             choose(row.id);
           }}
         >
-          Open group
+          {feature ? 'Open feature' : 'Open group'}
         </button>
       )}
     </div>

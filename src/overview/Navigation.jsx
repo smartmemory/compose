@@ -1,90 +1,84 @@
-// Shared by the Overview and room frames, both in the rail and in the narrow-screen drawer.
+// A single registry feeds both the wide rail and the compact suite menu.
 import React from 'react';
-import {
-  Activity, BookOpen, Boxes, CalendarDays, CircleHelp, ClipboardCheck, FolderOpen, Gauge, GitFork,
-  Hammer, Inbox, Layers, LayoutGrid, Lightbulb, ListChecks, Map, Settings,
-} from 'lucide-react';
-import {
-  GEAR_VIEW, OVERVIEW_PAGE_LABELS, PROJECT_ROOMS, ROOMS, ROOM_BLURBS, roomEntryView, roomViews,
-} from '../../lib/view-keys.js';
+import { CircleHelp, Inbox } from 'lucide-react';
+import { GEAR_VIEW, ROOM_BLURBS, roomViews } from '../../lib/view-keys.js';
+import { destinations, atDestination, enterDestination, useSuiteSearch } from './destinations.js';
+import { useRoomDecisions } from './RoomDecisions.jsx';
 
-const pages = { home: LayoutGrid, work: Layers, plan: GitFork, review: Inbox, capacity: Gauge, queue: ListChecks };
-const icons = {
-  day: CalendarDays, home: FolderOpen, ideas: Lightbulb, roadmap: Map, build: Hammer, review: ClipboardCheck,
-  fleet: Activity, library: BookOpen, settings: Settings,
-};
-const project = ROOMS.filter((room) => PROJECT_ROOMS.includes(room.key));
-const tools = ROOMS.filter((room) => room.key !== 'day' && !PROJECT_ROOMS.includes(room.key));
+export function Navigation(props) {
+  const reading = useRoomDecisions();
+  const { data } = props;
+  const waiting = data ? data.decisions?.length : reading?.count;
+  const partial = !!props.error || (data ? data.asksUnread : reading?.partial);
+  const checking = props.checkingDecisions || reading?.loading;
+  return <NavigationLinks {...props} waiting={waiting} partial={partial} checking={checking} />;
+}
 
-export function Navigation({
-  page, current = page, go, data, show, filter, plan = [], onNavigate, onOpenRooms, closeDrawer = () => {},
-  shell, availability = shell?.availability,
+function PendingDecisions({ count, partial, go, current }) {
+  return (
+    <button type="button" className="suite-decisions" onClick={() => go('review')}
+      data-testid="overview-nav-review" aria-current={current === 'review' ? 'page' : undefined}>
+      <Inbox aria-hidden="true" />
+      {count ? <>Decisions waiting <b>{count}</b>{partial && <span>Partial</span>}</> : partial ? 'Decisions unavailable' : 'Checking decisions'}
+    </button>
+  );
+}
+
+function NavigationLinks({
+  waiting, partial, checking, page, current = page, go, data, show, filter, plan = [], onNavigate, onOpenRooms, closeDrawer = () => {},
+  shell, drawer = false, availability = shell?.availability, activeView, workspaceId = shell?.workspaceId,
 }) {
-  const leave = (fn) => () => {
-    closeDrawer();
-    fn();
-  };
-  const roomButton = ({ key, label }) => {
-    const Icon = icons[key] ?? Boxes;
-    const last = shell?.lastByRoom?.[key];
-    const disabled = key !== GEAR_VIEW && !roomViews(key, availability, last).length;
-    const view = key === GEAR_VIEW ? key : roomEntryView(key, availability, last);
+  const params = new URLSearchParams(useSuiteSearch());
+  const counts = { plan: plan.length, review: waiting };
+  // Keep the same button mounted as the initial reading turns into a waiting count.
+  const pinned = !drawer && Boolean(counts.review || partial || checking);
+  const specific = destinations.some(group => group.items.some(item => atDestination(item, activeView, params)));
+  const visible = item => item.action ? onOpenRooms : item.page || onNavigate;
+  function button(item) {
+    const { page: target, room, view, icon: Icon, label, action } = item;
+    const last = shell?.lastByRoom?.[room];
+    const disabled = room ? room !== GEAR_VIEW && !roomViews(room, availability, last).length :
+      view === 'roadmap-map' && !workspaceId;
+    const here = target ? current === target : !specific && room && current === 'room-' + room;
+    const location = atDestination(item, activeView, params);
+    const id = room && room !== 'day' ? 'room-' + room : 'nav-' + (target || room || action || item.tab || view);
+    function open() {
+      closeDrawer();
+      if (action) return onOpenRooms();
+      if (target) return target === 'work' ? filter('all') : go(target);
+      enterDestination(item, { ...shell, availability, workspaceId }, onNavigate, activeView);
+    }
     return (
-      <button
-        key={key}
-        data-testid={key === 'day' ? 'overview-nav-day' : 'overview-room-' + key}
-        aria-current={current === 'room-' + key ? 'page' : undefined}
-        title={disabled ? 'Not available in this project' : ROOM_BLURBS[key]}
-        disabled={disabled}
-        onClick={leave(() => onNavigate(view))}
-      >
-        <Icon />
+      <button key={id} type="button" data-testid={'overview-' + id} disabled={disabled}
+        aria-current={location ? 'location' : here ? 'page' : undefined}
+        title={disabled ? 'Not available in this project' : ROOM_BLURBS[room] ?? label} onClick={open}>
+        <Icon aria-hidden="true" />
         {label}
+        {!!counts[target] && <b>{counts[target]}</b>}
+        {target === 'review' && partial && <span>{waiting ? 'Partial' : 'Unavailable'}</span>}
       </button>
     );
-  };
+  }
   return (
     <>
-      <nav aria-label="Workspace">
-        <h3>Workspace</h3>
-        {Object.entries(pages).map(([key, Icon]) => (
-          <button
-            key={key}
-            data-testid={'overview-nav-' + key}
-            aria-current={key === current ? 'page' : undefined}
-            onClick={leave(() => (key === 'work' ? filter('all') : go(key)))}
-          >
-            <Icon />
-            {OVERVIEW_PAGE_LABELS[key]}
-            {key === 'plan' && plan.length > 0 && <b>{plan.length}</b>}
-            {key === 'review' && !!data?.decisions?.length && <b>{data.decisions.length}</b>}
-          </button>
-        ))}
-        {onNavigate && roomButton(ROOMS.find((r) => r.key === 'day'))}
-      </nav>
-      {onNavigate && (
-        <nav aria-label="Project">
-          <h3>Project</h3>
-          {project.map(roomButton)}
-        </nav>
-      )}
-      {(onNavigate || onOpenRooms) && (
-        <nav aria-label="Tools">
-          <h3>Tools</h3>
-          {onNavigate && tools.map(roomButton)}
-          {onNavigate && roomButton({ key: GEAR_VIEW, label: 'Settings' })}
-          {onOpenRooms && (
-            <button data-testid="overview-nav-rooms" onClick={leave(onOpenRooms)}>
-              <Boxes />
-              All rooms
-            </button>
-          )}
-        </nav>
-      )}
+      <div className="suite-brand" aria-hidden="true">
+        <svg width="22" height="18" viewBox="0 0 22 18" fill="none" stroke="currentColor" strokeWidth="2.25">
+          <path d="M21 2H9a7 7 0 0 0 0 14h12" /><path d="M8 9h11" stroke="var(--done)" />
+        </svg>Compose
+      </div>
+      {pinned && <PendingDecisions count={counts.review} partial={partial} current={current} go={go} />}
+      {destinations.map(({ group, items }) => {
+        const links = items.filter(item => visible(item) && !(pinned && item.page === 'review'));
+        return links.length ? (
+          <nav key={group} aria-label={group} className="suite-group">
+            <h3>{group}</h3>
+            {links.map(button)}
+          </nav>
+        ) : null;
+      })}
       {data && (
         <button className="help" onClick={() => show({ kind: 'About this view' })}>
-          <CircleHelp />
-          Reading this view
+          <CircleHelp />Reading this view
         </button>
       )}
     </>

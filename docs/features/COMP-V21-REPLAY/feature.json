@@ -1,0 +1,20 @@
+{
+  "code": "COMP-V21-REPLAY",
+  "description": "[Activity Replay in Monitor and Flow](docs/features/COMP-V21-REPLAY/plan.md)",
+  "status": "PLANNED",
+  "phase": "COMP-V21: Locked suite implementation",
+  "position": 4,
+  "created": "2026-12-28",
+  "updated": "2026-12-28",
+  "tags": [
+    "monitoring",
+    "ux",
+    "v2.1"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-V21-1"
+    }
+  ]
+}

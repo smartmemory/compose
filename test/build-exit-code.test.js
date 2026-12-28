@@ -216,6 +216,16 @@ describe('Build all starts nothing whose prerequisites are not finished', () => 
     return cwd;
   }
 
+  test('a failed prerequisite in the heading blocks the start even when the record links to a finished item', t => {
+    const cwd = sections(t, [['PRE-1', 'PLANNED'], ['DONE-1', 'COMPLETE'], ['DEP-1', 'PLANNED'], ['FREE-1', 'PLANNED']]);
+    const file = join(cwd, 'ROADMAP.md');
+    writeFileSync(file, readFileSync(file, 'utf8').replace('### DEP-1 — Item\n', '### DEP-1 — Item\n**Depends On:** PRE-1\n'));
+    writeFileSync(recordPath(cwd, 'DEP-1'), JSON.stringify({ code: 'DEP-1', status: 'PLANNED', links: [{ kind: 'depends_on', to_code: 'DONE-1' }] }));
+    const r = runCli(t, { cwd, argv: ['build', '--all'], results: { 'PRE-1': FAILED, '*': COMPLETE } });
+    assert.deepEqual(r.calls.map(c => c.featureCode), ['PRE-1', 'FREE-1'], r.stdout + r.stderr);
+    assert.match(r.stdout, /Skipping DEP-1 .*dependency PRE-1 failed/);
+  });
+
   test('a blocked or unknown prerequisite holds the feature and what waits for it, and the rest is built', (t) => {
     const cwd = sections(t, [['PRE-1', 'BLOCKED'], ['DEP-1', 'PLANNED', ['PRE-1']], ['DEP-2', 'PLANNED', ['DEP-1']], ['DEP-3', 'PLANNED', ['OUT-1']], ['FREE-1', 'PLANNED']]);
     const r = runCli(t, { cwd, argv: ['build', '--all'], results: { '*': COMPLETE } });
@@ -290,6 +300,42 @@ describe('Build all starts nothing whose prerequisites are not finished', () => 
     assert.deepEqual(built(reopened), ['PRE-1', 'FREE-1'], reopened.stdout + reopened.stderr);
     const moved = run((cwd) => [{ path: join(cwd, 'ROADMAP.md'), text: readFileSync(join(cwd, 'ROADMAP.md'), 'utf8').replace('| PRE-1 | item | PLANNED |', '| PRE-1 | item | BLOCKED |') }]);
     assert.deepEqual(built(moved), ['PRE-1', 'FREE-1'], moved.stdout + moved.stderr);
+  });
+
+  test('a failed root blocks its consumer but leaves the next independent row runnable', t => {
+    const cwd = handKept(t, [['PRE-1', 'PLANNED'], ['FREE-1', 'PLANNED'], ['DEP-1', 'PLANNED', ['PRE-1']]]);
+    const r = runCli(t, { cwd, argv: ['build', '--all'], results: { 'PRE-1': FAILED, '*': COMPLETE } });
+    assert.deepEqual(r.calls.map(c => c.featureCode), ['PRE-1', 'FREE-1'], r.stdout + r.stderr);
+    assert.match(r.stdout, /Skipping DEP-1 .*dependency PRE-1 failed/);
+  });
+
+  test('a cycle introduced mid-sweep holds its members without stopping independent work', t => {
+    const cwd = sections(t, [['GO-1', 'PLANNED'], ['BAD-1', 'PLANNED'], ['NEXT-1', 'PLANNED'], ['FREE-1', 'PLANNED']]);
+    const writes = [['BAD-1', 'NEXT-1'], ['NEXT-1', 'BAD-1']].map(([code, dep]) => ({
+      path: recordPath(cwd, code), text: JSON.stringify({ code, status: 'PLANNED', depends_on: [dep] }),
+    }));
+    const r = runCli(t, { cwd, argv: ['build', '--all'], results: { '*': COMPLETE, 'GO-1': { ...COMPLETE, writes } } });
+    assert.deepEqual(r.calls.map(c => c.featureCode), ['GO-1', 'FREE-1'], r.stdout + r.stderr);
+    assert.match(r.stdout, /Held BAD-1: .*BAD-1 -> NEXT-1 -> BAD-1/);
+    assert.match(r.stdout, /Held NEXT-1: .*BAD-1 -> NEXT-1 -> BAD-1/);
+  });
+
+  test('a broken record in a positional list does not let later work through after a failure', t => {
+    const cwd = handKept(t, [['FREE-1', 'PLANNED']]);
+    writeFileSync(recordPath(cwd, 'FREE-1'), '{');
+    const r = runCli(t, { cwd, argv: ['build', '--all'], results: { '*': COMPLETE, 'PRE-1': FAILED } });
+    assert.deepEqual(r.calls.map(c => c.featureCode), ['PRE-1'], r.stdout + r.stderr);
+    assert.match(r.stdout, /FREE-1.*feature.json/);
+    assert.match(r.stdout, /Skipping DEP-1 .*dependency PRE-1 failed/);
+  });
+
+  test('Next up follows Build all, leaves out held work and never dispatches', t => {
+    const cwd = handKept(t, [['PRE-1', 'PLANNED', ['DEP-1']], ['FREE-1', 'PLANNED', ['OUT-1']], ['DEP-1', 'PLANNED']]);
+    const r = runCli(t, { cwd, argv: ['roadmap'], results: { '*': COMPLETE } });
+    assert.equal(r.status, 0, r.stderr);
+    assert.deepEqual(r.calls, []);
+    assert.deepEqual([...r.stdout.matchAll(/compose build (\S+)/g)].map(m => m[1]), ['DEP-1', 'PRE-1']);
+    assert.match(r.stdout, /FREE-1: waits for OUT-1/);
   });
 
   test('a prerequisite without any record of its own counts as finished once the sweep built it', (t) => {

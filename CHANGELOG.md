@@ -4,6 +4,24 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Restore change labels in compact plan comparisons. Show the difference and the status for the selected side in the preview. Use the Monitor name on recovery links and keep return destinations consistent with the menu.
+- Link the [shared navigation design](docs/features/COMP-V21-1/design.md) and [prerequisite design](docs/features/COMP-V21-GRAPH/design.md) to the active V2.1 plans.
+
+- Connect all twelve V2.1 plans in the [delivery stages](docs/features/COMP-ROOM-ACCEPTANCE/v21-build.md#delivery-checkpoints). Add an offline check for diagram, journey, panel and service coverage.
+- Plan [Decisions in place](docs/features/COMP-V21-DECISIONS/plan.md) for V2.1. Put responses on the row, keep required approvals in context and connect current decisions to their history. Distinguish the Activity Replay service key from artifact reads.
+
+- Plan [Activity Replay](docs/features/COMP-V21-REPLAY/plan.md) for V2.1. Follow recorded handoffs in Flow, inspect their receipts and return to the same interval in Skyline or lanes.
+
+- Keep all declared prerequisites when a section and a feature record each name one. Preserve project names and reconcile finished or held records before preview and launch. Keep healthy work visible when a record or sibling roadmap cannot be read.
+- Show unavailable decisions in the navigation, menu and Day. Keep the selected room label and larger text aligned with the sidebar.
+- Use the same destination names in search, saved views and the sidebar. Keep waiting decisions visible at narrow widths, respect text size and restore the roadmap reading position on Back. Fleet tools and Agent workspace now open distinct panes.
+- Add text and shape cues to compact dependency cards. Focus or tap a card to inspect the full title and status.
+- Extend the V2.1 acceptance register with separate checks for merging and discarding saved builds, Build all and cost ceilings. Document the isolated implementation start and use example cases in the suite walkthrough.
+- Show the affected codes and reasons for duplicate rows, invalid prerequisites and dependency cycles. Independent work can proceed. The terminal and Build all now suggest the same order, and unreadable records preserve the failure policy of an ordered table.
+- Use declared prerequisites for Build all and keep independent work eligible ([COMP-V21-GRAPH](docs/features/COMP-V21-GRAPH/plan.md)).
+- Group suite navigation and keep dependency titles legible across screen sizes ([COMP-V21-1](docs/features/COMP-V21-1/plan.md)).
+- Prepare the [V2.1 implementation baseline](docs/features/COMP-ROOM-ACCEPTANCE/v21-start.md) and plan checks for navigation and build selection.
+
 - Name the folder of your operations records once with `ops_root` in `.compose/compose.json`. The roadmap map and its activity, unit lists, status pages, the decisions ledger, owner questions, efforts and Cadence read it there. Answering an owner question also closes it there. A named folder that is not there is reported, on the status pages too.
 - Name the sessions whose ledger lines are the owner's own words with `decisionWriters`. It only changes how lines are read. A name in a relay is read whole: `via owner-chat+west` is no longer taken for `owner-chat`, also without the setting. `ownerGateSessions` still decides alone who may answer an owner question. Without these two settings nothing else changes.
 

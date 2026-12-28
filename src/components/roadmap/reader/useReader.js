@@ -1,5 +1,5 @@
 // Navigation belongs to the existing roadmap address. Back also restores the triggering control.
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { wsFetch } from '../../../lib/wsFetch.js';
 
 const keys = [
@@ -88,16 +88,19 @@ export function restorePlace(root, place) {
 }
 
 /** Note where the reader is on the entry about to be left, for this room or another one. */
-export function leavePlace(root) {
+const readerFocus = new WeakMap();
+export function leavePlace(root, workspace) {
   const { reader, ...rest } = history.state ?? {};
   history.replaceState(
     {
       ...rest,
       reader: {
+        workspace,
+        tab: new URLSearchParams(location.search).get('rm_tab') ?? '',
         scroll: root.scrollTop,
         dialogScroll: root.querySelector('dialog[open]')?.scrollTop,
         impactScroll: root.querySelector('.rc-impact-list')?.scrollTop,
-        key: document.activeElement?.dataset.rm,
+        key: root.contains(document.activeElement) ? document.activeElement?.dataset.rm : readerFocus.get(root),
       },
     },
     '',
@@ -137,14 +140,28 @@ export function useRoute(workspace, root, entry) {
     }));
   }, [entry]);
   useEffect(() => {
-    const restore = () => {
-      setRoute(loadRoute());
-      const place = history.state?.reader;
-      requestAnimationFrame(() => restorePlace(root.current, place));
+    // A navigation button takes focus before its click. Keep the last control
+    // inside this reader, scoped to this mounted workspace, for the return trip.
+    const remember = ({ target }) => {
+      if (root.current?.contains(target)) readerFocus.set(root.current, target.closest('[data-rm]')?.dataset.rm);
     };
-    window.addEventListener('popstate', restore);
-    return () => window.removeEventListener('popstate', restore);
+    const onPop = () => setRoute(loadRoute());
+    document.addEventListener('focusin', remember);
+    window.addEventListener('popstate', onPop);
+    return () => {
+      document.removeEventListener('focusin', remember);
+      window.removeEventListener('popstate', onPop);
+    };
   }, [workspace, root, entry]);
+
+  // Apply only after the destination rendered. An animation frame requested
+  // inside popstate can run while the short page we just left is still visible.
+  useLayoutEffect(() => {
+    const place = history.state?.reader;
+    if (!place || (place.workspace && place.workspace !== workspace)) return;
+    if (place.tab != null && place.tab !== (route.tab ?? '')) return;
+    restorePlace(root.current, place);
+  }, [route, workspace, root]);
 
   function go(changes, replace = false) {
     const url = new URL(location.href);
@@ -158,9 +175,10 @@ export function useRoute(workspace, root, entry) {
       else url.searchParams.delete('rm_' + key);
     }
     const { reader, ...rest } = history.state ?? {};
-    if (!replace) leavePlace(root.current);
+    if (!replace) leavePlace(root.current, workspace);
     history[replace ? 'replaceState' : 'pushState'](rest, '', url);
     setRoute(updated);
+    if (changes.tab) window.dispatchEvent(new Event('compose:reader-place'));
     if (changes.tab || ('offset' in changes && !replace) || 'page' in changes || changes.target) root.current.scrollTop = 0;
   }
   return [route, go];

@@ -4,12 +4,12 @@
   --bg:#f5f8fc; --panel:#fff; --line:#ced9e7; --inset:#edf3fb; --focus:#e0eeff; --fill:#a0b1c6;
   flex:1; min-height:0; overflow:auto; container-type:inline-size;
   background:var(--bg); color:var(--ink); padding:clamp(10px,1.5vw,24px);
-  font:14px/1.45 -apple-system,BlinkMacSystemFont,Inter,'Segoe UI',sans-serif; overflow-wrap:anywhere;
+  font:13px/1.42 -apple-system,BlinkMacSystemFont,Inter,'Segoe UI',sans-serif; overflow-wrap:anywhere;
   font-variant-numeric:tabular-nums;
 }
 .dark .rr {
-  color-scheme:dark; --ink:#e7eef9; --sub:#b4c5dc; --link:#93c7ff; --accent:#63aaff;
-  --good:#52ddc5; --warn:#ffc274; --bg:#0b1019; --panel:#121c2b; --line:#2b3c54;
+  color-scheme:dark; --ink:#e8f1fc; --sub:#a1b5cb; --link:#76d0ff; --accent:#63aaff;
+  --good:#52cdb2; --warn:#ffb75d; --bg:#0b1420; --panel:#111e2d; --line:#263747;
   --inset:#0d1624; --focus:#1c3554; --fill:#435873;
 }
 .rr :is(button,input,select) { min-width:0; max-width:100%; font:inherit; color:inherit; border-radius:7px; }

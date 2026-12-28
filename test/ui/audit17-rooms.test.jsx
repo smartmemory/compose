@@ -5,7 +5,7 @@
  */
 import React from 'react';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
-import { render, screen, waitFor, fireEvent, act, cleanup } from '@testing-library/react';
+import { render, screen, waitFor, fireEvent, act, cleanup, within } from '@testing-library/react';
 import { RoomFrame, ToolGate } from '../../src/overview/RoomFrame.jsx';
 import AllRooms from '../../src/components/first/AllRooms.jsx';
 import { DialogProvider } from '../../src/components/ui/DialogProvider.jsx';
@@ -22,16 +22,21 @@ const selectedView = () => screen.queryAllByRole('tab').filter((t) => t.getAttri
 
 describe('<RoomFrame> rail (COMP-OVERVIEW-2, was the room tabs)', () => {
   it('every view names its room, with one place current in the rail', () => {
-    expect(ROOMS.map((r) => r.label)).toEqual(['Day', 'Project home', 'Ideas', 'Roadmap', 'Build', 'Review', 'Fleet', 'Library']);
+    expect(ROOMS.map((r) => r.label)).toEqual(['Day', 'Projects', 'Research & ideas', 'Roadmap', 'Delivery', 'Review', 'Fleet tools', 'Library']);
     const rows = [
       ...ROOMS.flatMap((r) => r.views.map((view) => ({ view, label: r.label, current: r.key === 'day' ? 'overview-nav-day' : 'overview-room-' + r.key }))),
       { view: 'settings', label: 'Settings', current: 'overview-room-settings' },
     ];
+    const direct = {
+      process: ['Learning', 'process'], sessions: ['Agent workspace', 'sessions'],
+      wiki: ['Wiki', 'wiki'], stratum: ['Stratum', 'stratum'], cadence: ['Cadence', 'cadence'],
+    };
     for (const r of rows) {
       render(frame({ activeView: r.view }));
-      expect(screen.getByTestId('room-name').textContent, r.view).toBe(r.label);
-      const current = [...screen.getByTestId('room-rail').querySelectorAll('[aria-current="page"]')].map((e) => e.getAttribute('data-testid'));
-      expect(current, r.view).toEqual([r.current]);
+      const destination = direct[r.view];
+      expect(screen.getByTestId('room-name').textContent, r.view).toBe(destination?.[0] ?? r.label);
+      const current = [...screen.getByTestId('room-rail').querySelectorAll('[aria-current]')].map((e) => e.getAttribute('data-testid'));
+      expect(current, r.view).toEqual([destination ? 'overview-nav-' + destination[1] : r.current]);
       cleanup();
     }
   });
@@ -193,7 +198,7 @@ describe('optional tools and a project switch say what is happening (COMP-OVERVI
     expect(screen.getByRole('alert').textContent).toMatch(/is unavailable/);
     expect(screen.getByRole('alert').textContent).toContain('Cadence was not found on the computer where Compose runs');
     fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Back to Overview' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Monitor' }));
     expect([onRetry.mock.calls.length, onBack.mock.calls.length]).toEqual([1, 1]);
     rerender(<ToolGate view="wiki" state="no" wikiDisabled onRetry={onRetry} onBack={onBack} />);
     expect(screen.getByRole('alert').textContent).toContain('disabled for this workspace');
@@ -281,7 +286,7 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     await waitFor(() => expect(screen.getByTestId('first-screen').dataset.page).toBe('plan'));
     const kept = screen.getByTestId('first-screen');
     await openRoom('ideas');
-    await waitFor(() => expect(roomName()).toBe('Ideas'));
+    await waitFor(() => expect(roomName()).toBe('Research & ideas'));
     expect(screen.queryByTestId('first-screen')).toBeNull();
     await act(async () => { fireEvent.keyDown(document.body, { key: 'Escape' }); });
     const back = await screen.findByTestId('first-screen');
@@ -293,17 +298,23 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     await renderApp();
     await screen.findByTestId('first-screen');
     await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true })); });
-    for (const l of ['Overview: Work', 'Overview: Dependencies', 'Overview: Decisions']) expect(await screen.findByText(l)).toBeTruthy();
+    const palette = within(await screen.findByRole('dialog', { name: 'Compose search' }));
+    for (const l of ['Monitor', 'Flow', 'Fleet', 'Dependencies', 'Decisions']) expect(palette.getByText(l)).toBeTruthy();
     for (const l of ['Overview: Briefing', 'Overview: Map', 'Overview: Storylines']) expect(screen.queryByText(l)).toBeNull();
     expect((await screen.findAllByText('All rooms')).length).toBeGreaterThanOrEqual(2); // the header button and the palette row
-    fireEvent.click(screen.getByText('Overview: Work'));
+    const input = palette.getByLabelText('Search Compose');
+    for (const [term, name] of [['Capacity', 'Fleet'], ['Overview', 'Monitor'], ['Delivery', 'Delivery'], ['Fleet tools', 'Fleet tools'], ['Work', 'Flow']]) {
+      fireEvent.change(input, { target: { value: term } });
+      expect(palette.getByText(name)).toBeTruthy();
+    }
+    fireEvent.click(palette.getByText('Flow'));
     await waitFor(() => expect(screen.getByTestId('first-screen').getAttribute('data-page')).toBe('work'));
   }, 30000);
 
   it('deep links: ?view=process opens Fleet > Process and ?view=design opens Build > Design (one row table)', async () => {
     const rows = [
-      { q: '?view=process', top: 'Fleet', sub: 'sub-tab-process' },
-      { q: '?view=design', top: 'Build', sub: 'sub-tab-design' },
+      { q: '?view=process', top: 'Learning', sub: 'sub-tab-process' },
+      { q: '?view=design', top: 'Delivery', sub: 'sub-tab-design' },
     ];
     for (const r of rows) {
       cleanup(); localStorage.clear();
@@ -394,7 +405,7 @@ describe('App rooms (COMP-AUDIT-17 slice 2)', () => {
     expect(await screen.findByText('Palette audit target')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Clear session selection' })).toBeTruthy();
     expect(screen.queryByText('Another session')).toBeNull();
-    expect(roomName()).toBe('Fleet');
+    expect(roomName()).toBe('Agent workspace');
   }, 30000);
 
   // COMP-V2-ACCEPTANCE-FIXES-1 A14 P1: `gates` is the read-only history of decided approvals in Review (waiting ones are

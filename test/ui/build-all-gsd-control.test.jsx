@@ -35,9 +35,10 @@ function renderControl() {
 }
 
 const PLAN = {
+  policy: 'declared',
   order: [
     { code: 'BD-1', title: 'The desk', status: 'PLANNED' },
-    { code: 'BD-4', title: 'The lamp', status: 'IN_PROGRESS' },
+    { code: 'BD-4', title: 'The lamp', status: 'IN_PROGRESS', prerequisites: ['BD-1'] },
   ],
   leftOut: [
     { code: 'BD-3', title: 'Old', status: 'COMPLETE', why: 'already done' },
@@ -72,6 +73,7 @@ describe('<BuildAllGsdControl>', () => {
     // Confirm dialog appears; nothing dispatched until confirmed.
     await screen.findByText('Build these 2 features?');
     expect(startBuild).not.toHaveBeenCalled();
+    expect(screen.getByText('Depends on BD-1')).toBeTruthy();
     const said = screen.getByTestId('build-all-list').textContent;
     expect(said).toMatch(/1\. BD-1 The desk.*2\. BD-4 The lamp \(already started\)/);
     expect(said).toMatch(/Left out:BD-3: already done.*BD-5: waits for BD-6 \(blocked\)/);
@@ -116,6 +118,28 @@ describe('<BuildAllGsdControl>', () => {
     fireEvent.click(screen.getByTestId('build-all-submit'));
     await waitFor(() => expect(screen.getByTestId('build-all-gsd-error').textContent).toMatch(/could not be read/));
     expect(screen.queryByTestId('dialog-confirm')).toBeNull();
+    expect(startBuild).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['legacy-order', /table order.*later builds stop/i],
+    ['declared', /empty dependency list or an advisory link.*only required links/i],
+  ])('explains the %s failure policy before a start', async (policy, reason) => {
+    checkBuildAll.mockResolvedValueOnce({ ...PLAN, policy });
+    renderControl();
+    fireEvent.click(screen.getByTestId('build-all-gsd-trigger'));
+    fireEvent.click(screen.getByTestId('build-all-submit'));
+    expect(await screen.findByText(reason)).toBeTruthy();
+    expect(startBuild).not.toHaveBeenCalled();
+  });
+
+  it('keeps a repairable cycle visible even when nothing can start', async () => {
+    const why = 'Dependency cycle: EX-1 -> EX-2 -> EX-1';
+    checkBuildAll.mockResolvedValueOnce({ order: [], leftOut: ['EX-1', 'EX-2'].map(code => ({ code, why, fault: true })) });
+    renderControl();
+    fireEvent.click(screen.getByTestId('build-all-gsd-trigger'));
+    fireEvent.click(screen.getByTestId('build-all-submit'));
+    expect((await screen.findByTestId('build-all-gsd-error')).textContent.split(why)).toHaveLength(2);
     expect(startBuild).not.toHaveBeenCalled();
   });
 

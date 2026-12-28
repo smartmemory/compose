@@ -128,6 +128,8 @@ describe('Build-all / GSD routes (PARITY-8)', () => {
     const list = await request(server, '/api/build/all-check', { method: 'GET' });
     assert.equal(list.status, 200);
     assert.deepEqual(list.body.order.map((row) => row.code), ['COMP-X-3']);
+    assert.equal(list.body.policy, 'legacy-order');
+    assert.deepEqual(list.body.order[0].prerequisites, []);
     assert.ok('approvals' in list.body, 'C9-G07-9: the question says which approvals wait');
     const start = (features) => request(server, '/api/build/start', { headers: { 'x-compose-token': TOKEN }, body: { mode: 'all', features } });
     assert.equal((await start(['COMP-X-3'])).status, 200);
@@ -135,6 +137,36 @@ describe('Build-all / GSD routes (PARITY-8)', () => {
     seen = null;
     assert.equal((await start([])).status, 400, 'an empty list is not "everything"');
     assert.equal(seen, null);
+  });
+
+  test('one bad entry is explained by both page checks without refusing unrelated work', async t => {
+    const root = mkdtempSync(join(tmpdir(), 'test_compose_partial_'));
+    t.after(() => rmSync(root, { recursive: true, force: true }));
+    mkdirSync(join(root, '.compose'));
+    writeFileSync(join(root, '.compose/compose.json'), JSON.stringify({ version: 2 }));
+    const codes = ['A-1', 'B-1', 'C-1', 'D-1', 'E-1'];
+    const byCode = [['B-1'], ['A-1'], [], 'bad', ['D-1']];
+    writeFileSync(join(root, 'ROADMAP.md'), ['# Roadmap', '', '## Phase 1', '', '| ID | Item | Status |', '|---|---|---|',
+      ...codes.map(code => '| ' + code + ' | Example | PLANNED |'), ''].join('\n'));
+    for (const [i, code] of codes.entries()) {
+      const dir = join(root, 'docs/features', code);
+      mkdirSync(dir, { recursive: true });
+      writeFileSync(join(dir, 'feature.json'), JSON.stringify({ code, status: 'PLANNED', depends_on: byCode[i] }));
+    }
+    server = await listen(makeApp({ getTargetRoot: () => root, getDataDir: () => join(root, '.compose/data') }));
+    const check = code => request(server, '/api/build/feature-check?featureCode=' + code, { method: 'GET' });
+    const list = await request(server, '/api/build/all-check', { method: 'GET' });
+    assert.equal(list.status, 200);
+    assert.deepEqual(list.body.order.map(row => row.code), ['C-1']);
+    assert.equal((await check('C-1')).body.state, 'ready');
+    assert.equal(list.body.leftOut.length, 4);
+    for (const row of list.body.leftOut) {
+      const single = (await check(row.code)).body;
+      assert.equal(single.state, 'held');
+      const reason = ['A-1', 'B-1'].includes(row.code) ? /A-1 -> B-1 -> A-1/ : /D-1.*feature.json/;
+      assert.match(row.why, reason);
+      assert.match(single.why, reason);
+    }
   });
 
   test('mode=gsd calls runGsd with the featureCode', async () => {

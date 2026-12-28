@@ -83,5 +83,6 @@ async function build() {
   server = await startServer(sb, taken);
   cockpit = await startCockpit(sb, server, taken);
   process.env.FLOW_COCKPIT_URL = cockpit.base;
+  process.env.FLOW_TEST_WORKSPACE = sb.ws;
   return teardown;
 }

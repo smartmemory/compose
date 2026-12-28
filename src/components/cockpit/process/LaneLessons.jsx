@@ -25,7 +25,7 @@ const FIRST = 10;
 const PLACE = {
   read: lessonsPlace, address: lessonsAddress,
   same: (a, b) => a?.lane === b?.lane && a?.trend === b?.trend,
-  opener: (view, was) => [...view.querySelectorAll('[data-lessons]')].find((el) => el.dataset.lessons === was.trend),
+  opener: (view, was) => [...view.querySelectorAll('[data-lessons]')].find((el) => el.dataset.lessons === (was.trend ?? '')),
 };
 
 /** `view` is the Process page's scroll container. */

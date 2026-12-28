@@ -9,7 +9,7 @@ import {
   mkdtempSync, mkdirSync, rmSync, writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { deadPortSync } from './helpers/dead-port.js';
 
@@ -69,6 +69,26 @@ describe('SD01 — compose roadmap', () => {
     } finally {
       rmSync(cwd, { recursive: true, force: true });
     }
+  });
+
+  test('a broken child still reports failure without hiding healthy siblings or printing a stack trace', t => {
+    const cwd = makeProject();
+    t.after(() => rmSync(cwd, { recursive: true, force: true }));
+    for (const name of ['a-broken', 'b-healthy']) {
+      const root = join(cwd, name);
+      mkdirSync(join(root, '.compose'), { recursive: true });
+      writeFileSync(join(root, '.compose', 'compose.json'), JSON.stringify({ version: 2 }));
+      writeFileSync(join(root, 'ROADMAP.md'), '# ' + name + '\n\n## Phase 3\n\n| # | Feature | Description | Status |\n|---|---|---|---|\n| 1 | ITEM-1 | Work | PLANNED |\n');
+    }
+    writeFileSync(join(cwd, 'a-broken/.compose/roadmap-portfolio.json'), '{');
+    const result = runCli(cwd, ['roadmap', '--workspace=' + basename(cwd)]);
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /roadmap: .*a-broken/i);
+    assert.doesNotMatch(result.stderr, /\n\s+at /);
+    assert.match(result.stdout, /b-healthy/);
+    assert.match(result.stdout, /Phase 3/);
+    assert.match(result.stdout, /compose build ITEM-1/);
+    assert.equal(result.stdout.includes('a-broken'), false);
   });
 
   test('a supported roadmap still exits 0 with its existing rendered output', () => {

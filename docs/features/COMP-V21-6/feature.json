@@ -1,0 +1,23 @@
+{
+  "code": "COMP-V21-6",
+  "description": "[End-to-end usability and performance](docs/features/COMP-V21-6/plan.md)",
+  "status": "PLANNED",
+  "phase": "COMP-V21: Locked suite implementation",
+  "position": 12,
+  "created": "2026-12-24",
+  "updated": "2026-12-28",
+  "tags": [
+    "ux",
+    "v2.1"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-V21-5"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-V21-REPLAY"
+    }
+  ]
+}

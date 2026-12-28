@@ -1,29 +1,27 @@
 // A single scrollable canvas for program groups and feature networks. Keep zoom centered on the current view.
 import React, { useId, useLayoutEffect, useState, useRef } from 'react';
-import { Minus, Plus, Maximize } from 'lucide-react';
+import { Minus, Plus, Maximize, Check, Circle, CircleDashed, CircleHelp, CirclePause, Ban, Clock3, TriangleAlert } from 'lucide-react';
 import { GroupPreview, clippedTitle } from './GroupPreview.jsx';
 import { moveFocus } from './networkKeys.js';
 import { done, graphStatus, saidOf } from './model.js';
 
-/** `start`: open with readable text, on this item. Without it a narrow or large map opens smaller, and Fit always shows it whole. */
-const READABLE = 0.6, READABLE_PHONE = 0.75;
+/** `start`: open with readable text, on this item. Without it use a junction. Fit always shows the whole map. */
+const READABLE = 0.68, READABLE_PHONE = 0.75;
 
 /** `sync`: a Set shared by canvases that show one place at one size. A scroll or zoom in one moves the others along. */
 function useZoom(plot, groups, selected, sync, start) {
   const box = useRef(null);
   const [fit, setFit] = useState(1);
-  const [narrow, setNarrow] = useState(false);
   const [phone, setPhone] = useState(false);
   const [zoom, setZoom] = useState(null);
   // Keep names readable on entry. Explicit Fit still shows the whole map.
-  const minimum = groups ? 0.49 : start !== undefined ? (phone ? READABLE_PHONE : READABLE) : narrow ? 0.29 : 0;
+  const minimum = groups ? 0.49 : phone ? READABLE_PHONE : READABLE;
   const scale = zoom === 'fit' ? fit : zoom ?? Math.max(minimum, fit);
   const center = useRef(null);
   useLayoutEffect(() => {
     const el = box.current;
     function measure() {
       const maxHeight = window.innerHeight * (el.closest('[data-expanded-visual]') ? 0.78 : 0.64) - 3;
-      setNarrow(el.clientWidth < 600);
       setPhone(el.clientWidth < 420);
       setFit(Math.min(1.15, (el.clientWidth - 2) / plot.width, maxHeight / plot.height));
     }
@@ -41,19 +39,20 @@ function useZoom(plot, groups, selected, sync, start) {
     const el = box.current;
     const from = zoom === null && scale > fit && plot.nodes.find((n) => n.id === start);
     if (from) center.current = from;
-    if (!center.current && narrow && !groups && zoom === null && scale > fit && !selected) {
+    if (!center.current && !groups && zoom === null && scale > fit && plot.nodes.length) {
       // Enter near a real junction, including when the largest component has a sparse corner.
       const degree = new Map();
       for (const edge of plot.edges)
         for (const id of [edge.from, edge.to]) degree.set(id, (degree.get(id) || 0) + 1);
-      center.current = plot.nodes.reduce((a, b) => degree.get(b.id) > degree.get(a.id) ? b : a);
+      center.current = plot.nodes.find(n => n.id === selected) ??
+        plot.nodes.reduce((a, b) => (degree.get(b.id) ?? 0) > (degree.get(a.id) ?? 0) ? b : a);
     }
     if (!center.current) return;
     const { x, y } = center.current;
     el.scrollLeft = x * scale - el.clientWidth / 2;
     el.scrollTop = y * scale - el.clientHeight / 2;
     center.current = null;
-  }, [plot, scale, narrow, groups, zoom, fit, start]);
+  }, [plot, scale, groups, zoom, fit, start]);
   function resize(value, point) {
     const el = box.current;
     const dest = point ?? {
@@ -128,7 +127,7 @@ export function NetworkCanvas({ plot, groups, selected, matches, choose, openPai
   for (const edge of plot.edges) {
     if (edge.from === highlight || edge.to === highlight) near.add(edge.from).add(edge.to);
   }
-  const small = !groups && scale < 0.47;
+  const small = !groups && scale < 0.32;
   const size = { width: plot.width * scale, height: plot.height * scale };
   const move = (e) => {
     const start = drag.current;
@@ -289,6 +288,20 @@ function Link({ edge, highlight, groups, small, openPair, arrow }) {
   );
 }
 
+// Keep a non-color cue when Fit leaves too little space for a status line.
+// The complete words are also in the accessible name and the focus/touch preview.
+function StatusMark({ row }) {
+  const state = saidOf(row);
+  const Icon = row.uncertain || row.mark === 'absent' ? CircleHelp
+    : row.cycle || row.release || state === 'BLOCKED' ? TriangleAlert
+    : done(row) ? Check
+    : ['IN_PROGRESS', 'PARTIAL'].includes(state) ? Clock3
+    : ['PARKED', 'DEFERRED'].includes(state) ? CirclePause
+    : ['KILLED', 'SUPERSEDED'].includes(state) ? Ban
+    : state === 'PLANNED' ? Circle : CircleDashed;
+  return <Icon className="net-status-mark" strokeWidth={2.5} aria-hidden="true" />;
+}
+
 function MapNode({ row, tabIndex, setCursor, singleProject, scale, small, groups, choose, setPreview, setHover, hovered, active, muted }) {
   const { id, title, x, y, width, height, cycle, outside, mark, markText } = row;
   const color = groups
@@ -311,14 +324,17 @@ function MapNode({ row, tabIndex, setCursor, singleProject, scale, small, groups
       row.internal +
       ' internal links'
     : [id, title, mark === 'absent' ? '' : graphStatus(row), markText].filter(Boolean).join(' · ');
-  const compact = groups && scale < 0.85;
+  const compact = !small && scale < (groups ? 0.85 : 0.96);
+  const showStatus = compact && !groups && height * scale >= 38;
+  const stackStatus = showStatus && mark && height * scale >= 52;
+  const reserved = stackStatus ? 34 : showStatus ? 24 : 8;
   const style = {
     left: (x - width / 2) * scale,
     top: (y - height / 2) * scale,
     width: compact ? width * scale : width,
     height: compact ? height * scale : height,
     transform: compact ? undefined : 'scale(' + scale + ')',
-    '--lines': compact ? Math.max(1, Math.min(3, Math.floor((height * scale - 8) / 14))) : undefined,
+    '--lines': compact ? Math.max(1, Math.min(3, Math.floor((height * scale - reserved) / 14))) : undefined,
     '--tone': color,
   };
   function highlight(node) {
@@ -357,18 +373,32 @@ function MapNode({ row, tabIndex, setCursor, singleProject, scale, small, groups
       onBlur={leave}
       onClick={(e) => {
         const touch = e.nativeEvent.pointerType === 'touch' || e.nativeEvent.sourceCapabilities?.firesTouchEvents;
-        if (groups && touch && clippedTitle(e.currentTarget)) {
-          setPreview({ node: e.currentTarget, row, touch: true });
+        if (touch && (small || compact && !groups || clippedTitle(e.currentTarget))) {
+          setPreview({ node: e.currentTarget, row, touch: true, feature: !groups });
           return;
         }
         setPreview(null);
         choose(id);
       }}
     >
-      {groups ? (
-        compact ? <strong>{title}</strong> : <Group row={row} />
+      {compact ? (
+        <>
+          {!groups && !showStatus && <StatusMark row={row} />}
+          <strong>{title || id}</strong>
+          {showStatus && <small className="net-status" data-stacked={stackStatus || undefined}>
+            <StatusMark row={row} />
+            <span>
+              {mark && <b>{markText}</b>}
+              {mark && mark !== 'absent' && <span className="net-divider"> · </span>}
+              {cycle && 'Cycle · '}
+              {mark !== 'absent' && graphStatus(row)}
+            </span>
+          </small>}
+        </>
+      ) : groups ? (
+        <Group row={row} />
       ) : (
-        !small && (
+        small ? <StatusMark row={row} /> : (
           <>
             <strong>{title || id}</strong>
             <small className="net-code">{code}</small>

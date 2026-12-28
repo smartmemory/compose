@@ -2,10 +2,11 @@ import './helpers/own-port.js';
 import './helpers/git-env-scrub.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
+import { cycleFaults } from '../lib/build-dag.js';
 import { runBuildAll } from '../lib/build-all.js';
 import { checkBuildStart, openPrerequisites, planBuildAll } from '../lib/build-all-plan.js';
 import { enroll, prepareEnrollment } from '../lib/roadmap-enrollment.js';
@@ -207,6 +208,82 @@ function plain(t, { features = true } = {}) {
   return root;
 }
 
+for (const configured of [true, false]) {
+  const kind = configured ? 'configured' : 'default';
+  test(kind + ' roadmap keeps the hard prerequisites from both the heading and the record', t => {
+    const cwd = configured ? folder(t) : plain(t);
+    const file = join(cwd, configured ? 'docs/ROADMAP.md' : 'ROADMAP.md');
+    writeFileSync(file, MIXED.replace('First section\n', 'First section\n**Depends On:** BD-2, BD-3\n'));
+    const code = 'SC-1';
+    record(cwd, code, { links: [{ kind: 'depends_on', to_code: 'BD-3' }, { kind: 'depends_on', to_code: 'BD-1', strength: 'soft' }] });
+    const plan = planBuildAll({ cwd, features: [code] });
+    assert.deepEqual(plan.dag.find(node => node.code === code).deps.sort(), ['BD-2', 'BD-3']);
+    assert.deepEqual(plan.order, []);
+    assert.deepEqual(plan.leftOut[0].waitsFor, ['BD-2']);
+    assert.match(openPrerequisites({ cwd, code, requireOpen: true }), /waits for BD-2/);
+    assert.match(checkBuildStart({ cwd, code }).error, /waits for BD-2/);
+  });
+
+  test(kind + ' heading resolves the local project without consuming a foreign prerequisite', t => {
+    const cwd = configured ? folder(t) : plain(t);
+    const file = join(cwd, configured ? 'docs/ROADMAP.md' : 'ROADMAP.md');
+    const code = 'SC-1';
+    const write = needs => writeFileSync(file, MIXED.replace('First section\n', 'First section\n**Depends On:** ' + needs + '\n'));
+    write('sample:BD-3, [BD-3](docs/OUT-5), https://sample/OUT-6');
+    assert.ok(checkBuildStart({ cwd, code }).ok);
+    write('sample:BD-3, other-app:BD-3');
+    const plan = planBuildAll({ cwd });
+    assert.deepEqual(plan.held.get(code)?.waitsFor, ['other-app:BD-3']);
+    assert.match(checkBuildStart({ cwd, code }).error, /other-app:BD-3 .*not confirmed by project other-app/);
+  });
+}
+
+test('the preview, individual check and sweep respect closed records behind open table rows', t => {
+  const cwd = folder(t);
+  writeFileSync(join(cwd, 'docs/ROADMAP.md'), TABLE);
+  record(cwd, 'BD-2', { depends_on: ['BD-1'] });
+  for (const [status, why] of [['COMPLETE', 'already done'], ['PARKED', 'parked'], ['KILLED', 'dropped']]) {
+    record(cwd, 'BD-1', { status });
+    const plan = planBuildAll({ cwd });
+    assert.equal(plan.leftOut.find(row => row.code === 'BD-1')?.why, why);
+    assert.equal(openPrerequisites({ cwd, code: 'BD-1', requireOpen: true }), why);
+    assert.equal(checkBuildStart({ cwd, code: 'BD-1' }).status, 409);
+    assert.equal(plan.order.some(row => row.code === 'BD-2'), status === 'COMPLETE');
+    assert.equal(checkBuildStart({ cwd, code: 'BD-2' }).ok, status === 'COMPLETE');
+  }
+});
+
+test('two finished rows agree, but a record cannot disguise a conflicting table duplicate', t => {
+  const cwd = folder(t);
+  const file = join(cwd, 'docs/ROADMAP.md');
+  writeFileSync(file, TABLE + '| 7 | BD-3 | Also finished | COMPLETE |\n');
+  record(cwd, 'BD-1', { depends_on: ['BD-3'] });
+  record(cwd, 'BD-3', { status: 'COMPLETE' });
+  assert.ok(checkBuildStart({ cwd, code: 'BD-1' }).ok);
+  assert.equal(planBuildAll({ cwd }).held.size, 0);
+  writeFileSync(file, TABLE + '| 7 | BD-3 | Still open | PLANNED |\n');
+  assert.match(checkBuildStart({ cwd, code: 'BD-1' }).error, /duplicate.*BD-3/i);
+});
+
+test('an out-of-scope record holds only that item and consumers, including references off the table', t => {
+  const cwd = folder(t);
+  const file = join(cwd, 'docs/ROADMAP.md');
+  writeFileSync(file, TABLE);
+  record(cwd, 'BD-1', { depends_on: ['BD-3'] });
+  const other = join(cwd, '..', 'other.json');
+  writeFileSync(other, JSON.stringify({ code: 'BD-3', status: 'COMPLETE' }));
+  mkdirSync(join(cwd, 'docs/features/BD-3'));
+  symlinkSync(other, join(cwd, 'docs/features/BD-3/feature.json'));
+  const plan = planBuildAll({ cwd });
+  assert.deepEqual(plan.order.map(row => row.code), ['BD-2', 'BD-4']);
+  assert.match(plan.held.get('BD-3').why, /feature\.json/);
+  assert.equal(checkBuildStart({ cwd, code: 'BD-3' }).status, 409);
+  assert.ok(checkBuildStart({ cwd, code: 'BD-2' }).ok);
+  writeFileSync(file, TABLE.replace('| 3 | BD-3 | Third | COMPLETE |\n', ''));
+  assert.deepEqual(planBuildAll({ cwd }).order.map(row => row.code), ['BD-2', 'BD-4']);
+  assert.equal(checkBuildStart({ cwd, code: 'BD-1' }).status, 409);
+});
+
 test('a project whose settings do not name the roadmap has its headings read too', async (t) => {
   const root = plain(t);
   assert.deepEqual(planBuildAll({ cwd: root }).order.map((row) => row.code), ['BD-1', 'BD-2', 'SC-1']);
@@ -286,10 +363,165 @@ test('a prerequisite that belongs to another project counts only by the word of 
   own('BD-3', 'COMPLETE');
   assert.equal(about(open), undefined);
 
+  record(root, 'BD-4', { links: [{ kind: 'depends_on', to_project: 'desk', to_code: 'BD-3' }] });
+  assert.match(about().why, /desk:BD-3.*not confirmed/);
+  assert.equal(about(open), undefined, 'a verified qualified member can release the item');
+  record(root, 'BD-4', { links: [{ kind: 'depends_on', to_project: 'other', to_code: 'BD-3' }] });
+  assert.match(about(open).why, /other:BD-3.*not confirmed/);
+  record(root, 'BD-4', { depends_on: ['BD-3', 'BD-1'] });
+
   // A copy that the sweep would build here is not finished there.
   own('BD-1', 'PLANNED');
   share('BD-1');
   assert.deepEqual(about(open).waitsFor, ['BD-1']);
   record(root, 'BD-1', { status: 'COMPLETE' });
   assert.match(openPrerequisites({ cwd: root, code: 'BD-4', built: new Map([['BD-1', 'PLANNED']]), resolveWorkspace: open }), /BD-1 \(not done yet in its own project desk\)/);
+});
+
+test('a section can precede a table feature even when the table is rendered first', t => {
+  const cwd = folder(t);
+  writeFileSync(join(cwd, 'docs/ROADMAP.md'), MIXED);
+  record(cwd, 'BD-1', { links: [{ kind: 'depends_on', to_code: 'SC-1' }] });
+  record(cwd, 'SC-1', { links: [{ kind: 'depends_on', strength: 'soft', to_code: 'BD-1' }] });
+  const preview = planBuildAll({ cwd });
+  assert.equal(preview.policy, 'declared');
+  assert.deepEqual(preview.order.map(row => row.code), ['BD-2', 'SC-1', 'BD-1']);
+  assert.deepEqual(preview.dag.find(row => row.code === 'BD-1').deps, ['SC-1']);
+  assert.deepEqual(planBuildAll({ cwd, features: ['BD-1'] }).held.get('BD-1').waitsFor, ['SC-1']);
+  assert.match(checkBuildStart({ cwd, code: 'BD-1' }).error, /SC-1/);
+  record(cwd, 'SC-1', { depends_on: ['BD-1'] });
+  const cycle = planBuildAll({ cwd });
+  assert.deepEqual(cycle.order.map(row => row.code), ['BD-2']);
+  for (const code of ['BD-1', 'SC-1']) {
+    assert.match(cycle.held.get(code).why, /BD-1 -> SC-1 -> BD-1|SC-1 -> BD-1 -> SC-1/);
+    assert.equal(checkBuildStart({ cwd, code }).status, 409);
+  }
+  assert.ok(checkBuildStart({ cwd, code: 'BD-2' }).ok);
+});
+
+test('only undeclared tables use legacy order, including with a supplied path', t => {
+  const cwd = folder(t);
+  const roadmapPath = join(cwd, 'docs/ROADMAP.md');
+  writeFileSync(roadmapPath, TABLE);
+  assert.equal(planBuildAll({ cwd }).policy, 'legacy-order');
+  record(cwd, 'BD-1', { links: [] });
+  assert.ok(planBuildAll({ cwd }).dag.every(node => !node.deps.length));
+  record(cwd, 'BD-1', { depends_on: ['BD-2', 'BD-2'] });
+  assert.deepEqual(planBuildAll({ cwd, roadmapPath }).order.map(row => row.code), ['BD-2', 'BD-4', 'BD-1']);
+  record(cwd, 'BD-1', { depends_on: ['BD-1'] });
+  const self = planBuildAll({ cwd });
+  assert.match(self.held.get('BD-1').why, /BD-1 -> BD-1/);
+  assert.deepEqual(self.order.map(row => row.code), ['BD-2', 'BD-4']);
+});
+
+test('unresolved dependencies remain visible and cannot be satisfied by a same-named local record', t => {
+  const cwd = folder(t);
+  writeFileSync(join(cwd, 'docs/ROADMAP.md'), TABLE);
+  record(cwd, 'BD-1', { links: [{ kind: 'depends_on', to_project: 'other', to_code: 'BD-3' }] });
+  record(cwd, 'BD-2', { depends_on: ['MISSING'] });
+  const preview = planBuildAll({ cwd });
+  assert.deepEqual(preview.order.map(row => row.code), ['BD-4']);
+  assert.deepEqual(preview.held.get('BD-1').waitsFor, ['other:BD-3']);
+  assert.deepEqual(preview.dag.find(row => row.code === 'BD-2').deps, ['MISSING']);
+  assert.match(openPrerequisites({ cwd, code: 'BD-1' }), /other:BD-3/);
+});
+
+test('a duplicate feature row is ambiguous even with different status', t => {
+  const cwd = folder(t);
+  writeFileSync(join(cwd, 'docs/ROADMAP.md'), TABLE + '| 7 | BD-1 | Another | COMPLETE |\n');
+  record(cwd, 'BD-2', { depends_on: ['BD-1'] });
+  const plan = planBuildAll({ cwd });
+  assert.match(plan.held.get('BD-1').why, /duplicate.*BD-1/i);
+  assert.deepEqual(plan.held.get('BD-2').waitsFor, ['BD-1']);
+  assert.deepEqual(plan.order.map(row => row.code), ['BD-4']);
+  assert.match(checkBuildStart({ cwd, code: 'BD-1' }).error, /duplicate.*BD-1/i);
+  assert.match(openPrerequisites({ cwd, code: 'BD-2', built: new Map([['BD-1', 'PLANNED']]) }), /duplicate.*BD-1/i);
+  assert.ok(checkBuildStart({ cwd, code: 'BD-4' }).ok);
+});
+
+test('all 36 hard links survive all three display orders in the full planning example', async () => {
+  await import('../docs/features/COMP-V21-GRAPH/check-order.mjs');
+});
+
+test('a finished loop is history, but an open loop, its consumers and a parked self-link have explanations', t => {
+  const cwd = folder(t);
+  writeFileSync(join(cwd, 'docs/ROADMAP.md'), TABLE + '| 7 | BD-7 | Prior | COMPLETE |\n| 8 | BD-8 | Free | PLANNED |\n| 9 | BD-9 | Last | PLANNED |\n');
+  for (const [code, need, status] of [['BD-3', 'BD-7', 'COMPLETE'], ['BD-7', 'BD-3', 'COMPLETE'],
+    ['BD-1', 'BD-2'], ['BD-2', 'BD-1'], ['BD-4', 'BD-1'], ['BD-9', 'BD-4'], ['BD-8', 'BD-3'], ['BD-5', 'BD-5', 'PARKED']]) {
+    record(cwd, code, { depends_on: [need], status: status ?? 'PLANNED' });
+  }
+  const plan = planBuildAll({ cwd });
+  assert.deepEqual(plan.order.map(row => row.code), ['BD-8']);
+  const reason = code => plan.leftOut.find(row => row.code === code).why;
+  assert.equal(reason('BD-3'), 'already done');
+  assert.match(reason('BD-5'), /BD-5 -> BD-5/);
+  assert.match(reason('BD-4'), /BD-1 -> BD-2 -> BD-1/);
+  assert.match(reason('BD-9'), /BD-4/);
+  assert.match(openPrerequisites({ cwd, code: 'BD-2', requireOpen: true }), /BD-1 -> BD-2 -> BD-1/);
+  assert.ok(checkBuildStart({ cwd, code: 'BD-8' }).ok);
+});
+
+test('a broken declaration holds only that record and its consumers, even if the table calls it finished', t => {
+  const cwd = folder(t);
+  writeFileSync(join(cwd, 'docs/ROADMAP.md'), TABLE);
+  record(cwd, 'BD-1', { depends_on: ['BD-3'] });
+  record(cwd, 'BD-4', { depends_on: ['BD-1'] });
+  for (const malformed of [{ links: null }, { depends_on: 'BD-2' }, { links: [null] },
+    { links: [{ kind: 'depends_on', strength: 'maybe', to_code: 'BD-2' }] }]) {
+    record(cwd, 'BD-3', { status: 'COMPLETE', ...malformed });
+    const plan = planBuildAll({ cwd });
+    assert.deepEqual(plan.order.map(row => row.code), ['BD-2']);
+    assert.match(plan.held.get('BD-1').why, /BD-3.*invalid/i);
+    assert.match(plan.held.get('BD-4').why, /BD-1/);
+    assert.match(checkBuildStart({ cwd, code: 'BD-1' }).error, /BD-3.*invalid/i);
+    assert.equal(openPrerequisites({ cwd, code: 'BD-2', requireOpen: true }), null);
+  }
+});
+
+test('only a readable declaration or a section changes the positional failure policy', t => {
+  const cwd = folder(t);
+  writeFileSync(join(cwd, 'docs/ROADMAP.md'), TABLE);
+  record(cwd, 'BD-2');
+  writeFileSync(join(cwd, 'docs/features/BD-2/feature.json'), '{');
+  const plan = planBuildAll({ cwd });
+  assert.equal(plan.policy, 'legacy-order');
+  assert.match(plan.held.get('BD-2').why, /BD-2.*feature.json/);
+  assert.deepEqual(plan.order.map(row => row.code), ['BD-1', 'BD-4']);
+  assert.deepEqual(plan.dag.find(row => row.code === 'BD-4').deps, ['BD-1']);
+  for (const links of [[], [{ kind: 'depends_on', strength: 'soft', to_code: 'BD-4' }]]) {
+    record(cwd, 'BD-1', { links });
+    assert.equal(planBuildAll({ cwd }).policy, 'declared');
+    assert.ok(planBuildAll({ cwd }).dag.every(node => !node.deps.length));
+  }
+});
+
+test('local project qualification resolves precisely, unrelated projects need their own evidence', t => {
+  const cwd = folder(t);
+  writeFileSync(join(cwd, 'docs/ROADMAP.md'), TABLE);
+  const need = (to_project, to_code) => ({ links: [{ kind: 'depends_on', to_project, to_code }] });
+  record(cwd, 'BD-1', need('sample', 'BD-2'));
+  record(cwd, 'BD-2', need('sample', 'BD-3'));
+  record(cwd, 'BD-4', need('other', 'BD-3'));
+  const plan = planBuildAll({ cwd });
+  assert.deepEqual(plan.order.map(row => row.code), ['BD-2', 'BD-1']);
+  assert.deepEqual(plan.dag.find(row => row.code === 'BD-1').deps, ['BD-2']);
+  assert.ok(checkBuildStart({ cwd, code: 'BD-2' }).ok);
+  assert.match(plan.held.get('BD-4').why, /other:BD-3.*not confirmed/);
+  assert.match(openPrerequisites({ cwd, code: 'BD-4' }), /not confirmed/);
+});
+
+test('a deep chain into a cycle identifies the loop without recursion or blaming consumers', () => {
+  const nodes = Array.from({ length: 12000 }, (_, i) => ({ code: String(i), deps: [String(i + 1)] }));
+  nodes.at(-1).deps = ['11998'];
+  const faults = cycleFaults(nodes);
+  assert.deepEqual([...faults.keys()], ['11998', '11999']);
+  assert.match(faults.get('11998'), /11998 -> 11999 -> 11998/);
+});
+
+test('ineligible rows between ordinary rows never reorder a positional list', t => {
+  const cwd = folder(t);
+  const text = TABLE + '| 7 | BD-7 | End | PLANNED |\n';
+  writeFileSync(join(cwd, 'docs/ROADMAP.md'), text);
+  assert.deepEqual(planBuildAll({ cwd }).order.map(row => row.code), ['BD-1', 'BD-2', 'BD-4', 'BD-7']);
+  assert.deepEqual(planBuildAll({ cwd, features: ['BD-2','BD-7'] }).dag, [{ code: 'BD-2', deps: [] }, { code: 'BD-7', deps: ['BD-2'] }]);
 });

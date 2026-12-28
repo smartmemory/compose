@@ -61,8 +61,8 @@ describe('roomEntryView with ROOM_ENTRY (COMP-COCKPIT-RULE-DEFAULT-1)', () => {
     ];
     for (const r of rows) assert.equal(roomEntryView(r.room, r.avail, r.last), r.want, r.name);
     assert.deepEqual(ROOM_ENTRY, { fleet: 'sessions' });
-    assert.equal(viewTrailLabel('ops'), 'Fleet › Ops');
-    assert.equal(viewTrailLabel('dashboard'), 'Project home');
+    assert.equal(viewTrailLabel('ops'), 'Fleet tools › Ops');
+    assert.equal(viewTrailLabel('dashboard'), 'Projects');
     assert.equal(viewTrailLabel('bogus'), null);
   });
 });
@@ -100,7 +100,7 @@ describe('reachableViews + resolveDefaultView', () => {
 describe('process view key (COMP-COCKPIT-13)', () => {
   test('is a key and the first Fleet sub-tab; viewFromQuery reads ?view= (one row table)', () => {
     assert.ok(VIEW_KEYS.includes('process'));
-    assert.equal(VIEW_LABELS.process, 'Process');
+    assert.equal(VIEW_LABELS.process, 'Learning');
     const fleet = ROOMS.find((r) => r.key === 'fleet').views;
     assert.equal(fleet.indexOf('process'), 0);
     const rows = [
@@ -115,10 +115,10 @@ describe('first view key (COMP-EFFORTS-UNFOLD-1)', () => {
   test('Overview is a key with a label, reachable by ?view=first, highlights Day, and Day stays the default', () => {
     const rows = [
       { name: 'in the key list', got: VIEW_KEYS.includes('first'), want: true },
-      { name: 'label', got: VIEW_LABELS.first, want: 'Overview' },
+      { name: 'label', got: VIEW_LABELS.first, want: 'Monitor' },
       { name: 'query', got: viewFromQuery('?view=first'), want: 'first' },
       { name: 'highlights Day, no room of its own yet', got: locateView('first'), want: { top: 'day', sub: null } },
-      { name: 'trail label', got: viewTrailLabel('first'), want: 'Overview' },
+      { name: 'trail label', got: viewTrailLabel('first'), want: 'Monitor' },
       { name: 'default view is the first screen (COMP-TABS-ROOMS-1)', got: DEFAULT_VIEW, want: 'first' },
       { name: 'Day room unchanged', got: ROOMS[0], want: { key: 'day', label: 'Day', views: ['day'] } },
       { name: 'a stored first survives', got: resolveStoredView('first', {}).view, want: 'first' },
@@ -148,7 +148,7 @@ describe('Day front page (COMP-COCKPIT-RIBBON-TOP-1)', () => {
       { name: 'day is located in its own room', got: locateView('day'), want: { top: 'day', sub: null } },
       { name: 'project rooms', got: PROJECT_ROOMS, want: ['home', 'ideas', 'roadmap', 'build', 'review'] },
       { name: 'every project room is a room, Fleet and Library are not project rooms', got: [PROJECT_ROOMS.every((k) => ROOMS.some((r) => r.key === k)), PROJECT_ROOMS.includes('fleet'), PROJECT_ROOMS.includes('library')], want: [true, false, false] },
-      { name: 'home keeps dashboard, labelled Project home', got: ROOMS.find((r) => r.key === 'home'), want: { key: 'home', label: 'Project home', views: ['dashboard'] } },
+      { name: 'home keeps dashboard, labelled Projects', got: ROOMS.find((r) => r.key === 'home'), want: { key: 'home', label: 'Projects', views: ['dashboard'] } },
       { name: 'a valid ribbon hash', got: hasRibbonHash(good, parseHash), want: true },
       { name: 'a hash with a bad window', got: hasRibbonHash('#ribbon.from=nope&to=nope', parseHash), want: false },
       { name: 'an unrelated hash', got: hasRibbonHash('#section', parseHash), want: false },

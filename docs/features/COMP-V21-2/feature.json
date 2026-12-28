@@ -1,0 +1,19 @@
+{
+  "code": "COMP-V21-2",
+  "description": "[Monitoring, planning and execution](docs/features/COMP-V21-2/plan.md)",
+  "status": "PLANNED",
+  "phase": "COMP-V21: Locked suite implementation",
+  "position": 3,
+  "created": "2026-12-24",
+  "updated": "2026-12-28",
+  "tags": [
+    "ux",
+    "v2.1"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-V21-1"
+    }
+  ]
+}

@@ -12,3 +12,11 @@
 .ov .projectWork .featureRow span { font-size: 13px; max-width: 28vw; }
 .ov .projectWork .featureStart { background: var(--surface); padding: 20px; border-radius: 10px; }
 .ov .projectWork .featureStart code { display: block; color: var(--accent); overflow-wrap: anywhere; margin: 12px 0; }
+.ov .projectWork .featureRow strong {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2;
+  font-size: 13px; font-weight: 550; line-height: 1.42; overflow: hidden;
+}
+.ov .projectWork .featureRow:is(:hover, :focus-visible) strong { display: block; }
+@media (pointer: coarse) {
+  .ov .projectWork .featureRow strong { display: block; }
+}

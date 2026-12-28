@@ -1,0 +1,67 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:compose:activity-replay:1",
+  "title": "Read-only activity window for Flow",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "workspace", "revision", "from", "until", "readAt", "coverage", "status", "unverified", "events", "next"],
+  "properties": {
+    "version": { "const": 1 },
+    "workspace": { "$ref": "#/definitions/id" },
+    "revision": { "$ref": "#/definitions/id" },
+    "from": { "$ref": "#/definitions/instant" },
+    "until": { "$ref": "#/definitions/instant" },
+    "readAt": { "$ref": "#/definitions/instant" },
+    "coverage": { "enum": ["complete", "partial", "unknown"] },
+    "status": { "enum": ["ok", "empty", "stale", "unavailable", "denied", "expired"] },
+    "unverified": { "type": "integer", "minimum": 0 },
+    "events": { "type": "array", "items": { "$ref": "#/definitions/event" }, "maxItems": 500 },
+    "next": { "oneOf": [{ "type": "null" }, { "$ref": "#/definitions/id" }] }
+  },
+  "allOf": [
+    {
+      "if": { "properties": { "status": { "enum": ["empty", "denied", "expired", "unavailable"] } } },
+      "then": { "properties": { "events": { "type": "array", "maxItems": 0 }, "next": { "type": "null" } } }
+    },
+    {
+      "if": { "properties": { "status": { "enum": ["denied", "expired", "unavailable"] } } },
+      "then": { "properties": { "coverage": { "const": "unknown" }, "unverified": { "const": 0 } } }
+    }
+  ],
+  "definitions": {
+    "id": { "type": "string", "pattern": "\\S" },
+    "instant": { "type": "string", "format": "date-time" },
+    "event": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "at", "kind", "work", "attempt", "actor", "evidence"],
+      "properties": {
+        "id": { "$ref": "#/definitions/id" },
+        "at": { "$ref": "#/definitions/instant" },
+        "kind": { "enum": ["started", "sent", "delivered", "accepted", "held", "retried", "ended", "failed", "landed"] },
+        "work": { "$ref": "urn:compose:assignment:1#/definitions/work" },
+        "attempt": { "$ref": "urn:compose:assignment:1#/definitions/attempt" },
+        "actor": { "$ref": "#/definitions/id" },
+        "session": { "$ref": "#/definitions/id" },
+        "lane": { "$ref": "#/definitions/id" },
+        "sender": { "$ref": "#/definitions/id" },
+        "recipient": { "$ref": "#/definitions/id" },
+        "handoff": { "$ref": "#/definitions/id" },
+        "previousAttempt": { "$ref": "urn:compose:assignment:1#/definitions/attempt" },
+        "evidence": { "$ref": "#/definitions/id" }
+      },
+      "allOf": [
+        {
+          "if": { "properties": { "kind": { "enum": ["sent", "delivered", "accepted"] } } },
+          "then": { "properties": { "handoff": true, "sender": true, "recipient": true }, "required": ["handoff", "sender", "recipient"] },
+          "else": { "properties": { "handoff": false, "sender": false, "recipient": false } }
+        },
+        {
+          "if": { "properties": { "kind": { "const": "retried" } } },
+          "then": { "properties": { "previousAttempt": true }, "required": ["previousAttempt"] },
+          "else": { "properties": { "previousAttempt": false } }
+        }
+      ]
+    }
+  }
+}

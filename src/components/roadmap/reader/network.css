@@ -59,6 +59,22 @@
 .rr .net-node strong { flex-shrink:0; }
 .rr .net-node small { line-height:1.2; }
 .rr .net-node .rr-meter { min-height:6px; height:6px; }
+.rr .net-node .net-status {
+  display:flex; align-items:center; gap:4px; flex:none; font-size:12px; line-height:14px;
+}
+.rr .net-status span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+/* In a compact comparison, give the difference and the state their own lines when possible. */
+.rr .net-node.net-compact:not(.net-group):has(.net-status[data-stacked]) { gap:2px; padding-block:1px; }
+.rr .net-status[data-stacked] b { display:block; overflow:hidden; text-overflow:ellipsis; }
+.rr .net-status[data-stacked] .net-divider { display:none; }
+.rr .net-node[data-mark=absent] .net-status[data-stacked] b { white-space:normal; max-height:28px; }
+.rr .net-node .net-status-mark { flex:none; width:12px; height:12px; color:var(--ink); }
+.rr .net-node.net-compact:has(> .net-status-mark) { flex-direction:row; align-items:center; }
+.rr .net-node.net-compact:has(> .net-status-mark) strong { min-width:0; flex:1; }
+.rr .net-node.net-tiny { align-items:center; }
+.rr .net-node.net-tiny .net-status-mark {
+  height:72%; width:72%; padding:2%; color:var(--ink); background:var(--panel); border-radius:50%;
+}
 /* Lay out compact labels in screen pixels so graph zoom never scales the type below 12px. */
 .rr .net-node.net-group strong { display:-webkit-box; }
 .rr .net-node.net-compact {
@@ -131,3 +147,11 @@
 .net-find { width:min(330px,100%); }
 .net-chosen { margin-block:10px; overflow-wrap:anywhere; }
 @container (width < 870px) { .net-beside { grid-template-columns:minmax(0,1fr); } }
+
+/* Only the card shrinks. Draw the title at native resolution and reveal it in full on demand. */
+.rr .net-node.net-compact:not(.net-group) { padding: 2px 4px; text-align: left; border-left-width: 3px; }
+.rr .net-node.net-compact:not(.net-group) strong {
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--lines);
+  font-size: 12px; font-weight: 550; line-height: 14px; max-height: calc(14px * var(--lines));
+  overflow-wrap: anywhere; text-wrap: pretty;
+}

@@ -1,0 +1,129 @@
+flow,task,primary,also,journey,panels,backend_keys,retest
+001,Read the situation,2A,,Overview → Attention → count or work in focus → effort,,"EF1, EF2, UI, FL, OG, US1, US2, RS, JF, WR, OBS, MR, RLY, WK",6A
+002,Find the work behind a number,2A,,Work → area or status → effort → step → evidence → drawer Back,,"EF1, EF2, UR, WK, EV1, EV2, AT, WR, OBS, JF, RS, RLY",6A
+003,Trace a single effort,2A,,Dependencies → Effort → select an effort → follow a connection → step,,"EF1, EF2, ED, OBS, RS",6A
+004,Compare parallel work,2C,,Dependencies → Initiatives → all or one → Lanes ↔ Graph ↔ List,,"IP, PF",6A
+005,Find the limiting chain,2C,,"Initiatives → choose target → longest chains, shared blockers and independent work → open step",P07,"IP, PF",6A
+006,Compare two initiatives,2C,,All initiatives → Between initiatives → pair → inspect shared steps or blockers,P06,"IP, PF",6A
+007,Answer an owner question,3A,4A,Overview → Decisions → open request → available responses or reply,,"OG, OA, GT1, GT2, EV1, EV2, RS, MR, VST",6A
+008,Check whether work can fit,2A,,"Capacity → seat → compare allowance windows, resets and activity → Queue",,"US1, FL, CS, QE, OBS, JF, RLY",6A
+009,Explain the queue,2A,,Queue → search for work → inspect Cadence decision and reason,P25,"FL, QE, BT, JF, OBS, CS, RLY",6A
+010,Move to a room,1A,,All rooms → room or tool → room controls → Overview,,Local,6A
+011,Read the key and data boundaries,1B,,Overview → Reading this view → close,,Local,6A
+012,Check the history of an effort,2A,,Effort → timeline of recorded moments → source or Day chart,P45,"EF1, EF2, RB, EV1, EV2, HY, OBS",6A
+013,Read the path as rows,2C,,Effort dependency diagram → list → choose step,,"EF1, EF2, OBS",6A
+014,Draft a shortlist,2C,,Dependencies → Plan next → select scope → inspect offers and excluded steps → add or remove from draft,,"IP, PF, QE, CS",6A
+015,Check what changed since the last visit,2A,2B,"Day → headline → working, waiting or landed → close drawer",,"UI, VS, OBS, RHE, RHD, RHR",6A
+016,Locate a bottleneck in Flow,2A,,Live work → Flow → choose day or week → lane or project → square,,"UI, BT, LH, OBS",6A
+017,Read the rhythm in Skyline,2A,,Live work → Skyline → time bucket → unit,,"UI, LH, OBS",6A
+018,Read the names on the Board,2A,,"Live work → Board → stuck, moving or landed → named row",,"UI, BT, OBS",6A
+019,Follow a unit without leaving Day,2A,,Board → unit → inspect record → Escape → Flow → Skyline,P03 P04,"UR, UI, UF, WK, OBS, JF, RS, RLY",6A
+020,Look beyond today’s active set,2B,,Live work → choose project and lane → expand quiet work → inspect a unit,,"UI, MAP1, MAP2, OBS",6A
+021,Inspect time across lanes,2A,,Day → Lanes timeline → range or preset → step through time → Now,P02,"RB, LQ, LH, OBS",6A
+022,Explain a lane’s wait,2A,,Timeline → lane → drawer → full lane page,P01,"RB, LH, CS, OBS",6A
+023,Check consumption while monitoring,2A,,Day → seat meter → inspect reading or follow usage,,"US1, US2, FL, OBS, JF, RLY",6A
+024,Move from daily work to the longer trend,3B,,Day footer → Process or Ops,,"PR, OP, OBS",6A
+025,Read Day on a narrow screen,2A,,"Day at phone width → headline, meter and lane strips → detail",,"RB, UI, US1, US2, OBS",6A
+026,Compare several days,2A,,Flow or Skyline → Week → compare days → choose one day,,"UI, LH, OBS",6A
+027,Read the brief behind a unit,2A,,Open record → brief or latest report → close file → record,,"UF, UR, WK, OBS, JF, RS, RLY",6A
+028,Compare spend by hour,2A,,Day → spend detail → hover closed hour or follow Usage,,"UH, UA, FL, JF, OBS, RLY",6A
+029,Orient to the project,2B,,"Projects → Project home → project focus, current work and recent builds → feature or Builds",,"PJ, IT1, BH, GT1, GT2, BA, ABS, HIS, VST, AT, OBS, JF, RS, RLY",6A
+030,Review a pending project gate,3A,,Project home → pending gate → inspect artifact changes → available decision,,"GT1, GT2, GA, AR, RV, VST",6A
+031,Switch the working project,1A,2B,Project chooser → choose configured project → current view under that project,P24,"WS, PJ, FC, PSW, PCU",6A
+032,Capture or find an idea,2B,,Projects → Ideas → New idea or filters → card → discussion,,"ID, IE1, IE3, IC",6A
+033,Compare value and effort,2B,,Ideas → Matrix → select or position idea → inspect analytics,,"ID, IE2",6A
+034,Triage an idea through its lifecycle,2B,,Idea → promote dialog or kill → graveyard → reopen or resurrect,,"IL1, IL2, IL3, IT1, IT3, IC, VST",6A
+035,Move from project to module,1A,,Project home → project or lane → merged graph. Project selector → module → switch,,"PJ, PG, PSW, PCU",6A
+036,Compare one idea with related ideas,2B,,"Ideas → Triage → similar tags → prioritize, promote, skip or kill → summary",,"ID, IE2, IL1, IL2",6A
+037,Inspect the source and discussion,2B,,Ideas → card → detail → discussion or priority,,"ID, IE2, IE3, DI",6A
+038,See how ideas become work,2B,2C,"Ideas → Analytics → source bars, status funnel and cluster health",,"ID, IC",6A
+039,Find a record in the whole roadmap,2C,,Map → find by ID or title → expand block → feature → task,,"MAP1, MAP2, MI1, MI2, MI3, PF",6A
+040,Inspect a block on Day,2A,,Map → block panel → Show on Day → unit → clear block,,"MI1, MI2, UI, OBS",6A
+041,Follow feature evidence,2C,,"Map → feature panel → linked work, documents or initiative",P12,"MI1, MI2, MI3, ED, WD1, WD2, CP, RS, WX",6A
+042,Read dependency topology,2C,,"Roadmap → Graph → filter by status or group → fit, zoom, legend → node",P10,"IT1, GL1, IP, VST",6A
+043,Organize or take the graph away,2C,,"Editable Graph → node or group controls → reposition, regroup, export or save HTML",P08,"GL1, GL2, AG1, GX, GS, IT1, IT4, VST",6A
+044,Read a multi-module project,2B,,Project or lane chip → merged project graph → whole project or module → click item or double-click document,,"PG, PD",6A
+045,Scan and compare records,2C,,"Roadmap → List → text, status or type → expand → select item → context",,"IT1, IT2, VST",6A
+046,Inspect and change an item,2C,,"Item → Overview → relationships, evidence, lifecycle or pressure test → linked item",P09,"IT1, IT2, IT4, CN1, CN2, LC1, ED, EC, EW1, EW2, EW3, VST, RS, RHE",6A
+047,Follow the report into Cadence,5B,2D,Task → report or record alongside Map → board link when available → unit in lane,,"MI1, MI2, UR, BT, WK, OBS, JF, RS, RLY",6A
+048,Pressure-test an idea or feature,2B,,Item detail → challenge dialog → inspect suggested changes,,"AC, AM2, IT1, IT2, IT4, DI, CN1, AP, VST",6A
+049,Recover earlier context,4B,2D,"Selected item → Recall → ranked result, no prior context or unreachable service",,SM,6A
+050,Read feature documents in context,5C,,Selected item → Files → feature file → Wiki match or file reader,,"FI, WD1, WD2, WX",6A
+051,Start from an existing item,2D,,Eligible item → Start build → inspect the feature code and lifecycle → submit or cancel,,"LC1, LC3, BS, LP, LR, LS, RS",6A
+052,Follow one feature into all three apps,5C,5A 5B,"Roadmap → List → feature → Overview → source cards → available Wiki, Stratum or Cadence link",,"WD1, SR2, BT, ED, WQ, AV, CV, WV, WX, AT, OBS, RS, JF, RLY",6A
+053,Start or resume design,2D,,Build → Design → conversation → design card → decision or revision,P13,"DS1, DS2, DS3, DS4, DV1, DV2, DI",6A
+054,Revisit the reasoning,4A,,Design sidebar → Decisions or Research → earlier option or topic,,"DS3, DI",6A
+055,Start from a template,2D,,Live build without a run → template → draft steps → approve or reject,P17,"PT, DR1, DR2, DA1, DA2, PS1, PS2, PS4",6A
+056,Inspect a running step,2D,,Live build → step node → context panel → step evidence,P14 P48 P49,"BA, SR2, AT, EV1, EV2, WR, HY, LOG, ABS, OBS, JF, RS, WK, RLY",6A
+057,Author a workflow in Compose,5A,,Flow editor → template or model → canvas → step inspector → contracts or YAML,P15 P16,"PS1, PS2, PS3, PS4, PV1, PV2, RC",6A
+058,Check a proposed pipeline change,5A,,Editor → chat → proposal → compare YAML diff → apply if valid,,"PC1, PC2, PC3, PC4, PS1, PS2, PS3, PV1, PV2",6A
+059,Investigate or retry a build,2D,3A,Builds → previous run → expand row → feature or retry,,"BH, BS, RT, LR, RX, LS, HIS, AT, RS, JF, RLY",6A
+060,Investigate a costly or failing step,2D,,"Selected build step → context → retry, postcondition or usage detail",P20 P21 P44,"BA, SR2, AT, UA, BU, AG1, AG2, ABS, OBS, JF, RS, RLY",6A
+061,Check correctness,3A,,Review → Validate → project or focused feature → severity group → refresh,P51,"VA, RV, LOG",6A
+062,Determine what needs testing,3A,,"QA scope → active build or selected feature → affected routes, adjacent routes and unmapped files",,"QA, RV",6A
+063,Trace a past decision,4A,3A,"Review → Decisions → project, decider, standing state or text → expand → file",,"DE, WD1, WD2, WX",6A
+064,Assess whether delivery is improving,3B,,Process → selected lane → five trend tiles → details → Escape,,"PR, LT, LE, FL, LO, LG, LD, OBS, JF, RLY, RHE, RHR",6A
+065,See where work comes back,3B,,Lane → Flow of work → split at review → fixes → gates → landings,,"PR, LT, LE, LO, LG, LD, OBS",6A
+066,Compare two lanes,3B,,Process → lane comparison → select another lane → basis or project chip,P05,"PR, LT, LE, FB, FL, LO, LG, LD, OBS, JF, RLY",6A
+067,Find a run,5A,,Runs → narrow by state or feature → choose run,,"SR1, SR2, AT, OBS, JF, RS, RLY",6A
+068,Explain a step,5A,,Runs → run → directed graph → step → close step → runs,P19 P50,"SR1, SR2, AT, OBS, JF, RS, RLY",6A
+069,Trace a blocked approval,3A,5A,Run or step → Open gates → matching Compose gate or run-filtered Gates,,"SG, GT1, GT2, VST",6A
+070,Inspect a flow or start another,5A,,Run → flow name or step builder link → existing specification. New pipeline → blank canvas,P18,"SS, SV1, SV2, SV3, PV1, PV2, RC",6A
+071,Find a unit and its blocker,5B,2D,Board → lane or state filter → card → unit detail → close,P29,"BT, UR, WK, OBS, JF, RS, RLY",6A
+072,Trace dependencies in a plan,5B,2C,Chains → select plan → level or step → linked unit,,"CH, LH, BT",6A
+073,Reconstruct what happened,5B,2D,Diary → family or unit → event → linked unit,P28,"CY, LH, DE",6A
+074,Check what is active now,5B,2A,Live → lane → active unit → board detail,P27,"CL, BT, CF, OBS",6A
+075,Cross from work to resources,5B,2D,"Cadence → session, job, seat or question → Fleet detail → unit link",,"CF, FL, UR, JF, OBS, WK, RLY, RS",6A
+076,Inspect live work from Fleet,2A,,"Ops → Live work → Flow, Skyline or Board → unit",,"UI, BT, UR, OBS, WK, JF, RS, RLY",6A
+077,Read progress for one lane,2A,,"Ops → available lane → progress, dependency diagram, landed list and notices → builder page",,"OP, CH, OBS, BT",6A
+078,Check fleet operations,2A,,"Sessions → Fleet → questions, jobs, sessions, vitals or ready units → related work",P26,"FL, CF, OG, QE, CS, JF, OBS, MR, RLY",6A
+079,Trace a session to a feature,2A,,Sessions → Sessions pane → expand row → related item,P43,"SE1, SE2, ED, CF, RS",6A
+080,Explain a spike in usage,2A,,Usage → choose range → previous window or compare → chart measure → model breakdown,P23,"UD, UH, UA, SE1, FL, JF, OBS, RLY",6A
+081,Compare seat use with dispatched usage,2A,,Usage → Seats and fleet ↔ Compose-dispatched,P22,"FL, US1, US2, UD, UA, JF, OBS, RLY",6A
+082,Find a document,5C,,Search → query → result → Document,,"WQ, WX",6A
+083,Explore how documents connect,5C,,Graph → node or neighbor → related document,,"WG, WX",6A
+084,Browse a subject,5C,,Area → name or area link → documents → document or linked feature,,"WQ, WX",6A
+085,Gather evidence for a feature,5C,,Feature → supplied or chosen code → feature hub → linked document,,"WQ, ED, WX, RS",6A
+086,Read the source of a decision,4A,5C,Decisions → indexed entry → originating document,,"WQ, WD1, WD2, WX",6A
+087,Find where material came from,5C,,Sources → source entry → related records,P72,"WQ, WX, WD1, WD2",6A
+088,Review the record over time,5C,,Ledger → time window → entry → document,,"WF, WD1, WD2, WX",6A
+089,Read the selected document,5C,,"Search, Area, Feature, Ledger or Graph → Document → original Wiki",P75,"WD1, WD2, WX",6A
+090,Find a change or add a note,5C,,Journal → Journal or Changelog → feature filter → entry. Journal → entry form,,"JR, JW",6A
+091,Find work globally,1A,,"Header or ⌘K → query → effort, step, item or destination",,"EF1, EF2, MAP1, MAP2, IT1, OBS, VST",6A
+092,Understand who needs attention,1A,,Alert chip → grouped drawer → open or cleared record → source,P35 P40,"NS, OG, GT1, GT2, CF, FL, OA, MR, VST, JF, OBS, RLY",6A
+093,Resolve a gate in place,3A,,Alerts → matching gate → evidence → allowed outcome and comment,,"GT1, GT2, GA, EV1, EV2, RV, OG, VST, MR",6A
+094,Check connection and health,2A,,"Status or environment indicator → details → relevant session, health warning or fleet",P30,"HE, AV, SE2, HR, OBS, CV, WV",6A
+095,Follow a persistent warning,1A,,"Bottom operations strip → affected feature, Fleet or project home",P39,"FL, IT1, BU, NS, GT1, GT2, OA, JF, OBS, VST, RLY",6A
+096,Start a new record,1A,,New → Feature scaffold or item → appropriate form,P31 P32,"FS, IT1, IT3, IC, VST",6A
+097,Launch work from the header,2D,3A,"Launch → fix, new lifecycle or resume → enter scope → confirmation",P41 P42,"BS, LP, LR, LS, RS",6A
+098,Inspect a filed unit before launch,2D,,Launch → pick filed unit or wave step → confirmation → result or refusal,,"LL, LQ, LP, LU, LR, LS, RS",6A
+099,Prepare a batch,2D,,Batch build → inspect planned scope → confirm or cancel,,"BS, LP, LR, LS, RS",6A
+100,Investigate a selected item,2C,,"Right panel → Overview, Pipeline, Sessions, Errors, Files, Recall or project document",,"IT1, IT2, SE1, FI, SM, BA, AG1, AG2, HY, ABS, VST, AT, OBS, JF, RS, RLY",6A
+101,Compare revisions and evidence,2C,3A,Item → drift or branch lineage → compare snapshots → artifact diff,P11,"LC1, LC2, AR, RV",6A
+102,Track unfinished questions,5C,,Focused feature → open loops → add or resolve with a note,,"OL1, OL2, OL3, DI",6A
+103,Inspect active agents,2A,,"Sidebar → agent → activity, messages, relays or errors → related item",P46 P47 P52 P53 P54,"AG1, AG2, SE1, SE2, AS, AI, AM1, AM2, AX, AXI, LOG, AP",6A
+104,Open the colleague panel,2D,,Maya control when available → conversation panel → close,P33 P34,"MY1, MY2, MY3, MY4, DI",6A
+105,Set display or connect a phone,1A,,"Display → theme, font or pairing → pairing dialog",,"ST1, ST2, PA",6A
+106,Configure defaults and policy,1A,,"Settings → phase policies, iteration limits, models, appearance or capability enforcement",P37 P38,"ST1, ST2, ST3, PO, RC",6A
+107,Recover from a rendering failure,1A,,Failed pane → retry. Outer crash → safe mode and agent stream → recovery control,,"HE, AV, AS, OBS, CV, WV, AP",6A
+108,Move between rooms and panes,1B,,Top tabs → project room or Fleet and Library view → pane selector → [ or ],P36,Local,6A
+109,Trace a shared selection,1B,4A 5C,Select work → enter a mounted tool → inspect its scope chip → clear or restore scope,,"AV, ED, CV, WV, RS",6A
+110,Check status remotely,1A,2A,"/m → Status → owner queue, sessions, open jobs, spend, ready units and ledger",P58 P59,"FL, US1, US2, OG, HE, NS, CF, JF, OBS, MR, RLY",6A
+111,Work with a roadmap item on a phone,2C,,Roadmap → filters → card → item sheet or create sheet,P56 P57,"IT1, IT2, IT3, IT4, IC, VST",6A
+112,Follow or start a build,2D,,"Builds → current build or history → detail and steps, or start sheet",P60 P61 P62,"BA, BH, BS, LP, LR, AB, HY, LS, ABS, HIS, AT, OBS, RS, JF, RLY",6A
+113,Capture a thought away from the desk,2B,,Ideas → capture sheet or idea card → detail and priority,P55,"ID, IE1, IE2, IL1, IC",6A
+114,Check an agent or a gate,2D,3A,"Agents → spawned agent, interactive session or pending gate → details or prompt",P63 P64 P65 P66,"AG1, AG2, AM1, AM2, GT1, GT2, GA, AS, AI, AX, AXI, AP, VST",6A
+115,Pair a device,1A,,/m/pair → pairing page → mobile shell after pairing,,"PA, PDV",6A
+116,Inspect the tracker in a separate window,1B,,"Vision popout → Graph, List, Pipeline, Sessions or Settings",P67 P68 P69 P70,"IT1, IT2, ST1, GT1, GT2, NS, HY, VST, OBS",6A
+117,Read a standalone file or graph,1B,,"Popout address → product graph, HTML or Markdown",P71 P73 P74,"FI, FW",6A
+118,See when and how the roadmap changed,2C,,MCP roadmap_diff → dated feature events (no dedicated history screen),,"RHE, RHD, RHS, RHR, DE, OBS, ED, MAP1",6A
+119,Merge a retained private build,2D,,Delivery → saved build → inspect changes and checks → approve exact revision → verify merge and cleanup,P76,"BH, HIS, LR",6A
+120,Discard a retained private build,2D,,Delivery → saved build → inspect unique files → cancel or confirm discard → verify receipt,P77,"BH, HIS, LR",6A
+121,Preview and confirm Build all,2D,,Delivery → Build all → inspect prerequisites and holds → confirm shown list → reconcile attempts,P78,"BS, BA, BH, LR, LS",6A
+122,Manage a feature cost ceiling,2D,,Feature budget → set or change cost ceiling → inspect priced and unpriced usage → warn or hold → resume the exact run,P79,"BU, BA, BS, ABS",6A
+123,Watch live collaboration,Replay,2A,Monitor → Flow → Activity → Live → expand group → inspect active lane,P80,"ARP, JF, OBS, WR, WK, LH",6A
+124,Replay a selected interval,Replay,2A,Skyline → Flow → Activity → Replay → scrub and step → return to the same interval,P81,"ARP, JF, OBS, WK, LH",6A
+125,Trace a handoff to its attempt,Replay,2D,Flow → Activity → transfer → inspect receipt or wait → open exact attempt → return,P82,"ARP, RLY, WR, WK, LR, OBS",6A
+126,Answer without leaving Decisions,Decisions,3A,Needs you → see affected work and wait → choose an option or reply → verify receipt,P83,"DCS, OG, OA, RS, OBS",6A
+127,Review and act on an approval in place,Decisions,3A,Needs you → review exact change → use permitted action → reopen the recorded result,P84,"DCS, GT1, GT2, GA, AR, RV",6A
+128,Trace which decision applies,Decisions,4A,In effect → affected work → replacement → earlier reason and source → return to filtered History,P85,"DCS, DE, WD1, WD2, WX",6A

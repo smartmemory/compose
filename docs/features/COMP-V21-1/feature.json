@@ -1,0 +1,14 @@
+{
+  "code": "COMP-V21-1",
+  "description": "[Shared visual components and navigation](docs/features/COMP-V21-1/plan.md)",
+  "status": "IN_PROGRESS",
+  "phase": "COMP-V21: Locked suite implementation",
+  "position": 1,
+  "created": "2026-12-24",
+  "updated": "2026-12-28",
+  "tags": [
+    "ux",
+    "v2.1"
+  ],
+  "links": []
+}

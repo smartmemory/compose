@@ -37,10 +37,10 @@ describe('Projects tab (COMP-COCKPIT-PROJECTS-TAB-1)', () => {
     stubFetch(); // the vision store fetches on import
     const { default: App } = await import('../../src/App.jsx');
     const rows = [
-      { view: 'dashboard', room: 'home', label: 'Project home' },
-      { view: 'ideabox', room: 'ideas', label: 'Ideas' },
+      { view: 'dashboard', room: 'home', label: 'Projects' },
+      { view: 'ideabox', room: 'ideas', label: 'Research & ideas' },
       { view: 'tree', room: 'roadmap', label: 'Roadmap', views: ['roadmap-map', 'graph', 'tree'] },
-      { view: 'pipeline', room: 'build', label: 'Build', views: ['design', 'pipeline', 'pipeline-editor', 'build-history'] },
+      { view: 'pipeline', room: 'build', label: 'Delivery', views: ['design', 'pipeline', 'pipeline-editor', 'build-history'] },
       { view: 'validate', room: 'review', label: 'Review', views: ['validate', 'qa-scope', 'decisions', 'gates'] },
     ];
     for (const r of rows) {

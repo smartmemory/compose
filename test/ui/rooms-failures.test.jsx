@@ -57,7 +57,7 @@ it('H8: a page that broke names the project, keeps the raw text to the console a
   expect(said).toContain('This page stopped working');
   expect(said).not.toMatch(/null|crashed|safe mode/i);
   expect(screen.getByRole('button', { name: 'Load the page again' })).toBeTruthy();
-  expect(screen.getByRole('link', { name: 'Go to Overview' }).getAttribute('href')).toBe('/?view=first');
+  expect(screen.getByRole('link', { name: 'Go to Monitor' }).getAttribute('href')).toBe('/?view=first');
   expect(console.error).toHaveBeenCalled();
 });
 

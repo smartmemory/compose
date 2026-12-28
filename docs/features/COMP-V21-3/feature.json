@@ -1,0 +1,19 @@
+{
+  "code": "COMP-V21-3",
+  "description": "[Delivery assurance and measurable learning](docs/features/COMP-V21-3/plan.md)",
+  "status": "PLANNED",
+  "phase": "COMP-V21: Locked suite implementation",
+  "position": 9,
+  "created": "2026-12-24",
+  "updated": "2026-12-28",
+  "tags": [
+    "ux",
+    "v2.1"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-V21-REPLAN"
+    }
+  ]
+}

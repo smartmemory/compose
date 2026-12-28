@@ -8,6 +8,7 @@ import { membership, projectsForPath, buildReadiness } from '../lib/roadmap-port
 import { portfolioIndex } from '../lib/roadmap-model.js';
 import { previewImport, checkPreview } from '../lib/roadmap-import.js';
 import { exportRelationships } from '../lib/roadmap-reader/relationships.js';
+import { checkBuildStart, planBuildAll, openPrerequisites } from '../lib/build-all-plan.js';
 import { capture } from '../lib/roadmap-reader/snapshot.js';
 import { attachReader } from '../server/roadmap-reader.js';
 import { depsOf } from '../lib/initiative-paths.js';
@@ -277,4 +278,18 @@ test('inventory preserves same-code homes and reports broken resources independe
     partial.projects.map((p) => p.records),
     data.projects.map((p) => p.records),
   );
+});
+
+test('Build all keeps repeated codes qualified and only a verified prerequisite releases its dependent', t => {
+  const { root: cwd, write } = workspace(t);
+  write('.compose/compose.json', { version: 2 });
+  const pending = planBuildAll({ cwd });
+  assert.deepEqual(pending.held.get('SHIP-1').waitsFor, ['engine:BASE-1']);
+  assert.deepEqual(pending.dag.find(node => node.code === 'api:BASE-1').deps, ['SHIP-1']);
+  assert.match(checkBuildStart({ cwd, code: 'BASE-1' }).error, /More than one project/);
+  assert.match(openPrerequisites({ cwd, code: 'api:BASE-1' }), /owning project/);
+  write('engine/docs/features/BASE-1/feature.json', item('BASE-1', { status: 'COMPLETE' }));
+  const preview = planBuildAll({ cwd });
+  assert.deepEqual(preview.order.map(row => row.code), ['SHIP-1']);
+  assert.match(preview.held.get('api:BASE-1').why, /owning project/);
 });

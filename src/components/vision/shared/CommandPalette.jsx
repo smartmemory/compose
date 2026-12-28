@@ -23,7 +23,7 @@
  *   onBackTo:     () => void
  * }
  */
-import { OVERVIEW_PAGES, OVERVIEW_PAGE_LABELS } from '../../../../lib/view-keys.js';
+import { destinations } from '../../../overview/destinations.js';
 import React, { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { Search, ShieldCheck, AlertTriangle, Activity, ArrowLeft, Map as MapIcon, Package } from 'lucide-react';
 import { cn } from '@/lib/utils.js';
@@ -84,7 +84,7 @@ export function unreadSources(find, unitIndex) {
   return out;
 }
 
-export default function CommandPalette({ workspaceId, recordsReady = true, open, onClose, onSelectItem, onSelectGate, onSelectSession, onSelectRoadmapNode, onSelectUnit, backTo = null, onBackTo, onOverview, onSelectWork }) {
+export default function CommandPalette({ workspaceId, recordsReady = true, open, onClose, onSelectItem, onSelectGate, onSelectSession, onSelectRoadmapNode, onSelectUnit, backTo = null, onBackTo, onOverview, onDestination, onSelectWork }) {
   const { items, gates, sessions } = useVisionStore(useShallow(s => ({ items: s.items, gates: s.gates, sessions: s.sessions })));
   const [query, setQuery] = useState('');
   const [cursor, setCursor] = useState(0);
@@ -122,7 +122,9 @@ export default function CommandPalette({ workspaceId, recordsReady = true, open,
 
     // COMP-OVERVIEW-1: every Overview page (Briefing, Map and Storylines among them) and the rooms sheet are one keystroke away.
     const overviewRows = onOverview ? [
-      ...OVERVIEW_PAGES.map((k) => ({ type: 'overview', id: 'overview-' + k, tab: k, label: k === 'home' ? 'Overview' : 'Overview: ' + OVERVIEW_PAGE_LABELS[k], sub: null })),
+      ...destinations.flatMap(group => group.items.filter(item => item.page).map(item => ({
+        type: 'overview', id: 'overview-' + item.page, tab: item.page, label: item.label, aliases: item.aliases,
+      }))),
       { type: 'overview', id: 'overview-rooms', tab: null, label: 'All rooms', sub: null },
     ] : [];
     const backRows = backTo ? [{ type: 'back', id: `back-${backTo.view}`, label: backTo.label, sub: null }] : [];
@@ -150,7 +152,12 @@ export default function CommandPalette({ workspaceId, recordsReady = true, open,
     }
 
     const q = query.toLowerCase();
-    const matchedOverview = overviewRows.filter((o) => o.label.toLowerCase().includes(q));
+    const suiteRows = onDestination ? destinations.flatMap(group => group.items
+      .filter(item => !item.page && !item.action && (item.view !== 'roadmap-map' || workspaceId))
+      .map(item => ({ type: 'overview', id: 'suite-' + item.label, label: item.label, aliases: item.aliases, item }))) : [];
+    const matchedOverview = [...overviewRows, ...suiteRows].filter(o => [o.label, ...(o.aliases ?? [])]
+      .some(name => name.toLowerCase().includes(q)))
+      .sort((a, b) => Number(b.label.toLowerCase() === q) - Number(a.label.toLowerCase() === q));
     const matchedWork = onSelectWork && (!workspaceId || work?.key === workspaceId) ? matchWork(work, query).map((w) => ({
       type: 'work', id: `work:${w.effort}:${w.step ?? ''}`, label: w.label, sub: w.sub, status: null, work: w,
     })) : [];
@@ -241,7 +248,7 @@ export default function CommandPalette({ workspaceId, recordsReady = true, open,
       ...(matchedUnits.length ? [{ type: 'section', label: 'Units', scope: unitIndex?.data?.projectLanes ? 'This project' : 'All lanes' }] : []),
       ...matchedUnits,
     ];
-  }, [open, workspaceId, recordsReady, query, items, gates, sessions, backTo, find, unitIndex, onOverview, work, onSelectWork]);
+  }, [open, workspaceId, recordsReady, query, items, gates, sessions, backTo, find, unitIndex, onOverview, onDestination, work, onSelectWork]);
 
   const unread = query.trim() ? unreadSources(find, unitIndex) : [];
 
@@ -256,11 +263,12 @@ export default function CommandPalette({ workspaceId, recordsReady = true, open,
       else onClose();
     }
     else if (result.type === 'back') onBackTo?.();
+    else if (result.type === 'overview' && result.item) onDestination?.(result.item);
     else if (result.type === 'overview') onOverview?.(result.tab);
     else if (result.type === 'roadmap') onSelectRoadmapNode?.(result.match);
     else if (result.type === 'unit') onSelectUnit?.(result.unitId);
     else if (result.type === 'work') onSelectWork?.(result.work);
-  }, [onSelectGate, onSelectItem, onSelectSession, onBackTo, onOverview, onClose, onSelectRoadmapNode, onSelectUnit, onSelectWork]);
+  }, [onSelectGate, onSelectItem, onSelectSession, onBackTo, onOverview, onDestination, onClose, onSelectRoadmapNode, onSelectUnit, onSelectWork]);
 
   const handleKeyDown = useCallback((e) => {
     if (e.key === 'Escape') { onClose(); return; }

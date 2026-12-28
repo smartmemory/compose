@@ -19,7 +19,7 @@ import { Relationships } from './Relationships.jsx';
 import { useHandoffs } from './useHandoffs.js';
 import { Handoffs, HandoffDetail, HANDOFF } from './Handoffs.jsx';
 import { LatestChange, useLatestChange } from './LatestChange.jsx';
-import { OVERVIEW_PAGE_LABELS } from '../../lib/view-keys.js';
+import { pageTitles } from './destinations.js';
 import { Attention, Efforts, EffortDetail, Detail } from './Work.jsx';
 import { Capacity, Queue } from './Capacity.jsx';
 import { HomeInitiative } from './Initiatives.jsx';
@@ -155,6 +155,7 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
     data,
     workspace: data?.workspace ?? workspace,
     workspaceId,
+    checkingDecisions: !data && !error,
     refresh: data ? refresh : null,
     busy,
     error,
@@ -192,7 +193,7 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
         {!data && <main className="loading" role="status">{pending}</main>}
         {data && <main>
           <div className="title">
-            <h1>{OVERVIEW_PAGE_LABELS[page] ?? OVERVIEW_PAGE_LABELS.home}</h1>
+            <h1>{pageTitles[page] ?? pageTitles.home}</h1>
             {page === 'home' && !data.projectWork && <Attention {...props} />}
           </div>
           {error && (
@@ -237,7 +238,7 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
 export function Header({ page, alerts, data = null, workspace = data?.workspace, refresh, busy, show, shell }) {
   return (
     <header>
-      <button className="menu" aria-label="Navigation" onClick={() => show({ kind: 'Navigation' })}>
+      <button className="menu" aria-label="Navigation" title="Compose suite" onClick={() => show({ kind: 'Navigation' })}>
         <Menu />
       </button>
       {shell?.project ?? <strong>{workspace}</strong>}
@@ -366,7 +367,7 @@ function Drawer(props) {
         {stack.map(live(props.data)).map((l, i) => (
           <div key={i} hidden={i !== stack.length - 1}>
             {l.kind === HANDOFF && <HandoffDetail id={l.id} handoffs={props.handoffs} />}
-            {l.kind === 'Navigation' && <Navigation {...props} />}
+            {l.kind === 'Navigation' && <Navigation {...props} drawer />}
             {l.kind === 'Step' && <Detail {...props} {...l} />}
             {l.kind === 'Effort' && (
               <EffortDetail

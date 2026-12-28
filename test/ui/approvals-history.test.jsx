@@ -88,7 +88,7 @@ describe('A14 P1: every decided approval of the project', () => {
       ['Search page', 'Export page', 'Export page', 'Not linked to a feature', 'Not linked to a feature', 'Not linked to a feature']);
     expect(text.map((t) => /Approved|Revised|Killed/.exec(t)?.[0])).toEqual(['Approved', 'Revised', 'Killed', 'Approved', 'Revised', 'Killed']);
     expect(el.textContent).toContain('1 approval is waiting');
-    expect(within(el).queryAllByRole('button').map((b) => b.textContent)).toEqual(['Back to Overview', 'Open waiting approvals']);
+    expect(within(el).queryAllByRole('button').map((b) => b.textContent)).toEqual(['Back to Monitor', 'Open waiting approvals']);
     expect(within(el).queryAllByRole('textbox')).toEqual([]);
 
     // the waiting one is where approvals are decided, the alerts drawer
@@ -105,8 +105,10 @@ describe('A14 P1: every decided approval of the project', () => {
     const el = await page();
     expect(rows(el)).toHaveLength(6);
     expect(screen.queryByTestId('notify-tray')).toBeNull();
-    fireEvent.click(within(el).getByRole('button', { name: 'Back to Build › Builds' }));
+    fireEvent.click(within(el).getByRole('button', { name: 'Back to Delivery › Builds' }));
     await waitFor(() => expect(view()).toBe('build-history'));
+    expect(screen.getByTestId('room-name').textContent).toBe('Delivery');
+    expect(screen.getByTestId('sub-tab-build-history').getAttribute('aria-selected')).toBe('true');
     expect(screen.queryByTestId('approvals-history')).toBeNull();
     expect(useVisionStore.getState().gates).toEqual(GATES);
     expect(writes).toEqual([]);

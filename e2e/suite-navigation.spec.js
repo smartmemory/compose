@@ -1,0 +1,154 @@
+import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { expect, test } from '@playwright/test';
+
+const url = search => process.env.FLOW_COCKPIT_URL + '/?' + search;
+const rail = page => page.locator('.ov > aside:visible');
+const link = (page, name) => rail(page).getByRole('button', { name, exact: true });
+const reader = page => page.locator('.rr');
+const loaded = async page => expect(reader(page).locator('.net-scroll')).toBeVisible({ timeout: 30000 });
+
+test('legacy session links, Learning loop and Fleet tools remain distinct across Back and refresh', async ({ page }) => {
+  await page.goto(url('view=sessions'));
+  await expect(link(page, 'Agent workspace')).toHaveAttribute('aria-current', 'location', { timeout: 30000 });
+  await expect(page).toHaveURL(/pane=sessions/);
+  await link(page, 'Learning loop').click();
+  await expect(page.getByRole('region', { name: 'Learning loop' })).toBeVisible();
+  await expect(page.getByTestId('room-name')).toHaveText('Learning loop');
+  await expect(page.getByTestId('sub-tab-process')).toHaveText('Learning loop');
+  await link(page, 'Fleet tools').click();
+  await expect(page).toHaveURL(/pane=fleet/);
+  await expect(link(page, 'Fleet tools')).toHaveAttribute('aria-current', 'page');
+  await expect(link(page, 'Agent workspace')).not.toHaveAttribute('aria-current');
+  await page.reload();
+  await expect(page.getByTestId('room-name')).toHaveText('Fleet tools');
+  await expect(page.getByTestId('sub-tab-sessions')).toHaveText('Fleet tools');
+  await page.goBack();
+  await expect(page.getByRole('region', { name: 'Learning loop' })).toBeVisible();
+  await link(page, 'Learning').click();
+  await expect(page.getByRole('region', { name: 'Learning loop' })).toHaveCount(0);
+  await expect(page.getByTestId('room-name')).toHaveText('Learning');
+  await expect(page.getByTestId('sub-tab-process')).toHaveText('Learning');
+});
+
+test('a roadmap detour returns to the exact reading position and control without borrowing another tab', async ({ page, context }) => {
+  await page.setViewportSize({ width: 1080, height: 480 });
+  await page.goto(url('view=roadmap-map'));
+  await loaded(page);
+  const control = reader(page).locator('[data-rm=dependencies]');
+  await control.click();
+  await expect(reader(page).locator('.net-node').first()).toBeVisible();
+  const origin = page.url();
+  await expect(control).toHaveAttribute('aria-current', 'page');
+  await control.focus();
+  const scroll = await reader(page).evaluate(el => { el.scrollTop = 76; return el.scrollTop; });
+  expect(scroll).toBeGreaterThan(0);
+  await link(page, 'History').click();
+  await expect(reader(page).locator('[data-rm=history]')).toHaveAttribute('aria-current', 'page');
+  expect(await page.evaluate(() => history.state?.reader)).toBeUndefined();
+  await page.goBack();
+  await expect(page).toHaveURL(origin);
+  expect(await page.evaluate(() => history.state?.reader?.scroll)).toBe(scroll);
+  await expect(control).toBeFocused();
+  await expect.poll(() => reader(page).evaluate(el => el.scrollTop)).toBe(scroll);
+  const second = await context.newPage();
+  await second.goto(url('view=first&tab=capacity'));
+  await expect(link(second, 'Fleet')).toHaveAttribute('aria-current', 'page', { timeout: 30000 });
+  await page.goForward();
+  await expect(reader(page).locator('[data-rm=history]')).toHaveAttribute('aria-current', 'page');
+  await expect(second).toHaveURL(/tab=capacity/);
+  await second.close();
+});
+
+test('search uses current names and keeps old entry terms', async ({ page }) => {
+  await page.goto(url('view=roadmap-map'));
+  await loaded(page);
+  await page.getByTestId('overview-find').click();
+  const palette = page.getByRole('dialog', { name: 'Compose search' });
+  const input = palette.getByLabel('Search Compose');
+  for (const [term, label] of [['Overview', 'Monitor'], ['Work', 'Flow'], ['Capacity', 'Fleet'], ['Delivery', 'Delivery']]) {
+    await input.fill(term);
+    await expect(palette.getByText(label, { exact: true })).toBeVisible();
+  }
+  await input.press('Enter');
+  await expect(page.getByTestId('room-name')).toHaveText('Delivery');
+});
+
+test.describe('compact navigation and graph', () => {
+  test.use({ hasTouch: true, viewport: { width: 320, height: 760 } });
+
+  test('five actions fit the rail, the full menu opens and type follows Display', async ({ page }) => {
+    await page.goto(url('view=roadmap-map'));
+    await loaded(page);
+    for (const width of [320, 390, 640, 940, 941, 1280]) {
+      await page.setViewportSize({ width, height: 760 });
+      const operations = rail(page).getByRole('navigation', { name: 'Operations' });
+      await expect(operations.getByRole('button')).toHaveCount(5);
+      for (const button of await operations.getByRole('button').all()) await expect(button).toBeInViewport({ ratio: 1 });
+      expect(await rail(page).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      const first = link(page, 'Monitor');
+      await rail(page).evaluate(el => el.style.setProperty('--compose-font-size', '17px'));
+      await expect(first).toHaveCSS('font-size', '17px');
+      expect(await rail(page).evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await rail(page).evaluate(el => el.style.removeProperty('--compose-font-size'));
+      if (width > 940) {
+        await page.locator('.room-frame').evaluate(el => el.style.setProperty('--compose-font-size', '17px'));
+        const lines = await link(page, 'Dependencies').evaluate(button => {
+          const range = document.createRange();
+          range.selectNodeContents([...button.childNodes].find(node => node.nodeType === Node.TEXT_NODE));
+          return range.getClientRects().length;
+        });
+        expect(lines).toBe(1);
+        await page.locator('.room-frame').evaluate(el => el.style.removeProperty('--compose-font-size'));
+      }
+    }
+    await page.setViewportSize({ width: 320, height: 760 });
+    await page.getByRole('button', { name: 'Navigation', exact: true }).tap();
+    await page.locator('dialog[open]').getByRole('button', { name: 'History', exact: true }).tap();
+    await expect(reader(page).locator('[data-rm=history]')).toHaveAttribute('aria-current', 'page');
+  });
+
+  test('a compact feature has non-color status and opens a full touch preview before selection', async ({ page }) => {
+    await page.goto(url('view=roadmap-map'));
+    await loaded(page);
+    await reader(page).getByRole('combobox', { name: 'Roadmap view' }).selectOption({ label: 'Dependencies' });
+    const card = reader(page).locator('.net-node.net-compact:not(.net-group)').first();
+    await expect(card).toBeVisible();
+    await expect(card.locator('strong')).not.toBeEmpty();
+    await expect(card.locator('.net-status')).toContainText('Not started');
+    await expect(card.locator('.net-status-mark')).toBeVisible();
+    const id = (await card.getAttribute('data-rm')).slice(4);
+    const before = page.url();
+    await card.tap();
+    const preview = page.locator('.net-preview');
+    await expect(preview).toContainText(id);
+    await expect(preview).toContainText('Not started');
+    await expect(page).toHaveURL(before);
+    await preview.getByRole('button', { name: 'Open feature' }).tap();
+    await expect.poll(() => new URL(page.url()).searchParams.get('rm_item')).toBe(id);
+  });
+});
+
+test('Day, the room rail and Decisions agree when the project records break and recover', async ({ page }) => {
+  const dir = join(process.env.FLOW_TEST_WORKSPACE, '.compose', 'data');
+  const file = join(dir, 'records.json');
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(file, '{', { flag: 'wx' });
+  try {
+    await page.goto(url('view=day'));
+    const ask = page.getByTestId('overview-nav-review');
+    await expect(ask).toContainText(/Decisions unavailable/i, { timeout: 30000 });
+    await expect(page.getByTestId('what-count-you')).toContainText(/Decisions unavailable/i);
+    await ask.click();
+    await expect(page.getByTestId('overview-decisions-unread')).toBeVisible();
+    writeFileSync(file, JSON.stringify({ records: [{ id: 'test_compose_ask', kind: 'ask', title: 'Which release?', state: 'open' }] }));
+    await page.goto(url('view=day'));
+    await expect(ask).toContainText(/Decisions waiting\s*1/);
+    await expect(page.getByTestId('what-count-you')).toContainText(/Decisions waiting\s*1/);
+    await page.getByTestId('what-count-you').click();
+    await expect(page.getByTestId('ask-test_compose_ask')).toBeVisible();
+    await expect(page.getByTestId('overview-decisions-unread')).toHaveCount(0);
+  } finally {
+    unlinkSync(file);
+  }
+});

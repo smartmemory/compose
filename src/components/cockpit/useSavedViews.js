@@ -6,6 +6,7 @@
  */
 import { useCallback, useEffect, useState } from 'react';
 import { parseUrl } from '../../../lib/url-state.js';
+import { destinationTitle, useSuiteSearch } from '../../overview/destinations.js';
 import { isViewKey, OVERVIEW_PAGE_LABELS, overviewPageFromSearch, viewTrailLabel } from '../../../lib/view-keys.js';
 import { closeProjectGraph, openProjectGraph } from '../../lib/fleetProjects.js';
 import { restorePlace, takePlace } from '../../lib/savedViews.js';
@@ -18,7 +19,7 @@ const nameOf = (item) => itemFeatureCode(item) || item.title;
 
 /** The name offered for what is on screen: the page, and the item that is open. */
 export function suggestedName(view, search, item) {
-  const page = view === 'first' ? OVERVIEW_PAGE_LABELS[overviewPageFromSearch(search)] : viewTrailLabel(view);
+  const page = view === 'first' ? OVERVIEW_PAGE_LABELS[overviewPageFromSearch(search)] : destinationTitle(view, search) ?? viewTrailLabel(view);
   return [page ?? 'View', item && nameOf(item)].filter(Boolean).join(' · ');
 }
 
@@ -28,6 +29,7 @@ export function suggestedName(view, search, item) {
  * -> {take, open, suggest, notice, dismiss}
  */
 export default function useSavedViews(place, set) {
+  const search = useSuiteSearch();
   const { workspace, root, view, items, ready, item } = place;
   const [pending, setPending] = useState(null);
   const [notice, setNotice] = useState(null);
@@ -105,5 +107,5 @@ export default function useSavedViews(place, set) {
     settle(pending);
   }, [pending, ready, workspace]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  return { take, open, notice, dismiss, suggest: suggestedName(view, window.location.search, item) };
+  return { take, open, notice, dismiss, suggest: suggestedName(view, search, item) };
 }

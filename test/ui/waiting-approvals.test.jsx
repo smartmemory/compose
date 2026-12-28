@@ -21,6 +21,7 @@ const { default: WhatLine } = await import('../../src/components/cockpit/what/Wh
 const { OPEN_ALERTS_EVENT } = await import('../../src/components/cockpit/notify/NotifyChip.jsx');
 const { default: NowDrawer } = await import('../../src/components/ribbon/now/NowDrawer.jsx');
 const { default: InboxDrawer } = await import('../../src/components/cockpit/notify/InboxDrawer.jsx');
+const { RoomFrame } = await import('../../src/overview/RoomFrame.jsx');
 const { default: FirstScreen } = await import('../../src/components/first/FirstScreen.jsx');
 
 const up = (value) => ({ value, error: null });
@@ -28,13 +29,13 @@ const NOW = '2026-12-24T04:44:00Z';
 const GATE = { key: 'stratum-gate:run-1:review:1', kind: 'stratum-gate', severity: 'warn', title: 'Approve the export plan', sinceAt: NOW, sourceLabel: STRATUM_LABEL, runId: 'run-1', stepId: 'review' };
 const REVIEW = { id: 'g1', lane: 'desk', overdue: true, ageMs: 90_000_000, rows: [1] };
 
-function server({ inReview = [], reviewDown = false, queue = [], entries = {} } = {}) {
+function server({ asksDown = false, inReview = [], reviewDown = false, queue = [], entries = {} } = {}) {
   const reply = (status, json) => ({ ok: status < 400, status, json: async () => json, text: async () => '' });
   vi.stubGlobal('fetch', async (url) => {
     const u = String(url);
     if (u === '/api/fleet') return reply(200, { sources: { sm_status: up({ queue: up(queue), sessions: up([]), jobs: up([]), df: up({ free_gb: 500 }) }) }, generated: new Date().toISOString(), notify: { v: 1, entries } });
     if (u.startsWith('/api/units/index')) return reply(200, { units: [], asOf: NOW });
-    if (u.startsWith('/api/efforts')) return reply(200, { asOf: NOW, waiting: [], efforts: [], areas: [], sources: { asks: { ok: true } } });
+    if (u.startsWith('/api/efforts')) return reply(200, { asOf: NOW, waiting: [], efforts: [], areas: [], sources: { asks: { ok: !asksDown } } });
     if (u.endsWith('/outage')) return reply(200, { state: 'ok' });
     if (u.endsWith('/attention')) return reply(200, { alerts: [] });
     if (u.endsWith('/review')) return reviewDown ? reply(500, { error: 'down' }) : reply(200, { reviewMaxH: 24, inReview, errors: [] });
@@ -182,4 +183,22 @@ it('the inbox says "Nothing open." only when the approvals were read too', async
   render(<InboxDrawer />);
   act(() => { window.dispatchEvent(new CustomEvent('compose:open-inbox', { cancelable: true })); });
   await screen.findByText('Nothing open.');
+});
+
+it('Day and both menus share one decision reading and never announce all clear on a failed source', async () => {
+  server({ asksDown: true });
+  const open = vi.fn();
+  render(
+    <RoomFrame activeView="day" shell={{ readingKey: 'desk', workspaceId: 'desk' }} onPage={open} onNavigate={() => {}}>
+      <WhatLine />
+    </RoomFrame>
+  );
+  await waitFor(() => expect(you()).toMatch(/decisions unavailable/i));
+  expect(screen.getByTestId('what-count-you').getAttribute('data-known')).toBe('false');
+  expect(screen.getByTestId('overview-nav-review').textContent).toMatch(/unavailable/i);
+  fireEvent.click(screen.getByTestId('what-count-you'));
+  expect(open).toHaveBeenCalledWith('review');
+  fireEvent.click(screen.getByRole('button', { name: 'Navigation' }));
+  await waitFor(() => expect(screen.getAllByTestId('overview-nav-review')).toHaveLength(2));
+  for (const el of screen.getAllByTestId('overview-nav-review')) expect(el.textContent).toMatch(/unavailable/i);
 });

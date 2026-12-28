@@ -2175,27 +2175,45 @@ if (cmd === 'roadmap') {
   }
 
   // Default: compose roadmap (show status)
-  const { parseRoadmap, filterBuildable } = await import('../lib/roadmap-parser.js')
-  const { buildDag, topoSort } = await import('../lib/build-dag.js')
+  const { planBuildAll } = await import('../lib/build-all-plan.js')
   const { readdirSync, statSync } = await import('fs')
 
   const SYM = { COMPLETE: '\x1b[32m✓\x1b[0m', PLANNED: '\x1b[90m○\x1b[0m', IN_PROGRESS: '\x1b[33m◐\x1b[0m', PARTIAL: '\x1b[33m◐\x1b[0m', SUPERSEDED: '\x1b[90m✗\x1b[0m', PARKED: '\x1b[90m⏸\x1b[0m' }
-  const unrenderedRoadmaps = []
+  let failed = false
 
-  function showRoadmap(roadmapPath, fallbackLabel) {
-    const text = readDocument(roadmapPath)
-    // Extract project name from "# Title Roadmap" or "# Title" heading
+  // A failed source belongs to one project. Keep the other projects visible.
+  function showRoadmap(roadmapPath, root) {
+    let text, plan
+    try {
+      text = readDocument(roadmapPath)
+      plan = planBuildAll({ cwd: root, roadmapPath })
+    } catch {
+      failed = true
+      console.error(`roadmap: could not read ${basename(root)}. Check ${roadmapPath} and the project's roadmap settings.`)
+      return
+    }
     const titleMatch = text.match(/^#\s+(.+?)(?:\s+Roadmap)?\s*$/m)
-    const label = titleMatch ? titleMatch[1].trim() : fallbackLabel
-    const allEntries = parseRoadmap(text)
+    const label = titleMatch ? titleMatch[1].trim() : basename(root)
+    const { entries: allEntries, order, held } = plan
     const named = allEntries.filter(e => !e.code.startsWith('_anon_'))
+    if (!named.length) {
+      failed = true
+      console.error(
+        `roadmap: nothing rendered for ${roadmapPath}: no named feature rows were parsed; ` +
+        'check that the feature-code column header uses "Feature" or "ID".'
+      )
+      return
+    }
+    printRoadmap(label, named)
+    printEligible(order, held)
+  }
 
-    if (named.length === 0) return false
-
+  // Render groups in source order. A numeric block id still needs a readable label.
+  function printRoadmap(label, named) {
     // Group by phase
     const phases = new Map()
     for (const entry of named) {
-      const phase = entry.phaseId || '(ungrouped)'
+      const phase = /^\d+$/.test(entry.phaseId) ? 'Phase ' + entry.phaseId : entry.phaseId || '(ungrouped)'
       if (!phases.has(phase)) phases.set(phase, [])
       phases.get(phase).push(entry)
     }
@@ -2229,83 +2247,45 @@ if (cmd === 'roadmap') {
     if (counts.PARKED > 0) bar.push(`\x1b[90m${counts.PARKED} parked\x1b[0m`)
     console.log(bar.join('  '))
 
-    // Next buildable
-    const buildable = filterBuildable(allEntries)
-    if (buildable.length > 0) {
-      const dag = buildDag(allEntries)
-      const order = topoSort(dag)
-      const buildableSet = new Set(buildable.map(e => e.code))
-      const buildOrder = order.filter(code => buildableSet.has(code))
-      const descMap = new Map(named.map(e => [e.code, e.description]))
-      const next = buildOrder.slice(0, 5)
-      console.log(`\n\x1b[1mNext up:\x1b[0m`)
-      for (const code of next) {
-        const desc = descMap.get(code) ?? ''
-        const short = desc.length > 60 ? desc.slice(0, 57) + '...' : desc
+  }
+
+  // Preview the same eligible work as Build all, without starting a build.
+  function printEligible(order, held) {
+    if (order.length) {
+      console.log('\n\x1b[1mNext up:\x1b[0m')
+      for (const { code, title } of order.slice(0, 5)) {
+        const short = title.length > 60 ? title.slice(0, 57) + '...' : title
         console.log(`  compose build ${code}${short ? `  — ${short}` : ''}`)
       }
-      if (buildOrder.length > 5) {
-        console.log(`  ... and ${buildOrder.length - 5} more`)
-      }
+      if (order.length > 5) console.log(`  ... and ${order.length - 5} more`)
     }
-    return true
+    if (held.size) {
+      console.log('\nHeld back:')
+      for (const [code, { why }] of held) console.log(`  ${code}: ${why}`)
+    }
   }
 
   const { root: cwd } = resolveCwdWithWorkspace(args)
   const roadmapPath = resolveRoadmapPath(cwd)
-
-  if (existsSync(roadmapPath)) {
-    // Show cwd roadmap
-    if (!showRoadmap(roadmapPath, basename(cwd))) unrenderedRoadmaps.push(roadmapPath)
-
-    // Also scan immediate subdirs for sibling roadmaps
-    const subdirs = []
+  let found = existsSync(roadmapPath)
+  if (found) showRoadmap(roadmapPath, cwd)
+  for (const entry of readdirSync(cwd)) {
+    if (entry.startsWith('.')) continue
+    const root = join(cwd, entry)
+    const path = join(root, 'ROADMAP.md')
+    if (!existsSync(path)) continue
     try {
-      for (const entry of readdirSync(cwd)) {
-        if (entry.startsWith('.')) continue
-        const sub = join(cwd, entry)
-        if (statSync(sub).isDirectory() && existsSync(join(sub, 'ROADMAP.md'))) {
-          subdirs.push({ name: entry, path: join(sub, 'ROADMAP.md') })
-        }
-      }
-    } catch { /* ignore permission errors */ }
-
-    for (const { name, path } of subdirs) {
-      if (!showRoadmap(path, name)) unrenderedRoadmaps.push(path)
+      if (!statSync(root).isDirectory()) continue
+    } catch {
+      failed = true
+      console.error(`roadmap: could not read ${entry}. Check the project folder.`)
+      continue
     }
-  } else {
-    // No roadmap in cwd — scan subdirs (parent folder of multiple projects)
-    const subdirs = []
-    try {
-      for (const entry of readdirSync(cwd)) {
-        if (entry.startsWith('.')) continue
-        const sub = join(cwd, entry)
-        if (statSync(sub).isDirectory() && existsSync(join(sub, 'ROADMAP.md'))) {
-          subdirs.push({ name: entry, path: join(sub, 'ROADMAP.md') })
-        }
-      }
-    } catch { /* ignore */ }
-
-    if (subdirs.length === 0) {
-      console.error('No ROADMAP.md found in the current directory or any subdirectory.')
-      process.exit(1)
-    }
-
-    for (const { name, path } of subdirs) {
-      if (!showRoadmap(path, name)) unrenderedRoadmaps.push(path)
-    }
+    found = true
+    showRoadmap(path, root)
   }
-
-  if (unrenderedRoadmaps.length > 0) {
-    for (const path of unrenderedRoadmaps) {
-      console.error(
-        `roadmap: nothing rendered for ${path}: no named feature rows were parsed; ` +
-        'check that the feature-code column header uses "Feature" or "ID".'
-      )
-    }
-    process.exit(1)
-  }
-
+  if (!found) console.error('No ROADMAP.md found in the current directory or any subdirectory.')
+  if (!found || failed) process.exit(1)
   console.log('')
   process.exit(0)
 }

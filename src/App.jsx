@@ -56,7 +56,8 @@ import {
 } from './components/cockpit/contextPanelState.js';
 
 // Vision surface — views, sidebar, modals, store
-import { FIRST_TAB_STORAGE, VIEW_KEYS, viewTrailLabel, isViewKey, canonicalView, locateView, reachableViews, resolveStoredView, resolveDefaultView, viewFromQuery, migrateNavState, LEGACY_NAV_STORAGE_KEYS, hasRibbonHash, escapeTarget } from '../lib/view-keys.js';
+import { FIRST_TAB_STORAGE, VIEW_KEYS, VIEW_LABELS, viewTrailLabel, isViewKey, canonicalView, locateView, reachableViews, resolveStoredView, resolveDefaultView, viewFromQuery, migrateNavState, LEGACY_NAV_STORAGE_KEYS, hasRibbonHash, escapeTarget } from '../lib/view-keys.js';
+import { enterDestination } from './overview/destinations.js';
 import { NavigationContext } from './lib/navigation.jsx';
 import { VisionChangesContext } from './components/vision/VisionChangesContext.js';
 import { useVisionStore } from './components/vision/useVisionStore.js';
@@ -173,7 +174,7 @@ function BrokenPage() {
         {workspace?.root && <strong>{projectNameOf(workspace.root)}</strong>}
         <span>This page stopped working. Nothing that was saved is lost.</span>
         <button type="button" className={button} onClick={() => window.location.reload()}>Load the page again</button>
-        <a className={button} href="/?view=first">Go to Overview</a>
+        <a className={button} href="/?view=first">Go to {VIEW_LABELS.first}</a>
       </div>
       <div className="flex-1 min-h-0">
         <AgentStream />
@@ -1070,7 +1071,7 @@ function AppInner() {
 
   // COMP-COCKPIT-12: a Fleet pill opens the Sessions tab on its Fleet pane.
   // COMP-COCKPIT-URL-SYNC-1: a `?pane=` on a sessions link opens that pane.
-  const [sessionsPane, setSessionsPane] = useState(() => { const u = parseUrl(window.location.search, '', null); return u.view === 'sessions' ? (u.pane ?? 'fleet') : 'fleet'; }); // COMP-COCKPIT-RULE-DEFAULT-1: open on the populated pane
+  const [sessionsPane, setSessionsPane] = useState(() => { const u = parseUrl(window.location.search, '', null); return u.view === 'sessions' ? (u.pane ?? 'sessions') : 'fleet'; }); // COMP-COCKPIT-RULE-DEFAULT-1: open on the populated pane
   const [focusedSessionId, setFocusedSessionId] = useState(null);
   useEffect(() => {
     if (activeView !== 'sessions' || sessionsPane !== 'sessions') setFocusedSessionId(null);
@@ -1125,7 +1126,8 @@ function AppInner() {
       const saved = returningTo(event.state, composeWorkspace?.id, view, pane);
       if (saved) requestRoomFocus(saved.room, saved.focus);
       setActiveView(view);
-      if (pane) (view === 'wiki' ? setWikiPane : setSessionsPane)(pane);
+      if (view === 'sessions') setSessionsPane(pane ?? 'sessions');
+      else if (view === 'wiki' && pane) setWikiPane(pane);
     };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
@@ -1566,8 +1568,9 @@ function AppInner() {
   const overviewShell = {
     onCreateFeature: canCreateFeature ? handleCreateFeature : null,
     checkingBrowser: ownBrowser === null,
-    availability,
+    availability, workspaceId: composeWorkspace?.id,
     lastByRoom: lastByRoom.current,
+    readingKey: switching ? null : JSON.stringify([composeWorkspace?.id, composeWorkspace?.root, switchEpoch]),
     onSearch: () => setPaletteOpen((v) => !v),
     project: <ProjectSwitchPopover brand={false} projectName={switching?.name ?? projectName} projectRoot={projectRoot} onSwitch={handleProjectSwitch} />,
     // fix r2 (Astra Q4): agent and fleet detail behind one labelled Status control; the alert chip is drawn on every
@@ -1929,6 +1932,10 @@ function AppInner() {
           onBackTo={() => { handleViewChange(backTo.view); setPaletteOpen(false); }}
           // COMP-OVERVIEW-1 (plan section 3): an effort or step found in the one search opens in the Overview's drawer.
           onSelectWork={(row) => { setPaletteOpen(false); requestOverviewOpen(row); handleViewChange('first'); }}
+          onDestination={(item) => {
+            setPaletteOpen(false);
+            enterDestination(item, overviewShell, handleViewChange, activeView);
+          }}
           onOverview={(tab) => {
             setPaletteOpen(false);
             if (!tab) { setAllRoomsOpen(true); return; }

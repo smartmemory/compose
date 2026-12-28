@@ -368,9 +368,11 @@ It uses `node` and `python3` from your `PATH`. Set `PORT`, `AGENT_PORT` and `VIT
 
 In **Day → Live work**, choose Flow, Skyline or Board. Select an hour in Skyline to inspect its named records. **List** searches the same scope, including quiet units. Escape returns to the mark. The last inspected unit stays highlighted across charts. On a phone, switch between Summary and Live work.
 
-The cockpit opens on the **Overview**: attention, efforts by area, dependencies and a scoped Plan next, decisions, capacity and the Cadence queue in one page, with an Initiatives mode under Dependencies (what can start, what is blocked, the longest remaining chain per initiative; `compose initiative-paths --json` prints the same reading), with the project switch, one search (Cmd-K), alerts and the Launch/New/Display menus in its own header. The page rides the URL (`?view=first&tab=<page>`; old Briefing, Map and Storylines links open Home, Dependencies and Work) and is never remembered between visits. The sidebar groups destinations under **Workspace**, **Project** and **Tools**. On small screens, open **Navigation** for the same choices. **All rooms** still offers descriptions, seats and alerts. Choose a **Work area** in Work in focus, All work or Plan next. Esc from a room returns to the Overview.
+The cockpit opens on **Monitor**. The sidebar groups destinations under **Operations**, **Lifecycle**, **Applications** and **Tools**. Use Flow to inspect work by area, Review for checks and approvals, Fleet for capacity, and Learning for outcomes. **Decisions waiting** opens your questions directly. Under Lifecycle, Delivery leads to design, builds and history. Fleet tools opens the agent and session tools. On a small screen, **Navigation** opens the full menu. **All rooms** includes descriptions, seats and alerts.
 
-In **Overview → Work**, open an effort and focus or tap an underlined statement to read its source. Press Escape once to close the citation and again to return to the effort list. Switching projects clears the previous project's source readings when the next project reads its own evidence.
+The header includes the project switch, search (Cmd-K), alerts and the Launch, New and Display menus. Choose a **Work area** in Work in focus, All work or Plan next. Under Dependencies, Initiatives shows what can start, what is blocked and the longest remaining chain. `compose initiative-paths --json` prints the same reading. Page addresses still use `?view=first&tab=<page>`. Old Briefing, Map and Storylines links open Monitor, Dependencies and Flow. Escape from a room returns to Monitor.
+
+In **Monitor → Flow**, open an effort and focus or tap an underlined statement to read its source. Press Escape once to close the citation and again to return to the effort list. Switching projects clears the previous project's source readings when the next project reads its own evidence.
 
 Run `compose roadmap durability status` from an enrolled workspace root to check Git tracking and journal health. See [roadmap history and recovery](docs/features/COMP-ROOM-ROADMAP/durability.md) for local commits, portable history, private backups and fresh-clone recovery.
 
@@ -412,7 +414,7 @@ Open the waiting step in **Stratum**. Compose focuses a matching pending approva
 
 ### Check capacity
 
-**Capacity** explains whether another job can fit. **Queue** shows the scheduler decision and all supplied reasons for a hold. A launchable job can still lack a free slot or confirmed seat allowance. **Reading this view** explains the time and coverage of each reading.
+**Fleet** explains whether another job can fit. **Queue** shows the scheduler decision and all supplied reasons for a hold. A launchable job can still lack a free slot or confirmed seat allowance. **Reading this view** explains the time and coverage of each reading.
 
 ### Review a build
 

@@ -132,6 +132,10 @@ function useReturnPlace(list, ready) {
     back.current = true;
     const { reader: place, ...rest } = window.history.state ?? {};
     if (!place) return;
+    // A late history response must not consume a different tab's Back entry.
+    const params = new URLSearchParams(window.location.search);
+    if (place.tab != null && (place.tab !== 'history' || params.get('rm_tab') !== 'history')) return;
+    if (place.workspace && params.get('rm') !== place.workspace) return;
     window.history.replaceState(rest, '');
     restorePlace(list.current?.closest('.rr'), place);
   }, [list, ready]);

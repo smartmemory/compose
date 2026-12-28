@@ -1,3 +1,4 @@
+import { useSuiteSearch } from '../../overview/destinations.js';
 import { useRoomFocus } from './roomFocus.js';
 import { TrendReading } from '../ribbon/dayReading.jsx';
 import React, { useCallback, useRef, useState } from 'react';
@@ -79,6 +80,7 @@ export default function ProcessView() {
   const openDrawer = useCallback((focus) => setDrawer({ open: true, focus }), []);
   const closeDrawer = useCallback(() => setDrawer((d) => ({ ...d, open: false })), []);
   const surface = useRef(null);
+  const loop = new URLSearchParams(useSuiteSearch()).get('learnSection') === 'lessons';
   const lessons = useLessonsPlace(surface);
   const comparisons = useComparisonsPlace(surface);
   if (loading && !data) return <div className="p-4 text-xs text-muted-foreground" data-testid="process-loading">Loading process metrics…</div>;
@@ -116,6 +118,22 @@ export default function ProcessView() {
     {lessonsAt && <LaneLessons key={lessonsAt.lane} place={lessonsAt} label={labelOf(lessonsAt.lane)} stamps={stamps} onBack={lessons.back} />}
     {comparing && <ModelComparisons onBack={comparisons.back} />}
     <div ref={surface} className={`process-surface ${lessonsAt || comparing ? 'hidden' : 'flex'} min-h-0 flex-1 flex-col gap-3 overflow-y-auto overflow-x-hidden p-3`} data-testid="process-view">
+      {loop && <section aria-label="Learning loop" className="grid gap-3">
+        <h2 className="text-lg font-semibold">Learning loop</h2>
+        {isRemoteMode() ? <p>Open Compose locally to read lesson history and linked runs.</p> : <>
+          {shown.length > 0 && <div className="flex flex-wrap items-center gap-2">
+            <label>Work area <select value={selected ?? ''} onChange={e => { setReading(null); setPickedLane(e.target.value); }}>
+              {!selected && <option value="" disabled>Choose an area</option>}
+              {shown.map(lane => <option key={lane} value={lane}>{labelOf(lane)}</option>)}
+            </select></label>
+            <button type="button" className="rounded-md border px-3 py-1" disabled={!selected}
+              data-lessons="" onClick={() => lessons.go(selected, null)}>View lessons and runs</button>
+          </div>}
+          <LessonHistory />
+        </>}
+        <ProductFeedback />
+      </section>}
+      {!loop && <>
       <ProcessHeader data={data} error={error} builder={builder} stamps={stamps} />
       <TrendReading reading={reading} selected={readingLane} history={(readingLane && hist?.value?.lanes?.[readingLane]) || []} trends={!!selected} clear={() => setReading(null)} />
       {!isRemoteMode() && <PlanChanges records={reading ? (readingLane && hist?.value?.lanes?.[readingLane]) || NO_RECORDS : history} label={reading ? readingLane && labelOf(readingLane) : selected && label} readingDate={reading?.date ?? null} />}
@@ -168,7 +186,8 @@ export default function ProcessView() {
           <SourceNote source="Fleet" state={fleet} />
         </div>
       </div>
-      {bv ? (
+      </>}
+      {!loop && bv ? (
         <DetailsDrawer open={drawer.open} focus={drawer.focus} onClose={closeDrawer} name={selected} label={label}
           summary={page?.value ?? null} pace={paceCell(table, column)} table={table} />
       ) : null}

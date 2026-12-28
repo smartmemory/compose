@@ -1,0 +1,14 @@
+{
+  "code": "COMP-V21-GRAPH",
+  "description": "[One dependency graph for planning and Build all](docs/features/COMP-V21-GRAPH/plan.md)",
+  "status": "IN_PROGRESS",
+  "phase": "COMP-V21: Locked suite implementation",
+  "position": 2,
+  "created": "2026-12-28",
+  "updated": "2026-12-28",
+  "tags": [
+    "planning",
+    "v2.1"
+  ],
+  "links": []
+}

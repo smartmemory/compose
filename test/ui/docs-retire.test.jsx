@@ -84,7 +84,10 @@ describe.skipIf(!linked)('App: every way into docs lands on Library > Wiki', () 
   afterEach(() => { vi.restoreAllMocks(); window.history.pushState({}, '', '/'); });
 
   async function expectLibraryWiki(label) {
-    await waitFor(() => expect(roomName(), label).toBe('Library'));
+    // The suite names the app directly. Both Library tabs must remain reachable.
+    await waitFor(() => expect(roomName(), label).toBe('Wiki'));
+    expect(screen.getByTestId('overview-nav-wiki').getAttribute('aria-current'), label).toBe('location');
+    expect(screen.getByTestId('sub-tab-journal').getAttribute('aria-selected'), label).toBe('false');
     const sub = await screen.findByTestId('sub-tab-wiki');
     expect(sub.getAttribute('aria-selected'), label).toBe('true');
     expect(screen.queryByTestId('sub-tab-docs'), label).toBeNull();

@@ -1,0 +1,19 @@
+{
+  "code": "COMP-V21-PROPOSAL",
+  "description": "[Review a multi-feature proposal and its deliverables](docs/features/COMP-V21-PROPOSAL/plan.md)",
+  "status": "PLANNED",
+  "phase": "COMP-V21: Locked suite implementation",
+  "position": 6,
+  "created": "2026-12-28",
+  "updated": "2026-12-28",
+  "tags": [
+    "planning",
+    "v2.1"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-V21-GRAPH"
+    }
+  ]
+}

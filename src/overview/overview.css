@@ -7,7 +7,7 @@ body:has(.ov dialog[open]) {
 }
 .ov {
   font:
-    14px/1.5 -apple-system,
+    13px/1.42 -apple-system,
     BlinkMacSystemFont,
     'Inter',
     'Segoe UI',
@@ -16,18 +16,18 @@ body:has(.ov dialog[open]) {
   -webkit-font-smoothing: antialiased;
 }
 .ov {
-  --bg: #111418;
-  --rail: #15191e;
-  --surface: #1b2027;
-  --hover: #212731;
-  --text: #ecf0f5;
-  --muted: #a0aaba;
-  --rule: #2a3039;
+  --bg: #0b1420;
+  --rail: #111e2d;
+  --surface: #111e2d;
+  --hover: #192d42;
+  --text: #e8f1fc;
+  --muted: #a1b5cb;
+  --rule: #263747;
   --line: #687586;
-  --accent: #99b6ff;
-  --accentBg: #23314c;
-  --done: #58c3a4;
-  --held: #ffad78;
+  --accent: #76d0ff;
+  --accentBg: #18344c;
+  --done: #52cdb2;
+  --held: #ffb75d;
   --next: #c4a5ff;
   --wait: #96a0ad;
   --track: #343c47;
@@ -42,7 +42,7 @@ body:has(.ov dialog[open]) {
   background: var(--bg);
   color: var(--text);
   display: grid;
-  grid-template-columns: 214px minmax(0, 1fr);
+  grid-template-columns: max(164px, calc(12.5 * var(--compose-font-size, 13px))) minmax(0, 1fr);
 }
 .ov.light {
   --bg: #fff;
@@ -191,7 +191,7 @@ body:has(.ov dialog[open]) {
   margin: 0;
 }
 .ov h1:not(.ov-plain *) {
-  font-size: 27px;
+  font-size: 22px;
   font-weight: 620;
   letter-spacing: -0.034em;
 }

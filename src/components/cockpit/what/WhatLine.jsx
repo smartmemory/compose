@@ -22,6 +22,7 @@ import { useNotifySources } from '../notify/useNotifySources.js';
 import { openAlertsTray } from '../notify/NotifyChip.jsx';
 import { ownerAsks, stripTag, waitingApprovals, unreadWords } from '../notify/notifyLogic.js';
 import { smPanel, runningNow } from '../fleetLogic.js';
+import { useRoomDecisions } from '../../../overview/RoomDecisions.jsx';
 import { shortStamp } from '../../../overview/model.js';
 import { readingTime } from '../../../../lib/reading-age.js';
 import SourceNote from '../SourceNote.jsx';
@@ -111,6 +112,18 @@ function Count({ id, of = '', n, label, why, onClick, updating }) {
  * A08-F4: `n` counts open approvals and reviews too; `unread` names a source that could not be read beside a known count.
  */
 function NeedsYou({ n, first, why, unread, onClick }) {
+  const decisions = useRoomDecisions();
+  // The decision list can overlap the fleet queue. Never add their counts together.
+  if (!n && (decisions?.count || decisions?.partial || decisions?.loading)) {
+    const known = !!decisions.count && !decisions.partial;
+    const label = decisions.count ? 'Decisions waiting ' + decisions.count + (decisions.partial ? ' · Partial' : '')
+      : decisions.partial ? 'Decisions unavailable' : 'Checking decisions';
+    return (<>
+      <button type="button" data-testid="what-count-you" data-known={known} onClick={decisions.open}
+        className="text-left hover:underline focus-visible:underline">{label}</button>
+      {unread && <span className="text-muted-foreground" data-testid="what-you-unread">{unread}</span>}
+    </>);
+  }
   if (n === null || n === undefined) return <Count id="you" n={null} label="waiting on you" why={why} onClick={onClick} />;
   if (n === 0) {
     LAST_KNOWN.set('you', { n, at: Date.now() });
@@ -138,6 +151,7 @@ function NeedsYou({ n, first, why, unread, onClick }) {
 
 /** `visit` and `onShown` come from a page that keeps the visit itself (Day, `useDayVisit`); without them the line keeps it. */
 export default function WhatLine({ visit, onShown, updating, onOpenFleet, onNavigate, onCountOpen, paused = null }) {
+  const decisions = useRoomDecisions();
   const fleetSrc = useFleet();
   const indexSrc = useUnitIndex();
   const { loading: fleetLoading } = fleetSrc;
@@ -164,8 +178,8 @@ export default function WhatLine({ visit, onShown, updating, onOpenFleet, onNavi
   const approvals = React.useMemo(() => (notifyLoading ? null : waitingApprovals(collected, paused?.lanes)), [notifyLoading, collected, paused]);
 
   const raw = React.useMemo(
-    () => ({ fleet, agent, index, now: Date.now(), lastVisitAt, notifyState, approvals }),
-    [fleet, agent, index, lastVisitAt, notifyState, approvals],
+    () => ({ fleet, agent, index, now: Date.now(), lastVisitAt, notifyState, approvals, decisions }),
+    [fleet, agent, index, lastVisitAt, notifyState, approvals, decisions],
   );
   const rule = React.useMemo(() => whatRule(raw), [raw]);
   const counts = React.useMemo(() => whatCounts(raw), [raw]);
@@ -186,7 +200,8 @@ export default function WhatLine({ visit, onShown, updating, onOpenFleet, onNavi
   };
   const queueWhy = fleetWhy ?? `owner queue ${isMissing(smError ?? smPanel(fleet, 'queue')?.error) ? 'not found' : 'not reachable, retrying'}`;
   const approvalsWhy = approvals ? unreadWords(approvals.unread) : 'still reading approvals';
-  const youUnread = [ownerRows ? '' : queueWhy, approvalsWhy].filter(Boolean).join('; ');
+  const decisionsWhy = counts.waitingYou && decisions?.partial ? 'Some decisions could not be read' : '';
+  const youUnread = [decisionsWhy, ownerRows ? '' : queueWhy, approvalsWhy].filter(Boolean).join('; ');
   const asOf = freshness(fleet, index);
   const noVisitWhy = project ? 'no earlier visit recorded' : projectError ? 'the project could not be read' : 'still reading the project';
 

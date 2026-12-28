@@ -2,7 +2,7 @@
    place row, the side panel and the messages use the shell's variables, and nothing here reaches inside a room. */
 
 /* ---- 1. Layout ---- */
-.room-frame { display: grid; grid-template-columns: 214px minmax(0, 1fr); flex: 1 1 0; min-width: 0; min-height: 0; height: 100%; }
+.room-frame { display: grid; grid-template-columns: max(164px, calc(12.5 * var(--compose-font-size, 13px))) minmax(0, 1fr); flex: 1 1 0; min-width: 0; min-height: 0; height: 100%; }
 .room-frame-bare { grid-template-columns: minmax(0, 1fr); }
 .room-main { display: flex; flex-direction: column; min-width: 0; min-height: 0; height: 100%; }
 .room-body, .room-content { display: flex; flex: 1 1 0; min-width: 0; min-height: 0; overflow: hidden; position: relative; }
@@ -12,8 +12,8 @@
 /* a room has no reading time, which is what pushes the controls to the right on the Overview */
 .ov.room-bar > header .search { margin-right: auto; }
 .ov.room-nav { display: block; position: absolute; width: 0; height: 0; }
-@media (max-width: 1170px) { .room-frame:not(.room-frame-bare) { grid-template-columns: 184px minmax(0, 1fr); } }
-@media (max-width: 980px) {
+@media (max-width: 1120px) { .room-frame:not(.room-frame-bare) { grid-template-columns: max(132px, calc(10 * var(--compose-font-size, 13px))) minmax(0, 1fr); } }
+@media (max-width: 940px) {
   .room-frame:not(.room-frame-bare) { grid-template-columns: minmax(0, 1fr); }
   .ov.room-rail { display: none; }
 }
@@ -70,18 +70,17 @@
 
 /* One desktop density step. Reflow the type and spacing at native resolution.
    Canvas coordinates, map zoom, touch targets and the user's Display setting stay independent. */
-@media (min-width: 981px) and (pointer: fine) {
+@media (min-width: 941px) and (pointer: fine) {
   html:has(.room-frame) { font-size: 93.75%; }
-  .room-frame:not(.room-frame-bare), .ov[data-page] { grid-template-columns: clamp(176px, 14vw, 194px) minmax(0, 1fr); }
-  .room-frame .ov, .room-frame .rr { font-size: var(--compose-font-size, 13px); line-height: 1.4; }
+  .room-frame .ov, .room-frame .rr { font-size: var(--compose-font-size, 13px); line-height: 1.42; }
   .ov aside nav:not(.ov-plain *) { padding-block: 10px 7px; gap: 1px; }
   .ov aside nav button:not(.ov-plain *) { min-height: 31px; font-size: inherit; gap: 9px; }
   .ov header:not(.ov-plain *) { height: 52px; padding-inline: 2.5%; }
   .room-place { padding-block: 4px; }
   .ov main:not(.ov-plain *) { width: 95%; padding-block: 17px 36px; }
   .ov .title:not(.ov-plain *) { gap: 8px 14px; margin-bottom: 13px; }
-  .ov h1:not(.ov-plain *) { font-size: 24px; }
-  .ov h2:not(.ov-plain *) { font-size: 16px; }
+  .ov h1:not(.ov-plain *) { font-size: 22px; }
+  .ov h2:not(.ov-plain *) { font-size: 17px; }
   .ov .sectionHead:not(.ov-plain *) { min-height: 32px; margin-bottom: 6px; }
   .ov .area-filter select:not(.ov-plain *) { max-width: 15rem; }
   .ov .handoffs:not(.ov-plain *), .ov section.relationships:not(.ov-plain *) { margin-bottom: 12px; }
@@ -95,4 +94,65 @@
   .rr .rr-line :is(select,input) { min-height: 34px; padding-block: 5px; }
   .rr .rr-pad, .rr button:is(.rr-group,.rr-record,.rr-event) { padding: 11px 14px; }
   .rr .net-tools, .rr .net-legend { padding: 7px 12px; }
+}
+
+/* Shared suite rail. Keep text at native size and let long labels wrap at the compact width. */
+.ov aside:has(.suite-group) { padding-inline: 8px; }
+.ov .suite-brand {
+  display: flex; align-items: center; gap: 8px; flex: none; min-height: 50px; padding-inline: 9px;
+  border-bottom: 1px solid var(--rule); color: var(--text); font-size: 18px; font-weight: 650; letter-spacing: -.04em;
+}
+.ov .suite-brand svg { width: 21px; height: 18px; color: var(--accent); }
+.ov dialog .suite-brand { display: none; }
+.ov aside nav.suite-group { padding-block: 8px; gap: 1px; }
+.ov nav.suite-group h3 {
+  letter-spacing: .02em; padding: 0 8px 3px; text-transform: none; font-size: 12px; font-weight: 500;
+}
+.ov aside nav.suite-group button {
+  min-height: 29px; gap: 8px; padding: 4px 8px; border-radius: 14px;
+  font-size: var(--compose-font-size, inherit); line-height: 1.36; overflow-wrap: anywhere; font-weight: 500;
+}
+.ov nav.suite-group button svg { width: 15px; height: 15px; flex: none; stroke-width: 1.65; }
+.ov nav.suite-group button[aria-current] { background: var(--accentBg); color: var(--accent); font-weight: 630; }
+.ov :is(aside, .drawer):has([aria-current=location]) nav.suite-group button[aria-current=page] {
+  color: var(--muted); background: transparent; font-weight: 500;
+}
+.ov nav.suite-group button:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+.ov :is(aside,.drawer) .help { font-size: 12px; gap: 6px; padding-inline: 8px; }
+@media (max-width:1120px) {
+  .ov aside:has(.suite-group) { padding-inline: 5px; }
+  .ov aside nav.suite-group button { padding-inline: 5px; gap: 5px; }
+  .ov .suite-brand { padding-inline: 4px; font-size: 16px; }
+}
+@media (pointer:coarse) {
+  .ov aside nav.suite-group button { min-height: 44px; }
+}
+.ov aside button.suite-decisions {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; flex: none; gap: 6px;
+  margin: 5px 0; padding: 6px 8px; min-height: 36px; border-radius: 9px;
+  color: var(--accent); background: var(--accentBg); font-size: var(--compose-font-size, inherit);
+  line-height: 1.35; overflow-wrap: anywhere;
+}
+.ov aside button.suite-decisions svg { width: 16px; height: 16px; flex: none; }
+.ov aside button.suite-decisions:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* A narrow screen retains the five operations. The menu opens all groups using the same registry. */
+@media (max-width:940px) {
+  .room-frame:not(.room-frame-bare) { grid-template-rows: auto minmax(0,1fr); }
+  .room-frame .ov.room-rail { display: block; height: auto; }
+  .ov:is(.room-rail,[data-page]) > aside:has(.suite-group) {
+    display: block; height: auto; overflow: auto; padding: 0 4px;
+    border-right: 0; border-bottom: 1px solid var(--rule);
+  }
+  .ov aside:has(.suite-group) > :not(nav:first-of-type, .suite-decisions) { display: none; }
+  .ov aside button.suite-decisions { width: 100%; min-height: 44px; margin: 2px 0; padding-block: 4px; }
+  .ov aside nav.suite-group:first-of-type {
+    display: flex; flex-flow: row wrap; align-items: stretch; padding: 3px 0; gap: 2px;
+  }
+  .ov aside nav.suite-group:first-of-type h3 { display: none; }
+  .ov aside nav.suite-group button {
+    justify-content: center; flex: 1 1 auto; min-width: 0; min-height: 44px; gap: 5px; font-size: var(--compose-font-size, 12px);
+  }
+}
+@media (max-width:520px) {
+  .ov aside nav.suite-group button { flex-direction: column; padding: 3px 4px; gap: 3px; border-radius: 8px; }
 }

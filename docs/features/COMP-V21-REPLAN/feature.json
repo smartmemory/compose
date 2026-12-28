@@ -1,0 +1,27 @@
+{
+  "code": "COMP-V21-REPLAN",
+  "description": "[Approve the target and safely revise the active plan](docs/features/COMP-V21-REPLAN/plan.md)",
+  "status": "PLANNED",
+  "phase": "COMP-V21: Locked suite implementation",
+  "position": 8,
+  "created": "2026-12-28",
+  "updated": "2026-12-28",
+  "tags": [
+    "planning",
+    "v2.1"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-V21-2"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-V21-PROPOSAL"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-V21-WAVES"
+    }
+  ]
+}

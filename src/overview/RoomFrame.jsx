@@ -2,7 +2,7 @@
  * RoomFrame.jsx — COMP-OVERVIEW-2: the one frame around every Compose room. The Overview draws the same rail and header
  * itself; a room gets them from here, so there is one navigation, one header and one view selector everywhere.
  *
- *   rail   the Overview's own Navigation (Workspace, Project, Tools), a drawer behind one Navigation button when narrow
+ *   rail   the Overview's own Navigation (Operations, Lifecycle, Applications, Tools), a drawer behind one Navigation button when narrow
  *   bar    the Overview's own Header: workspace, the one search, status, alerts, More controls
  *   place  the room's name, its view selector, what is focused or selected, and the named side-panel controls
  *   body   the side panel and the room itself
@@ -23,9 +23,11 @@ import PaneSwitcher from '../components/cockpit/PaneSwitcher.jsx';
 import { usePhoneLayout } from '../components/ribbon/now/usePhoneLayout.js';
 import { PHASES, PHASE_LABELS } from '../components/vision/constants.js';
 import {
-  GEAR_VIEW, PACKAGE_GATED_VIEWS, PROJECT_ROOMS, ROOMS, SUB_LABELS, locateView, overviewPageFromSearch, roomViews,
+  GEAR_VIEW, PACKAGE_GATED_VIEWS, PROJECT_ROOMS, ROOMS, SUB_LABELS, VIEW_LABELS, locateView, overviewPageFromSearch, roomViews,
 } from '../../lib/view-keys.js';
 import { Header } from './Overview.jsx';
+import { destinationTitle, useSuiteSearch } from './destinations.js';
+import { RoomDecisions } from './RoomDecisions.jsx';
 import { Navigation } from './Navigation.jsx';
 import './overview.css';
 import './details.css';
@@ -72,9 +74,11 @@ export function RoomFrame({
   useEffect(() => setNav(false), [activeView]);
   useRoomPlace(body, activeView, workspace);
   const navigation = {
-    current: currentOf(activeView), shell, availability, go: onPage, filter: () => onPage?.('work'), onNavigate, onOpenRooms,
+    current: currentOf(activeView), activeView, shell, availability, go: onPage, filter: () => onPage?.('work'), onNavigate, onOpenRooms,
   };
+  const scope = framed && shell?.workspaceId && onPage ? shell.readingKey : null;
   return (
+    <RoomDecisions scope={scope} onPage={onPage}>
     <div className={framed ? 'room-frame' : 'room-frame room-frame-bare'} data-testid="room-frame" data-view={activeView}>
       {framed && (
         <div className={'ov room-rail ' + mode} data-testid="room-rail">
@@ -99,19 +103,24 @@ export function RoomFrame({
           <div className="room-content" ref={body}>{children}</div>
         </div>
       </div>
-      {framed && nav && <NavDrawer mode={mode} onClose={closeNav}><Navigation {...navigation} closeDrawer={closeNav} /></NavDrawer>}
+      {framed && nav && <NavDrawer mode={mode} onClose={closeNav}><Navigation {...navigation} drawer closeDrawer={closeNav} /></NavDrawer>}
     </div>
+    </RoomDecisions>
   );
 }
 
 function PlaceRow({ activeView, availability, onNavigate, tabs, panel, focus, selected, colleague }) {
-  const { room, label, views } = placeOf(activeView, availability);
+  const { room, label: roomName, views } = placeOf(activeView, availability);
+  const destination = destinationTitle(activeView, useSuiteSearch());
+  const label = destination ?? roomName;
+  const paneLabel = key => key === activeView && ['sessions', 'process'].includes(key) && destination
+    ? destination : SUB_LABELS[key] ?? key;
   return (
     <div className="room-place" data-testid="room-place">
       <h1 data-testid="room-name" tabIndex={-1}>{label}</h1>
       {views.length > 0 && (
         <PaneSwitcher
-          panes={views.map((key) => ({ key, label: SUB_LABELS[key] ?? key, testId: 'sub-tab-' + key }))}
+          panes={views.map((key) => ({ key, label: paneLabel(key), testId: 'sub-tab-' + key }))}
           active={activeView}
           onChange={onNavigate}
           label={label + ' views'}
@@ -188,7 +197,7 @@ function NavDrawer({ mode, onClose, children }) {
       <dialog {...useModal(onClose)} aria-label="Navigation" data-testid="room-nav-drawer">
         <div className="drawer">
           <div className="pair">
-            <h3>Navigation</h3>
+            <h3>Compose suite</h3>
             <button type="button" className="close" aria-label="Close" onClick={onClose}><X /></button>
           </div>
           {children}
@@ -362,7 +371,7 @@ function MessageActions({ onRetry, onBack }) {
   return (
     <p className="room-message-actions">
       <button type="button" data-testid="message-retry" onClick={onRetry}>Retry</button>
-      {onBack && <button type="button" data-testid="message-back" onClick={onBack}>Back to Overview</button>}
+      {onBack && <button type="button" data-testid="message-back" onClick={onBack}>Back to {VIEW_LABELS.first}</button>}
     </p>
   );
 }

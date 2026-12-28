@@ -83,6 +83,23 @@ describe('two saved plans beside each other', () => {
     expect(screen.getByRole('region', { name: 'F-2' }).textContent).toContain('Status: In progress');
   });
 
+  it('keeps the comparison on compact cards and shows only the state of the side being inspected', async () => {
+    render(<Host start={{ compare: 'yes' }} />);
+    const [earlier, later] = await maps();
+    const changed = box(later, 'F-2');
+    expect(changed.querySelector('.net-status').textContent).toBe('Changed · In progress');
+    expect(box(earlier, 'F-2').textContent).toContain('Changed later');
+    expect(box(earlier, 'F-3').textContent).toContain('Removed later');
+    expect(box(later, 'F-4').textContent).toContain('Added');
+    fireEvent.pointerMove(changed);
+    expect(screen.getByRole('tooltip').textContent).toContain('F-2 · Changed · In progress');
+    fireEvent.pointerLeave(changed);
+    const absent = box(earlier, 'F-4');
+    fireEvent.pointerMove(absent);
+    expect(screen.getByRole('tooltip').textContent).toContain('F-4 · Not in this plan yet');
+    expect(screen.getByRole('tooltip').textContent).not.toContain('Planned');
+  });
+
   it('names the source of each side and never makes up an author or a reason', async () => {
     render(<Host start={{ compare: 'yes' }} />);
     await maps();

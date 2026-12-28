@@ -211,3 +211,36 @@ Flow 118 was added on 19 December. The example uses a dated plan. The product cu
 | ID | Added task | Study destination | Primary plan | Next check |
 | --- | --- | --- | --- | --- |
 | 118 | See when and how the roadmap changed | Product planning | [COMP-ROOM-ROADMAP](../COMP-ROOM-ROADMAP/plan.md#roadmap-history) | Mapped |
+
+## V2.0 release additions
+
+The original 118 study flows retain their numbers. These paths extend [the parity register](v21-parity.csv) and [panel checks](v21-panels.csv) for the installed release. Record each result independently.
+
+| ID | Added task | Journey | Primary plan | Next check |
+| --- | --- | --- | --- | --- |
+| 119 | Merge a retained private build | Delivery → saved build → inspect changes and checks → approve exact revision → verify merge and cleanup | [2D](../COMP-V21-2/plan.md#2d--agent-workspace-and-execution) | P76 and installed retest in 6A |
+| 120 | Discard a retained private build | Delivery → saved build → inspect unique files → cancel or confirm discard → verify receipt | [2D](../COMP-V21-2/plan.md#2d--agent-workspace-and-execution) | P77 and installed retest in 6A |
+| 121 | Preview and confirm Build all | Delivery → Build all → inspect prerequisites and holds → confirm shown list → reconcile attempts | [2D](../COMP-V21-2/plan.md#2d--agent-workspace-and-execution) | P78 and installed retest in 6A |
+| 122 | Manage a feature cost ceiling | Feature budget → set or change cost ceiling → inspect priced and unpriced usage → warn or hold → resume the exact run | [2D](../COMP-V21-2/plan.md#2d--agent-workspace-and-execution) | P79 and installed retest in 6A |
+
+## Activity Replay
+
+[Feature plan](../COMP-V21-REPLAY/plan.md) · [Release guide](v21-build.md#v21-activity-addition) · [Panel checks](v21-panels.csv)
+
+These V2.1 journeys extend the original study and V2.0 additions. They require recorded evidence and cannot trigger delivery or execution.
+
+| ID | Task | Journey | Panel |
+| --- | --- | --- | --- |
+| 123 | Watch live collaboration | Monitor → Flow → Activity → Live → expand group → inspect active lane | P80 |
+| 124 | Replay a selected interval | Skyline → Flow → Activity → Replay → scrub and step → return to the same interval | P81 |
+| 125 | Trace a handoff to its attempt | Flow → Activity → transfer → inspect receipt or wait → open exact attempt → return | P82 |
+
+## Decisions in place
+
+[Feature plan](../COMP-V21-DECISIONS/plan.md) · [Release guide](v21-build.md#decisions-in-place) · [Panel checks](v21-panels.csv)
+
+| ID | Task | Journey | Panel |
+| --- | --- | --- | --- |
+| 126 | Answer without leaving Decisions | Needs you → see affected work and wait → choose an option or reply → verify receipt | P83 |
+| 127 | Review and act on an approval in place | Needs you → review exact change → use permitted action → reopen the recorded result | P84 |
+| 128 | Trace which decision applies | In effect → affected work → replacement → earlier reason and source → return to filtered History | P85 |

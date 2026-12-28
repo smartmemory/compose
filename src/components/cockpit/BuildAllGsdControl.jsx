@@ -36,16 +36,20 @@ import {
 } from './buildAllGsdControlState.js';
 
 /** The body of the question: what is built, in which order, and what is left out and why. Long lists scroll. */
-function BuildAllList({ order, leftOut, intro, approvals, start }) {
+function BuildAllList({ order, leftOut, intro, approvals, start, policy }) {
   return (
     <span className="block space-y-2">
       <span className="block">{intro}</span>
+      {policy === 'legacy-order' && <span className="block">No readable dependencies declared. Builds follow table order. If one fails, later builds stop.</span>}
+      {policy === 'declared' && <span className="block">Prerequisites come first. Independent items can continue if a build fails. A feature section, an empty dependency list or an advisory link also turns off table order. Only required links block a start.</span>}
       <span className="block max-h-[40vh] overflow-y-auto space-y-2" tabIndex={0} data-testid="build-all-list">
         <span className="block" role="list" aria-label="Features to build">
           {order.map((row, i) => (
             <span key={row.code} role="listitem" className="block text-foreground">
               {i + 1}. {row.code}{row.title ? ` ${row.title}` : ''}
               {buildAllRemark(row) ? <span className="text-muted-foreground"> ({buildAllRemark(row)})</span> : null}
+              {policy === 'declared' && !!row.prerequisites?.length &&
+                <span className="block pl-4 text-muted-foreground">Depends on {row.prerequisites.join(', ')}</span>}
             </span>
           ))}
         </span>
@@ -246,7 +250,7 @@ export default function BuildAllGsdControl({ inline = false }) {
 
             <StartReceipts rows={rows} />
             {err ? (
-              <div className="text-[10px] text-destructive" role="alert" data-testid="build-all-gsd-error">
+              <div className="max-h-[40vh] overflow-y-auto break-words text-xs text-destructive" tabIndex={0} role="alert" data-testid="build-all-gsd-error">
                 {err}
               </div>
             ) : null}

@@ -56,6 +56,11 @@ export function buildAllConfirm({ order, approvals }) {
 
 /** Said instead of a question when the roadmap has nothing to build. */
 export function nothingToBuild({ leftOut }) {
+  const faults = leftOut.filter(row => row.fault);
+  if (faults.length) {
+    const issues = [...new Set(faults.map(row => row.why))];
+    return 'Nothing to build now. ' + issues.join(' ');
+  }
   const waiting = leftOut.filter((row) => row.waitsFor);
   if (waiting.length > 0) {
     const more = waiting.length > 3 ? ` ${waiting.length - 3} more wait too.` : '';

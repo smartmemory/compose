@@ -54,11 +54,11 @@ describe('App landing (COMP-AUDIT-17)', () => {
     await renderApp();
     const gate = await screen.findByTestId('tool-unavailable'); // COMP-OVERVIEW-2 (N8): never another room in its place
     await waitFor(() => expect(gate.isConnected && gate.textContent).toMatch(/unavailable|not available/i));
-    expect(screen.getByTestId('room-name').textContent).toBe('Fleet');
+    expect(screen.getByTestId('room-name').textContent).toBe('Fleet tools');
     expect(screen.getByTestId('sub-tab-ops').getAttribute('aria-selected')).toBe('true');
     expect(screen.queryByTestId('first-screen')).toBeNull();
     expect(within(gate).getByRole('button', { name: /retry/i })).toBeTruthy();
-    fireEvent.click(within(gate).getByRole('button', { name: /overview/i }));
+    fireEvent.click(within(gate).getByRole('button', { name: 'Back to Monitor' }));
     expect(await screen.findByTestId('first-screen')).toBeTruthy();
   }, 30000);
 
@@ -122,16 +122,18 @@ describe('App landing (COMP-AUDIT-17)', () => {
     window.history.pushState({}, '', '/');
   }, 90000);
 
-  it('Cmd+K first row is "Back to Fleet › Ops" when another tab left Ops open, and choosing it opens Ops', async () => {
+  it('Cmd+K first row is "Back to Fleet tools › Ops" when another tab left Ops open, and choosing it opens Ops', async () => {
     localStorage.setItem('compose:activeView', 'ops');
     mockFetch({ opsPages: ['status'] });
     await renderApp();
     await screen.findByTestId('first-screen');
     expect(localStorage.getItem('compose:activeView')).toBe('ops'); // the fresh tab's mount did not overwrite it
     await act(async () => { window.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', metaKey: true, bubbles: true })); });
-    const row = await screen.findByText('Back to Fleet › Ops');
+    const row = await screen.findByText('Back to Fleet tools › Ops');
     fireEvent.click(row);
     await waitFor(() => expect(screen.getByTestId('sub-tab-ops').getAttribute('aria-selected')).toBe('true'));
+    expect(screen.getByTestId('room-name').textContent).toBe('Fleet tools');
+    expect(new URLSearchParams(window.location.search).get('view')).toBe('ops');
   }, 30000);
 
   it('header is labelled: Run, New and Display menus', async () => {

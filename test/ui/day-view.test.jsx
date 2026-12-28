@@ -75,7 +75,7 @@ describe('Day front page (COMP-COCKPIT-RIBBON-TOP-1)', () => {
     expect([...sheet.querySelectorAll('[aria-label="Rooms"] button')].map((b) => b.dataset.testid), 'every room is one press away').toEqual([
       'all-rooms-day', 'all-rooms-fleet', 'all-rooms-library', 'all-rooms-home', 'all-rooms-ideas', 'all-rooms-roadmap', 'all-rooms-build', 'all-rooms-review', 'all-rooms-settings']);
     fireEvent.click(screen.getByTestId('all-rooms-ideas'));
-    await waitFor(() => expect(screen.getByTestId('room-name').textContent).toBe('Ideas'));
+    await waitFor(() => expect(screen.getByTestId('room-name').textContent).toBe('Research & ideas'));
     // Esc from a project room's top level goes back to the first screen (COMP-TABS-ROOMS-1); the room frame is gone there.
     await act(async () => { fireEvent.keyDown(document.body, { key: 'Escape' }); });
     await screen.findByTestId('first-screen');
@@ -83,7 +83,7 @@ describe('Day front page (COMP-COCKPIT-RIBBON-TOP-1)', () => {
     // The All rooms sheet re-opens Ideas, and the rail's Day is a way out too.
     fireEvent.click(screen.getByTestId('overview-nav-rooms'));
     fireEvent.click(await screen.findByTestId('all-rooms-ideas'));
-    await waitFor(() => expect(screen.getByTestId('room-name').textContent).toBe('Ideas'));
+    await waitFor(() => expect(screen.getByTestId('room-name').textContent).toBe('Research & ideas'));
     fireEvent.click(screen.getByTestId('overview-nav-day'));
     await screen.findByTestId('day-view');
   }, 60000);

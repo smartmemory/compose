@@ -55,16 +55,16 @@ export function historyUrl(search, { workspace, period, event }) {
 // ---- 3. Going there ---------------------------------------------------------------------------------------------------------
 // The whole address is written before the room changes, so the shell finds it in place and adds no second Back step.
 const LEFT = 'learningPlace';
-function push(url) {
+export function pushHistoryUrl(url) {
   const { reader, roomReturn, wikiReader, ovPlace, [LEFT]: left, ...state } = window.history.state ?? {};
   window.history.pushState(state, '', window.location.pathname + url);
 }
-export function openHistory(target, openView, write = push) {
+export function openHistory(target, openView, write = pushHistoryUrl) {
   write(historyUrl(window.location.search, target));
   openView('roadmap-map');
 }
 export function openLearning(period, openView) {
-  push(learningUrl(window.location.search, period));
+  pushHistoryUrl(learningUrl(window.location.search, period));
   openView('process');
 }
 

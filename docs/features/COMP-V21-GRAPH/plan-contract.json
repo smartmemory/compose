@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:compose:planning-graph:1",
+  "title": "G1 proposed read-only graph projection",
+  "description": "An immutable projection of existing records. A valid snapshot is never a launch grant. Consumers must also check references, cycles, bindings, readiness and current revisions.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version", "revision", "policy", "records", "edges", "problems"],
+  "properties": {
+    "version": { "const": 1 },
+    "revision": { "$ref": "#/definitions/text" },
+    "policy": { "enum": ["declared", "legacy-order"] },
+    "records": { "type": "array", "items": { "$ref": "#/definitions/record" } },
+    "edges": { "type": "array", "items": { "$ref": "#/definitions/edge" } },
+    "problems": { "type": "array", "items": { "$ref": "#/definitions/problem" } }
+  },
+  "definitions": {
+    "text": { "type": "string", "pattern": "\\S" },
+    "work": { "$ref": "urn:compose:assignment:1#/definitions/work" },
+    "record": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "product", "sourceRevision"],
+      "properties": {
+        "id": { "$ref": "#/definitions/work" },
+        "product": { "$ref": "#/definitions/text" },
+        "sourceRevision": { "$ref": "#/definitions/text" }
+      }
+    },
+    "edge": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["consumer", "prerequisite", "origin", "strength", "disposition", "evidence", "reason"],
+      "properties": {
+        "consumer": { "$ref": "#/definitions/work" },
+        "prerequisite": { "$ref": "#/definitions/work" },
+        "origin": { "enum": ["declared", "inferred", "legacy-order"] },
+        "strength": { "enum": ["hard", "soft"] },
+        "disposition": { "enum": ["proposed", "accepted", "rejected"] },
+        "reason": { "$ref": "#/definitions/text" },
+        "evidence": { "$ref": "#/definitions/text" },
+        "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+        "decision": { "$ref": "#/definitions/text" }
+      },
+      "allOf": [
+        { "if": { "properties": { "origin": { "const": "inferred" } } }, "then": { "properties": { "confidence": true }, "required": ["confidence"] } },
+        { "if": { "properties": { "origin": { "const": "inferred" }, "disposition": { "const": "accepted" } } }, "then": { "properties": { "decision": true }, "required": ["decision"] } },
+        { "if": { "properties": { "disposition": { "const": "rejected" } } }, "then": { "properties": { "decision": true }, "required": ["decision"] } }
+      ]
+    },
+    "problem": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["kind", "path", "reason"],
+      "properties": {
+        "kind": { "enum": ["duplicate", "cycle", "missing", "ambiguous", "unavailable", "stale", "invalid"] },
+        "path": { "type": "array", "minItems": 1, "items": { "$ref": "#/definitions/work" } },
+        "reason": { "$ref": "#/definitions/text" }
+      }
+    }
+  }
+}
