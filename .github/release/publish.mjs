@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { digest, readSuite, registry, tag, verifyArchives, version } from './suite.mjs'
-import { confirm, inspect } from './registry.mjs'
+import { confirm, inspect, requireMaintainer } from './registry.mjs'
 
 const mode = process.argv[2]
 assert(['check', 'access', 'upload', 'promote', 'verify'].includes(mode))
@@ -27,12 +27,10 @@ function npm(...args) {
   }
 }
 
-function checkAccess() {
+// A key limited to packages may not list the account's rights. The registry names the maintainers to everybody.
+async function checkAccess() {
   const user = npm('whoami')
-  const rights = JSON.parse(npm('access', 'list', 'packages', user, '--json'))
-  for (const p of packages) {
-    assert.equal(rights[p.name], 'read-write', 'Account needs write access to ' + p.name)
-  }
+  for (const p of packages) await requireMaintainer(p, user)
   console.log('npm recognized the account and its package memberships. Key write scope is untested.')
 }
 
@@ -93,7 +91,7 @@ async function run() {
   assert.equal(process.env.GITHUB_REF, 'refs/heads/main')
   assert.equal(process.env.GITHUB_EVENT_NAME, 'workflow_dispatch')
   assert.equal(process.env.RELEASE_ACTION, 'publish')
-  checkAccess()
+  await checkAccess()
   if (mode === 'upload') return upload()
   assert(states.every(s => s.exists), 'Wait for every verified version before changing latest')
   await promote()

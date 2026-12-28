@@ -5,7 +5,7 @@ import { copyFileSync, mkdtempSync, rmSync, appendFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { readSuite, verifyArchives, version, tag } from './suite.mjs'
-import { releaseState, transientRead } from './registry.mjs'
+import { isMaintainer, releaseState, transientRead } from './registry.mjs'
 
 const suite = readSuite(process.env.MANIFEST_SHA256)
 const packages = verifyArchives(resolve(process.env.ARCHIVES), suite)
@@ -62,4 +62,13 @@ test('a partially promoted release resumes only from matching versions and tags'
     info['dist-tags'].latest = '2.1.0'
     assert.throws(() => releaseState(p, info), /unexpected latest/)
   }
+})
+
+test('only an account that maintains the package passes', () => {
+  const [p, other] = packages
+  const info = { name: p.name, maintainers: [{ name: 'somebody' }, { name: 'releaser' }] }
+  assert.equal(isMaintainer(p, info, 'releaser'), true)
+  for (const user of ['release', 'Releaser', '', undefined]) assert.equal(isMaintainer(p, info, user), false)
+  assert.equal(isMaintainer(p, { name: p.name }, 'releaser'), false)
+  assert.throws(() => isMaintainer(other, info, 'releaser'), assert.AssertionError)
 })

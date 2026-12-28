@@ -64,6 +64,17 @@ export async function inspect(p) {
   return state
 }
 
+export function isMaintainer(p, metadata, user) {
+  assert.equal(metadata.name, p.name)
+  return Boolean(user) && (metadata.maintainers ?? []).some(m => m.name === user)
+}
+
+// The short metadata that inspect reads does not name the maintainers.
+export async function requireMaintainer(p, user) {
+  const response = await get(registry + p.name.replace('/', '%2f'), 'application/json')
+  assert(isMaintainer(p, JSON.parse(response.toString('utf8')), user), 'Account does not maintain ' + p.name)
+}
+
 // Retry reads only. An interrupted release resumes from the verified registry state.
 export async function confirm(p, expected) {
   for (const delay of [0, 2000, 5000, 10000, 20000, 30000, 45000]) {
