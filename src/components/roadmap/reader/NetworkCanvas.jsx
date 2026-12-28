@@ -1,8 +1,9 @@
 // A single scrollable canvas for program groups and feature networks. Keep zoom centered on the current view.
 import React, { useId, useLayoutEffect, useState, useRef } from 'react';
-import { Minus, Plus, Maximize, Check, Circle, CircleDashed, CircleHelp, CirclePause, Ban, Clock3, TriangleAlert } from 'lucide-react';
+import { Minus, Plus, Maximize } from 'lucide-react';
 import { GroupPreview, clippedTitle } from './GroupPreview.jsx';
 import { useMapPosition } from './mapPosition.js';
+import { CompactNode } from './MapLabels.jsx';
 import { moveFocus } from './networkKeys.js';
 import { done, graphStatus, saidOf } from './model.js';
 
@@ -290,20 +291,6 @@ function Link({ edge, highlight, groups, small, openPair, arrow }) {
   );
 }
 
-// Keep a non-color cue when Fit leaves too little space for a status line.
-// The complete words are also in the accessible name and the focus/touch preview.
-function StatusMark({ row }) {
-  const state = saidOf(row);
-  const Icon = row.uncertain || row.mark === 'absent' ? CircleHelp
-    : row.cycle || row.release || state === 'BLOCKED' ? TriangleAlert
-    : done(row) ? Check
-    : ['IN_PROGRESS', 'PARTIAL'].includes(state) ? Clock3
-    : ['PARKED', 'DEFERRED'].includes(state) ? CirclePause
-    : ['KILLED', 'SUPERSEDED'].includes(state) ? Ban
-    : state === 'PLANNED' ? Circle : CircleDashed;
-  return <Icon className="net-status-mark" strokeWidth={2.5} aria-hidden="true" />;
-}
-
 function MapNode({ row, tabIndex, setCursor, singleProject, scale, small, groups, choose, setPreview, setHover, hovered, active, muted }) {
   const { id, title, x, y, width, height, cycle, outside, mark, markText } = row;
   const color = groups
@@ -328,7 +315,7 @@ function MapNode({ row, tabIndex, setCursor, singleProject, scale, small, groups
     : [id, title, mark === 'absent' ? '' : graphStatus(row), markText].filter(Boolean).join(' · ');
   const compact = !small && scale < (groups ? 0.85 : 0.96);
   const showStatus = compact && !groups && height * scale >= 38;
-  const stackStatus = showStatus && mark && height * scale >= 52;
+  const stackStatus = showStatus && mark && height * scale >= 52 && width * scale >= 114;
   const reserved = stackStatus ? 34 : showStatus ? 24 : 8;
   const style = {
     left: (x - width / 2) * scale,
@@ -383,34 +370,20 @@ function MapNode({ row, tabIndex, setCursor, singleProject, scale, small, groups
         choose(id);
       }}
     >
-      {compact ? (
-        <>
-          {!groups && !showStatus && <StatusMark row={row} />}
-          <strong>{title || id}</strong>
-          {showStatus && <small className="net-status" data-stacked={stackStatus || undefined}>
-            <StatusMark row={row} />
-            <span>
-              {mark && <b>{markText}</b>}
-              {mark && mark !== 'absent' && <span className="net-divider"> · </span>}
-              {cycle && 'Cycle · '}
-              {mark !== 'absent' && graphStatus(row)}
-            </span>
-          </small>}
-        </>
-      ) : groups ? (
-        <Group row={row} />
+      {groups ? (
+        compact ? <strong>{title || id}</strong> : <Group row={row} />
+      ) : compact || small ? (
+        <CompactNode row={row} small={small} showStatus={showStatus} stacked={stackStatus} />
       ) : (
-        small ? <StatusMark row={row} /> : (
-          <>
-            <strong>{title || id}</strong>
-            <small className="net-code">{code}</small>
-            <small>
-              {cycle ? 'Cycle · ' : outside ? 'Neighbor · ' : ''}
-              {mark === 'absent' ? markText : graphStatus(row)}
-              {mark && mark !== 'absent' && <b> · {markText}</b>}
-            </small>
-          </>
-        )
+        <>
+          <strong>{title || id}</strong>
+          <small className="net-code">{code}</small>
+          <small>
+            {cycle ? 'Cycle · ' : outside ? 'Neighbor · ' : ''}
+            {mark === 'absent' ? markText : graphStatus(row)}
+            {mark && mark !== 'absent' && <b> · {markText}</b>}
+          </small>
+        </>
       )}
     </button>
   );

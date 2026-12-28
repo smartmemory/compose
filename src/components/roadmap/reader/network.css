@@ -69,8 +69,8 @@
 .rr .net-status[data-stacked] .net-divider { display:none; }
 .rr .net-node[data-mark=absent] .net-status[data-stacked] b { white-space:normal; max-height:28px; }
 .rr .net-node .net-status-mark { flex:none; width:12px; height:12px; color:var(--ink); }
-.rr .net-node.net-compact:has(> .net-status-mark) { flex-direction:row; align-items:center; }
-.rr .net-node.net-compact:has(> .net-status-mark) strong { min-width:0; flex:1; }
+.rr .net-node.net-compact:has(> .net-status-mark, > .net-symbols) { flex-direction:row; align-items:center; }
+.rr .net-node.net-compact:has(> .net-status-mark, > .net-symbols) strong { min-width:0; flex:1; }
 .rr .net-node.net-tiny { align-items:center; }
 .rr .net-node.net-tiny .net-status-mark {
   height:72%; width:72%; padding:2%; color:var(--ink); background:var(--panel); border-radius:50%;
@@ -134,8 +134,16 @@
 .net-field path[data-link=lost] { stroke:var(--warn); stroke-width:4; stroke-opacity:1; stroke-dasharray:9 6; }
 .plan-legend { gap:7px 19px; }
 .plan-key { display:inline-flex; gap:6px; align-items:center; flex-wrap:wrap; }
-.plan-key i[data-mark] { width:12px; height:12px; border:3px solid var(--mark); }
-.plan-key i[data-mark=absent] { border:1.5px dashed var(--sub); }
+.plan-key [data-mark] { display:inline-flex; gap:3px; align-items:center; }
+.rr .net-change-mark { flex:none; width:12px; height:12px; color:var(--mark, var(--sub)); }
+.rr .net-node .net-status[data-brief] { gap:2px; }
+.rr .net-node .net-status[data-brief] b { font-weight:550; }
+.rr .net-node.net-compact:not(.net-group):has(.net-status[data-brief]) { padding-inline:2px; }
+.rr .net-symbols { display:flex; flex:none; align-items:center; justify-content:center; gap:1px; }
+.rr .net-compact .net-symbols { flex-direction:column; height:100%; }
+.rr .net-node.net-compact .net-symbols svg { height:min(12px, 47%); width:12px; }
+.rr .net-tiny .net-symbols { height:100%; width:100%; background:var(--panel); }
+.rr .net-node.net-tiny .net-symbols svg { width:43%; height:80%; padding:0; }
 .plan-key i[data-link] { width:20px; border-top:3px solid var(--good); }
 .plan-key i[data-link=lost] { border-top:3px dashed var(--warn); }
 .plan-links { margin-top:10px; padding-left:18px; list-style:disc; }

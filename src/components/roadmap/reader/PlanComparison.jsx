@@ -8,6 +8,7 @@ import { drawPair, joinPlans, pickPlans, scopePlans } from './planPair.js';
 import { groupChoices, inChosenGroup } from './historySources.js';
 import { HistoryFilters } from './HistoryFilters.jsx';
 import { NetworkCanvas } from './NetworkCanvas.jsx';
+import { PlanKey } from './MapLabels.jsx';
 import './network.css';
 
 const PAGES_BACK = 10;
@@ -164,7 +165,7 @@ function Pair({ joined, belongs, changes, route, go, index, old, recent, source 
         ))}
       </div>
       <div className="rr-line net-legend plan-legend">
-        <span className="plan-key"><i data-mark="added" />Added <i data-mark="changed" />Changed <i data-mark="removed" />Removed <i data-mark="absent" />Not in that plan</span>
+        <PlanKey />
         <span className="plan-key"><i data-link="gained" />New link <i data-link="lost" />Link that ended</span>
         {scope.leftOut > 0 && <span>{count(scope.leftOut, 'item')} without a difference not drawn</span>}
         {missing > 0 && <span>{count(missing, 'prerequisite')} named that neither plan holds</span>}

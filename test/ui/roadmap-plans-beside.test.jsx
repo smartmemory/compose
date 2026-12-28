@@ -100,6 +100,37 @@ describe('two saved plans beside each other', () => {
     expect(screen.getByRole('tooltip').textContent).not.toContain('Planned');
   });
 
+  it('keeps a legible change on both plans when the title and status no longer fit', async () => {
+    render(<Host start={{ compare: 'yes' }} />);
+    const [earlier, later] = await maps();
+    const zoomOut = screen.getAllByRole('button', { name: 'Zoom out' })[0];
+    fireEvent.click(zoomOut);
+    expect(box(earlier, 'F-2').querySelector('.net-status').textContent).toBe('Changed');
+    expect(box(earlier, 'F-3').querySelector('.net-status').textContent).toBe('Removed');
+    expect(box(later, 'F-4').querySelector('.net-status').textContent).toBe('Added');
+    expect(box(later, 'F-3').querySelector('.net-status').textContent).toBe('Absent');
+    expect(named(earlier, 'F-2')).toContain('Changed later');
+    expect(named(later, 'F-3')).toContain('No longer in this plan');
+    expect(box(later, 'F-2').querySelector('.net-status-mark')).toBeTruthy();
+
+    fireEvent.click(zoomOut);
+    const legend = document.querySelector('.plan-legend');
+    const shapes = new Set();
+    for (const [map, id, mark] of [[earlier, 'F-2', 'changed'], [earlier, 'F-3', 'removed'], [later, 'F-3', 'absent'], [later, 'F-4', 'added']]) {
+      const symbol = box(map, id).querySelector('.net-change-mark');
+      expect(symbol).toBeTruthy();
+      expect(symbol.innerHTML).toBe(legend.querySelector('[data-mark="' + mark + '"] .net-change-mark').innerHTML);
+      shapes.add(symbol.innerHTML);
+    }
+    expect(shapes.size).toBe(4);
+    expect(box(later, 'F-2').querySelector('.net-status-mark')).toBeTruthy();
+    expect(box(later, 'F-3').querySelector('.net-status-mark')).toBeNull();
+    fireEvent.click(zoomOut);
+    expect(box(earlier, 'F-3').querySelector('.net-change-mark')).toBeTruthy();
+    fireEvent.pointerMove(box(earlier, 'F-3'));
+    expect(screen.getByRole('tooltip').textContent).toContain('Removed later');
+  });
+
   it('names the source of each side and never makes up an author or a reason', async () => {
     render(<Host start={{ compare: 'yes' }} />);
     await maps();

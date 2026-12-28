@@ -4,6 +4,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Keep plan differences readable when zooming out. Small boxes use shorter labels and the smallest use the same symbols as the key. Focus, hover or tap for the full change.
+
 - Keep dependency map zoom and pan when returning with Back. New visits and changed plans still start with their own view.
 
 - Restore change labels in compact plan comparisons. Show the difference and the status for the selected side in the preview. Use the Monitor name on recovery links and keep return destinations consistent with the menu.
