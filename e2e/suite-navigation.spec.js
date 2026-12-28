@@ -60,6 +60,46 @@ test('a roadmap detour returns to the exact reading position and control without
   await second.close();
 });
 
+test('Back restores zoom and pan for the selected dependency map only', async ({ page }) => {
+  await page.setViewportSize({ width: 1000, height: 630 });
+  await page.goto(url('view=roadmap-map'));
+  await loaded(page);
+  const map = reader(page);
+  await map.locator('[data-rm=dependencies]').click();
+  const canvas = map.locator('.net-scroll');
+  const node = canvas.locator('.net-node').first();
+  await node.press('Enter');
+  await expect(node).toHaveAttribute('aria-pressed', 'true');
+  const actual = map.getByRole('button', { name: 'Actual size' });
+  const zoom = map.getByRole('button', { name: 'Zoom in' });
+  await actual.click();
+  await zoom.click();
+  await zoom.click();
+  await expect(actual).toHaveText('200%');
+  const origin = page.url();
+  const scroll = await canvas.evaluate(el => {
+    el.scrollLeft = 95;
+    el.scrollTop = 77;
+    return [el.scrollLeft, el.scrollTop];
+  });
+  expect(Math.max(...scroll)).toBeGreaterThan(0);
+  await link(page, 'History').click();
+  await expect(map.locator('[data-rm=history]')).toHaveAttribute('aria-current', 'page');
+  await page.goBack();
+  await expect(page).toHaveURL(origin);
+  await expect(node).toHaveAttribute('aria-pressed', 'true');
+  await expect(actual).toHaveText('200%');
+  await expect.poll(() => canvas.evaluate(el => [el.scrollLeft, el.scrollTop])).toEqual(scroll);
+
+  // A URL opened as a fresh visit carries selection but does not inherit another visit's camera.
+  const separate = await page.context().newPage();
+  await separate.goto(origin);
+  await loaded(separate);
+  await expect(reader(separate).locator('.net-node').first()).toHaveAttribute('aria-pressed', 'true');
+  await expect(reader(separate).getByRole('button', { name: 'Actual size' })).not.toHaveText('200%');
+  await separate.close();
+});
+
 test('search uses current names and keeps old entry terms', async ({ page }) => {
   await page.goto(url('view=roadmap-map'));
   await loaded(page);

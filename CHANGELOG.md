@@ -4,6 +4,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Keep dependency map zoom and pan when returning with Back. New visits and changed plans still start with their own view.
+
 - Restore change labels in compact plan comparisons. Show the difference and the status for the selected side in the preview. Use the Monitor name on recovery links and keep return destinations consistent with the menu.
 - Link the [shared navigation design](docs/features/COMP-V21-1/design.md) and [prerequisite design](docs/features/COMP-V21-GRAPH/design.md) to the active V2.1 plans.
 

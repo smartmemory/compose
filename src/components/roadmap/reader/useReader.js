@@ -1,5 +1,6 @@
 // Navigation belongs to the existing roadmap address. Back also restores the triggering control.
 import React, { useEffect, useLayoutEffect, useState } from 'react';
+import { mapPosition, restoreMapPosition } from './mapPosition.js';
 import { wsFetch } from '../../../lib/wsFetch.js';
 
 const keys = [
@@ -76,6 +77,7 @@ function readState(workspace) {
 /** Put back the scroll, the open dialog's scroll and the focus that `leavePlace` noted. */
 export function restorePlace(root, place) {
   if (!root || !place) return;
+  restoreMapPosition(root, place.map);
   root.scrollTop = place.scroll;
   const dialog = root.querySelector('dialog[open]');
   if (dialog && place.dialogScroll != null) dialog.scrollTop = place.dialogScroll;
@@ -98,6 +100,7 @@ export function leavePlace(root, workspace) {
         workspace,
         tab: new URLSearchParams(location.search).get('rm_tab') ?? '',
         scroll: root.scrollTop,
+        map: mapPosition(root),
         dialogScroll: root.querySelector('dialog[open]')?.scrollTop,
         impactScroll: root.querySelector('.rc-impact-list')?.scrollTop,
         key: root.contains(document.activeElement) ? document.activeElement?.dataset.rm : readerFocus.get(root),

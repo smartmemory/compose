@@ -2,6 +2,7 @@
 import React, { useId, useLayoutEffect, useState, useRef } from 'react';
 import { Minus, Plus, Maximize, Check, Circle, CircleDashed, CircleHelp, CirclePause, Ban, Clock3, TriangleAlert } from 'lucide-react';
 import { GroupPreview, clippedTitle } from './GroupPreview.jsx';
+import { useMapPosition } from './mapPosition.js';
 import { moveFocus } from './networkKeys.js';
 import { done, graphStatus, saidOf } from './model.js';
 
@@ -9,7 +10,7 @@ import { done, graphStatus, saidOf } from './model.js';
 const READABLE = 0.68, READABLE_PHONE = 0.75;
 
 /** `sync`: a Set shared by canvases that show one place at one size. A scroll or zoom in one moves the others along. */
-function useZoom(plot, groups, selected, sync, start) {
+function useZoom(plot, groups, selected, sync, start, positionKey) {
   const box = useRef(null);
   const [fit, setFit] = useState(1);
   const [phone, setPhone] = useState(false);
@@ -98,6 +99,7 @@ function useZoom(plot, groups, selected, sync, start) {
     const node = plot.nodes.find((n) => n.id === selected);
     if (node) resize(Math.max(1, scale), node);
   }, [selected, plot, groups]);
+  useMapPosition(box, positionKey, zoom, setZoom, center);
   return { box, scale, resize: resizeAll, fit };
 }
 
@@ -109,9 +111,9 @@ function takeFocusBack(button) {
   button.focus();
 }
 
-export function NetworkCanvas({ plot, groups, selected, matches, choose, openPair, heading, toggleLayout, layered, zoomToSelection = true, label = 'Dependency map', sync, start }) {
+export function NetworkCanvas({ plot, groups, selected, matches, choose, openPair, heading, toggleLayout, layered, zoomToSelection = true, label = 'Dependency map', sync, start, positionKey }) {
   const arrow = 'net-arrow' + useId();
-  const { box, scale, resize, fit } = useZoom(plot, groups, zoomToSelection ? selected : null, sync, start);
+  const { box, scale, resize, fit } = useZoom(plot, groups, zoomToSelection ? selected : null, sync, start, positionKey);
   const [hover, setHover] = useState('');
   const [cursor, setCursor] = useState('');
   const entry = [cursor, selected].find((id) => id && plot.nodes.some((n) => n.id === id)) || plot.nodes[0]?.id;

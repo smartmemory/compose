@@ -40,6 +40,7 @@ export function ProjectMap(ctx) {
     () => (groups ? layout(linkedGroups, map.bundles, true) : layout(scope.nodes, scope.links, false, layered)),
     [groups, linkedGroups, map, scope, layered],
   );
+  const drawing = JSON.stringify([center?.id, lens, cluster || '', groups, status, layered]);
   const picked = index.byId.get(route.item);
   const selected = !groups && picked;
   const reset = {
@@ -261,7 +262,8 @@ export function ProjectMap(ctx) {
         <section className="rr-panel rr-left">
           {plot.nodes.length ? (
             <NetworkCanvas
-              key={JSON.stringify([center?.id, lens, cluster, groups, status, layered])}
+              key={drawing}
+              positionKey={ctx.workspace && data.revision && JSON.stringify([ctx.workspace, data.revision, drawing, picked?.id])}
               toggleLayout={plot.large ? () => go({ drawing: layered ? '' : 'layered' }) : null}
               layered={layered}
               {...{ plot, groups, matches, choose, openPair, heading }}
