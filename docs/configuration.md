@@ -131,7 +131,7 @@ Optional. Written by the cockpit's left bar (COMP-COCKPIT-FLEET-PROJECTS-1, -2);
 
 ### `ops_root` and `decisionWriters`
 
-Both are for a project whose operations records (filed units, status pages, the work map, a ledger of decisions) are kept in a folder of their own. They only say how records are **read**. Most projects need neither.
+Both are for a project whose operations records (filed units, status pages, the work map, a ledger of decisions) are kept in a folder of their own. `decisionWriters` only says how lines are **read**. `ops_root` says where records are read and, for one of them, written: answering an owner question in Compose closes it in `coordination/owner-queue.jsonl` of that folder. Most projects need neither.
 
 ```json
 {
@@ -143,11 +143,11 @@ Both are for a project whose operations records (filed units, status pages, the 
 | Key | Default | Purpose |
 |-----|---------|---------|
 | `ops_root` | the usual folder of each reader | The folder with `units`, `queues`, `status` and `coordination`. The path is relative to the project, and `~` is the home folder. Cadence uses the same key in its own settings. An environment variable for one source, `roadmap.paths` and Cadence's own `ops_root` win over it. |
-| `decisionWriters` | `["owner-chat", "desk-chat"]` | The sessions whose `OWNER` lines in the ledger are the owner's own words. A line of any other session that names one of them (`OWNER (via night-desk 12:1x)`) is a relay and is folded into the original. The list replaces the default. An empty list means that only a line that starts with `OWNER` itself is direct. |
+| `decisionWriters` | `["owner-chat", "desk-chat"]` | The sessions whose `OWNER` lines in the ledger are the owner's own words. A line of any other session that names one of them (`OWNER (via night-desk 12:1x)`) is a relay. It is folded into the original when both name the same unit, quote or time, and stays a row of its own, marked as a relay, when no original is found. A longer name (`night-desk+west`) is another session. A slash stands between two sessions, unless a listed name has one. The list replaces the default. An empty list means that only a line that starts with `OWNER` itself is direct. Names that Compose knows as scripts (such as `watchdog`) are refused with a warning. |
 
-The roadmap map and its activity use the settings of the project they show. All other readers (the ledger, unit lists, status pages, owner questions, Cadence) use the project the server started on, so choosing another workspace does not move them. The roadmap map and its activity look in `ops/` inside the workspace when `ops_root` is not set.
+The roadmap map and its activity use the settings of the project they show. All other readers (the ledger, unit lists, status pages, owner questions, Cadence) use the project the server started on, so choosing another workspace does not move them. When `ops_root` is not set, the map looks in `ops/` inside `roadmap.workspace` (default: the project), and the activity looks in `ops/units` inside the project itself.
 
-A folder that does not exist is reported by its readers. A value of the wrong kind gives one warning and the default. Restart Compose after a change.
+A folder that does not exist, or that is a file, is reported by its readers. The status pages say so on the page and in the log. A value of the wrong kind gives one warning and the default. Restart Compose after a change.
 
 `decisionWriters` gives nobody the right to answer an owner question. `ownerGateSessions` alone decides that.
 

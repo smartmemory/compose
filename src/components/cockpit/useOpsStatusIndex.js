@@ -4,7 +4,7 @@ import { checkAvailability } from './availabilityCheck.js';
 /**
  * Page names served at /ops-status (COMPOSE-OPS-TAB-1) plus a three-valued
  * availability (COMP-AUDIT-17): `unknown` until the index fetch settles, then
- * `yes` (pages listed) or `no` (route absent or empty). A failed fetch stays `unknown` (availabilityCheck.js).
+ * `yes` (pages listed) or `no` (route absent or empty). `warning`: why the folder that the settings name gives no pages. A failed fetch stays `unknown` (availabilityCheck.js).
  */
 export function useOpsStatusIndexState() {
   const [state, setState] = useState({ pages: [], availability: 'unknown' });
@@ -17,7 +17,7 @@ export function useOpsStatusIndexState() {
       isLive: () => live,
     }).then(({ state: s, json: j }) => {
       if (!live || s === 'unknown') return;
-      setState({ pages: s === 'yes' ? j.pages : [], availability: s });
+      setState({ pages: s === 'yes' ? j.pages : [], availability: s, ...(typeof j?.warning === 'string' ? { warning: j.warning } : {}) });
     });
     return () => { live = false; };
   }, []);

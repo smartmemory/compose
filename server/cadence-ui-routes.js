@@ -58,7 +58,7 @@ export async function attachCadenceUiRoutes(app, {
   const { createHandler, runCommand, cadenceConfig, extraLanesOf } = await import(pathToFileURL(source.handler).href);
   const { cfg = {} } = cadenceConfig ? await cadenceConfig(source.root, env) : {};
   const named = opsRootOf(projectRoot, { env: { ...env, HOME: home } });
-  nameOpsFolder(named);
+  nameOpsFolder(named, home);
   const ops = resolve(opsRoot || folderOf(cfg.ops_root, source.root, home) || named || join(home, 'work', 'SmartMemory', 'ops'));
   const state = resolve(stateDir || folderOf(cfg.state_dir, source.root, home) || join(home, '.cadence'));
   const runner = run ?? (source.engine ? null : (cmd) => (cmd.argv[2] === 'cadence' ? Promise.reject(new Error(NO_ENGINE)) : runCommand(cmd)));

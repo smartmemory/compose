@@ -352,6 +352,28 @@ describe('decisions-ledger', () => {
     const [e] = parseLedger('- 2026-11-01 12:00 ops+night: OWNER: green.', { writers: ['ops+night'] });
     assert.deepEqual([e.who, e.body], ['ops+night', 'OWNER: green.']);
   });
+  it('a longer name is never cut to a configured one: it is read whole, as an ordinary session', () => {
+    for (const [name, writers] of [['a.b', ['a.b']], ['owner-chat', undefined]]) {
+      for (const end of ['+west', '@west', '=west', '~2', '#2', '&co', '*', 'é', '.west', '-west', '_2']) {
+        const longer = name + end;
+        const rows = read([
+          `- 2026-11-01 12:1x ${name}: OWNER: PAINT-WALL-1 = blue.`,
+          `- 12:20 paint-crew: OWNER (via ${longer} 12:1x): PAINT-WALL-1 = red.`,
+          `- 12:30 OWNER (via ${longer}): PAINT-WALL-1 = green.`,
+          `- 12:40 ${longer}: OWNER: PAINT-WALL-1 = white.`,
+        ], writers);
+        assert.deepEqual(rows.slice(0, 3).map((r) => [r.line, r.by, r.via, r.relay, r.echoes.length]),
+          [[1, name, null, false, 0], [2, 'paint-crew', longer, false, 0], [3, longer, longer, false, 0]], longer);
+        assert.notEqual(rows[3]?.by, name, longer);
+      }
+    }
+  });
+  it('what no session name can hold ends a name, and a slash stands between two sessions', () => {
+    const via = (text, writers = ['a.b']) => read([`- 2026-11-01 12:00 paint-crew: OWNER (via ${text}): green.`], writers)[0];
+    for (const text of ['a.b', 'a.b 12:1x', 'a.b, 12:1x', 'a.b; noted', 'a.b/paint-lead', 'a.b→paint-lead']) assert.deepEqual([via(text).via, via(text).relay], ['a.b', true], text);
+    assert.deepEqual([via('a.b/west', ['a.b/west']).via, via('a.b/west', ['a.b/west']).relay], ['a.b/west', true], 'a name with a slash on the list is whole');
+    assert.deepEqual([via('a.b/west', ['a.b', 'c/d']).via, via('a.b/west', ['a.b', 'c/d']).relay], ['a.b/west', false]);
+  });
   it('no session configured: only a bare OWNER line is direct', () => {
     const rows = read(['- 2026-11-01 12:00 OWNER: blue it is.', '- 12:05 paint-crew: OWNER (via owner-chat): green.'], []);
     assert.deepEqual(rows.map((r) => [r.by, r.relay]), [['owner', false], ['paint-crew', false]]);

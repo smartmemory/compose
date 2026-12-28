@@ -18,7 +18,7 @@ function Skeleton() {
 
 /** Fleet › Ops: the builder's facts rendered natively per lane (COMP-COCKPIT-INIT-VIEW-1); the static page stays one click away. */
 export default function OpsView() {
-  const { pages, availability } = useOpsStatusIndexState();
+  const { pages, availability, warning } = useOpsStatusIndexState();
   const [page, setPage] = useState(() => {
     try { return globalThis.localStorage?.getItem(KEY) || ''; } catch { return ''; }
   });
@@ -40,6 +40,7 @@ export default function OpsView() {
         label="Ops status pages"
         trailing={!live && current && <a className="ml-auto text-xs underline" href={`/ops-status/${encodeURIComponent(current)}/status.html`} target="_blank" rel="noopener noreferrer">Builder page ↗</a>}
       />
+      {warning && <p role="status" data-testid="ops-pages-warning" className="px-3 pt-3 text-sm">{warning}</p>}
       {live && <div className="flex-1 min-h-0 overflow-hidden p-3"><LiveWorkView /></div>}
       {!live && !current && availability === 'no' && <div className="p-6 text-sm text-muted-foreground">No Ops status pages available.</div>}
       {!live && !current && availability !== 'no' && <p role="status" className="p-3 text-sm">

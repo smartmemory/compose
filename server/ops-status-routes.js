@@ -3,7 +3,8 @@
  *
  * Routes (only when the directory exists):
  *   GET /ops-status/<name>/status.html   static, GET/HEAD only, no directory listing
- *   GET /api/ops-status/index            { pages: [name, ...] } for subdirs holding status.html
+ *   GET /api/ops-status/index            { pages: [name, ...] } for subdirs holding status.html, and `warning` when the
+ *                                        folder that `ops_root` names is not there
  *   GET /api/ops-status/:name/data       { name, asOf, ageS, progress, notices, eta } from the builder's data.json
  *                                        (COMP-COCKPIT-INIT-DATA-1; the native Ops view reads this, not the iframe)
  *
@@ -39,6 +40,13 @@ export function opsStatusDirOf(env = process.env, root = getStartupRoot()) {
 export function resolveOpsStatusDir(env = process.env, root = getStartupRoot()) {
   const dir = opsStatusDirOf(env, root);
   try { return statSync(dir).isDirectory() ? dir : null; } catch { return null; }
+}
+
+/** What to say when the pages folder comes from `ops_root` and is no folder; null when it is one, or when nobody named it. */
+function opsStatusFault(env, root) {
+  if (env.COMPOSE_OPS_STATUS_DIR || !opsRootOf(root, { env })) return null;
+  if (resolveOpsStatusDir(env, root)) return null;
+  return 'The status pages folder (status/out in ops_root of .compose/compose.json) is missing or is not a folder.';
 }
 
 export function listOpsPages(dir) {
@@ -129,9 +137,20 @@ export function laneFault(index, name) {
 }
 
 /** Returns true when mounted, false when skipped (dir absent). `deps` are for tests: eta, loadUnitIndex, now. */
-export function attachOpsStatusRoutes(app, { dir = resolveOpsStatusDir(), remote = false, env = process.env, deps = {} } = {}) {
+export function attachOpsStatusRoutes(app, { env = process.env, root = getStartupRoot(), dir = null, remote = false, warn = console.warn, deps = {} } = {}) {
+  const fromSettings = dir === null;
+  dir ??= resolveOpsStatusDir(env, root);
+  let told = false;
+  /** The pages, with the reason when a folder that somebody named is not there: never an empty list alone. */
+  const indexOf = () => {
+    const warning = fromSettings ? opsStatusFault(env, root) : null;
+    if (warning && !told) warn(`[ops-status] WARNING ${warning} It is ${opsStatusDirOf(env, root)}`);
+    told = Boolean(warning);
+    return { pages: dir ? listOpsPages(dir) : [], ...(warning ? { warning } : {}) };
+  };
+  if (!remote) indexOf(); // said at the start too, not only when somebody opens the page
   if (!dir || remote || !existsSync(dir)) {
-    app.get('/api/ops-status/index', (_req, res) => res.json({ pages: [] })); // no builder pages here: an answer, not a failed request
+    app.get('/api/ops-status/index', (_req, res) => res.json(remote ? { pages: [] } : indexOf())); // no builder pages here: an answer, not a failed request
     return false;
   }
   const now = deps.now ?? Date.now;
@@ -151,7 +170,7 @@ export function attachOpsStatusRoutes(app, { dir = resolveOpsStatusDir(), remote
     });
   }), { ttlMs: UNIT_INDEX_TTL_MS, now, logPrefix: '[ops-status]' });
 
-  app.get('/api/ops-status/index', (_req, res) => res.json({ pages: listOpsPages(dir) }));
+  app.get('/api/ops-status/index', (_req, res) => res.json(indexOf()));
   app.get('/api/ops-status/:name/data', async (req, res) => {
     const { name } = req.params;
     if (!NAME_RE.test(name) || name.startsWith('.')) return res.status(400).json({ error: 'bad page name' });

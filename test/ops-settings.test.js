@@ -41,8 +41,10 @@ const { liveRecordsConfig, buildLiveRecords } = await import('../lib/roadmap-liv
 const { readActivity } = await import('../lib/roadmap-activity.js');
 const { recordLaunchEvent } = await import('../lib/launch-events.js');
 const missingBefore = [setup.neverHad(join(TMP, 'not-there', 'queues'), [], {}), setup.hasOpsSetup({}, HOME)];
-const { resolveProcessSources } = await import('../server/process-routes.js');
-const { opsStatusDirOf, resolveOpsStatusDir } = await import('../server/ops-status-routes.js');
+const { MACHINE_WRITERS } = await import('../lib/decisions-ledger.js');
+const { DEFAULT_QUEUES_DIR, resolveProcessSources } = await import('../server/process-routes.js');
+const USUAL = dirname(DEFAULT_QUEUES_DIR); // the usual operations folder
+const { attachOpsStatusRoutes, opsStatusDirOf, resolveOpsStatusDir } = await import('../server/ops-status-routes.js');
 const { effortsPaths, attachEffortsRoutes } = await import('../server/efforts-routes.js');
 const { attachDecisionsRoutes } = await import('../server/decisions-routes.js');
 const { attachCadenceUiRoutes } = await import('../server/cadence-ui-routes.js');
@@ -79,6 +81,14 @@ describe('reading the two settings', () => {
     assert.match(said[1], /WARNING decisionWriters had 3 /);
   });
 
+  it('decisionWriters: a name of a script is refused with one warning that names it, the others stay', () => {
+    const { said, warn } = collect();
+    for (let i = 0; i < 2; i += 1) assert.deepEqual(settings.decisionWriters({ decisionWriters: ['watchdog', 'night-desk', 'UTC'] }, warn), ['night-desk']);
+    assert.equal(said.length, 1);
+    assert.match(said[0], /WARNING decisionWriters .*"watchdog", "UTC"/);
+    for (const name of MACHINE_WRITERS) assert.deepEqual(settings.decisionWriters({ decisionWriters: [name] }, () => {}), [], name);
+  });
+
   it('an unreadable settings file is one warning, not silence', () => {
     const root = join(TMP, 'broken');
     configOf(root, '{ nope');
@@ -92,13 +102,12 @@ describe('reading the two settings', () => {
 
 describe('where each reader looks', () => {
   it('queues, status pages, ledger folder and owner queue: variable, then ops_root, then the usual folder', () => {
-    const usual = join('work', 'SmartMemory', 'ops');
-    const at = (env, root) => {
+        const at = (env, root) => {
       const s = resolveProcessSources({ ...env, COMPOSE_PROCESS_EXTRA: '' }, root);
       return [s.queuesDir, s.statusDir, gates.resolveOwnerQueueFile(env, root)];
     };
     assert.deepEqual(at(ENV, SHOP), [join(RECORDS, 'queues'), join(RECORDS, 'status', 'out'), join(RECORDS, 'coordination', 'owner-queue.jsonl')]);
-    for (const path of at(ENV, PLAIN)) assert.ok(path.includes(usual), path);
+    for (const path of at(ENV, PLAIN)) assert.ok(path.startsWith(USUAL), path);
     assert.deepEqual(at({ ...ENV, COMPOSE_PROCESS_QUEUES_DIR: '/v/queues', COMPOSE_OPS_STATUS_DIR: '/v/out', COMPOSE_OWNER_QUEUE_FILE: '/v/q.jsonl' }, SHOP), ['/v/queues', '/v/out', '/v/q.jsonl']);
     assert.equal(effortsPaths(ENV, SHOP).opsRoot, RECORDS);
     assert.equal(effortsPaths(ENV, PLAIN).opsRoot, RECORDS, 'the folder comes from the startup root, not from a selected workspace');
@@ -134,8 +143,53 @@ describe('where each reader looks', () => {
     const sources = resolveProcessSources({ ...ENV, COMPOSE_PROCESS_EXTRA: '' }, GONE);
     assert.equal(sources.queuesExpected(), true);
     assert.equal(setup.hasOpsSetup({}, HOME), true);
+    assert.equal(setup.neverHad(join(TMP, 'not-there', 'coordination', 'ledger.md'), [], ENV), false);
     assert.equal(opsStatusDirOf(ENV, GONE), join(TMP, 'not-there', 'status', 'out'));
     assert.equal(resolveOpsStatusDir(ENV, GONE), null);
+  });
+
+  it('the name counts for the folder and the home it was given for, not for another project or home', () => {
+    const expected = (home, root) => resolveProcessSources({ HOME: home, COMPOSE_PROCESS_EXTRA: '' }, root).queuesExpected;
+    const [one, other] = [join(TMP, 'home-one'), join(TMP, 'home-other')];
+    const plain = expected(one, PLAIN);
+    assert.equal(plain(), false);
+    assert.equal(expected(one, GONE)(), true);
+    assert.equal(plain(), false, 'the project without the setting is told nothing new');
+    assert.equal(setup.neverHad(join(TMP, 'not-there-either', 'queues'), [], { HOME: one }), true, 'a folder that only begins alike');
+    assert.deepEqual([setup.hasOpsSetup({}, one), setup.hasOpsSetup({}, other)], [true, false]);
+    assert.equal(setup.neverHad(join(TMP, 'not-there', 'queues'), [], { HOME: other }), true);
+  });
+
+  it('status pages: a named folder that is missing or is a file is a warning in the log and in the answer', async () => {
+    const root = join(TMP, 'pages');
+    const out = join(TMP, 'pages-records', 'status', 'out');
+    const index = async (env = ENV, options = {}) => {
+      const { said, warn } = collect();
+      const app = express();
+      attachOpsStatusRoutes(app, { env, root, warn, ...options });
+      return { said, body: await getJson(app, '/api/ops-status/index'), app };
+    };
+    configOf(root, { ops_root: '../pages-records' });
+    for (const make of [() => {}, () => put(out, 'a file')]) {
+      make();
+      const { said, body } = await index();
+      assert.deepEqual([body.pages, said.length], [[], 1]);
+      assert.match(said[0], /WARNING .*pages-records\/status\/out/);
+      assert.match(body.warning, /ops_root/);
+      assert.equal(body.warning.includes(HOME), false);
+    }
+    assert.deepEqual((await index(ENV, { root: PLAIN })).said, []);
+    assert.deepEqual((await index({ ...ENV, COMPOSE_OPS_STATUS_DIR: join(TMP, 'nope') })).body, { pages: [] }, 'the variable is as before');
+    const remote = collect();
+    attachOpsStatusRoutes(express(), { env: ENV, root, warn: remote.warn, remote: true });
+    assert.deepEqual(remote.said, []);
+    rmSync(out);
+    put(join(out, 'paint', 'status.html'), 'x');
+    const there = await index();
+    assert.deepEqual([there.body, there.said], [{ pages: ['paint'] }, []]);
+    rmSync(out, { recursive: true });
+    const gone = await getJson(there.app, '/api/ops-status/index');
+    assert.deepEqual([gone.pages, /ops_root/.test(gone.warning), there.said.length], [[], true, 1], 'a folder that goes away later');
   });
 
   it('Cadence: its own ops_root wins, then this one, then the usual folder', async () => {
@@ -149,7 +203,7 @@ describe('where each reader looks', () => {
       await attachCadenceUiRoutes(app, { env: ENV, home: HOME, projectRoot, source: { root: join(TMP, 'cadence', root), handler, engine: '/engine' } });
       seen.push((await getJson(app, '/api/cadence-ui/belt')).opsRoot);
     }
-    assert.deepEqual(seen, [RECORDS, '/own/records', join(HOME, 'work', 'SmartMemory', 'ops')]);
+    assert.deepEqual(seen, [RECORDS, '/own/records', USUAL]);
   });
 });
 

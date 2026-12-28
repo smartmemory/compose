@@ -108,7 +108,7 @@ function extraQueues(env, root) {
  */
 export function resolveProcessSources(env = process.env, root = getStartupRoot()) {
   const opsRoot = opsRootOf(root, { env });
-  nameOpsFolder(opsRoot);
+  nameOpsFolder(opsRoot, env.HOME || homedir());
   const queuesDir = expandHome(env.COMPOSE_PROCESS_QUEUES_DIR || (opsRoot ? join(opsRoot, 'queues') : DEFAULT_QUEUES_DIR));
   return {
     statusDir: opsStatusDirOf(env, root),

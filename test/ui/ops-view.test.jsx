@@ -23,8 +23,8 @@ const DATA = {
 const jsonRes = (status, body) => ({ ok: status < 400, status, json: async () => body });
 
 /** Routes by URL: the index, one data body per lane (a function or a status/body pair), the unit index empty. */
-const mockApi = ({ pages = ['forge', 'wiki'], data = {} } = {}) => vi.fn(async (url) => {
-  if (url === '/api/ops-status/index') return jsonRes(200, { pages });
+const mockApi = ({ pages = ['forge', 'wiki'], warning, data = {} } = {}) => vi.fn(async (url) => {
+  if (url === '/api/ops-status/index') return jsonRes(200, { pages, warning });
   if (url === '/api/units/index') return jsonRes(200, { units: [], glossary: {} });
   const m = url.match(/^\/api\/ops-status\/([^/]+)\/data$/);
   if (m) { const d = data[m[1]] ?? [200, { ...DATA, name: m[1] }]; return jsonRes(d[0], d[1]); }
@@ -74,6 +74,12 @@ const VIEW_ROWS = [
     render(<OpsView />);
     await screen.findByText(/Saved lane retired is unavailable/);
     expect(callsTo(f, /\/data$/)).toBe(0);
+  }],
+  ['a named pages folder that is not there is said above the live work too', async () => {
+    localStorage.clear();
+    vi.stubGlobal('fetch', mockApi({ pages: [], warning: 'The status pages folder is missing.' }));
+    render(<OpsView />);
+    expect((await screen.findByTestId('ops-pages-warning')).textContent).toBe('The status pages folder is missing.');
   }],
   ['progress text, not-recorded and builder-only lines', async () => {
     vi.stubGlobal('fetch', mockApi());
