@@ -1,6 +1,8 @@
-import { mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, realpathSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { expect, test } from '@playwright/test';
+import { makeSandbox } from '../scripts/flows/flow-env.mjs';
+import { editableFlow } from './editable-flow.mjs';
 
 const url = search => process.env.FLOW_COCKPIT_URL + '/?' + search;
 const rail = page => page.locator('.ov > aside:visible');
@@ -60,9 +62,9 @@ test('a roadmap detour returns to the exact reading position and control without
   await second.close();
 });
 
-async function zoomToSelection(page) {
+async function zoomToSelection(page, address = url('view=roadmap-map')) {
   await page.setViewportSize({ width: 1000, height: 630 });
-  await page.goto(url('view=roadmap-map'));
+  await page.goto(address);
   await loaded(page);
   const map = reader(page);
   await map.locator('[data-rm=dependencies]').click();
@@ -265,5 +267,143 @@ test('Day, the room rail and Decisions agree when the project records break and 
     await expect(page.getByTestId('overview-decisions-unread')).toHaveCount(0);
   } finally {
     unlinkSync(file);
+  }
+});
+
+// A visit belongs to its project and selection, even outside the in-app navigation controls.
+test('Map tools and search each take one step and leave the original map in place', async ({ page }) => {
+  const { map, canvas, origin, actual, scroll } = await zoomToSelection(page);
+  await map.getByRole('button', { name: 'Map tools', exact: true }).click();
+  await expect(page).toHaveURL(/rmTools=map/);
+  expect(await page.evaluate(() => history.state?.reader)).toBeUndefined();
+  await page.goBack();
+  await expect(page).toHaveURL(origin);
+  await expect(actual).toHaveText('200%');
+  await expect.poll(() => offsets(canvas)).toEqual(scroll);
+  await page.getByTestId('overview-find').click();
+  const palette = page.getByRole('dialog', { name: 'Compose search' });
+  await palette.getByLabel('Search Compose').fill('FLOW-1');
+  await palette.getByRole('button', { name: /FLOW-1.*feature/i }).first().click({ timeout: 8000 });
+  await expect(page).toHaveURL(/node=feature/);
+  expect(await page.evaluate(() => history.state?.reader)).toBeUndefined();
+  await page.goBack();
+  await expect(page).toHaveURL(origin);
+  await expect(actual).toHaveText('200%');
+  await expect.poll(() => offsets(canvas)).toEqual(scroll);
+});
+
+test('browser refresh and Forward use the latest map position for that visit', async ({ page }) => {
+  const { canvas, origin, actual, scroll } = await zoomToSelection(page);
+  await page.goBack();
+  await expect(page).not.toHaveURL(origin);
+  await page.reload();
+  await loaded(page);
+  await page.goForward();
+  await expect(page).toHaveURL(origin);
+  await expect(actual).toHaveText('200%');
+  await expect.poll(() => offsets(canvas)).toEqual(scroll);
+  await actual.click();
+  await expect(actual).toHaveText('100%');
+  const latest = await canvas.evaluate(el => {
+    el.scrollTo(10, 10);
+    return [el.scrollLeft, el.scrollTop];
+  });
+  await page.reload();
+  await expect(actual).toHaveText('100%');
+  await expect.poll(() => offsets(canvas)).toEqual(latest);
+});
+
+test('a link for another project keeps the requested record until explicit recovery', async ({ page }) => {
+  const { origin } = await zoomToSelection(page);
+  const wanted = new URL(origin).searchParams.get('rm_item');
+  const wrong = new URL(origin);
+  wrong.searchParams.set('rm', 'test_not_an_open_project');
+  await page.goto(wrong.href);
+  const warning = page.getByRole('alert').filter({ hasText: 'another project' });
+  await expect(warning).toContainText(wanted, { timeout: 15000 });
+  await expect(page.locator('.net-node[aria-pressed=true]')).toHaveCount(0);
+  await warning.getByRole('button', { name: 'Open original project' }).click();
+  await expect(page.getByTestId('switch-refused')).toBeVisible();
+  await expect(warning).toContainText(wanted);
+  await warning.getByRole('button', { name: 'Stay in this project' }).click();
+  await expect(warning).toHaveCount(0);
+  await loaded(page);
+  expect(new URL(page.url()).searchParams.has('rm_item')).toBe(false);
+});
+
+for (const room of ['Settings', 'Review']) {
+  test(room + ' keeps its reading position after the first trip to Fleet', async ({ page }) => {
+    await page.setViewportSize({ width: 1110, height: 360 });
+    await page.goto(url('view=roadmap-map'));
+    await loaded(page);
+    await link(page, room).click();
+    await expect(page.getByTestId('room-name')).toHaveText(room);
+    const body = page.locator('.room-content');
+    const position = (move) => body.evaluate((root, set) => {
+      const candidates = [root, ...root.querySelectorAll('*')].filter(el =>
+        el.clientHeight > 0 && el.scrollHeight > el.clientHeight + 36 && /scroll|auto/.test(getComputedStyle(el).overflowY));
+      const scroller = candidates.sort((a, b) => b.scrollHeight - a.scrollHeight)[0];
+      if (!scroller) return -1;
+      if (set) scroller.scrollTop = 31;
+      return scroller.scrollTop;
+    }, move);
+    await expect.poll(() => position(true)).toBe(31);
+    await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+    const prior = page.url();
+    await link(page, 'Fleet').click();
+    await expect(link(page, 'Fleet')).toHaveAttribute('aria-current', 'page');
+    await page.goBack();
+    await expect(page).toHaveURL(prior);
+    await expect.poll(() => position(false)).toBe(31);
+  });
+}
+
+test('Back from Fleet offers the original workspace even with identical feature codes', async ({ page }) => {
+  const sandbox = makeSandbox('test_compose_navigation');
+  const first = realpathSync(sandbox.ws);
+  const second = join(first, '..', 'test_compose_second');
+  let ui;
+  try {
+    for (const root of [first, second]) {
+      mkdirSync(join(root, '.compose'), { recursive: true });
+      if (root !== first) cpSync(join(first, '.compose/compose.json'), join(root, '.compose/compose.json'));
+      for (const path of ['.compose/roadmap-portfolio.json', 'client/docs', 'workspace/docs', 'engine/docs']) {
+        cpSync(join(process.env.FLOW_TEST_WORKSPACE, path), join(root, path), { recursive: true });
+      }
+    }
+    writeFileSync(join(second, 'engine/docs/features/FLOW-1/feature.json'), JSON.stringify({
+      code: 'FLOW-1', description: 'Unrelated second project', level: 'feature', status: 'PLANNED',
+    }));
+    ui = await editableFlow(sandbox);
+    const { origin, actual, canvas, scroll, node } = await zoomToSelection(page, ui.base + '/?view=roadmap-map');
+    const id = new URL(origin).searchParams.get('rm_item');
+    const switcher = page.locator('[data-testid=project-btn]:visible').first();
+    await link(page, 'Fleet').click();
+    await expect(link(page, 'Fleet')).toHaveAttribute('aria-current', 'page');
+    await switcher.click();
+    const input = page.getByTestId('project-input');
+    await input.fill(second);
+    const switching = page.waitForResponse(r => r.url().endsWith('/api/project/switch') && r.request().method() === 'POST', { timeout: 8000 });
+    await input.press('Enter');
+    const result = await switching;
+    expect(await result.json()).toMatchObject({ ok: true, targetRoot: second });
+    await expect(switcher).toHaveAttribute('title', second, { timeout: 20000 });
+    await page.goBack();
+    const warning = page.getByRole('alert').filter({ hasText: 'another project' });
+    await expect(warning).toContainText(id);
+    await expect(page.getByText('Unrelated second project')).toHaveCount(0);
+    await page.goForward();
+    await expect(link(page, 'Fleet')).toHaveAttribute('aria-current', 'page');
+    await expect(switcher).toHaveAttribute('title', second);
+    await page.goBack();
+    await warning.getByRole('button', { name: 'Open original project' }).click();
+    await expect(switcher).toHaveAttribute('title', first, { timeout: 20000 });
+    await expect(node).toHaveAttribute('aria-pressed', 'true');
+    await expect(actual).toHaveText('200%');
+    await expect.poll(() => offsets(canvas)).toEqual(scroll);
+    expect(new URL(page.url()).searchParams.get('rm_item')).toBe(id);
+  } finally {
+    ui?.stop();
+    sandbox.remove();
   }
 });

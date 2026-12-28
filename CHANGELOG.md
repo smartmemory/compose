@@ -4,6 +4,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Explain when a saved roadmap record belongs to another project. Open the original project explicitly or stay where you are. Keep map position through search, tools and browser refresh, and restore the reading position after visiting Fleet.
+
 - Keep plan differences readable when zooming out. Small boxes use shorter labels and the smallest use the same symbols as the key. Focus, hover or tap for the full change.
 
 - Keep dependency map zoom and pan when returning from an item or another room. Back, Forward and the roadmap’s Reload button use the latest position in that visit. New visits and changed plans still start with their own view.

@@ -2,7 +2,20 @@
 import { useLayoutEffect, useState } from 'react';
 
 const mounted = new WeakMap();
-const traversed = new Map();
+// Native traversal moves to a different history entry before popstate. Keep
+// the last camera per visit in this tab, including across browser refreshes.
+const store = 'compose:roadmap:visits';
+function readVisits() {
+  try { return new Map(JSON.parse(sessionStorage.getItem(store))); }
+  catch { return new Map(); }
+}
+const traversed = readVisits();
+function persist() {
+  try {
+    if (traversed.size) sessionStorage.setItem(store, JSON.stringify([...traversed]));
+    else sessionStorage.removeItem(store);
+  } catch { /* In-memory traversal still works if storage is unavailable. */ }
+}
 let sequence = 0;
 
 /** History stores only the map identity, zoom mode and two scroll offsets. */
@@ -19,15 +32,19 @@ export function watchMapVisit(root, save, leave) {
   save(visit);
   const capture = (event) => {
     if (!event.isTrusted || (event.type === 'navigate' && event.navigationType !== 'traverse')) return;
-    traversed.set(visit, mapPosition(root));
-    // Discard abandoned forward branches without retaining more positions than visits.
-    if (traversed.size > history.length) traversed.delete(traversed.keys().next().value);
+    const map = mapPosition(root);
+    if (!map) return;
+    traversed.set(visit, map);
+    while (traversed.size > history.length) traversed.delete(traversed.keys().next().value);
+    persist();
   };
   // Observe native traversal before any room updates, with popstate for older browsers.
   const target = window.navigation ?? window;
   const signal = window.navigation ? 'navigate' : 'popstate';
   target.addEventListener(signal, capture, true);
+  window.addEventListener('pagehide', capture);
   return () => {
+    window.removeEventListener('pagehide', capture);
     target.removeEventListener(signal, capture, true);
     // Room switches and Reload unmount this reader before the shell writes the next address.
     if (location.href === address && history.state?.reader?.visit === visit && mounted.has(root)) leave();
@@ -39,6 +56,8 @@ export function visitPlace(place) {
   if (!traversed.has(place?.visit)) return place;
   const map = traversed.get(place.visit);
   traversed.delete(place.visit);
+  persist();
+  if (place.map && map?.key !== place.map.key) return place;
   return { ...place, map };
 }
 

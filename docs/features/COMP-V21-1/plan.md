@@ -65,4 +65,5 @@ Flows · 011, 108, 109, 116, 117
 Desktop and narrow navigation now share 17 destinations, with the original tools reachable alongside them. Product planning opens grooming, Agent workspace opens sessions, and Learning loop opens lesson history and feedback. Later steps extend these destinations. The separate phone application keeps its existing pages.
 
 - [x] Run the URL checks and 140 focused tests in 16 files. Verify the built UI against a local server using a disposable roadmap. Check narrow and wide layouts, same-room navigation, Back, saved filters after reload, independent tabs, full screen and keyboard focus. Confirm compact labels and touch previews.
-- [ ] Complete the workspace-switch matrix, device checks and remaining flow-by-flow evidence against the accepted packages. Keep visual sign-off separate from the source checks.
+- [x] Verify [project recovery and reading position](../../../e2e/suite-navigation.spec.js) on a local server. Switch projects with overlapping codes from Fleet, use Back and Forward, explicitly return to the original project or stay, and handle an unavailable project. Check search, map tools, browser refresh and a first visit to Fleet from Settings and Review.
+- [ ] Repeat against the accepted packages, including device checks and remaining flow-by-flow evidence. Keep visual sign-off separate from the source checks.

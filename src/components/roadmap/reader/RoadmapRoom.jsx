@@ -5,7 +5,9 @@ import RoadmapMapView from '../RoadmapMapView.jsx';
 import { recordsList, showRecords } from '../../../../lib/url-state.js';
 import RoadmapReader from './RoadmapReader.jsx';
 import { useVisionStore } from '../../vision/useVisionStore.js';
-import { useRead } from './useReader.js';
+import { pushReaderVisit, readState, useRead } from './useReader.js';
+import { useSuiteSearch } from '../../../overview/destinations.js';
+import { isRemoteMode } from '../../../lib/wsUrl.js';
 
 // On a tab click the shell updates the URL after its children render. Only
 // restore a tool overlay belonging to this entry (including on Back/Forward).
@@ -17,6 +19,10 @@ function toolsAt(entry) {
 
 export default function RoadmapRoom({ entry = 'roadmap-map', graphTools, listTools, listEmpty = false, onRoadmapSwitch, selection, onPick }) {
   const { workspace, error } = useWorkspace();
+  const params = new URLSearchParams(useSuiteSearch());
+  const requested = params.get('rm');
+  const record = ['item', 'watch', 'feature', 'target', 'record', 'event'].map(k => params.get('rm_' + k)).find(Boolean);
+  const elsewhere = requested && workspace?.id && workspace.id !== requested && record && !error;
   const [records, setRecords] = useState(() => toolsAt(entry).records);
   const loadedOf = useVisionStore((s) => s.snapshotWorkspace); // whose tracker items are loaded: before that "empty" means nothing
   const [, again] = useState(0);
@@ -39,13 +45,13 @@ export default function RoadmapRoom({ entry = 'roadmap-map', graphTools, listToo
     else {
       showRecords(url.searchParams, workspace.id);
     }
-    history.pushState(history.state, '', url);
+    pushReaderVisit(url.search + url.hash, workspace?.id);
     setRecords(!records);
   }
   // A06-N4: with nothing in the tracker the list is that of the roadmap, unless there is no roadmap either.
   // Asked once: whoever chooses "Tracker list" afterwards gets it.
   const asked = useRef(null);
-  const ask = !!listTools && listEmpty && loadedOf === workspace?.id && !records && !!workspace?.id && asked.current !== workspace.id && !error;
+  const ask = !elsewhere && !!listTools && listEmpty && loadedOf === workspace?.id && !records && !!workspace?.id && asked.current !== workspace.id && !error;
   const roadmap = useRead(ask ? workspace.id : null, '');
   const answered = !!(roadmap.none || roadmap.data || roadmap.error);
   useEffect(() => {
@@ -57,6 +63,27 @@ export default function RoadmapRoom({ entry = 'roadmap-map', graphTools, listToo
     history.replaceState(history.state, '', url);
     setRecords(true);
   }, [ask, answered]);
+  if (elsewhere) {
+    function stay() {
+      const url = new URL(location.href);
+      for (const key of [...url.searchParams.keys()]) {
+        if (/^rm(_|Tools$|$)/.test(key) || key === 'node' || key === 'open') url.searchParams.delete(key);
+      }
+      pushReaderVisit(url.search + url.hash, workspace.id);
+      window.dispatchEvent(new PopStateEvent('popstate', { state: history.state }));
+    }
+    return (
+      <section className="rr">
+        <div className="rr-panel rr-pad" role="alert">
+          <p>This link belongs to another project. <strong>{record}</strong> was requested in {requested}.</p>
+          {onRoadmapSwitch && !isRemoteMode() && (
+            <button type="button" onClick={() => onRoadmapSwitch(requested, readState(requested))}>Open original project</button>
+          )}
+          <button type="button" onClick={stay}>Stay in this project</button>
+        </div>
+      </section>
+    );
+  }
   if (ask) return <p role="status" className="p-4 text-sm">Reading the roadmap…</p>;
   if (listTools && !records)
     return (
@@ -71,7 +98,7 @@ export default function RoadmapRoom({ entry = 'roadmap-map', graphTools, listToo
     const url = new URL(location.href);
     if (legacy) url.searchParams.delete('rmTools');
     else url.searchParams.set('rmTools', 'graph');
-    history.pushState(history.state, '', url);
+    pushReaderVisit(url.search + url.hash, workspace?.id);
     setLegacy(!legacy);
   }
   if (legacy && graphTools)
@@ -87,7 +114,7 @@ export default function RoadmapRoom({ entry = 'roadmap-map', graphTools, listToo
     const url = new URL(location.href);
     if (classic) for (const key of ['node', 'open', 'rmTools']) url.searchParams.delete(key);
     else url.searchParams.set('rmTools', 'map');
-    history.pushState(history.state, '', url);
+    pushReaderVisit(url.search + url.hash, workspace?.id);
     setClassic(!classic);
   }
   if (error && !classic)

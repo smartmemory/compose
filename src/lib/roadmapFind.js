@@ -6,6 +6,7 @@
  * way into the Map uses; the browser never holds the tree.
  */
 import { useEffect, useState } from 'react';
+import { pushReaderVisit } from '../components/roadmap/reader/useReader.js';
 import { wsFetch } from './wsFetch.js';
 import { buildUrl } from '../../lib/url-state.js';
 
@@ -69,8 +70,8 @@ export const pathLine = (m) => (m.path ?? []).map((p) => (p.level === 'block' ? 
 export function openRoadmapMatch(m) {
   const loc = globalThis.location;
   if (!loc || !globalThis.history) return false;
-  const url = `${loc.pathname}${buildUrl({ view: 'roadmap-map', pane: null, ribbonHash: '', node: matchRow(m), open: matchOpenRows(m), unit: null }, loc.search)}`;
-  globalThis.history.pushState(globalThis.history.state, '', url);
+  const url = buildUrl({ view: 'roadmap-map', pane: null, ribbonHash: '', node: matchRow(m), open: matchOpenRows(m), unit: null }, loc.search);
+  pushReaderVisit(url, new URLSearchParams(loc.search).get('rm'));
   globalThis.dispatchEvent?.(new PopStateEvent('popstate', { state: globalThis.history.state }));
   return true;
 }

@@ -738,6 +738,8 @@ function AppInner() {
     setUnitPanel(null);
     const params = new URLSearchParams(window.location.search);
     for (const name of ['unit', 'node', 'open', 'block']) params.delete(name);
+    // Do not carry a record or its filters into a newly chosen workspace.
+    for (const key of [...params.keys()]) if (/^rm(_|Tools$|$)/.test(key)) params.delete(key);
     const q = params.toString().replace(/%3A/gi, ':');
     window.history.replaceState(window.history.state, '', window.location.pathname + (q ? '?' + q : '') + window.location.hash);
   }, [setSelectedPhase, putSelection]);
@@ -770,8 +772,7 @@ function AppInner() {
       if (roadmapPlace) {
         // The switch is explicit. Leave all other workspace-specific filters behind.
         const url = new URL(window.location.href);
-        for (const key of [...url.searchParams.keys()])
-          if (key.startsWith('rm_') || key === 'rmTools') url.searchParams.delete(key);
+        if (url.searchParams.get('view') === 'tree') url.searchParams.set('rmTools', 'records');
         url.searchParams.set('rm', newPath);
         for (const [key, value] of Object.entries(roadmapPlace))
           if (value) url.searchParams.set('rm_' + key, value);
@@ -1709,14 +1710,17 @@ function AppInner() {
                 {/* COMP-UI-DROP-FIRST-1 item 3 (audit #27): the decision timeline strip is gone; it was never given events, so it never drew. */}
                 <div className="relative flex-1 min-h-0 flex flex-col">
                   {switching && <SwitchScreen name={switching.name} failed={switching.failed} onRetry={() => handleProjectSwitch(switching.path, switching.roadmapPlace)} />}
-                  {overviewSeen.current && (
-                    <Activity mode={showFirst ? 'visible' : 'hidden'}>
-                      <PanelErrorBoundary zone="overview">
-                        {/* COMP-OVERVIEW-1: the one home. `onOpenRoom` is the day-chart jump of the unfold's fourth layer. */}
-                        <FirstScreen onOpenRoom={openRoom} onNavigate={handleViewChange} onOpenRooms={openAllRooms} shell={showFirst ? overviewShell : null} hidden={!showFirst} />
-                      </PanelErrorBoundary>
-                    </Activity>
-                  )}
+                  {/* Keep sibling positions stable when the first visit to Monitor adds its retained page. */}
+                  <div className="contents">
+                    {overviewSeen.current && (
+                      <Activity mode={showFirst ? 'visible' : 'hidden'}>
+                        <PanelErrorBoundary zone="overview">
+                          {/* COMP-OVERVIEW-1: the one home. `onOpenRoom` is the day-chart jump of the unfold's fourth layer. */}
+                          <FirstScreen onOpenRoom={openRoom} onNavigate={handleViewChange} onOpenRooms={openAllRooms} shell={showFirst ? overviewShell : null} hidden={!showFirst} />
+                        </PanelErrorBoundary>
+                      </Activity>
+                    )}
+                  </div>
                   {!onFirst && (
                   <Activity key={switchEpoch} mode={switching ? 'hidden' : 'visible'}>
                   <PanelErrorBoundary view={activeView}>

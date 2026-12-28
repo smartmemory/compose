@@ -7,8 +7,8 @@ import {
 } from 'lucide-react';
 import { buildUrl } from '../../lib/url-state.js';
 import { GEAR_VIEW, OVERVIEW_PAGE_LABELS, ROOMS, roomEntryView } from '../../lib/view-keys.js';
-import { leavePlace } from '../components/roadmap/reader/useReader.js';
-import { historyUrl, pushHistoryUrl } from '../components/roadmap/reader/historyLinks.js';
+import { pushReaderVisit } from '../components/roadmap/reader/useReader.js';
+import { historyUrl } from '../components/roadmap/reader/historyLinks.js';
 
 const groups = [
   { group: 'Operations', items: [
@@ -123,9 +123,7 @@ export function openDestination({ view, tab }, workspace, navigate) {
   }
   const target = '?' + params;
   if (target === search) return;
-  const reader = document.querySelector('.room-content .rr');
-  if (reader) leavePlace(reader, workspace);
-  pushHistoryUrl(target);
+  pushReaderVisit(target, workspace);
   window.dispatchEvent(new PopStateEvent('popstate', { state: window.history.state }));
   // Standalone embedding hosts may use a controlled view instead of the URL.
   if (view === 'sessions' && tab === 'fleet') navigate?.(view);

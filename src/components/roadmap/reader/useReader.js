@@ -1,6 +1,7 @@
 // Navigation belongs to the existing roadmap address. Back also restores the triggering control.
 import React, { useEffect, useLayoutEffect, useState } from 'react';
 import { mapPosition, restoreMapPosition, visitPlace, watchMapVisit } from './mapPosition.js';
+import { pushHistoryUrl } from './historyLinks.js';
 import { wsFetch } from '../../../lib/wsFetch.js';
 
 const keys = [
@@ -68,7 +69,7 @@ const keys = [
   'recent',
   'feature',
 ];
-function readState(workspace) {
+export function readState(workspace) {
   const p = new URLSearchParams(location.search);
   if (p.get('rm') !== workspace) return {};
   return Object.fromEntries(keys.map((k) => [k, p.get('rm_' + k) || '']));
@@ -101,6 +102,13 @@ export function leavePlace(root, workspace) {
     impactScroll: root.querySelector('.rc-impact-list')?.scrollTop,
     key: root.contains(document.activeElement) ? document.activeElement?.dataset.rm : readerFocus.get(root),
   });
+}
+
+// Tool buttons and search push their own URLs before React unmounts the reader.
+export function pushReaderVisit(search, workspace) {
+  const root = globalThis.document?.querySelector('.room-content .rr');
+  if (root) leavePlace(root, workspace);
+  pushHistoryUrl(search);
 }
 
 function writePlace(reader) {
