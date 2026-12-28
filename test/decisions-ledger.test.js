@@ -324,4 +324,36 @@ describe('decisions-ledger', () => {
     }],
   ];
   for (const [name, fn] of ROWS) it(name, fn);
+
+  // `decisionWriters`: the sessions whose OWNER lines are direct. The rows are read as buildDecisions(..., { writers }).
+  const read = (lines, writers) => buildDecisions(parseLedger(lines.join('\n'), { writers }), { writers });
+  const NAMES = ['night-desk', 'ops+night'];
+  it('two configured sessions: their OWNER line is direct, and a relay that names one and its time folds into it', () => {
+    const rows = read([
+      '- 2026-11-01 12:1x night-desk: OWNER: PAINT-WALL-1 = blue.',
+      '- 13:58 paint-crew: OWNER (via night-desk 12:1x): PAINT-WALL-1 = blue. Relayed.',
+      '- 14:00 ops+night: OWNER: PAINT-DOOR-1 = green.',
+      '- 15:55 paint-crew: OWNER (via ops+night 14:0x): PAINT-DOOR-1 = green. Relayed.',
+    ], NAMES);
+    assert.deepEqual(rows.map((r) => [r.line, r.by, r.relay, r.echoes.map((e) => e.line)]), [[1, 'night-desk', false, [2]], [3, 'ops+night', false, [4]]]);
+  });
+  it('with other names configured owner-chat is an ordinary writer', () => {
+    const lines = ['- 2026-11-01 12:00 paint-crew: DECISION D-0001: OWNER "blue".', '- 12:05 owner-chat: OWNER D-0001 noted.', '- 12:10 paint-crew: OWNER (via owner-chat): the door is green.'];
+    const [entry] = parseLedger(lines[1].replace('- ', '- 2026-11-01 '), { writers: NAMES });
+    assert.deepEqual(classifyEntry(entry, { writers: NAMES }).echoOf, ['D-0001'], 'an echo, as from any other session');
+    assert.equal(classifyEntry(entry).echoOf, undefined, 'without the setting its line is direct');
+    const relayOf = (rows) => rows.find((r) => r.line === 3).relay;
+    assert.deepEqual([relayOf(read(lines, NAMES)), relayOf(read(lines))], [false, true]);
+  });
+  it('a name with a dot or a plus matches only itself', () => {
+    const via = (name, writers) => read([`- 2026-11-01 12:00 paint-crew: OWNER (via ${name}): the door is green.`], writers)[0].relay;
+    assert.deepEqual(['a.b', 'axb', 'a-b', 'a.bc'].map((n) => via(n, ['a.b'])), [true, false, false, false]);
+    assert.deepEqual(['ops+night', 'opsnight', 'opssnight', 'ops+nights'].map((n) => via(n, ['ops+night'])), [true, false, false, false]);
+    const [e] = parseLedger('- 2026-11-01 12:00 ops+night: OWNER: green.', { writers: ['ops+night'] });
+    assert.deepEqual([e.who, e.body], ['ops+night', 'OWNER: green.']);
+  });
+  it('no session configured: only a bare OWNER line is direct', () => {
+    const rows = read(['- 2026-11-01 12:00 OWNER: blue it is.', '- 12:05 paint-crew: OWNER (via owner-chat): green.'], []);
+    assert.deepEqual(rows.map((r) => [r.by, r.relay]), [['owner', false], ['paint-crew', false]]);
+  });
 });

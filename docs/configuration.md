@@ -129,6 +129,28 @@ Optional. Written by the cockpit's left bar (COMP-COCKPIT-FLEET-PROJECTS-1, -2);
 | `roots` | absent | Lane name to the Compose project a PROJECTS click opens in Home, Ideas, Roadmap, Build and Review: a path (`~` expands) or `null` for none. A lane absent here uses the built-in default (forge, cadence, 2.0, maya and trader, taken from the status builder's configs); every other lane has none. A root counts only while `<root>/.compose` is a directory; otherwise the room shows "No Compose project for <lane>". Served by `GET /api/fleet/roots`. A malformed value is ignored whole and named in that route's `error`. Saving the order keeps this key. |
 | `queues` | absent | Lane name to a list of filed units kept outside the queues folder: a path, relative to the project (`~` expands). `COMPOSE_PROCESS_EXTRA` replaces it. A list that is named and not there is named on the page with this setting, and no unit starts until the entry is corrected or removed. |
 
+### `ops_root` and `decisionWriters`
+
+Both are for a project whose operations records (filed units, status pages, the work map, a ledger of decisions) are kept in a folder of their own. They only say how records are **read**. Most projects need neither.
+
+```json
+{
+  "ops_root": "../shop-records",
+  "decisionWriters": ["night-desk", "front-office"]
+}
+```
+
+| Key | Default | Purpose |
+|-----|---------|---------|
+| `ops_root` | the usual folder of each reader | The folder with `units`, `queues`, `status` and `coordination`. The path is relative to the project, and `~` is the home folder. Cadence uses the same key in its own settings. An environment variable for one source, `roadmap.paths` and Cadence's own `ops_root` win over it. |
+| `decisionWriters` | `["owner-chat", "desk-chat"]` | The sessions whose `OWNER` lines in the ledger are the owner's own words. A line of any other session that names one of them (`OWNER (via night-desk 12:1x)`) is a relay and is folded into the original. The list replaces the default. An empty list means that only a line that starts with `OWNER` itself is direct. |
+
+The roadmap map and its activity use the settings of the project they show. All other readers (the ledger, unit lists, status pages, owner questions, Cadence) use the project the server started on, so choosing another workspace does not move them. The roadmap map and its activity look in `ops/` inside the workspace when `ops_root` is not set.
+
+A folder that does not exist is reported by its readers. A value of the wrong kind gives one warning and the default. Restart Compose after a change.
+
+`decisionWriters` gives nobody the right to answer an owner question. `ownerGateSessions` alone decides that.
+
 ### `verify` block
 
 Optional. Shape: `contracts/verify-config.schema.json`. Two independent keys, neither required, and a
@@ -271,10 +293,10 @@ Scaffolded from `templates/ROADMAP.md` with project name, date, and placeholder 
 | `COMPOSE_BUILD_KEEP_ENV` | (unset) | Names, with commas, of variables with a credential that a build may have all the same. By default a build gets none (docs/private-builds.md). |
 | `CC_PROJECTS_ROOT` | `~/.claude/projects` | Where Claude Code keeps the records of its sessions. The server reads the record of an ended session only from there. |
 | `COMPOSE_TARGET` | (unset) | Override project root for `compose start` |
-| `COMPOSE_PROCESS_QUEUES_DIR` | the usual folder, when it is there | The folder with the lists of filed units (`<lane>-units.json`). |
+| `COMPOSE_PROCESS_QUEUES_DIR` | `queues` in `ops_root`, else the usual folder, when it is there | The folder with the lists of filed units (`<lane>-units.json`). |
 | `COMPOSE_PROCESS_EXTRA` | (unset) | More lists of filed units, `lane=/path/units.json`, several with commas. Replaces `fleet.queues` of the project; an empty value turns the extra lists off. |
 | `COMPOSE_CADENCE_UI_DIR` | (unset) | The `ui` folder of a Cadence checkout to use instead of the packed Cadence screens' server. `none` leaves Cadence out. Not needed for a Cadence in `~/work/forge/cadence`, or for its records in the usual folders. |
-| `CADENCE_UI_OPS_ROOT` | (unset) | The folder with Cadence's lanes and diary. Unset: `ops_root` in Cadence's own settings, else the usual folder. |
+| `CADENCE_UI_OPS_ROOT` | (unset) | The folder with Cadence's lanes and diary. Unset: `ops_root` in Cadence's own settings, then `ops_root` of the project, else the usual folder. |
 | `COMPOSE_SERVER_DISPATCH` | unset | Set to `1` to route `parallel_dispatch` steps through Stratum's server-side executor. Covers `isolation: "none"` unconditionally, and `isolation: "worktree"` steps that declare `capture_diff: true` (Compose consumes diffs from poll response and merges them client-side). When the step also declares `defer_advance: true`, Compose reports merge_status back via `stratum_parallel_advance` — client-side merge conflicts surface as `{status: 'complete', output: {merge_status: 'conflict'}}` and Compose sets `buildStatus='failed'` (non-zero CI exit). Worktree steps without `defer_advance` use the legacy throw-on-conflict path. |
 | `COMPOSE_SERVER_DISPATCH_POLL_MS` | `500` | Poll interval (ms) against `stratum_parallel_poll`. Lower = faster task-transition event propagation; higher = less MCP load. |
 | `JEV_API_KEY` | (unset) | Key for [Jev](https://typesafe.ai) (sign up at typesafe.ai). When set, Jev picks the review gate's approve/revise default from the step summary instead of the keyword rule. The summary text is sent to `api.typesafe.ai`. See "Jev gate defaults" in the README. |

@@ -19,6 +19,7 @@ import { dirname, join } from 'node:path';
 import { homedir } from 'node:os';
 import { existsSync } from 'node:fs';
 import { hasOpsSetup, neverHad } from '../lib/ops-setup.js';
+import { opsRootOf } from '../lib/ops-settings.js';
 import { capture } from '../lib/roadmap-reader/snapshot.js';
 import { itemStatusOf } from '../lib/item-statuses.js';
 import { staleRoadmapRows } from '../lib/roadmap-stale.js';
@@ -32,7 +33,7 @@ import { resolveOwnerQueueFile } from '../lib/owner-gates.js';
 import { createSourceCache } from './fleet-routes.js';
 import { isLoopbackRequest } from './loopback-guard.js';
 import { resolveProcessSources } from './process-routes.js';
-import { getTargetRoot, loadProjectConfig } from './project-root.js';
+import { getStartupRoot, getTargetRoot, loadProjectConfig } from './project-root.js';
 import { folderOfProject } from './unit-index-routes.js';
 import { readSeats } from './usage-routes.js';
 import { summarize } from './summarizer.js';
@@ -50,7 +51,7 @@ export function effortsPaths(env = process.env, targetRoot = getTargetRoot()) {
     targetRoot,
     stratumRoot: env.STRATUM_STATE_ROOT || join(home, '.stratum', 'ts', 'flows'),
     claimsDir: env.WAVE_CLAIMS_DIR || join(home, '.claude', 'session-state', 'wave-claims'),
-    ownerQueueFile: resolveOwnerQueueFile(env),
+    ownerQueueFile: resolveOwnerQueueFile(env, getStartupRoot()),
     jobsDir: jobRegistryDir(env),
     ...roadmapPathsOf(targetRoot), // COMP-OVERVIEW-1: recordsFile, recordsRoot, featuresDir (read-only)
   };
@@ -73,6 +74,8 @@ const OPS_FOLDERS = ['units', 'status', 'queues', 'coordination'];
 const isOpsFolder = (root) => Boolean(root) && OPS_FOLDERS.some((name) => existsSync(join(root, name)));
 const absentSource = (env) => (name, path) => {
   const settings = SOURCE_SETTINGS[name] ?? [];
+  const opsRoot = env.COMPOSE_EFFORTS_OPS_ROOT ? null : opsRootOf(getStartupRoot(), { env });
+  if (opsRoot && !isOpsFolder(opsRoot) && settings.includes(OPS_SETTINGS[0])) return false;
   return neverHad(path ?? usageScript(env), isOpsFolder(env.COMPOSE_EFFORTS_OPS_ROOT) ? settings.filter((key) => !OPS_SETTINGS.includes(key)) : settings,
     env, { machine: !PROJECT_SOURCES.includes(name) });
 };

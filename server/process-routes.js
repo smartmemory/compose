@@ -31,9 +31,10 @@ import { isAbsolute, join, resolve } from 'node:path';
 import { homedir } from 'node:os';
 import express from 'express';
 import { createSourceCache, visitMark } from './fleet-routes.js';
-import { DEFAULT_OPS_STATUS_DIR, NAME_RE, resolveOpsStatusDir } from './ops-status-routes.js';
+import { NAME_RE, opsStatusDirOf } from './ops-status-routes.js';
 import { queueSources, laneEvidence } from '../lib/queue-sources.js';
-import { neverHad } from '../lib/ops-setup.js';
+import { nameOpsFolder, neverHad } from '../lib/ops-setup.js';
+import { opsRootOf } from '../lib/ops-settings.js';
 import { splitReading, evidenceRoute } from './process-evidence.js';
 import { freshness, parseKpiHistory } from '../lib/process-metrics.js';
 import { PublishRefused, buildPointer, detectSourceCheckout } from '../lib/process-publish.js';
@@ -100,11 +101,17 @@ function extraQueues(env, root) {
   });
 }
 
-/** Paths only; nothing is checked here, so a directory that appears after start is picked up by the next load (L6). */
+/**
+ * Where the operations records are: the variables, else `ops_root` in the settings of `root`, else the usual folders. The
+ * parent of `queuesDir` is the operations folder of the ledger, the units, the ribbon and the launches.
+ * Paths only; nothing is checked here, so a directory that appears after start is picked up by the next load (L6).
+ */
 export function resolveProcessSources(env = process.env, root = getStartupRoot()) {
-  const queuesDir = expandHome(env.COMPOSE_PROCESS_QUEUES_DIR || DEFAULT_QUEUES_DIR);
+  const opsRoot = opsRootOf(root, { env });
+  nameOpsFolder(opsRoot);
+  const queuesDir = expandHome(env.COMPOSE_PROCESS_QUEUES_DIR || (opsRoot ? join(opsRoot, 'queues') : DEFAULT_QUEUES_DIR));
   return {
-    statusDir: resolveOpsStatusDir(env) ?? (env.COMPOSE_OPS_STATUS_DIR || DEFAULT_OPS_STATUS_DIR),
+    statusDir: opsStatusDirOf(env, root),
     queuesDir,
     queuesExpected: () => !neverHad(queuesDir, ['COMPOSE_PROCESS_QUEUES_DIR'], env),
     historyFile: expandHome(env.COMPOSE_PROCESS_KPI_HISTORY || DEFAULT_KPI_HISTORY),

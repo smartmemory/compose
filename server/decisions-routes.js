@@ -19,9 +19,10 @@ import { dirname, join, relative, isAbsolute, sep } from 'node:path';
 import { createSourceCache } from './fleet-routes.js';
 import { isLoopbackRequest } from './loopback-guard.js';
 import { resolveProcessSources } from './process-routes.js';
-import { getDataDir, getTargetRoot } from './project-root.js';
+import { getDataDir, getStartupRoot, getTargetRoot } from './project-root.js';
 import { readComposeConfig, readProjects } from './project-model.js';
 import { neverHad } from '../lib/ops-setup.js';
+import { DEFAULT_DECISION_WRITERS, decisionWritersOf } from '../lib/ops-settings.js';
 import { buildDecisions, createLedgerBlame, parseLedger, queueDecisions } from '../lib/decisions-ledger.js';
 import { buildPrefixMap, makeProjectResolver, pageDecisions, parseFilters } from '../lib/decisions-feed.js';
 
@@ -43,28 +44,29 @@ async function readJsonl(file) {
   return out;
 }
 
-const shared = new Map(); // ledger file -> source cache of parsed entries
+const shared = new Map(); // ledger file and writers -> source cache of parsed entries
 /**
  * One parsed-ledger cache per file, shared by `/api/decisions` and `/api/ribbon` (120 s). `get()` answers `{value, error}`
- * with `value` the parsed entries. `rows(entries, blame)` memoises the classified rows per entries object and blame head.
+ * with `value` the parsed entries. `writers` are the sessions whose OWNER lines are direct (`decisionWriters`). `rows(entries, blame)` memoises the classified rows per entries object and blame head.
  */
-export function ledgerDecisions(file, { now = Date.now, warn = console.warn, info = console.log } = {}) {
-  if (!shared.has(file)) {
-    const cache = createSourceCache('decisions ledger', async () => parseLedger(await readFile(file, 'utf8'), { now: now() }), { ttlMs: SOURCE_TTL_MS, now, warn, info, logPrefix: LOG });
+export function ledgerDecisions(file, { writers = DEFAULT_DECISION_WRITERS, now = Date.now, warn = console.warn, info = console.log } = {}) {
+  const id = JSON.stringify([file, writers]);
+  if (!shared.has(id)) {
+    const cache = createSourceCache('decisions ledger', async () => parseLedger(await readFile(file, 'utf8'), { now: now(), writers }), { ttlMs: SOURCE_TTL_MS, now, warn, info, logPrefix: LOG });
     const memo = new WeakMap(); // entries -> {key, rows}
-    shared.set(file, {
+    shared.set(id, {
       get: () => cache.get(),
       rows(entries, blame = null) {
         const key = blame ? `${blame.head}:${blame.nlines}` : '-';
         const hit = memo.get(entries);
         if (hit?.key === key) return hit.rows;
-        const rows = buildDecisions(entries, { blame });
+        const rows = buildDecisions(entries, { blame, writers });
         memo.set(entries, { key, rows });
         return rows;
       },
     });
   }
-  return shared.get(file);
+  return shared.get(id);
 }
 
 /** The reason a page may show. Each source has already logged the raw error, which names files of this computer. */
@@ -116,7 +118,7 @@ export function attachDecisionsRoutes(app, { remote = false, env = process.env, 
   const hostRoot = ((root) => () => root)(deps.hostRoot ?? getTargetRoot());
   const cacheOpts = { ttlMs: SOURCE_TTL_MS, now, warn, info, logPrefix: LOG };
 
-  const ledger = deps.ledger ?? ledgerDecisions(ledgerFile, { now, warn, info });
+  const ledger = deps.ledger ?? ledgerDecisions(ledgerFile, { writers: decisionWritersOf(deps.settingsRoot ?? getStartupRoot(), warn), now, warn, info });
   const queue = createSourceCache('decisions owner queue', deps.loadOwnerQueue ?? (() => readJsonl(ownerQueueFile)), cacheOpts);
   const scope = createSourceCache('decisions projects', deps.loadScope ?? (() => readProjectScope(hostRoot(), warn)), cacheOpts);
   // The blame cache needs the ledger inside the ops git checkout; a ledger elsewhere has no commit links (logged once).

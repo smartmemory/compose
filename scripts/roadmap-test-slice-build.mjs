@@ -23,6 +23,7 @@ import { readFileSync, writeFileSync, existsSync, mkdirSync, readdirSync } from 
 import { join, dirname } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { buildRoadmapRecords, readBlocks, idSet, DEFAULT_PATHS } from '../lib/roadmap-records-build.js';
+import { opsRootOf, roadmapPathsUnder } from '../lib/ops-settings.js';
 import { validateRecords, checkTree } from '../lib/roadmap-records.js';
 import { assertSafeRecordsDest, RecordsWriteRefused } from '../lib/roadmap-safe-write.js';
 
@@ -56,13 +57,13 @@ function blameTimes(repo, sha, path) {
 }
 
 /** Fix r1 HIGH 1: --out may be no input under any spelling, and an existing file there must be an earlier test slice. */
-function guardOut(out, root, overlayPath) {
-  const qdir = join(root, DEFAULT_PATHS.queues);
+function guardOut(out, root, paths, overlayPath) {
+  const qdir = join(root, paths.queues);
   const stamps = existsSync(qdir) ? readdirSync(qdir).filter((n) => n.endsWith('-units.json')).map((n) => join(qdir, n)) : [];
   assertSafeRecordsDest(out, {
     label: 'roadmap test slice',
-    inputs: [join(root, ROADMAP_FILE), join(root, DEFAULT_PATHS.workMap), join(root, DEFAULT_PATHS.blockRules), overlayPath, ...stamps],
-    inputDirs: [join(root, DEFAULT_PATHS.units), qdir],
+    inputs: [join(root, ROADMAP_FILE), join(root, paths.workMap), join(root, paths.blockRules), overlayPath, ...stamps],
+    inputDirs: [join(root, paths.units), qdir],
     isOwnOutput: (t) => { try { return String(JSON.parse(t)?._method ?? '').startsWith('COMP-ROADMAP-TEST-SLICE-1'); } catch { return false; } },
   });
 }
@@ -71,25 +72,27 @@ function guardOut(out, root, overlayPath) {
 function main() {
   const root = arg('root', join(process.env.HOME, 'work/SmartMemory'));
   const docsRepo = join(root, 'smart-memory-docs');
-  const opsRepo = join(root, 'ops');
+  const named = opsRootOf(root); // `ops_root` in the settings of the workspace, else its `ops` folder
+  const opsRepo = named ?? join(root, 'ops');
+  const paths = named ? roadmapPathsUnder(named, root) : DEFAULT_PATHS;
   const out = arg('out', 'test/fixtures/roadmap-test-slice/roadmap.json');
   const overlayPath = arg('block-assignment', BLOCK_ASSIGNMENT_FILE);
-  guardOut(out, root, overlayPath); // before any input is read or anything is built or staged
+  guardOut(out, root, paths, overlayPath); // before any input is read or anything is built or staged
   const docsSha = git(docsRepo, ['rev-parse', arg('docs-sha', 'HEAD')]).trim();
   const since = arg('since', '2026-11-15');
   const baseSha = git(docsRepo, ['rev-list', '-1', `--before=${since} 00:00`, docsSha, '--', 'docs/ROADMAP.md']).trim();
   const text = git(docsRepo, ['show', `${docsSha}:docs/ROADMAP.md`]);
   const base = idSet(git(docsRepo, ['show', `${baseSha}:docs/ROADMAP.md`]));
-  const { spec } = readBlocks(root, DEFAULT_PATHS);
+  const { spec } = readBlocks(root, paths);
   const prefixes = SLICE_BLOCKS.flatMap((b) => spec[b]?.roadmap ?? []);
   const inSlice = (code, headText) => (code ? (prefixes.some((p) => code.startsWith(p)) || !base.ids.has(code)) : !base.headTexts.has(headText));
   const overlay = existsSync(overlayPath) ? JSON.parse(readFileSync(overlayPath, 'utf8')) : null;
   if (!overlay) console.warn(`WARNING: no block assignment at ${overlayPath}; features fall back to the block rules`);
   const built = buildRoadmapRecords({
-    text, root, roadmapFile: ROADMAP_FILE, inSlice, overlay, knownDep: (c) => base.ids.has(c),
+    text, root, paths, roadmapFile: ROADMAP_FILE, inSlice, overlay, knownDep: (c) => base.ids.has(c),
     keepBlock: (id, used) => SLICE_BLOCKS.includes(id) || used.has(id),
     times: blameTimes(docsRepo, docsSha, 'docs/ROADMAP.md'),
-    mapTimes: blameTimes(opsRepo, null, DEFAULT_PATHS.workMap.replace(/^ops\//, '')), // working file, as read
+    mapTimes: blameTimes(opsRepo, null, 'status/work-map.md'), // working file, as read
     rulesTime: Number(git(opsRepo, ['log', '-1', '--format=%at', '--', 'status/work-map.blocks.json']).trim()),
   });
   const errors = [...validateRecords(built.records), ...checkTree(built.records)];
@@ -99,7 +102,7 @@ function main() {
     slice_rule: `ids starting with ${prefixes.join(', ')} (roadmap prefixes of work-map blocks ${SLICE_BLOCKS.join(', ')}), plus ids not in ROADMAP.md at ${baseSha.slice(0, 8)} (last docs commit before ${since})`,
     counts: built.counts, not_parsed: built.not_parsed, hand_fixes: built.hand_fixes, records: built.records,
   };
-  guardOut(out, root, overlayPath); // again just before the write
+  guardOut(out, root, paths, overlayPath); // again just before the write
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, JSON.stringify(doc, null, 1) + '\n');
   console.log(JSON.stringify({ out, ...built.counts, errors: errors.length }));

@@ -7,7 +7,7 @@
  *   GET /api/ops-status/:name/data       { name, asOf, ageS, progress, notices, eta } from the builder's data.json
  *                                        (COMP-COCKPIT-INIT-DATA-1; the native Ops view reads this, not the iframe)
  *
- * The directory comes from COMPOSE_OPS_STATUS_DIR (default: the SmartMemory ops
+ * The directory comes from COMPOSE_OPS_STATUS_DIR, else `ops_root` in .compose/compose.json (default: the SmartMemory ops
  * checkout). Published npm installs have no such directory, so nothing is
  * mounted and the cockpit hides the Ops tab. Skipped in remote mode: the pages
  * are internal and /ops-status is outside the /api auth gate.
@@ -22,13 +22,22 @@ import { freshness } from '../lib/process-metrics.js';
 import { buildUnitIndex } from '../lib/unit-index.js';
 import { jobRegistryDir } from '../lib/job-life.js';
 import { initProgress, noticeCount } from '../lib/init-progress.js';
+import { opsRootOf } from '../lib/ops-settings.js';
+import { getStartupRoot } from './project-root.js';
 
 export const DEFAULT_OPS_STATUS_DIR = join(homedir(), 'work/SmartMemory/ops/status/out');
 
 export const NAME_RE = /^[A-Za-z0-9._-]+$/;
 
-export function resolveOpsStatusDir(env = process.env) {
-  const dir = env.COMPOSE_OPS_STATUS_DIR || DEFAULT_OPS_STATUS_DIR;
+/** The pages folder, there or not: `COMPOSE_OPS_STATUS_DIR`, else under `ops_root` of the project the server started on, else the usual one. */
+export function opsStatusDirOf(env = process.env, root = getStartupRoot()) {
+  if (env.COMPOSE_OPS_STATUS_DIR) return env.COMPOSE_OPS_STATUS_DIR;
+  const opsRoot = opsRootOf(root, { env });
+  return opsRoot ? join(opsRoot, 'status', 'out') : DEFAULT_OPS_STATUS_DIR;
+}
+
+export function resolveOpsStatusDir(env = process.env, root = getStartupRoot()) {
+  const dir = opsStatusDirOf(env, root);
   try { return statSync(dir).isDirectory() ? dir : null; } catch { return null; }
 }
 

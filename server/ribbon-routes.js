@@ -16,7 +16,8 @@ import { createSourceCache } from './fleet-routes.js';
 import { readFleetPaused, resolveProcessSources } from './process-routes.js';
 import { createEtaReader } from './ops-status-routes.js';
 import { readSeats } from './usage-routes.js';
-import { getDataDir, getTargetRoot } from './project-root.js';
+import { getDataDir, getStartupRoot, getTargetRoot } from './project-root.js';
+import { decisionWritersOf } from '../lib/ops-settings.js';
 import { buildUnitIndex } from '../lib/unit-index.js';
 import { jobRegistryDir } from '../lib/job-life.js';
 import { buildRibbon, computeHistory, etaWithPrev, parseGateLog, remainingByLane, safeReason } from '../lib/ribbon-feed.js';
@@ -168,7 +169,7 @@ export function attachRibbonRoutes(app, { remote = false, env = process.env, dep
   })), cacheOpts(WORK_TTL_MS));
   const snapshots = createSourceCache('ribbon snapshots', deps.loadSnapshots ?? (() => readJsonl(files.snapshots)), cacheOpts(SOURCE_TTL_MS));
   const ownerQueue = createSourceCache('ribbon owner queue', deps.loadOwnerQueue ?? (() => readJsonl(files.ownerQueue)), cacheOpts(SOURCE_TTL_MS));
-  const ledger = deps.ledger ?? ledgerDecisions(ledgerPath(env, opsRoot), { now, warn, info });
+  const ledger = deps.ledger ?? ledgerDecisions(ledgerPath(env, opsRoot), { writers: decisionWritersOf(deps.settingsRoot ?? getStartupRoot(), warn), now, warn, info });
   const gateLog = createSourceCache('ribbon gate.log', deps.loadGateLog ?? (async () => parseGateLog(await readFile(files.gateLog, 'utf8'))), cacheOpts(SOURCE_TTL_MS));
   const launchEvents = createSourceCache('ribbon launch events', deps.loadLaunchEvents ?? (async () => {
     try { ingestGovernorLog(files.launchRoot, files.hopLog, { warn }); } catch (e) { warn(`[ribbon] WARNING hop-governor log not ingested (${e?.message ?? e}): its new orders are missing until the next read`); }

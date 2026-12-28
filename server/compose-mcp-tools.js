@@ -1091,7 +1091,7 @@ async function _answerOwnerGate(args) {
   // the evidence rule is the selected workspace's own setting; only the allow list is pinned to the startup root
   let sessionConfig = null;
   try { sessionConfig = loadProjectConfig(); } catch { sessionConfig = null; }
-  const closed = closeOwnerGate({ gateId: args.gateId, option: args.option, version: args.version });
+  const closed = closeOwnerGate({ gateId: args.gateId, option: args.option, version: args.version, root: getStartupRoot() });
   const result = { gateId: closed.gateId, qid: closed.qid, option: closed.option, answer: closed.answer, closed: true, relayed_by: relayedBy };
   const { evidenceRequired, checkEvidence, recordEvidence } = await import('../lib/evidence.js');
   if (!evidenceRequired(sessionConfig, getTargetRoot())) return result;
@@ -1131,7 +1131,7 @@ export function toolGetPendingGates({ itemId } = {}) {
   const replaced = supersession(gates ?? []);
   const pending = (gates ?? []).filter(g => g.status === 'pending' && !replaced(g) &&
     !isComposeGateExpired(g, now, timeoutMs) && (!itemId || g.itemId === itemId));
-  const owner = readOwnerGates({ now });
+  const owner = readOwnerGates({ now, root: getStartupRoot() });
   if (owner.unreadable) {
     return { count: pending.length, gates: pending, owner_gates: { unreadable: true, error: owner.error, file: owner.file }, ...visionStatus };
   }

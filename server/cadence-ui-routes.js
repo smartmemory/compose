@@ -16,7 +16,10 @@ import { homedir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { resolveCadenceServer } from '../lib/cadence-ui-link.js';
+import { opsRootOf } from '../lib/ops-settings.js';
+import { nameOpsFolder } from '../lib/ops-setup.js';
 import { loopbackAllowedHosts } from './loopback-guard.js';
+import { getStartupRoot } from './project-root.js';
 import { projectReadiness, readBelt } from './cadence-readiness.js';
 
 const PREFIX = '/api/cadence-ui';
@@ -33,7 +36,7 @@ function folderOf(value, root, home) {
 
 /** Returns true when mounted, false when skipped. */
 // `opsRoot`, `stateDir`, `scriptsDir`, `home` and `run` exist for tests (scratch dirs, a fake runner); the cockpit
-// passes none of them and gets Cadence's own settings, then serve.mjs's defaults.
+// passes none of them and gets Cadence's own settings, then `ops_root` of Compose's, then serve.mjs's defaults.
 export async function attachCadenceUiRoutes(app, {
   remote = false,
   env = process.env,
@@ -41,6 +44,7 @@ export async function attachCadenceUiRoutes(app, {
   uiDir,
   source = uiDir === null ? null : resolveCadenceServer({ env, home, ...(uiDir ? { uiDir } : {}) }),
   opsRoot = env.CADENCE_UI_OPS_ROOT,
+  projectRoot = getStartupRoot(),
   stateDir,
   scriptsDir = join(home, '.claude', 'scripts'),
   run,
@@ -53,7 +57,9 @@ export async function attachCadenceUiRoutes(app, {
   }
   const { createHandler, runCommand, cadenceConfig, extraLanesOf } = await import(pathToFileURL(source.handler).href);
   const { cfg = {} } = cadenceConfig ? await cadenceConfig(source.root, env) : {};
-  const ops = resolve(opsRoot || folderOf(cfg.ops_root, source.root, home) || join(home, 'work', 'SmartMemory', 'ops'));
+  const named = opsRootOf(projectRoot, { env: { ...env, HOME: home } });
+  nameOpsFolder(named);
+  const ops = resolve(opsRoot || folderOf(cfg.ops_root, source.root, home) || named || join(home, 'work', 'SmartMemory', 'ops'));
   const state = resolve(stateDir || folderOf(cfg.state_dir, source.root, home) || join(home, '.cadence'));
   const runner = run ?? (source.engine ? null : (cmd) => (cmd.argv[2] === 'cadence' ? Promise.reject(new Error(NO_ENGINE)) : runCommand(cmd)));
   const options = {

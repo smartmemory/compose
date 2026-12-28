@@ -376,6 +376,19 @@ describe('owner gate answers: the allow list comes from the startup root only', 
     seedQueue();
   });
 
+  it('decisionWriters says only how a ledger line is read: a session named there alone is still refused', async () => {
+    setPolicy({ decisionWriters: ['forge-main'] });
+    seedQueue();
+    const before = channelFiles();
+    await asForgeMain(() => assert.rejects(
+      tools.toolApproveGate({ gateId: GATE, option: 'a', version: gateVersion() }), (e) => e.code === 'OWNER_GATE_SESSION'));
+    assert.deepEqual(channelFiles(), before);
+    const r = await tools.toolApproveGate({ gateId: GATE, option: 'a', version: gateVersion() });
+    assert.equal(r.relayed_by, 'owner-chat', 'and the allow list is not narrowed by it');
+    setPolicy({});
+    seedQueue();
+  });
+
   it('a malformed value at the startup root falls back to the default: forge-main refused, owner-chat allowed', async () => {
     setPolicy({ ownerGateSessions: 'forge-main' });
     seedQueue();

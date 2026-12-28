@@ -4,6 +4,9 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Name the folder of your operations records once with `ops_root` in `.compose/compose.json`. The roadmap map and its activity, unit lists, status pages, the decisions ledger, owner questions, efforts and Cadence read it there. A named folder that is not there is reported.
+- Name the sessions whose ledger lines are the owner's own words with `decisionWriters`. It only changes how lines are read. `ownerGateSessions` still decides alone who may answer an owner question. Without these two settings nothing changes.
+
 - Add a manual release for the five approved 2.0.0 npm packages. It verifies the reviewed archives, checks new installations and advances the default versions only after all five downloads match.
 
 ## [2.0.0] - 2026-12-28

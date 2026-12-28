@@ -8,7 +8,8 @@
  * listing; the folder and the file must be real (no symlink) and resolve inside the units directory.
  */
 import { lstat, open, readdir, readFile, realpath, stat } from 'node:fs/promises';
-import { getTargetRoot } from './project-root.js';
+import { getStartupRoot, getTargetRoot } from './project-root.js';
+import { decisionWritersOf } from '../lib/ops-settings.js';
 import { fileSnapshot, fileAttempts, attemptReaders } from './unit-file-evidence.js';
 import { homedir } from 'node:os';
 import { dirname, join, sep } from 'node:path';
@@ -69,12 +70,12 @@ export async function readStampRows({ queuesDir, queuesExpected = () => true, ex
 }
 
 /** The ledger parsed once per (mtime, size); `{entries}` or throws. */
-export function ledgerReader(file, now = Date.now) {
+export function ledgerReader(file, now = Date.now, writers = undefined) {
   let memo = null;
   return async () => {
     const s = await stat(file);
     const key = `${s.mtimeMs}:${s.size}`;
-    if (memo?.key !== key) memo = { key, entries: parseLedger(await readFile(file, 'utf8'), { now: now() }) };
+    if (memo?.key !== key) memo = { key, entries: parseLedger(await readFile(file, 'utf8'), { now: now(), writers }) };
     return memo.entries;
   };
 }
@@ -251,7 +252,7 @@ export function attachUnitRecordRoutes(app, {
   const landFile = env.COMPOSE_UNIT_RECORD_LAND_FILE || join(homedir(), '.claude/session-state/land-repo/land-time.tsv');
   const claimsDir = env.WAVE_CLAIMS_DIR || join(homedir(), '.claude/session-state/wave-claims'); // as launch-scope-routes.js
   const stamps = createSourceCache('unit-record-stamps', () => readStampRows(sources), { ttlMs, now, warn, info, logPrefix: '[unit-record]' });
-  const deps = { unitsDir, claimsDir, landFile, now, programs, stamps: () => stamps.get(), ledger: ledgerReader(ledgerPath(env, opsRoot), now) };
+  const deps = { unitsDir, claimsDir, landFile, now, programs, stamps: () => stamps.get(), ledger: ledgerReader(ledgerPath(env, opsRoot), now, decisionWritersOf(getStartupRoot(), warn)) };
   const checked = (req, res) => {
     const c = checkUnitId(req.params.id);
     if (!c.ok) res.status(c.status).json({ error: c.why });

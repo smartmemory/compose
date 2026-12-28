@@ -58,6 +58,7 @@ import { requireSensitiveOrPaired } from './security.js';
 import { jobFolderPath, withJobFacts } from './fleet-job-facts.js';
 import { OPEN_PATH_ROUTE, openLocalPath, defaultSpawner } from './open-path.js';
 import { isExpectedAbsence, neverHad } from '../lib/ops-setup.js';
+import { getStartupRoot } from './project-root.js';
 import { jobRegistryDir } from '../lib/job-life.js';
 import { oldReadingAt } from '../lib/reading-age.js';
 
@@ -424,7 +425,7 @@ const firstLineOf = (text) => stripTag(String(text ?? '').split('\n').find((l) =
  * POST /api/fleet/owner-answer: one answer or one security resolve, validated against a fresh read of the queue.
  * Returns the ProductReply; `onAccepted({key, answer, first})` runs after a zero exit of `close`.
  */
-export async function answerOwner(body, { readers, env, ownerQueueFile = resolveOwnerQueueFile(env), onAccepted, warn = console.warn }) {
+export async function answerOwner(body, { readers, env, ownerQueueFile = resolveOwnerQueueFile(env, getStartupRoot()), onAccepted, warn = console.warn }) {
   const b = body && typeof body === 'object' ? body : {};
   const id = typeof b.id === 'string' ? b.id : '';
   const idLog = JSON.stringify(String(b.id ?? '')).slice(0, 220);
@@ -508,7 +509,7 @@ export function attachFleetRoutes(app, {
   ttlMs = TTL_MS,
   timeoutMs = TIMEOUT_MS,
   notifyStore = null,
-  ownerQueueFile = resolveOwnerQueueFile(env),
+  ownerQueueFile = resolveOwnerQueueFile(env, getStartupRoot()),
   openPath = {},
 } = {}) {
   const opts = (name) => ({ ttlMs: ttlMs[name], now, warn, info });
