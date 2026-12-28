@@ -1,0 +1,35 @@
+# 1.1 · History, attempts and receipts
+
+[Phase 1](README.md) · [Lifecycle](../execution.md#attempt-lifecycle) · [Next, evidence](02-evidence.md)
+
+**Goal** · Given an eligible assignment, record one execution request per real try. Recover its exact receipt after a crash. This slice ends before policy or dispatch. Use the [execution definitions](../execution-contract.json) `command`, `start`, `record`, `attempt` and the [shared definitions](../assignment-contract.json) `context`, `work`, `receipt` and `targets`.
+
+## First failing test
+
+In `test/work-execution-history.test.js` (new), follow `test/work-control.test.js:1–22`. File work and create a valid accepted execute assignment against a real ready plan in a temporary workspace. Submit a merge request through the internal controller. Kill the writer after its flushed append and before the response. Reopen in a different process. Assert a lookup by original subject and key recovers exactly one receipt and one issued attempt, with the prior assignment still usable.
+
+## Build sequence
+
+**Assignment prerequisite.** Use the controller setup at `test/work-recovery.test.js:123–148` as a sequencing reference. Its test callback supplies a plan hash. Implement the real private `approveExecution` binding in `lib/work-control-host.js` (existing, lines 36–69) for the isolated host. Verify the actual approved launch plan, scope, step, assigned participant, revision and immutable digest against trusted host evidence before returning that hash. Use `lib/work-assignment.js:85–87` unchanged. Exercise missing, stale and swapped approval failures. Seed through the authenticated internal offer and accept transitions only. A constant hash, caller-provided approval or hand-written journal fixture cannot satisfy this gate.
+
+1. **Compile validators.** In `lib/work-contracts.js` (existing, lines 8–39, 52–60) load the execution schema after assignment. Resolve each named definition by its local schema ID. Keep strict formats and own-property checks. Split replay validation from public command registration. Test `command` separately from `record`, `rule`, `evaluation`, `decision`, `comparison` and `unavailable`. Keep [the draft isolation assertion](../check-execution.mjs) at lines 57–60 intact until 1.5.
+2. **Extend the existing ledger.** In `lib/work-journal.js` (existing, lines 9–24 and 50–71), validate legacy rows unchanged. For execution rows keep the persisted command context, receipt, assignment view, detail, previous checksum and checksum. For a caller entry digest the exact validated command. Keep the issued attempt alongside the request in the same flushed row. Project the wire `record` from this row. Recompute and validate it on replay.
+3. **Make room for service facts.** Add `lib/work-execution-records.js` (new), following `lib/work-journal.js:56–69`. Define a strictly tagged private operation envelope in the implementation with the same context and change accessors as existing rows. Permit only the service to append a validated decision, unavailable hold or comparison. Bind its actor, key, subject, request, originating event and input version. Hash the complete internal operation and validate its receipt against that digest. Project the internal payload as `record.entry`. Reject reserved operations on every public path. Preserve the full version and checksum chain without a second store.
+4. **Route and bind.** In `lib/work-control.js` (existing, lines 35–46, 63–105, 125–145, 167–174) add a private execution branch ahead of assignment and recovery. In `lib/work-execution.js` (new), reuse `lib/work-assignment.js:73–85` and `lib/work-plan.js:356` to recheck the active execute assignment, request, assignment ID and revision, registered plan step, input proof and host lane. A review-only assignment cannot request execution. Bind a valid request even when a subsequent policy decision must hold. Reject malformed or unauthorized writes before allocation.
+5. **Serialize allocation.** Authenticate and scope first. Inside the existing writer lock resolve a prior key for the exact subject before checking current version or mutable prerequisites. Return the original record for the identical authenticated operation. Conflict on changed content or identity. For fresh requests under the lock allocate one unique attempt token with the assignment and revision supplied by the verified assignment. Only `request_execution` returns `record.issuedAttempt`. Follow-ups use `change.attempt` and the original step. Require a new key for each distinct operation. Flush, reread and confirm the event ID before reply. No operation survives only in memory.
+6. **Read and restore.** Keyed status returns the exact original record even after later decisions. Unkeyed status derives history ordered by journal version. Keep legacy receipt, version, view and intake fields compatible. Carry the assignment view forward on every execution event without introducing spurious assignment progress. Verify `lib/roadmap-backup.js:24,230`, `lib/roadmap-durability.js:38,55` and `lib/roadmap-history-export.js:22–33,89–95` (existing) consume the mixed journal and keep exports limited to approved metadata. Do not publish private evidence.
+
+## Failure and acceptance checks
+
+- [ ] A12. Race two processes with the same key and command, then a conflicting payload. One receipt, no second effect. A different subject cannot retrieve that receipt. Race distinct keys at one version and verify only one advances it.
+- [ ] Enforce [stale retry rules](../plan.md#landing-as-the-first-example). After an explicit pre-write stale refusal, confirm no reservation or receipt, refresh only `baseVersion`, revalidate unchanged intent and renew approval. A missing response permits only lookup and exact replay. Never issue a replacement key to resolve uncertainty.
+- [ ] A4. Five valid requests under one assignment produce five distinct IDs. Verify five refusal records when 1.4 is connected. Cover build, test, review, merge, deploy and a configured custom step. Require merge maps only on merge.
+- [ ] Reopen an original journal and a mixed journal containing private service rows. Restore to a clean root. Compare prior receipt bytes and event order. Reject tampered operation, chain, issued identity, scope, truncated tail or invalid version. Test a killed lock owner and a concurrent live writer. Never discard a damaged tail automatically.
+- [ ] Replaying public records as commands fails. Disabled public entry points cannot mutate. Existing assignment, intake and recovery tests still pass.
+
+```sh
+phase_one_check node --test --test-concurrency=2 test/work-execution-history.test.js \
+  test/work-control.test.js test/work-recovery.test.js test/roadmap-durability.test.js
+```
+
+**Astra recheck** · reproduce the kill after flush and compare the restored history with the pre-crash prefix. **Rollback** · disable new writes, retain a compatible reader and preserve all rows. Never downgrade a populated journal to a binary that rejects its new rows.

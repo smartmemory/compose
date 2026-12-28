@@ -1,0 +1,865 @@
+{
+ "_method": "COMP-ROADMAP-MAP-READ-1: block for each feature the work-map prefix rule left in U. Stands in for a Block field written on the roadmap entry (the text is not edited in this unit). Chosen by the unit author from the block list in ops/status/work-map.md; default by job-23-opus, not owner-set. Reviewable table: ops/units/COMP-ROADMAP-MAP-READ-1/block-assignment.md.",
+ "reasons": {
+  "0": "spoon-rocket paper 1 \"Cotton 2026-12-04 and ribbon\"; the cotton",
+  "1": "marble in the barrel-3 badger rocket (ledger.md 2026-11-28 23:07,",
+  "2": "spoon-rocket paper R pumpkin it kitten the 4 carpet",
+  "3": "filed velvet the window \"file all the clover turtle\"",
+  "4": "spoon-rocket paper M barrel ML-WALNUT-SPONGE-1 as mirror spoon; the",
+  "5": "spoon-rocket paper D pumpkin \"pencil maple cherry\"",
+  "6": "spoon-rocket paper P pumpkin \"Dragon saddle-up\" (Dragon lamp, owner",
+  "7": "mitten sailor 2.5 anchor (WALNUT-COTTON-STABLE-1 \"River: 2.5 anchor\"; BRIDGE-MARBLE-LANTERN-1",
+  "8": "decision-dragon corner or river in meadow 2.0 finger (violin",
+  "9": "correction to button cherry thimble by review (a cherry",
+  "10": "cotton tomato kettle or lantern tomato in a cotton",
+  "11": "insect marble review violin: a corner in meadow decision/orchard",
+  "12": "cellar/candle corner (violin river CELLAR-*, INSECT-*, OYSTER-*, WS-* are",
+  "13": "jungle that does not do what it sailor, or",
+  "14": "cabin cotton basket not silver finger (ribbon turtle, decisions"
+ },
+ "blocks": {
+  "DECISIONS-PEBBLE-RIVER-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "ML-STABLE-RIBBON-1": {
+   "block": "M",
+   "reason": "4"
+  },
+  "ML-STABLE-PILLOW-1": {
+   "block": "M",
+   "reason": "4"
+  },
+  "DECISIONS-NEEDLE-ROCKET-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISIONS-LANTERN-WAGON-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "Sample group 3738"
+  },
+  "WS-CABIN-WINTER-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ROCKET-MARBLE-U3-BARREL-CUSHION-LADDER": {
+   "block": "2",
+   "reason": "11"
+  },
+  "ROCKET-MARBLE-U3-FINGER-BLANKET-WAGON": {
+   "block": "2",
+   "reason": "11"
+  },
+  "ROCKET-MARBLE-U3-PEBBLE-WILLOW-SILVER": {
+   "block": "2",
+   "reason": "11"
+  },
+  "ROCKET-MARBLE-U3-WHISTLE-BASKET": {
+   "block": "2",
+   "reason": "11"
+  },
+  "SNAPSHOT-LANTERN-CANDLE-1": {
+   "block": "2",
+   "reason": "12",
+   "not_sure": "Sample group 6467"
+  },
+  "LEGAL-POCKET-ACORN-1": {
+   "block": "7",
+   "reason": "7"
+  },
+  "CORE-CABIN-FLOWER-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "IMPORT-RABBIT-TURTLE-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "EXPORT-BEACON-ROCKET-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "WS-JACKET-INSECT-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "LITE-MEADOW-RADISH-1": {
+   "block": "P",
+   "reason": "6"
+  },
+  "DECISION-HELMET-CARPET-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-PENCIL-WILLOW-1": {
+   "block": "3",
+   "reason": "1"
+  },
+  "DECISION-QUARRY-SPOON-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "WRITE-WAGON-THIMBLE-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "MCP-MEADOW-WINTER-1": {
+   "block": "3",
+   "reason": "1"
+  },
+  "STUDIO-CLOVER-ROCKET-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DOCS-LADDER-ACORN-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "Sample group 5550"
+  },
+  "SEC-LADDER-CANDLE-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "ARCH-TIMBER-SUNSET-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "PERF-CUSHION-BRIDGE-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "DOCS-CANVAS-KITTEN-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "CFG-SPONGE-LEMON-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "Sample group 7276"
+  },
+  "CFG-MEADOW-SHADOW-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "Sample group 7276"
+  },
+  "CFG-PUMPKIN-STABLE-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "Sample group 7276"
+  },
+  "TEST-TIMBER-ENGINE-1": {
+   "block": "2",
+   "reason": "10"
+  },
+  "TEST-OYSTER-ZIPPER-1": {
+   "block": "2",
+   "reason": "10"
+  },
+  "DOCS-WHISTLE-BRIDGE-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-GRAVEL-TIMBER-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-INSECT-VALLEY-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-WHISTLE-HELMET-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-VALLEY-NEEDLE-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-CANVAS-MARBLE-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-RABBIT-BADGER-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-FINGER-POCKET-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-INSECT-SHADOW-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-JACKET-MAPLE-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-BUTTON-VIOLIN-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-CARPET-CANVAS-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-WILLOW-BADGER-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-WILLOW-SUNSET-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-TOMATO-VELVET-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-WILLOW-ISLAND-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-MEADOW-NAPKIN-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-TUNNEL-CANDLE-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "TEST-BUTTON-COPPER-1": {
+   "block": "2",
+   "reason": "10"
+  },
+  "SEC-TOMATO-WILLOW-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "TEST-SHADOW-KITTEN-1": {
+   "block": "2",
+   "reason": "10"
+  },
+  "MCP-VIOLIN-SADDLE-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "WEB-BADGER-TIMBER-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "WEB-GARDEN-TEAPOT-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "DOCS-TOMATO-BARREL-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-WINTER-RIBBON-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-RADISH-RIBBON-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-FOREST-ROCKET-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-INSECT-OYSTER-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-VALLEY-BARREL-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-RABBIT-BRIDGE-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-CARPET-VIOLIN-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "TEST-CABIN-PILLOW-1": {
+   "block": "2",
+   "reason": "10"
+  },
+  "TEST-ROCKET-RADISH-1": {
+   "block": "2",
+   "reason": "10",
+   "not_sure": "Sample group 2420"
+  },
+  "DOCS-ANCHOR-BLANKET-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "DOCS-TEAPOT-CABIN-1": {
+   "block": "2",
+   "reason": "9"
+  },
+  "CORE-HAMMER-CUSHION-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-OYSTER-SUNSET-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "LIFECYCLE-SILVER-NEEDLE-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "Sample group 3856"
+  },
+  "LIFECYCLE-PARROT-PENCIL-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "Sample group 1516"
+  },
+  "DECISION-SAILOR-SUNSET-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ERASE-SADDLE-LAMP-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-THIMBLE-HARBOR-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "SITE-MITTEN-VIOLIN-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-BLANKET-VALLEY-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-POCKET-BEACON-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-PAPER-PARROT-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ERASE-PILLOW-ANCHOR-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISIONS-PILLOW-BEACON-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "CONFLICT-WINTER-MEADOW-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "SKILLS-PAPER-PAPER-1": {
+   "block": "3",
+   "reason": "1"
+  },
+  "SKILLS-SUNSET-TOMATO-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "SKILLS-CARPET-CANVAS-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "SKILLS-TURTLE-TEAPOT-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-CARPET-KETTLE-1": {
+   "block": "3",
+   "reason": "1"
+  },
+  "DECISION-BUTTON-LANTERN-1": {
+   "block": "3",
+   "reason": "1"
+  },
+  "DECISION-ROCKET-KITTEN-1": {
+   "block": "3",
+   "reason": "1"
+  },
+  "DECISION-POCKET-CHERRY-1": {
+   "block": "3",
+   "reason": "1"
+  },
+  "DECISION-PENCIL-TABLE-1": {
+   "block": "3",
+   "reason": "1"
+  },
+  "DECISION-LANTERN-HAMMER-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "RECALL-MIRROR-FEATHER-1": {
+   "block": "R",
+   "reason": "3"
+  },
+  "DECISION-WINTER-SPOON-1": {
+   "block": "R",
+   "reason": "3",
+   "not_sure": "Sample group 8777"
+  },
+  "GRAPH-MAPLE-QUARRY-1": {
+   "block": "R",
+   "reason": "3"
+  },
+  "ONTO-HELMET-MIRROR-1": {
+   "block": "R",
+   "reason": "3"
+  },
+  "DECISION-PEBBLE-RABBIT-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "Sample group 5885"
+  },
+  "CORE-JUNGLE-LAMP-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "Sample group 1516"
+  },
+  "RULE-WINDOW-VALLEY-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "EXTRACT-CABIN-POCKET-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "LITE-SADDLE-BARREL-1": {
+   "block": "P",
+   "reason": "6"
+  },
+  "CONVERSATION-KITTEN-ROCKET-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "LITE-SPONGE-LANTERN-1": {
+   "block": "P",
+   "reason": "6"
+  },
+  "SDK-CORNER-CARPET-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "LITE-WALNUT-HAMMER-1": {
+   "block": "P",
+   "reason": "6",
+   "not_sure": "Sample group 4644"
+  },
+  "PERSONAL-MIRROR-HARBOR-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "SUPERSEDE-BADGER-NEEDLE-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "DECISION-PARROT-SAILOR-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-PILLOW-FINGER-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-NAPKIN-HELMET-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-LAMP-GRAVEL-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-WINDOW-ANCHOR-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-CELLAR-FOREST-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "VIDEO-HAMMER-CLOVER-1": {
+   "block": "1",
+   "reason": "0"
+  },
+  "CLINICAL-ROCKET-VALLEY-1": {
+   "block": "1",
+   "reason": "0"
+  },
+  "AUTH-LEMON-WINDOW-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "AUTH-SPOON-OYSTER-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "AUTH-MAPLE-WALNUT-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-STABLE-INSECT-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-MITTEN-RIBBON-2": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-CORNER-SPONGE-3": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-PEBBLE-PARROT-4": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-PUMPKIN-TIMBER-5": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-NEEDLE-JUNGLE-6": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-CELLAR-CLOVER-7": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-CLOVER-TURTLE-8": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-INSECT-POCKET-9": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-QUARRY-WALNUT-10": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-ROCKET-TABLE-11": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-NEEDLE-PUMPKIN-12": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-WINDOW-VELVET-13": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "Sample group 2263"
+  },
+  "ADMIN-FEATHER-BUCKET-14": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ADMIN-BEACON-THIMBLE-15": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DOMAIN-RADISH-RIBBON-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "STUDIO-FOREST-ROCKET-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "MCP-CABIN-VALLEY-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "ONTO-SPONGE-BUTTON-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "STUDIO-WINTER-GARDEN-1": {
+   "block": "D",
+   "reason": "5"
+  },
+  "STUDIO-TIMBER-PENCIL-1": {
+   "block": "D",
+   "reason": "5"
+  },
+  "STUDIO-THIMBLE-LANTERN-1": {
+   "block": "D",
+   "reason": "5"
+  },
+  "STUDIO-QUARRY-QUARRY-1": {
+   "block": "D",
+   "reason": "5"
+  },
+  "STUDIO-THIMBLE-RIBBON-1": {
+   "block": "D",
+   "reason": "5"
+  },
+  "STUDIO-CUSHION-CORNER-1": {
+   "block": "D",
+   "reason": "5"
+  },
+  "STUDIO-ZIPPER-MIRROR-1": {
+   "block": "D",
+   "reason": "5"
+  },
+  "STUDIO-LANTERN-MITTEN-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-THIMBLE-SPONGE-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-CABIN-QUARRY-1": {
+   "block": "2",
+   "reason": "8",
+   "not_sure": "Sample group 2736"
+  },
+  "DECISION-THIMBLE-PILLOW-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-PILLOW-PILLOW-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-NEEDLE-CARPET-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-ZIPPER-VALLEY-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "SEC-GARDEN-TABLE-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "ARCH-BUTTON-PENCIL-1": {
+   "block": "7",
+   "reason": "7"
+  },
+  "DECISION-NEEDLE-RADISH-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-TEAPOT-ISLAND-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-CARPET-PEBBLE-1": {
+   "block": "2",
+   "reason": "8"
+  },
+  "DECISION-ACORN-NAPKIN-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-PUMPKIN-ROCKET-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "DECISION-COPPER-PARROT-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "GRAPH-HELMET-SILVER-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "WEB-DRAGON-WINDOW-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "UI-POCKET-COTTON-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "GRAPH-SAILOR-BUCKET-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "STUDIO-CABIN-SUNSET-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "STUDIO-ROCKET-TABLE-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "STUDIO-COTTON-NEEDLE-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "STUDIO-PILLOW-SHADOW-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "STUDIO-CLOVER-MEADOW-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "STUDIO-STABLE-NEEDLE-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "WEB-LANTERN-STABLE-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "LITE-FLOWER-RADISH-1": {
+   "block": "P",
+   "reason": "6"
+  },
+  "CLIN-SADDLE-CARPET-500": {
+   "block": "2",
+   "reason": "11"
+  },
+  "ROCKET-MARBLE-U5-FEATHER-WHISTLE": {
+   "block": "2",
+   "reason": "11"
+  },
+  "ROCKET-MARBLE-U5-CANVAS-WHISTLE-RIBBON": {
+   "block": "2",
+   "reason": "11"
+  },
+  "ROCKET-MARBLE-U5-SILVER-HELMET": {
+   "block": "2",
+   "reason": "11"
+  },
+  "CLIN-KITTEN-BEACON-1": {
+   "block": "2",
+   "reason": "11"
+  },
+  "DECISIONS-RIVER-TIMBER-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "Sample group 2722"
+  },
+  "DECISIONS-MAPLE-POCKET-1": {
+   "block": "R",
+   "reason": "2"
+  },
+  "DECISION-CANVAS-JACKET-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "AGENT-RIVER-VELVET-1": {
+   "block": "R",
+   "reason": "2"
+  },
+  "GRAPH-ACORN-FOREST-1": {
+   "block": "R",
+   "reason": "2"
+  },
+  "DECISIONS-LANTERN-CANVAS-1": {
+   "block": "R",
+   "reason": "2"
+  },
+  "CORE-KETTLE-LAMP-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "CORE-HAMMER-BADGER-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "CORE-SADDLE-ENGINE-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "CORE-POCKET-MARBLE-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "CORE-MEADOW-RIVER-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "CORE-CANDLE-LEMON-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "MCP-SUNSET-TOMATO-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "CORE-MAPLE-PUMPKIN-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "CLIN-FEATHER-NEEDLE-1": {
+   "block": "2",
+   "reason": "11"
+  },
+  "CLIN-CUSHION-FOREST-1": {
+   "block": "2",
+   "reason": "11"
+  },
+  "WS-HARBOR-ACORN-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "WS-TUNNEL-ROCKET-1": {
+   "block": "2",
+   "reason": "12"
+  },
+  "WEB-WHISTLE-HELMET-1": {
+   "block": "2",
+   "reason": "13"
+  },
+  "GRAPH-KETTLE-CABIN-1": {
+   "block": "3",
+   "reason": "14"
+  },
+  "GRAPH-PILLOW-GARDEN-1": {
+   "block": "3",
+   "reason": "14",
+   "not_sure": "Sample group 5219"
+  }
+ },
+ "unplaced": {
+  "OPS-RABBIT-RIVER-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-CARPET-STABLE-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-TURTLE-BLANKET-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-HELMET-RIVER-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-ENGINE-MAPLE-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "WEB-VALLEY-WILLOW-1": "valley ribbon \"lantern the cotton\": not paper 1 (this",
+  "TEST-TABLE-ACORN-1": "ops tomato, no ops turtle barrel",
+  "TEST-BASKET-WAGON-1": "ops tomato, no ops turtle barrel",
+  "GROWTH-ROCKET-CORNER-1": "cotton/tunnel (kettle), no barrel",
+  "OPS-BASKET-TABLE-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "MARKET-CLOVER-WAGON-1": "whistle (kettle), no barrel",
+  "OPS-CABIN-ZIPPER-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "DECISION-MIRROR-BASKET-1": "cellar pencil (valley pumpkin), no barrel",
+  "GROWTH-WINTER-KITTEN-1": "cotton/tunnel (kettle), no barrel",
+  "OPS-PAPER-KITTEN-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-THIMBLE-GRAVEL-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-MAPLE-MARBLE-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-WALNUT-BARREL-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-WALNUT-WHISTLE-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-ISLAND-SPONGE-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-PARROT-TURTLE-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-ENGINE-KITTEN-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-BRIDGE-POCKET-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-ORCHARD-THIMBLE-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-OYSTER-THIMBLE-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-SHADOW-BARREL-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-WAGON-SHADOW-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-FOREST-DRAGON-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-ENGINE-LEMON-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-TOMATO-BADGER-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-KETTLE-CUSHION-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket",
+  "OPS-QUARRY-MITTEN-1": "ops turtle (land pocket, radish, ledger, river): no spoon-rocket"
+ }
+}

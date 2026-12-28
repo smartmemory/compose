@@ -1,0 +1,383 @@
+/* COMP-OVERVIEW-1: every rule is scoped under .ov (the Overview root) so the shell and its other rooms keep their own styles. */
+.ov .paths {
+  border-top: 1px solid var(--rule);
+  margin-top: 26px;
+  padding-top: 21px;
+}
+.ov .title + .paths:not(.ov-plain *) {
+  border: 0;
+  margin-top: 0;
+  padding: 0;
+}
+.ov .field:not(.ov-plain *),
+
+.ov select:not(.ov-plain *),
+
+.ov .outline:not(.ov-plain *) {
+  border: 1px solid var(--rule);
+  border-radius: 7px;
+  min-height: 35px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+.ov .field:not(.ov-plain *) {
+  background: var(--rail);
+  color: var(--muted);
+  min-width: 0;
+}
+.ov .field input:not(.ov-plain *) {
+  color: var(--text);
+}
+.ov select:not(.ov-plain *) {
+  max-width: 100%;
+  text-overflow: ellipsis;
+  background: var(--rail);
+}
+.ov .paths select:not(.ov-plain *) {
+  max-width: min(38%, 330px);
+}
+.ov .canvas:not(.ov-plain *) {
+  background-color: var(--rail);
+  background-image: radial-gradient(var(--dots) 0.85px, transparent 0.9px);
+  background-size: 16px 16px;
+  overflow: auto;
+  border: 1px solid var(--rule);
+  border-radius: 12px;
+  max-height: 430px;
+}
+.ov .canvas svg:not(.ov-plain *) {
+  display: block;
+}
+.ov .node:not(.ov-plain *) {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  padding: 9px 12px;
+  font-size: 12.5px;
+  font-weight: 520;
+  line-height: 1.35;
+  min-height: 55px;
+  border-radius: 9px;
+  gap: 9px;
+}
+.ov .node > span:last-child:not(.ov-plain *) {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.ov .node.moving:not(.ov-plain *),
+
+.ov .node.held:not(.ov-plain *),
+
+.ov .node.next:not(.ov-plain *),
+
+.ov .node:focus-visible:not(.ov-plain *),
+
+.ov .node:hover:not(.ov-plain *) {
+  border-color: currentColor;
+}
+.ov .node.moving:not(.ov-plain *) {
+  background: var(--accentBg);
+}
+.ov .dim:not(.ov-plain *) {
+  opacity: 0.57;
+}
+.ov .smallPath:not(.ov-plain *) {
+  display: none;
+}
+.ov .shortlist:not(.ov-plain *) {
+  margin-top: 28px;
+}
+.ov .shortlist .pair:not(.ov-plain *),
+
+.ov .record:not(.ov-plain *),
+
+.ov details:not(.ov-plain *) {
+  padding: 12px 0;
+  border-top: 1px solid var(--rule);
+}
+.ov .shortlist .outline:not(.ov-plain *) {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.ov .textButton:not(.ov-plain *) {
+  padding-inline: 0;
+}
+.ov summary:not(.ov-plain *) {
+  padding: 7px;
+  overflow-wrap: anywhere;
+}
+.ov .narrow:not(.ov-plain *) {
+  max-width: 710px;
+}
+.ov .rooms:not(.ov-plain *) {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 26px;
+}
+.ov .rooms section:not(.ov-plain *) {
+  border-top: 1px solid var(--rule);
+  padding-top: 14px;
+}
+.ov .rooms h2:not(.ov-plain *) {
+  margin-bottom: 12px;
+}
+.ov dialog:not(.ov-plain *) {
+  position: fixed;
+  inset: 0 0 0 auto;
+  margin: 0;
+  border: 0;
+  height: 100dvh;
+  max-height: none;
+  width: min(490px, 100%);
+  max-width: none;
+  background: var(--rail);
+  color: var(--text);
+  padding: 0;
+  overflow-y: auto;
+}
+.ov dialog:not(.ov-plain *)::backdrop {
+  background: var(--shadow);
+}
+.ov .drawer:not(.ov-plain *) {
+  min-height: 100%;
+  padding: 20px 24px;
+  overflow-wrap: anywhere;
+}
+.ov .drawer > .pair:not(.ov-plain *) {
+  margin-bottom: 20px;
+}
+.ov .drawer h2:not(.ov-plain *) {
+  font-size: 20px;
+  margin: 12px 0;
+}
+.ov .drawer h3:not(.ov-plain *),
+
+.ov .smallPath h3:not(.ov-plain *),
+
+.ov .narrow h3:not(.ov-plain *) {
+  margin: 14px 0;
+  color: var(--muted);
+}
+.ov .state:not(.ov-plain *) {
+  font-size: 12px;
+  gap: 5px;
+}
+.ov .tools:not(.ov-plain *) {
+  margin: 15px 0;
+}
+.ov .result:not(.ov-plain *),
+
+.ov .itemLine:not(.ov-plain *) {
+  border-top: 1px solid var(--rule);
+  width: 100%;
+  border-radius: 0;
+  padding: 13px 2px;
+  display: block;
+  overflow-wrap: anywhere;
+}
+.ov .itemLine .state:not(.ov-plain *) {
+  margin-bottom: 6px;
+}
+.ov .itemLine small:not(.ov-plain *),
+
+.ov .result small:not(.ov-plain *) {
+  margin-top: 4px;
+}
+.ov code:not(.ov-plain *) {
+  display: block;
+  overflow-wrap: anywhere;
+  font:
+    12px/1.7 ui-monospace,
+    monospace;
+  color: var(--muted);
+}
+@media (max-width: 1170px) {
+  .ov {
+    grid-template-columns: 184px minmax(0, 1fr);
+  }
+  .ov aside:not(.ov-plain *) {
+    padding-inline: 9px;
+  }
+  .ov .split:not(.ov-plain *) {
+    grid-template-columns: minmax(0, 1.5fr) minmax(285px, 1fr);
+  }
+  .ov .effort:not(.ov-plain *) {
+    gap: 3%;
+  }
+  .ov .effortTitle strong:not(.ov-plain *) {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  .ov .legend:not(.ov-plain *) {
+    gap: 6px 11px;
+  }
+}
+@media (max-width: 980px) {
+  .ov {
+    display: block;
+    overflow-y: auto;
+  }
+  .ov > .workspace:not(.ov-plain *) {
+    height: auto;
+    overflow: visible;
+  }
+  .ov aside:not(.ov-plain *) {
+    display: none;
+  }
+  .ov .menu:not(.ov-plain *) {
+    display: flex;
+  }
+  .ov .stamp:not(.ov-plain *) {
+    font-size: 11px;
+  }
+  .ov .sep:not(.ov-plain *),
+
+  .ov kbd:not(.ov-plain *) {
+    display: none;
+  }
+}
+@media (max-width: 800px) {
+  .ov .split:not(.ov-plain *) {
+    display: block;
+  }
+  .ov .split .capacity:not(.ov-plain *) {
+    border: 0;
+    padding: 18px 0 0;
+    margin-top: 18px;
+    border-top: 1px solid var(--rule);
+  }
+  .ov .title:not(.ov-plain *) {
+    gap: 6px;
+    margin-bottom: 14px;
+  }
+  .ov .attention:not(.ov-plain *) {
+    gap: 3px;
+    flex-wrap: wrap;
+  }
+  .ov .attention button:not(.ov-plain *) {
+    padding: 4px;
+    font-size: 12px;
+    gap: 5px;
+  }
+  .ov .paths select:not(.ov-plain *) {
+    max-width: 100%;
+    width: 100%;
+    order: 3;
+  }
+  .ov .sectionHead .field:not(.ov-plain *) {
+    width: 100%;
+    order: 3;
+  }
+  .ov .search span:not(.ov-plain *) {
+    display: none;
+  }
+}
+@media (max-width: 620px) {
+  .ov header:not(.ov-plain *) {
+    height: auto;
+    min-height: 58px;
+    flex-wrap: wrap;
+    gap: 4px;
+    padding: 9px 4%;
+  }
+  .ov header strong:not(.ov-plain *) {
+    margin-right: auto;
+  }
+  .ov .stamp:not(.ov-plain *) {
+    order: 5;
+    width: 100%;
+    padding-left: 8px;
+  }
+  .ov main:not(.ov-plain *) {
+    width: 91%;
+    padding-top: 16px;
+  }
+  .ov h1:not(.ov-plain *) {
+    font-size: 23px;
+  }
+  .ov .effort:not(.ov-plain *) {
+    grid-template-columns: minmax(0, 1.3fr) minmax(93px, 1fr) 13px;
+    min-height: 75px;
+  }
+  .ov .effortTitle strong:not(.ov-plain *) {
+    font-size: 13px;
+  }
+  .ov .effort small:not(.ov-plain *) {
+    font-size: 11.5px;
+  }
+  .ov .compactPath .canvas:not(.ov-plain *) {
+    display: none;
+  }
+  .ov .compactPath .smallPath:not(.ov-plain *) {
+    display: block;
+  }
+  .ov button:not(.ov-plain *),
+
+  .ov a:not(.ov-plain *) {
+    min-height: 41px;
+  }
+  .ov .legend:not(.ov-plain *) {
+    font-size: 11.5px;
+  }
+  .ov .drawer:not(.ov-plain *) {
+    padding: 10px 17px;
+  }
+  .ov .attention button svg:last-child:not(.ov-plain *) {
+    display: none;
+  }
+  .ov .shortlist .pair:not(.ov-plain *) {
+    flex-wrap: wrap;
+  }
+}
+.ov .recovery:not(.ov-plain *) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+  padding-top: 6px;
+}
+.ov .recovery button:not(.ov-plain *) {
+  min-height: 28px;
+}
+.ov .fleet button strong:not(.ov-plain *) {
+  align-items: center;
+  text-align: right;
+}
+@media (max-width: 1250px) {
+  .ov .fleet button:not(.ov-plain *) {
+    flex-wrap: wrap;
+    gap: 2px 8px;
+  }
+}
+.ov .paths [data-step][aria-pressed=true]:not(.ov-plain *) {
+  background: var(--accentBg);
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+.ov .pathRows .itemLine > span:last-child:not(.ov-plain *) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .ov dialog[open]:not(.ov-plain *) {
+    animation: ov-slide 0.16s ease-out;
+  }
+  @keyframes ov-slide {
+    from {
+      transform: translateX(18px);
+      opacity: 0.85;
+    }
+  }
+}
+/* COMP-ROOM-FLEET: "Could another job start?" on the full Capacity screen. */
+.ov .whatif:not(.ov-plain *) { border-top: 1px solid var(--rule); margin-top: 11px; padding-top: 10px; font-size: 13px; }
+.ov .whatif .needs:not(.ov-plain *) { display: grid; gap: 6px; margin: 8px 0; max-width: 520px; }
+.ov .whatif .need:not(.ov-plain *) { display: grid; grid-template-columns: 132px minmax(0, 1fr) 40px; gap: 10px; align-items: center; min-height: 31px; }
+.ov .whatif .need select:not(.ov-plain *) { grid-column: 2 / -1; min-width: 0; width: 100%; }
+.ov .whatif .need input:not(.ov-plain *) { accent-color: var(--accent); }
+.ov .whatif .need :is(input, select):focus-visible:not(.ov-plain *) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.ov .whatif .need output:not(.ov-plain *) { text-align: right; }

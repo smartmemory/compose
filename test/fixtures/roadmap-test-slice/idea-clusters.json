@@ -1,0 +1,1521 @@
+{
+ "_method": "COMP-ROADMAP-SCREEN-TWO-WAYS-1: built by scripts/roadmap-idea-clusters-build.mjs from the \"Ideabox clusters\" table of the named report. One row per ideabox cluster with the block its ideas would become features in. Rows whose block is \"mixed\" or \"none\" are in `skipped`. Default by job-16-opus, not owner-set.",
+ "source": {
+  "report": "ops/reports/idea-clusters.md",
+  "ideabox": "smart-memory-docs/docs/product/ideabox.md"
+ },
+ "clusters": [
+  {
+   "line": 384,
+   "cluster": "Sample group 142",
+   "ideas": 29,
+   "new": 24,
+   "promoted": 5,
+   "killed": 0,
+   "other": 0,
+   "block": "R"
+  },
+  {
+   "line": 578,
+   "cluster": "Sample group 926",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 586,
+   "cluster": "Sample group 3587",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 594,
+   "cluster": "Sample group 2749",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "P"
+  },
+  {
+   "line": 610,
+   "cluster": "Sample group 2589",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 618,
+   "cluster": "Sample group 4420",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 626,
+   "cluster": "Sample group 290",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 634,
+   "cluster": "Sample group 1253",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 662,
+   "cluster": "Sample group 2404",
+   "ideas": 2,
+   "new": 0,
+   "promoted": 2,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 679,
+   "cluster": "Sample group 701",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 703,
+   "cluster": "Sample group 6313",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 726,
+   "cluster": "Sample group 2155",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 735,
+   "cluster": "Sample group 3372",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 755,
+   "cluster": "Sample group 1914",
+   "ideas": 5,
+   "new": 1,
+   "promoted": 4,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 799,
+   "cluster": "Sample group 680",
+   "ideas": 6,
+   "new": 6,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 851,
+   "cluster": "Sample group 8578",
+   "ideas": 3,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 1,
+   "block": "3"
+  },
+  {
+   "line": 877,
+   "cluster": "Sample group 3604",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 0,
+   "killed": 0,
+   "other": 1,
+   "block": "3"
+  },
+  {
+   "line": 885,
+   "cluster": "Sample group 5428",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 895,
+   "cluster": "Sample group 5291",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 905,
+   "cluster": "Sample group 1329",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "P"
+  },
+  {
+   "line": 925,
+   "cluster": "Sample group 2147",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 964,
+   "cluster": "Sample group 2342",
+   "ideas": 3,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 1,
+   "block": "3"
+  },
+  {
+   "line": 989,
+   "cluster": "Sample group 7512",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1021,
+   "cluster": "Sample group 4198",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1030,
+   "cluster": "Sample group 3491",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1039,
+   "cluster": "Sample group 3656",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1049,
+   "cluster": "Sample group 3472",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1066,
+   "cluster": "Sample group 3516",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1082,
+   "cluster": "Sample group 8951",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1112,
+   "cluster": "Sample group 4930",
+   "ideas": 3,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 1,
+   "block": "3"
+  },
+  {
+   "line": 1132,
+   "cluster": "Sample group 1548",
+   "ideas": 6,
+   "new": 4,
+   "promoted": 2,
+   "killed": 0,
+   "other": 0,
+   "block": "2"
+  },
+  {
+   "line": 1172,
+   "cluster": "Sample group 4116",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "2"
+  },
+  {
+   "line": 1206,
+   "cluster": "Sample group 9068",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1242,
+   "cluster": "Sample group 5883",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1258,
+   "cluster": "Sample group 3994",
+   "ideas": 3,
+   "new": 2,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1282,
+   "cluster": "Sample group 8259",
+   "ideas": 17,
+   "new": 14,
+   "promoted": 0,
+   "killed": 0,
+   "other": 3,
+   "block": "3"
+  },
+  {
+   "line": 1405,
+   "cluster": "Sample group 1202",
+   "ideas": 4,
+   "new": 0,
+   "promoted": 1,
+   "killed": 1,
+   "other": 2,
+   "block": "4"
+  },
+  {
+   "line": 1596,
+   "cluster": "Sample group 6900",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 1625,
+   "cluster": "Sample group 7598",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "5"
+  },
+  {
+   "line": 2117,
+   "cluster": "Sample group 5022",
+   "ideas": 3,
+   "new": 2,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2141,
+   "cluster": "Sample group 4109",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2159,
+   "cluster": "Sample group 3397",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2179,
+   "cluster": "Sample group 4406",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2247,
+   "cluster": "Sample group 3738",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2271,
+   "cluster": "Sample group 5466",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2338,
+   "cluster": "Sample group 2802",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2374,
+   "cluster": "Sample group 833",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2395,
+   "cluster": "Sample group 8991",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2446,
+   "cluster": "Sample group 2720",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2467,
+   "cluster": "Sample group 555",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2499,
+   "cluster": "Sample group 1472",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2562,
+   "cluster": "Sample group 3043",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2626,
+   "cluster": "Sample group 6556",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2681,
+   "cluster": "Sample group 1087",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2702,
+   "cluster": "Sample group 5706",
+   "ideas": 5,
+   "new": 1,
+   "promoted": 4,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 2832,
+   "cluster": "Sample group 5549",
+   "ideas": 3,
+   "new": 0,
+   "promoted": 0,
+   "killed": 0,
+   "other": 3,
+   "block": "4"
+  },
+  {
+   "line": 2887,
+   "cluster": "Sample group 2087",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 0,
+   "killed": 1,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 2903,
+   "cluster": "Sample group 3024",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 2917,
+   "cluster": "Sample group 6322",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 2931,
+   "cluster": "Sample group 1230",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 2939,
+   "cluster": "Sample group 6071",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 2953,
+   "cluster": "Sample group 2808",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 2967,
+   "cluster": "Sample group 519",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 2983,
+   "cluster": "Sample group 2798",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 3001,
+   "cluster": "Sample group 467",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 3017,
+   "cluster": "Sample group 7057",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3026,
+   "cluster": "Sample group 2355",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3034,
+   "cluster": "Sample group 1404",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3042,
+   "cluster": "Sample group 5947",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3057,
+   "cluster": "Sample group 5842",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3082,
+   "cluster": "Sample group 5042",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3090,
+   "cluster": "Sample group 6411",
+   "ideas": 14,
+   "new": 10,
+   "promoted": 4,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 3263,
+   "cluster": "Sample group 1390",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 3302,
+   "cluster": "Sample group 200",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 3337,
+   "cluster": "Sample group 3673",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 3363,
+   "cluster": "Sample group 2032",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3385,
+   "cluster": "Sample group 498",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3411,
+   "cluster": "Sample group 4312",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3425,
+   "cluster": "Sample group 4432",
+   "ideas": 2,
+   "new": 1,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3439,
+   "cluster": "Sample group 1209",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3447,
+   "cluster": "Sample group 8616",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3455,
+   "cluster": "Sample group 8656",
+   "ideas": 4,
+   "new": 2,
+   "promoted": 2,
+   "killed": 0,
+   "other": 0,
+   "block": "4"
+  },
+  {
+   "line": 3482,
+   "cluster": "Sample group 3180",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3490,
+   "cluster": "Sample group 6402",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3516,
+   "cluster": "Sample group 8269",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3536,
+   "cluster": "Sample group 7380",
+   "ideas": 4,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 2,
+   "block": "3"
+  },
+  {
+   "line": 3575,
+   "cluster": "Sample group 5887",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3595,
+   "cluster": "Sample group 5470",
+   "ideas": 9,
+   "new": 5,
+   "promoted": 4,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3680,
+   "cluster": "Sample group 7308",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3696,
+   "cluster": "Sample group 4767",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3704,
+   "cluster": "Sample group 1243",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3712,
+   "cluster": "Sample group 459",
+   "ideas": 6,
+   "new": 6,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3754,
+   "cluster": "Sample group 3593",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3778,
+   "cluster": "Sample group 6381",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3802,
+   "cluster": "Sample group 4482",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3826,
+   "cluster": "Sample group 6983",
+   "ideas": 2,
+   "new": 0,
+   "promoted": 2,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3844,
+   "cluster": "Sample group 4890",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3873,
+   "cluster": "Sample group 251",
+   "ideas": 3,
+   "new": 0,
+   "promoted": 3,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3898,
+   "cluster": "Sample group 1605",
+   "ideas": 5,
+   "new": 4,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3934,
+   "cluster": "Sample group 3731",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 3959,
+   "cluster": "Sample group 7328",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4003,
+   "cluster": "Sample group 2951",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4021,
+   "cluster": "Sample group 2947",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4053,
+   "cluster": "Sample group 4726",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4064,
+   "cluster": "Sample group 2870",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4094,
+   "cluster": "Sample group 4908",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4112,
+   "cluster": "Sample group 7324",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4129,
+   "cluster": "Sample group 8145",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4164,
+   "cluster": "Sample group 3835",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4186,
+   "cluster": "Sample group 7708",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4208,
+   "cluster": "Sample group 3031",
+   "ideas": 7,
+   "new": 7,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4281,
+   "cluster": "Sample group 5701",
+   "ideas": 5,
+   "new": 3,
+   "promoted": 2,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4328,
+   "cluster": "Sample group 7951",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4342,
+   "cluster": "Sample group 2655",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4356,
+   "cluster": "Sample group 6142",
+   "ideas": 7,
+   "new": 5,
+   "promoted": 2,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4411,
+   "cluster": "Sample group 7849",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4419,
+   "cluster": "Sample group 4611",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4439,
+   "cluster": "Sample group 5796",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4459,
+   "cluster": "Sample group 405",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4485,
+   "cluster": "Sample group 5645",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4505,
+   "cluster": "Sample group 3270",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4525,
+   "cluster": "Sample group 1619",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4533,
+   "cluster": "Sample group 8432",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4547,
+   "cluster": "Sample group 1534",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4567,
+   "cluster": "Sample group 7528",
+   "ideas": 2,
+   "new": 2,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4581,
+   "cluster": "Sample group 4546",
+   "ideas": 8,
+   "new": 2,
+   "promoted": 6,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 4749,
+   "cluster": "Sample group 584",
+   "ideas": 89,
+   "new": 58,
+   "promoted": 28,
+   "killed": 0,
+   "other": 2,
+   "block": "3"
+  },
+  {
+   "line": 5332,
+   "cluster": "Sample group 6044",
+   "ideas": 4,
+   "new": 3,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 5359,
+   "cluster": "Sample group 3716",
+   "ideas": 5,
+   "new": 5,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 5391,
+   "cluster": "Sample group 3606",
+   "ideas": 5,
+   "new": 4,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 5423,
+   "cluster": "Sample group 2923",
+   "ideas": 34,
+   "new": 29,
+   "promoted": 5,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 5630,
+   "cluster": "Sample group 7482",
+   "ideas": 20,
+   "new": 10,
+   "promoted": 9,
+   "killed": 1,
+   "other": 0,
+   "block": "2"
+  },
+  {
+   "line": 5765,
+   "cluster": "Sample group 6159",
+   "ideas": 32,
+   "new": 22,
+   "promoted": 9,
+   "killed": 0,
+   "other": 1,
+   "block": "3"
+  },
+  {
+   "line": 6246,
+   "cluster": "Sample group 7072",
+   "ideas": 52,
+   "new": 30,
+   "promoted": 19,
+   "killed": 3,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 6650,
+   "cluster": "Sample group 5172",
+   "ideas": 12,
+   "new": 12,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 6811,
+   "cluster": "Sample group 5218",
+   "ideas": 14,
+   "new": 12,
+   "promoted": 1,
+   "killed": 0,
+   "other": 1,
+   "block": "3"
+  },
+  {
+   "line": 6902,
+   "cluster": "Sample group 2921",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 6910,
+   "cluster": "Sample group 7261",
+   "ideas": 28,
+   "new": 26,
+   "promoted": 2,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 7096,
+   "cluster": "Sample group 414",
+   "ideas": 16,
+   "new": 12,
+   "promoted": 4,
+   "killed": 0,
+   "other": 0,
+   "block": "3"
+  },
+  {
+   "line": 7224,
+   "cluster": "Sample group 6962",
+   "ideas": 8,
+   "new": 6,
+   "promoted": 1,
+   "killed": 0,
+   "other": 1,
+   "block": "3"
+  }
+ ],
+ "skipped": [
+  {
+   "line": null,
+   "cluster": "Sample group 2393",
+   "ideas": 113,
+   "new": 60,
+   "promoted": 0,
+   "killed": 2,
+   "other": 0,
+   "block": "mixed"
+  },
+  {
+   "line": 602,
+   "cluster": "Sample group 3830",
+   "ideas": 1,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "none"
+  },
+  {
+   "line": 1633,
+   "cluster": "Sample group 7011",
+   "ideas": 30,
+   "new": 30,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "none"
+  },
+  {
+   "line": 2765,
+   "cluster": "Sample group 6103",
+   "ideas": 3,
+   "new": 3,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "none"
+  },
+  {
+   "line": 4261,
+   "cluster": "Sample group 2730",
+   "ideas": 2,
+   "new": 1,
+   "promoted": 0,
+   "killed": 0,
+   "other": 1,
+   "block": "none"
+  },
+  {
+   "line": 4315,
+   "cluster": "Sample group 6816",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 1,
+   "killed": 0,
+   "other": 0,
+   "block": "none"
+  },
+  {
+   "line": 4402,
+   "cluster": "Sample group 2971",
+   "ideas": 1,
+   "new": 0,
+   "promoted": 0,
+   "killed": 0,
+   "other": 1,
+   "block": "none"
+  },
+  {
+   "line": 4631,
+   "cluster": "Sample group 744",
+   "ideas": 4,
+   "new": 4,
+   "promoted": 0,
+   "killed": 0,
+   "other": 0,
+   "block": "none"
+  },
+  {
+   "line": 4671,
+   "cluster": "Sample group 498",
+   "ideas": 12,
+   "new": 9,
+   "promoted": 1,
+   "killed": 2,
+   "other": 0,
+   "block": "none"
+  },
+  {
+   "line": 5963,
+   "cluster": "Sample group 401",
+   "ideas": 45,
+   "new": 37,
+   "promoted": 5,
+   "killed": 1,
+   "other": 2,
+   "block": "none"
+  },
+  {
+   "line": 6578,
+   "cluster": "Sample group 3209",
+   "ideas": 11,
+   "new": 7,
+   "promoted": 4,
+   "killed": 0,
+   "other": 0,
+   "block": "none"
+  }
+ ]
+}

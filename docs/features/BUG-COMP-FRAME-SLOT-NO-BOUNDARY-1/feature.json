@@ -1,0 +1,10 @@
+{
+  "code": "BUG-COMP-FRAME-SLOT-NO-BOUNDARY-1",
+  "description": "Header and sidebar failures now take down the whole room. Came from COMP-OVERVIEW-2 (review-frame.md M6); details in docs/bugs/BUG-COMP-FRAME-SLOT-NO-BOUNDARY-1/description.md. Inferred, not reproduced.",
+  "status": "PLANNED",
+  "phase": "COMP-OVERVIEW: Compose home and room navigation",
+  "created": "2026-12-17",
+  "updated": "2026-12-17",
+  "position": 13,
+  "impact": "medium"
+}

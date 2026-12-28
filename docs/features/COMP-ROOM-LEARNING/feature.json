@@ -1,0 +1,24 @@
+{
+  "code": "COMP-ROOM-LEARNING",
+  "status": "PARTIAL",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-16",
+  "position": 9,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-OVERVIEW-2"
+    },
+    {
+      "kind": "surfaced_by",
+      "to_code": "COMP-OVERVIEW-2",
+      "note": "Expanded Compose UX inventory"
+    }
+  ],
+  "description": "Inspect delivery trends, rework, time exclusions, lesson decisions and observed outcomes. Matched cohorts, trials and adoption evidence remain open.",
+  "updated": "2026-12-20"
+}

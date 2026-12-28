@@ -1,0 +1,165 @@
+{
+  "name": "@smartmemory/compose",
+  "version": "2.0.0",
+  "description": "Structured AI dev pipeline: your agent writes the code, Compose makes it prove it. Gated design decisions, enforced postconditions, and independent review from goal to shipped code.",
+  "author": "SmartMemory",
+  "license": "BUSL-1.1",
+  "type": "module",
+  "bin": {
+    "compose": "./bin/compose.js"
+  },
+  "exports": {
+    "./mcp": "./server/compose-mcp.js",
+    "./package.json": "./package.json"
+  },
+  "scripts": {
+    "dev": "bash -o pipefail -c 'node server/supervisor.js 2>&1 | tee /tmp/compose-server.log'",
+    "dev:server": "node server/supervisor.js",
+    "dev:server:bare": "node server/index.js",
+    "dev:watch": "bash scripts/watch-server.sh",
+    "dev:client": "vite",
+    "build": "vite build",
+    "build:package": "COMPOSE_REQUIRE_WIKI=npm COMPOSE_REQUIRE_CADENCE=1 COMPOSE_NOTICE=${COMPOSE_NOTICE:-write} vite build",
+    "preview": "vite preview",
+    "test": "node --import ./test/suppress-expected-drift.js --test --test-concurrency=4 --test-timeout=900000 test/*.test.js test/comp-obs-branch/*.test.js test/integration/*.test.js test/golden/*.test.js test/tracker/*.test.js && npm run test:ui && npm run test:tracker",
+    "test:ui": "vitest run",
+    "test:tracker": "vitest run --config vitest.tracker.config.js",
+    "test:integration": "node --import ./test/suppress-expected-drift.js --test --test-timeout=900000 test/integration/*.test.js",
+    "test:npm-install": "node scripts/npm-install-test.mjs",
+    "test:wave-6": "node --import ./test/suppress-expected-drift.js --test --test-timeout=900000 test/wave-6-integration.test.js test/wave-6-contract-compliance.test.js",
+    "prepack": "node scripts/stamp-release.mjs",
+    "postpack": "node scripts/stamp-release.mjs --remove",
+    "prepublishOnly": "npm run build:package"
+  },
+  "keywords": [
+    "compose",
+    "smartmemory",
+    "ai",
+    "orchestration",
+    "agent",
+    "pipeline",
+    "stratum",
+    "claude",
+    "codex",
+    "cli"
+  ],
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/smartmemory/compose.git"
+  },
+  "bugs": {
+    "url": "https://github.com/smartmemory/compose/issues"
+  },
+  "homepage": "https://github.com/smartmemory/compose#readme",
+  "publishConfig": {
+    "access": "public"
+  },
+  "files": [
+    ".compose-deps.json",
+    ".compose-release.json",
+    ".claude/agents/**",
+    ".claude/hooks/**",
+    ".claude/skills/**",
+    "bin/**",
+    "server/**",
+    "lib/**",
+    "dist/**",
+    "templates/**",
+    "presets/**",
+    "pipelines/**",
+    "contracts/**",
+    "docs/features/COMP-ROOM-ROADMAP/import-contract.json",
+    "docs/features/COMP-ROOM-ACCEPTANCE/observation-contract.json",
+    "docs/features/COMP-WORK-CONTROL-1/assignment-contract.json",
+    "docs/features/COMP-WORK-CONTROL-1/execution-contract.json",
+    "docs/features/COMP-WORK-CONTROL-1/intake-contract.json",
+    "docs/features/COMP-WORK-LINKS-1/relationship-contract.json",
+    "docs/features/COMP-WORK-RECOVERY-1/recovery-contract.json",
+    "docs/install.md",
+    "scripts/**",
+    "skills/**",
+    "README.md",
+    "LICENSE",
+    "NOTICE"
+  ],
+  "dependencies": {
+    "@anthropic-ai/claude-agent-sdk": "^0.3.0",
+    "@dagrejs/dagre": "^2.0.4",
+    "@fontsource-variable/inter": "^5.3.0",
+    "@hello-pangea/dnd": "^18.0.1",
+    "@modelcontextprotocol/sdk": "^1.26.0",
+    "@opencode-ai/sdk": "^1.2.17",
+    "@radix-ui/react-collapsible": "^1.1.12",
+    "@radix-ui/react-dialog": "^1.1.15",
+    "@radix-ui/react-dropdown-menu": "^2.1.16",
+    "@radix-ui/react-scroll-area": "^1.2.10",
+    "@radix-ui/react-select": "^2.2.6",
+    "@radix-ui/react-separator": "^1.1.8",
+    "@radix-ui/react-slot": "^1.2.4",
+    "@radix-ui/react-toggle": "^1.1.10",
+    "@radix-ui/react-toggle-group": "^1.1.11",
+    "@radix-ui/react-tooltip": "^1.2.8",
+    "@smartmemory/sdk-js": "^1.4.60",
+    "@smartmemory/stratum": "2.0.0",
+    "@smartmemory/stratum-ui": "2.0.0",
+    "@tanstack/react-virtual": "^3.13.23",
+    "ajv": "^8.18.0",
+    "ajv-formats": "^3.0.1",
+    "class-variance-authority": "^0.7.1",
+    "clsx": "^2.1.1",
+    "cors": "^2.8.5",
+    "cytoscape": "^3.33.1",
+    "cytoscape-dagre": "^2.5.0",
+    "cytoscape-fcose": "^2.2.0",
+    "d3-force": "^3.0.0",
+    "d3-force-3d": "3.0.6",
+    "d3-quadtree": "^3.0.1",
+    "date-fns": "^3.6.0",
+    "diff": "^8.0.4",
+    "express": "^4.21.0",
+    "lucide-react": "^0.563.0",
+    "mermaid": "^11.13.0",
+    "pixi.js": "^8.22.0",
+    "qrcode": "^1.5.4",
+    "qrcode-terminal": "^0.12.0",
+    "react": "^19.2.5",
+    "react-dom": "^19.2.5",
+    "react-markdown": "^10.1.0",
+    "remark-gfm": "^4.0.1",
+    "tailwind-merge": "^3.4.0",
+    "tailwindcss-animate": "^1.0.7",
+    "three": "0.186.1",
+    "uuid": "^11.0.0",
+    "ws": "^8.18.0",
+    "yaml": "^2.8.2",
+    "zustand": "^5.0.11"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1",
+    "@smartmemory/wiki-components": "2.0.0",
+    "@testing-library/dom": "^10.4.1",
+    "@testing-library/react": "^16.3.2",
+    "@vitejs/plugin-react": "^4.3.4",
+    "autoprefixer": "^10.4.20",
+    "jsdom": "^29.0.2",
+    "postcss": "^8.5.3",
+    "tailwindcss": "^3.4.17",
+    "vite": "^6.1.0",
+    "vitest": "^4.1.4"
+  },
+  "overrides": {
+    "vitest": {
+      "vite": "$vite"
+    },
+    "zod": "^4.0.0",
+    "@modelcontextprotocol/sdk": {
+      "zod-to-json-schema": "3.25.2"
+    },
+    "@smartmemory/stratum": {
+      "zod": "3.25.76"
+    }
+  }
+}

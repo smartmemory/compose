@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-W13-1",
+  "description": "Bug: pipeline editor Clear chat wipes local messages without checking the DELETE result, so a refused clear comes back on reload.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 6,
+  "updated": "2026-12-19"
+}

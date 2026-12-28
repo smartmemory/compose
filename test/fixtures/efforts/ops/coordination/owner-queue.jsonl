@@ -1,0 +1,2 @@
+{"id":"napkin-card-order-fixture","by":"owner-chat","text":"Build the next card for NAPKIN-CARD-TYPES-WAVE-1 now, or after the relay fix? (fixture: made up for this test)","ts":1797156000,"status":"open","options":[{"value":"a","label":"Now"},{"value":"b","label":"After the relay fix"}]}
+{"id":"nightly-core-tests-2026-10-11-033000","by":"nightly-core-tests","text":"Nightly core tests: pytest rc=1. failed=1, sha=ca6c79f198, log=/Users/me/logs/nightly.log","ts":1797156000,"status":"open"}

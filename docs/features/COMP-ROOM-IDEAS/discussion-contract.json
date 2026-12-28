@@ -1,0 +1,703 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Discussions of an idea or a work item (COMP-ROOM-IDEAS, row B-DI)",
+  "description": "GET /api/discussions?kind=idea|item&id= answers `list`, POST /api/discussions takes `change` and answers `saved`. Any refusal is `error`. Not mounted in remote mode. Every request names the open project in X-Compose-Workspace-Id; POST also takes the desktop token. No answer changes the idea, the item, a status or a gate. `mark` of a change is made once per form: sending it again finds the first save.",
+  "$defs": {
+    "subject": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "id"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "idea",
+            "item"
+          ]
+        },
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        }
+      }
+    },
+    "version": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The version a question carries too (server/work-version.js), read by the server. null: not recorded, shown as unknown. `record` is the hash of the feature record, or of the idea without its comments; `words` of what a person can edit on an item.",
+      "additionalProperties": false,
+      "properties": {
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "uncommitted": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "plan": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "repo": {
+          "type": "string"
+        },
+        "record": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "words": {
+          "type": "string"
+        }
+      }
+    },
+    "message": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "mark",
+        "at",
+        "by",
+        "text",
+        "to",
+        "arrived"
+      ],
+      "properties": {
+        "type": {
+          "const": "message"
+        },
+        "mark": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "by": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A name a person typed is kept with \"(name not verified)\""
+        },
+        "text": {
+          "type": "string"
+        },
+        "to": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Who it is for. Compose keeps it and sends it to nobody."
+        },
+        "arrived": {
+          "description": "null: nobody noted it, so it is not known. Never worked out from a reply.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "at",
+                "by"
+              ],
+              "properties": {
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "A name a person typed is kept with \"(name not verified)\""
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "proposal": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "mark",
+        "at",
+        "by",
+        "text",
+        "alternatives"
+      ],
+      "properties": {
+        "type": {
+          "const": "proposal"
+        },
+        "mark": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "at": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "by": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "A name a person typed is kept with \"(name not verified)\""
+        },
+        "text": {
+          "type": "string"
+        },
+        "alternatives": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "discussion": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "state",
+        "version",
+        "current",
+        "entries",
+        "ended",
+        "applied"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "state": {
+          "enum": [
+            "open",
+            "ended",
+            "withdrawn"
+          ]
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        },
+        "current": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "Whether the record is still at that version; null when the version is unknown"
+        },
+        "entries": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "$ref": "#/$defs/message"
+              },
+              {
+                "$ref": "#/$defs/proposal"
+              }
+            ]
+          }
+        },
+        "ended": {
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "outcome",
+                "reason",
+                "at",
+                "by",
+                "of",
+                "alternative"
+              ],
+              "properties": {
+                "outcome": {
+                  "enum": [
+                    "accepted",
+                    "set-aside",
+                    "answered",
+                    null
+                  ]
+                },
+                "reason": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "A name a person typed is kept with \"(name not verified)\""
+                },
+                "of": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "accepted: the mark of the proposal"
+                },
+                "alternative": {
+                  "type": [
+                    "integer",
+                    "null"
+                  ],
+                  "description": "accepted: the place of the alternative that was taken, null for the proposal itself"
+                }
+              }
+            }
+          ]
+        },
+        "applied": {
+          "description": "The change was made the ordinary way and noted here, with the version after it.",
+          "oneOf": [
+            {
+              "type": "null"
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "at",
+                "by",
+                "version"
+              ],
+              "properties": {
+                "at": {
+                  "type": [
+                    "string",
+                    "null"
+                  ]
+                },
+                "by": {
+                  "type": [
+                    "string",
+                    "null"
+                  ],
+                  "description": "A name a person typed is kept with \"(name not verified)\""
+                },
+                "version": {
+                  "$ref": "#/$defs/version"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "list": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaceId",
+        "subject",
+        "version",
+        "mark",
+        "discussions"
+      ],
+      "properties": {
+        "workspaceId": {
+          "type": "string"
+        },
+        "subject": {
+          "$ref": "#/$defs/subject"
+        },
+        "version": {
+          "$ref": "#/$defs/version"
+        },
+        "mark": {
+          "type": "string",
+          "description": "Sent back as `version` by open, propose and accept"
+        },
+        "discussions": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/discussion"
+          }
+        }
+      }
+    },
+    "saved": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaceId",
+        "saved",
+        "id"
+      ],
+      "properties": {
+        "workspaceId": {
+          "type": "string"
+        },
+        "saved": {
+          "const": true
+        },
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string"
+        }
+      }
+    },
+    "change": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "subject",
+            "version",
+            "text"
+          ],
+          "properties": {
+            "action": {
+              "const": "open"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "subject": {
+              "$ref": "#/$defs/subject"
+            },
+            "version": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "to": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "text"
+          ],
+          "properties": {
+            "action": {
+              "const": "message"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "to": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "version",
+            "text"
+          ],
+          "properties": {
+            "action": {
+              "const": "propose"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "version": {
+              "type": "string"
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 4000
+            },
+            "alternatives": {
+              "type": "array",
+              "maxItems": 8,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 2000
+              }
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "of"
+          ],
+          "properties": {
+            "action": {
+              "const": "arrived"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "of": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "version",
+            "of",
+            "reason"
+          ],
+          "properties": {
+            "action": {
+              "const": "accept"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "version": {
+              "type": "string"
+            },
+            "of": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "alternative": {
+              "type": [
+                "integer",
+                "null"
+              ],
+              "minimum": 0,
+              "maximum": 7
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id",
+            "outcome",
+            "reason"
+          ],
+          "properties": {
+            "action": {
+              "const": "close"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "outcome": {
+              "enum": [
+                "set-aside",
+                "answered"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 1000
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "id"
+          ],
+          "properties": {
+            "action": {
+              "const": "applied"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid"
+            },
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 200
+            },
+            "by": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "maxLength": 60
+            }
+          }
+        }
+      ]
+    }
+  }
+}

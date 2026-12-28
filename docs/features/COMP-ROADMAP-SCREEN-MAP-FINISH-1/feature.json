@@ -1,0 +1,10 @@
+{
+  "code": "COMP-ROADMAP-SCREEN-MAP-FINISH-1",
+  "description": "The map page is the roadmap screen: the list way is retired, the Map sub-tab stays; titles wrap, all drift chips show, counts are singular-aware, a flag filter and a server-side search work over the whole level, a feature row shows its roadmap file and line and a task row its unit folder with the existing local opener. OWNER PICK (to owner-chat): the new map page is the roadmap screen, the other one is deleted. The option wording is owner-chat's, not the owner's. Reads the test slice only: switching to the real roadmap is not built (see ops units/COMP-ROADMAP-SCREEN-MAP-FINISH-1/report.md). Builds on COMP-ROADMAP-SCREEN-TWO-WAYS-1 and COMP-ROADMAP-MAP-READ-1.",
+  "status": "IN_PROGRESS",
+  "phase": "COMP-ROADMAP-SCREEN: the roadmap screen (owner order)",
+  "created": "2026-12-01",
+  "updated": "2026-12-01",
+  "complexity": "M",
+  "position": 1
+}

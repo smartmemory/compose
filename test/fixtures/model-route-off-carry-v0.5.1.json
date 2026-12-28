@@ -1,0 +1,390 @@
+{
+  "sourceRevision": "ed8e333d17046a327e90d058334d28d00c785fe8",
+  "captured": true,
+  "harness": "test/integration/build-wave-golden.test.js",
+  "command": "RESEND_API_KEY= STRIPE_API_KEY= node test/helpers/record-model-route-baselines.mjs",
+  "profileDigest": "11b9bebfd94c1db66b033547791272cb0893edc3200fa2dc5ee46ea260ae51cd",
+  "events": [
+    {
+      "kind": "plan",
+      "spec": "version: 1\ncontracts:\n  TaskGraph:\n    tasks: object[]\n  Work:\n    outcome: string\n    summary: string\n    files_changed: string[]?\n  Verification:\n    tests_pass: boolean\n    summary: string\n  WaveReview:\n    blocking: boolean\n    findings: object[]\n  WaveDecision:\n    action: string\n    rationale: string\n    addressed_findings: object[]\n    open_findings: object[]\n    open_count: number\n    blocking: boolean\n    tasks: object[]\n  Ship:\n    phase: string\n    artifact: string\n    outcome: string\n    summary: string\n    files_changed: string[]?\n    commit_hash: string?\nflows:\n  entry: bug_fix\n  bug_fix:\n    input:\n      task: string\n    max_rounds: 4\n    output:\n      from: ${ship.output}\n      contract: Ship\n    carry:\n      wave:\n        initial: ${plan.output.tasks}\n        on_revise:\n          assess_gate: ${assess.output.tasks}\n    steps:\n      - id: plan\n        agent: claude\n        do: D3_PLAN\n        out: TaskGraph\n      - id: execute\n        after:\n          - plan\n        fanout:\n          over: ${wave}\n          dispatch: consumer\n          concurrency: 3\n          isolation: worktree\n          require: all\n          merge: sequential\n          steps:\n            - agent: codex\n              do: D3_WORK ${item}\n              out: Work\n      - id: execute_merge\n        after:\n          - execute\n        gate:\n          on_approve: verify\n          on_revise: execute\n          on_kill: null\n          max_rounds: 4\n      - id: verify\n        after:\n          - execute_merge\n        agent: claude\n        do: D3_VERIFY\n        out: Verification\n      - id: review\n        after:\n          - verify\n        agent: codex\n        do: D3_REVIEW\n        out: WaveReview\n      - id: assess\n        after:\n          - review\n        agent: claude\n        do: D3_ASSESS\n        out: WaveDecision\n      - id: assess_gate\n        after:\n          - assess\n        gate:\n          on_approve: ship\n          on_revise: execute\n          on_kill: null\n          max_rounds: 4\n      - id: ship\n        after:\n          - assess_gate\n        agent: claude\n        do: ship\n        out: Ship\n",
+      "flow": "bug_fix",
+      "input": {
+        "task": "# Deterministic wave golden"
+      },
+      "opts": {
+        "workspaceRoot": "/tmp/sample/compose-fakecodex-ws-I1TSf4"
+      }
+    },
+    {
+      "kind": "call",
+      "provider": "claude",
+      "prompt": "You are executing step \"plan\" in a Stratum workflow.\n\n## Intent\nD3_PLAN\n\n## Inputs\nundefined\n\n## Expected Output\nReturn a JSON object with these fields:\n- tasks (object[])\n\n## Context\nWorking directory: /tmp/sample/compose-fakecodex-ws-I1TSf4\nFeature: D3-GOLDEN-1\nFeature docs: /tmp/sample/compose-fakecodex-ws-I1TSf4/docs/bugs/D3-GOLDEN-1\n\nIMPORTANT: After completing the task, include a JSON code block at the very end of your response matching this schema:\n```json\n{\n  \"type\": \"object\",\n  \"required\": [\n    \"tasks\"\n  ],\n  \"properties\": {\n    \"tasks\": {}\n  }\n}\n```\nThe JSON block must be the last thing in your response.",
+      "opts": {
+        "modelID": "claude-fable-5-1",
+        "allowedTools": [
+          "Read",
+          "Grep",
+          "Glob",
+          "Agent",
+          "Bash"
+        ],
+        "disallowedTools": [
+          "Edit",
+          "Write"
+        ],
+        "thinking": {
+          "type": "adaptive"
+        },
+        "effort": "high",
+        "cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+        "flow": {
+          "runId": "340e04f1-a86a-4db2-9a16-44db620991ec",
+          "stepId": "plan"
+        },
+        "correlationId": "340e04f1-a86a-4db2-9a16-44db620991ec:plan:b553c8d7-888a-4a66-8a95-bc1a273e28ce",
+        "telemetry": {
+          "project_cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+          "site": "build-step",
+          "build_id": "5e519c89-b1a2-46b1-bb3c-efb8a6d349a4",
+          "feature_code": "D3-GOLDEN-1",
+          "step_id": "plan",
+          "attempt": 1,
+          "effort_intended": "high"
+        }
+      }
+    },
+    {
+      "kind": "call",
+      "provider": "codex",
+      "prompt": "You are executing step \"execute/0\" in a Stratum workflow.\n\n## Intent\nD3_WORK {\"id\":\"CORE\",\"description\":\"CORE\",\"files_owned\":[\"core.cjs\"],\"files_read\":[],\"depends_on\":[],\"tier\":\"critical\"}\n\n## Inputs\nundefined\n\n## Expected Output\nReturn a JSON object with these fields:\n- outcome (string)\n- summary (string)\n- files_changed (string[]?)\n\n## Context\nWorking directory: /private/tmp/sample/compose-fakecodex-state-cvw9Ze/artifacts/340e04f1-a86a-4db2-9a16-44db620991ec-f0e6826edfe1/worktrees/27eba3f1558455b2b990b7b7486ebf7c\nFeature: D3-GOLDEN-1\nFeature docs: /tmp/sample/compose-fakecodex-ws-I1TSf4/docs/bugs/D3-GOLDEN-1\n\n## Prior Steps\n- **plan**: Step complete\n\nIMPORTANT: After completing the task, include a JSON code block at the very end of your response matching this schema:\n```json\n{\n  \"type\": \"object\",\n  \"required\": [\n    \"outcome\",\n    \"summary\"\n  ],\n  \"properties\": {\n    \"outcome\": {\n      \"type\": \"string\"\n    },\n    \"summary\": {\n      \"type\": \"string\"\n    },\n    \"files_changed\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    }\n  }\n}\n```\nThe JSON block must be the last thing in your response.",
+      "opts": {
+        "modelID": "gpt-6-astra",
+        "effort": "high",
+        "sandboxMode": "workspace-write",
+        "cwd": "/private/tmp/sample/compose-fakecodex-state-cvw9Ze/artifacts/340e04f1-a86a-4db2-9a16-44db620991ec-f0e6826edfe1/worktrees/27eba3f1558455b2b990b7b7486ebf7c",
+        "flow": {
+          "runId": "340e04f1-a86a-4db2-9a16-44db620991ec",
+          "stepId": "execute",
+          "itemIndex": 0
+        },
+        "correlationId": "340e04f1-a86a-4db2-9a16-44db620991ec:execute/0:49d13c62-1f23-425d-92b5-cd88cf2cd74f",
+        "telemetry": {
+          "project_cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+          "site": "consumer",
+          "build_id": "5e519c89-b1a2-46b1-bb3c-efb8a6d349a4",
+          "feature_code": "D3-GOLDEN-1",
+          "step_id": "execute/0",
+          "attempt": 1,
+          "effort_intended": "high"
+        }
+      }
+    },
+    {
+      "kind": "call",
+      "provider": "codex",
+      "prompt": "You are executing step \"execute/2\" in a Stratum workflow.\n\n## Intent\nD3_WORK {\"id\":\"FAST\",\"description\":\"FAST\",\"files_owned\":[\"fast.txt\"],\"files_read\":[],\"depends_on\":[],\"tier\":\"fast\"}\n\n## Inputs\nundefined\n\n## Expected Output\nReturn a JSON object with these fields:\n- outcome (string)\n- summary (string)\n- files_changed (string[]?)\n\n## Context\nWorking directory: /private/tmp/sample/compose-fakecodex-state-cvw9Ze/artifacts/340e04f1-a86a-4db2-9a16-44db620991ec-f0e6826edfe1/worktrees/10485465422f28081a23065680591466\nFeature: D3-GOLDEN-1\nFeature docs: /tmp/sample/compose-fakecodex-ws-I1TSf4/docs/bugs/D3-GOLDEN-1\n\n## Prior Steps\n- **plan**: Step complete\n\nIMPORTANT: After completing the task, include a JSON code block at the very end of your response matching this schema:\n```json\n{\n  \"type\": \"object\",\n  \"required\": [\n    \"outcome\",\n    \"summary\"\n  ],\n  \"properties\": {\n    \"outcome\": {\n      \"type\": \"string\"\n    },\n    \"summary\": {\n      \"type\": \"string\"\n    },\n    \"files_changed\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    }\n  }\n}\n```\nThe JSON block must be the last thing in your response.",
+      "opts": {
+        "modelID": "gpt-6-luna",
+        "effort": "medium",
+        "sandboxMode": "workspace-write",
+        "cwd": "/private/tmp/sample/compose-fakecodex-state-cvw9Ze/artifacts/340e04f1-a86a-4db2-9a16-44db620991ec-f0e6826edfe1/worktrees/10485465422f28081a23065680591466",
+        "flow": {
+          "runId": "340e04f1-a86a-4db2-9a16-44db620991ec",
+          "stepId": "execute",
+          "itemIndex": 2
+        },
+        "correlationId": "340e04f1-a86a-4db2-9a16-44db620991ec:execute/2:66203a60-c646-43b2-b499-c3cfd9afee5d",
+        "telemetry": {
+          "project_cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+          "site": "consumer",
+          "build_id": "5e519c89-b1a2-46b1-bb3c-efb8a6d349a4",
+          "feature_code": "D3-GOLDEN-1",
+          "step_id": "execute/2",
+          "attempt": 1,
+          "effort_intended": "medium"
+        }
+      }
+    },
+    {
+      "kind": "call",
+      "provider": "codex",
+      "prompt": "You are executing step \"execute/1\" in a Stratum workflow.\n\n## Intent\nD3_WORK {\"id\":\"BROKEN\",\"description\":\"BROKEN\",\"files_owned\":[\"adapter.cjs\"],\"files_read\":[],\"depends_on\":[],\"tier\":\"standard\"}\n\n## Inputs\nundefined\n\n## Expected Output\nReturn a JSON object with these fields:\n- outcome (string)\n- summary (string)\n- files_changed (string[]?)\n\n## Context\nWorking directory: /private/tmp/sample/compose-fakecodex-state-cvw9Ze/artifacts/340e04f1-a86a-4db2-9a16-44db620991ec-f0e6826edfe1/worktrees/0b6959c078b810933cb98b409070fa1c\nFeature: D3-GOLDEN-1\nFeature docs: /tmp/sample/compose-fakecodex-ws-I1TSf4/docs/bugs/D3-GOLDEN-1\n\n## Prior Steps\n- **plan**: Step complete\n\nIMPORTANT: After completing the task, include a JSON code block at the very end of your response matching this schema:\n```json\n{\n  \"type\": \"object\",\n  \"required\": [\n    \"outcome\",\n    \"summary\"\n  ],\n  \"properties\": {\n    \"outcome\": {\n      \"type\": \"string\"\n    },\n    \"summary\": {\n      \"type\": \"string\"\n    },\n    \"files_changed\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    }\n  }\n}\n```\nThe JSON block must be the last thing in your response.",
+      "opts": {
+        "modelID": "gpt-6-sol",
+        "effort": "medium",
+        "sandboxMode": "workspace-write",
+        "cwd": "/private/tmp/sample/compose-fakecodex-state-cvw9Ze/artifacts/340e04f1-a86a-4db2-9a16-44db620991ec-f0e6826edfe1/worktrees/0b6959c078b810933cb98b409070fa1c",
+        "flow": {
+          "runId": "340e04f1-a86a-4db2-9a16-44db620991ec",
+          "stepId": "execute",
+          "itemIndex": 1
+        },
+        "correlationId": "340e04f1-a86a-4db2-9a16-44db620991ec:execute/1:3bf1edd3-c227-4962-8911-a5a1a70ae6d2",
+        "telemetry": {
+          "project_cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+          "site": "consumer",
+          "build_id": "5e519c89-b1a2-46b1-bb3c-efb8a6d349a4",
+          "feature_code": "D3-GOLDEN-1",
+          "step_id": "execute/1",
+          "attempt": 1,
+          "effort_intended": "medium"
+        }
+      }
+    },
+    {
+      "kind": "call",
+      "provider": "codex",
+      "prompt": "You are executing step \"execute/3\" in a Stratum workflow.\n\n## Intent\nD3_WORK {\"id\":\"DEFAULT\",\"description\":\"DEFAULT\",\"files_owned\":[\"default.txt\"],\"files_read\":[],\"depends_on\":[]}\n\n## Inputs\nundefined\n\n## Expected Output\nReturn a JSON object with these fields:\n- outcome (string)\n- summary (string)\n- files_changed (string[]?)\n\n## Context\nWorking directory: /private/tmp/sample/compose-fakecodex-state-cvw9Ze/artifacts/340e04f1-a86a-4db2-9a16-44db620991ec-f0e6826edfe1/worktrees/e77e1d1ed93582934ca96e3120a42063\nFeature: D3-GOLDEN-1\nFeature docs: /tmp/sample/compose-fakecodex-ws-I1TSf4/docs/bugs/D3-GOLDEN-1\n\n## Prior Steps\n- **plan**: Step complete\n\nIMPORTANT: After completing the task, include a JSON code block at the very end of your response matching this schema:\n```json\n{\n  \"type\": \"object\",\n  \"required\": [\n    \"outcome\",\n    \"summary\"\n  ],\n  \"properties\": {\n    \"outcome\": {\n      \"type\": \"string\"\n    },\n    \"summary\": {\n      \"type\": \"string\"\n    },\n    \"files_changed\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    }\n  }\n}\n```\nThe JSON block must be the last thing in your response.",
+      "opts": {
+        "modelID": "gpt-6-astra",
+        "effort": "high",
+        "sandboxMode": "workspace-write",
+        "cwd": "/private/tmp/sample/compose-fakecodex-state-cvw9Ze/artifacts/340e04f1-a86a-4db2-9a16-44db620991ec-f0e6826edfe1/worktrees/e77e1d1ed93582934ca96e3120a42063",
+        "flow": {
+          "runId": "340e04f1-a86a-4db2-9a16-44db620991ec",
+          "stepId": "execute",
+          "itemIndex": 3
+        },
+        "correlationId": "340e04f1-a86a-4db2-9a16-44db620991ec:execute/3:a1a68d43-3fbd-481f-81a7-bb0bbfecbc60",
+        "telemetry": {
+          "project_cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+          "site": "consumer",
+          "build_id": "5e519c89-b1a2-46b1-bb3c-efb8a6d349a4",
+          "feature_code": "D3-GOLDEN-1",
+          "step_id": "execute/3",
+          "attempt": 1,
+          "effort_intended": "high"
+        }
+      }
+    },
+    {
+      "kind": "call",
+      "provider": "claude",
+      "prompt": "You are executing step \"verify\" in a Stratum workflow.\n\n## Intent\nD3_VERIFY\n\n## Previous Attempt Failed (attempt 0)\nYour previous attempt was rejected. Fix the cause before finishing:\ngate approve\n\n## Inputs\nundefined\n\n## Expected Output\nReturn a JSON object with these fields:\n- tests_pass (boolean)\n- summary (string)\n\n## Context\nWorking directory: /tmp/sample/compose-fakecodex-ws-I1TSf4\nFeature: D3-GOLDEN-1\nFeature docs: /tmp/sample/compose-fakecodex-ws-I1TSf4/docs/bugs/D3-GOLDEN-1\n\n## Prior Steps\n- **plan**: Step complete\n- **execute_merge**: Gate skip: phase 'execute_merge' policy is 'skip'\n\n## Files Changed by This Feature\n- adapter.cjs\n- core.cjs\n- default.txt\n- fast.txt\n\nIMPORTANT: After completing the task, include a JSON code block at the very end of your response matching this schema:\n```json\n{\n  \"type\": \"object\",\n  \"required\": [\n    \"tests_pass\",\n    \"summary\"\n  ],\n  \"properties\": {\n    \"tests_pass\": {\n      \"type\": \"boolean\"\n    },\n    \"summary\": {\n      \"type\": \"string\"\n    }\n  }\n}\n```\nThe JSON block must be the last thing in your response.",
+      "opts": {
+        "modelID": "claude-fable-5-1",
+        "allowedTools": [
+          "Read",
+          "Grep",
+          "Glob",
+          "Agent",
+          "Bash"
+        ],
+        "disallowedTools": [
+          "Edit",
+          "Write"
+        ],
+        "thinking": {
+          "type": "adaptive"
+        },
+        "effort": "high",
+        "cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+        "flow": {
+          "runId": "340e04f1-a86a-4db2-9a16-44db620991ec",
+          "stepId": "verify"
+        },
+        "correlationId": "340e04f1-a86a-4db2-9a16-44db620991ec:verify:138473c4-5756-4500-8424-8dbea92c25c1",
+        "telemetry": {
+          "project_cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+          "site": "build-step",
+          "build_id": "5e519c89-b1a2-46b1-bb3c-efb8a6d349a4",
+          "feature_code": "D3-GOLDEN-1",
+          "step_id": "verify",
+          "attempt": 1,
+          "effort_intended": "high"
+        }
+      }
+    },
+    {
+      "kind": "call",
+      "provider": "codex",
+      "prompt": "You are executing step \"review\" in a Stratum workflow.\n\n## Intent\nD3_REVIEW\n\n## Inputs\nundefined\n\n## Expected Output\nReturn a JSON object with these fields:\n- blocking (boolean)\n- findings (object[])\n\n## Context\nWorking directory: /tmp/sample/compose-fakecodex-ws-I1TSf4\nFeature: D3-GOLDEN-1\nFeature docs: /tmp/sample/compose-fakecodex-ws-I1TSf4/docs/bugs/D3-GOLDEN-1\n\n## Prior Steps\n- **plan**: Step complete\n- **execute_merge**: Gate skip: phase 'execute_merge' policy is 'skip'\n- **verify**: core unit test passes\n\n## Files Changed by This Feature\n- adapter.cjs\n- core.cjs\n- default.txt\n- fast.txt\n\nIMPORTANT: After completing the task, include a JSON code block at the very end of your response matching this schema:\n```json\n{\n  \"type\": \"object\",\n  \"required\": [\n    \"blocking\",\n    \"findings\"\n  ],\n  \"properties\": {\n    \"blocking\": {\n      \"type\": \"boolean\"\n    },\n    \"findings\": {}\n  }\n}\n```\nThe JSON block must be the last thing in your response.",
+      "opts": {
+        "modelID": "gpt-6-astra",
+        "effort": "high",
+        "sandboxMode": "read-only",
+        "cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+        "flow": {
+          "runId": "340e04f1-a86a-4db2-9a16-44db620991ec",
+          "stepId": "review"
+        },
+        "correlationId": "340e04f1-a86a-4db2-9a16-44db620991ec:review:ed60ef99-245b-4a86-8e15-4fdbc663b129",
+        "telemetry": {
+          "project_cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+          "site": "build-step",
+          "build_id": "5e519c89-b1a2-46b1-bb3c-efb8a6d349a4",
+          "feature_code": "D3-GOLDEN-1",
+          "step_id": "review",
+          "attempt": 1,
+          "effort_intended": "high"
+        }
+      }
+    },
+    {
+      "kind": "call",
+      "provider": "claude",
+      "prompt": "You are executing step \"assess\" in a Stratum workflow.\n\n## Intent\nD3_ASSESS\n\n## Inputs\nundefined\n\n## Expected Output\nReturn a JSON object with these fields:\n- action (string)\n- rationale (string)\n- addressed_findings (object[])\n- open_findings (object[])\n- open_count (number)\n- blocking (boolean)\n- tasks (object[])\n\n## Context\nWorking directory: /tmp/sample/compose-fakecodex-ws-I1TSf4\nFeature: D3-GOLDEN-1\nFeature docs: /tmp/sample/compose-fakecodex-ws-I1TSf4/docs/bugs/D3-GOLDEN-1\n\n## Prior Steps\n- **plan**: Step complete\n- **execute_merge**: Gate skip: phase 'execute_merge' policy is 'skip'\n- **verify**: core unit test passes\n- **review**: Step complete\n\n## Files Changed by This Feature\n- adapter.cjs\n- core.cjs\n- default.txt\n- fast.txt\n\nIMPORTANT: After completing the task, include a JSON code block at the very end of your response matching this schema:\n```json\n{\n  \"type\": \"object\",\n  \"required\": [\n    \"action\",\n    \"rationale\",\n    \"addressed_findings\",\n    \"open_findings\",\n    \"open_count\",\n    \"blocking\",\n    \"tasks\"\n  ],\n  \"properties\": {\n    \"action\": {\n      \"type\": \"string\"\n    },\n    \"rationale\": {\n      \"type\": \"string\"\n    },\n    \"addressed_findings\": {},\n    \"open_findings\": {},\n    \"open_count\": {\n      \"type\": \"number\"\n    },\n    \"blocking\": {\n      \"type\": \"boolean\"\n    },\n    \"tasks\": {}\n  }\n}\n```\nThe JSON block must be the last thing in your response.",
+      "opts": {
+        "modelID": "claude-fable-5-1",
+        "allowedTools": [
+          "Read",
+          "Grep",
+          "Glob",
+          "Agent",
+          "Bash"
+        ],
+        "disallowedTools": [
+          "Edit",
+          "Write"
+        ],
+        "thinking": {
+          "type": "adaptive"
+        },
+        "effort": "high",
+        "cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+        "flow": {
+          "runId": "340e04f1-a86a-4db2-9a16-44db620991ec",
+          "stepId": "assess"
+        },
+        "correlationId": "340e04f1-a86a-4db2-9a16-44db620991ec:assess:a3004907-3965-4f70-8545-2637147c4b08",
+        "telemetry": {
+          "project_cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+          "site": "build-step",
+          "build_id": "5e519c89-b1a2-46b1-bb3c-efb8a6d349a4",
+          "feature_code": "D3-GOLDEN-1",
+          "step_id": "assess",
+          "attempt": 1,
+          "effort_intended": "high"
+        }
+      }
+    },
+    {
+      "kind": "call",
+      "provider": "codex",
+      "prompt": "You are executing step \"execute/0\" in a Stratum workflow.\n\n## Intent\nD3_WORK {\"id\":\"REPAIR\",\"description\":\"REPAIR\",\"files_owned\":[\"adapter.cjs\"],\"files_read\":[\"core.cjs\"],\"depends_on\":[],\"tier\":\"critical\"}\n\n## Inputs\nundefined\n\n## Expected Output\nReturn a JSON object with these fields:\n- outcome (string)\n- summary (string)\n- files_changed (string[]?)\n\n## Context\nWorking directory: /private/tmp/sample/compose-fakecodex-state-cvw9Ze/artifacts/340e04f1-a86a-4db2-9a16-44db620991ec-f0e6826edfe1/worktrees/440573673a0bc71b9c24a44ed4d194c1\nFeature: D3-GOLDEN-1\nFeature docs: /tmp/sample/compose-fakecodex-ws-I1TSf4/docs/bugs/D3-GOLDEN-1\n\n## Prior Steps\n- **plan**: Step complete\n- **execute_merge**: Gate skip: phase 'execute_merge' policy is 'skip'\n- **verify**: core unit test passes\n- **review**: Step complete\n- **assess**: Step complete\n- **assess_gate**: Gate output: repair\n\n## Files Changed by This Feature\n- adapter.cjs\n- core.cjs\n- default.txt\n- fast.txt\n\nIMPORTANT: After completing the task, include a JSON code block at the very end of your response matching this schema:\n```json\n{\n  \"type\": \"object\",\n  \"required\": [\n    \"outcome\",\n    \"summary\"\n  ],\n  \"properties\": {\n    \"outcome\": {\n      \"type\": \"string\"\n    },\n    \"summary\": {\n      \"type\": \"string\"\n    },\n    \"files_changed\": {\n      \"type\": \"array\",\n      \"items\": {\n        \"type\": \"string\"\n      }\n    }\n  }\n}\n```\nThe JSON block must be the last thing in your response.",
+      "opts": {
+        "modelID": "gpt-6-astra",
+        "effort": "high",
+        "sandboxMode": "workspace-write",
+        "cwd": "/private/tmp/sample/compose-fakecodex-state-cvw9Ze/artifacts/340e04f1-a86a-4db2-9a16-44db620991ec-f0e6826edfe1/worktrees/440573673a0bc71b9c24a44ed4d194c1",
+        "flow": {
+          "runId": "340e04f1-a86a-4db2-9a16-44db620991ec",
+          "stepId": "execute",
+          "itemIndex": 0
+        },
+        "correlationId": "340e04f1-a86a-4db2-9a16-44db620991ec:execute/0:cac877d9-c45e-46c9-89f2-33fa89414a2a",
+        "telemetry": {
+          "project_cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+          "site": "consumer",
+          "build_id": "5e519c89-b1a2-46b1-bb3c-efb8a6d349a4",
+          "feature_code": "D3-GOLDEN-1",
+          "step_id": "execute/0",
+          "attempt": 1,
+          "effort_intended": "high"
+        }
+      }
+    },
+    {
+      "kind": "call",
+      "provider": "claude",
+      "prompt": "You are executing step \"verify\" in a Stratum workflow.\n\n## Intent\nD3_VERIFY\n\n## Previous Attempt Failed (attempt 0)\nYour previous attempt was rejected. Fix the cause before finishing:\ngate approve\n\n## Inputs\nundefined\n\n## Expected Output\nReturn a JSON object with these fields:\n- tests_pass (boolean)\n- summary (string)\n\n## Context\nWorking directory: /tmp/sample/compose-fakecodex-ws-I1TSf4\nFeature: D3-GOLDEN-1\nFeature docs: /tmp/sample/compose-fakecodex-ws-I1TSf4/docs/bugs/D3-GOLDEN-1\n\n## Prior Steps\n- **plan**: Step complete\n- **execute_merge**: Gate skip: phase 'execute_merge' policy is 'skip'\n- **verify**: core unit test passes\n- **review**: Step complete\n- **assess**: Step complete\n- **assess_gate**: Gate output: repair\n- **execute_merge**: Gate skip: phase 'execute_merge' policy is 'skip'\n\n## Files Changed by This Feature\n- adapter.cjs\n- core.cjs\n- default.txt\n- fast.txt\n\nIMPORTANT: After completing the task, include a JSON code block at the very end of your response matching this schema:\n```json\n{\n  \"type\": \"object\",\n  \"required\": [\n    \"tests_pass\",\n    \"summary\"\n  ],\n  \"properties\": {\n    \"tests_pass\": {\n      \"type\": \"boolean\"\n    },\n    \"summary\": {\n      \"type\": \"string\"\n    }\n  }\n}\n```\nThe JSON block must be the last thing in your response.",
+      "opts": {
+        "modelID": "claude-fable-5-1",
+        "allowedTools": [
+          "Read",
+          "Grep",
+          "Glob",
+          "Agent",
+          "Bash"
+        ],
+        "disallowedTools": [
+          "Edit",
+          "Write"
+        ],
+        "thinking": {
+          "type": "adaptive"
+        },
+        "effort": "high",
+        "cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+        "flow": {
+          "runId": "340e04f1-a86a-4db2-9a16-44db620991ec",
+          "stepId": "verify"
+        },
+        "correlationId": "340e04f1-a86a-4db2-9a16-44db620991ec:verify:a54027bc-dc75-497b-8046-de07972b237a",
+        "telemetry": {
+          "project_cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+          "site": "build-step",
+          "build_id": "5e519c89-b1a2-46b1-bb3c-efb8a6d349a4",
+          "feature_code": "D3-GOLDEN-1",
+          "step_id": "verify",
+          "attempt": 1,
+          "effort_intended": "high"
+        }
+      }
+    },
+    {
+      "kind": "call",
+      "provider": "codex",
+      "prompt": "You are executing step \"review\" in a Stratum workflow.\n\n## Intent\nD3_REVIEW\n\n## Inputs\nundefined\n\n## Expected Output\nReturn a JSON object with these fields:\n- blocking (boolean)\n- findings (object[])\n\n## Context\nWorking directory: /tmp/sample/compose-fakecodex-ws-I1TSf4\nFeature: D3-GOLDEN-1\nFeature docs: /tmp/sample/compose-fakecodex-ws-I1TSf4/docs/bugs/D3-GOLDEN-1\n\n## Prior Steps\n- **plan**: Step complete\n- **execute_merge**: Gate skip: phase 'execute_merge' policy is 'skip'\n- **verify**: core unit test passes\n- **review**: Step complete\n- **assess**: Step complete\n- **assess_gate**: Gate output: repair\n- **execute_merge**: Gate skip: phase 'execute_merge' policy is 'skip'\n- **verify**: core unit test passes\n\n## Files Changed by This Feature\n- adapter.cjs\n- core.cjs\n- default.txt\n- fast.txt\n\nIMPORTANT: After completing the task, include a JSON code block at the very end of your response matching this schema:\n```json\n{\n  \"type\": \"object\",\n  \"required\": [\n    \"blocking\",\n    \"findings\"\n  ],\n  \"properties\": {\n    \"blocking\": {\n      \"type\": \"boolean\"\n    },\n    \"findings\": {}\n  }\n}\n```\nThe JSON block must be the last thing in your response.",
+      "opts": {
+        "modelID": "gpt-6-astra",
+        "effort": "high",
+        "sandboxMode": "read-only",
+        "cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+        "flow": {
+          "runId": "340e04f1-a86a-4db2-9a16-44db620991ec",
+          "stepId": "review"
+        },
+        "correlationId": "340e04f1-a86a-4db2-9a16-44db620991ec:review:92b498a0-2595-47d3-bec6-d01e1515904f",
+        "telemetry": {
+          "project_cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+          "site": "build-step",
+          "build_id": "5e519c89-b1a2-46b1-bb3c-efb8a6d349a4",
+          "feature_code": "D3-GOLDEN-1",
+          "step_id": "review",
+          "attempt": 1,
+          "effort_intended": "high"
+        }
+      }
+    },
+    {
+      "kind": "call",
+      "provider": "claude",
+      "prompt": "You are executing step \"assess\" in a Stratum workflow.\n\n## Intent\nD3_ASSESS\n\n## Inputs\nundefined\n\n## Expected Output\nReturn a JSON object with these fields:\n- action (string)\n- rationale (string)\n- addressed_findings (object[])\n- open_findings (object[])\n- open_count (number)\n- blocking (boolean)\n- tasks (object[])\n\n## Context\nWorking directory: /tmp/sample/compose-fakecodex-ws-I1TSf4\nFeature: D3-GOLDEN-1\nFeature docs: /tmp/sample/compose-fakecodex-ws-I1TSf4/docs/bugs/D3-GOLDEN-1\n\n## Prior Steps\n- **plan**: Step complete\n- **execute_merge**: Gate skip: phase 'execute_merge' policy is 'skip'\n- **verify**: core unit test passes\n- **review**: Step complete\n- **assess**: Step complete\n- **assess_gate**: Gate output: repair\n- **execute_merge**: Gate skip: phase 'execute_merge' policy is 'skip'\n- **verify**: core unit test passes\n- **review**: Step complete\n\n## Files Changed by This Feature\n- adapter.cjs\n- core.cjs\n- default.txt\n- fast.txt\n\nIMPORTANT: After completing the task, include a JSON code block at the very end of your response matching this schema:\n```json\n{\n  \"type\": \"object\",\n  \"required\": [\n    \"action\",\n    \"rationale\",\n    \"addressed_findings\",\n    \"open_findings\",\n    \"open_count\",\n    \"blocking\",\n    \"tasks\"\n  ],\n  \"properties\": {\n    \"action\": {\n      \"type\": \"string\"\n    },\n    \"rationale\": {\n      \"type\": \"string\"\n    },\n    \"addressed_findings\": {},\n    \"open_findings\": {},\n    \"open_count\": {\n      \"type\": \"number\"\n    },\n    \"blocking\": {\n      \"type\": \"boolean\"\n    },\n    \"tasks\": {}\n  }\n}\n```\nThe JSON block must be the last thing in your response.",
+      "opts": {
+        "modelID": "claude-fable-5-1",
+        "allowedTools": [
+          "Read",
+          "Grep",
+          "Glob",
+          "Agent",
+          "Bash"
+        ],
+        "disallowedTools": [
+          "Edit",
+          "Write"
+        ],
+        "thinking": {
+          "type": "adaptive"
+        },
+        "effort": "high",
+        "cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+        "flow": {
+          "runId": "340e04f1-a86a-4db2-9a16-44db620991ec",
+          "stepId": "assess"
+        },
+        "correlationId": "340e04f1-a86a-4db2-9a16-44db620991ec:assess:36737064-89e7-479b-84ae-8a95995a61d2",
+        "telemetry": {
+          "project_cwd": "/tmp/sample/compose-fakecodex-ws-I1TSf4",
+          "site": "build-step",
+          "build_id": "5e519c89-b1a2-46b1-bb3c-efb8a6d349a4",
+          "feature_code": "D3-GOLDEN-1",
+          "step_id": "assess",
+          "attempt": 1,
+          "effort_intended": "high"
+        }
+      }
+    }
+  ]
+}

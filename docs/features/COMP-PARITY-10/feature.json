@@ -1,0 +1,35 @@
+{
+  "code": "COMP-PARITY-10",
+  "description": "qa-scope cockpit panel. `compose qa-scope <CODE>` (changed files to affected routes) is terminal-only; COMP-QA shipped the diff-to-route mapper as a build-phase step but there is no standalone cockpit view. Surface affected-route analysis in the cockpit backed by the existing qa-scoping logic so UI-first review can see what a change touches.",
+  "status": "COMPLETE",
+  "phase": "COMP-PARITY: UI↔CLI Parity",
+  "created": "2026-06-07",
+  "updated": "2026-06-17",
+  "complexity": "M",
+  "position": 13,
+  "parent": "COMP-PARITY",
+  "tags": [
+    "ux",
+    "cockpit",
+    "parity"
+  ],
+  "completions": [
+    {
+      "completion_id": "COMP-PARITY-10:9bcc4b1759eba56067ed44d92020abc62d81d380",
+      "feature_code": "COMP-PARITY-10",
+      "commit_sha": "9bcc4b1759eba56067ed44d92020abc62d81d380",
+      "commit_sha_short": "9bcc4b17",
+      "tests_pass": true,
+      "files_changed": [
+        "server/qa-scope-routes.js",
+        "src/components/vision/QaScopeView.jsx",
+        "src/components/cockpit/ViewTabs.jsx",
+        "test/qa-scope-routes.test.js",
+        "test/ui/qa-scope-view.test.jsx"
+      ],
+      "recorded_at": "2026-06-17T01:16:51.838Z",
+      "recorded_by": "mcp:agent",
+      "notes": "qa-scope cockpit panel + GET /api/qa-scope (degraded-error + clear-on-switch). Shipped in parity batch."
+    }
+  ]
+}

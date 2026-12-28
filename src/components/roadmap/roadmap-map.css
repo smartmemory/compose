@@ -1,0 +1,133 @@
+.roadmap-map-shell {
+  container: map-shell / inline-size;
+}
+.roadmap-map-shell > [data-roadmap-map] {
+  container: map-table / inline-size;
+}
+.map-progress {
+  display: grid;
+  gap: 2px;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+.map-progress-track {
+  display: flex;
+  gap: 1px;
+  overflow: hidden;
+  height: 4px;
+  border-radius: 2px;
+}
+.map-progress-track > span {
+  min-width: 2px;
+}
+[data-map-row] > :first-child,
+[data-filter-scope] {
+  overflow-wrap: anywhere;
+}
+.roadmap-map-shell [data-map-toolbar] {
+  flex-wrap: wrap;
+  row-gap: 6px;
+}
+[data-map-toolbar] > div:not(:empty) {
+  display: flex;
+  min-width: 0;
+  align-items: center;
+  gap: 7px;
+}
+[data-map-toolbar] input,
+[data-map-toolbar] select {
+  min-width: 0;
+  max-width: 100%;
+}
+[data-map-toolbar] [data-filter-scope] {
+  max-width: 15rem;
+}
+.roadmap-map-shell > aside {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.roadmap-map-shell > aside pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+[data-roadmap-map][data-records-only] :is([data-map-row], [data-map-header]) {
+  grid-template-columns: minmax(0, 1fr) 8rem 10rem;
+}
+[data-roadmap-map][data-records-only] :is([data-map-row], [data-map-header]) > :nth-child(n + 4) {
+  display: none;
+}
+
+@container map-shell (max-width: 950px) {
+  .roadmap-map-shell[data-panel-open] > [data-roadmap-map] {
+    display: none;
+  }
+  .roadmap-map-shell[data-panel-open] > :last-child {
+    width: 100%;
+    border-left: none;
+  }
+}
+@container map-table (max-width: 740px) {
+  [data-map-toolbar] .map-find-control {
+    flex: 1 0 100%;
+  }
+  [data-map-toolbar] .map-find-control input {
+    flex: 1;
+  }
+  [data-map-toolbar] .map-filter-control {
+    flex: 1 1 10rem;
+  }
+  [data-map-toolbar] .map-sort-control {
+    flex: 1 1 7rem;
+  }
+  [data-map-toolbar] .map-sort-control select {
+    flex: 1;
+  }
+  [data-map-header] {
+    display: none;
+  }
+  [data-roadmap-map] [data-map-row] {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 12px;
+    padding-block: 8px;
+  }
+  [data-map-row] > :first-child {
+    width: 100%;
+  }
+  [data-map-row] > span:empty {
+    display: none;
+  }
+  [data-map-row] > span:nth-child(2) {
+    margin-left: 20px;
+  }
+  [data-map-row] .map-progress {
+    min-width: 7rem;
+  }
+  [data-map-row] > span {
+    max-width: 100%;
+  }
+  [data-map-row] button {
+    min-height: 28px;
+  }
+  [data-map-toolbar] input,
+  [data-map-toolbar] select {
+    height: 32px;
+  }
+  [data-map-toolbar] [data-filter-scope] {
+    max-width: 100%;
+  }
+  [data-roadmap-find] [role='option'] {
+    flex-wrap: wrap;
+    min-height: 34px;
+    overflow-wrap: anywhere;
+  }
+  [data-roadmap-find] [role='option'] > span {
+    max-width: 100%;
+  }
+  [data-roadmap-find] [role='option'] > span:nth-child(3) {
+    order: 1;
+    flex-basis: 100%;
+    white-space: normal;
+  }
+}

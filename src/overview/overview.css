@@ -1,0 +1,699 @@
+/* COMP-OVERVIEW-1: every rule is scoped under .ov (the Overview root) so the shell and its other rooms keep their own styles,
+   and no rule reaches inside .ov-plain, where the existing Compose components (Briefing, Map, Storylines, the decision
+   list, source citations) render with the shell's own styles. */
+
+body:has(.ov dialog[open]) {
+  overflow: hidden;
+}
+.ov {
+  font:
+    14px/1.5 -apple-system,
+    BlinkMacSystemFont,
+    'Inter',
+    'Segoe UI',
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+.ov {
+  --bg: #111418;
+  --rail: #15191e;
+  --surface: #1b2027;
+  --hover: #212731;
+  --text: #ecf0f5;
+  --muted: #a0aaba;
+  --rule: #2a3039;
+  --line: #687586;
+  --accent: #99b6ff;
+  --accentBg: #23314c;
+  --done: #58c3a4;
+  --held: #ffad78;
+  --next: #c4a5ff;
+  --wait: #96a0ad;
+  --track: #343c47;
+  --blue: #80aaff;
+  --dots: #303742;
+  --shadow: #06070b80;
+  color-scheme: dark;
+  /* COMP-OVERVIEW-1: inside the shell the Overview fills the workspace area (the shell is h-screen overflow-hidden). */
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+  color: var(--text);
+  display: grid;
+  grid-template-columns: 214px minmax(0, 1fr);
+}
+.ov.light {
+  --bg: #fff;
+  --rail: #f7f7f5;
+  --surface: #fff;
+  --hover: #f0f2f6;
+  --text: #1b242f;
+  --muted: #556273;
+  --rule: #e1e4e9;
+  --line: #8291a7;
+  --accent: #244ed1;
+  --accentBg: #e4ebff;
+  --done: #09775e;
+  --held: #b04d10;
+  --next: #7744ba;
+  --wait: #5b6675;
+  --track: #e3e7ed;
+  --blue: #3465d9;
+  --dots: #d9dee6;
+  --shadow: #1c253344;
+  color-scheme: light;
+}
+.ov :not(.ov-plain *)::selection {
+  color: var(--text);
+  background: var(--accentBg);
+}
+.ov *:not(.ov-plain *) {
+  scrollbar-width: thin;
+  scrollbar-color: var(--line) transparent;
+}
+.ov button:not(.ov-plain *),
+
+.ov select:not(.ov-plain *),
+
+.ov input:not(.ov-plain *),
+
+.ov a:not(.ov-plain *) {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: none;
+  border-radius: 6px;
+  min-width: 0;
+}
+.ov button:not(.ov-plain *),
+
+.ov a:not(.ov-plain *),
+
+.ov summary:not(.ov-plain *),
+
+.ov select:not(.ov-plain *) {
+  cursor: pointer;
+}
+.ov button:not(.ov-plain *),
+
+.ov a:not(.ov-plain *),
+
+.ov .field:not(.ov-plain *),
+
+.ov header:not(.ov-plain *),
+
+.ov .brand:not(.ov-plain *),
+
+.ov .sectionHead:not(.ov-plain *),
+
+.ov .pair:not(.ov-plain *),
+
+.ov .state:not(.ov-plain *),
+
+.ov .legend:not(.ov-plain *),
+
+.ov .legend span:not(.ov-plain *),
+
+.ov .tools:not(.ov-plain *),
+
+.ov .caution:not(.ov-plain *),
+
+.ov .title:not(.ov-plain *),
+
+.ov .attention:not(.ov-plain *),
+
+.ov .stamp:not(.ov-plain *) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ov button:not(.ov-plain *),
+
+.ov a:not(.ov-plain *) {
+  min-height: 34px;
+  padding: 5px 8px;
+  text-align: left;
+  text-decoration: none;
+  transition: background 0.13s;
+}
+.ov button:hover:not(.ov-plain *),
+
+.ov a:hover:not(.ov-plain *),
+
+.ov summary:hover:not(.ov-plain *),
+
+.ov select:hover:not(.ov-plain *) {
+  background: var(--hover);
+  color: var(--text);
+}
+.ov button:disabled:not(.ov-plain *) {
+  cursor: wait;
+  opacity: 0.65;
+}
+.ov button:focus-visible:not(.ov-plain *),
+
+.ov a:focus-visible:not(.ov-plain *),
+
+.ov select:focus-visible:not(.ov-plain *),
+
+.ov summary:focus-visible:not(.ov-plain *),
+
+.ov .field:focus-within:not(.ov-plain *) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.ov input:not(.ov-plain *) {
+  width: 100%;
+  outline: none;
+  padding: 0;
+  caret-color: var(--accent);
+}
+.ov input:not(.ov-plain *)::placeholder {
+  color: var(--muted);
+}
+.ov svg:not(.ov-plain *) {
+  flex-shrink: 0;
+}
+.ov .lucide:not(.ov-plain *) {
+  width: 16px;
+  height: 16px;
+  stroke-width: 1.8;
+}
+.ov h1:not(.ov-plain *),
+
+.ov h2:not(.ov-plain *),
+
+.ov h3:not(.ov-plain *),
+
+.ov p:not(.ov-plain *) {
+  margin: 0;
+}
+.ov h1:not(.ov-plain *) {
+  font-size: 27px;
+  font-weight: 620;
+  letter-spacing: -0.034em;
+}
+.ov h2:not(.ov-plain *) {
+  font-size: 17px;
+  letter-spacing: -0.02em;
+  font-weight: 610;
+}
+.ov h3:not(.ov-plain *) {
+  font-weight: 590;
+  font-size: 13px;
+}
+.ov p:not(.ov-plain *) {
+  margin: 12px 0;
+  line-height: 1.6;
+}
+.ov small:not(.ov-plain *) {
+  display: block;
+  color: var(--muted);
+  font-size: 12px;
+}
+.ov strong:not(.ov-plain *),
+
+.ov b:not(.ov-plain *) {
+  font-weight: 570;
+}
+.ov a:not(.ov-plain *),
+
+.ov .ghost:not(.ov-plain *) {
+  color: var(--accent);
+  font-size: 13px;
+  font-weight: 530;
+}
+.ov .loading button:not(.ov-plain *) {
+  margin-top: 15px;
+  border: 1px solid currentColor;
+  padding: 8px 18px;
+}
+.ov .muted:not(.ov-plain *),
+
+.ov .sep:not(.ov-plain *),
+
+.ov .sub:not(.ov-plain *),
+
+.ov .legend:not(.ov-plain *),
+
+.ov header button:not(.ov-plain *),
+
+.ov small:not(.ov-plain *),
+
+.ov .help:not(.ov-plain *),
+
+.ov .stamp:not(.ov-plain *),
+
+.ov nav button:not(.ov-plain *) {
+  color: var(--muted);
+}
+.ov .held:not(.ov-plain *),
+
+.ov .caution:not(.ov-plain *) {
+  color: var(--held);
+}
+/* A message is one text: a command or a button in it stands in its line, never in a column of its own. */
+.ov p.caution:not(.ov-plain *) {
+  display: block;
+}
+.ov p.caution code:not(.ov-plain *) {
+  display: inline;
+}
+.ov p.caution :is(button, a):not(.ov-plain *) {
+  display: inline-flex;
+}
+.ov .next:not(.ov-plain *),
+
+.ov .you:not(.ov-plain *) {
+  color: var(--next);
+}
+.ov .done:not(.ov-plain *) {
+  color: var(--done);
+}
+.ov .moving:not(.ov-plain *) {
+  color: var(--blue);
+}
+.ov .wait:not(.ov-plain *),
+
+.ov .unknown:not(.ov-plain *) {
+  color: var(--wait);
+}
+.ov aside:not(.ov-plain *) {
+  height: 100%;
+  background: var(--rail);
+  border-right: 1px solid var(--rule);
+  padding: 0 14px 16px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+.ov .brand:not(.ov-plain *) {
+  height: 64px;
+  flex-shrink: 0;
+  font-size: 19px;
+  font-weight: 670;
+  letter-spacing: -0.035em;
+  padding: 0 8px;
+  gap: 10px;
+}
+.ov .brand svg:not(.ov-plain *) {
+  color: var(--blue);
+}
+.ov nav:not(.ov-plain *) {
+  margin: 0;
+  padding: 12px 0 9px;
+  flex: none;
+  display: grid;
+  gap: 2px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.ov nav button:not(.ov-plain *),
+
+.ov .help:not(.ov-plain *) {
+  font-size: 14px;
+  min-height: 37px;
+  gap: 12px;
+  padding-inline: 11px;
+  font-weight: 510;
+}
+.ov nav button[aria-current]:not(.ov-plain *) {
+  background: var(--accentBg);
+  color: var(--accent);
+}
+.ov nav button b:not(.ov-plain *) {
+  margin-left: auto;
+}
+.ov nav span:not(.ov-plain *),
+
+.ov .effortTitle strong:not(.ov-plain *),
+
+.ov .search span:not(.ov-plain *),
+
+.ov .stamp:not(.ov-plain *) {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ov nav + nav:not(.ov-plain *) {
+  border-top: 1px solid var(--rule);
+}
+.ov nav h3:not(.ov-plain *) {
+  margin: 0;
+  padding: 0 11px 4px;
+  font-size: 11px;
+  font-weight: 650;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.ov aside nav button:not(.ov-plain *) {
+  min-height: 34px;
+}
+.ov dialog nav button:not(.ov-plain *) {
+  min-height: 44px;
+}
+.ov .area-filter:not(.ov-plain *) {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 13px;
+  white-space: nowrap;
+  max-width: 100%;
+}
+.ov .area-filter select:not(.ov-plain *) {
+  max-width: 18rem;
+  color: var(--text);
+}
+.ov .plan-filters:not(.ov-plain *) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+.ov .evidence:not(.ov-plain *) {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 3px;
+}
+.ov .evidence code:not(.ov-plain *),
+.ov .effortLinks code:not(.ov-plain *) {
+  font-size: 11px;
+  overflow-wrap: anywhere;
+  min-width: 0;
+  max-width: 100%;
+}
+/* fix r2: a link row is a follow button plus its citations, side by side in markup, never a button inside a button */
+.ov .linkRow .linkOpen:not(.ov-plain *) {
+  display: block;
+  width: 100%;
+  text-align: left;
+  padding: 0;
+  background: none;
+  border: 0;
+}
+.ov .linkRow .evidence:not(.ov-plain *) {
+  max-width: 100%;
+}
+.ov .areaGroup h3:not(.ov-plain *) {
+  margin: 18px 0 6px;
+  font-size: 13px;
+  color: var(--muted);
+}
+.ov .help:not(.ov-plain *) {
+  margin-top: auto;
+  font-size: 13px;
+}
+.ov header:not(.ov-plain *) {
+  height: 64px;
+  border-bottom: 1px solid var(--rule);
+  padding: 0 3.5%;
+  gap: 10px;
+}
+.ov header strong:not(.ov-plain *) {
+  font-size: 15px;
+  letter-spacing: -0.015em;
+}
+.ov header button:not(.ov-plain *) {
+  justify-content: center;
+}
+.ov .menu:not(.ov-plain *) {
+  display: none;
+}
+.ov .search:not(.ov-plain *) {
+  font-size: 13px;
+  padding-inline: 12px;
+}
+.ov kbd:not(.ov-plain *) {
+  font:
+    11px -apple-system,
+    sans-serif;
+  border: 1px solid var(--rule);
+  padding: 2px 5px;
+  border-radius: 4px;
+}
+.ov .stamp:not(.ov-plain *) {
+  margin-left: auto;
+  font-size: 12px;
+}
+.ov .stamp svg:not(.ov-plain *) {
+  width: 14px;
+}
+.ov main:not(.ov-plain *) {
+  width: 93%;
+  max-width: 1540px;
+  margin: 0 auto;
+  padding: 26px 0 55px;
+}
+.ov .title:not(.ov-plain *),
+
+.ov .pair:not(.ov-plain *),
+
+.ov .sectionHead:not(.ov-plain *),
+
+.ov .rooms a:not(.ov-plain *) {
+  justify-content: space-between;
+}
+.ov .title:not(.ov-plain *) {
+  gap: 18px;
+  flex-wrap: wrap;
+  margin-bottom: 24px;
+}
+.ov .attention button:not(.ov-plain *) {
+  font-size: 13px;
+  font-weight: 500;
+}
+.ov .attention button svg:last-child:not(.ov-plain *),
+
+.ov .effort > svg:not(.ov-plain *) {
+  color: var(--muted);
+  width: 14px;
+}
+.ov .split:not(.ov-plain *) {
+  display: grid;
+  grid-template-columns: minmax(0, 1.88fr) minmax(314px, 1fr);
+  gap: 3.2%;
+}
+.ov .split .capacity:not(.ov-plain *) {
+  border-left: 1px solid var(--rule);
+  padding-left: 8%;
+}
+.ov .sectionHead:not(.ov-plain *) {
+  min-height: 37px;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-bottom: 10px;
+}
+.ov .sectionHead h2:not(.ov-plain *) {
+  margin-right: auto;
+}
+.ov .number:not(.ov-plain *) {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 480;
+  margin-left: 4px;
+}
+.ov .legend:not(.ov-plain *),
+
+.ov .sub:not(.ov-plain *) {
+  min-height: 30px;
+  flex-wrap: wrap;
+  font-size: 12px;
+  gap: 6px 15px;
+  margin-bottom: 5px;
+}
+.ov .legend span:not(.ov-plain *) {
+  gap: 6px;
+}
+.ov .legend i:not(.ov-plain *) {
+  display: block;
+  width: 8px;
+  height: 8px;
+  background: currentColor;
+  border-radius: 2px;
+}
+.ov .effort:not(.ov-plain *) {
+  border-radius: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1.34fr) minmax(132px, 1fr) 16px;
+  gap: 5%;
+  width: 100%;
+  padding: 12px 2px;
+  border-top: 1px solid var(--rule);
+  min-height: 63px;
+}
+.ov .effortTitle:not(.ov-plain *),
+
+.ov .progress:not(.ov-plain *),
+
+.ov .workspace:not(.ov-plain *),
+
+.ov .capacity:not(.ov-plain *),
+
+.ov .efforts:not(.ov-plain *),
+
+.ov .paths:not(.ov-plain *) {
+  min-width: 0;
+}
+.ov .effortTitle strong:not(.ov-plain *) {
+  font-size: 14px;
+  display: block;
+  letter-spacing: -0.008em;
+}
+.ov .effort small:not(.ov-plain *) {
+  margin-top: 2px;
+}
+.ov .progress small:not(.ov-plain *) {
+  margin-top: 6px;
+}
+.ov .bar:not(.ov-plain *),
+
+.ov .meter:not(.ov-plain *) {
+  display: flex;
+  overflow: hidden;
+  border-radius: 3px;
+  height: 8px;
+  gap: 2px;
+}
+.ov .bar i:not(.ov-plain *),
+
+.ov .meter i:not(.ov-plain *) {
+  background: currentColor;
+  min-width: 1px;
+}
+/* A state that could not be read: striped, so it never reads as Waiting or as an empty bar. */
+.ov .bar i.unknown:not(.ov-plain *),
+.ov .legend .unknown:not(.ov-plain *) {
+  background: repeating-linear-gradient(135deg, currentColor 0 2px, transparent 2px 5px);
+}
+.ov .bar i.wait:not(.ov-plain *),
+
+.ov .legend .wait:not(.ov-plain *) {
+  color: var(--track);
+}
+.ov .seat:not(.ov-plain *) {
+  display: grid;
+  grid-template-columns: minmax(130px, 1fr) minmax(50px, 1fr) 39px;
+  gap: 10px;
+  height: 31px;
+  font-size: 13px;
+}
+.ov .seat > *:not(.ov-plain *) {
+  align-self: center;
+}
+/* COMP-OVERVIEW-1 (plan section 4): two windows per seat, each a meter and its number. */
+.ov .seat.windows:not(.ov-plain *) {
+  grid-template-columns: minmax(110px, 1.3fr) 1fr 1fr;
+  height: auto;
+  min-height: 31px;
+}
+.ov .seat.windows.sub:not(.ov-plain *) {
+  font-size: 12px;
+  color: var(--muted, inherit);
+}
+.ov .seat .win:not(.ov-plain *) {
+  display: grid;
+  grid-template-columns: 1fr 36px;
+  gap: 6px;
+  align-items: center;
+}
+.ov .seat b:not(.ov-plain *) {
+  text-align: right;
+}
+.ov .meter:not(.ov-plain *) {
+  height: 7px;
+  background: var(--track);
+  mask: repeating-linear-gradient(to right, #000 0 calc(5% - 2px), transparent calc(5% - 2px) 5%);
+}
+.ov .fleet:not(.ov-plain *) {
+  border-top: 1px solid var(--rule);
+  padding-top: 10px;
+  margin-top: 11px;
+  font-size: 13px;
+}
+.ov .fleet .pair:not(.ov-plain *) {
+  min-height: 33px;
+}
+/* fix r1 (Capacity recovery): each figure's source time sits under its name. */
+.ov .fleet .when:not(.ov-plain *) {
+  display: block;
+  font-size: 11px;
+  font-weight: 400;
+}
+.ov .seatTime:not(.ov-plain *) {
+  margin: 4px 0 0;
+  font-size: 12px;
+}
+.ov .fleet button:not(.ov-plain *) {
+  width: 100%;
+  padding-inline: 0;
+  color: var(--accent);
+}
+.ov .fleet button strong:not(.ov-plain *) {
+  display: flex;
+  gap: 7px;
+  align-items: center;
+}
+
+/* COMP-OVERVIEW-1: the content column scrolls inside the shell; under 980px the whole Overview is one scroll. */
+.ov > .workspace {
+  height: 100%;
+  overflow-y: auto;
+}
+
+/* COMP-OVERVIEW-1 (plan section 3): the search button opens the shell's palette; its key hint sits at the end. */
+.ov .search kbd:not(.ov-plain *) {
+  margin-left: auto;
+  font-size: 11px;
+  opacity: 0.7;
+}
+
+/* COMP-OVERVIEW-1 fix r2 (Astra Q4): a header that never clips. The time stays whole, Status and More controls keep
+   their size; on phone the summary text of a healthy Status is dropped (a failing one stays), the time takes row two. */
+.ov header .stamp:not(.ov-plain *) {
+  flex-shrink: 0;
+  overflow: visible;
+}
+.ov header .stamp span:not(.ov-plain *) {
+  white-space: nowrap;
+}
+.ov header [data-testid='header-status']:not(.ov-plain *) {
+  padding: 6px 10px;
+}
+.ov .focusOrder:not(.ov-plain *) {
+  font-size: 13px;
+}
+.ov .sortHelp:not(.ov-plain *) {
+  display: inline;
+  /* COMP-OVERVIEW-1 r3: the inline help is not a section, so it drops the rule and padding every .ov details gets
+     (details.css), which crossed its text on phone. */
+  padding: 0;
+  border-top: 0;
+}
+.ov .sortHelp summary:not(.ov-plain *) {
+  display: inline;
+  cursor: pointer;
+  text-decoration: underline dotted;
+}
+.ov .sortHelp[open] p:not(.ov-plain *) {
+  margin-top: 6px;
+}
+.ov .effortId:not(.ov-plain *) {
+  font-family: ui-monospace, monospace;
+  font-size: 11px;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 620px) {
+  .ov header [data-failing='false'] .status-summary:not(.ov-plain *) {
+    display: none;
+  }
+  .ov header [data-testid='header-status']:not(.ov-plain *) {
+    padding: 6px 8px;
+  }
+}
+/* fix r2 (correction 5): raw jobs diagnostics on demand, wrapped inside the card. */
+.jobsDiag summary { cursor: pointer; font-size: 12px; }
+.jobsDiag pre { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 12rem; overflow: auto; font-size: 11px; margin: 4px 0 0; }

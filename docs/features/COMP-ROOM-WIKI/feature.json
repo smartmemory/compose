@@ -1,0 +1,24 @@
+{
+  "code": "COMP-ROOM-WIKI",
+  "status": "PLANNED",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-16",
+  "position": 10,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-OVERVIEW-2"
+    },
+    {
+      "kind": "surfaced_by",
+      "to_code": "COMP-OVERVIEW-2",
+      "note": "Expanded Compose UX inventory"
+    }
+  ],
+  "description": "2 Follow documents, decisions, sources, properties, activity and linked subgraphs in Wiki and Compose. Basic feature files are readable in 1A.",
+  "updated": "2026-12-19"
+}

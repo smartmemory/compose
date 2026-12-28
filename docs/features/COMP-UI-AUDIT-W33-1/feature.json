@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-W33-1",
+  "description": "Orphan routes: `GET /api/features/scan` and `POST /api/features/seed` have no caller, so only a restart re-scans features.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 15,
+  "updated": "2026-12-19"
+}

@@ -1,0 +1,18 @@
+{
+  "code": "COMP-GSD-3",
+  "description": "Worktree-per-task isolation + merge-back. **COMPLETE 2026-06-04.** The core (worktree-per-task isolation, diff capture, sequential merge-to-base, teardown, conflict-detect-with-retry) shipped via the Stratum substrate GSD-2 wired (`pipelines/gsd.stratum.yaml` `execute`: `isolation: worktree` + `capture_diff: true` + `merge: sequential_apply` + `retries: 2`; worktrees at `~/.stratum/worktrees/<flow>/<task>`). The residual — (1) per-task **pre-merge** lint/build gating on each task's diff, and (2) conflict→bounce-with-context to the re-dispatched agent — shipped in **COMP-PAR-MERGE-QUEUE** (2026-06-04): `execute` now opts into `defer_advance: true` + `pre_merge_verify: $.input.pre_merge_gate` (fast lint+build per task worktree before merge; full `pnpm test` stays at `ship_gsd`), and both gate-failed and merge-conflict bounce records are injected into the re-run task's prompt (no longer blind). See COMP-PAR-MERGE-QUEUE/report.md.",
+  "status": "COMPLETE",
+  "phase": "COMP-GSD: Autonomous Long-Run Mode",
+  "created": "2026-05-10",
+  "updated": "2026-06-04",
+  "complexity": "L",
+  "position": 4,
+  "parent": "COMP-GSD",
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-GSD-2"
+    }
+  ],
+  "group": "COMP-GSD"
+}

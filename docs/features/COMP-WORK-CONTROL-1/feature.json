@@ -1,0 +1,9 @@
+{
+  "code": "COMP-WORK-CONTROL-1",
+  "description": "Track each work request through a specific offer, acceptance, first progress and verified return. Preserve one current assignment and next check across restarts.",
+  "status": "PLANNED",
+  "phase": "COMP-WORK: Work ownership and recovery",
+  "created": "2026-12-17",
+  "updated": "2026-12-17",
+  "position": 1
+}

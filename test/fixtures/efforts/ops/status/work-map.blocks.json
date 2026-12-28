@@ -1,0 +1,41 @@
+{
+ "4": {
+  "units": [
+   "COPPER-*"
+  ],
+  "roadmap": [
+   "COPPER-"
+  ]
+ },
+ "5": {
+  "units": [
+   "COMP-*",
+   "LANTERN-QUEUE-*"
+  ],
+  "roadmap": [
+   "COMP-"
+  ],
+  "roadmap_ids": [
+   "ROADMAP-MIGRATE-1"
+  ]
+ },
+ "6": {
+  "units": [
+   "BARREL-*",
+   "DRAGON-*"
+  ],
+  "roadmap": [
+   "BARREL-",
+   "DRAGON-"
+  ]
+ },
+ "9": {
+  "units": [
+   "CABIN-*"
+  ],
+  "roadmap": [
+   "CABIN-"
+  ]
+ },
+ "_note": "fixture: made-up block names"
+}

@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-UX-F10-1",
+  "description": "UX: a `?view=cadence` link where the package is absent gets the unknown-view handling, not a \"not installed here\" screen.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 34,
+  "updated": "2026-12-19"
+}

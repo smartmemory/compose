@@ -1,0 +1,34 @@
+# Wave LADDER-BOARDS-WAVE-1: sample boards, two views and four card faces.
+# Fixture: made-up text in the shape of a real wave file.
+version: 1
+contracts:
+  WaveStep:
+    unit: string
+    sha: string
+flows:
+  entry: wave
+  wave:
+    input: {}
+    output:
+      from: "${quick_actions.output}"
+      contract: WaveStep
+    steps:
+      - id: full_width
+        do: "BUILD unit=LADDER-VIEWS-FULL-WIDTH-1 brief=units/LADDER-VIEWS-FULL-WIDTH-1/brief.md"
+        out: WaveStep
+      - id: card_face
+        after: [full_width]
+        do: "BUILD unit=LADDER-CARD-FACE-1 brief=units/LADDER-CARD-FACE-1/brief.md"
+        out: WaveStep
+      - id: post_person
+        after: [card_face]
+        do: "BUILD unit=LADDER-CARD-TYPES-POST-PERSON-1 brief=units/LADDER-CARD-TYPES-POST-PERSON-1/brief.md"
+        out: WaveStep
+      - id: task_meeting
+        after: [card_face]
+        do: "BUILD unit=LADDER-CARD-TYPES-TASK-MEETING-1 brief=units/LADDER-CARD-TYPES-TASK-MEETING-1/brief.md"
+        out: WaveStep
+      - id: quick_actions
+        after: [post_person, task_meeting]
+        do: "BUILD unit=LADDER-CARD-QUICK-ACTIONS-1 brief=units/LADDER-CARD-QUICK-ACTIONS-1/brief.md"
+        out: WaveStep

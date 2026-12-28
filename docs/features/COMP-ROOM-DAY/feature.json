@@ -1,0 +1,24 @@
+{
+  "code": "COMP-ROOM-DAY",
+  "description": "1B Connect named work to the roadmap. 2 Monitor decisions, dependency risk and capacity through Flow, Skyline, Board and Lanes. Enable answers in 3.",
+  "status": "PLANNED",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-15",
+  "updated": "2026-12-19",
+  "position": 3,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-OVERVIEW-2"
+    },
+    {
+      "kind": "surfaced_by",
+      "to_code": "COMP-OVERVIEW-2",
+      "note": "Came from COMP-OVERVIEW-2"
+    }
+  ]
+}

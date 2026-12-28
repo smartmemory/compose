@@ -1,0 +1,24 @@
+{
+  "code": "COMP-ROOM-BUILD",
+  "description": "Inspect running steps and cost. Review filed launches and recover their saved decisions by request ID. Hold duplicate starts after ambiguous replies. Workflow versioning, exact attempts and recovery across lifecycle and batch starts remain open.",
+  "status": "PARTIAL",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-15",
+  "updated": "2026-12-20",
+  "position": 7,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-OVERVIEW-2"
+    },
+    {
+      "kind": "surfaced_by",
+      "to_code": "COMP-OVERVIEW-2",
+      "note": "Came from COMP-OVERVIEW-2"
+    }
+  ]
+}

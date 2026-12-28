@@ -1,0 +1,8 @@
+{
+  "code": "COMP-SUBAPP-HOST-WORKSPACE-1",
+  "description": "Add the current workspace to the 306a host contract and pass it through to the three rooms. Depends on 306a and 283-286 (COMP-WORKSPACE-VISION, -SESSIONS, -AGENT-SVR, -FILES; all COMPLETE as of 2026-11-02, so only 306a gates it).",
+  "status": "PLANNED",
+  "phase": "COMP-SUBAPP: Sub-apps mounted in Compose",
+  "position": "306b",
+  "updated": "2026-12-19"
+}

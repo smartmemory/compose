@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-W32-1",
+  "description": "Orphan routes: `POST /api/canvas/open`, `/scroll`, `/close` have no UI since the dead `Canvas.jsx` was removed (COMP-UI-AUDIT-FIXES-1). Decide: show agent-opened files somewhere, or remove the routes.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 14,
+  "updated": "2026-12-19"
+}

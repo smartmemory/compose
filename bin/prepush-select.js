@@ -1,0 +1,166 @@
+#!/usr/bin/env node
+// COMP-PREPUSH-TOUCHED-TESTS-1: pick the test files a push touches, so the pre-push
+// hook runs those instead of the whole suite (the full `npm test` stays the release gate).
+//
+//   prepush-select.js --plan <plan.json> <remote:local>...   write the plan, print one summary line
+//   prepush-select.js --run  <plan.json>                      run the plan (node --test, vitest)
+//
+// Selection: (a) changed test files; (b) node test files that import a changed file,
+// directly or through one level of re-export; (c) vitest files the same way; plus any
+// test that names a changed path as a string (spawned bins, fixtures). Falls back to
+// "full" (the hook then runs `npm test`) when package.json / lockfile, test/helpers/**,
+// a test setup file, the hook template or a vitest config changes, when a range is
+// unreadable, on COMPOSE_PREPUSH_FULL=1, or with .compose/compose.json verify.prePush: full.
+import { readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { dirname, join, posix } from 'node:path';
+
+const ZERO = /^0+$/;
+const CODE = /\.(?:m?js|cjs|jsx|ts|tsx)$/;
+const FULL_TRIGGERS = [
+  /^package\.json$/, /^package-lock\.json$/, /^test\/helpers\//, /^test\/ui\/setup\.js$/,
+  /^test\/suppress-expected-drift\.js$/, /^bin\/git-hooks\//, /^vitest[^/]*\.config\.[cm]?js$/,
+];
+
+// ── 1. Classification ───────────────────────────────────────────────────────
+export function testKind(f) {
+  if (/^test\/(?:[^/]+|comp-obs-branch\/[^/]+|integration\/[^/]+|golden\/[^/]+|tracker\/[^/]+)\.test\.js$/.test(f)) return 'node';
+  if (/^(?:test\/ui\/.+|src\/.+)\.test\.jsx?$/.test(f)) return 'ui';
+  if (/^tests\/.+\.test\.js$/.test(f)) return 'tracker';
+  return null;
+}
+const isDoc = (f) => f.startsWith('docs/') || f.endsWith('.md');
+
+// ── 2. Import scan ──────────────────────────────────────────────────────────
+const SPEC_RES = [
+  /\bfrom\s*['"]([^'"]+)['"]/g,
+  /\bimport\s*['"]([^'"]+)['"]/g,
+  /\bimport\s*\(\s*['"]([^'"]+)['"]/g,
+  /\brequire\s*\(\s*['"]([^'"]+)['"]/g,
+];
+const REEXPORT_RE = /\bexport\s+(?:\*(?:\s+as\s+\w+)?|\{[^}]*\})\s*from\s*['"]([^'"]+)['"]/g;
+
+export function specifiers(text) {
+  const out = new Set();
+  for (const re of SPEC_RES) for (const m of text.matchAll(re)) out.add(m[1]);
+  return out;
+}
+
+export function resolveSpec(fromFile, spec, files) {
+  let base;
+  if (spec.startsWith('@/')) base = posix.join('src', spec.slice(2));
+  else if (spec.startsWith('.')) base = posix.join(posix.dirname(fromFile), spec);
+  else return null;
+  for (const c of [base, base + '.js', base + '.jsx', base + '.mjs', base + '.ts', base + '.tsx', base + '/index.js', base + '/index.jsx']) {
+    if (files.has(c)) return c;
+  }
+  return null;
+}
+
+export function select(changed, files, readText) {
+  const changedSet = new Set(changed);
+  const tests = [...files].filter(testKind);
+  const texts = new Map();
+  const text = (f) => { if (!texts.has(f)) { try { texts.set(f, readText(f)); } catch { texts.set(f, ''); } } return texts.get(f); };
+  // one level of re-export: a file that re-exports a changed file counts as changed
+  const reexporters = new Set();
+  for (const f of files) {
+    if (!CODE.test(f) || changedSet.has(f)) continue;
+    for (const m of text(f).matchAll(REEXPORT_RE)) {
+      const r = resolveSpec(f, m[1], files);
+      if (r && changedSet.has(r)) reexporters.add(f);
+    }
+  }
+  const reach = new Set([...changedSet, ...reexporters]);
+  const pathPats = changed.filter((f) => !CODE.test(f) || !testKind(f)).map((f) => {
+    const seg = f.split('/').map((s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
+    return { f, re: new RegExp(seg.map((s) => "['\"]" + s + "['\"]").join('\\s*,\\s*')) };
+  });
+  const picked = new Set();
+  for (const t of tests) {
+    if (changedSet.has(t)) { picked.add(t); continue; }
+    const body = text(t);
+    for (const s of specifiers(body)) {
+      const r = resolveSpec(t, s, files);
+      if (r && reach.has(r)) { picked.add(t); break; }
+    }
+    if (picked.has(t)) continue;
+    if (pathPats.some(({ f, re }) => body.includes(f) || re.test(body))) picked.add(t);
+  }
+  const by = (k) => [...picked].filter((t) => testKind(t) === k).sort();
+  return { node: by('node'), ui: by('ui'), tracker: by('tracker') };
+}
+
+// ── 3. Plan ─────────────────────────────────────────────────────────────────
+function git(args) {
+  const r = spawnSync('git', args, { encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+  if (r.status !== 0) throw new Error('git ' + args.join(' ') + ' failed');
+  return r.stdout;
+}
+
+export function readSetting(root = '.') {
+  try {
+    const v = JSON.parse(readFileSync(join(root, '.compose/compose.json'), 'utf8'))?.verify?.prePush;
+    if (v === 'full' || v === 'touched') return v;
+    if (v !== undefined) console.error('WARNING: .compose/compose.json verify.prePush must be touched|full, got ' + JSON.stringify(v) + '; using touched');
+  } catch { /* no config: default */ }
+  return 'touched';
+}
+
+export function plan(ranges, { env = process.env, setting = readSetting() } = {}) {
+  const full = (reason) => ({ mode: 'full', reason });
+  if (env.COMPOSE_PREPUSH_FULL === '1') return full('COMPOSE_PREPUSH_FULL=1');
+  if (setting === 'full') return full('verify.prePush: full');
+  if (!ranges.length) return full('no pushed range');
+  const changed = new Set();
+  for (const pair of ranges) {
+    const [a, b] = pair.split(':');
+    if (!a || !b || ZERO.test(a) || ZERO.test(b)) return full('pushed range unbounded (new ref)');
+    try { for (const f of git(['diff', '--name-only', a + '..' + b]).split('\n')) if (f) changed.add(f); }
+    catch { return full('pushed range unreadable'); }
+  }
+  const list = [...changed].sort();
+  const trig = list.find((f) => FULL_TRIGGERS.some((re) => re.test(f)));
+  if (trig) return full('shared test infrastructure changed: ' + trig);
+  const files = new Set(git(['ls-files']).split('\n').filter(Boolean));
+  const code = list.filter((f) => !isDoc(f));
+  if (!code.length) return { mode: 'none', reason: 'docs only', changed: list.length, node: [], ui: [], tracker: [] };
+  const sel = select(code.filter((f) => files.has(f) || testKind(f)), files, (f) => readFileSync(f, 'utf8'));
+  return { mode: 'touched', reason: 'touched', changed: code.length, ...sel };
+}
+
+// ── 4. Run ──────────────────────────────────────────────────────────────────
+function run(cmd, args) {
+  console.log('+ ' + cmd + ' ' + args.join(' '));
+  return spawnSync(cmd, args, { stdio: 'inherit' }).status ?? 1;
+}
+
+export function runPlan(p) {
+  let bad = 0;
+  if (p.node.length) bad ||= run(process.execPath, ['--import', './test/suppress-expected-drift.js', '--test', '--test-concurrency=4', '--test-timeout=900000', ...p.node]);
+  if (p.ui.length) bad ||= run('npx', ['vitest', 'run', ...p.ui]);
+  if (p.tracker.length) bad ||= run('npx', ['vitest', 'run', '--config', 'vitest.tracker.config.js', ...p.tracker]);
+  return bad ? 1 : 0;
+}
+
+// ── 5. CLI ──────────────────────────────────────────────────────────────────
+function main(argv) {
+  if (argv[0] === '--run') {
+    const p = JSON.parse(readFileSync(argv[1], 'utf8'));
+    console.log('pre-push touched mode: ' + (p.node.length + p.ui.length + p.tracker.length) + ' test files');
+    for (const f of [...p.node, ...p.ui, ...p.tracker]) console.log('  ' + f);
+    return runPlan(p);
+  }
+  if (argv[0] === '--plan') {
+    const out = argv[1];
+    const p = plan(argv.slice(2));
+    writeFileSync(out, JSON.stringify(p, null, 2));
+    const n = (p.node?.length ?? 0) + (p.ui?.length ?? 0) + (p.tracker?.length ?? 0);
+    console.log(p.mode + '\t' + n + '\t' + (p.changed ?? 0) + '\t' + p.reason);
+    return 0;
+  }
+  console.error('usage: prepush-select.js --plan <out.json> <remote:local>... | --run <plan.json>');
+  return 2;
+}
+
+if (process.argv[1] && import.meta.url === new URL('file://' + process.argv[1]).href) process.exit(main(process.argv.slice(2)));

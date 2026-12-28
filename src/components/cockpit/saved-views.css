@@ -1,0 +1,13 @@
+/* The Saved views drawer: the Overview's own drawer (`.ov`, overview.css and details.css) with a form and a list in it. */
+.ov.saved-views { display: block; position: absolute; width: 0; height: 0; }
+.ov.saved-views .pair { justify-content: space-between; }
+.ov.saved-views h3:focus { outline: none; }
+.ov.saved-views form { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 8px; margin-top: 18px; }
+.ov.saved-views form label, .ov.saved-views form p { grid-column: 1 / -1; margin: 0; }
+.ov.saved-views form input:not(.ov-plain *) { min-height: 36px; padding: 5px 10px; border: 1px solid var(--rule); border-radius: 6px; background: var(--hover); color: var(--text); }
+.ov.saved-views form input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.ov.saved-views form button:not(.ov-plain *) { justify-content: center; padding-inline: 14px; border-radius: 6px; background: var(--accentBg); color: var(--accent); }
+.ov.saved-views ul { display: grid; margin: 14px 0 0; padding: 0; list-style: none; }
+.ov.saved-views li { display: flex; align-items: center; gap: 6px; border-top: 1px solid var(--rule); }
+.ov.saved-views .saved-view:not(.ov-plain *) { display: flex; flex: 1; align-items: center; justify-content: space-between; gap: 10px; min-width: 0; min-height: 48px; }
+.ov.saved-views .saved-view > span { min-width: 0; overflow-wrap: anywhere; }

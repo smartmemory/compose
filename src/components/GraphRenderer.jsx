@@ -1,0 +1,800 @@
+import ExpandVisual from './ExpandVisual.jsx';
+import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
+import cytoscape from 'cytoscape';
+import cytoscapeDagre from 'cytoscape-dagre';
+import { elementKey, planRefresh, syncElements } from './graphSync.js';
+
+cytoscape.use(cytoscapeDagre);
+
+/**
+ * GraphRenderer — Cytoscape-based graph for the canvas.
+ *
+ * Props:
+ *   nodes: [{ id, label, sublabel?, color?, parent?, shape? }]
+ *   edges: [{ from, to, label?, color?, style?, type? }]
+ *   elements: cytoscape elements array (alternative to nodes/edges)
+ *   layout: cytoscape layout options (default: dagre TB)
+ *   style: cytoscape stylesheet array (default: Compose design tokens)
+ *   title?: string
+ *   subtitle?: string
+ *   graphKey?: string (for localStorage persistence)
+ *   onNodeClick?: (id) => void
+ *   legend?: boolean (default true; false hides the Entities/Edges panel)
+ *   sublabelInNode?: boolean (default false; true draws the sublabel under the label inside each node, in a wider node)
+ *   fillFromColor?: boolean (default false; true fills each node with its `color`, 2px border, dark label text)
+ *   nodeHeight?: number (default unset; a denser view sets it so a column of nodes takes less height)
+ *   minZoom?: number (default 0.2; a view with many nodes lowers it so the first fit does not clip)
+ */
+
+// Cytoscape can't resolve CSS custom properties — hex mirrors per theme.
+// Keep in sync with :root / .dark vars in index.css.
+const CY_DARK = {
+  background: '#0b0b14', surface: '#0e0e19', overlay: '#161625',
+  textPrimary: '#f1f5f9', textSecondary: '#94a3b8',
+  textTertiary: '#64748b', textMuted: '#475569', accent: '#FBBF24',
+};
+const CY_LIGHT = {
+  background: '#FFFFFF', surface: '#FAFAFA', overlay: '#F5F5F5',
+  textPrimary: '#0a0a0a', textSecondary: '#404040',
+  textTertiary: '#737373', textMuted: '#a3a3a3', accent: '#FBBF24',
+};
+
+function buildDefaultStyle(c, sublabelInNode = false, fillFromColor = false, nodeHeight = null) {
+  return [
+    {
+      selector: 'node',
+      style: {
+        'label': 'data(label)', 'text-valign': 'center', 'text-halign': 'center',
+        'font-size': '11px', 'font-weight': 600,
+        'font-family': 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace',
+        'color': c.textPrimary, 'text-wrap': 'wrap', 'text-max-width': '110px',
+        'background-color': c.overlay, 'border-width': 1,
+        'border-color': 'data(color)', 'border-opacity': 0.5,
+        'width': 140, 'height': 52, 'shape': 'round-rectangle',
+        'text-outline-width': 0, 'overlay-padding': 4, 'overlay-opacity': 0,
+      },
+    },
+    { selector: 'node[?uncolored]', style: { 'border-opacity': 1, 'border-color': c.textTertiary } },
+    ...(fillFromColor ? [
+      // State colors and the neutral fill keep dark labels legible in both themes.
+      { selector: 'node[color]', style: { 'background-color': 'data(color)', 'color': '#0a0a0a', 'border-width': 2, 'border-opacity': 1, 'border-color': c.textTertiary } },
+    ] : []),
+    { selector: 'node[shape = "diamond"]', style: { 'shape': 'diamond', 'width': 160, 'height': 80, 'font-size': '10px' } },
+    { selector: 'node:selected', style: { 'border-width': 2, 'border-opacity': 1, 'border-color': c.accent } },
+    ...(fillFromColor ? [{ selector: 'node:selected', style: { 'border-width': 3, 'border-color': c.textPrimary } }] : []),
+    {
+      selector: 'edge',
+      style: {
+        'width': 1, 'line-color': c.textMuted, 'target-arrow-color': c.textMuted,
+        'target-arrow-shape': 'triangle', 'curve-style': 'bezier', 'arrow-scale': 0.7, 'opacity': 0.5,
+      },
+    },
+    {
+      selector: 'edge[label]',
+      style: {
+        'label': 'data(label)', 'font-size': '10px',
+        'font-family': 'ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace',
+        'color': c.textSecondary, 'text-rotation': 'autorotate', 'text-margin-y': -8,
+        'text-outline-width': 3, 'text-outline-color': c.background,
+      },
+    },
+    { selector: 'edge[color]', style: { 'line-color': 'data(color)', 'target-arrow-color': 'data(color)' } },
+    { selector: 'edge[lineStyle = "dashed"]', style: { 'line-style': 'dashed' } },
+    { selector: 'edge[lineStyle = "dotted"]', style: { 'line-style': 'dotted' } },
+    {
+      selector: ':parent',
+      style: {
+        'background-color': c.overlay, 'background-opacity': 0.3,
+        'border-width': 1, 'border-color': 'data(color)', 'border-opacity': 0.3,
+        'text-valign': 'top', 'text-halign': 'center', 'font-size': '10px',
+        'color': c.textTertiary, 'padding': '16px',
+      },
+    },
+    ...(sublabelInNode ? [{
+      selector: 'node[nodeText]',
+      style: { 'label': 'data(nodeText)', 'width': 172, 'height': 62, 'text-max-width': '158px', 'font-size': '10px', 'font-weight': 500 },
+    }] : []),
+    ...(nodeHeight ? [{ selector: 'node[!shape]', style: { 'height': nodeHeight } }] : []),
+  ];
+}
+
+// Hook: observe .dark class on <html> to detect theme changes
+function useTheme() {
+  const [isDark, setIsDark] = useState(() => document.documentElement.classList.contains('dark'));
+  useEffect(() => {
+    const obs = new MutationObserver(() => setIsDark(document.documentElement.classList.contains('dark')));
+    obs.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    return () => obs.disconnect();
+  }, []);
+  return isDark;
+}
+
+const LAYOUTS = {
+  'dagre-tb': { name: 'dagre', rankDir: 'LR', rankSep: 80, nodeSep: 50, padding: 40 },
+  'dagre-lr': { name: 'dagre', rankDir: 'TB', rankSep: 100, nodeSep: 40, padding: 40 },
+  'circle': { name: 'circle', padding: 40 },
+  'grid': { name: 'grid', padding: 40, rows: 3 },
+  'concentric': { name: 'concentric', padding: 40, minNodeSpacing: 60 },
+  'breadthfirst': { name: 'breadthfirst', padding: 40, spacingFactor: 1.2 },
+};
+
+const LAYOUT_LABELS = {
+  'dagre-tb': 'Top \u2192 Down',
+  'dagre-lr': 'Left \u2192 Right',
+  'circle': 'Circle',
+  'grid': 'Grid',
+  'concentric': 'Concentric',
+  'breadthfirst': 'Breadthfirst',
+};
+
+function toElements(nodes, edges, fallbackColor, sublabelInNode = false) {
+  const elements = [];
+  for (const n of nodes) {
+    elements.push({
+      data: {
+        id: n.id,
+        label: n.label,
+        sublabel: n.sublabel || undefined,
+        nodeText: sublabelInNode && n.sublabel ? `${n.label}\n${n.sublabel}` : undefined,
+        color: n.color || fallbackColor,
+        uncolored: !n.color,
+        parent: n.parent || undefined,
+        shape: n.shape || undefined,
+      },
+      ...(n.position ? { position: n.position } : {}),
+    });
+  }
+  for (const e of edges) {
+    elements.push({
+      data: {
+        id: e.id || `${e.from}-${e.to}-${e.label || ''}`,
+        source: e.from,
+        target: e.to,
+        label: e.label || undefined,
+        color: e.color || undefined,
+        lineStyle: e.style || 'solid',
+        edgeType: e.type || undefined,
+      },
+    });
+  }
+  return elements;
+}
+
+const GRAPH_STATE_PREFIX = 'compose:graph:';
+
+function loadGraphState(key) {
+  try {
+    const raw = localStorage.getItem(GRAPH_STATE_PREFIX + key);
+    return raw ? JSON.parse(raw) : null;
+  } catch { return null; }
+}
+
+function saveGraphState(key, state) {
+  try { localStorage.setItem(GRAPH_STATE_PREFIX + key, JSON.stringify(state)); }
+  catch { /* quota */ }
+}
+
+const EDGE_LEGEND = [
+  { style: 'solid', label: 'Structural / hard', dash: null },
+  { style: 'dashed', label: 'Informational / weak', dash: '4,3' },
+  { style: 'dotted', label: 'Soft dependency', dash: '1.5,3' },
+];
+
+// --- Shared small components ---
+
+function ToolbarButton({ onClick, active, children, title }) {
+  return (
+    <button
+      onClick={onClick}
+      title={title}
+      className="text-xs rounded cursor-pointer transition-colors font-semibold"
+      style={{
+        padding: '4px 8px',
+        borderRadius: '0.375rem',
+        border: '1px solid',
+        borderColor: active ? 'hsl(var(--primary) / 0.1)' : 'hsl(var(--border))',
+        background: active ? 'hsl(var(--primary) / 0.1)' : 'hsl(var(--accent))',
+        color: active ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground))',
+      }}
+    >
+      {children}
+    </button>
+  );
+}
+
+function ViewTab({ mode, active, onClick }) {
+  return (
+    <button
+      onClick={onClick}
+      className="text-xs rounded cursor-pointer capitalize transition-colors font-semibold"
+      style={{
+        padding: '4px 8px',
+        borderRadius: '0.375rem',
+        border: '1px solid',
+        borderColor: active ? 'hsl(var(--primary) / 0.1)' : 'hsl(var(--border))',
+        background: active ? 'hsl(var(--primary) / 0.1)' : 'hsl(var(--accent))',
+        color: active ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground) / 0.6)',
+      }}
+    >
+      {mode}
+    </button>
+  );
+}
+
+function Separator() {
+  return <div className="w-px h-4 mx-0.5" style={{ background: 'hsl(var(--border))' }} />;
+}
+
+function EdgeRow({ arrow, label, edgeStyle, color, targetLabel, targetColor, suffix }) {
+  return (
+    <div
+      className="flex items-center gap-2 text-xs"
+      style={{ padding: '4px 8px', color: 'hsl(var(--muted-foreground))' }}
+    >
+      <span style={{ color: 'hsl(var(--muted-foreground) / 0.6)' }}>{arrow}</span>
+      <span style={{
+        color: color || 'hsl(var(--muted-foreground))',
+        fontStyle: edgeStyle === 'dashed' ? 'italic' : 'normal',
+      }}>
+        {label || 'connects'}
+      </span>
+      {targetLabel ? (
+        <>
+          <span style={{ color: 'hsl(var(--muted-foreground) / 0.6)' }}>&rarr;</span>
+          <span className="flex items-center gap-1.5">
+            <span className="w-2 h-2 rounded-sm shrink-0" style={{ background: targetColor || 'hsl(var(--muted-foreground) / 0.6)' }} />
+            <span style={{ color: 'hsl(var(--foreground))' }}>{targetLabel}</span>
+          </span>
+        </>
+      ) : suffix ? (
+        <span style={{ color: 'hsl(var(--muted-foreground) / 0.6)' }}>{suffix}</span>
+      ) : null}
+      {edgeStyle && edgeStyle !== 'solid' && (
+        <span className="text-[10px]" style={{ color: 'hsl(var(--muted-foreground) / 0.6)' }}>({edgeStyle})</span>
+      )}
+    </div>
+  );
+}
+
+// --- Tree View ---
+
+function TreeView({ nodes, edges, graphKey }) {
+  const [collapsed, setCollapsed] = useState(() => {
+    try {
+      const raw = localStorage.getItem(GRAPH_STATE_PREFIX + graphKey + ':tree-collapsed');
+      return raw ? new Set(JSON.parse(raw)) : new Set();
+    } catch { return new Set(); }
+  });
+
+  useEffect(() => {
+    try { localStorage.setItem(GRAPH_STATE_PREFIX + graphKey + ':tree-collapsed', JSON.stringify([...collapsed])); }
+    catch { /* quota */ }
+  }, [collapsed, graphKey]);
+
+  const nodeMap = useMemo(() => {
+    const m = {};
+    for (const n of nodes) m[n.id] = n;
+    return m;
+  }, [nodes]);
+
+  const adj = useMemo(() => {
+    const out = {};
+    const inc = {};
+    for (const n of nodes) { out[n.id] = []; inc[n.id] = []; }
+    for (const e of edges) { out[e.from]?.push(e); inc[e.to]?.push(e); }
+    return { out, inc };
+  }, [nodes, edges]);
+
+  const toggle = (id) => setCollapsed(prev => {
+    const next = new Set(prev);
+    if (next.has(id)) next.delete(id); else next.add(id);
+    return next;
+  });
+
+  return (
+    <div
+      className="w-full h-full overflow-y-auto"
+      style={{ background: 'hsl(var(--background))', padding: '1rem' }}
+    >
+      {/* Controls */}
+      <div className="flex items-center mb-4" style={{ gap: '8px' }}>
+        <ToolbarButton onClick={() => setCollapsed(new Set())}>Expand all</ToolbarButton>
+        <ToolbarButton onClick={() => setCollapsed(new Set(nodes.map(n => n.id)))}>Collapse all</ToolbarButton>
+        <span className="text-xs ml-auto" style={{ color: 'hsl(var(--muted-foreground))' }}>
+          {nodes.length} entities &middot; {edges.length} relations
+        </span>
+      </div>
+
+      {nodes.map(node => {
+        const isCollapsed = collapsed.has(node.id);
+        const outgoing = adj.out[node.id] || [];
+        const incoming = adj.inc[node.id] || [];
+        const selfEdges = outgoing.filter(e => e.from === e.to);
+        const outNonSelf = outgoing.filter(e => e.from !== e.to);
+        const incNonSelf = incoming.filter(e => e.from !== e.to);
+        const totalRelations = outNonSelf.length + incNonSelf.length + selfEdges.length;
+
+        return (
+          <div key={node.id} className="mb-0.5">
+            <button
+              onClick={() => toggle(node.id)}
+              className="flex items-center w-full text-left bg-transparent border-none cursor-pointer rounded-md transition-colors hover:bg-[hsl(var(--accent))]"
+              style={{ gap: '8px', padding: '8px' }}
+            >
+              <span
+                className="text-xs w-4 text-center inline-block transition-transform"
+                style={{
+                  color: 'hsl(var(--muted-foreground))',
+                  transform: isCollapsed ? 'rotate(-90deg)' : 'rotate(0deg)',
+                }}
+              >
+                ▼
+              </span>
+              <span
+                className="w-3 h-3 shrink-0"
+                style={{
+                  borderRadius: node.shape === 'diamond' ? 0 : 3,
+                  background: node.color,
+                  transform: node.shape === 'diamond' ? 'rotate(45deg) scale(0.8)' : 'none',
+                }}
+              />
+              <span className="text-sm font-semibold" style={{ color: 'hsl(var(--foreground))' }}>
+                {node.label}
+              </span>
+              {node.sublabel && (
+                <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>
+                  &mdash; {node.sublabel}
+                </span>
+              )}
+              <span className="text-xs ml-auto" style={{ color: 'hsl(var(--muted-foreground) / 0.6)' }}>
+                {totalRelations}
+              </span>
+            </button>
+
+            {!isCollapsed && (
+              <div style={{ paddingLeft: '32px', paddingBottom: '4px' }}>
+                {outNonSelf.map((e, i) => (
+                  <EdgeRow
+                    key={`out-${i}`}
+                    arrow="&rarr;"
+                    label={e.label}
+                    edgeStyle={e.style}
+                    color={e.color}
+                    targetLabel={nodeMap[e.to]?.label || e.to}
+                    targetColor={nodeMap[e.to]?.color}
+                  />
+                ))}
+                {selfEdges.map((e, i) => (
+                  <EdgeRow key={`self-${i}`} arrow="↻" label={e.label} edgeStyle={e.style} color={e.color} suffix="(self)" />
+                ))}
+                {incNonSelf.map((e, i) => (
+                  <div
+                    key={`in-${i}`}
+                    className="flex items-center gap-2 text-xs"
+                    style={{ padding: '4px 8px', color: 'hsl(var(--muted-foreground))' }}
+                  >
+                    <span className="flex items-center gap-1.5">
+                      <span className="w-2 h-2 rounded-sm shrink-0" style={{ background: nodeMap[e.from]?.color || 'hsl(var(--muted-foreground) / 0.6)' }} />
+                      <span style={{ color: 'hsl(var(--foreground))' }}>
+                        {nodeMap[e.from]?.label || e.from}
+                      </span>
+                    </span>
+                    <span style={{ color: 'hsl(var(--muted-foreground) / 0.6)' }}>&rarr;</span>
+                    <span style={{
+                      color: e.color || 'hsl(var(--muted-foreground))',
+                      fontStyle: e.style === 'dashed' ? 'italic' : 'normal',
+                    }}>
+                      {e.label || 'connects'}
+                    </span>
+                    <span style={{ color: 'hsl(var(--muted-foreground) / 0.6)' }}>&rarr; this</span>
+                    {e.style && e.style !== 'solid' && (
+                      <span className="text-[10px]" style={{ color: 'hsl(var(--muted-foreground) / 0.6)' }}>({e.style})</span>
+                    )}
+                  </div>
+                ))}
+                {totalRelations === 0 && (
+                  <div className="text-xs italic" style={{ padding: '4px 8px', color: 'hsl(var(--muted-foreground) / 0.6)' }}>
+                    no relations
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+// --- Main component ---
+
+export default function GraphRenderer({
+  elements: elementsProp,
+  nodes: nodesProp,
+  edges: edgesProp,
+  layout: layoutProp,
+  style: styleProp,
+  title,
+  subtitle,
+  graphKey = 'default',
+  selectedNodeId,
+  onNodeClick,
+  legend = true,
+  sublabelInNode = false,
+  fillFromColor = false,
+  nodeHeight = null,
+  minZoom = 0.2,
+  fitOnResize = false,
+}) {
+  const containerRef = useRef(null);
+  const cyRef = useRef(null);
+  const [tooltip, setTooltip] = useState(null);
+  const isDark = useTheme();
+  const cyColors = isDark ? CY_DARK : CY_LIGHT;
+
+  const saved = useMemo(() => loadGraphState(graphKey), [graphKey]);
+  const [layoutKey, setLayoutKey] = useState(saved?.layoutKey || 'dagre-tb');
+  const [showEdgeLabels, setShowEdgeLabels] = useState(saved?.showEdgeLabels ?? true);
+  const [hiddenNodes, setHiddenNodes] = useState(() => new Set(saved?.hiddenNodes || []));
+  const [showLegend, setShowLegend] = useState(saved?.showLegend ?? true);
+  const [viewMode, setViewMode] = useState(saved?.viewMode || 'graph');
+
+  useEffect(() => {
+    saveGraphState(graphKey, { layoutKey, showEdgeLabels, hiddenNodes: [...hiddenNodes], showLegend, viewMode });
+  }, [graphKey, layoutKey, showEdgeLabels, hiddenNodes, showLegend, viewMode]);
+
+  const fallback = fillFromColor ? (isDark ? '#c4cede' : '#d2dae5') : cyColors.textMuted;
+  const elements = elementsProp || (nodesProp && edgesProp ? toElements(nodesProp, edgesProp, fallback, sublabelInNode) : []);
+  const graphStyle = useMemo(() => styleProp || buildDefaultStyle(cyColors, sublabelInNode, fillFromColor, nodeHeight), [styleProp, isDark, sublabelInNode, fillFromColor, nodeHeight]);
+  const activeLayout = layoutProp || LAYOUTS[layoutKey];
+
+  const nodeList = useMemo(() => {
+    return elements.filter(el => !el.data.source).map(el => ({ id: el.data.id, label: el.data.label, color: el.data.color }));
+  }, [JSON.stringify(elements)]);
+
+  const visibleElements = useMemo(() => {
+    if (hiddenNodes.size === 0) return elements;
+    return elements.filter(el => {
+      if (el.data.source) return !hiddenNodes.has(el.data.source) && !hiddenNodes.has(el.data.target);
+      return !hiddenNodes.has(el.data.id);
+    });
+  }, [elements, hiddenNodes]);
+
+  // Viewport policy (COMP-ROADMAP-GRAPH-ZOOM-DRIFT-1): one instance per theme/viewMode/layout kind, data refreshes
+  // patch it in place, and a fit only happens until the user first zooms or pans (or presses Fit).
+  const visibleRef = useRef(visibleElements);
+  visibleRef.current = visibleElements;
+  const touchedRef = useRef(false);
+  const savedViewportRef = useRef(null);
+  const planRef = useRef(null);
+  const structKey = JSON.stringify(activeLayout);
+  const setKey = elementKey(visibleElements);
+
+  const runLayout = useCallback((cy, plan) => {
+    const layout = cy.layout({ ...activeLayout, fit: false, animate: false });
+    layout.one('layoutstop', () => {
+      if (plan.restore && savedViewportRef.current) cy.viewport(savedViewportRef.current);
+      else if (plan.fit) cy.fit(undefined, 40);
+    });
+    layout.run();
+  }, [structKey]);
+
+  // Cytoscape lifecycle
+  useEffect(() => {
+    if (!containerRef.current) return;
+    const container = containerRef.current;
+    const plan = planRefresh(null, { key: `${structKey}|${isDark}|${viewMode}`, setKey }, touchedRef.current);
+    const restoring = touchedRef.current && savedViewportRef.current;
+    planRef.current = { key: `${structKey}|${isDark}|${viewMode}`, setKey };
+    const cy = cytoscape({
+      container,
+      elements: visibleRef.current,
+      style: graphStyle,
+      minZoom,
+      maxZoom: 4,
+      wheelSensitivity: 0.3,
+      boxSelectionEnabled: false,
+    });
+    cyRef.current = cy;
+
+    cy.on('mouseover', 'node', (evt) => {
+      const node = evt.target;
+      node.style('border-width', 2);
+      node.style('border-opacity', 1);
+      const pos = node.renderedPosition();
+      setTooltip({
+        x: pos.x,
+        y: pos.y - (node.renderedHeight() / 2) - 12,
+        label: node.data('label'),
+        sublabel: node.data('sublabel'),
+        id: node.id(),
+        color: node.data('color'),
+      });
+    });
+    cy.on('mouseout', 'node', (evt) => {
+      if (fillFromColor) evt.target.removeStyle('border-width border-opacity'); // back to the stylesheet's 2px / full
+      else { evt.target.style('border-width', 1); evt.target.style('border-opacity', 0.5); }
+      setTooltip(null);
+    });
+    if (onNodeClick) cy.on('tap', 'node', (evt) => onNodeClick(evt.target.id()));
+    const markTouched = () => { touchedRef.current = true; };
+    container.addEventListener('wheel', markTouched, { passive: true });
+    container.addEventListener('pointerdown', markTouched);
+    container.addEventListener('touchstart', markTouched, { passive: true });
+
+    runLayout(cy, { ...plan, restore: Boolean(restoring), fit: !restoring });
+
+    // A narrower canvas can otherwise leave the entire graph offscreen.
+    // Preserve the point under the center when a user has zoomed or panned.
+    let width = fitOnResize ? cy.width() : 0, height = fitOnResize ? cy.height() : 0;
+    const resize = fitOnResize && typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+      if (cy.destroyed() || !container.clientWidth || !container.clientHeight) return;
+      cy.resize();
+      const dx = cy.width() - width, dy = cy.height() - height;
+      if (!dx && !dy) return;
+      width = cy.width();
+      height = cy.height();
+      if (touchedRef.current) cy.panBy({ x: dx / 2, y: dy / 2 });
+      else cy.fit(undefined, 40);
+    }) : null;
+    resize?.observe(container);
+
+    return () => {
+      resize?.disconnect();
+      container.removeEventListener('wheel', markTouched);
+      container.removeEventListener('pointerdown', markTouched);
+      container.removeEventListener('touchstart', markTouched);
+      savedViewportRef.current = { zoom: cy.zoom(), pan: { ...cy.pan() } };
+      cy.destroy();
+      cyRef.current = null;
+    };
+  }, [structKey, isDark, viewMode, fitOnResize]);
+
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (selectedNodeId == null || !cy || cy.destroyed()) return;
+    cy.nodes(':selected').unselect();
+    if (selectedNodeId) cy.getElementById(selectedNodeId).select();
+  }, [selectedNodeId, structKey, isDark, viewMode, fitOnResize]);
+
+  // Data refresh: patch the live instance. Only a changed node/edge SET re-runs the layout.
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!cy || cy.destroyed()) return;
+    const setChanged = syncElements(cy, visibleElements);
+    if (!setChanged) return;
+    const touched = touchedRef.current;
+    if (touched) savedViewportRef.current = { zoom: cy.zoom(), pan: { ...cy.pan() } };
+    const next = { key: planRef.current?.key, setKey };
+    const plan = planRefresh(planRef.current, next, touched);
+    planRef.current = next;
+    runLayout(cy, plan);
+  }, [setKey, JSON.stringify(visibleElements)]);
+
+  useEffect(() => {
+    const cy = cyRef.current;
+    if (!cy) return;
+    cy.edges().forEach(edge => {
+      if (edge.data('label')) edge.style('label', showEdgeLabels ? edge.data('label') : '');
+    });
+  }, [showEdgeLabels]);
+
+  const handleFit = useCallback(() => { touchedRef.current = false; cyRef.current?.fit(undefined, 40); }, []);
+  const handleZoomIn = useCallback(() => {
+    const cy = cyRef.current;
+    touchedRef.current = true;
+    if (cy) cy.zoom({ level: cy.zoom() * 1.3, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
+  }, []);
+  const handleZoomOut = useCallback(() => {
+    const cy = cyRef.current;
+    touchedRef.current = true;
+    if (cy) cy.zoom({ level: cy.zoom() / 1.3, renderedPosition: { x: cy.width() / 2, y: cy.height() / 2 } });
+  }, []);
+
+  const toggleNode = useCallback((nodeId) => {
+    setHiddenNodes(prev => {
+      const next = new Set(prev);
+      if (next.has(nodeId)) next.delete(nodeId); else next.add(nodeId);
+      return next;
+    });
+  }, []);
+  const showAll = useCallback(() => setHiddenNodes(new Set()), []);
+
+  // --- Tree view ---
+  if (viewMode === 'tree') {
+    return (
+      <div className="w-full h-full flex flex-col" style={{ background: 'hsl(var(--background))' }}>
+        <div
+          className="flex items-center justify-between shrink-0"
+          style={{ padding: '8px 16px', borderBottom: '1px solid hsl(var(--border))' }}
+        >
+          <div className="flex items-center" style={{ gap: '8px' }}>
+            {title && <span className="text-sm font-semibold" style={{ color: 'hsl(var(--foreground))' }}>{title}</span>}
+            {subtitle && <span className="text-xs" style={{ color: 'hsl(var(--muted-foreground))' }}>{subtitle}</span>}
+          </div>
+          <div className="flex" style={{ gap: '4px' }}>
+            <ViewTab mode="graph" active={viewMode === 'graph'} onClick={() => setViewMode('graph')} />
+            <ViewTab mode="tree" active={viewMode === 'tree'} onClick={() => setViewMode('tree')} />
+          </div>
+        </div>
+        <div className="flex-1 min-h-0">
+          <TreeView nodes={nodesProp || []} edges={edgesProp || []} graphKey={graphKey} />
+        </div>
+      </div>
+    );
+  }
+
+  // --- Graph view ---
+  return (
+    <div data-visual="panel" className="w-full h-full relative" style={{ background: 'hsl(var(--background))' }}>
+      {/* Header */}
+      {(title || subtitle) && (
+        <div
+          className="absolute top-0 left-0 right-0 z-[2] pointer-events-none"
+          style={{
+            padding: '8px 16px',
+            background: 'linear-gradient(to bottom, hsl(var(--background)) 0%, transparent 100%)',
+          }}
+        >
+          {title && <div className="text-sm font-semibold" style={{ color: 'hsl(var(--foreground))' }}>{title}</div>}
+          {subtitle && <div className="text-[10px] mt-0.5" style={{ color: 'hsl(var(--muted-foreground))' }}>{subtitle}</div>}
+        </div>
+      )}
+
+      {/* Controls toolbar */}
+      <div className={`absolute top-2 right-3 z-[2] flex items-center ${fitOnResize ? 'max-w-[calc(100%-1.5rem)] flex-wrap justify-end' : ''}`} style={{ gap: '4px' }}>
+        <ExpandVisual name="Graph" />
+        {!(fitOnResize && layoutProp) && <>
+        <select
+          value={layoutKey}
+          onChange={(e) => setLayoutKey(e.target.value)}
+          className="text-xs rounded cursor-pointer appearance-none"
+          style={{
+            padding: '4px 8px',
+            borderRadius: '0.375rem',
+            background: 'hsl(var(--accent))',
+            border: '1px solid hsl(var(--border))',
+            color: 'hsl(var(--muted-foreground))',
+          }}
+          title="Graph layout"
+        >
+          {Object.entries(LAYOUT_LABELS).map(([key, label]) => (
+            <option key={key} value={key} style={{ background: 'hsl(var(--accent))', color: 'hsl(var(--foreground))' }}>
+              {label}
+            </option>
+          ))}
+        </select>
+        <Separator />
+        </>}
+        <ToolbarButton onClick={handleZoomOut} title="Zoom out">&minus;</ToolbarButton>
+        <ToolbarButton onClick={handleFit} title="Fit to view">Fit</ToolbarButton>
+        <ToolbarButton onClick={handleZoomIn} title="Zoom in">+</ToolbarButton>
+        <Separator />
+        {legend && (
+          <>
+            <ToolbarButton onClick={() => setShowLegend(!showLegend)} active={showLegend} title={showLegend ? 'Hide legend' : 'Show legend'}>
+              Legend
+            </ToolbarButton>
+            <Separator />
+          </>
+        )}
+        <ViewTab mode="graph" active={viewMode === 'graph'} onClick={() => setViewMode('graph')} />
+        <ViewTab mode="tree" active={viewMode === 'tree'} onClick={() => setViewMode('tree')} />
+      </div>
+
+      {/* Legend panel */}
+      {legend && showLegend && (
+        <div
+          className="absolute bottom-3 left-3 z-[2]"
+          style={{
+            background: 'hsl(var(--card))',
+            border: '1px solid hsl(var(--border))',
+            borderRadius: '0.5rem',
+            padding: '8px 16px',
+            boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+            minWidth: 150,
+            maxWidth: 210,
+          }}
+        >
+          <div className="flex justify-between items-center mb-1.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'hsl(var(--muted-foreground))' }}>
+              Entities
+            </span>
+            {hiddenNodes.size > 0 && (
+              <button
+                onClick={showAll}
+                className="text-[10px] bg-transparent border-none cursor-pointer p-0"
+                style={{ color: 'hsl(var(--primary))' }}
+              >
+                Show all
+              </button>
+            )}
+          </div>
+          <div className="flex flex-col gap-1">
+            {nodeList.map(n => {
+              const isHidden = hiddenNodes.has(n.id);
+              return (
+                <button
+                  key={n.id}
+                  onClick={() => toggleNode(n.id)}
+                  className="flex items-center gap-1.5 bg-transparent border-none py-0.5 cursor-pointer transition-opacity"
+                  style={{ opacity: isHidden ? 0.35 : 1 }}
+                  title={isHidden ? `Show ${n.label}` : `Hide ${n.label}`}
+                >
+                  <span
+                    className="w-2 h-2 rounded-sm shrink-0 transition-colors"
+                    style={{ background: isHidden ? 'transparent' : n.color, border: `1.5px solid ${n.color}` }}
+                  />
+                  <span
+                    className="text-xs"
+                    style={{
+                      color: isHidden ? 'hsl(var(--muted-foreground) / 0.6)' : 'hsl(var(--muted-foreground))',
+                      textDecoration: isHidden ? 'line-through' : 'none',
+                    }}
+                  >
+                    {n.label}
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="flex justify-between items-center mt-2.5 mb-1.5">
+            <span className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: 'hsl(var(--muted-foreground))' }}>
+              Edges
+            </span>
+            <button
+              onClick={() => setShowEdgeLabels(!showEdgeLabels)}
+              className="text-[10px] bg-transparent border-none cursor-pointer p-0"
+              style={{ color: showEdgeLabels ? 'hsl(var(--primary))' : 'hsl(var(--muted-foreground) / 0.6)' }}
+            >
+              {showEdgeLabels ? 'Hide labels' : 'Show labels'}
+            </button>
+          </div>
+          <div className="flex flex-col gap-1">
+            {EDGE_LEGEND.map(e => (
+              <div key={e.style} className="flex items-center gap-1.5">
+                <svg width="20" height="6" className="shrink-0">
+                  <line x1="0" y1="3" x2="20" y2="3" stroke="hsl(var(--muted-foreground))" strokeWidth="1.5" strokeDasharray={e.dash || 'none'} />
+                </svg>
+                <span className="text-[10px]" style={{ color: 'hsl(var(--muted-foreground) / 0.6)' }}>{e.label}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {/* Tooltip */}
+      {tooltip && (
+        <div
+          className="absolute z-10 text-center pointer-events-none backdrop-blur-sm"
+          style={{
+            left: tooltip.x,
+            top: tooltip.y,
+            transform: 'translate(-50%, -100%)',
+            background: 'hsl(var(--accent))',
+            border: '1px solid hsl(var(--border))',
+            borderRadius: '0.5rem',
+            padding: '4px 8px',
+            boxShadow: '0 1px 3px rgba(0,0,0,0.1)',
+            minWidth: 110,
+            maxWidth: 200,
+          }}
+        >
+          <div className="text-sm font-semibold" style={{ color: tooltip.color || 'hsl(var(--foreground))' }}>
+            {tooltip.label}
+          </div>
+          {tooltip.sublabel && (
+            <div className="text-xs mt-0.5" style={{ color: 'hsl(var(--muted-foreground))' }}>{tooltip.sublabel}</div>
+          )}
+          <div className="text-[10px] mt-1 font-mono" style={{ color: 'hsl(var(--muted-foreground) / 0.6)' }}>{tooltip.id}</div>
+        </div>
+      )}
+
+      <div ref={containerRef} className="w-full h-full" />
+    </div>
+  );
+}
+
+// Cytoscape doesn't survive Vite HMR — force full remount on edit
+if (import.meta.hot) import.meta.hot.accept();

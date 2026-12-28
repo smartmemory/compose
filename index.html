@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>Compose</title>
+    <link rel="icon" href="/favicon.ico" sizes="32x32" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <script>
+      // Conditional PWA bits for /m paths only — keeps desktop unaffected
+      (function() {
+        if (window.location.pathname.startsWith('/m')) {
+          var manifest = document.createElement('link');
+          manifest.rel = 'manifest';
+          manifest.href = '/manifest.webmanifest';
+          document.head.appendChild(manifest);
+          var theme = document.createElement('meta');
+          theme.name = 'theme-color';
+          theme.content = '#0a0a0f';
+          document.head.appendChild(theme);
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      // Kill any stale service workers — they break dev mode.
+      // Scoped to non-/m paths so the mobile PWA SW survives.
+      if ('serviceWorker' in navigator && !window.location.pathname.startsWith('/m')) {
+        navigator.serviceWorker.getRegistrations().then(regs => {
+          regs.forEach(r => { r.unregister(); console.log('[compose] Unregistered stale service worker'); });
+        });
+      }
+      // The look the open project had last, before the page is drawn (no flash). The saved settings of the project follow at once
+      // and win (src/lib/projectDisplay.js, same names). The phone pages keep their own light or dark choice.
+      (function() {
+        var root = document.documentElement;
+        var read = function (key) { try { return localStorage.getItem(key); } catch (e) { return null; } };
+        if (window.location.pathname.startsWith('/m')) {
+          root.classList.toggle('dark', read('compose:theme') !== 'light');
+          return;
+        }
+        var look = {};
+        try { look = JSON.parse(read('compose:look')) || {}; } catch (e) { /* the default look */ }
+        var light = look.theme === 'light' || (look.theme !== 'dark' && !!window.matchMedia && window.matchMedia('(prefers-color-scheme: light)').matches);
+        root.classList.toggle('dark', !light);
+        root.classList.toggle('theme-light', light);
+        root.classList.toggle('contrast-high', look.contrast === 'high');
+        root.classList.toggle('density-compact', look.density === 'compact');
+        root.classList.add(look.motion === 'reduced' ? 'motion-reduced' : 'motion-system');
+        if (look.textSize >= 10 && look.textSize <= 20) root.style.setProperty('--text-scale', String(look.textSize / 13));
+        if (look.density === 'compact') root.style.setProperty('--density', '0.6');
+      })();
+    </script>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

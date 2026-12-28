@@ -1,0 +1,24 @@
+{
+  "code": "COMP-ROOM-IDEAS",
+  "description": "4 Plan from captured ideas and evidence. Compare, discuss, triage and promote without losing the original source.",
+  "status": "IN_PROGRESS",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-15",
+  "updated": "2026-12-20",
+  "position": 16,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-OVERVIEW-2"
+    },
+    {
+      "kind": "surfaced_by",
+      "to_code": "COMP-OVERVIEW-2",
+      "note": "Came from COMP-OVERVIEW-2"
+    }
+  ]
+}

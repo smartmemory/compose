@@ -1,0 +1,226 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://compose.smartmemory.dev/contracts/design-session.schema.json",
+  "title": "design-session",
+  "version": "1.2.0",
+  "description": "One design conversation, of the product or of one feature: the `session` that POST /api/design/start, /message, /revise, /complete and GET /api/design/session answer with, and the entries of GET /api/design/earlier (server/design-session.js). `author`, `item`, `about` and `startedFrom` came with COMP-V2-GAPS-WAVE-2 (B-DS2): a design or message without them is of an unknown author or version and is never filled in. POST /message, /revise and /complete take the optional `designId` and `designVersion` of the design the page shows; when the stored design is another one the answer is 409 with `code: DESIGN_CHANGED` and nothing is saved. `askedAgainAt` and `replacedBy` of a decision came with COMP-V2-GAPS-WAVE-3 (A05-N13): a changed decision without `replacedBy` has no recorded successor, and none is guessed. A `card_select` names its question by `messageIndex` and `questionIndex`, the place among the questions of that message; without the second one, a message with several questions is answered only when a single one of them has the card, else 400. POST /start answers 409 with `code: DESIGN_ACTIVE` while a design of the same place is open. `completedAt`, `completedFrom`, `document` and `documentFile` are set by POST /complete.",
+  "_roadmap": "COMP-V2-GAPS-WAVE-2 (B-DS2)",
+  "type": "object",
+  "required": [
+    "id",
+    "scope",
+    "featureCode",
+    "messages",
+    "decisions",
+    "status",
+    "createdAt"
+  ],
+  "properties": {
+    "id": {
+      "type": "string"
+    },
+    "scope": {
+      "enum": [
+        "product",
+        "feature"
+      ]
+    },
+    "featureCode": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "status": {
+      "enum": [
+        "active",
+        "complete"
+      ]
+    },
+    "createdAt": {
+      "type": "string"
+    },
+    "startedFrom": {
+      "type": "object",
+      "required": [
+        "record",
+        "work"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "record": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Revision of the feature's record when the design was started, the same mark the item's version carries (server/item-now.js storedRecord): the hash of its feature.json, or of its record in the shared roadmap. Null for a product design or without a readable record."
+        },
+        "work": {
+          "$ref": "#/definitions/work"
+        }
+      }
+    },
+    "messages": {
+      "type": "array",
+      "items": {
+        "$ref": "#/definitions/message"
+      }
+    },
+    "decisions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "question",
+          "selectedOption",
+          "superseded"
+        ],
+        "properties": {
+          "superseded": {
+            "type": "boolean"
+          },
+          "askedAgainAt": {
+            "type": "integer",
+            "minimum": 0,
+            "description": "Set by POST /api/design/revise: place in `messages` of the message that asks for this question again."
+          },
+          "replacedBy": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "Set by POST /api/design/message (card_select): place in `decisions` of the answer that took this one's place. Written with that answer, in one save. Missing: not answered again yet, or changed before this was recorded."
+          }
+        }
+      }
+    },
+    "completedAt": {
+      "type": "string"
+    },
+    "completedFrom": {
+      "$ref": "#/definitions/about"
+    },
+    "document": {
+      "type": "string",
+      "description": "The text of the completed design. The one that was written to a file names, below its title, the design, that it is complete, and the version it was completed at."
+    },
+    "documentFile": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Where the document was written. Null: no file was made."
+    }
+  },
+  "definitions": {
+    "work": {
+      "type": "object",
+      "required": [
+        "commit",
+        "uncommitted",
+        "plan"
+      ],
+      "additionalProperties": false,
+      "description": "The project's version then (server/work-version.js): commit, whether other changes lay beside it, and the hash of the feature's plan. Null = unknown.",
+      "properties": {
+        "commit": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "uncommitted": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "plan": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "message": {
+      "type": "object",
+      "required": [
+        "role",
+        "type",
+        "content",
+        "timestamp"
+      ],
+      "properties": {
+        "role": {
+          "enum": [
+            "human",
+            "assistant"
+          ]
+        },
+        "type": {
+          "enum": [
+            "text",
+            "card_select"
+          ]
+        },
+        "timestamp": {
+          "type": "string"
+        },
+        "author": {
+          "type": "object",
+          "required": [
+            "kind",
+            "name"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "enum": [
+                "person",
+                "agent"
+              ]
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The agent's name, or the account Compose runs under. Another name a request gave is kept with \"(name not verified)\". Null = unknown."
+            }
+          }
+        },
+        "item": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "The feature the design is of; null = the product."
+        },
+        "about": {
+          "$ref": "#/definitions/about"
+        },
+        "content": {
+          "description": "The text; for `card_select` an object: `cardId`, `comment`, and `question` when the message that was answered asks more than one."
+        }
+      }
+    },
+    "about": {
+      "type": "object",
+      "required": [
+        "design",
+        "work"
+      ],
+      "additionalProperties": false,
+      "description": "The version the writer had in front of them. For an answer of the agent: the one it was asked with, also when the design moved on meanwhile. As `completedFrom`: the one the design was completed at.",
+      "properties": {
+        "design": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "1 for a new design, plus one for each decision and one for each decision taken back (lib/design-version.js)."
+        },
+        "work": {
+          "$ref": "#/definitions/work"
+        }
+      }
+    }
+  }
+}

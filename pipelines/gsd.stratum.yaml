@@ -1,0 +1,112 @@
+# metadata:
+#   id: gsd
+#   label: "GSD — Per-Task Fresh-Context Dispatch"
+#   description: "Decompose a blueprint and dispatch each task in a fresh worktree context"
+#   category: development
+#   steps: 4
+#   estimated_minutes: 60
+
+version: 1
+
+contracts:
+  PhaseResult:
+    phase: string
+    artifact: string
+    outcome: complete|skipped|failed
+    summary: string
+    files_changed: string[]?
+    commit_hash: string?
+
+  TaskGraph:
+    tasks: object[]
+
+  TaskResult:
+    outcome: string
+    summary: string
+    files_changed: string[]?
+
+flows:
+  entry: gsd
+  gsd:
+    input:
+      route_mode: string?
+      routing_start: string?
+      routing_root: string?
+      routing_plan_intent: string?
+      routing_continuation: string?
+      featureCode: string
+      gateCommands: string[]
+      pre_merge_gate: string[]?
+    output:
+      from: "${ship_gsd.output}"
+      contract: PhaseResult
+    max_rounds: 10
+    steps:
+      - id: decompose_gsd
+        agent: claude
+        do: |
+          Read docs/features/${input.featureCode}/blueprint.md including its Boundary
+          Map. Decompose it into independent tasks. This is a read-only planning
+          step. Return the task graph directly. Do not edit or create files.
+
+          MUST checklist:
+          - Every task must identify id, description, files_owned, files_read, and
+            depends_on.
+          - Every task's files_owned MUST include every test file that task will create
+            or modify, because the implementer is required to write tests and may not
+            touch unowned paths.
+          - A task that legitimately writes no test MUST say why in its description.
+          - Reject file ownership conflicts: files_owned MUST remain pairwise disjoint
+            across tasks. Redo the decomposition if ownership overlaps.
+          - Put the matching produces/consumes entries, verbatim Boundary Map slice,
+            upstream summaries, and required pre-merge commands
+            ${input.pre_merge_gate} into description.
+          - Each slice maps to exactly one task and its File Plan is owned by that task.
+          Return {tasks}.
+        out: TaskGraph
+        ensure:
+          - expr: "len(result.tasks) >= 1"
+        attempts: 2
+
+      # v0.3 parallel_dispatch -> TS v1 consumer fanout. Each item writes code,
+      # so Compose supplies an isolated worktree and retains its cumulative diff.
+      - id: execute
+        after: [decompose_gsd]
+        attempts: 2
+        fanout:
+          over: "${decompose_gsd.output.tasks}"
+          dispatch: consumer
+          concurrency: 1
+          isolation: worktree
+          require: all
+          merge: sequential
+          pre_merge: "$.input.pre_merge_gate"
+          steps:
+            - agent: claude
+              do: >
+                Implement the task described by ${item} using TDD. Honor its id,
+                files_owned, files_read, depends_on, and description fields. Write the
+                TaskResult JSON under .compose/gsd/${input.featureCode}/results/ using
+                the task id as its filename, and include it in your diff. Return
+                {outcome, summary, files_changed}.
+              out: TaskResult
+
+      - id: execute_merge
+        after: [execute]
+        gate:
+          on_approve: ship_gsd
+          on_revise: execute
+          on_kill: null
+          max_rounds: 10
+
+      - id: ship_gsd
+        agent: claude
+        do: >
+          Final verification for ${input.featureCode}. Run all gate commands
+          ${input.gateCommands}; fix failures. Compose saves the work, writes the
+          change log and merges it. Do not commit, do not push, and do not edit the
+          change log or the roadmap. Return PhaseResult with files_changed.
+        out: PhaseResult
+        ensure:
+          - expr: "result.outcome == 'complete'"
+        attempts: 2

@@ -1,0 +1,324 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "Handoffs on time, late and recovered over one period (COMP-ROOM-LEARNING, LEARNING-6)",
+  "description": "GET /api/work-control/comparison?from=YYYY-MM-DD&through=YYYY-MM-DD answers `comparison`; no other parameter is taken. 400 for a bad range, 404 when work control is off, 409 for another workspace, 503 when the journal cannot be read. Read only, Cache-Control no-store, not mounted in remote mode. An item is one attempt, dated by the UTC day of its offer.",
+  "$defs": {
+    "missing": {
+      "enum": [
+        null,
+        "none",
+        "unreadable"
+      ],
+      "description": "none: a step is not recorded. unreadable: its time is missing or reversed."
+    },
+    "minutes": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "value",
+        "missing"
+      ],
+      "properties": {
+        "value": {
+          "type": [
+            "number",
+            "null"
+          ],
+          "minimum": 0
+        },
+        "missing": {
+          "$ref": "#/$defs/missing"
+        }
+      }
+    },
+    "span": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "known",
+        "none",
+        "unreadable",
+        "total",
+        "typical",
+        "least",
+        "most"
+      ],
+      "description": "Minutes. typical (the median) is null below minKnown known items; the others are null without a known item, never 0.",
+      "properties": {
+        "known": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "none": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "unreadable": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "total": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "typical": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "least": {
+          "type": [
+            "number",
+            "null"
+          ]
+        },
+        "most": {
+          "type": [
+            "number",
+            "null"
+          ]
+        }
+      }
+    },
+    "times": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "acceptance",
+        "firstEvidence",
+        "verification"
+      ],
+      "properties": {
+        "acceptance": {
+          "$ref": "#/$defs/minutes"
+        },
+        "firstEvidence": {
+          "$ref": "#/$defs/minutes"
+        },
+        "verification": {
+          "$ref": "#/$defs/minutes"
+        }
+      }
+    },
+    "group": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "open",
+        "verified",
+        "times"
+      ],
+      "properties": {
+        "count": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "open": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "verified": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "times": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "acceptance",
+            "firstEvidence",
+            "verification"
+          ],
+          "properties": {
+            "acceptance": {
+              "$ref": "#/$defs/span"
+            },
+            "firstEvidence": {
+              "$ref": "#/$defs/span"
+            },
+            "verification": {
+              "$ref": "#/$defs/span"
+            }
+          }
+        }
+      }
+    },
+    "item": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "work",
+        "title",
+        "state",
+        "offeredAt",
+        "group",
+        "replaces",
+        "missed",
+        "steps",
+        "times"
+      ],
+      "properties": {
+        "work": {
+          "type": "string"
+        },
+        "title": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "state": {
+          "type": "string"
+        },
+        "offeredAt": {
+          "type": "string"
+        },
+        "group": {
+          "enum": [
+            "onTime",
+            "late",
+            "recovered"
+          ]
+        },
+        "replaces": {
+          "type": "boolean",
+          "description": "true when it took over from a late attempt of the same assignment"
+        },
+        "missed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "waitingIn",
+              "dueAt",
+              "foundAt"
+            ],
+            "properties": {
+              "waitingIn": {
+                "type": "string"
+              },
+              "dueAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "foundAt": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "op",
+              "at",
+              "actor",
+              "evidence"
+            ],
+            "properties": {
+              "op": {
+                "type": "string"
+              },
+              "at": {
+                "type": "string"
+              },
+              "actor": {
+                "type": "string"
+              },
+              "evidence": {
+                "type": "boolean",
+                "description": "evidence was recorded with this step; which file is not said"
+              }
+            }
+          }
+        },
+        "times": {
+          "$ref": "#/$defs/times"
+        }
+      }
+    },
+    "comparison": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "asOf",
+        "workspace",
+        "from",
+        "through",
+        "minKnown",
+        "count",
+        "unwatched",
+        "undated",
+        "groups",
+        "items"
+      ],
+      "properties": {
+        "asOf": {
+          "type": "string"
+        },
+        "workspace": {
+          "type": "string"
+        },
+        "from": {
+          "type": "string"
+        },
+        "through": {
+          "type": "string"
+        },
+        "minKnown": {
+          "type": "integer"
+        },
+        "count": {
+          "type": "integer"
+        },
+        "unwatched": {
+          "type": "integer",
+          "description": "attempts bound to a run, which has its own checks: left out"
+        },
+        "undated": {
+          "type": "integer",
+          "description": "attempts whose offer time cannot be read: left out"
+        },
+        "groups": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "onTime",
+            "late",
+            "recovered"
+          ],
+          "properties": {
+            "onTime": {
+              "$ref": "#/$defs/group"
+            },
+            "late": {
+              "$ref": "#/$defs/group"
+            },
+            "recovered": {
+              "$ref": "#/$defs/group"
+            }
+          }
+        },
+        "items": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/item"
+          }
+        }
+      }
+    }
+  }
+}

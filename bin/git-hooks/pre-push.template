@@ -1,0 +1,239 @@
+#!/usr/bin/env bash
+# Compose pre-push hook — blocks the push on a red `npm test` suite (HARD gate) and
+# runs `compose validate` as an ADVISORY drift check (prints findings, does not
+# block — re-enable strict drift-blocking once the repo's drift backlog is
+# reconciled). Installed by `compose hooks install --pre-push`; placeholders
+# below are substituted at install time.
+#
+# External-reference (xref) resolution is OFF here by default: github xref:
+# citations / kind:"external" links emit XREF_RESOLUTION_SKIPPED (warning,
+# non-blocking under --block-on=error) while local/url/malformed still
+# surface. Opt in to network github resolution by exporting
+# COMPOSE_XREF_ONLINE=1, or set `xref.prePushOnline: true` in
+# .compose/compose.json — both are honored by `compose validate` directly
+# (no flag change needed below). XREF_TARGET_MISSING stays error and blocks.
+
+set -u
+HOOK_VERSION="2"
+COMPOSE_NODE="__COMPOSE_NODE__"
+COMPOSE_BIN="__COMPOSE_BIN__"
+COMPOSE_WORKSPACE_ID="__COMPOSE_WORKSPACE_ID__"
+LOG="${COMPOSE_HOOK_LOG:-.compose/data/pre-push.log}"
+mkdir -p "$(dirname "$LOG")" 2>/dev/null || true
+
+# EAGAIN guard: git can hand hooks nonblocking stdout/stderr fds; a large echo
+# (the validate output below) then dies mid-write with "echo: write error:
+# Resource temporarily unavailable" and makes a successful push look failed.
+# O_NONBLOCK lives on the open file description (shared across processes), so a
+# child clearing it fixes the shell's own fds too.
+command -v perl >/dev/null 2>&1 && perl -MFcntl -e '
+  for my $fd (1, 2) {
+    open(my $fh, ">&=", $fd) or next;
+    my $flags = fcntl($fh, F_GETFL, 0) // next;
+    fcntl($fh, F_SETFL, $flags & ~O_NONBLOCK);
+  }' 2>/dev/null || true
+
+# ── Docs-only detection ──────────────────────────────────────────────────────
+# Parse the ref updates git feeds on stdin (this MUST run before anything else
+# touches stdin). If every pushed commit touches only docs/** or *.md, the test
+# gate below is skipped — a roadmap/changelog push shouldn't pay for the full
+# suite. Anything we can't positively bound (new branch, unknown remote sha,
+# diff failure, empty stdin) fails CLOSED: the gate runs.
+ZERO_SHA="0000000000000000000000000000000000000000"
+DOCS_ONLY=1
+SAW_RANGE=0
+RANGES=" "
+while read -r _local_ref local_sha _remote_ref remote_sha; do
+  [ "$local_sha" = "$ZERO_SHA" ] && continue   # ref delete — no content pushed
+  if [ "$remote_sha" = "$ZERO_SHA" ]; then
+    DOCS_ONLY=0; SAW_RANGE=1
+    RANGES="$RANGES $remote_sha:$local_sha"      # receipts gate bounds a new ref itself
+    continue                                     # new ref — range unbounded, fail closed
+  fi
+  SAW_RANGE=1
+  RANGES="$RANGES $remote_sha:$local_sha"
+  CHANGED=$(git diff --name-only "$remote_sha".."$local_sha" 2>/dev/null) || { DOCS_ONLY=0; continue; }
+  while IFS= read -r f; do
+    [ -z "$f" ] && continue
+    case "$f" in
+      docs/*|*.md) ;;
+      *) DOCS_ONLY=0 ;;
+    esac
+  done <<EOF
+$CHANGED
+EOF
+done
+[ "$SAW_RANGE" -eq 1 ] || DOCS_ONLY=0
+
+# Drift check (ADVISORY — COMP-RESUME follow-up): print findings for visibility,
+# never block. The repo carries pre-existing error-severity drift (much from the
+# COMP-MCP-ENFORCE lifecycle-as-truth projection); hard-blocking on it would make
+# the whole hook unusable, so the TEST gate below is the hard blocker. Re-enable
+# strict drift-blocking once the backlog is reconciled (tracked separately).
+OUTPUT=$("$COMPOSE_NODE" "$COMPOSE_BIN" validate --scope=project --block-on=error --workspace="$COMPOSE_WORKSPACE_ID" 2>&1)
+VALIDATE_EXIT=$?
+echo "$OUTPUT"
+if [ "$VALIDATE_EXIT" -ne 0 ]; then
+  echo "" >&2
+  echo "pre-push: compose validate reported drift (ADVISORY — not blocking). Review with \`compose validate\`." >&2
+fi
+
+# ── Judgment drift-detection gate (COMP-CANON-GUARD S5) ─────────────────────
+# This runs for every push, including docs-only pushes: judgment canon is under
+# docs/judgment/**, so placing it inside the test-gate skip would miss the most
+# relevant push type. Accepted residual: git push --no-verify bypasses this hook.
+echo "pre-push: checking judgment canon for drift…" >&2
+"$COMPOSE_NODE" "$COMPOSE_BIN" guard verify >> "$LOG" 2>&1
+GUARD_EXIT=$?
+if [ "$GUARD_EXIT" -ne 0 ]; then
+  tail -n 40 "$LOG" >&2
+  echo "" >&2
+  echo "pre-push: judgment drift detected — push aborted (full log: $LOG)." >&2
+  echo "Run \`compose guard verify\` for details." >&2
+  exit "$GUARD_EXIT"
+fi
+echo "pre-push: judgment canon drift check green." >&2
+
+# ── Receipts gate ────────────────────────────────────────────────────────────
+# A claim written as a fact must carry its receipt: a CHECKED box saying a test
+# pins something needs the test path; "flake"/"flaky" needs a measurement or a
+# RESOLVED @sha; a commit saying the suite is green needs the counts. Scans only
+# the ADDED lines of the pushed range, so it never blocks on history. Runs on
+# docs-only pushes too — that is where "known flake" notes get written, and one
+# of those sat on a live product defect for two months (12a357a). Quote a phrase
+# in backticks to talk about it without asserting it. Bypass: --no-verify.
+RECEIPTS_GATE="$(dirname "$COMPOSE_BIN")/receipts-gate.js"
+if [ -f "$RECEIPTS_GATE" ]; then
+  for pair in $RANGES; do
+    "$COMPOSE_NODE" "$RECEIPTS_GATE" "${pair%%:*}" "${pair##*:}" 2>&1 | tee -a "$LOG" >&2
+    RECEIPTS_EXIT=${PIPESTATUS[0]}
+    if [ "$RECEIPTS_EXIT" -ne 0 ]; then
+      echo "" >&2
+      echo "pre-push: a claim has no receipt beside it — push aborted (full log: $LOG)." >&2
+      exit "$RECEIPTS_EXIT"
+    fi
+  done
+fi
+
+# ── Test gate (COMP-RESUME follow-up) ───────────────────────────────────────
+# Block the push if the suite is red. This is the gate whose absence let a broken
+# integration test (and a stale-schema consumer bug) reach main — nothing ran the
+# suite before push. Heavy (full `npm test`) but authoritative. Auto-skips in a
+# repo with no npm `test` script, and for docs-only pushes (docs/** + *.md,
+# detected fail-closed above). Emergency bypass (sparingly): git push --no-verify
+TEST_CACHE_TTL_SECONDS=3600
+TEST_CACHE_DIR=".compose/data/pre-push-verified"
+if [ "$DOCS_ONLY" -eq 1 ]; then
+  echo "pre-push: docs-only push (docs/** and *.md) — skipping test gate." >&2
+elif [ -f package.json ]; then
+  # Probe scripts.test: exit 0 = present, 1 = definitively absent, anything else
+  # = could not read package.json. Skip ONLY on a definitive "absent" (1); on
+  # ambiguity run the suite anyway so a broken/unreadable package.json fails
+  # CLOSED (blocks), never open (silently skips the gate).
+  "$COMPOSE_NODE" -e "let s={};try{s=require(process.cwd()+'/package.json').scripts||{}}catch(e){process.exit(3)};process.exit(s.test?0:1)" 2>/dev/null
+  PROBE=$?
+  if [ "$PROBE" -ne 1 ]; then
+    HEAD_SHA=$(git rev-parse HEAD 2>/dev/null) || HEAD_SHA=""
+    TEST_CACHE_HIT=0
+    if [ -n "$HEAD_SHA" ]; then
+      TEST_CACHE_FILE="$TEST_CACHE_DIR/$HEAD_SHA"
+      if [ -f "$TEST_CACHE_FILE" ]; then
+        VERIFIED_AT_EPOCH=$(sed -n 's/^verified_at_epoch=//p' "$TEST_CACHE_FILE" | head -n 1)
+        VERIFIED_AT_UTC=$(sed -n 's/^verified_at_utc=//p' "$TEST_CACHE_FILE" | head -n 1)
+        NOW_EPOCH=$(date +%s)
+        case "$VERIFIED_AT_EPOCH" in
+          ''|*[!0-9]*) ;;
+          *)
+            TEST_CACHE_AGE_SECONDS=$((NOW_EPOCH - VERIFIED_AT_EPOCH))
+            if [ "$TEST_CACHE_AGE_SECONDS" -ge 0 ] && [ "$TEST_CACHE_AGE_SECONDS" -lt "$TEST_CACHE_TTL_SECONDS" ]; then
+              TEST_CACHE_HIT=1
+              SHORT_HEAD_SHA=${HEAD_SHA:0:12}
+              [ -n "$VERIFIED_AT_UTC" ] || VERIFIED_AT_UTC="$VERIFIED_AT_EPOCH"
+              echo "pre-push: test suite already verified for $SHORT_HEAD_SHA at $VERIFIED_AT_UTC — skipping (cache $TEST_CACHE_DIR/, TTL 60min)." >&2
+            fi
+            ;;
+        esac
+      fi
+    fi
+
+    if [ "$TEST_CACHE_HIT" -eq 0 ]; then
+      # COMP-SETUP-PREFLIGHT-1: `compose preflight --gate` checks the cheap things the
+      # suite depends on BEFORE it starts (the Stratum engine; project checks and the
+      # run lock from .compose/compose.json verify.preflight), runs `npm test` into
+      # $LOG, then re-checks the engine. Setup results get their own exit codes and
+      # wording below, never the "npm test failed" path. Skip the checks (one
+      # WARNING) with COMPOSE_SKIP_PREFLIGHT=1. Nothing is retried automatically.
+      # COMP-PREPUSH-TOUCHED-TESTS-1: default is touched mode, only the test files the
+      # pushed range touches (bin/prepush-select.js). Full `npm test` when the range or
+      # shared test infrastructure cannot be bounded, the selector fails (one WARNING),
+      # COMPOSE_PREPUSH_FULL=1, or .compose/compose.json verify.prePush is "full".
+      # The full suite stays the release gate.
+      RAN_FULL=1
+      GATE_CMD=(npm test)
+      SELECT="$(dirname "$COMPOSE_BIN")/prepush-select.js"
+      PLAN_FILE="$(mktemp "${TMPDIR:-/tmp}/prepush-plan.XXXXXX" 2>/dev/null)" || PLAN_FILE=""
+      if [ -f "$SELECT" ] && [ -n "$PLAN_FILE" ]; then
+        # shellcheck disable=SC2086
+        PLAN_LINE=$("$COMPOSE_NODE" "$SELECT" --plan "$PLAN_FILE" $RANGES 2>>"$LOG")
+        if [ $? -ne 0 ]; then
+          echo "pre-push: WARNING touched-test selection failed — running the full suite instead." >&2
+        else
+          PLAN_MODE=${PLAN_LINE%%$'\t'*}
+          IFS=$'\t' read -r _m PLAN_N PLAN_M PLAN_WHY <<EOF
+$PLAN_LINE
+EOF
+          case "$PLAN_MODE" in
+            none)
+              echo "pre-push: no source or test change ($PLAN_WHY) — no tests run (touched mode)." >&2
+              rm -f "$PLAN_FILE"; RAN_FULL=0; GATE_CMD=() ;;
+            touched)
+              echo "pre-push: running $PLAN_N test files for $PLAN_M changed files (touched mode)" >&2
+              { echo "pre-push: touched mode plan:"; cat "$PLAN_FILE"; } >> "$LOG" 2>&1
+              RAN_FULL=0
+              GATE_CMD=("$COMPOSE_NODE" "$SELECT" --run "$PLAN_FILE") ;;
+            *) echo "pre-push: full suite ($PLAN_WHY)." >&2 ;;
+          esac
+        fi
+      fi
+      if [ ${#GATE_CMD[@]} -eq 0 ]; then
+        TEST_EXIT=0
+      else
+      [ "$RAN_FULL" -eq 1 ] && echo "pre-push: setup checks, then running full test suite (npm test)…" >&2
+      PATH="$(dirname "$COMPOSE_NODE"):$PATH" "$COMPOSE_NODE" "$COMPOSE_BIN" preflight --gate --log "$LOG" -- "${GATE_CMD[@]}"
+      TEST_EXIT=$?
+      fi
+      [ -n "$PLAN_FILE" ] && rm -f "$PLAN_FILE"
+      case "$TEST_EXIT" in
+        78)
+          echo "" >&2
+          echo "pre-push: SETUP-FAIL — a setup check failed before any test ran (not a test failure). Fix it as shown above and push again." >&2
+          exit "$TEST_EXIT" ;;
+        75)
+          echo "" >&2
+          echo "pre-push: SETUP-BUSY — another verification run holds this repository (not a test failure). Push again when it finishes." >&2
+          exit "$TEST_EXIT" ;;
+        79)
+          echo "" >&2
+          echo "pre-push: SETUP-INVALID — the engine changed during the run; every red named it (not product failures). Run the rerun command above, then push again." >&2
+          exit "$TEST_EXIT" ;;
+      esac
+      if [ "$TEST_EXIT" -ne 0 ]; then
+        tail -n 40 "$LOG" >&2
+        echo "" >&2
+        echo "${GATE_CMD[*]:-npm test} failed — push aborted (full log: $LOG)." >&2
+        echo "Bypass at your own risk: git push --no-verify" >&2
+        exit "$TEST_EXIT"
+      fi
+      echo "pre-push: test suite green." >&2
+      # only a full run vouches for the whole sha
+      if [ -n "$HEAD_SHA" ] && [ "$RAN_FULL" -eq 1 ]; then
+        VERIFIED_AT_EPOCH=$(date +%s)
+        VERIFIED_AT_UTC=$(date -u '+%Y-%m-%dT%H:%M:%SZ')
+        mkdir -p "$TEST_CACHE_DIR" 2>/dev/null &&
+          printf 'verified_at_epoch=%s\nverified_at_utc=%s\n' "$VERIFIED_AT_EPOCH" "$VERIFIED_AT_UTC" > "$TEST_CACHE_FILE" 2>/dev/null || true
+      fi
+    fi
+  fi
+fi
+
+exit 0

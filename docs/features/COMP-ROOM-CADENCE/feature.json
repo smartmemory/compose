@@ -1,0 +1,24 @@
+{
+  "code": "COMP-ROOM-CADENCE",
+  "status": "PLANNED",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-16",
+  "position": 5,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-OVERVIEW-2"
+    },
+    {
+      "kind": "surfaced_by",
+      "to_code": "COMP-OVERVIEW-2",
+      "note": "Expanded Compose UX inventory"
+    }
+  ],
+  "description": "2 Monitor handoffs, chains, queues and activity. Preserve unit scope in independent and embedded views.",
+  "updated": "2026-12-19"
+}

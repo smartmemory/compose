@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-W27-1",
+  "description": "Bug: Ideabox triage Priority, Kill and Promote use `try/finally` with no `catch`, so a refused action is an unhandled rejection with no message.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 9,
+  "updated": "2026-12-19"
+}

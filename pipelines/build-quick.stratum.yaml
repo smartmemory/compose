@@ -1,0 +1,371 @@
+# metadata:
+#   id: build-quick
+#   label: "Quick Feature Build"
+#   description: "Trimmed build lifecycle for small additive work — design → implement → ship, single gate, Phase-7 enforcement preserved"
+#   category: development
+#   steps: 16
+#   estimated_minutes: 45
+#
+# COMP-BUILD-QUICK: a trimmed variant of build.stratum.yaml. Symmetric to fix
+# mode's Quick path. Collapses the full lifecycle to design → implement → ship:
+# prd, architecture, blueprint, verification, plan, plan_gate and report are
+# OMITTED (not self-skipping). Phase-7 enforcement (parallel + codex review,
+# coverage sweep, generated-test review, TDD) is preserved — only phase
+# ceremony shrinks.
+#
+# COMP-PIPELINE-QUARANTINE: re-authored from v0.3 to TS v1, which is what makes
+# `compose build --quick` runnable again. It was NOT hand-converted: it is
+# DERIVED from the already-migrated build.stratum.yaml by dropping exactly the
+# seven steps above, which is precisely how the two differed in v0.3 (verified by
+# diffing their v0.3 ancestors — the step lists were otherwise identical).
+# Deriving from the migrated sibling means the fanout, subflow and gate-revise
+# constructs are the reviewed ones from that conversion rather than a second,
+# independently-guessed translation of the same v0.3 source.
+#
+# Three edges had to be rewired after the trim, each matching the choice the v0.3
+# quick spec had already made:
+#   - design_gate approves straight to decompose (there is no plan_gate).
+#   - decompose reads the design doc, since there is no plan artifact. Its
+#     quick-path guardrail (stop and recommend the full build if the work turns
+#     out to be cross-cutting) is carried over verbatim.
+#   - docs follows test_review, since report is gone; the codex_review and
+#     coverage subflows take the design doc for `blueprint` and the feature
+#     description for `plan`.
+#
+# The quick path's escalation guardrail ("stop and recommend the full build if
+# this turns out to be cross-cutting") is required in BOTH explore_design and
+# decompose per COMP-BUILD-QUICK's blueprint. Deriving from `build` dropped the
+# explore_design one, since `build` has no such guardrail; restored after review.
+#
+# Attempt budgets are inherited from build.stratum.yaml deliberately: build-quick
+# IS build with phases removed, so a step that survives the trim should retry
+# exactly as often as its counterpart in the pipeline it was cut from. That means
+# they do NOT follow the `retries + 1` rule used when converting a spec from its
+# own v0.x ancestor — there is no ancestor step here, only a sibling.
+
+version: 1
+
+contracts:
+  PhaseResult:
+    phase: string
+    artifact: string
+    outcome: complete|skipped|failed
+    summary: string
+    plan_items: array?
+    files_changed: string[]?
+    commit_hash: string?
+
+  ReviewResult:
+    clean: boolean
+    summary: string
+    findings: array
+    meta: object
+    lenses_run: string[]
+    auto_fixes: array
+    asks: array
+
+  TestResult:
+    passing: boolean
+    summary: string
+    failures: string[]
+
+  TaskGraph:
+    tasks: object[]
+
+  TaskResult:
+    outcome: string
+    summary: string
+    files_changed: string[]?
+
+  TriageResult:
+    tasks: object[]
+
+flows:
+  entry: build
+
+  # Task-only subflow: cross-model implementation review.
+  review_check:
+    input:
+      task: string
+      blueprint: string
+      reviewer_agent: string
+    output:
+      from: "${review.output}"
+      contract: ReviewResult
+    steps:
+      - id: review
+        agent: "$.input.reviewer_agent"
+        do: >
+          Review the implementation against the blueprint and task.
+          Task: ${input.task}
+          Blueprint: ${input.blueprint}
+          Return the canonical ReviewResult shape.
+        out: ReviewResult
+        ensure:
+          - expr: "result.clean == true"
+        attempts: 5
+
+  # Task-only subflow: test generation and coverage sweep.
+  coverage_check:
+    input:
+      task: string
+      plan: string
+    output:
+      from: "${run_tests.output}"
+      contract: TestResult
+    steps:
+      - id: run_tests
+        agent: claude
+        do: >
+          Run the project test suite for ${input.task}, following plan ${input.plan}.
+          Return {passing, summary, failures}.
+        out: TestResult
+        ensure:
+          - expr: "result.passing == true"
+        attempts: 15
+
+  build:
+    input:
+      route_mode: string?
+      routing_start: string?
+      routing_root: string?
+      routing_plan_intent: string?
+      routing_continuation: string?
+      featureCode: string
+      description: string
+      pre_merge_gate: string[]?
+      implementer_agent: string
+      reviewer_agent: string
+    output:
+      from: "${ship.output}"
+      contract: PhaseResult
+    max_rounds: 10
+    steps:
+      - id: explore_design
+        agent: claude
+        do: >
+          Explore the codebase and write a design doc for ${input.featureCode}.
+          Launch 2-3 explorer subagents in parallel to map architecture, find similar
+          features, and analyze related implementations. Feature: ${input.description}.
+          Write docs/features/${input.featureCode}/design.md and return PhaseResult.
+
+          QUICK-PATH GUARDRAIL: if the design reveals the work is actually
+          multi-file, cross-cutting, or architecture-dependent, STOP and recommend
+          the user re-run with the full `compose build` (no `--quick`) rather than
+          under-scoping it.
+        out: PhaseResult
+        # A skipped result is legal only while the artifact-exists guard also passes.
+        ensure:
+          - expr: "result.outcome in 'complete|skipped'"
+          - expr: "file_exists(result.artifact)"
+        attempts: 2
+
+      - id: design_gate
+        after: [explore_design]
+        gate:
+          on_approve: decompose
+          on_revise: explore_design
+          on_kill: null
+
+      - id: decompose
+        agent: claude
+        do: |
+          Read the design doc at docs/features/${input.featureCode}/design.md and
+          decompose it into independent tasks.
+
+          MUST checklist:
+          - Every task must identify id, description, files_owned, files_read, and
+            depends_on.
+          - Every task's files_owned MUST include every test file that task will create
+            or modify, because the implementer is required to write tests and may not
+            touch unowned paths.
+          - A task that legitimately writes no test MUST say why in its description.
+          - Reject file ownership conflicts: files_owned MUST remain pairwise disjoint
+            across tasks. Redo the decomposition if ownership overlaps.
+          Return {tasks}.
+
+          QUICK-PATH GUARDRAIL: if decomposition reveals the work is actually
+          multi-file, cross-cutting, or architecture-dependent, STOP and recommend the
+          user re-run with the full `compose build` (no `--quick`) rather than
+          under-scoping it.
+        out: TaskGraph
+        ensure:
+          - expr: "len(result.tasks) >= 1"
+        attempts: 2
+
+      # v0.3 parallel_dispatch -> TS v1 consumer fanout. Compose owns worktrees,
+      # pre-merge commands, retained diffs, and the downstream merge handshake.
+      - id: execute
+        after: [decompose]
+        attempts: 2
+        fanout:
+          over: "${decompose.output.tasks}"
+          dispatch: consumer
+          concurrency: 3
+          isolation: worktree
+          require: all
+          merge: sequential
+          pre_merge: "$.input.pre_merge_gate"
+          steps:
+            - agent: "$.input.implementer_agent"
+              do: >
+                Implement the task described by ${item} using TDD. Write the test first,
+                watch it fail, implement, and watch it pass. Honor the item's id,
+                files_owned, files_read, description, and dependency fields.
+                Return {outcome, summary, files_changed}.
+              out: TaskResult
+
+      - id: execute_merge
+        after: [execute]
+        gate:
+          on_approve: coverage
+          on_revise: execute
+          on_kill: null
+          max_rounds: 10
+
+
+      # COMP-SETUP-PREFLIGHT-1 fix round 1 (P-1): the tests (T2) run right after the
+      # implementation merge and BEFORE any paid review. A failing tests step ends the
+      # build here, so the Claude lenses (T3), the Codex review (T4) and the advisory
+      # test_review are never dispatched on code that does not pass its tests. A review
+      # fixer can still change code after this step, so `retest` (below, after
+      # codex_review) runs the same tests sub-flow again and must pass before ship.
+      - id: coverage
+        run: coverage_check
+        with:
+          task: "${input.description}"
+          plan: "${input.description}"
+
+      # The former parallel_review subflow is flattened because TS v1 permits
+      # fanout only in the entry flow.
+      - id: review_triage
+        after: [coverage]
+        agent: claude
+        do: >
+          Select review lenses for the implementation results ${execute.output}.
+
+          RETRY PATH — If .compose/prior_dirty_lenses.json exists, read its JSON array.
+          Activate all lenses listed in that array. Always also include diff-quality
+          and contract-compliance. Skip all other lenses because they already passed
+          clean.
+
+          FIRST RUN PATH — If .compose/prior_dirty_lenses.json does not exist, always
+          include diff-quality, contract-compliance, and debug-discipline. Add security
+          for auth, crypto, SQL, or HTTP-handler changes, and add framework for detected
+          framework files.
+
+          Return {tasks}; each task must include id, lens_name, lens_focus,
+          confidence_gate, and exclusions.
+        out: TriageResult
+
+      - id: review_lenses
+        after: [review_triage]
+        fanout:
+          over: "${review_triage.output.tasks}"
+          dispatch: consumer
+          concurrency: 4
+          isolation: none
+          require: all
+          merge: sequential
+          steps:
+            - agent: claude
+              do: >
+                Run the review lens described by ${item}. Honor its lens_name,
+                lens_focus, confidence_gate, and exclusions fields. Return the canonical
+                ReviewResult shape.
+              out: ReviewResult
+
+      - id: review_lenses_gate
+        after: [review_lenses]
+        gate:
+          on_approve: review_merge
+          on_revise: review_triage
+          on_kill: null
+          max_rounds: 10
+
+      - id: review_merge
+        agent: claude
+        do: >
+          Merge ${review_lenses.output} into one canonical ReviewResult. Concatenate and
+          deduplicate findings by file+line+lens, keep the highest confidence, recompute
+          clean, set lenses_run to dirty lens ids, and classify auto_fixes and asks.
+        out: ReviewResult
+
+      # I1: dirty-review recovery is engine-native. review_merge cannot converge on
+      # its own (re-running the reducer re-merges the SAME frozen lens outputs), so
+      # the cleanliness decision is a GATE. Compose resolves it by policy: a clean
+      # merge approves; a dirty merge runs the corrective fixer, persists the dirty
+      # lens ids, and REVISES — the engine reroutes to review_triage, whose RETRY
+      # PATH reads the sidecar and re-runs only the dirty lenses on the fixed code.
+      - id: review_gate
+        after: [review_merge]
+        gate:
+          on_approve: codex_review
+          on_revise: review_triage
+          on_kill: null
+          max_rounds: 10
+
+      - id: codex_review
+        after: [review_gate]
+        run: review_check
+        with:
+          task: "${review_merge.output.summary}"
+          blueprint: "${explore_design.output.artifact}"
+          reviewer_agent: "${input.reviewer_agent}"
+
+      # COMP-SETUP-PREFLIGHT-1 fix round 2: the tests again, after the last review.
+      # The review_gate fixer and the codex_review fixer change code after `coverage`
+      # passed; this step must see that code pass before docs and ship. Ship's own
+      # test run is not that check (it commits whatever its result, and an unguarded
+      # project read an unreadable or timed-out run as a pass). When no code changed
+      # since `coverage` passed, Compose answers this step with that pass and logs
+      # the skip, so a clean review costs no second test run.
+      - id: retest
+        after: [codex_review]
+        run: coverage_check
+        with:
+          task: "${input.description}"
+          plan: "${input.description}"
+
+      # Advisory by construction: no output contract and no ensure.
+      - id: test_review
+        after: [retest]
+        agent: "$.input.reviewer_agent"
+        do: >
+          Review tests generated for ${input.featureCode}. Flag placeholders,
+          tautologies, and assertions that only exercise mocks. Cite file:line and the
+          missing real assertion. This is advisory and must not block ship.
+
+      - id: docs
+        after: [test_review]
+        agent: claude
+        do: >
+          Update CHANGELOG.md and ROADMAP.md for ${input.featureCode}. Update README.md,
+          CLAUDE.md, and public docs only when the feature changes their documented
+          surfaces. Commit nothing. Return PhaseResult.
+        out: PhaseResult
+        attempts: 2
+
+      - id: ship
+        after: [docs]
+        agent: claude
+        do: >
+          Run the full test suite and build for ${input.featureCode}; fix failures.
+          Compose saves the work, writes the change log and merges it. Do not commit,
+          do not push, and do not edit the change log or the roadmap.
+          Parse plan acceptance criteria with lib/plan-parser.js and return PhaseResult
+          including plan_items and files_changed.
+        out: PhaseResult
+        # C5: the judged ship ensure was removed — it is unevaluable from the
+        # {result, input} the judge receives (it fails closed even on evidenced
+        # results, so real TS-default builds would plausibly die at ship). Same
+        # class as the F5 vocabulary ruling. Ship stays gated by ship_gate; revisit
+        # when a deterministic/tunable judge backend exists (stratum follow-up).
+        attempts: 2
+
+      - id: ship_gate
+        after: [ship]
+        gate:
+          on_approve: null
+          on_revise: ship
+          on_kill: null

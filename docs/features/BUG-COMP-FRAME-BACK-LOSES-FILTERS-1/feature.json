@@ -1,0 +1,10 @@
+{
+  "code": "BUG-COMP-FRAME-BACK-LOSES-FILTERS-1",
+  "description": "Back loses room filters outside Overview. Came from COMP-OVERVIEW-2 (review-frame.md M3); details in docs/bugs/BUG-COMP-FRAME-BACK-LOSES-FILTERS-1/description.md.",
+  "status": "PLANNED",
+  "phase": "COMP-OVERVIEW: Compose home and room navigation",
+  "created": "2026-12-17",
+  "updated": "2026-12-17",
+  "position": 10,
+  "impact": "medium"
+}

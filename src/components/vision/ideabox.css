@@ -1,0 +1,24 @@
+.ideas-room { container: ideas / inline-size; }
+.ideas-board { container: board / inline-size; }
+.ideas-lanes { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.ideas-lanes > div { min-width: 0; overflow-wrap: anywhere; }
+.ideas-jump { display: none; }
+.ideas-tools { max-height: 60%; overflow-y: auto; }
+.ideas-tools:has(form) { max-height: 100%; }
+.ideas-board select { max-width: 100%; }
+@container ideas (width < 740px) {
+  .ideas-board:has(+ .idea-detail) { display: none; }
+  .idea-detail { width: 100%; border-left: none; }
+}
+@container board (width < 820px) {
+  .ideas-jump { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+  .ideas-jump button { min-height: 36px; padding: 0 10px; font-size: 12px; }
+  .ideas-lanes {
+    grid-template-columns: repeat(4, clamp(230px, 86%, 300px));
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    align-items: start;
+  }
+  .ideas-lanes > div { scroll-snap-align: start; }
+  .ideas-tools button { min-height: 32px; }
+}

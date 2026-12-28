@@ -1,0 +1,208 @@
+// Navigation belongs to the existing roadmap address. Back also restores the triggering control.
+import React, { useEffect, useState } from 'react';
+import { wsFetch } from '../../../lib/wsFetch.js';
+
+const keys = [
+  'tab',
+  'draft',
+  'branch',
+  'topology',
+  'maps',
+  'peers',
+  'fromInitiative',
+  'batch',
+  'reviewShortlist',
+  'record',
+  'kept',
+  'member',
+  'match',
+  'part',
+  'check',
+  'bucket',
+  'query',
+  'items',
+  'offset',
+  'critical',
+  'measure',
+  'panel',
+  'left',
+  'right',
+  'family',
+  'decision',
+  'assumed',
+  'settled',
+  'effortGaps',
+  'stage',
+  'mode',
+  'selection',
+  'picks',
+  'cohort',
+  'width',
+  'wave',
+  'project',
+  'watch',
+  'cluster',
+  'center',
+  'lens',
+  'source',
+  'dest',
+  'scale',
+  'drawing',
+  'find',
+  'group',
+  'recordGroup',
+  'recordType',
+  'q',
+  'status',
+  'item',
+  'target',
+  'rows',
+  'page',
+  'event',
+  'since',
+  'until',
+  'compare',
+  'plan',
+  'old',
+  'recent',
+  'feature',
+];
+function readState(workspace) {
+  const p = new URLSearchParams(location.search);
+  if (p.get('rm') !== workspace) return {};
+  return Object.fromEntries(keys.map((k) => [k, p.get('rm_' + k) || '']));
+}
+
+/** Put back the scroll, the open dialog's scroll and the focus that `leavePlace` noted. */
+export function restorePlace(root, place) {
+  if (!root || !place) return;
+  root.scrollTop = place.scroll;
+  const dialog = root.querySelector('dialog[open]');
+  if (dialog && place.dialogScroll != null) dialog.scrollTop = place.dialogScroll;
+  const dependents = (dialog ?? root).querySelector('.rc-impact-list');
+  if (dependents && place.impactScroll != null) dependents.scrollTop = place.impactScroll;
+  if (place.key)
+    [...(dialog ?? root).querySelectorAll('[data-rm]')]
+      .find((el) => el.dataset.rm === place.key)
+      ?.focus({ preventScroll: true });
+}
+
+/** Note where the reader is on the entry about to be left, for this room or another one. */
+export function leavePlace(root) {
+  const { reader, ...rest } = history.state ?? {};
+  history.replaceState(
+    {
+      ...rest,
+      reader: {
+        scroll: root.scrollTop,
+        dialogScroll: root.querySelector('dialog[open]')?.scrollTop,
+        impactScroll: root.querySelector('.rc-impact-list')?.scrollTop,
+        key: document.activeElement?.dataset.rm,
+      },
+    },
+    '',
+  );
+}
+
+export function useRoute(workspace, root, entry) {
+  const loadRoute = () => {
+    const route = readState(workspace);
+    if (entry === 'tree' && !route.tab) route.tab = 'list';
+    if (entry === 'graph' && !route.scale) route.scale = 'features';
+    return route;
+  };
+  const [route, setRoute] = useState(loadRoute);
+  const initial = React.useRef(entry);
+  useEffect(() => {
+    if (initial.current === entry) return;
+    initial.current = entry;
+    // A history traversal already has the destination URL, including its exact subview.
+    if (new URLSearchParams(location.search).get('view') === entry) {
+      setRoute(loadRoute());
+      return;
+    }
+    setRoute((previous) => ({
+      ...previous,
+      tab: entry === 'tree' ? 'list' : 'network',
+      group: previous.tab === 'history' ? previous.recordGroup : previous.group,
+      recordGroup: '',
+      item: ['work', 'activity'].includes(previous.tab)
+        ? previous.watch || previous.item
+        : previous.item || (previous.tab === 'history' ? previous.feature : ''),
+      find: '',
+      scale: entry === 'graph' ? 'features' : 'overview',
+      center: '',
+      lens: '',
+      cluster: entry === 'graph' ? previous.cluster : '',
+    }));
+  }, [entry]);
+  useEffect(() => {
+    const restore = () => {
+      setRoute(loadRoute());
+      const place = history.state?.reader;
+      requestAnimationFrame(() => restorePlace(root.current, place));
+    };
+    window.addEventListener('popstate', restore);
+    return () => window.removeEventListener('popstate', restore);
+  }, [workspace, root, entry]);
+
+  function go(changes, replace = false) {
+    const url = new URL(location.href);
+    url.searchParams.set('rm', workspace);
+    const updated = { ...route, ...changes };
+    // Closing the record or changing comparison sources ends a record-specific map.
+    if (changes.record === '' && ['direct', 'needs', 'impact'].includes(updated.topology))
+      updated.topology = 'all';
+    for (const key of keys) {
+      if (updated[key]) url.searchParams.set('rm_' + key, updated[key]);
+      else url.searchParams.delete('rm_' + key);
+    }
+    const { reader, ...rest } = history.state ?? {};
+    if (!replace) leavePlace(root.current);
+    history[replace ? 'replaceState' : 'pushState'](rest, '', url);
+    setRoute(updated);
+    if (changes.tab || ('offset' in changes && !replace) || 'page' in changes || changes.target) root.current.scrollTop = 0;
+  }
+  return [route, go];
+}
+
+// Never display a previous response while a new workspace, document or revision is loading.
+export function useRead(workspace, path) {
+  return useWorkspaceRead(workspace, path == null ? null : '/api/roadmap/reader' + path);
+}
+
+export function useWorkspaceRead(workspace, path) {
+  const [result, set] = useState({});
+  const key = JSON.stringify([workspace, path]);
+  useEffect(() => {
+    if (!workspace || path == null) { set({}); return; }
+    const controller = new AbortController();
+    async function load() {
+      const res = await wsFetch(path, {
+        headers: { 'X-Compose-Workspace-Id': workspace },
+        signal: controller.signal,
+      });
+      if (res.status === 503 && (await res.json().catch(() => null))?.code === 'PORTFOLIO_SOURCE_CONFIG')
+        throw new Error('Check COMPOSE_ROADMAP_SOURCES and restart the local server. Your local roadmap is still available.');
+      if (res.status === 404) {
+        const none = await res.json().catch(() => null);
+        if (none?.code === 'NO_ROADMAP') { if (!controller.signal.aborted) set({ key, none: none.error }); return; }
+      }
+      if (!res.ok)
+        throw new Error(
+          res.status === 410
+            ? 'This held reading has expired or is unavailable in this workspace. Hold a new reading in Dependencies.'
+            : res.status === 409
+              ? (path.startsWith('/api/ideabox/') ? 'Source changed. Refresh Ideas.' : 'Source changed. Reload the roadmap.')
+              : 'Source unavailable in this workspace.',
+        );
+      const data = await res.json();
+      if (!controller.signal.aborted) set({ key, data });
+    }
+    load().catch((e) => {
+      if (!controller.signal.aborted) set({ key, error: e.message });
+    });
+    return () => controller.abort();
+  }, [workspace, path, key]);
+  return result.key === key ? result : {};
+}

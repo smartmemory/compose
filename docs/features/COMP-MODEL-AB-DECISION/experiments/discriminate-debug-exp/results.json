@@ -1,0 +1,68 @@
+{
+  "experimentId": "discriminate-debug",
+  "configs": [
+    {
+      "label": "codex-standard",
+      "nCompleted": 5,
+      "nTotal": 5,
+      "metrics": {
+        "cost.tokensIn": {
+          "median": 319042,
+          "min": 258935,
+          "max": 1107248
+        },
+        "cost.tokensOut": {
+          "median": 2768,
+          "min": 2277,
+          "max": 3604
+        },
+        "cost.calls": {
+          "median": 1,
+          "min": 1,
+          "max": 1
+        },
+        "cost.wallMs": {
+          "median": 177505,
+          "min": 129913,
+          "max": 216850
+        },
+        "cost.usd": {
+          "median": 0.18459520000000001,
+          "min": 0.139038,
+          "max": 0.3596588
+        },
+        "outcome.filesChanged": {
+          "median": 2,
+          "min": 1,
+          "max": 3
+        },
+        "outcome.linesChanged": {
+          "median": 8,
+          "min": 2,
+          "max": 77
+        },
+        "process.reviewIters": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "process.gateFailures": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "process.retries": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        },
+        "process.escalations": {
+          "median": 0,
+          "min": 0,
+          "max": 0
+        }
+      }
+    }
+  ],
+  "generatedAt": "2026-10-23T16:35:45.376Z"
+}

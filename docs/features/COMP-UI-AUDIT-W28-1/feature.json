@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-W28-1",
+  "description": "Bug: QA scope shows \"No feature found\" for every `found:false`, including the server's `no workspace root` and `featureCode required` errors.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 10,
+  "updated": "2026-12-19"
+}

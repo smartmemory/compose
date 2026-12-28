@@ -1,0 +1,267 @@
+# metadata:
+#   id: bug-fix
+#   label: "Bug Fix"
+#   description: "Diagnose and fix a bug — reproduce, trace root cause, scope audit, fix, test, verify, ship"
+#   category: maintenance
+#   steps: 9
+#   estimated_minutes: 40
+
+version: 1
+
+# bug-fix pipeline
+#
+# Nine-step flow for disciplined bug resolution:
+#   1. reproduce    — confirm the bug exists with a failing test
+#   2. diagnose     — trace root cause by OBSERVING actual data (not assuming)
+#   3. bisect       — optionally git-bisect a suspected regression
+#   4. scope_check  — grep audit if change spans multiple layers/repos
+#   5. fix          — implement the minimal correct fix across ALL affected layers
+#   6. test         — run full test suite, ensure no regressions
+#   7. verify       — confirm original reproduction case now passes
+#   8. retro_check  — detect fix chains and log discipline signals
+#   9. ship         — commit and report
+#
+# Debug Discipline (COMP-DEBUG-1):
+#   - diagnose requires trace_evidence (actual command output, not prose assumptions)
+#   - scope_check prevents incremental multi-layer discovery
+#   - retro_check detects fix chains and feeds iteration ledger
+#
+# COMP-PIPELINE-QUARANTINE: re-authored from the v0.1 `functions:` dialect to TS
+# v1. STRAT-PY-RETIRE converted only build and gsd and deleted the older
+# execution paths, so this spec had been unrunnable since that cutover — every
+# `compose fix` died on a bare `MCP error -32602: spec validation failed`.
+#
+# Conversion notes (semantics preserved, not redesigned):
+#   - `functions:` + `flows.steps[].function` collapse into inline `do` steps;
+#     v1 has no separate function table.
+#   - `depends_on` -> `after`. The chain is linear and has NO backward routing,
+#     so unlike the build conversion there are no ROUTING_CYCLE gates to model.
+#   - `retries: N` -> `attempts: N + 1`. v0.1 counted retries AFTER the first
+#     try; v1 `attempts` is the total, so a bare rename would silently cut every
+#     step's budget by one.
+#   - Enum constraints move from `ensure` into the contract (`a|b|c`), which is
+#     where v1 expresses them — the engine rejects a bad value at the contract
+#     boundary instead of one step later.
+#   - bisect's approve/skip/kill remains PROSE inside `do`, exactly as in v0.1.
+#     Promoting it to a real engine `gate:` step would change runner behavior
+#     (gate routing + promptGate handling) and is a redesign, not a migration.
+#
+# Inputs:
+#   task — bug description (symptoms, steps to reproduce, affected files)
+
+contracts:
+  BugFixResult:
+    phase: string
+    summary: string
+    outcome: complete|skipped|failed   # `skipped` is reachable: compose offers an interactive skip
+    references_addressed: string?   # stringified int; set by the fix step
+
+  # The `ship` step is INTERCEPTED by compose (lib/build.js shouldInterceptShip:
+  # any step named `ship` outside plan mode), which submits this shape regardless
+  # of what the spec declares. It is a SEPARATE contract, not extra optional
+  # fields on the pipeline's own result: outputFieldsToJsonSchema marks every
+  # declared field required and ignores `?`, so widening the shared contract
+  # would instruct every other step to return commit metadata it has no business
+  # producing. Third instance of this defect class; see COMP-SHIP-CONTRACT.
+  ShipResult:
+    phase: string
+    artifact: string
+    outcome: complete|skipped|failed
+    summary: string
+    files_changed: string[]?
+    commit_hash: string?
+
+  TestResult:
+    passing: boolean
+    summary: string
+    failures: string[]
+
+  TraceEvidence:
+    command: string
+    actual_output: string
+    conclusion: string
+
+  DiagnoseResult:
+    root_cause: string
+    affected_layers: string[]
+    trace_evidence: TraceEvidence[]
+    summary: string
+    scope_hint: single|cross-layer|unknown
+
+  ScopeResult:
+    scope: single|cross_layer
+    references_found: string[]
+    repos_scanned: number
+    summary: string
+    references_count: string        # stringified int for Stratum compat
+
+  RetroCheckResult:
+    fix_chains: string[]
+    attempt_count: number
+    escalation: boolean
+    discipline_score: number
+    summary: string
+
+  BisectResult:
+    skipped: boolean
+    bisect_commit: string           # empty string when skipped
+    estimate_minutes: number
+    log_path: string                # empty string when skipped
+    summary: string
+
+flows:
+  entry: bug_fix
+  bug_fix:
+    input:
+      route_mode: string?
+      routing_start: string?
+      routing_root: string?
+      routing_plan_intent: string?
+      routing_continuation: string?
+      task: string
+    output:
+      from: "${ship.output}"
+      contract: ShipResult
+    steps:
+      - id: reproduce
+        agent: claude
+        do: >
+          Write a failing test that demonstrates the bug: ${input.task}.
+          The test must fail before any fix is applied. Return a summary of the
+          reproduction as BugFixResult.
+        out: BugFixResult
+        ensure:
+          - expr: "result.outcome == 'complete'"
+        attempts: 3
+
+      - id: diagnose
+        after: [reproduce]
+        agent: claude
+        do: >
+          Trace the root cause of ${input.task} by OBSERVING actual data, not
+          assuming. You MUST run at least two commands that print a real value at
+          the failure point (docker exec, curl, python -c "print(type(x))").
+          Return trace_evidence: a list of {command, actual_output, conclusion}.
+          Also identify which layers are affected (core, service, frontend, infra)
+          and set scope_hint. "Import OK" and "build passed" are NOT trace evidence.
+        out: DiagnoseResult
+        ensure:
+          # scope_hint's allowed values are enforced by the contract enum above.
+          - expr: "len(result.trace_evidence) >= 2"
+          - expr: "len(result.root_cause) > 0"
+        attempts: 3
+
+      - id: bisect
+        after: [diagnose]
+        agent: claude
+        do: >
+          Decide whether ${input.task} is a regression worth bisecting; if so,
+          classify -> estimate cost -> gate the human -> run git bisect. The
+          root cause found by diagnose is ${diagnose.output.root_cause} and the
+          affected layers are ${diagnose.output.affected_layers}.
+          The runtime helper `lib/bug-bisect.js` does the work:
+            1. classifyRegression(): repro test exists in main AND files in the
+               affected layers were touched in the last 10 commits.
+            2. estimateBisectCost(): test_runs = ceil(log2(commits in range));
+               seconds_per_run sampled by running the test once.
+            3. Ask the human: "Looks like a regression. Run git bisect? Estimate:
+               <test_runs> runs x <seconds_per_run>s = ~<total_minutes> min.
+               approve / skip / kill"
+            4. On approve: runBisect() drives `git bisect start && bad HEAD
+               && good <baseline> && bisect run <testCmd>`, captures the log to
+               docs/bugs/<bug-code>/bisect.log, always resets in finally.
+            5. On skip OR not-a-regression: return {skipped: true,
+               bisect_commit: "", estimate_minutes: 0, log_path: ""} and continue.
+        out: BisectResult
+        attempts: 2
+
+      - id: scope_check
+        after: [bisect]
+        agent: claude
+        do: >
+          If the diagnosis of ${input.task} shows the root cause involves a
+          provider switch, field rename, config key change, or anything spanning
+          multiple repos or layers: grep ALL configured project repos for every
+          reference to the affected term.
+
+          The diagnosis: root cause ${diagnose.output.root_cause}; affected
+          layers ${diagnose.output.affected_layers}; scope hint
+          ${diagnose.output.scope_hint}; trace evidence
+          ${diagnose.output.trace_evidence}.
+
+          Return the full reference list grouped by repo in references_found —
+          the fix step gets its cross-layer worklist from that field and from
+          nothing else, so an omitted reference is a reference nobody fixes.
+          If the change is single-layer, return scope: 'single' and skip.
+          This prevents incremental multi-layer discovery (fixing one layer,
+          deploying, discovering the next layer is broken, repeat).
+        out: ScopeResult
+        attempts: 2
+
+      - id: fix
+        after: [scope_check]
+        agent: claude
+        do: >
+          Implement the minimal correct fix for the diagnosed root cause of
+          ${input.task}: ${diagnose.output.root_cause}, affecting
+          ${diagnose.output.affected_layers}.
+
+          scope_check reported scope ${scope_check.output.scope} with
+          ${scope_check.output.references_count} cross-layer references. They are:
+          ${scope_check.output.references_found}
+          Address EVERY one of them in coordinated commits — do not leave any
+          reference unaddressed.
+
+          Change only what is necessary. Return a summary of changes made, and set
+          references_addressed to how many of those references you fixed.
+        out: BugFixResult
+        ensure:
+          - expr: "result.outcome == 'complete'"
+        attempts: 3
+
+      - id: test
+        after: [fix]
+        agent: claude
+        do: >
+          Run the full test suite. Return structured JSON:
+          { "passing": boolean, "summary": string, "failures": string[] }.
+        out: TestResult
+        ensure:
+          - expr: "result.passing == true"
+        attempts: 6
+
+      - id: verify
+        after: [test]
+        agent: claude
+        do: >
+          Re-run the reproduction test from step 1. Confirm it now passes.
+          Return a summary confirming the fix resolves the original bug:
+          ${input.task}.
+        out: BugFixResult
+        ensure:
+          - expr: "result.outcome == 'complete'"
+        attempts: 2
+
+      - id: retro_check
+        after: [verify]
+        agent: claude
+        do: >
+          Analyze git history for this session. Detect fix chains: 2+ commits
+          modifying the same file or function. Count total fix attempts on the
+          target bug. For visual/CSS/layout bugs, enforce a hard stop at attempt 2
+          and flag for cross-agent escalation. Return fix_chains (list of repeated
+          files), attempt_count, whether escalation was triggered, and a
+          discipline_score (0-100).
+        out: RetroCheckResult
+        attempts: 2
+
+      - id: ship
+        after: [retro_check]
+        agent: claude
+        do: >
+          Compose saves the work, writes the change log and merges it. Do not commit
+          and do not push. Return a summary of what was shipped.
+        out: ShipResult
+        ensure:
+          - expr: "result.outcome == 'complete'"
+        attempts: 2

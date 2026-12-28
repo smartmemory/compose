@@ -1,0 +1,8 @@
+{
+  "code": "WIKI-ONTO-KEYS-1",
+  "description": "Wiki records carry the pack keys next to their own ids: `wiki_feature` exposes `feature_id` as the Feature code and `roadmap_status` as status, `wiki_entry` decisions carry their `D-NNNN` and ideas their `IDEA-N` (today the entry id is a content hash and the key sits in the text), `wiki_doc` paths get a repository key (gap G12). Belongs with the record packs of WIKI-PROJECT-1 (316); depends on 316.",
+  "status": "PLANNED",
+  "phase": "COMP-PROJECT: Project model v2 (groups and dependency graph)",
+  "position": 323,
+  "updated": "2026-12-19"
+}

@@ -1,0 +1,15 @@
+{
+  "code": "COMP-CONTEXT-ENGINE",
+  "description": "**Our own context engine.** A standing index of a project's code across repos, with commit history, docs and tickets, kept current as files change and served to any agent as a retrieval tool over MCP, so a build step gets the relevant callers, types, tests and prior decisions without broad file reads. Built on SmartMemory code intelligence through the SDK and grown from STRAT-CODEGRAPH-1 to 3, which today are optional and warn-only. Filed from the 2026-12-13 competitive comparison, owner order the same day. Down the road, not scheduled.",
+  "status": "PLANNED",
+  "phase": "COMP-CONTEXT-ENGINE: Our own context engine",
+  "created": "2026-12-13",
+  "updated": "2026-12-13",
+  "complexity": "XL",
+  "position": 1,
+  "tags": [
+    "competitive",
+    "later"
+  ],
+  "impact": "high"
+}

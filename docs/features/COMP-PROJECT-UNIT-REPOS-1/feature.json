@@ -1,0 +1,8 @@
+{
+  "code": "COMP-PROJECT-UNIT-REPOS-1",
+  "description": "Derive each unit's repos (pack Unit `repos`, the declared input of 314's `touches`) from its report's Land section and `VERDICT: LANDED <repo> <sha>` lines, because 0 of 3,672 ops queue rows carry `repos` and 59 carry a singular `repo` (gap G2, measured by `docs/features/FORGE-ONTOLOGY-READY-1/validate.py`). Also gives landed shas their repo (pack Commit needs `repo`). Before 314.",
+  "status": "PLANNED",
+  "phase": "COMP-PROJECT: Project model v2 (groups and dependency graph)",
+  "position": 321,
+  "updated": "2026-12-19"
+}

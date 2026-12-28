@@ -1,0 +1,810 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "build-work.schema.json",
+  "title": "The private copy of one build",
+  "description": "One receipt per attempt: <project>/.compose/data/build-work/<id>.json. Written by Compose only (lib/build-work/record.js), replaced as a whole and flushed. The copy itself is in ~/.compose/builds/<id>/ (owner.json and repo). A reader ignores fields it does not know. How to read it: docs/private-builds.md.",
+  "type": "object",
+  "required": [
+    "version",
+    "id",
+    "project",
+    "code",
+    "mode",
+    "target",
+    "common",
+    "subdir",
+    "base",
+    "targetBranch",
+    "branch",
+    "root",
+    "cwd",
+    "createdAt",
+    "updatedAt",
+    "phase",
+    "history"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$"
+    },
+    "project": {
+      "type": "string",
+      "description": "The Compose project that owns the receipt. Identity, never changes."
+    },
+    "code": {
+      "type": "string",
+      "description": "Feature, bug or plan code. Identity."
+    },
+    "mode": {
+      "type": "string",
+      "description": "feature, bug, plan or gsd. Identity."
+    },
+    "target": {
+      "type": "string",
+      "description": "The person's own Git folder the work is merged into. Identity."
+    },
+    "common": {
+      "type": "string",
+      "description": "The Git object folder of `target`. Identity."
+    },
+    "subdir": {
+      "type": "string",
+      "description": "Folder of the project inside its Git repository, empty at the top. Identity."
+    },
+    "base": {
+      "$ref": "#/$defs/commit",
+      "description": "The committed revision the copy started from. Drafts are not in it. Identity."
+    },
+    "start": {
+      "$ref": "#/$defs/commit",
+      "description": "Set when the build was opened again on a copy that already holds a newer revision of the project. What the build itself changed is counted from here, not from `base`."
+    },
+    "targetBranch": {
+      "type": "string",
+      "pattern": "^refs/heads/",
+      "description": "The branch the work is merged into. Identity."
+    },
+    "branch": {
+      "type": "string",
+      "pattern": "^compose/",
+      "description": "The branch inside the copy. Identity."
+    },
+    "createdAt": {
+      "type": "string",
+      "description": "Identity."
+    },
+    "root": {
+      "type": "string",
+      "description": "The copy: ~/.compose/builds/<id>/repo."
+    },
+    "cwd": {
+      "type": "string",
+      "description": "Where agents and checks work: root + subdir."
+    },
+    "buildId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "With flowId this names the attempt. Never match on `code`."
+    },
+    "flowId": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "The engine run. Absent until the run has begun."
+    },
+    "phase": {
+      "$ref": "#/$defs/phase"
+    },
+    "status": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "running",
+        "paused",
+        "complete",
+        "failed",
+        "aborted",
+        "killed",
+        null
+      ],
+      "description": "The result of the attempt itself. It is NOT the phase: a removed copy says nothing about approval or completion, and `complete` means the run ended well, not that the item is COMPLETE."
+    },
+    "reason": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Why it waits or stopped, and the next step, in words for a person."
+    },
+    "updatedAt": {
+      "type": "string",
+      "description": "Changes with every write. Send it back in `expected`."
+    },
+    "drafts": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "The person's uncommitted files at the start. They were not copied and are never touched."
+    },
+    "inputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "hash",
+          "original"
+        ],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "hash": {
+            "type": "string"
+          },
+          "original": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "null: the committed revision has no such file."
+          },
+          "external": {
+            "type": "string"
+          }
+        }
+      },
+      "description": "Documents of the item that the project had not committed when the build started, lent to the copy. They are taken out again before the save. One that the build changed or committed is part of the result, see `inputsTaken`."
+    },
+    "inputsChanged": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "Approved working documents that changed in the project since the build read them. The merge waits. Asking for the merge again accepts exactly this change."
+    },
+    "inputsAccepted": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "description": "The change of `inputsChanged` that a person accepted."
+    },
+    "released": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Lent documents that were taken out of the copy for the save. A run that goes on in the copy gets them again."
+    },
+    "inputsTaken": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "description": "Lent documents that the build changed or committed. Its version is part of the result."
+    },
+    "draftsKept": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "kept"
+        ],
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "kept": {
+            "type": "string",
+            "description": "Place in the project of the person's own text."
+          }
+        }
+      },
+      "description": "Only after the merge: documents that the merge replaced and whose text the person had not committed. Their own text is kept, and a reader says where."
+    },
+    "stagedTree": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "What a save that did not end had staged, for the engine only."
+    },
+    "hookChanged": {
+      "type": [
+        "array",
+        "null"
+      ],
+      "items": {
+        "type": "string"
+      },
+      "description": "Files that the project's own commit hook changed while the work was saved. The tests run again on that version before the merge, then this is null."
+    },
+    "writeProtection": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "required": [
+        "status",
+        "reason"
+      ],
+      "properties": {
+        "status": {
+          "const": "off"
+        },
+        "reason": {
+          "type": "string"
+        }
+      },
+      "description": "Set when Devin was started in this build: nothing kept its commands out of the original project. As Stratum says it, kept for good."
+    },
+    "seal": {
+      "$ref": "#/$defs/revision",
+      "description": "What the build made, committed in the copy. `files` empty: no changes to deliver."
+    },
+    "ready": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Set when the run ended well and only the save or the merge is left. Only such work can be integrated again without an agent. `seal` may still be missing: a refused save is tried again.",
+      "required": [
+        "at"
+      ],
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "testsAttested": {
+          "enum": [
+            "passed",
+            "failed",
+            "no-signal"
+          ],
+          "description": "What the tests of the build itself said."
+        },
+        "tracksRecord": {
+          "type": "boolean",
+          "description": "false: a bug, plan or guided build, whose item has no completion record."
+        },
+        "recheck": {
+          "type": "boolean",
+          "description": "The saved work changed, or a person asked again. The tests run once more before the merge."
+        },
+        "approve": {
+          "type": "boolean",
+          "description": "The copy changed after the review. The merge waits for a yes to `hold.commit`."
+        },
+        "hookFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Files a commit hook changed in a save that was reopened. They go into the next `seal`."
+        },
+        "guard": {
+          "type": "object",
+          "description": "What the check of project records compares with, for the engine only."
+        },
+        "owed": {
+          "type": "object",
+          "properties": {
+            "approvals": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Approvals that a person has to give."
+            },
+            "auto": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Approvals that the rules of the project answer."
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Steps that never ran. A merge does not run them."
+            },
+            "health": {
+              "type": "object",
+              "properties": {
+                "score": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "null: not measured."
+                },
+                "limit": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "The lowest score at the time of the run. A merge asks for the one of today."
+                },
+                "problem": {
+                  "type": "string"
+                }
+              }
+            }
+          },
+          "description": "What the run had not reached when its work was saved. A later merge settles it first."
+        },
+        "settled": {
+          "type": "object",
+          "properties": {
+            "approvals": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Approvals that a person has to give."
+            },
+            "auto": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Approvals that the rules of the project answer."
+            },
+            "steps": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "description": "Steps that never ran. A merge does not run them."
+            },
+            "health": {
+              "type": "object",
+              "properties": {
+                "score": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "null: not measured."
+                },
+                "limit": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "description": "The lowest score at the time of the run. A merge asks for the one of today."
+                },
+                "problem": {
+                  "type": "string"
+                }
+              }
+            },
+            "commit": {
+              "$ref": "#/$defs/commit"
+            },
+            "at": {
+              "type": "string"
+            }
+          },
+          "description": "What was owed, after a merge settled it for `commit`."
+        }
+      }
+    },
+    "candidate": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The combination of `seal` and the current target that was checked last.",
+      "required": [
+        "commit",
+        "previous",
+        "tree"
+      ],
+      "properties": {
+        "commit": {
+          "$ref": "#/$defs/commit"
+        },
+        "previous": {
+          "$ref": "#/$defs/commit"
+        },
+        "tree": {
+          "$ref": "#/$defs/commit"
+        }
+      }
+    },
+    "checkedTree": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Git tree of the combination whose checks passed."
+    },
+    "checkedTests": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "enum": [
+        "passed",
+        "failed",
+        "no-signal",
+        null
+      ],
+      "description": "What the tests of `checkedTree` said."
+    },
+    "approvedTree": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Git tree of the combination a person approved, for work that had a review."
+    },
+    "incoming": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Journal of a merge that has begun."
+    },
+    "conflict": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "The last merge clashed. Cleared by the next successful merge.",
+      "required": [
+        "ours",
+        "theirs",
+        "files"
+      ],
+      "properties": {
+        "ours": {
+          "$ref": "#/$defs/commit",
+          "description": "The revision of this build."
+        },
+        "theirs": {
+          "$ref": "#/$defs/commit",
+          "description": "The revision of the project."
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "at": {
+          "type": "string"
+        },
+        "state": {
+          "type": "string",
+          "description": "Fingerprint of the untouched clash, for the engine only."
+        }
+      }
+    },
+    "hold": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Integration has to wait for a person, also after a restart.",
+      "required": [
+        "kind",
+        "reason"
+      ],
+      "properties": {
+        "kind": {
+          "enum": [
+            "commands",
+            "checks",
+            "approval",
+            "health"
+          ],
+          "description": "commands: a command of the run was not seen to end. checks: the work could not be saved, or the checks did not prove the result. approval: the project moved or the copy changed after the review, and that version needs a person's yes. health: the score of the run is below the lowest score the project asks for, or it was not measured."
+        },
+        "reason": {
+          "type": "string"
+        },
+        "commit": {
+          "$ref": "#/$defs/commit",
+          "description": "For approval: the version to approve, `seal.commit` or the combination."
+        },
+        "at": {
+          "type": "string"
+        },
+        "owed": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "For approval: the approvals and steps this run never reached, because its save was refused. The yes to `commit` covers them."
+        }
+      }
+    },
+    "delivery": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Proof of the merge. Present means the work is in the project. Survives the clean-up.",
+      "required": [
+        "commit",
+        "tree",
+        "files",
+        "at"
+      ],
+      "properties": {
+        "commit": {
+          "$ref": "#/$defs/commit"
+        },
+        "previous": {
+          "$ref": "#/$defs/commit"
+        },
+        "tree": {
+          "$ref": "#/$defs/commit"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "at": {
+          "type": "string"
+        }
+      }
+    },
+    "completion": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "What the merge meant for the item. Absent on merged work: the program ended before it was said, and it is made up for. held: the item stays open, with the reason.",
+      "required": [
+        "held"
+      ],
+      "properties": {
+        "held": {
+          "type": "boolean"
+        },
+        "reason": {
+          "type": "string"
+        },
+        "at": {
+          "type": "string"
+        }
+      }
+    },
+    "discarded": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "A person deleted the copy. Nothing was merged.",
+      "required": [
+        "at"
+      ],
+      "properties": {
+        "at": {
+          "type": "string"
+        },
+        "commit": {
+          "$ref": "#/$defs/commit"
+        }
+      }
+    },
+    "reclaimed": {
+      "type": [
+        "object",
+        "null"
+      ],
+      "description": "Compose removed a copy that was proven unused, or whose build ended well without any change.",
+      "required": [
+        "at"
+      ],
+      "properties": {
+        "at": {
+          "type": "string"
+        }
+      }
+    },
+    "history": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "at",
+          "phase"
+        ],
+        "properties": {
+          "at": {
+            "type": "string"
+          },
+          "phase": {
+            "$ref": "#/$defs/phase"
+          },
+          "reason": {
+            "type": "string"
+          },
+          "commit": {
+            "$ref": "#/$defs/commit"
+          }
+        }
+      },
+      "description": "Every write, oldest first. Survives the clean-up."
+    }
+  },
+  "$defs": {
+    "commit": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{40}([0-9a-f]{24})?$"
+    },
+    "phase": {
+      "enum": [
+        "creating",
+        "setup",
+        "setup-failed",
+        "working",
+        "running",
+        "paused",
+        "sealing",
+        "sealed",
+        "checking",
+        "checked",
+        "delivering",
+        "delivered",
+        "retained",
+        "removing",
+        "removed"
+      ],
+      "description": "Where the copy is on its way. Not the result of the attempt."
+    },
+    "revision": {
+      "type": "object",
+      "required": [
+        "commit",
+        "tree",
+        "files"
+      ],
+      "properties": {
+        "commit": {
+          "$ref": "#/$defs/commit"
+        },
+        "tree": {
+          "$ref": "#/$defs/commit"
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "hookFiles": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Only in `seal`, and only when it happened: files that the project's own commit hook changed after the last review. It stays after the merge. Say it wherever the review is shown."
+        }
+      }
+    },
+    "expected": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "phase",
+        "updatedAt"
+      ],
+      "properties": {
+        "phase": {
+          "$ref": "#/$defs/phase"
+        },
+        "updatedAt": {
+          "type": "string"
+        }
+      },
+      "description": "The receipt as the person saw it. Another value on disk: 409."
+    },
+    "integrateRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "expected"
+      ],
+      "properties": {
+        "expected": {
+          "$ref": "#/$defs/expected"
+        },
+        "approve": {
+          "$ref": "#/$defs/commit",
+          "description": "The combination the person approves: `hold.commit` of a hold of kind approval."
+        }
+      },
+      "description": "POST /api/build/work/:id/integrate"
+    },
+    "discardRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "confirm",
+        "expected"
+      ],
+      "properties": {
+        "confirm": {
+          "type": "string",
+          "description": "The id once more, typed or confirmed by the person."
+        },
+        "expected": {
+          "$ref": "#/$defs/expected"
+        }
+      },
+      "description": "POST /api/build/work/:id/discard"
+    },
+    "answer": {
+      "type": "object",
+      "required": [
+        "ok",
+        "work"
+      ],
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "repeated": {
+          "const": true,
+          "description": "It had already happened. Nothing was done now."
+        },
+        "work": {
+          "$ref": "#"
+        },
+        "completion": {
+          "type": "object",
+          "description": "Only for integrate. Whether the item could be marked complete, a separate step after the merge.",
+          "required": [
+            "held"
+          ],
+          "properties": {
+            "held": {
+              "type": "boolean"
+            },
+            "reason": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "description": "200"
+    },
+    "refusal": {
+      "type": "object",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "A sentence with the reason and the next step. Show it as it is."
+        },
+        "work": {
+          "$ref": "#",
+          "description": "The receipt as it is now, when it could be read."
+        }
+      },
+      "description": "400, 404, 409, 503"
+    }
+  }
+}

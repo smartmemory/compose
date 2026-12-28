@@ -1,0 +1,41 @@
+{
+  "name": "@smartmemory/compose-mcp",
+  "version": "2.0.0",
+  "mcpName": "ai.smartmemory/compose-mcp",
+  "description": "MCP stdio server for @smartmemory/compose: typed feature management tools (roadmap, changelog, artifact linking, and more). Requires a compose-initialized project.",
+  "type": "module",
+  "bin": {
+    "compose-mcp": "./bin/compose-mcp.js"
+  },
+  "dependencies": {
+    "@smartmemory/compose": "^2.0.0"
+  },
+  "files": [
+    "bin/**",
+    "README.md",
+    "LICENSE"
+  ],
+  "publishConfig": {
+    "access": "public"
+  },
+  "license": "BUSL-1.1",
+  "engines": {
+    "node": ">=22.15.0"
+  },
+  "keywords": [
+    "mcp",
+    "modelcontextprotocol",
+    "compose",
+    "smartmemory",
+    "claude",
+    "claude-code",
+    "feature-management"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/smartmemory/compose.git",
+    "directory": "compose-mcp"
+  },
+  "homepage": "https://github.com/smartmemory/compose/tree/main/compose-mcp",
+  "bugs": "https://github.com/smartmemory/compose/issues"
+}

@@ -1,0 +1,457 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "User observations (COMP-ROOM-LEARNING, row B-FB)",
+  "description": "GET /api/process/observations answers `list`, GET .../choices answers `choices`, GET .../source?id= answers `source`, POST /api/process/observations takes `change` and answers `saved`. Any refusal is `error`. Not mounted in remote mode. Every request names the open project in X-Compose-Workspace-Id; POST also takes the desktop token.",
+  "$defs": {
+    "observation": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "id",
+        "feature",
+        "seenBy",
+        "seenOn",
+        "expected",
+        "happened",
+        "release",
+        "source",
+        "sourceName",
+        "writtenAt",
+        "withdrawn",
+        "earlier"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "feature": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seenBy": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seenOn": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "YYYY-MM-DD, the day it was seen"
+        },
+        "expected": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "happened": {
+          "type": "string"
+        },
+        "release": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "name",
+            "state",
+            "key"
+          ],
+          "properties": {
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "As the person wrote it"
+            },
+            "state": {
+              "enum": [
+                "commit",
+                "version",
+                "unconfirmed",
+                "unknown"
+              ],
+              "description": "commit: git has it. version: a tag or the version in package.json. unconfirmed: this project knows neither. unknown: none was named."
+            },
+            "key": {
+              "type": [
+                "string",
+                "null"
+              ],
+              "description": "The same for two names of one release"
+            }
+          }
+        },
+        "source": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "description": "Path in the project. The screen shows sourceName."
+        },
+        "sourceName": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "writtenAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "withdrawn": {
+          "type": "boolean"
+        },
+        "earlier": {
+          "type": "array",
+          "description": "Newest first",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "id",
+              "feature",
+              "seenBy",
+              "seenOn",
+              "expected",
+              "happened",
+              "release",
+              "source",
+              "sourceName",
+              "writtenAt",
+              "correctedAt",
+              "reason"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "feature": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "seenBy": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "seenOn": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "YYYY-MM-DD, the day it was seen"
+              },
+              "expected": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "happened": {
+                "type": "string"
+              },
+              "release": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "name",
+                  "state",
+                  "key"
+                ],
+                "properties": {
+                  "name": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "As the person wrote it"
+                  },
+                  "state": {
+                    "enum": [
+                      "commit",
+                      "version",
+                      "unconfirmed",
+                      "unknown"
+                    ],
+                    "description": "commit: git has it. version: a tag or the version in package.json. unconfirmed: this project knows neither. unknown: none was named."
+                  },
+                  "key": {
+                    "type": [
+                      "string",
+                      "null"
+                    ],
+                    "description": "The same for two names of one release"
+                  }
+                }
+              },
+              "source": {
+                "type": [
+                  "string",
+                  "null"
+                ],
+                "description": "Path in the project. The screen shows sourceName."
+              },
+              "sourceName": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              },
+              "writtenAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "correctedAt": {
+                "type": "string",
+                "format": "date-time"
+              },
+              "reason": {
+                "type": [
+                  "string",
+                  "null"
+                ]
+              }
+            }
+          }
+        }
+      }
+    },
+    "list": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaceId",
+        "observations"
+      ],
+      "properties": {
+        "workspaceId": {
+          "type": "string"
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/observation"
+          }
+        }
+      }
+    },
+    "choices": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaceId",
+        "features",
+        "files"
+      ],
+      "properties": {
+        "workspaceId": {
+          "type": "string"
+        },
+        "features": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "title"
+            ],
+            "properties": {
+              "id": {
+                "type": "string"
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "files": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "source": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workspaceId",
+        "text",
+        "changed"
+      ],
+      "properties": {
+        "workspaceId": {
+          "type": "string"
+        },
+        "text": {
+          "type": "string"
+        },
+        "changed": {
+          "type": [
+            "boolean",
+            "null"
+          ],
+          "description": "null when it was not recorded how the file read"
+        }
+      }
+    },
+    "change": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "feature",
+            "seenBy",
+            "seenOn",
+            "happened"
+          ],
+          "properties": {
+            "action": {
+              "const": "add"
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Made once per form: sending again saves once"
+            },
+            "feature": {
+              "type": "string",
+              "maxLength": 160
+            },
+            "seenBy": {
+              "type": "string",
+              "maxLength": 120,
+              "description": "A role is enough"
+            },
+            "seenOn": {
+              "type": "string",
+              "format": "date",
+              "description": "Not in the future"
+            },
+            "happened": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "expected": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "release": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "source": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "action",
+            "mark",
+            "feature",
+            "seenBy",
+            "seenOn",
+            "happened",
+            "id"
+          ],
+          "properties": {
+            "action": {
+              "const": "correct"
+            },
+            "id": {
+              "type": "string",
+              "description": "The observation the person is looking at"
+            },
+            "reason": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "mark": {
+              "type": "string",
+              "format": "uuid",
+              "description": "Made once per form: sending again saves once"
+            },
+            "feature": {
+              "type": "string",
+              "maxLength": 160
+            },
+            "seenBy": {
+              "type": "string",
+              "maxLength": 120,
+              "description": "A role is enough"
+            },
+            "seenOn": {
+              "type": "string",
+              "format": "date",
+              "description": "Not in the future"
+            },
+            "happened": {
+              "type": "string",
+              "maxLength": 4000
+            },
+            "expected": {
+              "type": "string",
+              "maxLength": 2000
+            },
+            "release": {
+              "type": "string",
+              "maxLength": 120
+            },
+            "source": {
+              "type": "string",
+              "maxLength": 500
+            }
+          }
+        }
+      ]
+    },
+    "saved": {
+      "type": "object",
+      "required": [
+        "workspaceId",
+        "saved",
+        "id"
+      ],
+      "properties": {
+        "workspaceId": {
+          "type": "string"
+        },
+        "saved": {
+          "const": true
+        },
+        "id": {
+          "type": "string"
+        }
+      }
+    },
+    "error": {
+      "type": "object",
+      "required": [
+        "error"
+      ],
+      "properties": {
+        "error": {
+          "type": "string",
+          "description": "Plain words, no path"
+        }
+      }
+    }
+  }
+}

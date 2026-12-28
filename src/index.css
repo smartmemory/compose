@@ -1,0 +1,313 @@
+@import './visuals.css';
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root, .theme-light {
+    /* Base44 light mode */
+    --background: 0 0% 100%;
+    --foreground: 0 0% 3.9%;
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 3.9%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 3.9%;
+    --primary: 0 0% 9%;
+    --primary-foreground: 0 0% 98%;
+    /* COMP-DAYVIEW-DESIGN-FIX-1 U2 M12: light neutrals tinted toward slate (the dark theme's family), muted text at 6:1 on
+       white (was 4.7:1), and the ribbon blue as the light accent and focus ring (was a near-white gray, invisible as a ring). */
+    --secondary: 220 14% 96%;
+    --secondary-foreground: 0 0% 9%;
+    --muted: 220 14% 96%;
+    --muted-foreground: 220 9% 40%;
+    --accent: 217 69% 47%;
+    --accent-foreground: 0 0% 100%;
+    --cb-host-tint: 217 80% 94%;   /* selected rows of the Cadence screens: a pale ground, normal text stays on it */
+    --destructive: 0 84.2% 60.2%;
+    --destructive-foreground: 0 0% 98%;
+    --border: 220 13% 90%;
+    --input: 220 13% 90%;
+    --ring: 217 69% 47%;
+    --radius: 0.5rem;
+    --sidebar-background: 0 0% 98%;
+    --sidebar-foreground: 240 5.3% 26.1%;
+    --sidebar-primary: 240 5.9% 10%;
+    --sidebar-primary-foreground: 0 0% 98%;
+    --sidebar-accent: 240 4.8% 95.9%;
+    --sidebar-accent-foreground: 240 5.9% 10%;
+    --sidebar-border: 220 13% 91%;
+    --sidebar-ring: 217.2 91.2% 59.8%;
+    --success: 142 71% 45%;
+    --warning: 32 95% 52%;
+    --warning-ink: 28 92% 30%;    /* warning words on white at 4.5:1 or better (U2 M12: the range bar's alert chip) */
+    --meter-ok: 220 9% 46%;       /* a meter bar under its pace: neutral, so only warn and full carry a color (U2 M10) */
+    --artifact: 282 40% 60%;
+    --needs-you: 0 72.2% 50.6%;    /* #dc2626 red (owner request): the one loud hue, owner waits only (COMP-DAYVIEW-DESIGN-FIX-1); one step deeper than --destructive so the chip's white text keeps 4.8:1 */
+    --chart-1: 12 76% 61%;
+    --chart-2: 173 58% 39%;
+    --chart-3: 197 37% 24%;
+    --chart-4: 43 74% 66%;
+    --chart-5: 27 87% 67%;
+  }
+
+  .dark {
+    /* Deep blue-slate palette — matches graph view */
+    --background: 222 47% 6%;      /* #0f172a */
+    --foreground: 210 40% 98%;
+    --card: 217 33% 12%;           /* #1e293b */
+    --card-foreground: 210 40% 98%;
+    --popover: 217 33% 14%;
+    --popover-foreground: 210 40% 98%;
+    --primary: 217 91% 60%;        /* #3b82f6 — blue-500 */
+    --primary-foreground: 0 0% 100%;
+    --secondary: 217 19% 17%;      /* #283548 */
+    --secondary-foreground: 210 40% 98%;
+    --muted: 217 19% 17%;
+    --muted-foreground: 215 20% 65%;
+    /* Accent = blue, not amber */
+    --accent: 217 91% 60%;         /* #3b82f6 */
+    --accent-foreground: 0 0% 100%;
+    --cb-host-tint: 217 45% 20%;
+    --destructive: 0 84% 60%;
+    --destructive-foreground: 210 40% 98%;
+    /* Borders — slate blue */
+    --border: 215 14% 20%;         /* #334155 */
+    --input: 215 14% 20%;
+    --ring: 217 91% 60%;
+    /* Sidebar */
+    --sidebar-background: 222 47% 7%;
+    --sidebar-foreground: 210 40% 96%;
+    --sidebar-primary: 217 91% 60%;
+    --sidebar-primary-foreground: 0 0% 100%;
+    --sidebar-accent: 217 19% 15%;
+    --sidebar-accent-foreground: 210 40% 96%;
+    --sidebar-border: 215 14% 18%;
+    --sidebar-ring: 217 91% 60%;
+    /* Semantic */
+    --success: 142 71% 45%;
+    --warning: 38 92% 50%;
+    --warning-ink: 38 92% 50%;
+    --meter-ok: 215 20% 65%;
+    --needs-you: 0 72.2% 50.6%;    /* #dc2626 red, the same as light (owner: #ef4444 read as salmon on the dark ground); chip text white 4.8:1 */
+    --artifact: 282 40% 60%;
+    /* Charts */
+    --chart-1: 217 91% 60%;
+    --chart-2: 160 60% 45%;
+    --chart-3: 199 89% 48%;
+    --chart-4: 280 65% 60%;
+    --chart-5: 142 71% 45%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    margin: 0;
+    font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }
+}
+
+/* ── Design tokens ── */
+:root, .theme-light {
+  /* Agent activity category colors (light mode) */
+  --color-category-reading: #818CF8;
+  --color-category-writing: #d97706;
+  --color-category-executing: #ea580c;
+  --color-category-searching: #818CF8;
+  --color-category-fetching: #0e7490;
+  --color-category-delegating: #7c3aed;
+
+  /* Legacy borders — used by .compose-btn-icon */
+  --border-emphasis: rgba(0, 0, 0, 0.15);
+
+  /* Type tokens (COMP-DAYVIEW-DESIGN-FIX-1 U2 M11): three sizes for the Day view. Labels (caps, axis, legend, keys) 11 px,
+     body (lane names and every word about a lane) 13 px, the WHAT line 15 px. */
+  --type-label: 11px;
+  --type-body: 13px;
+  --type-what: 15px;
+
+  /* Day ribbon state colors (U2 M12, moved from DayRibbon so every view reads one palette). `--rb-gate-ink` is the gate
+     gray darkened for WORDS: the fill stays light, text in it reaches 4.5:1 on the card. */
+  --rb-hl: rgba(37, 99, 201, .22);
+  --rb-work: #0a7e3a;
+  --rb-wait: #d6bd95;
+  --rb-gate: #9da2a7;
+  --rb-gate-bg: #8b9095;
+  --rb-gate-ink: #5f6469;
+  --rb-quota: #6f45a0;
+  --rb-quota-bg: #9165bf;
+  --rb-accent: #2563c9;
+  --rb-alert: #c23e36;
+}
+
+/* Dark mode category color overrides */
+.dark {
+  --color-category-writing: #60a5fa;
+  --color-category-executing: #f97316;
+  --color-category-fetching: #06b6d4;
+  --color-category-delegating: #a855f7;
+  --border-emphasis: #475569;
+
+  --rb-hl: rgba(91, 155, 255, .28);
+  --rb-work: #5bbd74;
+  --rb-wait: #664a1f;
+  --rb-gate: #878d93;
+  --rb-gate-bg: #757b81;
+  --rb-gate-ink: #a3a8ad;
+  --rb-quota: #5e3a91;
+  --rb-quota-bg: #714ca6;
+  --rb-accent: #5b9bff;
+  --rb-alert: #ee6a5f;
+}
+
+/* ── Scrollbar ── */
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: hsl(var(--border)); border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: hsl(0 0% 25%); }
+
+/* ── Vision Tracker animations ── */
+@keyframes pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.3; }
+}
+
+@keyframes vision-enter {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes vision-pulse {
+  0% { box-shadow: 0 0 0 0 hsl(var(--primary) / 0.4); }
+  70% { box-shadow: 0 0 0 4px hsl(var(--primary) / 0); }
+  100% { box-shadow: 0 0 0 0 hsl(var(--primary) / 0); }
+}
+
+.vision-entering {
+  animation: vision-enter 400ms ease-out;
+}
+.vision-updated {
+  animation: vision-pulse 600ms ease-out;
+}
+
+/* ── COMP-UX-5: Phase transition animations ── */
+@keyframes phase-slide-in {
+  from { opacity: 0; transform: translateX(-8px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+@keyframes phase-check-pop {
+  0% { transform: scale(0.5); opacity: 0; }
+  60% { transform: scale(1.3); }
+  100% { transform: scale(1); opacity: 1; }
+}
+@keyframes phase-active-pulse {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.5; }
+}
+@keyframes phase-card-enter {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Resolution sparkle — shimmer on the green left-border */
+@keyframes resolution-shimmer {
+  0% { background-position: 0% 0%; opacity: 0; }
+  10% { opacity: 1; }
+  100% { background-position: 0% 300%; opacity: 0; }
+}
+@keyframes resolution-border-glow {
+  0% { border-color: rgba(34, 197, 94, 0.4); box-shadow: -2px 0 8px rgba(34, 197, 94, 0); }
+  20% { border-color: rgba(34, 197, 94, 1); box-shadow: -2px 0 16px rgba(34, 197, 94, 0.5); }
+  60% { border-color: rgba(34, 197, 94, 0.8); box-shadow: -2px 0 12px rgba(34, 197, 94, 0.3); }
+  100% { border-color: rgba(34, 197, 94, 0.4); box-shadow: -2px 0 8px rgba(34, 197, 94, 0); }
+}
+.resolution-sparkle {
+  animation: resolution-border-glow 2s ease-out;
+  position: relative;
+  overflow: hidden;
+}
+.resolution-sparkle::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    180deg,
+    transparent 0%,
+    rgba(34, 197, 94, 0.06) 15%,
+    rgba(34, 197, 94, 0.2) 35%,
+    rgba(34, 197, 94, 0.06) 55%,
+    transparent 75%
+  );
+  background-size: 100% 33%;
+  animation: resolution-shimmer 2s ease-out forwards;
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+/* ── Terminal ── */
+.xterm { padding: 8px 0 !important; }
+.xterm-viewport::-webkit-scrollbar-thumb { background: hsl(var(--border)); }
+
+/* ── Header icon buttons (terminal panel) ── */
+.compose-btn-icon {
+  font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  padding: 3px 5px;
+  border: 1px solid hsl(var(--border));
+  border-radius: 3px;
+  background: transparent;
+  color: hsl(var(--muted-foreground));
+  cursor: pointer;
+  transition: color 0.1s, border-color 0.1s, background 0.1s;
+}
+.compose-btn-icon:hover:not(:disabled) {
+  color: hsl(var(--foreground));
+  border-color: var(--border-emphasis);
+  background: hsl(var(--background));
+}
+.compose-btn-icon:disabled {
+  opacity: 0.3;
+  cursor: default;
+}
+
+/* ── Canvas markdown ── */
+.canvas-markdown {
+  font-family: 'Inter Variable', 'Inter', system-ui, -apple-system, sans-serif;
+  font-size: 13px;
+  line-height: 1.7;
+  color: hsl(var(--foreground));
+}
+.canvas-markdown h1 {
+  font-size: 1.4em; font-weight: 600; color: hsl(var(--foreground));
+  margin: 1.5em 0 0.5em; padding-bottom: 0.3em;
+  border-bottom: 1px solid hsl(var(--border));
+}
+.canvas-markdown h1:first-child { margin-top: 0; }
+.canvas-markdown h2 { font-size: 1.15em; font-weight: 600; color: hsl(var(--foreground)); margin: 1.3em 0 0.4em; }
+.canvas-markdown h3 { font-size: 1em; font-weight: 600; color: hsl(var(--accent)); margin: 1.1em 0 0.3em; }
+.canvas-markdown h4, .canvas-markdown h5, .canvas-markdown h6 { font-size: 0.9em; font-weight: 600; color: hsl(var(--muted-foreground)); margin: 1em 0 0.3em; }
+.canvas-markdown p { margin: 0.6em 0; }
+.canvas-markdown a { color: hsl(var(--primary)); text-decoration: none; }
+.canvas-markdown a:hover { text-decoration: underline; }
+.canvas-markdown strong { color: hsl(var(--foreground)); font-weight: 600; }
+.canvas-markdown em { color: hsl(var(--muted-foreground)); font-style: italic; }
+.canvas-markdown ul, .canvas-markdown ol { margin: 0.5em 0; padding-left: 1.5em; }
+.canvas-markdown li { margin: 0.2em 0; }
+.canvas-markdown li::marker { color: hsl(var(--muted-foreground)); }
+.canvas-markdown code { font-family: 'Berkeley Mono', 'JetBrains Mono', 'Menlo', monospace; font-size: 0.88em; background: hsl(var(--muted)); color: hsl(var(--primary)); padding: 0.15em 0.4em; border-radius: 3px; }
+.canvas-markdown pre { background: hsl(var(--muted)); border: 1px solid hsl(var(--border)); border-radius: 4px; padding: 0.8em 1em; margin: 0.8em 0; overflow-x: auto; }
+.canvas-markdown pre code { background: none; padding: 0; color: hsl(var(--foreground)); font-size: 12px; line-height: 1.6; }
+.canvas-markdown table { width: 100%; border-collapse: collapse; margin: 0.8em 0; font-size: 12px; }
+.canvas-markdown th { text-align: left; font-weight: 600; color: hsl(var(--foreground)); padding: 0.5em 0.8em; border-bottom: 1px solid hsl(var(--border)); background: hsl(var(--muted)); }
+.canvas-markdown td { padding: 0.4em 0.8em; border-bottom: 1px solid hsl(var(--border)); color: hsl(var(--muted-foreground)); }
+.canvas-markdown tr:hover td { background: hsl(var(--accent) / 0.05); }
+.canvas-markdown blockquote { border-left: 3px solid hsl(var(--accent)); margin: 0.8em 0; padding: 0.3em 0 0.3em 1em; color: hsl(var(--muted-foreground)); }
+.canvas-markdown hr { border: none; border-top: 1px solid hsl(var(--border)); margin: 1.5em 0; }
+.canvas-markdown input[type="checkbox"] { margin-right: 0.4em; accent-color: hsl(var(--primary)); }

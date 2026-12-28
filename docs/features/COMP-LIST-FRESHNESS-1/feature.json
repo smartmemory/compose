@@ -1,0 +1,9 @@
+{
+  "code": "COMP-LIST-FRESHNESS-1",
+  "description": "Lists of efforts, decisions, owner questions, approvals and builds say which state they show, as items and the roadmap already do: revision, read time, coverage, error or stale mark, cursor. One shared contract, no second event log. Without it a program that reads them cannot tell whether it missed something (case B-OBS). Follow-up of COMP-ROOM-ACCEPTANCE. Accepted by the owner on 2026-12-26 for the version after 2.0",
+  "status": "PLANNED",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-26",
+  "updated": "2026-12-26",
+  "position": 19
+}

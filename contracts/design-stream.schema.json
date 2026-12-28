@@ -1,0 +1,199 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://compose.smartmemory.dev/contracts/design-stream.schema.json",
+  "title": "design-stream",
+  "version": "1.0.0",
+  "description": "One event of GET /api/design/stream (server/design-stream.js), as `{ id, event, data }`. The query names the design (`scope`, `featureCode`). `id` is `<log>.<number>`: a new log for each new design and each start of the server, and a number that runs on by one for every event of that design, also while nobody is connected. A reader names the last id it has in the `Last-Event-ID` header (a browser does so by itself) or in the query field `after`, and gets every later event once. A cursor of another log, or one that is older than what is kept (the last 2000 events, at most 1,000,000 characters), is answered with one `reload` event and nothing else of the past: read GET /api/design/session again. That answer and the one of POST /api/design/start carry `stream` (definitions/stream) beside `session`: read together, they leave no gap and no doubling.",
+  "_roadmap": "COMP-V2-GAPS-WAVE-2 (B-DS4)",
+  "type": "object",
+  "required": [
+    "id",
+    "event",
+    "data"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "$ref": "#/definitions/cursor"
+    },
+    "event": {
+      "enum": [
+        "ack",
+        "text",
+        "decision",
+        "research",
+        "research_result",
+        "done",
+        "error",
+        "revision",
+        "complete",
+        "reload"
+      ]
+    },
+    "data": {
+      "type": "object"
+    }
+  },
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "ack"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "required": [
+              "messageCount",
+              "message",
+              "decisions"
+            ],
+            "description": "A person's message or choice was saved as message number `messageCount`; `decisions` are the decisions after it."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "text"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "required": [
+              "content",
+              "author",
+              "item",
+              "about"
+            ],
+            "description": "The next part of the agent's answer, with the marks the stored message will have."
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "revision"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "required": [
+              "decisionIndex"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "complete"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "required": [
+              "designDocPath"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "error"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "required": [
+              "message"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "event": {
+            "const": "reload"
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "data": {
+            "required": [
+              "reason"
+            ],
+            "properties": {
+              "reason": {
+                "enum": [
+                  "missed",
+                  "new-design"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "definitions": {
+    "cursor": {
+      "type": "string",
+      "pattern": "^[0-9a-f]+\\.[0-9]+$"
+    },
+    "stream": {
+      "type": "object",
+      "required": [
+        "cursor",
+        "working",
+        "reply"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "cursor": {
+          "$ref": "#/definitions/cursor"
+        },
+        "working": {
+          "type": "boolean",
+          "description": "The agent is answering now."
+        },
+        "reply": {
+          "type": [
+            "object",
+            "null"
+          ],
+          "required": [
+            "content",
+            "author",
+            "item",
+            "about"
+          ],
+          "description": "The answer as far as it has been written; null when there is none yet."
+        }
+      }
+    }
+  }
+}

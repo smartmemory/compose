@@ -1,0 +1,18 @@
+{
+  "code": "COMP-WORKSPACE-HTTP",
+  "description": "Foundation for HTTP workspace track: Express middleware reading X-Compose-Workspace-Id, GET /api/workspace bootstrap, Vite frontend context provider. Behavior-preserving substrate for COMP-WORKSPACE-{VISION,SESSIONS,AGENT-SVR,FILES}.",
+  "status": "COMPLETE",
+  "created": "2026-05-09",
+  "profile": {
+    "needs_prd": true,
+    "needs_architecture": true,
+    "needs_verification": true,
+    "needs_report": true,
+    "language": "node",
+    "test_framework": "vitest"
+  },
+  "updated": "2026-06-07",
+  "group": "COMP-WORKSPACE",
+  "phase": "Features",
+  "position": 294
+}

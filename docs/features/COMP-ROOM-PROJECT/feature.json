@@ -1,0 +1,24 @@
+{
+  "code": "COMP-ROOM-PROJECT",
+  "description": "1B Understand the current state. Connect Portfolio and Current activity through shared project, work and attempt identity. Keep repository and module drill-down, freshness and return context.",
+  "status": "PLANNED",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-15",
+  "updated": "2026-12-19",
+  "position": 2,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-OVERVIEW-2"
+    },
+    {
+      "kind": "surfaced_by",
+      "to_code": "COMP-OVERVIEW-2",
+      "note": "Came from COMP-OVERVIEW-2"
+    }
+  ]
+}

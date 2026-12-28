@@ -1,0 +1,141 @@
+# metadata:
+#   id: review-fix
+#   label: "Review & Fix"
+#   description: "Iterative review-fix loop — Codex reviews, Claude fixes until clean"
+#   category: quality
+#   steps: 3
+#   estimated_minutes: 15
+
+version: 1
+
+# review-fix pipeline
+#
+# Runs a task to completion via a two-model loop:
+#   1. execute     — the implementer writes the initial implementation
+#   2. review      — the REVIEWER (a different model) reviews it
+#   3. review_gate — clean approves; dirty runs the corrective fixer as the
+#                    IMPLEMENTER and revises, so the reviewer re-reviews the
+#                    fixed code. The two roles never collapse into one model.
+#
+# COMP-PIPELINE-QUARANTINE: re-authored from v0.1 to TS v1.
+#
+# The first v1 draft of this file collapsed the whole loop into ONE `agent: codex`
+# step, which meant that on every retry Codex fixed the findings and then reviewed
+# its own repair. That silently destroyed the point of the pipeline — independent
+# cross-model repair — while the header still claimed it. Caught in review.
+#
+# The loop is now expressed the way the engine and compose actually implement it:
+#   - `review` is the reducer. It carries NO convergence `ensure`: re-running a
+#     reviewer against unchanged code cannot converge, so an ensure here would
+#     just burn attempts and fail (the same lesson as build.stratum.yaml note I1).
+#   - The decision is `review_gate`. Compose resolves that gate id
+#     PROGRAMMATICALLY (lib/build.js): a clean result approves, a dirty one runs
+#     the corrective fixer under `implementerAgent` — a DIFFERENT model from the
+#     reviewer — and then revises back to `review`.
+#   - `review-fix.profiles.json` declares `review` as a `_reduceSteps` entry,
+#     which is what routes its result into that gate decision. Without the
+#     sidecar the gate would never see the review result.
+#
+# Other conversion notes:
+#   - The two `functions:` collapse into inline steps; v1 has no function table.
+#   - `retries: 1` -> `attempts: 2` (v0.1 counted retries after the first try).
+#   - The old `retries: 10` iteration cap becomes the flow's `max_rounds`, which
+#     is where v1 bounds a gate-revise loop.
+#
+#
+# COMP-PIPELINE-QUARANTINE round 2: the flow input is the RUNNER's envelope, not
+# a bespoke `task`. runBuild derives plan inputs from the MODE, not from the spec
+# (lib/build.js startFresh), and feature mode always sends
+# {featureCode, description, implementer_agent, reviewer_agent} plus an optional
+# pre_merge_gate. Declaring `task` meant this spec resolved but could never plan —
+# making it reachable via `--template` without this change just moved the failure
+# from "not found" to a failed run. `${input.description}` carries what `task` did.
+# Inputs (the runner's feature envelope):
+#   featureCode  — the feature code; the blueprint is read from its folder
+#   description  — what to implement; this is what the old `task` input carried
+
+contracts:
+  ExecuteResult:
+    summary: string
+    findings: string[]
+
+  # CANONICAL ReviewResult — STRAT-CLAUDE-EFFORT-PARITY. It MUST carry meta,
+  # lenses_run, auto_fixes and asks even though this pipeline never sets them by
+  # hand: compose enables review normalization for any step whose out contract is
+  # NAMED ReviewResult (deriveOrdinaryReviewScaffold), and the normalizer always
+  # stamps those four fields. Engine contracts are strict, so a narrower
+  # declaration makes every review step fail with unrecognized_keys and exhaust
+  # its attempts — the same defect class as COMP-SHIP-CONTRACT. Caught in review.
+  ReviewResult:
+    clean: boolean
+    summary: string
+    findings: array
+    meta: object
+    lenses_run: string[]
+    auto_fixes: array
+    asks: array
+
+flows:
+  entry: review_fix
+  review_fix:
+    input:
+      route_mode: string?
+      routing_start: string?
+      routing_root: string?
+      routing_plan_intent: string?
+      routing_continuation: string?
+      featureCode: string
+      description: string
+      # REQUIRED, not optional: the review step interpolates reviewer_agent, and
+      # the corrective fixer runs as implementer_agent. Hard-coding the reviewer
+      # to codex looked safe until you notice `--implementer codex` is a supported
+      # override — then Codex fixes and reviews its own repair again, which is the
+      # exact defect this file was corrected for. Deriving both roles from the
+      # envelope keeps them whatever the invocation says, and always distinct.
+      implementer_agent: string
+      reviewer_agent: string
+      pre_merge_gate: string[]?
+    output:
+      from: "${review.output}"
+      contract: ReviewResult
+    # Bounds the review -> fix -> re-review loop; the v0.1 `retries: 10` cap.
+    max_rounds: 10
+    steps:
+      - id: execute
+        agent: "$.input.implementer_agent"
+        do: >
+          Implement this task fully — write all required files and make all
+          required changes: ${input.description}.
+          Return a summary of what was done and an empty findings array.
+          Do not review — only implement.
+        out: ExecuteResult
+        attempts: 2
+
+      - id: review
+        after: [execute]
+        agent: "$.input.reviewer_agent"
+        do: >
+          Review the implementation against the blueprint. Do NOT fix anything —
+          reviewing is your only job, and a corrective pass runs separately before
+          you are asked again.
+
+          Task: ${input.description}
+          What was implemented: ${execute.output.summary}
+          Blueprint: docs/features/${input.featureCode}/blueprint.md (fall back to design.md if absent)
+
+          List actionable findings with confidence >= 7. Each finding has file,
+          line, severity and a description. Set clean=true only if no actionable
+          findings remain.
+        out: ReviewResult
+        attempts: 3
+
+      # Resolved programmatically by compose, not by a human: clean approves and
+      # ends the flow; dirty runs the corrective fixer as the implementer, then
+      # revises so the reviewer sees the fixed code.
+      - id: review_gate
+        after: [review]
+        gate:
+          on_approve: null
+          on_revise: review
+          on_kill: null
+          max_rounds: 10

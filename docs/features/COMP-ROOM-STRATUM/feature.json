@@ -1,0 +1,24 @@
+{
+  "code": "COMP-ROOM-STRATUM",
+  "status": "PLANNED",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-16",
+  "position": 6,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-OVERVIEW-2"
+    },
+    {
+      "kind": "surfaced_by",
+      "to_code": "COMP-OVERVIEW-2",
+      "note": "Expanded Compose UX inventory"
+    }
+  ],
+  "description": "2 Monitor workflow runs, dependencies and gates. 3 Control workflow definitions and connections independently or within Compose.",
+  "updated": "2026-12-19"
+}

@@ -1,0 +1,20 @@
+{
+  "code": "COMP-OVERVIEW-2",
+  "description": "Keep Monitor at home. Carry project, selection, history, search and approvals across Compose and optional tools. Preserve saved links and explicit preferences.",
+  "status": "PLANNED",
+  "phase": "COMP-OVERVIEW: Compose home and room navigation",
+  "created": "2026-12-15",
+  "updated": "2026-12-16",
+  "position": 3,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-OVERVIEW-1",
+      "note": "Use the integrated default Overview and shared navigation as the starting point for the other rooms."
+    }
+  ]
+}

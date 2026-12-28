@@ -1,0 +1,9 @@
+{
+  "code": "COMP-MESSAGE-REPLAY-1",
+  "description": "After a break (server down, computer asleep) messages between sessions and tools are sent again. Each keeps its source id, time and actor when doubles are removed, and a missed or partly sent message is visible and can be sent again. The sender is an operations tool outside the Compose package, so this was not checked in 2.0 (case B-RLY). Follow-up of COMP-ROOM-ACCEPTANCE. OWNER: (quote removed)",
+  "status": "PLANNED",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-26",
+  "updated": "2026-12-26",
+  "position": 18
+}

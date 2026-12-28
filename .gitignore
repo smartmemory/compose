@@ -1,0 +1,39 @@
+node_modules/
+/.vite/
+dist/
+data/
+package-lock.json
+.forge/
+*.png
+!Screenshot.png
+!public/apple-touch-icon.png
+!public/icon-192.png
+!public/icon-512.png
+!public/icon-512-maskable.png
+*.jpg
+.playwright-mcp/
+.compose-supervisor.pid
+.DS_Store
+**/.DS_Store
+.superpowers/
+/compose/
+.claude/worktrees/
+.claude/settings.local.json
+__pycache__/
+*.pyc
+
+# Compose runtime artifacts — rewritten/appended every session, not state.
+# These dirtied the shared checkout on every run; two were tracked.
+.claude/session-context.md
+.claude/session-context.*.md
+.compose/breadcrumbs.log
+.compose/build-stream.jsonl
+# STRAT-CODEGRAPH-1 snapshot cache, parse cache, timings and check records.
+.compose/codegraph/
+
+# Codex agent run logs
+.codex-out/
+
+# Stratum per-workspace learn state (lesson sidecar, lifecycle log)
+.stratum/
+.compose-release.json

@@ -1,0 +1,88 @@
+{
+  "code": "COMP-ROOM-ACCEPTANCE",
+  "description": "Check each release in order, then close all 118 flows and handoff recovery. [Wave audit](docs/features/COMP-ROOM-ACCEPTANCE/wave-audit.md#wave-sequence) · 1A Understand the plan → 1B Understand the current state → 2 Monitor → 3 Control → 4 Plan. [Production readiness](docs/features/COMP-ROOM-ACCEPTANCE/readiness.md)",
+  "status": "PARTIAL",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-15",
+  "updated": "2026-12-20",
+  "position": 17,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-DAY"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-ROADMAP"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-FLEET"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-PROJECT"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-IDEAS"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-BUILD"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-REVIEW"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-LIBRARY"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-SETTINGS"
+    },
+    {
+      "kind": "surfaced_by",
+      "to_code": "COMP-OVERVIEW-2",
+      "note": "Came from COMP-OVERVIEW-2"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-LEARNING"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-ASK"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-STRATUM"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-CADENCE"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-WIKI"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-MOBILE"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-ROOM-WINDOWS"
+    },
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-WORK-RECOVERY-1"
+    }
+  ]
+}

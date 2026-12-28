@@ -1,0 +1,27 @@
+{
+  "version": 1,
+  "products": [
+    { "id": "compose", "name": "Compose", "root": "forge/compose", "uses": ["stratum", "cadence", "smartmemory"] },
+    { "id": "stratum", "name": "Stratum", "root": "forge/stratum" },
+    { "id": "cadence", "name": "Cadence", "root": "forge/cadence" },
+    {
+      "id": "smartmemory",
+      "name": "SmartMemory",
+      "root": "SmartMemory",
+      "projects": [
+        {
+          "id": "sm-core", "name": "Core",
+          "resources": [{ "kind": "repo", "path": "core" }, { "kind": "file", "path": "common/types.json" }]
+        },
+        {
+          "id": "sm-studio", "name": "Studio",
+          "resources": [{ "kind": "repo", "path": "ui" }, { "kind": "folder", "path": "api/studio" }]
+        },
+        {
+          "id": "sm-shared", "name": "Shared services",
+          "resources": [{ "kind": "folder", "path": "common" }]
+        }
+      ]
+    }
+  ]
+}

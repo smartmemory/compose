@@ -1,0 +1,254 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:compose:recovery:1",
+  "title": "COMP-WORK-RECOVERY-1 proposed contract v1",
+  "definitions": {
+    "check": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "dueAt",
+            "observation"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "enum": [
+                "inspect"
+              ]
+            },
+            "dueAt": {
+              "type": "string",
+              "format": "date-time"
+            },
+            "observation": {
+              "$ref": "urn:compose:assignment:1#/definitions/evidence"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "jobMark",
+            "planHash",
+            "plan",
+            "runProof"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "enum": [
+                "bind_run"
+              ]
+            },
+            "jobMark": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "planHash": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$"
+            },
+            "plan": {
+              "$ref": "urn:compose:assignment:1#/definitions/plan"
+            },
+            "runProof": {
+              "$ref": "urn:compose:assignment:1#/definitions/evidence"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "outcome",
+            "proof"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "enum": [
+                "reconcile"
+              ]
+            },
+            "outcome": {
+              "enum": [
+                "unknown",
+                "refused",
+                "active",
+                "cancelled",
+                "returned"
+              ]
+            },
+            "proof": {
+              "$ref": "urn:compose:assignment:1#/definitions/evidence"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "op",
+            "reason",
+            "proof"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "op": {
+              "enum": [
+                "retire"
+              ]
+            },
+            "reason": {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            "proof": {
+              "$ref": "urn:compose:assignment:1#/definitions/evidence"
+            }
+          }
+        }
+      ]
+    },
+    "view": {
+      "type": "object",
+      "required": [
+        "subject",
+        "attempt",
+        "version",
+        "state",
+        "responsible",
+        "nextAction",
+        "checkAt",
+        "lastProgress",
+        "deliveredAt",
+        "jobMark",
+        "reason",
+        "asOf"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "subject": {
+          "$ref": "urn:compose:assignment:1#/definitions/work"
+        },
+        "attempt": {
+          "$ref": "urn:compose:assignment:1#/definitions/attempt"
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "state": {
+          "enum": [
+            "offered",
+            "accepted",
+            "active",
+            "held",
+            "uncertain",
+            "submitted",
+            "verified",
+            "retired"
+          ]
+        },
+        "responsible": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "nextAction": {
+          "type": "string",
+          "pattern": "\\S"
+        },
+        "checkAt": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "lastProgress": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "deliveredAt": {
+          "oneOf": [
+            {
+              "type": "string",
+              "format": "date-time"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "jobMark": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "reason": {
+          "oneOf": [
+            {
+              "type": "string",
+              "pattern": "\\S"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "asOf": {
+          "type": "string",
+          "format": "date-time"
+        }
+      }
+    }
+  },
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "context",
+        "attempt",
+        "change"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "context": {
+          "$ref": "urn:compose:assignment:1#/definitions/context"
+        },
+        "attempt": {
+          "$ref": "urn:compose:assignment:1#/definitions/attempt"
+        },
+        "change": {
+          "$ref": "#/definitions/check"
+        }
+      }
+    },
+    {
+      "$ref": "#/definitions/view"
+    },
+    {
+      "$ref": "urn:compose:assignment:1#/definitions/receipt"
+    }
+  ]
+}

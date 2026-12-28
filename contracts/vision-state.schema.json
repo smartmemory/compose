@@ -1,0 +1,108 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://compose.smartmemory.dev/contracts/vision-state.schema.json",
+  "title": "vision-state.json",
+  "description": "Per-project vision-state document at .compose/data/vision-state.json. Codifies the shape produced by VisionStore (server/vision-store.js).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["items", "connections", "gates"],
+  "properties": {
+    "items": { "type": "array", "items": { "$ref": "#/definitions/Item" } },
+    "connections": { "type": "array" },
+    "gates": { "type": "array" },
+    "version": { "type": ["string", "number"] }
+  },
+  "definitions": {
+    "Item": {
+      "type": "object",
+      "additionalProperties": true,
+      "required": ["id", "type"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "type": { "type": "string" },
+        "title": { "type": "string" },
+        "description": { "type": "string" },
+        "ownDescription": { "type": "boolean", "description": "True when a person typed the description on the item. The scan then leaves it as it is." },
+        "confidence": { "type": ["number", "null"], "minimum": 0, "maximum": 4 },
+        "status": { "type": "string", "enum": ["planned", "ready", "in_progress", "review", "complete", "blocked", "parked", "killed", "superseded"] },
+        "phase": { "type": ["string", "null"], "enum": ["vision", "requirements", "specification", "design", "planning", "implementation", "verification", "release", null] },
+        "parentId": { "type": ["string", "null"] },
+        "files": { "type": "array", "items": { "type": "string" } },
+        "priority": { "type": ["string", "number", "null"] },
+        "record": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["title", "priority"],
+          "description": "What the feature's own feature.json said at the last scan (lib/item-record.js). Written by the scan only, absent without a feature.json. `title` of the item stays the code or a name given by hand. GET /api/vision/items/:id reads the record anew and answers `title`, `priority` and `version` { commit, uncommitted, plan, record } from it; `record` there is the hash of feature.json, null when it cannot be read. null means nobody recorded it.",
+          "properties": { "title": { "type": ["string", "null"] }, "priority": { "type": ["string", "null"] } }
+        },
+        "assignedTo": { "type": ["string", "null"] },
+        "governance": { "type": ["object", "null"] },
+        "featureCode": {
+          "type": ["string", "null"],
+          "description": "Top-level feature code. Current baseline for 41/42 items. lifecycle.featureCode is preferred where present; both are legal. Migration tracked as COMP-VISION-STATE-LIFECYCLE-MIGRATE."
+        },
+        "group": {
+          "type": ["string", "null"],
+          "description": "The item's track. The graph export reads it as the track (lib/roadmap-graph/vision-adapter.js) and the cockpit track filter reads it (src/lib/itemTrack.js). A 'Track: x' line in the description carries no meaning."
+        },
+        "slug": { "type": ["string", "null"] },
+        "position": {
+          "type": ["object", "null"],
+          "additionalProperties": true,
+          "properties": {
+            "x": { "type": "number" },
+            "y": { "type": "number" }
+          }
+        },
+        "createdAt": { "type": "string" },
+        "updatedAt": { "type": "string" },
+        "summary": { "type": ["string", "null"] },
+        "stratumFlowId": { "type": ["string", "null"] },
+        "evidence": { "type": ["object", "array", "null"] },
+        "lifecycle": {
+          "type": ["object", "null"],
+          "additionalProperties": true,
+          "properties": {
+            "featureCode": { "type": ["string", "null"] },
+            "currentPhase": { "type": ["string", "null"] },
+            "phaseHistory": {
+              "type": "array",
+              "description": "Every lifecycle transition, oldest first. Sole writer: server/lifecycle-phase-history.js appendPhaseHistory. The only place phase history is stored: there is no top-level item.phaseHistory.",
+              "items": {
+                "type": "object",
+                "additionalProperties": true,
+                "properties": {
+                  "from": { "type": ["string", "null"] },
+                  "to": { "type": "string" },
+                  "outcome": { "type": ["string", "null"] },
+                  "timestamp": { "type": "string" },
+                  "phase": { "type": "string", "description": "Legacy alias of to." },
+                  "step": { "type": "string", "description": "Legacy alias of to." },
+                  "enteredAt": { "type": "string" },
+                  "exitedAt": { "type": ["string", "null"] },
+                  "recordedAt": { "type": "string" },
+                  "origin": { "type": "string", "enum": ["live", "backfill"] },
+                  "confidence": { "type": "number" },
+                  "version": {
+                    "type": "object",
+                    "description": "The version of the work this step is about, read when the step was written (server/work-version.js). Absent on older and backfilled steps: that means unknown, and nothing fills it in.",
+                    "required": ["commit", "uncommitted", "plan"],
+                    "properties": {
+                      "commit": { "type": ["string", "null"], "pattern": "^[0-9a-f]{40,64}$", "description": "Full commit the project was on, or the one a completion named. Null when it could not be read." },
+                      "uncommitted": { "type": ["boolean", "null"], "description": "Whether project files outside .compose/ differed from that commit. Null when unknown." },
+                      "plan": { "type": ["string", "null"], "pattern": "^[0-9a-f]{64}$", "description": "SHA-256 of the feature's plan.md. Null when there was no readable plan." },
+                      "repo": { "type": "string", "description": "Folder name of the other repository, only when commit is a commit there." }
+                    },
+                    "additionalProperties": false
+                  }
+                }
+              }
+            },
+            "lifecycle_ext": { "type": "object", "additionalProperties": true }
+          }
+        }
+      }
+    }
+  }
+}

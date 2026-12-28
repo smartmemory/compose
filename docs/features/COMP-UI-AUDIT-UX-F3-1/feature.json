@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-UX-F3-1",
+  "description": "UX: Project home empty state shows the terminal command at about 3.3:1 and does not say how it differs from the button.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 28,
+  "updated": "2026-12-19"
+}

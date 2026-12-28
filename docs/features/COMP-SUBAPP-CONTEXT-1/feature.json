@@ -1,0 +1,8 @@
+{
+  "code": "COMP-SUBAPP-CONTEXT-1",
+  "description": "The context panel shows, for the selected feature, its roadmap item, wiki hub, last Stratum run and Cadence unit, using the three existing data clients. Depends on 306a.",
+  "status": "PLANNED",
+  "phase": "COMP-SUBAPP: Sub-apps mounted in Compose",
+  "position": 308,
+  "updated": "2026-12-19"
+}

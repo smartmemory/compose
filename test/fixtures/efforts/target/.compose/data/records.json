@@ -1,0 +1,42 @@
+{
+ "version": 1,
+ "next_seq": 3,
+ "records": [
+  {
+   "id": "napkin-card-order-fixture",
+   "kind": "ask",
+   "state": "open",
+   "title": "duplicate of the queue row: the queue row wins",
+   "text": "",
+   "keys": {},
+   "transitions": [
+    {
+     "from": null,
+     "to": "open",
+     "at": "2026-12-13T10:00:00.000Z",
+     "by": "fixture",
+     "why": "opened"
+    }
+   ]
+  },
+  {
+   "id": "SAMPLE-NEXT-DATE",
+   "kind": "ask",
+   "state": "open",
+   "title": "The date of the next sample.",
+   "text": "The date of the next sample.",
+   "keys": {
+    "topic": "demo"
+   },
+   "transitions": [
+    {
+     "from": null,
+     "to": "open",
+     "at": "2026-12-13T05:20:21.941Z",
+     "by": "fixture",
+     "why": "opened"
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,19 @@
+{
+  "code": "COMP-CANON-OVERRIDE",
+  "description": "RETIRED 2026-09-08 — the canon override grant and its ledger/token machinery were removed after audit found no production caller, no recorded incident needing it, and no implementation of its promised ship-time or guard-verify consumers. The surviving canon-guard PreToolUse hook denies direct writes unconditionally. Exceptional repair uses an authorized write outside the hook's reach; a restricted agent escalates. See docs/decisions/2026-09-08-canon-override-grant-retired.md.",
+  "status": "KILLED",
+  "phase": "Judgment Layer",
+  "created": "2026-07-25",
+  "updated": "2026-09-08",
+  "complexity": "M",
+  "position": 9,
+  "parent": "COMP-CANON-GUARD",
+  "impact": "high",
+  "links": [
+    {
+      "kind": "surfaced_by",
+      "to_code": "COMP-CANON-GUARD",
+      "note": "Decision 4; specified in the epic, deferred at S4, later built and retired 2026-09-08"
+    }
+  ]
+}

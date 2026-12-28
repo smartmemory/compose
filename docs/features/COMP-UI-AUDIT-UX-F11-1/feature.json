@@ -1,0 +1,8 @@
+{
+  "code": "COMP-UI-AUDIT-UX-F11-1",
+  "description": "UX: Wiki shows \"grouping by feature aspect is not built yet\" as a UI string. Hide the control until it works.",
+  "status": "PLANNED",
+  "phase": "COMP-UI-AUDIT-FIXES: UI wiring and UX audit follow-ups (COMP-UI-WIRING-AUDIT-1, 2026-11-24)",
+  "position": 35,
+  "updated": "2026-12-19"
+}

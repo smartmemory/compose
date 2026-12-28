@@ -1,0 +1,24 @@
+{
+  "code": "COMP-ROOM-MOBILE",
+  "status": "PLANNED",
+  "phase": "COMP-ROOM: Compose room redesigns",
+  "created": "2026-12-16",
+  "position": 11,
+  "tags": [
+    "cockpit",
+    "ux"
+  ],
+  "links": [
+    {
+      "kind": "depends_on",
+      "to_code": "COMP-OVERVIEW-2"
+    },
+    {
+      "kind": "surfaced_by",
+      "to_code": "COMP-OVERVIEW-2",
+      "note": "Expanded Compose UX inventory"
+    }
+  ],
+  "description": "2 Read status on a phone. 3 Control pairing, builds and gates with explicit confirmation. 4 Plan and capture ideas on mobile.",
+  "updated": "2026-12-19"
+}

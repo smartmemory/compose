@@ -1,0 +1,175 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "judge-result.json",
+  "_source": "docs/features/STRAT-JUDGE/design.md",
+  "_roadmap": "STRAT-JUDGE",
+  "title": "JudgeResult",
+  "description": "Output of stratum_judge — strict superset of CrossModelReviewResult. Adds judge-specific top-level fields (met, stakes, predicates, tier_disagreements, budget_consumed, judge_kernel_meta); inherits findings/clean/consensus/claude_only/codex_only/meta/summary unchanged. Invariant: clean == met. Findings are emitted only for not_met or ambiguous predicates; met predicates contribute zero findings.",
+  "allOf": [
+    { "$ref": "cross-model-review-result.json" },
+    {
+      "type": "object",
+      "required": [
+        "judge_version",
+        "met",
+        "stakes",
+        "predicates",
+        "budget_consumed",
+        "judge_kernel_meta"
+      ],
+      "properties": {
+        "judge_version": {
+          "type": "string",
+          "const": "1.0",
+          "description": "Schema version for forward compatibility."
+        },
+        "met": {
+          "type": "boolean",
+          "description": "Top-level goal verdict. Defined as all(p.verdict == 'met' for p in predicates) after per-predicate normalization. Identical to inherited `clean` by invariant."
+        },
+        "stakes": {
+          "enum": ["cheap", "default", "paranoid"],
+          "description": "Depth class set by caller. cheap (T1 only), default (T1+T2). paranoid (T1+T2, then a T3 adversary over every interpretive 'met'). STRAT-JUDGE-T3-READJAIL[-CODEXNEST]: the paranoid T3 is a true cross-model jailed Codex adversary (container namespace read-jail — Docker driver; sandbox-exec retained as inert substrate — confining reads to the staged turn tree) when available, else an honest probe-time degrade to the in-process Claude cold-read. Per-predicate provenance is in predicates[].t3."
+        },
+        "predicates": {
+          "type": "array",
+          "description": "Per-predicate verdicts. MAY be empty for zero-turn results (e.g. budget exhausted before any judge call). Non-empty results are validated at the kernel boundary (EmptyPredicateListError) to prevent vacuous-pass gate bypass.",
+          "items": {
+            "type": "object",
+            "required": [
+              "id",
+              "type",
+              "statement",
+              "verdict",
+              "confidence",
+              "applied_gate",
+              "evidence",
+              "tier_history"
+            ],
+            "properties": {
+              "id": { "type": "string" },
+              "type": {
+                "enum": ["deterministic", "verified", "judged"],
+                "description": "Predicate type sets the tier ceiling. deterministic = T1 only. verified = T2. judged = T2, plus T3 cold-read adversary when stakes=paranoid (else T2-terminal; judge_kernel_meta.degraded_judged flags judged predicates that got no adversary)."
+              },
+              "statement": { "type": "string" },
+              "verdict": {
+                "enum": ["met", "not_met", "ambiguous"],
+                "description": "Post-normalization verdict. A raw 'met' with confidence < applied_gate is downgraded to 'ambiguous' before this is written."
+              },
+              "confidence": { "type": "integer", "minimum": 1, "maximum": 10 },
+              "applied_gate": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 10,
+                "description": "Per-predicate confidence threshold. Defaults to 7 (mirrors review-finding convention)."
+              },
+              "evidence": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["source", "quote", "tier"],
+                  "properties": {
+                    "source": {
+                      "type": "string",
+                      "pattern": "^(artifacts|modified)/[^:]+:[0-9]+$",
+                      "description": "Canonical citation format <bucket>/<path>:<line>. bucket must be 'artifacts' or 'modified'. Validated at the kernel boundary; path must resolve under the current turn's staging tree."
+                    },
+                    "quote": { "type": "string" },
+                    "tier": { "enum": ["T1", "T1.5", "T2", "T3", "T4"] }
+                  }
+                }
+              },
+              "tier_history": {
+                "type": "array",
+                "items": {
+                  "type": "object",
+                  "required": ["tier", "verdict", "confidence", "reason"],
+                  "properties": {
+                    "tier": { "enum": ["T1", "T1.5", "T2", "T3", "T4"] },
+                    "verdict": { "enum": ["met", "not_met", "ambiguous", "n/a"] },
+                    "confidence": {
+                      "type": ["integer", "null"],
+                      "minimum": 1,
+                      "maximum": 10,
+                      "description": "Null for T1 'n/a' verdicts (no LLM tier ran)."
+                    },
+                    "reason": { "type": "string" }
+                  }
+                }
+              },
+              "t3": {
+                "type": ["object", "null"],
+                "description": "STRAT-JUDGE-T3-READJAIL. Populated ONLY when a T3 adversary was reached for this predicate (stakes='paranoid' AND T2='met'); null/absent means no adversary ran for this predicate (the absence is itself the honest signal). Descriptive of what actually ran, never intent. Authoritative T3 model identity is t3.model_id — top-level meta.model_id is the T1/T2 worker-lane identity only.",
+                "required": ["mode", "residual"],
+                "properties": {
+                  "mode": {
+                    "enum": ["codex_jailed", "codex_jailed_error", "claude_cold_fallback"],
+                    "description": "codex_jailed: true cross-model Codex adversary, read-jailed to the staged turn tree by a non-nesting container namespace (Docker driver). claude_cold_fallback: probe-time degrade to in-process Claude cold-read (no OS jail; reasoning-isolation+ordering only). codex_jailed_error: jailed adversary failed post-launch — predicate resolved ambiguous, error surfaced, NEVER silently relabeled fallback."
+                  },
+                  "guarantee": {
+                    "type": ["string", "null"],
+                    "description": "os_read_jail+cross_model | reasoning_isolation+ordering | null (error)."
+                  },
+                  "model_id": {
+                    "type": ["string", "null"],
+                    "description": "The actual model that ran T3 (authoritative for the adversary lane)."
+                  },
+                  "residual": {
+                    "type": "string",
+                    "description": "The accepted residual for this mode, verbatim from the design Problem statement. Never rounded up to 'confined'."
+                  }
+                }
+              }
+            }
+          }
+        },
+        "tier_disagreements": {
+          "type": "array",
+          "description": "Cross-tier disagreements within a single judge call. Populated when stakes=paranoid and T3 contradicts a T2 'met' (resolved to 'ambiguous'; T4 quorum deferred). Empty for cheap/default.",
+          "items": {
+            "type": "object",
+            "required": ["predicate", "tiers", "resolution"],
+            "properties": {
+              "predicate": { "type": "string" },
+              "tiers": { "type": "array", "items": { "type": "string" } },
+              "resolution": { "type": "string" }
+            }
+          }
+        },
+        "budget_consumed": {
+          "type": "object",
+          "required": ["turns", "dollars", "wall_clock_s"],
+          "properties": {
+            "turns": { "type": "integer", "minimum": 0 },
+            "dollars": {
+              "type": "number",
+              "minimum": 0,
+              "description": "Recorded but NOT enforced in v1 (no token-cost accounting yet)."
+            },
+            "wall_clock_s": { "type": "number", "minimum": 0 }
+          }
+        },
+        "judge_kernel_meta": {
+          "type": "object",
+          "required": ["decomposer_mode"],
+          "properties": {
+            "decomposer_mode": {
+              "enum": ["user", "auto", "hybrid", "ask"],
+              "description": "v1 ships 'user' only; auto/hybrid/ask are v2."
+            },
+            "smartmemory_priors_consulted": {
+              "type": "integer",
+              "minimum": 0,
+              "description": "Always 0 in v1 (SmartMemory wiring is v2)."
+            },
+            "degraded_judged": {
+              "type": "boolean",
+              "description": "True when a 'judged' predicate did not receive adversarial (T3) verification — i.e. stakes was cheap/default so T2 was terminal. False once T3 ran (stakes=paranoid)."
+            }
+          }
+        }
+      }
+    }
+  ]
+}

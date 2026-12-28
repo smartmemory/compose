@@ -1,0 +1,10 @@
+{
+  "code": "COMP-ROADMAP-META",
+  "description": "Workspace membership for combined roadmaps. The Portfolio reader uses registered workspace IDs, child references and parent integration IDs. Shared milestones remain deferred. [Design](docs/features/COMP-ROADMAP-META/design.md) · [Plan](docs/features/COMP-ROADMAP-META/plan.md)",
+  "status": "PARTIAL",
+  "phase": "COMP-ROADMAP-MODEL: Structured + Composable Roadmaps",
+  "created": "2026-06-21",
+  "updated": "2026-12-20",
+  "complexity": "L",
+  "position": 1
+}

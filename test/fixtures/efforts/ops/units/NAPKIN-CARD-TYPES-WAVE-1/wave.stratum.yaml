@@ -1,0 +1,68 @@
+# Wave NAPKIN-CARD-TYPES-WAVE-1: the sample card types, on one shared layout.
+# Fixture: made-up text in the shape of a real wave file.
+version: 1
+contracts:
+  WaveStep:
+    unit: string
+    sha: string?
+flows:
+  entry: wave
+  wave:
+    input: {}
+    output:
+      from: "${build_running.output}"
+      contract: WaveStep
+    steps:
+      - id: build_envelope
+        do: "BUILD unit=NAPKIN-CARD-ENVELOPE-1 brief=units/NAPKIN-CARD-ENVELOPE-1/brief.md"
+        out: WaveStep
+
+      - id: build_your_list
+        do: "BUILD unit=NAPKIN-CARD-YOUR-LIST-1 brief=units/NAPKIN-CARD-YOUR-LIST-1/brief.md"
+        out: WaveStep
+        after: [build_envelope]
+
+      - id: build_look_at_this
+        do: "BUILD unit=NAPKIN-CARD-LOOK-AT-THIS-1 brief=units/NAPKIN-CARD-LOOK-AT-THIS-1/brief.md"
+        out: WaveStep
+        after: [build_your_list]
+
+      - id: build_try_it
+        do: "BUILD unit=NAPKIN-CARD-TRY-IT-1 brief=units/NAPKIN-CARD-TRY-IT-1/brief.md"
+        out: WaveStep
+        after: [build_look_at_this]
+
+      - id: build_decision
+        do: "BUILD unit=NAPKIN-CARD-DECISION-1 brief=units/NAPKIN-CARD-DECISION-1/brief.md"
+        out: WaveStep
+        after: [build_try_it]
+
+      - id: build_approval
+        do: "BUILD unit=NAPKIN-CARD-APPROVAL-1 brief=units/NAPKIN-CARD-APPROVAL-1/brief.md"
+        out: WaveStep
+        after: [build_decision]
+
+      - id: build_done
+        do: "BUILD unit=NAPKIN-CARD-DONE-1 brief=units/NAPKIN-CARD-DONE-1/brief.md"
+        out: WaveStep
+        after: [build_approval]
+
+      - id: build_problem
+        do: "BUILD unit=NAPKIN-CARD-PROBLEM-1 brief=units/NAPKIN-CARD-PROBLEM-1/brief.md"
+        out: WaveStep
+        after: [build_done]
+
+      - id: build_i_owe_you
+        do: "BUILD unit=NAPKIN-CARD-I-OWE-YOU-1 brief=units/NAPKIN-CARD-I-OWE-YOU-1/brief.md"
+        out: WaveStep
+        after: [build_problem]
+
+      - id: build_morning_brief
+        do: "BUILD unit=NAPKIN-CARD-MORNING-BRIEF-1 brief=units/NAPKIN-CARD-MORNING-BRIEF-1/brief.md"
+        out: WaveStep
+        after: [build_i_owe_you]
+
+      - id: build_running
+        do: "BUILD unit=NAPKIN-CARD-RUNNING-1 brief=units/NAPKIN-CARD-RUNNING-1/brief.md"
+        out: WaveStep
+        after: [build_morning_brief]

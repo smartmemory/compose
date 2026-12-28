@@ -1,0 +1,10 @@
+{
+  "code": "BUG-COMP-FRAME-WIKI-PROBE-CHECKING-1",
+  "description": "A failed Wiki probe leaves Checking on screen indefinitely. Came from COMP-OVERVIEW-2 (review-frame.md M1); details in docs/bugs/BUG-COMP-FRAME-WIKI-PROBE-CHECKING-1/description.md.",
+  "status": "PLANNED",
+  "phase": "COMP-OVERVIEW: Compose home and room navigation",
+  "created": "2026-12-17",
+  "updated": "2026-12-17",
+  "position": 8,
+  "impact": "medium"
+}

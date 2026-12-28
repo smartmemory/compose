@@ -1,0 +1,10 @@
+{
+  "code": "BUG-COMP-FRAME-FLEET-USAGE-320-1",
+  "description": "Fleet Usage is off screen at 320 px. Came from COMP-OVERVIEW-2 (review-frame.md M4); details in docs/bugs/BUG-COMP-FRAME-FLEET-USAGE-320-1/description.md.",
+  "status": "PLANNED",
+  "phase": "COMP-OVERVIEW: Compose home and room navigation",
+  "created": "2026-12-17",
+  "updated": "2026-12-17",
+  "position": 11,
+  "impact": "medium"
+}

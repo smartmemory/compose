@@ -1,0 +1,10 @@
+{
+  "code": "BUG-COMP-FRAME-WORK-TWO-PRESSES-1",
+  "description": "Returning to Work takes two presses on phones. Came from COMP-OVERVIEW-2 (review-frame.md M5); details in docs/bugs/BUG-COMP-FRAME-WORK-TWO-PRESSES-1/description.md.",
+  "status": "PLANNED",
+  "phase": "COMP-OVERVIEW: Compose home and room navigation",
+  "created": "2026-12-17",
+  "updated": "2026-12-17",
+  "position": 12,
+  "impact": "medium"
+}

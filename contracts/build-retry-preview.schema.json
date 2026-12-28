@@ -1,0 +1,234 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "build-retry-preview.schema.json",
+  "title": "What a retry of a build runs again",
+  "description": "Answer of GET /api/build/retry-preview?featureCode&mode&completedAt[&flowId], and `preview` in the 409 answer of POST /api/build/start. Read-only. The start sends `digest` back as `retryOf.preview`, works the preview out again and starts only when the digest is the same. A start without it runs everything again from the beginning.",
+  "oneOf": [
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "digest",
+        "goesOn",
+        "why",
+        "runAgain",
+        "conditional",
+        "notRun",
+        "kept",
+        "invalidated",
+        "joins",
+        "reopens",
+        "notes"
+      ],
+      "properties": {
+        "state": {
+          "const": "ready"
+        },
+        "digest": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$"
+        },
+        "goesOn": {
+          "type": "boolean",
+          "description": "true: the open run goes on and `kept` does not run again. false: a new run from the beginning, `kept` is empty."
+        },
+        "why": {
+          "type": "string"
+        },
+        "runAgain": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string",
+                "description": "How many parts of a split step passed."
+              }
+            }
+          }
+        },
+        "conditional": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "when"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string",
+                "description": "How many parts of a split step passed."
+              },
+              "when": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "notRun": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "why"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string",
+                "description": "How many parts of a split step passed."
+              },
+              "why": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "kept": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string",
+                "description": "How many parts of a split step passed."
+              }
+            }
+          }
+        },
+        "invalidated": {
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "note": {
+                "type": "string",
+                "description": "How many parts of a split step passed."
+              }
+            }
+          },
+          "description": "Steps whose recorded result no longer counts. null: unknown, the earlier run cannot be read."
+        },
+        "joins": {
+          "type": "array",
+          "description": "Steps that several lines of work lead into.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "has",
+              "needs",
+              "without"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "has": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "needs": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "without": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "reopens": {
+          "type": "array",
+          "description": "Kept steps that run again after all if the work is sent back at that gate.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "label",
+              "steps"
+            ],
+            "properties": {
+              "label": {
+                "type": "string"
+              },
+              "steps": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "notes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "state",
+        "why"
+      ],
+      "properties": {
+        "state": {
+          "enum": [
+            "blocked",
+            "unavailable"
+          ]
+        },
+        "why": {
+          "type": "string"
+        }
+      }
+    }
+  ]
+}

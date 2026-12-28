@@ -1,0 +1,77 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "urn:compose:session-view:1",
+  "title": "IDEA-38 · Compose V2.1 execution session view",
+  "description": "Read-only projection shared by contextual Ask, Agent workspace and headless run inspection. Never an execution request, grant or receipt.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["session", "workspace", "asOf", "freshness", "model", "binding", "tools"],
+  "properties": {
+    "session": {"oneOf": [{"type": "null"}, {"$ref": "#/definitions/id"}]},
+    "workspace": {"$ref": "#/definitions/id"},
+    "asOf": {"type": "string", "format": "date-time"},
+    "freshness": {"enum": ["current", "stale", "unknown"]},
+    "model": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["provider", "name"],
+          "properties": {"provider": {"$ref": "#/definitions/id"}, "name": {"$ref": "#/definitions/id"}}
+        }
+      ]
+    },
+    "binding": {
+      "oneOf": [
+        {"type": "null"},
+        {
+          "type": "object", "additionalProperties": false,
+          "required": ["subject", "version"],
+          "properties": {
+            "subject": {"$ref": "urn:compose:assignment:1#/definitions/work"},
+            "version": {"type": "integer", "minimum": 0},
+            "run": {"$ref": "#/definitions/run"}
+          }
+        }
+      ]
+    },
+    "tools": {"type": "array", "items": {"$ref": "#/definitions/tool"}}
+  },
+  "if": {"properties": {"session": {"type": "null"}}},
+  "then": {
+    "properties": {
+      "binding": {"type": "object", "properties": {"run": {}}, "required": ["run"]},
+      "tools": {"type": "array", "maxItems": 0}
+    }
+  },
+  "definitions": {
+    "id": {"$ref": "urn:compose:execution:1#/definitions/id"},
+    "run": {
+      "type": "object", "additionalProperties": false,
+      "required": ["attempt", "requestEvent", "events", "calls"],
+      "properties": {
+        "attempt": {"$ref": "urn:compose:assignment:1#/definitions/attempt"},
+        "requestEvent": {"$ref": "#/definitions/id"},
+        "events": {"$ref": "urn:compose:execution:1#/definitions/eventIds"},
+        "calls": {"type": "array", "items": {"$ref": "#/definitions/call"}}
+      }
+    },
+    "tool": {
+      "type": "object", "additionalProperties": false,
+      "required": ["id", "access"],
+      "properties": {
+        "id": {"$ref": "#/definitions/id"},
+        "access": {"enum": ["read", "approval_required", "unavailable"]}
+      }
+    },
+    "call": {
+      "type": "object", "additionalProperties": false,
+      "required": ["tool", "invocationEvent"],
+      "properties": {
+        "tool": {"$ref": "#/definitions/id"},
+        "invocationEvent": {"$ref": "#/definitions/id"},
+        "resultEvent": {"$ref": "#/definitions/id"}
+      }
+    }
+  }
+}

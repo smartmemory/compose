@@ -1,0 +1,15 @@
+{
+  "code": "COMP-ENTERPRISE",
+  "description": "**Enterprise checklist.** What a larger buyer asks for before a trial: single sign-on and user provisioning, roles and per-project permissions, an exportable audit trail of gates, approvals and agent actions, admin policy for agents and tools, a stated data-handling position (no training on customer data, where data lives, customer-held keys) and a SOC 2 report. Split into its own features when scheduled. Filed from the 2026-12-13 competitive comparison, owner order the same day. Down the road, not scheduled.",
+  "status": "PLANNED",
+  "phase": "COMP-ENTERPRISE: Enterprise checklist",
+  "created": "2026-12-13",
+  "updated": "2026-12-13",
+  "complexity": "XL",
+  "position": 1,
+  "tags": [
+    "competitive",
+    "later"
+  ],
+  "impact": "medium"
+}

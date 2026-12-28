@@ -1,0 +1,8 @@
+{
+  "code": "COMP-SUBAPP-ATTENTION-1",
+  "description": "Stratum GatesInbox rows and Compose's own pending gates publish into the cockpit inbox the way Cadence rows already do. One ranked list in the attention sidebar; each row opens the right room. Depends on 306a.",
+  "status": "PLANNED",
+  "phase": "COMP-SUBAPP: Sub-apps mounted in Compose",
+  "position": 307,
+  "updated": "2026-12-19"
+}
