@@ -2,10 +2,44 @@
 import { useLayoutEffect, useState } from 'react';
 
 const mounted = new WeakMap();
+const traversed = new Map();
+let sequence = 0;
 
 /** History stores only the map identity, zoom mode and two scroll offsets. */
 export function mapPosition(root) {
   return mounted.get(root)?.read();
+}
+
+/** Native Back and Forward change history.state before firing popstate. Give the
+ * departing canvas a visit ID so its final position can be put back on return. */
+export function watchMapVisit(root, save, leave) {
+  if (!mounted.has(root)) return;
+  const address = location.href;
+  const visit = performance.timeOrigin + '/' + ++sequence;
+  save(visit);
+  const capture = (event) => {
+    if (!event.isTrusted || (event.type === 'navigate' && event.navigationType !== 'traverse')) return;
+    traversed.set(visit, mapPosition(root));
+    // Discard abandoned forward branches without retaining more positions than visits.
+    if (traversed.size > history.length) traversed.delete(traversed.keys().next().value);
+  };
+  // Observe native traversal before any room updates, with popstate for older browsers.
+  const target = window.navigation ?? window;
+  const signal = window.navigation ? 'navigate' : 'popstate';
+  target.addEventListener(signal, capture, true);
+  return () => {
+    target.removeEventListener(signal, capture, true);
+    // Room switches and Reload unmount this reader before the shell writes the next address.
+    if (location.href === address && history.state?.reader?.visit === visit && mounted.has(root)) leave();
+  };
+}
+
+/** Consume a native traversal once. Link visits and page reloads use the saved entry. */
+export function visitPlace(place) {
+  if (!traversed.has(place?.visit)) return place;
+  const map = traversed.get(place.visit);
+  traversed.delete(place.visit);
+  return { ...place, map };
 }
 
 /** Ignore another project, revision, selection or layout, including old entries without a map. */

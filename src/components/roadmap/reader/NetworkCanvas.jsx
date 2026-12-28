@@ -173,6 +173,7 @@ export function NetworkCanvas({ plot, groups, selected, matches, choose, openPai
       </div>
       <div
         className="net-scroll"
+        data-map-position={positionKey ? true : undefined}
         ref={box}
         role="group"
         onKeyDown={(e) => moveFocus(e, plot)}

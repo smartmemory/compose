@@ -60,7 +60,7 @@ test('a roadmap detour returns to the exact reading position and control without
   await second.close();
 });
 
-test('Back restores zoom and pan for the selected dependency map only', async ({ page }) => {
+async function zoomToSelection(page) {
   await page.setViewportSize({ width: 1000, height: 630 });
   await page.goto(url('view=roadmap-map'));
   await loaded(page);
@@ -72,6 +72,7 @@ test('Back restores zoom and pan for the selected dependency map only', async ({
   await expect(node).toHaveAttribute('aria-pressed', 'true');
   const actual = map.getByRole('button', { name: 'Actual size' });
   const zoom = map.getByRole('button', { name: 'Zoom in' });
+  const visits = await page.evaluate(() => history.length);
   await actual.click();
   await zoom.click();
   await zoom.click();
@@ -83,13 +84,21 @@ test('Back restores zoom and pan for the selected dependency map only', async ({
     return [el.scrollLeft, el.scrollTop];
   });
   expect(Math.max(...scroll)).toBeGreaterThan(0);
+  expect(await page.evaluate(() => history.length)).toBe(visits);
+  return { map, node, canvas, actual, origin, scroll };
+}
+
+const offsets = canvas => canvas.evaluate(el => [el.scrollLeft, el.scrollTop]);
+
+test('Back restores zoom and pan for the selected dependency map only', async ({ page }) => {
+  const { map, node, canvas, actual, origin, scroll } = await zoomToSelection(page);
   await link(page, 'History').click();
   await expect(map.locator('[data-rm=history]')).toHaveAttribute('aria-current', 'page');
   await page.goBack();
   await expect(page).toHaveURL(origin);
   await expect(node).toHaveAttribute('aria-pressed', 'true');
   await expect(actual).toHaveText('200%');
-  await expect.poll(() => canvas.evaluate(el => [el.scrollLeft, el.scrollTop])).toEqual(scroll);
+  await expect.poll(() => offsets(canvas)).toEqual(scroll);
 
   // A URL opened as a fresh visit carries selection but does not inherit another visit's camera.
   const separate = await page.context().newPage();
@@ -98,6 +107,72 @@ test('Back restores zoom and pan for the selected dependency map only', async ({
   await expect(reader(separate).locator('.net-node').first()).toHaveAttribute('aria-pressed', 'true');
   await expect(reader(separate).getByRole('button', { name: 'Actual size' })).not.toHaveText('200%');
   await separate.close();
+});
+
+test('map visit survives Fleet and the List switch without copying its place to the destination', async ({ page }) => {
+  const { canvas, actual, origin, scroll } = await zoomToSelection(page);
+  for (const dest of [link(page, 'Fleet'), page.getByTestId('sub-tab-tree')]) {
+    await dest.click();
+    await expect(page).not.toHaveURL(origin);
+    await expect(canvas).toHaveCount(0);
+    expect(await page.evaluate(() => history.state?.reader)).toBeUndefined();
+    await page.goBack();
+    await expect(page).toHaveURL(origin);
+    await expect(actual).toHaveText('200%');
+    await expect.poll(() => offsets(canvas)).toEqual(scroll);
+  }
+});
+
+test('map visit survives Forward even when Back was the only way out', async ({ page }) => {
+  const { canvas, node, actual, origin, scroll } = await zoomToSelection(page);
+  await page.goBack();
+  await expect(page).not.toHaveURL(origin);
+  await expect(node).not.toHaveAttribute('aria-pressed', 'true');
+  await page.goForward();
+  await expect(page).toHaveURL(origin);
+  await expect(node).toHaveAttribute('aria-pressed', 'true');
+  await expect(actual).toHaveText('200%');
+  await expect.poll(() => offsets(canvas)).toEqual(scroll);
+});
+
+test('map visit uses the latest position on Reload after coming Back', async ({ page }) => {
+  const { map, canvas, actual, scroll } = await zoomToSelection(page);
+  await link(page, 'History').click();
+  await expect(map.locator('[data-rm=history]')).toHaveAttribute('aria-current', 'page');
+  await page.goBack();
+  await expect(actual).toHaveText('200%');
+  await expect.poll(() => offsets(canvas)).toEqual(scroll);
+  await actual.click();
+  await expect(actual).toHaveText('100%');
+  const latest = await canvas.evaluate(el => {
+    el.scrollTo(10, 10);
+    return [el.scrollLeft, el.scrollTop];
+  });
+  const old = await canvas.elementHandle();
+  await map.getByRole('button', { name: 'Reload', exact: true }).click();
+  await old.waitForElementState('hidden');
+  await expect(actual).toHaveText('100%');
+  await expect.poll(() => offsets(canvas)).toEqual(latest);
+});
+
+test('map visit from a different revision cannot override a selection on refresh', async ({ page }) => {
+  const { map, canvas, actual, node, scroll } = await zoomToSelection(page);
+  await link(page, 'History').click();
+  await expect(map.locator('[data-rm=history]')).toHaveAttribute('aria-current', 'page');
+  await page.goBack();
+  await expect(actual).toHaveText('200%');
+  await expect.poll(() => offsets(canvas)).toEqual(scroll);
+  await page.evaluate(() => {
+    const entry = history.state;
+    const key = JSON.parse(entry.reader.map.key);
+    key[1] = 'earlier revision';
+    entry.reader.map.key = JSON.stringify(key);
+    history.replaceState(entry, '');
+  });
+  await page.reload();
+  await loaded(page);
+  await expect(node).toHaveAttribute('aria-pressed', 'true');
+  await expect(actual).not.toHaveText('200%');
 });
 
 test('search uses current names and keeps old entry terms', async ({ page }) => {

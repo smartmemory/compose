@@ -7,8 +7,8 @@ export function rememberRoom(workspace, room, focus, view) {
 }
 
 export function withoutRoomReturn(state) {
-  if (!state?.roomReturn && !state?.wikiReader) return state;
-  const { roomReturn, wikiReader, ...other } = state;
+  if (!state?.roomReturn && !state?.wikiReader && !state?.reader) return state;
+  const { roomReturn, wikiReader, reader, ...other } = state;
   return other;
 }
 

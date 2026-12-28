@@ -1,6 +1,6 @@
 // Navigation belongs to the existing roadmap address. Back also restores the triggering control.
 import React, { useEffect, useLayoutEffect, useState } from 'react';
-import { mapPosition, restoreMapPosition } from './mapPosition.js';
+import { mapPosition, restoreMapPosition, visitPlace, watchMapVisit } from './mapPosition.js';
 import { wsFetch } from '../../../lib/wsFetch.js';
 
 const keys = [
@@ -78,7 +78,7 @@ function readState(workspace) {
 export function restorePlace(root, place) {
   if (!root || !place) return;
   restoreMapPosition(root, place.map);
-  root.scrollTop = place.scroll;
+  if (place.scroll != null) root.scrollTop = place.scroll;
   const dialog = root.querySelector('dialog[open]');
   if (dialog && place.dialogScroll != null) dialog.scrollTop = place.dialogScroll;
   const dependents = (dialog ?? root).querySelector('.rc-impact-list');
@@ -92,22 +92,24 @@ export function restorePlace(root, place) {
 /** Note where the reader is on the entry about to be left, for this room or another one. */
 const readerFocus = new WeakMap();
 export function leavePlace(root, workspace) {
-  const { reader, ...rest } = history.state ?? {};
-  history.replaceState(
-    {
-      ...rest,
-      reader: {
-        workspace,
-        tab: new URLSearchParams(location.search).get('rm_tab') ?? '',
-        scroll: root.scrollTop,
-        map: mapPosition(root),
-        dialogScroll: root.querySelector('dialog[open]')?.scrollTop,
-        impactScroll: root.querySelector('.rc-impact-list')?.scrollTop,
-        key: root.contains(document.activeElement) ? document.activeElement?.dataset.rm : readerFocus.get(root),
-      },
-    },
-    '',
-  );
+  writePlace({
+    workspace,
+    tab: new URLSearchParams(location.search).get('rm_tab') ?? '',
+    scroll: root.scrollTop,
+    map: mapPosition(root),
+    dialogScroll: root.querySelector('dialog[open]')?.scrollTop,
+    impactScroll: root.querySelector('.rc-impact-list')?.scrollTop,
+    key: root.contains(document.activeElement) ? document.activeElement?.dataset.rm : readerFocus.get(root),
+  });
+}
+
+function writePlace(reader) {
+  try {
+    history.replaceState({ ...history.state, reader }, '');
+  } catch (error) {
+    // A denied history write must not break unmounting or block the trip.
+    console.warn('Could not save the roadmap reading position.', error);
+  }
 }
 
 export function useRoute(workspace, root, entry) {
@@ -160,11 +162,14 @@ export function useRoute(workspace, root, entry) {
   // Apply only after the destination rendered. An animation frame requested
   // inside popstate can run while the short page we just left is still visible.
   useLayoutEffect(() => {
-    const place = history.state?.reader;
-    if (!place || (place.workspace && place.workspace !== workspace)) return;
-    if (place.tab != null && place.tab !== (route.tab ?? '')) return;
-    restorePlace(root.current, place);
-  }, [route, workspace, root]);
+    const place = visitPlace(history.state?.reader);
+    const el = root.current;
+    const sameWorkspace = !place?.workspace || place.workspace === workspace;
+    const sameTab = place?.tab == null || place.tab === (route.tab ?? '');
+    const here = sameWorkspace && sameTab ? place : null;
+    restorePlace(el, here);
+    return watchMapVisit(el, visit => writePlace({ ...here, visit }), () => leavePlace(el, workspace));
+  }, [route, workspace, root, entry]);
 
   function go(changes, replace = false) {
     const url = new URL(location.href);

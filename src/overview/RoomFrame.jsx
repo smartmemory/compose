@@ -422,6 +422,8 @@ export function useRoomPlace(bodyRef, view, workspace) {
     };
     const onScroll = (e) => {
       if (!(e.target instanceof Element) || !root.contains(e.target)) return;
+      // The project map restores its own offsets for the exact visit and data revision.
+      if (e.target.hasAttribute('data-map-position')) return;
       const path = pathTo(root, e.target);
       here().scroll.set(path.join('.'), { path, top: e.target.scrollTop, left: e.target.scrollLeft });
     };
@@ -465,6 +467,7 @@ function restoreRoom(bodyRef, used, scroll) {
     let left = 0;
     for (const s of scroll) {
       const el = at(root, s.path);
+      if (el?.hasAttribute('data-map-position')) continue;
       if (el) { el.scrollTop = s.top; el.scrollLeft = s.left; }
       if (!el || Math.abs(el.scrollTop - s.top) > 2) left += 1;
     }
