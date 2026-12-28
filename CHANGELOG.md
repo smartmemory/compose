@@ -2,6 +2,10 @@
 
 The public history starts with 2.0.0. Commit ids in older entries, and in the documents under `docs/`, are from the development history before it and are not in this repository.
 
+## [Unreleased]
+
+- Add a manual release for the five approved 2.0.0 npm packages. It verifies the reviewed archives, checks new installations and advances the default versions only after all five downloads match.
+
 ## [2.0.0] - 2026-12-28
 
 - Start code builds from a private local clone of the selected branch. Save the integrated revision and keep unresolved changes in their own folder for recovery. The receipt of a copy and the requests to merge or discard it are described in docs/private-builds.md.

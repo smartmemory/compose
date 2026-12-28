@@ -24,10 +24,11 @@ const pause = ms => new Promise(resolve => setTimeout(resolve, ms));
 
 /** Stand-ins under `bin` that add a line to `log`. Git does its work as well. */
 function standIns(bin, log) {
-  const note = name => `#!/bin/sh\n{ printf '%s ' ${name} "$@" | tr '\\n' ' '; echo; } >> '${log}'\n`;
-  const add = (name, rest) => { writeFileSync(join(bin, name), note(name) + rest); chmodSync(join(bin, name), 0o755); };
+  const note = name => `{ printf '%s ' ${name} "$@" | tr '\\n' ' '; echo; } >> '${log}'\n`;
+  // The line in `log` comes last: who sees it can read the names too.
+  const add = (name, rest, before = '') => { writeFileSync(join(bin, name), '#!/bin/sh\n' + before + note(name) + rest); chmodSync(join(bin, name), 0o755); };
   mkdirSync(bin);
-  for (const name of PROGRAMS) add(name, `env | cut -d= -f1 | tr '\\n' ' ' >> '${log}-env'\necho '{}'\n`); // the names, never a value
+  for (const name of PROGRAMS) add(name, "echo '{}'\n", `env | cut -d= -f1 | tr '\\n' ' ' >> '${log}-env'\n`); // the names, never a value
   add('git', `exec '${execFileSync('which', ['git'], { encoding: 'utf8' }).trim()}' "$@"\n`);
   symlinkSync(process.execPath, join(bin, 'node'));
   writeFileSync(log, '');

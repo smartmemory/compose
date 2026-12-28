@@ -1,0 +1,173 @@
+name: Publish verified Compose suite
+run-name: Compose 2.0.0 ${{ inputs.operation }} for draft ${{ inputs.release_id }}
+on:
+  workflow_dispatch:
+    inputs:
+      operation:
+        description: Check by default. Choose publish only after independent release acceptance.
+        type: choice
+        required: true
+        default: check
+        options: [check, publish]
+      release_id:
+        description: Draft release ID for the accepted v2.0.0 revision
+        type: string
+        required: true
+      manifest_sha256:
+        description: SHA-256 of the acceptance manifest
+        type: string
+        required: true
+
+permissions: {}
+concurrency:
+  group: compose-suite-publication
+  cancel-in-progress: false
+
+env:
+  MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
+  RELEASE_ACTION: ${{ inputs.operation }}
+
+jobs:
+  # Only trusted release tooling reads the draft. No package runs on this machine.
+  prepare:
+    if: github.repository == 'smartmemory/compose' && github.ref == 'refs/heads/main' && (inputs.operation == 'check' || inputs.operation == 'publish')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      bundle: suite-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Use an isolated archive directory
+        run: echo "ARCHIVES=$RUNNER_TEMP/compose-suite" >> "$GITHUB_ENV"
+      - name: Fetch and verify the five reviewed draft assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release_id }}
+        run: node .github/release/download.mjs
+      - name: Pass only the five accepted public packages to the installation jobs
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: suite-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/compose-suite/*.tgz
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 1
+
+  # Dependency code runs only on disposable machines with read-only repository access.
+  check:
+    needs: prepare
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Use an isolated archive directory
+        run: echo "ARCHIVES=$RUNNER_TEMP/compose-suite" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.prepare.outputs.bundle }}
+          path: ${{ runner.temp }}/compose-suite
+      - name: Exercise the archive and promotion checks
+        run: node --test .github/release/suite.test.mjs
+      - name: Check release state and rehearse npm publication
+        run: node .github/release/publish.mjs check
+      - name: Rehearse installation from all five archives
+        run: node .github/release/install.mjs archives
+
+  # Start again from the original draft. No install, generated script or package binary.
+  stage:
+    needs: check
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+      - name: Use an isolated archive directory
+        run: echo "ARCHIVES=$RUNNER_TEMP/compose-suite" >> "$GITHUB_ENV"
+      - name: Fetch and verify the five reviewed draft assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release_id }}
+        run: node .github/release/download.mjs
+      - name: Confirm npm identity and account membership
+        if: inputs.operation == 'check'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: node .github/release/publish.mjs access
+      - name: Upload the exact archives under a temporary tag
+        if: inputs.operation == 'publish'
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: node .github/release/publish.mjs upload
+
+  verify-install:
+    if: inputs.operation == 'publish'
+    needs: [prepare, stage]
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Use an isolated archive directory
+        run: echo "ARCHIVES=$RUNNER_TEMP/compose-suite" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
+        with:
+          name: ${{ needs.prepare.outputs.bundle }}
+          path: ${{ runner.temp }}/compose-suite
+      - name: Install from the public registry in empty projects
+        run: node .github/release/install.mjs registry
+
+  promote:
+    if: inputs.operation == 'publish'
+    needs: verify-install
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+          registry-url: https://registry.npmjs.org
+      - name: Use an isolated archive directory
+        run: echo "ARCHIVES=$RUNNER_TEMP/compose-suite" >> "$GITHUB_ENV"
+      - name: Recheck the draft on a fresh machine before moving default tags
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_ID: ${{ inputs.release_id }}
+        run: node .github/release/download.mjs
+      - name: Advance latest only after both installations pass
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: node .github/release/publish.mjs promote
+      - name: Verify final downloads and tags without publishing access
+        run: node .github/release/publish.mjs verify
