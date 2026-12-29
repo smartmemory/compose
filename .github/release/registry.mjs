@@ -1,67 +1,116 @@
 // Read the public registry without npm credentials. Never replace an existing version.
 import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
-import { digest, registry, tag, version } from './suite.mjs'
+import { digest, integrityOf, registry } from './suite.mjs'
+
+// npm has needed more than six minutes to show an uploaded version.
+export const patience = 15 * 60 * 1000
+const brief = 60 * 1000
 
 export function releaseState(p, metadata) {
   assert.equal(metadata.name, p.name)
   const tags = metadata['dist-tags']
-  assert([p.latest, version].includes(tags.latest), 'Review unexpected latest for ' + p.name)
-  assert([undefined, version].includes(tags[tag]), 'Staging tag occupied on ' + p.name)
-  const offered = metadata.versions[version]
+  assert([p.latest, p.version].includes(tags.latest), 'Review unexpected latest for ' + p.name)
+  assert([undefined, p.version].includes(tags[p.tag]), 'Staging tag occupied on ' + p.name)
+  const offered = metadata.versions[p.version]
   if (!offered) {
-    assert(tags.latest !== version && !tags[tag], 'Tag has no matching version on ' + p.name)
+    assert(tags.latest !== p.version && !tags[p.tag], 'Tag has no matching version on ' + p.name)
     return { exists: false, latest: false, staged: false }
   }
-  assert.equal(offered.version, version)
+  assert.equal(offered.version, p.version)
   assert.equal(offered.dist.integrity, p.integrity, 'Different bytes already published for ' + p.name)
   assert(!offered.deprecated, 'Refusing to promote a deprecated package')
-  return { exists: true, latest: tags.latest === version, staged: tags[tag] === version }
+  return { exists: true, latest: tags.latest === p.version, staged: tags[p.tag] === p.version }
 }
 
 export function transientRead(error) {
   return error.name === 'TimeoutError' ||
+    [404, 429, 500, 502, 503, 504].includes(error.status) ||
     ['ECONNRESET', 'ETIMEDOUT', 'EAI_AGAIN', 'UND_ERR_SOCKET', 'UND_ERR_CONNECT_TIMEOUT',
       'UND_ERR_HEADERS_TIMEOUT', 'UND_ERR_BODY_TIMEOUT'].includes(error.cause?.code)
 }
 
-async function get(url, accept) {
-  // A new version may be listed before its tarball has reached every mirror.
-  // Only retry a read. A conflicting tag, digest or version always stops the run.
-  const delays = [2000, 5000, 10000, 20000, 30000]
-  for (let i = 0; ; i++) {
+// Repeat a read until it gives a result. A new version may be listed before its tarball has
+// reached every mirror. A conflicting tag, digest or version always stops the run.
+export async function persist(what, budget, read) {
+  const end = Date.now() + budget
+  for (let pause = 2000; ; pause = Math.min(pause * 2, 30000)) {
+    let reason = 'npm does not show it yet'
     try {
-      const response = await fetch(url, {
-        headers: { accept, 'cache-control': 'no-cache' },
-        redirect: 'error',
-        signal: AbortSignal.timeout(30000),
-      })
-      if (response.ok) return Buffer.from(await response.arrayBuffer())
-      await response.body?.cancel()
-      if (i === delays.length || ![404, 429, 500, 502, 503, 504].includes(response.status)) {
-        throw new Error(url + ' returned ' + response.status)
-      }
+      const result = await read()
+      if (result) return result
     } catch (error) {
-      if (i === delays.length || !transientRead(error)) throw error
+      if (!transientRead(error)) throw error
+      reason = error.message
     }
-    await wait(delays[i])
+    if (Date.now() + pause > end) {
+      throw new Error(what + ': ' + reason + ' after ' + Math.round(budget / 60000) +
+        ' min. Run the same workflow again with the same inputs to resume.')
+    }
+    console.log('Waiting for npm.', what + ':', reason)
+    await wait(pause)
   }
 }
 
+async function get(url, accept) {
+  const response = await fetch(url, {
+    headers: { accept, 'cache-control': 'no-cache' },
+    redirect: 'error',
+    signal: AbortSignal.timeout(30000),
+  })
+  if (response.ok) return Buffer.from(await response.arrayBuffer())
+  await response.body?.cancel()
+  throw Object.assign(new Error(url + ' returned ' + response.status), { status: response.status })
+}
+
+async function metadataOf(name, accept) {
+  const metadata = JSON.parse((await get(registry + name.replace('/', '%2f'), accept)).toString('utf8'))
+  assert.equal(metadata.name, name)
+  return metadata
+}
+
+// The metadata that npm install reads.
+const installMetadata = name =>
+  metadataOf(name, 'application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8, */*')
+
+async function download(offered) {
+  const archive = new URL(offered.dist.tarball)
+  assert.equal(archive.origin + '/', registry)
+  return get(archive, 'application/octet-stream')
+}
+
 // Compare the registry's actual downloadable file with the acceptance receipt, too.
-export async function inspect(p) {
-  const url = registry + p.name.replace('/', '%2f')
-  const response = await get(url, 'application/vnd.npm.install-v1+json')
-  const metadata = JSON.parse(response.toString('utf8'))
+async function look(p) {
+  const metadata = await installMetadata(p.name)
   const state = releaseState(p, metadata)
   if (state.exists) {
-    const archive = new URL(metadata.versions[version].dist.tarball)
-    assert.equal(archive.origin + '/', registry)
-    const data = await get(archive, 'application/octet-stream')
-    assert.equal(digest(data), p.sha, 'Download mismatch ' + p.name)
+    assert.equal(digest(await download(metadata.versions[p.version])), p.sha, 'Download mismatch ' + p.name)
   }
-  console.log(p.name, JSON.stringify(state))
   return state
+}
+
+// Wait for a change to become visible. An interrupted release resumes from the verified registry state.
+export async function confirm(p, expected, budget = patience) {
+  const state = await persist(p.name + ' ' + p.version, budget, async () => {
+    const current = await look(p)
+    return expected(current) && current
+  })
+  console.log(p.name, p.version, JSON.stringify(state))
+  return state
+}
+
+export const inspect = p => confirm(p, () => true, brief)
+
+// A pin to a version outside the release counts only when everybody can download it.
+export async function provePublic({ name, version }) {
+  return persist(name + ' ' + version, brief, async () => {
+    const offered = (await installMetadata(name)).versions[version]
+    assert(offered, name + ' ' + version + ' is not public on npm')
+    const integrity = integrityOf(await download(offered))
+    assert.equal(offered.dist.integrity, integrity, 'Download mismatch ' + name)
+    console.log('Public on npm:', name, version)
+    return { name, version, integrity }
+  })
 }
 
 export function isMaintainer(p, metadata, user) {
@@ -71,16 +120,6 @@ export function isMaintainer(p, metadata, user) {
 
 // The short metadata that inspect reads does not name the maintainers.
 export async function requireMaintainer(p, user) {
-  const response = await get(registry + p.name.replace('/', '%2f'), 'application/json')
-  assert(isMaintainer(p, JSON.parse(response.toString('utf8')), user), 'Account does not maintain ' + p.name)
-}
-
-// Retry reads only. An interrupted release resumes from the verified registry state.
-export async function confirm(p, expected) {
-  for (const delay of [0, 2000, 5000, 10000, 20000, 30000, 45000]) {
-    await wait(delay)
-    const state = await inspect(p)
-    if (expected(state)) return
-  }
-  throw new Error('Registry has not confirmed the change for ' + p.name)
+  const metadata = await persist(p.name, brief, () => metadataOf(p.name, 'application/json'))
+  assert(isMaintainer(p, metadata, user), 'Account does not maintain ' + p.name)
 }

@@ -1,12 +1,12 @@
 // Manual release in dependency order. Rehearse the whole set before any upload.
-// Registry state is the checkpoint. All five downloads must match before latest moves.
+// Registry state is the checkpoint. Every download must match before latest moves.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
-import { digest, readSuite, registry, tag, verifyArchives, version } from './suite.mjs'
-import { confirm, inspect, requireMaintainer } from './registry.mjs'
+import { digest, outsidePackages, readSuite, registry, verifyArchives } from './suite.mjs'
+import { confirm, inspect, provePublic, requireMaintainer } from './registry.mjs'
 
 const mode = process.argv[2]
 assert(['check', 'access', 'upload', 'promote', 'verify'].includes(mode))
@@ -37,19 +37,30 @@ async function checkAccess() {
 // Require the exact archive bytes even in the dry run. Never build from a checkout.
 function publish(p, dry) {
   assert.equal(digest(readFileSync(p.path)), p.sha, 'Archive changed before upload: ' + p.name)
-  const args = ['publish', p.path, '--access=public', '--tag=' + tag, '--json']
+  const args = ['publish', p.path, '--access=public', '--tag=' + p.tag, '--json']
   const output = JSON.parse(npm(...args, ...(dry ? ['--dry-run'] : [])))
   const result = output[p.name] ?? output
   assert.equal(result.name, p.name)
-  assert.equal(result.version, version)
+  assert.equal(result.version, p.version)
   assert.equal(result.integrity, p.integrity)
-  console.log(dry ? 'Rehearsed' : 'Uploaded', p.name, version, p.sha)
+  console.log(dry ? 'Rehearsed' : 'Uploaded', p.name, p.version, p.sha)
 }
+
+// npm may refuse a version it does not show yet, left by an interrupted run. Its bytes are compared next.
+const alreadyUploaded = error => /cannot publish over/i.test(String(error.stdout) + error.stderr)
 
 async function upload() {
   for (const p of packages) {
-    if ((await inspect(p)).exists) continue
-    publish(p, false)
+    if ((await inspect(p)).exists) {
+      console.log('Already uploaded with equal bytes:', p.name, p.version)
+      continue
+    }
+    try {
+      publish(p, false)
+    } catch (error) {
+      if (!alreadyUploaded(error)) throw error
+      console.log('npm already has this version. Comparing it:', p.name, p.version)
+    }
     await confirm(p, state => state.exists)
   }
 }
@@ -57,31 +68,41 @@ async function upload() {
 // Never remove a version. Resume any partially completed tag moves on the next dispatch.
 async function promote() {
   for (const p of packages) {
-    const state = await inspect(p)
-    assert(state.exists)
+    const state = await confirm(p, current => current.exists)
     if (!state.latest) {
-      npm('dist-tag', 'add', p.name + '@' + version, 'latest')
+      npm('dist-tag', 'add', p.name + '@' + p.version, 'latest')
       await confirm(p, current => current.latest)
     }
   }
   for (const p of packages) {
-    const state = await inspect(p)
-    assert(state.latest)
-    if (state.staged) {
-      npm('dist-tag', 'rm', p.name, tag)
-      await confirm(p, current => current.latest && !current.staged)
+    const state = await confirm(p, current => current.latest)
+    if (!state.staged) continue
+    try {
+      npm('dist-tag', 'rm', p.name, p.tag)
+    } catch {
+      console.log('npm did not remove the temporary tag', p.tag, 'from', p.name)
     }
   }
 }
 
+// The release is complete when latest is right. The key may not be allowed to remove a tag.
+async function verify() {
+  const states = await Promise.all(packages.map(p => confirm(p, state => state.latest)))
+  for (const [i, p] of packages.entries()) {
+    if (states[i].staged) {
+      console.log('::warning::' + p.name + ' still shows the temporary tag ' + p.tag +
+        '. latest is ' + p.version + ', so the release is complete. A maintainer can remove the tag later.')
+    }
+  }
+  console.log('Release complete: latest is right on every package.')
+}
+
 async function run() {
   if (mode === 'access') return checkAccess()
-  if (mode === 'verify') {
-    await Promise.all(packages.map(p => confirm(p, s => s.latest && !s.staged)))
-    return
-  }
-  const states = await Promise.all(packages.map(inspect))
+  if (mode === 'verify') return verify()
+  await Promise.all(outsidePackages(suite, packages).map(provePublic))
   if (mode === 'check') {
+    const states = await Promise.all(packages.map(inspect))
     for (const [i, p] of packages.entries()) {
       if (!states[i].exists) publish(p, true)
     }
@@ -93,7 +114,8 @@ async function run() {
   assert.equal(process.env.RELEASE_ACTION, 'publish')
   await checkAccess()
   if (mode === 'upload') return upload()
-  assert(states.every(s => s.exists), 'Wait for every verified version before changing latest')
+  // Every verified version must be there before the first default tag moves.
+  await Promise.all(packages.map(p => confirm(p, state => state.exists)))
   await promote()
 }
 

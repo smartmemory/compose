@@ -1,18 +1,22 @@
-// Read the five named assets of the specific draft, using the repository's GitHub token.
+// Read the assets of the specific draft that the manifest names, using the repository's GitHub token.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { readSuite, verifyArchives, version } from './suite.mjs'
+import { readSuite, verifyArchives } from './suite.mjs'
 
 const { RELEASE_ID, MANIFEST_SHA256, ARCHIVES } = process.env
-assert.match(RELEASE_ID, /^[1-9][0-9]*$/)
+assert.match(RELEASE_ID ?? '', /^[1-9][0-9]*$/)
 const suite = readSuite(MANIFEST_SHA256)
-const endpoint = 'repos/smartmemory/compose/releases/'
+const repository = 'repos/smartmemory/compose/'
+const endpoint = repository + 'releases/'
 const draft = JSON.parse(execFileSync('gh', ['api', endpoint + RELEASE_ID]))
 assert.equal(draft.draft, true, 'Use a draft release')
-assert.equal(draft.tag_name, 'v' + version)
+assert.equal(draft.tag_name, 'v' + suite.version)
 assert.equal(draft.target_commitish, suite.source, 'Draft must target the verified Compose revision')
+// The commit may be on a release branch. It has to be in the public repository, not on main.
+const commit = JSON.parse(execFileSync('gh', ['api', repository + 'git/commits/' + suite.source]))
+assert.equal(commit.sha, suite.source, 'Push the verified Compose revision first')
 assert.deepEqual(draft.assets.map(a => a.name).sort(), suite.packages.map(p => p.file).sort())
 mkdirSync(ARCHIVES, { mode: 0o700 })
 for (const { file, sha } of suite.packages) {
@@ -25,4 +29,4 @@ for (const { file, sha } of suite.packages) {
   writeFileSync(join(ARCHIVES, file), bytes, { flag: 'wx' })
 }
 verifyArchives(ARCHIVES, suite)
-console.log('Verified five assets for Compose ' + suite.source)
+console.log('Verified the archives of ' + suite.version + ' from Compose ' + suite.source + ':', suite.packages.map(p => p.file).join(', '))
