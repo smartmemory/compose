@@ -1,31 +1,76 @@
-# Compose 2.0.0 suite release
+# Publish a verified release
 
-[Manual workflow](../workflows/publish-suite.yml) · [Candidate manifest](manifest.json) · [Installation](../../docs/install.md)
+[Manual workflow](../workflows/publish-suite.yml) · [Release manifest](manifest.json) · [Installation](../../docs/install.md)
 
-Use this workflow for the coordinated release of Stratum, Stratum UI, Wiki components, Compose and Compose MCP. It uses the exact files tested by acceptance. The private Cadence UI ships within Compose. Standalone Wiki activation, Choir, private packages and MCP catalog submissions are separate.
+This workflow publishes the packages that the reviewed manifest names, from the exact files that were tested. That can be one package or all of Stratum, Stratum UI, Wiki components, Compose and Compose MCP. It never builds a package. The private Cadence UI ships within Compose. Standalone Wiki activation, Choir, private packages and MCP catalog submissions are separate.
+
+## The manifest
+
+| Entry | Meaning |
+|---|---|
+| `version` | The version of every package in this release. The draft release is `v` and this version. |
+| `tag` | The temporary npm tag, `release-` or `suite-` and the version with hyphens, for example `release-2-0-1`. |
+| `sources` | Full commits. `compose` is required and is the commit in the stamp of the Compose archive and the target of the draft. |
+| `packages` | Each package to publish, with the SHA-256 of its archive and the version that is `latest` before the release. |
+| `alongside` | Only for Compose without Compose MCP: the public Compose MCP version to test it with. |
+
+Compose alone looks like this:
+
+```json
+{
+  "version": "2.0.1",
+  "tag": "release-2-0-1",
+  "sources": { "compose": "<full commit>" },
+  "packages": {
+    "@smartmemory/compose": { "latest": "2.0.0", "sha256": "<SHA-256 of the archive>" }
+  },
+  "alongside": { "@smartmemory/compose-mcp": "2.0.0" }
+}
+```
+
+Compose pins exact versions of Stratum, Stratum UI and Wiki components. A pinned package is either in the release with that version or already public on npm. The workflow downloads the public ones and compares them with their registry digest.
 
 ## Prepare the draft
 
-1. Finish independent review, the release suites, packaged combination checks and the real agent exercise. Record the accepted manifest digest and the four source revisions.
-2. Confirm the reviewed source commits have reached their repositories. Keep the release automation changes separate from the packaged code.
-3. Create a draft release in `smartmemory/compose` for `v2.0.0`. Set its target to the full Compose commit in the manifest. Attach only the five named archives. Keep the acceptance report and local logs out of the assets.
-4. Review any change to `manifest.json` against acceptance. Never replace a reviewed digest with the hash of an unexpected download.
-5. Coordinate the release window. Leave the older Compose and Stratum publish workflows idle until all five packages have been verified. Do not create an MCP catalog tag.
+1. Finish the review and the tests of the release commit. It may be on a release branch and does not have to be on main. Push it to `smartmemory/compose`.
+2. Pack the archives from clean checkouts of the named commits. The Compose archive carries its commit in `.compose-release.json`. Test these files, and record their SHA-256.
+3. Put the manifest for this release on main through review. Never replace a reviewed digest with the hash of an unexpected download.
+4. Create a draft release for the version. Set its target to the full Compose commit in the manifest, not to a branch. Do not create the Git tag yourself. Attach only the archives that the manifest names.
+5. Leave the older Compose, Stratum and Compose MCP publish workflows idle until the release is complete.
 
 ## Run on main
 
-1. Run **Publish verified Compose suite** with **check**, the draft release ID and the SHA-256 from the acceptance report. This verifies the draft identity, all five files, dependency pins, public registry state, npm dry runs, clean installations and npm account membership. Only an actual upload proves the key can publish.
-2. After a successful check, use **publish** on the same revision with the same inputs. The workflow repeats the checks, then uploads the dependencies before Compose and the wrapper. Each upload is immediately public under `suite-2-0-0`. The default versions stay in place until all five downloads match and fresh installations from npm pass.
-3. Verify the final registry files and tags in the job. Independently install Compose, check its browser, CLI and MCP behavior, and finalize the release notes and draft for the accepted source.
+1. Take the SHA-256 of the reviewed manifest from the acceptance report. Compare it with `shasum -a 256 .github/release/manifest.json` on main.
+2. Run **Publish verified Compose suite** with **check**, the draft release ID and that SHA-256. This verifies the draft, the archives, the pins, the registry state, npm dry runs, clean installations and the npm account membership. Only an actual upload proves the key can publish.
+3. Run it again with **publish** and the same inputs. It repeats the checks and uploads in dependency order. Each upload is immediately public under the temporary tag. `latest` stays in place until every download matches and installations from npm pass in empty projects.
+4. The last job installs by package name, as a user does. A Compose MCP that stays as it is must bring the new Compose along.
+5. When the run is green, publish the draft release. Keep it a draft until then, because the workflow accepts nothing else.
+
+## Waiting for npm
+
+npm can take several minutes to show an uploaded version or a moved tag. The workflow waits up to 15 minutes for each change and only reads while it waits. If npm needs longer, the run ends red with the line `Run the same workflow again with the same inputs to resume.` Do that. Nothing has to be repaired first.
+
+## Temporary tag
+
+The key may not be allowed to remove the temporary tag. When `latest` is right, the tag that stays is a warning and the run ends green. The tag is harmless. A maintainer can remove it later with `npm dist-tag rm <package> <tag>`.
+
+## Resume
+
+npm handles packages and tags one at a time. An interruption can leave some versions visible or some default tags moved. Keep the same draft and manifest, read the job log, correct the underlying issue and start a fresh run with the same inputs. The workflow keeps an uploaded archive with equal bytes and skips completed tag moves.
+
+It stops for different bytes, an unknown `latest`, an occupied temporary tag and a deprecated version. These need a decision. Never unpublish or overwrite a version to repair an interrupted release.
 
 ## Separation of access
 
-Start the workflow only with accepted public files. Even a check run makes the five files available as a public repository Actions artifact for one day. The operator must verify acceptance before dispatch. The workflow does not enforce separate approval through a protected GitHub environment.
+Start the workflow only with accepted public files. Even a check run makes the archives available as a public repository Actions artifact for one day. The operator must verify acceptance before dispatch. The workflow does not enforce separate approval through a protected GitHub environment.
 
 The installation jobs run on separate machines with read-only repository access and no npm key. Staging and promotion each fetch the draft directly and verify every file against the reviewed manifest. Both reject additional files, run npm in a fresh empty folder and never run package code.
 
-## Recovery
+## Tests
 
-npm handles packages and tags one at a time. An interruption can leave some versions visible or some default tags moved. Keep the same draft and manifest. Verify the job log and current registry state, correct the underlying issue and rerun the workflow. If the one-day artifact has expired, start a fresh run with the same inputs.
+They use small archives and stand-ins for npm, GitHub and the registry. They need no network and no key.
 
-Registry reads retry temporary network errors. The workflow reuses matching uploads and skips completed tag moves. It refuses mismatched files, unknown default versions and an occupied staging tag. Never unpublish or overwrite a version to repair an interrupted release.
+```sh
+node --test .github/release/suite.test.mjs
+node --test .github/release/release.test.mjs
+```
