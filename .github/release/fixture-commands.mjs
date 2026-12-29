@@ -90,6 +90,16 @@ function gh([, path]) {
     if (!state.pushed.includes(sha)) fail('gh: Not Found (HTTP 404)')
     return console.log(JSON.stringify({ sha }))
   }
+  if (path.includes('/git/ref/tags/')) {
+    if (state.tagFailure) fail(state.tagFailure)
+    if (!state.tag) fail('gh: Not Found (HTTP 404)')
+    return console.log(JSON.stringify({ ref: 'refs/tags/' + path.split('/').at(-1), object: state.tag }))
+  }
+  if (path.includes('/git/tags/')) {
+    const object = state.tagObjects[path.split('/').at(-1)]
+    if (!object) fail('gh: Not Found (HTTP 404)')
+    return console.log(JSON.stringify({ object }))
+  }
   if (!path.includes('/assets/')) return console.log(JSON.stringify(draft))
   process.stdout.write(readFileSync(draft.assets.find(asset => asset.id === Number(path.split('/').at(-1))).path))
 }

@@ -203,13 +203,43 @@ test('an installation with other bytes or an old Compose does not pass', t => {
   stops(r.run('install', ['latest']), /does not show it yet after 15 min/)
 })
 
+const draftOf = path => ({
+  draft: true, tag_name: 'v2.0.1', target_commitish: commit,
+  assets: [{ id: 1, name: 'smartmemory-compose-2.0.1.tgz', state: 'uploaded', digest: 'sha256:' + digest(readFileSync(path)), path }],
+})
+
+test('an existing release tag has to point at the verified commit', t => {
+  const r = release(t)
+  const folder = join(r.root, 'downloaded')
+  const other = 'd'.repeat(40)
+  const [note, outer] = ['a'.repeat(40), 'b'.repeat(40)]
+  const attempt = (tag, tagObjects = {}, tagFailure) => {
+    rmSync(folder, { recursive: true, force: true })
+    r.change(state => Object.assign(state, { draft: draftOf(r.paths.compose), pushed: [commit], tag, tagObjects, tagFailure }))
+    return r.run('download', [], { ARCHIVES: folder })
+  }
+  const refused = /The tag v2\.0\.1 exists and does not point at the verified Compose revision/
+  passes(attempt(null))
+  passes(attempt({ type: 'commit', sha: commit }))
+  passes(attempt({ type: 'tag', sha: note }, { [note]: { type: 'commit', sha: commit } }))
+  passes(attempt({ type: 'tag', sha: outer }, { [outer]: { type: 'tag', sha: note }, [note]: { type: 'commit', sha: commit } }))
+  stops(attempt({ type: 'commit', sha: other }), refused)
+  stops(attempt({ type: 'tag', sha: note }, { [note]: { type: 'commit', sha: other } }), refused)
+  stops(attempt({ type: 'tree', sha: commit }), refused)
+  stops(attempt({ type: 'tag', sha: note }, { [note]: { type: 'tag', sha: note } }), refused)
+  // A tag object that cannot be read is not a missing tag.
+  stops(attempt({ type: 'tag', sha: note }), /Not Found/)
+  for (const failure of ['gh: Bad credentials (HTTP 401)', 'gh: rate limit exceeded (HTTP 403)', 'gh: Server Error (HTTP 502)',
+    'error connecting to api.github.com', 'gh: 404 was mentioned (HTTP 500)']) {
+    stops(attempt(null, {}, failure), new RegExp(failure.replace(/[().]/g, '\\$&')))
+    assert.equal(existsSync(folder), false)
+  }
+})
+
 test('the draft names the version, the commit of a pushed branch and exactly the archives', t => {
   const r = release(t)
   const path = r.paths.compose
-  const good = {
-    draft: true, tag_name: 'v2.0.1', target_commitish: commit,
-    assets: [{ id: 1, name: 'smartmemory-compose-2.0.1.tgz', state: 'uploaded', digest: 'sha256:' + digest(readFileSync(path)), path }],
-  }
+  const good = draftOf(path)
   const folder = join(r.root, 'downloaded')
   const attempt = (draft, pushed = [commit]) => {
     rmSync(folder, { recursive: true, force: true })
