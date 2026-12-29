@@ -24,6 +24,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Require passing tests on the exact revision before an automatic merge. Past builds explains missing results and lets you retry or approve one revision without tests. Settings shows the test command, time limit and an explicit exception for projects without tests. Failed tests still block delivery.
 
+- Preview how a [research draft](docs/features/COMP-V21-2/plan.md) fits between its prerequisites and the work that needs it. Cancel placement to keep the draft and leave the roadmap unchanged. Resume with a fresh choice or confirm once to create the linked item.
+
 - Stop completion when a private build’s ownership record or write protection cannot be checked. Identify where to correct a hook setting, distinguish hook changes from ordinary edits in a shared folder and show how to [configure pre-merge checks](docs/configuration.md#checks-before-merging).
 
 - Pause delivery when a Git hook name cannot be read exactly. Explain settings errors and warn when a build changes the project’s hook folder. Compose leaves automatic Git maintenance to your own commands. See [private build checks](docs/private-builds.md#git-and-hooks-in-a-build).

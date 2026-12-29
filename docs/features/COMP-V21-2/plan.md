@@ -66,7 +66,8 @@ Start from an empty project or existing idea. Keep evidence, uncertainty and alt
 
 Flows · 015, 020, 029, 031, 032, 033, 034, 036, 037, 038, 044, 048, 113
 
-- [ ] R02 and R03. Start without an idea, link two, edit and reload, cancel placement and verify the roadmap is unchanged. Confirm once, reload both ends and check exactly one new association. Repeat on phone.
+- [x] R02 and R03 · In [packaged browser checks](../../../e2e/research-placement.spec.js) (new) at 1280, 390 and 320 px, capture a question, evidence with its limits and two linked ideas. Edit and reopen the draft. Check the [placement preview](../../../src/components/roadmap/reader/PlaceInPlan.jsx) (existing) and its [layout](../../../src/components/roadmap/reader/placement.css) (new). Cancel without a write, resume by keyboard, confirm once and follow both saved links through reload. A lost reply still uses the existing retry path.
+- [ ] R02 and R03 · Repeat on the installed package with an isolated project. Distinguish a narrow local window from a remote connection, where research writes remain unavailable.
 - [ ] Record the observed result and evidence for each assigned path, including its failure and return behavior.
 
 ### 2C · Planning, Roadmap, History and Graph

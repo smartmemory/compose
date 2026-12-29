@@ -91,6 +91,8 @@ it('chooses a target and a prerequisite, adds one item after a lost answer, and 
   page.drop = true;
   save('Place in plan');
   await screen.findByRole('alert', {}, wait);
+  // The item can exist despite the lost reply. Only a retry can reconcile it.
+  expect(screen.queryByRole('button', { name: 'Cancel placement' })).toBeNull();
   await form();
   if (screen.queryByRole('form', { name: 'Place in plan' })) save('Place in plan');
   await screen.findByRole('button', { name: 'Open the work item' }, wait);
@@ -176,4 +178,28 @@ it('opens an independent named proposal with this draft’s saved version and no
   await form();
   expect(new URLSearchParams(location.search).get('rm_draft')).toBe(id);
   expect(new URLSearchParams(location.search).has('rm_proposal')).toBe(false);
+});
+
+
+it('cancels only the local placement choices, retaining the evidence and the draft revision', async () => {
+  const id = await drafted({ alternatives: ['Try a date field instead'], uncertainty: 'Only one person asked' });
+  const before = [await drafts(), await features(), await ideas()];
+  openPlan({ rm_tab: 'drafts', rm_draft: id });
+  await form();
+  type('Required for', 'RD-5');
+  fireEvent.click(screen.getByRole('checkbox', { name: /RD-4/ }));
+  const list = screen.getByRole('list', { name: 'Placement preview' });
+  expect(within(list).getAllByRole('listitem').map(item => item.textContent)).toEqual([
+    expect.stringContaining('RD-4'), expect.stringContaining(words.title), expect.stringContaining('RD-5'),
+  ]);
+  press('Cancel placement');
+  expect(screen.queryByRole('form', { name: 'Place in plan' })).toBeNull();
+  expect(document.activeElement.textContent).toBe('Resume placement');
+  expect(screen.getByText('Try a date field instead')).toBeTruthy();
+  expect([await drafts(), await features(), await ideas()]).toEqual(before);
+  press('Resume placement');
+  const field = await form();
+  expect(field.value).toBe('');
+  expect(document.activeElement).toBe(field);
+  expect(screen.getAllByRole('checkbox').every(input => !input.checked)).toBe(true);
 });

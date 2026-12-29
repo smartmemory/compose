@@ -1,5 +1,6 @@
 // COMP-ROOM-IDEAS, row R03 · a draft gets a target and prerequisites, or none, and one confirmation puts it in the plan.
-import React, { useEffect, useId, useState } from 'react';
+import React, { useEffect, useId, useRef, useState } from 'react';
+import './placement.css';
 import { needing } from '../../../../lib/roadmap-prerequisite.js';
 import { useSend } from '../../shared/RecordDiscussions.jsx';
 import { DRAFTS, readResearch } from '../../vision/research/useResearch.js';
@@ -49,16 +50,46 @@ function Prerequisites({ rows, chosen, setChosen, busy }) {
 }
 
 // ---- 3. The form with its one confirmation ---------------------------------------------------------------------------------------
+// Read top to bottom. A target depends on the draft, which depends on
+// every chosen prerequisite. These are local choices until confirmation.
+function Preview({ draft, target, chosen, features }) {
+  const byId = new Map(features.map(row => [row.id, row]));
+  const label = id => byId.has(id) ? nameOf(byId.get(id)) : id + ' · unavailable';
+  return <ol className="rr-placement" aria-label="Placement preview" aria-live="polite">
+    {!!chosen.length && <li><small>Needed first</small>{chosen.map(id => <span key={id}>{label(id)}</span>)}</li>}
+    <li aria-current="step"><small>New work item</small><strong>{draft.title}</strong></li>
+    {target && <li><small>Needed by</small><span>{label(target)}</span></li>}
+  </ol>;
+}
+
 /** `placing` is an earlier confirmation that did not finish: confirming its choice again finishes it. */
 export function PlaceInPlan({ workspace, draft, read, refresh }) {
   const at = useId();
   const { features, error: unread, again } = useOpenWork(workspace);
   const [target, setTarget] = useState(draft.placing?.target ?? '');
   const [chosen, setChosen] = useState(draft.placing?.prerequisites ?? []);
+  const [cancelled, cancel] = useState(false);
+  const moveFocus = useRef(false), resume = useRef(null), pick = useRef(null);
+  useEffect(() => {
+    const next = cancelled ? resume.current : pick.current;
+    if (moveFocus.current && next) {
+      next.focus();
+      moveFocus.current = false;
+    }
+  }, [cancelled, features]);
   const { busy, error, send } = useSend(read, DRAFTS);
   // Whether an unfinished one may go on is known by the server: its item may be there already.
   const known = draft.current === true || draft.state === 'placing';
   const rows = features ? earlier(features, target) : [];
+  const targetMissing = !!target && features && !features.some(row => row.id === target && row.canRequire);
+  const missing = !!features && draft.state === 'draft' &&
+    (targetMissing || chosen.some(id => !rows.some(row => row.id === id)));
+  function reset() {
+    setTarget('');
+    setChosen([]);
+    moveFocus.current = true;
+    cancel(true);
+  }
   function aim(id) {
     setTarget(id);
     const left = new Set(earlier(features, id).map((row) => row.id));
@@ -66,10 +97,15 @@ export function PlaceInPlan({ workspace, draft, read, refresh }) {
   }
   async function add(event) {
     event.preventDefault();
-    if (busy || !features || !known) return;
+    if (busy || !features || !known || missing || cancelled) return;
     if (await send({ action: 'place', id: draft.id, of: draft.mark, version: draft.version, target: target || null, prerequisites: chosen })) refresh();
     else again();
   }
+  if (cancelled) return <div className="space-y-2">
+    <h2>Draft saved</h2>
+    <p role="status">Placement canceled. Your draft is still here. The roadmap is unchanged.</p>
+    <button type="button" ref={resume} onClick={() => { moveFocus.current = true; cancel(false); again(); }}>Resume placement</button>
+  </div>;
   return <form aria-label="Place in plan" className="space-y-3" onSubmit={add}>
     <h2>Place in plan</h2>
     {draft.state === 'placing' && <p role="status" className="rr-warn">An earlier confirmation did not finish. Add it to the plan again to finish it. It is made only once.</p>}
@@ -77,14 +113,21 @@ export function PlaceInPlan({ workspace, draft, read, refresh }) {
     {!features && !unread && <p role="status">Reading…</p>}
     {features && <>
       <label className="block" htmlFor={at}>Required for
-        <select id={at} className="w-full" disabled={busy} value={target} onChange={(event) => aim(event.target.value)}>
+        <select ref={pick} id={at} className="w-full" disabled={busy} value={target} onChange={(event) => aim(event.target.value)}>
           <option value="">Leave unlinked</option>
+          {targetMissing &&
+            <option disabled value={target}>{target} · unavailable</option>}
           {features.filter((row) => row.canRequire).map((row) => <option key={row.id} value={row.id}>{nameOf(row)}</option>)}</select></label>
       <Prerequisites {...{ rows, chosen, setChosen, busy }} />
-      <p>This makes one new item in the plan. Nothing starts by it.</p>
+      <Preview {...{ draft, target, chosen, features }} />
+      {missing && <p role="alert">Some work is no longer available. <button type="button" onClick={() => aim(targetMissing ? '' : target)}>Clear unavailable choices</button></p>}
+      <p>{!chosen.length && !target ? 'Adds one unlinked item.' : 'Adds one item with these links.'} No work starts.</p>
       {!known && draft.current === false && <p className="rr-warn">Save the draft again first: the idea has changed.</p>}
       {!known && draft.current === null && <p className="rr-warn">The idea of this draft cannot be found any more.</p>}
       {error && <p role="alert">{error}</p>}
-      <button type="submit" className="rr-primary" disabled={busy || !known}>{busy ? 'Adding…' : 'Add to plan'}</button></>}
+      <div className="rr-line">
+        <button type="submit" className="rr-primary" disabled={busy || !known || missing}>{busy ? 'Adding…' : 'Add to plan'}</button>
+        {draft.state === 'draft' && !error && <button type="button" disabled={busy} onClick={reset}>Cancel placement</button>}
+      </div></>}
   </form>;
 }

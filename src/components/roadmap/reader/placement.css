@@ -1,0 +1,15 @@
+.rr-placement {
+  list-style:none; padding:10px 12px; background:var(--bg); border-radius:10px; border:1px solid var(--line);
+}
+.rr-placement li { display:grid; position:relative; min-width:0; padding-left:18px; overflow-wrap:anywhere; }
+.rr-placement li + li { margin-top:10px; }
+.rr-placement li::before {
+  content:""; position:absolute; left:1px; top:5px; width:9px; height:9px; border-radius:50%;
+  border:2px solid var(--accent); background:var(--panel);
+}
+.rr-placement li:not(:last-child)::after {
+  content:""; position:absolute; left:5px; top:14px; bottom:-15px; border-left:1px solid var(--accent);
+}
+.rr-placement [aria-current]::before { background:var(--accent); }
+.rr-placement [aria-current] small { color:var(--link); }
+.rr-placement span + span { margin-top:4px; }
