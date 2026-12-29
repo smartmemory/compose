@@ -32,6 +32,10 @@ Build alongside [Activity Replay](../COMP-V21-REPLAY/plan.md). Share the selecte
 
 - [ ] Select a Skyline interval, switch from Flow to Live or Replay, inspect a confirmed handoff and return from its lane or attempt. Restore the chart, filter, time and focus. A missing event opens an explanation without substituting a different project.
 
+- [x] Build the [Monitor profile](../../../src/overview/monitor/ActivityProfile.jsx) with the [scoped event index](../../../lib/unit-milestones.js) and [range selection](../../../lib/monitor-location.js). Preserve the selection across Skyline, Trend, Calendar, Board, individual records and lane cells. Share only the project and time interval with Flow. Queue rows alone cannot prove a transfer.
+- [x] Verify [interval membership](../../../test/monitor-interval.test.js), including repeated hours and late events. Run the [packaged Monitor journeys](../../../e2e/monitor-activity.spec.js) across midnight and through refresh, Back, an unreadable lane and a different workspace. On a narrow screen, check the visible times against the labels and navigate with the keyboard.
+- [ ] Repeat with the installed application and compare current real project counts with the underlying records. Verify the other 2A flows individually before marking the group complete.
+
 Link Skyline, Trend, Calendar, Board and the lane heatmap through one interval. Keep the count and its rows together. Show what changed on Project Home before advancing the visit marker.
 
 - Trace or reuse `src/components/ribbon/DayView.jsx` (existing)

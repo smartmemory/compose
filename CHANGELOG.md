@@ -54,6 +54,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - In Decisions, compare what applied at a particular time with the earlier reason. Search project history, follow replacement records and reopen the version that was approved. Entries without verified scope stay in History. Keep unaffected decisions visible when a known topic needs review. Back returns to the open question and draft.
 
+- Explore the same time interval across Monitor’s Skyline, Trend, Calendar, Board and lanes. Open the work behind a count and return from Flow to the same selection. Small screens open at the latest reading or your selected interval.
+
 - Inspect live and recorded handoffs in **Flow → Activity**. Select a time or an event, open a waiting attempt and return to the same place. Read available activity without opening unrelated roadmap attachments.
 
 - Read a fixed interval of activity from recorded attempts and handoffs. Replay keeps the same evidence while paging, separates delivery from acceptance and carries a waiting request across midnight.

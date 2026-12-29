@@ -18,12 +18,14 @@
  *   stays), so Back or Esc returns to the same page, filter, drawer, scroll and focus. `hidden` draws no rail or header.
  */
 import { decisionSearch, readDecision, readReview, taskAt, taskDecision } from '../../../lib/decision-place.js';
+import { clearMonitor } from '../../../lib/monitor-location.js';
 import { clearFlow } from '../../../lib/flow-location.js';
 import { isRemoteMode } from '../../lib/wsUrl.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   FIRST_TAB_EVENT, initiativeFromSearch, OVERVIEW_PAGES, OVERVIEW_PAGE_PARAM, overviewPageFromSearch, searchWithInitiative,
 } from '../../../lib/view-keys.js';
+import { refreshUnitIndex } from '../../lib/useUnitIndex.js';
 import { useWorkspace } from '../../contexts/WorkspaceContext.jsx';
 import { refreshFleet, useFleet } from '../../lib/fleetPoller.js';
 import { useWorkspaceFleet } from '../../overview/fleetReading.js';
@@ -68,6 +70,7 @@ function takePendingPage() {
 export function searchWithPage(search, page) {
   const params = new URLSearchParams(typeof search === 'string' ? search : '');
   if (page !== 'work') clearFlow(params);
+  if (page !== 'home') clearMonitor(params);
   if (page === 'home' || !OVERVIEW_PAGES.includes(page)) params.delete(OVERVIEW_PAGE_PARAM);
   else params.set(OVERVIEW_PAGE_PARAM, page);
   const q = params.toString().replace(/%3A/gi, ':');
@@ -262,11 +265,13 @@ function OverviewHost({ workspaceKey, workspaceName, project, onOpenRoom, onNavi
   const refresh = useCallback(async () => {
     setBusy(true);
     try {
-      await Promise.allSettled([efforts.refresh(), refreshFleet(), initiatives.refresh()]);
+      const reads = [efforts.refresh(), refreshFleet(), initiatives.refresh()];
+      if (page === 'home' && !hidden && !isRemoteMode()) reads.push(refreshUnitIndex(Date.now()));
+      await Promise.allSettled(reads);
     } finally {
       setBusy(false);
     }
-  }, [efforts.refresh, initiatives.refresh]);
+  }, [efforts.refresh, initiatives.refresh, page, hidden]);
   const { data, error, loading, changed, version } = efforts;
   const lastRead = useRef(null);
   useEffect(() => {

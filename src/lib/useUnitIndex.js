@@ -109,8 +109,8 @@ export function resetUnitIndex() {
 }
 
 /** React hook: the shared loop's source state (sourceState.js) plus `asOf`, the index's own build time. */
-export function useUnitIndex() {
+export function useUnitIndex(forProject) {
   const [snap, setSnap] = useState(state);
-  useEffect(() => subscribeUnitIndex(setSnap), []);
+  useEffect(() => subscribeUnitIndex(setSnap, forProject), [forProject]);
   return snap;
 }

@@ -86,7 +86,7 @@ export function attachUnitIndexRoutes(app, {
   const statusRoot = env.COMPOSE_UNIT_INDEX_STATUS_ROOT || dirname(sources.statusDir);
   const unitsDir = env.COMPOSE_UNIT_INDEX_UNITS_DIR || join(dirname(sources.queuesDir), 'units');
   const cache = createSourceCache('unit-index',
-    () => buildUnitIndex({ queuesDir: sources.queuesDir, queuesExpected: sources.queuesExpected, extra: sources.extra, unitsDir, jobsDir: jobRegistryDir(env), statusRoot, now: now() }),
+    () => buildUnitIndex({ withMilestones: true, queuesDir: sources.queuesDir, queuesExpected: sources.queuesExpected, extra: sources.extra, unitsDir, jobsDir: jobRegistryDir(env), statusRoot, now: now() }),
     { ttlMs, now, warn, info, logPrefix: '[unit-index]', firstMoment: ({ units }) => firstStamp(units) });
   if (app.locals) (app.locals.workChanged ??= []).push(cache.invalidate); // a start or stop made here is in the next read
   const folderMemo = new WeakMap(); // index build -> unitFolders()

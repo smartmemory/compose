@@ -136,6 +136,9 @@ describe('buildUnitIndex title (COMP-PLAN-LOOK-DAY-1 fix r1, N18)', () => {
     ['P4', { title: '  ' , goal: '--' }, '# P4: brief', null, 'none'],
     ['P5', { title: 'Report on Q3 leaks' }, null, 'Report on Q3 leaks', 'stamp'],
     ['P6', { title: 'review.md' }, '# P6 (readme)', null, 'none'],
+    ['P7', { title: 'Landing note', goal: 'Sort the latest work first' }, null, 'Sort the latest work first', 'goal'],
+    ['P8', { title: ', ready to land' }, '# P8: Synchronize review labels', 'Synchronize review labels', 'brief'],
+    ['P9', { title: 'Write a landing note for each change' }, null, 'Write a landing note for each change', 'stamp'],
   ];
   it('is table-driven', async () => {
     const root = mkdtempSync(join(tmpdir(), 'unit-index-title-'));

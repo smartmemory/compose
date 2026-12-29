@@ -11,6 +11,8 @@ import {
   Search,
   X,
 } from 'lucide-react';
+import { ActivityProfile } from './monitor/ActivityProfile.jsx';
+import { isRemoteMode } from '../lib/wsUrl.js';
 import { FlowViews } from './FlowViews.jsx';
 import ProjectWork from './ProjectWork.jsx';
 import { requestKey, taskAt, taskDecision } from '../../lib/decision-place.js';
@@ -275,9 +277,11 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
             {handoffs?.editor && <Relationships key={handoffs.workspace} handoffs={handoffs} />}
             <Content {...props} />
           </FlowViews> : <>
+            {page === 'home' && <BlockedTasks {...props} />}
+            {page === 'home' && workspaceId && !hidden && !isRemoteMode() && !data.workElsewhere &&
+              <ActivityProfile key={workspaceId} {...props} />}
             {page === 'home' && <Handoffs {...props} />}
             {page === 'home' && <LatestChange roadmap={roadmap} workspaceId={workspaceId} onNavigate={onNavigate} />}
-            {page === 'home' && <BlockedTasks {...props} />}
             <Content {...props} />
           </>}
         </main>}
