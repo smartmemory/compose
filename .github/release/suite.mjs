@@ -16,7 +16,9 @@ const plainVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 export const digest = data => createHash('sha256').update(data).digest('hex')
 export const integrityOf = data => 'sha512-' + createHash('sha512').update(data).digest('base64')
 
-function isNewer(version, other) {
+export const isPlain = version => plainVersion.test(version)
+
+export function isNewer(version, other) {
   const [a, b] = [version, other].map(text => text.split('.').map(Number))
   const i = a.findIndex((number, at) => number !== b[at])
   return i !== -1 && a[i] > b[i]

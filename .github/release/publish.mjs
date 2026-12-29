@@ -6,7 +6,7 @@ import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { digest, outsidePackages, readSuite, registry, verifyArchives } from './suite.mjs'
-import { confirm, inspect, provePublic, requireMaintainer } from './registry.mjs'
+import { confirm, confirmUncached, inspect, provePublic, requireMaintainer } from './registry.mjs'
 
 const mode = process.argv[2]
 assert(['check', 'access', 'upload', 'promote', 'verify'].includes(mode))
@@ -68,11 +68,12 @@ async function upload() {
 // Never remove a version. Resume any partially completed tag moves on the next dispatch.
 async function promote() {
   for (const p of packages) {
-    const state = await confirm(p, current => current.exists)
-    if (!state.latest) {
-      npm('dist-tag', 'add', p.name + '@' + p.version, 'latest')
-      await confirm(p, current => current.latest)
-    }
+    await confirm(p, current => current.exists)
+    // Nothing may come between this read and the move.
+    const state = await confirmUncached(p, current => current.exists)
+    if (!state.latest) npm('dist-tag', 'add', p.name + '@' + p.version, 'latest')
+    // Another publisher may have been at work in the same moment. Then this stops the run.
+    await confirmUncached(p, current => current.latest)
   }
   for (const p of packages) {
     const state = await confirm(p, current => current.latest)
@@ -87,7 +88,10 @@ async function promote() {
 
 // The release is complete when latest is right. The key may not be allowed to remove a tag.
 async function verify() {
-  const states = await Promise.all(packages.map(p => confirm(p, state => state.latest)))
+  const states = await Promise.all(packages.map(async p => {
+    await confirmUncached(p, state => state.latest)
+    return confirm(p, state => state.latest)
+  }))
   for (const [i, p] of packages.entries()) {
     if (states[i].staged) {
       console.log('::warning::' + p.name + ' still shows the temporary tag ' + p.tag +

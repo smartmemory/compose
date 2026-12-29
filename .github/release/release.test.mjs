@@ -114,6 +114,48 @@ test('an unexpected latest stops every step before a write', t => {
   }
 })
 
+test('a higher version under any tag stops every step, a prerelease does not', t => {
+  const r = release(t)
+  r.change(state => { state.packages[compose].versions['2.0.2'] = r.published(r.paths.compose) })
+  for (const mode of ['check', 'upload', 'promote', 'verify']) {
+    stops(r.run('publish', [mode]), /already has the higher version 2\.0\.2 on npm, and latest is 2\.0\.0/)
+  }
+  assert.deepEqual(r.writes(), [])
+  r.change(state => {
+    const { versions } = state.packages[compose]
+    versions['2.1.0-beta'] = versions['2.0.2']
+    delete versions['2.0.2']
+  })
+  passes(r.run('publish', ['check']))
+})
+
+test('a cached listing does not hide a newer release from the move', t => {
+  for (const latest of ['2.0.0', '2.0.2']) {
+    const r = release(t)
+    passes(r.run('publish', ['upload']))
+    r.change(state => {
+      state.cached = structuredClone(state.packages)
+      state.packages[compose].versions['2.0.2'] = r.published(r.paths.compose)
+      state.packages[compose].tags.latest = latest
+    })
+    stops(r.run('publish', ['promote']), latest === '2.0.0' ? /higher version 2\.0\.2/ : /Review unexpected latest .*: 2\.0\.2/)
+    assert.deepEqual(r.writes(), [uploaded])
+    assert.equal(r.state().packages[compose].tags.latest, latest)
+  }
+})
+
+test('a higher version that arrives during the move ends the run red', t => {
+  const r = release(t)
+  passes(r.run('publish', ['upload']))
+  r.change(state => { state.uploadedMeanwhile = '2.0.2' })
+  const plain = /higher version 2\.0\.2 on npm, and latest is 2\.0\.1\. Somebody has to decide/
+  stops(r.run('publish', ['promote']), plain)
+  assert.deepEqual(r.writes(), [uploaded, moved])
+  // A new start does not hide it either, and moves nothing.
+  for (const mode of ['promote', 'verify']) stops(r.run('publish', [mode]), plain)
+  assert.deepEqual(r.writes(), [uploaded, moved])
+})
+
 test('latest does not move before every version is there', t => {
   const r = release(t, { keys: ['stratum', 'wiki-components'] })
   r.change(state => {

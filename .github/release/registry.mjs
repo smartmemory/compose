@@ -1,7 +1,7 @@
 // Read the public registry without npm credentials. Never replace an existing version.
 import assert from 'node:assert/strict'
 import { setTimeout as wait } from 'node:timers/promises'
-import { digest, integrityOf, registry } from './suite.mjs'
+import { digest, integrityOf, isNewer, isPlain, registry } from './suite.mjs'
 
 // npm has needed more than six minutes to show an uploaded version.
 export const patience = 15 * 60 * 1000
@@ -10,7 +10,10 @@ const brief = 60 * 1000
 export function releaseState(p, metadata) {
   assert.equal(metadata.name, p.name)
   const tags = metadata['dist-tags']
-  assert([p.latest, p.version].includes(tags.latest), 'Review unexpected latest for ' + p.name)
+  assert([p.latest, p.version].includes(tags.latest), 'Review unexpected latest for ' + p.name + ': ' + tags.latest)
+  const higher = Object.keys(metadata.versions).filter(isPlain).find(version => isNewer(version, p.version))
+  assert(!higher, p.name + ' already has the higher version ' + higher + ' on npm, and latest is ' + tags.latest +
+    '. Somebody has to decide which version latest should name.')
   assert([undefined, p.version].includes(tags[p.tag]), 'Staging tag occupied on ' + p.name)
   const offered = metadata.versions[p.version]
   if (!offered) {
@@ -63,8 +66,10 @@ async function get(url, accept) {
   throw Object.assign(new Error(url + ' returned ' + response.status), { status: response.status })
 }
 
-async function metadataOf(name, accept) {
-  const metadata = JSON.parse((await get(registry + name.replace('/', '%2f'), accept)).toString('utf8'))
+const escaped = name => name.replace('/', '%2f')
+
+async function metadataOf(name, accept, query = '') {
+  const metadata = JSON.parse((await get(registry + escaped(name) + query, accept)).toString('utf8'))
   assert.equal(metadata.name, name)
   return metadata
 }
@@ -97,6 +102,22 @@ export async function confirm(p, expected, budget = patience) {
   })
   console.log(p.name, p.version, JSON.stringify(state))
   return state
+}
+
+// The state for the decision to move latest, and for the check after it. The listing that installations
+// read can be a cached answer, several minutes old. With write=true the registry itself answers.
+// The tags have an address of their own and are read last, as close to the move as possible.
+// npm has no conditional write: a change between this read and the move cannot be prevented, only found.
+export async function confirmUncached(p, expected) {
+  return persist(p.name + ' ' + p.version, patience, async () => {
+    const metadata = await metadataOf(p.name, 'application/json', '?write=true')
+    const listed = releaseState(p, metadata)
+    if (!listed.exists) return false
+    const tags = await get(registry + '-/package/' + escaped(p.name) + '/dist-tags?write=true', 'application/json')
+    const tagged = releaseState(p, { ...metadata, 'dist-tags': JSON.parse(tags.toString('utf8')) })
+    const state = { ...tagged, latest: listed.latest && tagged.latest }
+    return expected(state) && state
+  })
 }
 
 export const inspect = p => confirm(p, () => true, brief)

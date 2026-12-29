@@ -30,6 +30,11 @@ function publish(path) {
 function distTag([action, target, tag]) {
   const name = target.replace(/(.)@.*/, '$1')
   if (action === 'add') {
+    // Another publisher in the same moment.
+    if (state.uploadedMeanwhile) {
+      const { versions } = state.packages[name]
+      versions[state.uploadedMeanwhile] = { ...Object.values(versions)[0], visibleAt: state.clock }
+    }
     state.packages[name].tags[tag] = target.slice(name.length + 1)
   } else {
     if (!state.mayRemoveTags) fail('npm error code E403')
