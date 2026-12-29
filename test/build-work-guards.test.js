@@ -2,9 +2,9 @@
 import './helpers/git-env-scrub.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { chmodSync, existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, symlinkSync } from 'node:fs';
 import { join } from 'node:path';
-import { deliverWork } from '../lib/build-work/deliver.js';
+import { deliverWork, verifyIntegrated } from '../lib/build-work/deliver.js';
 import { checkpoint, readWork } from '../lib/build-work/record.js';
 import { sealWork } from '../lib/build-work/seal.js';
 import { prepareInputs } from '../lib/build-work/setup.js';
@@ -60,16 +60,17 @@ test('a project in the middle of a bisect or a revert is not merged into. Afterw
   assert.equal(read(root, 'new'), 'work');
 });
 
-test('a merge that a hook of the project takes back is never reported as delivered', async t => {
+test('a received revision missing from the current branch cannot be confirmed', async t => {
   const root = project(t);
   const work = finished(t, root);
-  put(root, '.git/hooks/post-merge', '#!/bin/sh\ngit reset -q --hard ' + work.base + '\n');
-  chmodSync(join(root, '.git/hooks/post-merge'), 0o755);
-  await assert.rejects(deliverWork(work), /verify the integrated revision/);
+  const { commit, tree } = work.seal;
+  git(root, 'fetch', '-q', work.root, commit);
+  // The project knows the exact tree and commit but its branch is still on the base.
+  assert.throws(() => verifyIntegrated(work, { commit, tree }), /verify the integrated revision/);
   assert.equal(head(root), work.base);
   assert.equal(readWork(root, work.id).delivery, undefined);
-  rmSync(join(root, '.git/hooks/post-merge'));
-  await deliverWork(work);
+  const delivery = await deliverWork(work);
+  assert.doesNotThrow(() => verifyIntegrated(work, delivery));
   assert.equal(read(root, 'new'), 'work');
 });
 

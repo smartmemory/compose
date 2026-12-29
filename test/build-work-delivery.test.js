@@ -159,9 +159,9 @@ test('stash, unmerged versions, nonzero hooks and a partially staged file all pr
   assert.equal(head(root), work.base);
 });
 
-test('a project hook that takes too long after the merge does not turn a merged build into a held one', async t => {
+test('a slow post-merge hook stays idle and delivery records the exact commit', async t => {
   const root = project(t);
-  put(root, '.git/hooks/post-merge', '#!/bin/sh\nsleep 90\n');
+  put(root, '.git/hooks/post-merge', '#!/bin/sh\necho called > .git/slow-hook-ran\nsleep 90\n');
   chmodSync(join(root, '.git/hooks/post-merge'), 0o755);
   const work = fixtureWork(t, root);
   put(work.root, 'app/first', 'built');
@@ -172,6 +172,7 @@ test('a project hook that takes too long after the merge does not turn a merged 
   assert.equal(delivery.commit, commit);
   assert.equal(head(root), commit);
   assert.equal(readWork(root, work.id).phase, 'delivered');
+  assert.equal(existsSync(join(root, '.git/slow-hook-ran')), false);
   assert.equal(read(root, 'app/first'), 'built');
 });
 

@@ -27,6 +27,12 @@ function quiet(root) {
   const path = join(root, marker);
   assert.equal(existsSync(path) ? readFileSync(path, 'utf8') : '', '');
 }
+function ordinaryMerge(root, parent) {
+  const tree = git(root, 'rev-parse', parent + '^{tree}');
+  const next = git(root, 'commit-tree', tree, '-p', parent, '-m', 'ordinary user merge');
+  git(root, 'merge', '--ff-only', next);
+  assert.equal(git(root, 'rev-parse', 'HEAD'), next);
+}
 function saved(t) {
   const root = project(t), work = fixtureWork(t, root);
   put(work.root, 'app/first', 'the saved change\n');
@@ -53,13 +59,42 @@ test('all four project Git entry points share the housekeeping policy without ch
   assert.equal(git(cwd, ...args), 'hooks');
 });
 
-test('the delivery merge still runs the existing project check exactly once', async t => {
+test('the project check runs for the person and stays quiet for delivery', async t => {
   const { root, work } = saved(t);
   watch(root, 'post-merge');
-  await deliverWork(work);
+  const delivery = await deliverWork(work);
+  assert.equal(git(root, 'rev-parse', 'HEAD'), delivery.commit);
+  quiet(root);
+  ordinaryMerge(root, delivery.commit);
   assert.equal(read(root, marker), 'post-merge\n');
   assert.equal(read(root, 'app/first'), 'the saved change\n');
 });
+
+for (const folder of ['checks', '.husky/_']) {
+  test('two independent deliveries keep ' + folder + ' quiet, with the second changing only application code', async t => {
+    const root = project(t);
+    git(root, 'config', 'core.hooksPath', folder);
+    const first = fixtureWork(t, root);
+    watch(first.root, 'post-merge', folder);
+    const firstSeal = sealWork(first);
+    const one = await deliverWork(first);
+    assert.equal(one.commit, firstSeal.commit);
+    quiet(root);
+    const next = fixtureWork(t, root, 'TEST-2');
+    put(next.root, 'app/first', 'second revision\n');
+    const secondSeal = sealWork(next);
+    assert.equal(next.base, one.commit);
+    const two = await deliverWork(next);
+    assert.equal(two.commit, secondSeal.commit);
+    assert.equal(readWork(root, next.id).delivery.commit, two.commit);
+    assert.equal(git(root, 'rev-parse', 'HEAD'), two.commit);
+    assert.equal(read(root, 'app/first'), 'second revision\n');
+    assert.equal(git(root, 'config', '--get', 'core.hooksPath'), folder);
+    quiet(root);
+    ordinaryMerge(root, two.commit);
+    assert.equal(read(root, marker), 'post-merge\n');
+  });
+}
 
 for (const existing of [false, true]) {
   test('delivery leaves ' + (existing ? 'updated' : 'new') + ' project check files for inspection, including status and cleanup', async t => {

@@ -3,24 +3,20 @@ import './helpers/git-env-scrub.js';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { fixtureWork, git, project, put } from './helpers/build-work.js';
-import { quietHooks, verifyCandidate } from '../lib/build-work/deliver.js';
+import { verifyCandidate } from '../lib/build-work/deliver.js';
+import { gitText } from '../lib/git-process.js';
 import { receiveCommit } from '../lib/build-work/combine.js';
 import { sealWork } from '../lib/build-work/seal.js';
 
-test('a merge changing the configured hook directory defers those hooks, including equivalent spellings', t => {
-  const root = project(t);
-  assert.deepEqual(quietHooks(root, ['hooks/README']), []);
-  const quiet = ['-c', 'core.hooksPath=/dev/null'];
-  for (const [place, file] of [
-    ['build/hooks', 'build/hooks/README'],
-    ['build/hooks', 'BUILD/Hooks/readme'],
-    ['build/hooks', 'build/ｈooks/readme'],
-    ['.husky/_', '.husky/README'],
-    ['.', 'app/first'],
-  ]) {
-    git(root, 'config', 'core.hooksPath', place);
-    assert.deepEqual(quietHooks(root, [file]), quiet);
-    if (place !== '.') assert.deepEqual(quietHooks(root, ['build/hooks-old/README', 'app/first']), []);
+test('all spellings use the same project policy, even when no hook files change', t => {
+  const cwd = project(t);
+  const readPolicy = options => gitText(['config', '--get', 'core.hooksPath'], { cwd, encoding: 'utf8', ...options }).trim();
+  assert.equal(readPolicy(), '/dev/null');
+  for (const place of ['build/hooks', 'BUILD/Hooks', 'build/ｈooks', '.husky/_', '.', cwd + '/hooks']) {
+    git(cwd, 'config', 'core.hooksPath', place);
+    assert.equal(readPolicy(), '/dev/null');
+    assert.equal(readPolicy({ projectAction: 'delivery' }), '/dev/null');
+    assert.equal(git(cwd, 'config', '--get', 'core.hooksPath'), place);
   }
 });
 
