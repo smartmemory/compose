@@ -334,14 +334,23 @@ test('setting aside and reopening preserve the revisions, respect a later edit a
   const before = files.state();
   const first = (await host.post(path, body)).body;
   const change = { action: 'set-aside', request: mark(), id: first.id, of: first.revision };
+  const refuse = async (command, why = /This has changed/) => {
+    const unchanged = files.state();
+    const result = await host.post(path, { ...command, request: mark() });
+    assert.equal(result.status, 409);
+    assert.match(result.body.error, why);
+    assert.deepEqual(files.state(), unchanged);
+  };
+  await refuse({ ...change, action: 'reopen' });
   const closed = await host.post(path, change);
   assert.equal(closed.status, 200);
   assert.deepEqual(await host.post(path, change), closed);
   assert.equal((await host.get(path)).body.proposals[0].aside, true);
   const read = async () => (await host.get(path + '/' + first.id)).body;
   assert.equal((await read()).aside, true);
-  assert.equal((await host.post(path, { ...body, id: first.id, of: closed.body.revision, request: mark() })).status, 409);
-  assert.equal((await host.post(path, { ...change, action: 'reopen', request: mark() })).status, 409);
+  await refuse({ ...body, id: first.id, of: closed.body.revision }, /set aside.*reopen/i);
+  await refuse({ ...change, of: closed.body.revision });
+  await refuse({ ...change, action: 'reopen' });
   const opened = await host.post(path, { ...change, of: closed.body.revision, action: 'reopen', request: mark() });
   assert.equal(opened.status, 200);
   const now = await read();
@@ -350,7 +359,12 @@ test('setting aside and reopening preserve the revisions, respect a later edit a
   assert.deepEqual(now.history.map(x => x.revision), [first.revision, closed.body.revision, opened.body.revision]);
   assert.deepEqual(await host.post(path, change), closed);
   assert.equal((await read()).aside, false);
-  assert.equal((await host.post(path, { ...change, request: mark() })).status, 409);
+  await refuse(change);
+  const saved = await host.post(path, { ...body, id: first.id, of: opened.body.revision, request: mark(),
+    content: { ...body.content, brief: 'Revised scope' } });
+  assert.equal(saved.status, 200);
+  await refuse({ ...change, of: opened.body.revision });
+  assert.equal((await read()).current, saved.body.revision);
   assert.deepEqual(files.state().filter(([name]) => !name.endsWith('/records.json')), before.filter(([name]) => !name.endsWith('/records.json')));
 });
 

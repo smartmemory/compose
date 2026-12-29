@@ -45,9 +45,9 @@ async function open(t, lose = false) {
   globalThis.fetch = async (url, options) => {
     const address = new URL(url, origin);
     if (address.origin !== origin) throw Error('Only the local reader is available');
+    if (options?.method === 'POST') sent.push([address.pathname, JSON.parse(options.body)]);
     const reply = await original(address.href, options);
     if (options?.method === 'POST') {
-      sent.push([address.pathname, JSON.parse(options.body)]);
       if (lose) {
         lose = false;
         await reply.text();
@@ -233,7 +233,7 @@ it('explains pending links and separates the longest work by time from the most 
 it('rejects a different workspace in list and save replies and a different proposal in the forecast', async t => {
   const { ProposalDesk } = await import('../../src/components/roadmap/reader/ProposalDesk.jsx');
   const { ProposalForecast } = await import('../../src/components/roadmap/reader/ProposalForecast.jsx');
-  const { save } = await import('../../src/components/roadmap/reader/proposalApi.js');
+  const { save, latestProposal } = await import('../../src/components/roadmap/reader/proposalApi.js');
   const { sent, files } = await open(t);
   click('Save proposal');
   await wait('Edit proposal');
@@ -246,11 +246,16 @@ it('rejects a different workspace in list and save replies and a different propo
   // Model a response in flight when the active workspace changes. Use the
   // actual response of the original project, without changing any of its data.
   cleanup();
-  setWorkspaceId('other');
   const deliver = globalThis.fetch;
+  expect((await latestProposal(workspace, id, record.current)).current).toBe(record.current);
+  const other = 'discussion:' + crypto.randomUUID();
+  globalThis.fetch = (url, options) => deliver(String(url).replace(encodeURIComponent(other), encodeURIComponent(id)), options);
+  await expect(latestProposal(workspace, other, record.current)).rejects.toThrow(/latest proposal could not be verified/);
+  setWorkspaceId('other');
   globalThis.fetch = (url, options) => deliver(url, {
     ...options, headers: { ...options.headers, ...headers },
   });
+  await expect(latestProposal('other', id, record.current)).rejects.toThrow(/latest proposal could not be verified/);
   await expect(save('other', command)).rejects.toThrow(/save was not confirmed/);
   render(<ProposalDesk workspace="other" route={{ proposal: 'list' }} />);
   await screen.findByRole('alert');
@@ -283,7 +288,7 @@ it('keeps an unreadable list distinct from an empty list and retries the same wo
 }, 16000);
 
 for (const entry of ['pinned', 'latest']) {
-  it('keeps only my edits across two conflict reviews and a reload on a ' + entry + ' link', async t => {
+  it('keeps only my edits across three conflict reviews and a reload on a ' + entry + ' link', async t => {
     const { save } = await import('../../src/components/roadmap/reader/proposalApi.js');
     const { sent, reader } = await open(t);
     click('Save proposal');
@@ -317,6 +322,10 @@ for (const entry of ['pinned', 'latest']) {
     await wait('Compare with latest');
     await screen.findByLabelText('Brief', {}, { timeout: 5000 });
     expect(button('Save revision').disabled).toBe(true);
+    const posts = sent.length;
+    fireEvent.submit(by('Proposal editor'));
+    expect(sent).toHaveLength(posts);
+    expect(button('Save revision').disabled).toBe(true);
     await act(async () => { await other('Three', 7); });
     click('Compare with latest');
     await screen.findByLabelText('Concurrent changes');
@@ -325,10 +334,21 @@ for (const entry of ['pinned', 'latest']) {
     expect(by('Brief').value).toBe('My report deadline');
     expect(button('Save revision').disabled).toBe(true);
     fireEvent.click(by('I reviewed the latest revision'));
+    await act(async () => { await other('Four', 9); });
+    click('Save revision');
+    await wait('Compare with latest');
+    expect(by('I reviewed the latest revision').checked).toBe(false);
+    expect(button('Save revision').disabled).toBe(true);
+    click('Compare with latest');
+    await waitFor(() => expect(by('Proposal name').value).toBe('Four'), { timeout: 5000 });
+    expect(by('Workers').value).toBe('9');
+    expect(by('Brief').value).toBe('My report deadline');
+    expect(by('I reviewed the latest revision').checked).toBe(false);
+    fireEvent.click(by('I reviewed the latest revision'));
     click('Save revision');
     await wait('Edit proposal');
-    expect(by('Saved revision').options).toHaveLength(4);
-    expect(sent.at(-1)[1]).toMatchObject({ id, of, content: { name: 'Three', workers: 7, brief: 'My report deadline' } });
+    expect(by('Saved revision').options).toHaveLength(5);
+    expect(sent.at(-1)[1]).toMatchObject({ id, of, content: { name: 'Four', workers: 9, brief: 'My report deadline' } });
   }, 20000);
 }
 
@@ -344,6 +364,11 @@ it('makes an earlier draft reachable after another editor sets the proposal asid
   await act(async () => { await save(workspace, { id, request: crypto.randomUUID(), of, action: 'set-aside' }); });
   click('Save revision');
   await wait('Compare with latest');
+  const posts = sent.length;
+  click('Compare with latest');
+  await screen.findByText('This proposal was set aside. Your edits are still here. Reopen it from All proposals.', {}, { timeout: 5000 });
+  expect(by('Brief').value).toBe('Keep me when the proposal returns');
+  expect(sent).toHaveLength(posts);
   click('All proposals');
   fireEvent.click(await screen.findByText('Set aside (1)'));
   fireEvent.click(await wait(/Weekly reports ·/));

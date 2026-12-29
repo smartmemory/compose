@@ -111,6 +111,23 @@ test('an order-only confirmation keeps the chain it showed until the first start
   assert.match(first(), /changed.*review/i);
 });
 
+test('a new displayed status needs confirmation even when the underlying record did not change', t => {
+  const cwd = setup(t);
+  const before = planBuildAll({ cwd });
+  const confirmed = buildAllPayload(before);
+  const start = () => openPrerequisites({ cwd, code: 'TEST-2', sourceRevision: confirmed.revisions[1],
+    sweep: before.sweep, requireOpen: true });
+  const original = table(confirmed.features);
+  put(cwd, 'ROADMAP.md', original.replace('Work on TEST-2 | PLANNED', 'Work on TEST-2 | IN_PROGRESS'));
+  const changed = planBuildAll({ cwd, ...confirmed });
+  assert.deepEqual(changed.leftOut.map(row => row.code), ['TEST-2']);
+  assert.match(changed.leftOut[0].why, /changed.*review/i);
+  assert.match(start(), /changed.*review/i);
+  put(cwd, 'ROADMAP.md', original);
+  assert.deepEqual(planBuildAll({ cwd, ...confirmed }).leftOut, []);
+  assert.equal(start(), null);
+});
+
 test('only an exact rendering of the confirmed record can replace displayed text after completion', t => {
   const cwd = setup(t);
   record(cwd, 'TEST-2', { description: 'Text from the record' });
