@@ -1,32 +1,16 @@
 {
-  "version": "2.0.0",
-  "tag": "suite-2-0-0",
+  "version": "2.0.1",
+  "tag": "release-2-0-1",
   "sources": {
-    "compose": "c9e89ce3edc19f5afae2bcbeed9d2d1869b795b6",
-    "stratum": "32e631acdddc1786c30ed9734c94e481eecaf29c",
-    "ui": "85784ba8d2ecae9bb113f92e01419223b9fd44dd",
-    "wiki": "9e01a20a2b6fef1b1c51e0bfcbe4303f4c5d2944"
+    "compose": "2b83b3c2d2e646753bea9c885163c9b02929fdbc"
   },
   "packages": {
-    "@smartmemory/stratum": {
-      "latest": "0.7.4",
-      "sha256": "b75fb18bddd22217ec10a4e8890de33c565e8b2e1c0c35f3a427104e52177ef1"
-    },
-    "@smartmemory/stratum-ui": {
-      "latest": "0.1.1",
-      "sha256": "4259841cae038521652ca9833ea21effb5059ff2fb6cdbf9701ff3d09a37ee7e"
-    },
-    "@smartmemory/wiki-components": {
-      "latest": "0.7.0",
-      "sha256": "fc59d36f7e3987625f14daf0ed58395dc12e03d6774c015e47b955e0a47c48f8"
-    },
     "@smartmemory/compose": {
-      "latest": "0.7.3",
-      "sha256": "15c182a728ff4103267bf34294bd2602f97de8ac06b8023cf8a19d95f199f43c"
-    },
-    "@smartmemory/compose-mcp": {
-      "latest": "0.7.3",
-      "sha256": "fb556a9e430661cd328f55b5d74066670dec64427ac17f98eaf7a481ab06ed00"
+      "latest": "2.0.0",
+      "sha256": "d9280d1448e056e51969a36872f629bba9a5ce7ec31b267d4a2cc454384331d4"
     }
+  },
+  "alongside": {
+    "@smartmemory/compose-mcp": "2.0.0"
   }
 }
