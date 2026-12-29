@@ -177,6 +177,8 @@ Commit the code you want a build to see first. Compose starts from the selected 
 
 The build prints its folder and starting revision. A server already running in the project can still show the original code. Ports and databases may be shared. Check which copy a server is using before relying on a browser test.
 
+Git can run commit and merge hooks in the private clone. Delivery skips the receiving project’s hooks and automatic maintenance. Review changes to the hook folder before running Git yourself. See [how to configure checks](docs/private-builds.md#git-and-hooks-in-a-build).
+
 When delivery succeeds, Compose records the integrated revision and can remove the private clone. If delivery stops, inspect the retained folder before starting over. Keep both copies until the changes are accounted for.
 
 ## Fleet warnings and owner questions

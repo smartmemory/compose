@@ -4,6 +4,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Pause delivery when a Git hook name cannot be read exactly. Explain settings errors and warn when a build changes the project’s hook folder. Compose leaves automatic Git maintenance to your own commands. See [private build checks](docs/private-builds.md#git-and-hooks-in-a-build).
+
 - Apply the same delivery rule to linked hook folders, included settings and named Git hooks. Project status checks also skip the Git file monitor. A test you choose to find a regression with Git bisect still runs with your normal settings.
 
 - Skip the receiving project's hook folder on every build merge, including later merges that only change application files. Delivery no longer runs a `post-merge` install. Keep required checks in [private build verification](docs/private-builds.md#git-and-hooks-in-a-build). Explicit roadmap commits and your own Git commands keep their checks.
