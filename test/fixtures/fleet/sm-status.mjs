@@ -1,6 +1,6 @@
 // COMP-COCKPIT-12 fixture reader standing in for `sm_status.py --json` (run with COMPOSE_FLEET_PYTHON=node).
 // FLEET_FIXTURE_SM: ok (default) | fail | slow | garbage | warn (queue carries `warnings`) | jobs (live bash, live Codex detached, detached Claude). FLEET_FIXTURE_COUNT: file that counts spawns.
-import { appendFileSync, readFileSync } from 'node:fs';
+import { appendFileSync, existsSync, readFileSync, watchFile, unwatchFile } from 'node:fs';
 const mode = process.env.FLEET_FIXTURE_SM || 'ok';
 if (process.env.FLEET_FIXTURE_COUNT) appendFileSync(process.env.FLEET_FIXTURE_COUNT, 'sm\n');
 if (!process.argv.includes('--json')) { process.stderr.write('usage: --json\n'); process.exit(2); }
@@ -15,4 +15,17 @@ if (mode === 'jobs') {
   const row = (id, kind, vendor, pid) => ({ session: 's', id, kind, vendor, priority: 'P2', age: 60, pid, alive: true, error: null });
   doc.sources.jobs.value = [row('live-bash', 'bash', null, 7001), row('live-codex', 'detached', 'codex', 7002), row('claude-gone', 'detached', 'claude', 7003)];
 }
-setTimeout(() => process.stdout.write(JSON.stringify(doc)), delay);
+// A slow-reader check can hold the real child until the browser sees the partial reading.
+// Keep its minimum delay as well. The server still enforces the reader timeout.
+const release = process.env.FLEET_FIXTURE_RELEASE;
+setTimeout(() => {
+  const finish = () => process.stdout.write(JSON.stringify(doc));
+  if (!release) return finish();
+  const check = () => {
+    if (!existsSync(release)) return;
+    unwatchFile(release, check);
+    finish();
+  };
+  watchFile(release, { interval: 40 }, check);
+  check();
+}, delay);

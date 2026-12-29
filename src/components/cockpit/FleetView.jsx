@@ -63,7 +63,7 @@ function LegacyFleet({ fleet }) {
         <div className="flex items-center gap-3 text-[10px] text-muted-foreground">
           <span>{WHAT_ACTS}</span>
           <span data-testid="fleet-readers">readers up: {up.map(([, l]) => l).join(', ') || 'none'}</span>
-          {data?.generated && <span>as of {new Date(data.generated).toLocaleTimeString()}</span>}
+          {data?.refreshing?.length ? <span>Refreshing · last known readings</span> : data?.generated && <span>as of {new Date(data.generated).toLocaleTimeString()}</span>}
           {oldFleetAt(data) && <span data-testid="fleet-old" style={{ color: 'hsl(var(--warning))' }}>The status reading is old: {shortStamp(oldFleetAt(data))}</span>}
           {error && <span style={{ color: 'hsl(var(--warning))' }}>The last reading failed. Compose tries again by itself.</span>}
         </div>

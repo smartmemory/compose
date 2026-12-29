@@ -190,7 +190,7 @@ export function Capacity({ data, go, compact = false, refresh, busy: refreshing 
         {!compact && ' Cadence evaluates eligibility separately. Starting work still requires approval.'}
       </p>
       {!loading.slots && <Room facts={facts} starts={startBound(slotFacts(data, now))} />}
-      {compact && <small className="muted" data-testid="overview-fleet-time">
+      {(compact || data.fleetRefreshing) && <small className="muted" data-testid="overview-fleet-time">
         Fleet · {data.fleetRefreshing && 'Refreshing · last read '}{data.fleetAt ? stamp(data.fleetAt) : pending ? 'Loading…' : 'time unavailable'}
         {data.fleetStale && ' · Last known'}
       </small>}
@@ -358,7 +358,7 @@ export function Queue({ data }) {
         </select>
       </div>
       <p className="muted">
-        <Eligibility data={data} />. Start checks for a free slot again before launching.
+        {data.queueRefreshing && 'Refreshing queue · '}<Eligibility data={data} />. Start checks for a free slot again before launching.
         {data.launchable == null && data.launchableReason && ' ' + data.launchableReason}
       </p>
       <p className="muted" data-testid="queue-next">

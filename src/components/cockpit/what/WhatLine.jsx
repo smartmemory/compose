@@ -12,7 +12,7 @@
  * is not current), so its counts take the C6 words, and the shared SourceNote under the line names the source and why.
  * COMP-SOURCE-ENVELOPE-1: so does an index that answered but whose producer reported it incomplete (`partial`).
  */
-import { firstFleetRead } from '../../../lib/fleetReading.js';
+import { firstStatusRead } from '../../../lib/fleetReading.js';
 import React from 'react';
 import { useFleet } from '../../../lib/fleetPoller.js';
 import { useUnitIndex } from '../../../lib/useUnitIndex.js';
@@ -191,7 +191,7 @@ export default function WhatLine({ visit, onShown, updating, onOpenFleet, onNavi
   const coversTo = fleetLoading || indexLoading || updating || !index?.units ? NaN : Date.parse(indexSrc.asOf ?? '');
   React.useEffect(() => { if (Number.isFinite(coversTo)) shown?.(coversTo); }, [shown, coversTo]);
 
-  if ((fleetLoading && firstFleetRead(fleetRead)) || indexLoading) {
+  if ((fleetLoading && firstStatusRead(fleetRead)) || indexLoading) {
     return <div data-testid="what-line-skeleton" aria-busy="true" className="h-5 w-2/3 max-w-xl rounded bg-muted animate-pulse" />;
   }
 
@@ -248,6 +248,7 @@ export default function WhatLine({ visit, onShown, updating, onOpenFleet, onNavi
         why={updating ? 'Updating landings' : indexWhy ?? (lastVisitAt === null && index?.units ? noVisitWhy : 'unit index not loaded, retrying')}
         onClick={() => (onCountOpen ? onCountOpen('landed') : onNavigate?.('process'))}
       />
+      {fleetRead?.refreshing?.includes('sm_status') && <span className="text-[11px] text-muted-foreground">Refreshing Fleet</span>}
       {asOf && <span data-testid="what-asof" className="text-[11px] text-muted-foreground">{asOf}</span>}
       {(fleetSrc.error || indexUnknown) && (
         <span className="basis-full">

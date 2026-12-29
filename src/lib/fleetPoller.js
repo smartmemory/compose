@@ -10,7 +10,7 @@ import { useEffect, useState } from 'react';
 import { wsFetch } from './wsFetch.js';
 import { boundedFleetResponse } from './fleetStream.js';
 import { getPageProject, PAGE_PROJECT_CHANGED, PAGE_PROJECT_READY } from './pageProject.js';
-import { mergeFleetReading } from './fleetReading.js';
+import { mergeFleetReading, retainAnswers } from './fleetReading.js';
 import { INITIAL_SOURCE, sourceFromBody, sourceFail } from './sourceState.js';
 
 export const FLEET_POLL_MS = 15_000;
@@ -45,7 +45,7 @@ function followProject() {
 async function poll() {
   followProject();
   if (inflight) return;
-  const previous = state; // Progress frames never replace the last complete reading after a failure.
+  const previous = state; // Retain completed counts and the independently updated answers.
   const ctrl = new AbortController();
   inflight = ctrl;
   const current = () => ctrl === inflight && project === getPageProject() && !ctrl.signal.aborted;
@@ -54,7 +54,7 @@ async function poll() {
     if (!subscribers.size) {
       ctrl.abort();
       inflight = null;
-      state = previous;
+      state = retainAnswers(previous, state.data);
       return;
     }
     const snapshot = mergeFleetReading(state.data, body);
@@ -69,7 +69,7 @@ async function poll() {
     if (current()) emit(sourceFromBody(mergeFleetReading(state.data, body)));
   } catch (error) {
     ctrl.abort();
-    if (ctrl === inflight && project === getPageProject()) emit(sourceFail(previous, error));
+    if (ctrl === inflight && project === getPageProject()) emit(sourceFail(retainAnswers(previous, state.data), error));
   } finally {
     if (ctrl === inflight) inflight = null;
   }

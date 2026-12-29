@@ -108,6 +108,7 @@ export function model(workspace, a, f, meta = {}) {
     asksAbsent: !asksUnread && asksSource?.absent === true,
     fleetError: meta.error ?? null,
     fleetRefreshing: Boolean(f?.refreshing?.length),
+    queueRefreshing: Boolean(f?.refreshing?.includes('cadence')),
     fleetLoading: { status: loading('sm_status'), slots: loading('stratum'), queue: loading('cadence') },
     fleetStale: Boolean(meta.stale),
     fleetFetchedAt: meta.fetchedAt ?? null,

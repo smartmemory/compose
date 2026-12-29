@@ -73,7 +73,7 @@ export function focusGateRow(gateId) {
  */
 export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false, chipless = false }) {
   const nav = useNavigation();
-  const { loading, collected, chip, notify } = useNotifySources();
+  const { loading, refreshing, collected, chip, notify } = useNotifySources();
   const [open, setOpen] = React.useState(false);
   const [showCleared, setShowCleared] = React.useState(false);
   const rootRef = React.useRef(null);
@@ -119,7 +119,7 @@ export default function NotifyChip({ onOpenFleet, onNavigate, dayActive = false,
     else act(row);
   };
 
-  const label = loading ? 'Checking alerts' : chipLabel(chip);
+  const label = loading ? 'Checking alerts' : chipLabel(chip) + (refreshing ? ' · Refreshing' : '');
   const color = loading ? TONE.unknown : chip.state === 'alerts' && chip.critical > 0 ? TONE.critical : TONE[chip.state];
   const note = unknownLine(collected);
   const defaults = defaultsLine(collected);

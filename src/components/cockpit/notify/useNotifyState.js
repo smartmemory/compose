@@ -62,7 +62,7 @@ const t = (iso) => { const v = Date.parse(iso ?? ''); return Number.isFinite(v) 
 function baseState(fleet) {
   const n = fleet?.notify;
   const fromFleet = n && typeof n.entries === 'object' && n.entries !== null && !n.error ? { v: 1, entries: n.entries } : null;
-  if (latest && (!fromFleet || t(latest.generated) >= t(fleet?.generated))) return latest.state;
+  if (latest && (!fromFleet || t(latest.generated) >= t(n?.generated ?? fleet?.generated))) return latest.state;
   return fromFleet;
 }
 

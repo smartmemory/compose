@@ -5,6 +5,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 ## [Unreleased]
 
 - Open [Compose for macOS](scripts/macos/README.md) from the Dock. Reuse the running project or start it without a terminal, check its status and stop it separately. The launcher keeps its own service record. Project files retain normal permissions and login items stay unchanged.
+- Keep questions visible when another Fleet source is slow. Preserve answers received during an interrupted refresh. Mark the readings still refreshing in the alert count, activity summary, Fleet, capacity and queue.
 
 - Record a separate [agent session monitoring audit](docs/features/COMP-SESSION-AUDIT/plan.md) after V2.1 acceptance.
 

@@ -2,7 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { boundedFleetResponse, readFleetResponse } from '../src/lib/fleetStream.js';
-import { firstFleetRead, firstStatusRead, mergeFleetReading } from '../src/lib/fleetReading.js';
+import { firstFleetRead, firstStatusRead, mergeFleetReading, retainAnswers } from '../src/lib/fleetReading.js';
 import { sessionsSource } from '../src/components/ribbon/lane/laneLogic.js';
 
 const headers = { 'content-type': 'application/x-ndjson; charset=utf-8' };
@@ -84,4 +84,56 @@ test('progress cannot keep a poll alive past its overall deadline', async () => 
     assert.ok(ticks > 0);
     assert.equal(ctrl.signal.aborted, true);
   } finally { ctrl.abort(); }
+});
+
+test('each complete progress frame restarts the silence deadline until the final reading', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let writer;
+  const stream = new ReadableStream({ start(c) { writer = c; } });
+  const ctrl = new AbortController();
+  const seen = [];
+  const read = boundedFleetResponse(new Response(stream, { headers }), ctrl, v => seen.push(v), 10_000, 160_000);
+  try {
+    for (const part of [early, early, done]) {
+      t.mock.timers.tick(8000);
+      writer.enqueue(new TextEncoder().encode(frame(part)));
+      await new Promise(resolve => setImmediate(resolve));
+      assert.equal(ctrl.signal.aborted, false);
+    }
+    assert.deepEqual(await read, done);
+    assert.deepEqual(seen, [early, early]);
+  } finally {
+    writer.close();
+    await read.catch(() => {});
+  }
+});
+
+test('a pending source never revives an earlier reader error', () => {
+  const before = { sources: { sm_status: { error: 'reading failed', value: { jobs: { value: [] } } } } };
+  const reading = mergeFleetReading(before, early);
+  assert.equal(reading.sources.sm_status.pending, true);
+  assert.equal(firstStatusRead(reading), true);
+  assert.equal(reading.refreshing, undefined);
+});
+
+test('retained queue and alerts do not advance status or import a partial first reading', () => {
+  const previous = { fetchedAt: 44, data: { ...done, generated: 'old', notify: { entries: {} } } };
+  const queue = { value: [] };
+  const entries = { 'ask:one': { action: 'answered' } };
+  const part = { ...early, generated: 'later', notify: { entries }, sources: {
+    sm_status: { pending: true, value: { queue, jobs: { value: [1, 2] } } },
+  } };
+  const next = retainAnswers(previous, part);
+  assert.equal(next.fetchedAt, 44);
+  assert.equal(next.data.generated, 'old');
+  assert.equal(next.data.notify.generated, 'later');
+  assert.equal(next.data.notify.entries, entries);
+  assert.equal(next.data.sources.sm_status.value.queue, queue);
+  assert.equal(next.data.sources.sm_status.value.jobs, done.sources.sm_status.value.jobs);
+  assert.equal(next.data.sources.stratum, done.sources.stratum);
+  assert.equal(previous.data.sources.sm_status.value.queue, undefined);
+  assert.deepEqual(retainAnswers({ data: null }, part), { data: null });
+  queue.error = 'unknown';
+  part.notify.error = 'unavailable';
+  assert.deepEqual(retainAnswers(previous, part), previous);
 });
