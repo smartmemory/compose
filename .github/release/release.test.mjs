@@ -1,6 +1,7 @@
 // The release scripts from draft to latest, with stand-ins for npm, gh and the registry. No network, no key.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 import { digest, scoped } from './suite.mjs'
@@ -269,10 +270,43 @@ test('every workflow that can publish shares one group and never cancels a runni
   }
 })
 
+const workflow = readFileSync(new URL('../workflows/publish-suite.yml', import.meta.url), 'utf8')
+const jobs = Object.fromEntries(workflow.split('\njobs:\n')[1].split(/^  (?=[a-z-]+:\n)/m).slice(1)
+  .map(text => [text.split(':')[0], text]))
+
+test('a run is green only when every job of the chosen operation succeeded', () => {
+  const last = jobs.complete
+  const others = Object.keys(jobs).filter(name => name !== 'complete')
+  assert.match(last, /^    if: always\(\)$/m)
+  assert.deepEqual(last.match(/^    needs: \[(.*)\]$/m)[1].split(', '), others)
+  const publishOnly = others.filter(name => jobs[name].includes("\n    if: inputs.operation == 'publish'\n"))
+  assert.deepEqual(publishOnly, ['verify-install', 'promote', 'verify-default'])
+
+  // Run the real step with the results that GitHub would fill in.
+  const script = last.split('        run: |\n')[1].replace(/^ {10}/gm, '')
+  const template = last.match(/RESULTS: >-\n((?: {12}.*\n)+)/)[1].trim().split(/\n\s*/).join(' ')
+  const green = (operation, results) => {
+    const filled = template.replace(/\$\{\{ needs\.([a-z-]+)\.result \}\}/g, (_, name) => results[name])
+    assert.doesNotMatch(filled, /undefined|\$/)
+    return spawnSync('bash', ['-e', '-c', script], { env: { PATH: process.env.PATH, RELEASE_ACTION: operation, RESULTS: filled } }).status === 0
+  }
+  const all = result => Object.fromEntries(others.map(name => [name, result]))
+  const checked = { ...all('success'), ...Object.fromEntries(publishOnly.map(name => [name, 'skipped'])) }
+  assert.equal(green('check', checked), true)
+  assert.equal(green('publish', all('success')), true)
+  // Every job is skipped when the run starts from another branch.
+  for (const operation of ['check', 'publish']) assert.equal(green(operation, all('skipped')), false)
+  assert.equal(green('publish', checked), false)
+  assert.equal(green('', all('success')), false)
+  for (const result of ['skipped', 'cancelled', 'failure']) {
+    for (const name of others) {
+      assert.equal(green('publish', { ...all('success'), [name]: result }), false, name + ' ' + result)
+      if (!publishOnly.includes(name)) assert.equal(green('check', { ...checked, [name]: result }), false, name + ' ' + result)
+    }
+  }
+})
+
 test('no job with the npm key installs or runs a package', () => {
-  const workflow = readFileSync(new URL('../workflows/publish-suite.yml', import.meta.url), 'utf8')
-  const jobs = Object.fromEntries(workflow.split('\njobs:\n')[1].split(/^  (?=[a-z-]+:\n)/m).slice(1)
-    .map(text => [text.split(':')[0], text]))
   const withKey = Object.keys(jobs).filter(name => jobs[name].includes('secrets.'))
   assert.deepEqual(withKey, ['stage', 'promote'])
   for (const name of withKey) assert.doesNotMatch(jobs[name], /install\.mjs|--test|download-artifact/)

@@ -196,3 +196,38 @@ jobs:
           path: ${{ runner.temp }}/compose-suite
       - name: Install by package name as a user does
         run: node .github/release/install.mjs latest
+
+  # GitHub counts a skipped job as a success. This job is red unless every job of the operation succeeded.
+  complete:
+    if: always()
+    needs: [prepare, check, stage, verify-install, promote, verify-default]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Require every job of the chosen operation
+        env:
+          RESULTS: >-
+            prepare=${{ needs.prepare.result }}
+            check=${{ needs.check.result }}
+            stage=${{ needs.stage.result }}
+            verify-install=${{ needs.verify-install.result }}
+            promote=${{ needs.promote.result }}
+            verify-default=${{ needs.verify-default.result }}
+        run: |
+          case "$RELEASE_ACTION" in
+            check) jobs='prepare check stage' ;;
+            publish) jobs='prepare check stage verify-install promote verify-default' ;;
+            *) echo "::error::Unknown operation"; exit 1 ;;
+          esac
+          red=0
+          for job in $jobs; do
+            case " $RESULTS " in
+              *" $job=success "*) ;;
+              *) echo "::error::$job did not succeed"; red=1 ;;
+            esac
+          done
+          if [ "$red" = 1 ]; then
+            echo "The operation $RELEASE_ACTION is not complete. It runs only from main of smartmemory/compose. Results: $RESULTS"
+          fi
+          exit "$red"
