@@ -1,0 +1,198 @@
+// The release scripts from draft to latest, with stand-ins for npm, gh and the registry. No network, no key.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { join } from 'node:path'
+import { digest, scoped } from './suite.mjs'
+import { commit, pack, release } from './fixture.mjs'
+
+const compose = scoped('compose')
+const minute = 60000
+const uploaded = 'npm publish smartmemory-compose-2.0.1.tgz --tag=release-2-0-1'
+const moved = 'npm dist-tag add ' + compose + '@2.0.1 latest'
+const removed = 'npm dist-tag rm ' + compose + ' release-2-0-1'
+
+function passes(result) {
+  assert.ok(result.ok, result.output)
+  return result.output
+}
+function stops(result, reason) {
+  assert.equal(result.ok, false, result.output)
+  assert.match(result.output, reason)
+}
+const publishSteps = [['publish', 'upload'], ['install', 'registry'], ['publish', 'promote'], ['publish', 'verify'], ['install', 'latest']]
+const publishAll = r => publishSteps.map(([script, mode]) => passes(r.run(script, [mode]))).join('')
+
+test('Compose alone is checked without a write, then published with one upload and one tag move', t => {
+  const r = release(t)
+  const check = passes(r.run('publish', ['check'], { RELEASE_ACTION: 'check' }))
+  for (const key of ['stratum', 'stratum-ui', 'wiki-components', 'compose-mcp']) {
+    assert.match(check, new RegExp('Public on npm: ' + scoped(key) + ' 2.0.0\n'))
+  }
+  assert.match(check, /Rehearsed @smartmemory\/compose 2\.0\.1/)
+  assert.match(passes(r.run('install', ['archives'])), /compose compose 2\.0\.1\nstratum stratum 2\.0\.0/)
+  passes(r.run('publish', ['access'], { RELEASE_ACTION: 'check' }))
+  assert.deepEqual(r.writes(), [])
+
+  const output = publishAll(r)
+  assert.deepEqual(r.writes(), [uploaded, moved, removed])
+  assert.doesNotMatch(output, /::warning::/)
+  assert.deepEqual(r.state().packages[compose].tags, { latest: '2.0.1', 'suite-2-0-0': '2.0.0' })
+  // The unchanged wrapper brings the new Compose once latest has moved.
+  assert.ok(r.state().calls.some(call => /^npm install .* @smartmemory\/compose-mcp$/.test(call)))
+  // A second run finds everything done.
+  publishAll(r)
+  assert.equal(r.writes().length, 3)
+})
+
+test('several packages are uploaded and promoted in dependency order', t => {
+  const r = release(t, { keys: ['wiki-components', 'stratum'] })
+  passes(r.run('install', ['archives']))
+  publishAll(r)
+  assert.deepEqual(r.writes().map(call => call.match(/publish|add|rm/)[0] + (call.includes('stratum') ? ' stratum' : ' wiki')),
+    ['publish stratum', 'publish wiki', 'add stratum', 'add wiki', 'rm stratum', 'rm wiki'])
+})
+
+test('a slow registry is waited for, up to 15 minutes', t => {
+  const r = release(t)
+  r.change(state => { state.lag = 9 * minute; state.fileLag = 4 * minute })
+  passes(r.run('publish', ['upload']))
+  assert.ok(r.minutes() >= 13 && r.minutes() < 14, String(r.minutes()))
+
+  const never = release(t)
+  never.change(state => { state.lag = 60 * minute })
+  stops(never.run('publish', ['upload']), /after 15 min\. Run the same workflow again/)
+  assert.ok(never.minutes() > 14 && never.minutes() <= 15, String(never.minutes()))
+  // The version is there but still not shown. The next run does not depend on that.
+  never.change(state => { state.lag = 0; state.packages[compose].versions['2.0.1'].visibleAt = state.clock + 5 * minute })
+  assert.match(passes(never.run('publish', ['upload'])), /npm already has this version/)
+})
+
+test('a temporary tag that the key may not remove is a warning', t => {
+  const r = release(t)
+  r.change(state => { state.mayRemoveTags = false })
+  assert.match(publishAll(r), /::warning::@smartmemory\/compose still shows the temporary tag release-2-0-1\. latest is 2\.0\.1/)
+  assert.equal(r.state().packages[compose].tags['release-2-0-1'], '2.0.1')
+})
+
+test('the temporary tag is no excuse when latest is wrong', t => {
+  const r = release(t)
+  passes(r.run('publish', ['upload']))
+  stops(r.run('publish', ['verify']), /does not show it yet after 15 min/)
+})
+
+test('equal bytes resume, other bytes stop before any write', t => {
+  const equal = release(t)
+  equal.change(state => {
+    state.packages[compose].versions['2.0.1'] = equal.published(equal.paths.compose)
+    state.packages[compose].tags['release-2-0-1'] = '2.0.1'
+  })
+  assert.match(passes(equal.run('publish', ['upload'])), /Already uploaded with equal bytes/)
+  assert.deepEqual(equal.writes(), [])
+
+  const other = release(t)
+  const bytes = pack(join(other.root, 'public'), 'compose', '2.0.1', { description: 'other' })
+  other.change(state => { state.packages[compose].versions['2.0.1'] = other.published(bytes) })
+  for (const mode of ['check', 'upload', 'promote', 'verify']) stops(other.run('publish', [mode]), /Different bytes already published/)
+  // Listed as equal, but the file that npm hands out is not.
+  other.change(state => {
+    state.packages[compose].versions['2.0.1'].integrity = other.published(other.paths.compose).integrity
+  })
+  stops(other.run('publish', ['promote']), /Download mismatch/)
+  assert.deepEqual(other.writes(), [])
+})
+
+test('an unexpected latest stops every step before a write', t => {
+  for (const latest of ['1.9.0', '2.0.2']) {
+    const r = release(t)
+    r.change(state => {
+      state.packages[compose].versions[latest] = r.published(r.paths.compose)
+      state.packages[compose].tags.latest = latest
+    })
+    for (const mode of ['check', 'upload', 'promote', 'verify']) stops(r.run('publish', [mode]), /Review unexpected latest/)
+    assert.deepEqual(r.writes(), [])
+  }
+})
+
+test('latest does not move before every version is there', t => {
+  const r = release(t, { keys: ['stratum', 'wiki-components'] })
+  r.change(state => {
+    state.packages[scoped('stratum')].versions['2.0.1'] = r.published(r.paths.stratum)
+  })
+  stops(r.run('publish', ['promote']), /wiki-components 2\.0\.1: npm does not show it yet/)
+  assert.deepEqual(r.writes(), [])
+})
+
+test('a pin that is not public or does not match its file stops the check', t => {
+  const missing = release(t)
+  missing.change(state => { delete state.packages[scoped('stratum')].versions['2.0.0'] })
+  stops(missing.run('publish', ['check']), /stratum 2\.0\.0 is not public on npm/)
+  const altered = release(t)
+  altered.change(state => { state.packages[scoped('stratum-ui')].versions['2.0.0'].path = altered.paths.compose })
+  stops(altered.run('publish', ['upload']), /Download mismatch @smartmemory\/stratum-ui/)
+  assert.deepEqual(altered.writes(), [])
+})
+
+test('another failure of the upload or of an account stops', t => {
+  const r = release(t)
+  r.change(state => { state.refuse = 'E401' })
+  stops(r.run('publish', ['upload']), /E401/)
+  r.change(state => { state.refuse = null; state.user = 'somebody' })
+  stops(r.run('publish', ['upload']), /does not maintain/)
+  assert.equal(Object.keys(r.state().packages[compose].versions).length, 1)
+})
+
+test('writes need the publish operation on main', t => {
+  const r = release(t)
+  for (const env of [{ RELEASE_ACTION: 'check' }, { GITHUB_REF: 'refs/heads/release/2.0.1' },
+    { GITHUB_REPOSITORY: 'someone/compose' }, { GITHUB_EVENT_NAME: 'push' }]) {
+    for (const mode of ['upload', 'promote']) assert.equal(r.run('publish', [mode], env).ok, false)
+  }
+  assert.deepEqual(r.writes(), [])
+})
+
+test('an installation with other bytes or an old Compose does not pass', t => {
+  const r = release(t)
+  passes(r.run('publish', ['upload']))
+  r.change(state => { state.wrongInstall = 'sha512-other' })
+  stops(r.run('install', ['registry']), /AssertionError/)
+  // latest has not moved: the wrapper still brings 2.0.0.
+  r.change(state => { delete state.wrongInstall })
+  stops(r.run('install', ['latest']), /does not show it yet after 15 min/)
+})
+
+test('the draft names the version, the commit of a pushed branch and exactly the archives', t => {
+  const r = release(t)
+  const path = r.paths.compose
+  const good = {
+    draft: true, tag_name: 'v2.0.1', target_commitish: commit,
+    assets: [{ id: 1, name: 'smartmemory-compose-2.0.1.tgz', state: 'uploaded', digest: 'sha256:' + digest(readFileSync(path)), path }],
+  }
+  const folder = join(r.root, 'downloaded')
+  const attempt = (draft, pushed = [commit]) => {
+    rmSync(folder, { recursive: true, force: true })
+    r.change(state => { state.draft = { ...good, ...draft }; state.pushed = pushed })
+    return r.run('download', [], { ARCHIVES: folder })
+  }
+  assert.match(passes(attempt({})), /Verified the archives of 2\.0\.1/)
+  assert.deepEqual(readFileSync(join(folder, good.assets[0].name)), readFileSync(path))
+  stops(attempt({ draft: false }), /Use a draft release/)
+  stops(attempt({ tag_name: 'v2.0.0' }), /AssertionError/)
+  stops(attempt({ target_commitish: 'main' }), /must target the verified Compose revision/)
+  stops(attempt({}, []), /Not Found/)
+  stops(attempt({ assets: [...good.assets, { ...good.assets[0], name: 'notes.txt' }] }), /AssertionError/)
+  stops(attempt({ assets: [{ ...good.assets[0], path: join(r.root, 'public/smartmemory-compose-2.0.0.tgz') }] }), /Unexpected archive/)
+  assert.ok(existsSync(folder))
+})
+
+test('no job with the npm key installs or runs a package', () => {
+  const workflow = readFileSync(new URL('../workflows/publish-suite.yml', import.meta.url), 'utf8')
+  const jobs = Object.fromEntries(workflow.split('\njobs:\n')[1].split(/^  (?=[a-z-]+:\n)/m).slice(1)
+    .map(text => [text.split(':')[0], text]))
+  const withKey = Object.keys(jobs).filter(name => jobs[name].includes('secrets.'))
+  assert.deepEqual(withKey, ['stage', 'promote'])
+  for (const name of withKey) assert.doesNotMatch(jobs[name], /install\.mjs|--test|download-artifact/)
+  for (const name of ['stage', 'promote']) assert.match(jobs[name], /download\.mjs/)
+  assert.match(jobs.promote, /needs: verify-install\n/)
+  assert.match(workflow, /default: check\n/)
+})
