@@ -1,0 +1,177 @@
+#!/usr/bin/python3
+"""Start or reuse a local source checkout without a terminal. No login item."""
+import argparse
+import fcntl
+import http.client
+import json
+import os
+from pathlib import Path
+import signal
+import socket
+import subprocess
+import sys
+import time
+
+SETTINGS = Path(__file__).resolve().parents[1] / "Resources" / "settings.json"
+HOST = "127.0.0.1"
+
+
+class Service:
+    def __init__(self, settings, child_umask):
+        self.child_umask = child_umask
+        self.repo = Path(settings["checkout"]).resolve()
+        self.project = Path(settings["project"]).resolve()
+        self.run = Path.home() / ".compose" / "run"
+        self.node = Path(settings["node"])
+        self.path = settings["path"]
+        self.api, self.agent, self.ui = settings["ports"]
+        self.url = "http://%s:%d/" % (HOST, self.ui)
+        # cockpit.sh records a different process (the supervisor, not the CLI).
+        self.pid = self.run / "desktop.pid"
+        self.log = self.run / "desktop.log"
+        self.cli = self.repo / "bin" / "compose.js"
+        self.marker = self.run / "updating"
+
+    def updating(self):
+        try:
+            return time.time() - self.marker.stat().st_mtime < 15 * 60
+        except FileNotFoundError:
+            return False
+
+    def get(self, port, path):
+        connection = http.client.HTTPConnection(HOST, port, timeout=10)
+        try:
+            connection.request("GET", path)
+            response = connection.getresponse()
+            if response.status != 200:
+                return None
+            return response.read(256 * 1024)
+        finally:
+            connection.close()
+
+    def ready(self):
+        try:
+            health = json.loads(self.get(self.api, "/api/health") or "null")
+            if not health or not health.get("ok") or health.get("remote") is not False:
+                return False
+            if b"<title>Compose</title>" not in (self.get(self.ui, "/") or b""):
+                return False
+            workspace = json.loads(self.get(self.ui, "/api/workspace") or "null")
+            return bool(workspace and workspace.get("root") and
+                        self.project.samefile(workspace["root"]))
+        except (OSError, ValueError, http.client.HTTPException):
+            return False
+
+    def occupied(self):
+        for port in (self.api, self.agent, self.ui):
+            with socket.socket() as sock:
+                sock.settimeout(0.5)
+                if sock.connect_ex((HOST, port)) == 0:
+                    return True
+        return False
+
+    @staticmethod
+    def process(pid, field):
+        if not isinstance(pid, int) or pid <= 1:
+            return ""
+        return subprocess.run(["/bin/ps", "-ww", "-p", str(pid), "-o", field + "="],
+                              capture_output=True, text=True).stdout.strip()
+
+    def supervisor(self):
+        try:
+            info = json.loads((self.repo / ".compose-supervisor.pid").read_text())
+            if self.process(info["pid"], "command").endswith(str(self.repo / "server/supervisor.js")):
+                return info
+        except (FileNotFoundError, ValueError, TypeError, KeyError):
+            pass
+        return None
+
+    def launch(self):
+        if not self.node.is_file() or not self.cli.is_file() or not (self.project / ".compose/compose.json").is_file():
+            raise RuntimeError("Node, the checkout or this project moved. Reinstall the Compose shortcut.")
+        if self.occupied() or self.supervisor():
+            raise RuntimeError("Compose is already starting or a required port is occupied. Try again shortly.")
+        env = {key: os.environ[key] for key in ("HOME", "USER", "LOGNAME", "LANG", "TMPDIR", "SHELL") if key in os.environ}
+        env.update(PATH=self.path, COMPOSE_TARGET=str(self.project), COMPOSE_HOST=HOST,
+                   PORT=str(self.api), AGENT_PORT=str(self.agent), VITE_PORT=str(self.ui))
+        # The CLI owns its supervisor. Start in a new session so closing the window
+        # does not interrupt work. Never inherit a terminal's agent selection.
+        with self.log.open("w") as output:
+            child = subprocess.Popen([str(self.node), str(self.cli), "start"], cwd=self.project,
+                                     stdin=subprocess.DEVNULL, stdout=output, stderr=subprocess.STDOUT,
+                                     env=env, start_new_session=True, umask=self.child_umask)
+        self.pid.write_text(str(child.pid) + "\n")
+        return child
+
+    def start(self, finish_update):
+        # A partially available instance may be between restarts. It gets time
+        # to finish, but the Dock never takes over ports or another project.
+        deadline = time.monotonic() + 90
+        child = None
+        while True:
+            if not finish_update and self.updating():
+                raise RuntimeError("Compose is updating. Try again when the update finishes.")
+            if self.ready():
+                return "Started" if child else "Already running"
+            if child is not None and child.poll() is not None:
+                raise RuntimeError("Compose exited before the window was ready.")
+            if time.monotonic() >= deadline:
+                raise RuntimeError("The app could not reach this project. Check the ports and log.")
+            if child is None and not self.occupied() and not self.supervisor():
+                if not finish_update and self.updating():
+                    continue
+                child = self.launch()
+            time.sleep(0.5)
+
+    def stop(self):
+        info = self.supervisor()
+        if not info and not self.occupied():
+            return "Stopped"
+        try:
+            pid = int(self.pid.read_text().strip())
+        except (FileNotFoundError, ValueError):
+            pid = None
+        if not (info and pid and Path(info["targetRoot"]).resolve() == self.project
+                and self.process(info["pid"], "ppid") == str(pid)
+                and self.process(pid, "command").endswith(" " + str(self.cli) + " start")):
+            raise RuntimeError("Cannot confirm this project owns the running app. Nothing was stopped.")
+        os.kill(pid, signal.SIGTERM)
+        deadline = time.monotonic() + 30
+        while self.occupied() or self.supervisor():
+            if time.monotonic() >= deadline:
+                raise RuntimeError("Compose is still stopping. No processes were forced to quit.")
+            time.sleep(0.25)
+        if self.pid.exists() and self.pid.read_text().strip() == str(pid):
+            self.pid.unlink()
+        return "Stopped"
+
+    def run_command(self, action, finish_update=False):
+        if action == "status":
+            return ("Running" if self.ready() else "Updating" if self.updating() else
+                    "Starting or occupied" if self.occupied() or self.supervisor() else "Stopped")
+        self.run.mkdir(parents=True, exist_ok=True, mode=0o700)
+        with (self.run / "desktop.lock").open("a") as lock:
+            fcntl.flock(lock, fcntl.LOCK_EX)
+            return self.stop() if action == "stop" else self.start(finish_update)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("action", choices=("status", "start", "stop"))
+    parser.add_argument("--finish-update", action="store_true", help="Start the updated checkout while the updater still holds its marker")
+    args = parser.parse_args()
+    # Restrict our lock, pid and log. Project files keep the usual creation mask.
+    child_umask = os.umask(0o077)
+    service = Service(json.loads(SETTINGS.read_text()), child_umask)
+    try:
+        state = service.run_command(args.action, args.finish_update)
+    except (OSError, RuntimeError) as error:
+        print(error, file=sys.stderr)
+        print("Log: " + str(service.log), file=sys.stderr)
+        return 1
+    print(f"{state} · {service.url} · {service.project}\nLog: {service.log}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

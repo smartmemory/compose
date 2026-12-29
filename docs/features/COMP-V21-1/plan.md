@@ -62,6 +62,16 @@ Flows · 011, 108, 109, 116, 117
 
 ## Implementation checkpoint
 
+### Local macOS launch
+
+[Compose for macOS](../../../scripts/macos/README.md) (new) · [Background service](../../../scripts/macos/compose-service) (new) · [Integration test](../../../test/macos/service.test.js) (new)
+
+- [x] Open the same workspace and UI from the Dock, with the existing service still running. Preserve the browser entry and local access checks.
+- [x] Start a stopped checkout without a terminal. Check two launches together, one service, a separate project, an update in progress and an explicit stop. Leave login startup off.
+- [ ] Repeat the Dock launch check against the final accepted release.
+
+### Navigation
+
 Desktop and narrow navigation now share 17 destinations, with the original tools reachable alongside them. Product planning opens grooming, Agent workspace opens sessions, and Learning loop opens lesson history and feedback. Later steps extend these destinations. The separate phone application keeps its existing pages.
 
 - [x] Run the URL checks and 140 focused tests in 16 files. Verify the built UI against a local server using a disposable roadmap. Check narrow and wide layouts, same-room navigation, Back, saved filters after reload, independent tabs, full screen and keyboard focus. Confirm compact labels and touch previews.

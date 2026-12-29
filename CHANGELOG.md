@@ -4,6 +4,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 ## [Unreleased]
 
+- Open [Compose for macOS](scripts/macos/README.md) from the Dock. Reuse the running project or start it without a terminal, check its status and stop it separately. The launcher keeps its own service record. Project files retain normal permissions and login items stay unchanged.
+
 - Record a separate [agent session monitoring audit](docs/features/COMP-SESSION-AUDIT/plan.md) after V2.1 acceptance.
 
 - Show which other questions still hold the work alongside a saved answer in Decisions. An unread source stays unknown.

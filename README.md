@@ -356,6 +356,8 @@ Review the returned before and after values. Only after approval, add the return
 
 ## Run the cockpit
 
+On macOS, [install Compose in the Dock](scripts/macos/README.md) to open a source checkout in its own window. The launcher reuses the current project or starts it in the background. Closing the window leaves the service running. Use the [app’s service command](scripts/macos/README.md#open-check-or-stop) for a Dock start and use the original command for a service you opened from a terminal.
+
 The cockpit is the web UI. From a source checkout, `scripts/cockpit.sh start` runs the API server, the agent server and the Vite UI under `server/supervisor.js`, all bound to `127.0.0.1`, then waits until each port answers. Open `http://127.0.0.1:5195`. The ports are `PORT` (API, default 4001), `AGENT_PORT` (agent server, 4002) and `VITE_PORT` (UI, 5195).
 
 ```sh
