@@ -14,7 +14,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Keep the MCP workspace switch check inside its two test projects even when the temporary folder is under another checkout.
 
-- Keep Build all moving when a completion inserts a table inside a feature section or adds the first row for a finished prerequisite. A changed plan, instruction, prerequisite or hold still stops the affected work.
+- Build all recognizes a generated table in a feature section and a first row for a completed prerequisite. It can still stop early if a preserved block follows a phase without a table or a phase uses a feature heading without a status. Review the remaining items before confirming again.
+- During Build all, park a later item on the roadmap page or with `compose roadmap set-status <CODE> PARKED`. An earlier completion can overwrite changes made only in `ROADMAP.md`.
 
 - Test changes to a reviewed status, reopening a proposal and receiving a newer revision during review. Check that a comparison belongs to the selected project and proposal.
 
@@ -46,7 +47,7 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 
 - Show prerequisites before starting a [feature, fix or GSD run](docs/features/COMP-V21-GRAPH/plan.md). Ask for fresh review if the source changes. The roadmap labels disputed links checked at start. A suggestion found only in an old HTML graph no longer blocks a build.
 
-- [Build all](docs/features/COMP-V21-GRAPH/plan.md) checks configured sections against their records and recognizes a renamed project's configured identity. A changed source holds the affected work for review. Independent items can continue, and the receipt shows what was skipped.
+- [Build all](docs/features/COMP-V21-GRAPH/plan.md) checks configured sections against their records and recognizes a renamed project's configured identity. A change to a reviewed feature record or prerequisite detected before start holds the affected work for review. Independent items can continue, and the receipt shows what was skipped.
 - Explain how a project prefix in a prerequisite was read. Keep a linked project's work in its own workspace even when two projects use the same short code.
 
 - Show both sources when a project question and a queue question share an ID but disagree on author and text. Match questions only to active steps. Flow and Plan next now flag unresolved matches across waves and keep them out of new drafts.
