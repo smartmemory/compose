@@ -6,15 +6,16 @@
  */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, existsSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 
 import { addRoadmapEntry } from '../lib/feature-writer.js';
 import { readFeature } from '../lib/feature-json.js';
 
-async function seeded() {
+async function seeded(t) {
   const cwd = mkdtempSync(join(tmpdir(), 'roadmap-drift-'));
+  t.after(() => rmSync(cwd, { recursive: true, force: true }));
   mkdirSync(join(cwd, 'docs', 'features'), { recursive: true });
   await addRoadmapEntry(cwd, { code: 'OLD-1', description: 'old row', phase: 'Phase 0', complexity: 'S' });
   await addRoadmapEntry(cwd, { code: 'OLD-2', description: 'second row', phase: 'Phase 0', complexity: 'S' });
@@ -23,8 +24,8 @@ async function seeded() {
 const add = (cwd, extra = {}) =>
   addRoadmapEntry(cwd, { code: 'NEW-1', description: 'new row', phase: 'Phase 0', complexity: 'S', ...extra });
 
-test('a hand-edited row (status) is refused, row named, nothing written', async () => {
-  const cwd = await seeded();
+test('a hand-edited row (status) is refused, row named, nothing written', async t => {
+  const cwd = await seeded(t);
   const p = join(cwd, 'ROADMAP.md');
   const edited = readFileSync(p, 'utf-8').replace(/(\| OLD-1 \|[^\n]*\|) PLANNED \|/, '$1 COMPLETE |');
   assert.notEqual(edited, readFileSync(p, 'utf-8'), 'fixture edit applied');
@@ -40,15 +41,15 @@ test('a hand-edited row (status) is refused, row named, nothing written', async 
   assert.equal(existsSync(join(cwd, 'docs', 'features', 'NEW-1')), false, 'no feature.json written');
 });
 
-test('a hand-edited row (description) is refused', async () => {
-  const cwd = await seeded();
+test('a hand-edited row (description) is refused', async t => {
+  const cwd = await seeded(t);
   const p = join(cwd, 'ROADMAP.md');
   writeFileSync(p, readFileSync(p, 'utf-8').replace('second row', 'second row. Added sentence.'));
   await assert.rejects(add(cwd), (e) => e.code === 'ROADMAP_ROW_DRIFT' && /OLD-2/.test(e.message));
 });
 
-test('no drift: the add changes only the new row', async () => {
-  const cwd = await seeded();
+test('no drift: the add changes only the new row', async t => {
+  const cwd = await seeded(t);
   const p = join(cwd, 'ROADMAP.md');
   const before = readFileSync(p, 'utf-8').split('\n');
   await add(cwd);
@@ -60,8 +61,8 @@ test('no drift: the add changes only the new row', async () => {
   assert.equal(readFeature(cwd, 'NEW-1').status, 'PLANNED');
 });
 
-test('force: true is the explicit override', async () => {
-  const cwd = await seeded();
+test('force: true is the explicit override', async t => {
+  const cwd = await seeded(t);
   const p = join(cwd, 'ROADMAP.md');
   writeFileSync(p, readFileSync(p, 'utf-8').replace(/(\| OLD-1 \|[^\n]*\|) PLANNED \|/, '$1 COMPLETE |'));
   await add(cwd, { force: true });

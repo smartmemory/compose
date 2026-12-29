@@ -175,6 +175,8 @@ Choose **Load lesson history** in Fleet → Process to inspect local Stratum gui
 
 Commit the code you want a build to see first. Compose starts from the selected branch's committed revision in a private local clone. Staged changes, new files, other edits and your Git stash stay in the original project. The saved work description and selected design documents supply the build instructions.
 
+**Build all** rechecks each item against your confirmation. After a successful step, Compose can refresh the displayed row and status from the reviewed record, add a generated table, or show a completed prerequisite for the first time. Other wording and status edits require another review. Parking the item still holds it. [Build all checks](docs/features/COMP-V21-GRAPH/plan.md).
+
 The build prints its folder and starting revision. A server already running in the project can still show the original code. Ports and databases may be shared. Check which copy a server is using before relying on a browser test.
 
 Git can run commit and merge hooks in the private clone. Delivery skips the receiving project’s hooks and automatic maintenance. Review changes to the hook folder before running Git yourself. See [how to configure checks](docs/private-builds.md#git-and-hooks-in-a-build).
