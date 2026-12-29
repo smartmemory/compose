@@ -4,7 +4,7 @@
   "sources": {
     "compose": "c9e89ce3edc19f5afae2bcbeed9d2d1869b795b6",
     "stratum": "32e631acdddc1786c30ed9734c94e481eecaf29c",
-    "cadence": "85784ba8d2ecae9bb113f92e01419223b9fd44dd",
+    "ui": "85784ba8d2ecae9bb113f92e01419223b9fd44dd",
     "wiki": "9e01a20a2b6fef1b1c51e0bfcbe4303f4c5d2944"
   },
   "packages": {

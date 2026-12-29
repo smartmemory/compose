@@ -10,7 +10,7 @@ export const scoped = key => '@smartmemory/' + key
 // The only packages this workflow may publish. Dependencies come first.
 const known = ['stratum', 'stratum-ui', 'wiki-components', 'compose', 'compose-mcp'].map(scoped)
 const [stratum, stratumUi, wiki, compose, wrapper] = known
-const sourceNames = ['compose', 'stratum', 'cadence', 'wiki']
+const sourceNames = ['compose', 'stratum', 'ui', 'wiki']
 const plainVersion = /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/
 
 export const digest = data => createHash('sha256').update(data).digest('hex')

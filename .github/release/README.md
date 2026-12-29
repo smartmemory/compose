@@ -2,7 +2,7 @@
 
 [Manual workflow](../workflows/publish-suite.yml) · [Release manifest](manifest.json) · [Installation](../../docs/install.md)
 
-This workflow publishes the packages that the reviewed manifest names, from the exact files that were tested. That can be one package or all of Stratum, Stratum UI, Wiki components, Compose and Compose MCP. It never builds a package. The private Cadence UI ships within Compose. Standalone Wiki activation, Choir, private packages and MCP catalog submissions are separate.
+This workflow publishes the packages that the reviewed manifest names, from the exact files that were tested. That can be one package or all of Stratum, Stratum UI, Wiki components, Compose and Compose MCP. It never builds a package. It does not submit anything to the MCP catalog.
 
 ## The manifest
 
@@ -35,8 +35,8 @@ Compose pins exact versions of Stratum, Stratum UI and Wiki components. A pinned
 1. Finish the review and the tests of the release commit. It may be on a release branch and does not have to be on main. Push it to `smartmemory/compose`.
 2. Pack the archives from clean checkouts of the named commits. The Compose archive carries its commit in `.compose-release.json`. Test these files, and record their SHA-256.
 3. Put the manifest for this release on main through review. Never replace a reviewed digest with the hash of an unexpected download.
-4. Create a draft release for the version. Set its target to the full Compose commit in the manifest, not to a branch. Do not create the Git tag yourself. Attach only the archives that the manifest names.
-5. Leave the older Compose, Stratum and Compose MCP publish workflows idle until the release is complete.
+4. Create a draft release for the version. Set its target to the full Compose commit in the manifest, not to a branch. Do not create the Git tag yourself. If the tag already exists, the workflow stops unless it points at that commit, because GitHub then ignores the target. Attach only the archives that the manifest names.
+5. Make sure that nobody else publishes these packages until the release is complete ([one publisher at a time](#one-publisher-at-a-time)).
 
 ## Run on main
 
@@ -45,6 +45,16 @@ Compose pins exact versions of Stratum, Stratum UI and Wiki components. A pinned
 3. Run it again with **publish** and the same inputs. It repeats the checks and uploads in dependency order. Each upload is immediately public under the temporary tag. `latest` stays in place until every download matches and installations from npm pass in empty projects.
 4. The last job installs by package name, as a user does. A Compose MCP that stays as it is must bring the new Compose along.
 5. When the run is green, publish the draft release. Keep it a draft until then, because the workflow accepts nothing else.
+
+The run is green only when every job of the chosen operation succeeded. A start from another branch than main ends red. After **check**, the jobs that only **publish** needs are shown as skipped.
+
+## One publisher at a time
+
+npm cannot move `latest` under the condition that nobody else changed it. The workflow therefore reads all published versions and the tags directly before each move, past npm's cache. It stops when a higher stable version exists under any tag, or when `latest` is neither the version that the manifest expects nor the new one. After the move it reads both again and ends red when a higher stable version has appeared.
+
+All workflows in this repository that can publish these packages share one concurrency group. A second one waits until the first is done. GitHub keeps only one waiting run, so a third start cancels the one that waits.
+
+This remains open: somebody who publishes with their own npm login or from another repository in the same second, between the last read and the move. Such a change can be overwritten. The check after the move finds a higher version, but not every other change of `latest`. Let one person release at a time, and do not publish by hand meanwhile.
 
 ## Waiting for npm
 
@@ -58,13 +68,13 @@ The key may not be allowed to remove the temporary tag. When `latest` is right, 
 
 npm handles packages and tags one at a time. An interruption can leave some versions visible or some default tags moved. Keep the same draft and manifest, read the job log, correct the underlying issue and start a fresh run with the same inputs. The workflow keeps an uploaded archive with equal bytes and skips completed tag moves.
 
-It stops for different bytes, an unknown `latest`, an occupied temporary tag and a deprecated version. These need a decision. Never unpublish or overwrite a version to repair an interrupted release.
+It stops for different bytes, an unknown `latest`, a higher stable version, a release tag on another commit, an occupied temporary tag and a deprecated version. These need a decision. Never unpublish or overwrite a version to repair an interrupted release.
 
 ## Separation of access
 
 Start the workflow only with accepted public files. Even a check run makes the archives available as a public repository Actions artifact for one day. The operator must verify acceptance before dispatch. The workflow does not enforce separate approval through a protected GitHub environment.
 
-The installation jobs run on separate machines with read-only repository access and no npm key. Staging and promotion each fetch the draft directly and verify every file against the reviewed manifest. Both reject additional files, run npm in a fresh empty folder and never run package code.
+The installation jobs run on separate machines with read-only repository access and no npm key. The jobs that read the draft need write access to the repository, because GitHub shows drafts only to those who may push. They write nothing there. Staging and promotion each fetch the draft directly and verify every file against the reviewed manifest. Both reject additional files, run npm in a fresh empty folder and never run package code.
 
 ## Tests
 

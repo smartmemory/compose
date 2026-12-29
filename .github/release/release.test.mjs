@@ -306,6 +306,14 @@ test('a run is green only when every job of the chosen operation succeeded', () 
   }
 })
 
+test('only the jobs that read the draft may write to the repository', () => {
+  const access = Object.entries(jobs).map(([name, text]) => [name, /download\.mjs/.test(text), /contents: write/.test(text)])
+  for (const [name, readsDraft, mayWrite] of access) assert.equal(mayWrite, readsDraft, name)
+  assert.match(workflow, /^permissions: \{\}$/m)
+  const beta = readFileSync(new URL('../workflows/beta.yml', import.meta.url), 'utf8')
+  assert.doesNotMatch(beta, /contents: write/)
+})
+
 test('no job with the npm key installs or runs a package', () => {
   const withKey = Object.keys(jobs).filter(name => jobs[name].includes('secrets.'))
   assert.deepEqual(withKey, ['stage', 'promote'])

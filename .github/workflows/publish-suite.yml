@@ -35,6 +35,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
+      # Only reads here, but GitHub shows a draft release only to a token that may push.
       contents: write
     outputs:
       bundle: suite-${{ github.run_id }}-${{ github.run_attempt }}
@@ -94,6 +95,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 100
     permissions:
+      # Only reads here, but GitHub shows a draft release only to a token that may push.
       contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -150,6 +152,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 100
     permissions:
+      # Only reads here, but GitHub shows a draft release only to a token that may push.
       contents: write
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
