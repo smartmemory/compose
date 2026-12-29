@@ -13,9 +13,10 @@ import {
 } from 'lucide-react';
 import ProjectWork from './ProjectWork.jsx';
 import { requestKey, taskAt, taskDecision } from '../../lib/decision-place.js';
-import { BlockedTasks, DecisionOrigin } from './TaskDecision.jsx';
+import { BlockedTasks } from './TaskDecision.jsx';
 import { DecisionsUnread } from './DecisionsUnread.jsx';
 import { Approvals } from './Approvals.jsx';
+import { DecisionDesk } from './DecisionDesk.jsx';
 import { openAlertsTray } from '../components/cockpit/notify/NotifyChip.jsx';
 import { Relationships } from './Relationships.jsx';
 import { useHandoffs } from './useHandoffs.js';
@@ -59,7 +60,7 @@ export function Overview(props) {
   return <OverviewView {...props} refresh={refresh} handoffs={handoffs} roadmap={roadmap} />;
 }
 
-export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, error, page = 'home', go: goPage, decision = null, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, approvals = undefined, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, workspaceId, pending = null }) {
+export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, error, page = 'home', go: goPage, decision = null, review, browse, place, projectRoot, mode = 'dark', renderPage, onNavigate, onOpenRooms, shell = null, alerts = null, approvals = undefined, initiatives = null, initiative = null, setInitiative: pickInitiative, hidden = false, asked = 0, workspace, workspaceId, pending = null }) {
   const [stack, setStack] = useState([]);
   const [initiativeView, setInitiativeView] = useState(null);
   const [state, setState] = useKeptFilter(['overview', 'status'], 'all');
@@ -178,7 +179,7 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
     workspace: data?.workspace ?? workspace,
     workspaceId,
     checkingDecisions: !data && !error,
-    decision,
+    decision, review, browse, place, projectRoot,
     openQuestion: row => {
       pendingQuestion.current = requestKey(row);
       go('review');
@@ -189,7 +190,8 @@ export function OverviewView({ data, handoffs, roadmap = null, refresh, busy, er
       toTop();
     },
     back: () => {
-      if (history.state?.decisionBack === location.search) history.back();
+      if (history.state?.decisionReading === location.search) history.go(-2);
+      else if (history.state?.decisionBack === location.search) history.back();
       else goPage?.('home', decision);
     },
     refresh: data ? refresh : null,
@@ -340,10 +342,8 @@ function Content(props) {
     );
   if (page === 'queue') return <Queue data={data} />;
   if (page === 'plan') return <Dependencies {...props} />;
-  if (page === 'review')
-    return (
-      <section className="decision-desk" data-testid="overview-decisions">
-        {props.decision && <DecisionOrigin {...props} />}
+  if (page === 'review') return (
+    <DecisionDesk {...props}>
         {data.workElsewhere && <p className="caution" role="alert">These operations belong to another project. Open that project to answer its questions.</p>}
         {data.asksUnread && <DecisionsUnread data={data} refresh={props.refresh} busy={props.busy} />}
         {data.asks != null && (data.asksAbsent && !data.asks.length && !props.decision && !props.approvals?.rows.length ? (
@@ -352,8 +352,8 @@ function Content(props) {
           <div className="ov-plain">{renderPage?.('review')}</div>
         ))}
         <Approvals approvals={props.approvals} onNavigate={props.onNavigate} workspaceId={props.workspaceId} />
-      </section>
-    );
+    </DecisionDesk>
+  );
   return null;
 }
 

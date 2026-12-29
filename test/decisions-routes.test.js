@@ -100,6 +100,8 @@ describe('GET /api/decisions', () => {
   it('remote mode: not mounted, the route 404s', async () => {
     const r = await get('', {}, true);
     assert.deepEqual([r.mounted, r.status], [false, 404]);
+    const context = await get('/context', {}, true);
+    assert.deepEqual([context.mounted, context.status], [false, 404]);
   });
   it('the project resolver: unit prefix first, then the writer lane, then the relay target; noise prefixes drop out', () => {
     const of = makeProjectResolver({ laneIndex: SCOPE.laneIndex, prefixMap: SCOPE.prefixMap });

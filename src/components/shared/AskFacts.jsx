@@ -31,7 +31,7 @@ function sinceWords(row, age, now) {
   return `waiting ${waitedWords(Math.max(0, now - at) / 1000)}, since ${day}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
 }
 
-export default function AskFacts({ row, age, answered = false, others = [], now = Date.now() }) {
+export default function AskFacts({ row, age, answered = false, others = [], now = Date.now(), unknown = 'What it holds up was not recorded' }) {
   const units = useUnitIndex();
   const label = row.unit ? unitLabel(row.unit, units.data) : null;
   const name = label ? (label.title ? `${label.title} (${label.code})` : label.code) : row.holds ?? null;
@@ -54,7 +54,7 @@ export default function AskFacts({ row, age, answered = false, others = [], now 
   return (
     <div data-testid="ask-facts" className={cls}>
       {row.matchCount > 1 ? <>{held} · {row.matchCount} matching tasks. No specific attempt is linked.</> :
-        name ? <>Holds up {held}</> : 'What it holds up was not recorded'}
+        name ? <>Holds up {held}</> : unknown}
       {' · '}{sinceWords(row, age, now)}
       {pick ? <> · <span className="font-medium text-foreground">Recommended: {pick}</span></> : options.length > 0 && ' · No recommendation was given'}
     </div>

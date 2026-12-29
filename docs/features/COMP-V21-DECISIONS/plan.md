@@ -27,6 +27,16 @@ A person opening Decisions should be able to resolve the first item immediately.
 - [x] Review the exact approval version on the row. A changed document stays pending until the new version is reviewed. Check both the approval and the resulting saved revision.
 - [ ] Verify the installed workflow, remaining approval states and both historical views. Verify scope and replacement evidence in In effect and restore the filtered position in History. This checkpoint does not close all three journeys.
 
+## What counts as evidence
+
+[The history reader](../../../server/decision-context.js) (new) joins existing project records with completed approvals. A decision record needs an explicit approval link and a matching reviewed version under [the decision contract](decision-contract.json) (existing). [The scope reader](../../../server/decision-scope.js) (new) checks the approved copy of the document. The latest editable file, a remembered answer and an imported instruction cannot supply missing approval evidence. No live records are rewritten or approved by this reader.
+
+- [x] [Resolve a replacement](../../../lib/decision-context.js) (new) by project, repository, topic and time. Keep an excluded repository on its earlier decision. Show uncertainty when two decisions conflict. Never revive an earlier instruction when its replacement expires.
+- [x] Bind incomplete evidence to the approved project and topic where identifiable. Keep other decisions visible. A withdrawal before the start leaves the original decision in force. Keep the full warning for stale approvals or unreadable records.
+- [x] Keep all dated project records and sources in [History](../../../src/overview/DecisionHistory.jsx) (new), including imported orders. Follow exact successor IDs in both directions. Show descriptive references as citations. Browse the ledger independently and keep the current reply draft while reading.
+- [x] Verify the approved document after a later edit, a filtered return from related work, keyboard focus, a failed read and recovery, a narrow screen and a server restart in [the browser](../../../e2e/decisions.spec.js) (existing). Check two projects, exclusions and earlier dates through [the local services](../../../test/decision-context-routes.test.js) (new).
+- [ ] Verify the same flow in the installed app. Connect reviewed scope to the other work views in [4A](../COMP-V21-4/plan.md). A record producer must supply the explicit review keys. Existing unlinked records stay unverified.
+
 ## Implementation and proof
 
 1. [x] Create the [decision contract](decision-contract.json) (new) before extending service responses. Reference [work identity](../COMP-WORK-CONTROL-1/assignment-contract.json) and [execution evidence](../COMP-WORK-CONTROL-1/execution-contract.json) (existing). Retain the authority of each source. Return permitted actions and confirmation requirements explicitly. Read-only history must never become an answer endpoint.

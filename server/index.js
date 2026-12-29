@@ -344,7 +344,7 @@ attachRibbonRoutes(app, { remote: remoteMode });
 attachEffortsRoutes(app, { remote: remoteMode });
 attachInitiativePathsRoutes(app, { remote: remoteMode });
 // COMP-COCKPIT-DECISIONS-1: GET /api/decisions (the Decisions pane in Projects › Review; loopback only, absent in remote mode).
-attachDecisionsRoutes(app, { remote: remoteMode });
+attachDecisionsRoutes(app, { remote: remoteMode, deps: { storeFor: root => workspaces.get(root)?.store } });
 // COMPOSE-WIKI-TAB-1: /api/wiki/* proxies the wiki DataClient's calls (wiki-eng only; absent in remote mode).
 attachWikiRoutes(app, { remote: remoteMode });
 // COMP-ROADMAP-SCREEN-TWO-WAYS-1: GET /api/roadmap/map (+ /ideas), the roadmap records a level and a page at a time (loopback only).

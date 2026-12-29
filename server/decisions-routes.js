@@ -17,6 +17,7 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join, relative, isAbsolute, sep } from 'node:path';
 import { resolveOwnerQueueFile } from '../lib/owner-gates.js';
+import { attachDecisionContext } from './decision-context.js';
 import { decisionReceipt } from './decision-receipt.js';
 import { createSourceCache } from './fleet-routes.js';
 import { isLoopbackRequest } from './loopback-guard.js';
@@ -111,6 +112,7 @@ export async function readProjectScope(hostRoot, warn = console.warn) {
 export function attachDecisionsRoutes(app, { remote = false, env = process.env, deps = {} } = {}) {
   if (remote) return false;
   const now = deps.now ?? Date.now;
+  attachDecisionContext(app, { storeFor: deps.storeFor, now });
   const warn = deps.warn ?? console.warn;
   const info = deps.info ?? console.log;
   const sources = deps.sources ?? resolveProcessSources(env);

@@ -17,7 +17,7 @@
  * - COMP-OVERVIEW-2: the shell keeps this screen mounted but hidden behind a room (React Activity: its effects stop, its state
  *   stays), so Back or Esc returns to the same page, filter, drawer, scroll and focus. `hidden` draws no rail or header.
  */
-import { decisionSearch, readDecision, taskAt, taskDecision } from '../../../lib/decision-place.js';
+import { decisionSearch, readDecision, readReview, taskAt, taskDecision } from '../../../lib/decision-place.js';
 import { isRemoteMode } from '../../lib/wsUrl.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -73,11 +73,11 @@ export function searchWithPage(search, page) {
 }
 
 /** Write the page, and the initiative shown on Dependencies, into the URL. False while the URL still names another view (the shell has not moved it yet). */
-function writePage({ page, pick, decision }, how) {
+function writePage({ page, pick, decision, review }, how) {
   if (typeof window === 'undefined') return true;
   const view = new URLSearchParams(window.location.search).get('view');
   if (view && view !== 'first') return false;
-  const next = decisionSearch(searchWithInitiative(searchWithPage(window.location.search, page), pick), decision);
+  const next = decisionSearch(searchWithInitiative(searchWithPage(window.location.search, page), pick), decision, page === 'review' ? review : null);
   if (next !== window.location.search) {
     const url = window.location.pathname + next + window.location.hash;
     if (how === 'pushState') pushUrl(url);
@@ -103,7 +103,7 @@ function useShellTheme() {
 /** What a URL shows: its page and, on Dependencies only, its initiative pick. */
 function shownBy(search) {
   const page = overviewPageFromSearch(search);
-  return { page, decision: readDecision(search), pick: page === 'plan' ? initiativeFromSearch(search) : null };
+  return { page, decision: readDecision(search), review: page === 'review' ? readReview(search) : null, pick: page === 'plan' ? initiativeFromSearch(search) : null };
 }
 
 /** -> {page, pick, go(page), choose(pick | null)}. `pick` null is the effort view. */
@@ -158,6 +158,12 @@ function useOverviewPage(search) {
       if (view && view !== 'first') return;
       // A history entry that still names a retired page (an alias) is rewritten in place to its replacement.
       const next = shownBy(window.location.search);
+      // A URL round trip converts attempt numbers to strings. Keep the exact
+      // in-memory question only if every identifier and the attempt still match.
+      const previous = shown.current.decision;
+      if (next.decision && previous && decisionSearch('', previous) === decisionSearch('', next.decision)) {
+        next.decision = previous;
+      }
       setAt(next);
       writePage(next, 'replaceState');
       setPlace(takePlace());
@@ -176,14 +182,27 @@ function useOverviewPage(search) {
     if (fromTask) writePage({ ...shown.current, decision }, 'replaceState');
     setAt(next);
     writePage(next, replace ? 'replaceState' : 'pushState');
-    const { decisionBack, ...other } = history.state ?? {};
-    if (fromTask || decisionBack) history.replaceState(fromTask ? { ...other, decisionBack: location.search } : other, '');
+    const { decisionBack, decisionReading, ...other } = history.state ?? {};
+    if (fromTask || decisionBack || decisionReading) history.replaceState(fromTask ? { ...other, decisionBack: location.search } : other, '');
   }, []);
   const choose = useCallback((pick) => {
     setAt({ page: 'plan', pick });
     writePage({ page: 'plan', pick }, 'pushState');
   }, []);
-  return { ...at, asked, go, choose };
+  const browse = useCallback((review, replace = false) => {
+    const current = shown.current;
+    if (current.page !== 'review') return;
+    const next = { ...current, review };
+    // Keep one evidence entry over the open question. Filters and switching
+    // evidence tabs stay in it, so a single Back restores the reply draft.
+    const question = history.state?.decisionBack === location.search;
+    const reading = history.state?.decisionReading === location.search;
+    if (reading && !review) return history.back();
+    if (!writePage(next, reading || (!question && replace) ? 'replaceState' : 'pushState')) return;
+    if (question || reading) history.replaceState({ ...history.state, decisionReading: location.search }, '');
+    setAt(next);
+  }, []);
+  return { ...at, asked, go, choose, browse, place };
 }
 
 /** On a Back step the address already names the Overview; on a press the shell writes it after this screen is shown. */
@@ -220,7 +239,7 @@ function basename(root) {
 }
 
 function OverviewHost({ workspaceKey, workspaceName, project, onOpenRoom, onNavigate, onOpenRooms, search, pollMs, since: sinceProp, shell, hidden }) {
-  const { page, pick, decision, asked, go, choose } = useOverviewPage(search);
+  const { page, pick, decision, asked, go, choose, review, browse, place } = useOverviewPage(search);
   const root = useRef(null);
   useKeptPlace(root);
   const mode = useShellTheme();
@@ -300,6 +319,10 @@ function OverviewHost({ workspaceKey, workspaceName, project, onOpenRoom, onNavi
         workspaceId={workspaceKey === 'none' ? null : workspaceKey}
         page={page}
         decision={decision}
+        review={review}
+        browse={browse}
+        place={place}
+        projectRoot={project}
         go={go}
         mode={mode}
         refresh={refresh}

@@ -16,6 +16,7 @@
   "reads": {
     "pending": "GET /api/efforts",
     "mirror": "A project ask marked queue_kind ask with the open posting ID records the original request. The current queue posting supplies the text, version, unit and choices. An unrelated record with the same ID remains separate.",
+    "context": "GET /api/decisions/context?at={instant}&project={project}&repo={repository}&q={search}&cursor={offset} in the selected workspace",
     "approval": "Existing gate and review evidence at the displayed revision",
     "history": "GET /api/decisions",
     "receipt": "GET /api/decisions/queue-entry?id={id}&version={version}&unit={unit}",
@@ -33,5 +34,30 @@
     "history": "read-only",
     "record": "A project record alone never becomes a queue answer. Do not copy a request to another store."
   },
-  "outcome": "An accepted decision clears that request alone. Re-read the same work and list any remaining questions, dependencies and recorded status. Partial reads, unavailable work and changed attempts must be explicit. No implied approval, execution or standing rule."
+  "outcome": "An accepted decision clears that request alone. Re-read the same work and list any remaining questions, dependencies and recorded status. Partial reads, unavailable work and changed attempts must be explicit. No implied approval, execution or standing rule.",
+  "applicability": {
+    "storage": "Read only. Existing project decision records, their transitions and linked versioned approval evidence remain authoritative. Operational ledger and queue history are never standing instructions.",
+    "binding": "A decision record may name the existing review_gate and review_version keys. Its resolved decision_scope gate must approve the exact saved Markdown revision, with a matching workspace, ID and title. The reviewed front matter supplies scope. Unlinked approvals, ordinary gates and unverified orders remain in History.",
+    "fields": {
+      "compose_decision": {
+        "id": "record id",
+        "workspace": "bound workspace id",
+        "project": "project id",
+        "topic": "decision family",
+        "title": "record title",
+        "repositories": [
+          "exact repository id"
+        ],
+        "effective": "approval or a zoned timestamp at or after approval",
+        "except": "optional array of excluded repositories",
+        "until": "optional exclusive zoned timestamp",
+        "replaces": "optional previous decision id",
+        "work": "optional array of work references"
+      }
+    },
+    "resolution": "Apply to a single named project, topic and repository at an instant. Exclusions win. Never infer a scope, automatically restore an expired replacement, combine sibling scopes or treat a suggestion or approval as execution. Ties, missing links, evidence conflicts and malformed dates leave the result uncertain. The same record may remain current elsewhere.",
+    "uncertainty": "Keep an affected project and topic uncertain when they are legible in a verified approval copy for this workspace. A malformed header never supplies an instruction. If the affected scope cannot be determined, the records are unreadable, or approvals are stale, withhold all applicable decisions and keep the readable history.",
+    "withdrawal": "A decision withdrawn at or before its scheduled start never takes effect and never displaces a predecessor. A later withdrawal does not restore the previous decision.",
+    "history": "Display refused, revision requested, scheduled, partly replaced and replaced decisions separately from open ones. These are display states only. Show state and evidence, both reasons, the actual decision time, exclusions, effective interval and recorded supersession. Search and paging never affect resolution. Live writes are outside this contract."
+  }
 }

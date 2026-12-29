@@ -42,3 +42,13 @@ test('an explicit task without an attempt can return before launch', () => {
   assert.equal(taskAt(raw, noAttempt, workspace).p, bare);
   for (const key of ['src', 'id', 'version', 'unit']) assert.notEqual(requestKey(question), requestKey({ ...question, [key]: 'other' }));
 });
+
+test('decision history deep links keep scope and selection but never transport search text or reply drafts', async () => {
+  const { decisionSearch, readReview } = await import('../lib/decision-place.js');
+  const review = { mode: 'history', workspace: 'test-app', repo: 'books', project: 'sales', record: 'test-report' };
+  const url = decisionSearch('?view=first&tab=review', null, { ...review, q: 'sensitive', answer: 'private' });
+  assert.doesNotMatch(url, /sensitive|private/);
+  assert.deepEqual(readReview(url), review);
+  assert.equal(readReview(decisionSearch(url, null)), null);
+  assert.equal(readReview('?reviewMode=unknown'), null);
+});

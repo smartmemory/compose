@@ -1,0 +1,123 @@
+.ov .decision-inbox:not([hidden]), .ov .decision-context, .ov .decision-timeline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
+  gap: 12px;
+  min-width: 0;
+}
+.ov .decision-desk :is(.decision-views, .decision-source-tabs, .decision-filters,
+.decision-summary-line, .decision-scope-label, .decision-links, .decision-facts) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 10px;
+  min-width: 0;
+}
+.ov .decision-desk .decision-views {
+  border-bottom: 1px solid var(--rule);
+  gap: 2px;
+}
+.ov .decision-desk :is(.decision-views, .decision-source-tabs) button {
+  justify-content: center;
+  padding: 8px 13px;
+  color: var(--muted);
+  border: 1px solid transparent;
+}
+.ov .decision-desk .decision-views button { border-radius: 6px 6px 0 0; }
+.ov .decision-desk button[aria-pressed=true] {
+  color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 9%, transparent);
+  font-weight: 600;
+}
+.ov .decision-desk .decision-views button[aria-pressed=true] { border-bottom: 2px solid currentColor; }
+.ov .decision-desk :is(.decision-context, .decision-views) svg:not(.ov-plain *) { width: 16px; height: 16px; flex: none; }
+.ov .decision-context > [role=alert] { flex-wrap: wrap; gap: 8px; }
+.ov .decision-context > [role=alert] button { flex: none; white-space: nowrap; }
+.ov .decision-desk .decision-filters { align-items: end; }
+.ov .decision-filters label {
+  display: grid;
+  flex: 1 1 130px;
+  min-width: 0;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ov .decision-filters label:has(input) { flex-basis: 220px; }
+.ov .decision-desk .decision-filters :is(input, select) {
+  border: 1px solid var(--rule);
+  background-color: var(--surface);
+  color: var(--text);
+  font-size: 13px;
+  padding: 7px;
+  min-height: 36px;
+  width: 100%;
+  box-sizing: border-box;
+}
+.ov.dark .decision-filters input { color-scheme: dark; }
+.ov .decision-desk :is(.decision-summary-line, .decision-scope-label) {
+  justify-content: space-between;
+  font-size: 12px;
+  color: var(--muted);
+}
+.ov .decision-context .decision-unverified {
+  justify-self: start;
+  border: 1px solid var(--rule);
+}
+.ov .decision-scope {
+  border: 1px solid var(--rule);
+  border-radius: 9px;
+  background: var(--surface);
+  padding: 10px 15px;
+  min-width: 0;
+}
+.ov .decision-scope[data-testid=current-decision] { border-left: 3px solid var(--accent); }
+.ov .decision-scope h3 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--text);
+  font-size: 16px;
+  font-weight: 600;
+  margin: 6px 0;
+}
+.ov .decision-scope h3 svg { color: var(--done); }
+.ov .decision-scope .decision-reason {
+  white-space: pre-wrap;
+  margin: 6px 0 10px;
+  max-height: 8em;
+  overflow: auto;
+}
+.ov .decision-scope .decision-facts { gap: 6px; }
+.ov .decision-scope .decision-facts > :is(button, span) {
+  padding: 3px 7px;
+  font-size: 12px;
+  background: var(--hover);
+  border-radius: 5px;
+}
+.ov .decision-desk .decision-scope :is(a, button, summary) { color: var(--accent); }
+.ov .decision-desk .decision-scope :is(summary, dt) { font-size: 13px; }
+.ov .decision-scope .decision-when, .ov .decision-scope dt { color: var(--muted); margin: 6px 0; }
+.ov .decision-scope dd { margin: 0; }
+.ov .decision-scope .decision-links { margin-top: 5px; }
+.ov .decision-scope details[open] { flex-basis: 100%; min-width: 0; }
+.ov .decision-comparison { border-top: 1px solid var(--rule); padding-top: 8px; margin-top: 7px; }
+.ov .decision-earlier { display: grid; grid-template-columns: 20px minmax(0, 1fr); padding: 10px 0; gap: 6px; }
+.ov .decision-earlier h4 { font-size: 15px; margin: 0; }
+@media (max-width: 610px) {
+  .ov .decision-desk .decision-views button { flex: 1; font-size: 12px; padding-inline: 3px; white-space: nowrap; }
+  .ov .decision-desk .decision-views button svg { display: none; }
+  .ov .decision-desk :is(.decision-context, .decision-views) :is(summary, button, input, select, a):not(.ov-plain *) { min-height: 44px; }
+  .ov .decision-desk .decision-filters :is(input, select) { font-size: 16px; }
+  .ov .decision-scope { padding: 10px; }
+}
+.ov .decision-desk .decision-source-tabs button { gap: .25em; }
+.ov .decision-scope .decision-links details { margin: 0; padding: 0; border: 0; }
+@media (max-width: 610px) {
+  .ov .decision-desk .decision-source-tabs { gap: 5px; }
+  .ov .decision-desk .decision-source-tabs button { padding-inline: 6px; }
+  .ov .decision-desk .decision-source-tabs button span { display: none; }
+  .ov .decision-desk .decision-filters { gap: 4px 6px; }
+  .ov .decision-desk .decision-filters label.decision-select { flex: 1 1 42%; }
+  .ov .decision-desk .decision-filters label:has(input) { flex: 1 1 100%; }
+  .ov .decision-desk .decision-filters input { padding-inline: 4px; }
+}

@@ -384,6 +384,8 @@ When **Waiting on a decision** appears on Monitor, open a task and select its qu
 
 A revised question shows the latest wording and choices. If the same unit appears in multiple tasks, open its question directly. Compose leaves the attempt unspecified. If part of the question list cannot be read, replies pause until a complete reading. Choose **Retry** after the source is available.
 
+In **Decisions → In effect**, select a project and repository. Choose a date or the time of the selected attempt to see what applied then. Compare earlier decisions and open the approved document. **History** keeps project records, unverified instructions and the operations ledger accessible. From a task question, Back returns from the evidence to your draft. A reply to a question does not set a standing rule. The full Decisions workspace is available on the local server. See [how Compose verifies a decision](docs/features/COMP-V21-DECISIONS/plan.md#what-counts-as-evidence).
+
 In **Monitor → Flow**, open an effort and focus or tap an underlined statement to read its source. Press Escape once to close the citation and again to return to the effort list. Switching projects clears the previous project's source readings when the next project reads its own evidence.
 
 Run `compose roadmap durability status` from an enrolled workspace root to check Git tracking and journal health. See [roadmap history and recovery](docs/features/COMP-ROOM-ROADMAP/durability.md) for local commits, portable history, private backups and fresh-clone recovery.

@@ -1,0 +1,253 @@
+// End to end through the local approvals, decision record and context readers.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, realpathSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import express from 'express';
+import { openRecord, transitionRecord } from '../lib/records.js';
+import { deriveId } from '../lib/discover-workspaces.js';
+import { attachDecisionContext } from '../server/decision-context.js';
+import { attachVisionRoutes } from '../server/vision-routes.js';
+import { VisionStore } from '../server/vision-store.js';
+
+async function fixture(t, { fallback = false } = {}) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), 'test-compose-decision-history-')));
+  const data = join(root, '.compose', 'data');
+  mkdirSync(data, { recursive: true });
+  mkdirSync(join(root, 'docs'));
+  writeFileSync(join(root, '.compose/compose.json'), '{}');
+  const workspace = deriveId({ root }).id;
+  const store = new VisionStore(data);
+  const app = express();
+  app.use(express.json());
+  app.use((req, res, next) => { req.workspace = { root, id: workspace };
+    if (fallback) res.set('X-Compose-Workspace-Fallback', 'true');
+    next(); });
+  attachVisionRoutes(app, { store, scheduleBroadcast() {}, broadcastMessage() {}, projectRoot: root });
+  const gateTime = Date.now() + 60_000;
+  attachDecisionContext(app, { storeFor: dir => dir === root ? store : null, now: () => gateTime + 600_000 });
+  const server = await new Promise(resolve => { const s = app.listen(0, '127.0.0.1', () => resolve(s)); });
+  t.after(async () => {
+    await new Promise(done => server.close(done));
+    rmSync(root, { recursive: true, force: true });
+  });
+  const http = async (path, body, expected = 200, headers) => {
+    const res = await fetch('http://127.0.0.1:' + server.address().port + '/api/' + path, {
+      method: body ? 'POST' : 'GET', headers: { 'content-type': 'application/json', ...headers }, body: body && JSON.stringify(body),
+    });
+    const result = await res.json();
+    assert.equal(res.status, expected, JSON.stringify(result).slice(0, 250));
+    return result;
+  };
+  async function file(id, title, details = {}, { approve = true, wrong = false, outcome = 'approve' } = {}) {
+    const rule = { id, title, workspace, topic: 'report', project: 'books', repositories: ['app', 'site'],
+      effective: new Date(gateTime).toISOString(), ...details };
+    const artifact = 'docs/' + id + '.md';
+    const text = '---\ncompose_decision: ' + JSON.stringify(rule) + '\n---\nReason for ' + title;
+    writeFileSync(join(root, artifact), text);
+    const gate = await http('vision/gates', { flowId: 'test-' + id, artifact, stepId: 'decision_scope', summary: title }, 201);
+    if (approve) {
+      const answer = await http('vision/gates/' + encodeURIComponent(gate.id) + '/resolve', {
+        workspaceId: workspace, outcome, reviewVersion: gate.reviewVersion,
+      });
+      assert.equal(answer.reviewedVersion, gate.reviewVersion);
+    }
+    openRecord(data, { kind: 'decision', id, title, by: 'test_owner',
+      keys: { review_gate: gate.id, review_version: wrong ? 'wrong' : gate.reviewVersion } });
+    writeFileSync(join(root, artifact), 'An unapproved edit');
+    return gate;
+  }
+  return { data, file, gateTime, read: (params = {}, expected, headers) =>
+    http('decisions/context?' + new URLSearchParams(params), undefined, expected, headers) };
+}
+
+test('approved, dated scope uses the reviewed snapshot across two projects, even when the current file differs', async t => {
+  const { file, read, gateTime, data } = await fixture(t);
+  await file('test-first', 'Monthly reports');
+  const gate = await file('test-second', 'Weekly reports', { except: ['site'], work: ['TEST-WORK-1'],
+    replaces: 'test-first', effective: new Date(gateTime + 120_000).toISOString() });
+  await file('test-unrelated', 'Annual reports', { project: 'pictures' });
+  await file('test-draft', 'Unapproved plan', {}, { approve: false });
+  openRecord(data, { kind: 'decision', id: 'test-open', title: 'Standing without scope', by: 'test_owner' });
+  const snapshot = readFileSync(join(data, 'records.json'));
+  const now = await read({ project: 'books', repo: 'app', q: 'TEST-WORK-1' });
+  assert.deepEqual(now.sourceErrors, {});
+  assert.equal(now.rows.length, 1);
+  assert.equal(now.effective.length, 1);
+  const winner = now.effective[0];
+  assert.equal(winner.current.id, 'test-second');
+  assert.equal(winner.current.version, gate.reviewVersion);
+  assert.equal(winner.current.reason, 'Reason for Weekly reports');
+  assert.equal(winner.previous[0].reason, 'Reason for Monthly reports');
+  assert.equal((await read({ project: 'books', repo: 'site' })).effective[0].current.id, 'test-first');
+  assert.equal((await read({ project: 'pictures', repo: 'app' })).effective[0].current.id, 'test-unrelated');
+  const then = await read({ project: 'books', repo: 'app', at: new Date(gateTime + 1).toISOString() });
+  assert.equal(then.effective[0].current.id, 'test-first');
+  assert.equal((await read()).unverified, 2);
+  assert.deepEqual(snapshot, readFileSync(join(data, 'records.json')));
+  await read({ workspace: 'another' }, 409);
+  await read({ at: 'bad' }, 400);
+});
+
+test('missing or changed approval evidence and unreadable records stay unknown, with history available', async t => {
+  const { file, read, data } = await fixture(t);
+  await file('test-start', 'Monthly reports');
+  await file('test-changed', 'Weekly reports', { replaces: 'test-start' }, { wrong: true });
+  const changed = await read();
+  assert.ok(changed.sourceErrors.evidence);
+  assert.deepEqual(changed.effective, []);
+  assert.ok(changed.rows.some(r => r.problem?.match(/version/)));
+  writeFileSync(join(data, 'records.json'), '{invalid');
+  const broken = await read();
+  assert.ok(broken.sourceErrors.records);
+  assert.deepEqual(broken.effective, []);
+  assert.equal(broken.rows.filter(r => r.kind === 'approval').length, 2);
+});
+
+test('a conflicting decision marks only its project and repo uncertain', async t => {
+  const { file, read } = await fixture(t);
+  await file('test-first', 'Monthly reports');
+  await file('test-other', 'Daily reports', { repositories: ['app'] });
+  const result = await read();
+  assert.match(result.effective.find(r => r.repo === 'app').problem, /conflict/i);
+  assert.equal(result.effective.find(r => r.repo === 'site').current.id, 'test-first');
+});
+
+test('history search, state and pagination never reinstate an earlier decision', async t => {
+  const { file, data, read, gateTime } = await fixture(t);
+  await file('test-jan', 'January totals');
+  await file('test-feb', 'February totals', { replaces: 'test-jan', effective: new Date(gateTime + 5000).toISOString() });
+  const context = await read({ record: 'test-jan' });
+  assert.equal(context.rows.length, 1);
+  assert.deepEqual(context.rows[0].replacedBy, [{ id: 'test-feb', title: 'February totals' }]);
+  const earlier = await read({ q: 'January' });
+  assert.equal(earlier.rows.length, 1);
+  assert.deepEqual(earlier.effective.map(row => row.current.id), ['test-feb', 'test-feb']);
+  for (let i = 0; i < 51; i++) {
+    openRecord(data, { kind: 'decision', id: 'test-log-' + i, title: 'Test event ' + i, by: 'test_owner' });
+  }
+  const firstPage = await read({ state: 'open', q: 'Test event' });
+  assert.equal(firstPage.total, 51);
+  assert.equal(firstPage.rows.length, 50);
+  const second = await read({ state: 'open', q: 'Test event', cursor: firstPage.nextCursor });
+  assert.equal(second.rows.length, 1);
+  assert.equal(second.nextCursor, null);
+  assert.equal(new Set([...firstPage.rows, ...second.rows].map(r => r.id)).size, 51);
+  assert.deepEqual(firstPage.effective, second.effective);
+  assert.equal((await read({ state: 'void' })).total, 0);
+});
+
+test('migrated records preserve actual decision time, distinguish text citations and link only known successors', async t => {
+  const { data, read } = await fixture(t);
+  const { addOrder, supersedeOrder } = await import('../lib/live-state.js');
+  const { migrateLiveStateToRecords } = await import('../lib/state-migrations.js');
+  const at = '2025-01-01T10:00:00Z';
+  const first = addOrder(data, { text: 'Deliver monthly', at, source: 'ledger.md:5', by: 'test' }).order;
+  const other = addOrder(data, { text: 'Deliver weekly', supersedes: [first.id], source: 'ledger.md:8' }).order;
+  const loose = addOrder(data, { text: 'Ask for a review', source: 'ledger.md:9' }).order;
+  supersedeOrder(data, { id: loose.id, superseded_by: 'ledger.md:21', reason: 'No longer needed' });
+  migrateLiveStateToRecords(data);
+  const snap = readFileSync(join(data, 'records.json'));
+  const result = await read();
+  assert.deepEqual(result.effective, []);
+  assert.equal(result.unverified, 3);
+  assert.equal(result.unscopedOpen, 1);
+  const old = result.rows.find(r => r.id === first.id);
+  assert.equal(Date.parse(old.at), Date.parse(at));
+  assert.equal(old.source, 'ledger.md:5');
+  assert.equal(old.successor, other.id);
+  assert.deepEqual(result.rows.find(r => r.id === other.id).earlierIds, [first.id]);
+  const closed = result.rows.find(r => r.id === loose.id);
+  assert.equal(closed.successor, undefined);
+  assert.equal(closed.reference, 'ledger.md:21');
+  assert.equal(closed.change, 'No longer needed');
+  assert.equal((await read({ q: 'ledger.md:21' })).total, 1);
+  assert.deepEqual((await read({ scope: 'unverified', state: 'open' })).rows.map(r => r.id), [other.id]);
+  assert.deepEqual(snap, readFileSync(join(data, 'records.json')));
+});
+
+test('only a local request to the selected workspace can read decision context', async t => {
+  const { read, gateTime } = await fixture(t);
+  await read({}, 403, { origin: 'https://another.example' });
+  await read({ at: new Date(gateTime + 600_001).toISOString() }, 400);
+  const fallback = await fixture(t, { fallback: true });
+  await fallback.read({}, 409);
+});
+
+test('a conflicting approved header blocks only its own project and topic', async t => {
+  const { file, read } = await fixture(t);
+  await file('test-book', 'Book report', { repositories: ['app'] });
+  await file('test-art', 'Art report', { project: 'art', repositories: ['app'] });
+  await file('test-keep', 'Art notes', { project: 'art', topic: 'notes', repositories: ['app'] });
+  await file('test-bad', 'New report', { project: 'art', title: 'Different title', replaces: 'test-art' });
+  const result = await read();
+  assert.deepEqual(result.effective.map(r => r.current?.id).filter(Boolean).sort(), ['test-book', 'test-keep']);
+  assert.ok(result.rows.some(row => row.id === 'test-bad' && row.problem));
+  assert.match(result.sourceErrors.evidence, /art.*report/);
+  const books = await read({ project: 'books' });
+  assert.deepEqual(books.sourceErrors, {});
+  assert.equal(books.effective[0].current.id, 'test-book');
+  const art = await read({ project: 'art' });
+  assert.ok(art.rows.some(row => row.id === 'test-bad' && row.problem));
+  assert.ok(!art.effective.some(row => row.topic === 'report' && row.current));
+});
+
+test('a decision withdrawn before its start never supersedes its predecessor', async t => {
+  const { file, read, gateTime, data } = await fixture(t);
+  await file('test-first', 'Existing report');
+  await file('test-later', 'Proposed report', { replaces: 'test-first', effective: new Date(gateTime + 10000).toISOString() });
+  transitionRecord(data, { id: 'test-later', to: 'void', by: 'test_owner', why: 'Withdrawn before rollout' });
+  const context = await read();
+  assert.deepEqual(context.sourceErrors, {});
+  assert.deepEqual(context.effective.map(row => row.current.id), ['test-first', 'test-first']);
+  assert.equal(context.rows.find(r => r.id === 'test-first').replacedBy, undefined);
+  assert.equal(context.rows.find(r => r.id === 'test-later').scope.neverEffective, true);
+});
+
+test('an approved document in another workspace cannot supply a scope or a decision', async t => {
+  const { file, read } = await fixture(t);
+  await file('test-other', 'Foreign approval', { workspace: 'another' });
+  const context = await read();
+  assert.deepEqual(context.effective, []);
+  assert.ok(context.sourceErrors.evidence);
+  assert.ok(context.rows.find(r => r.id === 'test-other').problem);
+});
+
+test('a refusal and a revision request leave the previous approval in place without appearing open', async t => {
+  const { file, read } = await fixture(t);
+  await file('test-original', 'Original');
+  await file('test-kill', 'Declined', { replaces: 'test-original' }, { outcome: 'kill' });
+  await file('test-revise', 'Edit', { replaces: 'test-original' }, { outcome: 'revise' });
+  const result = await read();
+  assert.deepEqual(result.effective.map(r => r.current.id), ['test-original', 'test-original']);
+  assert.deepEqual(result.sourceErrors, {});
+  assert.equal(result.rows.find(r => r.id === 'test-kill').state, 'kill');
+  assert.equal(result.rows.find(r => r.id === 'test-revise').state, 'revise');
+  assert.equal(result.unscopedOpen, 0);
+});
+
+test('History distinguishes a partial replacement, a future change and a full replacement', async t => {
+  const { file, read, gateTime } = await fixture(t);
+  await file('test-first', 'First');
+  await file('test-second', 'Second', { replaces: 'test-first', repositories: ['app'], effective: new Date(gateTime + 1000).toISOString() });
+  await file('test-third', 'Third', { replaces: 'test-second', repositories: ['app'], effective: new Date(gateTime + 2000).toISOString() });
+  await file('test-next', 'Next', { replaces: 'test-third', repositories: ['app'], effective: new Date(gateTime + 700000).toISOString() });
+  const result = await read();
+  const state = id => result.rows.find(r => r.id === id).state;
+  assert.equal(state('test-first'), 'partly_replaced');
+  assert.equal(state('test-second'), 'replaced');
+  assert.equal(state('test-third'), 'open');
+  assert.equal(state('test-next'), 'scheduled');
+  assert.equal((await read({ state: 'replaced' })).total, 1);
+});
+
+test('stale approvals stop every project even if the selected topic is otherwise intact', async t => {
+  const { data, file, read } = await fixture(t);
+  await file('test-one', 'Current');
+  const saved = join(data, 'vision-state.json');
+  writeFileSync(saved, readFileSync(saved, 'utf8') + '\n');
+  const context = await read({ project: 'books' });
+  assert.ok(context.sourceErrors.approvals);
+  assert.deepEqual(context.effective, []);
+});

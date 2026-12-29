@@ -50,6 +50,8 @@ The public history starts with 2.0.0. Commit ids in older entries, and in the do
 - [Build all](docs/features/COMP-V21-GRAPH/plan.md) checks configured sections against their records and recognizes a renamed project's configured identity. A change to a reviewed feature record or prerequisite detected before start holds the affected work for review. Independent items can continue, and the receipt shows what was skipped.
 - Explain how a project prefix in a prerequisite was read. Keep a linked project's work in its own workspace even when two projects use the same short code.
 
+- In Decisions, compare what applied at a particular time with the earlier reason. Search project history, follow replacement records and reopen the version that was approved. Entries without verified scope stay in History. Keep unaffected decisions visible when a known topic needs review. Back returns to the open question and draft.
+
 - Show both sources when a project question and a queue question share an ID but disagree on author and text. Match questions only to active steps. Flow and Plan next now flag unresolved matches across waves and keep them out of new drafts.
 
 - Open [Compose for macOS](scripts/macos/README.md) from the Dock. Reuse the running project or start it without a terminal, check its status and stop it separately. The launcher keeps its own service record. Project files retain normal permissions and login items stay unchanged.

@@ -35,7 +35,7 @@ export default function WaitingOnYou({ waiting = [], empty = 'Nothing waits on y
   useEffect(() => { note.current?.focus({ preventScroll: true }); }, [receipt]);
   return (
     <section aria-label="Waiting on you" data-testid="waiting-on-you" className="decision-list">
-      <h2>Needs you <span>{rows.length}</span></h2>
+      <h2>Questions <span>{rows.length}</span></h2>
       {receipt && <div role="status" className="recorded-answer" tabIndex={-1} ref={note}
         data-testid={awaitingRefresh ? 'ask-' + receipt.row.id : 'decision-receipt'}>
         <CheckCircle2 /><div><b>Decision recorded</b> · {receipt.title}<br />{receipt.answer}
@@ -76,7 +76,9 @@ function Request({ row, selected, task, blocked, saved }) {
           {repeats ? <Rewrite changeId={change}><SourceCite text={label} cites={row.line?.cites ?? []} /></Rewrite> : label}
         </h3>
         {!repeats && <Rewrite changeId={change}><SourceCite text={row.line.text} cites={row.line.cites ?? []} /></Rewrite>}
-        <AskFacts row={{ ...row, default: row.recommended }} />
+        <AskFacts row={{ ...row, holds: row.unit ? row.holds : null, default: row.recommended }}
+          unknown={row.effort ? 'No task ID was recorded' : undefined} />
+        {!task && row.unit && <small>No single attempt is linked. A reply resolves only this request.</small>}
         {row.text && stripTag(row.text) !== label && <details>
           <summary>Full request</summary><p>{row.text}</p>
         </details>}
